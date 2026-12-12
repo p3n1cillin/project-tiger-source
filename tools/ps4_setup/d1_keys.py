@@ -73,6 +73,7 @@ def _is_emulator(title, exe):
 def _owner_exe(h):
     """The image path of the process that owns window h, or '' when it can't be read."""
     user32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+    k32.OpenProcess.restype = wt.HANDLE
     pid = wt.DWORD()
     user32.GetWindowThreadProcessId(h, ctypes.byref(pid))
     proc = k32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
