@@ -1228,6 +1228,14 @@ fn cine_exit_move(knob: bool, gameplay: bool, cine_set: Option<u32>, here: u32, 
     knob && gameplay && cine_set == Some(here) && region != here
 }
 
+/// `cine_set`'s arming: the scripts enter the cinematic hold (3 -> 4) while the client is in the
+/// set the host moved it to, during the same phase that made the move (Chamber of Night: phase 3
+/// moved it into 25 and played its cinematic there). A cinematic in a set reached by an earlier
+/// phase's move (A Stranger's Call's intro exit to 24, where the player stands) does not arm it.
+fn cine_arm(prev: i8, next: i8, here: Option<u32>, host_moved: Option<u32>, moved_in: Option<u32>, phase: Option<u32>) -> bool {
+    prev == 3 && next == 4 && host_moved.is_some() && host_moved == here && moved_in.is_some() && moved_in == phase
+}
+
 /// Builds the row codec for a bridge (on the codec's own thread).
 pub type CodecMaker = Arc<dyn Fn() -> CodecWorker + Send + Sync>;
 
@@ -2012,6 +2020,9 @@ struct Run {
     /// `host_moved`, once the scripts entered the cinematic hold with the client there
     /// (`cine_exit_move`).
     cine_set: Option<u32>,
+    /// The phase whose move set `host_moved`, and the phase now running (`cine_arm`).
+    moved_in: Option<u32>,
+    phase_now: Option<u32>,
     /// Client events before the scripts start, sent after `start` in order.
     before_start: VecDeque<HostMsg>,
     /// A phase moved the client to another slice set: the script clock is held until it arrives
@@ -3025,6 +3036,8 @@ impl ScriptBridge {
             believed_slice: self.served_start.or(start),
             host_moved: None,
             cine_set: None,
+            moved_in: None,
+            phase_now: None,
             before_start: VecDeque::new(),
             arrival: None,
         });
@@ -3745,6 +3758,9 @@ impl ScriptBridge {
                     if let Some(run) = self.run.as_mut() {
                         run.lifetime_state = 3;
                         run.lifetime_unsent = true;
+                        run.host_moved = None;
+                        run.moved_in = None;
+                        run.cine_set = None;
                     }
                     self.set_lifetime();
                     self.queue_wipe_incident(known::RESTART_370.index, |c| Some(restart_body(c, key)));
@@ -3906,6 +3922,7 @@ impl ScriptBridge {
                 // The client walked into 24, 96 and 104 itself, and the host sent no request; the
                 // list followed the client's own report (`activate_slice`). Run agr3's teleport
                 // into 24 reloaded the world under the player.
+                run.phase_now = Some(index);
                 let here = run.current_slice.or(run.believed_slice);
                 let walked = region.zip(here).filter(|&(r, c)| r != c && r >> 3 != c >> 3);
                 let walked = match walked {
@@ -3941,11 +3958,13 @@ impl ScriptBridge {
                     Some(r) => {
                         run.believed_slice = Some(r);
                         run.host_moved = Some(r);
-                        run.cine_set = None;
+                        run.moved_in = Some(index);
                         self.region_out = Some(r);
                     }
                     None => {}
                 }
+                // The cinematic exit is the next phase's only: used above, or not at all.
+                run.cine_set = None;
                 // The list follows the slice set the phase runs in: a move sends that set's full
                 // list (the world's records and the set's own, current values) with the teleport,
                 // as the step schedule's move list does, so a row the scripts set there (fg2c: the
@@ -4314,11 +4333,9 @@ impl ScriptBridge {
                     if s != run.lifetime_state {
                         run.lifetime_unsent = true;
                     }
-                    if s == 4 && run.lifetime_state == 3 {
-                        let here = run.current_slice.or(run.believed_slice);
-                        if run.host_moved.is_some() && run.host_moved == here {
-                            run.cine_set = here;
-                        }
+                    let here = run.current_slice.or(run.believed_slice);
+                    if cine_arm(run.lifetime_state, s, here, run.host_moved, run.moved_in, run.phase_now) {
+                        run.cine_set = here;
                     }
                     run.lifetime_state = s;
                     if let Some(at) = run.score_sent_at.filter(|_| s == 7) {
@@ -6569,6 +6586,17 @@ mod tests {
         assert!(!cine_exit_move(true, true, Some(112), 104, 96), "a set the client walked into stays a walk (F37)");
         assert!(!cine_exit_move(true, false, Some(26), 26, 88), "a cinematic-only activity (the reveal) keeps its hold");
         assert!(!cine_exit_move(true, true, Some(88), 88, 88), "already there");
+    }
+
+    /// The arming of the cinematic exit (offline).
+    #[test]
+    fn the_cine_exit_arms_only_for_a_hold_in_the_moving_phase_set() {
+        assert!(cine_arm(3, 4, Some(25), Some(25), Some(3), Some(3)), "Chamber of Night: phase 3 moved into 25 and held there");
+        assert!(!cine_arm(3, 4, Some(24), Some(24), Some(1), Some(5)), "an earlier phase's move (intro exit to 24): the player stands there");
+        assert!(!cine_arm(4, 4, Some(25), Some(25), Some(3), Some(3)), "already held: no new hold");
+        assert!(!cine_arm(3, 4, Some(104), Some(112), Some(2), Some(2)), "the client is elsewhere");
+        assert!(!cine_arm(3, 4, Some(25), None, None, Some(3)), "no host move");
+        assert!(!cine_arm(3, 7, Some(25), Some(25), Some(3), Some(3)), "not the hold");
     }
 
     /// D1_AH_SCRIPTS_INTRO_EXIT_MOVE (offline): with the committed tables, A Stranger's Call's phase
