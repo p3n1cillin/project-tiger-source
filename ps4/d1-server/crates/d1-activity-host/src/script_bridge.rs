@@ -2037,7 +2037,7 @@ struct Run {
     host_moved: Option<u32>,
     /// The client has been in `host_moved` (a report naming it, or the arrival) since that move.
     /// Until then a report of another set is the one it is leaving: run cx180e's client sent a
-    /// 12-byte udt 21 still naming 24 0.45 s after phase 3's move to 25, which ended the move and
+    /// udt 21 (a 12-byte update of its slice record) still naming 24 0.45 s after phase 3's move to 25, which ended the move and
     /// with it the cinematic exit (the client sat in the black set 25 through phases 4-7).
     move_reached: bool,
     /// `host_moved`, once the scripts entered the cinematic hold with the client there
@@ -2750,9 +2750,15 @@ impl ScriptBridge {
                     let region = index & 0x3FF;
                     if !matches!(hash, 0 | 0x811C_9DC5) && region != 0x3FF {
                         if let Some(run) = self.run.as_mut() {
-                            run.current_slice = Some(region);
                             run.reported_slice = Some(region);
-                            run.believed_slice = Some(region);
+                            // The set the client is leaving for the host's move target is not where
+                            // the host believes it is: that stays the target (review of cx180e's fix).
+                            if host_move_report(run.host_moved, run.move_reached, region) != MoveReport::Leaving
+                                || run.host_moved.is_none()
+                            {
+                                run.current_slice = Some(region);
+                                run.believed_slice = Some(region);
+                            }
                             run.left_host_move(region);
                         }
                         self.activate_slice(region, now);
@@ -3801,6 +3807,7 @@ impl ScriptBridge {
                         run.lifetime_state = 3;
                         run.lifetime_unsent = true;
                         run.host_moved = None;
+                        run.move_reached = false;
                         run.moved_in = None;
                         run.cine_set = None;
                     }
@@ -6649,7 +6656,7 @@ mod tests {
     }
 
     /// Run cx180e (Chamber of Night, phase 3): 0.45 s after the host's move to 25, the client's
-    /// 12-byte udt 21 still named 24 and ended the move; phase 4 (88) then fell to F37 with the
+    /// udt 21 (a 12-byte update of its slice record) still named 24 and ended the move; phase 4 (88) then fell to F37 with the
     /// client in the black cinematic set. Only a report after the client reached the target is a
     /// walk out of it.
     #[test]
