@@ -1215,14 +1215,17 @@ fn intro_exit_move(knob: bool, index: u32, here: u32, start: Option<u32>, region
     knob && index >= 1 && start == Some(here) && region != here
 }
 
-/// `D1_AH_SCRIPTS_CINE_EXIT_MOVE`: a phase that begins while the cinematic hold is on (lifetime
-/// 4) and the client is in the slice set the host itself last moved it to (`host_moved`, a
-/// phase cinematic's set) takes the host's move to `region` even across bubbles. In that set the
-/// client has no player to walk with: R-JEBMVPW7 (12 Dec 2026, Chamber of Night) sat in 25 after
+/// `D1_AH_SCRIPTS_CINE_EXIT_MOVE`: a phase of a playable activity that begins while the client is
+/// in `cine_set` takes the host's move to `region` even across bubbles. `cine_set` is the slice
+/// set the host itself last moved the client to, and only once the scripts then put the lifetime
+/// into the cinematic hold (3 -> 4) with the client still there: a phase cinematic's set, where the
+/// client has no player to walk with. R-JEBMVPW7 (12 Dec 2026, Chamber of Night) sat in 25 after
 /// the Temple-door cinematic while phase 4 ran in 88 (another bubble) and no move came (F37).
-/// A set the client walked into, or the start set (`intro_exit_move`), is not this case.
-fn cine_exit_move(knob: bool, lifetime_state: i8, here: u32, host_moved: Option<u32>, region: u32) -> bool {
-    knob && lifetime_state == 4 && host_moved == Some(here) && region != here
+/// A plain host move (A Guardian Rises' 113 -> 112, 104 -> 105: no hold re-entered there, the
+/// runtime never leaves its intro hold), a set the client walked into, and the start set
+/// (`intro_exit_move`) are not this case.
+fn cine_exit_move(knob: bool, gameplay: bool, cine_set: Option<u32>, here: u32, region: u32) -> bool {
+    knob && gameplay && cine_set == Some(here) && region != here
 }
 
 /// Builds the row codec for a bridge (on the codec's own thread).
@@ -2003,8 +2006,12 @@ struct Run {
     /// this one asks for no teleport (run fg2: a teleport to 25 while the client was still
     /// loading its initial 25 de-instantiated it, and the load never finished).
     believed_slice: Option<u32>,
-    /// The slice set of the host's own last move (a phase's teleport); `cine_exit_move`.
+    /// The slice set of the host's own last move (a phase's teleport), until the client reports
+    /// another one.
     host_moved: Option<u32>,
+    /// `host_moved`, once the scripts entered the cinematic hold with the client there
+    /// (`cine_exit_move`).
+    cine_set: Option<u32>,
     /// Client events before the scripts start, sent after `start` in order.
     before_start: VecDeque<HostMsg>,
     /// A phase moved the client to another slice set: the script clock is held until it arrives
@@ -2688,9 +2695,21 @@ impl ScriptBridge {
                             run.current_slice = Some(region);
                             run.reported_slice = Some(region);
                             run.believed_slice = Some(region);
+                            if run.host_moved.is_some_and(|m| m != region) {
+                                run.host_moved = None;
+                                run.cine_set = None;
+                            }
                         }
                         self.activate_slice(region, now);
                     } else if region != 0x3FF {
+                        // A walked-into set reports the empty-name hash (gh62): the client left the
+                        // host's last move target, so that set is no longer a cinematic exit.
+                        if let Some(run) = self.run.as_mut() {
+                            if run.host_moved.is_some_and(|m| m != region) {
+                                run.host_moved = None;
+                                run.cine_set = None;
+                            }
+                        }
                         // A public start slice set reports the empty-name hash (run rst7): the knob's
                         // start relist still goes out; nothing else about the report changes.
                         self.relist_public_start(region);
@@ -3005,6 +3024,7 @@ impl ScriptBridge {
             start_held_logged: false,
             believed_slice: self.served_start.or(start),
             host_moved: None,
+            cine_set: None,
             before_start: VecDeque::new(),
             arrival: None,
         });
@@ -3901,7 +3921,7 @@ impl ScriptBridge {
                         );
                         None
                     }
-                    Some((r, c)) if cine_exit_move(self.config.cine_exit_move, run.lifetime_state, c, run.host_moved, r) => {
+                    Some((r, c)) if cine_exit_move(self.config.cine_exit_move, run.activity.end == EndKind::Gameplay, run.cine_set, c, r) => {
                         tracing::info!(
                             "⭐ script bridge: phase {index}: the client is in {c}, the cinematic slice set the host moved it to, with no player to walk; the host moves it to {r} (R-JEBMVPW7; D1_AH_SCRIPTS_CINE_EXIT_MOVE)"
                         );
@@ -3921,6 +3941,7 @@ impl ScriptBridge {
                     Some(r) => {
                         run.believed_slice = Some(r);
                         run.host_moved = Some(r);
+                        run.cine_set = None;
                         self.region_out = Some(r);
                     }
                     None => {}
@@ -4292,6 +4313,12 @@ impl ScriptBridge {
                     }
                     if s != run.lifetime_state {
                         run.lifetime_unsent = true;
+                    }
+                    if s == 4 && run.lifetime_state == 3 {
+                        let here = run.current_slice.or(run.believed_slice);
+                        if run.host_moved.is_some() && run.host_moved == here {
+                            run.cine_set = here;
+                        }
                     }
                     run.lifetime_state = s;
                     if let Some(at) = run.score_sent_at.filter(|_| s == 7) {
@@ -6536,12 +6563,12 @@ mod tests {
     /// moved the client into the cinematic set 25 (bubble 3); phase 4 runs in 88 (bubble 11).
     #[test]
     fn the_cine_exit_move_leaves_only_a_cinematic_set_the_host_moved_the_client_to() {
-        assert!(cine_exit_move(true, 4, 25, Some(25), 88), "25 -> 88 after the Temple-door cinematic");
-        assert!(!cine_exit_move(false, 4, 25, Some(25), 88), "knob off: F37 stands");
-        assert!(!cine_exit_move(true, 3, 25, Some(25), 88), "no cinematic hold: the player walks (F37)");
-        assert!(!cine_exit_move(true, 4, 104, Some(112), 96), "a set the client walked into stays a walk (F37)");
-        assert!(!cine_exit_move(true, 4, 25, None, 88), "the host moved the client nowhere");
-        assert!(!cine_exit_move(true, 4, 88, Some(88), 88), "already there");
+        assert!(cine_exit_move(true, true, Some(25), 25, 88), "25 -> 88 after the Temple-door cinematic");
+        assert!(!cine_exit_move(false, true, Some(25), 25, 88), "knob off: F37 stands");
+        assert!(!cine_exit_move(true, true, None, 112, 24), "a plain host move (no hold entered there) stays a walk (F37)");
+        assert!(!cine_exit_move(true, true, Some(112), 104, 96), "a set the client walked into stays a walk (F37)");
+        assert!(!cine_exit_move(true, false, Some(26), 26, 88), "a cinematic-only activity (the reveal) keeps its hold");
+        assert!(!cine_exit_move(true, true, Some(88), 88, 88), "already there");
     }
 
     /// D1_AH_SCRIPTS_INTRO_EXIT_MOVE (offline): with the committed tables, A Stranger's Call's phase
