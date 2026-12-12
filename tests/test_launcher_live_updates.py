@@ -353,6 +353,29 @@ class StagedUpdates(unittest.TestCase):
                 os.environ.pop("D1_NO_UPDATE_CHECK", None)
                 L.REL, L.read_env = saved
 
+    def test_a_corrupt_staging_never_stops_the_launcher_starting(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "RELEASE.txt").write_text("tester release 0.1.8\n")
+            self.make(t, "v0.1.9")
+            (root / L.STAGING / "ready.json").write_bytes(b"\xff\xfe\xfd")     # a cut-off write, not UTF-8
+            self.assertIsNone(L.check_staged(t, (0, 1, 8)))
+            self.assertFalse((root / L.STAGING).exists())
+            self.make(t, "v0.1.9")
+            saved = (L.REL, L.read_env, L.apply_staged)
+            L.REL, L.read_env = root, lambda: {}
+
+            def boom(*_):
+                raise RuntimeError("anything at all")
+            L.apply_staged = boom
+            try:
+                lines = []
+                self.assertFalse(L.apply_staged_at_start(lines.append))
+                self.assertFalse((root / L.STAGING).exists(), "discarded")
+                self.assertIn("RuntimeError", lines[-1])
+            finally:
+                L.REL, L.read_env, L.apply_staged = saved
+
     def test_the_wait_between_looks_is_30_minutes_give_or_take_5(self):
         self.assertEqual(L.background_interval_seconds(0.5), 1800)
         self.assertEqual(L.background_interval_seconds(0.0), 1500)

@@ -1441,8 +1441,8 @@ def check_staged(root, installed, log=lambda text: None):
     if not stage.exists():
         return None
     try:
-        text = (stage / READY_NAME).read_text()
-    except OSError:
+        text = (stage / READY_NAME).read_text(encoding="utf-8")
+    except (OSError, ValueError):                           # ValueError: not UTF-8 (a cut-off write)
         text = ""
     action, ready, why = decide_staged(text, True, installed, lambda r: verify_staged(root, r))
     if action == "apply":
@@ -1513,7 +1513,18 @@ def stage_latest(root, log=lambda text: None, cancelled=lambda: False):
 
 
 def apply_staged_at_start(log=lambda text: print(text, file=sys.stderr)):
-    """Before the window: an update the last run staged is swapped in, with no prompt. True when it was (the caller restarts)."""
+    """Before the window: an update the last run staged is swapped in, with no prompt. True when it was (the caller restarts).
+    Nothing here may stop the launcher starting: any failure discards the staging and goes on with this version."""
+    try:
+        return _apply_staged_at_start(log)
+    except Exception as e:                                  # noqa: BLE001 - the window must open whatever the staging holds
+        if REL is not None:
+            shutil.rmtree(REL / STAGING, ignore_errors=True)
+        log(f"update: the staged update could not be used ({type(e).__name__}: {e}); going on with this version")
+        return False
+
+
+def _apply_staged_at_start(log):
     if REL is None or read_env().get("D1_USE_OWN") == "1" or update_check_disabled():
         return False
     if (REL / ".update" / "swap-journal.json").exists():
