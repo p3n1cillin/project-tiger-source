@@ -1,0 +1,196 @@
+# Rolling tester releases: when the client side changed, build the Windows tester zip here and publish it as the next
+# patch release (vX.Y.Z -> vX.Y.(Z+1)). The launcher's updater and the VPS-side ops pickup take it from there.
+#   schedule:          every 6 h; builds only when the emulator commit (fork d1) differs from the one in the last release's
+#                      RELEASE.txt, or tools/launcher/, tools/ps4_setup/, linux/, ps4/profiles/, ps4/scripts/ or tools/release/
+#                      changed since the last release's source commit. At most one release per 6 h.
+#   workflow_dispatch: dry_run=true (the default) builds the zip and uploads it as a workflow artifact, publishing nothing,
+#                      whether or not anything changed.
+# The release body starts with the line "rolling". It is published as a normal release (not draft, not pre-release).
+# Releases made with the workflow token do not start other workflows, so the Linux zip is started here by workflow_dispatch.
+# The macOS workflow is dispatch-only and is not started.
+# Secrets: none beyond the workflow's own token.
+name: rolling-release
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "Build only: publish nothing", type: boolean, default: true }
+permissions:
+  contents: read
+concurrency:
+  group: rolling-release
+  cancel-in-progress: false
+env:
+  EMULATOR_REPO: p3n1cillin/project-tiger-shadps4
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      reason: ${{ steps.plan.outputs.reason }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      range: ${{ steps.plan.outputs.range }}
+      emulator: ${{ steps.plan.outputs.emulator }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.14' }
+      - name: Decide
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The emulator build to ship is the one the fork published as d1-latest; it must name its commit.
+          emu="$(gh release view d1-latest --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
+          [[ "$emu" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::d1-latest names no emulator commit"; exit 1; }
+          last="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")"
+          tag="$(jq -r .tag_name <<<"$last")"
+          published="$(jq -r .published_at <<<"$last")"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'ProjectTiger-tester-*.zip' --output last.zip
+          unzip -p last.zip RELEASE.txt > last-RELEASE.txt
+          rm last.zip
+          min=6; [ "$DRY_RUN" = true ] && min=0
+          python3 -I tools/release/rolling_plan.py --last-published "$published" --last-release-txt last-RELEASE.txt \
+            --emulator-head "$emu" --min-hours "$min" > plan.txt
+          cat plan.txt
+          grep -E '^(build|reason|version|tag|range)=' plan.txt >> "$GITHUB_OUTPUT"
+          echo "emulator=$emu" >> "$GITHUB_OUTPUT"
+          # a dry run builds whether or not anything changed
+          [ "$DRY_RUN" = true ] && echo "build=true" >> "$GITHUB_OUTPUT"
+          echo "last release $tag; last emulator/source commits are in its RELEASE.txt" >> "$GITHUB_STEP_SUMMARY"
+          cat plan.txt >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+  build:
+    needs: plan
+    if: ${{ needs.plan.outputs.build == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      EMULATOR_COMMIT: ${{ needs.plan.outputs.emulator }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.14' }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ps4/d1-server/target
+          key: rolling-release-${{ hashFiles('ps4/d1-server/Cargo.lock') }}
+          restore-keys: rolling-release-
+      - name: Native build dependencies for shadnet-proto and d1-oracle
+        shell: pwsh
+        run: |
+          if (-not (Get-Command protoc -ErrorAction SilentlyContinue)) { choco install protoc -y --no-progress }
+          protoc --version
+          $llvmBin = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path "$llvmBin\libclang.dll")) { choco install llvm -y --no-progress }
+          if (-not (Test-Path "$llvmBin\libclang.dll")) { throw "libclang.dll not found under $llvmBin" }
+          "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build the six servers
+        working-directory: ps4/d1-server
+        shell: pwsh
+        run: |
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path ../../ci-servers | Out-Null
+          foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay') {
+            Copy-Item -LiteralPath "target/release/$b.exe" -Destination ../../ci-servers/
+          }
+      - name: Build the launcher, stamped with the version
+        shell: pwsh
+        run: |
+          pwsh tools/launcher/build.ps1 -Version $env:VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item tools/launcher/build/Release/bin/Destiny.exe ci-Destiny.exe
+      - name: Fetch the emulator build of that commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download d1-latest --repo $env:EMULATOR_REPO --pattern 'shadps4-d1-win64.zip' --output emu.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # d1-latest is replaced by every push: it must still be the commit the plan chose
+          $target = gh release view d1-latest --repo $env:EMULATOR_REPO --json targetCommitish --jq .targetCommitish
+          if ($target -ne $env:EMULATOR_COMMIT) { throw "d1-latest moved to $target during the run; it was $env:EMULATOR_COMMIT. The next run picks it up." }
+          Expand-Archive emu.zip -DestinationPath ci-emulator
+          Get-ChildItem ci-emulator | Select-Object Name, Length
+      - name: Fetch the pinned PowerShell and Python (New-TesterRelease checks their hashes)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip -OutFile ci-pwsh.zip
+          Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile ci-python.zip
+      - name: Assemble the tester zip
+        shell: pwsh
+        run: |
+          pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -ForkCommit $env:EMULATOR_COMMIT -Out dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check the result
+        shell: pwsh
+        run: |
+          $zip = "dist/ProjectTiger-tester-$env:VERSION.zip"
+          $line = (Get-Content dist/SHA256SUMS.txt) | Where-Object { $_ -match [regex]::Escape("ProjectTiger-tester-$env:VERSION.zip") }
+          $want = ($line -split '\s+')[0]
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($want -ne $got) { throw "SHA256SUMS.txt does not match the zip" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try { $names = $z.Entries.FullName } finally { $z.Dispose() }
+          foreach ($n in 'RELEASE.txt','Destiny.exe','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe') { if ($names -notcontains $n) { throw "zip has no $n" } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rolling-tester-zip
+          path: |
+            dist/ProjectTiger-tester-${{ needs.plan.outputs.version }}.zip
+            dist/SHA256SUMS.txt
+          retention-days: 7
+
+  publish:
+    # the only job that can write; never runs for a dry run, and only after every build step passed
+    needs: [plan, build]
+    if: ${{ needs.plan.outputs.build == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      RANGE: ${{ needs.plan.outputs.range }}
+      EMULATOR_COMMIT: ${{ needs.plan.outputs.emulator }}
+      REASON: ${{ needs.plan.outputs.reason }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: rolling-tester-zip }
+      - name: Notes
+        run: |
+          {
+            echo "rolling"
+            echo
+            echo "Built by CI because: $REASON."
+            echo
+            echo "Emulator commit (project-tiger-shadps4, branch d1): $EMULATOR_COMMIT"
+            echo "Source commit (project-tiger-source): $GITHUB_SHA"
+            echo
+            echo "Commits since the last release (\`$RANGE\`):"
+            if [ -n "$RANGE" ]; then git log --no-merges --format='- %h %s' "$RANGE"; else echo "- (no earlier range)"; fi
+          } > notes.md
+          cat notes.md
+      - name: Check, then create the release
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$TAG" "ProjectTiger-tester-$VERSION.zip" SHA256SUMS.txt --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file notes.md --latest
+      - name: Start the Linux zip for the new release
+        run: gh workflow run linux-release.yml -f release_tag="$TAG" -f upload=true
