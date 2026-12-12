@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { bsToLua, checkOut, REPO_ROOT, SCRIPTS_56578, summarise, worldDirs, writeWorld } from "../tools/bs-to-lua.mjs";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
@@ -118,7 +118,10 @@ describe("bs-to-lua output safety", { skip }, () => {
   it("refuses an output folder inside the repository", () => {
     assert.throws(() => checkOut(REPO_ROOT, undefined), /inside the repository/);
     assert.throws(() => checkOut(join(REPO_ROOT, "tools", "x-out"), undefined), /inside the repository/);
-    assert.throws(() => checkOut(join(REPO_ROOT, "..", "wt-bs2lua", "tools", "y"), undefined), /inside the repository/);
+    assert.throws(() => checkOut(join(REPO_ROOT, "..", basename(REPO_ROOT), "tools", "y"), undefined), /inside the repository/);
+    // a child whose name starts with two dots is still inside
+    assert.throws(() => checkOut(join(REPO_ROOT, "..x"), undefined), /inside the repository/);
+    assert.throws(() => checkOut(join(REPO_ROOT, "..x", "y"), undefined), /inside the repository/);
   });
 
   it("a rerun removes only the files the last index listed", () => {
@@ -134,6 +137,10 @@ describe("bs-to-lua output safety", { skip }, () => {
       assert.ok(existsSync(join(out, "a.lua")));
       assert.ok(!existsSync(join(out, "b.lua")), "a file only the old run wrote is cleared");
       assert.ok(existsSync(join(out, "mine.txt")), "a file the tool never wrote stays");
+      // a hand-edited index can't make it delete anything but generated .lua
+      writeFileSync(join(out, "index.json"), JSON.stringify({ files: [{ file: "mine.txt" }, { file: "../x.lua" }] }));
+      writeWorld(mk(["a"]), out, "w", undefined);
+      assert.ok(existsSync(join(out, "mine.txt")), "a non-.lua entry in the index is never deleted");
     } finally {
       rmSync(dirname(out), { force: true, recursive: true });
     }

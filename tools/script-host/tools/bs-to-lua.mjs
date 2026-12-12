@@ -12,7 +12,7 @@
 // is output only: write it outside the repository and never commit it.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
 import { ScriptSet } from "../src/scripts.mjs";
@@ -42,7 +42,8 @@ function norm(path) {
 
 function within(inner, outer) {
   const rel = relative(outer, inner);
-  return rel === "" || (!rel.startsWith("..") && !rel.includes(":") && rel.split(sep)[0] !== "..");
+  // Segment-wise: `..x` is a real child name, only a `..` segment leaves `outer`.
+  return rel === "" || (!isAbsolute(rel) && !rel.includes(":") && rel.split(/[\\/]/)[0] !== "..");
 }
 
 // Throws unless `outDir` is safe to write generated Lua into: not a file, not under the
@@ -124,7 +125,10 @@ export function writeWorld(result, outDir, world, worldDir) {
   if (existsSync(old)) {
     try {
       for (const f of JSON.parse(readFileSync(old, "utf8")).files ?? []) {
-        if (typeof f.file === "string" && f.file === basename(f.file)) rmSync(join(outDir, f.file), { force: true });
+        // Only generated Lua: a plain basename ending in .lua, never another kind of file.
+        if (typeof f.file === "string" && f.file === basename(f.file) && f.file.endsWith(".lua")) {
+          rmSync(join(outDir, f.file), { force: true });
+        }
       }
     } catch {
       // an unreadable index: leave whatever is there; the writes below overwrite by name
