@@ -135,5 +135,20 @@ class ModifiersAndMouse(unittest.TestCase):
         self.assertEqual([c.args for c in user.mouse_event.call_args_list], [(8, 0, 0, 0, 0), (0x10, 0, 0, 0, 0)])
 
 
+    def test_held_keys_stay_down_until_released_in_reverse(self):
+        user = Mock()
+        user.MapVirtualKeyW.side_effect = lambda code, _: {0xA0: 0x2A}.get(code, 0)
+        user.GetClientRect.side_effect = lambda h, ref: (setattr(ref._obj, 'right', 100), setattr(ref._obj, 'bottom', 50))
+        with patch.object(M.ctypes, 'windll', SimpleNamespace(user32=user), create=True), \
+             patch.object(M, '_window', return_value=7):
+            held = M.Held('LShiftKey', 'MouseLeft', post=True)
+            self.assertEqual([c.args for c in user.PostMessageW.call_args_list],
+                             [(7, 0x100, 0x10, 0x002A0001), (7, 0x201, 1, (25 << 16) | 50)])
+            held.release()
+            held.release()              # a second release does nothing
+        self.assertEqual([c.args for c in user.PostMessageW.call_args_list][2:],
+                         [(7, 0x202, 0, (25 << 16) | 50), (7, 0x101, 0x10, 0xC02A0001)])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -164,10 +164,10 @@ def cmd_replay(args) -> int:
         for line in replay.plan_lines(plan, args.raw):
             print(line)
         return 0
-    replay.run_live(plan, {'keys': args.keys, 'radius': args.radius, 'turn_sign': args.turn_sign,
-                           'turn_rate': args.turn_rate, 'yaw_offset': args.yaw_offset,
-                           'phase_timeout': args.phase_timeout, 'arrive_radius': args.arrive_radius})
-    return 0
+    return replay.run_live(plan, {'keys': args.keys, 'radius': args.radius, 'turn_sign': args.turn_sign,
+                                  'turn_rate': args.turn_rate, 'yaw_offset': args.yaw_offset,
+                                  'phase_timeout': args.phase_timeout, 'arrive_radius': args.arrive_radius,
+                                  'max_minutes': args.max_minutes})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -234,6 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument('--yaw-offset', type=float, default=0.0, help='radians added to the recorded yaw')
     rp.add_argument('--phase-timeout', type=float, default=90.0, help='seconds to wait for the next phase start')
     rp.add_argument('--arrive-radius', type=float, default=15.0)
+    rp.add_argument('--max-minutes', type=float, help='stop the live run after this long (held keys are released)')
     rp.set_defaults(fn=cmd_replay)
     return p
 
@@ -242,6 +243,6 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.fn(args)
-    except (TraceError, ValueError, OSError) as e:
+    except (TraceError, ValueError, OSError, recording.RecordingError, replay.LiveError, RuntimeError) as e:
         print('playtrace: %s' % e, file=sys.stderr)
         return 2

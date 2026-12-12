@@ -8,6 +8,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).parents[1]
@@ -49,7 +50,7 @@ AH = ('\x1b[2m2026-12-10T11:20:25.417Z\x1b[0m INFO d1_activity_host::script_brid
       '2026-12-10T11:25:00.000Z INFO d1_activity_host::script_bridge: ⭐ script bridge: act_x mission phase 2 "late" (region None)\n')
 
 
-def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='SET1') -> Path:
+def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='SET1', ah=None, extra=()) -> Path:
     d = root / rid
     (d / 'files').mkdir(parents=True)
     (d / 'meta.json').write_text(json.dumps({'id': rid, 'meta': {'relay_session': set_dir, 'tester': 'private-key'}}))
@@ -59,11 +60,15 @@ def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='
             z.writestr('../evil/playtrace.txt', 'x')
             z.writestr('report.txt', 'not a trace')
     with tarfile.open(d / 'files' / 'server-logs.tar.gz', 'w:gz') as t:
-        for name, text in (('activity-host.log', AH if phases else 'nothing\n'), ('set.log', 'x start\nx activity 180: act_x\n')):
+        for name, text in (('activity-host.log', (ah or AH) if phases else 'nothing\n'), ('set.log', 'x start\nx activity 180: act_x\n')):
             data = text.encode()
             ti = tarfile.TarInfo('%s/%s' % (set_dir, name))
             ti.size = len(data)
             t.addfile(ti, io.BytesIO(data))
+        for name, size in extra:
+            ti = tarfile.TarInfo(name)
+            ti.size = size
+            t.addfile(ti, io.BytesIO(b'\0' * size))
         link = tarfile.TarInfo('%s/activity-host.log' % 'OTHER')
         link.type, link.linkname = tarfile.SYMTYPE, '/etc/passwd'
         t.addfile(link)
@@ -228,6 +233,145 @@ class KeyMap(unittest.TestCase):
         k = replay.KEYS['pc']
         self.assertEqual((k['sprint'], k['crouch'], k['fire'], k['aim']),
                          ('LShiftKey', 'LControlKey', 'MouseLeft', 'MouseRight'))
+
+
+INCIDENT_AT = '2026-12-10T11:20:24.017Z'    # the trace's in_world state is at t=0 = 11:20:23.417Z: +0.6 s
+
+
+def ah_with_incident(utc=INCIDENT_AT):
+    return AH + '%s INFO d1_activity_host::state: incident 566 reported by the client\n' % utc
+
+
+class Hardening(Base):
+    def test_only_the_relay_session_set_is_read(self):
+        d = make_report(self.tmp, extra=[('OTHER/activity-host.log', 1 << 20), ('THIRD/set.log', 1 << 20)])
+        b = recording.Budget(10 << 20)
+        logs = recording._server_logs(str(d / 'files' / 'server-logs.tar.gz'), 'SET1', b)
+        self.assertEqual(list(logs), ['SET1'])
+        self.assertGreater(b.left, 9 << 20)
+
+    def test_many_large_members_stop_at_the_budget(self):
+        extra = [('S%02d/activity-host.log' % i, 1 << 20) for i in range(40)]
+        d = make_report(self.tmp, set_dir='NOSUCH', extra=extra)
+        b = recording.Budget(3 << 20)
+        logs = recording._server_logs(str(d / 'files' / 'server-logs.tar.gz'), 'MISSING', b)
+        self.assertLessEqual(sum(len(t) for f in logs.values() for t in f.values()), 3 << 20)
+        self.assertGreaterEqual(b.left, 0)
+        with self.assertRaises(recording.RecordingError):      # budget spent before the logs: no recording
+            recording.build_recording(str(d), str(self.tmp / 'rec'), budget_bytes=100)
+
+    def test_a_bad_report_does_not_stop_the_batch(self):
+        auto = self.tmp / 'auto'
+        make_report(auto, 'R-AAAA0001')
+        bad = make_report(auto, 'R-AAAA0002')
+        (bad / 'files' / 'server-logs.tar.gz').write_bytes(b'not a tar at all')
+        make_report(auto, 'R-AAAA0003')
+        res = recording.build_all(str(auto), str(self.tmp / 'out'))
+        self.assertEqual([r['report'] for r in res['recordings']], ['R-AAAA0001', 'R-AAAA0003'])
+        self.assertEqual([x['report'] for x in res['skipped']], ['R-AAAA0002'])
+
+
+class Clock(Base):
+    def build(self, ah):
+        out = self.tmp / 'rec'
+        return recording.build_recording(str(make_report(self.tmp, ah=ah)), str(out)), out
+
+    def test_offset_from_the_first_incident(self):
+        meta, out = self.build(ah_with_incident())
+        self.assertEqual((meta['clock_offset_s'], meta['clock_anchor']), (0.6, 'incident'))
+        self.assertNotIn('clock_warning', meta)
+        _, ph, _ = recording.load_recording(str(out))
+        self.assertEqual(ph[0]['t_ms'], 1400)     # 11:20:25.417 - 0.6 s - 11:20:23.417
+
+    def test_no_anchor_means_no_offset(self):
+        meta, _ = self.build(None)
+        self.assertEqual((meta['clock_offset_s'], meta['clock_anchor']), (None, 'none'))
+
+    def test_a_big_skew_warns_and_an_absurd_one_is_ignored(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            meta, _ = self.build(ah_with_incident('2026-12-10T11:20:28.417Z'))
+        self.assertEqual(meta['clock_offset_s'], 5.0)
+        self.assertIn('clock_warning', meta)
+        self.assertIn('5.0 s', err.getvalue())
+
+    def test_an_absurd_skew_is_not_applied(self):
+        meta, _ = self.build(ah_with_incident('2026-12-10T11:40:00.000Z'))
+        self.assertEqual((meta['clock_offset_s'], meta['clock_anchor']), (None, 'out_of_bound'))
+
+    def test_phases_and_activity_come_from_the_trace_window(self):
+        meta, out = self.build(None)
+        text = (out / 'phases.tsv').read_text()
+        self.assertNotIn('late', text)
+        self.assertEqual(len(text.splitlines()), 3)
+
+
+class HeldButtons(Base):
+    def setUp(self):
+        super().setUp()
+        lines = list(HEADER) + ['E 0 state activity:in_world']
+        for t in range(0, 30000, 100):
+            btn = CROSS if 11800 <= t < 12200 else (L3 if 3000 <= t < 6000 else 0)
+            lines.append(S(t, (t / 1000.0, 0.0, 5.0), yaw='1.5000', btn=btn))
+        self.rec = self.tmp / 'rec'
+        recording.build_recording(str(make_report(self.tmp, trace='\n'.join(lines) + '\n')), str(self.rec))
+
+    def test_a_hold_across_the_phase_boundary_is_one_press(self):
+        g0, g1 = replay.build_plan(str(self.rec))['segments']
+        j0 = [a for a in g0['actions'] if a['name'] == 'jump']
+        j1 = [a for a in g1['actions'] if a['name'] == 'jump']
+        self.assertEqual(len(j0), 1)
+        self.assertTrue(j0[0].get('continues'))
+        self.assertNotIn('continuation', j0[0])
+        self.assertEqual(len(j1), 1)
+        self.assertTrue(j1[0].get('continuation'))
+        self.assertEqual((j1[0]['t_ms'], j1[0]['hold_ms']), (12000, 200))
+
+    def test_sprint_is_a_walk_state_not_a_blocking_press(self):
+        g0 = replay.build_plan(str(self.rec))['segments'][0]
+        spans = replay.walk_spans(g0['actions'])
+        self.assertEqual(spans, [('sprint', 3000, 6000)])
+        self.assertEqual(replay.chunk_states(spans, 3000, 6000), ['sprint'])
+        self.assertEqual(replay.chunk_states(spans, 2000, 12000), [])        # a third of the leg
+        self.assertEqual(replay.chunk_states(spans, 7000, 9000), [])
+
+    def test_live_applies_sprint_to_legs_and_releases_on_interrupt(self):
+        calls = []
+
+        class Fake:
+            def __init__(self, opts):
+                pass
+
+            def wait_for(self, *a):
+                return True
+
+            def walk(self, pts, states=()):
+                calls.append(('walk', len(pts), tuple(states)))
+                if len(calls) == 3:
+                    raise KeyboardInterrupt
+
+            def action(self, a):
+                calls.append(('action', a['name']))
+
+            def combat(self, c):
+                calls.append(('combat',))
+
+            def here(self):
+                return None
+
+            def release_all(self):
+                calls.append(('release_all',))
+        plan = {'segments': [{'phase': 0, 'name': 'p', 'actions': [
+            {'name': 'sprint', 't_ms': 0, 'hold_ms': 4000, 'x': 1, 'y': 0, 'z': 0, 'yaw': 0, 'in_combat': False},
+            {'name': 'jump', 't_ms': 2000, 'hold_ms': 100, 'x': 2, 'y': 0, 'z': 0, 'yaw': 0, 'in_combat': False}],
+            'combat': [], 'routes': [{'points': [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]],
+                                      'times_ms': [0, 1000, 2000, 4000], 't_from_ms': 0, 't_to_ms': 4000}]}]}
+        with patch.object(replay, 'Live', Fake):
+            self.assertEqual(replay.run_live(plan, {}), 130)
+        self.assertEqual(calls[0], ('walk', 3, ('sprint',)))
+        self.assertEqual(calls[1], ('action', 'jump'))
+        self.assertEqual(calls[-1], ('release_all',))
+        self.assertNotIn(('action', 'sprint'), calls)
 
 
 class Bits(unittest.TestCase):

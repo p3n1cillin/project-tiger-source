@@ -63,11 +63,18 @@ line types and `E` kinds are ignored. A file whose first line is not `# d1-playt
 
 ## Recordings and replay
 
+**Recordings are private tester data (the trace has the tester's positions and key presses): keep them
+outside the repository and never commit one.** The tests build synthetic reports.
+
 A **recording** is a folder: `playtrace.txt`, `phases.tsv` (`utc`, `phase`, `name`, `region`, from the VPS
 activity-host log's `script bridge: <activity> mission phase N "name" (region ...)` lines) and `meta.json`
 (`activity`, `activity_id`, `world`, `build`, `set_id`, `trace_start_utc`, `trace_id`, `duration_s`,
 `phases_reached`; no tester key or install data). Phase times map onto the trace clock with the trace
-header's `start_utc` (server and client clocks are assumed to agree).
+header's `start_utc`, corrected by `meta.clock_offset_s`: the server time of the first "incident N reported by
+the client" line (from 30 s before phase 0) minus the client time of the trace's first `activity:in_world`
+state. The phase-0 line is not the anchor, because the host starts the script while the client is still
+loading. An offset over 300 s is ignored (`clock_anchor` says why), and one over 2 s adds `clock_warning` and
+prints a warning. `phases.tsv` and `activity` cover only the phases inside the trace's time window.
 
 ```sh
 python -m tools.playtrace recording <report_dir_or_client_zip> --out <dir>
@@ -80,6 +87,8 @@ python -m tools.playtrace replay <recording> [--from-phase N] [--dry-run] [--raw
   phase lines. Archives are untrusted: members are read into memory under a size cap, never extracted by
   name, links and `..` or absolute names are skipped, only `playtrace.txt`, `activity-host.log` and
   `set.log` are read.
+- **Limits**: one report may make `recording` read 768 MB of archive members in total (traces and logs
+  together); when the report has its `relay_session` directory only that set's logs are read.
 - **recordings**: one recording per report with both a playtrace and a phase timeline, at
   `<dir>/<report id>/`, plus `<dir>/index.json`, and a printed index (activity, world, phases reached,
   duration, trace id). Reports lacking either are counted as skipped. Use `--limit` while the lab disk is busy.
@@ -98,7 +107,12 @@ python -m tools.playtrace replay <recording> [--from-phase N] [--dry-run] [--raw
 - **Live mode** (no `--dry-run`) needs the lab: it walks each route with `tools/ps4_setup/d1-walk.py`
   (`--native-unit --memory-facing --post`), and at each action's position turns to the recorded yaw and
   posts the key (`d1_keys` names: `--keys pc` is the release layout, numpad face buttons; `--keys lab` is
-  d1-pad.ps1's Q/U/E/O). Combat windows replay movement and buttons open loop in 250 ms slices. Between
+  d1-pad.ps1's Q/U/E/O). Sprint and crouch are walk states: the key is held for the route legs where the tester held it, never as a
+  blocking press. A button held across a phase boundary is one press: the first phase's action has
+  `continues`, the next one `continuation` (no new press at the phase start). Combat windows replay movement and
+  buttons open loop in 250 ms slices, with fire and aim held while the stream holds them. `--max-minutes N` stops
+  the run; Ctrl-C, a stop or an error releases every held key and mouse button. A missing emulator window is
+  reported as one clear message. Between
   phases it waits until the client is near the next phase's first route point, or times out. `--keys pc`
   posts sprint (Left Shift), crouch (Left Ctrl) and fire/aim (the mouse buttons, at the window centre) through
   `d1_keys`; a button with no key in the chosen map is skipped with a log line. Mouse look is not posted. The

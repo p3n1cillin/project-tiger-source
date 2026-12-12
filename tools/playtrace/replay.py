@@ -86,7 +86,7 @@ class _Seg:
         self.combat: List[dict] = []
         self.samples = 0
         self.readable = 0       # samples with a readable position
-        self.down: Dict[str, tuple] = {}       # raw action -> (sample, pos at press)
+        self.down: Dict[str, tuple] = {}       # raw action -> (sample, pos at press, continuing from the phase before)
         self.fire_aim: Optional[dict] = None
         self._last = None                       # last kept point of the open sub-route
         self._pending = None
@@ -96,6 +96,7 @@ class _Seg:
 def _close_route(g: _Seg):
     if g.routes and g._pending is not None:
         g.routes[-1]['points'].append(g._pending[0])
+        g.routes[-1]['times_ms'].append(g._pending[1])
         g.routes[-1]['t_to_ms'] = g._pending[1]
     g._last = g._pending = None
 
@@ -121,15 +122,20 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
 
     def finish_seg(g: _Seg):
         _close_route(g)
-        for raw, (s0, p0) in list(g.down.items()):
-            release(g, raw, g.t_to)
+        for raw in list(g.down):
+            release(g, raw, g.t_to, continues=True)
         _flush_combat(g, g.t_to, force=True)
 
-    def release(g: _Seg, raw: str, t: int):
-        s0, p0 = g.down.pop(raw)
+    def release(g: _Seg, raw: str, t: int, continues: bool = False):
+        s0, p0, cont = g.down.pop(raw)
         hold = max(0, t - s0.t)
-        g.actions.append({'name': _name(raw, hold), 't_ms': s0.t, 't_offset_ms': s0.t - g.t_from,
-                          'x': p0[0], 'y': p0[1], 'z': p0[2], 'yaw': p0[3], 'hold_ms': hold})
+        a = {'name': _name(raw, hold), 't_ms': s0.t, 't_offset_ms': s0.t - g.t_from,
+             'x': p0[0], 'y': p0[1], 'z': p0[2], 'yaw': p0[3], 'hold_ms': hold}
+        if cont:
+            a['continuation'] = True     # held since the phase before: no new press at the phase start
+        if continues:
+            a['continues'] = True        # still held at the phase end: the next phase carries on
+        g.actions.append(a)
 
     def _flush_combat(g: _Seg, t: int, force: bool = False):
         c = g.fire_aim
@@ -155,9 +161,15 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         k = bisect.bisect_right(starts, s.t) - 1
         g = segs[k] if k >= 0 and s.t < segs[k].t_to else None
         if g is not cur:
+            carry = []
             if cur is not None:
+                now = held_actions(s) if g is not None else {}
+                carry = [r for r in cur.down if now.get(r)]
                 finish_seg(cur)
             cur = g
+            if g is not None and pos is not None:
+                for r in carry:
+                    g.down[r] = (s, pos, True)
         if g is None:
             continue
         g.samples += 1
@@ -165,11 +177,13 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         if m is not None and state in (None, IN_WORLD):
             if m.split or m.gap or not g.routes or g._last is None:
                 _close_route(g)
-                g.routes.append({'points': [], 't_from_ms': s.t, 't_to_ms': s.t})
+                g.routes.append({'points': [], 'times_ms': [], 't_from_ms': s.t, 't_to_ms': s.t})
                 g.routes[-1]['points'].append([s.x, s.y, s.z])
+                g.routes[-1]['times_ms'].append(s.t)
                 g._last = (s.x, s.y, s.z)
             elif math.dist(g._last, (s.x, s.y, s.z)) >= min_dist:
                 g.routes[-1]['points'].append([s.x, s.y, s.z])
+                g.routes[-1]['times_ms'].append(s.t)
                 g.routes[-1]['t_to_ms'] = s.t
                 g._last, g._pending = (s.x, s.y, s.z), None
             else:
@@ -178,7 +192,7 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         held = held_actions(s) if play and pos is not None else {}
         for raw, on in held.items():
             if on and raw not in g.down:
-                g.down[raw] = (s, pos)
+                g.down[raw] = (s, pos, False)
         for raw in [r for r in g.down if not held.get(r, False)]:
             release(g, raw, s.t)
         if play:
@@ -252,7 +266,24 @@ def counts(plan: dict) -> List[dict]:
 
 # ---- live driving (needs the lab; never run by the tests) --------------------------------------
 
-WALK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ps4_setup', 'd1-walk.py')
+PS4_SETUP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ps4_setup')
+WALK = os.path.join(PS4_SETUP, 'd1-walk.py')
+WALK_STATES = ('sprint', 'crouch')    # held while the walker moves, never a blocking press of their own
+
+
+class LiveError(Exception):
+    """A live run cannot start or must stop (no emulator window, --max-minutes reached)."""
+
+
+def walk_spans(actions: List[dict]) -> List[tuple]:
+    """(name, t_from_ms, t_to_ms) for the walk-state actions (sprint, crouch) of a phase."""
+    return [(a['name'], a['t_ms'], a['t_ms'] + a['hold_ms']) for a in actions if a['name'] in WALK_STATES]
+
+
+def chunk_states(spans: List[tuple], t0: int, t1: int) -> List[str]:
+    """The walk states to hold over a route leg [t0, t1]: those held for at least half of it."""
+    need = max(1, (t1 - t0) // 2)
+    return sorted({n for n, a, b in spans if min(b, t1) - max(a, t0) >= need})
 
 
 class Live:
@@ -261,6 +292,16 @@ class Live:
 
     def __init__(self, opts: dict):
         import importlib.util
+        if PS4_SETUP not in sys.path:
+            sys.path.insert(0, PS4_SETUP)
+        import d1_keys
+        self.k = d1_keys
+        try:
+            has_window = d1_keys._window()
+        except Exception as e:
+            raise LiveError('cannot look for the emulator window: %s' % e)
+        if not has_window:
+            raise LiveError('no emulator window (shadPS4) found; start the game first')
         spec = importlib.util.spec_from_file_location('d1_walk_live', WALK)
         self.w = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = self.w
@@ -270,6 +311,31 @@ class Live:
         self.c.native_unit = True
         self.o = opts
         self.keys = KEYS[opts.get('keys', 'pc')]
+        self.held: list = []
+        mins = opts.get('max_minutes')
+        self.deadline = time.time() + mins * 60 if mins else None
+
+    def check(self):
+        if self.deadline and time.time() > self.deadline:
+            raise LiveError('--max-minutes reached')
+
+    def hold(self, key: str):
+        h = self.k.Held(key, post=True)
+        self.held.append(h)
+        return h
+
+    def release(self, h):
+        h.release()
+        if h in self.held:
+            self.held.remove(h)
+
+    def release_all(self):
+        """Let go of every key and mouse button still down (also after Ctrl-C)."""
+        for h in list(self.held):
+            try:
+                self.release(h)
+            except Exception as e:
+                print('release failed: %s' % e, flush=True)
 
     def here(self):
         try:
@@ -288,21 +354,33 @@ class Live:
                 return
             self.w.pad('Hold:%s:%d' % ('L' if (err < 0) == (sign > 0) else 'J', int(min(900, abs(err) / rate))))
 
-    def walk(self, points: List[list]):
+    def walk(self, points: List[list], states=()):
+        """Walk a route leg with d1-walk; `states` (sprint, crouch) are held for the whole leg."""
+        self.check()
         if len(points) < 2:
             return
-        fd, tmp = tempfile.mkstemp(suffix='.json')
+        held = []
         try:
-            with os.fdopen(fd, 'w') as f:
-                json.dump(points, f)
-            cmd = [sys.executable, '-I', WALK, '--native-unit', '--memory-facing', '--post', '--route', tmp,
-                   '--max-seconds', str(self.o.get('walk_seconds', 120))]
-            for flag, key in (('--turn-sign', 'turn_sign'), ('--turn-rate', 'turn_rate')):
-                if self.o.get(key) is not None:
-                    cmd += [flag, str(self.o[key])]
-            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=False)
+            for n in states:
+                if self.keys.get(n):
+                    held.append(self.hold(self.keys[n]))
+                else:
+                    print('skip %s: no postable key in the %s map' % (n, self.o.get('keys', 'pc')), flush=True)
+            fd, tmp = tempfile.mkstemp(suffix='.json')
+            try:
+                with os.fdopen(fd, 'w') as f:
+                    json.dump(points, f)
+                cmd = [sys.executable, '-I', WALK, '--native-unit', '--memory-facing', '--post', '--route', tmp,
+                       '--max-seconds', str(self.o.get('walk_seconds', 120))]
+                for flag, key in (('--turn-sign', 'turn_sign'), ('--turn-rate', 'turn_rate')):
+                    if self.o.get(key) is not None:
+                        cmd += [flag, str(self.o[key])]
+                subprocess.run(cmd, stdin=subprocess.DEVNULL, check=False)
+            finally:
+                os.unlink(tmp)
         finally:
-            os.unlink(tmp)
+            for h in held:
+                self.release(h)
 
     def press(self, name: str, hold_ms: int):
         k = self.keys.get(name)
@@ -312,29 +390,46 @@ class Live:
         self.w.pad('Hold:%s:%d' % (k, max(80, hold_ms)), gap=0)
 
     def action(self, a: dict):
-        self.turn_to(a['yaw']) if a['yaw'] is not None else None
+        self.check()
+        if a['name'] in WALK_STATES:
+            return                  # applied during the walk legs
+        if a['yaw'] is not None:
+            self.turn_to(a['yaw'])
         self.press(a['name'], a['hold_ms'])
 
     def combat(self, c: dict):
         """Open loop: the raw stream in 250 ms slices. Sticks become W/A/S/D, buttons their keys.
-        Look (right stick, mouse counts) is not reproduced."""
+        Fire and aim stay down while the stream holds them. Look (right stick, mouse counts) is not
+        reproduced."""
         raw, slice_ms, t0 = c['raw'], 250, time.time()
-        for t in range(0, c['duration_ms'] + 1, slice_ms):
-            r = raw[max(0, bisect.bisect_right([x[0] for x in raw], t) - 1)]
-            _, btn, lx, ly = r[0], r[1], r[2], r[3]
-            ks = [k for k, on in (('W', ly < 128 - STICK_ON), ('S', ly > 128 + STICK_ON),
-                                  ('A', lx < 128 - STICK_ON), ('D', lx > 128 + STICK_ON)) if on]
-            for bit, nm in ((CROSS, 'jump'), (L1, 'grenade'), (R1, 'melee'), (SQUARE, 'reload'),
-                            (R2, 'fire'), (L2, 'aim')):
-                if btn & bit and self.keys.get(nm):
-                    ks.append(self.keys[nm])
-            if ks:
-                self.w.pad('Hold:%s:%d' % ('+'.join(dict.fromkeys(ks)), slice_ms), gap=0)
-            time.sleep(max(0.0, t0 + (t + slice_ms) / 1000.0 - time.time()))
+        times = [x[0] for x in raw]
+        down = {}       # fire/aim -> held handle
+        try:
+            for t in range(0, c['duration_ms'] + 1, slice_ms):
+                self.check()
+                r = raw[max(0, bisect.bisect_right(times, t) - 1)]
+                btn, lx, ly = r[1], r[2], r[3]
+                for nm, on in (('fire', r[7] >= TRIGGER_ON or btn & R2), ('aim', r[6] >= TRIGGER_ON or btn & L2)):
+                    if on and nm not in down and self.keys.get(nm):
+                        down[nm] = self.hold(self.keys[nm])
+                    elif not on and nm in down:
+                        self.release(down.pop(nm))
+                ks = [k for k, on in (('W', ly < 128 - STICK_ON), ('S', ly > 128 + STICK_ON),
+                                      ('A', lx < 128 - STICK_ON), ('D', lx > 128 + STICK_ON)) if on]
+                for bit, nm in ((CROSS, 'jump'), (L1, 'grenade'), (R1, 'melee'), (SQUARE, 'reload')):
+                    if btn & bit and self.keys.get(nm):
+                        ks.append(self.keys[nm])
+                if ks:
+                    self.w.pad('Hold:%s:%d' % ('+'.join(dict.fromkeys(ks)), slice_ms), gap=0)
+                time.sleep(max(0.0, t0 + (t + slice_ms) / 1000.0 - time.time()))
+        finally:
+            for h in down.values():
+                self.release(h)
 
     def wait_for(self, start, radius: float, timeout: float):
         end = time.time() + timeout
         while time.time() < end:
+            self.check()
             p = self.here()
             if p and math.dist(p[:2], start[:2]) <= radius:
                 return True
@@ -343,31 +438,42 @@ class Live:
         return False
 
 
-def run_live(plan: dict, opts: dict):
+def run_live(plan: dict, opts: dict) -> int:
+    """Drive the lab client through the plan. Returns an exit code; raises LiveError when the run
+    cannot start or must stop. Ctrl-C and any stop release every held key and mouse button first."""
     lv = Live(opts)
     radius = opts.get('radius', 1.5)
-    prev = False
-    for g in plan['segments']:
-        first = g['routes'][0]['points'][0] if g['routes'] else None
-        if prev and first:
-            lv.wait_for(first, opts.get('arrive_radius', 15.0), opts.get('phase_timeout', 90.0))
-        prev = True
-        print('phase %d %s' % (g['phase'], g['name']), flush=True)
-        for r in g['routes']:
-            ev = [dict(a, kind='action') for a in g['actions'] if not a['in_combat'] and r['t_from_ms'] <= a['t_ms'] <= r['t_to_ms']]
-            ev += [dict(c, kind='combat') for c in g['combat'] if r['t_from_ms'] <= c['t_ms'] <= r['t_to_ms']]
-            ev.sort(key=lambda e: e['t_ms'])
-            pts, cur = r['points'], 0
-            for e in ev:
-                idx = cur if e['x'] is None else min(range(cur, len(pts)), key=lambda k: math.dist(pts[k][:2], (e['x'], e['y'])))
-                lv.walk(pts[cur:idx + 1])
-                cur = idx
-                here = lv.here()
-                if here and e['x'] is not None and math.dist(here[:2], (e['x'], e['y'])) > radius * 3:
-                    print('not at the %s spot (%.1f m); doing it here' % (e['name'] if 'name' in e else 'combat',
-                                                                          math.dist(here[:2], (e['x'], e['y']))), flush=True)
-                lv.action(e) if e['kind'] == 'action' else lv.combat(e)
-            lv.walk(pts[cur:])
-        if not g['routes']:       # no readable position in this phase: replay its combat where we stand
-            for c in g['combat']:
-                lv.combat(c)
+    try:
+        prev = False
+        for g in plan['segments']:
+            first = g['routes'][0]['points'][0] if g['routes'] else None
+            if prev and first:
+                lv.wait_for(first, opts.get('arrive_radius', 15.0), opts.get('phase_timeout', 90.0))
+            prev = True
+            print('phase %d %s' % (g['phase'], g['name']), flush=True)
+            spans = walk_spans(g['actions'])
+            for r in g['routes']:
+                ev = [dict(a, kind='action') for a in g['actions']
+                      if not a['in_combat'] and a['name'] not in WALK_STATES and r['t_from_ms'] <= a['t_ms'] <= r['t_to_ms']]
+                ev += [dict(c, kind='combat') for c in g['combat'] if r['t_from_ms'] <= c['t_ms'] <= r['t_to_ms']]
+                ev.sort(key=lambda e: e['t_ms'])
+                pts, times, cur = r['points'], r['times_ms'], 0
+                for e in ev:
+                    idx = cur if e['x'] is None else min(range(cur, len(pts)), key=lambda k: math.dist(pts[k][:2], (e['x'], e['y'])))
+                    lv.walk(pts[cur:idx + 1], chunk_states(spans, times[cur], times[idx]))
+                    cur = idx
+                    here = lv.here()
+                    if here and e['x'] is not None and math.dist(here[:2], (e['x'], e['y'])) > radius * 3:
+                        print('not at the %s spot (%.1f m); doing it here' % (e.get('name', 'combat'),
+                                                                              math.dist(here[:2], (e['x'], e['y']))), flush=True)
+                    lv.action(e) if e['kind'] == 'action' else lv.combat(e)
+                lv.walk(pts[cur:], chunk_states(spans, times[cur], times[-1]))
+            if not g['routes']:       # no readable position in this phase: replay its combat where we stand
+                for c in g['combat']:
+                    lv.combat(c)
+        return 0
+    except KeyboardInterrupt:
+        print('interrupted: releasing held keys', flush=True)
+        return 130
+    finally:
+        lv.release_all()

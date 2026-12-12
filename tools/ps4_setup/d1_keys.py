@@ -153,6 +153,48 @@ def post_mode(post=None):
     return os.environ.get('D1_KEYS_POST') == '1' if post is None else bool(post)
 
 
+def _event(user32, h, posted, code, scan, is_down):
+    """One key or mouse-button transition, posted to window h or sent as real input."""
+    if code in _MOUSE_MSG:
+        if posted:
+            down_msg, up_msg, wparam = _MOUSE_MSG[code]
+            user32.PostMessageW(h, down_msg if is_down else up_msg, wparam if is_down else 0, _centre(user32, h))
+        else:
+            user32.mouse_event(_MOUSE_EVENT[code][0 if is_down else 1], 0, 0, 0, 0)
+    elif posted:
+        user32.PostMessageW(h, 0x100 if is_down else 0x101, _POST_VK.get(code, code), post_lparam(code, scan, is_down))
+    else:
+        user32.keybd_event(code, scan, key_flags(code) | (0 if is_down else 2), 0)
+
+
+class Held:
+    """Keys or buttons held down until release() (a walk-state such as sprint, held while another
+    process presses the movement keys). Same names and posting rules as press()."""
+
+    def __init__(self, *keys, post=None):
+        self.posted = post_mode(post)
+        self.user32 = ctypes.windll.user32
+        self.h = _window()
+        if not self.h:
+            raise RuntimeError('No shadPS4 window')
+        self.down = []
+        for _names, codes, _hold in parse(keys):
+            for code in codes:
+                scan = 0 if code in _MOUSE_MSG else self.user32.MapVirtualKeyW(code, 0)
+                try:
+                    _event(self.user32, self.h, self.posted, code, scan, True)
+                except Exception:
+                    self.release()
+                    raise
+                self.down.append((code, scan))
+
+    def release(self):
+        """Release in reverse order; safe to call again."""
+        while self.down:
+            code, scan = self.down.pop()
+            _event(self.user32, self.h, self.posted, code, scan, False)
+
+
 def press(*keys, gap=150, post=None):
     """Press the keys in order; raises RuntimeError when there is no shadPS4 window.
 
@@ -174,38 +216,16 @@ def press(*keys, gap=150, post=None):
             continue
         scans = [0 if code in _MOUSE_MSG else user32.MapVirtualKeyW(code, 0) for code in codes]
 
-        def down(code, scan):
-            if code in _MOUSE_MSG:
-                if posted:
-                    user32.PostMessageW(h, _MOUSE_MSG[code][0], _MOUSE_MSG[code][2], _centre(user32, h))
-                else:
-                    user32.mouse_event(_MOUSE_EVENT[code][0], 0, 0, 0, 0)
-            elif posted:
-                user32.PostMessageW(h, 0x100, _POST_VK.get(code, code), post_lparam(code, scan, True))
-            else:
-                user32.keybd_event(code, scan, key_flags(code), 0)
-
-        def up(code, scan):
-            if code in _MOUSE_MSG:
-                if posted:
-                    user32.PostMessageW(h, _MOUSE_MSG[code][1], 0, _centre(user32, h))
-                else:
-                    user32.mouse_event(_MOUSE_EVENT[code][1], 0, 0, 0, 0)
-            elif posted:
-                user32.PostMessageW(h, 0x101, _POST_VK.get(code, code), post_lparam(code, scan, False))
-            else:
-                user32.keybd_event(code, scan, key_flags(code) | 2, 0)
-
         pressed = []
         try:
             for code, scan in zip(codes, scans):
-                down(code, scan)
+                _event(user32, h, posted, code, scan, True)
                 pressed.append((code, scan))
             time.sleep(hold / 1000)
         finally:
             # Release in reverse whatever went down, even if a later key of the chord failed.
             for code, scan in reversed(pressed):
-                up(code, scan)
+                _event(user32, h, posted, code, scan, False)
         stamp = int(time.time())
         time.sleep(gap / 1000)
     if stamp and tools:
