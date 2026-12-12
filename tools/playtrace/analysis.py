@@ -235,10 +235,12 @@ def select_segments(path, which: str) -> Optional[set]:
     return hit or None
 
 
-def waypoints(path, min_dist: float, segment: Optional[str] = None) -> Iterator[dict]:
+def waypoints(path, min_dist: float, segment: Optional[str] = None,
+              t_from: Optional[int] = None, t_to: Optional[int] = None) -> Iterator[dict]:
     """Thinned route points. A point is kept when it is at least min_dist from the last kept point
     of the same route; a new route starts at the first position, after an unreadable gap, a jump
-    over 50 m, or a teleport event."""
+    over 50 m, or a teleport event. t_from / t_to (ms, inclusive) keep only samples in that window;
+    jumps and gaps are still detected over the whole trace."""
     wanted = None
     if segment is not None:
         wanted = select_segments(path, segment)
@@ -251,6 +253,8 @@ def waypoints(path, min_dist: float, segment: Optional[str] = None) -> Iterator[
         if m is None or (wanted is not None and m.seg not in wanted):
             continue
         s = m.sample
+        if (t_from is not None and s.t < t_from) or (t_to is not None and s.t > t_to):
+            continue
         if m.split or m.gap or last is None or (wanted is not None and m.seg != last_seg):
             route += 1
             last = None
