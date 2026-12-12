@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { bsToLua, SCRIPTS_56578, summarise, worldDirs, writeWorld } from "../tools/bs-to-lua.mjs";
+import { bsToLua, checkOut, REPO_ROOT, SCRIPTS_56578, summarise, worldDirs, writeWorld } from "../tools/bs-to-lua.mjs";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { ScriptSet } from "../src/scripts.mjs";
 
@@ -85,5 +85,77 @@ describe("bs-to-lua", { skip }, () => {
     const s = summarise(name, result);
     assert.ok(s.decls > 0);
     assert.equal(s.failures, 0);
+  });
+});
+
+describe("bs-to-lua output safety", { skip }, () => {
+  const tmp = () => mkdtempSync(join(tmpdir(), "bs2lua-out-"));
+  const result = { decls: [], diagnostics: [] };
+
+  it("refuses a file, the world folder, its parent and a non-empty folder with no index", () => {
+    const base = tmp();
+    try {
+      const w = join(base, "world");
+      mkdirSync(join(w, "es"), { recursive: true });
+      writeFileSync(join(w, "es", "a.esp"), "script main(): pass\n");
+      const file = join(base, "afile");
+      writeFileSync(file, "keep");
+      assert.throws(() => checkOut(file, w), /is a file/);
+      assert.throws(() => checkOut(w, w), /world folder/);
+      assert.throws(() => checkOut(join(w, "es"), w), /world folder/);
+      assert.throws(() => checkOut(base, w), /world folder/);
+      const other = join(base, "other");
+      mkdirSync(other);
+      writeFileSync(join(other, "precious.txt"), "keep");
+      assert.throws(() => writeWorld(result, other, "x", w), /no index\.json/);
+      assert.equal(readFileSync(join(other, "precious.txt"), "utf8"), "keep");
+      assert.equal(readFileSync(join(w, "es", "a.esp"), "utf8"), "script main(): pass\n");
+    } finally {
+      rmSync(base, { force: true, recursive: true });
+    }
+  });
+
+  it("refuses an output folder inside the repository", () => {
+    assert.throws(() => checkOut(REPO_ROOT, undefined), /inside the repository/);
+    assert.throws(() => checkOut(join(REPO_ROOT, "tools", "x-out"), undefined), /inside the repository/);
+    assert.throws(() => checkOut(join(REPO_ROOT, "..", "wt-bs2lua", "tools", "y"), undefined), /inside the repository/);
+  });
+
+  it("a rerun removes only the files the last index listed", () => {
+    const out = join(tmp(), "out");
+    try {
+      const mk = (names) => ({
+        decls: names.map((n) => ({ decl: n, file: `${n}.lua`, lua: "return 1", luaLines: 1, luaOk: true, globals: [], lineMap: [] })),
+        diagnostics: [],
+      });
+      writeWorld(mk(["a", "b"]), out, "w", undefined);
+      writeFileSync(join(out, "mine.txt"), "keep");
+      writeWorld(mk(["a"]), out, "w", undefined);
+      assert.ok(existsSync(join(out, "a.lua")));
+      assert.ok(!existsSync(join(out, "b.lua")), "a file only the old run wrote is cleared");
+      assert.ok(existsSync(join(out, "mine.txt")), "a file the tool never wrote stays");
+    } finally {
+      rmSync(dirname(out), { force: true, recursive: true });
+    }
+  });
+
+  it("names duplicates with the next free name", async () => {
+    const dir = world({
+      "es/tw/x.esp": "script main(): pass\n",
+      "es/tw2/x.esp": "script main(): pass\n",
+      "es/tw3/x.1.esp": "script main(): pass\n",
+    });
+    try {
+      const bs = await loadBullshcript();
+      const r = bsToLua(bs, ScriptSet.fromDir(bs.api, dir));
+      const files = r.decls.map((d) => d.file);
+      assert.equal(new Set(files).size, files.length, `unique: ${files}`);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("treats an empty D1_BULLSHCRIPT_DIR as no checkout", () => {
+    assert.equal(findBullshcript({ D1_BULLSHCRIPT_DIR: "" }), undefined);
   });
 });

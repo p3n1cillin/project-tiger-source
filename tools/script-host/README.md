@@ -133,3 +133,10 @@ node tools/bs-to-lua.mjs --all --keep-going --natives --out <dir>      # every w
 It exits non-zero on any compile error unless `--keep-going`. `--natives` lists the globals the generated Lua
 reads and the `native.*` classes and enums it fetches (the surface a host must provide). The output is for
 reading only: write it outside the repository and do not commit it.
+
+Safety: `--out` is refused when it is a file, lies under the repository, equals, contains or sits inside the
+world folder, or is a non-empty folder with no `index.json` from a previous run (with `--all` each world gets
+its own subfolder of `--out`, checked the same way). A rerun removes only the files the previous `index.json`
+listed, then rewrites them. A missing BullShcript checkout prints the lookup list and exits 2;
+`D1_BULLSHCRIPT_DIR=` (set, empty) means "no checkout", for tests. A world that compiles to no
+declarations prints a warning.
