@@ -77,11 +77,25 @@ enum Command {
     /// socket (the deploy canary's gate). Reads the same env as `serve`: `D1_AH_SCRIPTS=1`,
     /// `D1_AH_SCRIPTS_ACTIVITIES`, `D1_AH_WORLDS`, `D1_SCRIPTS_DIR`, `D1_SCRIPTS_DIR_FOR`. Prints
     /// `ok <activity> <world> <n> scripts` or `FAIL <activity> <world>: <reason>` per activity, then
-    /// `checked N, failed M`. Exit 0 all ok, 1 any FAIL, 2 bad usage or env.
+    /// `checked N, failed M, skipped K`. Exit 0 if no FAIL, 1 any FAIL (or any skip with
+    /// `--strict`), 2 bad usage or env.
     CheckScripts {
         /// An activity index, or `all` (default).
         #[arg(long)]
         activity: Option<String>,
+        /// Sidecars to run at once.
+        #[arg(long, default_value_t = 4)]
+        jobs: usize,
+        /// Wall-clock limit in seconds: when spent, no new sidecar starts and the rest print
+        /// `SKIP <activity> <world>: budget spent`.
+        #[arg(long, default_value_t = 600)]
+        budget: u64,
+        /// Check only activities whose world is in this comma-separated list.
+        #[arg(long, value_delimiter = ',')]
+        worlds: Vec<String>,
+        /// Exit 1 if any activity was skipped.
+        #[arg(long)]
+        strict: bool,
     },
 }
 
@@ -100,7 +114,9 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::Controls => std::process::exit(d1_activity_host::controls::main()),
-        Command::CheckScripts { activity } => std::process::exit(check_scripts::main(activity.as_deref())),
+        Command::CheckScripts { activity, jobs, budget, worlds, strict } => {
+            std::process::exit(check_scripts::main(&check_scripts::Options { activity, jobs, budget, worlds, strict }))
+        }
         Command::Ids => {
             for id in 0..d1_activity_host::protocol::AH_MESSAGE_COUNT as u32 {
                 println!(

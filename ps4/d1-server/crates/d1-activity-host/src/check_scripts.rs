@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-//! `d1-activity-host check-scripts [--activity N | --activity all]`: the deploy canary's gate.
+//! `d1-activity-host check-scripts [--activity N|all] [--jobs N] [--budget SECS] [--worlds a,b] [--strict]`:
+//! the deploy canary's gate.
 //!
 //! A client join is the only place the scripts are compiled today, so a broken script or fixture is
 //! invisible until a tester joins. This loads every scripted activity the way a join does, with no
@@ -12,16 +13,27 @@
 //! the activity, else `D1_SCRIPTS_DIR`) and answers `loaded` with its `compile_errors`: the
 //! "scripts loaded (N compile errors)" a join logs. Nothing past `loaded` is run.
 //!
-//! Output, one line per activity: `ok <activity> <world> <n> scripts` or
-//! `FAIL <activity> <world>: <reason>`, then `checked N, failed M`. Exit 0 all ok, 1 any FAIL,
-//! 2 bad usage or env. `n` is the number of script files in the activity's folder (the sidecar's
-//! `loaded` reply does not carry a count).
+//! Output, one line per activity, in activity order whatever `--jobs` is: `ok <activity> <world> <n>
+//! scripts`, `FAIL <activity> <world>: <reason>` (a sidecar failure carries its last 5 stderr lines),
+//! or `SKIP <activity> <world>: budget spent`; a non-fatal sidecar error is a `WARN <activity>: <msg>`
+//! line before it. Then `checked N, failed M, skipped K`. Exit 0 if no FAIL (a skip alone does not
+//! fail; `--strict` makes it exit 1), 1 any FAIL, 2 bad usage or env. `n` is the number of script
+//! files in the activity's folder (the sidecar's `loaded` reply does not carry a count).
+//!
+//! `--jobs N` (default 4) runs up to N sidecars at once. `--budget SECS` (default 600) is the
+//! wall-clock limit for launching: once spent no new sidecar starts and the rest are skipped (one
+//! already running still gets its own [`LOAD_TIMEOUT`]). `--worlds a,b` checks only activities whose
+//! world is listed (the worlds a deploy's diff touched).
 
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use d1_activity_host::script_bridge::{
-    HostMsg, LinkEvent, ProcessLink, ScriptConfig, ScriptedActivity, SidecarLink, SidecarMsg, PROTO, TICK_HZ,
+    host_line, parse_sidecar_line, start_phase_table, HostMsg, LinkEvent, ScriptConfig, ScriptedActivity, SidecarLink,
+    SidecarMsg, PROTO, TICK_HZ,
 };
 
 /// How long one sidecar may take to answer `hello` (compiling a folder is the slow part).
@@ -55,6 +67,7 @@ pub struct Report {
     pub lines: Vec<String>,
     pub checked: usize,
     pub failed: usize,
+    pub skipped: usize,
 }
 
 impl Report {
@@ -63,17 +76,26 @@ impl Report {
         if !out.is_empty() {
             out.push('\n');
         }
-        out.push_str(&format!("checked {}, failed {}", self.checked, self.failed));
+        out.push_str(&format!("checked {}, failed {}, skipped {}", self.checked, self.failed, self.skipped));
         out
     }
 
-    pub fn exit_code(&self) -> i32 {
-        i32::from(self.failed > 0)
+    /// 1 on any FAIL, or on any skip when `strict`; else 0.
+    pub fn exit_code(&self, strict: bool) -> i32 {
+        i32::from(self.failed > 0 || (strict && self.skipped > 0))
     }
 
-    fn add(&mut self, a: &ScriptedActivity, result: Result<usize, String>) {
+    fn skip(&mut self, a: &ScriptedActivity) {
+        self.skipped += 1;
+        self.lines.push(format!("SKIP {} {}: budget spent", a.activity, a.world));
+    }
+
+    fn add(&mut self, a: &ScriptedActivity, outcome: Outcome) {
         self.checked += 1;
-        match result {
+        for w in outcome.warns {
+            self.lines.push(format!("WARN {}: {w}", a.activity));
+        }
+        match outcome.result {
             Ok(n) => self.lines.push(format!("ok {} {} {n} scripts", a.activity, a.world)),
             Err(why) => {
                 self.failed += 1;
@@ -119,76 +141,255 @@ fn count_scripts(dir: &Path) -> Result<usize, String> {
     Ok(n)
 }
 
-/// Starts a sidecar for an activity (the bridge's `Launcher`, without `Send`).
-pub type Launch<'a> = dyn FnMut(&ScriptedActivity) -> Result<Box<dyn SidecarLink>, String> + 'a;
+/// What one activity's check found: the result, and the non-fatal sidecar errors seen on the way.
+#[derive(Debug)]
+pub struct Outcome {
+    pub result: Result<usize, String>,
+    pub warns: Vec<String>,
+}
+
+/// The last lines a sidecar wrote to stderr (the thread reading its pipe keeps the newest).
+pub type StderrTail = Arc<Mutex<VecDeque<String>>>;
+
+/// How many stderr lines a FAIL carries, and how long each may be.
+const TAIL_LINES: usize = 5;
+const TAIL_WIDTH: usize = 200;
+/// How many stderr lines are kept while the sidecar runs.
+const TAIL_KEEP: usize = 20;
+
+/// A started sidecar and the tail of its stderr.
+pub struct Launched {
+    pub link: Box<dyn SidecarLink>,
+    pub stderr: StderrTail,
+}
+
+/// Starts a sidecar for an activity. Called from several threads at once.
+pub type Launch<'a> = dyn Fn(&ScriptedActivity) -> Result<Launched, String> + Sync + 'a;
+
+/// A sidecar process like `script_bridge::ProcessLink`, except that stderr is kept (the bridge logs
+/// it at info and keeps nothing) so a FAIL can say why. The child is killed on drop.
+struct TailLink {
+    child: std::process::Child,
+    stdin: Option<std::process::ChildStdin>,
+    from: mpsc::Receiver<LinkEvent>,
+}
+
+impl TailLink {
+    fn spawn(command: &[String], env: &[(String, String)]) -> Result<Launched, String> {
+        use std::io::BufRead;
+        use std::process::{Command, Stdio};
+        let (program, args) = command.split_first().ok_or("no sidecar command")?;
+        let mut child = Command::new(program)
+            .args(args)
+            .envs(env.iter().map(|(k, v)| (k, v)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{program}: {e}"))?;
+        let stdin = child.stdin.take().ok_or("sidecar stdin")?;
+        let stdout = child.stdout.take().ok_or("sidecar stdout")?;
+        let stderr = child.stderr.take().ok_or("sidecar stderr")?;
+        let (tx, from) = mpsc::channel();
+        let tail: StderrTail = Arc::default();
+        std::thread::Builder::new()
+            .name("d1-check-sidecar-out".into())
+            .spawn(move || {
+                for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+                    // A line the bridge could not read is dropped, as the bridge drops it.
+                    if let Ok(Some(m)) = parse_sidecar_line(&line) {
+                        if tx.send(LinkEvent::Msg(m)).is_err() {
+                            return;
+                        }
+                    }
+                }
+                let _ = tx.send(LinkEvent::Closed("the sidecar closed its output".into()));
+            })
+            .map_err(|e| e.to_string())?;
+        let keep = tail.clone();
+        std::thread::Builder::new()
+            .name("d1-check-sidecar-err".into())
+            .spawn(move || {
+                for line in std::io::BufReader::new(stderr).lines().map_while(Result::ok) {
+                    let mut q = keep.lock().unwrap();
+                    if q.len() >= TAIL_KEEP {
+                        q.pop_front();
+                    }
+                    q.push_back(line);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(Launched { link: Box::new(Self { child, stdin: Some(stdin), from }), stderr: tail })
+    }
+}
+
+impl SidecarLink for TailLink {
+    fn send(&mut self, msg: &HostMsg) -> Result<(), String> {
+        use std::io::Write;
+        let stdin = self.stdin.as_mut().ok_or("the sidecar input is closed")?;
+        let line = host_line(msg);
+        stdin
+            .write_all(line.as_bytes())
+            .and_then(|_| stdin.write_all(b"\n"))
+            .and_then(|_| stdin.flush())
+            .map_err(|e| format!("the sidecar input: {e}"))
+    }
+
+    fn poll(&mut self) -> Option<LinkEvent> {
+        match self.from.try_recv() {
+            Ok(e) => Some(e),
+            Err(mpsc::TryRecvError::Empty) => match self.child.try_wait() {
+                Ok(Some(status)) => Some(LinkEvent::Closed(format!("the sidecar exited ({status})"))),
+                _ => None,
+            },
+            Err(mpsc::TryRecvError::Disconnected) => Some(LinkEvent::Closed("the sidecar output thread is gone".into())),
+        }
+    }
+}
+
+impl Drop for TailLink {
+    fn drop(&mut self) {
+        self.stdin = None;
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The sidecar's environment for an activity. KEEP IN STEP with the launcher in
+/// `ScriptBridge::new` (`script_bridge.rs`, the `Launcher` closure): `D1_SCRIPT_ACTIVITY`, then the
+/// assist knob's env, then `D1_SCRIPT_BUNDLES`. The bridge builds that env inside a private closure,
+/// so it cannot be called from here and a test cannot compare the two.
+pub fn launch_env(a: &ScriptedActivity, assist_env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut env = vec![("D1_SCRIPT_ACTIVITY".to_string(), a.activity.clone())];
+    env.extend(assist_env.iter().cloned());
+    if let Some(p) = &a.bundles_path {
+        env.push(("D1_SCRIPT_BUNDLES".to_string(), p.clone()));
+    }
+    env
+}
+
+/// What a check reads besides the activity.
+pub struct Params<'a> {
+    /// `D1_SCRIPTS_DIR_FOR`.
+    pub dir_for: Option<&'a str>,
+    /// `D1_SCRIPTS_DIR`.
+    pub main: Option<&'a str>,
+    pub incidents_path: Option<&'a str>,
+    /// `D1_AH_SCRIPTS_START_PHASE` as the bridge reads it ([`start_phase_table`]): the `phase_index`
+    /// of the hello for an activity the table names.
+    pub start_phase: &'a HashMap<u16, u32>,
+    /// How long one sidecar may take to answer `hello`.
+    pub timeout: Duration,
+}
+
+/// The last [`TAIL_LINES`] stderr lines, each trimmed and cut to [`TAIL_WIDTH`] characters.
+fn tail_text(tail: &StderrTail) -> Option<String> {
+    let q = tail.lock().unwrap();
+    let lines: Vec<String> =
+        q.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).map(|l| l.chars().take(TAIL_WIDTH).collect::<String>()).collect();
+    let from = lines.len().saturating_sub(TAIL_LINES);
+    (lines.len() > from).then(|| lines[from..].join(" / "))
+}
 
 /// Load one activity's scripts: the folder must exist, the sidecar must start and answer `hello`
-/// with `loaded` and no compile errors. Returns the number of script files.
-pub fn check_activity(
-    a: &ScriptedActivity,
-    dir_for: Option<&str>,
-    main: Option<&str>,
-    incidents_path: Option<&str>,
-    launch: &mut Launch,
-    timeout: Duration,
-) -> Result<usize, String> {
+/// with `loaded` and no compile errors. `Ok` carries the number of script files.
+pub fn check_activity(a: &ScriptedActivity, p: &Params, launch: &Launch) -> Outcome {
+    let mut warns = Vec::new();
+    let result = check_inner(a, p, launch, &mut warns);
+    Outcome { result, warns }
+}
+
+fn check_inner(a: &ScriptedActivity, p: &Params, launch: &Launch, warns: &mut Vec<String>) -> Result<usize, String> {
     if a.rows.is_empty() {
         return Err("the world's list has no rows".into());
     }
-    let dir = scripts_dir_for(&a.activity, dir_for, main)
+    let dir = scripts_dir_for(&a.activity, p.dir_for, p.main)
         .ok_or("no script folder: D1_SCRIPTS_DIR_FOR does not name it and D1_SCRIPTS_DIR is unset")?;
     let files = count_scripts(&dir)?;
-    let mut link = launch(a).map_err(|e| format!("the sidecar did not start: {e}"))?;
-    // The same hello the bridge sends at a join (`ScriptBridge::drive`).
+    let Launched { mut link, stderr } = launch(a).map_err(|e| format!("the sidecar did not start: {e}"))?;
+    // The same hello the bridge sends at a join (`ScriptBridge::drive`), start phase included.
     let hello = HostMsg::Hello {
         proto: PROTO,
         build: "56578".into(),
         activity: a.activity.clone(),
         bundles_path: a.bundles_path.clone(),
-        incidents_path: incidents_path.map(String::from),
+        incidents_path: p.incidents_path.map(String::from),
         tick_hz: TICK_HZ,
-        phase_index: None,
+        phase_index: p.start_phase.get(&a.index).copied(),
     };
-    link.send(&hello).map_err(|e| format!("hello: {e}"))?;
     let started = Instant::now();
-    let result = loop {
-        match link.poll() {
-            Some(LinkEvent::Msg(SidecarMsg::Loaded { compile_errors, .. })) => {
-                if compile_errors.is_empty() {
-                    break Ok(());
+    let result = match link.send(&hello) {
+        Err(e) => Err(format!("hello: {e}")),
+        Ok(()) => loop {
+            match link.poll() {
+                Some(LinkEvent::Msg(SidecarMsg::Loaded { compile_errors, .. })) => {
+                    if compile_errors.is_empty() {
+                        break Ok(());
+                    }
+                    let shown: Vec<String> = compile_errors
+                        .iter()
+                        .take(3)
+                        .map(|e| e.as_str().map(String::from).unwrap_or_else(|| e.to_string()))
+                        .map(|s| s.chars().take(240).collect())
+                        .collect();
+                    break Err(format!("{} compile errors: {}", compile_errors.len(), shown.join(" | ")));
                 }
-                let shown: Vec<String> = compile_errors
-                    .iter()
-                    .take(3)
-                    .map(|e| e.as_str().map(String::from).unwrap_or_else(|| e.to_string()))
-                    .map(|s| s.chars().take(240).collect())
-                    .collect();
-                break Err(format!("{} compile errors: {}", compile_errors.len(), shown.join(" | ")));
+                Some(LinkEvent::Msg(SidecarMsg::Error { text, fatal: true })) => break Err(format!("the sidecar refused: {text}")),
+                Some(LinkEvent::Msg(SidecarMsg::Error { text, fatal: false })) => {
+                    warns.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+                Some(LinkEvent::Closed(why)) => break Err(format!("the sidecar stopped before `loaded`: {why}")),
+                Some(LinkEvent::Msg(_)) => {}
+                None if started.elapsed() >= p.timeout => {
+                    break Err(format!("the sidecar gave no `loaded` in {} s", p.timeout.as_secs()))
+                }
+                None => std::thread::sleep(Duration::from_millis(10)),
             }
-            Some(LinkEvent::Msg(SidecarMsg::Error { text, fatal: true })) => break Err(format!("the sidecar refused: {text}")),
-            Some(LinkEvent::Closed(why)) => break Err(format!("the sidecar stopped before `loaded`: {why}")),
-            Some(LinkEvent::Msg(_)) => {}
-            None if started.elapsed() >= timeout => break Err(format!("the sidecar gave no `loaded` in {} s", timeout.as_secs())),
-            None => std::thread::sleep(Duration::from_millis(10)),
-        }
+        },
     };
+    let result = result.map_err(|why| {
+        // The stderr reader may trail the exit by a moment.
+        std::thread::sleep(Duration::from_millis(50));
+        match tail_text(&stderr) {
+            Some(t) => format!("{why} | sidecar stderr: {t}"),
+            None => why,
+        }
+    });
     let _ = link.send(&HostMsg::End);
     result.map(|()| files)
 }
 
-/// Check every activity in `activities`, in order.
-pub fn check_all(
-    activities: &[&ScriptedActivity],
-    dir_for: Option<&str>,
-    main: Option<&str>,
-    incidents_path: Option<&str>,
-    launch: &mut Launch,
-    timeout: Duration,
-) -> Report {
+/// Keep the activities whose world is in `worlds`; an empty list keeps all.
+pub fn filter_worlds<'a>(activities: Vec<&'a ScriptedActivity>, worlds: &[String]) -> Vec<&'a ScriptedActivity> {
+    if worlds.is_empty() {
+        return activities;
+    }
+    activities.into_iter().filter(|a| worlds.iter().any(|w| *w == a.world)).collect()
+}
+
+/// Check `activities` with up to `jobs` sidecars at once. Lines come out in `activities` order.
+/// Once `budget` is spent no further sidecar is started; those not checked are skipped.
+pub fn check_all(activities: &[&ScriptedActivity], p: &Params, launch: &Launch, jobs: usize, budget: Duration) -> Report {
+    let started = Instant::now();
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<Outcome>>> = activities.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..jobs.clamp(1, activities.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                if i >= activities.len() || started.elapsed() >= budget {
+                    return;
+                }
+                *slots[i].lock().unwrap() = Some(check_activity(activities[i], p, launch));
+            });
+        }
+    });
     let mut report = Report::default();
-    for a in activities {
-        let result = check_activity(a, dir_for, main, incidents_path, launch, timeout);
-        report.add(a, result);
+    for (a, slot) in activities.iter().zip(slots) {
+        match slot.into_inner().unwrap() {
+            Some(outcome) => report.add(a, outcome),
+            None => report.skip(a),
+        }
     }
     report
 }
@@ -221,11 +422,26 @@ fn base_from_env() -> d1_oracle::sensor::SensorPhaseUpdate {
     }
 }
 
+/// The command line of `check-scripts`.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// An activity index, or `all` (default).
+    pub activity: Option<String>,
+    /// Sidecars at once.
+    pub jobs: usize,
+    /// Wall-clock limit for launching, in seconds.
+    pub budget: u64,
+    /// Only activities whose world is listed (empty: all).
+    pub worlds: Vec<String>,
+    /// A skip exits 1.
+    pub strict: bool,
+}
+
 /// The subcommand: returns the exit code (the report goes to stdout, usage problems to stderr).
-pub fn main(activity: Option<&str>) -> i32 {
+pub fn main(opts: &Options) -> i32 {
     // Log to stderr so stdout is only the report.
     let _ = tracing_subscriber::fmt().with_env_filter("warn").with_writer(std::io::stderr).try_init();
-    let selection = match Selection::parse(activity.unwrap_or("all")) {
+    let selection = match Selection::parse(opts.activity.as_deref().unwrap_or("all")) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("check-scripts: {e}");
@@ -245,9 +461,14 @@ pub fn main(activity: Option<&str>) -> i32 {
             return 2;
         }
         Err(e) => {
-            let report = Report { lines: vec![format!("FAIL config: {}", e.split_whitespace().collect::<Vec<_>>().join(" "))], checked: 0, failed: 1 };
+            let report = Report {
+                lines: vec![format!("FAIL config: {}", e.split_whitespace().collect::<Vec<_>>().join(" "))],
+                checked: 0,
+                failed: 1,
+                skipped: 0,
+            };
             println!("{}", report.render());
-            return report.exit_code();
+            return report.exit_code(opts.strict);
         }
     };
     let mut indexes: Vec<u16> = config.activities.keys().copied().collect();
@@ -264,35 +485,31 @@ pub fn main(activity: Option<&str>) -> i32 {
         return 2;
     }
     let activities: Vec<&ScriptedActivity> = indexes.iter().map(|i| &config.activities[i]).collect();
+    let activities = filter_worlds(activities, &opts.worlds);
+    if activities.is_empty() {
+        eprintln!("check-scripts: no scripted activity is in the worlds {:?}", opts.worlds);
+    }
     let command = config.sidecar.clone();
-    let assist_env = config.assist.as_ref().map(d1_activity_host::script_bridge::AssistKnob::sidecar_env);
-    // The bridge's own launch (`ScriptBridge::new`): the sidecar's environment names the activity.
-    let mut launch = move |a: &ScriptedActivity| -> Result<Box<dyn SidecarLink>, String> {
-        let mut env = vec![("D1_SCRIPT_ACTIVITY".to_string(), a.activity.clone())];
-        env.extend(assist_env.clone().unwrap_or_default());
-        if let Some(p) = &a.bundles_path {
-            env.push(("D1_SCRIPT_BUNDLES".to_string(), p.clone()));
-        }
-        ProcessLink::spawn(&command, &env).map(|l| Box::new(l) as Box<dyn SidecarLink>)
-    };
+    let assist_env = config.assist.as_ref().map(d1_activity_host::script_bridge::AssistKnob::sidecar_env).unwrap_or_default();
+    let launch = move |a: &ScriptedActivity| TailLink::spawn(&command, &launch_env(a, &assist_env));
     let dir_for = std::env::var("D1_SCRIPTS_DIR_FOR").ok();
     let main_dir = std::env::var("D1_SCRIPTS_DIR").ok();
-    let report = check_all(
-        &activities,
-        dir_for.as_deref(),
-        main_dir.as_deref(),
-        config.incidents_path.as_deref(),
-        &mut launch,
-        LOAD_TIMEOUT,
-    );
+    let start_phase = start_phase_table();
+    let params = Params {
+        dir_for: dir_for.as_deref(),
+        main: main_dir.as_deref(),
+        incidents_path: config.incidents_path.as_deref(),
+        start_phase: &start_phase,
+        timeout: LOAD_TIMEOUT,
+    };
+    let report = check_all(&activities, &params, &launch, opts.jobs, Duration::from_secs(opts.budget));
     println!("{}", report.render());
-    report.exit_code()
+    report.exit_code(opts.strict)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::VecDeque;
 
     const GROUP: u32 = 0x4786_c0e0;
     const LIST: &str = "@authority 13\n@phase 0\n0x2fe7dbe6 0x6 0 1 0\n0x2fe7dbe6 0x6 1 1 0\n0x4786c0e0 0xf 0 1 0\n";
@@ -312,10 +529,22 @@ mod tests {
         ScriptedActivity::parse(LINE, &base, &|_| Ok(LIST.to_string())).unwrap()
     }
 
+    /// `n` activities `act0..`, indexes 100.., all in one world.
+    fn activities(n: usize) -> Vec<ScriptedActivity> {
+        (0..n)
+            .map(|i| {
+                let mut a = activity();
+                a.index = 100 + i as u16;
+                a.activity = format!("act{i}");
+                a
+            })
+            .collect()
+    }
+
     /// A sidecar double: the reply to `hello` is whatever the test scripted.
     struct Fake {
-        reply: Option<LinkEvent>,
-        sent: std::sync::Arc<std::sync::Mutex<Vec<HostMsg>>>,
+        replies: Vec<LinkEvent>,
+        sent: Arc<Mutex<Vec<HostMsg>>>,
         out: VecDeque<LinkEvent>,
     }
 
@@ -323,7 +552,7 @@ mod tests {
         fn send(&mut self, msg: &HostMsg) -> Result<(), String> {
             self.sent.lock().unwrap().push(msg.clone());
             if matches!(msg, HostMsg::Hello { .. }) {
-                self.out.extend(self.reply.take());
+                self.out.extend(self.replies.drain(..));
             }
             Ok(())
         }
@@ -334,6 +563,13 @@ mod tests {
 
     fn loaded(errors: Vec<serde_json::Value>) -> LinkEvent {
         LinkEvent::Msg(SidecarMsg::Loaded { stand_in: false, stub: false, drives_lifetime: true, compile_errors: errors })
+    }
+
+    fn launched(replies: Vec<LinkEvent>, stderr: &[&str], sent: &Arc<Mutex<Vec<HostMsg>>>) -> Launched {
+        Launched {
+            link: Box::new(Fake { replies, sent: sent.clone(), out: VecDeque::new() }),
+            stderr: Arc::new(Mutex::new(stderr.iter().map(|s| s.to_string()).collect())),
+        }
     }
 
     /// A folder with two scripts and a note, removed on drop.
@@ -360,17 +596,32 @@ mod tests {
         }
     }
 
-    fn run(reply: LinkEvent, main: Option<&str>, dir_for: Option<&str>) -> (Report, Vec<HostMsg>) {
-        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let s = sent.clone();
-        let mut reply = Some(reply);
-        let mut launch = move |_: &ScriptedActivity| -> Result<Box<dyn SidecarLink>, String> {
-            Ok(Box::new(Fake { reply: reply.take(), sent: s.clone(), out: VecDeque::new() }))
-        };
+    fn params<'a>(main: Option<&'a str>, dir_for: Option<&'a str>, start_phase: &'a HashMap<u16, u32>, timeout: Duration) -> Params<'a> {
+        Params { dir_for, main, incidents_path: Some("incidents.tsv"), start_phase, timeout }
+    }
+
+    const LONG: Duration = Duration::from_secs(600);
+
+    /// One activity, one scripted reply (and stderr), the hellos and messages the sidecar saw.
+    fn run_phase(
+        reply: LinkEvent,
+        stderr: &[&str],
+        main: Option<&str>,
+        dir_for: Option<&str>,
+        start_phase: &HashMap<u16, u32>,
+    ) -> (Report, Vec<HostMsg>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let reply = Mutex::new(Some(reply));
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(reply.lock().unwrap().take().into_iter().collect(), stderr, &sent)) };
         let a = activity();
-        let report = check_all(&[&a], dir_for, main, Some("incidents.tsv"), &mut launch, Duration::from_millis(50));
+        let p = params(main, dir_for, start_phase, Duration::from_millis(50));
+        let report = check_all(&[&a], &p, &launch, 1, LONG);
         let sent = sent.lock().unwrap().clone();
         (report, sent)
+    }
+
+    fn run(reply: LinkEvent, main: Option<&str>, dir_for: Option<&str>) -> (Report, Vec<HostMsg>) {
+        run_phase(reply, &[], main, dir_for, &HashMap::new())
     }
 
     #[test]
@@ -378,11 +629,27 @@ mod tests {
         let dir = Scripts::new("good");
         let (report, sent) = run(loaded(Vec::new()), Some(dir.path().as_str()), None);
         assert_eq!(report.lines, vec!["ok cine_reveal cine_reveal 2 scripts".to_string()]);
-        assert_eq!(report.render().lines().last(), Some("checked 1, failed 0"));
-        assert_eq!(report.exit_code(), 0);
-        // The same hello a join sends, then the sidecar is told to end.
+        assert_eq!(report.render().lines().last(), Some("checked 1, failed 0, skipped 0"));
+        assert_eq!(report.exit_code(false), 0);
+        assert_eq!(report.exit_code(true), 0);
+        // The same hello a join sends (no start phase here), then the sidecar is told to end.
         assert!(matches!(&sent[0], HostMsg::Hello { proto: 1, activity, tick_hz: 10, phase_index: None, .. } if activity == "cine_reveal"));
         assert_eq!(sent.last(), Some(&HostMsg::End));
+    }
+
+    #[test]
+    fn the_hello_carries_the_start_phase_of_the_table() {
+        let dir = Scripts::new("phase");
+        let a = activity();
+        // The table names this activity: its phase goes in the hello, as `drive` sends it.
+        let table = HashMap::from([(a.index, 5u32), (a.index + 1, 9)]);
+        let (report, sent) = run_phase(loaded(Vec::new()), &[], Some(dir.path().as_str()), None, &table);
+        assert_eq!(report.exit_code(false), 0, "{:?}", report.lines);
+        assert!(matches!(&sent[0], HostMsg::Hello { phase_index: Some(5), .. }), "{:?}", sent[0]);
+        // A table that names only another activity leaves it unset.
+        let other = HashMap::from([(a.index + 1, 9u32)]);
+        let (_, sent) = run_phase(loaded(Vec::new()), &[], Some(dir.path().as_str()), None, &other);
+        assert!(matches!(&sent[0], HostMsg::Hello { phase_index: None, .. }), "{:?}", sent[0]);
     }
 
     #[test]
@@ -391,16 +658,16 @@ mod tests {
         let err = serde_json::json!({"path": "es/x/a.esp", "error": "unexpected symbol near '}'"});
         let (report, _) = run(loaded(vec![err]), Some(dir.path().as_str()), None);
         assert_eq!(report.failed, 1);
-        assert_eq!(report.exit_code(), 1);
+        assert_eq!(report.exit_code(false), 1);
         assert!(report.lines[0].starts_with("FAIL cine_reveal cine_reveal: 1 compile errors: "), "{:?}", report.lines);
         assert!(report.lines[0].contains("unexpected symbol"));
-        assert_eq!(report.render().lines().last(), Some("checked 1, failed 1"));
+        assert_eq!(report.render().lines().last(), Some("checked 1, failed 1, skipped 0"));
     }
 
     #[test]
     fn a_missing_script_folder_fails() {
         let (report, sent) = run(loaded(Vec::new()), Some("this-folder-does-not-exist"), None);
-        assert_eq!(report.exit_code(), 1);
+        assert_eq!(report.exit_code(false), 1);
         assert!(report.lines[0].starts_with("FAIL cine_reveal cine_reveal: script folder "), "{:?}", report.lines);
         assert!(sent.is_empty(), "no sidecar is started for a missing folder");
         let (report, _) = run(loaded(Vec::new()), None, None);
@@ -412,7 +679,7 @@ mod tests {
         let dir = Scripts::new("for");
         let for_env = format!("other=elsewhere; cine_reveal = {}", dir.path());
         let (report, _) = run(loaded(Vec::new()), Some("this-folder-does-not-exist"), Some(for_env.as_str()));
-        assert_eq!(report.exit_code(), 0, "{:?}", report.lines);
+        assert_eq!(report.exit_code(false), 0, "{:?}", report.lines);
         assert_eq!(scripts_dir_for("cine_reveal", Some(for_env.as_str()), Some("main")), Some(PathBuf::from(dir.path())));
         assert_eq!(scripts_dir_for("x", Some(for_env.as_str()), Some("main")), Some(PathBuf::from("main")));
         assert_eq!(scripts_dir_for("x", Some(""), Some(" ")), None);
@@ -427,21 +694,60 @@ mod tests {
         let (report, _) = run(LinkEvent::Closed("exited (1)".into()), Some(dir.path().as_str()), None);
         assert!(report.lines[0].contains("stopped before `loaded`"), "{:?}", report.lines);
         // Silence is a failure too, after the timeout.
-        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut launch = |_: &ScriptedActivity| -> Result<Box<dyn SidecarLink>, String> {
-            Ok(Box::new(Fake { reply: None, sent: sent.clone(), out: VecDeque::new() }))
-        };
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(Vec::new(), &[], &sent)) };
         let a = activity();
-        let report = check_all(&[&a], None, Some(dir.path().as_str()), None, &mut launch, Duration::from_millis(30));
+        let table = HashMap::new();
+        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(30));
+        let report = check_all(&[&a], &p, &launch, 1, LONG);
         assert!(report.lines[0].contains("gave no `loaded`"), "{:?}", report.lines);
+    }
+
+    #[test]
+    fn a_fail_carries_the_last_five_stderr_lines_trimmed() {
+        let dir = Scripts::new("stderr");
+        let long = format!("  {}  ", "x".repeat(300));
+        let stderr = ["one", "two", "  three  ", "", "four", long.as_str(), "five", "six"];
+        let (report, _) = run_phase(LinkEvent::Closed("exited (1)".into()), &stderr, Some(dir.path().as_str()), None, &HashMap::new());
+        let line = &report.lines[0];
+        assert!(line.starts_with("FAIL cine_reveal cine_reveal: the sidecar stopped before `loaded`: exited (1) | sidecar stderr: "), "{line}");
+        // Five lines (blank ones do not count): three, four, the long one cut to 200, five, six.
+        let tail = line.split("sidecar stderr: ").nth(1).unwrap();
+        let parts: Vec<&str> = tail.split(" / ").collect();
+        assert_eq!(parts.len(), 5, "{tail}");
+        assert_eq!(parts[0], "three");
+        assert_eq!(parts[2], "x".repeat(200));
+        assert_eq!(parts[4], "six");
+        assert!(!tail.contains("two"), "{tail}");
+        // No stderr: the reason is as before.
+        let (report, _) = run(LinkEvent::Closed("exited (1)".into()), Some(dir.path().as_str()), None);
+        assert!(!report.lines[0].contains("sidecar stderr"), "{:?}", report.lines);
+    }
+
+    #[test]
+    fn a_non_fatal_sidecar_error_is_a_warn_and_does_not_fail() {
+        let dir = Scripts::new("warn");
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let replies = vec![LinkEvent::Msg(SidecarMsg::Error { text: "a  slow\nscript".into(), fatal: false }), loaded(Vec::new())];
+        let replies = Mutex::new(Some(replies));
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(replies.lock().unwrap().take().unwrap(), &[], &sent)) };
+        let a = activity();
+        let table = HashMap::new();
+        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(50));
+        let report = check_all(&[&a], &p, &launch, 1, LONG);
+        assert_eq!(report.lines, vec!["WARN cine_reveal: a slow script".to_string(), "ok cine_reveal cine_reveal 2 scripts".to_string()]);
+        assert_eq!(report.exit_code(true), 0);
+        assert_eq!(report.checked, 1);
     }
 
     #[test]
     fn a_list_without_rows_fails() {
         let mut a = activity();
         a.rows.clear();
-        let mut launch = |_: &ScriptedActivity| -> Result<Box<dyn SidecarLink>, String> { Err("must not start".into()) };
-        let report = check_all(&[&a], Some(""), Some("x"), None, &mut launch, Duration::from_millis(10));
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Err("must not start".into()) };
+        let table = HashMap::new();
+        let p = params(Some("x"), Some(""), &table, Duration::from_millis(10));
+        let report = check_all(&[&a], &p, &launch, 1, LONG);
         assert!(report.lines[0].contains("has no rows"), "{:?}", report.lines);
     }
 
@@ -453,5 +759,83 @@ mod tests {
         assert_eq!(Selection::parse("0xA5"), Ok(Selection::One(165)));
         assert!(Selection::parse("cine_reveal").is_err());
         assert!(Selection::parse("70000").is_err());
+    }
+
+    #[test]
+    fn jobs_run_at_once_and_the_output_stays_in_activity_order() {
+        let dir = Scripts::new("jobs");
+        let acts = activities(8);
+        let refs: Vec<&ScriptedActivity> = acts.iter().collect();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let (now, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        // The earlier the activity, the longer its sidecar takes, so they finish in reverse.
+        let launch = |a: &ScriptedActivity| -> Result<Launched, String> {
+            let n = now.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(n, Ordering::SeqCst);
+            let i = a.index as u64 - 100;
+            std::thread::sleep(Duration::from_millis((8 - i) * 15));
+            now.fetch_sub(1, Ordering::SeqCst);
+            Ok(launched(vec![loaded(Vec::new())], &[], &sent))
+        };
+        let table = HashMap::new();
+        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(200));
+        let report = check_all(&refs, &p, &launch, 4, LONG);
+        let want: Vec<String> = (0..8).map(|i| format!("ok act{i} cine_reveal 2 scripts")).collect();
+        assert_eq!(report.lines, want);
+        assert!(most.load(Ordering::SeqCst) > 1, "the sidecars ran one at a time");
+        assert!(most.load(Ordering::SeqCst) <= 4, "more than --jobs at once");
+        assert_eq!(report.render().lines().last(), Some("checked 8, failed 0, skipped 0"));
+    }
+
+    #[test]
+    fn a_spent_budget_skips_the_rest_and_only_strict_fails_on_it() {
+        let dir = Scripts::new("budget");
+        let acts = activities(3);
+        let refs: Vec<&ScriptedActivity> = acts.iter().collect();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let table = HashMap::new();
+        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(200));
+        // Nothing starts with no budget.
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(vec![loaded(Vec::new())], &[], &sent)) };
+        let report = check_all(&refs, &p, &launch, 2, Duration::ZERO);
+        assert_eq!(
+            report.lines,
+            vec![
+                "SKIP act0 cine_reveal: budget spent".to_string(),
+                "SKIP act1 cine_reveal: budget spent".to_string(),
+                "SKIP act2 cine_reveal: budget spent".to_string(),
+            ]
+        );
+        assert_eq!(report.render().lines().last(), Some("checked 0, failed 0, skipped 3"));
+        assert_eq!(report.exit_code(false), 0);
+        assert_eq!(report.exit_code(true), 1);
+        assert!(sent.lock().unwrap().is_empty());
+        // One slow sidecar spends the budget: it is checked, the other two are skipped.
+        let slow = |_: &ScriptedActivity| -> Result<Launched, String> {
+            std::thread::sleep(Duration::from_millis(80));
+            Ok(launched(vec![loaded(Vec::new())], &[], &sent))
+        };
+        let report = check_all(&refs, &p, &slow, 1, Duration::from_millis(40));
+        assert_eq!(report.lines[0], "ok act0 cine_reveal 2 scripts");
+        assert_eq!(report.lines[1], "SKIP act1 cine_reveal: budget spent");
+        assert_eq!(report.render().lines().last(), Some("checked 1, failed 0, skipped 2"));
+        assert_eq!(report.exit_code(false), 0);
+        assert_eq!(report.exit_code(true), 1);
+        // A FAIL fails with or without --strict.
+        let report = Report { lines: Vec::new(), checked: 1, failed: 1, skipped: 0 };
+        assert_eq!((report.exit_code(false), report.exit_code(true)), (1, 1));
+    }
+
+    #[test]
+    fn the_worlds_filter_keeps_only_listed_worlds() {
+        let mut acts = activities(4);
+        acts[1].world = "kings_fall".into();
+        acts[3].world = "vault_of_glass".into();
+        let refs: Vec<&ScriptedActivity> = acts.iter().collect();
+        let names = |v: Vec<&ScriptedActivity>| v.iter().map(|a| a.activity.clone()).collect::<Vec<_>>();
+        assert_eq!(names(filter_worlds(refs.clone(), &[])), vec!["act0", "act1", "act2", "act3"]);
+        assert_eq!(names(filter_worlds(refs.clone(), &["kings_fall".into(), "vault_of_glass".into()])), vec!["act1", "act3"]);
+        assert_eq!(names(filter_worlds(refs.clone(), &["cine_reveal".into()])), vec!["act0", "act2"]);
+        assert!(filter_worlds(refs, &["nowhere".into()]).is_empty());
     }
 }

@@ -383,13 +383,27 @@ preinstalled; they fail at the start with a clear message if `protoc` or `LIBCLA
 
 ## Checking the scripts load (the deploy canary)
 
-`d1-activity-host check-scripts [--activity N | --activity all]` loads every scripted activity's
-scripts the way a client join does, with no client and no socket, and so catches a script or fixture
-break before a tester joins. It reads the same environment as a normal start (`D1_AH_SCRIPTS=1`,
-`D1_AH_SCRIPTS_ACTIVITIES`, `D1_AH_WORLDS`, `D1_SCRIPTS_DIR`, `D1_SCRIPTS_DIR_FOR` and the profile's
-knobs), so run it with the session environment. One line per activity, `ok <activity> <world> <n>
-scripts` or `FAIL <activity> <world>: <reason>` (a compile error, or a missing world, list or script
-folder), then `checked N, failed M`. Exit status: 0 all ok, 1 any FAIL, 2 bad usage or environment.
+`d1-activity-host check-scripts [--activity N|all] [--jobs N] [--budget SECS] [--worlds a,b] [--strict]`
+loads every scripted activity's scripts the way a client join does, with no client and no socket, and
+so catches a script or fixture break before a tester joins. It reads the same environment as a normal
+start (`D1_AH_SCRIPTS=1`, `D1_AH_SCRIPTS_ACTIVITIES`, `D1_AH_WORLDS`, `D1_SCRIPTS_DIR`,
+`D1_SCRIPTS_DIR_FOR`, `D1_AH_SCRIPTS_START_PHASE` and the profile's knobs), so run it with the session
+environment. Its `hello` is the one a join sends, start phase included.
+
+- `--jobs N` (default 4) runs up to N sidecars at once; the output stays in activity order.
+- `--budget SECS` (default 600) is the wall-clock limit for starting sidecars. When it is spent the
+  rest print `SKIP <activity> <world>: budget spent`; a sidecar already running still has its own 180 s
+  limit, so the run can end up to 180 s after the budget.
+- `--worlds a,b,c` checks only activities whose world is listed (a deploy canary passes the worlds
+  its diff touched).
+- `--strict` makes a skip exit 1.
+
+One line per activity: `ok <activity> <world> <n> scripts`, `FAIL <activity> <world>: <reason>` (a
+compile error, a missing world, list or script folder, or a sidecar that stopped or did not answer;
+that reason ends with the sidecar's last 5 stderr lines), or `SKIP`. A non-fatal sidecar error prints
+`WARN <activity>: <message>` before the activity's line and does not fail it. Then `checked N, failed
+M, skipped K`. Exit status: 0 no FAIL (a skip alone does not fail), 1 any FAIL (or any skip with
+`--strict`), 2 bad usage or environment.
 
 Each of `d1-responder`, `d1-activity-host`, `shadnet-server` and `d1-oracle` prints
 `<binary> <version> <git short commit>[-dirty]` for `--version`. The commit is read at build time;
