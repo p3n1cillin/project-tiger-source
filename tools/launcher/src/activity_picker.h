@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "d1l/activities.h"
+#include "mission_status.h"
 #include "imgui.h"
 
 namespace d1ui {
@@ -25,6 +26,7 @@ struct PickerAct {
 };
 
 // Draws the list screen inside the full-window ImGui window and reads the keys (up/down, Enter plays, Esc goes back).
-PickerAct drawActivityPicker(PickerState& state, const std::vector<d1l::Activity>& list, ImVec2 size);
+// `live` (may be null) holds the statuses the server gave at startup; a row it has no entry for keeps its baked label.
+PickerAct drawActivityPicker(PickerState& state, const std::vector<d1l::Activity>& list, ImVec2 size, const d1l::MissionStatusBoard* live = nullptr);
 
 }  // namespace d1ui

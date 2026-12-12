@@ -58,6 +58,7 @@
 #endif
 #include "account_ui.h"
 #include "activity_picker.h"
+#include "mission_status.h"
 #include "bug_report.h"
 #include "event_log.h"
 #include "d1l/first_playthrough.h"
@@ -277,6 +278,35 @@ void loadActivities() {
     for (const std::string& w : warnings) d1_events::write(L"activities: " + widen(w));
     int pick = 0;
     if (d1l::parseLastPick(readFile(stateFile()), pick) && d1l::findActivity(app.activities, pick)) app.activityPick = pick;
+}
+
+// The live mission status (d1l/mission_status.h): fetched once at startup on a thread of its own, held to 3 s; the list shows the baked labels
+// until it lands and keeps them on any failure. Nothing is cached and the start never waits for it.
+d1l::MissionStatusBoard& missionBoard() {
+    static d1l::MissionStatusBoard board;
+    return board;
+}
+
+void startMissionStatusFetch() {
+    std::string releaseUrl = d1l::kLatestReleaseUrl;
+    if (const std::wstring over = d1lw::envVar(widen(d1l::kApiOverrideEnv).c_str()); !over.empty()) releaseUrl = narrow(over);
+    const std::string url = d1l::missionStatusUrl(releaseUrl, narrow(d1lw::envVar(widen(d1l::kMissionStatusUrlEnv).c_str())));
+    if (url.empty() || d1lw::envVar(widen(d1l::kNoRemoteKnobsEnv).c_str()) == L"1") return;
+    const HWND window = app.window;
+    try {
+        std::thread([url, window] {
+            try {
+                std::string body, error;
+                if (!d1_update::fetchSmallText(url, d1l::kMissionStatusMaxBytes, d1l::kMissionStatusTimeoutMs, body, error)) return;
+                d1l::MissionStatusMap m = d1l::parseMissionStatus(body);
+                if (m.empty()) return;
+                missionBoard().set(std::move(m));
+                if (window) InvalidateRect(window, nullptr, FALSE);
+            } catch (...) {
+            }
+        }).detach();
+    } catch (...) {
+    }
 }
 
 void saveLastSession(d1l::Session s) {
@@ -1958,7 +1988,7 @@ void renderFrame() {
         if (act == d1ui::UpdateAct::Close) PostMessageW(app.window, WM_CLOSE, 0, 0);
         animating = st.phase != d1_update::Phase::Failed;
     } else if (app.phase == Phase::Choose && app.pickerOpen) {
-        app.pickerPending = d1ui::drawActivityPicker(app.picker, app.activities, size);
+        app.pickerPending = d1ui::drawActivityPicker(app.picker, app.activities, size, &missionBoard());
     } else if (app.phase == Phase::Choose) {
         d1ui::HomeModel model;
         model.tester = d1l_wizard::testerMode();
@@ -2576,6 +2606,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     loadActivities();
+    startMissionStatusFetch();
     loadWhatWorks();
     loadTerms();
     selectLastSessionTile();

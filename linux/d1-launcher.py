@@ -1787,6 +1787,16 @@ class UpdateCheckThread(QThread):
             self.done.emit(None, None, f"{e.__class__.__name__}: {e}")
 
 
+class MissionStatusThread(QThread):
+    done = pyqtSignal(object)                     # {index: (status, note)}, empty on any failure
+
+    def run(self):
+        try:
+            self.done.emit(parse_mission_status(fetch_mission_status_text(mission_status_url())))
+        except Exception:                           # never let it take the launcher down
+            self.done.emit({})
+
+
 class StageThread(QThread):
     """One background look for a newer release (stage_latest): never touches the install."""
     done = pyqtSignal(str, str)                   # the staged tag ("" when none), an error text
@@ -2475,6 +2485,94 @@ LAB_VALUES = ("whole-assisted", "untested", "untested-stand-in-start")
 LAB_MARKERS = {"untested": "(untested)", "untested-stand-in-start": "(untested, placeholder start)"}   # whole-assisted shows nothing
 
 
+# The live status of each mission, from the project's server (the Windows launcher's d1l/mission_status.h): fetched once at startup on a
+# thread of its own (3 s at most), shown after the mission's name in place of the baked lab label. Any failure keeps the baked label; nothing
+# is cached.
+#   {"version": 1, "missions": {"168": {"status": "works|issues|broken|crash|untested", "note": "at most 100 chars", "updated": "..."}}}
+MISSION_STATUS_PATH = "/api/mission-status"
+MISSION_STATUS_URL_ENV = "D1_MISSION_STATUS_URL"  # the whole address (a test server)
+MISSION_STATUS_TIMEOUT = 3
+MISSION_STATUS_MAX_BYTES = 256 * 1024
+MISSION_STATUS_NOTE_MAX = 100
+MISSION_STATUS_WORDS = {"works": "works", "issues": "issues", "broken": "broken", "crash": "crashes", "untested": "untested"}
+
+
+def mission_status_url():
+    """D1_MISSION_STATUS_URL, else <origin of the releases address>/api/mission-status; "" when not allowed."""
+    over = os.environ.get(MISSION_STATUS_URL_ENV)
+    if over:
+        return over if url_allowed(over) else ""
+    try:
+        u = urllib.parse.urlsplit(os.environ.get(UPDATE_ENV) or UPDATE_URL)
+    except ValueError:
+        return ""
+    url = f"{u.scheme}://{u.netloc}{MISSION_STATUS_PATH}" if u.scheme and u.netloc else ""
+    return url if url_allowed(url) else ""
+
+
+def parse_mission_status(text):
+    """-> {index: (status, note)} for the valid entries; {} when the text is too large, not JSON, or its version is not 1. An entry with an
+    unknown status or an index that is not a decimal 1-65535 is left out. The note is plain text: control characters dropped, cut to 100."""
+    if not isinstance(text, str) or not text or len(text.encode("utf-8", "replace")) > MISSION_STATUS_MAX_BYTES:
+        return {}
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return {}
+    if not isinstance(doc, dict) or type(doc.get("version")) is not int or doc["version"] != 1 or not isinstance(doc.get("missions"), dict):
+        return {}
+    out = {}
+    for key, entry in doc["missions"].items():
+        if not re.fullmatch(r"[0-9]{1,5}", key) or not 1 <= int(key) <= 65535 or not isinstance(entry, dict):
+            continue
+        status = entry.get("status")
+        if status not in MISSION_STATUS_WORDS:
+            continue
+        note = entry.get("note")
+        note = "".join(c for c in note if c >= " " and c != "\x7f")[:MISSION_STATUS_NOTE_MAX] if isinstance(note, str) else ""
+        out[int(key)] = (status, note)
+    return out
+
+
+def mission_marker(lab, live):
+    """What follows a mission's name: the live label (live = (status, note) or None), else the baked one."""
+    if live:
+        status, note = live
+        word = MISSION_STATUS_WORDS.get(status)
+        if word:
+            return f"({word}: {note})" if note and status in ("issues", "broken", "crash") else f"({word})"
+    return LAB_MARKERS.get(lab, "")
+
+
+def fetch_mission_status_text(url):
+    """The document's text, or "" on any failure or when there is no answer within MISSION_STATUS_TIMEOUT seconds in all."""
+    if not url:
+        return ""
+    box = {}
+
+    def work():
+        deadline = time.monotonic() + MISSION_STATUS_TIMEOUT
+        try:
+            with http_open(url, "application/json", MISSION_STATUS_TIMEOUT) as r:
+                data = b""
+                while len(data) <= MISSION_STATUS_MAX_BYTES:
+                    if time.monotonic() > deadline:
+                        return
+                    chunk = r.read(8192)
+                    if not chunk:
+                        break
+                    data += chunk
+                if len(data) <= MISSION_STATUS_MAX_BYTES:
+                    box["text"] = data.decode("utf-8")
+        except Exception:
+            pass
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(MISSION_STATUS_TIMEOUT)
+    return box.get("text", "") if not t.is_alive() else ""
+
+
 def read_activities(src):
     """The release's activities.tsv as [(index, kind, name, identifier, lab), ...]; a bad (incl. unknown lab) or repeated row is skipped, a missing file gives []."""
     try:
@@ -2631,6 +2729,12 @@ class Launcher(QMainWindow):
         self.update_info = None
         self.update_check_thread = None
         self.update_manual = False
+        self.mission_status = {}
+        self.mission_status_thread = None
+        if os.environ.get(KNOBS_OFF_ENV) != "1":
+            self.mission_status_thread = MissionStatusThread(self)
+            self.mission_status_thread.done.connect(self.on_mission_status)
+            self.mission_status_thread.start()
         self.pending_thread = None
         self.stage_thread = None
         self.stage_timer = QTimer(self)
@@ -3262,9 +3366,10 @@ class Launcher(QMainWindow):
                 n = QLabel(name)
                 n.setObjectName("rowtitle")
                 rl.addWidget(n)
-                marker = LAB_MARKERS.get(lab, "")
+                marker = mission_marker(lab, self.mission_status.get(index))
                 if marker:
-                    m = QLabel(marker)       # an untested row says so right after its name, in the warning style
+                    m = QLabel(marker)       # the row's status (live from the server, else baked) right after its name, in the warning style
+                    m.setTextFormat(Qt.TextFormat.PlainText)   # a note is plain text, never markup
                     m.setObjectName("warn")
                     rl.addSpacing(10)
                     rl.addWidget(m)
@@ -3281,6 +3386,19 @@ class Launcher(QMainWindow):
             self.act_list.setCurrentItem(chosen)
         self.act_note.setText(ACTIVITY_NOTE if self.activities else "This release has no activities list (tools/launcher/activities.tsv).")
         self.act_play.setEnabled(chosen is not None)
+
+    def on_mission_status(self, statuses):
+        """The fetched statuses arrived (empty: nothing changes). A list that is open is redrawn with them."""
+        if not statuses:
+            return
+        self.mission_status = statuses
+        if self.activities:
+            keep = self.act_selected()
+            self.fill_activities()
+            for i in range(self.act_list.count()):     # the redraw keeps the row the tester had picked
+                it = self.act_list.item(i)
+                if keep is not None and it.data(Qt.ItemDataRole.UserRole) == keep:
+                    self.act_list.setCurrentItem(it)
 
     def open_activities(self):
         self.fill_activities()
