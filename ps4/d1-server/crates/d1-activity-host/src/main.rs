@@ -21,8 +21,10 @@ use d1_activity_host::codec::{AhWireCodec, RawStructCodec, SchemaCodec};
 use d1_activity_host::listener::{serve, AhBind};
 use d1_activity_host::state::ActivityInstance;
 
+mod check_scripts;
+
 #[derive(Parser)]
-#[command(name = "d1-activity-host", about = "The Activity Host role for the D1 preservation lab")]
+#[command(name = "d1-activity-host", about = "The Activity Host role for the D1 preservation lab", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("D1_GIT_COMMIT")))]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -71,6 +73,16 @@ enum Command {
         #[arg(long)]
         verbose: bool,
     },
+    /// Load every scripted activity's scripts the way a client join does, with no client and no
+    /// socket (the deploy canary's gate). Reads the same env as `serve`: `D1_AH_SCRIPTS=1`,
+    /// `D1_AH_SCRIPTS_ACTIVITIES`, `D1_AH_WORLDS`, `D1_SCRIPTS_DIR`, `D1_SCRIPTS_DIR_FOR`. Prints
+    /// `ok <activity> <world> <n> scripts` or `FAIL <activity> <world>: <reason>` per activity, then
+    /// `checked N, failed M`. Exit 0 all ok, 1 any FAIL, 2 bad usage or env.
+    CheckScripts {
+        /// An activity index, or `all` (default).
+        #[arg(long)]
+        activity: Option<String>,
+    },
 }
 
 /// The Elimination index for the selected build. 01.29's activity table has it at 407
@@ -88,6 +100,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::Controls => std::process::exit(d1_activity_host::controls::main()),
+        Command::CheckScripts { activity } => std::process::exit(check_scripts::main(activity.as_deref())),
         Command::Ids => {
             for id in 0..d1_activity_host::protocol::AH_MESSAGE_COUNT as u32 {
                 println!(
