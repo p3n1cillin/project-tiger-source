@@ -96,7 +96,7 @@ struct Cfg {
 }
 
 #[derive(Parser)]
-#[command(name = "d1-responder", about = "Logging answering surface for the sealed lab", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("D1_GIT_COMMIT")))]
+#[command(name = "d1-responder", about = "Logging answering surface for the sealed lab", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("BUILD_GIT_COMMIT")))]
 struct Args {
     /// Plain-HTTP ports to listen on. 31315 is shadNet's WebAPI.
     // 8788 is the loadout editor's control plane - `d1-forge` defaults to it. Listing it here means

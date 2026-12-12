@@ -698,7 +698,8 @@ mod tests {
         let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(Vec::new(), &[], &sent)) };
         let a = activity();
         let table = HashMap::new();
-        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(30));
+        let dir_path = dir.path();
+        let p = params(Some(dir_path.as_str()), None, &table, Duration::from_millis(30));
         let report = check_all(&[&a], &p, &launch, 1, LONG);
         assert!(report.lines[0].contains("gave no `loaded`"), "{:?}", report.lines);
     }
@@ -733,7 +734,8 @@ mod tests {
         let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(replies.lock().unwrap().take().unwrap(), &[], &sent)) };
         let a = activity();
         let table = HashMap::new();
-        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(50));
+        let dir_path = dir.path();
+        let p = params(Some(dir_path.as_str()), None, &table, Duration::from_millis(50));
         let report = check_all(&[&a], &p, &launch, 1, LONG);
         assert_eq!(report.lines, vec!["WARN cine_reveal: a slow script".to_string(), "ok cine_reveal cine_reveal 2 scripts".to_string()]);
         assert_eq!(report.exit_code(true), 0);
@@ -778,7 +780,8 @@ mod tests {
             Ok(launched(vec![loaded(Vec::new())], &[], &sent))
         };
         let table = HashMap::new();
-        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(200));
+        let dir_path = dir.path();
+        let p = params(Some(dir_path.as_str()), None, &table, Duration::from_millis(200));
         let report = check_all(&refs, &p, &launch, 4, LONG);
         let want: Vec<String> = (0..8).map(|i| format!("ok act{i} cine_reveal 2 scripts")).collect();
         assert_eq!(report.lines, want);
@@ -794,7 +797,8 @@ mod tests {
         let refs: Vec<&ScriptedActivity> = acts.iter().collect();
         let sent = Arc::new(Mutex::new(Vec::new()));
         let table = HashMap::new();
-        let p = params(Some(dir.path().as_str()), None, &table, Duration::from_millis(200));
+        let dir_path = dir.path();
+        let p = params(Some(dir_path.as_str()), None, &table, Duration::from_millis(200));
         // Nothing starts with no budget.
         let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(vec![loaded(Vec::new())], &[], &sent)) };
         let report = check_all(&refs, &p, &launch, 2, Duration::ZERO);

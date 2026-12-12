@@ -3,7 +3,7 @@
 
 // Shared by the build.rs of the four server binaries (d1-responder, d1-activity-host,
 // shadnet-server, d1-oracle): `include!("../../build-version.rs")` and call `emit_build_commit()`.
-// It sets `D1_GIT_COMMIT` for `env!` in the crate, so `--version` can say which commit the binary
+// It sets `BUILD_GIT_COMMIT` for `env!` in the crate, so `--version` can say which commit the binary
 // came from: `D1_BUILD_COMMIT` if set (the VPS builds from a detached checkout), else
 // `git rev-parse --short HEAD` plus `-dirty` when tracked files differ, else `unknown`. It never
 // fails the build: no git, no checkout or an error all give `unknown`.
@@ -33,5 +33,5 @@ fn emit_build_commit() {
         }
         None => "unknown".to_string(),
     });
-    println!("cargo:rustc-env=D1_GIT_COMMIT={commit}");
+    println!("cargo:rustc-env=BUILD_GIT_COMMIT={commit}");
 }

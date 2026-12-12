@@ -24,7 +24,7 @@ use d1_activity_host::state::ActivityInstance;
 mod check_scripts;
 
 #[derive(Parser)]
-#[command(name = "d1-activity-host", about = "The Activity Host role for the D1 preservation lab", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("D1_GIT_COMMIT")))]
+#[command(name = "d1-activity-host", about = "The Activity Host role for the D1 preservation lab", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("BUILD_GIT_COMMIT")))]
 struct Cli {
     #[command(subcommand)]
     command: Command,
