@@ -15,7 +15,7 @@
   step means nothing is published.
 - **The release.** A normal release (not draft, not pre-release). Its notes start with the line `rolling`, then the
   reason, the emulator commit, the source commit and the commit list. The workflow then starts `linux-release` for the
-  tag, which attaches the Linux zip. The macOS zip is still made by hand (`macos-release` runs by dispatch only).
+  tag, which attach the Linux and macOS zips to the same release.
 - **Reaching testers.** CI never uploads anywhere but GitHub. Ops on the VPS side picks up a new GitHub release, scans
   it and publishes it for the launcher; a tester's launcher then sees it at its next start (usually within about
   10 minutes of the release appearing).

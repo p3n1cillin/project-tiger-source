@@ -192,5 +192,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           gh release create "$TAG" "ProjectTiger-tester-$VERSION.zip" SHA256SUMS.txt --target "$GITHUB_SHA" \
             --title "$TAG" --notes-file notes.md --latest
-      - name: Start the Linux zip for the new release
-        run: gh workflow run linux-release.yml -f release_tag="$TAG" -f upload=true
+      - name: Start the Linux and macOS zips for the new release
+        run: |
+          gh workflow run linux-release.yml -f release_tag="$TAG" -f upload=true
+          gh workflow run macos-release.yml -f release_tag="$TAG" -f upload=true
