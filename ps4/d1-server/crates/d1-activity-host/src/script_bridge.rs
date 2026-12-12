@@ -2963,6 +2963,9 @@ impl ScriptBridge {
         rows.push((activity.lifetime, self.lifetime_row(first, None)));
         self.rows.load_world(rows, authority);
         self.encoders.reset();
+        if self.encoders.for_activity(u32::from(activity_index)) {
+            tracing::info!("script bridge: activity {activity_index}: objectives go out without their nav point (#805; D1_AH_OBJECTIVE_NO_NAV / _ACTIVITIES)");
+        }
         self.in_flight = None;
         tracing::info!(
             "⭐ script bridge: activity {activity_index} is {} ({} rows, {} with values, lifetime {first}{}); starting its sidecar",

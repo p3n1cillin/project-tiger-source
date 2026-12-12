@@ -566,11 +566,19 @@ pub struct RowEncoders {
     /// navPoints does). An objective naming a nav point is followed within about a second by the client's crash at
     /// eboot+0x3458d3 (a slice-set registry slot with handle -1) on three Venus missions (#805); with no nav point it is not.
     objective_no_nav: bool,
+    /// `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES=184,187,193`: the same, only for these activities (`for_activity`).
+    no_nav_all: bool,
+    no_nav_activities: Vec<u32>,
     /// The flag hashes each object filter row last held, and the filter each placement reads.
     filter_flags: HashMap<RowKey, Vec<u32>>,
     placements: HashMap<RowKey, RowKey>,
     placements_logged: HashSet<(RowKey, RowKey)>,
     unencoded: HashSet<(String, String)>,
+}
+
+/// A comma list of activity numbers (`184,187,193`); anything else in it is skipped.
+fn activity_list(v: Option<&str>) -> Vec<u32> {
+    v.unwrap_or("").split(',').filter_map(|t| t.trim().parse().ok()).collect()
 }
 
 impl Default for RowEncoders {
@@ -587,6 +595,8 @@ impl RowEncoders {
             objective_incoming_mode: objective_incoming_mode_from(std::env::var("D1_AH_OBJECTIVE_INCOMING_MODE").ok().as_deref()),
             interactable: std::env::var("D1_AH_SCRIPTS_INTERACTABLE").is_ok_and(|v| v.trim() == "1"),
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
+            no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
+            no_nav_activities: activity_list(std::env::var("D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES").ok().as_deref()),
             filter_flags: HashMap::new(),
             placements: HashMap::new(),
             placements_logged: HashSet::new(),
@@ -607,6 +617,20 @@ impl RowEncoders {
     /// `D1_AH_OBJECTIVE_NO_NAV`: the env knob is read once in `new`; this replaces it.
     pub fn set_objective_no_nav(&mut self, on: bool) {
         self.objective_no_nav = on;
+    }
+
+    /// A run of `activity` starts: objectives go out without their nav point if `D1_AH_OBJECTIVE_NO_NAV=1`
+    /// or `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` lists it (#805: the client's eboot+0x3458d3 crash on three
+    /// Venus missions). Returns whether it is on.
+    pub fn for_activity(&mut self, activity: u32) -> bool {
+        self.objective_no_nav = self.no_nav_all || self.no_nav_activities.contains(&activity);
+        self.objective_no_nav
+    }
+
+    /// Overrides the env lists (tests).
+    pub fn set_no_nav_lists(&mut self, all: bool, activities: Vec<u32>) {
+        self.no_nav_all = all;
+        self.no_nav_activities = activities;
     }
 
     pub fn interactable(&self) -> bool {
@@ -1418,6 +1442,13 @@ mod tests {
         let without = json!({"state": 2, "navPoints": []});
         let mut off = RowEncoders::new();
         off.set_objective_no_nav(false);
+        let mut scoped = RowEncoders::new();
+        scoped.set_no_nav_lists(false, activity_list(Some("184, 187,193,x")));
+        assert_eq!(scoped.no_nav_activities, vec![184, 187, 193]);
+        assert!(scoped.for_activity(193), "listed");
+        assert!(!scoped.for_activity(180), "not listed: nav points go out");
+        scoped.set_no_nav_lists(true, Vec::new());
+        assert!(scoped.for_activity(180), "D1_AH_OBJECTIVE_NO_NAV=1 is every activity");
         let mut on = RowEncoders::new();
         on.set_objective_no_nav(true);
         let sent_off = image(&off.encode(k, "playerObjective", &with_nav, None, CTX, &map)).to_vec();
