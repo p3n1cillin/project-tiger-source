@@ -169,7 +169,8 @@ def _event(user32, h, posted, code, scan, is_down):
 
 class Held:
     """Keys or buttons held down until release() (a walk-state such as sprint, held while another
-    process presses the movement keys). Same names and posting rules as press()."""
+    process presses the movement keys). Same names and posting rules as press(). A key whose release
+    failed stays listed, so a later release() tries it again."""
 
     def __init__(self, *keys, post=None):
         self.posted = post_mode(post)
@@ -190,9 +191,16 @@ class Held:
 
     def release(self):
         """Release in reverse order; safe to call again."""
-        while self.down:
-            code, scan = self.down.pop()
-            _event(self.user32, self.h, self.posted, code, scan, False)
+        errors = []
+        for code, scan in reversed(list(self.down)):
+            try:
+                _event(self.user32, self.h, self.posted, code, scan, False)
+            except Exception as e:      # keep going: never leave a later key down
+                errors.append(e)
+            else:
+                self.down.remove((code, scan))
+        if errors:
+            raise errors[0]
 
 
 def press(*keys, gap=150, post=None):

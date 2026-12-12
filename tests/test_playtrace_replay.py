@@ -21,9 +21,11 @@ CROSS, SQUARE, R2, L1, R1, L3 = 0x4000, 0x8000, 0x200, 0x400, 0x800, 0x2
 START = '2026-12-10T11:20:23'       # the header's start_utc is HEADER's .417Z
 
 
-def synthetic_trace() -> str:
-    lines = list(HEADER) + ['E 0 start', 'E 0 state activity:in_world']
+def synthetic_trace(in_world_ms=0) -> str:
+    lines = list(HEADER) + ['E 0 start'] + (['E 0 state activity:in_world'] if not in_world_ms else [])
     for t in range(0, 30000, 100):
+        if in_world_ms and t == in_world_ms:
+            lines.append('E %d state activity:in_world' % t)
         x, yaw, btn = t / 1000.0, '1.5000', 0
         if 5000 <= t < 5300:
             btn = CROSS
@@ -50,7 +52,7 @@ AH = ('\x1b[2m2026-12-10T11:20:25.417Z\x1b[0m INFO d1_activity_host::script_brid
       '2026-12-10T11:25:00.000Z INFO d1_activity_host::script_bridge: ⭐ script bridge: act_x mission phase 2 "late" (region None)\n')
 
 
-def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='SET1', ah=None, extra=()) -> Path:
+def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='SET1', ah=None, extra=(), first=()) -> Path:
     d = root / rid
     (d / 'files').mkdir(parents=True)
     (d / 'meta.json').write_text(json.dumps({'id': rid, 'meta': {'relay_session': set_dir, 'tester': 'private-key'}}))
@@ -60,6 +62,10 @@ def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='
             z.writestr('../evil/playtrace.txt', 'x')
             z.writestr('report.txt', 'not a trace')
     with tarfile.open(d / 'files' / 'server-logs.tar.gz', 'w:gz') as t:
+        for name, size in first:
+            ti = tarfile.TarInfo(name)
+            ti.size = size
+            t.addfile(ti, io.BytesIO(b'\0' * size))
         for name, text in (('activity-host.log', (ah or AH) if phases else 'nothing\n'), ('set.log', 'x start\nx activity 180: act_x\n')):
             data = text.encode()
             ti = tarfile.TarInfo('%s/%s' % (set_dir, name))
@@ -235,7 +241,7 @@ class KeyMap(unittest.TestCase):
                          ('LShiftKey', 'LControlKey', 'MouseLeft', 'MouseRight'))
 
 
-INCIDENT_AT = '2026-12-10T11:20:24.017Z'    # the trace's in_world state is at t=0 = 11:20:23.417Z: +0.6 s
+INCIDENT_AT = '2026-12-10T11:20:27.017Z'    # the trace's in_world state is at t=3 s = 11:20:26.417Z: +0.6 s
 
 
 def ah_with_incident(utc=INCIDENT_AT):
@@ -248,7 +254,6 @@ class Hardening(Base):
         b = recording.Budget(10 << 20)
         logs = recording._server_logs(str(d / 'files' / 'server-logs.tar.gz'), 'SET1', b)
         self.assertEqual(list(logs), ['SET1'])
-        self.assertGreater(b.left, 9 << 20)
 
     def test_many_large_members_stop_at_the_budget(self):
         extra = [('S%02d/activity-host.log' % i, 1 << 20) for i in range(40)]
@@ -259,6 +264,14 @@ class Hardening(Base):
         self.assertGreaterEqual(b.left, 0)
         with self.assertRaises(recording.RecordingError):      # budget spent before the logs: no recording
             recording.build_recording(str(d), str(self.tmp / 'rec'), budget_bytes=100)
+
+    def test_skipped_large_members_use_up_the_budget_before_a_matching_log(self):
+        d = make_report(self.tmp, first=[('JUNK/big%d.bin' % i, 1 << 20) for i in range(5)])
+        b = recording.Budget(3 << 20)
+        self.assertEqual(recording._server_logs(str(d / 'files' / 'server-logs.tar.gz'), 'SET1', b), {})
+        self.assertGreaterEqual(b.left, 0)
+        with self.assertRaises(recording.RecordingError):
+            recording.build_recording(str(d), str(self.tmp / 'rec'), budget_bytes=3 << 20)
 
     def test_a_bad_report_does_not_stop_the_batch(self):
         auto = self.tmp / 'auto'
@@ -273,8 +286,9 @@ class Hardening(Base):
 
 class Clock(Base):
     def build(self, ah):
+        # the client is in the world 3 s after the trace starts, after the host started phase 0
         out = self.tmp / 'rec'
-        return recording.build_recording(str(make_report(self.tmp, ah=ah)), str(out)), out
+        return recording.build_recording(str(make_report(self.tmp, ah=ah, trace=synthetic_trace(3000))), str(out)), out
 
     def test_offset_from_the_first_incident(self):
         meta, out = self.build(ah_with_incident())
@@ -290,14 +304,22 @@ class Clock(Base):
     def test_a_big_skew_warns_and_an_absurd_one_is_ignored(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            meta, _ = self.build(ah_with_incident('2026-12-10T11:20:28.417Z'))
+            meta, _ = self.build(ah_with_incident('2026-12-10T11:20:31.417Z'))
         self.assertEqual(meta['clock_offset_s'], 5.0)
         self.assertIn('clock_warning', meta)
         self.assertIn('5.0 s', err.getvalue())
 
-    def test_an_absurd_skew_is_not_applied(self):
+    def test_an_incident_far_from_in_world_is_not_an_anchor(self):
         meta, _ = self.build(ah_with_incident('2026-12-10T11:40:00.000Z'))
-        self.assertEqual((meta['clock_offset_s'], meta['clock_anchor']), (None, 'out_of_bound'))
+        self.assertEqual((meta['clock_offset_s'], meta['clock_anchor']), (None, 'none'))
+
+    def test_an_earlier_activity_in_the_same_set_is_not_the_anchor(self):
+        earlier = ('2026-12-10T11:18:00.000Z INFO d1_activity_host::script_bridge: \u2b50 script bridge: act_a mission phase 0 "a0" (region None)\n'
+                   '2026-12-10T11:18:03.000Z INFO d1_activity_host::state: incident 99 reported by the client\n'
+                   '2026-12-10T11:18:30.000Z INFO d1_activity_host::script_bridge: \u2b50 script bridge: act_a mission phase 1 "a1" (region None)\n')
+        meta, out = self.build(earlier + ah_with_incident())
+        self.assertEqual((meta['clock_offset_s'], meta['activity']), (0.6, 'act_x'))
+        self.assertNotIn('act_a', (out / 'phases.tsv').read_text())
 
     def test_phases_and_activity_come_from_the_trace_window(self):
         meta, out = self.build(None)
@@ -372,6 +394,37 @@ class HeldButtons(Base):
         self.assertEqual(calls[1], ('action', 'jump'))
         self.assertEqual(calls[-1], ('release_all',))
         self.assertNotIn(('action', 'sprint'), calls)
+
+
+class Continuations(unittest.TestCase):
+    def test_a_hold_across_a_boundary_is_pressed_once(self):
+        def act(name, t, hold, **kw):
+            return dict(name=name, t_ms=t, hold_ms=hold, x=0, y=0, z=0, yaw=0, in_combat=False, **kw)
+        plan = {'segments': [{'actions': [act('reload', 11800, 200, continues=True)]},
+                             {'actions': [act('interact', 12000, 400, continuation=True)]}]}
+        m = replay.merge_continuations(plan)
+        self.assertEqual(m['segments'][0]['actions'][0]['hold_ms'], 600)
+        self.assertTrue(m['segments'][1]['actions'][0]['merged'])
+        self.assertEqual(plan['segments'][0]['actions'][0]['hold_ms'], 200)       # the plan is not changed
+        pressed = []
+        lv = object.__new__(replay.Live)
+        lv.deadline, lv.keys, lv.o = None, replay.KEYS['pc'], {}
+        lv.press = lambda name, ms: pressed.append((name, ms))
+        lv.turn_to = lambda yaw: None
+        for g in m['segments']:
+            for a in g['actions']:
+                lv.action(a)
+        self.assertEqual(pressed, [('reload', 600)])
+
+    def test_combat_holds_fire_and_aim_for_keyboard_testers_too(self):
+        lv = object.__new__(replay.Live)
+        events, lv.deadline, lv.keys, lv.o, lv.held = [], None, replay.KEYS['pc'], {}, []
+        lv.hold = lambda k: events.append(('down', k)) or k
+        lv.release = lambda h: events.append(('up', h))
+        lv.w = type('W', (), {'pad': staticmethod(lambda *a, **k: None)})
+        with patch.object(replay.time, 'sleep'):
+            lv.combat({'duration_ms': 500, 'raw': [[0, 0, 128, 128, 128, 128, 0, 0, replay.ACT_FIRE | replay.ACT_AIM, 0, 0]]})
+        self.assertEqual(events, [('down', 'MouseLeft'), ('down', 'MouseRight'), ('up', 'MouseLeft'), ('up', 'MouseRight')])
 
 
 class Bits(unittest.TestCase):

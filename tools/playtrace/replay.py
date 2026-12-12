@@ -391,8 +391,8 @@ class Live:
 
     def action(self, a: dict):
         self.check()
-        if a['name'] in WALK_STATES:
-            return                  # applied during the walk legs
+        if a['name'] in WALK_STATES or a.get('continuation'):
+            return                  # a walk state is applied during the legs; a continued hold is already down
         if a['yaw'] is not None:
             self.turn_to(a['yaw'])
         self.press(a['name'], a['hold_ms'])
@@ -409,7 +409,7 @@ class Live:
                 self.check()
                 r = raw[max(0, bisect.bisect_right(times, t) - 1)]
                 btn, lx, ly = r[1], r[2], r[3]
-                for nm, on in (('fire', r[7] >= TRIGGER_ON or btn & R2), ('aim', r[6] >= TRIGGER_ON or btn & L2)):
+                for nm, on in (('fire', r[7] >= TRIGGER_ON or btn & R2 or r[8] & ACT_FIRE), ('aim', r[6] >= TRIGGER_ON or btn & L2 or r[8] & ACT_AIM)):
                     if on and nm not in down and self.keys.get(nm):
                         down[nm] = self.hold(self.keys[nm])
                     elif not on and nm in down:
@@ -438,11 +438,32 @@ class Live:
         return False
 
 
+# reload/interact and swap/heavy are one button, named by how long it was held in a phase
+FAMILY = {'reload': 'square', 'interact': 'square', 'weapon_swap': 'triangle', 'heavy': 'triangle'}
+
+
+def merge_continuations(plan: dict) -> dict:
+    """A press held across a phase boundary is one press: the first phase's action (`continues`) takes
+    the hold time of the next phase's `continuation` action of the same name family, which is then
+    skipped. Returns a copy; the plan is not changed."""
+    segs = [dict(g, actions=[dict(a) for a in g['actions']]) for g in plan['segments']]
+    for g, nxt in zip(segs, segs[1:]):
+        for a in g['actions']:
+            if a.get('continues') and a['name'] not in WALK_STATES:
+                for b in nxt['actions']:
+                    if b.get('continuation') and FAMILY.get(b['name'], b['name']) == FAMILY.get(a['name'], a['name']) and not b.get('merged'):
+                        a['hold_ms'] += b['hold_ms']
+                        b['merged'] = True
+                        break
+    return dict(plan, segments=segs)
+
+
 def run_live(plan: dict, opts: dict) -> int:
     """Drive the lab client through the plan. Returns an exit code; raises LiveError when the run
     cannot start or must stop. Ctrl-C and any stop release every held key and mouse button first."""
     lv = Live(opts)
     radius = opts.get('radius', 1.5)
+    plan = merge_continuations(plan)
     try:
         prev = False
         for g in plan['segments']:

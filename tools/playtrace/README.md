@@ -70,9 +70,9 @@ A **recording** is a folder: `playtrace.txt`, `phases.tsv` (`utc`, `phase`, `nam
 activity-host log's `script bridge: <activity> mission phase N "name" (region ...)` lines) and `meta.json`
 (`activity`, `activity_id`, `world`, `build`, `set_id`, `trace_start_utc`, `trace_id`, `duration_s`,
 `phases_reached`; no tester key or install data). Phase times map onto the trace clock with the trace
-header's `start_utc`, corrected by `meta.clock_offset_s`: the server time of the first "incident N reported by
-the client" line (from 30 s before phase 0) minus the client time of the trace's first `activity:in_world`
-state. The phase-0 line is not the anchor, because the host starts the script while the client is still
+header's `start_utc`, corrected by `meta.clock_offset_s`: the server time of the "incident N reported by the
+client" line nearest the trace's first `activity:in_world` state (within 300 s of it, and after the latest
+phase-0 line of that activity, never an earlier activity's) minus that state's client time. The phase-0 line is not the anchor, because the host starts the script while the client is still
 loading. An offset over 300 s is ignored (`clock_anchor` says why), and one over 2 s adds `clock_warning` and
 prints a warning. `phases.tsv` and `activity` cover only the phases inside the trace's time window.
 
@@ -88,7 +88,7 @@ python -m tools.playtrace replay <recording> [--from-phase N] [--dry-run] [--raw
   name, links and `..` or absolute names are skipped, only `playtrace.txt`, `activity-host.log` and
   `set.log` are read.
 - **Limits**: one report may make `recording` read 768 MB of archive members in total (traces and logs
-  together); when the report has its `relay_session` directory only that set's logs are read.
+  together; the size of every tar member passed over counts too); when the report has its `relay_session` directory only that set's logs are read.
 - **recordings**: one recording per report with both a playtrace and a phase timeline, at
   `<dir>/<report id>/`, plus `<dir>/index.json`, and a printed index (activity, world, phases reached,
   duration, trace id). Reports lacking either are counted as skipped. Use `--limit` while the lab disk is busy.

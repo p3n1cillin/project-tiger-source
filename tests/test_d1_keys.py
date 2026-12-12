@@ -150,5 +150,22 @@ class ModifiersAndMouse(unittest.TestCase):
                          [(7, 0x202, 0, (25 << 16) | 50), (7, 0x101, 0x10, 0xC02A0001)])
 
 
+    def test_a_failed_release_does_not_leave_later_keys_down(self):
+        user = Mock()
+        user.MapVirtualKeyW.return_value = 0x11
+        with patch.object(M.ctypes, 'windll', SimpleNamespace(user32=user), create=True), \
+             patch.object(M, '_window', return_value=7):
+            held = M.Held('W', 'A', post=True)
+            user.PostMessageW.reset_mock()
+            user.PostMessageW.side_effect = [OSError('boom'), None]     # the first release (A) fails
+            with self.assertRaises(OSError):
+                held.release()
+            self.assertEqual(len(user.PostMessageW.call_args_list), 2)   # W was still tried
+            self.assertEqual(held.down, [(0x41, 0x11)])                  # A stays listed
+            user.PostMessageW.side_effect = None
+            held.release()
+            self.assertEqual(held.down, [])
+
+
 if __name__ == '__main__':
     unittest.main()

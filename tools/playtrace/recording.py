@@ -135,6 +135,8 @@ def _server_logs(tar_path: str, set_id: Optional[str], budget: Budget) -> Dict[s
             for n, m in enumerate(tf):
                 if n > MAX_TAR_MEMBERS:
                     break
+                if m.isreg() and not budget.take(m.size):    # reading past a member costs as much as its size
+                    break
                 if not m.isreg() or not _clean_name(m.name) or m.size > LOG_CAP:
                     continue
                 parts = m.name.replace('\\', '/').strip('/').split('/')
@@ -143,8 +145,6 @@ def _server_logs(tar_path: str, set_id: Optional[str], budget: Budget) -> Dict[s
             sets = [set_id] if set_id in cand else sorted(cand)
             for sid in sets:
                 for name, m in cand[sid]:
-                    if not budget.take(m.size):
-                        return found
                     f = tf.extractfile(m)
                     if f is not None:
                         found.setdefault(sid, {})[name] = _read_capped(f, m.size + 1024).decode('utf-8', 'replace')
@@ -184,21 +184,31 @@ CLOCK_WARN_S = 2.0
 
 
 def clock_offset(data: bytes, t0: float, log_text: str, phases: List[dict]):
-    """(offset seconds or None, anchor) of the server clock ahead of the client's: the first
-    "incident N reported by the client" line from the phase-0 time on (the client's first report in
-    the world) against the trace's first activity:in_world state. The phase-0 line itself is not the
-    anchor: the host starts the script while the client is still loading the slice set."""
+    """(offset seconds or None, anchor) of the server clock ahead of the client's: the
+    "incident N reported by the client" line nearest to the trace's first activity:in_world state
+    (searched only within +-300 s of that unshifted instant), against that state's client time. It
+    must come after the last phase-0 line of this trace's activity (the latest one starting no more
+    than 30 s after the in_world state), never an earlier activity's. The phase-0 line itself is not
+    the anchor: the host starts the script while the client is still loading the slice set.
+    `phases` is every phase line of the set."""
     m = IN_WORLD_EVENT.search(data)
-    if not m or not phases:
+    if not m:
         return None, 'none'
-    first_phase = min(parse_utc(p['utc']) for p in phases) - 30.0   # the client reports soon after the script starts
     client = t0 + int(m.group(1)) / 1000.0
+    zeros = [parse_utc(p['utc']) for p in phases if p['phase'] == 0 and parse_utc(p['utc']) <= client + 30.0]
+    if not zeros:
+        return None, 'none'
+    start = max(zeros)
+    best = None
     for raw in log_text.splitlines():
         im = INCIDENT.match(ANSI.sub('', raw))
-        if im and parse_utc(im.group(1)) >= first_phase:
-            off = parse_utc(im.group(1)) - client
-            return (off, 'incident') if abs(off) <= CLOCK_BOUND_S else (None, 'out_of_bound')
-    return None, 'none'
+        if im:
+            u = parse_utc(im.group(1))
+            if u >= start and abs(u - client) <= CLOCK_BOUND_S and (best is None or abs(u - client) < abs(best - client)):
+                best = u
+    if best is None:
+        return None, 'none'
+    return best - client, 'incident'
 
 
 def build_recording(src: str, out: str, budget_bytes: int = REPORT_BUDGET) -> dict:
@@ -225,7 +235,7 @@ def build_recording(src: str, out: str, budget_bytes: int = REPORT_BUDGET) -> di
         t0 = parse_utc(win[0])
         for sid, ph in parsed.items():
             near = [p for p in ph if t0 - CLOCK_BOUND_S <= parse_utc(p['utc']) <= t0 + win[1] + CLOCK_BOUND_S]
-            off, anchor = clock_offset(data, t0, logs[sid].get('activity-host.log', ''), near)
+            off, anchor = clock_offset(data, t0, logs[sid].get('activity-host.log', ''), ph)
             inside = [p for p in near if 0 <= parse_utc(p['utc']) - (off or 0.0) - t0 <= win[1]]
             if inside and (best is None or len(inside) > len(best[4])):
                 best = (len(inside), data, win, sid, inside, off, anchor)
