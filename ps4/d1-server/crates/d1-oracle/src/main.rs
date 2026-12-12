@@ -48,7 +48,7 @@ fn parse_int(s: &str) -> std::result::Result<u64, String> {
 }
 
 #[derive(Parser)]
-#[command(name = "d1-oracle", about = "Run the Destiny 1 client's own RSAT codecs under Unicorn")]
+#[command(name = "d1-oracle", about = "Run the Destiny 1 client's own RSAT codecs under Unicorn", version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("D1_GIT_COMMIT")))]
 struct Cli {
     #[arg(long, global = true)]
     json: bool,

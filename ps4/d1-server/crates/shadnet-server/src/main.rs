@@ -31,6 +31,7 @@ use tracing_subscriber::EnvFilter;
 #[derive(Parser, Debug)]
 #[command(
     name = "shadnet-server",
+    version = concat!(env!("CARGO_PKG_VERSION"), " ", env!("D1_GIT_COMMIT")),
     about = "Local ShadNet server (Layer A) for Destiny 1 preservation",
     long_about = None
 )]
