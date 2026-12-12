@@ -16,13 +16,14 @@
 //! Output, one line per activity, in activity order whatever `--jobs` is: `ok <activity> <world> <n>
 //! scripts`, `FAIL <activity> <world>: <reason>` (a sidecar failure carries its last 5 stderr lines),
 //! or `SKIP <activity> <world>: budget spent`; a non-fatal sidecar error is a `WARN <activity>: <msg>`
-//! line before it. Then `checked N, failed M, skipped K`. Exit 0 if no FAIL (a skip alone does not
-//! fail; `--strict` makes it exit 1), 1 any FAIL, 2 bad usage or env. `n` is the number of script
+//! line before it. Then `checked N, failed M, skipped K`. Exit 0 only if every selected activity was
+//! checked and none failed; 1 on any FAIL or SKIP (an activity not checked is not a pass: the canary
+//! rolls back on it), and with `--strict` on any WARN too; 2 bad usage or env, or no activity selected. `n` is the number of script
 //! files in the activity's folder (the sidecar's `loaded` reply does not carry a count).
 //!
 //! `--jobs N` (default 4) runs up to N sidecars at once. `--budget SECS` (default 600) is the
-//! wall-clock limit for launching: once spent no new sidecar starts and the rest are skipped (one
-//! already running still gets its own [`LOAD_TIMEOUT`]). `--worlds a,b` checks only activities whose
+//! wall-clock limit: once spent no new sidecar starts and the rest are skipped, and a sidecar
+//! already running gets no longer than what is left of it (nor more than [`LOAD_TIMEOUT`]). `--worlds a,b` checks only activities whose
 //! world is listed (the worlds a deploy's diff touched).
 
 use std::collections::{HashMap, VecDeque};
@@ -68,6 +69,8 @@ pub struct Report {
     pub checked: usize,
     pub failed: usize,
     pub skipped: usize,
+    /// Checked activities with at least one WARN.
+    pub warned: usize,
 }
 
 impl Report {
@@ -80,9 +83,9 @@ impl Report {
         out
     }
 
-    /// 1 on any FAIL, or on any skip when `strict`; else 0.
+    /// 1 on any FAIL or SKIP, or on any WARN when `strict`; else 0.
     pub fn exit_code(&self, strict: bool) -> i32 {
-        i32::from(self.failed > 0 || (strict && self.skipped > 0))
+        i32::from(self.failed > 0 || self.skipped > 0 || (strict && self.warned > 0))
     }
 
     fn skip(&mut self, a: &ScriptedActivity) {
@@ -92,6 +95,9 @@ impl Report {
 
     fn add(&mut self, a: &ScriptedActivity, outcome: Outcome) {
         self.checked += 1;
+        if !outcome.warns.is_empty() {
+            self.warned += 1;
+        }
         for w in outcome.warns {
             self.lines.push(format!("WARN {}: {w}", a.activity));
         }
@@ -269,6 +275,7 @@ pub fn launch_env(a: &ScriptedActivity, assist_env: &[(String, String)]) -> Vec<
 }
 
 /// What a check reads besides the activity.
+#[derive(Clone, Copy)]
 pub struct Params<'a> {
     /// `D1_SCRIPTS_DIR_FOR`.
     pub dir_for: Option<&'a str>,
@@ -368,7 +375,8 @@ pub fn filter_worlds<'a>(activities: Vec<&'a ScriptedActivity>, worlds: &[String
 }
 
 /// Check `activities` with up to `jobs` sidecars at once. Lines come out in `activities` order.
-/// Once `budget` is spent no further sidecar is started; those not checked are skipped.
+/// Once `budget` is spent no further sidecar is started; those not checked are skipped. A sidecar
+/// gets no longer than what is left of `budget` (nor more than `p.timeout`).
 pub fn check_all(activities: &[&ScriptedActivity], p: &Params, launch: &Launch, jobs: usize, budget: Duration) -> Report {
     let started = Instant::now();
     let next = AtomicUsize::new(0);
@@ -380,7 +388,9 @@ pub fn check_all(activities: &[&ScriptedActivity], p: &Params, launch: &Launch, 
                 if i >= activities.len() || started.elapsed() >= budget {
                     return;
                 }
-                *slots[i].lock().unwrap() = Some(check_activity(activities[i], p, launch));
+                let left = budget.saturating_sub(started.elapsed());
+                let pi = Params { timeout: p.timeout.min(left), ..*p };
+                *slots[i].lock().unwrap() = Some(check_activity(activities[i], &pi, launch));
             });
         }
     });
@@ -409,6 +419,7 @@ fn base_from_env() -> d1_oracle::sensor::SensorPhaseUpdate {
     };
     d1_oracle::sensor::SensorPhaseUpdate {
         gen: num("D1_AH_SENSOR_GEN").unwrap_or(0) as u8,
+        // The same defaults `serve` uses (main.rs) when these knobs are unset.
         name_hash: num("D1_AH_SENSOR_NAME_HASH").unwrap_or(0xC2DA_CAF7),
         name_i8: num("D1_AH_SENSOR_NAME_I8").unwrap_or(0x10) as u8,
         name_sub: std::env::var("D1_AH_SENSOR_NAME_SUB").ok().and_then(|s| s.trim().parse().ok()).unwrap_or(3),
@@ -463,9 +474,8 @@ pub fn main(opts: &Options) -> i32 {
         Err(e) => {
             let report = Report {
                 lines: vec![format!("FAIL config: {}", e.split_whitespace().collect::<Vec<_>>().join(" "))],
-                checked: 0,
                 failed: 1,
-                skipped: 0,
+                ..Report::default()
             };
             println!("{}", report.render());
             return report.exit_code(opts.strict);
@@ -487,7 +497,9 @@ pub fn main(opts: &Options) -> i32 {
     let activities: Vec<&ScriptedActivity> = indexes.iter().map(|i| &config.activities[i]).collect();
     let activities = filter_worlds(activities, &opts.worlds);
     if activities.is_empty() {
+        // Nothing checked is not a pass: a misspelt world would otherwise let any deploy through.
         eprintln!("check-scripts: no scripted activity is in the worlds {:?}", opts.worlds);
+        return 2;
     }
     let command = config.sidecar.clone();
     let assist_env = config.assist.as_ref().map(d1_activity_host::script_bridge::AssistKnob::sidecar_env).unwrap_or_default();
@@ -511,6 +523,7 @@ pub fn main(opts: &Options) -> i32 {
 mod tests {
     use super::*;
 
+    // Synthetic fixtures in the shape of a world's list and a D1_AH_WORLDS line (not observed values).
     const GROUP: u32 = 0x4786_c0e0;
     const LIST: &str = "@authority 13\n@phase 0\n0x2fe7dbe6 0x6 0 1 0\n0x2fe7dbe6 0x6 1 1 0\n0x4786c0e0 0xf 0 1 0\n";
     const LINE: &str = "165 cine_reveal 0x4786c0e0 list.txt hash=0x0BBD0E26 kind=cinematic regions=0:25,1:26";
@@ -726,7 +739,7 @@ mod tests {
     }
 
     #[test]
-    fn a_non_fatal_sidecar_error_is_a_warn_and_does_not_fail() {
+    fn a_non_fatal_sidecar_error_is_a_warn_and_fails_only_strict() {
         let dir = Scripts::new("warn");
         let sent = Arc::new(Mutex::new(Vec::new()));
         let replies = vec![LinkEvent::Msg(SidecarMsg::Error { text: "a  slow\nscript".into(), fatal: false }), loaded(Vec::new())];
@@ -738,8 +751,9 @@ mod tests {
         let p = params(Some(dir_path.as_str()), None, &table, Duration::from_millis(50));
         let report = check_all(&[&a], &p, &launch, 1, LONG);
         assert_eq!(report.lines, vec!["WARN cine_reveal: a slow script".to_string(), "ok cine_reveal cine_reveal 2 scripts".to_string()]);
-        assert_eq!(report.exit_code(true), 0);
-        assert_eq!(report.checked, 1);
+        assert_eq!(report.exit_code(false), 0);
+        assert_eq!(report.exit_code(true), 1, "--strict fails on a WARN");
+        assert_eq!((report.checked, report.warned), (1, 1));
     }
 
     #[test]
@@ -791,7 +805,7 @@ mod tests {
     }
 
     #[test]
-    fn a_spent_budget_skips_the_rest_and_only_strict_fails_on_it() {
+    fn a_spent_budget_skips_the_rest_and_a_skip_fails() {
         let dir = Scripts::new("budget");
         let acts = activities(3);
         let refs: Vec<&ScriptedActivity> = acts.iter().collect();
@@ -811,8 +825,7 @@ mod tests {
             ]
         );
         assert_eq!(report.render().lines().last(), Some("checked 0, failed 0, skipped 3"));
-        assert_eq!(report.exit_code(false), 0);
-        assert_eq!(report.exit_code(true), 1);
+        assert_eq!((report.exit_code(false), report.exit_code(true)), (1, 1), "an activity not checked is not a pass");
         assert!(sent.lock().unwrap().is_empty());
         // One slow sidecar spends the budget: it is checked, the other two are skipped.
         let slow = |_: &ScriptedActivity| -> Result<Launched, String> {
@@ -823,11 +836,27 @@ mod tests {
         assert_eq!(report.lines[0], "ok act0 cine_reveal 2 scripts");
         assert_eq!(report.lines[1], "SKIP act1 cine_reveal: budget spent");
         assert_eq!(report.render().lines().last(), Some("checked 1, failed 0, skipped 2"));
-        assert_eq!(report.exit_code(false), 0);
-        assert_eq!(report.exit_code(true), 1);
-        // A FAIL fails with or without --strict.
-        let report = Report { lines: Vec::new(), checked: 1, failed: 1, skipped: 0 };
         assert_eq!((report.exit_code(false), report.exit_code(true)), (1, 1));
+        // A FAIL fails with or without --strict.
+        let report = Report { checked: 1, failed: 1, ..Report::default() };
+        assert_eq!((report.exit_code(false), report.exit_code(true)), (1, 1));
+    }
+
+    #[test]
+    fn a_silent_sidecar_gets_no_more_than_the_budget() {
+        let dir = Scripts::new("budget-cap");
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let launch = |_: &ScriptedActivity| -> Result<Launched, String> { Ok(launched(Vec::new(), &[], &sent)) };
+        let a = activity();
+        let table = HashMap::new();
+        let dir_path = dir.path();
+        // Its own timeout is long; the budget is not.
+        let p = params(Some(dir_path.as_str()), None, &table, Duration::from_secs(60));
+        let t = Instant::now();
+        let report = check_all(&[&a], &p, &launch, 1, Duration::from_millis(150));
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+        assert!(report.lines[0].starts_with("FAIL cine_reveal"), "{:?}", report.lines);
+        assert_eq!(report.exit_code(false), 1);
     }
 
     #[test]
