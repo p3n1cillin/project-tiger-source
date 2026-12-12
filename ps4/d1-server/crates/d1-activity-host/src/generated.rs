@@ -544,7 +544,11 @@ impl GeneratedWorlds {
             world: world.clone(),
             start_region: start,
             group,
-            list: place_social_cast(name, &self.sensor_list(name, start)),
+            list: if crate::social_ambient::enabled() {
+                place_social_cast(name, &self.sensor_list(name, start))
+            } else {
+                self.sensor_list(name, start)
+            },
             status: a.status.clone(),
         })
     }
@@ -628,10 +632,10 @@ pub fn place_social_cast(world: &str, list: &str) -> String {
 /// `D1_AH_SENSOR_AUTHORITY=3,1,0`). The client applies a squad's or member's state only after the authority check
 /// `0x108360` passes (notes/ps4-56578-blockers-2026-10-26.md, "The Breach Fallen spawn"), and the
 /// machine byte is never read (notes/ps4-56578-public-bubble-join-2026-11-06.md). `None` for every
-/// other world, and when `D1_AH_SENSOR_AUTHORITY` already sets one for all frames.
+/// other world (the Reef only), and when `D1_AH_SENSOR_AUTHORITY` already sets one for all frames.
 pub fn social_cast_authority(world: &str, list: &str) -> Option<d1_oracle::sensor::SensorAuthority> {
     let placed = list.lines().any(|l| l.contains(&format!(" 0x{TAG_SQUAD:08X} ")) || l.contains(" 0x80800868 "));
-    (placed && std::env::var_os("D1_AH_SENSOR_AUTHORITY").is_none() && crate::open_world::SocialSpace::from_world_name(world).is_some())
+    (placed && std::env::var_os("D1_AH_SENSOR_AUTHORITY").is_none() && crate::open_world::SocialSpace::from_world_name(world) == Some(crate::open_world::SocialSpace::Reef))
         .then(|| d1_oracle::sensor::SensorAuthority::all_to_with(3, 1, false))
 }
 
@@ -990,6 +994,17 @@ mod tests {
         // activities.tsv row 39: the Vestian Outpost, world social_landing.
         let plan = committed().plan(39, false).unwrap();
         assert_eq!(plan.world.name, "social_landing");
+        // D1_AH_REEF_AMBIENT off (the default): the list and the authority are the generated ones,
+        // as on origin/main.
+        let bare = committed().sensor_list("social_landing", plan.start_region);
+        if !crate::social_ambient::enabled() {
+            assert_eq!(plan.list, bare);
+            assert!(social_cast_authority("social_landing", &plan.list).is_none());
+            assert!(!plan.list.contains(" 0x80800868 "));
+        }
+        // The rest is the knob's placement (place_social_cast).
+        let mut plan = plan;
+        plan.list = place_social_cast("social_landing", &bare);
         // Every member of the cast bundle is bound, one actor each, but Xûr (20) and the patrol
         // walkers (26, 37); no squad or performance carries a value in the list (social_ambient
         // places the patrols and starts the idles).
@@ -1004,10 +1019,11 @@ mod tests {
         assert!(reef(1).iter().chain(reef(40).iter()).all(|c| c.a_value.is_none()));
         assert!(social_cast_authority("social_landing", &plan.list).is_some());
         // Nothing else changes, and a world that is no social space is left alone.
-        let bare = committed().sensor_list("social_landing", plan.start_region);
         let member: String = actor.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(plan.list.replace(&format!(" 0x80800868 {member}"), ""), bare);
         assert_eq!(place_social_cast("arena_goldfish", "0xe525f723 0x2 7 1 1\n"), "0xe525f723 0x2 7 1 1\n");
+        // The authority override is the Reef's alone: another social space with a placed list gets none.
+        assert!(social_cast_authority("city_tower", &plan.list).is_none());
     }
 
     fn queen_params(team: i32) -> (d1_oracle::sensor::SensorPhaseUpdate, u32) {

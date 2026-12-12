@@ -1476,11 +1476,11 @@ impl ActivityInstance {
                     return self.sensor_heartbeat(now);
                 }
             }
-            // D1: a space whose ambient life this host serves (social_ambient) gets no more full
-            // lists once the client took one (a re-sent list would stop its flybys mid-flight and
-            // reset its patrols); until then the repeats go on, as a list sent before the world is
-            // built is dropped.
-            Some(_) if self.sensor_sent && self.social_ambient.as_ref().is_some_and(|a| a.taken()) => {
+            // D1_AH_REEF_AMBIENT: a space whose ambient life this host serves (social_ambient) gets
+            // no more full lists once the client answered and the repeat bound is spent (a re-sent
+            // list would stop its flybys mid-flight and reset its patrols); until then the repeats
+            // go on at the usual cadence, as a list sent before the world is built is dropped.
+            Some(_) if self.sensor_sent && self.social_ambient.as_ref().is_some_and(|a| a.settled()) => {
                 return self.sensor_heartbeat(now);
             }
             // Repeat mode: pace on the interval since the last send.
@@ -1845,7 +1845,9 @@ impl ActivityInstance {
                     self.bubble_chosen = w.chosen;
                     self.public_regions = w.public_regions;
                     // D1: the Reef's ambient life (Petra's lines, the patrols, the flybys).
-                    self.social_ambient = crate::social_ambient::SocialAmbient::for_world(&self.activity_name, now);
+                    self.social_ambient = crate::social_ambient::enabled()
+                        .then(|| crate::social_ambient::SocialAmbient::for_world(&self.activity_name, now))
+                        .flatten();
                     if self.social_ambient.is_some() {
                         tracing::info!("⭐ {}: the outpost's ambient life is served (social_ambient)", self.activity_name);
                     }

@@ -843,12 +843,14 @@ fn main() -> anyhow::Result<()> {
                                 }
                             }
                             let key = (p.world.name.clone(), p.start_region, p.group);
-                            // A social space with its cast placed is served with the authority table
-                            // its squads need (generated::social_cast_authority).
+                            // D1_AH_REEF_AMBIENT: the Reef with its cast placed is served with the
+                            // authority table its squads need (generated::social_cast_authority).
                             let mut world_params = params.clone();
-                            if let Some(a) = d1_activity_host::generated::social_cast_authority(&p.world.name, &p.list) {
-                                tracing::info!("⭐ D1_AH_WORLDS: {} is served with its cast placed and the client holding authority", p.world.name);
-                                world_params.authority = Some(a);
+                            if d1_activity_host::social_ambient::enabled() {
+                                if let Some(a) = d1_activity_host::generated::social_cast_authority(&p.world.name, &p.list) {
+                                    tracing::info!("⭐ D1_AH_REEF_AMBIENT: {} is served with its cast placed and the client holding authority", p.world.name);
+                                    world_params.authority = Some(a);
+                                }
                             }
                             if !frames.contains_key(&key) {
                                 let build = |team: i32| {

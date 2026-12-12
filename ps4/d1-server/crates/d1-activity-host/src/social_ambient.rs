@@ -13,7 +13,7 @@
 //! * **The patrols.** The two Awoken patrols (squads 25 and 36) walk their posts in order from a
 //!   random one: the squad's objective is `patrolling_awoken_obj` (kind 3, sub 5) and its task the
 //!   post; the next post is set [`PATROL_EVERY`] later.
-//! * **The flybys.** Every 2 to 10 s one of the seven Awoken ship flybys (cinematics, subs 38-44)
+//! * **The flybys.** Every 2 to 10 s (⚠ STAND-IN, no source yet; check in game) one of the seven Awoken ship flybys (cinematics, subs 38-44)
 //!   that is not flying starts.
 //! * **The servitor.** One of the three servitor balls (objects, subs 2-4) is created.
 //! * **The idles.** Each bound person's idle performance ([`IDLES`], machines, subs 46-61) starts
@@ -56,6 +56,18 @@ use d1_oracle::sensor::SensorClientRef;
 use crate::row_encoders::{EncodeContext, Encoded, MappedRef, RowEncoders, TAG_SQUAD};
 use crate::rows::{Row, RowKey};
 
+/// `D1_AH_REEF_AMBIENT`: whether the Reef's people, idles, patrols, flybys and servitor are served
+/// (`1`; unset or anything else is off, and the Reef is served as without this module).
+pub fn enabled() -> bool {
+    std::env::var("D1_AH_REEF_AMBIENT").is_ok_and(|v| v.trim() == "1")
+}
+
+/// How many full lists go out before the host may stop repeating them: the client's udt 6 carries no
+/// generation or stamp of the list it answers, so one sent before the world is built cannot be told
+/// from one that took it. The same bound as the mission path's re-sends
+/// ([`crate::script_bridge::LIST_RETRIES`], `D1_AH_SCRIPTS_LIST_RETRY`).
+pub const LIST_REPEATS: u32 = crate::script_bridge::LIST_RETRIES;
+
 /// The Reef's cast group (bundle `0xE525F723`).
 pub const REEF_GROUP: u32 = 0xE525_F723;
 
@@ -67,6 +79,9 @@ const KIND_MACHINE: u8 = crate::row_encoders::KIND_MACHINE;
 
 /// The bound people's idle performances (machine sub, cue): the cue each performance record's
 /// person plays. Not Xûr's (58).
+///
+/// ⚠ STAND-IN (no source yet; check in game): the cue hashes (no content export, script or note in
+/// this repository names them).
 pub const IDLES: &[(i16, u32)] = &[
     (46, 0x970C_71A4),
     (47, 0xAB40_C90B),
@@ -96,8 +111,10 @@ const PATROL_OBJECTIVE: i16 = 5;
 pub const PATROL_EVERY: Duration = Duration::from_secs(30);
 
 /// `(squad sub, [(task index, task influencer)])`: the script's post lists (sc_patrol_main,
-/// sc_patrol_dock) resolved against the objective's task table (identifiers from the 56578 content:
-/// task name hash → index, the index's influencer).
+/// sc_patrol_dock) resolved against the objective's task table.
+///
+/// ⚠ STAND-IN (no source yet; check in game): the task and influencer tables and the hashes below;
+/// nothing in this repository reproduces them.
 const PATROLS: [(i16, &[(i64, i64)]); 2] = [
     // 0xEC07E528, 0xC0E4C096, 0xD7D39C68, 0xAFF0971E, 0x249E368E, 0x27A44B86, 0xBDC6A75E
     (25, &[(0, 2), (1, 3), (2, 4), (3, 5), (4, 6), (5, 7), (6, 8)]),
@@ -106,7 +123,8 @@ const PATROLS: [(i16, &[(i64, i64)]); 2] = [
     (36, &[(13, 16), (14, 17), (15, 18), (7, 10), (8, 11), (10, 13), (11, 14), (12, 15), (9, 12)]),
 ];
 
-/// The flyby cinematics' subs (reef_ship_flyby_awoken01-07).
+/// The flyby cinematics' subs (reef_ship_flyby_awoken01-07). ⚠ STAND-IN (no source yet; check in
+/// game): the subs, and the `{"playing": {"id": 1}}` value a started flyby is sent with.
 const FLYBYS: [i16; 7] = [38, 39, 40, 41, 42, 43, 44];
 /// ⚠ STAND-IN: how long after its start a flyby is stopped and may be picked again.
 pub const FLYBY_REST: Duration = Duration::from_secs(60);
@@ -247,9 +265,12 @@ fn outpost(host: u64, now: Instant) -> Arc<Mutex<ReefState>> {
 /// One connection's view of its Reef instance's outpost.
 pub struct SocialAmbient {
     state: Option<Arc<Mutex<ReefState>>>,
-    /// The client took the full list (its first udt 6 after one): until then the host's full-list
-    /// repeats go on (a list sent before the world is built is dropped) and nothing is due here.
+    /// The client sent a udt 6 after a full list.
     taken: bool,
+    /// Full lists sent on this connection. The host repeats them until more than [`LIST_REPEATS`]
+    /// have gone out and the client has answered (a list sent before the world is built is dropped,
+    /// and the udt 6 cannot say which list it answers); nothing is due here before then.
+    lists: u32,
     /// Each row's version as this connection last sent it.
     sent: HashMap<RowKey, u64>,
     encoders: RowEncoders,
@@ -267,6 +288,7 @@ impl SocialAmbient {
         (world == "social_landing").then(|| Self {
             state: None,
             taken: false,
+            lists: 0,
             sent: HashMap::new(),
             encoders: RowEncoders::new(),
         })
@@ -277,22 +299,29 @@ impl SocialAmbient {
         self.taken = true;
     }
 
-    /// Whether the client holds the world's list (see [`Self::list_taken`]).
+    /// Whether the client has answered a full list (see [`Self::list_taken`]).
     pub fn taken(&self) -> bool {
         self.taken
+    }
+
+    /// Whether the full lists may stop and the deltas start: the client answered, and the repeat
+    /// bound ([`LIST_REPEATS`]) is spent, so a list sent too early to be taken was followed by more.
+    pub fn settled(&self) -> bool {
+        self.taken && self.lists > LIST_REPEATS
     }
 
     /// A full list just went out, which put every row back to the list's value: the servitor and
     /// the patrols' posts are due again. The flybys are not (a ship restarted mid-flight); they go
     /// out at their next change.
     pub fn mark_resend(&mut self) {
+        self.lists += 1;
         self.sent.retain(|k, _| k.kind == KIND_CINEMATIC);
     }
 
     /// The rows due at `now` for the connection of shared instance `host` (`stamp_tick`: the udt 5
     /// stamp the frame goes out with), as entries for one delta. Empty when nothing is due.
     pub fn due(&mut self, host: u64, now: Instant, stamp_tick: u32) -> Vec<SensorClientRef> {
-        if !self.taken {
+        if !self.settled() {
             return Vec::new();
         }
         let joined = self.state.is_none();
@@ -390,6 +419,36 @@ mod tests {
         rows.iter().filter(|c| c.name_i8 == kind).collect()
     }
 
+    /// The client answered after the repeat bound's full lists.
+    fn settle(a: &mut SocialAmbient) {
+        for _ in 0..=LIST_REPEATS {
+            a.mark_resend();
+        }
+        a.list_taken();
+    }
+
+    #[test]
+    fn full_lists_repeat_until_the_bound_is_spent() {
+        let t0 = Instant::now();
+        let mut a = SocialAmbient::for_world("social_landing", t0).unwrap();
+        // A udt 6 before the world is built (after the first list) does not end the repeats.
+        a.mark_resend();
+        a.list_taken();
+        assert!(a.taken() && !a.settled());
+        assert!(a.due(1, t0, 5).is_empty());
+        for _ in 0..LIST_REPEATS {
+            assert!(!a.settled());
+            a.mark_resend();
+        }
+        assert!(a.settled());
+        // Never settled without an answer.
+        let mut b = SocialAmbient::for_world("social_landing", t0).unwrap();
+        for _ in 0..=LIST_REPEATS + 3 {
+            b.mark_resend();
+        }
+        assert!(!b.settled() && b.due(1, t0, 5).is_empty());
+    }
+
     #[test]
     fn the_reef_comes_alive_over_time() {
         const HOST: u64 = 0xD1A0_0000_0000_7701;
@@ -397,7 +456,7 @@ mod tests {
         let mut a = SocialAmbient::for_world("social_landing", t0).unwrap();
         // Nothing before the client holds the list.
         assert!(a.due(HOST, t0, 5).is_empty());
-        a.list_taken();
+        settle(&mut a);
         let first = a.due(HOST, t0, 10);
         // A servitor ball, both patrol squads on a post of their objective, and a flyby.
         assert_eq!(of(&first, KIND_OBJECT).len(), 1);
@@ -461,7 +520,7 @@ mod tests {
         const HOST: u64 = 0xD1A0_0000_0000_7702;
         let t0 = Instant::now();
         let mut a = SocialAmbient::for_world("social_landing", t0).unwrap();
-        a.list_taken();
+        settle(&mut a);
         let first = a.due(HOST, t0, 10);
         let posts = |rows: &[SensorClientRef]| -> Vec<(i16, Vec<u8>)> {
             let mut v: Vec<_> = of(rows, KIND_SQUAD).iter().map(|c| (c.name_sub, c.a_value.as_ref().unwrap().1.clone())).collect();
@@ -473,7 +532,7 @@ mod tests {
         let late = t0 + Duration::from_secs(10);
         a.due(HOST, late, 100);
         let mut b = SocialAmbient::for_world("social_landing", late).unwrap();
-        b.list_taken();
+        settle(&mut b);
         let joined = b.due(HOST, late, 20);
         assert_eq!(of(&joined, KIND_OBJECT)[0].name_sub, of(&first, KIND_OBJECT)[0].name_sub);
         assert!(of(&joined, KIND_CINEMATIC).is_empty());
@@ -486,7 +545,7 @@ mod tests {
         assert_eq!(posts(&na), posts(&nb));
         // Another instance is another outpost.
         let mut c = SocialAmbient::for_world("social_landing", t0).unwrap();
-        c.list_taken();
+        settle(&mut c);
         assert!(!c.due(HOST + 1, next, 5).is_empty());
     }
 }
