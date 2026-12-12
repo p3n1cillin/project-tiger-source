@@ -163,7 +163,8 @@ eboot base comes from that emulator's own log. The release key map (`user/input_
 leaves look to the mouse, so the walker's J/L turns do nothing there: for a lab run, add
 `axis_right_x_minus = j` and `axis_right_x_plus = l` to the lab copy, press F8 to reload it, and
 restore the file afterwards. The keys go to the window owned by `shadPS4.exe`, whatever its title
-(a release build titles it "Destiny"). With these settings a 12 December run walked
+(a release build titles it "Destiny"). With these settings lab run agrsplit1 (12 December, tester
+release 0.1.16, hosted mission1) walked
 `enter_the_wall`, `breach`, `breach_platform` and `breach_rifle` in turn and reached the rifle spot.
 
 No scanned `--tracked` file is required. `--scan` and `--retrack` are refused in
