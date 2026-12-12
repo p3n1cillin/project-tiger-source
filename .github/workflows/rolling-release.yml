@@ -197,7 +197,7 @@ jobs:
             echo "Source commit (project-tiger-source): $GITHUB_SHA"
             echo
             echo "Commits since the last release (\`$RANGE\`):"
-            if [ -n "$RANGE" ]; then git log --no-merges --format='- %h %s' "$RANGE" | sed "s/@/@$zw/g"; else echo "- (no earlier range)"; fi
+            if [ -n "$RANGE" ]; then git log --no-merges --format='%h %s' "$RANGE" | python3 -I tools/release/rolling_plan.py filter-commits | sed "s/@/@$zw/g"; else echo "- (no earlier range)"; fi
           } > notes.md
           cat notes.md
       - name: Check, then create the release (not yet marked rolling)

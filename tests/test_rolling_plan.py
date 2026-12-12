@@ -64,5 +64,32 @@ class Plan(unittest.TestCase):
         self.assertTrue(rp.decide(A, B, C, [], recent, NOW, 0)[0])
 
 
+class PublicNotes(unittest.TestCase):
+    def test_v0117_examples_dropped(self):
+        lines = ["1111111 #838 bs-to-lua, the Lua BullShcript converter", "2222222 #837 Lua content layer",
+                 "3333333 #836 launcher: faster start"]
+        self.assertEqual(rp.public_commit_lines(lines), ["- 3333333 #836 launcher: faster start"])
+
+    def test_other_patterns_case_insensitive(self):
+        for subj in ("The Script Host starts", "script-host fix", "SCRIPT HOST", "read .ESP files", "LUA tables", "bullshcript v2"):
+            self.assertFalse(rp.public_subject(subj), subj)
+        self.assertTrue(rp.public_subject("evaluate the lualike thing"))
+        self.assertTrue(rp.public_subject("fix respawn"))
+
+    def test_prefix_rule(self):
+        for subj in ("script-host: x", "scripts: tidy", "Story-Gen: y", "scripts : z"):
+            self.assertFalse(rp.public_subject(subj), subj)
+        self.assertTrue(rp.public_subject("launcher: scripts folder is shown"))
+        self.assertTrue(rp.public_subject("scriptsmith tweak"))
+
+    def test_kept_in_order(self):
+        lines = ["aaa1111 one", "bbb2222 scripts: no", "ccc3333 two", "ddd4444 three"]
+        self.assertEqual(rp.public_commit_lines(lines), ["- aaa1111 one", "- ccc3333 two", "- ddd4444 three"])
+
+    def test_all_dropped_fallback(self):
+        self.assertEqual(rp.public_commit_lines(["aaa1111 Lua thing", "bbb2222 story-gen: x"]), ["Fixes and improvements."])
+        self.assertEqual(rp.public_commit_lines([]), ["Fixes and improvements."])
+
+
 if __name__ == "__main__":
     unittest.main()

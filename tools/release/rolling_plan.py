@@ -4,6 +4,7 @@
 Used by .github/workflows/rolling-release.yml. Pure decisions live in functions (tested in
 tests/test_rolling_plan.py); main() reads git and prints key=value lines for the workflow:
   max-tag                       prints the highest vX.Y.Z tag (the release everything is compared with)
+  filter-commits                reads "<sha> <subject>" lines on stdin, prints the public "- <sha> <subject>" notes list
   plan ...                      build=true|false  reason=<text>  version=<X.Y.Z>  tag=<vX.Y.Z>  range=<old..new>
 
 A build is due when the emulator commit differs from the one the last release records, or the source changed under
@@ -20,6 +21,9 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 CLIENT_PATHS = ("tools/launcher/", "tools/ps4_setup/", "linux/", "ps4/profiles/", "ps4/scripts/", "tools/release/")
+HIDDEN_SUBJECT_RE = re.compile(r"\blua\b|bs-to-lua|script-host|script host|bullshcript|\.esp\b", re.I)
+HIDDEN_PREFIXES = ("script-host", "scripts", "story-gen")
+NO_PUBLIC_COMMITS = "Fixes and improvements."
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 
@@ -86,6 +90,23 @@ def decide(src_last, emu_last, emu_head, changed, last_published, now, min_hours
     return False, "nothing client-side changed"
 
 
+def public_subject(subject):
+    """False for engine-work subjects that release notes must not list."""
+    if HIDDEN_SUBJECT_RE.search(subject):
+        return False
+    return not (":" in subject and subject.split(":", 1)[0].strip().lower() in HIDDEN_PREFIXES)
+
+
+def public_commit_lines(lines):
+    """`- <sha> <subject>` for each "<sha> <subject>" line that may be public, in order; a fallback line if none."""
+    out = []
+    for line in lines:
+        line = line.rstrip("\r\n")
+        if line.strip() and public_subject(line.partition(" ")[2]):
+            out.append("- " + line)
+    return out or [NO_PUBLIC_COMMITS]
+
+
 def _git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True).stdout
 
@@ -105,6 +126,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("max-tag")
     m.add_argument("--repo", default=".")
+    sub.add_parser("filter-commits")
     p = sub.add_parser("plan")
     p.add_argument("--repo", default=".")
     p.add_argument("--last-published", required=True, help="ISO time the highest-tag release was published")
@@ -113,6 +135,9 @@ def main(argv=None):
     p.add_argument("--emulator-head", required=True, help="the emulator commit this build would carry")
     p.add_argument("--min-hours", type=float, default=6)
     a = ap.parse_args(argv)
+    if a.cmd == "filter-commits":
+        print("\n".join(public_commit_lines(sys.stdin.read().splitlines())))
+        return 0
     tags = _git(a.repo, "tag", "--list", "v*").split()
     if a.cmd == "max-tag":
         print(max_tag(tags))
