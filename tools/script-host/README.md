@@ -116,3 +116,20 @@ lists that mention nav points predate this. `test/objective_nav.test.mjs` replay
 member counts in it are literals copied from the export and the test output when the specs were written. After
 a change to a spec or the export, rerun `gen.mjs`, run `node --test test/strikes_ttk_b.test.mjs` (it prints
 each world's phase times, assists and member count) and update the literals in `readme.mjs` by hand.
+
+## The Lua BullShcript emits (bs-to-lua)
+
+`tools/bs-to-lua.mjs` writes the Lua BullShcript's compiler produces for the project's own 56578 scripts
+(`ps4/scripts/56578/<world>/`), one `.lua` per declaration named after it, plus an `index.json` mapping each file
+to its source file, declaration, line map, the globals it reads and any diagnostics. Each output is then checked
+with BullShcript's `compileLua`. It loads a world the way the sidecar does (`ScriptSet.fromDir`) and needs only
+the BullShcript checkout; the shared `.bs` binders are not needed (the Lua refers to them by name).
+
+```sh
+node tools/bs-to-lua.mjs ../../ps4/scripts/56578/act_cosmo_m0_highway --out <dir> [--keep-going] [--natives]
+node tools/bs-to-lua.mjs --all --keep-going --natives --out <dir>      # every world, summary table
+```
+
+It exits non-zero on any compile error unless `--keep-going`. `--natives` lists the globals the generated Lua
+reads and the `native.*` classes and enums it fetches (the surface a host must provide). The output is for
+reading only: write it outside the repository and do not commit it.
