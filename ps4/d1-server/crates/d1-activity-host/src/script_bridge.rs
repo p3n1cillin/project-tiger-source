@@ -2707,6 +2707,7 @@ impl ScriptBridge {
                             run.reported_slice = Some(region);
                             run.believed_slice = Some(region);
                             if run.host_moved.is_some_and(|m| m != region) {
+                                tracing::info!("script bridge: the client reports slice set {region}, not the host's move target {:?}: that move (and its cinematic exit {:?}) ends", run.host_moved, run.cine_set);
                                 run.host_moved = None;
                                 run.cine_set = None;
                             }
@@ -2717,6 +2718,7 @@ impl ScriptBridge {
                         // host's last move target, so that set is no longer a cinematic exit.
                         if let Some(run) = self.run.as_mut() {
                             if run.host_moved.is_some_and(|m| m != region) {
+                                tracing::info!("script bridge: the client reports slice set {region}, not the host's move target {:?}: that move (and its cinematic exit {:?}) ends", run.host_moved, run.cine_set);
                                 run.host_moved = None;
                                 run.cine_set = None;
                             }
@@ -3925,6 +3927,17 @@ impl ScriptBridge {
                 run.phase_now = Some(index);
                 let here = run.current_slice.or(run.believed_slice);
                 let walked = region.zip(here).filter(|&(r, c)| r != c && r >> 3 != c >> 3);
+                if let Some((r, c)) = walked {
+                    if self.config.cine_exit_move
+                        && !intro_exit_move(self.config.intro_exit_move, index, c, run.activity.start, r)
+                        && !cine_exit_move(true, run.activity.end == EndKind::Gameplay, run.cine_set, c, r)
+                    {
+                        tracing::info!(
+                            "script bridge: phase {index}: no cinematic exit from {c} to {r}: armed set {:?}, activity end {:?} (D1_AH_SCRIPTS_CINE_EXIT_MOVE)",
+                            run.cine_set, run.activity.end
+                        );
+                    }
+                }
                 let walked = match walked {
                     Some((r, c)) if self.config.force_phase_teleport => {
                         tracing::warn!(
@@ -4336,6 +4349,12 @@ impl ScriptBridge {
                     let here = run.current_slice.or(run.believed_slice);
                     if cine_arm(run.lifetime_state, s, here, run.host_moved, run.moved_in, run.phase_now) {
                         run.cine_set = here;
+                        tracing::info!("script bridge: cinematic hold in slice set {here:?}, the host's move of phase {:?}: the next phase may move the client out (D1_AH_SCRIPTS_CINE_EXIT_MOVE)", run.moved_in);
+                    } else if self.config.cine_exit_move && run.lifetime_state == 3 && s == 4 {
+                        tracing::info!(
+                            "script bridge: cinematic hold not armed for the exit: client in {here:?}, host moved it to {:?} in phase {:?}, phase now {:?} (D1_AH_SCRIPTS_CINE_EXIT_MOVE)",
+                            run.host_moved, run.moved_in, run.phase_now
+                        );
                     }
                     run.lifetime_state = s;
                     if let Some(at) = run.score_sent_at.filter(|_| s == 7) {
