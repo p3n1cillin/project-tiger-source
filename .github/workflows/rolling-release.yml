@@ -108,7 +108,8 @@ jobs:
         working-directory: ps4/d1-server
         shell: pwsh
         run: |
-          cargo build --locked --release
+          # Only the six shipped servers: a bare build takes the whole workspace, and d1-live is Linux-only.
+          cargo build --locked --release -p d1-responder -p d1-activity-host -p shadnet-server -p d1-oracle -p d1-pkg -p d1-relay
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path ../../ci-servers | Out-Null
           foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay') {
