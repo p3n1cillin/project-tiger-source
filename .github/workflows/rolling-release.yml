@@ -5,9 +5,11 @@
 #                      changed since the last release's source commit. At most one release per 6 h.
 #   workflow_dispatch: dry_run=true (the default) builds the zip and uploads it as a workflow artifact, publishing nothing,
 #                      whether or not anything changed.
-# The release body starts with the line "rolling". It is published as a normal release (not draft, not pre-release).
-# Releases made with the workflow token do not start other workflows, so the Linux zip is started here by workflow_dispatch.
-# The macOS workflow is dispatch-only and is not started.
+# The release is a normal one (not draft, not pre-release). Its body first says "rolling-pending"; once the Linux and macOS
+# zip workflows have been started it is edited to start with "rolling", the line ops looks for. Releases made with the
+# workflow token do not start other workflows, so linux-release and macos-release are started here by workflow_dispatch.
+# Build-time downloads (the pinned PowerShell and Python zips, whose SHA-256 New-TesterRelease checks; chocolatey packages;
+# the emulator release asset) are fetch-only: nothing is uploaded anywhere but GitHub.
 # Secrets: none beyond the workflow's own token.
 name: rolling-release
 on:
@@ -47,23 +49,31 @@ jobs:
           # The emulator build to ship is the one the fork published as d1-latest; it must name its commit.
           emu="$(gh release view d1-latest --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
           [[ "$emu" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::d1-latest names no emulator commit"; exit 1; }
-          last="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")"
-          tag="$(jq -r .tag_name <<<"$last")"
-          published="$(jq -r .published_at <<<"$last")"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'ProjectTiger-tester-*.zip' --output last.zip
-          unzip -p last.zip RELEASE.txt > last-RELEASE.txt
-          rm last.zip
+          # The release everything is compared with is the highest vX.Y.Z tag, the one the next version counts from.
+          tag="$(python3 -I tools/release/rolling_plan.py max-tag)"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt,body > last.json
+          published="$(jq -r .publishedAt last.json)"
+          jq -r .body last.json > last-notes.txt
+          : > last-RELEASE.txt
           min=6; [ "$DRY_RUN" = true ] && min=0
-          python3 -I tools/release/rolling_plan.py --last-published "$published" --last-release-txt last-RELEASE.txt \
-            --emulator-head "$emu" --min-hours "$min" > plan.txt
+          # Cheap path first: the notes of rolling releases carry both commits. Only an older release makes us read its zip.
+          if ! { grep -q '^Source commit (' last-notes.txt && grep -q '^Emulator commit (' last-notes.txt; }; then
+            if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'ProjectTiger-tester-*.zip' --output last.zip 2>/dev/null; then
+              unzip -p last.zip RELEASE.txt > last-RELEASE.txt 2>/dev/null || : > last-RELEASE.txt
+              rm -f last.zip
+            else
+              echo "::warning::$tag has no ProjectTiger-tester zip; treating the client side as changed"
+            fi
+          fi
+          python3 -I tools/release/rolling_plan.py plan --last-published "$published" --notes-file last-notes.txt \
+            --release-txt last-RELEASE.txt --emulator-head "$emu" --min-hours "$min" > plan.txt
           cat plan.txt
           grep -E '^(build|reason|version|tag|range)=' plan.txt >> "$GITHUB_OUTPUT"
           echo "emulator=$emu" >> "$GITHUB_OUTPUT"
           # a dry run builds whether or not anything changed
-          [ "$DRY_RUN" = true ] && echo "build=true" >> "$GITHUB_OUTPUT"
-          echo "last release $tag; last emulator/source commits are in its RELEASE.txt" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = true ]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          echo "compared with $tag" >> "$GITHUB_STEP_SUMMARY"
           cat plan.txt >> "$GITHUB_STEP_SUMMARY"
-          exit 0
 
   build:
     needs: plan
@@ -156,7 +166,7 @@ jobs:
   publish:
     # the only job that can write; never runs for a dry run, and only after every build step passed
     needs: [plan, build]
-    if: ${{ needs.plan.outputs.build == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.plan.outputs.build == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -175,8 +185,10 @@ jobs:
         with: { name: rolling-tester-zip }
       - name: Notes
         run: |
+          # an @ in a commit subject would notify someone: put a zero-width space after it
+          zw=$'\xe2\x80\x8b'
           {
-            echo "rolling"
+            echo "rolling-pending"
             echo
             echo "Built by CI because: $REASON."
             echo
@@ -184,15 +196,29 @@ jobs:
             echo "Source commit (project-tiger-source): $GITHUB_SHA"
             echo
             echo "Commits since the last release (\`$RANGE\`):"
-            if [ -n "$RANGE" ]; then git log --no-merges --format='- %h %s' "$RANGE"; else echo "- (no earlier range)"; fi
+            if [ -n "$RANGE" ]; then git log --no-merges --format='- %h %s' "$RANGE" | sed "s/@/@$zw/g"; else echo "- (no earlier range)"; fi
           } > notes.md
           cat notes.md
-      - name: Check, then create the release
+      - name: Check, then create the release (not yet marked rolling)
         run: |
           sha256sum -c SHA256SUMS.txt
           gh release create "$TAG" "ProjectTiger-tester-$VERSION.zip" SHA256SUMS.txt --target "$GITHUB_SHA" \
             --title "$TAG" --notes-file notes.md --latest
       - name: Start the Linux and macOS zips for the new release
         run: |
-          gh workflow run linux-release.yml -f release_tag="$TAG" -f upload=true
-          gh workflow run macos-release.yml -f release_tag="$TAG" -f upload=true
+          start() {
+            for i in 1 2 3; do
+              gh workflow run "$1" -f release_tag="$TAG" -f upload=true && return 0
+              echo "attempt $i to start $1 failed"; sleep 20
+            done
+            echo "::error::could not start $1; the release stays rolling-pending until it is started by hand"
+            return 1
+          }
+          start linux-release.yml
+          start macos-release.yml
+      - name: Mark the release rolling
+        run: |
+          # ops picks up only releases whose notes start with "rolling"
+          sed -i '1s/.*/rolling/' notes.md
+          gh release edit "$TAG" --notes-file notes.md
+          gh release view "$TAG" --json body --jq .body | head -n 1
