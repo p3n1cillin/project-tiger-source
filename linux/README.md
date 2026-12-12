@@ -235,6 +235,18 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
   while the game or the item manager runs. **Check for updates** (Diagnostics) asks on demand; Advanced has "Don't look for updates at start"
   (`D1_NO_UPDATE_CHECK=1`, also read from the environment). `D1_UPDATE_API` points at a test server. A release whose Linux zip is not attached yet
   is not offered. The unpacked emulator of the old AppImage (`$D1_DATA/appimage/<size-time>/`) is deleted after an update.
+  **In the background:** while the launcher runs it looks for a newer release every 30 minutes, give or take up to 5, and downloads, checks
+  (the same checks) and unpacks it into `update-staging/<tag>/` without touching the install; `update-staging/ready.json`
+  (`{"tag", "dir", "sha256"}`) is written last, and the banner says "Update <tag> ready: applies next time you start". At the next start,
+  before the window, a staged release that is newer, whose zip still has its SHA-256 and whose files still match the release's own
+  SHA256SUMS.txt is swapped in with no prompt and the launcher restarts; anything else staged is deleted. `D1_NO_UPDATE_CHECK=1` turns
+  this off too.
+- **Client knobs from the server.** Before each Play the launcher asks `https://d1reimagined.com/api/client-knobs` (3 s; `D1_CLIENT_KNOBS_URL`
+  sets the address, `D1_NO_REMOTE_KNOBS=1` turns it off) for `{"version": 1, "env": {"D1_KNOB": "1"}}` and adds the accepted knobs to the
+  game's environment. Keys are `D1_[A-Z0-9_]{1,60}`, values `[A-Za-z0-9_.,+-]{0,64}`, at most 64; names with PATH, DIR, ROOT, REPO, URL, API, HOST, ADDR,
+  KEY, TOKEN, EXE or CMD, `D1_LAUNCHER_*` and the update and knob switches are never taken. A knob you set (environment or `linux.env`) wins.
+  The last good document is kept in `client-knobs.cache.json` and used when the server cannot be reached. The applied keys (never values) go
+  to the launcher's log pane.
 
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
   Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **F10 test teleport** (testing only: a Teleport forward

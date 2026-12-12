@@ -76,6 +76,7 @@
 #include "ui_draw.h"
 #include "ui_gfx.h"
 #include "update.h"
+#include "remote_knobs.h"
 #include "update_win.h"
 #ifdef D1L_WEBVIEW_UI
 #include "webview_host.h"
@@ -108,6 +109,7 @@ struct App {
     std::wstring root;      // the repository (the folder above tools\launcher)
     std::wstring pwsh;      // PowerShell 7
     std::wstring logPath;   // what the start script wrote
+    std::wstring remoteSettings;  // this start's settings file: launcher.env plus the server's client knobs ("" = launcher.env as it is)
     HWND window = nullptr;
     HANDLE job = nullptr, process = nullptr;
     Phase phase = Phase::Choose;
@@ -378,8 +380,9 @@ std::string nowName() {
 }
 
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
+    const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settingsFile()) ? narrow(settingsFile()) : std::string(), dryRun, app.activity, termsInForce());
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce());
 }
 
 struct ProcessEntry {
@@ -902,6 +905,26 @@ bool applySessionFiles(std::wstring& problem) {
     return true;
 }
 
+// At each start, before the script runs: the knobs the project's server serves (d1l/remote_knobs.h) are put after launcher.env's own lines in
+// %APPDATA%\d1reimagined\launcher.session.env, which the session script then reads as its settings. launcher.env itself is never written.
+// A failure of any kind leaves the start as it was.
+void prepareClientKnobs() {
+    app.remoteSettings.clear();
+    const std::wstring file = settingsFile();
+    if (file.empty()) return;
+    const std::wstring root = d1l_wizard::testerMode() ? d1lw::ownExeDir() : std::wstring();
+    const std::string own = readFile(file);
+    const auto applied = d1_update::clientKnobsForStart(root, own, logEvent);
+    if (applied.empty()) return;
+    const std::wstring out = file.substr(0, file.size() - std::wstring(L"launcher.env").size()) + L"launcher.session.env";
+    CreateDirectoryW(out.substr(0, out.find_last_of(L'\\')).c_str(), nullptr);  // the folder may not exist before the first Settings save
+    if (!d1lw::writeFile(out, d1l::settingsWithRemote(own, applied))) {
+        logEvent(L"client knobs: the session settings file could not be written; starting without them");
+        return;
+    }
+    app.remoteSettings = out;
+}
+
 // Never runs the script outside the job: any failure to make the job or to put the (suspended) script in it
 // terminates the script and stops the start.
 void launch() {
@@ -955,6 +978,7 @@ void launch() {
         setStatus(L"Choose where to start");
         fail(why, false, "launch-error");
     };
+    prepareClientKnobs();  // a few seconds at most; never stops the start
     const d1l::Command cmd = commandFor(app.session, false);
     std::wstring wide = widen(cmd.line());
 
@@ -2579,6 +2603,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         app.deferredAutostart = autostart;
         enterNormalStart();
     }
+
+    // While the launcher runs, a newer release is downloaded and verified into update-staging (never into the install); the next start applies it.
+    if (hasInstalled) d1_update::startBackground({app.window, installRoot, installedVer, rawArgs, logEvent});
 
     // Render on input, on the timer's changes and once a minute (the clock); about 30 frames a second while something moves.
     bool quit = false;

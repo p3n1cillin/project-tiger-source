@@ -286,7 +286,7 @@ bool checkRelPath(std::string_view rel, std::string& norm, std::string& why) {
         }
     }
     const std::string low = lowerAscii(n);
-    if (lowerAscii(parts[0]) == ".update") {
+    if (lowerAscii(parts[0]) == ".update" || lowerAscii(parts[0]) == kStagingFolder) {
         why = "a path inside the update folder: " + std::string(rel);
         return false;
     }
@@ -295,7 +295,8 @@ bool checkRelPath(std::string_view rel, std::string& norm, std::string& why) {
         return false;
     }
     const std::string name = lowerAscii(parts.back());
-    if (name == "config.json" || name == "paths.json" || name == "launcher.env" || name == "tester-key.txt") {
+    if (name == "config.json" || name == "paths.json" || name == "launcher.env" || name == "tester-key.txt" ||
+        name == "client-knobs.cache.json") {
         why = "a file that holds the player's own settings: " + std::string(rel);
         return false;
     }
@@ -465,6 +466,71 @@ bool updatedFromArg(const std::vector<std::string>& args, Version& old) {
         if (lowerAscii(args[i]) == "--updated-from") return parseVersion(args[i + 1], old);
     }
     return false;
+}
+
+int backgroundIntervalSeconds(unsigned rnd) { return kBackgroundCheckMinutes * 60 - 300 + static_cast<int>(rnd % 601u); }
+
+// --- staged updates ---------------------------------------------------------------------------------------------------------
+std::string formatReady(const ReadyInfo& r) {
+    Json j = Json::object();
+    j["tag"] = Json::string(r.tag);
+    j["dir"] = Json::string(r.dir);
+    j["sha256"] = Json::string(r.sha256);
+    return j.dump(2) + "\n";
+}
+
+std::string stagedDirFor(std::string_view tag) { return std::string(kStagingFolder) + "/" + std::string(tag); }
+
+bool parseReady(std::string_view text, ReadyInfo& out, std::string& why) {
+    Json j;
+    std::string error;
+    if (!Json::parse(text, j, error) || !j.isObject()) {
+        why = "ready.json is not valid JSON";
+        return false;
+    }
+    const Json* tag = j.find("tag");
+    const Json* dir = j.find("dir");
+    const Json* sha = j.find("sha256");
+    if (!tag || !tag->isString() || !dir || !dir->isString() || !sha || !sha->isString()) {
+        why = "ready.json lacks tag, dir or sha256";
+        return false;
+    }
+    Version v;
+    if (!parseReleaseTag(tag->asString(), v)) {
+        why = "ready.json names a tag that is not vX.Y.Z";
+        return false;
+    }
+    if (dir->asString() != stagedDirFor(tag->asString())) {
+        why = "ready.json names a folder other than the tag's staging folder";
+        return false;
+    }
+    if (!isHex64(sha->asString())) {
+        why = "ready.json has no SHA-256";
+        return false;
+    }
+    out.tag = tag->asString();
+    out.dir = dir->asString();
+    out.sha256 = lowerAscii(sha->asString());
+    return true;
+}
+
+StagedAction decideStaged(std::string_view readyText, bool stagingFolderExists, const Version& installed,
+                          const std::function<bool(const ReadyInfo&, std::string&)>& verify, ReadyInfo& out, std::string& why) {
+    if (readyText.empty()) {
+        why = stagingFolderExists ? "the staging folder has no ready.json (an unfinished download)" : "";
+        return stagingFolderExists ? StagedAction::Discard : StagedAction::None;
+    }
+    ReadyInfo r;
+    if (!parseReady(readyText, r, why)) return StagedAction::Discard;
+    Version v;
+    parseReleaseTag(r.tag, v);
+    if (!isNewer(v, installed)) {
+        why = "the staged " + r.tag + " is not newer than the running " + versionText(installed);
+        return StagedAction::Discard;
+    }
+    if (verify && !verify(r, why)) return StagedAction::Discard;
+    out = r;
+    return StagedAction::Apply;
 }
 
 }  // namespace d1l

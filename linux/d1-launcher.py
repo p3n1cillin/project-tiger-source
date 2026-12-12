@@ -894,7 +894,24 @@ UPDATE_URL = "https://d1reimagined.com/api/releases/latest"
 UPDATE_ENV = "D1_UPDATE_API"                      # a test server; plain http is allowed only to 127.0.0.1 or localhost
 UPDATE_SUMS = "SHA256SUMS-linux.txt"
 ZIP_MAX = 8 * 1024 ** 3
-USER_FILE_NAMES = ("config.json", "paths.json", "launcher.env", "tester-key.txt", "linux.env")
+USER_FILE_NAMES = ("config.json", "paths.json", "launcher.env", "tester-key.txt", "linux.env", "client-knobs.cache.json")
+STAGING = "update-staging"                        # <release>/update-staging/<tag>/ (zip + tree) and ready.json, written last
+READY_NAME = "ready.json"
+BACKGROUND_CHECK_MINUTES = 30
+BACKGROUND_JITTER_SECONDS = 300                  # each wait is 30 minutes plus or minus up to 5 (testers do not all ask at once)
+# The client knobs document (the same as the Windows launcher's, tools/launcher/src/remote_knobs.h):
+#   {"version": 1, "env": {"D1_SOME_KNOB": "1", "D1_OTHER": ""}}
+KNOBS_PATH = "/api/client-knobs"
+KNOBS_URL_ENV = "D1_CLIENT_KNOBS_URL"             # the whole address (a test server)
+KNOBS_OFF_ENV = "D1_NO_REMOTE_KNOBS"
+KNOBS_TIMEOUT = 3
+KNOBS_MAX_BYTES = 64 * 1024
+KNOBS_MAX_ENTRIES = 64
+KNOBS_CACHE_NAME = "client-knobs.cache.json"
+KNOB_KEY_RE = re.compile(r"D1_[A-Z0-9_]{1,60}")
+KNOB_VALUE_RE = re.compile(r"[A-Za-z0-9_.,+-]{0,64}")
+KNOB_DENIED = ("D1_UPDATE_API", "D1_CLIENT_KNOBS_URL", "D1_NO_REMOTE_KNOBS", "D1_NO_UPDATE_CHECK")
+KNOB_DENIED_WORDS = ("PATH", "DIR", "ROOT", "REPO", "URL", "API", "HOST", "ADDR", "KEY", "TOKEN", "EXE", "CMD")
 
 
 class UpdateError(Exception):
@@ -1004,7 +1021,7 @@ def rel_path_ok(rel):
     if any(p in ("", ".", "..") or p != p.rstrip(" .") for p in parts):
         return None
     low = [p.lower() for p in parts]
-    if low[0] == ".update" or low[:3] == ["bin", "linux", "user"] or low[-1] in USER_FILE_NAMES:
+    if low[0] in (".update", STAGING) or low[:3] == ["bin", "linux", "user"] or low[-1] in USER_FILE_NAMES:
         return None
     return "/".join(parts)
 
@@ -1248,6 +1265,57 @@ def forget_old_unpacks(keep_appimage):
         pass
 
 
+def stage_release(info, work, progress, cancelled, keep_zip=False):
+    """Download, check (SHA256SUMS-linux.txt, the release's digest, its own SHA256SUMS.txt) and unpack `info` into work/tree. The install is
+    not touched. Returns (tree, rels, zip_sha256)."""
+    progress("Checking the release's checksum list...", -1)
+    try:
+        with http_open(info["sums_url"], timeout=30) as r:
+            sums = r.read(1_000_000).decode("utf-8", "replace")
+    except OSError as e:
+        raise UpdateError(f"the project's server could not be reached ({e.__class__.__name__})")
+    want = find_sha256(sums, info["zip_name"])
+    if want is None:
+        raise UpdateError(f"{UPDATE_SUMS} has no single line for {info['zip_name']}")
+    if info["zip_digest"] and info["zip_digest"] != want:
+        raise UpdateError("the release's two checksums for the zip disagree")
+    zpath = work / info["zip_name"]
+
+    def prog(done, total):
+        progress(f"Downloading {info['zip_name']}  ({done / 1e6:.0f} of {total / 1e6:.0f} MB)" if total else f"Downloading... {done / 1e6:.0f} MB",
+                 int(done * 100 / total) if total else -1)
+
+    got = download_file(info["zip_url"], zpath, info["zip_size"], prog, cancelled)
+    if got != want:
+        raise UpdateError("the download does not match its SHA-256; it was not installed")
+    progress("Unpacking...", -1)
+    tree = work / "tree"
+    rels = extract_release(zpath, tree, info["version"], cancelled)
+    if not keep_zip:
+        zpath.unlink(missing_ok=True)
+    progress("Checking every file...", -1)
+    verify_tree(tree, set(rels), cancelled)
+    if cancelled():
+        raise UpdateError("cancelled")
+    return tree, rels, want
+
+
+def install_tree(root, tree, rels, upd, backup, vt, progress):
+    """Swap the unpacked files of a checked release into the install (the old ones go to the backup; a failure puts everything back)."""
+    root = Path(root)
+    progress("Installing...", -1)
+    moves = plan_swap(rels, lambda rel: "dir" if (root / rel).is_dir() else "file" if (root / rel).exists() else "no")
+    for rel in rels:                                    # a parent that is a file in the install would break the move
+        p = (root / rel).parent
+        while p != root:
+            if p.exists() and not p.is_dir():
+                raise UpdateError(f"{p.relative_to(root)} is a file in this install but a folder in the release")
+            p = p.parent
+    journal = upd / "swap-journal.json"
+    backup.mkdir(parents=True, exist_ok=True)
+    run_swap(moves, root, tree, backup, journal, vt)
+
+
 def do_update(info, root, progress, cancelled):
     """Download, check, unpack and swap in the release `info`. progress(text, percent or -1). Raises UpdateError."""
     root = Path(root)
@@ -1258,46 +1326,8 @@ def do_update(info, root, progress, cancelled):
     shutil.rmtree(backup, ignore_errors=True)
     work.mkdir(parents=True, exist_ok=True)
     try:
-        progress("Checking the release's checksum list...", -1)
-        try:
-            with http_open(info["sums_url"], timeout=30) as r:
-                sums = r.read(1_000_000).decode("utf-8", "replace")
-        except OSError as e:
-            raise UpdateError(f"the project's server could not be reached ({e.__class__.__name__})")
-        want = find_sha256(sums, info["zip_name"])
-        if want is None:
-            raise UpdateError(f"{UPDATE_SUMS} has no single line for {info['zip_name']}")
-        if info["zip_digest"] and info["zip_digest"] != want:
-            raise UpdateError("the release's two checksums for the zip disagree")
-        zpath = work / info["zip_name"]
-        mb = info["zip_size"] / 1e6 if info["zip_size"] else 0
-
-        def prog(done, total):
-            progress(f"Downloading {info['zip_name']}  ({done / 1e6:.0f} of {total / 1e6:.0f} MB)" if total else f"Downloading... {done / 1e6:.0f} MB",
-                     int(done * 100 / total) if total else -1)
-
-        got = download_file(info["zip_url"], zpath, info["zip_size"], prog, cancelled)
-        if got != want:
-            raise UpdateError("the download does not match its SHA-256; it was not installed")
-        progress("Unpacking...", -1)
-        tree = work / "tree"
-        rels = extract_release(zpath, tree, info["version"], cancelled)
-        zpath.unlink(missing_ok=True)
-        progress("Checking every file...", -1)
-        verify_tree(tree, set(rels), cancelled)
-        if cancelled():
-            raise UpdateError("cancelled")
-        progress("Installing...", -1)
-        moves = plan_swap(rels, lambda rel: "dir" if (root / rel).is_dir() else "file" if (root / rel).exists() else "no")
-        for rel in rels:                                    # a parent that is a file in the install would break the move
-            p = (root / rel).parent
-            while p != root:
-                if p.exists() and not p.is_dir():
-                    raise UpdateError(f"{p.relative_to(root)} is a file in this install but a folder in the release")
-                p = p.parent
-        journal = upd / "swap-journal.json"
-        backup.mkdir(parents=True, exist_ok=True)
-        run_swap(moves, root, tree, backup, journal, vt)
+        tree, rels, _ = stage_release(info, work, progress, cancelled)
+        install_tree(root, tree, rels, upd, backup, vt, progress)
     except UpdateError:
         shutil.rmtree(work, ignore_errors=True)
         shutil.rmtree(backup, ignore_errors=True)
@@ -1310,6 +1340,354 @@ def do_update(info, root, progress, cancelled):
     if appimage.is_file():
         forget_old_unpacks(appimage)
     shutil.rmtree(work, ignore_errors=True)               # the backup stays until the next start (clean_update_folder)
+
+
+# ---------------------------------------------------------------- updates in the background, applied at the next start
+def background_interval_seconds(rnd=None):
+    """The wait before the next background look: 30 minutes +/- up to 5 (rnd: a number from 0 to 1, for tests)."""
+    import random
+    r = random.random() if rnd is None else rnd
+    return int(BACKGROUND_CHECK_MINUTES * 60 + (2 * r - 1) * BACKGROUND_JITTER_SECONDS)
+
+
+def update_check_disabled():
+    return bool(os.environ.get("D1_NO_UPDATE_CHECK")) or read_env().get("D1_NO_UPDATE_CHECK") == "1"
+
+
+def parse_ready(text):
+    """ready.json -> {tag, dir, sha256}; None when it is not one of this version (tag vX.Y.Z, dir = update-staging/<tag>, a SHA-256)."""
+    try:
+        j = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(j, dict):
+        return None
+    tag, d, sha = j.get("tag"), j.get("dir"), j.get("sha256")
+    if not (isinstance(tag, str) and isinstance(d, str) and isinstance(sha, str)):
+        return None
+    if parse_release_tag(tag) is None or d != f"{STAGING}/{tag}" or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+        return None
+    return {"tag": tag, "dir": d, "sha256": sha.lower()}
+
+
+def write_ready(root, ready):
+    """ready.json, last, through a temporary file: a partial file is never read."""
+    stage = Path(root) / STAGING
+    tmp = stage / (READY_NAME + ".tmp")
+    tmp.write_text(json.dumps(ready, indent=2) + "\n")
+    os.replace(tmp, stage / READY_NAME)
+
+
+def decide_staged(ready_text, folder_exists, installed, verify):
+    """What the start does first -> (action, ready, why). action: "none" (nothing staged), "apply", "discard". The staged release must be
+    strictly newer than `installed`; only then is verify(ready) asked (it returns "" or the reason the files are bad)."""
+    if not ready_text:
+        return ("discard", None, "the staging folder has no ready.json (an unfinished download)") if folder_exists else ("none", None, "")
+    ready = parse_ready(ready_text)
+    if ready is None:
+        return "discard", None, "ready.json is not valid"
+    v = parse_release_tag(ready["tag"])
+    if installed is None or not v > installed:
+        return "discard", None, f"the staged {ready['tag']} is not newer than the running version"
+    bad = verify(ready) if verify else ""
+    if bad:
+        return "discard", None, bad
+    return "apply", ready, ""
+
+
+def tree_rels(tree):
+    """Every file below `tree` as a relative path; refused (UpdateError) for a link or a path an update must not write."""
+    rels = []
+    for dirpath, dirnames, filenames in os.walk(tree):
+        for name in dirnames + filenames:
+            if (Path(dirpath) / name).is_symlink():
+                raise UpdateError("the staged files hold a link")
+        for name in filenames:
+            rel = (Path(dirpath) / name).relative_to(tree).as_posix()
+            if rel_path_ok(rel) is None:
+                raise UpdateError(f"the staged files hold a path an update must not write: {rel}")
+            rels.append(rel)
+    return sorted(rels)
+
+
+def verify_staged(root, ready):
+    """"" when the staged files are the release ready.json says (the zip still has its SHA-256, the tree says the tag and matches the release's
+    own SHA256SUMS.txt); else the reason."""
+    v = parse_release_tag(ready["tag"])
+    work = Path(root) / STAGING / ready["tag"]
+    tree = work / "tree"
+    try:
+        zips = [work / n for n in linux_zip_names(v) if (work / n).is_file()]
+        if len(zips) != 1:
+            return "the staged zip is missing"
+        h = hashlib.sha256()
+        with open(zips[0], "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        if h.hexdigest() != ready["sha256"]:
+            return "the staged zip no longer matches its SHA-256"
+        if installed_version(tree) != v:
+            return f"the staged files do not say they are {ready['tag']} (RELEASE.txt)"
+        verify_tree(tree, set(tree_rels(tree)))
+    except (UpdateError, OSError) as e:
+        return str(e) or e.__class__.__name__
+    return ""
+
+
+def check_staged(root, installed, log=lambda text: None):
+    """At start: the ready.json dict to apply, or None. Staged files that fail the check, are not newer or are unfinished are deleted."""
+    stage = Path(root) / STAGING
+    if not stage.exists():
+        return None
+    try:
+        text = (stage / READY_NAME).read_text()
+    except OSError:
+        text = ""
+    action, ready, why = decide_staged(text, True, installed, lambda r: verify_staged(root, r))
+    if action == "apply":
+        return ready
+    shutil.rmtree(stage, ignore_errors=True)
+    log(f"update: staged update discarded ({why})")
+    return None
+
+
+def apply_staged(root, ready, progress=lambda text, pct: None):
+    """Move the verified staged release to .update/<version> and swap it in (the same install as do_update). Raises UpdateError."""
+    root = Path(root)
+    vt = version_text(parse_release_tag(ready["tag"]))
+    upd = root / ".update"
+    work, backup = upd / vt, upd / ("backup-" + vt)
+    try:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
+        upd.mkdir(parents=True, exist_ok=True)
+        os.replace(root / STAGING / ready["tag"], work)
+        shutil.rmtree(root / STAGING, ignore_errors=True)    # the staged copy is spent whatever happens: no endless retry
+        tree = work / "tree"
+        install_tree(root, tree, tree_rels(tree), upd, backup, vt, progress)
+    except UpdateError:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
+        raise
+    except OSError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
+        raise UpdateError(f"{e.__class__.__name__}: {e}")
+    appimage = root / "bin" / "linux" / "shadPS4.AppImage"
+    if appimage.is_file():
+        forget_old_unpacks(appimage)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def stage_latest(root, log=lambda text: None):
+    """One background look: a release newer than the installed one is downloaded, checked and unpacked into update-staging/<tag>, and
+    ready.json is written last. The live install is not touched. Returns the staged tag, or "" (nothing newer, switched off, or already staged).
+    Raises UpdateError."""
+    root = Path(root)
+    if update_check_disabled() or (root / ".update" / "swap-journal.json").exists():
+        return ""
+    info, _ = newer_release(root)
+    if info is None:
+        return ""
+    try:
+        have = parse_ready((root / STAGING / READY_NAME).read_text())
+    except OSError:
+        have = None
+    if have and have["tag"] == info["tag"]:
+        return ""
+    log(f"update: staging {info['tag']} in the background (the install is not touched)")
+    stage = root / STAGING
+    shutil.rmtree(stage, ignore_errors=True)
+    work = stage / info["tag"]
+    try:
+        work.mkdir(parents=True)
+        tree, rels, sha = stage_release(info, work, lambda text, pct: None, lambda: False, keep_zip=True)
+        plan_swap(rels, lambda rel: "dir" if (root / rel).is_dir() else "file" if (root / rel).exists() else "no")
+        write_ready(root, {"tag": info["tag"], "dir": f"{STAGING}/{info['tag']}", "sha256": sha})
+    except (UpdateError, OSError) as e:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise e if isinstance(e, UpdateError) else UpdateError(f"{e.__class__.__name__}: {e}")
+    log(f"update: {info['tag']} ready: applies next time you start")
+    return info["tag"]
+
+
+def apply_staged_at_start(log=lambda text: print(text, file=sys.stderr)):
+    """Before the window: an update the last run staged is swapped in, with no prompt. True when it was (the caller restarts)."""
+    if REL is None or read_env().get("D1_USE_OWN") == "1" or update_check_disabled():
+        return False
+    if (REL / ".update" / "swap-journal.json").exists():
+        return False                                        # a cut-off update: the window undoes it first
+    installed = installed_version()
+    if installed is None:
+        return False
+    ready = check_staged(REL, installed, log)
+    if ready is None:
+        return False
+    log(f"update: applying the staged {ready['tag']}")
+    try:
+        apply_staged(REL, ready)
+    except UpdateError as e:
+        shutil.rmtree(REL / STAGING, ignore_errors=True)
+        log(f"update: the staged {ready['tag']} could not be installed ({e}); going on with this version")
+        return False
+    return True
+
+
+# ---------------------------------------------------------------- client knobs from the project's server
+def knobs_url():
+    """The address of the client knobs document: D1_CLIENT_KNOBS_URL, else <origin of the releases address>/api/client-knobs; "" when not allowed."""
+    over = os.environ.get(KNOBS_URL_ENV)
+    if over:
+        return over if url_allowed(over) else ""
+    try:
+        u = urllib.parse.urlsplit(os.environ.get(UPDATE_ENV) or UPDATE_URL)
+    except ValueError:
+        return ""
+    url = f"{u.scheme}://{u.netloc}{KNOBS_PATH}" if u.scheme and u.netloc else ""
+    return url if url_allowed(url) else ""
+
+
+def knob_key_problem(key):
+    """None when a server may set `key`, else why not."""
+    if not isinstance(key, str) or not KNOB_KEY_RE.fullmatch(key):
+        return "the key is not D1_ followed by 1 to 60 of A-Z, 0-9 and _"
+    if key in KNOB_DENIED:
+        return "the key is one a server may never set"
+    if key.startswith("D1_LAUNCHER_"):
+        return "the launcher's own keys (D1_LAUNCHER_*) are never set from a server"
+    for w in KNOB_DENIED_WORDS:
+        if w in key:
+            return f"the key names a path, address, program or credential ({w})"
+    return None
+
+
+def parse_client_knobs(text):
+    """-> {"usable": bool, "accepted": [(key, value)], "dropped": [line], "why": str}. A version other than 1 makes the document unusable; entries
+    that fail the checks are dropped (the line names the key, never the value); at most 64 are accepted."""
+    out = {"usable": False, "accepted": [], "dropped": [], "why": ""}
+    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > KNOBS_MAX_BYTES:
+        out["why"] = "the document is missing or larger than expected"
+        return out
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        out["why"] = "the document is not JSON"
+        return out
+    if not isinstance(doc, dict):
+        out["why"] = "the document is not a JSON object"
+        return out
+    ver = doc.get("version")
+    if type(ver) is not int or ver != 1:
+        out["why"] = "the document's version is not 1"
+        return out
+    env = doc.get("env")
+    if not isinstance(env, dict):
+        out["why"] = "the document has no env object"
+        return out
+    out["usable"] = True
+    for key, value in env.items():
+        problem = knob_key_problem(key)
+        if problem is None and not isinstance(value, str):
+            problem = "the value is not a string"
+        if problem is None and not KNOB_VALUE_RE.fullmatch(value):
+            problem = "the value has a character outside A-Z a-z 0-9 _ . , + - or is longer than 64"
+        if problem is None and len(out["accepted"]) >= KNOBS_MAX_ENTRIES:
+            problem = "more than 64 entries"
+        if problem is not None:
+            out["dropped"].append(f"dropped {key}: {problem}")
+            continue
+        out["accepted"].append((key, value))
+    return out
+
+
+def resolve_client_knobs(fetched, cached):
+    """-> (knobs, source, cache_to_write, notes): the fetched document when it is usable (and then it becomes the cache), else the cached copy
+    (checked again), else nothing. `fetched` is "" when the fetch failed."""
+    notes = []
+    if fetched:
+        k = parse_client_knobs(fetched)
+        if k["usable"]:
+            return k, "server", fetched, notes
+        notes.append(f"the server's document is not usable ({k['why']})")
+    if cached:
+        k = parse_client_knobs(cached)
+        if k["usable"]:
+            return k, "cache", "", notes
+        notes.append(f"the cached copy is not usable ({k['why']})")
+    return parse_client_knobs(""), "none", "", notes
+
+
+def apply_knob_precedence(accepted, is_set):
+    """-> (applied, skipped): the accepted knobs the tester did not set. is_set(key): the tester's process environment or settings file has it."""
+    applied, skipped = [], []
+    for key, value in accepted:
+        (skipped if is_set(key) else applied).append((key, value))
+    return applied, [k for k, _ in skipped]
+
+
+def fetch_client_knobs_text(url):
+    """The document's text, or "" on any failure; the whole call is held to KNOBS_TIMEOUT seconds."""
+    if not url:
+        return ""
+    deadline = time.monotonic() + KNOBS_TIMEOUT
+    try:
+        with http_open(url, "application/json", KNOBS_TIMEOUT) as r:
+            data = b""
+            while len(data) <= KNOBS_MAX_BYTES:
+                if time.monotonic() > deadline:
+                    return ""
+                chunk = r.read(8192)
+                if not chunk:
+                    break
+                data += chunk
+            if len(data) > KNOBS_MAX_BYTES:
+                return ""
+            return data.decode("utf-8")
+    except (UpdateError, OSError, ValueError):
+        return ""
+
+
+def knobs_cache_path():
+    return (REL if REL else CONF_DIR) / KNOBS_CACHE_NAME
+
+
+def client_knobs_for_start(say=lambda text: None):
+    """The knobs to add to this start -> {key: value}. A failure never raises; the tester's own knobs (environment, linux.env) win."""
+    try:
+        if os.environ.get(KNOBS_OFF_ENV) == "1" or read_env().get(KNOBS_OFF_ENV) == "1":
+            say("client knobs: switched off (D1_NO_REMOTE_KNOBS=1)")
+            return {}
+        url = knobs_url()
+        fetched = fetch_client_knobs_text(url)
+        if not fetched:
+            say("client knobs: the server's document could not be fetched" if url else "client knobs: no allowed address")
+        cache = knobs_cache_path()
+        try:
+            cached = cache.read_text() if cache.is_file() else ""
+        except OSError:
+            cached = ""
+        knobs, source, to_write, notes = resolve_client_knobs(fetched, cached)
+        for n in notes:
+            say("client knobs: " + n)
+        if to_write:
+            try:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                tmp = cache.with_name(cache.name + ".tmp")
+                tmp.write_text(to_write)
+                os.replace(tmp, cache)
+            except OSError:
+                say("client knobs: the cache could not be written")
+        for line in knobs["dropped"]:
+            say("client knobs: " + line)
+        own = read_env()
+        applied, skipped = apply_knob_precedence(knobs["accepted"], lambda k: k in os.environ or k in own)
+        say(f"client knobs: from the {source}: {len(applied)} applied" + (f" ({', '.join(k for k, _ in applied)})" if applied else ""))
+        if skipped:
+            say("client knobs: left as the tester set them: " + ", ".join(skipped))
+        return dict(applied)
+    except Exception as e:                              # nothing here may stop a start
+        say(f"client knobs: skipped ({e.__class__.__name__})")
+        return {}
 
 
 def run_swap(moves, root, new, backup, journal, vt):
@@ -1346,6 +1724,19 @@ class UpdateCheckThread(QThread):
             self.done.emit(None, None, str(e))
         except Exception as e:                      # never let a check take the launcher down
             self.done.emit(None, None, f"{e.__class__.__name__}: {e}")
+
+
+class StageThread(QThread):
+    """One background look for a newer release (stage_latest): never touches the install."""
+    done = pyqtSignal(str, str)                   # the staged tag ("" when none), an error text
+
+    def run(self):
+        try:
+            self.done.emit(stage_latest(REL), "")
+        except UpdateError as e:
+            self.done.emit("", str(e))
+        except Exception as e:
+            self.done.emit("", f"{e.__class__.__name__}: {e}")
 
 
 class UpdateThread(QThread):
@@ -2176,6 +2567,10 @@ class Launcher(QMainWindow):
         self.update_check_thread = None
         self.update_manual = False
         self.pending_thread = None
+        self.stage_thread = None
+        self.stage_timer = QTimer(self)
+        self.stage_timer.setSingleShot(True)
+        self.stage_timer.timeout.connect(self.stage_in_background)
         self.start_background_work()
 
     # ---------------------------------------------------------------- basics
@@ -3180,6 +3575,9 @@ class Launcher(QMainWindow):
         env.insert("SUDO_ASKPASS", self.helper)
         env.insert("D1_ASKPASS_SOCK", self.sock_path)
         env.remove("D1_PLAYER_NAME")          # a name of the tester's own shell never names the player
+        if label.startswith("Play"):          # knobs the project's server serves (a client fix switch): only those the tester did not set
+            for k, v in client_knobs_for_start(self.say).items():
+                env.insert(k, v)
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
         env.insert("PATH", f"{Path.home()}/.cargo/bin:" + env.value("PATH") + ":/usr/sbin:/sbin")
@@ -3672,10 +4070,29 @@ class Launcher(QMainWindow):
                 clean_update_folder(REL, installed_version())
             except OSError:
                 pass
-            if not os.environ.get("D1_NO_UPDATE_CHECK") and read_env().get("D1_NO_UPDATE_CHECK") != "1":
+            if not update_check_disabled():
                 QTimer.singleShot(2500, lambda: self.check_for_update(False))
+                self.stage_timer.start(background_interval_seconds() * 1000)   # while the launcher runs, the next release is staged
         if PENDING_DIR.is_dir() and any(PENDING_DIR.glob("*.json")):
             QTimer.singleShot(6000, self.retry_pending_reports)
+
+    def stage_in_background(self):
+        """Every BACKGROUND_CHECK_MINUTES: stage a newer release (download, check, unpack) for the next start. Nothing in the install changes."""
+        self.stage_timer.start(background_interval_seconds() * 1000)       # the next look, at a new random time
+        if update_check_disabled() or not self.updates_allowed():
+            return
+        if self.stage_thread is not None and self.stage_thread.isRunning():
+            return
+        self.stage_thread = StageThread(self)
+        self.stage_thread.done.connect(self.on_staged)
+        self.stage_thread.start()
+
+    def on_staged(self, tag, error):
+        if tag:
+            self.say(f"update: {tag} ready: applies next time you start")
+            self.set_banner(f"Update {tag} ready: applies next time you start.", "info")
+        elif error:
+            self.say(f"update: background staging failed: {error}")
 
     def check_for_update(self, manual):
         if self.update_check_thread is not None and self.update_check_thread.isRunning():
@@ -3826,7 +4243,7 @@ class Launcher(QMainWindow):
         self.stop_items()
         if self.acct_thread is not None:
             self.acct_thread.wait(3000)
-        for t in (self.update_check_thread, self.pending_thread):
+        for t in (self.update_check_thread, self.pending_thread, self.stage_thread):
             if t is not None:
                 t.wait(3000)
         self.qs.setValue("geometry", self.saveGeometry())
@@ -3841,6 +4258,9 @@ class Launcher(QMainWindow):
 
 
 def main():
+    if apply_staged_at_start():                         # an update the last run downloaded: swapped in before the window, no prompt
+        os.chdir(REL)
+        os.execv(sys.executable, [sys.executable, str(HERE / "d1-launcher.py"), *sys.argv[1:]])
     app = QApplication(sys.argv)
     w = Launcher()
     w.show()

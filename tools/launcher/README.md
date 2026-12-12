@@ -415,6 +415,36 @@ refuses, saying how much to free, only when it is known not to fit, and only onc
 again starts anyway (logged), so a wrong reading cannot lock a player out. When the page-file growth cannot be read it
 logs a line in the events log and starts anyway.
 
+## Updates while you play, and client knobs from the server
+
+**Background updates** (the tester release; `update.h`, `update_win.cpp`). While the launcher runs it asks the project's server for the
+latest release every 30 minutes, give or take up to 5 (the same request as the start check, `D1_UPDATE_API` overrides the address). A release newer than the
+running one is downloaded to `update-staging\<tag>\` beside `Destiny.exe`, checked exactly as the start check does (SHA256SUMS.txt and
+the release's digest, the archive's paths) and unpacked there; `update-staging\ready.json` (`{"tag", "dir", "sha256"}`) is written
+last. The installed files are never touched while the game runs. The log says `update: <tag> ready: applies next time you start`.
+At the next start, before anything else, a `ready.json` whose tag is newer than the running version is applied with the same swap
+as the start update (the staged zip's SHA-256 and files are checked again first), with no prompt, and Destiny restarts. Staged
+files that fail the check, are not newer, or have no `ready.json` are deleted and the start goes on with the running version.
+`D1_NO_UPDATE_CHECK=1` turns the start check, the background check and applying a staged update off.
+
+**Client knobs.** At every game start, before the session script runs, the launcher asks `https://d1reimagined.com/api/client-knobs`
+(the origin of the releases address; `D1_CLIENT_KNOBS_URL` sets the whole address, `D1_NO_REMOTE_KNOBS=1` turns it off) with a 3 s
+timeout, so a client fix switch such as `D1_GROUND_CAST_INLINE` can be flipped for every tester without a download. The answer is
+
+```json
+{"version": 1, "env": {"D1_SOME_KNOB": "1", "D1_OTHER": ""}}
+```
+
+Other top-level fields are ignored; any other `version` makes the document unusable. Each entry is checked, and an entry that fails is
+dropped and logged by key: the key must be `^D1_[A-Z0-9_]{1,60}$`, the value `^[A-Za-z0-9_.,+-]{0,64}$`, at most 64 entries, and
+never `D1_UPDATE_API`, `D1_CLIENT_KNOBS_URL`, `D1_NO_REMOTE_KNOBS`, `D1_NO_UPDATE_CHECK`, `D1_LAUNCHER_*`, or a key containing `PATH`,
+`DIR`, `ROOT`, `REPO`, `URL`, `API`, `HOST`, `ADDR`, `KEY`, `TOKEN`, `EXE` or `CMD`: no path, address, program or credential comes from
+the server. A knob the tester set (the process environment or `launcher.env`) always wins; the server only fills the rest. The accepted
+knobs go after `launcher.env`'s lines in `%APPDATA%\d1reimagined\launcher.session.env`, which the session script reads as its settings
+(launcher.env itself is not changed), and the launcher log lists the applied keys (never values). A good document is kept as
+`client-knobs.cache.json` beside `Destiny.exe`; when the server cannot be reached, or answers something unusable, the cached copy is used
+(checked again), else nothing. A failure never stops the start.
+
 ## Settings file and paths
 
 - `launcher.env` is read tolerantly by both sides: a BOM and blanks around the key and the value are ignored, a line that is
@@ -453,6 +483,7 @@ logs a line in the events log and starts anyway.
 | `third_party/` | Dear ImGui (MIT) and the Inter and Space Grotesk fonts (SIL OFL 1.1), unmodified, with their licences |
 | `src/destiny_settings.cpp` | the Settings screen (opened from the gear) |
 | `src/session.cpp`, `src/bindings.cpp`, `src/json.cpp` | the portable core (`include/d1l/`), unit tested |
+| `src/update.cpp`, `src/update_win.cpp`, `src/remote_knobs.cpp` | the start update and the background staging of the next one (`update_tests`), and the client knobs document: validation, cache, precedence (portable, `remote_knobs_tests`) |
 | `src/session_track.cpp` | the session's processes by parentage (handles held, ended by handle); `tests/track_tests.cpp` runs it on a real child outside a job |
 | `Start-D1Session.ps1` | chooses and runs the lab scripts for a session (`-DryRun` prints, starts nothing) |
 | `src/file_guard.cpp` | the session's changes to the emulator's files, and their restore |

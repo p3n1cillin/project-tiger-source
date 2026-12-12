@@ -120,4 +120,33 @@ std::vector<std::string> restartArgs(const std::vector<std::string>& args, const
 // The value after --updated-from, when it is a version.
 bool updatedFromArg(const std::vector<std::string>& args, Version& old);
 
+// --- staged updates (downloaded in the background while the game runs, applied at the next start) -----------------------------
+// <install>/update-staging/<tag>/ holds the verified zip and its unpacked files; <install>/update-staging/ready.json is written last,
+// when everything checked out. Nothing in the live install is touched until the next start applies it.
+constexpr const char* kStagingFolder = "update-staging";
+constexpr const char* kReadyName = "ready.json";
+constexpr int kBackgroundCheckMinutes = 30;
+// The wait before the next background look, in seconds: 30 minutes plus or minus up to 5 minutes (`rnd` is any random number), so that
+// testers do not all ask the server at the same moment after a release.
+int backgroundIntervalSeconds(unsigned rnd);
+constexpr const char* kNoUpdateCheckEnv = "D1_NO_UPDATE_CHECK";  // "1": no check, no staging, no applying
+struct ReadyInfo {
+    std::string tag;     // "v0.1.9"
+    std::string dir;     // "update-staging/v0.1.9" (relative to the install)
+    std::string sha256;  // lowercase hex SHA-256 of the staged zip
+};
+std::string formatReady(const ReadyInfo& r);
+std::string stagedDirFor(std::string_view tag);  // "update-staging/<tag>"
+// False with `why` when the text is not a ready.json of this version (tag vX.Y.Z, dir = stagedDirFor(tag), a SHA-256).
+bool parseReady(std::string_view text, ReadyInfo& out, std::string& why);
+enum class StagedAction {
+    None,     // nothing staged
+    Apply,    // swap the staged files in, then restart
+    Discard,  // delete the staging folder and go on with the running version
+};
+// What the start does first. `readyText` is ready.json's content ("" when absent). The staged release must be strictly newer than
+// `installed`; only then is `verify` asked (it checks the staged files; false with a reason = discard). `out` is set for Apply.
+StagedAction decideStaged(std::string_view readyText, bool stagingFolderExists, const Version& installed,
+                          const std::function<bool(const ReadyInfo&, std::string&)>& verify, ReadyInfo& out, std::string& why);
+
 }  // namespace d1l
