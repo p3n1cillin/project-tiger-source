@@ -1,0 +1,360 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Replay a tester's mission run from a recording (see recording.py): build a per-phase plan (route,
+actions, combat windows) and, in live mode, drive the lab client with it. Standard library only; the
+live driver imports tools/ps4_setup/d1-walk.py when it runs and nowhere else.
+
+Button bits are the pad mask the trace's `btn` column carries, exactly as the game's scePadRead returns
+it: the fork's OrbisPadButtonDataOffset (src/core/libraries/pad/pad.h). What each button does in the
+game, and the keyboard key for it, is d1/PC-CONTROLS.md in the fork (the release layout d1-pc.ini).
+"""
+import bisect
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Dict, List, Optional
+
+from . import analysis, recording
+from .reader import Event, Sample, iter_records
+
+# OrbisPadButtonDataOffset (fork pad.h)
+L3, R3, OPTIONS = 0x2, 0x4, 0x8
+UP, RIGHT, DOWN, LEFT = 0x10, 0x20, 0x40, 0x80
+L2, R2, L1, R1 = 0x100, 0x200, 0x400, 0x800
+TRIANGLE, CIRCLE, CROSS, SQUARE = 0x1000, 0x2000, 0x4000, 0x8000
+TOUCHPAD = 0x100000
+# `act` bits (PLAYTRACE.md): control 0 = L2/aim (RMB), 1 = R2/fire (LMB), 9 = R3 (MMB), 12 = square (Mouse4)
+ACT_AIM, ACT_FIRE, ACT_R3, ACT_SQUARE = 1 << 0, 1 << 1, 1 << 9, 1 << 12
+IN_WORLD = 'activity:in_world'
+
+# Tuning, not game data: these are labels for the plan and can be changed per run.
+HOLD_MS = 500          # square / triangle held this long: interact / heavy weapon, shorter: reload / swap
+TRIGGER_ON = 128       # analog trigger value that counts as held
+COMBAT_GAP_MS = 1500   # fire/aim windows closer than this are one combat window
+SUPER_SLOP_MS = 120    # a grenade or melee this short, this close to a super is the super's first button
+STICK_ON = 40          # distance from 128 that counts as a stick direction in an open-loop replay
+
+# Button -> keyboard key, as tools/ps4_setup/d1_keys.py names them. 'pc' is the release layout
+# (PC-CONTROLS.md; the face buttons also work on the numpad with or without D1_PC_LAYOUT); 'lab' is the
+# default pad keys of d1-pad.ps1 (Q/U = L1/R1, E/O = L2/R2). None: d1_keys cannot send it (Left Shift,
+# Left Ctrl and the mouse buttons are not in its key table), so live mode logs and skips it.
+KEYS = {
+    'pc': {'jump': 'NumPad2', 'sprint': None, 'crouch': 'NumPad6', 'reload': 'NumPad4', 'interact': 'NumPad4',
+           'melee': 'C', 'grenade': 'Q', 'super': 'F', 'weapon_swap': 'NumPad8', 'heavy': 'NumPad8',
+           'ghost': 'Tab', 'options': 'I', 'fire': None, 'aim': None},
+    'lab': {'jump': 'NumPad2', 'sprint': None, 'crouch': 'NumPad6', 'reload': 'NumPad4', 'interact': 'NumPad4',
+            'melee': 'U', 'grenade': 'Q', 'super': 'Q+U', 'weapon_swap': 'NumPad8', 'heavy': 'NumPad8',
+            'ghost': None, 'options': 'Return', 'fire': 'O', 'aim': 'E'},
+}
+
+
+def held_actions(s: Sample) -> Dict[str, bool]:
+    b = s.btn
+    l1, r1 = bool(b & L1), bool(b & R1)
+    return {'jump': bool(b & CROSS), 'sprint': bool(b & L3), 'crouch': bool(b & CIRCLE),
+            'square': bool(b & SQUARE or s.act & ACT_SQUARE), 'triangle': bool(b & TRIANGLE),
+            'super': l1 and r1, 'grenade': l1 and not r1, 'melee': r1 and not l1,
+            'ghost': bool(b & TOUCHPAD), 'options': bool(b & OPTIONS)}
+
+
+def is_fire(s: Sample) -> bool:
+    return bool(s.btn & R2 or s.act & ACT_FIRE or s.r2 >= TRIGGER_ON)
+
+
+def is_aim(s: Sample) -> bool:
+    return bool(s.btn & L2 or s.act & ACT_AIM or s.l2 >= TRIGGER_ON)
+
+
+def _name(raw: str, hold_ms: int) -> str:
+    if raw == 'square':
+        return 'interact' if hold_ms >= HOLD_MS else 'reload'
+    if raw == 'triangle':
+        return 'heavy' if hold_ms >= HOLD_MS else 'weapon_swap'
+    return raw
+
+
+class _Seg:
+    def __init__(self, ph: dict, t_from: int, t_to: int):
+        self.ph, self.t_from, self.t_to = ph, t_from, t_to
+        self.routes: List[dict] = []
+        self.actions: List[dict] = []
+        self.combat: List[dict] = []
+        self.samples = 0
+        self.down: Dict[str, tuple] = {}       # raw action -> (sample, pos at press)
+        self.fire_aim: Optional[dict] = None
+        self._last = None                       # last kept point of the open sub-route
+        self._pending = None
+        self.raw: List[list] = []
+
+
+def _close_route(g: _Seg):
+    if g.routes and g._pending is not None:
+        g.routes[-1]['points'].append(g._pending[0])
+        g.routes[-1]['t_to_ms'] = g._pending[1]
+    g._last = g._pending = None
+
+
+def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = None) -> dict:
+    """The plan for a recording folder: {'meta', 'segments': [...]}, one segment per phase reached."""
+    trace, phases, meta = recording.load_recording(folder)
+    end_t = 0
+    for rec in iter_records(trace):
+        end_t = max(end_t, rec.t)
+    segs: List[_Seg] = []
+    for i, ph in enumerate(phases):
+        t0 = max(ph['t_ms'], 0)
+        t1 = phases[i + 1]['t_ms'] if i + 1 < len(phases) else end_t + 1
+        if t1 <= 0 or t0 > end_t or t1 <= t0:
+            continue
+        segs.append(_Seg(ph, t0, t1))
+    starts = [g.t_from for g in segs]
+    tr = analysis.Tracker()
+    state: Optional[str] = None
+    cur: Optional[_Seg] = None
+    pos = None     # last readable (x, y, z, yaw)
+
+    def finish_seg(g: _Seg):
+        _close_route(g)
+        for raw, (s0, p0) in list(g.down.items()):
+            release(g, raw, g.t_to)
+        _flush_combat(g, g.t_to, force=True)
+
+    def release(g: _Seg, raw: str, t: int):
+        s0, p0 = g.down.pop(raw)
+        hold = max(0, t - s0.t)
+        g.actions.append({'name': _name(raw, hold), 't_ms': s0.t, 't_offset_ms': s0.t - g.t_from,
+                          'x': p0[0], 'y': p0[1], 'z': p0[2], 'yaw': p0[3], 'hold_ms': hold})
+
+    def _flush_combat(g: _Seg, t: int, force: bool = False):
+        c = g.fire_aim
+        if c is not None and (force or t - c['last_t'] > COMBAT_GAP_MS):
+            g.fire_aim = None
+            g.combat.append({'t_ms': c['t0'], 't_offset_ms': c['t0'] - g.t_from, 'duration_ms': c['last_t'] - c['t0'],
+                             'x': c['pos'][0], 'y': c['pos'][1], 'z': c['pos'][2], 'yaw': c['pos'][3],
+                             'mode': 'open-loop replay', 'fire': c['fire'], 'aim': c['aim'],
+                             'raw_fields': 'dt btn lx ly rx ry l2 r2 act mdx mdy', 'raw': c['raw']})
+
+    for rec in iter_records(trace):
+        if isinstance(rec, Event):
+            tr.feed(rec)
+            if rec.kind == 'state':
+                state = rec.text.strip()
+            continue
+        m = tr.feed(rec)
+        s = rec
+        if s.x is not None and s.y is not None and s.z is not None:
+            pos = (s.x, s.y, s.z, s.yaw)
+        k = bisect.bisect_right(starts, s.t) - 1
+        g = segs[k] if k >= 0 and s.t < segs[k].t_to else None
+        if g is not cur:
+            if cur is not None:
+                finish_seg(cur)
+            cur = g
+        if g is None:
+            continue
+        g.samples += 1
+        if m is not None and state in (None, IN_WORLD):
+            if m.split or m.gap or not g.routes or g._last is None:
+                _close_route(g)
+                g.routes.append({'points': [], 't_from_ms': s.t, 't_to_ms': s.t})
+                g.routes[-1]['points'].append([s.x, s.y, s.z])
+                g._last = (s.x, s.y, s.z)
+            elif math.dist(g._last, (s.x, s.y, s.z)) >= min_dist:
+                g.routes[-1]['points'].append([s.x, s.y, s.z])
+                g.routes[-1]['t_to_ms'] = s.t
+                g._last, g._pending = (s.x, s.y, s.z), None
+            else:
+                g._pending = ([s.x, s.y, s.z], s.t)
+        play = state in (None, IN_WORLD) and pos is not None
+        held = held_actions(s) if play else {}
+        for raw, on in held.items():
+            if on and raw not in g.down:
+                g.down[raw] = (s, pos)
+        for raw in [r for r in g.down if not held.get(r, False)]:
+            release(g, raw, s.t)
+        if play:
+            fire, aim = is_fire(s), is_aim(s)
+            c = g.fire_aim
+            if c is None and (fire or aim):
+                c = g.fire_aim = {'t0': s.t, 'last_t': s.t, 'pos': pos, 'fire': False, 'aim': False, 'raw': []}
+            if c is not None:
+                if fire or aim:
+                    c['last_t'] = s.t
+                c['fire'] |= fire
+                c['aim'] |= aim
+                c['raw'].append([s.t - c['t0'], s.btn, s.lx, s.ly, s.rx, s.ry, s.l2, s.r2, s.act, s.mdx, s.mdy])
+                _flush_combat(g, s.t)
+    if cur is not None:
+        finish_seg(cur)
+    out = []
+    for g in segs:
+        g.actions.sort(key=lambda a: a['t_ms'])
+        _drop_super_flicker(g.actions)
+        for a in g.actions:
+            a['in_combat'] = any(c['t_ms'] <= a['t_ms'] <= c['t_ms'] + c['duration_ms'] for c in g.combat)
+        if from_phase is not None and g.ph['phase'] < from_phase:
+            continue
+        out.append({'phase': g.ph['phase'], 'name': g.ph['name'], 'region': g.ph['region'],
+                    't_from_ms': g.t_from, 't_to_ms': g.t_to, 'samples': g.samples,
+                    'routes': [dict(r, length_m=round(sum(math.dist(a, b) for a, b in zip(r['points'], r['points'][1:])), 1))
+                               for r in g.routes if r['points']],
+                    'actions': g.actions, 'combat': g.combat})
+    return {'meta': meta, 'min_dist': min_dist, 'segments': out}
+
+
+def _drop_super_flicker(actions: List[dict]):
+    sup = [a['t_ms'] for a in actions if a['name'] == 'super']
+    actions[:] = [a for a in actions if not (a['name'] in ('grenade', 'melee') and a['hold_ms'] < SUPER_SLOP_MS
+                                              and any(abs(a['t_ms'] - t) <= SUPER_SLOP_MS for t in sup))]
+
+
+def plan_lines(plan: dict, raw: bool = False) -> List[str]:
+    """The dry-run output: one JSON object per line."""
+    L = [json.dumps({'type': 'plan', 'meta': plan['meta'], 'segments': len(plan['segments']),
+                     'min_dist': plan['min_dist']})]
+    for i, g in enumerate(plan['segments']):
+        L.append(json.dumps({'type': 'segment', 'index': i, 'phase': g['phase'], 'name': g['name'],
+                             'region': g['region'], 't_from_ms': g['t_from_ms'], 't_to_ms': g['t_to_ms'],
+                             'routes': len(g['routes']), 'route_points': sum(len(r['points']) for r in g['routes']),
+                             'actions': len(g['actions']), 'combat': len(g['combat'])}))
+        for r in g['routes']:
+            L.append(json.dumps({'type': 'route', 'phase': g['phase'], 'points': len(r['points']),
+                                 'start': r['points'][0], 'end': r['points'][-1], 'length_m': r['length_m'],
+                                 't_from_ms': r['t_from_ms'], 't_to_ms': r['t_to_ms']}))
+        for a in g['actions']:
+            L.append(json.dumps(dict(a, type='action', phase=g['phase'])))
+        for c in g['combat']:
+            d = dict(c, type='combat', phase=g['phase'], samples=len(c['raw']))
+            if not raw:
+                d.pop('raw')
+            L.append(json.dumps(d))
+    return L
+
+
+def counts(plan: dict) -> List[dict]:
+    return [{'phase': g['phase'], 'route_points': sum(len(r['points']) for r in g['routes']),
+             'routes': len(g['routes']), 'actions': len(g['actions']), 'combat': len(g['combat'])}
+            for g in plan['segments']]
+
+
+# ---- live driving (needs the lab; never run by the tests) --------------------------------------
+
+WALK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ps4_setup', 'd1-walk.py')
+
+
+class Live:
+    """Drives the client with d1-walk's own primitives: native position and facing reads, pad keys
+    posted to the emulator window. Imported lazily because d1-walk loads the Windows memory helper."""
+
+    def __init__(self, opts: dict):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('d1_walk_live', WALK)
+        self.w = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = self.w
+        spec.loader.exec_module(self.w)
+        self.w.POST = True
+        self.c = self.w.Client()
+        self.c.native_unit = True
+        self.o = opts
+        self.keys = KEYS[opts.get('keys', 'pc')]
+
+    def here(self):
+        try:
+            return tuple(self.w.position(self.c, [], None))
+        except Exception:
+            return None
+
+    def turn_to(self, yaw: float):
+        sign = float(self.o.get('turn_sign') or 1)
+        rate = (self.o.get('turn_rate') or 3.5) / 1000.0
+        yaw += self.o.get('yaw_offset', 0.0)
+        for _ in range(6):
+            h = self.w.facing(self.c, [])
+            err = self.w.wrap(yaw - h)
+            if abs(err) < 0.15:
+                return
+            self.w.pad('Hold:%s:%d' % ('L' if (err < 0) == (sign > 0) else 'J', int(min(900, abs(err) / rate))))
+
+    def walk(self, points: List[list]):
+        if len(points) < 2:
+            return
+        fd, tmp = tempfile.mkstemp(suffix='.json')
+        try:
+            with os.fdopen(fd, 'w') as f:
+                json.dump(points, f)
+            cmd = [sys.executable, '-I', WALK, '--native-unit', '--memory-facing', '--post', '--route', tmp,
+                   '--max-seconds', str(self.o.get('walk_seconds', 120))]
+            for flag, key in (('--turn-sign', 'turn_sign'), ('--turn-rate', 'turn_rate')):
+                if self.o.get(key) is not None:
+                    cmd += [flag, str(self.o[key])]
+            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=False)
+        finally:
+            os.unlink(tmp)
+
+    def press(self, name: str, hold_ms: int):
+        k = self.keys.get(name)
+        if not k:
+            print('skip %s: no postable key in the %s map' % (name, self.o.get('keys', 'pc')), flush=True)
+            return
+        self.w.pad('Hold:%s:%d' % (k, max(80, hold_ms)), gap=0)
+
+    def action(self, a: dict):
+        self.turn_to(a['yaw']) if a['yaw'] is not None else None
+        self.press(a['name'], a['hold_ms'])
+
+    def combat(self, c: dict):
+        """Open loop: the raw stream in 250 ms slices. Sticks become W/A/S/D, buttons their keys.
+        Look (right stick, mouse counts) is not reproduced."""
+        raw, slice_ms, t0 = c['raw'], 250, time.time()
+        for t in range(0, c['duration_ms'] + 1, slice_ms):
+            r = raw[max(0, bisect.bisect_right([x[0] for x in raw], t) - 1)]
+            _, btn, lx, ly = r[0], r[1], r[2], r[3]
+            ks = [k for k, on in (('W', ly < 128 - STICK_ON), ('S', ly > 128 + STICK_ON),
+                                  ('A', lx < 128 - STICK_ON), ('D', lx > 128 + STICK_ON)) if on]
+            for bit, nm in ((CROSS, 'jump'), (L1, 'grenade'), (R1, 'melee'), (SQUARE, 'reload'),
+                            (R2, 'fire'), (L2, 'aim')):
+                if btn & bit and self.keys.get(nm):
+                    ks.append(self.keys[nm])
+            if ks:
+                self.w.pad('Hold:%s:%d' % ('+'.join(dict.fromkeys(ks)), slice_ms), gap=0)
+            time.sleep(max(0.0, t0 + (t + slice_ms) / 1000.0 - time.time()))
+
+    def wait_for(self, start, radius: float, timeout: float):
+        end = time.time() + timeout
+        while time.time() < end:
+            p = self.here()
+            if p and math.dist(p[:2], start[:2]) <= radius:
+                return True
+            time.sleep(1.0)
+        print('timeout waiting for the next phase start', flush=True)
+        return False
+
+
+def run_live(plan: dict, opts: dict):
+    lv = Live(opts)
+    radius = opts.get('radius', 1.5)
+    prev = False
+    for g in plan['segments']:
+        first = g['routes'][0]['points'][0] if g['routes'] else None
+        if prev and first:
+            lv.wait_for(first, opts.get('arrive_radius', 15.0), opts.get('phase_timeout', 90.0))
+        prev = True
+        print('phase %d %s' % (g['phase'], g['name']), flush=True)
+        for r in g['routes']:
+            ev = [dict(a, kind='action') for a in g['actions'] if not a['in_combat'] and r['t_from_ms'] <= a['t_ms'] <= r['t_to_ms']]
+            ev += [dict(c, kind='combat') for c in g['combat'] if r['t_from_ms'] <= c['t_ms'] <= r['t_to_ms']]
+            ev.sort(key=lambda e: e['t_ms'])
+            pts, cur = r['points'], 0
+            for e in ev:
+                idx = min(range(cur, len(pts)), key=lambda k: math.dist(pts[k][:2], (e['x'], e['y'])))
+                lv.walk(pts[cur:idx + 1])
+                cur = idx
+                here = lv.here()
+                if here and math.dist(here[:2], (e['x'], e['y'])) > radius * 3:
+                    print('not at the %s spot (%.1f m); doing it here' % (e['name'] if 'name' in e else 'combat',
+                                                                          math.dist(here[:2], (e['x'], e['y']))), flush=True)
+                lv.action(e) if e['kind'] == 'action' else lv.combat(e)
+            lv.walk(pts[cur:])

@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""recording and replay (dry run) on a synthetic report built here: no real trace or log is in the repository."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tests.test_playtrace import HEADER, S   # noqa: E402
+from tools.playtrace import cli, recording, replay   # noqa: E402
+
+CROSS, SQUARE, R2, L1, R1, L3 = 0x4000, 0x8000, 0x200, 0x400, 0x800, 0x2
+START = '2026-12-10T11:20:23'       # the header's start_utc is HEADER's .417Z
+
+
+def synthetic_trace() -> str:
+    lines = list(HEADER) + ['E 0 start', 'E 0 state activity:in_world']
+    for t in range(0, 30000, 100):
+        x, yaw, btn = t / 1000.0, '1.5000', 0
+        if 5000 <= t < 5300:
+            btn = CROSS
+        if 7000 <= t < 7800:
+            btn = SQUARE
+        if 8000 <= t < 9000:
+            btn = R2
+        if 10000 <= t < 10200:
+            btn = L1 | R1
+        if 3000 <= t < 3400:
+            btn = L3
+        if t == 20000:
+            lines.append('E 20000 teleport 500 0 5')
+        if t >= 20000:
+            x += 480.0
+        lines.append(S(t, (x, 0.0, 5.0), yaw=yaw, btn=btn))
+    lines.append('E 30000 stop clean')
+    return '\n'.join(lines) + '\n'
+
+
+AH = ('\x1b[2m2026-12-10T11:20:25.417Z\x1b[0m INFO d1_activity_host::script_bridge: ⭐ script bridge: act_x mission phase 0 "first" (region None)\n'
+      '2026-12-10T11:20:35.417Z INFO d1_activity_host::script_bridge: ⭐ script bridge: act_x mission phase 1 "second" (region Some(88))\n'
+      '2026-12-10T11:20:23.000Z INFO d1_activity_host: ⭐⭐ world "pvp_x" is a MEASURED scenario record\n'
+      '2026-12-10T11:25:00.000Z INFO d1_activity_host::script_bridge: ⭐ script bridge: act_x mission phase 2 "late" (region None)\n')
+
+
+def make_report(root: Path, rid='R-TEST0001', trace=None, phases=True, set_dir='SET1') -> Path:
+    d = root / rid
+    (d / 'files').mkdir(parents=True)
+    (d / 'meta.json').write_text(json.dumps({'id': rid, 'meta': {'relay_session': set_dir, 'tester': 'private-key'}}))
+    if trace is not False:
+        with zipfile.ZipFile(d / 'files' / 'client.zip', 'w') as z:
+            z.writestr('run/play-1/playtrace.txt', trace or synthetic_trace())
+            z.writestr('../evil/playtrace.txt', 'x')
+            z.writestr('report.txt', 'not a trace')
+    with tarfile.open(d / 'files' / 'server-logs.tar.gz', 'w:gz') as t:
+        for name, text in (('activity-host.log', AH if phases else 'nothing\n'), ('set.log', 'x start\nx activity 180: act_x\n')):
+            data = text.encode()
+            ti = tarfile.TarInfo('%s/%s' % (set_dir, name))
+            ti.size = len(data)
+            t.addfile(ti, io.BytesIO(data))
+        link = tarfile.TarInfo('%s/activity-host.log' % 'OTHER')
+        link.type, link.linkname = tarfile.SYMTYPE, '/etc/passwd'
+        t.addfile(link)
+    return d
+
+
+def run(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = cli.main(list(argv))
+    return rc, out.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+
+class Recording(Base):
+    def test_build(self):
+        d = make_report(self.tmp)
+        out = self.tmp / 'rec'
+        rc, text = run('recording', str(d), '--out', str(out))
+        self.assertEqual(rc, 0)
+        meta = json.loads((out / 'meta.json').read_text())
+        self.assertEqual((meta['activity'], meta['world'], meta['set_id'], meta['activity_id']), ('act_x', 'pvp_x', 'SET1', 180))
+        self.assertEqual(meta['trace_start_utc'], '2026-12-10T11:20:23.417Z')
+        self.assertEqual(meta['phases_reached'], 2)         # the 11:25 phase is after the trace ended
+        self.assertNotIn('private-key', json.dumps(meta))
+        rows = (out / 'phases.tsv').read_text().splitlines()
+        self.assertEqual(rows[0], 'utc\tphase\tname\tregion')
+        self.assertEqual(rows[2].split('\t')[1:], ['1', 'second', '88'])
+        self.assertEqual((out / 'playtrace.txt').read_text(), synthetic_trace())
+
+    def test_from_client_zip(self):
+        d = make_report(self.tmp)
+        rc, _ = run('recording', str(d / 'files' / 'client.zip'), '--out', str(self.tmp / 'rec'))
+        self.assertEqual(rc, 0)
+
+    def test_no_phase_timeline(self):
+        d = make_report(self.tmp, phases=False)
+        with self.assertRaises(recording.RecordingError):
+            recording.build_recording(str(d), str(self.tmp / 'rec'))
+
+    def test_no_trace(self):
+        d = make_report(self.tmp, trace=False)
+        with self.assertRaises(recording.RecordingError):
+            recording.build_recording(str(d), str(self.tmp / 'rec'))
+
+    def test_recordings_index(self):
+        auto = self.tmp / 'auto'
+        make_report(auto, 'R-AAAA0001')
+        make_report(auto, 'R-AAAA0002', phases=False)
+        make_report(auto, 'R-AAAA0003', trace=False)
+        rc, text = run('recordings', str(auto), '--out', str(self.tmp / 'out'))
+        self.assertEqual(rc, 0)
+        self.assertIn('R-AAAA0001', text)
+        self.assertIn('recordings 1  skipped 2', text)
+        self.assertTrue((self.tmp / 'out' / 'R-AAAA0001' / 'phases.tsv').is_file())
+        self.assertFalse((self.tmp / 'out' / 'R-AAAA0002').exists())
+        rc, text = run('recordings', str(auto), '--out', str(self.tmp / 'out2'), '--activity', '999')
+        self.assertIn('recordings 0', text)
+        rc, text = run('recordings', str(auto), '--out', str(self.tmp / 'out3'), '--activity', '180', '--limit', '1')
+        self.assertIn('recordings 1', text)
+
+
+class Plan(Base):
+    def setUp(self):
+        super().setUp()
+        self.rec = self.tmp / 'rec'
+        recording.build_recording(str(make_report(self.tmp)), str(self.rec))
+
+    def plan(self, **kw):
+        return replay.build_plan(str(self.rec), **kw)
+
+    def test_segments_and_routes(self):
+        p = self.plan()
+        self.assertEqual([g['phase'] for g in p['segments']], [0, 1])
+        g0, g1 = p['segments']
+        # phase 0 starts 2.0 s after the trace's start_utc and lasts 10 s; phase 1 runs to the end
+        self.assertEqual((g0['t_from_ms'], g0['t_to_ms']), (2000, 12000))
+        self.assertEqual(g1['t_from_ms'], 12000)
+        self.assertEqual(len(g0['routes']), 1)
+        self.assertEqual(g0['routes'][0]['points'][0], [2.0, 0.0, 5.0])
+        # the teleport at 20 s splits phase 1's route in two
+        self.assertEqual(len(g1['routes']), 2)
+
+    def test_actions(self):
+        g0 = self.plan()['segments'][0]
+        by = {a['name']: a for a in g0['actions']}
+        self.assertEqual(set(by), {'sprint', 'jump', 'interact', 'super'})
+        self.assertEqual(by['jump']['t_offset_ms'], 3000)
+        self.assertEqual(by['jump']['hold_ms'], 300)
+        self.assertEqual(by['jump']['yaw'], 1.5)
+        self.assertEqual(by['jump']['x'], 5.0)
+        self.assertEqual(by['sprint']['hold_ms'], 400)
+        self.assertEqual(by['interact']['hold_ms'], 800)
+
+    def test_square_tap_or_hold(self):
+        a = {x['name'] for x in self.plan()['segments'][0]['actions']}
+        self.assertIn('interact', a)        # held 800 ms >= HOLD_MS
+        self.assertNotIn('reload', a)
+
+    def test_combat_window(self):
+        g0 = self.plan()['segments'][0]
+        self.assertEqual(len(g0['combat']), 1)
+        c = g0['combat'][0]
+        self.assertEqual((c['t_offset_ms'], c['mode'], c['fire'], c['aim']), (6000, 'open-loop replay', True, False))
+        self.assertEqual(c['duration_ms'], 900)
+        self.assertEqual(c['raw'][0][:2], [0, R2])
+
+    def test_super_not_grenade_and_melee(self):
+        names = [a['name'] for a in self.plan()['segments'][0]['actions']]
+        self.assertEqual(names.count('super'), 1)
+        self.assertNotIn('grenade', names)
+        self.assertNotIn('melee', names)
+
+    def test_from_phase(self):
+        self.assertEqual([g['phase'] for g in self.plan(from_phase=1)['segments']], [1])
+
+    def test_dry_run_lines(self):
+        rc, text = run('replay', str(self.rec), '--dry-run')
+        self.assertEqual(rc, 0)
+        lines = [json.loads(x) for x in text.splitlines()]
+        self.assertEqual(lines[0]['type'], 'plan')
+        kinds = [x['type'] for x in lines]
+        self.assertEqual(kinds.count('segment'), 2)
+        self.assertEqual(kinds.count('route'), 3)
+        self.assertEqual(kinds.count('combat'), 1)
+        self.assertNotIn('raw', [x for x in lines if x['type'] == 'combat'][0])
+        rc, text = run('replay', str(self.rec), '--dry-run', '--raw')
+        self.assertIn('raw', [json.loads(x) for x in text.splitlines() if '"type": "combat"' in x][0])
+        rc, text = run('replay', str(self.rec), '--dry-run', '--from-phase', '1')
+        self.assertEqual([json.loads(x)['phase'] for x in text.splitlines() if '"type": "segment"' in x], [1])
+
+
+class Bits(unittest.TestCase):
+    def test_layout_is_the_pad_mask(self):
+        # OrbisPadButtonDataOffset in the fork's pad.h
+        want = dict(L3=0x2, R3=0x4, OPTIONS=0x8, L2=0x100, R2=0x200, L1=0x400, R1=0x800,
+                    TRIANGLE=0x1000, CIRCLE=0x2000, CROSS=0x4000, SQUARE=0x8000, TOUCHPAD=0x100000)
+        for k, v in want.items():
+            self.assertEqual(getattr(replay, k), v, k)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Command line: python -m tools.playtrace summary|waypoints|compare|route|harvest|best ..."""
+"""Command line: python -m tools.playtrace summary|waypoints|compare|route|harvest|best|recording|recordings|replay ..."""
 import argparse
 import json
 import sys
 
-from . import analysis, routes
+from . import analysis, recording, replay, routes
 from .reader import TraceError
 
 
@@ -138,6 +138,38 @@ def cmd_best(args) -> int:
     return 0
 
 
+def cmd_recording(args) -> int:
+    meta = recording.build_recording(args.report, args.out)
+    print('recording %s  activity %s  world %s  phases reached %d  duration %.1f s  trace %s' % (
+        args.out, meta['activity'], meta['world'], meta['phases_reached'], meta['duration_s'], meta['trace_id']))
+    return 0
+
+
+def cmd_recordings(args) -> int:
+    res = recording.build_all(args.auto_dir, args.out, args.activity, args.limit)
+    print('%-12s %-26s %-22s %6s %9s %s' % ('report', 'activity', 'world', 'phases', 'duration', 'trace'))
+    for r in res['recordings']:
+        print('%-12s %-26s %-22s %6d %8.1fs %s' % (r['report'], r['activity'][:26], str(r['world'])[:22],
+                                                  r['phases_reached'], r['duration_s'], r['trace_id']))
+    print('recordings %d  skipped %d (no playtrace or no phase timeline)' % (len(res['recordings']), len(res['skipped'])))
+    return 0
+
+
+def cmd_replay(args) -> int:
+    plan = replay.build_plan(args.recording, args.min_dist, args.from_phase)
+    if not plan['segments']:
+        print('playtrace: no phase to replay', file=sys.stderr)
+        return 1
+    if args.dry_run:
+        for line in replay.plan_lines(plan, args.raw):
+            print(line)
+        return 0
+    replay.run_live(plan, {'keys': args.keys, 'radius': args.radius, 'turn_sign': args.turn_sign,
+                           'turn_rate': args.turn_rate, 'yaw_offset': args.yaw_offset,
+                           'phase_timeout': args.phase_timeout, 'arrive_radius': args.arrive_radius})
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='playtrace', description='Read d1-playtrace v1 files.')
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -179,6 +211,30 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument('--top', type=int, default=10, help='rows to print (default 10)')
     b.add_argument('--json', action='store_true')
     b.set_defaults(fn=cmd_best)
+    rc = sub.add_parser('recording', help='build a recording folder (trace + phases + meta) from a tester report')
+    rc.add_argument('report', help='report directory (meta.json + files/) or the client zip')
+    rc.add_argument('--out', required=True)
+    rc.set_defaults(fn=cmd_recording)
+    rs = sub.add_parser('recordings', help='build a recording for every report with a trace and a phase timeline')
+    rs.add_argument('auto_dir')
+    rs.add_argument('--out', required=True)
+    rs.add_argument('--activity', help='keep only this activity id or name')
+    rs.add_argument('--limit', type=int, help='stop after this many recordings')
+    rs.set_defaults(fn=cmd_recordings)
+    rp = sub.add_parser('replay', help="replay a recording's route and actions per mission phase")
+    rp.add_argument('recording', help='recording folder')
+    rp.add_argument('--from-phase', type=int, help='start at this phase number')
+    rp.add_argument('--dry-run', action='store_true', help='print the plan as JSON lines; drive nothing')
+    rp.add_argument('--raw', action='store_true', help='with --dry-run: include the raw combat input')
+    rp.add_argument('--min-dist', type=float, default=2.0, help='metres between route points')
+    rp.add_argument('--keys', choices=sorted(replay.KEYS), default='pc', help='button-to-key map')
+    rp.add_argument('--radius', type=float, default=1.5, help='metres from an action spot')
+    rp.add_argument('--turn-sign', type=int, choices=(-1, 1))
+    rp.add_argument('--turn-rate', type=float)
+    rp.add_argument('--yaw-offset', type=float, default=0.0, help='radians added to the recorded yaw')
+    rp.add_argument('--phase-timeout', type=float, default=90.0, help='seconds to wait for the next phase start')
+    rp.add_argument('--arrive-radius', type=float, default=15.0)
+    rp.set_defaults(fn=cmd_replay)
     return p
 
 
