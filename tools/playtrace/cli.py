@@ -115,7 +115,7 @@ def cmd_route(args) -> int:
 
 
 def cmd_harvest(args) -> int:
-    st = routes.harvest(args.reports_dir, args.corpus_dir)
+    st = routes.harvest(args.reports_dir, args.corpus_dir, args.max_total_mb)
     print('zips %d  playtrace members %d  new traces %d  traces in corpus %d' % (
         st['zips'], st['members'], st['new'], st['traces']))
     for s in st['skipped']:
@@ -169,6 +169,8 @@ def build_parser() -> argparse.ArgumentParser:
     h = sub.add_parser('harvest', help='collect playtrace.txt from tester report zips into a corpus')
     h.add_argument('reports_dir')
     h.add_argument('corpus_dir')
+    h.add_argument('--max-total-mb', type=int, default=routes.TOTAL_MB_DEFAULT,
+                   help='stop extracting after this many MB of new traces (default %d)' % routes.TOTAL_MB_DEFAULT)
     h.set_defaults(fn=cmd_harvest)
     b = sub.add_parser('best', help='fastest in-world stretches through an area, across a corpus')
     b.add_argument('corpus_dir')

@@ -72,6 +72,17 @@ class RouteTests(Base):
         self.assertGreater(json.loads((self.dir / 'one.json').read_text())[0][0], 400)
         self.assertEqual(run('route', str(p), '--out', str(self.dir / 'x.json'), '--route', '9')[0], 2)
 
+    def test_last_point_kept_and_stale_files_removed(self):
+        p = self.trace_file(trace([('activity:in_world', walk(0, 10000, speed=1.0))]))   # 0..9.9 m
+        out = self.dir / 'r.json'
+        (self.dir / 'r-3.json').write_text('[]')
+        (self.dir / 'other-3.json').write_text('[]')
+        run('route', str(p), '--out', str(out), '--min-dist', '4')
+        pts = json.loads(out.read_text())
+        self.assertAlmostEqual(pts[-1][0], 9.9, delta=0.01)
+        self.assertFalse((self.dir / 'r-3.json').exists())
+        self.assertTrue((self.dir / 'other-3.json').exists())
+
     def test_segment_and_time_window(self):
         p = self.trace_file(trace([('menu', walk(0, 2000)), ('activity:in_world', walk(2000, 12000, speed=2.0))]))
         out = self.dir / 'r.json'
@@ -98,22 +109,23 @@ class HarvestTests(Base):
         text = trace([('activity:in_world', walk(0, 5000, speed=1.0))])
         other = trace([('menu', walk(0, 1000)), ('activity:in_world', walk(0, 4000))])
         reports = self.dir / 'reports'
-        make_report(reports, 'R-AAA', 'a.zip', {'run/boot/playtrace.txt': text, 'run/boot/secret.log': 'x'})
-        make_report(reports, 'R-BBB', 'b.zip', {'run-sibling/play-1/playtrace.txt': text,
+        make_report(reports, 'X-REP-A', 'a.zip', {'run/boot/playtrace.txt': text, 'run/boot/secret.log': 'x'})
+        make_report(reports, 'X-REP-B', 'b.zip', {'run-sibling/play-1/playtrace.txt': text,
                                                '../../evil/playtrace.txt': 'evil',
                                                'run/other.txt': 'y'})
-        make_report(reports, 'R-CCC', 'c.zip', {'playtrace.txt': other})
+        make_report(reports, 'X-REP-C', 'c.zip', {'playtrace.txt': other})
         corpus = self.dir / 'corpus'
         rc, out = run('harvest', str(reports), str(corpus))
         self.assertEqual(rc, 0)
         tid = hashlib.sha256(text.encode()).hexdigest()[:12]
+        build = next(l for l in HEADER if l.startswith('# build ')).split(' ', 2)[2]
         files = sorted(p.name for p in corpus.iterdir())
         self.assertIn(tid + '.txt', files)
         self.assertEqual(len(files), 3)   # two traces + index.json
         self.assertFalse((self.dir / 'evil').exists())
         idx = json.loads((corpus / 'index.json').read_text())['traces']
-        self.assertEqual(idx[tid]['reports'], ['R-AAA', 'R-BBB'])
-        self.assertEqual(idx[tid]['build'], '56578.17.04.12.1251')
+        self.assertEqual(idx[tid]['reports'], ['X-REP-A', 'X-REP-B'])
+        self.assertEqual(idx[tid]['build'], build)
         self.assertEqual(idx[tid]['ended'], 'stop clean')
         self.assertEqual(idx[tid]['in_world'][0]['index'], 0)
         self.assertAlmostEqual(idx[tid]['in_world'][0]['distance_m'], 4.9, delta=0.2)
@@ -124,8 +136,8 @@ class HarvestTests(Base):
 
     def test_member_cap_and_bad_zip(self):
         reports = self.dir / 'reports'
-        make_report(reports, 'R-AAA', 'a.zip', {'playtrace.txt': 'x' * 100})
-        d = reports / 'R-BBB' / 'files'
+        make_report(reports, 'X-REP-A', 'a.zip', {'playtrace.txt': 'x' * 100})
+        d = reports / 'X-REP-B' / 'files'
         d.mkdir(parents=True)
         (d / 'bad.zip').write_bytes(b'not a zip')
         old = routes.MEMBER_CAP
@@ -137,6 +149,47 @@ class HarvestTests(Base):
         self.assertEqual(st['new'], 0)
         self.assertEqual(len(st['skipped']), 2)
         self.assertEqual([p.name for p in (self.dir / 'corpus').iterdir()], ['index.json'])
+
+    def test_bad_members_never_stop_the_run(self):
+        good = trace([('activity:in_world', walk(0, 3000))])
+        reports = self.dir / 'reports'
+        make_report(reports, 'X-REP-A', 'enc.zip', {'playtrace.txt': good})
+        zp = reports / 'X-REP-A' / 'files' / 'enc.zip'
+        raw = bytearray(zp.read_bytes())
+        i = raw.index(b'PK\x01\x02')
+        raw[i + 8] |= 1                      # encrypted flag in the central directory
+        zp.write_bytes(bytes(raw))
+        noise = bytes((i * 37 + (i >> 3)) % 251 for i in range(20000))
+        d = reports / 'X-REP-B' / 'files'
+        d.mkdir(parents=True)
+        with zipfile.ZipFile(d / 'bad.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('playtrace.txt', noise)
+        raw = bytearray((d / 'bad.zip').read_bytes())
+        for k in range(60, 160):             # inside the deflate stream
+            raw[k] ^= 0xA5
+        (d / 'bad.zip').write_bytes(bytes(raw))
+        make_report(reports, 'X-REP-C', 'ok.zip', {'playtrace.txt': good})
+        st = routes.harvest(str(reports), str(self.dir / 'corpus'))
+        self.assertEqual(st['new'], 1)
+        self.assertEqual(len(st['skipped']), 2)
+        self.assertEqual([p.name for p in (self.dir / 'corpus').iterdir() if p.name.startswith('.part')], [])
+
+    def test_corrupt_index_moved_aside_and_budget(self):
+        text = trace([('activity:in_world', walk(0, 3000))])
+        reports = self.dir / 'reports'
+        make_report(reports, 'X-REP-A', 'a.zip', {'playtrace.txt': text})
+        corpus = self.dir / 'corpus'
+        corpus.mkdir()
+        (corpus / 'index.json').write_text('{not json', encoding='utf-8')
+        st = routes.harvest(str(reports), str(corpus))
+        self.assertEqual(st['new'], 1)
+        self.assertTrue((corpus / 'index.json.bad').exists())
+        self.assertIn('traces', json.loads((corpus / 'index.json').read_text()))
+        other = self.dir / 'reports2'
+        make_report(other, 'X-REP-A', 'a.zip', {'playtrace.txt': text})
+        st = routes.harvest(str(other), str(self.dir / 'corpus2'), max_total_mb=0)
+        self.assertEqual(st['new'], 0)
+        self.assertEqual(len(st['skipped']), 1)
 
 
 class BestTests(Base):
@@ -179,6 +232,16 @@ class BestTests(Base):
         c.mkdir()
         (c / 'menu.txt').write_text(trace([('menu', walk(0, 20000, speed=2.0))]), encoding='utf-8', newline='\n')
         self.assertEqual(routes.best(str(c), (10.0, 0.0, 5.0), 5.0), [])
+
+    def test_gap_closes_stretch(self):
+        c = self.dir / 'corpus'
+        c.mkdir()
+        body = [S(0, (1.0, 0.0, 0.0)), S(100, (2.0, 0.0, 0.0)), S(200, None),
+                S(60000, (5.0, 0.0, 0.0)), S(60100, (6.0, 0.0, 0.0))]
+        (c / 'gap.txt').write_text(trace([('activity:in_world', body)]), encoding='utf-8', newline='\n')
+        rows = routes.best(str(c), (3.0, 0.0, 0.0), 10.0)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r['time_s'] < 1 for r in rows))
 
     def test_bad_point(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

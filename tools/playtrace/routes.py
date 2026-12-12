@@ -14,8 +14,10 @@ from . import analysis
 from .reader import TraceError, iter_records
 
 MEMBER_NAME = 'playtrace.txt'
-MEMBER_CAP = 512 * 1024 * 1024   # bytes of one extracted trace; the emulator caps a trace at 200 MB
-REPORT_ID = re.compile(r'^R-[A-Za-z0-9_-]+$')
+# One extracted trace. The emulator's own cap is D1_PLAYTRACE_MAX_MB, default 200 (PLAYTRACE.md).
+MEMBER_CAP = 256 * 1024 * 1024
+TOTAL_MB_DEFAULT = 4096   # per harvest run, all new members together
+REPORT_ID = re.compile(r'^[A-Za-z]+-[A-Za-z0-9_-]+$')   # R-XXXXXXXX
 HASH_LEN = 12
 
 
@@ -49,7 +51,7 @@ def write_routes(trace, out: str, min_dist: float, segment: Optional[str] = None
                  which: Optional[int] = None, t_from: Optional[int] = None,
                  t_to: Optional[int] = None) -> List[dict]:
     """Write route file(s) and return one stats dict (with the file name) per file."""
-    routes = split_routes(list(analysis.waypoints(trace, min_dist, segment, t_from, t_to)))
+    routes = split_routes(list(analysis.waypoints(trace, min_dist, segment, t_from, t_to, keep_last=True)))
     if not routes:
         raise ValueError('no readable positions in the selection')
     if which is not None:
@@ -61,6 +63,16 @@ def write_routes(trace, out: str, min_dist: float, segment: Optional[str] = None
     else:
         stem, ext = os.path.splitext(out)
         chosen = [('%s-%d%s' % (stem, i, ext or '.json'), r) for i, r in enumerate(routes)]
+    if which is None:    # drop <stem>-N files left by an earlier run with more sub-routes
+        stem, ext = os.path.splitext(out)
+        keep = {os.path.abspath(n) for n, _ in chosen}
+        pat = re.compile(r'^%s-\d+%s$' % (re.escape(os.path.basename(stem)), re.escape(ext or '.json')))
+        d = os.path.dirname(stem) or '.'
+        if os.path.isdir(d):
+            for fn in os.listdir(d):
+                full = os.path.abspath(os.path.join(d, fn))
+                if pat.match(fn) and full not in keep and os.path.isfile(full):
+                    os.unlink(full)
     res = []
     for name, r in chosen:
         d = os.path.dirname(name)
@@ -87,10 +99,12 @@ def _safe_member(info: zipfile.ZipInfo) -> bool:
     return not ((info.external_attr >> 16) & 0o170000 == 0o120000)   # not a symlink
 
 
-def extract_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, corpus: str) -> Optional[str]:
-    """Stream one member into corpus/<sha256[:12]>.txt. Returns the id, or None when over the cap."""
-    if info.file_size > MEMBER_CAP:
-        return None
+def extract_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, corpus: str, budget: int = MEMBER_CAP):
+    """Stream one member into corpus/<sha256[:12]>.txt. Returns (id, bytes read, new file?).
+    Raises OSError over the cap (the header size can lie); any zip error propagates to the caller."""
+    cap = min(MEMBER_CAP, budget)
+    if info.file_size > cap:
+        raise OSError('member over the size cap or run budget')
     h = hashlib.sha256()
     n = 0
     fd, tmp = tempfile.mkstemp(dir=corpus, prefix='.part-')
@@ -101,21 +115,19 @@ def extract_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, corpus: str) -> O
                 if not b:
                     break
                 n += len(b)
-                if n > MEMBER_CAP:     # the header size lied
-                    raise OSError('member over the size cap')
+                if n > cap:
+                    raise OSError('member over the size cap or run budget')
                 h.update(b)
                 out.write(b)
         tid = h.hexdigest()[:HASH_LEN]
         dest = os.path.join(corpus, tid + '.txt')
-        if os.path.exists(dest):
-            os.unlink(tmp)
-        else:
+        fresh = not os.path.exists(dest)
+        if fresh:
             os.replace(tmp, dest)
-        return tid
-    except Exception:
+        return tid, n, fresh
+    finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-        raise
 
 
 def index_entry(path: str) -> dict:
@@ -129,16 +141,26 @@ def index_entry(path: str) -> dict:
             'input': s['input']}
 
 
-def harvest(reports_dir: str, corpus: str) -> dict:
-    """Extract every playtrace.txt from R-*/files/*.zip into the corpus and rewrite index.json."""
+def harvest(reports_dir: str, corpus: str, max_total_mb: int = TOTAL_MB_DEFAULT) -> dict:
+    """Extract every playtrace.txt from R-*/files/*.zip into the corpus and rewrite index.json.
+    A bad zip or member is recorded in `skipped` and never stops the run."""
     os.makedirs(corpus, exist_ok=True)
     idx_path = os.path.join(corpus, 'index.json')
     old = {}
-    if os.path.isfile(idx_path):
-        with open(idx_path, encoding='utf-8') as f:
-            old = json.load(f).get('traces', {})
-    reports: Dict[str, set] = {k: set(v.get('reports', [])) for k, v in old.items()}
     stats = {'zips': 0, 'members': 0, 'new': 0, 'skipped': []}
+    if os.path.isfile(idx_path):
+        try:
+            with open(idx_path, encoding='utf-8') as f:
+                old = json.load(f)['traces']
+            if not isinstance(old, dict):
+                raise ValueError('traces is not an object')
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            os.replace(idx_path, idx_path + '.bad')
+            old = {}
+            stats['skipped'].append('index.json unreadable (%s); moved to index.json.bad, rebuilding' % e)
+    reports: Dict[str, set] = {k: set(v.get('reports', [])) for k, v in old.items()
+                               if isinstance(v, dict)}
+    budget = max_total_mb * 1024 * 1024
     for rid in sorted(os.listdir(reports_dir)):
         fdir = os.path.join(reports_dir, rid, 'files')
         if not REPORT_ID.match(rid) or not os.path.isdir(fdir):
@@ -148,27 +170,30 @@ def harvest(reports_dir: str, corpus: str) -> dict:
                 continue
             stats['zips'] += 1
             try:
-                with zipfile.ZipFile(os.path.join(fdir, zn)) as zf:
-                    for info in zf.infolist():
-                        if not _safe_member(info):
-                            continue
-                        stats['members'] += 1
-                        tid = extract_member(zf, info, corpus)
-                        if tid is None:
-                            stats['skipped'].append('%s/%s: member over the size cap' % (rid, zn))
-                            continue
-                        if tid not in reports:
-                            stats['new'] += 1
-                        reports.setdefault(tid, set()).add(rid)
-            except (zipfile.BadZipFile, OSError) as e:
-                stats['skipped'].append('%s/%s: %s' % (rid, zn, e))
+                zf = zipfile.ZipFile(os.path.join(fdir, zn))
+                infos = [i for i in zf.infolist() if _safe_member(i)]
+            except Exception as e:     # untrusted input: nothing here may stop the run
+                stats['skipped'].append('%s/%s: %s: %s' % (rid, zn, type(e).__name__, e))
+                continue
+            with zf:
+                for info in infos:
+                    stats['members'] += 1
+                    try:
+                        tid, n, fresh = extract_member(zf, info, corpus, budget)
+                    except Exception as e:     # RuntimeError (encrypted), zlib.error, EOFError, ...
+                        stats['skipped'].append('%s/%s: %s: %s' % (rid, zn, type(e).__name__, e))
+                        continue
+                    budget -= n if fresh else 0
+                    if tid not in reports:
+                        stats['new'] += 1
+                    reports.setdefault(tid, set()).add(rid)
     traces = {}
     for tid in sorted(reports):
         ent = old.get(tid)
-        if not ent or 'error' in ent:
+        if not isinstance(ent, dict) or 'error' in ent:
             try:
                 ent = index_entry(os.path.join(corpus, tid + '.txt'))
-            except (TraceError, ValueError, OSError) as e:
+            except Exception as e:
                 ent = {'error': str(e)}
         ent = dict(ent)
         ent['reports'] = sorted(reports[tid])
@@ -203,7 +228,7 @@ def stretches_near(path, point, radius: float) -> List[dict]:
         if m is None:
             continue
         in_world = tr.segments[m.seg]['name'] == analysis.PLAY_STATE
-        if m.split or not in_world or (cur is not None and cur['seg'] != m.seg):
+        if m.split or m.gap or not in_world or (cur is not None and cur['seg'] != m.seg):
             close()
         if not in_world:
             continue

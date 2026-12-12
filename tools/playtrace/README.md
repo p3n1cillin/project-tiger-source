@@ -41,7 +41,8 @@ python -m tools.playtrace best <corpus_dir> --near X,Y,Z [--radius 30] [--top 10
   from the same thinned points as `waypoints`, so it splits at jumps, teleports and unreadable gaps
   in the same places. One route writes `--out` as given; several write `<stem>-<n>.json` and print
   each file's point count, start, end, length (metres), duration and t window. `--route N` writes
-  only sub-route N (numbered as in `waypoints`, within the selection). `--from-t` / `--to-t` keep
+  only sub-route N (numbered as in `waypoints`, within the selection). The last position of each
+  sub-route is always kept, and stale `<stem>-N.json` files from an earlier run are removed. `--from-t` / `--to-t` keep
   only samples in a time window (ms), e.g. the one `best` prints. `--segment` takes a state name
   (every occurrence, each its own sub-route) or one segment index from `summary`.
 - **harvest**: scans `<reports_dir>/R-*/files/*.zip` and copies only members named `playtrace.txt`
@@ -55,7 +56,7 @@ python -m tools.playtrace best <corpus_dir> --near X,Y,Z [--radius 30] [--top 10
   inside) that pass within `--radius` metres (default 30) of a point, and ranks them by time from the
   first sample inside the radius to the last, fastest first, with the path length between. It prints
   the trace id, segment, and the `from_ms`/`to_ms` window for `route --from-t/--to-t`. A stretch
-  needs at least two samples in the radius. Write a negative coordinate as `--near=-30,100,12`.
+  needs at least two samples in the radius. Write a negative coordinate as `--near=-5,0,0`.
 
 A truncated last line (a crash mid-write) is dropped and reported, never an error. Unknown `#` lines,
 line types and `E` kinds are ignored. A file whose first line is not `# d1-playtrace 1` is rejected.
