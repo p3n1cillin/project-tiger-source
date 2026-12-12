@@ -16,6 +16,7 @@ for each turn and each forward pulse, about doubling the time of a walk.
 import ctypes
 import ctypes.wintypes as wt
 import os
+import ntpath
 import re
 import time
 
@@ -66,7 +67,7 @@ def _is_emulator(title, exe):
     """True for the emulator's game window: owned by shadPS4.exe (a release build titles it "Destiny"),
     or, when the owner can't be read, titled shadPS4 as a development build does."""
     if exe:
-        return os.path.basename(exe).lower() == 'shadps4.exe'
+        return ntpath.basename(exe).lower() == 'shadps4.exe'  # a Windows path, on any host
     return title.startswith('shadPS4')
 
 
