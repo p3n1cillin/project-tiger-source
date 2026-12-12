@@ -8,6 +8,10 @@
 
 - A Mac with **Apple Silicon** (M1 or later) and **macOS 14 or later**. The emulator is an x86_64 program that runs through Rosetta 2
   (the starter offers to install it; or `softwareupdate --install-rosetta --agree-to-license`).
+- **Intel Macs (x86_64) are experimental and untested on real hardware.** They need **macOS 26** (not every Intel Mac can run it). The
+  emulator is an x86_64 program, so it runs natively there (no Rosetta 2) and draws through the bundled MoltenVK instead of KosmicKrisp
+  (`bin/macos/moltenvk/`, chosen automatically on an Intel Mac; `D1_MAC_VK_ICD` overrides it). The six servers are universal binaries.
+  Upstream shadPS4 does not support Intel Macs, so expect problems.
 - Your own decrypted PS4 dump of Destiny build **56578** (package `01.33`). No game files ship in the zip.
 - For hosted play: your tester key (`/tester-key` in our Discord).
 
