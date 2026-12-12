@@ -421,9 +421,9 @@ logs a line in the events log and starts anyway.
 latest release every 30 minutes, give or take up to 5 (the same request as the start check, `D1_UPDATE_API` overrides the address). A release newer than the
 running one is downloaded to `update-staging\<tag>\` beside `Destiny.exe`, checked exactly as the start check does (SHA256SUMS.txt and
 the release's digest, the archive's paths) and unpacked there; `update-staging\ready.json` (`{"tag", "dir", "sha256"}`) is written
-last. The installed files are never touched while the game runs. The log says `update: <tag> ready: applies next time you start`.
+last, after a `manifest.txt` of every unpacked file's size and SHA-256. The installed files are never touched while the game runs. The log says `update: <tag> ready: applies next time you start`.
 At the next start, before anything else, a `ready.json` whose tag is newer than the running version is applied with the same swap
-as the start update (the staged zip's SHA-256 and files are checked again first), with no prompt, and Destiny restarts. Staged
+as the start update (the staged zip's SHA-256 and every unpacked file against the manifest written when it was staged are checked again first), with no prompt, and Destiny restarts. Staged
 files that fail the check, are not newer, or have no `ready.json` are deleted and the start goes on with the running version.
 `D1_NO_UPDATE_CHECK=1` turns the start check, the background check and applying a staged update off.
 
@@ -435,7 +435,9 @@ timeout, so a client fix switch such as `D1_GROUND_CAST_INLINE` can be flipped f
 {"version": 1, "env": {"D1_SOME_KNOB": "1", "D1_OTHER": ""}}
 ```
 
-Other top-level fields are ignored; any other `version` makes the document unusable. Each entry is checked, and an entry that fails is
+Other top-level fields are ignored; any other `version` makes the document unusable. A key is taken only when it is on the release's own allow list, `tools/launcher/remote-knobs.allow` (one name per line, each with a
+`#NNN` reason; a missing file allows nothing; seeded only with emulator crash-guard and fix switches, so a new switch becomes remotely flippable in the release that adds
+it); any other key is dropped and logged as `not allowed`. Each entry is also checked, and an entry that fails is
 dropped and logged by key: the key must be `^D1_[A-Z0-9_]{1,60}$`, the value `^[A-Za-z0-9_.,+-]{0,64}$`, at most 64 entries, and
 never `D1_UPDATE_API`, `D1_CLIENT_KNOBS_URL`, `D1_NO_REMOTE_KNOBS`, `D1_NO_UPDATE_CHECK`, `D1_LAUNCHER_*`, or a key containing `PATH`,
 `DIR`, `ROOT`, `REPO`, `URL`, `API`, `HOST`, `ADDR`, `KEY`, `TOKEN`, `EXE` or `CMD`: no path, address, program or credential comes from

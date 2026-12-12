@@ -62,9 +62,10 @@ void discardStaging(const std::wstring& root);
 // GET with a time budget for the whole call (a 3 s budget also sets the connect and receive timeouts). False with `error`.
 bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error);
 // The knobs to add to this start: the server's document (cached in <root>\client-knobs.cache.json as the last good copy), else the cache,
-// else nothing; the tester's own knobs (process environment, `launcherEnvText`) are left alone. Never throws, never blocks longer than the
-// budget; every step goes to `log` (keys only, never values). `root` may be empty (no cache).
-std::vector<std::pair<std::string, std::string>> clientKnobsForStart(const std::wstring& root, const std::string& launcherEnvText, const LogFn& log);
+// else nothing; the tester's own knobs (process environment, `launcherEnvText`) are left alone. Never throws, never blocks longer than 3 s; every step goes to `log` (keys only, never values). `root` may be empty (no cache).
+// `allowText` is the release's remote-knobs.allow ("" or missing: nothing is allowed). The fetch is held to 3 s in all, on a thread of its own.
+std::vector<std::pair<std::string, std::string>> clientKnobsForStart(const std::wstring& root, const std::string& launcherEnvText,
+                                                                    const std::string& allowText, const LogFn& log);
 
 // Another Destiny.exe of this very file is running.
 bool anotherInstanceRunning();

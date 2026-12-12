@@ -479,6 +479,78 @@ std::string formatReady(const ReadyInfo& r) {
     return j.dump(2) + "\n";
 }
 
+std::string formatManifest(const std::vector<ManifestEntry>& entries) {
+    std::string out;
+    for (const ManifestEntry& e : entries) out += e.sha256 + " " + std::to_string(e.size) + " " + e.rel + "\n";
+    return out;
+}
+
+bool parseManifest(std::string_view text, std::vector<ManifestEntry>& out, std::string& why) {
+    out.clear();
+    std::set<std::string> seen;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t eol = text.find('\n', pos);
+        if (eol == std::string_view::npos) eol = text.size();
+        std::string_view line = text.substr(pos, eol - pos);
+        pos = eol + 1;
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        if (line.empty()) continue;
+        const std::size_t a = line.find(' ');
+        const std::size_t b = a == std::string_view::npos ? a : line.find(' ', a + 1);
+        if (b == std::string_view::npos || !isHex64(line.substr(0, a)) || a != 64) {
+            why = "the manifest has a malformed line";
+            return false;
+        }
+        ManifestEntry e;
+        e.sha256 = lowerAscii(line.substr(0, a));
+        const std::string_view num = line.substr(a + 1, b - a - 1);
+        if (num.empty() || num.size() > 15 || !std::all_of(num.begin(), num.end(), isDigit)) {
+            why = "the manifest has a malformed size";
+            return false;
+        }
+        e.size = std::stoull(std::string(num));
+        std::string norm, bad;
+        if (!checkRelPath(line.substr(b + 1), norm, bad)) {
+            why = "the manifest names " + bad;
+            return false;
+        }
+        e.rel = norm;
+        if (!seen.insert(lowerAscii(e.rel)).second) {
+            why = "the manifest lists a file twice: " + e.rel;
+            return false;
+        }
+        out.push_back(std::move(e));
+    }
+    if (out.empty()) {
+        why = "the manifest lists no files";
+        return false;
+    }
+    return true;
+}
+
+bool manifestMatches(const std::vector<ManifestEntry>& manifest, const std::vector<ManifestEntry>& actual, std::string& why) {
+    std::map<std::string, const ManifestEntry*> have;
+    for (const ManifestEntry& a : actual) have[a.rel] = &a;
+    for (const ManifestEntry& m : manifest) {
+        const auto it = have.find(m.rel);
+        if (it == have.end()) {
+            why = "a staged file is missing: " + m.rel;
+            return false;
+        }
+        if (it->second->size != m.size || it->second->sha256 != m.sha256) {
+            why = "a staged file changed after it was checked: " + m.rel;
+            return false;
+        }
+        have.erase(it);
+    }
+    if (!have.empty()) {
+        why = "a staged file is not in the manifest: " + have.begin()->first;
+        return false;
+    }
+    return true;
+}
+
 std::string stagedDirFor(std::string_view tag) { return std::string(kStagingFolder) + "/" + std::string(tag); }
 
 bool parseReady(std::string_view text, ReadyInfo& out, std::string& why) {

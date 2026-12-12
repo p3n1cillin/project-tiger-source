@@ -27,6 +27,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -919,7 +920,7 @@ class UpdateError(Exception):
 
 
 def parse_version(text):
-    m = re.fullmatch(r"(\d{1,9})\.(\d{1,9})\.(\d{1,9})", text or "")
+    m = re.fullmatch(r"([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})", text or "")
     return tuple(int(x) for x in m.groups()) if m else None
 
 
@@ -1479,7 +1480,7 @@ def apply_staged(root, ready, progress=lambda text, pct: None):
     shutil.rmtree(work, ignore_errors=True)
 
 
-def stage_latest(root, log=lambda text: None):
+def stage_latest(root, log=lambda text: None, cancelled=lambda: False):
     """One background look: a release newer than the installed one is downloaded, checked and unpacked into update-staging/<tag>, and
     ready.json is written last. The live install is not touched. Returns the staged tag, or "" (nothing newer, switched off, or already staged).
     Raises UpdateError."""
@@ -1501,7 +1502,7 @@ def stage_latest(root, log=lambda text: None):
     work = stage / info["tag"]
     try:
         work.mkdir(parents=True)
-        tree, rels, sha = stage_release(info, work, lambda text, pct: None, lambda: False, keep_zip=True)
+        tree, rels, sha = stage_release(info, work, lambda text, pct: None, cancelled, keep_zip=True)
         plan_swap(rels, lambda rel: "dir" if (root / rel).is_dir() else "file" if (root / rel).exists() else "no")
         write_ready(root, {"tag": info["tag"], "dir": f"{STAGING}/{info['tag']}", "sha256": sha})
     except (UpdateError, OSError) as e:
@@ -1561,60 +1562,84 @@ def knob_key_problem(key):
     return None
 
 
-def parse_client_knobs(text):
+class _Pairs(list):
+    """A JSON object as its (key, value) pairs in order, so a key listed twice is seen twice (the first counts, as in the Windows launcher)."""
+
+    def first(self, key):
+        return next((v for k, v in self if k == key), None)
+
+
+def parse_allow_list(text):
+    """The names in remote-knobs.allow: one per line, anything after # is a comment; a line that is not a valid key is ignored."""
+    names = set()
+    for line in (text or "").lstrip("\ufeff").splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name and knob_key_problem(name) is None:
+            names.add(name)
+    return names
+
+
+def parse_client_knobs(text, allowed):
     """-> {"usable": bool, "accepted": [(key, value)], "dropped": [line], "why": str}. A version other than 1 makes the document unusable; entries
-    that fail the checks are dropped (the line names the key, never the value); at most 64 are accepted."""
+    that fail the checks are dropped (the line names the key, never the value); only keys in `allowed` (the release's remote-knobs.allow) are
+    taken, at most 64; a key listed twice: the first counts."""
     out = {"usable": False, "accepted": [], "dropped": [], "why": ""}
     if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > KNOBS_MAX_BYTES:
         out["why"] = "the document is missing or larger than expected"
         return out
     try:
-        doc = json.loads(text)
-    except ValueError:
+        doc = json.loads(text, object_pairs_hook=_Pairs)
+    except (ValueError, RecursionError):
         out["why"] = "the document is not JSON"
         return out
-    if not isinstance(doc, dict):
+    if not isinstance(doc, _Pairs):
         out["why"] = "the document is not a JSON object"
         return out
-    ver = doc.get("version")
+    ver = doc.first("version")
     if type(ver) is not int or ver != 1:
         out["why"] = "the document's version is not 1"
         return out
-    env = doc.get("env")
-    if not isinstance(env, dict):
+    env = doc.first("env")
+    if not isinstance(env, _Pairs):
         out["why"] = "the document has no env object"
         return out
     out["usable"] = True
-    for key, value in env.items():
+    seen = set()
+    for key, value in env:
         problem = knob_key_problem(key)
+        if problem is None and key not in allowed:
+            problem = "not allowed"
         if problem is None and not isinstance(value, str):
             problem = "the value is not a string"
         if problem is None and not KNOB_VALUE_RE.fullmatch(value):
             problem = "the value has a character outside A-Z a-z 0-9 _ . , + - or is longer than 64"
+        if problem is None and key in seen:
+            problem = "listed twice"
         if problem is None and len(out["accepted"]) >= KNOBS_MAX_ENTRIES:
             problem = "more than 64 entries"
         if problem is not None:
             out["dropped"].append(f"dropped {key}: {problem}")
             continue
+        seen.add(key)
         out["accepted"].append((key, value))
     return out
 
 
-def resolve_client_knobs(fetched, cached):
+def resolve_client_knobs(fetched, cached, allowed):
     """-> (knobs, source, cache_to_write, notes): the fetched document when it is usable (and then it becomes the cache), else the cached copy
     (checked again), else nothing. `fetched` is "" when the fetch failed."""
     notes = []
     if fetched:
-        k = parse_client_knobs(fetched)
+        k = parse_client_knobs(fetched, allowed)
         if k["usable"]:
             return k, "server", fetched, notes
         notes.append(f"the server's document is not usable ({k['why']})")
     if cached:
-        k = parse_client_knobs(cached)
+        k = parse_client_knobs(cached, allowed)
         if k["usable"]:
             return k, "cache", "", notes
         notes.append(f"the cached copy is not usable ({k['why']})")
-    return parse_client_knobs(""), "none", "", notes
+    return parse_client_knobs("", allowed), "none", "", notes
 
 
 def apply_knob_precedence(accepted, is_set):
@@ -1625,10 +1650,8 @@ def apply_knob_precedence(accepted, is_set):
     return applied, [k for k, _ in skipped]
 
 
-def fetch_client_knobs_text(url):
-    """The document's text, or "" on any failure; the whole call is held to KNOBS_TIMEOUT seconds."""
-    if not url:
-        return ""
+def _fetch_client_knobs_text(url):
+    """The document's text, or "" on any failure (this runs on a worker thread: see fetch_client_knobs_text)."""
     deadline = time.monotonic() + KNOBS_TIMEOUT
     try:
         with http_open(url, "application/json", KNOBS_TIMEOUT) as r:
@@ -1643,8 +1666,29 @@ def fetch_client_knobs_text(url):
             if len(data) > KNOBS_MAX_BYTES:
                 return ""
             return data.decode("utf-8")
-    except (UpdateError, OSError, ValueError):
+    except Exception:
         return ""
+
+
+def fetch_client_knobs_text(url):
+    """The document's text, or "" on any failure or when there is no answer within KNOBS_TIMEOUT seconds in all. The fetch runs on a daemon thread
+    that owns its result; a late one is left to finish and is never looked at again."""
+    if not url:
+        return ""
+    box = {}
+
+    def work():
+        box["text"] = _fetch_client_knobs_text(url)
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(KNOBS_TIMEOUT)
+    return box.get("text", "") if not t.is_alive() else ""
+
+
+def allow_file_path():
+    """remote-knobs.allow, shipped in each release beside the session script (tools/launcher/); a source checkout has the same file."""
+    return (REL if REL else HERE.parent) / "tools" / "launcher" / "remote-knobs.allow"
 
 
 def knobs_cache_path():
@@ -1666,7 +1710,13 @@ def client_knobs_for_start(say=lambda text: None):
             cached = cache.read_text() if cache.is_file() else ""
         except OSError:
             cached = ""
-        knobs, source, to_write, notes = resolve_client_knobs(fetched, cached)
+        try:
+            allowed = parse_allow_list(allow_file_path().read_text(encoding="utf-8"))
+        except OSError:
+            allowed = set()
+        if not allowed:
+            say("client knobs: the release's remote-knobs.allow is missing or empty: no knob is allowed")
+        knobs, source, to_write, notes = resolve_client_knobs(fetched, cached, allowed)
         for n in notes:
             say("client knobs: " + n)
         if to_write:
@@ -1730,9 +1780,13 @@ class StageThread(QThread):
     """One background look for a newer release (stage_latest): never touches the install."""
     done = pyqtSignal(str, str)                   # the staged tag ("" when none), an error text
 
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.stop = False                         # set when the launcher closes: the download stops between chunks
+
     def run(self):
         try:
-            self.done.emit(stage_latest(REL), "")
+            self.done.emit(stage_latest(REL, cancelled=lambda: self.stop), "")
         except UpdateError as e:
             self.done.emit("", str(e))
         except Exception as e:
@@ -4243,6 +4297,8 @@ class Launcher(QMainWindow):
         self.stop_items()
         if self.acct_thread is not None:
             self.acct_thread.wait(3000)
+        if self.stage_thread is not None:
+            self.stage_thread.stop = True
         for t in (self.update_check_thread, self.pending_thread, self.stage_thread):
             if t is not None:
                 t.wait(3000)

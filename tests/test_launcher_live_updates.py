@@ -56,19 +56,32 @@ def load():
 L = load()
 
 
+ALL = {"D1_GROUND_CAST_INLINE", "D1_OTHER", "D1_BADVAL", "D1_UPDATE_API", "D1_NUM", "D1_GOOD", "D1_DATA_DIR", "D1_COLON", "D1_LAUNCHER_X",
+       "D1_SERVER_ADDR", "D1_MY_KEY", "D1_A", "D1_B", "D1_OK", "D1_V", *(f"D1_K{i}" for i in range(70)), "d1_low"}   # everything the tests use is allowed:
+# the other rules (key, value, deny, limit, version) are what most tests exercise; the allow list has its own tests below
+
+
+def pk(text, allowed=None):
+    return L.parse_client_knobs(text, ALL if allowed is None else allowed)
+
+
+def rk(fetched, cached, allowed=None):
+    return L.resolve_client_knobs(fetched, cached, ALL if allowed is None else allowed)
+
+
 def doc(env, version=1, **extra):
     return json.dumps({"version": version, "env": env, **extra})
 
 
 class ClientKnobs(unittest.TestCase):
     def test_good_document_and_ignored_fields(self):
-        k = L.parse_client_knobs(doc({"D1_GROUND_CAST_INLINE": "1", "D1_OTHER": ""}, other=[1]))
+        k = pk(doc({"D1_GROUND_CAST_INLINE": "1", "D1_OTHER": ""}, other=[1]))
         self.assertTrue(k["usable"])
         self.assertEqual(k["accepted"], [("D1_GROUND_CAST_INLINE", "1"), ("D1_OTHER", "")])
         self.assertEqual(k["dropped"], [])
 
     def test_bad_entries_are_dropped_one_by_one_without_the_value(self):
-        k = L.parse_client_knobs(doc({"d1_low": "1", "D1_BADVAL": "a b", "D1_UPDATE_API": "http://x", "D1_NUM": 1, "D1_GOOD": "yes",
+        k = pk(doc({"d1_low": "1", "D1_BADVAL": "a b", "D1_UPDATE_API": "http://x", "D1_NUM": 1, "D1_GOOD": "yes",
                                       "D1_DATA_DIR": "x", "D1_COLON": "a:b", "D1_LAUNCHER_X": "1", "D1_SERVER_ADDR": "1", "D1_MY_KEY": "1"}))
         self.assertEqual(k["accepted"], [("D1_GOOD", "yes")])
         self.assertEqual(len(k["dropped"]), 9)
@@ -84,30 +97,30 @@ class ClientKnobs(unittest.TestCase):
             self.assertIsNotNone(L.knob_key_problem(key), key)
 
     def test_values(self):
-        ok = lambda v: L.parse_client_knobs(doc({"D1_V": v}))["accepted"] == [("D1_V", v)]
+        ok = lambda v: pk(doc({"D1_V": v}))["accepted"] == [("D1_V", v)]
         self.assertTrue(ok("") and ok("Ab_0.1,2+4-5") and ok("a" * 64))
         for bad in ("a" * 65, "a b", "a:b", "a/b", "a=b", "a\n", '"'):
             self.assertFalse(ok(bad), bad)
 
     def test_over_the_limit_and_version(self):
-        k = L.parse_client_knobs(doc({f"D1_K{i}": "1" for i in range(70)}))
+        k = pk(doc({f"D1_K{i}": "1" for i in range(70)}))
         self.assertEqual((len(k["accepted"]), len(k["dropped"])), (64, 6))
         for v in (2, 0, "1", 1.5, True, None):
-            self.assertFalse(L.parse_client_knobs(doc({"D1_A": "1"}, version=v))["usable"], v)
+            self.assertFalse(pk(doc({"D1_A": "1"}, version=v))["usable"], v)
         for text in ("", "nope", "[]", '{"version":1}', '{"version":1,"env":[]}'):
-            self.assertFalse(L.parse_client_knobs(text)["usable"], text)
+            self.assertFalse(pk(text)["usable"], text)
 
     def test_cached_fallback(self):
         good, cached = doc({"D1_A": "1"}), doc({"D1_B": "2"})
-        k, src, write, _ = L.resolve_client_knobs(good, cached)
+        k, src, write, _ = rk(good, cached)
         self.assertEqual((src, write, k["accepted"]), ("server", good, [("D1_A", "1")]))
-        k, src, write, _ = L.resolve_client_knobs("", cached)
+        k, src, write, _ = rk("", cached)
         self.assertEqual((src, write, k["accepted"]), ("cache", "", [("D1_B", "2")]))
-        k, src, write, notes = L.resolve_client_knobs(doc({"D1_A": "1"}, version=2), cached)   # unusable answer: the cache stays
+        k, src, write, notes = rk(doc({"D1_A": "1"}, version=2), cached)   # unusable answer: the cache stays
         self.assertEqual((src, write), ("cache", ""))
         self.assertTrue(notes)
-        self.assertEqual(L.resolve_client_knobs("", "")[1], "none")
-        k, src, _, _ = L.resolve_client_knobs("", doc({"D1_UPDATE_API": "https://evil.example", "D1_OK": "1"}))   # a cache is checked again
+        self.assertEqual(rk("", "")[1], "none")
+        k, src, _, _ = rk("", doc({"D1_UPDATE_API": "https://evil.example", "D1_OK": "1"}))   # a cache is checked again
         self.assertEqual((src, k["accepted"]), ("cache", [("D1_OK", "1")]))
 
     def test_precedence(self):
@@ -131,21 +144,99 @@ class ClientKnobs(unittest.TestCase):
                     os.environ[k] = v
 
     def test_start_applies_the_tester_set_knobs_last(self):
+        names = ("knobs_cache_path", "fetch_client_knobs_text", "read_env", "allow_file_path")
+        saved = {k: getattr(L, k) for k in names}
+        self.addCleanup(lambda: [setattr(L, k, v) for k, v in saved.items()])
         with tempfile.TemporaryDirectory() as t:
             cache = Path(t) / "cache.json"
             cache.write_text(doc({"D1_A": "1", "D1_B": "2"}))
             L.knobs_cache_path = lambda: cache
             L.fetch_client_knobs_text = lambda url: ""
             L.read_env = lambda: {"D1_B": "mine"}
+            allow = Path(t) / "allow"
+            allow.write_text("D1_A\nD1_B\n")
+            L.allow_file_path = lambda: allow
             said = []
             self.assertEqual(L.client_knobs_for_start(said.append), {"D1_A": "1"})
             self.assertTrue(any("D1_A" in s and "applied" in s for s in said))
             self.assertFalse(any("=1" in s for s in said))
+            allow.unlink()                                               # no allow file: nothing is applied
+            said = []
+            self.assertEqual(L.client_knobs_for_start(said.append), {})
+            self.assertTrue(any("allow" in x for x in said))
             os.environ[L.KNOBS_OFF_ENV] = "1"
             try:
                 self.assertEqual(L.client_knobs_for_start(), {})
             finally:
                 del os.environ[L.KNOBS_OFF_ENV]
+
+
+class AllowList(unittest.TestCase):
+    ALLOW = ROOT / "tools" / "launcher" / "remote-knobs.allow"
+    BANNED = ("PATH", "DIR", "ROOT", "REPO", "URL", "API", "HOST", "ADDR", "KEY", "TOKEN", "EXE", "CMD", "FILE", "LOG", "DUMP", "HOME", "SCRIPT",
+              "PORT", "SERVERS", "RELAY", "UPLOAD", "PLAYTRACE", "PLAYER", "TRACE", "BIN", "EBOOT", "SRC", "DATA")
+
+    def test_parsing(self):
+        names = L.parse_allow_list("\ufeff# c\nD1_ONE   # #73 why\r\n  D1_TWO\t\nnot a key\nd1_low\nD1_UPDATE_API\nD1_BAD-KEY\n\n#D1_C\n")
+        self.assertEqual(names, {"D1_ONE", "D1_TWO"})
+        self.assertEqual(L.parse_allow_list(""), set())
+
+    def test_a_knob_not_on_the_list_is_dropped_as_not_allowed(self):
+        text = doc({"D1_ONE": "1", "D1_TWO": "x", "D1_SERVERS": "hosted", "D1_PLAYTRACE": "1"})
+        k = L.parse_client_knobs(text, {"D1_ONE", "D1_TWO"})
+        self.assertEqual(k["accepted"], [("D1_ONE", "1"), ("D1_TWO", "x")])
+        self.assertEqual(len(k["dropped"]), 2)
+        self.assertTrue(all("not allowed" in d for d in k["dropped"]))
+        none = L.parse_client_knobs(text, set())               # a missing file allows nothing
+        self.assertTrue(none["usable"] and none["accepted"] == [] and len(none["dropped"]) == 4)
+        k, src, _, _ = L.resolve_client_knobs("", text, {"D1_ONE"})   # an old cache is held to today's list
+        self.assertEqual((src, k["accepted"]), ("cache", [("D1_ONE", "1")]))
+        k = L.parse_client_knobs(doc({"D1_ONE": "a b", "D1_UPDATE_API": "1"}), {"D1_ONE", "D1_UPDATE_API"})   # the second layer still applies
+        self.assertEqual((k["accepted"], len(k["dropped"])), ([], 2))
+
+    def test_a_key_listed_twice_the_first_counts(self):
+        k = L.parse_client_knobs('{"version":1,"env":{"D1_ONE":"1","D1_ONE":"2"}}', {"D1_ONE"})
+        self.assertEqual(k["accepted"], [("D1_ONE", "1")])
+        self.assertEqual(len(k["dropped"]), 1)
+
+    def test_the_shipped_allow_file(self):
+        text = self.ALLOW.read_text(encoding="utf-8")
+        names = L.parse_allow_list(text)
+        self.assertGreaterEqual(len(names), 8)
+        for must in ("D1_GROUND_CAST_INLINE", "D1_CAST_OUT_GUARD", "D1_STALE_NODE_GUARD", "D1_HANDLE_UNHOOK_GUARD"):
+            self.assertIn(must, names)
+        lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+        self.assertEqual(len(lines), len(names))                   # every name line parsed, none ignored
+        for ln in lines:
+            self.assertIn("# ", ln, ln)                              # each carries its reason
+        for n in names:
+            self.assertRegex(n, r"D1_[A-Z0-9_]{1,60}")
+            self.assertFalse(n.startswith("D1_LAUNCHER_"), n)
+            self.assertIsNone(L.knob_key_problem(n), n)
+            for w in self.BANNED:
+                self.assertNotIn(w, n, n)
+            self.assertFalse(n.endswith("_OUT"), n)                  # "OUT" as a word is a file output (CAST_OUT_GUARD is a guard)
+
+
+class Misc(unittest.TestCase):
+    def test_versions_are_ascii_digits_only(self):
+        self.assertEqual(L.parse_version("0.1.9"), (0, 1, 9))
+        self.assertIsNone(L.parse_version("\u0661.2.3"))           # an Arabic-Indic digit
+
+    def test_the_knobs_fetch_is_held_to_three_seconds(self):
+        import time as _t
+        saved = (L._fetch_client_knobs_text, L.KNOBS_TIMEOUT)
+        L.KNOBS_TIMEOUT = 0.3
+        L._fetch_client_knobs_text = lambda url: (_t.sleep(2), "late")[1]
+        try:
+            began = _t.monotonic()
+            self.assertEqual(L.fetch_client_knobs_text("https://example.invalid/k"), "")
+            self.assertLess(_t.monotonic() - began, 1.5)
+            L._fetch_client_knobs_text = lambda url: "quick"
+            self.assertEqual(L.fetch_client_knobs_text("https://example.invalid/k"), "quick")
+            self.assertEqual(L.fetch_client_knobs_text(""), "")
+        finally:
+            L._fetch_client_knobs_text, L.KNOBS_TIMEOUT = saved
 
 
 class StagedUpdates(unittest.TestCase):

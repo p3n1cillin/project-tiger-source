@@ -146,6 +146,21 @@ enum class StagedAction {
 };
 // What the start does first. `readyText` is ready.json's content ("" when absent). The staged release must be strictly newer than
 // `installed`; only then is `verify` asked (it checks the staged files; false with a reason = discard). `out` is set for Apply.
+// The staged files' manifest (manifest.txt in the staging folder of the tag, written before ready.json): one line per unpacked file,
+// "<sha256> <size> <relative path>". At apply every file is checked against it, and no other file may be there.
+struct ManifestEntry {
+    std::string sha256;  // lowercase hex
+    std::uint64_t size = 0;
+    std::string rel;     // '/' separated
+};
+constexpr const char* kManifestName = "manifest.txt";
+std::string formatManifest(const std::vector<ManifestEntry>& entries);
+// False with `why` for a malformed line, a path checkRelPath refuses, or a path listed twice (any letter case). An empty manifest is refused.
+bool parseManifest(std::string_view text, std::vector<ManifestEntry>& out, std::string& why);
+// The staged files (`actual`, with their hashes) against the manifest: false with `why` naming the first difference (a missing, extra, resized
+// or changed file).
+bool manifestMatches(const std::vector<ManifestEntry>& manifest, const std::vector<ManifestEntry>& actual, std::string& why);
+
 StagedAction decideStaged(std::string_view readyText, bool stagingFolderExists, const Version& installed,
                           const std::function<bool(const ReadyInfo&, std::string&)>& verify, ReadyInfo& out, std::string& why);
 

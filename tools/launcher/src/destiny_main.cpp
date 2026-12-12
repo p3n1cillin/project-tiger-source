@@ -268,6 +268,7 @@ std::wstring stateFile() {
 int cliActivity = 0;  // --activity <index> on the command line
 
 constexpr wchar_t kActivitiesRel[] = L"\\tools\\launcher\\activities.tsv";
+constexpr wchar_t kAllowRel[] = L"\\tools\\launcher\\remote-knobs.allow";  // the knobs the server may switch (ships with each release)
 
 // The Missions & strikes list, from the repository; empty when the file is missing (the tile then opens an empty list: Play stays off).
 void loadActivities() {
@@ -914,7 +915,7 @@ void prepareClientKnobs() {
     if (file.empty()) return;
     const std::wstring root = d1l_wizard::testerMode() ? d1lw::ownExeDir() : std::wstring();
     const std::string own = readFile(file);
-    const auto applied = d1_update::clientKnobsForStart(root, own, logEvent);
+    const auto applied = d1_update::clientKnobsForStart(root, own, readFile(app.root + kAllowRel), logEvent);
     if (applied.empty()) return;
     const std::wstring out = file.substr(0, file.size() - std::wstring(L"launcher.env").size()) + L"launcher.session.env";
     CreateDirectoryW(out.substr(0, out.find_last_of(L'\\')).c_str(), nullptr);  // the folder may not exist before the first Settings save

@@ -18,6 +18,23 @@ bool contains(std::string_view s, std::string_view needle) { return s.find(needl
 
 }  // namespace
 
+std::set<std::string> parseAllowList(std::string_view text) {
+    std::set<std::string> out;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        std::size_t eol = text.find('\n', pos);
+        if (eol == std::string_view::npos) eol = text.size();
+        std::string_view line = text.substr(pos, eol - pos);
+        pos = eol + 1;
+        line = line.substr(0, line.find('#'));
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t' || line.front() == '\xEF' || line.front() == '\xBB' || line.front() == '\xBF')) line.remove_prefix(1);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r')) line.remove_suffix(1);
+        std::string why;
+        if (!line.empty() && remoteKeyAllowed(line, why)) out.insert(std::string(line));
+    }
+    return out;
+}
+
 std::string clientKnobsUrl(std::string_view releaseUrl, std::string_view override) {
     std::string url;
     if (!override.empty()) {
@@ -79,7 +96,7 @@ bool remoteValueAllowed(std::string_view value, std::string& why) {
     return true;
 }
 
-ClientKnobs parseClientKnobs(std::string_view text) {
+ClientKnobs parseClientKnobs(std::string_view text, const std::set<std::string>& allowed) {
     ClientKnobs out;
     if (text.size() > kClientKnobsMaxBytes) {
         out.why = "the document is larger than expected";
@@ -109,6 +126,10 @@ ClientKnobs parseClientKnobs(std::string_view text) {
             out.dropped.push_back("dropped " + key + ": " + why);
             continue;
         }
+        if (allowed.find(key) == allowed.end()) {
+            out.dropped.push_back("dropped " + key + ": not allowed");
+            continue;
+        }
         if (!value.isString()) {
             out.dropped.push_back("dropped " + key + ": the value is not a string");
             continue;
@@ -130,11 +151,11 @@ ClientKnobs parseClientKnobs(std::string_view text) {
     return out;
 }
 
-ResolvedKnobs resolveClientKnobs(std::string_view fetched, std::string_view cached) {
+ResolvedKnobs resolveClientKnobs(std::string_view fetched, std::string_view cached, const std::set<std::string>& allowed) {
     ResolvedKnobs r;
     r.source = "none";
     if (!fetched.empty()) {
-        ClientKnobs k = parseClientKnobs(fetched);
+        ClientKnobs k = parseClientKnobs(fetched, allowed);
         if (k.usable) {
             r.knobs = std::move(k);
             r.source = "server";
@@ -144,7 +165,7 @@ ResolvedKnobs resolveClientKnobs(std::string_view fetched, std::string_view cach
         r.notes.push_back("client knobs: the server's document is not usable (" + k.why + ")");
     }
     if (!cached.empty()) {
-        ClientKnobs k = parseClientKnobs(cached);
+        ClientKnobs k = parseClientKnobs(cached, allowed);
         if (k.usable) {
             r.knobs = std::move(k);
             r.source = "cache";

@@ -11,7 +11,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
+#include <exception>
 #include <map>
+#include <memory>
+#include <set>
 #include <mutex>
 #include <random>
 #include <thread>
@@ -650,6 +654,27 @@ bool noUpdateCheck() { return d1lw::envVar(widen(d1l::kNoUpdateCheckEnv).c_str()
 std::wstring stagingRoot(const std::wstring& root) { return root + L"\\" + widen(d1l::kStagingFolder); }
 std::wstring readyPath(const std::wstring& root) { return stagingRoot(root) + L"\\" + widen(d1l::kReadyName); }
 
+// Size and SHA-256 of every file of `rels` below `base`.
+bool hashFiles(const std::wstring& base, const std::vector<std::string>& rels, std::vector<d1l::ManifestEntry>& out, std::string& why) {
+    out.clear();
+    for (const std::string& rel : rels) {
+        const std::wstring path = join(base, rel);
+        HANDLE f = CreateFileW(lp(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+        LARGE_INTEGER size{};
+        const bool sized = f != INVALID_HANDLE_VALUE && GetFileSizeEx(f, &size);
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        d1l::ManifestEntry e;
+        if (!sized || !sha256File(path, e.sha256)) {
+            why = "a staged file could not be read: " + rel;
+            return false;
+        }
+        e.size = static_cast<std::uint64_t>(size.QuadPart);
+        e.rel = rel;
+        out.push_back(std::move(e));
+    }
+    return true;
+}
+
 // The staged files of `r` are the release they say: the zip still has the SHA-256 that was verified, RELEASE.txt names the tag, Destiny.exe is
 // there, the unpacked tree holds no link and its paths are all ones an update may write.
 bool verifyStagedFiles(const std::wstring& root, const d1l::ReadyInfo& r, std::string& why) {
@@ -685,7 +710,11 @@ bool verifyStagedFiles(const std::wstring& root, const d1l::ReadyInfo& r, std::s
             return false;
         }
     }
-    return true;
+    // Every file, as the background download left it: the manifest written at stage time before ready.json.
+    std::vector<d1l::ManifestEntry> manifest, onDisk;
+    if (!d1l::parseManifest(d1lw::readFile(lp(dir + L"\\" + widen(d1l::kManifestName))), manifest, why)) return false;
+    if (!hashFiles(unpacked, rels, onDisk, why)) return false;
+    return d1l::manifestMatches(manifest, onDisk, why);
 }
 
 // Moves the verified staged release to .update\<version> (the place the swap journal and its recovery expect) and installs it.
@@ -752,6 +781,15 @@ bool stageLatestOnce(const Config& cfg) {
         deleteTree(stagingRoot(cfg.root));
         return false;
     }
+    {   // the manifest first: apply checks every file against it
+        std::vector<d1l::ManifestEntry> entries;
+        if (!hashFiles(r.unpacked, rels, entries, why) ||
+            !writeFileDurable(r.dir + L"\\" + widen(d1l::kManifestName), d1l::formatManifest(entries))) {
+            log("update: the manifest of " + info.tag + " could not be written; the staged files were removed");
+            deleteTree(stagingRoot(cfg.root));
+            return false;
+        }
+    }
     if (!writeReady(cfg.root, {info.tag, d1l::stagedDirFor(info.tag), zipSha})) {
         log("update: ready.json could not be written; the staged files were removed");
         deleteTree(stagingRoot(cfg.root));
@@ -772,7 +810,14 @@ void backgroundLoop() {
             cfg = shared().config;
             idle = !shared().busy && (shared().state.phase == Phase::Done || shared().state.phase == Phase::Idle);
         }
-        if (idle) stageLatestOnce(cfg);
+        if (!idle) continue;
+        try {
+            stageLatestOnce(cfg);
+        } catch (const std::exception& e) {
+            log(std::string("update: the background look failed (") + e.what() + "); trying again later");
+        } catch (...) {
+            log("update: the background look failed; trying again later");
+        }
     }
 }
 
@@ -1151,7 +1196,47 @@ bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::str
                    nullptr, error);
 }
 
-std::vector<std::pair<std::string, std::string>> clientKnobsForStart(const std::wstring& root, const std::string& launcherEnvText, const LogFn& logFn) {
+// fetchSmallText on a thread of its own, held to `budgetMs` in all: on a timeout the thread is left to finish by itself. It owns copies of
+// everything it uses and touches no shared state after the caller has given up.
+bool fetchWithDeadline(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error) {
+    struct Box {
+        std::mutex m;
+        std::condition_variable cv;
+        bool done = false, ok = false;
+        std::string body, error;
+    };
+    const auto box = std::make_shared<Box>();
+    try {
+        std::thread([box, url, cap, budgetMs] {
+            std::string b, e;
+            bool ok = false;
+            try {
+                ok = fetchSmallText(url, cap, budgetMs, b, e);
+            } catch (...) {
+                e = "the fetch failed";
+            }
+            std::lock_guard<std::mutex> g(box->m);
+            box->ok = ok;
+            box->body = std::move(b);
+            box->error = std::move(e);
+            box->done = true;
+            box->cv.notify_all();
+        }).detach();
+    } catch (...) {
+        error = "the fetch could not be started";
+        return false;
+    }
+    std::unique_lock<std::mutex> lk(box->m);
+    if (!box->cv.wait_for(lk, std::chrono::milliseconds(budgetMs), [&] { return box->done; })) {
+        error = "no answer within " + std::to_string(budgetMs / 1000) + " s";
+        return false;
+    }
+    body = box->body;
+    error = box->error;
+    return box->ok;
+}
+
+std::vector<std::pair<std::string, std::string>> clientKnobsImpl(const std::wstring& root, const std::string& launcherEnvText, const std::string& allowText, const LogFn& logFn) {
     const auto say = [&](const std::string& line) {
         if (logFn) logFn(widen("client knobs: " + line));
     };
@@ -1166,11 +1251,13 @@ std::vector<std::pair<std::string, std::string>> clientKnobsForStart(const std::
     std::string fetched, error;
     if (url.empty()) {
         error = "no allowed address";
-    } else if (!fetchSmallText(url, d1l::kClientKnobsMaxBytes, d1l::kClientKnobsTimeoutMs, fetched, error)) {
+    } else if (!fetchWithDeadline(url, d1l::kClientKnobsMaxBytes, d1l::kClientKnobsTimeoutMs, fetched, error)) {
         fetched.clear();
     }
     if (fetched.empty() && !error.empty()) say("the server's document could not be fetched (" + error + ")");
-    const d1l::ResolvedKnobs got = d1l::resolveClientKnobs(fetched, cache.empty() ? std::string() : d1lw::readFile(lp(cache)));
+    const std::set<std::string> allowed = d1l::parseAllowList(allowText);
+    if (allowed.empty()) say("the release's remote-knobs.allow is missing or empty: no knob is allowed");
+    const d1l::ResolvedKnobs got = d1l::resolveClientKnobs(fetched, cache.empty() ? std::string() : d1lw::readFile(lp(cache)), allowed);
     for (const std::string& n : got.notes) say(n.rfind("client knobs: ", 0) == 0 ? n.substr(14) : n);
     if (!got.cacheToWrite.empty() && !cache.empty() && !writeFileDurable(cache, got.cacheToWrite)) say("the cache could not be written");
     for (const std::string& d : got.knobs.dropped) say(d);
@@ -1249,6 +1336,16 @@ void retry() {
 bool closeAllowed() {
     std::lock_guard<std::mutex> g(shared().lock);
     return !shared().swapping;
+}
+
+std::vector<std::pair<std::string, std::string>> clientKnobsForStart(const std::wstring& root, const std::string& launcherEnvText,
+                                                                    const std::string& allowText, const LogFn& logFn) {
+    try {
+        return clientKnobsImpl(root, launcherEnvText, allowText, logFn);
+    } catch (...) {
+        if (logFn) logFn(L"client knobs: skipped (an error); the start goes on without them");
+        return {};
+    }
 }
 
 }  // namespace d1_update

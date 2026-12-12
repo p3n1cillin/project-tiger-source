@@ -425,6 +425,25 @@ void testFilesystemSwapAndCleanup(const fs::path& base) {
     }
 }
 
+// The manifest the background download writes before ready.json: every unpacked file with its size and SHA-256.
+void writeManifestFor(const fs::path& root, const std::string& tag) {
+    using namespace d1l;
+    using namespace d1_update;
+    const fs::path unpacked = root / kStagingFolder / tag / "unpacked";
+    std::vector<std::string> rels;
+    std::string why;
+    EXPECT(listFiles(unpacked.wstring(), rels, why));
+    std::vector<ManifestEntry> entries;
+    for (const std::string& rel : rels) {
+        ManifestEntry e;
+        EXPECT(sha256File((unpacked / rel).wstring(), e.sha256));
+        e.size = fs::file_size(unpacked / rel);
+        e.rel = rel;
+        entries.push_back(e);
+    }
+    put(root / kStagingFolder / tag / kManifestName, formatManifest(entries));
+}
+
 // A staged release as the background download leaves it: <root>\update-staging\<tag>\ with the zip and unpacked files, ready.json last.
 void makeStaged(const fs::path& root, const std::string& tag, const std::string& zipBytes, bool withReady, const std::string& releaseTxtVersion) {
     using namespace d1l;
@@ -436,6 +455,7 @@ void makeStaged(const fs::path& root, const std::string& tag, const std::string&
     put(dir / "unpacked" / "RELEASE.txt", "tester release " + releaseTxtVersion + "\n");
     put(dir / "unpacked" / "Destiny.exe", "new exe");
     put(dir / "unpacked" / "bin" / "tool.txt", "tool");
+    writeManifestFor(root, tag);
     if (!withReady) return;
     std::string hex;
     sha256File((dir / zipNameFor(v)).wstring(), hex);
@@ -519,6 +539,41 @@ void testStagedUpdates(const fs::path& base) {
     EXPECT(checkStaged(wroot, running, ready, nullptr) == StagedOutcome::Discarded);
     EXPECT(!fs::exists(root / "update-staging"));
 
+    // the manifest: any file that differs from it after staging, even by one byte, discards the staging
+    {
+        const char* names[] = {"changed content", "extra file", "missing file", "no manifest", "bad manifest"};
+        for (int i = 0; i < 5; ++i) {
+            makeStaged(root, "v0.1.9", "zip-bytes", true, "0.1.9");
+            const fs::path un = root / "update-staging" / "v0.1.9" / "unpacked";
+            if (i == 0) put(un / "bin" / "tool.txt", "t00l");  // same size, other bytes
+            if (i == 1) put(un / "bin" / "extra.txt", "x");
+            if (i == 2) fs::remove(un / "bin" / "tool.txt");
+            if (i == 3) fs::remove(root / "update-staging" / "v0.1.9" / "manifest.txt");
+            if (i == 4) put(root / "update-staging" / "v0.1.9" / "manifest.txt", "garbage\n");
+            std::wstring logged;
+            EXPECT(checkStaged(wroot, running, ready, [&](const std::wstring& l) { logged += l; }) == StagedOutcome::Discarded);
+            EXPECT(!fs::exists(root / "update-staging"));
+            if (!logged.empty() && i < 3) EXPECT(logged.find(L"discarded") != std::wstring::npos);
+            (void)names;
+        }
+    }
+    // a good manifest passes, and so does the pure comparison
+    {
+        using namespace d1l;
+        const std::string h(64, 'a');
+        std::vector<ManifestEntry> m, back;
+        m.push_back({h, 3, "a b/c.txt"});
+        std::string why;
+        EXPECT(parseManifest(formatManifest(m), back, why) && back.size() == 1 && back[0].rel == "a b/c.txt" && back[0].size == 3);
+        EXPECT(manifestMatches(m, back, why));
+        back[0].size = 4;
+        EXPECT(!manifestMatches(m, back, why));
+        EXPECT(!parseManifest("", back, why));
+        EXPECT(!parseManifest(h + " 3 ../x\n", back, why));
+        EXPECT(!parseManifest(h + " x y\n", back, why));
+        EXPECT(!parseManifest(h + " 3 a\n" + h + " 3 A\n", back, why));  // twice, any case
+    }
+
     // an unfinished download (no ready.json) is discarded at the next start, never applied
     makeStaged(root, "v0.1.9", "zip-bytes", false, "0.1.9");
     EXPECT(checkStaged(wroot, running, ready, nullptr) == StagedOutcome::Discarded);
@@ -527,6 +582,7 @@ void testStagedUpdates(const fs::path& base) {
     // a staged path an update may not write
     makeStaged(root, "v0.1.9", "zip-bytes", false, "0.1.9");
     put(root / "update-staging" / "v0.1.9" / "unpacked" / "launcher.env", "D1_X=1");
+    writeManifestFor(root, "v0.1.9");  // the manifest is right: the path itself is what is refused
     {
         std::string hex;
         sha256File((root / "update-staging" / "v0.1.9" / "ProjectTiger-tester-0.1.9.zip").wstring(), hex);

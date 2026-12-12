@@ -243,7 +243,7 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
   this off too.
 - **Client knobs from the server.** Before each Play the launcher asks `https://d1reimagined.com/api/client-knobs` (3 s; `D1_CLIENT_KNOBS_URL`
   sets the address, `D1_NO_REMOTE_KNOBS=1` turns it off) for `{"version": 1, "env": {"D1_KNOB": "1"}}` and adds the accepted knobs to the
-  game's environment. Keys are `D1_[A-Z0-9_]{1,60}`, values `[A-Za-z0-9_.,+-]{0,64}`, at most 64; names with PATH, DIR, ROOT, REPO, URL, API, HOST, ADDR,
+  game's environment. A key must be on the release's `tools/launcher/remote-knobs.allow` (crash-guard and fix switches only; a missing file allows nothing; anything else is dropped as "not allowed"). Keys are `D1_[A-Z0-9_]{1,60}`, values `[A-Za-z0-9_.,+-]{0,64}`, at most 64; names with PATH, DIR, ROOT, REPO, URL, API, HOST, ADDR,
   KEY, TOKEN, EXE or CMD, `D1_LAUNCHER_*` and the update and knob switches are never taken. A knob you set (environment or `linux.env`) wins.
   The last good document is kept in `client-knobs.cache.json` and used when the server cannot be reached. The applied keys (never values) go
   to the launcher's log pane.
