@@ -1068,6 +1068,12 @@ fn main() -> anyhow::Result<()> {
             if let Some(s) = sensor_repeat_s {
                 tracing::info!("udt-5 sensor repeat armed: every {s} s while Live");
             }
+            if sensor_repeat_s.is_none() && d1_activity_host::social_ambient::enabled() {
+                tracing::warn!(
+                    "⚠ D1_AH_REEF_AMBIENT=1 needs D1_AH_SENSOR_REPEAT_S (the full list must repeat); \
+                     it is not set, so the Reef's ambient life will never start"
+                );
+            }
 
             // ⭐ D1_AH_ACTIVITY_FOLLOW_FILE + D1_AH_ACTIVITY_TABLE: publish the activity the client
             // launched (the responder writes its hash from the kind-4 matchmaking key) instead of a

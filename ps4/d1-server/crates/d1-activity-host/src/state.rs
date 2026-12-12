@@ -1562,7 +1562,7 @@ impl ActivityInstance {
             }
             Err(e) => {
                 tracing::warn!("{} ambient rows not sent: {e}", self.activity_name);
-                ambient.mark_resend();
+                ambient.resend_rows();
                 None
             }
         }

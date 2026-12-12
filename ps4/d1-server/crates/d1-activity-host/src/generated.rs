@@ -1023,7 +1023,11 @@ mod tests {
         assert_eq!(plan.list.replace(&format!(" 0x80800868 {member}"), ""), bare);
         assert_eq!(place_social_cast("arena_goldfish", "0xe525f723 0x2 7 1 1\n"), "0xe525f723 0x2 7 1 1\n");
         // The authority override is the Reef's alone: another social space with a placed list gets none.
+        // (this list would qualify: it carries the actor value, and the Reef gets one for it).
+        assert!(plan.list.contains(" 0x80800868 "));
+        assert!(social_cast_authority("social_landing", &plan.list).is_some());
         assert!(social_cast_authority("city_tower", &plan.list).is_none());
+        assert!(social_cast_authority("city_tower", &format!("0xe525f723 0x1 7 1 1 0x{TAG_SQUAD:08X} 00\n")).is_none());
     }
 
     fn queen_params(team: i32) -> (d1_oracle::sensor::SensorPhaseUpdate, u32) {

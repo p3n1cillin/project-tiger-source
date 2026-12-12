@@ -315,6 +315,11 @@ impl SocialAmbient {
     /// out at their next change.
     pub fn mark_resend(&mut self) {
         self.lists += 1;
+        self.resend_rows();
+    }
+
+    /// The rows go out again (a delta failed to encode): not a full list, so `lists` is not counted.
+    pub fn resend_rows(&mut self) {
         self.sent.retain(|k, _| k.kind == KIND_CINEMATIC);
     }
 
@@ -425,6 +430,16 @@ mod tests {
             a.mark_resend();
         }
         a.list_taken();
+    }
+
+    #[test]
+    fn a_failed_delta_is_not_a_full_list() {
+        let mut a = SocialAmbient::for_world("social_landing", Instant::now()).unwrap();
+        a.list_taken();
+        for _ in 0..=LIST_REPEATS + 2 {
+            a.resend_rows();
+        }
+        assert!(!a.settled());
     }
 
     #[test]
