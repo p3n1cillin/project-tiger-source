@@ -35,16 +35,18 @@ HOLD_MS = 500          # square / triangle held this long: interact / heavy weap
 TRIGGER_ON = 128       # analog trigger value that counts as held
 COMBAT_GAP_MS = 1500   # fire/aim windows closer than this are one combat window
 SUPER_SLOP_MS = 120    # a grenade or melee this short, this close to a super is the super's first button
+POS_STALE_MS = 1500    # a position older than this is not the spot of an action (the trace lost it)
 STICK_ON = 40          # distance from 128 that counts as a stick direction in an open-loop replay
 
 # Button -> keyboard key, as tools/ps4_setup/d1_keys.py names them. 'pc' is the release layout
 # (PC-CONTROLS.md; the face buttons also work on the numpad with or without D1_PC_LAYOUT); 'lab' is the
-# default pad keys of d1-pad.ps1 (Q/U = L1/R1, E/O = L2/R2). None: d1_keys cannot send it (Left Shift,
-# Left Ctrl and the mouse buttons are not in its key table), so live mode logs and skips it.
+# default pad keys of d1-pad.ps1 (Q/U = L1/R1, E/O = L2/R2). None: no key known for it in that map (the lab
+# map has no L3 key), so live mode logs and skips it. LShiftKey, LControlKey, MouseLeft and MouseRight are
+# d1_keys names (left Shift and Ctrl, posted mouse buttons).
 KEYS = {
-    'pc': {'jump': 'NumPad2', 'sprint': None, 'crouch': 'NumPad6', 'reload': 'NumPad4', 'interact': 'NumPad4',
+    'pc': {'jump': 'NumPad2', 'sprint': 'LShiftKey', 'crouch': 'LControlKey', 'reload': 'NumPad4', 'interact': 'NumPad4',
            'melee': 'C', 'grenade': 'Q', 'super': 'F', 'weapon_swap': 'NumPad8', 'heavy': 'NumPad8',
-           'ghost': 'Tab', 'options': 'I', 'fire': None, 'aim': None},
+           'ghost': 'Tab', 'options': 'I', 'fire': 'MouseLeft', 'aim': 'MouseRight'},
     'lab': {'jump': 'NumPad2', 'sprint': None, 'crouch': 'NumPad6', 'reload': 'NumPad4', 'interact': 'NumPad4',
             'melee': 'U', 'grenade': 'Q', 'super': 'Q+U', 'weapon_swap': 'NumPad8', 'heavy': 'NumPad8',
             'ghost': None, 'options': 'Return', 'fire': 'O', 'aim': 'E'},
@@ -83,6 +85,7 @@ class _Seg:
         self.actions: List[dict] = []
         self.combat: List[dict] = []
         self.samples = 0
+        self.readable = 0       # samples with a readable position
         self.down: Dict[str, tuple] = {}       # raw action -> (sample, pos at press)
         self.fire_aim: Optional[dict] = None
         self._last = None                       # last kept point of the open sub-route
@@ -114,7 +117,7 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
     tr = analysis.Tracker()
     state: Optional[str] = None
     cur: Optional[_Seg] = None
-    pos = None     # last readable (x, y, z, yaw)
+    pos, pos_t = None, 0     # last readable (x, y, z, yaw) and its time
 
     def finish_seg(g: _Seg):
         _close_route(g)
@@ -133,7 +136,7 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         if c is not None and (force or t - c['last_t'] > COMBAT_GAP_MS):
             g.fire_aim = None
             g.combat.append({'t_ms': c['t0'], 't_offset_ms': c['t0'] - g.t_from, 'duration_ms': c['last_t'] - c['t0'],
-                             'x': c['pos'][0], 'y': c['pos'][1], 'z': c['pos'][2], 'yaw': c['pos'][3],
+                             **dict(zip(('x', 'y', 'z', 'yaw'), c['pos'] or (None,) * 4)),
                              'mode': 'open-loop replay', 'fire': c['fire'], 'aim': c['aim'],
                              'raw_fields': 'dt btn lx ly rx ry l2 r2 act mdx mdy', 'raw': c['raw']})
 
@@ -146,7 +149,9 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         m = tr.feed(rec)
         s = rec
         if s.x is not None and s.y is not None and s.z is not None:
-            pos = (s.x, s.y, s.z, s.yaw)
+            pos, pos_t = (s.x, s.y, s.z, s.yaw), s.t
+        elif pos is not None and s.t - pos_t > POS_STALE_MS:
+            pos = None
         k = bisect.bisect_right(starts, s.t) - 1
         g = segs[k] if k >= 0 and s.t < segs[k].t_to else None
         if g is not cur:
@@ -156,6 +161,7 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
         if g is None:
             continue
         g.samples += 1
+        g.readable += s.x is not None
         if m is not None and state in (None, IN_WORLD):
             if m.split or m.gap or not g.routes or g._last is None:
                 _close_route(g)
@@ -168,8 +174,8 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
                 g._last, g._pending = (s.x, s.y, s.z), None
             else:
                 g._pending = ([s.x, s.y, s.z], s.t)
-        play = state in (None, IN_WORLD) and pos is not None
-        held = held_actions(s) if play else {}
+        play = state in (None, IN_WORLD)
+        held = held_actions(s) if play and pos is not None else {}
         for raw, on in held.items():
             if on and raw not in g.down:
                 g.down[raw] = (s, pos)
@@ -199,6 +205,7 @@ def build_plan(folder: str, min_dist: float = 2.0, from_phase: Optional[int] = N
             continue
         out.append({'phase': g.ph['phase'], 'name': g.ph['name'], 'region': g.ph['region'],
                     't_from_ms': g.t_from, 't_to_ms': g.t_to, 'samples': g.samples,
+                    'readable_samples': g.readable,
                     'routes': [dict(r, length_m=round(sum(math.dist(a, b) for a, b in zip(r['points'], r['points'][1:])), 1))
                                for r in g.routes if r['points']],
                     'actions': g.actions, 'combat': g.combat})
@@ -219,7 +226,10 @@ def plan_lines(plan: dict, raw: bool = False) -> List[str]:
         L.append(json.dumps({'type': 'segment', 'index': i, 'phase': g['phase'], 'name': g['name'],
                              'region': g['region'], 't_from_ms': g['t_from_ms'], 't_to_ms': g['t_to_ms'],
                              'routes': len(g['routes']), 'route_points': sum(len(r['points']) for r in g['routes']),
-                             'actions': len(g['actions']), 'combat': len(g['combat'])}))
+                             'actions': len(g['actions']), 'combat': len(g['combat']),
+                             'readable_samples': g['readable_samples'], 'samples': g['samples'],
+                             **({'note': 'no readable position in this phase: no route, actions and combat have no spot'}
+                                if not g['readable_samples'] else {})}))
         for r in g['routes']:
             L.append(json.dumps({'type': 'route', 'phase': g['phase'], 'points': len(r['points']),
                                  'start': r['points'][0], 'end': r['points'][-1], 'length_m': r['length_m'],
@@ -349,12 +359,15 @@ def run_live(plan: dict, opts: dict):
             ev.sort(key=lambda e: e['t_ms'])
             pts, cur = r['points'], 0
             for e in ev:
-                idx = min(range(cur, len(pts)), key=lambda k: math.dist(pts[k][:2], (e['x'], e['y'])))
+                idx = cur if e['x'] is None else min(range(cur, len(pts)), key=lambda k: math.dist(pts[k][:2], (e['x'], e['y'])))
                 lv.walk(pts[cur:idx + 1])
                 cur = idx
                 here = lv.here()
-                if here and math.dist(here[:2], (e['x'], e['y'])) > radius * 3:
+                if here and e['x'] is not None and math.dist(here[:2], (e['x'], e['y'])) > radius * 3:
                     print('not at the %s spot (%.1f m); doing it here' % (e['name'] if 'name' in e else 'combat',
                                                                           math.dist(here[:2], (e['x'], e['y']))), flush=True)
                 lv.action(e) if e['kind'] == 'action' else lv.combat(e)
             lv.walk(pts[cur:])
+        if not g['routes']:       # no readable position in this phase: replay its combat where we stand
+            for c in g['combat']:
+                lv.combat(c)

@@ -99,8 +99,9 @@ python -m tools.playtrace replay <recording> [--from-phase N] [--dry-run] [--raw
   (`--native-unit --memory-facing --post`), and at each action's position turns to the recorded yaw and
   posts the key (`d1_keys` names: `--keys pc` is the release layout, numpad face buttons; `--keys lab` is
   d1-pad.ps1's Q/U/E/O). Combat windows replay movement and buttons open loop in 250 ms slices. Between
-  phases it waits until the client is near the next phase's first route point, or times out. Sprint
-  (Left Shift), crouch on Left Ctrl, and the mouse (fire, aim, look) cannot be posted with `d1_keys`, so
-  live mode skips them and says so. The trace has no pitch and enemies are not deterministic, so aim and
-  fights are not reproduced. The trace yaw is assumed to share `d1-walk`'s facing convention; `--yaw-offset`
-  corrects it. Live mode has not been run.
+  phases it waits until the client is near the next phase's first route point, or times out. `--keys pc`
+  posts sprint (Left Shift), crouch (Left Ctrl) and fire/aim (the mouse buttons, at the window centre) through
+  `d1_keys`; a button with no key in the chosen map is skipped with a log line. Mouse look is not posted. The
+  trace has no pitch and enemies are not deterministic, so aim and fights are not reproduced. The trace yaw
+  is assumed to share `d1-walk`'s facing convention; `--yaw-offset` corrects it. Live mode has not been run;
+  whether the game takes posted mouse-button messages (SDL mouse focus) is unproven.

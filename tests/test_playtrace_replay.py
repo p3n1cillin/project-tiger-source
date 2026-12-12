@@ -202,6 +202,34 @@ class Plan(Base):
         self.assertEqual([json.loads(x)['phase'] for x in text.splitlines() if '"type": "segment"' in x], [1])
 
 
+class Unreadable(Base):
+    def test_phase_without_positions_has_no_route_and_no_stale_spot(self):
+        lines = list(HEADER) + ['E 0 state activity:in_world']
+        for t in range(0, 30000, 100):
+            pos = (t / 1000.0, 0.0, 5.0) if t < 12000 else None
+            lines.append(S(t, pos, btn=R2 if 15000 <= t < 16000 else (CROSS if 20000 <= t < 20200 else 0)))
+        (self.tmp / 'trace').write_text('\n'.join(lines) + '\n')
+        rec = self.tmp / 'rec'
+        rec.mkdir()
+        (rec / 'playtrace.txt').write_text((self.tmp / 'trace').read_text())
+        (rec / 'phases.tsv').write_text('utc\tphase\tname\tregion\n2026-12-10T11:20:25.417Z\t0\ta\t\n2026-12-10T11:20:35.417Z\t1\tb\t88\n')
+        (rec / 'meta.json').write_text(json.dumps({'trace_start_utc': '2026-12-10T11:20:23.417Z'}))
+        g1 = replay.build_plan(str(rec))['segments'][1]
+        self.assertEqual((g1['routes'], g1['readable_samples']), ([], 0))
+        self.assertEqual(g1['actions'], [])                    # no spot to do the jump at
+        self.assertEqual(len(g1['combat']), 1)                 # combat has none either, and says so
+        self.assertIsNone(g1['combat'][0]['x'])
+        line = [json.loads(x) for x in replay.plan_lines(replay.build_plan(str(rec)))][3]
+        self.assertIn('note', line)
+
+
+class KeyMap(unittest.TestCase):
+    def test_pc_map_posts_sprint_crouch_fire_aim(self):
+        k = replay.KEYS['pc']
+        self.assertEqual((k['sprint'], k['crouch'], k['fire'], k['aim']),
+                         ('LShiftKey', 'LControlKey', 'MouseLeft', 'MouseRight'))
+
+
 class Bits(unittest.TestCase):
     def test_layout_is_the_pad_mask(self):
         # OrbisPadButtonDataOffset in the fork's pad.h
