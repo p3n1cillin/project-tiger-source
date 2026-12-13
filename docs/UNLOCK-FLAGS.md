@@ -19,8 +19,8 @@ lists and display checks read them.
 `ps4/profiles/lab-base.env` and the launcher's new-Guardian route (`tools/launcher/Start-D1Session.ps1`)
 serve these 36 flags. With them a Guardian can launch story missions, strikes, patrols, raids and the
 Crucible, and the Director shows The Dark Below and House of Wolves as owned. 435 (the Dreadnaught and
-the Taken King's activities) is left out since #726: our servers add it only for a picked activity
-that needs it. With it the Director also shows the Dreadnaught.
+the Taken King's activities) is left out since #726: our servers add it only for an activity started from the
+command line (`--activity`, lab and relay; no launcher screen picks one) that needs it. With it the Director also shows the Dreadnaught.
 
 ```
 98,419,433,440,830,832,833,834,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,
@@ -32,7 +32,7 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 98 | Needed by 78 activities (the Crucible maps and playlists among them). |
 | 419, 440 | Needed by the Cosmodrome's first activities: A Guardian Rises, Patrol the Cosmodrome, Restoration, The Dark Within, The Devils' Lair (10 rows). |
 | 433 | No activity rule reads it; in the default list since October (notes/ps4-56578-blockers-2026-10-14.md). |
-| 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | **Not in the default list since #726**: our servers add it (and 128 for Vault of Glass) only for a picked activity that needs it (tools/launcher/activities.tsv), because some of that content still crashes or stalls.
+| 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | **Not in the default list since #726**: our servers add it (and 128 for Vault of Glass) only for an activity started with `--activity` (lab and relay) that needs it, because some of that content still crashes or stalls.
 | 830, 833, 834 | Read together by 116 activities' join rules (Crucible, the Dreadnaught's strikes and raids among them). The Director's Dark Below requirement reads 830 and 833; with them clear it is not met. |
 | 832 | The Director's Dark Below requirement. Without it The Dark Below shows "requires". |
 | 2480 | The level-15 subclasses (Bladedancer, Defender, Sunsinger): each definition's unlock list reads it (opcode 1), next to its class flag (Hunter 2493, Titan 2515, Warlock 2522). Unset, they show "Requires level 15" at any level. Source: the contributor's reading of the subclass definitions (#788); not yet confirmed by an export or a flag trace in this repo. |

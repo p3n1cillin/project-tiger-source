@@ -17,9 +17,10 @@
 
 1. Unzip it, open Terminal and clear macOS's download mark once: `xattr -dr com.apple.quarantine <the unzipped folder>`.
    The programs are not signed, so without this Gatekeeper refuses to open them. (Or right-click `Play-macOS.command` > Open, then confirm.)
-2. Double-click `Play-macOS.command`. Choose **4) First-time setup** once: it asks for the game folder and the tester key, writes the client
-   patch and sets the emulator up. It uses `sudo` for the network aliases (once per boot of the Mac).
-3. Choose **1) Play on our servers** (hosted play on the VPS). The key stays in `~/.config/d1reimagined/tester-key`, mode 600; it is never printed.
+2. Double-click `Play-macOS.command`. Choose **3) First-time setup** once: it asks for the game folder (and, on our servers, the tester key), writes the client
+   patch and sets the emulator up; on This PC it also prepares your ELF, the served manifest and the content export. It uses `sudo` for the network aliases (once per boot of the Mac).
+3. Choose **1) Play**. **2) Switch servers** flips between Our servers (the VPS, the default) and This PC (kept in `~/.config/d1reimagined/servers`). Play goes to
+   A Guardian Rises until it has been through the Tower, then to Orbit. The key stays in `~/.config/d1reimagined/tester-key`, mode 600; it is never printed.
 
 Local play (the servers run on your Mac, no VPS) is `macos/d1-mac.sh prepare`, `net-up`, `config`, then `run`, as described below; the
 release already points `d1-mac.sh` at `bin/macos/` (set `D1_USE_OWN=1` to use your own build instead). Maintainers: [MACOS-RELEASE.md](MACOS-RELEASE.md).

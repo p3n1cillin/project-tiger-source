@@ -333,8 +333,11 @@ class UnixBridgeTests(unittest.TestCase):
         env["D1_TOOLS_T"] = tools.as_posix() if node else ""
         env["D1_TIGER_DIR"] = (tools / "tiger").as_posix() if tiger else ""
         env.update(extra_env or {})
-        return subprocess.run([find_bash(), "-c", pre + self.block(text) + "\n" + tail], env=env, capture_output=True, text=True,
-                              stdin=subprocess.DEVNULL, timeout=120)
+        with tempfile.TemporaryDirectory() as tmp:   # a file, not -c: a long script with quotes does not survive Windows' command line
+            harness = Path(tmp) / "harness.sh"
+            harness.write_bytes((pre + self.block(text) + "\n" + tail + "\n").encode("utf-8"))
+            return subprocess.run([find_bash(), harness.as_posix()], env=env, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=120)
 
     def fake_tools(self, root: Path) -> Path:
         node = root / "node" / "bin"
@@ -432,14 +435,46 @@ class UnixBridgeTests(unittest.TestCase):
     @unittest.skipUnless(find_bash(), "needs bash")
     def test_a_path_with_a_space_reaches_the_sidecar_command_through_a_link(self):
         for name, script in self.SCRIPTS:
-            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(script=name), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 spaced = Path(tmp) / "a folder"
                 spaced.mkdir()
                 (spaced / "node").write_text("x", encoding="utf-8")
-                r = self.run_block(script, f'plain_path "{(spaced / "node").as_posix()}"', Path(tmp), Path(tmp) / "d")
+                (spaced / "sidecar.mjs").write_text("x", encoding="utf-8")
+                # exactly two words, whichever private folder is used: $XDG_RUNTIME_DIR, else a fresh one under $TMPDIR
+                xdg = Path(tmp) / "run"
+                xdg.mkdir()
+                tmpdir = Path(tmp) / "tmpd"
+                tmpdir.mkdir()
+                for where, extra in (("xdg", {"XDG_RUNTIME_DIR": xdg.as_posix()}), ("tmpdir", {"TMPDIR": tmpdir.as_posix(), "XDG_RUNTIME_DIR": ""})):
+                    tail = (f'bridge_links_dir; sc="$(plain_path "{(spaced / "node").as_posix()}") $(plain_path "{(spaced / "sidecar.mjs").as_posix()}")"; '
+                            'printf "%s" "$sc"')
+                    r = self.run_block(script, tail, Path(tmp), Path(tmp) / "d", extra_env=extra)
+                    self.assertEqual(r.returncode, 0, (where, r.stderr))
+                    words = r.stdout.split()
+                    self.assertEqual(len(words), 2, (where, r.stdout))
+                    self.assertTrue(words[0].endswith("-node") and words[1].endswith("-sidecar.mjs"), words)
+                    self.assertIn("/run/d1-bridge/" if where == "xdg" else "/tmpd/d1-bridge.", words[0])
+                # a path without whitespace is passed through untouched, and a link folder that is not a folder is refused
+                r = self.run_block(script, 'plain_path "/usr/bin/x"', Path(tmp), Path(tmp) / "d")
+                self.assertEqual(r.stdout, "/usr/bin/x")
+                xdg2 = Path(tmp) / "run2"
+                xdg2.mkdir()
+                (xdg2 / "d1-bridge").write_text("x", encoding="utf-8")
+                r = self.run_block(script, "bridge_links_dir", Path(tmp), Path(tmp) / "d", extra_env={"XDG_RUNTIME_DIR": xdg2.as_posix()})
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("refusing", r.stderr)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_sidecar_command_has_two_words_with_a_spaced_node(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "a b" / "t")
+                tail = ('NODE_BIN="$(find_node)"; TIGER_BIN="$(find_tiger)"; bridge_env "$D1_DATA/bin"; printf "%s" "$D1_AH_SCRIPTS_SIDECAR"')
+                r = self.run_block(script, tail, tools, root / "d", extra_env={"XDG_RUNTIME_DIR": ""})
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertNotRegex(r.stdout, r"\s")
-                self.assertRegex(r.stdout, r"node$")
+                self.assertEqual(len(r.stdout.split()), 2, r.stdout)
+                self.assertTrue(r.stdout.split()[1].endswith("sidecar.mjs"))
 
     def test_the_scripts_wire_prepare_and_run_to_the_bridge(self):
         for name, script in self.SCRIPTS:
@@ -466,9 +501,35 @@ class UnixBridgeTests(unittest.TestCase):
         self.assertNotIn("play tower", menu)
         self.assertNotIn("play orbit", menu)
         self.assertNotIn("play mission1", menu)
-        self.assertIn('say "  1) Play"', menu)
+        self.assertIn('say "  1) Play ', menu)
         self.assertIn("1) play ;;", menu)
+        # both modes, chosen in the menu and kept in a file; setup offers the This PC prepare (with the content export) too
+        self.assertIn('"$SH" run "$session"', menu)
+        self.assertIn('"$SH" hosted "$session"', menu)
+        self.assertIn('then "$SH" prepare; else "$SH" prepare hosted; fi', menu)
+        self.assertIn("Switch servers", menu)
         self.assertIn('first_done || session=mission1', menu)   # mission1 until the marker, then orbit
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_mac_marker_judges_only_the_run_this_play_made(self):
+        menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        start = menu.index("new_run() {")
+        funcs = menu[start:menu.index("\nplay() {")]
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp) / "a b" / "runs"
+            for n in ("20261201-100000-hosted", "20261202-100000"):
+                (runs / n).mkdir(parents=True)
+            before = "\n".join(f"{runs.as_posix()}/{n}" for n in ("20261201-100000-hosted", "20261202-100000"))
+            def new(extra=()):
+                for n in extra:
+                    (runs / n).mkdir(exist_ok=True)
+                r = subprocess.run([find_bash(), "-c", funcs + f'\nnew_run "{runs.as_posix()}" "$B"'], env={**os.environ, "B": before},
+                                   capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+                return r.stdout
+            self.assertEqual(new(), "")   # the run died before it made a folder: nothing to judge, so no marker
+            self.assertEqual(new(("20261203-100000-hosted",)), f"{runs.as_posix()}/20261203-100000-hosted")
+            self.assertEqual(new(("20261203-110000",)), f"{runs.as_posix()}/20261203-110000")   # the newest new one (This PC)
+        self.assertIn('[[ -n "$new" ]] && tower_reached', menu)
 
     @unittest.skipUnless(find_bash(), "needs bash")
     def test_the_mac_play_rule_matches_the_linux_launcher(self):

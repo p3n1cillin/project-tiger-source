@@ -214,11 +214,27 @@ bundles_ready() { # index.json there, the stamp matches this build and this expo
     (( have >= $(worlds_needed) ))
 }
 # The sidecar command is split on whitespace: a path that has any goes through a symlink whose own path has none.
+# The folder for those links is private: $XDG_RUNTIME_DIR/d1-bridge when that is set, else a fresh mode 700 folder under $TMPDIR (or /tmp).
+# An existing folder that is not ours, or is a link, is refused. Call it directly (not in $(...)) so one folder serves the whole run.
+bridge_links_dir() {
+    local d
+    [[ -z "${BRIDGE_LINKS:-}" ]] || return 0
+    if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" ]]; then
+        d="$XDG_RUNTIME_DIR/d1-bridge"
+        [[ -e "$d" ]] || ( umask 077; mkdir "$d" ) || die "could not make $d"
+        [[ -d "$d" && ! -L "$d" && -O "$d" ]] || die "refusing $d: it is not a folder of yours"
+    else
+        d="$(mktemp -d "${TMPDIR:-/tmp}/d1-bridge.XXXXXX")" || die "could not make a private folder under ${TMPDIR:-/tmp}"
+        chmod 700 "$d"
+    fi
+    [[ "$d" != *[[:space:]]* ]] || die "the folder for the sidecar links has whitespace in its path: $d (set TMPDIR to one without)"
+    BRIDGE_LINKS="$d"
+}
 plain_path() {
-    local p="$1" d link
+    local p="$1" link
     if [[ "$p" != *[[:space:]]* ]]; then printf '%s' "$p"; return 0; fi
-    d="/tmp/d1-bridge-$(id -u)"; mkdir -p "$d"
-    link="$d/$(printf '%s' "$p" | cksum | cut -d' ' -f1)-${p##*/}"
+    [[ -n "${BRIDGE_LINKS:-}" ]] || die "plain_path needs bridge_links_dir first"
+    link="$BRIDGE_LINKS/$(printf '%s' "$p" | cksum | cut -d' ' -f1)-$(printf '%s' "${p##*/}" | tr -c 'A-Za-z0-9._-' _)"
     ln -sfn "$p" "$link"; printf '%s' "$link"
 }
 # Stops with a plain message when node, the tiger trim or the export is missing; sets NODE_BIN and TIGER_BIN.
@@ -255,6 +271,7 @@ bridge_env() { # $1 = the server binaries folder
     done
     [[ -n "$dirs" ]] || die "no world folders under $D1_SRC/ps4/scripts/56578"
     export D1_AH_SCRIPTS=1
+    if [[ "$NODE_BIN$D1_SRC" == *[[:space:]]* ]]; then bridge_links_dir; fi
     sc="$(plain_path "$NODE_BIN") $(plain_path "$D1_SRC/tools/script-host/src/sidecar.mjs")"; export D1_AH_SCRIPTS_SIDECAR="$sc"
     export D1_SCRIPTS_DIR_FOR="$dirs" D1_TIGER_DIR="$TIGER_BIN" D1_BUNDLES_DIR="$BUNDLES"
 }
