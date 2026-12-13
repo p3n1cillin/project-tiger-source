@@ -3832,9 +3832,7 @@ class Launcher(QMainWindow):
         if local_session_running(self.script):
             QMessageBox.information(self, "Start over on This PC", "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.")
             return
-        session = self.session.currentData()
-        if session == "auto":
-            session = "orbit" if first_done() else "mission1"
+        session = "orbit" if first_done() else "mission1"   # Play only: the one Automatic rule
         store = local_store_dir(self.script, session)
         if store is None:
             QMessageBox.warning(self, "Start over on This PC", "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.")
