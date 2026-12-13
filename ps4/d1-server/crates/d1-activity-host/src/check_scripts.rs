@@ -15,7 +15,7 @@
 //!
 //! Output, one line per activity, in activity order whatever `--jobs` is: `ok <activity> <world> <n>
 //! scripts`, `FAIL <activity> <world>: <reason>` (a sidecar failure carries its last 5 stderr lines),
-//! or `SKIP <activity> <world>: budget spent`; a non-fatal sidecar error is a `WARN <activity>: <msg>`
+//! or `SKIP <activity> <world>: budget spent`; a folder with no script files, or a `loaded` that is only the sidecar's start stub (`stub: true`; `stand_in` is accepted), is a FAIL; a non-fatal sidecar error is a `WARN <activity>: <msg>`
 //! line before it. Then `checked N, failed M, skipped K`. Exit 0 only if every selected activity was
 //! checked and none failed; 1 on any FAIL or SKIP (an activity not checked is not a pass: the canary
 //! rolls back on it), and with `--strict` on any WARN too; 2 bad usage or env, or no activity selected. `n` is the number of script
@@ -126,7 +126,7 @@ pub fn scripts_dir_for(activity: &str, dir_for: Option<&str>, main: Option<&str>
     main.map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from)
 }
 
-/// The script files under `dir` (everything but `.md` notes); an error if it is not a folder.
+/// The script files under `dir` (everything but `.md` notes); an error if it is not a folder or has none.
 fn count_scripts(dir: &Path) -> Result<usize, String> {
     let meta = std::fs::metadata(dir).map_err(|e| format!("script folder {}: {e}", dir.display()))?;
     if !meta.is_dir() {
@@ -143,6 +143,9 @@ fn count_scripts(dir: &Path) -> Result<usize, String> {
                 n += 1;
             }
         }
+    }
+    if n == 0 {
+        return Err(format!("the script folder {} has no script files", dir.display()));
     }
     Ok(n)
 }
@@ -329,6 +332,9 @@ fn check_inner(a: &ScriptedActivity, p: &Params, launch: &Launch, warns: &mut Ve
         Err(e) => Err(format!("hello: {e}")),
         Ok(()) => loop {
             match link.poll() {
+                Some(LinkEvent::Msg(SidecarMsg::Loaded { stub: true, .. })) => {
+                    break Err("the sidecar loaded only its start stub (no scripts ran)".into());
+                }
                 Some(LinkEvent::Msg(SidecarMsg::Loaded { compile_errors, .. })) => {
                     if compile_errors.is_empty() {
                         break Ok(());
@@ -685,6 +691,31 @@ mod tests {
         assert!(sent.is_empty(), "no sidecar is started for a missing folder");
         let (report, _) = run(loaded(Vec::new()), None, None);
         assert!(report.lines[0].contains("no script folder"), "{:?}", report.lines);
+    }
+
+    #[test]
+    fn a_folder_without_script_files_fails_before_the_sidecar_starts() {
+        let dir = Scripts::new("empty");
+        std::fs::remove_dir_all(dir.0.join("es")).unwrap(); // only README.md (a note) is left
+        let (report, sent) = run(loaded(Vec::new()), Some(dir.path().as_str()), None);
+        assert_eq!(report.exit_code(false), 1);
+        assert_eq!(
+            report.lines[0],
+            format!("FAIL cine_reveal cine_reveal: the script folder {} has no script files", dir.path()),
+        );
+        assert!(sent.is_empty(), "no sidecar is started for an empty folder");
+    }
+
+    #[test]
+    fn a_start_stub_fails_and_a_stand_in_is_ok() {
+        let dir = Scripts::new("stub");
+        let stub = LinkEvent::Msg(SidecarMsg::Loaded { stand_in: false, stub: true, drives_lifetime: true, compile_errors: Vec::new() });
+        let (report, _) = run(stub, Some(dir.path().as_str()), None);
+        assert_eq!(report.exit_code(false), 1);
+        assert_eq!(report.lines[0], "FAIL cine_reveal cine_reveal: the sidecar loaded only its start stub (no scripts ran)");
+        let stand_in = LinkEvent::Msg(SidecarMsg::Loaded { stand_in: true, stub: false, drives_lifetime: true, compile_errors: Vec::new() });
+        let (report, _) = run(stand_in, Some(dir.path().as_str()), None);
+        assert_eq!(report.exit_code(false), 0, "{:?}", report.lines);
     }
 
     #[test]
