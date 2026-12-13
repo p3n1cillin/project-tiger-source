@@ -248,41 +248,7 @@ bool parseLastSession(std::string_view text, Session& out) {
     return false;
 }
 
-namespace {
-// The value of "<key>=<digits>" in the state file (the last such line), as a positive number up to 65535.
-bool parseStateNumber(std::string_view text, std::string_view key, int& out) {
-    bool found = false;
-    std::size_t pos = 0;
-    while (pos <= text.size()) {
-        std::size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        std::string_view line = text.substr(pos, end - pos);
-        pos = end + 1;
-        if (line.substr(0, 3) == "\xEF\xBB\xBF") line.remove_prefix(3);
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.remove_suffix(1);
-        if (line.size() > key.size() + 1 && line.substr(0, key.size()) == key && line[key.size()] == '=') {
-            const std::string v(line.substr(key.size() + 1));
-            char* stop = nullptr;
-            const long n = std::strtol(v.c_str(), &stop, 10);
-            if (*stop == '\0' && n >= 1 && n <= 65535) {
-                out = static_cast<int>(n);
-                found = true;
-            }
-        }
-    }
-    return found;
-}
-}  // namespace
-
-bool parseLastActivity(std::string_view text, int& out) { return parseStateNumber(text, "last_activity", out); }
-bool parseLastPick(std::string_view text, int& out) { return parseStateNumber(text, "last_pick", out); }
-
-std::string formatLastSession(Session s, int activity, int lastPick) {
-    std::string t = std::string("last_session=") + sessionId(s) + "\n";
-    if (activity > 0) t += "last_activity=" + std::to_string(activity) + "\n";
-    if (lastPick > 0) t += "last_pick=" + std::to_string(lastPick) + "\n";
-    return t;
-}
+std::string formatLastSession(Session s) { return std::string("last_session=") + sessionId(s) + "\n"; }
 
 std::string runName(int year, int month, int day, int hour, int minute, int second) {
     char buf[40];

@@ -1,0 +1,7 @@
+# The unlock flags of the Orbit session on BOTH modes (This PC: tools/launcher/Start-D1Session.ps1 sets D1_UNLOCK_FLAGS from the one
+# line below; Our servers: the VPS orbit's D1_UNLOCK_FLAGS should be read from this file too). One comma-separated list, no blanks.
+# It equals what the VPS orbit serves today: ps4/profiles/lab-base.env's list without 2480, plus 435 and 128 (the Dreadnaught and the
+# Vault of Glass). 2480 (the level-15 subclass flag, docs/UNLOCK-FLAGS.md) is left out on purpose (#821, the padlock investigation): in the
+# original game the second subclass unlocks at level 15, so it must not be always on. Follow-up: derive 2480 from character level >= 15,
+# as D1_UNLOCK_CLOCK computes 435/128. tests/test_tester_mode.py (OrbitBridgeStart) checks this file against lab-base.env.
+98,419,433,440,830,832,833,834,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,435,128

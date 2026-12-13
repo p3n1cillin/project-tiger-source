@@ -544,15 +544,16 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_STORE_DIR': "full-game's lab staging folder; This PC keeps the store's own default (the player's %LOCALAPPDATA%)",
         'D1_STORE_PLAYER': "the store's own default (local)",
         'D1_SCRIPTS_DIR': "script sidecar: the lab's shared restored scripts; This PC, like our servers, names each world's own folder (D1_SCRIPTS_DIR_FOR)",
+        'D1_AH_SCRIPTS_SIDECAR': "script sidecar: the command (node and the script) is composed only by Start-D1Session.ps1, from a real node; never by the profile",
         'D1_TIGER_DIR': "script sidecar: the lab's tiger checkout; Start-D1Session.ps1 sets the release's bin\\tiger (Get-D1TigerDir)",
         'D1_DRAW_STATS': 'emulator measurement knob',
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
     # The script bridge is part of the release orbit profile now (the same as our servers): inherited from full-game.env. These are the
     # per-host values Start-D1Session.ps1 gives at the start (TestOrbitBridge), so the profile alone need not equal full-game's.
-    PER_HOST = ('D1_AH_SCRIPTS_SIDECAR',)
+    PER_HOST = ()
     # Where the live VPS orbit set differs from full-game.env and This PC follows the VPS (the orbit overlay of d1-set-run).
-    VPS_ORBIT = {'D1_AH_SCRIPTS_READY_ON_SENSE': '0'}
+    VPS_ORBIT = {'D1_AH_SCRIPTS_READY_ON_SENSE': '0', 'D1_CHARACTER_SELECT': '1'}
     # Lab-only bridge knobs: never in the orbit profile (a lab run sets them with -Set). FORCE_PHASE_TELEPORT=0 is the VPS's own value.
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS_ASSIST', 'D1_AH_SCRIPTS_START_PHASE', 'D1_AH_HOLD_STEPS')
 
@@ -583,6 +584,9 @@ class OrbitProfileParity(unittest.TestCase):
                 self.assertIn(('server', key), full, f'{key} is not set by full-game.env')
                 self.assertTrue(full['server', key], f'{key} is empty in full-game.env')
                 self.assertEqual(orbit.get(('server', key)), full['server', key])
+        for key, value in self.VPS_ORBIT.items():
+            with self.subTest(key=key):
+                self.assertEqual(orbit.get(('server', key)), value, f'{key} follows the VPS orbit set')
         # Everything full-game sets is inherited with its value, or listed as lab-only and absent here.
         for (section, key), value in sorted(full.items()):
             with self.subTest(key=key):
@@ -602,7 +606,7 @@ class OrbitProfileParity(unittest.TestCase):
         keys = {k for _, k in orbit}
         # The same bridge as our servers (the VPS orbit set), inherited from full-game.env.
         self.assertEqual(orbit.get(('server', 'D1_AH_SCRIPTS')), '1')
-        for key in ('D1_AH_SCRIPTS_SIDECAR', 'D1_AH_SCRIPTS_ACTIVITIES', 'D1_AH_SCRIPTS_SLICE_STATES', 'D1_AH_SCRIPTS_INCIDENTS',
+        for key in ('D1_AH_SCRIPTS_ACTIVITIES', 'D1_AH_SCRIPTS_SLICE_STATES', 'D1_AH_SCRIPTS_INCIDENTS',
                     'D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_SCRIPTS_START_DELAY', 'D1_AH_SCRIPTS_INTRO_EXIT_MOVE', 'D1_AH_SCRIPTS_CINE_EXIT_MOVE'):
             self.assertIn(key, keys)
         # Nothing lab-only: no start phase, no fight assist, no step hold, no shared lab script folder, no lab tiger checkout.
@@ -710,6 +714,62 @@ class OrbitBridgeStart(unittest.TestCase):
         # The activity table is cut to the worlds with a script folder.
         self.assertIn('activities-repo.txt', out)
         self.assertNotIn('MISSING', out)
+
+    def test_the_world_table_is_the_tower_all_areas_table_and_python_is_asked_for(self):
+        self.make_bundles()
+        r = self.dry()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        if 'MISSING: Orbit on This PC' in r.stdout:
+            self.skipTest(r.stdout)
+        out = r.stdout
+        self.assertIn('d1-tower-npcs.py --out', out)
+        self.assertIn('sensor-clients-city_tower_all-areas.txt', out)
+        self.assertIn('orbit world table: the Tower all-areas table', out)
+        # No python at all (none on PATH, none bundled): the start stops, it does not fall back to the plain table.
+        env = dict(self.env)
+        env['PATH'] = os.pathsep.join(p for p in env['PATH'].split(os.pathsep) if not any((Path(p) / n).exists() for n in ('python.exe', 'python', 'python3')))
+        r = pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge4', '-Settings',
+                  str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env'), '-DryRun'], env)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r'MISSING: Orbit on This PC.*python')
+
+    def test_the_unlock_list_is_the_one_shared_file(self):
+        flags_file = REPO / 'ps4' / 'fixtures' / '56578' / 'progression' / 'orbit-unlock-flags.txt'
+        lines = [l.strip() for l in flags_file.read_text(encoding='utf-8').splitlines() if l.strip() and not l.lstrip().startswith('#')]
+        self.assertEqual(len(lines), 1)
+        flags = lines[0].split(',')
+        self.assertEqual(len(flags), len(set(flags)), 'a flag is listed twice')
+        lab = re.search(r'(?m)^D1_UNLOCK_FLAGS=(\S+)$', (REPO / 'ps4' / 'profiles' / 'lab-base.env').read_text(encoding='utf-8')).group(1).split(',')
+        # lab-base.env's list without 2480 (left off on purpose, #821: the second subclass unlocks at level 15), plus 435 and 128 (the live orbit set has them).
+        self.assertEqual(set(flags), (set(lab) - {'2480'}) | {'435', '128'})
+        self.assertNotIn('2480', flags)
+        self.make_bundles()
+        r = self.dry()
+        if 'MISSING: Orbit on This PC' in r.stdout:
+            self.skipTest(r.stdout)
+        self.assertIn('orbit unlock flags (progression/orbit-unlock-flags.txt): ' + lines[0], r.stdout)
+
+    def test_no_node_never_runs_a_script_as_a_program(self):
+        # Without node the sidecar command must not be composed (its first word would be sidecar.mjs, and running that opens Windows'
+        # "How do you want to open this file?" dialog). Nothing is invoked: the dry run says node was not found.
+        self.make_bundles()
+        env = dict(self.env)
+        env['PATH'] = os.pathsep.join(p for p in env['PATH'].split(os.pathsep) if not any((Path(p) / n).exists() for n in ('node.exe', 'node')))
+        r = pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge5', '-Settings',
+                  str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env'), '-DryRun'], env)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r'MISSING: Orbit on This PC.*node 22 was not found')
+        self.assertNotRegex(r.stdout, r'(?m)^\s*on\s+D1_AH_SCRIPTS_SIDECAR\b')
+        self.assertNotIn('orbit script bridge:', r.stdout)
+
+    def test_a_script_path_is_never_invoked_by_the_launch_scripts(self):
+        # Source checks (a real regression would pop the Open With dialog on the desktop, so it is not provoked): programs are resolved as
+        # applications and must be .exe/.com on Windows. (d1-full-game.ps1's own version probe is PR #864's.)
+        text = self.LAUNCHER.read_text(encoding='utf-8')
+        self.assertIn('function Test-RealProgram', text)
+        self.assertNotRegex(text, r'Get-Command (python|node)\b(?! -CommandType)')
+        for call in re.findall(r'(?m)^\s*&\s+(\$\w+(?:\[\d\])?)', text):
+            self.assertIn(call, ('$python', '$pwsh', '$agr[0]'), f'{call} is run with & : it must be a resolved program')
 
     def test_a_missing_content_export_names_the_setup_step(self):
         r = self.dry()   # no bundles made

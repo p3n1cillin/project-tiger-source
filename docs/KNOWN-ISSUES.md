@@ -4,14 +4,14 @@
 **What runs**
 - **Orbit** (Reef, Strikes, Patrols) and **Mission 1**. Expect missing pieces and stops (#634).
 - **Tower**: after Mission 1, hold **CONTINUE** on Activity Rewards.
-- **Missions & strikes** (Our servers, experimental): public areas often miss enemies and objects; some doors stay shut.
+- **Director missions and strikes** (launch them in Orbit, This PC and Our servers; experimental): public areas often miss enemies and objects; some doors stay shut.
 - **Vault of Glass**: plates appear but don't activate. Reef vendors are empty.
 - A to B and straight back to A can still hang some public loads (#669).
 
 **Our servers**
 - No network setup or game data needed. Orbit ~2 min, Mission 1 ~5 min.
 - Key required (`/tester-key` in Discord); 30 players max. Error **weasel**: connection lost.
-- Your Guardian is **saved** in Orbit and Mission 1 (new the first time), **shared** in the Tower and Missions & strikes.
+- Your Guardian is **saved** in Orbit and Mission 1 (new the first time), **shared** in the Tower.
 - **Linux**: use the **Linux zip** (native). The Windows zip under Proton can close ~5 s after start (`sku_manager`); not fixed yet.
 - **This PC** servers need network setup once per folder.
 - Updates install when `Destiny.exe` starts.

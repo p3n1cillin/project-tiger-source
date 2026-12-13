@@ -82,8 +82,8 @@ if (-not (Get-Command Get-D1Node -ErrorAction SilentlyContinue)) {
         $rel = Join-Path $Repo "bin\node\$exe"
         if (Test-Path -LiteralPath $rel -PathType Leaf) { return $rel }
         if (Test-D1PathSet Tools) { $t = Get-D1Path Tools "node\$exe"; if (Test-Path -LiteralPath $t -PathType Leaf) { return $t } }
-        $c = Get-Command node -ErrorAction SilentlyContinue
-        if ($c) { $c.Source } else { $null }
+        $n = Resolve-RealProgram 'node'
+        if ($n) { $n } else { $null }
     }
     function Get-D1TigerDir {
         $rel = Join-Path $Repo 'bin\tiger'
@@ -124,6 +124,17 @@ function Get-ShortPath([string]$Path) {
         $short
     }
     catch { $Path }   # no COM (not Windows), or the path is gone: the long path, quoted by the callee
+}
+# True for a real program only (.exe/.com on Windows, an execute bit elsewhere): a script path (a .mjs, a .js, a .py) is never run through its file
+# association, which opens Windows' "How do you want to open this file?" dialog.
+function Test-RealProgram([string]$Path) {
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    if (($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows) { return ($Path -match '\.(exe|com)$') }
+    return [bool](([int](Get-Item -LiteralPath $Path).UnixFileMode) -band 0x49)
+}
+function Resolve-RealProgram([string]$Name) {
+    $c = Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Where-Object { Test-RealProgram $_.Source } | Select-Object -First 1
+    if ($c) { $c.Source } else { '' }
 }
 function Show-Command([string]$Why, [string[]]$Words) {
     $quoted = $Words | ForEach-Object { if ($_ -match '[\s"]') { '"' + $_.Replace('"', '\"') + '"' } else { $_ } }
@@ -390,7 +401,8 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         $missing = @()
         $nodeExe = ''; $tigerDir = ''; $bundlesDir = ''
         try { $nodeExe = "$(Get-D1Node)" } catch { $nodeExe = '' }
-        if ($nodeExe -and -not (Test-Path -LiteralPath $nodeExe -PathType Leaf)) { $c = Get-Command $nodeExe -ErrorAction SilentlyContinue; $nodeExe = if ($c) { $c.Source } else { '' } }
+        # Only a real program counts as node (a script path never does; it is never composed into the sidecar command or run).
+        if ($nodeExe -and -not (Test-RealProgram $nodeExe)) { $nodeExe = Resolve-RealProgram $nodeExe }
         if (-not $nodeExe) { $missing += 'node 22 was not found (Setup installs it beside the launcher)' }
         try { $tigerDir = "$(Get-D1TigerDir)" } catch { $tigerDir = '' }
         if (-not $tigerDir -or -not (Test-Path -LiteralPath (Join-Path $tigerDir 'packages\bullshcript\dist\versions\destiny1\v52553_16_09_28_1551_evil.js') -PathType Leaf)) { $missing += 'the tiger runtime (bin\tiger, with the built BullShcript) was not found' }
@@ -405,6 +417,22 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         $Fx = Get-Loc Fixtures
         $tableSrc = Join-Path $Fx 'scripts\activities.txt'
         if (-not (Test-Path -LiteralPath $tableSrc -PathType Leaf)) { $missing += "the activity table $tableSrc is missing (this install is incomplete)" }
+        # The Tower's characters (all three areas) are placed by tools/ps4_setup/d1-tower-npcs.py, as on our servers' orbit: the release's own
+        # python (bin\python), else python on PATH (a developer checkout).
+        $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
+        $python = ''
+        $ownPython = Join-Path $Repo 'bin\python\python.exe'
+        if (Test-RealProgram $ownPython) { $python = $ownPython } else { $python = Resolve-RealProgram 'python' }
+        if (-not $python) { $missing += 'python (the release''s bin\python) was not found: it places the Tower''s characters' }
+        if (-not (Test-Path -LiteralPath $npcTool -PathType Leaf)) { $missing += 'tools\ps4_setup\d1-tower-npcs.py is missing (this install is incomplete: install the launcher again)' }
+        # ONE unlock list for both modes (orbit-unlock-flags.txt: lab-base.env's list, 435 and 128, as the VPS orbit has it).
+        $flagsFile = Join-Path $Fx 'progression\orbit-unlock-flags.txt'
+        $orbitFlags = ''
+        if (Test-Path -LiteralPath $flagsFile -PathType Leaf) {
+            $orbitFlags = @([IO.File]::ReadAllText($flagsFile) -split "`r?`n" | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') })[0]
+            if ($orbitFlags) { $orbitFlags = $orbitFlags.Trim() }
+        }
+        if ($orbitFlags -notmatch '^[0-9]+(,[0-9]+)*$') { $missing += "the unlock list $flagsFile is missing or not a comma-separated list of flag numbers (this install is incomplete)" }
         if ($missing.Count) {
             $msg = "Orbit on This PC runs the mission scripts and cannot start: " + ($missing -join '; ') + '. Open Setup, finish its steps, then press Play again.'
             if ($DryRun) { $planned += "MISSING: $msg" } else { throw $msg }
@@ -429,6 +457,27 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             $dirFor = ($worlds | ForEach-Object { $_ + '=${REPO}/ps4/scripts/56578/' + $_ }) -join ';'
             $set += @("server:D1_AH_SCRIPTS_SIDECAR=$sidecar", 'server:D1_AH_SCRIPTS_ACTIVITIES=${STAGING}/launcher/activities-repo.txt',
                 "sidecar:D1_SCRIPTS_DIR_FOR=$dirFor", "sidecar:D1_TIGER_DIR=$tigerDir", "sidecar:D1_BUNDLES_DIR=$bundlesDir")
+            # The Tower's all-areas world table, always (the VPS orbit's D1_AH_WORLD_TABLE): world-table-cine-live.txt with its two Tower rows naming the list
+            # of all three areas, made by d1-tower-npcs.py into a staged copy of the mission folder (the table names its lists by file name). A failure stops the start.
+            $stageMission = Join-Path $stage 'mission'
+            $list = 'sensor-clients-city_tower_all-areas.txt'
+            $planned += "would copy $(Join-Path $Fx 'mission') to $stageMission, run: $python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fx, and swap the Tower rows' list in its world-table-cine-live.txt for $list"
+            if (-not $DryRun) {
+                if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
+                New-Item -ItemType Directory -Force $stage | Out-Null
+                Copy-Item -LiteralPath (Join-Path $Fx 'mission') -Destination $stageMission -Recurse
+                & $python -I $npcTool --out (Join-Path $stageMission $list) --fixtures $Fx
+                if ($LASTEXITCODE -ne 0) { throw "Orbit on This PC cannot start: d1-tower-npcs.py failed (exit $LASTEXITCODE), so the Tower's characters cannot be placed." }
+                $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
+                $tt = [IO.File]::ReadAllText($tablePath)
+                $old = 'sensor-clients-city_tower_default1-squads.txt'
+                $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
+                if ($count -ne 2) { throw "Orbit on This PC cannot start: expected the Tower's list named twice in $tablePath, found $count (the world table changed?)." }
+                [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
+            }
+            $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', "server:D1_UNLOCK_FLAGS=$orbitFlags")
+            $planned += "orbit unlock flags (progression/orbit-unlock-flags.txt): $orbitFlags"
+            $planned += "orbit world table: the Tower all-areas table, `${STAGING}/launcher/mission/world-table-cine-live.txt"
             $planned += "orbit script bridge: D1_AH_SCRIPTS=1, D1_AH_SCRIPTS_SIDECAR=$sidecar, D1_TIGER_DIR=$tigerDir, D1_BUNDLES_DIR=$bundlesDir, D1_SCRIPTS_DIR empty, D1_SCRIPTS_DIR_FOR=$($worlds.Count) worlds (<id>=`${REPO}/ps4/scripts/56578/<id>)"
         }
     }
@@ -505,7 +554,7 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         $towerNpcs = $own['D1_LAUNCHER_TOWER_NPCS'] -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
         $stageMission = Join-Path $stage 'mission'
         $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
-        $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+        $python = Resolve-RealProgram 'python'
         if ($towerNpcs) {
             if (-not (Test-Path -LiteralPath $npcTool)) {
                 $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"

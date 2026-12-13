@@ -87,11 +87,7 @@ const char* sessionId(Session s);  // "orbit", "mission1", "tower": the script's
 // The launcher remembers the last session started, to pick its tile next time: a one-line file "last_session=<id>". A
 // missing, unreadable or unknown value is "no choice" (false), never an error.
 bool parseLastSession(std::string_view text, Session& out);
-// `activity` is the activity index of that start (0: none), `lastPick` the last one picked in the Missions & strikes list (0: none), kept
-// across starts so that the list opens on it ("last_activity=<n>", "last_pick=<n>"). Both are lines of the same file.
-std::string formatLastSession(Session s, int activity = 0, int lastPick = 0);
-bool parseLastActivity(std::string_view text, int& out);  // the activity of the last start; false when none
-bool parseLastPick(std::string_view text, int& out);
+std::string formatLastSession(Session s);
 
 // A command to run: the program and its arguments (not yet quoted).
 struct Command {

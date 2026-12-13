@@ -254,6 +254,9 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   (`Get-D1Node`, `Get-D1TigerDir`, `Get-D1BundlesDir`, `Test-D1BundlesReady` in `tools/ps4_setup/D1Paths.ps1`). If one is missing
   the start stops with a message naming it and sending you to Setup; there is no fallback to a script-less Orbit. The lab-only knobs
   (the start phase, the fight assist, the phase teleport) stay out. On our servers the relay runs its own copy, so this PC needs none of it there.
+  Orbit on This PC also matches the VPS orbit in three more places: the Tower all-areas world table (made at each start by
+  `tools/ps4_setup/d1-tower-npcs.py` with the release's `bin\python`, into a staged copy of the mission folder; no python or a failed run stops the start),
+  `D1_CHARACTER_SELECT=1`, and the one shared unlock list `ps4/fixtures/56578/progression/orbit-unlock-flags.txt` (2480 stays off on purpose, #821).
   The profile turns off only the lab's own paths and the emulator's measurement knobs; `tests/test_tester_mode.py`
   (`OrbitProfileParity`, `OrbitBridgeStart`) names each exclusion. The player store keeps its own default folder. The geared profile is first given its missing completion flags once with
   `tools/ps4_setup/d1-geared-profile-flags.ps1` (so the character screen draws the Guardian); if that cannot be

@@ -112,21 +112,13 @@ int main() {
     EXPECT(sessionWithActivity(Session::Mission1, 0) == "mission1");
     EXPECT(activityStatus(list, 168) == "The Dark Within" && activityStatus(list, 5).empty());
 
-    // The saved pick: the session line stays readable by the old parser; the activity and the last pick are their own lines.
+    // The saved session line: the state file keeps "last_session=<id>" and nothing about activities.
     {
         Session s = Session::Orbit;
-        int n = 0;
-        const std::string both = formatLastSession(Session::Mission1, 168, 168);
-        EXPECT(both == "last_session=mission1\nlast_activity=168\nlast_pick=168\n");
-        EXPECT(parseLastSession(both, s) && s == Session::Mission1);
-        EXPECT(parseLastActivity(both, n) && n == 168);
-        n = 0;
-        EXPECT(parseLastPick(both, n) && n == 168);
+        const std::string line = formatLastSession(Session::Mission1);
+        EXPECT(line == "last_session=mission1\n");
+        EXPECT(parseLastSession(line, s) && s == Session::Mission1);
         EXPECT(formatLastSession(Session::Orbit) == "last_session=orbit\n");
-        EXPECT(!parseLastActivity("last_session=orbit\n", n) && !parseLastPick("last_session=orbit\n", n));
-        EXPECT(!parseLastActivity("last_activity=abc\n", n) && !parseLastActivity("last_activity=0\n", n) && !parseLastActivity("last_activity=70000\n", n));
-        EXPECT(parseLastPick("\xEF\xBB\xBFlast_pick=12\r\n", n) && n == 12);
-        EXPECT(parseLastSession("last_session=mission1\nlast_activity=3\n", s));
     }
 
     if (failures == 0) std::printf("activities_tests: all passed\n");

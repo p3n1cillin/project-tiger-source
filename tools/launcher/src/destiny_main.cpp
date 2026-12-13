@@ -191,7 +191,6 @@ struct App {
     std::vector<d1l::Activity> activities;
     std::vector<d1l::WorkSection> whatWorks;  // what-works.txt, read once at start; empty (file missing or unreadable): the home screen has no panel
     int activity = 0;
-    int activityPick = 0;
     bool retryUpdateAsked = false;
     bool updatingRestart = false;
     bool autoReportSent = false;
@@ -270,8 +269,6 @@ void loadActivities() {
     std::vector<std::string> warnings;
     app.activities = d1l::parseActivities(readFile(app.root + kActivitiesRel), &warnings);
     for (const std::string& w : warnings) d1_events::write(L"activities: " + widen(w));
-    int pick = 0;
-    if (d1l::parseLastPick(readFile(stateFile()), pick) && d1l::findActivity(app.activities, pick)) app.activityPick = pick;
 }
 
 void saveLastSession(d1l::Session s) {
@@ -279,7 +276,7 @@ void saveLastSession(d1l::Session s) {
     if (file.empty()) return;
     d1lw::makeDirs(file.substr(0, file.find_last_of(L'\\')));
     // The tester terms' acceptance lives in this file too: carried over, never dropped by a new "last session".
-    d1lw::writeFile(file, d1l::formatLastSession(s, app.activity, app.activityPick) + d1l::termsAcceptedLines(readFile(file)));  // best effort: a failure only loses the default tile
+    d1lw::writeFile(file, d1l::formatLastSession(s) + d1l::termsAcceptedLines(readFile(file)));  // best effort: a failure only loses the default tile
 }
 
 // --- the tester terms (d1l/terms.h) ------------------------------------------------------------------------------------------------
@@ -1082,7 +1079,6 @@ void start(d1l::Session s, int activity = 0) {
         return;
     }
     app.activity = activity;
-    if (activity > 0) app.activityPick = activity;
     auto& facts = d1_report::sessionFacts();
     facts = {};
     FILETIME playTime{};

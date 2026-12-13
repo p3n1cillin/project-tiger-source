@@ -138,10 +138,10 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
    the emulator for you, so the title screen never reaches a host that is not up yet. Leave the launcher open
    while you play. Close the game, then the launcher, when you are done.
 
-   **Missions & strikes** (command line only, our servers only; with **This PC** it is refused): `Destiny.exe --activity <index>` starts a
-   story mission, strike or raid on our servers like Mission 1, with that activity (the indexes are in `tools/launcher/activities.tsv`).
-   This is experimental: in our lab these were played to the end with a helper that does the fights for it, and nobody has
-   played them through by hand yet, so tell us how far you get. A bug report names the activity next to the session.
+   **Missions and strikes** are chosen in the game: open the **Director** in Orbit and launch one (This PC and Our servers alike; This PC needs
+   the Setup content export). This is experimental: in our lab these were played to the end with a helper that does the fights for
+   it, and nobody has played them through by hand yet, so tell us how far you get. (`Destiny.exe --activity <index>` is a lab and
+   relay option, not part of the screen.)
 
 **Items (This PC)** (a button in the home screen's row, tester release) opens the item manager in your browser: your
 Guardian's carried items with names and icons, and Give, Equip, Remove, currency, XP and clan edits. It is greyed out on
