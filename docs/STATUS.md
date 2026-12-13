@@ -94,7 +94,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; the
 | Squad tracking for The Dark Within and The Warmind (#868) | Live | A lab run with assist only; a real kill is not yet seen in game. Last Rites and Lost to Light are not covered by #868. |
 | Restoration start position (#876) | Live | Not yet seen in game. |
 | A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |
-| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) start without waypoint markers | Live, new sessions | Checked in game on Ishtar Collective only; they may stall at the first go-here step. The cause is found: the marker's map area is not in the set the server announces to the game. The proper fix is in progress. Our servers set `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` to those eight activities; the repo's profiles still leave it empty. |
+| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) start without waypoint markers | Live, new sessions | Checked in game on Ishtar Collective only; they may stall at the first go-here step. The cause is found: the marker's map area is not in the set the server announces to the game. The proper fix is in progress. Our servers set `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` to those eight activities, and the play profile sets the same for This PC from the next release. |
 
 ## Where the PS4 route stands
 
