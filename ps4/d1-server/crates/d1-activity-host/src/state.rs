@@ -654,6 +654,8 @@ pub struct ActivityInstance {
     /// When the host first saw that arrival (the next poll after it): state 3 stays for
     /// `TELEPORT_DROP_AFTER` from here, so the arrived client sees it.
     slice_arrived_at: Option<Instant>,
+    /// The script bridge has been told this teleport finished (once per request).
+    slice_bridge_told: bool,
     /// `D1_AH_HOLD_STEPS_IN_SLICE_LOAD`: `Some(cap)` holds a due mission step while the client's
     /// slice-set transition is in flight, for at most `cap` (`D1_AH_HOLD_STEPS_MAX_S`).
     hold_steps_cap: Option<Duration>,
@@ -966,6 +968,7 @@ impl ActivityInstance {
             slice_request: None,
             slice_arrived: false,
             slice_arrived_at: None,
+            slice_bridge_told: false,
             hold_steps_cap: None,
             follow_private_target: false,
             slice_load: None,
@@ -2389,13 +2392,19 @@ impl ActivityInstance {
     pub const TELEPORT_DROP_AFTER: Duration = Duration::from_secs(10);
     /// The client's own teleport timeout is 120 s; nothing the host sends after it helps.
     pub const TELEPORT_GIVE_UP: Duration = Duration::from_secs(125);
+    /// With no arrival report, the script bridge is told the teleport finished this long after the
+    /// request, as it was when the request was dropped then: some slice sets' reports are not
+    /// read as an arrival (no name hash), and the scripts must not wait out the client's timeout.
+    pub const TELEPORT_BRIDGE_AFTER: Duration = Duration::from_secs(30);
 
     /// Ask the group to move to slice set `r` (state 1 of the request).
     fn request_teleport(&mut self, r: u32, now: Instant) {
         self.slice_request = Some((1, r, now));
-        // Already there (a request for the slice set it reports): nothing to wait for.
-        self.slice_arrived = self.current_slice == Some(r);
+        // Arrival is taken only from a report after the request (`track_current_slice`): the
+        // slice set on record can be stale while the client is on its way somewhere else.
+        self.slice_arrived = false;
         self.slice_arrived_at = None;
+        self.slice_bridge_told = false;
         self.membership_dirty = true;
     }
 
@@ -2405,6 +2414,13 @@ impl ActivityInstance {
             let age = now.saturating_duration_since(at);
             if self.slice_arrived && self.slice_arrived_at.is_none() {
                 self.slice_arrived_at = Some(now);
+            }
+            // D1_AH_SCRIPTS hook (run fg2e): a scripted phase's held clock takes this as arrival.
+            if !self.slice_bridge_told && (self.slice_arrived || age >= Self::TELEPORT_BRIDGE_AFTER) {
+                self.slice_bridge_told = true;
+                if let Some(b) = self.script_bridge.as_mut() {
+                    b.teleport_finished(index, now);
+                }
             }
             if state == 1 && (self.slice_arrived || age >= Self::TELEPORT_FINISH_AFTER) {
                 self.slice_request = Some((3, index, at));
@@ -2423,11 +2439,6 @@ impl ActivityInstance {
                 }
                 self.slice_request = None;
                 self.membership_dirty = true;
-                // D1_AH_SCRIPTS hook (run fg2e): the teleport finished on these timers (the client
-                // sends nothing when it arrives); a scripted phase's held clock takes it as arrival.
-                if let Some(b) = self.script_bridge.as_mut() {
-                    b.teleport_finished(index, now);
-                }
             }
         }
         // MP(H): another member joined or left, or the physics host moved.
@@ -2937,13 +2948,18 @@ impl ActivityInstance {
         // join, The Awoken's PRV17.17); rejecting every basis hash hid the private slice sets the
         // host teleports to, and the `%S` mission gates waited out their fallbacks.
         let absent = hash == 0 || index == 0x3FF || (hash == 0x811C_9DC5 && index == 0);
-        if absent || self.current_slice == Some(index) {
+        if absent {
             return;
         }
-        tracing::info!("⭐ client is now in slice set {index} (hash {hash:#010x}, was {:?})", self.current_slice);
+        // A report naming the requested slice set after the request is the arrival, also when
+        // it is the set already on record.
         if matches!(self.slice_request, Some((_, r, _)) if r == index) {
             self.slice_arrived = true;
         }
+        if self.current_slice == Some(index) {
+            return;
+        }
+        tracing::info!("⭐ client is now in slice set {index} (hash {hash:#010x}, was {:?})", self.current_slice);
         if self.current_slice.is_some() { self.squad_live.reset(); }
         self.current_slice = Some(index);
         if matches!(self.slice_load, Some((target, _)) if target == index) {
@@ -4143,6 +4159,7 @@ mod tests {
         assert_eq!(req(i.membership_due(now)), Some((1, 112)));
         i.on_client_message(&slice_report(112), now + Duration::from_secs(5));
         assert_eq!(req(i.membership_due(now + Duration::from_secs(5))), Some((3, 112)), "state 3 on the arrival");
+        assert!(i.slice_bridge_told, "the scripts are told on the arrival");
         assert!(i.membership_due(now + Duration::from_secs(14)).is_none());
         assert_eq!(req(i.membership_due(now + Duration::from_secs(15))), Some((0, 0)), "dropped 10 s later");
     }
@@ -4167,8 +4184,42 @@ mod tests {
         };
         assert_eq!(req(i.membership_due(now)), Some((1, 112)));
         assert_eq!(req(i.membership_due(now + Duration::from_secs(20))), Some((3, 112)));
+        assert!(i.membership_due(now + Duration::from_secs(29)).is_none());
+        assert!(!i.slice_bridge_told);
+        // The scripts are told at 30 s as before; the request itself stays up for the client.
+        assert!(i.membership_due(now + Duration::from_secs(30)).is_none());
+        assert!(i.slice_bridge_told);
         assert!(i.membership_due(now + Duration::from_secs(124)).is_none());
         assert_eq!(req(i.membership_due(now + Duration::from_secs(125))), Some((0, 0)));
+    }
+
+    /// The slice set on record can be stale, so a request for it is not an arrival by itself:
+    /// state 1 goes out, and the next report naming that set finishes the request.
+    #[test]
+    fn a_teleport_to_the_slice_set_on_record_waits_for_a_report_after_the_request() {
+        let (mut i, now) = instance();
+        i.set_pah_region(113, 0, 1);
+        i.on_client_message(&join_request([0; 4]), now);
+        i.on_client_message(&slice_report(112), now);
+        assert_eq!(i.current_slice, Some(112));
+        let mut steps = std::collections::HashMap::new();
+        steps.insert(
+            i.activity_index(),
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+        );
+        i.set_mission_steps(steps);
+        assert!(i.advance_mission(now));
+        let req = |p: Option<AhPush>| match p.map(|p| p.message) {
+            Some(AhMessage::ReplicateMembership(m)) => m.slice_request(),
+            _ => None,
+        };
+        assert_eq!(req(i.membership_due(now)), Some((1, 112)), "state 1 is published first");
+        assert!(i.membership_due(now + Duration::from_secs(3)).is_none());
+        // A report for another set is not the arrival.
+        i.on_client_message(&slice_report(113), now + Duration::from_secs(4));
+        assert!(i.membership_due(now + Duration::from_secs(4)).is_none());
+        i.on_client_message(&slice_report(112), now + Duration::from_secs(6));
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(6))), Some((3, 112)));
     }
 
     /// `D1_AH_HOLD_STEPS_IN_SLICE_LOAD` fixtures: an instance in slice set 10 with a step list

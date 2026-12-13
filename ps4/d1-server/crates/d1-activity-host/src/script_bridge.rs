@@ -2642,7 +2642,8 @@ impl ScriptBridge {
     }
 
     /// The instance's teleport request to `region` finished (`state.rs`: state 1, then 3, then
-    /// dropped, on the host's own 20 s / 30 s timers; the client sends nothing when it arrives).
+    /// dropped). `state.rs` calls this when the client reports the slice set, or 30 s after the
+    /// request when no such report is read (a slice set whose report carries no name hash).
     /// Taken as the client's arrival when no udt 21 report came first.
     pub fn teleport_finished(&mut self, region: u32, now: Instant) {
         if matches!(self.run.as_ref().and_then(|r| r.arrival), Some(Arrival::Moving { region: r, .. }) if r == region) {
