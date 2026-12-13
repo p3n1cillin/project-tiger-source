@@ -2042,6 +2042,10 @@ struct Run {
     /// was not the start set: the player walked out of the start before any phase moved it. Set
     /// once, never cleared for the run (`intro_exit_move`).
     left_start_by_target: Option<u32>,
+    /// The client's own TARGET record named the start set (it is loading or in the intro). Only a
+    /// later target away from the start counts as walking out: right after the join the record can
+    /// still name the world the player came from.
+    targeted_start: bool,
     /// The client has been in `host_moved` (a report naming it, or the arrival) since that move.
     /// Until then a report of another set is the one it is leaving: run cx180e's client sent a
     /// udt 21 (a 12-byte update of its slice record) still naming 24 0.45 s after phase 3's move to 25, which ended the move and
@@ -2754,15 +2758,20 @@ impl ScriptBridge {
             ClientMessage::ClientAuthoritativeDataUpdate { struct_image } => {
                 let u = |o: usize| struct_image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
                 // The client's TARGET record (+0x158), under the rule of `State::track_target_search`.
-                if let (Some(index), Some(hash)) = (u(0x158), u(0x15C)) {
+                // Only read for D1_AH_SCRIPTS_INTRO_EXIT_MOVE, the one decision that uses it.
+                if let (true, Some(index), Some(hash)) = (self.config.intro_exit_move, u(0x158), u(0x15C)) {
                     let target = index & 0x3FF;
-                    if let Some(run) = self.run.as_mut() {
-                        if run.left_start_by_target.is_none()
+                    let valid = hash != 0 && target != 0x3FF && !(hash == 0x811C_9DC5 && target == 0);
+                    if let Some(run) = self.run.as_mut().filter(|_| valid) {
+                        let start = run.activity.start;
+                        if start == Some(target) {
+                            // At the join the hosted client names the start (Restoration, 13 Dec:
+                            // `target 0x38/0x811c9dc5` before it walked to 48).
+                            run.targeted_start = true;
+                        } else if run.targeted_start
+                            && run.left_start_by_target.is_none()
                             && run.host_moved.is_none()
-                            && hash != 0
-                            && target != 0x3FF
-                            && !(hash == 0x811C_9DC5 && target == 0)
-                            && run.activity.start.is_some_and(|s| s != target)
+                            && start.is_some()
                         {
                             run.left_start_by_target = Some(target);
                             tracing::info!(
@@ -3112,6 +3121,7 @@ impl ScriptBridge {
             believed_slice: self.served_start.or(start),
             host_moved: None,
             left_start_by_target: None,
+            targeted_start: false,
             move_reached: false,
             cine_set: None,
             moved_in: None,
@@ -6696,6 +6706,9 @@ mod tests {
         // (a) Restoration: start 56, the client targets 48, phase 1 runs in 104.
         let (mut b, t) = intro_exit_bridge();
         assert_eq!(b.run.as_ref().unwrap().activity.start, Some(56));
+        // The join names the start (`target 0x38/0x811c9dc5`), then the player walks to 48.
+        b.on_client_message(&target(56, 0x811C_9DC5), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
         b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
         assert_eq!(b.run.as_ref().unwrap().left_start_by_target, Some(48));
         b.apply(phase_in(Some(104)), t);
@@ -6703,6 +6716,7 @@ mod tests {
         assert_eq!(b.run.as_ref().unwrap().host_moved, None);
         // The empty-name hash on a real index is a real target (as `track_target_search`).
         let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(56, 0x811C_9DC5), 165, HOST, t);
         b.on_client_message(&target(48, 0x811C_9DC5), 165, HOST, t);
         assert_eq!(b.run.as_ref().unwrap().left_start_by_target, Some(48));
         // Never cleared: the client targeting the start again, or another set, keeps it.
@@ -6722,10 +6736,33 @@ mod tests {
         assert_eq!(b.take_region_request(), Some(104));
     }
 
+    /// Right after the join the TARGET record can still name the world the player came from: a
+    /// target away from the start before the client ever named the start is not a walk.
+    #[test]
+    fn a_target_before_the_client_names_the_start_does_not_count_as_walking_out() {
+        let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.take_region_request(), Some(104), "the intro exit move stands");
+    }
+
+    /// With D1_AH_SCRIPTS_INTRO_EXIT_MOVE off nothing is tracked (and nothing is logged).
+    #[test]
+    fn the_walk_out_is_not_tracked_with_the_knob_off() {
+        let (mut b, t) = mission_host_bridge();
+        b.on_client_message(&target(56, 0x811C_9DC5), 165, HOST, t);
+        b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
+        let run = b.run.as_ref().unwrap();
+        assert!(!run.targeted_start);
+        assert_eq!(run.left_start_by_target, None);
+    }
+
     #[test]
     fn a_target_report_during_a_host_move_does_not_count_as_walking_out() {
         // (c)
         let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(56, 0x811C_9DC5), 165, HOST, t);
         b.apply(phase_in(Some(104)), t);
         assert_eq!(b.run.as_ref().unwrap().host_moved, Some(104));
         b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
@@ -6736,6 +6773,7 @@ mod tests {
     fn an_invalid_target_does_not_count_as_walking_out() {
         // (d) hash 0, index 0x3FF, the empty-name hash on index 0, a message with no TARGET record.
         let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(56, 0x811C_9DC5), 165, HOST, t);
         for msg in [target(48, 0), target(0x3FF, 0x1234_5678), target(0, 0x811C_9DC5), target(0, 0)] {
             b.on_client_message(&msg, 165, HOST, t);
             assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
