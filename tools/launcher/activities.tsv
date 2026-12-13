@@ -45,6 +45,7 @@ index	kind	name	identifier	unlock	lab
 238	story	Lost to Light	mission_deja	-	untested
 240	story	Summoner's Circle	mission_destroyer	-	untested
 241	story	Cayde's Stash	mission_elevator	-	untested
+250	story	Fear's Embrace	mission_microwave	-	untested
 254	story	Enemy of My Enemy	mission_omen	-	untested
 259	story	Paradox	mission_paradox	-	untested
 268	story	Last Rites	mission_souvenir	-	untested
@@ -57,6 +58,7 @@ index	kind	name	identifier	unlock	lab
 391	story	The Plaguelands	mission_hound	-	untested-stand-in-start
 393	story	Download Complete	mission_pitbull	-	untested-stand-in-start
 395	story	The Iron Tomb	mission_mutt	-	untested-stand-in-start
+457	story	Bad Blood	mission_word	-	untested-stand-in-start
 79	strike	Cosmodrome strike (cosmo_portal_2)	cosmo_portal_2	-	whole-assisted
 80	strike	Dust Palace	mars_portal_1	-	whole-assisted
 81	strike	Cerberus Vae III	mars_portal_2	-	whole-assisted

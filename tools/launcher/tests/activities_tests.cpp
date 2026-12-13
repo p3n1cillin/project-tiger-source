@@ -66,7 +66,7 @@ int main() {
         EXPECT(!activitiesOfKind(list, "story").empty() && !activitiesOfKind(list, "strike").empty() && !activitiesOfKind(list, "raid").empty());
         EXPECT(activitiesOfKind(list, "story").size() + activitiesOfKind(list, "strike").size() + activitiesOfKind(list, "raid").size() == list.size());
         for (const Activity& a : list) EXPECT((a.lab == "whole-assisted" || a.lab == "untested" || a.lab == "untested-stand-in-start") && !a.identifier.empty());
-        EXPECT(activitiesOfKind(list, "story").size() == 44);
+        EXPECT(activitiesOfKind(list, "story").size() == 46);
         const Activity* u = findActivity(list, 164);
         const Activity* s = findActivity(list, 387);
         const Activity* w = findActivity(list, 168);
