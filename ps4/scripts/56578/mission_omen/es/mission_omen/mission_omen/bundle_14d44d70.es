@@ -51,13 +51,18 @@ squad _sq_hive_boss_fodder_turret_rear
 squad _sq_hive_boss_fodder_taken_thrall_2
 squad _sq_hive_boss_cheese_punish_under_portal
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

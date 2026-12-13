@@ -16,6 +16,7 @@
 bool defence_done = false
 squad guard1_squad
 squad intruder1_squad
+objective defend_objective
 squad guard2_squad
 squad guard7_squad
 squad intruder2_squad
@@ -41,13 +42,18 @@ squad wave3_hive1_summon_squad
 squad wave3_hive2_squad
 squad wave3_hive3_squad
 
+def arm_squad(sq):
+    sq.set_objective(defend_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

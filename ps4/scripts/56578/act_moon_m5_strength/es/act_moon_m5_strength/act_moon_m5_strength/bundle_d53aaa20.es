@@ -22,6 +22,7 @@ object o_gate_intro
 object o_gate_selection
 object o_gate_swords
 squad sq_dark_ritual
+objective obj_strength_ch1
 squad sq_thrall_exploders_a1
 squad sq_knights_a
 squad sq_troopers_a
@@ -34,13 +35,18 @@ squad sq_troopers_c
 squad sq_thrall_miniboss
 act_moon_m5_strength_anomaly specops_moon_anomaly
 
+def arm_squad(sq):
+    sq.set_objective(obj_strength_ch1)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -77,18 +83,22 @@ def wait_fall(boss):
 def begin_ritual():
     sc_ritual.wake()
 
-# The order one run of the live capture shows the rows change; the placement is ours, the order is capture.
+# The order one run of the live capture shows the rows change; the placement is ours, the order is capture. Each gate goes to device position 1 right after it is created (stand-in, ours: opened when it appears; the trigger is not in the rows).
 script sc_ritual():
     o_gate_rush.create()
+    o_gate_rush.set_device_position(1)
     place_squads([sq_dark_ritual], [])
     specops_moon_anomaly.arm()
     o_gate_intro.create()
+    o_gate_intro.set_device_position(1)
     o_gate_selection.create()
+    o_gate_selection.set_device_position(1)
     fight([sq_thrall_exploders_a1, sq_knights_a, sq_troopers_a], [])
     first_wave_done = true
     fight([sq_thrall_exploders_b1, sq_thrall_exploders_b2, sq_knights_b, sq_troopers_b], [])
     fight([sq_minibosses, sq_troopers_c, sq_thrall_miniboss], [])
     o_gate_swords.create()
+    o_gate_swords.set_device_position(1)
     sleep_until(squads_dead([sq_dark_ritual], []))
     ritual_done = true
 

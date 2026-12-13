@@ -18,6 +18,7 @@ squad sq_final_tevis_ambush01a
 squad sq_final_tevis_ambush01b
 squad sq_final_cloud01a
 squad sq_final_cloud01b
+objective obj_final
 squad sq_final_anchors01
 squad sq_final_anchors02
 squad sq_final_anchor_cloud01
@@ -38,13 +39,18 @@ player_monitor pm_final_ambush02_spawn bind(tv_final_ambush02_spawn)
 trigger_volume tv_final_ambush03_spawn
 player_monitor pm_final_ambush03_spawn bind(tv_final_ambush03_spawn)
 
+def arm_squad(sq):
+    sq.set_objective(obj_final)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

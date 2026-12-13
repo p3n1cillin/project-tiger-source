@@ -28,14 +28,20 @@ squad hound_foundry_int_vandal_1_dreg_2_squad
 squad hound_foundry_int_vandal_1_squad_2
 squad hound_foundry_int_vandal_1_squad_3
 squad hound_foundry_int_expl_shank_3_squad
+objective hound_foundry_int_enemy_obj
+
+def arm_squad(sq):
+    sq.set_objective(hound_foundry_int_enemy_obj)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

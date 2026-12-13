@@ -40,14 +40,20 @@ static_array<squad, 1> pit_captain_spear_squads
 squad skolas_squad
 squad ledge_skiff_squad
 squad mesa_captain_spear_squad
+objective main_objective
+
+def arm_squad(sq):
+    sq.set_objective(main_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

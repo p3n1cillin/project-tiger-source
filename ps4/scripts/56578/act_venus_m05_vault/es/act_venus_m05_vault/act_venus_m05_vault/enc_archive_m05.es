@@ -17,18 +17,24 @@ player_trigger pt_archive01 bind(tv_archive01)
 squad sq_downstairs_shanks
 squad sq_downstairs01
 squad sq_downstairs02
+objective obj_archive_amb1
 squad sq_upper_sniper
 squad sq_anchor_vault01
 squad sq_anchor_vault02
 squad sq_back_mc
 
+def arm_squad(sq):
+    sq.set_objective(obj_archive_amb1)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -69,7 +75,11 @@ def begin_fight():
 # the vault's anchors and the back squad.
 script sc_fight():
     sleep_until(pt_archive01.is_triggered())
-    fight([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], [])
+    place_squads([sq_downstairs01, sq_downstairs02], [])
+    arm_squad(sq_downstairs_shanks)
+    sq_downstairs_shanks.set_task("0xDD2300F0")  # ours (name match)
+    sq_downstairs_shanks.place()
+    sleep_until(squads_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], []))
     fight([sq_upper_sniper], [])
     fight([sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], [])
     fight_done = true

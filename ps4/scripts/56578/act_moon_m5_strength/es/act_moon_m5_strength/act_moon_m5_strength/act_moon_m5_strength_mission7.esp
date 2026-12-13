@@ -33,6 +33,6 @@ script main():
     sleep_until(bundle_d53aaa20.first_wave_cleared())
     pf_gen_obj_jammer.announce()
     enc_strength_m5.begin_later()
-    sleep_until(bundle_d53aaa20.ritual_cleared() and enc_strength_m5.later_cleared())
+    sleep_until(bundle_d53aaa20.ritual_cleared())  # ours: the later squads (see begin_later) fight on their own now, the objective no longer waits for them
     pf_gen_obj_jammer.finish()
     pf_objective_kill.finish()

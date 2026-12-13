@@ -27,6 +27,7 @@ squad_member sq_throne_captain__captain
 squad sq_equipment01
 squad sq_equipment02
 squad sq_equipment03
+objective obj_ketch_m06
 squad sq_hall_dregs
 squad sq_hall_vandals
 squad sq_control_anchor
@@ -45,13 +46,18 @@ squad sq_captain_shanks01
 squad sq_captain_shanks02
 squad sq_captain_vandals
 
+def arm_squad(sq):
+    sq.set_objective(obj_ketch_m06)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -91,7 +97,11 @@ def begin_approach():
 script sc_approach():
     fight([sq_equipment01, sq_equipment02, sq_equipment03], [])
     sleep_until(pt_hall.is_triggered())
-    fight([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor], [])
+    place_squads([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03], [])
+    arm_squad(sq_control_servitor)
+    sq_control_servitor.set_task("0x2CC3F813")  # ours (name match)
+    sq_control_servitor.place()
+    sleep_until(squads_dead([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor], []))
     sleep_until(pt_right_mc.is_triggered())
     fight([sq_control_right_mc], [])
     sleep_until(pt_left_mc.is_triggered())
@@ -102,7 +112,11 @@ def begin_throne():
 
 script sc_throne():
     sleep_until(pt_front_throne.is_triggered())
-    fight([sq_throne_front, sq_throne_back], [])
+    place_squads([sq_throne_front], [])
+    arm_squad(sq_throne_back)
+    sq_throne_back.set_task("0xA054CB6B")  # ours (name match)
+    sq_throne_back.place()
+    sleep_until(squads_dead([sq_throne_front, sq_throne_back], []))
     sleep_until(pt_throne.is_triggered())
     place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])
     wait_fall(sq_throne_captain__captain)

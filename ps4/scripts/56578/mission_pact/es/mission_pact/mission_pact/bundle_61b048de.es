@@ -27,13 +27,18 @@ squad sq_fallen_pod01
 squad sq_hive_guards01
 squad sq_fallen_guards01
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

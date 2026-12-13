@@ -28,6 +28,7 @@ squad sq_hp_2_thrall
 squad sq_hp_3_thrall
 squad sq_hp_2_troopers
 squad sq_hp_2_troopers_tower
+objective obj_launchtubes_ch01_m03_friendly
 squad sq_gate_knights
 squad sq_gate_thrall_intro
 squad sq_gate_thrall_a
@@ -56,14 +57,21 @@ squad sq_end_center_thrall
 squad sq_end_exit_a
 squad sq_end_exit_b
 squad sq_end_exit_thrall
+object o_gate_exit_ketch
+object o_gate_exit
+
+def arm_squad(sq):
+    sq.set_objective(obj_launchtubes_ch01_m03_friendly)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -97,11 +105,22 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_gate_exit_ketch.create()
+    o_gate_exit_ketch.set_device_position(1)
+    o_gate_exit.create()
+    o_gate_exit.set_device_position(1)
+
 def begin_helipad():
     sc_helipad.wake()
 
 script sc_helipad():
-    fight([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower], [])
+    place_squads([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers_tower], [])
+    arm_squad(sq_hp_2_troopers)
+    sq_hp_2_troopers.set_task("0xFD01CE49")  # ours (name match)
+    sq_hp_2_troopers.place()
+    sleep_until(squads_dead([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower], []))
     helipad_done = true
 
 def begin_gate():
@@ -113,7 +132,11 @@ def begin_gate():
     sc_gate.wake()
 
 script sc_gate():
-    fight([sq_gate_knights, sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], [])
+    place_squads([sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], [])
+    arm_squad(sq_gate_knights)
+    sq_gate_knights.set_task("0x6DE6506F")  # ours (name match)
+    sq_gate_knights.place()
+    sleep_until(squads_dead([sq_gate_knights, sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], []))
     gate_done = true
 
 def gate_cleared():

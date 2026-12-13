@@ -28,6 +28,7 @@ player_trigger pt_dropship_wisdom bind(tv_dropship_wisdom)
 trigger_volume tv_dropship_strength
 player_trigger pt_dropship_strength bind(tv_dropship_strength)
 squad sq_hall_wisdom
+objective obj_lowercitadel_amb1
 squad sq_wisdom_trans
 squad sq_wisdom_wave1
 squad sq_wisdom_wave2
@@ -44,13 +45,18 @@ squad sq_arena
 squad sq_arena_minions
 squad sq_arena_minions_2
 
+def arm_squad(sq):
+    sq.set_objective(obj_lowercitadel_amb1)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -92,7 +98,9 @@ script sc_wisdom():
     sleep_until(pt_wisdom_hall.is_triggered())
     place_squads([sq_hall_wisdom], [])
     sleep_until(squads_dead([sq_hall_wisdom], []))
-    place_squads([sq_wisdom_trans], [])
+    arm_squad(sq_wisdom_trans)
+    sq_wisdom_trans.set_task("0xDE76F79F")  # ours (name match)
+    sq_wisdom_trans.place()
     sleep_until(squads_dead([sq_wisdom_trans], []))
     sleep_until(pt_wisdom_wave.is_triggered())
     place_squads([sq_wisdom_wave1], [])
@@ -105,12 +113,16 @@ script sc_wisdom():
     wisdom_done = true
 
 script sc_strength():
-    place_squads([sq_wormway], [])
+    arm_squad(sq_wormway)
+    sq_wormway.set_task("0xF25CEA8D")  # ours (name match)
+    sq_wormway.place()
     sleep_until(squads_dead([sq_wormway], []))
     sleep_until(pt_strength_hall.is_triggered())
     place_squads([sq_hall_strength], [])
     sleep_until(squads_dead([sq_hall_strength], []))
-    place_squads([sq_strength_trans], [])
+    arm_squad(sq_strength_trans)
+    sq_strength_trans.set_task("0xE60B0F71")  # ours (name match)
+    sq_strength_trans.place()
     sleep_until(squads_dead([sq_strength_trans], []))
     place_squads([sq_strength_wave1], [])
     sleep_until(squads_dead([sq_strength_wave1], []))
@@ -128,9 +140,13 @@ def begin_arena():
     sc_arena.wake()
 
 script sc_arena():
-    place_squads([sq_arena], [])
+    arm_squad(sq_arena)
+    sq_arena.set_task("0x288BE48A")  # ours (name match)
+    sq_arena.place()
     sleep_until(squads_dead([sq_arena], []))
-    place_squads([sq_arena_minions], [])
+    arm_squad(sq_arena_minions)
+    sq_arena_minions.set_task("0x91D0E73E")  # ours (name match)
+    sq_arena_minions.place()
     sleep_until(squads_dead([sq_arena_minions], []))
     place_squads([sq_arena_minions_2], [])
     sleep_until(squads_dead([sq_arena_minions_2], []))

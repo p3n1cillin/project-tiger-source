@@ -16,6 +16,7 @@ squad sq_final_thrall_a
 squad sq_final_alcolyte_a
 squad sq_final_knights_a
 squad sq_final_wizards_a
+objective obj_final_encounter
 squad sq_final_thrall_b
 squad sq_final_alcolyte_b
 squad sq_final_knights_b
@@ -34,14 +35,20 @@ squad sq_final_knights_e
 squad sq_final_wizards_e
 squad sq_final_ogre_a
 squad sq_final_ogre_b
+object o_door_strength
+
+def arm_squad(sq):
+    sq.set_objective(obj_final_encounter)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -74,6 +81,11 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_door_strength.create()
+    o_door_strength.set_device_position(1)
 
 def begin_waves():
     sc_waves.wake()

@@ -16,6 +16,7 @@ bool front_done = false
 bool rest_done = false
 squad sq_left_1_a
 squad sq_right_1_a
+objective main_objective
 squad sq_left_1_b
 squad sq_right_1_b
 squad sq_mid_l_1_a
@@ -27,13 +28,18 @@ squad sq_wiz_r
 quest_nightcrawler_prefab1_ship sp_drop_a
 quest_nightcrawler_prefab1_ship sp_drop_b
 
+def arm_squad(sq):
+    sq.set_objective(main_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

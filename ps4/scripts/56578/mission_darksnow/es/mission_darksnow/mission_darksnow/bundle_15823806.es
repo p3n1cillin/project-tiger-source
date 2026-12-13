@@ -15,6 +15,7 @@
 @activity_bundle(0x15823806)
 squad taken_playfight_squad
 squad upper_phalanx_squad
+objective mission_darksnow_airfield_objective
 squad elevator_phalanx_squad01
 squad elevator_phalanx_squad02
 squad elevator_psion_squad01
@@ -27,13 +28,18 @@ squad bridge_anchor_squad
 squad upper_bridge_phalanx_squad01
 squad upper_bridge_phalanx_squad02
 
+def arm_squad(sq):
+    sq.set_objective(mission_darksnow_airfield_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

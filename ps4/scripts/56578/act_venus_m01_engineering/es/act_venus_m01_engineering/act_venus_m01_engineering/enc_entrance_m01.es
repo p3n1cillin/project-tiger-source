@@ -26,6 +26,7 @@ squad sq_def_center02
 squad sq_right_ledge_sniper
 squad sq_cloud03
 squad sq_right_ledge_cloud
+objective obj_entrance_m01
 squad sq_left_ledge_sniper
 squad sq_left_ledge_cloud
 squad sq_def_anchor01
@@ -44,13 +45,18 @@ squad sq_center01
 squad sq_cloud02
 act_venus_m01_engineering_interact pf_vex_block
 
+def arm_squad(sq):
+    sq.set_objective(obj_entrance_m01)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -106,7 +112,17 @@ def begin_mid():
     sc_mid.wake()
 
 script sc_mid():
-    fight([sq_mid_snipers, sq_mid_goblins, sq_cloud05, sq_anchor, sq_center01, sq_cloud02], [])
+    place_squads([sq_cloud05, sq_center01, sq_cloud02], [])
+    arm_squad(sq_mid_snipers)
+    sq_mid_snipers.set_task("0xE32043F4")  # ours (name match)
+    sq_mid_snipers.place()
+    arm_squad(sq_mid_goblins)
+    sq_mid_goblins.set_task("0x55D6D720")  # ours (name match)
+    sq_mid_goblins.place()
+    arm_squad(sq_anchor)
+    sq_anchor.set_task("0x92137622")  # ours (name match)
+    sq_anchor.place()
+    sleep_until(squads_dead([sq_mid_snipers, sq_mid_goblins, sq_cloud05, sq_anchor, sq_center01, sq_cloud02], []))
     mid_done = true
 
 def mid_cleared():
@@ -116,8 +132,14 @@ def begin_defence():
     sc_defence.wake()
 
 script sc_defence():
-    place_squads([sq_def_center01, sq_def_center02, sq_right_ledge_sniper, sq_cloud03, sq_right_ledge_cloud], [])
-    place_squads([sq_left_ledge_sniper, sq_left_ledge_cloud], [])
+    place_squads([sq_def_center01, sq_def_center02, sq_cloud03, sq_right_ledge_cloud], [])
+    arm_squad(sq_right_ledge_sniper)
+    sq_right_ledge_sniper.set_task("0x1C116117")  # ours (name match)
+    sq_right_ledge_sniper.place()
+    place_squads([sq_left_ledge_cloud], [])
+    arm_squad(sq_left_ledge_sniper)
+    sq_left_ledge_sniper.set_task("0xE150238E")  # ours (name match)
+    sq_left_ledge_sniper.place()
     place_squads([sq_def_anchor01, sq_def_anchor02, sq_cloud04], [])
     sleep_until(squads_dead([sq_def_center01, sq_def_center02, sq_right_ledge_sniper, sq_cloud03, sq_right_ledge_cloud, sq_left_ledge_sniper, sq_left_ledge_cloud, sq_def_anchor01, sq_def_anchor02, sq_cloud04], []))
     defence_done = true

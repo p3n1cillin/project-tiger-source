@@ -16,14 +16,21 @@ bool boss_done = false
 squad_member sq_omnigul__wizard
 squad sq_omnigul
 squad sq_omnigul_watch
+object o_door_minions02
+object o_door_minions01
+
+def arm_squad(sq):
+    pass
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -56,6 +63,13 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_door_minions02.create()
+    o_door_minions02.set_device_position(1)
+    o_door_minions01.create()
+    o_door_minions01.set_device_position(1)
 
 def begin_boss():
     sc_boss.wake()

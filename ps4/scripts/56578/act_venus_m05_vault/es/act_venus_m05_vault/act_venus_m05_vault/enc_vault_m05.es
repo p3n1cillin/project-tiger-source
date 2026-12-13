@@ -21,6 +21,7 @@ player_trigger pt_ambush2 bind(tv_ambush2)
 player_monitor pm_follow_up
 squad sq_wave0_f1
 squad sq_wave0_f2
+objective obj_vault_m05
 squad sq_wave1_f1
 squad sq_wave1_f2
 squad sq_wave1_f3
@@ -58,13 +59,18 @@ squad sq_follow_f4
 squad sq_follow_f5
 squad sq_follow_f6
 
+def arm_squad(sq):
+    sq.set_objective(obj_vault_m05)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

@@ -25,14 +25,20 @@ squad sq_shooters
 squad sq_lake_thrall
 squad sq_boomer1
 squad sq_boomer2
+objective obj_bonzo
+
+def arm_squad(sq):
+    sq.set_objective(obj_bonzo)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

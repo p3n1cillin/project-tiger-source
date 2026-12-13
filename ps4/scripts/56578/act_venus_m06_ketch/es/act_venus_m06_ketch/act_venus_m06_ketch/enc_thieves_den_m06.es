@@ -22,6 +22,7 @@ squad sq_caldera_ent01
 squad sq_den_bottom01
 squad sq_den_bottom02
 squad sq_den_bottom03
+objective obj_thieves_den_m06
 squad sq_den_ledge01
 squad sq_den_ledge02
 squad sq_den_ledge03
@@ -32,13 +33,18 @@ squad sq_major_vandals_rifle
 squad sq_major_vandals_blade
 squad sq_den_top01
 
+def arm_squad(sq):
+    sq.set_objective(obj_thieves_den_m06)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

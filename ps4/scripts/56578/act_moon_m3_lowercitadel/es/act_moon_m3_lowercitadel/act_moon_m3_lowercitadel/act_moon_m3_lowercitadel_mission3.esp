@@ -30,6 +30,7 @@ def user_import():
 
 script main():
     pf_objective_goto.announce()
+    enc_strength_m3.open_doors()  # stand-in (ours): opened when the area's objective starts
     sleep_until(pf_objective_goto.reached())
     pf_objective_goto.finish()
     pf_objective_kill.announce()

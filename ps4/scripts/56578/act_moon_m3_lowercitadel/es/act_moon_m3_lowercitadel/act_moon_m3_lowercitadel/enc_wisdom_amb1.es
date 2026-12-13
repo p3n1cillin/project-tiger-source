@@ -13,15 +13,21 @@
 
 @activity_bundle("enc_wisdom_amb1")
 squad sq_bridge_thrall
+objective obj_wisdom_amb1
 squad sq_bridge_wizard
+
+def arm_squad(sq):
+    sq.set_objective(obj_wisdom_amb1)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -56,5 +62,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def place_bridge():
-    place_squads([sq_bridge_thrall], [])
+    arm_squad(sq_bridge_thrall)
+    sq_bridge_thrall.set_task("0x6F994D3E")  # ours (name match)
+    sq_bridge_thrall.place()
     place_squads([sq_bridge_wizard], [])

@@ -17,14 +17,20 @@ static_array<squad, 4> pool_wave2_shank_squads
 static_array<squad, 1> deck_servitor_major_squads
 static_array<squad, 2> deck_shank_shock_turret_squads
 squad pool_skiff_squad
+objective main_objective
+
+def arm_squad(sq):
+    sq.set_objective(main_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

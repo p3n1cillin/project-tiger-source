@@ -26,13 +26,18 @@ squad encounter_b_centurion_squad
 static_array<squad, 2> encounter_b_knight_squads
 squad encounter_b_phalanx_squad
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

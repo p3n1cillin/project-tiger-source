@@ -63,13 +63,18 @@ squad escape_initial01_squad
 squad escape_initial02_squad
 static_array<squad, 5> escape_inf_squad
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

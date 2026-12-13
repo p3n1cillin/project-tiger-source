@@ -26,6 +26,7 @@ squad sq_vexcloud_dome2
 squad sq_vexcloud_square
 squad sq_vexcloud_round
 squad sq_vexcloud_ruins
+objective obj_southern_tides_m02
 squad sq_fallen01
 squad sq_fallen02
 squad sq_fallen03
@@ -65,13 +66,18 @@ squad sq_wave4_v4
 squad sq_wave4_v5
 squad sq_wave4_v6
 
+def arm_squad(sq):
+    sq.set_objective(obj_southern_tides_m02)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

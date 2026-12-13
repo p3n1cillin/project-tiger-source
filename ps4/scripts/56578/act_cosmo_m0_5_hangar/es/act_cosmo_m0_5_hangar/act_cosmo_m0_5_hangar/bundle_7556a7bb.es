@@ -16,14 +16,20 @@ trigger_volume tv_final_fallback
 player_trigger pt_final_fallback bind(tv_final_fallback)
 squad sq_amb_fallen_north_2
 squad sq_amb_fallen_south_1
+objective obj_hangar_amb_fallen
+
+def arm_squad(sq):
+    sq.set_objective(obj_hangar_amb_fallen)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

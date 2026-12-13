@@ -28,6 +28,7 @@ squad sq_ambush_cloud01
 squad sq_ambush_cloud02
 squad sq_ambush_cloud03
 squad sq_ambush_cloud04
+objective obj_main
 squad sq_ambush05
 squad sq_ambush_cloud05
 squad sq_ambush06
@@ -36,13 +37,18 @@ quest_scissors_interact pf_placement_gate_ghost
 trigger_volume tv_ambush06_spawn
 player_monitor pm_ambush06_spawn bind(tv_ambush06_spawn)
 
+def arm_squad(sq):
+    sq.set_objective(obj_main)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

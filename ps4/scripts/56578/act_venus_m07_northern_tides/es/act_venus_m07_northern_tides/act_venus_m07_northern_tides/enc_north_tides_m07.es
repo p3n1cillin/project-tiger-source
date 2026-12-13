@@ -27,6 +27,7 @@ trigger_volume tv_transition
 player_trigger pt_transition bind(tv_transition)
 squad_member sq_boss__ultra_minotaur
 squad sq_transition_front
+objective obj_north_tides_m07
 squad sq_cloud_mid_hill
 squad sq_mid_hill01
 squad sq_mid_hill02
@@ -46,13 +47,18 @@ squad sq_cloud_right_hobgoblin01
 squad sq_cloud_right_hobgoblin02
 act_venus_m07_northern_tides_warpgate vex_mega_warpgate
 
+def arm_squad(sq):
+    sq.set_objective(obj_north_tides_m07)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -91,7 +97,9 @@ def begin_ascent():
 
 # The squads in the order one run of the live capture shows them activate; which trigger starts which hill is ours.
 script sc_ascent():
-    place_squads([sq_transition_front], [])
+    arm_squad(sq_transition_front)
+    sq_transition_front.set_task("0x8B7E8CA0")  # ours (name match)
+    sq_transition_front.place()
     sleep_until(pt_mid_stairs.is_triggered())
     place_squads([sq_cloud_mid_hill, sq_mid_hill01, sq_mid_hill02], [])
     sleep_until(pt_top_hill.is_triggered())
@@ -101,9 +109,20 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([sq_boss], [])
+    arm_squad(sq_boss)
+    sq_boss.set_task("0x5CFE4C22")  # ours (name match)
+    sq_boss.place()
     place_squads([sq_cloud_adds, sq_boss_goblins01, sq_boss_goblins02, sq_boss_goblins03], [])
-    place_squads([sq_boss_hobgoblin_left, sq_boss_hobgoblin_right01, sq_boss_hobgoblin_right02, sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])
+    place_squads([sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])
+    arm_squad(sq_boss_hobgoblin_left)
+    sq_boss_hobgoblin_left.set_task("0x2B6F7E13")  # ours (name match)
+    sq_boss_hobgoblin_left.place()
+    arm_squad(sq_boss_hobgoblin_right01)
+    sq_boss_hobgoblin_right01.set_task("0xEE54CB7F")  # ours (name match)
+    sq_boss_hobgoblin_right01.place()
+    arm_squad(sq_boss_hobgoblin_right02)
+    sq_boss_hobgoblin_right02.set_task("0xEE54CB7C")  # ours (name match)
+    sq_boss_hobgoblin_right02.place()
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 

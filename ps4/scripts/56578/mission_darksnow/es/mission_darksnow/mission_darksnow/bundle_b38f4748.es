@@ -13,15 +13,21 @@
 
 @activity_bundle(0xb38f4748)
 squad back_anchor_squad
+objective mission_darksnow_impactsite_objective
 squad running_cabal_squad
+
+def arm_squad(sq):
+    sq.set_objective(mission_darksnow_impactsite_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

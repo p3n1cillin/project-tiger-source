@@ -18,6 +18,7 @@ squad minion_hive01_squad
 squad minion_hive02_squad
 squad minion_hive03_squad
 squad anchor_hive01_squad
+objective assassinate_objective
 squad guard02_squad
 squad officer01_squad
 squad officer02_squad
@@ -27,13 +28,18 @@ squad minion_hive05_squad
 squad minion_hive06_squad
 squad anchor_hive02_squad
 
+def arm_squad(sq):
+    sq.set_objective(assassinate_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

@@ -80,6 +80,8 @@ The test also checks that every declared member (145 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 10 s: how long the destroy objective waits before it is done (`phase_reactor_final`): nothing in the rows or the capture says what destroys the reactor's core. Open value, placeholder of ours.
 - The order of the squads inside an encounter and the volume each comes at are ours (the rows list neither); the minions come with the boss.
+- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
+- The Wisdom side of `enc_lowercitadel_amb1` (the Wisdom transport, hall, waves and drop) is placed as the Wisdom goto starts: ours, the capture of this mission does not show it.
 
 ## Not observable (open)
 
@@ -89,8 +91,8 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue and music sequences (the audio bundle's `seq_dialog_*` and `seq_music_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
-- The knight ultra's intro performance (`per_knight_ultra_intro`) and the invincible hop-ons and filters (`ho_invincible_boss`, `sp_specops_reactor.ho_invincible`, `ofi_invincible`); the reactor core's destruction object and what destroys the core; the capacitors and the doors (objects); the boss and clear object filters.
-- The squad groups (the rows list no children), the three minion attack objectives, the firing areas, the kill volumes, the action points and nav points of the phases, the phase-side object of the button (row type 61) and the fallen trigger of Wisdom (`pt_wisdom_fallen`, a row outside any phase).
+- The knight ultra's intro performance (`per_knight_ultra_intro`) and the invincible hop-ons and filters (`ho_invincible_boss`, `sp_specops_reactor.ho_invincible`, `ofi_invincible`); the reactor core's destruction object and what destroys the core; the capacitors; the boss and clear object filters.
+- The squad groups (the rows list no children), the three minion attack objectives (rows of the prefab, not of the encounters' AI objectives), the firing areas, the kill volumes, the action points and nav points of the phases, the phase-side object of the button (row type 61) and the fallen trigger of Wisdom (`pt_wisdom_fallen`, a row outside any phase).
 - The ambient, loot and materials bundles of the slice sets and the public-event bundles.
 - Checkpoints and rewards: not in the rows.
 

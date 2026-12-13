@@ -54,13 +54,18 @@ squad sq_warpgate5_support2
 squad sq_warpgate4_support2
 squad sq_warpgate5_support_infinite
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

@@ -8,9 +8,11 @@
 # knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three
 # minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the
 # button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row
-# names; the order is ours. Not written: the capacitors, the door (objects), the knight's intro
-# performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss,
-# sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives, the
+# names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective
+# starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written:
+# the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible
+# hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three
+# minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the
 # boss and clear filters, the action points, the kill volume, the announce sequences and the squad
 # groups (the rows list no children).
 
@@ -34,6 +36,7 @@ squad sq_entry_trooper_c
 squad sq_entry_trooper_d
 squad sq_ledge_dreg_a
 squad sq_ledge_dreg_b
+objective obj_reactor_m6
 squad sq_foyer_thrall_a
 squad sq_foyer_thrall_b
 squad sq_foyer_thrall_c
@@ -58,16 +61,22 @@ squad sq_minions_c_trooper_b
 squad sq_minions_c_knight_a
 squad sq_minions_c_knight_b
 squad sq_boss
+object o_door
 act_moon_m6_reactor_interact sp_placement_button
 act_moon_m6_reactor_specops sp_specops_reactor
 
+def arm_squad(sq):
+    sq.set_objective(obj_reactor_m6)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -101,6 +110,11 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_door.create()
+    o_door.set_device_position(1)
+
 def begin_kill():
     sc_kill.wake()
 
@@ -108,9 +122,17 @@ script sc_kill():
     sleep_until(pt_entry.is_triggered())
     fight([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
     sleep_until(pt_foyer.is_triggered())
-    fight([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], [])
+    place_squads([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c], [])
+    arm_squad(sq_foyer_knight)
+    sq_foyer_knight.set_task("0xDF88D6F0")  # ours (name match)
+    sq_foyer_knight.place()
+    sleep_until(squads_dead([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], []))
     sleep_until(pt_storage.is_triggered())
-    fight([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b, sq_storage_ogre], [])
+    place_squads([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b], [])
+    arm_squad(sq_storage_ogre)
+    sq_storage_ogre.set_task("0x4593F72A")  # ours (name match)
+    sq_storage_ogre.place()
+    sleep_until(squads_dead([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b, sq_storage_ogre], []))
     kill_done = true
 
 def kill_cleared():

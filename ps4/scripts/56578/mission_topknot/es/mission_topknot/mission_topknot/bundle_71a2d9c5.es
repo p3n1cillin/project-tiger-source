@@ -17,6 +17,7 @@ bool assault_done = false
 squad cabal_minion1_squad
 squad hive_minion2_squad
 squad hive_anchor1_squad
+objective assault_objective
 squad hive_minion1_squad
 squad hive_minion3_squad
 squad hive_minion4_squad
@@ -27,13 +28,18 @@ squad taken_summon1_squad
 squad taken_minion2_squad
 squad taken_turret2_squad
 
+def arm_squad(sq):
+    sq.set_objective(assault_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

@@ -7,9 +7,11 @@
 # set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals
 # and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with
 # their pilots. Authored from the row names; the order, and which squads come at which volume, are
-# ours (the rows say neither). Not written: the door (object), the fallen announce sequence, the
-# kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list
-# no children), the nav points and the encounter's AI objective.
+# ours (the rows say neither). Opened, stand-in (ours): the door (o_door), as the first phase that
+# lists the encounter starts its objective; the squads are pointed at the encounter's AI objective
+# (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the
+# control-point sets of the dropships' flights, the squad groups (the rows list no children) and
+# the nav points.
 
 @activity_bundle("enc_uppercitadel_m6")
 bool fight_done = false
@@ -27,6 +29,7 @@ trigger_volume tv_dropship_window
 player_trigger pt_dropship_window bind(tv_dropship_window)
 squad sq_entry_trooper_a
 squad sq_entry_trooper_b
+objective obj_uppercitadel_m6
 squad sq_hall_dreg_a
 squad sq_hall_dreg_b
 squad sq_hall_dreg_c
@@ -51,14 +54,20 @@ squad sq_temple_vandal_a
 squad sq_temple_vandal_b
 squad sq_temple_vandal_c
 squad sq_chain_wizard
+object o_door
+
+def arm_squad(sq):
+    sq.set_objective(obj_uppercitadel_m6)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -92,6 +101,11 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_door.create()
+    o_door.set_device_position(1)
+
 def begin_fight():
     sc_fight.wake()
 
@@ -102,14 +116,22 @@ script sc_fight():
     sleep_until(pt_hall.is_triggered())
     fight([sq_hall_dreg_a, sq_hall_dreg_b, sq_hall_dreg_c, sq_hall_vandal_a, sq_hall_vandal_b, sq_hall_captain], [])
     sleep_until(pt_ledge.is_triggered())
-    fight([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c, sq_ledge_servitor], [])
+    place_squads([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c], [])
+    arm_squad(sq_ledge_servitor)
+    sq_ledge_servitor.set_task("0xF880C6A3")  # ours (name match)
+    sq_ledge_servitor.place()
+    sleep_until(squads_dead([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c, sq_ledge_servitor], []))
     sleep_until(pt_dropship_ledge.is_triggered())
     fight([sq_dropship_ledge], [])
     sleep_until(pt_window.is_triggered())
     sleep_until(pt_dropship_window.is_triggered())
     fight([sq_dropship_window], [])
     sleep_until(pt_temple.is_triggered())
-    fight([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c, sq_chain_wizard], [])
+    place_squads([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c], [])
+    arm_squad(sq_chain_wizard)
+    sq_chain_wizard.set_task("0x3668A9B2")  # ours (name match)
+    sq_chain_wizard.place()
+    sleep_until(squads_dead([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c, sq_chain_wizard], []))
     fight_done = true
 
 def cleared():

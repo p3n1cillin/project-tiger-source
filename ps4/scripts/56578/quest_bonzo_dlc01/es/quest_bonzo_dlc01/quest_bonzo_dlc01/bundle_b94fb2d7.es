@@ -24,6 +24,7 @@ player_trigger pt_omnigul_start bind(tv_omnigul_start)
 trigger_volume tv_omnigul_leave
 player_trigger pt_omnigul_leave bind(tv_omnigul_leave)
 squad sq_bonzo_blast_fallen04
+objective obj_blast_dlc01
 squad sq_bonzo_blast_fallen03
 squad dropship_squad02
 squad sq_bonzo_blast_fallen01
@@ -34,13 +35,18 @@ quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_1
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_2
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_3
 
+def arm_squad(sq):
+    sq.set_objective(obj_blast_dlc01)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -92,4 +98,6 @@ script sc_blast():
     hive_crota_thrall_spawn_2.place_x()
     hive_crota_thrall_spawn_3.place_x()
     sleep_until(pt_omnigul_start.is_triggered())
-    place_squads([sq_omnigul], [])
+    arm_squad(sq_omnigul)
+    sq_omnigul.set_task("0x12D2AD5E")  # ours (name match)
+    sq_omnigul.place()

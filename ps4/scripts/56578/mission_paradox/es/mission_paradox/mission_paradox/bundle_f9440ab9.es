@@ -29,14 +29,20 @@ static_array<squad, 2> wave_3_forward_squads
 static_array<squad, 2> wave_3_rear_squads
 static_array<squad, 2> wave_4_hobgoblin_squads
 static_array<squad, 2> wave_4_minotaur_squads
+objective ai_objective
+
+def arm_squad(sq):
+    sq.set_objective(ai_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

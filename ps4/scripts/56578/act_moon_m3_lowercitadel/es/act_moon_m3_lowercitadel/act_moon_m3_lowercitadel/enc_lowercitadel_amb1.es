@@ -16,6 +16,7 @@
 @activity_bundle("enc_lowercitadel_amb1")
 bool citadel_done = false
 squad sq_drop_wisdom_cutter
+objective obj_lowercitadel_amb1
 squad sq_strength_trans
 squad sq_drop_wisdom
 squad sq_drop_strength
@@ -25,13 +26,18 @@ squad sq_wisdom_trans
 squad sq_arena_minions_2
 squad sq_strength_wave2
 
+def arm_squad(sq):
+    sq.set_objective(obj_lowercitadel_amb1)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -71,11 +77,20 @@ def begin_citadel():
 # The squads in the order one run of the live capture shows them activate; the placement is ours, the order is capture.
 script sc_citadel():
     place_squads([sq_drop_wisdom_cutter], [])
-    place_squads([sq_strength_trans], [])
+    arm_squad(sq_strength_trans)
+    sq_strength_trans.set_task("0xE60B0F71")  # ours (name match)
+    sq_strength_trans.place()
     place_squads([sq_drop_wisdom], [])
     place_squads([sq_drop_strength], [])
-    place_squads([sq_arena, sq_arena_minions], [])
-    place_squads([sq_wisdom_trans], [])
+    arm_squad(sq_arena)
+    sq_arena.set_task("0x288BE48A")  # ours (name match)
+    sq_arena.place()
+    arm_squad(sq_arena_minions)
+    sq_arena_minions.set_task("0x91D0E73E")  # ours (name match)
+    sq_arena_minions.place()
+    arm_squad(sq_wisdom_trans)
+    sq_wisdom_trans.set_task("0xDE76F79F")  # ours (name match)
+    sq_wisdom_trans.place()
     place_squads([sq_arena_minions_2], [])
     place_squads([sq_strength_wave2], [])
     # Stand-in (ours): the cutter and the two transports (sq_drop_wisdom_cutter, sq_strength_trans, sq_wisdom_trans) are placed but not waited on, as

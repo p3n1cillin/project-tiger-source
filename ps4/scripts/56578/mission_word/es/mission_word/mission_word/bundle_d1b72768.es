@@ -24,13 +24,18 @@ static_array<squad, 6> sq_underdock_fallen
 squad sq_key_boss_posse
 squad sq_key_miniboss
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

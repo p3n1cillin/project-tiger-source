@@ -28,13 +28,18 @@ squad sq_fallen_ambush_vandal_3
 squad sq_fallen_ambush_vandal_4
 squad sq_fallen_ambush_vandal_5
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

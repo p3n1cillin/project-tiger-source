@@ -21,13 +21,18 @@ pvp_city_defense_carbon_well quest_well_of_light06
 pvp_city_defense_carbon_well quest_well_of_light07
 pvp_city_defense_carbon_darkness quest_darkness_objective
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

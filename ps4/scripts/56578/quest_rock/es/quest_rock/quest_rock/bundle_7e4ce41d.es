@@ -31,15 +31,21 @@ squad sq_eng_upstairs_balcony
 squad sq_eng_upstairs_flank
 squad sq_eng_leaving01
 squad sq_eng_leaving02
+objective obj_engineering_main
 quest_rock_interact pf_placement_find_antenna
+
+def arm_squad(sq):
+    sq.set_objective(obj_engineering_main)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

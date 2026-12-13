@@ -32,13 +32,18 @@ squad lower_windows_phalanx01_squad
 mission_pitbull_placement pitbull_penthouse_interactable_placement
 mission_pitbull_placement pitbull_penthouse_terminal_placement
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

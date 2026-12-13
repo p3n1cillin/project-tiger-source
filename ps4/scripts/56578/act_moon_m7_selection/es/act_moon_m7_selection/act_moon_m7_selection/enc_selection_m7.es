@@ -40,13 +40,18 @@ squad sq_arena_minion_trooper_a
 squad sq_arena_minion_trooper_b
 act_moon_m7_selection_oversoul sp_specops_oversoul
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

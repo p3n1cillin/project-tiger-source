@@ -15,6 +15,7 @@
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
 squad sq_m0_fallen_gating
+objective obj_m0_hangar_fallen
 squad sq_ch1_fallen_on_playership_1
 squad sq_ch1_fallen_on_playership_2
 squad sq_ch1_fallen_on_playership_3
@@ -24,13 +25,18 @@ squad sq_m0_fallen_init
 squad sq_m0_fallen_init_b
 act_cosmo_m0_highway_placement obj_placement_m0_m05
 
+def arm_squad(sq):
+    sq.set_objective(obj_m0_hangar_fallen)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

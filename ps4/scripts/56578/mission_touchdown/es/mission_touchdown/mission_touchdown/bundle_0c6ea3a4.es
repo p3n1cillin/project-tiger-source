@@ -20,14 +20,20 @@ squad cabal_w2s2_squad
 squad cabal_w2s3_squad
 squad cabal_w2s4_squad
 squad cabal_w2s5_squad
+objective assault_objective
+
+def arm_squad(sq):
+    sq.set_objective(assault_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

@@ -30,16 +30,22 @@ squad sq_pit_hydra
 squad sq_pit_ambush01a
 squad sq_pit_ambush01b
 squad sq_pit_ambush02
+objective obj_dig_site
 quest_rock_interact pf_placement_dead_titan
 static_array<quest_rock_cloud, 3> vex_cloud
 
+def arm_squad(sq):
+    sq.set_objective(obj_dig_site)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

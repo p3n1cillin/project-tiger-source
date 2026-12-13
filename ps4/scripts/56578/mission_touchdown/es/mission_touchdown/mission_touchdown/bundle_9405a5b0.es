@@ -11,14 +11,20 @@
 @activity_bundle(0x9405a5b0)
 squad cave1_h1_squad
 squad cave2_h1_squad
+objective infiltrate_objective
+
+def arm_squad(sq):
+    sq.set_objective(infiltrate_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

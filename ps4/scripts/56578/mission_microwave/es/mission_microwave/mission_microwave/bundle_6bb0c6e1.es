@@ -46,13 +46,18 @@ squad boss_quest_squad
 static_array<mission_microwave_polyp, 3> polyps
 mission_microwave_polyp encounter_c_polyp
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

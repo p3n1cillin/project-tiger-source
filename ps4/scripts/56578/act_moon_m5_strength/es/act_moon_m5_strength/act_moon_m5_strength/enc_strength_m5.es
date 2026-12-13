@@ -12,6 +12,7 @@
 @activity_bundle("enc_strength_m5")
 bool later_done = false
 squad sq_cave_ledge
+objective obj_strength_m5
 squad sq_hall
 squad sq_m5_thrall_a
 squad sq_m5_thrall_b
@@ -19,14 +20,23 @@ squad sq_annex_troopers
 squad sq_cave_floor
 squad sq_tower
 squad sq_bridge
+object o_gate_rush
+object o_gate_intro
+object o_gate_selection
+object o_gate_selection_b
+
+def arm_squad(sq):
+    sq.set_objective(obj_strength_m5)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -59,6 +69,17 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_gate_rush.create()
+    o_gate_rush.set_device_position(1)
+    o_gate_intro.create()
+    o_gate_intro.set_device_position(1)
+    o_gate_selection.create()
+    o_gate_selection.set_device_position(1)
+    o_gate_selection_b.create()
+    o_gate_selection_b.set_device_position(1)
 
 def place_entry():
     place_squads([sq_cave_ledge], [])

@@ -25,6 +25,7 @@ script complete(): pass
 
 script main():
     pf_gen_obj_find_guardian.announce()
+    bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
     bundle_43f9e8c0.begin_helipad()
     sleep_until(pt_guardian_down.is_triggered())
     pf_gen_obj_find_guardian.finish()

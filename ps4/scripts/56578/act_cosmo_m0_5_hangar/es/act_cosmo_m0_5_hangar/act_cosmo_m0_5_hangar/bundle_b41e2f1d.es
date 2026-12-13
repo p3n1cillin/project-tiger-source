@@ -15,14 +15,20 @@ squad sq_amb_fallen_ultra
 squad sq_amb_fallen_vandal_1
 squad sq_amb_fallen_vandal_2
 squad sq_amb_fallen_vandal_3
+objective obj_hangar_m0_5_fallen
+
+def arm_squad(sq):
+    sq.set_objective(obj_hangar_m0_5_fallen)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

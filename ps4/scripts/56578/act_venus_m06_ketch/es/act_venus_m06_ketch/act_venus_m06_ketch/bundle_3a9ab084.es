@@ -24,6 +24,7 @@ player_trigger pt_bay01 bind(tv_bay01)
 trigger_volume tv_skiff
 player_trigger pt_skiff bind(tv_skiff)
 squad sq_den_entrance
+objective obj_fallen_dock_m06
 squad sq_dock01
 squad sq_dock02
 squad sq_dock_sniper01
@@ -44,13 +45,18 @@ squad sq_bay_sniper01
 squad sq_bay_sniper02
 squad sq_skiff
 
+def arm_squad(sq):
+    sq.set_objective(obj_fallen_dock_m06)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -88,11 +94,18 @@ def begin_fight():
     sc_fight.wake()
 
 script sc_fight():
-    fight([sq_den_entrance], [])
+    arm_squad(sq_den_entrance)
+    sq_den_entrance.set_task("0xDB04BEEB")  # ours (name match)
+    sq_den_entrance.place()
+    sleep_until(squads_dead([sq_den_entrance], []))
     sleep_until(pt_dock01.is_triggered())
     fight([sq_dock01, sq_dock02, sq_dock_sniper01], [])
     sleep_until(pt_dock02.is_triggered())
-    fight([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02], [])
+    place_squads([sq_dock03, sq_dock04, sq_dock_sniper02], [])
+    arm_squad(sq_dock_anchor)
+    sq_dock_anchor.set_task("0x367DA784")  # ours (name match)
+    sq_dock_anchor.place()
+    sleep_until(squads_dead([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02], []))
     sleep_until(pt_dock03.is_triggered())
     fight([sq_bridge01, sq_bridge02, sq_bridge03, sq_bridge_sniper01, sq_bridge_sniper02], [])
     sleep_until(pt_bay01.is_triggered())

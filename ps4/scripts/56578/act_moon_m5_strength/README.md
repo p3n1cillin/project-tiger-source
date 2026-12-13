@@ -84,6 +84,8 @@ The test also checks that every declared member (76 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 10 s: how long the Hellmouth interaction objective waits: nothing in the rows or the capture says what the four interactions are. Open value, placeholder of ours.
 - 3 s: the wait before the activity completes. Open value, ours.
+- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
+- The ritual's four gates are opened as each is created (`set_device_position(1)`, ours), and the objective no longer waits for the later Strength squads (ours: they fight on their own).
 - Which squads each objective counts, where and when each is placed, how the kill and the jammer end and what the ritual trigger is for are ours.
 
 ## Not observable (open)

@@ -16,6 +16,7 @@
 
 @activity_bundle(0x0e747941)
 squad visage_squad
+objective mission_darksnow_base_objective
 squad init_psion_squad01
 squad init_psion_squad02
 squad taken_knight_squad
@@ -32,13 +33,18 @@ squad hall_anchor_squad01
 squad hall_anchor_squad02
 squad hall_anchor_phalanx_squad01
 
+def arm_squad(sq):
+    sq.set_objective(mission_darksnow_base_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

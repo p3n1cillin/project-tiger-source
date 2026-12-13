@@ -27,16 +27,22 @@ squad sq_miniboss_posse
 squad sq_miniboss
 squad sq_dropship
 squad sq_hive_surprise
+objective obj_fortress_discovery
 trigger_volume tv_hideout
 player_monitor pm_hideout bind(tv_hideout)
 
+def arm_squad(sq):
+    sq.set_objective(obj_fortress_discovery)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

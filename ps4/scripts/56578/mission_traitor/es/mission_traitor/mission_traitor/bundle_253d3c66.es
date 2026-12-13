@@ -23,14 +23,20 @@ squad sq_fallen_reinf_right
 squad sq_vex_btm03
 squad sq_cloud
 squad sq_major_vandal_blade
+objective obj_lower_tower_m09
+
+def arm_squad(sq):
+    sq.set_objective(obj_lower_tower_m09)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

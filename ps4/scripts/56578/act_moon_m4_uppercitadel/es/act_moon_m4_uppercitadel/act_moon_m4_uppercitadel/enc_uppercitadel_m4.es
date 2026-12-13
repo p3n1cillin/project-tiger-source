@@ -55,15 +55,23 @@ squad sq_chainroom_wave3_melee3
 squad sq_chainroom_wave3_support1
 squad sq_chainroom_wave3_support2
 squad sq_chainroom_wave3_support3
+object o_gate_lock01
+object o_gate_lock02
+object o_gate_lock03
 act_moon_m4_uppercitadel_relic pf_sword_relic
+
+def arm_squad(sq):
+    pass
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -96,6 +104,15 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
+def open_doors():
+    o_gate_lock01.create()
+    o_gate_lock01.set_device_position(1)
+    o_gate_lock02.create()
+    o_gate_lock02.set_device_position(1)
+    o_gate_lock03.create()
+    o_gate_lock03.set_device_position(1)
 
 def begin_overlook():
     sc_overlook.wake()

@@ -14,19 +14,25 @@
 @activity_bundle(0x9243dffb)
 bool graveyard_done = false
 squad sq_fallen_m0_drop_1
+objective obj_fallen_m0
 squad sq_fallen_m0_sniper
 squad sq_fallen_m0_drop_2
 squad sq_fallen_m0_drop_2_b
 squad sq_fallen_m0_upgrade
 squad sq_fallen_m0_exit_shanks
 
+def arm_squad(sq):
+    sq.set_objective(obj_fallen_m0)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

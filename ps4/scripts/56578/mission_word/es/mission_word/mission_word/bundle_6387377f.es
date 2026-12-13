@@ -12,14 +12,20 @@
 @activity_bundle(0x6387377f)
 bool clues_done = false
 static_array<squad, 9> sq_dock_hive
+objective obj_containers_clues
+
+def arm_squad(sq):
+    sq.set_objective(obj_containers_clues)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

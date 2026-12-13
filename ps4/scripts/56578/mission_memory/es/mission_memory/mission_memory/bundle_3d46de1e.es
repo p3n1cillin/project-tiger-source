@@ -37,13 +37,18 @@ squad sq_ketch_gang
 squad sq_ketch_cargo_snipers
 squad sq_ketch_melee
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

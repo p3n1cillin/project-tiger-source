@@ -18,6 +18,7 @@ bool captain_done = false
 static_array<squad, 2> dreg_squads
 squad sq_left
 squad sq_right
+objective main_objective
 squad sq_hi_left
 squad sq_hi_right
 squad sq_hi_mid
@@ -35,13 +36,18 @@ quest_nightcrawler_prefab1_ship sp_drop_b
 trigger_volume tv_skiff
 player_monitor pm_skiff bind(tv_skiff)
 
+def arm_squad(sq):
+    sq.set_objective(main_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

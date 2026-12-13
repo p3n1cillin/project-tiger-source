@@ -13,14 +13,20 @@
 bool psions_done = false
 squad psion_right_squad
 squad psion_left_squad
+objective mission_elevator_ship_objective
+
+def arm_squad(sq):
+    sq.set_objective(mission_elevator_ship_objective)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

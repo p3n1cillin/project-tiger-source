@@ -16,13 +16,18 @@ object o_m0_5_map_marker
 act_cosmo_m0_5_hangar_placement obj_placement_m0_5_o1
 act_cosmo_m0_5_hangar_placement obj_placement_m0_5_o2
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

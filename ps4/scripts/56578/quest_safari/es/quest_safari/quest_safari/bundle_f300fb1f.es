@@ -48,13 +48,18 @@ squad sq_cap_right_a
 quest_safari_prefab6 enc_intro_wave
 quest_safari_prefab2 enc_intro_snipe
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

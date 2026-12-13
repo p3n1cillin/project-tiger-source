@@ -32,13 +32,18 @@ squad engineering_wave3_inf2_squad
 mission_pitbull_placement pitbull_atrium_open_door_placement
 mission_pitbull_placement pitbull_atrium_get_data_placement
 
+def arm_squad(sq):
+    pass
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

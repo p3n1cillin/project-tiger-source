@@ -23,14 +23,20 @@ static_array<squad, 17> sq_dock_fallen
 static_array<squad, 8> sq_dock_snipers
 squad sq_dropship_front
 squad sq_dropship_back
+objective obj_dock
+
+def arm_squad(sq):
+    sq.set_objective(obj_dock)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

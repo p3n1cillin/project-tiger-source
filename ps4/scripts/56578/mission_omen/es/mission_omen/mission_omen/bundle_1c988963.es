@@ -14,6 +14,7 @@
 @activity_bundle(0x1c988963)
 bool hold_done = false
 squad _sq_front_room_floor_fodder
+objective _obj_cabal
 squad _sq_front_room_phalanx
 squad _sq_mid_room_catwalk_legionary
 squad _sq_mid_room_under_catwalk_fodder
@@ -22,13 +23,18 @@ squad _sq_final_room_terminal_phalanx
 squad _sq_final_room_terminal_core
 squad _sq_final_room_terminal_psions
 
+def arm_squad(sq):
+    sq.set_objective(_obj_cabal)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):

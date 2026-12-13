@@ -21,16 +21,22 @@ squad sniper_back_squad
 squad mid_anchor_squad
 squad back_anchor_squad
 squad thrall_squad01
+objective mission_turing_rasputin_objective
 squad thrall_squad02
 squad thrall_squad03
 
+def arm_squad(sq):
+    sq.set_objective(mission_turing_rasputin_objective)
+
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
