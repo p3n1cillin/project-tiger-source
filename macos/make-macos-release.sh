@@ -18,9 +18,10 @@
 #                     ("Emulator commit ...: <sha>"), and it goes into the "macOS build" line
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
 #   --node      node 22 for bin/macos/node/ (the mission-script sidecar and the content export run on it). Either
-#               - the official node 22 darwin-arm64 tarball (node-v22.x-darwin-arm64.tar.gz; its SHA-256 is pinned in this script), or
 #               - a folder holding bin/node and LICENSE: the universal (arm64 + x86_64) binary the workflow's macos-node job joins with
-#                 lipo from the pinned arm64 and x64 tarballs (their hashes are checked there). It must run on both arches.
+#                 lipo from the pinned arm64 and x64 tarballs (their hashes are checked there). The release uses this form. Or
+#               - the official node 22 darwin-arm64 tarball (node-v22.x-darwin-arm64.tar.gz; its SHA-256 is pinned in this script).
+#                 A single tarball is arm64 only: an Intel Mac cannot run it, so use it for local builds, not for a release.
 #   --allow-missing   build a skeleton without servers or emulator (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/node (node.exe), bin/shadPS4, bin/servers/*.exe. bin/tiger stays.
@@ -28,7 +29,7 @@
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-28)
+# (help: lines 4-29)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 base=""; servers=""; emu=""; mvk=""; out=""; msrc="$HERE"; allow=0; enote=""; ecommit=""; node=""; node_sha_test=""
@@ -40,7 +41,7 @@ while [[ $# -gt 0 ]]; do
         --moltenvk) mvk="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --macos-src) msrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --node) node="$2"; shift 2 ;; --node-sha256) node_sha_test="$2"; shift 2 ;;
-        -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
+        -h|--help) sed -n '4,29p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done

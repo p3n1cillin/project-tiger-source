@@ -85,6 +85,29 @@ jobs:
       EMULATOR_COMMIT: ${{ needs.plan.outputs.emulator }}
     steps:
       - uses: actions/checkout@v7
+      - name: Fetch the pinned node 22 and the tiger runtime trim first (fail now, not after the long builds)
+        shell: pwsh
+        env:
+          # Upstream tiger is private now. The trim is a deterministic zip made by tools/release/make-tiger-trim-zip.ps1 from the
+          # tiger checkout at 82c57cb and kept as a release asset of this repository; the repository variables name it.
+          TIGER_TRIM_URL: ${{ vars.TIGER_TRIM_URL }}
+          TIGER_TRIM_SHA256: ${{ vars.TIGER_TRIM_SHA256 }}
+        run: |
+          if (-not $env:TIGER_TRIM_URL -or -not $env:TIGER_TRIM_SHA256) { throw 'the release needs the tiger runtime trim: set the repository variables TIGER_TRIM_URL and TIGER_TRIM_SHA256 (see tools/release/make-tiger-trim-zip.ps1)' }
+          function Get-D1File([string]$Url, [string]$OutFile) {
+            # 5 tries with a growing wait, like curl --retry 5 on the Linux and macOS jobs
+            for ($i = 1; $i -le 5; $i++) {
+              try { Invoke-WebRequest $Url -OutFile $OutFile -ErrorAction Stop; return } catch {
+                if ($i -eq 5) { throw "could not download $Url after 5 tries: $_" }
+                Write-Host "download of $Url failed (try $i of 5), retrying"; Start-Sleep -Seconds (5 * $i)
+              }
+            }
+          }
+          Get-D1File https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip ci-node.zip
+          Get-D1File $env:TIGER_TRIM_URL ci-tiger-trim.zip
+          $h = (Get-FileHash ci-tiger-trim.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($h -ne $env:TIGER_TRIM_SHA256.ToLowerInvariant()) { throw "ci-tiger-trim.zip has SHA-256 $h, not the pinned $env:TIGER_TRIM_SHA256" }
+          # New-TesterRelease checks the node hash and the trim's contents again when it assembles the zip
       - uses: actions/setup-python@v7
         with: { python-version: '3.14' }
       - uses: actions/cache@v6
@@ -136,21 +159,17 @@ jobs:
       - name: Fetch the pinned PowerShell and Python (New-TesterRelease checks their hashes)
         shell: pwsh
         run: |
-          Invoke-WebRequest https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip -OutFile ci-pwsh.zip
-          Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile ci-python.zip
-      - name: Fetch the pinned node 22 and the tiger runtime trim (hash-checked here and again by New-TesterRelease)
-        shell: pwsh
-        env:
-          # Upstream tiger is private now. The trim is a deterministic zip made by tools/release/make-tiger-trim-zip.ps1 from the
-          # tiger checkout at 82c57cb and kept as a release asset of this repository; the repository variables name it.
-          TIGER_TRIM_URL: ${{ vars.TIGER_TRIM_URL }}
-          TIGER_TRIM_SHA256: ${{ vars.TIGER_TRIM_SHA256 }}
-        run: |
-          Invoke-WebRequest https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip -OutFile ci-node.zip
-          if (-not $env:TIGER_TRIM_URL -or -not $env:TIGER_TRIM_SHA256) { throw 'the release needs the tiger runtime trim: set the repository variables TIGER_TRIM_URL and TIGER_TRIM_SHA256 (see tools/release/make-tiger-trim-zip.ps1)' }
-          Invoke-WebRequest $env:TIGER_TRIM_URL -OutFile ci-tiger-trim.zip
-          $h = (Get-FileHash ci-tiger-trim.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($h -ne $env:TIGER_TRIM_SHA256.ToLowerInvariant()) { throw "ci-tiger-trim.zip has SHA-256 $h, not the pinned $env:TIGER_TRIM_SHA256" }
+          function Get-D1File([string]$Url, [string]$OutFile) {
+            # 5 tries with a growing wait, like curl --retry 5 on the Linux and macOS jobs
+            for ($i = 1; $i -le 5; $i++) {
+              try { Invoke-WebRequest $Url -OutFile $OutFile -ErrorAction Stop; return } catch {
+                if ($i -eq 5) { throw "could not download $Url after 5 tries: $_" }
+                Write-Host "download of $Url failed (try $i of 5), retrying"; Start-Sleep -Seconds (5 * $i)
+              }
+            }
+          }
+          Get-D1File https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip ci-pwsh.zip
+          Get-D1File https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip ci-python.zip
       - name: Assemble the tester zip
         shell: pwsh
         env:
