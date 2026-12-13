@@ -14,7 +14,7 @@
       manager (tools/item_manager) for the launcher's "Items (This PC)" button, so a tester installs no Python
     bin/node/ (node.exe and LICENSE from the official node 22 win-x64 zip, pinned below): runs the mission-script
       sidecar (tools/script-host) and the content export
-    bin/tiger/ (the trimmed tiger runtime, MIT, made by tools/release/tiger-trim.ps1 from -TigerDir; credited in
+    bin/tiger/ (the trimmed tiger runtime, MIT, made by tools/release/tiger-trim.ps1 from -TigerDir or taken from -TigerTrimZip; credited in
       THIRD_PARTY.md): BullShcript for the sidecar, gibbon, poodle and cstruct for the export. Never fukugen-daihon.
     RELEASE.txt, SHA256SUMS.txt (hashes of the bundled files)
   Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. (0.1.11 to 0.1.15 also
@@ -26,7 +26,10 @@
   pinned the same way (required: the launcher's Items button runs the item manager with it).
   -NodeZip must be the official node-v22.x-win-x64.zip from https://nodejs.org/dist/ (pinned, required). Only node.exe
   and LICENSE go in, at bin/node/.
-  -TigerDir is the tiger checkout at 82c57cb with bullshcript and gibbon built; tiger-trim.ps1 copies the runtime out.
+  The tiger runtime comes from exactly one of: -TigerDir (the tiger checkout at 82c57cb with bullshcript and gibbon built;
+  tiger-trim.ps1 copies the runtime out), or -TigerTrimZip with -TigerTrimSha256 (the tiger-trim-<sha7>.zip that
+  tools/release/make-tiger-trim-zip.ps1 makes; CI takes it from a release asset). Either way the same checks run:
+  tiger-trim.ps1 -CheckDir (layout, MIT notices, no fukugen-daihon) and the forbidden-name rules.
   It builds nothing, never touches the network and never uploads. It refuses a dirty tracked tree, a missing
   binary, and anything game-shaped (packages, eboot, captures, config.json, keys, files over -MaxFileMB).
   -LauncherExe must carry the release version: the exe holds the text "D1L-VERSION=<version>" (stamped by
@@ -34,7 +37,7 @@
   -DryRun lists what would go in and writes nothing.
 .EXAMPLE
   pwsh tools/release/New-TesterRelease.ps1 -Version 0.1.0 -LauncherExe <Destiny.exe> -EmulatorDir <fork build folder> `
-    -ServerDir <folder with the six server exes> -PwshZip <PowerShell-7.x.y-win-x64.zip> -PythonZip <python-3.x.y-embed-amd64.zip> -NodeZip <node-v22.x.y-win-x64.zip> -TigerDir <tiger checkout> -ForkCommit <fork sha> -Out <folder>
+    -ServerDir <folder with the six server exes> -PwshZip <PowerShell-7.x.y-win-x64.zip> -PythonZip <python-3.x.y-embed-amd64.zip> -NodeZip <node-v22.x.y-win-x64.zip> -TigerDir <tiger checkout> (or -TigerTrimZip <tiger-trim-sha7.zip> -TigerTrimSha256 <hash>) -ForkCommit <fork sha> -Out <folder>
 #>
 [CmdletBinding()]
 param(
@@ -48,7 +51,9 @@ param(
     [Parameter(Mandatory)][string]$PythonZip,
     # The pinned official node 22 zip (see $Node below) and the tiger checkout the runtime is trimmed from.
     [Parameter(Mandatory)][string]$NodeZip,
-    [Parameter(Mandatory)][string]$TigerDir,
+    [string]$TigerDir,
+    [string]$TigerTrimZip,
+    [string]$TigerTrimSha256,
     # Tests only (needs the test pin above): the SHA-256 of a synthetic Python zip, and of a synthetic node zip.
     [string]$TestPythonSha256,
     [string]$TestNodeSha256,
@@ -180,8 +185,27 @@ try { $nodeEntries = @($nz.Entries | ForEach-Object { $_.FullName }) } finally {
 foreach ($need in $NodeRequired) { if (-not @($nodeEntries | Where-Object { $_ -match "^[^/]+/$([regex]::Escape($need))$" })) { Fail "the node zip has no $need in its top folder" } }
 
 # The tiger runtime trim, made in a scratch folder first so the same checks run in a dry run.
+if ([bool]$TigerDir -eq [bool]$TigerTrimZip) { Fail 'give exactly one of -TigerDir (a built tiger checkout) or -TigerTrimZip (with -TigerTrimSha256)' }
 $tigerWork = Join-Path ([IO.Path]::GetTempPath()) "d1-tiger-$([guid]::NewGuid().ToString('N'))"
-& (Join-Path $PSScriptRoot 'tiger-trim.ps1') -TigerDir $TigerDir -Out $tigerWork | Out-Host
+if ($TigerDir) {
+    & (Join-Path $PSScriptRoot 'tiger-trim.ps1') -TigerDir $TigerDir -Out $tigerWork | Out-Host
+} else {
+    # The pre-trimmed zip: copied once, hashed against the given value, listed for unsafe names, then unpacked and checked.
+    if (-not $TigerTrimSha256) { Fail '-TigerTrimZip needs -TigerTrimSha256' }
+    if (-not (Test-Path -LiteralPath $TigerTrimZip -PathType Leaf)) { Fail "missing tiger trim zip: $TigerTrimZip" }
+    $tigerZipWork = Join-Path ([IO.Path]::GetTempPath()) "d1-tigerzip-$([guid]::NewGuid().ToString('N')).zip"
+    Copy-Item -LiteralPath $TigerTrimZip -Destination $tigerZipWork
+    try {
+        $th = (Get-FileHash -LiteralPath $tigerZipWork -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($th -ne $TigerTrimSha256.ToLowerInvariant()) { Fail "refusing -TigerTrimZip: its SHA-256 $th is not $TigerTrimSha256" }
+        $tz = [IO.Compression.ZipFile]::OpenRead($tigerZipWork)
+        try { $tnames = @($tz.Entries | ForEach-Object { $_.FullName }) } finally { $tz.Dispose() }
+        $unsafe = @($tnames | Where-Object { $_ -match '^[/\\]|^[A-Za-z]:|(^|[/\\])\.\.([/\\]|$)' })
+        if ($unsafe) { Fail "refusing -TigerTrimZip: unsafe entry name $($unsafe[0])" }
+        [IO.Compression.ZipFile]::ExtractToDirectory($tigerZipWork, $tigerWork)
+    } finally { Remove-Item -LiteralPath $tigerZipWork -Force -ErrorAction SilentlyContinue }
+    & (Join-Path $PSScriptRoot 'tiger-trim.ps1') -CheckDir $tigerWork | Out-Host
+}
 $tigerStaged = @(Get-ChildItem -LiteralPath $tigerWork -Recurse -File -Name | ForEach-Object {
     [pscustomobject]@{ Path = ('bin/tiger/' + ($_ -replace '\\', '/')); Size = (Get-Item -LiteralPath (Join-Path $tigerWork $_) -Force).Length } })
 $bad = @(Get-Forbidden $tigerStaged)

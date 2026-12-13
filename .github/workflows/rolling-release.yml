@@ -138,26 +138,26 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip -OutFile ci-pwsh.zip
           Invoke-WebRequest https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip -OutFile ci-python.zip
-      - name: Fetch the pinned node 22 and the built tiger checkout (New-TesterRelease checks the node hash; the checkout is hash-checked here)
+      - name: Fetch the pinned node 22 and the tiger runtime trim (hash-checked here and again by New-TesterRelease)
         shell: pwsh
         env:
-          # Upstream tiger is private now: a zip of the built checkout at 82c57cb (packages/bullshcript/dist, packages/gibbon/dist-cjs,
-          # packages/poodle, packages/rsat/LICENSE and node_modules/@craftycodie/cstruct), kept as an asset of this repository.
-          # Set these repository variables once; tools/release/tiger-trim.ps1 then takes only the runtime from it.
-          TIGER_BUILT_URL: ${{ vars.TIGER_BUILT_URL }}
-          TIGER_BUILT_SHA256: ${{ vars.TIGER_BUILT_SHA256 }}
+          # Upstream tiger is private now. The trim is a deterministic zip made by tools/release/make-tiger-trim-zip.ps1 from the
+          # tiger checkout at 82c57cb and kept as a release asset of this repository; the repository variables name it.
+          TIGER_TRIM_URL: ${{ vars.TIGER_TRIM_URL }}
+          TIGER_TRIM_SHA256: ${{ vars.TIGER_TRIM_SHA256 }}
         run: |
           Invoke-WebRequest https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip -OutFile ci-node.zip
-          if (-not $env:TIGER_BUILT_URL -or -not $env:TIGER_BUILT_SHA256) { throw 'the release needs the built tiger checkout: set the repository variables TIGER_BUILT_URL and TIGER_BUILT_SHA256 (see tools/release/tiger-trim.ps1)' }
-          Invoke-WebRequest $env:TIGER_BUILT_URL -OutFile ci-tiger.zip
-          $h = (Get-FileHash ci-tiger.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($h -ne $env:TIGER_BUILT_SHA256.ToLowerInvariant()) { throw "ci-tiger.zip has SHA-256 $h, not the pinned $env:TIGER_BUILT_SHA256" }
-          Expand-Archive ci-tiger.zip -DestinationPath ci-tiger
+          if (-not $env:TIGER_TRIM_URL -or -not $env:TIGER_TRIM_SHA256) { throw 'the release needs the tiger runtime trim: set the repository variables TIGER_TRIM_URL and TIGER_TRIM_SHA256 (see tools/release/make-tiger-trim-zip.ps1)' }
+          Invoke-WebRequest $env:TIGER_TRIM_URL -OutFile ci-tiger-trim.zip
+          $h = (Get-FileHash ci-tiger-trim.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($h -ne $env:TIGER_TRIM_SHA256.ToLowerInvariant()) { throw "ci-tiger-trim.zip has SHA-256 $h, not the pinned $env:TIGER_TRIM_SHA256" }
       - name: Assemble the tester zip
         shell: pwsh
+        env:
+          TIGER_TRIM_SHA256: ${{ vars.TIGER_TRIM_SHA256 }}
         run: |
           pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
-            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NodeZip ci-node.zip -TigerDir ci-tiger -ForkCommit $env:EMULATOR_COMMIT -Out dist
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NodeZip ci-node.zip -TigerTrimZip ci-tiger-trim.zip -TigerTrimSha256 $env:TIGER_TRIM_SHA256 -ForkCommit $env:EMULATOR_COMMIT -Out dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check the result
         shell: pwsh

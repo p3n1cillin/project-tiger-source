@@ -33,6 +33,9 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=GIT_ENV).stdout.strip()
 
 
+MIT_TEXT = ("MIT License\n\nCopyright (c) 2026 Blam Network\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n"
+            "of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction.\n")
+
 # What tiger-trim.ps1 takes from make_tiger()'s synthetic checkout (declaration files, src, fukugen-daihon, .git and other node_modules stay out).
 TIGER_TRIM = {f"bin/tiger/{n}" for n in (
     "packages/bullshcript/package.json", "packages/bullshcript/dist/versions/destiny1/v1.js",
@@ -95,7 +98,7 @@ class TesterRelease(unittest.TestCase):
                  "packages/gibbon/dist-cjs/index.js": "x", "packages/gibbon/dist/index.js": "esm",
                  "packages/poodle/package.json": '{"name":"@blamnetwork/poodle","version":"0.1.0","license":"MIT"}',
                  "packages/poodle/dist-cjs/index.js": "x",
-                 "packages/rsat/LICENSE": "MIT License\n\nCopyright (c) 2026 Blam Network\n",
+                 "packages/rsat/LICENSE": MIT_TEXT,
                  "packages/fukugen-daihon/script.txt": "restored scripts, no licence",
                  "node_modules/@craftycodie/cstruct/package.json": '{"name":"@craftycodie/cstruct","version":"2.0.0","license":"MIT"}',
                  "node_modules/@craftycodie/cstruct/dist-cjs/index.js": "x", "node_modules/@craftycodie/cstruct/dist/index.js": "x",
@@ -522,6 +525,119 @@ class TesterRelease(unittest.TestCase):
         r = self.run_script("-DryRun")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("forbidden", said(r))
+
+    MAKE_ZIP = ROOT / "tools" / "release" / "make-tiger-trim-zip.ps1"
+
+    def trim_zip(self, out=None):
+        """tiger-trim-<sha7>.zip of the synthetic checkout (made a git checkout first: the zip is named after its commit)."""
+        git(self.tiger, "init", "-q")
+        git(self.tiger, "add", "-A")
+        git(self.tiger, "commit", "-q", "-m", "tiger")
+        out = out or self.tmp / "tz"
+        r = subprocess.run([PWSH, "-NoProfile", "-File", str(self.MAKE_ZIP), "-TigerDir", str(self.tiger), "-Out", str(out)],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        zpath = out / f"tiger-trim-{git(self.tiger, 'rev-parse', '--short=7', 'HEAD')}.zip"
+        self.assertTrue(zpath.is_file())
+        return zpath, hashlib.sha256(zpath.read_bytes()).hexdigest()
+
+    def test_the_trim_zip_is_deterministic_sorted_and_lf(self):
+        z1, h1 = self.trim_zip(self.tmp / "tz1")
+        # CRLF in a text file (a Windows checkout) comes out LF
+        (self.tiger / "packages" / "gibbon" / "dist-cjs" / "index.js").write_bytes(b"a\r\nb\r\n")
+        git(self.tiger, "add", "-A")
+        git(self.tiger, "commit", "-q", "-m", "crlf")
+        out = self.tmp / "tz3"
+        r = subprocess.run([PWSH, "-NoProfile", "-File", str(self.MAKE_ZIP), "-TigerDir", str(self.tiger), "-Out", str(out)],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        z3 = next(out.iterdir())
+        with zipfile.ZipFile(z3) as z:
+            self.assertEqual(z.read("packages/gibbon/dist-cjs/index.js"), b"a\nb\n")
+        r = subprocess.run([PWSH, "-NoProfile", "-File", str(self.MAKE_ZIP), "-TigerDir", str(self.tiger), "-Out", str(self.tmp / "tz4")],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual((self.tmp / "tz4" / z3.name).read_bytes(), z3.read_bytes())   # same checkout, same bytes
+        with zipfile.ZipFile(z1) as z:
+            names = z.namelist()
+            self.assertEqual(names, sorted(names))
+            self.assertTrue(all(i.date_time[:3] == (2000, 1, 1) for i in z.infolist()))
+            self.assertFalse([n for n in names if "fukugen" in n or ".git" in n or n.endswith(".d.ts")])
+            self.assertIn("LICENSES/cstruct.txt", names)
+
+    def test_licence_notices_have_the_exact_wording(self):
+        z, _ = self.trim_zip()
+        with zipfile.ZipFile(z) as zf:
+            for n in ("bullshcript", "gibbon", "poodle"):
+                t = zf.read(f"LICENSES/{n}.txt").decode()
+                self.assertIn("Licensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no "
+                              "LICENSE file for this package; the MIT text below is copied from the same authors' rsat package.", t)
+                self.assertIn("Copyright (c) 2026 Blam Network", t)
+                self.assertIn("Permission is hereby granted, free of charge", t)
+            t = zf.read("LICENSES/cstruct.txt").decode()
+            self.assertIn("MIT per its package.json; no licence text is shipped upstream.", t)
+            self.assertIn("Copyright (c) the cstruct authors", t)
+            self.assertNotIn("Blam Network", t)
+            self.assertIn("Permission is hereby granted, free of charge", t)
+
+    def tz_args(self, z, h):
+        return ["-NodeZip", str(self.node_zip), "-TigerTrimZip", str(z), "-TigerTrimSha256", h]
+
+    def run_with_tiger_zip(self, z, h, *extra):
+        cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
+               "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234def", "-Out", str(self.out),
+               "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.tz_args(z, h), *self.pin_args(), *extra]
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
+
+    def test_a_pre_trimmed_zip_gives_the_same_bin_tiger(self):
+        z, h = self.trim_zip()
+        r = self.run_with_tiger_zip(z, h)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as rz:
+            names = set(rz.namelist())
+        self.assertTrue(TIGER_TRIM <= names)
+        self.assertEqual({n for n in names if n.startswith("bin/tiger/")}, TIGER_TRIM)
+
+    def test_a_pre_trimmed_zip_is_hash_checked_and_vetted(self):
+        z, h = self.trim_zip()
+        r = self.run_with_tiger_zip(z, "0" * 64, "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is not 000", said(r))
+        # a fukugen-daihon entry, a stray package, a missing licence and a path out of the folder are all refused even with a right hash
+        with zipfile.ZipFile(z) as zf:
+            base = {n: zf.read(n) for n in zf.namelist()}
+        cases = {"fukugen": {"packages/fukugen-daihon/a.js": b"x"}, "stray": {"node_modules/typescript/index.js": b"x"},
+                 "dotdot": {"../evil.txt": b"x"}}
+        for label, extra in cases.items():
+            with self.subTest(label):
+                bad = self.tmp / f"bad-{label}.zip"
+                with zipfile.ZipFile(bad, "w") as bz:
+                    for n, d in {**base, **extra}.items():
+                        bz.writestr(n, d)
+                r = self.run_with_tiger_zip(bad, hashlib.sha256(bad.read_bytes()).hexdigest(), "-DryRun")
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+        nolic = self.tmp / "nolic.zip"
+        with zipfile.ZipFile(nolic, "w") as bz:
+            for n, d in base.items():
+                if n != "LICENSES/gibbon.txt":
+                    bz.writestr(n, d)
+        r = self.run_with_tiger_zip(nolic, hashlib.sha256(nolic.read_bytes()).hexdigest(), "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("LICENSES/gibbon.txt", said(r))
+        self.assertFalse(self.out.exists())
+
+    def test_exactly_one_tiger_source(self):
+        z, h = self.trim_zip()
+        r = self.run_with_tiger_zip(z, h, "-TigerDir", str(self.tiger), "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("exactly one of", said(r))
+        cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
+               "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234def", "-PwshZip", str(self.pwsh_zip),
+               "-PythonZip", str(self.python_zip), "-NodeZip", str(self.node_zip), *self.pin_args(), "-DryRun"]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("exactly one of", said(r))
+        r = self.run_with_tiger_zip(z, "", "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
 
     def test_a_fukugen_folder_in_the_snapshot_is_refused(self):
         (self.repo / "fukugen-daihon").mkdir()

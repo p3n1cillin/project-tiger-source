@@ -39,6 +39,9 @@ manual one) takes the new build.
 ## By hand
 
 `tools/release/New-TesterRelease.ps1` is the same assembly for a local build; its header lists the inputs.
-The zip carries node 22 (`bin/node/`, pinned) and the trimmed tiger runtime (`bin/tiger/`, from `-TigerDir`, a built tiger checkout
-at 82c57cb; the workflow takes it from the repository variables `TIGER_BUILT_URL` and `TIGER_BUILT_SHA256`). The Linux and macOS zips add
-their own pinned node 22 at `bin/linux/node/` and `bin/macos/node/`. `fukugen-daihon` never ships.
+The zip carries node 22 (`bin/node/`, pinned) and the trimmed tiger runtime (`bin/tiger/`). The workflow takes the trim from the
+repository variables `TIGER_TRIM_URL` and `TIGER_TRIM_SHA256`: a deterministic zip made once with
+`pwsh tools/release/make-tiger-trim-zip.ps1 -TigerDir <tiger checkout at 82c57cb, built> -Out <folder>` (it writes
+`tiger-trim-<sha7>.zip` and prints its SHA-256), hosted as a release asset. A local build can pass `-TigerDir` instead. The Linux zip adds
+its own pinned node 22 (x64) at `bin/linux/node/`; the macOS zip a universal (arm64 + x86_64) node 22 at `bin/macos/node/`, joined
+with `lipo` by the `macos-node` job from the two pinned official builds. `fukugen-daihon` never ships.

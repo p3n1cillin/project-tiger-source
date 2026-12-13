@@ -2,10 +2,14 @@
 #requires -Version 7.3
 <#
 .SYNOPSIS
-  Copies the trimmed tiger runtime (MIT) from a built tiger checkout into a folder, laid out like the checkout.
+  Makes, or checks, the trimmed tiger runtime (MIT) that the tester release carries at bin/tiger/.
 .DESCRIPTION
   The mission-script sidecar needs BullShcript, and the content export needs gibbon, poodle and cstruct. Upstream
-  (Blam Network's tiger) is private now, so the release carries just what runs, credited in THIRD_PARTY.md:
+  (Blam Network's tiger) is private now, so the release carries just what runs, credited in THIRD_PARTY.md.
+
+  Make:   tiger-trim.ps1 -TigerDir <built tiger checkout at 82c57cb> -Out <empty folder>
+  Check:  tiger-trim.ps1 -CheckDir <a trim folder, e.g. unpacked from tiger-trim-<sha7>.zip>
+  The layout mirrors the checkout, so the sidecar's and the export's lookups work unchanged:
     packages/bullshcript/{package.json,dist/**}          the sidecar runtime (ESM build)
     packages/gibbon/{package.json,dist-cjs/**}           the export's reader (CommonJS build)
     packages/poodle/{package.json,dist-cjs/**}           what gibbon requires
@@ -13,19 +17,57 @@
     node_modules/@craftycodie/cstruct/{package.json,dist,dist-cjs}
     LICENSES/                                            each package's MIT notice and authors
   Declaration files, source maps and build info are left out. It never copies packages/fukugen-daihon (the restored
-  mission scripts have no licence), .git, or any other node_modules, and it refuses if the source holds the one
-  where it should not.
-  The source must be the tiger checkout at 82c57cb with `npm run build` done for bullshcript and gibbon (ci.yml).
+  mission scripts have no licence), .git, or any other node_modules. -CheckDir refuses a folder that holds anything
+  else, lacks a runtime file or a notice, or holds fukugen-daihon.
+  tools/release/make-tiger-trim-zip.ps1 packs the result into the zip CI takes.
 .EXAMPLE
   pwsh tools/release/tiger-trim.ps1 -TigerDir <tiger checkout> -Out <empty folder>
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Make')]
 param(
-    [Parameter(Mandatory)][string]$TigerDir,
-    [Parameter(Mandatory)][string]$Out
+    [Parameter(Mandatory, ParameterSetName = 'Make')][string]$TigerDir,
+    [Parameter(Mandatory, ParameterSetName = 'Make')][string]$Out,
+    [Parameter(Mandatory, ParameterSetName = 'Check')][string]$CheckDir
 )
 $ErrorActionPreference = 'Stop'
 function Fail([string]$m) { throw "tiger-trim: $m" }
+
+# What the sidecar and the export open at run time: a trim without one of these is not a trim.
+$Required = @(
+    'packages/bullshcript/package.json', 'packages/bullshcript/dist/versions/destiny1',
+    'packages/gibbon/package.json', 'packages/gibbon/dist-cjs',
+    'packages/poodle/package.json', 'packages/poodle/dist-cjs',
+    'node_modules/@blamnetwork/poodle/package.json', 'node_modules/@blamnetwork/poodle/dist-cjs',
+    'node_modules/@craftycodie/cstruct/package.json', 'node_modules/@craftycodie/cstruct/dist-cjs',
+    'LICENSES/bullshcript.txt', 'LICENSES/gibbon.txt', 'LICENSES/poodle.txt', 'LICENSES/cstruct.txt')
+
+function Test-TigerTrim([string]$dir) {
+    $dir = (Resolve-Path -LiteralPath $dir).Path
+    foreach ($r in $Required) { if (-not (Test-Path -LiteralPath (Join-Path $dir $r))) { Fail "the trim has no $r" } }
+    $rel = @(Get-ChildItem -LiteralPath $dir -Recurse -Force | ForEach-Object { $_.FullName.Substring($dir.Length).TrimStart('\', '/') -replace '\\', '/' })
+    $bad = @($rel | Where-Object { $_ -match '(?i)fukugen|(^|/)\.git(/|$)' })
+    if ($bad) { Fail "refusing: $($bad[0]) must not ship" }
+    $top = @(Get-ChildItem -LiteralPath $dir -Force | ForEach-Object { $_.Name })
+    $oddTop = @($top | Where-Object { $_ -notin 'packages', 'node_modules', 'LICENSES' })
+    if ($oddTop) { Fail "unexpected top-level entry: $($oddTop[0])" }
+    $oddPkg = @(Get-ChildItem -LiteralPath (Join-Path $dir 'packages') -Force | Where-Object { $_.Name -notin 'bullshcript', 'gibbon', 'poodle' })
+    if ($oddPkg) { Fail "unexpected packages/$($oddPkg[0].Name)" }
+    $oddNm = @(Get-ChildItem -LiteralPath (Join-Path $dir 'node_modules') -Force | Where-Object { $_.Name -notin '@blamnetwork', '@craftycodie' })
+    if ($oddNm) { Fail "unexpected node_modules/$($oddNm[0].Name)" }
+    if (@(Get-ChildItem -LiteralPath (Join-Path $dir 'node_modules/@blamnetwork') -Force).Name -ne 'poodle') { Fail 'node_modules/@blamnetwork holds more than poodle' }
+    if (@(Get-ChildItem -LiteralPath (Join-Path $dir 'node_modules/@craftycodie') -Force).Name -ne 'cstruct') { Fail 'node_modules/@craftycodie holds more than cstruct' }
+    # every package.json must say MIT, and each notice must hold the MIT text and the exact wording below
+    foreach ($p in @{ bullshcript = 'packages/bullshcript'; gibbon = 'packages/gibbon'; poodle = 'packages/poodle'; cstruct = 'node_modules/@craftycodie/cstruct' }.GetEnumerator()) {
+        $j = Get-Content -Raw -LiteralPath (Join-Path $dir "$($p.Value)/package.json") | ConvertFrom-Json
+        if ($j.license -ne 'MIT') { Fail "$($p.Key) is not MIT in its package.json ($($j.license))" }
+        $n = [IO.File]::ReadAllText((Join-Path $dir "LICENSES/$($p.Key).txt"))
+        if ($n -notmatch 'Permission is hereby granted, free of charge' -or $n -notmatch '(?m)^Copyright \(c\) ') { Fail "LICENSES/$($p.Key).txt does not hold the MIT text" }
+        $want = if ($p.Key -eq 'cstruct') { 'MIT per its package.json; no licence text is shipped upstream.' } else { 'Licensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no LICENSE file for this package; the MIT text below is copied from the same authors'' rsat package.' }
+        if (-not $n.Contains($want)) { Fail "LICENSES/$($p.Key).txt lacks the exact notice wording" }
+    }
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'Check') { Test-TigerTrim $CheckDir; Write-Host "tiger-trim: $CheckDir is a valid trim"; return }
 
 $src = (Resolve-Path -LiteralPath $TigerDir).Path
 if (Test-Path -LiteralPath $Out) { if (@(Get-ChildItem -LiteralPath $Out -Force).Count) { Fail "-Out must be empty or new: $Out" } }
@@ -53,29 +95,29 @@ foreach ($p in $parts) {
 }
 Get-ChildItem -LiteralPath $dst -Recurse -File -Force | Where-Object { $_.Name -match $skip } | Remove-Item -Force
 
-# Licences: the checkout's own MIT text (packages/rsat/LICENSE, "Copyright (c) 2026 Blam Network") covers the three tiger
-# packages, whose package.json files say "license": "MIT"; cstruct is MIT by its package.json and ships no text.
+# Notices, worded exactly. The checkout has one MIT text, packages/rsat/LICENSE ("Copyright (c) 2026 Blam Network"); the
+# bullshcript, gibbon and poodle packages ship none of their own. cstruct ships none either and its package.json names no
+# author or year, so its copy says "the cstruct authors".
 $mitSrc = Join-Path $src 'packages/rsat/LICENSE'
 if (-not (Test-Path -LiteralPath $mitSrc)) { Fail 'packages/rsat/LICENSE (the checkout MIT text) is missing' }
+$mit = [IO.File]::ReadAllText($mitSrc).Replace("`r`n", "`n")
+if ($mit -notmatch '(?m)^Copyright \(c\) .*$') { Fail 'packages/rsat/LICENSE has no copyright line' }
 $lic = Join-Path $dst 'LICENSES'
 New-Item -ItemType Directory -Force -Path $lic | Out-Null
-$mit = [IO.File]::ReadAllText($mitSrc).Replace("`r`n", "`n")
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 function Get-PkgJson([string]$rel) { Get-Content -Raw -LiteralPath (Join-Path $src "$rel/package.json") | ConvertFrom-Json }
 foreach ($n in 'bullshcript', 'gibbon', 'poodle') {
     $j = Get-PkgJson "packages/$n"
     if ($j.license -ne 'MIT') { Fail "packages/$n is not MIT in its package.json ($($j.license))" }
-    $txt = "$($j.name) $($j.version)`nLicence: MIT (package.json)`nAuthors: Blam Network, by Codie (craftycodie)`nSource: Blam Network's tiger repository (now private), checkout 82c57cb, packages/$n`n`n$mit"
+    $txt = "$($j.name) $($j.version)`nLicensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no LICENSE file for this package; the MIT text below is copied from the same authors' rsat package.`nSource: Blam Network's tiger repository (now private), checkout 82c57cb, packages/$n`n`n$mit"
     [IO.File]::WriteAllText((Join-Path $lic "$n.txt"), $txt, $utf8)
 }
 $cj = Get-PkgJson 'node_modules/@craftycodie/cstruct'
 if ($cj.license -ne 'MIT') { Fail "cstruct is not MIT in its package.json ($($cj.license))" }
+$author = if ($cj.author -is [string] -and $cj.author) { $cj.author } elseif ($cj.author.name) { $cj.author.name } else { 'the cstruct authors' }
+$cmit = [regex]::Replace($mit, '(?m)^Copyright \(c\) .*$', "Copyright (c) $author")
 [IO.File]::WriteAllText((Join-Path $lic 'cstruct.txt'),
-    "$($cj.name) $($cj.version)`nLicence: MIT (package.json); the package ships no licence text.`nAuthor: craftycodie`nSource: https://github.com/craftycodie/cstruct`n", $utf8)
+    "$($cj.name) $($cj.version)`nMIT per its package.json; no licence text is shipped upstream.`nSource: https://github.com/craftycodie/cstruct`n`n$cmit", $utf8)
 
-# Nothing that must not ship may be in the result.
-$bad = @(Get-ChildItem -LiteralPath $dst -Recurse -Force | Where-Object { $_.FullName.Substring($dst.Length) -match '(?i)fukugen|[\\/]\.git([\\/]|$)' })
-if ($bad) { Fail "refusing: $($bad[0].FullName.Substring($dst.Length)) must not ship" }
-$odd = @(Get-ChildItem -LiteralPath (Join-Path $dst 'node_modules') -Directory | Where-Object { $_.Name -notin '@blamnetwork', '@craftycodie' })
-if ($odd) { Fail "unexpected node_modules folder: $($odd[0].Name)" }
+Test-TigerTrim $dst
 Write-Host "tiger-trim: $((Get-ChildItem -LiteralPath $dst -Recurse -File -Force).Count) files, $([math]::Round(((Get-ChildItem -LiteralPath $dst -Recurse -File -Force | Measure-Object Length -Sum).Sum) / 1MB, 1)) MB -> $dst"
