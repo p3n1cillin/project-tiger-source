@@ -231,6 +231,25 @@ class BuildTests(unittest.TestCase):
             for n in ("bin/macos/moltenvk/libMoltenVK.dylib", "bin/macos/moltenvk/MoltenVK_icd.json"):
                 self.assertIn(top + n, names)
 
+    def test_a_node_folder_is_the_universal_binary(self):
+        """--node also takes a folder with bin/node and LICENSE (what the macos-node job joins with lipo); a tarball keeps working."""
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            base = self.make_base(work)
+            node = work / "universal"
+            (node / "bin").mkdir(parents=True)
+            (node / "bin" / "node").write_text("universal node")
+            r = self.run_make(work, "--base", str(base), "--allow-missing", "--node", str(node), "--out", str(work / "o.zip"))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("bin/node and LICENSE", r.stderr)
+            (node / "LICENSE").write_text("MIT")
+            r = self.run_make(work, "--base", str(base), "--allow-missing", "--node", str(node), "--out", str(work / "o.zip"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            names = subprocess.run(["unzip", "-Z1", str(work / "o.zip")], capture_output=True, text=True).stdout.split()
+            top = "ProjectTiger-macos-9.9.9/"
+            self.assertIn(top + "bin/macos/node/bin/node", names)
+            self.assertIn(top + "bin/macos/node/LICENSE", names)
+
     def test_the_node_pin_is_enforced(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

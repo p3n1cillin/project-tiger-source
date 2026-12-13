@@ -17,9 +17,10 @@
 #   --emulator-commit the fork commit the emulator was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "macOS build" line
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
-#   --node      the official node 22 darwin-arm64 tarball (node-v22.x-darwin-arm64.tar.gz; its SHA-256 is pinned in this script):
-#               bin/node and LICENSE go to bin/macos/node/ (the mission-script sidecar and the content export run on it).
-#               An Intel Mac would need the darwin-x64 build: not shipped yet.
+#   --node      node 22 for bin/macos/node/ (the mission-script sidecar and the content export run on it). Either
+#               - the official node 22 darwin-arm64 tarball (node-v22.x-darwin-arm64.tar.gz; its SHA-256 is pinned in this script), or
+#               - a folder holding bin/node and LICENSE: the universal (arm64 + x86_64) binary the workflow's macos-node job joins with
+#                 lipo from the pinned arm64 and x64 tarballs (their hashes are checked there). It must run on both arches.
 #   --allow-missing   build a skeleton without servers or emulator (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/node (node.exe), bin/shadPS4, bin/servers/*.exe. bin/tiger stays.
@@ -27,7 +28,7 @@
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-27)
+# (help: lines 4-28)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 base=""; servers=""; emu=""; mvk=""; out=""; msrc="$HERE"; allow=0; enote=""; ecommit=""; node=""; node_sha_test=""
@@ -39,7 +40,7 @@ while [[ $# -gt 0 ]]; do
         --moltenvk) mvk="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --macos-src) msrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --node) node="$2"; shift 2 ;; --node-sha256) node_sha_test="$2"; shift 2 ;;
-        -h|--help) sed -n '4,27p' "$0"; exit 0 ;;
+        -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -119,6 +120,16 @@ if [[ -n "$node" ]]; then
         [[ "${D1_RELEASE_TESTPIN:-}" == "1" ]] || die "--node-sha256 is for the tests only (it needs D1_RELEASE_TESTPIN=1)"
         NODE_SHA256="$node_sha_test"
     fi
+    if [[ -d "$node" ]]; then
+        # a folder (the universal binary): its parts are checked by the job that made it, not here
+        [[ -f "$node/bin/node" && -f "$node/LICENSE" ]] || die "the --node folder needs bin/node and LICENSE: $node"
+        mkdir -p "$dst/bin/macos/node/bin"
+        install -m 755 "$node/bin/node" "$dst/bin/macos/node/bin/node"
+        install -m 644 "$node/LICENSE" "$dst/bin/macos/node/LICENSE"
+        node=""
+    fi
+fi
+if [[ -n "$node" ]]; then
     [[ -f "$node" ]] || die "missing node tarball: $node"
     if command -v sha256sum >/dev/null 2>&1; then nhash="$(sha256sum < "$node" | cut -d' ' -f1)"; else nhash="$(shasum -a 256 < "$node" | cut -d' ' -f1)"; fi
     [[ "$nhash" == "$NODE_SHA256" ]] || die "refusing --node: its SHA-256 $nhash is not the pinned node $NODE_VERSION ($NODE_SHA256). Use $NODE_FILE from https://nodejs.org/dist/v$NODE_VERSION/"

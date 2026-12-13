@@ -119,8 +119,41 @@ jobs:
           path: macos-servers/
           retention-days: 3
 
+  macos-node:
+    # node 22 as one universal (arm64 + x86_64) binary, joined with lipo from the two official builds (pinned): the artifact macos-zip takes
+    runs-on: macos-26
+    env:
+      NODE_VERSION: 22.24.0
+      # the hashes are from https://nodejs.org/dist/v22.24.0/SHASUMS256.txt
+      NODE_ARM64_SHA256: 3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b
+      NODE_X64_SHA256: c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741
+    steps:
+      - name: Fetch both builds and join them
+        run: |
+          for a in arm64 x64; do
+            curl -fsSL --retry 5 -o "node-$a.tar.gz" "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-darwin-$a.tar.gz"
+          done
+          echo "$NODE_ARM64_SHA256  node-arm64.tar.gz" | shasum -a 256 -c -
+          echo "$NODE_X64_SHA256  node-x64.tar.gz" | shasum -a 256 -c -
+          mkdir -p src-arm64 src-x64 macos-node/bin
+          tar -xf node-arm64.tar.gz -C src-arm64 --strip-components=1 "node-v$NODE_VERSION-darwin-arm64/bin/node" "node-v$NODE_VERSION-darwin-arm64/LICENSE"
+          tar -xf node-x64.tar.gz -C src-x64 --strip-components=1 "node-v$NODE_VERSION-darwin-x64/bin/node"
+          lipo -create src-arm64/bin/node src-x64/bin/node -output macos-node/bin/node
+          chmod 755 macos-node/bin/node
+          cp src-arm64/LICENSE macos-node/LICENSE
+          a="$(lipo -archs macos-node/bin/node)"
+          case " $a " in *" arm64 "*) ;; *) echo "::error::node has no arm64 code ($a)"; exit 1;; esac
+          case " $a " in *" x86_64 "*) ;; *) echo "::error::node has no x86_64 code ($a)"; exit 1;; esac
+          # it runs here natively (Apple Silicon); the Intel smoke job runs it again
+          macos-node/bin/node --version | grep -q "^v$NODE_VERSION$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-node
+          path: macos-node/
+          retention-days: 3
+
   macos-zip:
-    needs: macos-servers
+    needs: [macos-servers, macos-node]
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
@@ -138,6 +171,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zip unzip
       - uses: actions/download-artifact@v4
         with: { name: macos-servers, path: macos-servers }
+      - uses: actions/download-artifact@v4
+        with: { name: macos-node, path: macos-node }
       - name: Fetch the Windows base zip; read its version and emulator commit
         id: base
         env:
@@ -195,14 +230,6 @@ jobs:
           cp "$d/libMoltenVK.dylib" "$d/MoltenVK_icd.json" mvk-src/MoltenVK/LICENSE moltenvk/
           echo "MoltenVK $MOLTENVK_VERSION" > moltenvk/VERSION.txt
           grep -q '"library_path" *: *"\./libMoltenVK.dylib"' moltenvk/MoltenVK_icd.json || { echo "::error::unexpected MoltenVK ICD json"; exit 1; }
-      - name: Fetch node 22 (pinned, arm64)
-        env:
-          NODE_VERSION: 22.24.0
-          NODE_SHA256: 3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b
-        run: |
-          # official build; the hash is from https://nodejs.org/dist/v22.24.0/SHASUMS256.txt, and make-macos-release.sh checks it again
-          curl -fsSL --retry 5 -o node.tar.gz "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-darwin-arm64.tar.gz"
-          echo "$NODE_SHA256  node.tar.gz" | sha256sum -c -
       - name: Assemble
         env:
           VERSION: ${{ steps.base.outputs.version }}
@@ -210,9 +237,9 @@ jobs:
           EMU_TAG: ${{ steps.emu.outputs.tag }}
         run: |
           # an artifact zip does not keep execute bits
-          chmod 755 macos-servers/*
+          chmod 755 macos-servers/* macos-node/bin/node
           bash macos/make-macos-release.sh --base base.zip --servers macos-servers --moltenvk moltenvk \
-            --emulator emu --node node.tar.gz --macos-src macos --emulator-commit "$COMMIT" \
+            --emulator emu --node macos-node --macos-src macos --emulator-commit "$COMMIT" \
             --emulator-note "from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-macos-$VERSION.zip"
           sha256sum "ProjectTiger-macos-$VERSION.zip" > SHA256SUMS-macos.txt
           cat SHA256SUMS-macos.txt
@@ -262,8 +289,11 @@ jobs:
           done
           # the emulator is x86_64 (Rosetta 2 on Apple Silicon, native on Intel); a runner only checks the file
           file "$d/bin/macos/shadps4" | grep -q 'x86_64' || { echo "::error::shadps4 is not an x86_64 program"; exit 1; }
-          # node 22 is the arm64 build (Apple Silicon); an Intel Mac has no node here yet
-          lipo -archs "$d/bin/macos/node/bin/node" | grep -q 'arm64' || { echo "::error::bin/macos/node/bin/node is not arm64"; exit 1; }
+          # node 22 is universal like the servers, and runs natively on this runner (Apple Silicon or Intel)
+          a="$(lipo -archs "$d/bin/macos/node/bin/node")"
+          case " $a " in *" arm64 "*) ;; *) echo "::error::node has no arm64 code ($a)"; exit 1;; esac
+          case " $a " in *" x86_64 "*) ;; *) echo "::error::node has no x86_64 code ($a)"; exit 1;; esac
+          "$d/bin/macos/node/bin/node" --version | grep -q '^v22\.' || { echo "::error::bin/macos/node/bin/node does not run as node 22"; exit 1; }
           # MoltenVK (the Intel Vulkan driver) must hold x86_64 code
           lipo -archs "$d/bin/macos/moltenvk/libMoltenVK.dylib" | grep -q 'x86_64' || { echo "::error::libMoltenVK.dylib has no x86_64 code"; exit 1; }
           # the runner script prints its usage (no game or network needed)
