@@ -116,7 +116,7 @@ EXPORT_TOOL_REL=tools/script-host/tools/export-bundles.mjs
 sha256_of() { if has_cmd sha256sum; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 find_node() { # the release's node, else $D1_TOOLS/node/bin/node, else the one on PATH
     local c
-    for c in "$D1_SRC/bin/mac/node/bin/node" "${D1_TOOLS:+$D1_TOOLS/node/bin/node}"; do
+    for c in "$D1_SRC/bin/macos/node/bin/node" "${D1_TOOLS:+$D1_TOOLS/node/bin/node}"; do
         [[ -n "$c" && -x "$c" ]] && { printf '%s' "$c"; return 0; }
     done
     command -v node
@@ -152,7 +152,7 @@ plain_path() {
 # Stops with a plain message when node, the tiger trim or the export is missing; sets NODE_BIN and TIGER_BIN.
 bridge_inputs() {
     NODE_BIN="$(find_node || true)"
-    [[ -n "$NODE_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs node, which was not found (the release has it at $D1_SRC/bin/mac/node/bin/node). Download the release again, or install node 22 and put it on PATH. Nothing was started."
+    [[ -n "$NODE_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs node, which was not found (the release has it at $D1_SRC/bin/macos/node/bin/node). Download the release again, or install node 22 and put it on PATH. Nothing was started."
     TIGER_BIN="$(find_tiger || true)"
     [[ -n "$TIGER_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR to a folder that has it. Nothing was started."
     [[ -d "$D1_SRC/ps4/scripts/56578" && -f "$D1_SRC/tools/script-host/src/sidecar.mjs" ]] ||
@@ -191,7 +191,7 @@ prepare_bundles() {
     local node tiger
     if bundles_ready; then say "ok: the content export is up to date ($BUNDLES)"; return 0; fi
     node="$(find_node || true)"
-    [[ -n "$node" ]] || die "the content export needs node, which was not found (the release has it at $D1_SRC/bin/mac/node/bin/node). Download the release again, or install node 22. Prepare stopped here."
+    [[ -n "$node" ]] || die "the content export needs node, which was not found (the release has it at $D1_SRC/bin/macos/node/bin/node). Download the release again, or install node 22. Prepare stopped here."
     tiger="$(find_tiger || true)"
     [[ -n "$tiger" ]] || die "the content export needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR. Prepare stopped here."
     [[ -f "$D1_SRC/$EXPORT_TOOL_REL" ]] || die "missing $D1_SRC/$EXPORT_TOOL_REL: download the release again. Prepare stopped here."

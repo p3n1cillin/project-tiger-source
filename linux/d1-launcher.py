@@ -3081,13 +3081,6 @@ class Launcher(QMainWindow):
             self.rb_hosted.setChecked(True)
             label_row(form, "Servers", holder, "This PC runs the servers on this computer (an offline test). The item manager needs it.")
             self.rb_local.toggled.connect(self.on_mode)
-            self.session = QComboBox()
-            self.session.addItem("Automatic (recommended)", "auto")
-            self.session.addItem("Orbit", "orbit")
-            self.session.addItem("Mission 1 (A Guardian Rises)", "mission1")
-            self.session.setMaximumWidth(420)
-            self.session.currentIndexChanged.connect(lambda _i: self.update_card())
-            label_row(form, "Start at", self.session)
             kh = QWidget()
             kl = QHBoxLayout(kh)
             kl.setContentsMargins(0, 0, 0, 0)
@@ -3417,9 +3410,6 @@ class Launcher(QMainWindow):
     def restore_choices(self):
         if self.qs.value("servers", "hosted") == "local":
             self.rb_local.setChecked(True)
-        i = self.session.findData(self.qs.value("play_start", "auto"))
-        if i >= 0:
-            self.session.setCurrentIndex(i)
         self.on_mode()
 
     def on_mode(self):
@@ -3617,11 +3607,8 @@ class Launcher(QMainWindow):
 
     # ---------------------------------------------------------------- the first story, the Play card, the What works panel
     def update_card(self):
-        if self.session.currentData() == "auto":
-            self.card_label.setText(CARD_AFTER if first_done() else CARD_FIRST)
-            self.card_label.setVisible(True)
-        else:
-            self.card_label.setVisible(False)
+        self.card_label.setText(CARD_AFTER if first_done() else CARD_FIRST)
+        self.card_label.setVisible(True)
 
     def load_what_works(self):
         sections = read_what_works(read_env().get("D1_SRC", ""))
@@ -3988,11 +3975,8 @@ class Launcher(QMainWindow):
     # ---------------------------------------------------------------- Play and Stop
     def on_play(self):
         hosted = self.rb_hosted.isChecked()
-        session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
-        self.qs.setValue("play_start", session)
-        if session == "auto":
-            session = "orbit" if first_done() else "mission1"
+        session = "orbit" if first_done() else "mission1"   # Play only: the one Automatic rule
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))

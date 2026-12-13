@@ -455,14 +455,45 @@ class UnixBridgeTests(unittest.TestCase):
                 self.assertLess(run.index("bridge_inputs"), run.index("openssl req"))   # refused before anything starts
                 self.assertNotIn("bridge_inputs", _func(text, "cmd_hosted"))
                 self.assertNotIn("D1_AH_ACTIVITY_REMAP=", text)                          # a native launch
-                self.assertIn("bin/%s/node/bin/node" % ("linux" if name == "linux" else "mac"), text)
+                self.assertIn("bin/%s/node/bin/node" % ("linux" if name == "linux" else "macos"), text)
                 self.assertIn('"$D1_SRC/bin/tiger"', text)
                 self.assertIn('BUNDLES="$D1_DATA/bundles-56578"', text)
                 self.assertIn("build=%s tool=%s", text)
                 self.assertIn("D1_AH_SCRIPTS_START_PHASE|D1_AH_SCRIPTS_ASSIST*", text)
 
-    def test_the_mac_menu_has_no_tower_or_mission_picker(self):
+    def test_the_mac_menu_is_one_play_entry(self):
         menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
-        self.assertNotIn("tower", menu.lower())
         self.assertNotIn("play tower", menu)
-        self.assertIn("play orbit", menu)
+        self.assertNotIn("play orbit", menu)
+        self.assertNotIn("play mission1", menu)
+        self.assertIn('say "  1) Play"', menu)
+        self.assertIn("1) play ;;", menu)
+        self.assertIn('first_done || session=mission1', menu)   # mission1 until the marker, then orbit
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_mac_play_rule_matches_the_linux_launcher(self):
+        menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        start = menu.index("first_done() {")
+        funcs = menu[start:menu.index("\nplay() {")]
+        launcher = (REPO / "linux" / "d1-launcher.py").read_text(encoding="utf-8")
+        for mark in ("activity_index=164", "0xdf283afb) (activity_index=1,", "0x6eaf0959) (activity_index=165,", "activity:in_world"):
+            self.assertIn(mark, launcher)
+            self.assertIn(mark, funcs)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def sh(body):
+                return subprocess.run([find_bash(), "-c", f'FIRST="{(root / "m.txt").as_posix()}"\n' + funcs + "\n" + body],
+                                      capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60).returncode
+            for text, ok in (("2026-12-13\n", True), ("\ufeff2026-12-13\r\n", True), ("garbage\n", False), ("2026-13-01\n", False), ("1999-01-01\n", False)):
+                (root / "m.txt").write_bytes(text.encode("utf-8"))
+                self.assertEqual(sh("first_done") == 0, ok, text)
+            (root / "m.txt").unlink()
+            self.assertNotEqual(sh("first_done"), 0)
+            agr = "x requesting activity host startup [activity HASH(0x1) (activity_index=164,\n"
+            tow = "x requesting activity host startup [activity HASH(0xdf283afb) (activity_index=1,\n"
+            inw = "x Entering state 'activity:in_world'\n"
+            for name, text, ok in (("in order", agr + inw + tow + inw, True), ("no tower", agr + inw, False), ("wrong order", tow + agr + inw, False),
+                                   ("no in_world", agr + tow, False), ("one line", agr.strip() + tow, False)):
+                log = root / "emulator.log"
+                log.write_text(text, encoding="utf-8")
+                self.assertEqual(sh(f'tower_reached "{log.as_posix()}"') == 0, ok, name)

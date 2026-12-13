@@ -189,8 +189,8 @@ class LinuxLauncher(unittest.TestCase):
 
     def test_no_tower_choice_but_the_play_rule_stays(self):
         self.assertNotIn('"tower"', self.text)
-        self.assertIn('self.session.addItem("Orbit", "orbit")', self.text)
-        self.assertIn('self.session.addItem("Mission 1 (A Guardian Rises)", "mission1")', self.text)
+        self.assertNotIn('self.session', self.text)         # no "Start at" box: Play only
+        self.assertNotIn('Start at', self.text)
         self.assertIn('session = "orbit" if first_done() else "mission1"', self.text)
 
     def test_the_launcher_never_asks_the_script_for_an_activity(self):

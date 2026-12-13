@@ -51,30 +51,58 @@ need_setup() {
     have_game || set_game || return 1
     [[ -s "$KEY" ]] || set_key || return 1
 }
-play() { # $1.. = arguments of: d1-mac.sh hosted
+# The one Play rule (linux/d1-launcher.py first_done / TowerMatcher, the Windows launcher's sessionForPlay): A Guardian Rises (mission1)
+# until the marker holds a date, then Orbit. The marker is written once the run's emulator log shows, on separate lines in this order,
+# A Guardian Rises asked for, the Tower asked for, then the next in_world state.
+FIRST="$CONF_DIR/first-playthrough.txt"
+first_done() {
+    local l y m d
+    l="$(head -n 1 "$FIRST" 2>/dev/null | sed $'s/^\xEF\xBB\xBF//' | tr -d '\r' | sed 's/^[ \t]*//; s/[ \t]*$//')"
+    [[ "$l" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})$ ]] || return 1
+    y=$((10#${BASH_REMATCH[1]})); m=$((10#${BASH_REMATCH[2]})); d=$((10#${BASH_REMATCH[3]}))
+    (( y >= 2000 && y <= 2999 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ))
+}
+tower_reached() { # $1 = an emulator.log
+    awk -v s=0 '
+        s == 0 && index($0, "activity_index=164") { s = 1; next }
+        s == 1 && (index($0, "requesting activity host startup [activity HASH(0xdf283afb) (activity_index=1,") ||
+                   index($0, "requesting activity host startup [activity HASH(0x6eaf0959) (activity_index=165,")) { s = 2; next }
+        s == 2 && index($0, "Entering state '"'"'activity:in_world'"'"'") { s = 3; exit }
+        END { exit (s == 3 ? 0 : 1) }' "$1" 2>/dev/null
+}
+play() {
+    local session=orbit newest data
     need_setup || { pause; return; }
-    "$SH" hosted "$@"; pause
+    first_done || session=mission1
+    "$SH" hosted "$session"
+    if [[ "$session" == mission1 ]]; then
+        data="$( [[ -f "$CONF" ]] && . "$CONF"; printf %s "${D1_DATA:-$HOME/Library/Application Support/D1Reimagined}" )"
+        newest="$(ls -1d "$data/runs/"*-hosted 2>/dev/null | tail -n 1)"
+        if [[ -n "$newest" ]] && tower_reached "$newest/emulator.log"; then
+            mkdir -p "$CONF_DIR"; date +%Y-%m-%d > "$FIRST"
+            say "A Guardian Rises is done: Play goes to Orbit from now on."
+        fi
+    fi
+    pause
 }
 
 while true; do
     clear 2>/dev/null || true
     say "Project Tiger (macOS)"
     say ""
-    say "  1) Play on our servers: Orbit"
-    say "  2) Play on our servers: Mission 1 (A Guardian Rises)"
-    say "  3) First-time setup (once): prepare, network, emulator settings"
-    say "  4) Set the game folder"
-    say "  5) Set the tester key"
-    say "  6) Status"
+    say "  1) Play"
+    say "  2) First-time setup (once): prepare, network, emulator settings"
+    say "  3) Set the game folder"
+    say "  4) Set the tester key"
+    say "  5) Status"
     say "  q) Quit"
     read -r -p "> " c
     case "$c" in
-        1) play orbit ;;
-        2) play mission1 ;;
-        3) need_setup && { "$SH" prepare hosted && "$SH" net-up && "$SH" config; }; pause ;;
-        4) set_game; pause ;;
-        5) set_key; pause ;;
-        6) "$SH" status; pause ;;
+        1) play ;;
+        2) need_setup && { "$SH" prepare hosted && "$SH" net-up && "$SH" config; }; pause ;;
+        3) set_game; pause ;;
+        4) set_key; pause ;;
+        5) "$SH" status; pause ;;
         q|Q) exit 0 ;;
     esac
 done

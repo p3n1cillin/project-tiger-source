@@ -218,7 +218,7 @@ would rather not change it, build the emulator from the `d1` branch and use the 
 A Linux release zip is the normal release with the Windows-only parts swapped for Linux ones (`linux/LINUX-RELEASE.md`): the
 emulator is `bin/linux/shadPS4.AppImage` and the servers are in `bin/linux/servers/`. When `linux/` sits next to a
 `RELEASE.txt` and a `bin/linux/` folder, `d1-linux.sh` uses those and needs only `D1_GAME`; `D1_USE_OWN=1` keeps your own settings
-instead. `d1-launcher.py`, a Qt window laid out like the Windows launcher, runs the same commands. The home screen has the Play card ("Automatic": A Guardian Rises
+instead. `d1-launcher.py`, a Qt window laid out like the Windows launcher, runs the same commands. The home screen has the Play card (the one rule: A Guardian Rises
 then the Tower until the first story has been through, then Orbit; the marker is `~/.config/d1reimagined/first-playthrough.txt`, an ISO date written when
 the emulator log shows the Tower), the "What works now" card (`tools/launcher/what-works.txt` of the release) and a row of buttons: **Options**, **Setup**
 (with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items (This PC)**, **Known issues** and
@@ -260,7 +260,7 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
   Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **F10 test teleport** (testing only: a Teleport forward
   button in the game's F10 panel, for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
-  sensitivities. Servers: Our servers or This PC, where Play starts (Automatic, Orbit, Mission 1), the tester key, your Guardian name and
+  sensitivities. Servers: Our servers or This PC, the tester key, your Guardian name and
   **Start over as a new Guardian** (removes the marker). On This PC, **Guardian on This PC** chooses the ready-made Titan (default) or **Create my own**: the game's own character creation opens at
   sign-in (race, gender, class: Titan, Hunter or Warlock, and the look), the Guardian is saved between sessions with its class's starting gear
   (`D1_CREATE_GUARDIAN=1`, which sets the responder's `D1_CREATE_IF_NEW`). One Guardian is kept at a time: **Start over on This PC** puts the saved
