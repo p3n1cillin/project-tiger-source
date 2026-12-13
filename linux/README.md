@@ -108,10 +108,19 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 ## Play on This PC
 
 ```sh
-./linux/d1-linux.sh prepare          # once: your ELF, the served manifest, the client patch (minutes)
+./linux/d1-linux.sh prepare          # once: your ELF, the served manifest, the client patch, the content export (minutes)
 ./linux/d1-linux.sh config           # once: turns the local shadNet on in config.json / users.json (backs them up)
 ./linux/d1-linux.sh run              # Orbit; or: run mission1
 ```
+
+Orbit on This PC runs the same mission-script bridge as our servers, so whatever the Director launches gets its scripts. That needs
+three things, and `run` refuses to start (with a message naming them, before anything is started) when one is missing:
+
+- node: the release's `bin/linux/node/bin/node`, else `$D1_TOOLS/node/bin/node`, else `node` on `PATH`;
+- the tiger runtime trim: the release's `bin/tiger`, else the folder in `D1_TIGER_DIR`;
+- the content export from your own dump, `$D1_DATA/bundles-56578` with a `.d1-stamp` (`build=56578 tool=<sha256 of
+  tools/script-host/tools/export-bundles.mjs>`). `prepare` builds it (several minutes, once; again when the build or the tool
+  changes) from `$D1_GAME/packages`. `prepare hosted` does not: our servers have their own.
 
 `run` starts the servers and the activity host, waits for them (a mission's first start can take many minutes while its
 schedule is encoded; it prints a line every 10 s), starts the game and stops everything when you close it or press Ctrl-C.
@@ -124,7 +133,7 @@ A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the 
 ```sh
 ./linux/d1-linux.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./linux/d1-linux.sh config           # once
-./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
+./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower (ACTIVITY and tower are for the lab: no launcher screen picks them)
 ```
 
 `hosted tower` is the Windows launcher's Tower session: on our servers the Tower is Mission 1's own start (the hosted set plays
@@ -212,7 +221,7 @@ emulator is `bin/linux/shadPS4.AppImage` and the servers are in `bin/linux/serve
 instead. `d1-launcher.py`, a Qt window laid out like the Windows launcher, runs the same commands. The home screen has the Play card ("Automatic": A Guardian Rises
 then the Tower until the first story has been through, then Orbit; the marker is `~/.config/d1reimagined/first-playthrough.txt`, an ISO date written when
 the emulator log shows the Tower), the "What works now" card (`tools/launcher/what-works.txt` of the release) and a row of buttons: **Options**, **Setup**
-(with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items (This PC)**, **Missions & strikes**, **Known issues** and
+(with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items (This PC)**, **Known issues** and
 **Diagnostics** (pick a run, open its folder, clean up, check for updates). The gear opens Options too. Enter plays from the home screen.
 
 - **Send report...** sends a bug report to the project, only after you press **Send**, the way the Windows launcher does
@@ -251,7 +260,7 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
   Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **F10 test teleport** (testing only: a Teleport forward
   button in the game's F10 panel, for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
-  sensitivities. Servers: Our servers or This PC, where Play starts (Automatic, Orbit, Mission 1, Tower), the tester key, your Guardian name and
+  sensitivities. Servers: Our servers or This PC, where Play starts (Automatic, Orbit, Mission 1), the tester key, your Guardian name and
   **Start over as a new Guardian** (removes the marker). On This PC, **Guardian on This PC** chooses the ready-made Titan (default) or **Create my own**: the game's own character creation opens at
   sign-in (race, gender, class: Titan, Hunter or Warlock, and the look), the Guardian is saved between sessions with its class's starting gear
   (`D1_CREATE_GUARDIAN=1`, which sets the responder's `D1_CREATE_IF_NEW`). One Guardian is kept at a time: **Start over on This PC** puts the saved
@@ -261,8 +270,8 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
   with a Run button, and **Set up everything**.
 - On the project's servers Play first asks for your account: the Guardian name other players see (and "Start fresh" or "Jump in" the first time), as the
   Windows launcher does; Options > Servers > Change name... changes it.
-- **Missions & strikes** (our servers only; experimental) lists the story missions, strikes and raids of `tools/launcher/activities.tsv` and plays the
-  chosen one: `d1-linux.sh hosted mission1 INDEX`. It does not touch the first-story marker.
+- The launcher only plays: there is no mission or strike list. The Director in Orbit routes you to the right activity, as in the game.
+  `d1-linux.sh hosted mission1 INDEX` stays for the lab and the relay.
 - **Items (This PC)** (This PC servers only) starts `tools/item_manager/item_manager.py` with the launcher's own `python3` (the tool needs nothing else)
   and opens its page, `http://127.0.0.1:8777`, in your browser: look at and change what your Guardian carries while the game runs (`d1-linux.sh
   items-env` tells it where this script's runs and the game's data are). The first start downloads the item names. It ends when the launcher closes.

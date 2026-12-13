@@ -300,3 +300,169 @@ class MacOsHostedScriptTests(unittest.TestCase):
                 self.assertIn(expect, r.stderr, (args, r.stderr))
                 for stream in (r.stdout, r.stderr):
                     self.assertNotIn("sentinel", stream)
+
+
+class UnixBridgeTests(unittest.TestCase):
+    """Orbit on This PC runs the mission-script bridge (linux/d1-linux.sh and macos/d1-mac.sh), offline.
+
+    The scripts' bridge functions are cut out of each script and run in bash against the repository's own fixtures, a fake node
+    and a fake tiger folder. Nothing is started. The real run (node, the export from a dump, the game) needs a Linux box or a Mac.
+    """
+
+    SCRIPTS = (("linux", LINUX_SH), ("mac", MAC_SH))
+
+    @staticmethod
+    def block(text: str) -> str:
+        start = text.index("# -- the mission-script bridge")
+        end = text.index("\ncmd_prepare() {", start)
+        return text[start:end]
+
+    def run_block(self, script: Path, tail: str, tools: Path, data: Path, node: bool = True, tiger: bool = True, extra_env=None):
+        """Run the bridge functions then `tail` in bash; returns the completed process."""
+        text = script.read_text(encoding="utf-8")
+        pre = (
+            "set -euo pipefail\n"
+            f'D1_SRC="{REPO.as_posix()}"; MACOS="$D1_SRC/macos"; HERE="$MACOS"; D1_DATA="{data.as_posix()}"\n'
+            'BUNDLES="$D1_DATA/bundles-56578"; D1_TOOLS="${D1_TOOLS_T:-}"; out="$D1_DATA/run"; mkdir -p "$out"\n'
+            "say() { printf '%s\\n' \"$*\"; }\n"
+            "die() { printf 'DIE: %s\\n' \"$*\" >&2; exit 1; }\n"
+            f'python3() {{ "{Path(__import__("sys").executable).as_posix()}" "$@"; }}\n'
+            "has_cmd() { command -v \"$1\" >/dev/null 2>&1; }\n"
+        )
+        env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
+        env["D1_TOOLS_T"] = tools.as_posix() if node else ""
+        env["D1_TIGER_DIR"] = (tools / "tiger").as_posix() if tiger else ""
+        env.update(extra_env or {})
+        return subprocess.run([find_bash(), "-c", pre + self.block(text) + "\n" + tail], env=env, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=120)
+
+    def fake_tools(self, root: Path) -> Path:
+        node = root / "node" / "bin"
+        node.mkdir(parents=True)
+        (node / "node").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (node / "node").chmod(0o755)
+        for sub in ("bullshcript/dist", "gibbon/dist-cjs"):
+            (root / "tiger" / "packages" / sub).mkdir(parents=True)
+        return root
+
+    def make_export(self, data: Path, worlds: int, stamp):
+        b = data / "bundles-56578"
+        b.mkdir(parents=True)
+        (b / "index.json").write_text('{"build":56578,"worlds":[' + ",".join('{\n "world": "w%d"\n}' % i for i in range(worlds)) + "]}", encoding="utf-8")
+        if stamp is not None:
+            (b / ".d1-stamp").write_text(stamp + "\n", encoding="utf-8")
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_export_is_ready_only_with_its_stamp_and_enough_worlds(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "t")
+                needed = int(self.run_block(script, "worlds_needed", tools, root / "d").stdout.strip())
+                self.assertGreater(needed, 100)   # the committed table names every world the export must hold
+                stamp = self.run_block(script, 'printf "%s" "$(bundles_stamp)"', tools, root / "d").stdout
+                self.assertRegex(stamp, r"^build=56578 tool=[0-9a-f]{64}$")
+                for case, worlds, st, ok in (("good", needed, stamp, True), ("few worlds", needed - 1, stamp, False),
+                                             ("old tool", needed, "build=56578 tool=" + "0" * 64, False),
+                                             ("old build", needed, stamp.replace("56578", "51539"), False),
+                                             ("no stamp", needed, None, False)):
+                    data = root / case.replace(" ", "-")
+                    self.make_export(data, worlds, st)
+                    r = self.run_block(script, "bundles_ready", tools, data)
+                    self.assertEqual(r.returncode == 0, ok, (case, r.stderr))
+                self.assertNotEqual(self.run_block(script, "bundles_ready", tools, root / "empty").returncode, 0)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_orbit_refuses_clearly_when_node_tiger_or_the_export_is_missing(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "t")
+                needed = int(self.run_block(script, "worlds_needed", tools, root / "d").stdout.strip())
+                stamp = self.run_block(script, 'printf "%s" "$(bundles_stamp)"', tools, root / "d").stdout
+                self.make_export(root / "ok", needed, stamp)
+                good = self.run_block(script, "bridge_inputs", tools, root / "ok")
+                self.assertEqual(good.returncode, 0, good.stderr)
+                r = self.run_block(script, "find_node() { return 1; }; bridge_inputs", tools, root / "ok")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("needs node", r.stderr)
+                self.assertIn("Nothing was started", r.stderr)
+                r = self.run_block(script, "bridge_inputs", tools, root / "ok", tiger=False)
+                self.assertIn("needs the tiger runtime", r.stderr)
+                (tools / "tiger" / "packages" / "gibbon" / "dist-cjs").rmdir()
+                r = self.run_block(script, "bridge_inputs", tools, root / "ok")
+                self.assertIn("needs the tiger runtime", r.stderr)   # an incomplete trim is not enough
+                (tools / "tiger" / "packages" / "gibbon" / "dist-cjs").mkdir()
+                r = self.run_block(script, "bridge_inputs", tools, root / "none")
+                self.assertIn("content export", r.stderr)
+                self.assertIn("prepare", r.stderr)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_orbit_bridge_env_is_the_vps_set_without_the_lab_knobs(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "t")
+                tail = ('NODE_BIN="$(find_node)"; TIGER_BIN="$(find_tiger)"; bridge_env "$D1_DATA/bin"; env | grep -E "^D1_(AH_|SCRIPTS|TIGER|BUNDLES)" | sort')
+                lab = {"D1_AH_SCRIPTS_START_PHASE": "164:6", "D1_AH_SCRIPTS_ASSIST": "1", "D1_AH_SCRIPTS_ASSIST_KINDS": "x",
+                       "D1_AH_ACTIVITY_REMAP": "164=1", "D1_SCRIPTS_DIR": "/lab/scripts"}
+                r = self.run_block(script, tail, tools, root / "d", extra_env=lab)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                env = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+                self.assertEqual(env["D1_AH_SCRIPTS"], "1")
+                node, sidecar = env["D1_AH_SCRIPTS_SIDECAR"].split(" ")
+                self.assertTrue(node.endswith("/node/bin/node"))
+                self.assertTrue(sidecar.endswith("tools/script-host/src/sidecar.mjs"))
+                self.assertEqual(env["D1_AH_SCRIPTS_ACTIVITIES"], REPO.as_posix() + "/ps4/fixtures/56578/scripts/activities.txt")
+                for k in ("D1_AH_SCRIPTS_SLICE_STATES", "D1_AH_SCRIPTS_INCIDENTS", "D1_AH_SCRIPTS_SLICE_LISTS", "D1_AH_SCRIPTS_WORLD_LOOT",
+                          "D1_AH_SCRIPTS_DEVICE_RULES"):
+                    self.assertTrue(env[k].startswith(REPO.as_posix() + "/ps4/fixtures/56578/"), k)
+                for k, v in (("D1_AH_SCRIPTS_START_DELAY", "60"), ("D1_AH_SCRIPTS_ARRIVAL_CUSHION", "20"), ("D1_AH_SCRIPTS_LIST_RETRY", "10"),
+                             ("D1_AH_SCRIPTS_FORCE_PHASE_TELEPORT", "0"), ("D1_AH_OBJECTIVE_INCOMING_MODE", "2")):
+                    self.assertEqual(env[k], v, k)
+                for k in ("D1_AH_SCRIPTS_START_PHASE", "D1_AH_SCRIPTS_ASSIST", "D1_AH_SCRIPTS_ASSIST_KINDS", "D1_AH_ACTIVITY_REMAP", "D1_SCRIPTS_DIR"):
+                    self.assertNotIn(k, env, k)
+                folders = sorted(p.name for p in (REPO / "ps4" / "scripts" / "56578").iterdir() if p.is_dir())
+                pairs = env["D1_SCRIPTS_DIR_FOR"].split(";")
+                self.assertEqual([p.split("=", 1)[0] for p in pairs], folders)
+                self.assertTrue(all(p.split("=", 1)[1] == f"{REPO.as_posix()}/ps4/scripts/56578/{p.split('=', 1)[0]}" for p in pairs))
+                self.assertEqual(env["D1_TIGER_DIR"], (tools / "tiger").as_posix())
+                self.assertEqual(env["D1_BUNDLES_DIR"], (root / "d" / "bundles-56578").as_posix())
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_a_path_with_a_space_reaches_the_sidecar_command_through_a_link(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                spaced = Path(tmp) / "a folder"
+                spaced.mkdir()
+                (spaced / "node").write_text("x", encoding="utf-8")
+                r = self.run_block(script, f'plain_path "{(spaced / "node").as_posix()}"', Path(tmp), Path(tmp) / "d")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotRegex(r.stdout, r"\s")
+                self.assertRegex(r.stdout, r"node$")
+
+    def test_the_scripts_wire_prepare_and_run_to_the_bridge(self):
+        for name, script in self.SCRIPTS:
+            text = script.read_text(encoding="utf-8")
+            with self.subTest(script=name):
+                prep = _func(text, "cmd_prepare")
+                self.assertIn("prepare_bundles", prep)
+                self.assertLess(prep.index("== hosted"), prep.index("prepare_bundles"))   # our servers have their own export
+                self.assertIn("return 0", prep[:prep.index("prepare_bundles")])
+                run = _func(text, "cmd_run")
+                self.assertIn('[[ "${1:-orbit}" != orbit ]] || bridge_inputs', run)
+                self.assertIn("bridge_env", run)
+                self.assertLess(run.index("bridge_inputs"), run.index("openssl req"))   # refused before anything starts
+                self.assertNotIn("bridge_inputs", _func(text, "cmd_hosted"))
+                self.assertNotIn("D1_AH_ACTIVITY_REMAP=", text)                          # a native launch
+                self.assertIn("bin/%s/node/bin/node" % ("linux" if name == "linux" else "mac"), text)
+                self.assertIn('"$D1_SRC/bin/tiger"', text)
+                self.assertIn('BUNDLES="$D1_DATA/bundles-56578"', text)
+                self.assertIn("build=%s tool=%s", text)
+                self.assertIn("D1_AH_SCRIPTS_START_PHASE|D1_AH_SCRIPTS_ASSIST*", text)
+
+    def test_the_mac_menu_has_no_tower_or_mission_picker(self):
+        menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        self.assertNotIn("tower", menu.lower())
+        self.assertNotIn("play tower", menu)
+        self.assertIn("play orbit", menu)

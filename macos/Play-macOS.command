@@ -62,21 +62,19 @@ while true; do
     say ""
     say "  1) Play on our servers: Orbit"
     say "  2) Play on our servers: Mission 1 (A Guardian Rises)"
-    say "  3) Play on our servers: Mission 1, then the Tower"
-    say "  4) First-time setup (once): prepare, network, emulator settings"
-    say "  5) Set the game folder"
-    say "  6) Set the tester key"
-    say "  7) Status"
+    say "  3) First-time setup (once): prepare, network, emulator settings"
+    say "  4) Set the game folder"
+    say "  5) Set the tester key"
+    say "  6) Status"
     say "  q) Quit"
     read -r -p "> " c
     case "$c" in
         1) play orbit ;;
         2) play mission1 ;;
-        3) play tower ;;
-        4) need_setup && { "$SH" prepare hosted && "$SH" net-up && "$SH" config; }; pause ;;
-        5) set_game; pause ;;
-        6) set_key; pause ;;
-        7) "$SH" status; pause ;;
+        3) need_setup && { "$SH" prepare hosted && "$SH" net-up && "$SH" config; }; pause ;;
+        4) set_game; pause ;;
+        5) set_key; pause ;;
+        6) "$SH" status; pause ;;
         q|Q) exit 0 ;;
     esac
 done

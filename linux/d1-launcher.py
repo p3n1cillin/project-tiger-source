@@ -79,7 +79,7 @@ from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QKeySe
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
-    QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
+    QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
     QPushButton, QRadioButton, QScrollArea, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
@@ -243,11 +243,50 @@ def servers_built(src, hosted=False):
     return bool(src) and all((bin_dir(src) / b).is_file() for b in bins)
 
 
+# The content export Orbit on This PC needs for its mission scripts (made by d1-linux.sh prepare from your dump; D1Paths' bundles-56578).
+# The same check as the script's bundles_ready: index.json, the stamp of this build and this export tool, and enough worlds.
+BUNDLES_BUILD = 56578
+EXPORT_TOOL = ("tools", "script-host", "tools", "export-bundles.mjs")
+
+
+def bundles_stamp(src):
+    try:
+        return f"build={BUNDLES_BUILD} tool={hashlib.sha256(Path(src, *EXPORT_TOOL).read_bytes()).hexdigest()}"
+    except OSError:
+        return ""
+
+
+def worlds_needed(src):
+    """The worlds the committed table names (column 5; '-' is none)."""
+    try:
+        rows = Path(src, "ps4", "fixtures", "56578", "worlds", "activities.tsv").read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return 0
+    worlds = set()
+    for line in rows:
+        col = line.split("\t")
+        if line.startswith("#") or col[0] == "index" or len(col) < 5 or col[4] in ("", "-"):
+            continue
+        worlds.add(col[4])
+    return len(worlds)
+
+
+def bundles_ready(env):
+    d = data_dir(env) / "bundles-56578"
+    stamp = bundles_stamp(env.get("D1_SRC", ""))
+    try:
+        if not stamp or (d / ".d1-stamp").read_text(encoding="utf-8", errors="replace").splitlines()[:1] != [stamp]:
+            return False
+        return (d / "index.json").read_text(encoding="utf-8", errors="replace").count('"world":') >= worlds_needed(env.get("D1_SRC", ""))
+    except (OSError, IndexError):
+        return False
+
+
 def prepared(env, hosted=False):
-    """Hosted play needs only the client patch; This PC also needs the plain ELF and the served manifest."""
+    """Hosted play needs only the client patch; This PC also needs the plain ELF, the served manifest and the content export."""
     d = data_dir(env)
     names = ("d1-lab-orbit-0133.xml",) if hosted else ("eboot-56578.elf", "manifest-56578.bin", "d1-lab-orbit-0133.xml")
-    return all((d / f).is_file() for f in names)
+    return all((d / f).is_file() for f in names) and (hosted or bundles_ready(env))
 
 
 def lab_up():
@@ -863,11 +902,6 @@ QComboBox::drop-down { border: none; width: 26px; }
 QComboBox QAbstractItemView { background: #101b3d; border: 1px solid rgba(255,255,255,45); selection-background-color: #26407f; outline: 0; }
 QTextBrowser#works { background: transparent; border: none; padding: 0; }
 QPlainTextEdit { border-radius: 10px; font-size: 12px; }
-QListWidget#actlist { background: transparent; border: none; padding: 0; outline: 0; }
-QListWidget#actlist::item { background: rgba(255,255,255,13); border: 1px solid rgba(255,255,255,32); border-radius: 14px; }
-QListWidget#actlist::item:hover { background: rgba(255,255,255,26); }
-QListWidget#actlist::item:selected { background: rgba(255,255,255,36); border: 2px solid #f3f0e9; }
-QListWidget#actlist::item:disabled { background: transparent; border: none; }
 QListWidget#runs::item { padding: 5px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
@@ -1124,19 +1158,11 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-class _SameHostRedirect(_SafeRedirect):
-    """A redirect that stays on the host of the request (the mission status fetch)."""
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlsplit(newurl).netloc.lower() != urllib.parse.urlsplit(req.full_url).netloc.lower():
-            raise UpdateError("the server sent the launcher to another host")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def http_open(url, accept="*/*", timeout=20, same_host=False):
+def http_open(url, accept="*/*", timeout=20):
     if not url_allowed(url):
         raise UpdateError("that address is not allowed (https only)")
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
-    return urllib.request.build_opener(_SameHostRedirect if same_host else _SafeRedirect).open(req, timeout=timeout)
+    return urllib.request.build_opener(_SafeRedirect).open(req, timeout=timeout)
 
 
 def fetch_latest_text():
@@ -1813,31 +1839,6 @@ class UpdateCheckThread(QThread):
             self.done.emit(None, None, str(e))
         except Exception as e:                      # never let a check take the launcher down
             self.done.emit(None, None, f"{e.__class__.__name__}: {e}")
-
-
-class MissionStatusThread(QObject):
-    """The one status fetch at startup. A daemon thread, not a QThread: closing the launcher never waits for it and cannot abort on it, and
-    an answer that lands after close is dropped."""
-    done = pyqtSignal(object)                     # {index: (status, note)}, empty on any failure
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.closed = False
-
-    def start(self):
-        threading.Thread(target=self.run, daemon=True).start()
-
-    def run(self):
-        try:
-            result = parse_mission_status(fetch_mission_status_text(mission_status_url()))
-        except Exception:                           # never let it take the launcher down
-            result = {}
-        if self.closed:
-            return
-        try:
-            self.done.emit(result)
-        except RuntimeError:                        # the object is gone: the launcher closed
-            pass
 
 
 class StageThread(QThread):
@@ -2518,140 +2519,6 @@ def label_row(form, title, widget, hint=None):
     form.addRow(t, box)
 
 
-# ---------------------------------------------------------------- Missions & strikes (tools/launcher/activities.tsv)
-# The story missions, strikes and raids the Windows launcher's "Missions & strikes" offers on the project's servers. A row is
-# index, kind, name, identifier, unlock, lab (tab separated); the launcher needs the first four. d1-linux.sh hosted mission1 INDEX starts one.
-ACTIVITY_KINDS = (("story", "Story"), ("strike", "Strikes"), ("raid", "Raids"))
-ACTIVITY_NOTE = ("Experimental. In our lab these were played to the end with a helper that does the fights for it; nobody has played them "
-                 "through by hand yet. Rows marked untested have not been played to the end in the lab at all. Tell us how far you get.")
-LAB_VALUES = ("whole-assisted", "untested", "untested-stand-in-start")
-LAB_MARKERS = {"untested": "(untested)", "untested-stand-in-start": "(untested, placeholder start)"}   # whole-assisted shows nothing
-
-
-# The live status of each mission, from the project's server (the Windows launcher's d1l/mission_status.h): fetched once at startup on a
-# thread of its own (3 s at most), shown after the mission's name in place of the baked lab label. Any failure keeps the baked label; nothing
-# is cached.
-#   {"version": 1, "missions": {"168": {"status": "works|issues|broken|crash|untested", "note": "at most 100 chars", "updated": "..."}}}
-MISSION_STATUS_PATH = "/api/mission-status"
-MISSION_STATUS_URL_ENV = "D1_MISSION_STATUS_URL"  # the whole address (a test server)
-MISSION_STATUS_TIMEOUT = 3
-MISSION_STATUS_MAX_BYTES = 256 * 1024
-MISSION_STATUS_NOTE_MAX = 100
-MISSION_STATUS_WORDS = {"works": "works", "issues": "issues", "broken": "broken", "crash": "crashes", "untested": "untested"}
-
-
-def mission_status_url():
-    """D1_MISSION_STATUS_URL, else <origin of the releases address>/api/mission-status; "" when not allowed."""
-    over = os.environ.get(MISSION_STATUS_URL_ENV)
-    if over:
-        return over if url_allowed(over) else ""
-    try:
-        u = urllib.parse.urlsplit(os.environ.get(UPDATE_ENV) or UPDATE_URL)
-    except ValueError:
-        return ""
-    url = f"{u.scheme}://{u.netloc}{MISSION_STATUS_PATH}" if u.scheme and u.netloc else ""
-    return url if url_allowed(url) else ""
-
-
-def mission_char_dropped(c):
-    """Control characters (C0, DEL, C1) and the bidi and format controls that can reorder or hide text."""
-    o = ord(c)
-    return o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or o in (0x200E, 0x200F) or 0x202A <= o <= 0x202E or 0x2066 <= o <= 0x2069
-
-
-def parse_mission_status(text):
-    """-> {index: (status, note)} for the valid entries; {} when the text is too large, not JSON, or its version is not 1. An entry with an
-    unknown status or an index that is not a decimal 1-65535 is left out. The note is plain text: control characters dropped, cut to 100."""
-    if not isinstance(text, str) or not text or len(text.encode("utf-8", "replace")) > MISSION_STATUS_MAX_BYTES:
-        return {}
-    try:
-        doc = json.loads(text)
-    except ValueError:
-        return {}
-    if not isinstance(doc, dict) or type(doc.get("version")) is not int or doc["version"] != 1 or not isinstance(doc.get("missions"), dict):
-        return {}
-    out = {}
-    for key, entry in doc["missions"].items():
-        if not re.fullmatch(r"[0-9]{1,5}", key) or not 1 <= int(key) <= 65535 or not isinstance(entry, dict):
-            continue
-        status = entry.get("status")
-        if status not in MISSION_STATUS_WORDS:
-            continue
-        note = entry.get("note")
-        note = "".join(c for c in note if not mission_char_dropped(c))[:MISSION_STATUS_NOTE_MAX] if isinstance(note, str) else ""
-        out[int(key)] = (status, note)
-    return out
-
-
-def mission_marker(lab, live):
-    """What follows a mission's name: the live label (live = (status, note) or None), else the baked one."""
-    if live:
-        status, note = live
-        word = MISSION_STATUS_WORDS.get(status)
-        if word:
-            return f"({word}: {note})" if note and status in ("issues", "broken", "crash") else f"({word})"
-    return LAB_MARKERS.get(lab, "")
-
-
-def fetch_mission_status_text(url):
-    """The document's text, or "" on any failure or when there is no answer within MISSION_STATUS_TIMEOUT seconds in all."""
-    if not url:
-        return ""
-    box = {}
-
-    def work():
-        deadline = time.monotonic() + MISSION_STATUS_TIMEOUT
-        try:
-            with http_open(url, "application/json", MISSION_STATUS_TIMEOUT, same_host=True) as r:
-                data = b""
-                while len(data) <= MISSION_STATUS_MAX_BYTES:
-                    if time.monotonic() > deadline:
-                        return
-                    chunk = r.read(8192)
-                    if not chunk:
-                        break
-                    data += chunk
-                if len(data) <= MISSION_STATUS_MAX_BYTES:
-                    box["text"] = data.decode("utf-8")
-        except Exception:
-            pass
-
-    t = threading.Thread(target=work, daemon=True)
-    t.start()
-    t.join(MISSION_STATUS_TIMEOUT)
-    return box.get("text", "") if not t.is_alive() else ""
-
-
-def read_activities(src):
-    """The release's activities.tsv as [(index, kind, name, identifier, lab), ...]; a bad (incl. unknown lab) or repeated row is skipped, a missing file gives []."""
-    try:
-        text = (Path(src) / "tools" / "launcher" / "activities.tsv").read_text(encoding="utf-8-sig", errors="replace")
-    except (OSError, TypeError):
-        return []
-    out, seen = [], set()
-    for line in text.splitlines():
-        if not line.strip() or line.strip().startswith("#"):
-            continue
-        col = [c.strip(" \r") for c in line.split("\t")]
-        if col[0] == "index" or len(col) < 6 or not re.fullmatch(r"[0-9]{1,5}", col[0]):
-            continue
-        n = int(col[0])
-        if not 1 <= n <= 65535 or col[1] not in ("story", "strike", "raid") or not col[2] or col[5] not in LAB_VALUES or n in seen:
-            continue
-        seen.add(n)
-        out.append((n, col[1], col[2], col[3], col[5]))
-    return out
-
-
-def activity_problem(activities, hosted, index):
-    """The Windows launcher's rule (activityProblem): '' when the activity can be started."""
-    if not hosted:
-        return "activities are only available on our servers (This PC cannot start them)"
-    if not any(a[0] == index for a in activities):
-        return f"activity {index} is not in activities.tsv"
-    return ""
-
-
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
     def __init__(self):
@@ -2715,14 +2582,13 @@ class Launcher(QMainWindow):
         split = QSplitter(Qt.Orientation.Vertical)
         root.addWidget(split, 1)
 
-        # the pages, one at a time (the Windows launcher's screens): 0 home, 1 setup, 2 settings, 3 diagnostics, 4 missions & strikes
+        # the pages, one at a time (the Windows launcher's screens): 0 home, 1 setup, 2 settings, 3 diagnostics
         self.tabs = QTabWidget()
         self.tabs.tabBar().hide()
         self.tabs.addTab(self.build_play_tab(), "Play")
         self.tabs.addTab(self.build_setup_tab(), "Setup")
         self.tabs.addTab(self.build_settings_tab(), "Settings")
         self.tabs.addTab(self.build_diag_tab(), "Help / Diagnostics")
-        self.tabs.addTab(self.build_activity_tab(), "Missions & strikes")
         split.addWidget(self.tabs)
 
         self.logbox = QWidget()
@@ -2778,12 +2644,6 @@ class Launcher(QMainWindow):
         self.update_info = None
         self.update_check_thread = None
         self.update_manual = False
-        self.mission_status = {}
-        self.mission_status_thread = None
-        if os.environ.get(KNOBS_OFF_ENV) != "1":
-            self.mission_status_thread = MissionStatusThread(self)
-            self.mission_status_thread.done.connect(self.on_mission_status)
-            self.mission_status_thread.start()
         self.pending_thread = None
         self.stage_thread = None
         self.stage_timer = QTimer(self)
@@ -2942,9 +2802,6 @@ class Launcher(QMainWindow):
                                   "Not available on the project's servers, where the Guardian is stored on the server.")
         self.items_btn.clicked.connect(self.on_items)
         row.addWidget(self.items_btn)
-        self.act_btn = QPushButton("Missions && strikes")
-        self.act_btn.clicked.connect(self.open_activities)
-        row.addWidget(self.act_btn)
         b = QPushButton("Known issues")
         b.setObjectName("ghost")
         b.setToolTip("The project's list of known problems, in your browser")
@@ -3076,7 +2933,7 @@ class Launcher(QMainWindow):
             ("tools", "System tools", "curl, openssl and a few more small programs.", self.act_tools),
             ("folders", "Folders", "Your game folder.", self.act_folders),
             ("build", "Build the servers", "Compiles the servers and relay with Rust. Takes a while, once.", self.act_build),
-            ("prepare", "Prepare the game files", "Makes the files the game needs from your dump.", self.act_prepare),
+            ("prepare", "Prepare the game files", "Makes the files the game needs from your dump (on This PC also the content export the mission scripts read: several minutes, once).", self.act_prepare),
             ("network", "Network", "Local address and hosts entries. Needed again after each restart.", self.act_network),
             ("config", "Emulator settings", "Writes the emulator's own configuration (backs it up first).", self.act_config),
             ("caps", "Ports 80 and 443", "Lets ordinary programs use ports 80 and 443 (until restart). Only for emulators without their own network.", self.act_caps),
@@ -3228,7 +3085,6 @@ class Launcher(QMainWindow):
             self.session.addItem("Automatic (recommended)", "auto")
             self.session.addItem("Orbit", "orbit")
             self.session.addItem("Mission 1 (A Guardian Rises)", "mission1")
-            self.session.addItem("Tower (project's servers: Mission 1, then the Tower)", "tower")
             self.session.setMaximumWidth(420)
             self.session.currentIndexChanged.connect(lambda _i: self.update_card())
             label_row(form, "Start at", self.session)
@@ -3361,130 +3217,6 @@ class Launcher(QMainWindow):
 
     def on_dev_toggle(self):
         self.dev_box.setVisible(not REL or self.dev_toggle.isChecked())
-
-    def build_activity_tab(self):
-        w = QWidget()
-        v = QVBoxLayout(w)
-        v.setContentsMargins(56, 26, 56, 22)
-        v.addWidget(kicker("On our servers"))
-        v.addWidget(title_label("Missions & strikes"))
-        v.addSpacing(8)
-        self.act_list = QListWidget()
-        self.act_list.setObjectName("actlist")
-        self.act_list.setSpacing(3)
-        self.act_list.setMaximumWidth(820)
-        self.act_list.itemActivated.connect(lambda it: self.play_activity(it.data(Qt.ItemDataRole.UserRole)))
-        self.act_list.currentItemChanged.connect(lambda *_: self.act_play.setEnabled(self.act_selected() is not None))
-        v.addWidget(self.act_list, 1)
-        self.act_note = QLabel(ACTIVITY_NOTE)
-        self.act_note.setObjectName("warn")
-        self.act_note.setWordWrap(True)
-        self.act_note.setMaximumWidth(820)
-        v.addWidget(self.act_note)
-        row = QHBoxLayout()
-        self.act_play = QPushButton("▶  Play")
-        self.act_play.setObjectName("primary")
-        self.act_play.clicked.connect(lambda: self.play_activity(self.act_selected()))
-        row.addWidget(self.act_play)
-        b = QPushButton("Back")
-        b.clicked.connect(lambda: self.go(0))
-        row.addWidget(b)
-        row.addStretch()
-        v.addLayout(row)
-        self.activities = []
-        self.activity = 0
-        return w
-
-    # ---------------------------------------------------------------- Missions & strikes
-    def act_selected(self):
-        it = self.act_list.currentItem()
-        return it.data(Qt.ItemDataRole.UserRole) if it is not None else None
-
-    def fill_activities(self):
-        self.activities = read_activities(read_env().get("D1_SRC", ""))
-        self.act_list.clear()
-        pick = self.qs.value("activity_pick", 0, type=int)
-        first = picked = None
-        for kind, heading in ACTIVITY_KINDS:
-            of = [a for a in self.activities if a[1] == kind]
-            if not of:
-                continue
-            head = QListWidgetItem()
-            head.setFlags(Qt.ItemFlag.NoItemFlags)
-            head.setSizeHint(QSize(0, 34))
-            self.act_list.addItem(head)
-            self.act_list.setItemWidget(head, kicker(heading))
-            for index, _kind, name, ident, lab in of:
-                it = QListWidgetItem()
-                it.setData(Qt.ItemDataRole.UserRole, index)
-                it.setSizeHint(QSize(0, 46))
-                self.act_list.addItem(it)
-                row = QWidget()
-                rl = QHBoxLayout(row)
-                rl.setContentsMargins(18, 0, 18, 0)
-                n = QLabel(name)
-                n.setObjectName("rowtitle")
-                rl.addWidget(n)
-                marker = mission_marker(lab, self.mission_status.get(index))
-                if marker:
-                    m = QLabel(marker)       # the row's status (live from the server, else baked) right after its name, in the warning style
-                    m.setTextFormat(Qt.TextFormat.PlainText)   # a note is plain text, never markup
-                    m.setObjectName("warn")
-                    rl.addSpacing(10)
-                    rl.addWidget(m)
-                rl.addStretch(1)
-                i = QLabel(ident)
-                i.setObjectName("hint")
-                rl.addWidget(i)
-                self.act_list.setItemWidget(it, row)
-                first = first or it
-                if index == pick:
-                    picked = it
-        chosen = picked or first
-        if chosen is not None:
-            self.act_list.setCurrentItem(chosen)
-        self.act_note.setText(ACTIVITY_NOTE if self.activities else "This release has no activities list (tools/launcher/activities.tsv).")
-        self.act_play.setEnabled(chosen is not None)
-
-    def on_mission_status(self, statuses):
-        """The fetched statuses arrived (empty: nothing changes). A list that is open is redrawn with them."""
-        if not statuses:
-            return
-        self.mission_status = statuses
-        if self.activities:
-            keep = self.act_selected()
-            self.fill_activities()
-            for i in range(self.act_list.count()):     # the redraw keeps the row the tester had picked
-                it = self.act_list.item(i)
-                if keep is not None and it.data(Qt.ItemDataRole.UserRole) == keep:
-                    self.act_list.setCurrentItem(it)
-
-    def open_activities(self):
-        self.fill_activities()
-        self.go(4)
-        self.act_list.setFocus()
-
-    def play_activity(self, index):
-        if index is None or self.proc is not None:
-            return
-        problem = activity_problem(self.activities, self.rb_hosted.isChecked(), index)
-        if problem:
-            QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
-            return
-        bl = self.blockers(True)
-        if bl:
-            QMessageBox.information(self, "Before we start", "\n".join(bl))
-            self.go(1)
-            return
-        self.qs.setValue("activity_pick", index)
-        self.qs.setValue("servers", "hosted")
-        self.player_name = ""
-        self.activity = index
-        self.go(0)
-        if read_key():
-            self.check_account("mission1")
-        else:
-            self.start_play(True, "mission1")
 
     def build_diag_tab(self):
         w = QWidget()
@@ -3693,13 +3425,6 @@ class Launcher(QMainWindow):
     def on_mode(self):
         local = self.rb_local.isChecked()
         self.items_btn.setEnabled(local)
-        self.act_btn.setEnabled(not local)
-        self.act_btn.setToolTip("Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid." if local else
-                                "Pick a story mission, a strike or a raid and play it on our servers. Experimental.")
-        t = self.session.findData("tower")
-        self.session.model().item(t).setEnabled(not local)
-        if local and self.session.currentIndex() == t:
-            self.session.setCurrentIndex(0)
         self.refresh_all()
 
     # ---------------------------------------------------------------- the checklist
@@ -4274,7 +3999,6 @@ class Launcher(QMainWindow):
             self.tabs.setCurrentIndex(1)
             return
         self.player_name = ""
-        self.activity = 0
         if hosted and read_key():
             self.check_account(session)           # who is this? then start_play
         else:
@@ -4282,7 +4006,6 @@ class Launcher(QMainWindow):
 
     def start_play(self, hosted, session):
         self.full_retries = 0
-        activity = self.activity if hosted and session == "mission1" else 0
         items = self.plan(hosted)
         if items:
             if QMessageBox.question(self, "One-time setup", "Some setup is still needed before the game can start:\n\n  "
@@ -4290,12 +4013,9 @@ class Launcher(QMainWindow):
                                     "You may be asked for your password.") != QMessageBox.StandardButton.Yes:
                 return
         # a Mission 1 start before the first story is done is watched for the Tower (the marker is written when the log shows it)
-        # (an activity from Missions & strikes does not touch the marker: the Windows launcher's rule)
         self.watch = {"matcher": TowerMatcher(), "path": None, "pos": 0, "start_over": False, "written": False} \
-            if session == "mission1" and not first_done() and not activity else None
-        if hosted and activity:
-            items.append((f"Play: project's servers, {session} activity {activity}", self.script_cmd("hosted", session, str(activity))))
-        elif hosted:
+            if session == "mission1" and not first_done() else None
+        if hosted:
             items.append((f"Play: project's servers, {session}", self.script_cmd("hosted", session)))
         else:
             items.append((f"Play: local servers, {session}", self.script_cmd("run", session)))
@@ -4522,8 +4242,6 @@ class Launcher(QMainWindow):
         self.stop_items()
         if self.acct_thread is not None:
             self.acct_thread.wait(3000)
-        if self.mission_status_thread is not None:
-            self.mission_status_thread.closed = True
         if self.stage_thread is not None:
             self.stage_thread.stop = True
         for t in (self.update_check_thread, self.pending_thread, self.stage_thread):

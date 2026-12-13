@@ -46,10 +46,10 @@ Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY
 - `D1_DATA`: output folder for generated files and run folders (defaults to `~/Library/Application Support/D1Reimagined`)
 
 Run order:
-1. `./macos/d1-mac.sh prepare` — unwraps `eboot.bin` (`d1-self-to-elf.py`), builds `manifest-56578.bin`, and writes the Orbit patch XML.
+1. `./macos/d1-mac.sh prepare` — unwraps `eboot.bin` (`d1-self-to-elf.py`), builds `manifest-56578.bin`, writes the Orbit patch XML, and builds the content export from `$D1_GAME/packages` into `$D1_DATA/bundles-56578` (with a `.d1-stamp`; several minutes, once, again when the build or `tools/script-host/tools/export-bundles.mjs` changes). The export needs node and the tiger runtime trim: the release's `bin/mac/node/bin/node` (else `$D1_TOOLS/node/bin/node`, else `node` on `PATH`) and `bin/tiger` (else the folder in `D1_TIGER_DIR`). `prepare hosted` does not build it: our servers have their own.
 2. `./macos/d1-mac.sh net-up` — adds `10.77.0.2` loopback alias and hosts redirects (`sudo`, once per boot).
 3. `./macos/d1-mac.sh config` — backs up and configures `config.json` and `users.json` for local `shadNet`.
-4. `./macos/d1-mac.sh run [orbit|mission1|PROFILE]` — resolves the profile (`d1-profile.py`), starts servers/relays, and launches `shadps4`. (`mission1.env` mirrors `tools/launcher/Start-D1Session.ps1` + `tools/ps4_setup/d1-agr-run.ps1`.)
+4. `./macos/d1-mac.sh run [orbit|mission1|PROFILE]` — resolves the profile (`d1-profile.py`), starts servers/relays, and launches `shadps4`. (`mission1.env` mirrors `tools/launcher/Start-D1Session.ps1` + `tools/ps4_setup/d1-agr-run.ps1`.) Orbit on This PC runs the same mission-script bridge as our servers (`D1_AH_SCRIPTS`, the sidecar command, the world list, `D1_TIGER_DIR`, `D1_BUNDLES_DIR`), so whatever the Director launches gets its scripts. `run orbit` refuses to start, before anything is started, and says which of node, the tiger trim or the content export is missing.
 
 ## Play on Our servers
 
@@ -59,10 +59,10 @@ The game plays on our servers (the VPS) through `d1-relay` and your tester key. 
 ./macos/d1-mac.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./macos/d1-mac.sh net-up           # sudo, once per boot of the Mac
 ./macos/d1-mac.sh config           # once: backs up and sets config.json / users.json
-./macos/d1-mac.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
+./macos/d1-mac.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower (ACTIVITY and tower are for the lab: no menu entry picks them)
 ```
 
-`hosted tower` plays a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North, as on Linux and in the Windows launcher. `hosted mission1 ACTIVITY` asks for a 56578 activity index (1 to 65535, `tools/launcher/activities.tsv`).
+`hosted tower` plays a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North, as on Linux and in the Windows launcher. `hosted mission1 ACTIVITY` asks for a 56578 activity index (1 to 65535; a lab option: no menu entry picks it).
 
 Put these in `~/.config/d1reimagined/`:
 

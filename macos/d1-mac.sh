@@ -7,14 +7,15 @@
 #   This PC   the servers run on this Mac (run)
 #   hosted    the game plays on our servers through d1-relay and your tester key (hosted)
 #
-#   d1-mac.sh prepare [hosted]  plain ELF + served manifest from your dump (once); "prepare hosted" writes only the client patch
+#   d1-mac.sh prepare [hosted]  plain ELF + served manifest + the content export (bundles-56578) from your dump (once); "prepare hosted" writes only the client patch
 #   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address) and 127.77.0.2 (the contained network's host side) + hosts
 #                        redirects (sudo, once per boot of the Mac; needs brew install socat)
 #   d1-mac.sh net-down   undo net-up (sudo)
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
-#                        (default) or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers
+#                        (default; runs the mission-script bridge, so it needs node, bin/tiger and the content export) or Mission 1
+#                        (A Guardian Rises); Ctrl-C or closing the game stops all
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers (ACTIVITY and tower: for the lab, no menu entry)
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh perfcheck  while the game runs (second Terminal tab): where the time goes, saved to the run folder
@@ -84,6 +85,7 @@ fi
 ELF="$D1_DATA/eboot-56578.elf"
 MANIFEST="$D1_DATA/manifest-56578.bin"
 PATCH="$D1_DATA/d1-lab-orbit-0133.xml"
+BUNDLES="$D1_DATA/bundles-56578"   # the content export (prepare makes it): D1Paths' Get-D1BundlesDir
 PF_ANCHOR=com.apple/d1reimagined
 PF_TOKEN="$D1_DATA/pf-token"
 out=""
@@ -102,6 +104,106 @@ say() { printf '%s\n' "$*"; }
 die() { printf 'd1-mac: %s\n' "$*" >&2; exit 1; }
 need() { [[ -n "${!1:-}" ]] || die "set $1 (environment or $CONF)"; }
 bin_dir() { echo "${D1_SERVER_BIN:-$D1_SRC/ps4/d1-server/target/release}"; }
+
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
+
+# -- the mission-script bridge: node, the tiger trim and the content export (docs: the Play-only contract) -----------------------
+# The release carries node and the tiger runtime trim (bin/<os>/node/bin/node, bin/tiger); the content export is made by `prepare`
+# from your own dump into $BUNDLES. Orbit on This PC runs the same script bridge as our servers, so all three are needed to start it.
+# Lookups follow tools/ps4_setup/D1Paths.ps1 (Get-D1Node, Get-D1TigerDir, Get-D1BundlesDir).
+BUNDLES_BUILD=56578
+EXPORT_TOOL_REL=tools/script-host/tools/export-bundles.mjs
+sha256_of() { if has_cmd sha256sum; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+find_node() { # the release's node, else $D1_TOOLS/node/bin/node, else the one on PATH
+    local c
+    for c in "$D1_SRC/bin/mac/node/bin/node" "${D1_TOOLS:+$D1_TOOLS/node/bin/node}"; do
+        [[ -n "$c" && -x "$c" ]] && { printf '%s' "$c"; return 0; }
+    done
+    command -v node
+}
+find_tiger() { # the release's bin/tiger, else $D1_TIGER_DIR; a folder with the sidecar runtime (bullshcript) and the export's reader (gibbon)
+    local c
+    for c in "$D1_SRC/bin/tiger" "${D1_TIGER_DIR:-}"; do
+        [[ -n "$c" && -d "$c/packages/bullshcript/dist" && -d "$c/packages/gibbon/dist-cjs" ]] && { printf '%s' "$c"; return 0; }
+    done
+    return 1
+}
+# The number of worlds the committed table names (the export must hold at least that many).
+worlds_needed() {
+    awk -F'\t' '$0 !~ /^#/ && $1 != "index" && $5 != "" && $5 != "-" {w[$5] = 1} END {n = 0; for (k in w) n++; print n}' \
+        "$D1_SRC/ps4/fixtures/56578/worlds/activities.tsv"
+}
+bundles_stamp() { printf 'build=%s tool=%s' "$BUNDLES_BUILD" "$(sha256_of "$D1_SRC/$EXPORT_TOOL_REL")"; }
+bundles_ready() { # index.json there, the stamp matches this build and this export tool, and enough worlds
+    local have
+    [[ -f "$BUNDLES/index.json" && -f "$BUNDLES/.d1-stamp" && -f "$D1_SRC/$EXPORT_TOOL_REL" ]] || return 1
+    [[ "$(head -n 1 "$BUNDLES/.d1-stamp" | tr -d '\r')" == "$(bundles_stamp)" ]] || return 1
+    have="$(grep -c '"world":' "$BUNDLES/index.json" || true)"
+    (( have >= $(worlds_needed) ))
+}
+# The sidecar command is split on whitespace: a path that has any goes through a symlink whose own path has none.
+plain_path() {
+    local p="$1" d link
+    if [[ "$p" != *[[:space:]]* ]]; then printf '%s' "$p"; return 0; fi
+    d="/tmp/d1-bridge-$(id -u)"; mkdir -p "$d"
+    link="$d/$(printf '%s' "$p" | cksum | cut -d' ' -f1)-${p##*/}"
+    ln -sfn "$p" "$link"; printf '%s' "$link"
+}
+# Stops with a plain message when node, the tiger trim or the export is missing; sets NODE_BIN and TIGER_BIN.
+bridge_inputs() {
+    NODE_BIN="$(find_node || true)"
+    [[ -n "$NODE_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs node, which was not found (the release has it at $D1_SRC/bin/mac/node/bin/node). Download the release again, or install node 22 and put it on PATH. Nothing was started."
+    TIGER_BIN="$(find_tiger || true)"
+    [[ -n "$TIGER_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR to a folder that has it. Nothing was started."
+    [[ -d "$D1_SRC/ps4/scripts/56578" && -f "$D1_SRC/tools/script-host/src/sidecar.mjs" ]] ||
+        die "the mission scripts are missing from $D1_SRC (ps4/scripts/56578, tools/script-host): download the release again. Nothing was started."
+    bundles_ready || die "the content export from your game files is missing or out of date ($BUNDLES). Run the Prepare step ($(basename "$0") prepare) once; Orbit on This PC needs it. Nothing was started."
+}
+# The orbit session's bridge, as on our servers: the full-game profile's script-bridge family with this machine's node, tiger and export.
+# Left out on purpose: the lab's fixed start phase, the fight assist and the lab teleports. The activity is a native launch (no remap).
+bridge_env() { # $1 = the server binaries folder
+    local d="$out/bridge" kv k v dirs="" w sc
+    export D1_BUNDLES_DIR="$BUNDLES"
+    python3 -I "$HERE/d1-profile.py" "$D1_SRC/ps4/profiles/full-game.env" "$d" REPO="$D1_SRC" FIXTURES="$D1_SRC/ps4/fixtures/56578" \
+        PROFILES="$D1_SRC/ps4/profiles" RUN="$out" BIN="$1" STAGING="$D1_DATA/staging" ROOT="$D1_DATA" \
+        TOOLS="$D1_DATA/tools" WORKSPACE="$D1_DATA" NODE="$NODE_BIN" TIGER="$TIGER_BIN" >/dev/null || die "the script-bridge profile could not be read"
+    while IFS= read -r kv; do
+        [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
+        case "$k" in
+            D1_AH_SCRIPTS_START_PHASE|D1_AH_SCRIPTS_ASSIST*|D1_AH_SCRIPTS_SIDECAR) continue ;;
+            D1_AH_SCRIPTS*|D1_AH_OBJECTIVE_INCOMING_MODE) ;;
+            *) continue ;;
+        esac
+        if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
+    done < "$d/server.env"
+    unset D1_AH_SCRIPTS_START_PHASE D1_AH_SCRIPTS_ASSIST D1_AH_SCRIPTS_ASSIST_KINDS D1_AH_ACTIVITY_REMAP D1_SCRIPTS_DIR
+    for w in "$D1_SRC"/ps4/scripts/56578/*/; do
+        [[ -d "$w" ]] || continue
+        w="${w%/}"; dirs="${dirs:+$dirs;}${w##*/}=$w"
+    done
+    [[ -n "$dirs" ]] || die "no world folders under $D1_SRC/ps4/scripts/56578"
+    export D1_AH_SCRIPTS=1
+    sc="$(plain_path "$NODE_BIN") $(plain_path "$D1_SRC/tools/script-host/src/sidecar.mjs")"; export D1_AH_SCRIPTS_SIDECAR="$sc"
+    export D1_SCRIPTS_DIR_FOR="$dirs" D1_TIGER_DIR="$TIGER_BIN" D1_BUNDLES_DIR="$BUNDLES"
+}
+# prepare: the content export, from the base dump's packages (once; again when the build or the export tool changes).
+prepare_bundles() {
+    local node tiger
+    if bundles_ready; then say "ok: the content export is up to date ($BUNDLES)"; return 0; fi
+    node="$(find_node || true)"
+    [[ -n "$node" ]] || die "the content export needs node, which was not found (the release has it at $D1_SRC/bin/mac/node/bin/node). Download the release again, or install node 22. Prepare stopped here."
+    tiger="$(find_tiger || true)"
+    [[ -n "$tiger" ]] || die "the content export needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR. Prepare stopped here."
+    [[ -f "$D1_SRC/$EXPORT_TOOL_REL" ]] || die "missing $D1_SRC/$EXPORT_TOOL_REL: download the release again. Prepare stopped here."
+    [[ -d "$D1_GAME/packages" ]] || die "no packages folder in your game folder ($D1_GAME/packages): the content export reads it. Prepare stopped here."
+    say "building the content export from your game files (can take several minutes)..."
+    mkdir -p "$BUNDLES"; rm -f "$BUNDLES/.d1-stamp"
+    D1_TIGER_DIR="$tiger" "$node" "$D1_SRC/$EXPORT_TOOL_REL" "$D1_GAME/packages" "$BUNDLES" ||
+        die "the content export failed (see the lines above); the mission scripts cannot run without it. Prepare stopped here."
+    printf '%s\n' "$(bundles_stamp)" > "$BUNDLES/.d1-stamp"
+    bundles_ready || die "the content export finished but is not complete (too few worlds in $BUNDLES/index.json); send the lines above to the project"
+    say "ok: content export $BUNDLES"
+}
 
 cmd_prepare() { # $1 = hosted: only the client patch
     need D1_GAME; need D1_SRC
@@ -127,6 +229,7 @@ cmd_prepare() { # $1 = hosted: only the client patch
     # The lab client patch with AppVer matched to a base+update dump (APP_VER 01.33).
     sed 's/AppVer="01.00"/AppVer="01.33"/g' "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"
     say "ok: client patch $PATCH ($(grep -c 'AppVer="01.33"' "$PATCH") sections)"
+    prepare_bundles
 }
 
 hosts_names() { awk '/^[[:space:]]*127\.0\.0\.1[[:space:]]/ {print $2}' "$D1_SRC/tools/ps4_setup/d1-hosts.txt" | awk '!seen[$0]++'; }
@@ -207,6 +310,7 @@ cmd_run() {
     local bin; bin="$(bin_dir)"
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-mac.sh prepare"; done
     for s in shadnet-server d1-responder; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cargo build --release"; done
+    [[ "${1:-orbit}" != orbit ]] || bridge_inputs   # Orbit runs the mission-script bridge: node, bin/tiger and the content export must be there
     has_lab || die "$LAB_IP is not on lo0: run d1-mac.sh net-up"
     has_hosts || die "hosts redirects missing: run d1-mac.sh net-up"
     [[ ! -s "$PF_TOKEN" ]] || die "the old pf rule is still active: run d1-mac.sh net-up again (it removes it)"
@@ -292,6 +396,7 @@ EOF
             [[ -f "$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv" ]] && export D1_STARTING_KIT="$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv"
         fi
     fi
+    [[ "${1:-orbit}" != orbit ]] || bridge_env "$bin"
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
     cleanup() {
@@ -522,7 +627,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
     case "$session" in orbit|mission1|tower) ;; *) die "hosted plays orbit, mission1 or tower" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
-            die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
+            die "an activity index (1-65535, a lab option: no menu entry picks it) goes only with: hosted mission1 INDEX"
     fi
     [[ -f "$PATCH" ]] || die "missing $PATCH: run d1-mac.sh prepare hosted"
     [[ -x "$bin/d1-relay" ]] || die "missing $bin/d1-relay: cd $D1_SRC/ps4/d1-server && cargo build --release"

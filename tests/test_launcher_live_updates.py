@@ -384,5 +384,31 @@ class StagedUpdates(unittest.TestCase):
             self.assertTrue(1500 <= L.background_interval_seconds() <= 2100)
 
 
+class PreparedNeedsTheContentExport(unittest.TestCase):
+    """This PC's Prepare step is done only with the content export (the Orbit mission scripts read it); our servers have their own."""
+
+    def make(self, root, worlds, stamp):
+        data = root / "data"
+        (data / "bundles-56578").mkdir(parents=True)
+        for f in ("eboot-56578.elf", "manifest-56578.bin", "d1-lab-orbit-0133.xml"):
+            (data / f).write_bytes(b"x")
+        (data / "bundles-56578" / "index.json").write_text("[" + ",".join('{"world": "w%d"}' % i for i in range(worlds)) + "]", encoding="utf-8")
+        if stamp is not None:
+            (data / "bundles-56578" / ".d1-stamp").write_text(stamp + "\n", encoding="utf-8")
+        return {"D1_SRC": str(ROOT), "D1_DATA": str(data)}
+
+    def test_stamp_worlds_and_hosted(self):
+        needed = L.worlds_needed(str(ROOT))
+        self.assertGreater(needed, 100)
+        stamp = L.bundles_stamp(str(ROOT))
+        self.assertRegex(stamp, r"^build=56578 tool=[0-9a-f]{64}$")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(L.prepared(self.make(Path(tmp) / "a", needed, stamp)))
+            self.assertFalse(L.prepared(self.make(Path(tmp) / "b", needed - 1, stamp)))
+            self.assertFalse(L.prepared(self.make(Path(tmp) / "c", needed, None)))
+            self.assertFalse(L.prepared(self.make(Path(tmp) / "d", needed, "build=56578 tool=" + "0" * 64)))
+            self.assertTrue(L.prepared(self.make(Path(tmp) / "e", 0, None), hosted=True))   # our servers need no export on this machine
+
+
 if __name__ == "__main__":
     unittest.main()
