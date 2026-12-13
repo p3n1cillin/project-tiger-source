@@ -634,12 +634,24 @@ std::string zipEntryName(std::string_view name) {
     return out;
 }
 
+std::string redactReportFacts(std::string_view text, const Redaction& what) {
+    // A hostname can also be a word in a fixed launcher label (for example, PC).
+    // Protect the whole field only when it contains one of the launcher's two exact labels.
+    for (std::string_view line : {"\nmode: This PC\n", "\nmode: our servers\n",
+                                  "\n  mode: This PC\n", "\n  mode: our servers\n"}) {
+        const auto at = text.find(line);
+        if (at != std::string_view::npos) {
+            return redactUserPaths(text.substr(0, at + 1), what) + std::string(line.substr(1)) +
+                   redactUserPaths(text.substr(at + line.size()), what);
+        }
+    }
+    return redactUserPaths(text, what);
+}
+
 std::string buildReportText(std::string_view releaseLabel, std::string_view releaseTxt, const std::vector<CheckResult>& checks,
                             const std::vector<std::string>& logNames, const Redaction& what, const std::vector<std::string>& notes,
                             std::string_view summary) {
-    std::string t = "Project Tiger bug report\n\n";
-    t += summary;
-    t += "launcher: " + std::string(releaseLabel) + "\n";
+    std::string t = "launcher: " + std::string(releaseLabel) + "\n";
     t += "release file (RELEASE.txt):\n";
     if (releaseTxt.empty()) t += "  (not found: a developer checkout)\n";
     else {
@@ -673,7 +685,7 @@ std::string buildReportText(std::string_view releaseLabel, std::string_view rele
     }
     t += "\nNever included: game files, the manifest and ELF, frames, screenshots, config.json, paths.json, keys. Your home folder\n"
          "appears as %USERPROFILE%. Look through the logs before you share them.\n";
-    return redactUserPaths(t, what);
+    return "Project Tiger bug report\n\n" + redactReportFacts(summary, what) + redactUserPaths(t, what);
 }
 
 std::uint32_t crc32(std::string_view bytes) {

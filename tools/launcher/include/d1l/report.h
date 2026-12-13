@@ -111,6 +111,9 @@ void orderReportFiles(std::vector<ReportFile>& files);
 // A name made safe for a zip entry: '\' to '/', no drive colon, no leading '/', no '.' or '..' parts.
 std::string zipEntryName(std::string_view name);
 
+// Redact generated report facts, preserving the launcher's fixed server-mode field.
+std::string redactReportFacts(std::string_view text, const Redaction& what);
+
 // The first file of the zip, report.txt: the launcher label, RELEASE.txt (with its commit), the check results, the logs
 // that follow and what is never included. User paths are redacted.
 // `notes` are lines that explain what was left out (a run folder outside the data folder, say). `summary` (d1l::buildSummaryText) goes

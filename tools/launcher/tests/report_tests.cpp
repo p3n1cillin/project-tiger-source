@@ -91,6 +91,23 @@ int main(int argc, char** argv) {
         EXPECT(has(t, "%USERPROFILE%\\dump on %COMPUTERNAME%") && !has(t, "Jane") && has(t, "notes:") && has(t, "not inside the data folder"));
     }
 
+    {
+        Redaction r;
+        r.names = {{"PC", "%COMPUTERNAME%"}, {"servers", "%USERNAME%"}};
+        const std::string local = buildReportText("L", "", {}, {}, r, {},
+            "summary:\n  mode: This PC\n  last outcome: PC\n\n");
+        EXPECT(has(local, "  mode: This PC\n"));
+        EXPECT(has(local, "  last outcome: %COMPUTERNAME%\n"));
+        const std::string hosted = buildReportText("L", "", {}, {}, r, {},
+            "summary:\n  mode: our servers\n  last outcome: servers\n\n");
+        EXPECT(has(hosted, "  mode: our servers\n"));
+        EXPECT(has(hosted, "  last outcome: %USERNAME%\n"));
+        EXPECT(redactReportFacts("[session]\nmode: This PC\nhost: PC\n", r) ==
+               "[session]\nmode: This PC\nhost: %COMPUTERNAME%\n");
+        EXPECT(redactReportFacts("[session]\nmode: PC\n", r) == "[session]\nmode: %COMPUTERNAME%\n");
+        EXPECT(redactUserPaths("[log]\nmode: This PC\n", r) == "[log]\nmode: This %COMPUTERNAME%\n");
+    }
+
     // --- short names, Wine paths, a truncated computer name, login tickets.
     {
         Redaction r;

@@ -649,7 +649,7 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
         eventsText = "windows-events.txt: Windows' event log could not be read in " + std::to_string(kFactsSeconds) + " seconds, so its records were left out.\n";
     }
     std::vector<d1l::ReportFile> files;
-    files.push_back({"system.txt", d1l::redactUserPaths(systemText, hide)});
+    files.push_back({"system.txt", d1l::redactReportFacts(systemText, hide)});
     files.push_back({"windows-events.txt", d1l::redactUserPaths(eventsText, hide)});
     for (d1l::ReportFile& f : logs) files.push_back(std::move(f));
 
@@ -658,7 +658,7 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     const std::string summary =
         d1l::buildSummaryText(releaseLabel, sf, d1l::parseEmulatorExitLog(exitLogText)) + d1l::fatalLinesText(emulatorLogText, hide);
     all.clear();
-    all.push_back({"report.txt", d1l::buildReportText(releaseLabel, readLocal(root + L"\\RELEASE.txt"), checks, names, hide, notes, d1l::redactUserPaths(summary, hide))});
+    all.push_back({"report.txt", d1l::buildReportText(releaseLabel, readLocal(root + L"\\RELEASE.txt"), checks, names, hide, notes, summary)});
     for (d1l::ReportFile& f : files) all.push_back(std::move(f));
     // Server addresses the exact-value hiding could not know (a URL in a PowerShell error, a resolved address), then the names of the
     // entries once more, whatever put them there.
