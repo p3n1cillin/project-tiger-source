@@ -84,11 +84,16 @@ export class Sidecar {
     const sharedDir = !msg.scripts_dir && main && main !== dir ? main : undefined;
     if (!msg.scripts_dir && !main && env.D1_SCRIPTS_DIR_FOR) {
       // An activity's own folder may rely on the shared binders (bs/activities/common) of the main
-      // folder; without D1_SCRIPTS_DIR they are missing and rows such as the lifetime never bind.
-      this.error(
-        `D1_SCRIPTS_DIR_FOR loads ${msg.activity} from ${dir} but D1_SCRIPTS_DIR is unset: ` +
-          "the shared binders (bs/activities/common, es/utility_scripts) it may need are not loaded",
-      );
+      // folder; without D1_SCRIPTS_DIR they are not loaded. This is a log line, not an error: the
+      // generated world folders carry no shared folder to point at, a server that hosts many worlds
+      // from one environment cannot name one, and the lifetime binders are synthesised below when
+      // missing. Reporting it as an error made every such set look failed in tester reports.
+      this.write({
+        text:
+          `D1_SCRIPTS_DIR_FOR loads ${msg.activity} from ${dir} without D1_SCRIPTS_DIR: ` +
+          "no shared binders (bs/activities/common, es/utility_scripts) are added",
+        type: "log",
+      });
     }
     let scripts = await this.scriptSet(bs, dir, sharedDir);
     const incidents = IncidentTable.load(msg.incidents_path);
