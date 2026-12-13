@@ -56,10 +56,10 @@ jobs:
             echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
           else
             # cmake and ninja from PyPI wheels (Intel wheels exist; Homebrew would build from source)
-            missing=""
-            for t in cmake ninja; do command -v "$t" > /dev/null 2>&1 || missing="$missing $t"; done
-            if [ -n "$missing" ]; then
-              python3 -m pip install --user --break-system-packages $missing
+            missing=()
+            for t in cmake ninja; do command -v "$t" > /dev/null 2>&1 || missing+=("$t"); done
+            if [ "${#missing[@]}" -gt 0 ]; then
+              python3 -m pip install --user --break-system-packages "${missing[@]}"
               userbin="$(python3 -m site --user-base)/bin"
               echo "$userbin" >> "$GITHUB_PATH"
               export PATH="$userbin:$PATH"
