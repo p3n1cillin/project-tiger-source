@@ -227,6 +227,82 @@ function Get-D1BuildRegistry {
 # The folder of prebuilt servers (D1_SERVER_BIN), or $null: when set, nothing runs cargo.
 function Get-D1ServerBin { if (Test-D1PathSet ServerBin) { Get-D1Path ServerBin } else { $null } }
 
+# The content export (the mission-script sidecar's bundles, made by d1-tester-setup.ps1 -MakeBundles from the tester's own dump).
+# Get-D1Node: the node 22 that runs it. A release's bundled copy (Windows bin\node\node.exe, Linux bin/linux/node/bin/node,
+# macOS bin/mac/node/bin/node), else D1_TOOLS\node\node.exe, else node on the PATH; $null when there is none.
+function Get-D1Node {
+    $isWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
+    if (Test-D1Release) {
+        $rel = if ($isWin) { Join-Path $script:D1RepoRoot 'bin\node\node.exe' }
+               elseif ($IsMacOS) { Join-Path $script:D1RepoRoot 'bin/mac/node/bin/node' }
+               else { Join-Path $script:D1RepoRoot 'bin/linux/node/bin/node' }
+        if (Test-Path -LiteralPath $rel -PathType Leaf) { return $rel }
+    }
+    try {
+        $tools = Join-Path (Join-Path (Get-D1Path Tools) 'node') $(if ($isWin) { 'node.exe' } else { 'node' })
+        if (Test-Path -LiteralPath $tools -PathType Leaf) { return $tools }
+    } catch { }
+    $cmd = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    $null
+}
+
+# Get-D1TigerDir: the tiger runtime the export reads packages with (D1_TIGER_DIR for the export tool). A release's bin\tiger,
+# else $env:D1_TIGER_DIR; $null when neither is a folder.
+function Get-D1TigerDir {
+    if (Test-D1Release) {
+        $rel = Join-Path $script:D1RepoRoot 'bin\tiger'
+        if (Test-Path -LiteralPath $rel -PathType Container) { return $rel }
+    }
+    if ($env:D1_TIGER_DIR) {
+        $dir = ConvertTo-D1CleanPath $env:D1_TIGER_DIR
+        if (Test-Path -LiteralPath $dir -PathType Container) { return $dir }
+    }
+    $null
+}
+
+# Get-D1BundlesDir: <data>\bundles-56578, where <data> is the per-user data folder (D1_ROOT, the Setup data folder) or, with no
+# root (tester mode by D1_GAME alone), the folder beside paths.json. Always outside the repository: the export holds row names.
+function Get-D1BundlesDir {
+    $data = try { Get-D1Path Root } catch { Get-D1ConfigDir }
+    Join-Path $data 'bundles-56578'
+}
+
+# The stamp line a finished export holds in <bundles>\.d1-stamp: the build and the SHA-256 of the export tool, so a changed tool re-exports.
+function Get-D1BundlesStamp {
+    $tool = Join-Path $script:D1RepoRoot 'tools\script-host\tools\export-bundles.mjs'
+    $sha = (Get-FileHash -LiteralPath $tool -Algorithm SHA256).Hash.ToLowerInvariant()
+    "build=56578 tool=$sha"
+}
+
+# How many distinct worlds the committed activity table (ps4\fixtures\56578\worlds\activities.tsv, column world) names.
+function Get-D1BundlesWorldsNeeded {
+    $tsv = Get-D1Path Fixtures 'worlds\activities.tsv'
+    $lines = @(Get-Content -LiteralPath $tsv | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -Skip 1)
+    @($lines | ForEach-Object { ($_ -split "`t")[4] } | Where-Object { $_ -and $_ -ne '-' } | Sort-Object -Unique).Count
+}
+
+# { Ready; Why; Dir; Worlds; Needed }: index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
+function Get-D1BundlesStatus {
+    $dir = Get-D1BundlesDir
+    $r = [pscustomobject]@{ Ready = $false; Why = ''; Dir = $dir; Worlds = 0; Needed = 0 }
+    $index = Join-Path $dir 'index.json'
+    $stampFile = Join-Path $dir '.d1-stamp'
+    if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { $r.Why = "missing $index"; return $r }
+    $want = Get-D1BundlesStamp
+    $have = if (Test-Path -LiteralPath $stampFile -PathType Leaf) { ([IO.File]::ReadAllText($stampFile)).Trim() } else { '' }
+    if ($have -ne $want) { $r.Why = "$stampFile is $(if ($have) { 'out of date (the export tool changed)' } else { 'missing' })"; return $r }
+    try { $r.Worlds = @((Get-Content -LiteralPath $index -Raw | ConvertFrom-Json).worlds).Count }
+    catch { $r.Why = "cannot read ${index}: $($_.Exception.Message)"; return $r }
+    $r.Needed = Get-D1BundlesWorldsNeeded
+    if ($r.Worlds -lt $r.Needed) { $r.Why = "$index has $($r.Worlds) worlds, the mission table needs $($r.Needed)"; return $r }
+    $r.Ready = $true
+    $r
+}
+
+# Test-D1BundlesReady: $true or $false.
+function Test-D1BundlesReady { [bool](Get-D1BundlesStatus).Ready }
+
 # The manifest file location: D1_MANIFEST, else Root\manifests\... ; without a root (tester mode) the same file
 # name in a manifests folder beside paths.json.
 function Get-D1ManifestPath {

@@ -309,6 +309,7 @@ int main() {
     EXPECT(setupCheckCommand("pwsh.exe", "C:/my repo/tools/ps4_setup/d1-tester-setup.ps1").line() ==
            "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File \"C:/my repo/tools/ps4_setup/d1-tester-setup.ps1\" -Json");
     EXPECT(setupMakeManifestCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeManifest");
+    EXPECT(setupMakeBundlesCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeBundles");
     EXPECT(setupRenameUpdateCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -RenameUpdate");
 
 
@@ -345,7 +346,7 @@ int main() {
     {
         const auto all = [](std::initializer_list<const char*> failing) {
             std::vector<CheckResult> v;
-            for (const char* id : {"pwsh", "game", "eboot_pin", "param_sfo", "packages", "manifest", "eboot_elf", "emulator", "emulator_config", "servers", "network"}) {
+            for (const char* id : {"pwsh", "game", "eboot_pin", "param_sfo", "packages", "manifest", "eboot_elf", "bundles", "emulator", "emulator_config", "servers", "network"}) {
                 bool bad = false;
                 for (const char* f : failing) bad = bad || std::string(f) == id;
                 v.push_back({id, !bad, "d", ""});
@@ -360,6 +361,12 @@ int main() {
         EXPECT(nextStepFor(all({"eboot_pin"}), true) == NextStep::FindGame);   // a wrong-build dump: look again
         EXPECT(nextStepFor(all({"manifest", "network"}), true) == NextStep::PrepareData);
         EXPECT(nextStepFor(all({"eboot_elf"}), true) == NextStep::PrepareData);
+        EXPECT(nextStepFor(all({"bundles"}), true) == NextStep::PrepareData);                  // the content export is part of Prepare
+        EXPECT(nextStepFor(all({"bundles", "network"}), true) == NextStep::PrepareData);       // before the network
+        EXPECT(!guidedStepDone(all({"bundles"}), GuidedStep::PrepareData) && guidedStepDone(all({}), GuidedStep::PrepareData));
+        EXPECT(guidedNext(all({"bundles"}), true, true, [] { GuidedProgress p; p.checked = true; return p; }()) == GuidedDo::Prepare);
+        EXPECT(fixActionFor("bundles") == FixAction::PrepareData && plainCheckLabel("bundles") == "Mission content" && !plainProblem("bundles").empty());
+        EXPECT(offersFor(all({"bundles"}), true).prepareData && !offersFor(all({}), true).prepareData);
         EXPECT(nextStepFor(all({"network"}), true) == NextStep::SetupNetwork);
         EXPECT(nextStepFor(all({"emulator"}), true) == NextStep::FixRelease);
         EXPECT(nextStepFor(all({"servers", "network"}), true) == NextStep::SetupNetwork);  // the network first, as the order says

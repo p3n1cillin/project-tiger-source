@@ -9,7 +9,7 @@ so every pin is tested without any game file. Nothing here starts a server or th
   ServerBin are "not in use", never a missing D1_ROOT.
 - d1-full-game.ps1 -DryRun on the tester layout (the orbit session's launch) reports READY without
   D1_ROOT or cargo, and refuses a wrong eboot or manifest.
-- d1-tester-setup.ps1 prints the eleven checks as JSON lines; -MakeManifest keeps a pinned manifest and
+- d1-tester-setup.ps1 prints the twelve checks as JSON lines; -MakeManifest keeps a pinned manifest and
   deletes a mismatched one (exit 2).
 - Start-D1ContainedBoot.ps1's pwsh certificate is a PEM cert and PKCS#8 key, with the lab names.
 """
@@ -35,7 +35,7 @@ TESTER_SETUP = SETUP / 'd1-tester-setup.ps1'
 BOOT = SETUP / 'Start-D1ContainedBoot.ps1'
 SESSION_PROFILE = REPO / 'tools' / 'launcher' / 'session-base.env'
 SERVERS = ('d1-responder', 'd1-activity-host', 'shadnet-server', 'd1-oracle', 'd1-pkg')
-IDS = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+IDS = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'bundles', 'emulator', 'emulator_config', 'servers', 'network']
 EXE = '.exe' if os.name == 'nt' else ''
 
 
@@ -632,7 +632,7 @@ class TesterSetup(unittest.TestCase):
     def checks(self, r):
         return {c['check']: c for c in (j for j in (json.loads(l) for l in r.stdout.splitlines() if l.strip()) if 'check' in j)}
 
-    def test_eleven_checks_as_json_lines(self):
+    def test_twelve_checks_as_json_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)
             r = self.run_setup(lay, '-Json')
@@ -643,11 +643,13 @@ class TesterSetup(unittest.TestCase):
                 self.assertIsInstance(c['ok'], bool)
                 self.assertTrue(c['ok'] or c['fix'], c)
             for i in IDS[:-1]:   # the network check depends on this machine's lab adapter
+                if i == 'bundles':   # the layout has no content export: not ready, and the fix names -MakeBundles
+                    self.assertFalse(checks[i]['ok'], checks[i])
+                    self.assertIn('-MakeBundles', checks[i]['fix'])
+                    continue
                 self.assertTrue(checks[i]['ok'], checks[i])
-            if checks['network']['ok']:
-                self.assertEqual(r.returncode, 0)
-            else:
-                self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.returncode, 1)   # bundles is not ready in this layout
+            if not checks['network']['ok']:
                 self.assertIn('d1-lab-net.cmd', checks['network']['fix'])
                 self.assertIn('administrator', checks['network']['fix'])
 
@@ -855,7 +857,7 @@ class BootRefusalRecord(unittest.TestCase):
 class TesterSetupExitCode(unittest.TestCase):
     def test_make_manifest_exit_code_is_its_own(self):
         text = TESTER_SETUP.read_text(encoding='utf-8')
-        self.assertRegex(text, r'exit \$\(if \(\$MakeManifest\) \{ 0 \}')
+        self.assertRegex(text, r'exit \$\(if \(\$MakeManifest -or \$MakeBundles\) \{ 0 \}')
 
 
 @unittest.skipUnless(PWSH, 'pwsh is not installed')

@@ -747,7 +747,7 @@ class Structure(unittest.TestCase):
 @unittest.skipUnless(PWSH and WINDOWS, 'pwsh on Windows')
 class TesterSetupLists(unittest.TestCase):
     HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'emulator', 'emulator_config', 'relay']
-    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'bundles', 'emulator', 'emulator_config', 'servers', 'network']
 
     def run_setup(self, lay, settings, capable, with_relay=True):
         exe = lay.emu / 'shadPS4.exe'
@@ -786,7 +786,7 @@ class TesterSetupLists(unittest.TestCase):
             self.assertTrue(relay['fix'])
             self.assertEqual(r.returncode, 1)
 
-    def test_local_keeps_its_eleven_checks(self):
+    def test_local_keeps_its_twelve_checks(self):
         from test_tester_mode import Layout
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)

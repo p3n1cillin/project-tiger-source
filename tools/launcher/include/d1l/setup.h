@@ -138,7 +138,7 @@ std::size_t passedCount(const std::vector<CheckResult>& checks);
 
 // Which actions the wizard offers for a set of results.
 struct Offers {
-    bool prepareData = false;  // "manifest" or "eboot_elf" failed (-MakeManifest produces both)
+    bool prepareData = false;  // "manifest", "eboot_elf" or "bundles" failed (-MakeManifest produces the first two, -MakeBundles the third)
     bool network = false;      // "network" failed
     bool installPwsh = false;  // pwsh is missing (the checks cannot run at all)
 };
@@ -151,6 +151,8 @@ constexpr const char* kInstallPwshWingetCommand = "winget install --id Microsoft
 // `<pwsh> -NoProfile -ExecutionPolicy Bypass -File <script> -Json`, or with -MakeManifest (progress text, not check lines) to prepare the game data.
 Command setupCheckCommand(std::string_view pwsh, std::string_view script);
 Command setupMakeManifestCommand(std::string_view pwsh, std::string_view script);
+// With -MakeBundles: builds the content export (the mission-script sidecar's bundles, "bundles" check) from the dump; about 90 s, progress text.
+Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script);
 // With -RenameUpdate: renames a split dump's update folder to `<base folder>-UPDATE` so the emulator overlays it (nothing else changes).
 Command setupRenameUpdateCommand(std::string_view pwsh, std::string_view script);
 
@@ -240,7 +242,7 @@ bool hasCheck(const std::vector<CheckResult>& checks, std::string_view id);
 // Which one-step buttons the Setup screen offers beyond "Find my game" and "Check again": only for a check that needs them being in the
 // list the script returned (rule E: no data preparation or network step on the hosted servers unless the list says so).
 struct ExtraButtons {
-    bool prepareData = false;  // manifest or eboot_elf is in the list
+    bool prepareData = false;  // manifest, eboot_elf or bundles is in the list
     bool network = false;      // network is in the list
 };
 ExtraButtons extraButtonsFor(const std::vector<CheckResult>& checks);

@@ -18,18 +18,19 @@ One check per line; -Json prints each as {"check","ok","detail","fix"}, after on
 all checks pass, else 1.
 Where the servers run (rule A, the same as the launcher's): launcher.env's D1_SERVERS (-Settings; default
 %APPDATA%\d1reimagined\launcher.env) if it says local or hosted, otherwise hosted in tester mode and local in the lab.
-Local: the eleven checks pwsh, game, eboot_pin, param_sfo, packages, manifest, eboot_elf, emulator, emulator_config, servers, network.
+Local: the twelve checks pwsh, game, eboot_pin, param_sfo, packages, manifest, eboot_elf, bundles, emulator, emulator_config, servers, network.
 Hosted servers need no prepared game data, no local servers and (with an emulator that carries its own contained network: the exe holds
 the string D1_NET_CONTAINED) no network setup. Their checks are pwsh, game, eboot_pin, param_sfo, packages, emulator, emulator_config
 and relay (d1-relay.exe in the server folder); with an older emulator, network as well.
 One more row, sku_config, appears (ok false, a warning that never blocks a start) only when the dump's sku_config.txt looks changed by a
 text-mode FTP copy: at most 64 KB, at least one LF byte, every LF byte directly after a CR byte.
-Nothing on the system is changed, except by -MakeManifest, which writes the manifest file and the ELF, and by
+Nothing on the system is changed, except by -MakeManifest, which writes the manifest file and the ELF, by -MakeBundles, which writes the content export, and by
 -RenameUpdate, which renames a split dump's update folder.
 
   d1-tester-setup.ps1                 # readable lines
   d1-tester-setup.ps1 -Json           # one JSON object per line
   d1-tester-setup.ps1 -MakeManifest   # d1-pkg writes the served manifest from Game\packages, then checks its pin
+  d1-tester-setup.ps1 -MakeBundles    # node export-bundles.mjs writes <data>\bundles-56578 (index.json and .d1-stamp) from the base packages folder; about 90 s
   d1-tester-setup.ps1 -RenameUpdate   # renames the update folder of a split dump to '<base folder>-UPDATE' (only that, only when its name is not an overlay name)
   d1-tester-setup.ps1 -FindGame -Json # looks for the dump (d1-find-game.ps1): {"candidates":[...],"searched":[...],"timed_out":bool}
 
@@ -51,6 +52,10 @@ A file that does not match its pin is deleted and the script exits 2; a good one
 param(
     [switch]$Json,
     [switch]$MakeManifest,
+    # Builds the content export (the mission-script sidecar's bundles) from the dump's packages into <data>\bundles-56578.
+    [switch]$MakeBundles,
+    # The node to run for -MakeBundles (default: Get-D1Node).
+    [string]$NodeExe = '',
     # Renames a split dump's update folder to '<base folder>-UPDATE' beside the base, so the emulator overlays it. Changes nothing else.
     [switch]$RenameUpdate,
     # Looks for the game dump instead of checking (d1-find-game.ps1; with -Json prints its one JSON object).
@@ -239,6 +244,59 @@ if ($MakeManifest) {
     [Console]::Error.WriteLine("d1-tester-setup -MakeManifest: wrote $manifestPath (pin ok)")
 }
 
+# -- -MakeBundles -----------------------------------------------------------------------------------
+# The content export the mission-script sidecar runs on, from the tester's own dump: node export-bundles.mjs <base packages>
+# <bundles dir>, with D1_TIGER_DIR the tiger runtime. Written beside the target and swapped in only when it holds enough worlds, so
+# a failed run keeps what was there. Skipped when the export is already ready (index.json, the stamp, enough worlds).
+if ($MakeBundles) {
+    $fail = $null
+    $node = if ($NodeExe) { $NodeExe } else { Get-D1Node }
+    $tiger = Get-D1TigerDir
+    $tool = Join-Path $script:D1RepoRoot 'tools\script-host\tools\export-bundles.mjs'
+    $bundles = Get-D1BundlesDir
+    $packagesDir = if ($baseDir) { Join-Path $baseDir 'packages' } else { $null }
+    if (-not $game) { $fail = 'D1_GAME is not set' }
+    elseif (-not (Test-Path -LiteralPath $game -PathType Container)) { $fail = "D1_GAME is not a folder: $game" }
+    elseif (-not (Test-Path -LiteralPath $packagesDir -PathType Container)) { $fail = "no packages folder in D1_GAME: $packagesDir" }
+    elseif (-not $node -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { $fail = 'node is not found: the release bundles it (bin\node), or set D1_TOOLS to a folder with node\node.exe' }
+    elseif (-not $tiger) { $fail = 'the tiger runtime is not found: the release bundles it (bin\tiger), or set D1_TIGER_DIR' }
+    elseif (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $fail = "missing $tool" }
+    else {
+        $nodeVersion = ((& $node --version 2>$null) | Select-Object -First 1)
+        if ("$nodeVersion" -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) { $fail = "node 22 or newer is needed ($node says '$nodeVersion')" }
+    }
+    if ($fail) { [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: $fail"); exit 1 }
+    $inside = [IO.Path]::GetRelativePath($script:D1RepoRoot, [IO.Path]::GetFullPath($bundles))
+    if ($inside -eq '.' -or -not ($inside.StartsWith('..') -or [IO.Path]::IsPathRooted($inside))) {
+        [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: refused: $bundles is inside the repository; the export holds row names, which are game data. Set the data folder (D1_ROOT) elsewhere.")
+        exit 2
+    }
+    if (Test-D1BundlesReady) {
+        [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: $bundles is already up to date")
+    } else {
+        $tmpDir = "$bundles.new"
+        Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force (Split-Path $bundles -Parent) | Out-Null
+        [Console]::Error.WriteLine('d1-tester-setup -MakeBundles: exporting the mission content from your packages (about 90 seconds)')
+        $env:D1_TIGER_DIR = $tiger; $env:D1_TIGER = $tiger
+        & $node $tool $packagesDir $tmpDir 2>&1 | ForEach-Object { [Console]::Error.WriteLine("$_") }
+        $code = $LASTEXITCODE
+        $worlds = -1
+        try { $worlds = @((Get-Content -LiteralPath (Join-Path $tmpDir 'index.json') -Raw | ConvertFrom-Json).worlds).Count } catch { }
+        $needed = Get-D1BundlesWorldsNeeded
+        if ($code -ne 0 -or $worlds -lt $needed) {
+            $why = if ($code -ne 0) { "node exited $code" } elseif ($worlds -lt 0) { 'the export wrote no index.json' } else { "the export has $worlds worlds, the mission table needs $needed (a different package set or build)" }
+            Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+            [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: refused: $why; the output was deleted")
+            exit 2
+        }
+        [IO.File]::WriteAllText((Join-Path $tmpDir '.d1-stamp'), (Get-D1BundlesStamp) + "`n", [Text.UTF8Encoding]::new($false))
+        Remove-Item -LiteralPath $bundles -Recurse -Force -ErrorAction SilentlyContinue
+        Move-Item -LiteralPath $tmpDir -Destination $bundles -Force
+        [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: wrote $bundles ($worlds worlds)")
+    }
+}
+
 # -- pwsh -------------------------------------------------------------------------------------------
 $v = $PSVersionTable.PSVersion
 Add-Check 'pwsh' (($PSVersionTable.PSEdition -eq 'Core') -and $v -ge [version]'7.3') "PowerShell $v ($($PSVersionTable.PSEdition))" `
@@ -350,6 +408,9 @@ else {
     $ok = $sha -eq $entry.eboot_sha256 -and $len -eq $entry.eboot_bytes
     Add-Check 'eboot_elf' $ok $(if ($ok) { "$elfPath, pin ok ($len bytes)" } else { "$elfPath is not the pinned ELF ($len bytes, sha256 $sha)" }) $efix
 }
+$bfix = 'Run Prepare game data (tools\ps4_setup\d1-tester-setup.ps1 -MakeBundles): it builds the mission content from your own packages (about 90 seconds; needs the release''s node and tiger).'
+try { $bundles = Get-D1BundlesStatus; Add-Check 'bundles' $bundles.Ready $(if ($bundles.Ready) { "$($bundles.Dir), $($bundles.Worlds) worlds (the table needs $($bundles.Needed))" } else { "not ready: $($bundles.Why)" }) $bfix }
+catch { Add-Check 'bundles' $false "could not check: $($_.Exception.Message)" $bfix }
 }
 
 # -- the emulator and the servers ---------------------------------------------------------------------
@@ -453,4 +514,4 @@ foreach ($r in $results) {
 # pinned; refusals exit 2 and missing prerequisites exit 1 above): the summary may still show other failing
 # checks (the network, say), which the Prepare step is not about.
 # sku_config is a warning (a damaged-looking file can be valid by chance), so it alone never makes the exit code 1.
-exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' }).Count) { 1 } else { 0 })
+exit $(if ($MakeManifest -or $MakeBundles) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' }).Count) { 1 } else { 0 })

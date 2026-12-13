@@ -475,6 +475,7 @@ std::string plainCheckLabel(std::string_view id) {
                    {kSkuSizeCheckId, "Game file sku_config.txt (size)"},
                    {"manifest", "Served manifest"},
                    {"eboot_elf", "Server executable image"},
+                   {"bundles", "Mission content"},
                    {"emulator", "Emulator"},
                    {"emulator_config", "Emulator settings"},
                    {"servers", "Servers"},
@@ -511,7 +512,7 @@ Offers offersFor(const std::vector<CheckResult>& checks, bool pwshFound) {
     Offers o;
     o.installPwsh = !pwshFound || checkFailed(checks, "pwsh");
     if (pwshFound) {
-        o.prepareData = checkFailed(checks, "manifest") || checkFailed(checks, "eboot_elf");
+        o.prepareData = checkFailed(checks, "manifest") || checkFailed(checks, "eboot_elf") || checkFailed(checks, "bundles");
         o.network = checkFailed(checks, "network");
     }
     return o;
@@ -526,6 +527,12 @@ Command setupCheckCommand(std::string_view pwsh, std::string_view script) {
 Command setupMakeManifestCommand(std::string_view pwsh, std::string_view script) {
     Command c;
     c.words = {std::string(pwsh), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", std::string(script), "-MakeManifest"};
+    return c;
+}
+
+Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script) {
+    Command c;
+    c.words = {std::string(pwsh), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", std::string(script), "-MakeBundles"};
     return c;
 }
 
@@ -601,7 +608,7 @@ NextStep nextStepFor(const std::vector<CheckResult>& checks, bool pwshFound) {
     for (const char* id : {"game", "eboot_pin", "param_sfo", "packages", kSkuFileCheckId}) {
         if (checkFailed(checks, id)) return NextStep::FindGame;
     }
-    if (checkFailed(checks, "manifest") || checkFailed(checks, "eboot_elf")) return NextStep::PrepareData;
+    if (checkFailed(checks, "manifest") || checkFailed(checks, "eboot_elf") || checkFailed(checks, "bundles")) return NextStep::PrepareData;
     if (checkFailed(checks, "network")) return NextStep::SetupNetwork;
     // emulator_config is written by a session start, so it never blocks; the emulator and servers come with the release.
     if (checkFailed(checks, "emulator") || checkFailed(checks, "servers")) return NextStep::FixRelease;
@@ -663,7 +670,7 @@ FixAction fixActionFor(std::string_view id) {
     if (id == "pwsh") return FixAction::InstallPowerShell;
     if (id == "game") return FixAction::FindGame;
     if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
-    if (id == "manifest" || id == "eboot_elf") return FixAction::PrepareData;
+    if (id == "manifest" || id == "eboot_elf" || id == "bundles") return FixAction::PrepareData;
     if (id == "network") return FixAction::SetupNetwork;
     return FixAction::None;
 }
@@ -695,6 +702,7 @@ std::string plainProblem(std::string_view id) {
         {"sku_config", "sku_config.txt looks changed by a text-mode copy (FTP programs do this to .txt files). If the game closes right after it starts, copy sku_config.txt again with the transfer type set to Binary."},
         {"manifest", "The game data has not been prepared yet."},
         {"eboot_elf", "The game's executable has not been prepared yet."},
+        {"bundles", "The mission content has not been built from your game yet."},
         {"emulator", "The emulator that comes with this release is missing."},
         {"emulator_config", "The emulator's settings file is not ready."},
         {"servers", "The local game servers that come with this release are missing."},
@@ -736,7 +744,7 @@ bool guidedStepDone(const std::vector<CheckResult>& checks, GuidedStep step) {
     switch (step) {
     case GuidedStep::FindGame: return has("game") && !anyFailed({"game", "eboot_pin", "param_sfo", "packages"});
     case GuidedStep::PrepareData:
-        return has("manifest") && has("eboot_elf") && !anyFailed({"game", "eboot_pin", "param_sfo", "packages", "manifest", "eboot_elf"});
+        return has("manifest") && has("eboot_elf") && !anyFailed({"game", "eboot_pin", "param_sfo", "packages", "manifest", "eboot_elf", "bundles"});
     case GuidedStep::Network: return has("network") && !anyFailed({"network"});
     case GuidedStep::Verify: return nextStepFor(checks, true) == NextStep::Play;
     }
@@ -781,7 +789,7 @@ std::vector<StepMark> hostedSteps(const std::vector<CheckResult>& checks, bool k
 
 ExtraButtons extraButtonsFor(const std::vector<CheckResult>& checks) {
     ExtraButtons b;
-    b.prepareData = hasCheck(checks, "manifest") || hasCheck(checks, "eboot_elf");
+    b.prepareData = hasCheck(checks, "manifest") || hasCheck(checks, "eboot_elf") || hasCheck(checks, "bundles");
     b.network = hasCheck(checks, "network");
     return b;
 }

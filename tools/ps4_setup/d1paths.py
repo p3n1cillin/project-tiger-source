@@ -37,7 +37,7 @@ Use from a sibling script (works under `python -I`, which drops the script direc
 prints one (as a forward-slash path, for shell scripts). D1Paths.ps1 is the
 PowerShell twin and must resolve the same way.
 """
-import json, os, sys
+import hashlib, json, os, shutil, subprocess, sys
 from pathlib import Path
 
 # name -> (parent location or None, default path below the parent)
@@ -171,7 +171,140 @@ def is_set(name):
         return False
 
 
+# --- the content export (the mission-script sidecar's bundles, made from the tester's own dump) -------------
+# Twins of D1Paths.ps1's Get-D1Node, Get-D1TigerDir, Get-D1BundlesDir and Test-D1BundlesReady.
+EXPORT_TOOL = REPO / 'tools' / 'script-host' / 'tools' / 'export-bundles.mjs'
+ACTIVITIES_TSV = Path('worlds') / 'activities.tsv'
+
+
+def _is_release():
+    return (REPO / 'RELEASE.txt').is_file()
+
+
+def node_path():
+    """node 22: a release's bundled copy (bin/node/node.exe, bin/linux/node/bin/node, bin/mac/node/bin/node),
+    else D1_TOOLS/node/node(.exe), else node on the PATH; None when there is none."""
+    if _is_release():
+        if os.name == 'nt':
+            cand = REPO / 'bin' / 'node' / 'node.exe'
+        elif sys.platform == 'darwin':
+            cand = REPO / 'bin' / 'mac' / 'node' / 'bin' / 'node'
+        else:
+            cand = REPO / 'bin' / 'linux' / 'node' / 'bin' / 'node'
+        if cand.is_file():
+            return cand
+    if is_set('tools'):
+        cand = tools() / 'node' / ('node.exe' if os.name == 'nt' else 'node')
+        if cand.is_file():
+            return cand
+    found = shutil.which('node')
+    return Path(found) if found else None
+
+
+def tiger_dir():
+    """The tiger runtime: a release's bin/tiger, else $D1_TIGER_DIR; None when neither is a folder."""
+    if _is_release() and (REPO / 'bin' / 'tiger').is_dir():
+        return REPO / 'bin' / 'tiger'
+    value = os.environ.get('D1_TIGER_DIR')
+    if value and _clean(value).is_dir():
+        return _clean(value)
+    return None
+
+
+def bundles_dir():
+    """<data>/bundles-56578: below D1_ROOT (the Setup data folder), else beside paths.json."""
+    data = root() if is_set('root') else Path(os.path.abspath(config_file())).parent
+    return data / 'bundles-56578'
+
+
+def bundles_stamp():
+    """The one stamp line a finished export holds in <bundles>/.d1-stamp."""
+    return 'build=56578 tool=' + hashlib.sha256(EXPORT_TOOL.read_bytes()).hexdigest()
+
+
+def bundles_worlds_needed():
+    """How many distinct worlds the committed ps4/fixtures/56578/worlds/activities.tsv names."""
+    worlds = set()
+    rows = [l for l in (fixtures() / ACTIVITIES_TSV).read_text(encoding='utf-8').splitlines() if l and not l.startswith('#')]
+    for line in rows[1:]:
+        cols = line.split('\t')
+        if len(cols) > 4 and cols[4] and cols[4] != '-':
+            worlds.add(cols[4])
+    return len(worlds)
+
+
+def bundles_status():
+    """(ready, why): index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs."""
+    d = bundles_dir()
+    index = d / 'index.json'
+    if not index.is_file():
+        return False, f'missing {index}'
+    stamp = d / '.d1-stamp'
+    have = stamp.read_text(encoding='utf-8').strip() if stamp.is_file() else ''
+    if have != bundles_stamp():
+        return False, f'{stamp} is ' + ('out of date (the export tool changed)' if have else 'missing')
+    try:
+        worlds = len(json.loads(index.read_text(encoding='utf-8-sig')).get('worlds', []))
+    except (OSError, ValueError, AttributeError) as e:
+        return False, f'cannot read {index}: {e}'
+    needed = bundles_worlds_needed()
+    if worlds < needed:
+        return False, f'{index} has {worlds} worlds, the mission table needs {needed}'
+    return True, ''
+
+
+def bundles_ready():
+    return bundles_status()[0]
+
+
+def make_bundles(packages, node=None):
+    """Shell entry for the unix launchers: `node export-bundles.mjs <packages> <bundles_dir()>` with D1_TIGER_DIR from tiger_dir(),
+    then the stamp. Written beside the target and swapped in, so a failed run keeps the old export. Returns 0; 1 with the reason on
+    stderr when node, tiger or the packages folder is missing; 2 when the export fails or comes up short of worlds."""
+    node = Path(node) if node else node_path()
+    tiger = tiger_dir()
+    packages = Path(packages)
+    out = bundles_dir()
+    why = None
+    if node is None or not Path(node).is_file():
+        why = 'node is not found (the release bundles node 22; or set D1_TOOLS)'
+    elif tiger is None:
+        why = 'the tiger runtime is not found (the release bundles bin/tiger; or set D1_TIGER_DIR)'
+    elif not packages.is_dir():
+        why = f'no packages folder: {packages}'
+    elif not EXPORT_TOOL.is_file():
+        why = f'missing {EXPORT_TOOL}'
+    if why:
+        print(f'make-bundles: {why}', file=sys.stderr)
+        return 1
+    tmp = out.with_name(out.name + '.new')
+    shutil.rmtree(tmp, ignore_errors=True)
+    env = dict(os.environ, D1_TIGER_DIR=str(tiger), D1_TIGER=str(tiger))
+    r = subprocess.run([str(node), str(EXPORT_TOOL), str(packages), str(tmp)], env=env)
+    try:
+        worlds = len(json.loads((tmp / 'index.json').read_text(encoding='utf-8-sig')).get('worlds', []))
+    except (OSError, ValueError, AttributeError):
+        worlds = -1
+    needed = bundles_worlds_needed()
+    if r.returncode != 0 or worlds < needed:
+        shutil.rmtree(tmp, ignore_errors=True)
+        print(f'make-bundles: refused: the export exited {r.returncode} with {max(worlds, 0)} worlds '
+              f'(the table needs {needed}); nothing was kept', file=sys.stderr)
+        return 2
+    (tmp / '.d1-stamp').write_text(bundles_stamp() + '\n', encoding='utf-8', newline='\n')
+    shutil.rmtree(out, ignore_errors=True)
+    tmp.rename(out)
+    print(f'make-bundles: wrote {out} ({worlds} worlds)', file=sys.stderr)
+    return 0
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == 'make-bundles':   # `python d1paths.py make-bundles <dump>/packages`
+        return make_bundles(sys.argv[2])
+    if len(sys.argv) > 1 and sys.argv[1] == 'bundles-ready':  # exit 0 when the export is ready, else 1 and why
+        ok, why = bundles_status()
+        print('ready' if ok else f'not ready: {why}')
+        return 0 if ok else 1
     if len(sys.argv) > 1:   # `python d1paths.py staging [child]`: print one location (for shell scripts)
         print(get(sys.argv[1]).joinpath(*sys.argv[2:]).as_posix())
         return 0

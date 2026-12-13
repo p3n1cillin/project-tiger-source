@@ -490,15 +490,41 @@ void workPrepare(JobState& j) {
         j.note = L"The setup script is missing: " + script;
         return;
     }
+    // What the last check listed: the manifest steps run when they failed (or nothing is known yet), the content export when the list has
+    // a "bundles" check (This PC; the hosted servers' list has none, they hold the content themselves).
+    bool wantManifest = true, wantBundles = false;
+    {
+        std::lock_guard<std::mutex> g(last.lock);
+        if (!last.checks.empty()) {
+            wantManifest = d1l::checkFailed(last.checks, "manifest") || d1l::checkFailed(last.checks, "eboot_elf") ||
+                           (!d1l::hasCheck(last.checks, "manifest") && !d1l::hasCheck(last.checks, "bundles"));
+            wantBundles = d1l::hasCheck(last.checks, "bundles");
+        }
+    }
     std::string out;
     DWORD code = 1;
-    const d1l::Command cmd = d1l::setupMakeManifestCommand(narrow(j.pwsh), narrow(script));
-    const bool finished = d1lw::runCapture(widen(cmd.line()), j.root, 3600000, out, code, checkJob());
-    out = utf8Output(out);
-    if (!finished) {
-        j.note = L"Preparing the game data did not finish within an hour.\n" + widen(d1l::lastLines(out, 8));
-    } else if (code != 0) {
-        j.note = L"Preparing the game data failed.\n" + widen(d1l::lastLines(out, 8));
+    if (wantManifest) {
+        const d1l::Command cmd = d1l::setupMakeManifestCommand(narrow(j.pwsh), narrow(script));
+        const bool finished = d1lw::runCapture(widen(cmd.line()), j.root, 3600000, out, code, checkJob());
+        out = utf8Output(out);
+        if (!finished) {
+            j.note = L"Preparing the game data did not finish within an hour.\n" + widen(d1l::lastLines(out, 8));
+        } else if (code != 0) {
+            j.note = L"Preparing the game data failed.\n" + widen(d1l::lastLines(out, 8));
+        }
+    }
+    if (j.note.empty() && wantBundles) {
+        // The mission content (about 90 seconds): the script skips it when it is already up to date.
+        out.clear();
+        code = 1;
+        const d1l::Command cmd = d1l::setupMakeBundlesCommand(narrow(j.pwsh), narrow(script));
+        const bool finished = d1lw::runCapture(widen(cmd.line()), j.root, 3600000, out, code, checkJob());
+        out = utf8Output(out);
+        if (!finished) {
+            j.note = L"Building the mission content did not finish within an hour.\n" + widen(d1l::lastLines(out, 8));
+        } else if (code != 0) {
+            j.note = L"Building the mission content failed.\n" + widen(d1l::lastLines(out, 8));
+        }
     }
     if (j.note.empty()) workCheck(j);
 }
@@ -694,7 +720,7 @@ void advanceGuided() {
         if (!w.busy) stopGuided(0, L"Fix the folder named above, then press Set up everything again.");
         break;
     case d1l::GuidedDo::Prepare:
-        startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026");
+        startPrepare(L"Preparing the game data and the mission content (about 90 seconds more): keep this window open\x2026");
         if (!w.busy) stopGuided(1, L"Fix the folder named above, then press Set up everything again.");
         break;
     case d1l::GuidedDo::Network:
@@ -1073,7 +1099,7 @@ void onWorkerDone() {
         setStatus(L"Something stopped. Read the message above, then try again.");
     }
     // Last, because it replaces the job state j refers to.
-    if (prepareNext) startPrepare(L"Preparing the game data for you: this can take a while. Keep this window open\x2026");
+    if (prepareNext) startPrepare(L"Preparing the game data and the mission content for you (about 90 seconds more): keep this window open\x2026");
     else if (w.guided) advanceGuided();
 }
 
@@ -1129,7 +1155,7 @@ void open(HWND notify, const std::wstring& root, const std::wstring& pwsh, bool 
         w.firstFind = firstRunFindAuto.exchange(false);
         startFind();
     } else if (action == d1l::NextStep::PrepareData && usable) {
-        startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026");
+        startPrepare(L"Preparing the game data and the mission content (about 90 seconds more): keep this window open\x2026");
     } else if (action == d1l::NextStep::SetupNetwork && usable) {
         run(Job::Network, L"Waiting for the administrator network setup to finish\x2026");
     } else if (action == d1l::NextStep::InstallPowerShell) {
@@ -1386,7 +1412,7 @@ void runFix(d1l::FixAction a) {
     case d1l::FixAction::InstallPowerShell: run(Job::InstallPwsh, L"Installing PowerShell 7 in the window that opened\x2026"); break;
     case d1l::FixAction::FindGame: w.view = View::Checks; startFind(); break;
     case d1l::FixAction::ChooseFolder: w.pendingBrowse = 2; break;
-    case d1l::FixAction::PrepareData: startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026"); break;
+    case d1l::FixAction::PrepareData: startPrepare(L"Preparing the game data and the mission content (about 90 seconds more): keep this window open\x2026"); break;
     case d1l::FixAction::SetupNetwork: run(Job::Network, L"Waiting for the administrator network setup to finish\x2026"); break;
     case d1l::FixAction::RenameUpdate: run(Job::RenameUpdate, L"Renaming the update folder\x2026"); break;
     case d1l::FixAction::None: break;
@@ -1721,7 +1747,7 @@ bool draw(ImVec2 size) {
                     w.view = View::Checks;
                     startFind();
                 } else if (i == 1) {
-                    startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026");
+                    startPrepare(L"Preparing the game data and the mission content (about 90 seconds more): keep this window open\x2026");
                 } else if (i == 2) {
                     run(Job::Network, L"Waiting for the administrator network setup to finish\x2026");
                 } else {
