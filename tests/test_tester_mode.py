@@ -643,9 +643,11 @@ class TesterSetup(unittest.TestCase):
                 self.assertIsInstance(c['ok'], bool)
                 self.assertTrue(c['ok'] or c['fix'], c)
             for i in IDS[:-1]:   # the network check depends on this machine's lab adapter
-                if i == 'bundles':   # the layout has no content export: not ready, and the fix names -MakeBundles
+                if i == 'bundles':   # the layout has no content export: not ready, and the fix says Press Prepare (no tool jargon)
                     self.assertFalse(checks[i]['ok'], checks[i])
-                    self.assertIn('-MakeBundles', checks[i]['fix'])
+                    self.assertIn('Press Prepare', checks[i]['fix'])
+                    self.assertNotIn('-MakeBundles', checks[i]['fix'])
+                    self.assertNotIn('node', checks[i]['fix'].lower())
                     continue
                 self.assertTrue(checks[i]['ok'], checks[i])
             self.assertEqual(r.returncode, 1)   # bundles is not ready in this layout

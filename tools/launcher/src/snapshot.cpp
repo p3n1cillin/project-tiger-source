@@ -49,7 +49,7 @@ std::vector<d1l::CheckResult> allPassing() {
             chk("packages", true, "3 package file(s) in <Downloads>\\CUSA00219\\packages"),
             chk("manifest", true, "<Data>\\manifest.bin, pin ok (123456 bytes)"),
             chk("eboot_elf", true, "<Data>\\eboot.elf, pin ok (12345678 bytes)"),
-            chk("bundles", true, "<Data>\\bundles-56578, 224 worlds (the table needs 165)"),
+            chk("bundles", true, "<Data>\\bundles-56578, ready"),
             chk("emulator", true, "<Release>\\bin\\shadPS4\\shadPS4.exe"),
             chk("emulator_config", true, "<Release>\\bin\\shadPS4\\user\\config.json has the settings"),
             chk("servers", true, "all 4 servers in <Release>\\bin\\servers"),
@@ -233,7 +233,7 @@ std::vector<Shot> screens() {
     p.checks = mixed();
     p.checks[5] = chk("manifest", true, "<Data>\\manifest.bin, pin ok (123456 bytes)");
     p.checks[6] = chk("eboot_elf", true, "<Data>\\eboot.elf, pin ok (12345678 bytes)");
-    p.checks[7] = chk("bundles", true, "<Data>\\bundles-56578, 224 worlds (the table needs 165)");
+    p.checks[7] = chk("bundles", true, "<Data>\\bundles-56578, ready");
     p.job = 2;
     p.status = "Waiting for the administrator network setup to finish\xE2\x80\xA6";
     setup("setup-running-network", p);

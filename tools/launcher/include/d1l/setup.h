@@ -151,10 +151,12 @@ constexpr const char* kInstallPwshWingetCommand = "winget install --id Microsoft
 // `<pwsh> -NoProfile -ExecutionPolicy Bypass -File <script> -Json`, or with -MakeManifest (progress text, not check lines) to prepare the game data.
 Command setupCheckCommand(std::string_view pwsh, std::string_view script);
 Command setupMakeManifestCommand(std::string_view pwsh, std::string_view script);
-// With -MakeBundles: builds the content export (the mission-script sidecar's bundles, "bundles" check) from the dump; about 90 s, progress text.
+// With -MakeBundles: builds the content export (the mission-script sidecar's bundles, "bundles" check) from the dump; a minute or two, progress text.
 Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script);
 // Does Prepare also run -MakeBundles? Whenever the mode is local, whatever checks ran before (none is fine), unless the last check
 // already listed `bundles` as ok. Never in hosted mode.
+// What the tester reads when -MakeBundles ends with a failure: exit 1 (a part of the install is missing) or anything else (the export failed).
+std::string bundlesFailureText(unsigned long exitCode);
 bool shouldMakeBundles(bool hosted, const std::vector<CheckResult>& checks);
 // With -RenameUpdate: renames a split dump's update folder to `<base folder>-UPDATE` so the emulator overlays it (nothing else changes).
 Command setupRenameUpdateCommand(std::string_view pwsh, std::string_view script);

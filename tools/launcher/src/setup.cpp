@@ -536,6 +536,13 @@ Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script) 
     return c;
 }
 
+std::string bundlesFailureText(unsigned long exitCode) {
+    if (exitCode == 1) {
+        return "This install is missing a part it needs (node or the mission runtime). Download the latest release again and unzip it over this one.";
+    }
+    return "Building the mission content from your game files failed. Press Prepare again; if it fails again, use Send report.";
+}
+
 bool shouldMakeBundles(bool hosted, const std::vector<CheckResult>& checks) {
     if (hosted) return false;  // the hosted servers hold the content themselves
     return !(hasCheck(checks, "bundles") && !checkFailed(checks, "bundles"));

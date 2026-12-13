@@ -284,8 +284,18 @@ function Get-D1BundlesWorldsNeeded {
 
 # { Ready; Why; Dir; Worlds; Needed }: index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
 function Get-D1BundlesStatus {
-    $dir = Get-D1BundlesDir
-    $r = [pscustomobject]@{ Ready = $false; Why = ''; Dir = $dir; Worlds = 0; Needed = 0 }
+    $r = [pscustomobject]@{ Ready = $false; Why = ''; Dir = $null; Worlds = 0; Needed = 0 }
+    try {
+        $r.Dir = Get-D1BundlesDir
+        $tool = Join-Path $script:D1RepoRoot 'tools\script-host\tools\export-bundles.mjs'
+        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $r.Why = 'the export tool is missing from this install (tools\script-host\tools\export-bundles.mjs)'; return $r }
+        $tsv = Get-D1Path Fixtures 'worlds\activities.tsv'
+        if (-not (Test-Path -LiteralPath $tsv -PathType Leaf)) { $r.Why = "the list of mission worlds is missing from this install ($tsv)"; return $r }
+        Get-D1BundlesStatusFor $r
+    } catch { $r.Ready = $false; $r.Why = "could not check: $($_.Exception.Message)"; $r }
+}
+function Get-D1BundlesStatusFor($r) {
+    $dir = $r.Dir
     $index = Join-Path $dir 'index.json'
     $stampFile = Join-Path $dir '.d1-stamp'
     if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { $r.Why = "missing $index"; return $r }
@@ -301,7 +311,8 @@ function Get-D1BundlesStatus {
 }
 
 # Test-D1BundlesReady: $true or $false.
-function Test-D1BundlesReady { [bool](Get-D1BundlesStatus).Ready }
+# Never throws: a missing part of the install is "not ready" with the reason in Get-D1BundlesStatus.
+function Test-D1BundlesReady { try { [bool](Get-D1BundlesStatus).Ready } catch { $false } }
 
 # The manifest file location: D1_MANIFEST, else Root\manifests\... ; without a root (tester mode) the same file
 # name in a manifests folder beside paths.json.

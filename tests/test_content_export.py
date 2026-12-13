@@ -221,6 +221,39 @@ class MakeBundles(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertEqual(node.calls(), [])
 
+    def test_hosted_mode_has_nothing_to_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            node = StubNode(tmp)
+            settings = Path(tmp) / 'hosted.env'
+            settings.write_text('D1_SERVERS=hosted\n', encoding='utf-8')
+            r = self.run_setup(lay, '-MakeBundles', '-Settings', str(settings), '-NodeExe', str(node.exe), env=bundles_env(lay, tmp))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('Our servers mode: the mission content is on the server, nothing to build', r.stderr)
+            self.assertEqual(node.calls(), [])
+            self.assertFalse(self.bundles(lay).exists())
+
+    @unittest.skipUnless(WINDOWS, 'a locked file stops a folder rename on Windows')
+    def test_a_locked_file_keeps_the_old_export_and_nests_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            node = StubNode(tmp)
+            out = self.bundles(lay)
+            write_export(out, 1)                        # an old export (no stamp: not ready, so Prepare rebuilds it)
+            with open(out / 'index.json', 'rb'):        # held open: the folder cannot be renamed
+                r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=bundles_env(lay, tmp))
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn('the previous export was kept', r.stderr)
+            self.assertIn('cannot move', r.stderr)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ['index.json'])    # nothing nested inside the survivor
+            self.assertEqual(len(json.loads((out / 'index.json').read_text(encoding='utf-8'))['worlds']), 1)
+            self.assertFalse(Path(str(out) + '.new').exists())
+            self.assertFalse(Path(str(out) + '.old').exists())
+            r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=bundles_env(lay, tmp))   # unlocked: replaces it
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((out / '.d1-stamp').read_text(encoding='utf-8').strip(), stamp())
+            self.assertFalse(Path(str(out) + '.old').exists())
+
     def test_a_data_folder_inside_the_repository_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)
@@ -309,6 +342,29 @@ class PathsTwins(unittest.TestCase):
             nothing = self.env(tmp)
             self.assertEqual(self.ps(rel, 'Get-D1TigerDir', nothing), '')
 
+    def test_a_missing_part_of_the_install_is_not_ready_and_never_throws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rel = self.release(tmp)
+            env = self.env(tmp, D1_ROOT=str(Path(tmp) / 'data'))
+            for victim, words in ((rel / 'ps4' / 'fixtures' / '56578' / 'worlds' / TSV.name, 'list of mission worlds'),
+                                  (rel / 'tools' / 'script-host' / 'tools' / TOOL.name, 'export tool')):
+                victim.unlink()
+                self.assertEqual(self.ps(rel, 'Test-D1BundlesReady', env), 'False')
+                why = self.ps(rel, '(Get-D1BundlesStatus).Why', env)
+                self.assertIn('missing from this install', why)
+                self.assertIn(words, why)
+                twin = self.python_twin(rel)
+                old = dict(os.environ)
+                try:
+                    os.environ.update({k: v for k, v in env.items() if k.startswith('D1_')})
+                    ok, py_why = twin.bundles_status()
+                finally:
+                    os.environ.clear()
+                    os.environ.update(old)
+                self.assertFalse(ok)
+                self.assertIn(words, py_why)
+                shutil.copy(TSV if victim.name == TSV.name else TOOL, victim)
+
     def test_ready_agrees_between_powershell_and_python(self):
         with tempfile.TemporaryDirectory() as tmp:
             rel = self.release(tmp)
@@ -396,6 +452,36 @@ class PythonMakeBundles(unittest.TestCase):
         os.environ['D1_TIGER_DIR'] = str(self.tiger)
         self.assertEqual(d1paths.make_bundles(Path(self.tmp.name) / 'no dump', node=stub), 1)                     # dump missing
         self.assertFalse(d1paths.bundles_dir().exists())
+
+    def test_the_swap_never_loses_a_good_export(self):
+        os.environ['D1_TIGER_DIR'] = str(self.tiger)
+        out = d1paths.bundles_dir()
+        write_export(out, 1)                                               # an old export, not ready (no stamp)
+        real = os.rename
+        try:
+            def fail_second(src, dst, *a, **k):                           # the new export cannot be moved into place
+                if str(src).endswith('.new'):
+                    raise PermissionError('locked')
+                return real(src, dst, *a, **k)
+            os.rename = fail_second
+            self.assertEqual(d1paths.make_bundles(self.packages, node=self.stub(needed())), 2)
+        finally:
+            os.rename = real
+        self.assertEqual(len(json.loads((out / 'index.json').read_text(encoding='utf-8'))['worlds']), 1)   # the old one is back
+        self.assertFalse(Path(str(out) + '.old').exists() or Path(str(out) + '.new').exists())
+        self.assertEqual(d1paths.make_bundles(self.packages, node=self.stub(needed())), 0)
+        self.assertTrue(d1paths.bundles_ready())
+        self.assertFalse(Path(str(out) + '.old').exists())
+
+    @unittest.skipUnless(WINDOWS, 'a locked file stops a folder rename on Windows')
+    def test_a_locked_file_keeps_the_old_export(self):
+        os.environ['D1_TIGER_DIR'] = str(self.tiger)
+        out = d1paths.bundles_dir()
+        write_export(out, 1)
+        with open(out / 'index.json', 'rb'):
+            self.assertEqual(d1paths.make_bundles(self.packages, node=self.stub(needed())), 2)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ['index.json'])
+        self.assertFalse(Path(str(out) + '.new').exists())
 
     def test_a_good_export_is_stamped_and_ready_and_a_short_one_is_refused(self):
         os.environ['D1_TIGER_DIR'] = str(self.tiger)

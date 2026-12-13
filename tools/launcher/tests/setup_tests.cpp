@@ -313,6 +313,10 @@ int main() {
     EXPECT(shouldMakeBundles(false, {}) && !shouldMakeBundles(true, {}));
     EXPECT(shouldMakeBundles(false, {{"bundles", false, "d", "f"}}) && shouldMakeBundles(false, {{"manifest", false, "d", "f"}}));
     EXPECT(!shouldMakeBundles(false, {{"bundles", true, "d", ""}}) && !shouldMakeBundles(true, {{"bundles", false, "d", "f"}}));
+    EXPECT(bundlesFailureText(1).find("missing a part it needs") != std::string::npos && bundlesFailureText(1).find("unzip it over this one") != std::string::npos);
+    EXPECT(bundlesFailureText(2).find("Press Prepare again") != std::string::npos && bundlesFailureText(2).find("Send report") != std::string::npos);
+    EXPECT(bundlesFailureText(2).find("node") == std::string::npos && bundlesFailureText(3) == bundlesFailureText(2));
+    EXPECT(plainProblem("bundles").find("-Make") == std::string::npos && plainProblem("bundles").find("node") == std::string::npos);
     EXPECT(setupMakeBundlesCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeBundles");
     EXPECT(setupRenameUpdateCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -RenameUpdate");
 

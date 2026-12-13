@@ -30,7 +30,7 @@ Nothing on the system is changed, except by -MakeManifest, which writes the mani
   d1-tester-setup.ps1                 # readable lines
   d1-tester-setup.ps1 -Json           # one JSON object per line
   d1-tester-setup.ps1 -MakeManifest   # d1-pkg writes the served manifest from Game\packages, then checks its pin
-  d1-tester-setup.ps1 -MakeBundles    # node export-bundles.mjs writes <data>\bundles-56578 (index.json and .d1-stamp) from the base packages folder; about 90 s
+  d1-tester-setup.ps1 -MakeBundles    # node export-bundles.mjs writes <data>\bundles-56578 (index.json and .d1-stamp) from the base packages folder; takes a minute or two
   d1-tester-setup.ps1 -RenameUpdate   # renames the update folder of a split dump to '<base folder>-UPDATE' (only that, only when its name is not an overlay name)
   d1-tester-setup.ps1 -FindGame -Json # looks for the dump (d1-find-game.ps1): {"candidates":[...],"searched":[...],"timed_out":bool}
 
@@ -248,6 +248,10 @@ if ($MakeManifest) {
 # The content export the mission-script sidecar runs on, from the tester's own dump: node export-bundles.mjs <base packages>
 # <bundles dir>, with D1_TIGER_DIR the tiger runtime. Written beside the target and swapped in only when it holds enough worlds, so
 # a failed run keeps what was there. Skipped when the export is already ready (index.json, the stamp, enough worlds).
+if ($MakeBundles -and $Hosted) {
+    [Console]::Error.WriteLine('d1-tester-setup -MakeBundles: Our servers mode: the mission content is on the server, nothing to build')
+    exit 0
+}
 if ($MakeBundles) {
     $fail = $null
     $node = if ($NodeExe) { $NodeExe } else { Get-D1Node }
@@ -261,6 +265,7 @@ if ($MakeBundles) {
     elseif (-not $node -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { $fail = 'node is not found: the release bundles it (bin\node), or set D1_TOOLS to a folder with node\node.exe' }
     elseif (-not $tiger) { $fail = 'the tiger runtime is not found: the release bundles it (bin\tiger), or set D1_TIGER_DIR' }
     elseif (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $fail = "missing $tool" }
+    elseif (-not (Test-Path -LiteralPath (Get-D1Path Fixtures 'worlds\activities.tsv') -PathType Leaf)) { $fail = 'the list of mission worlds is missing from this install (ps4\fixtures\56578\worlds\activities.tsv)' }
     else {
         $nodeVersion = ((& $node --version 2>$null) | Select-Object -First 1)
         if ("$nodeVersion" -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) { $fail = "node 22 or newer is needed ($node says '$nodeVersion')" }
@@ -277,7 +282,7 @@ if ($MakeBundles) {
         $tmpDir = "$bundles.new"
         Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force (Split-Path $bundles -Parent) | Out-Null
-        [Console]::Error.WriteLine('d1-tester-setup -MakeBundles: exporting the mission content from your packages (about 90 seconds)')
+        [Console]::Error.WriteLine('d1-tester-setup -MakeBundles: exporting the mission content from your game files (takes a minute or two)')
         $env:D1_TIGER_DIR = $tiger; $env:D1_TIGER = $tiger
         & $node $tool $packagesDir $tmpDir 2>&1 | ForEach-Object { [Console]::Error.WriteLine("$_") }
         $code = $LASTEXITCODE
@@ -291,8 +296,31 @@ if ($MakeBundles) {
             exit 2
         }
         [IO.File]::WriteAllText((Join-Path $tmpDir '.d1-stamp'), (Get-D1BundlesStamp) + "`n", [Text.UTF8Encoding]::new($false))
-        Remove-Item -LiteralPath $bundles -Recurse -Force -ErrorAction SilentlyContinue
-        Move-Item -LiteralPath $tmpDir -Destination $bundles -Force
+        # Swap in without ever losing a good export: bundles -> bundles.old, new -> bundles, then delete bundles.old; when the second
+        # rename fails, bundles.old is put back. Every step is checked (a locked file makes the first rename fail).
+        $oldDir = "$bundles.old"
+        Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue
+        $swapWhy = $null
+        if (Test-Path -LiteralPath $oldDir) { $swapWhy = "cannot clear $oldDir" }
+        $had = Test-Path -LiteralPath $bundles
+        if (-not $swapWhy -and $had) {
+            try { [IO.Directory]::Move($bundles, $oldDir) } catch { $swapWhy = "cannot move $bundles aside ($($_.Exception.Message))" }
+        }
+        if (-not $swapWhy) {
+            try { [IO.Directory]::Move($tmpDir, $bundles) }
+            catch {
+                $swapWhy = "cannot move the new export into $bundles ($($_.Exception.Message))"
+                if ($had) {
+                    try { [IO.Directory]::Move($oldDir, $bundles) } catch { $swapWhy += "; and cannot restore the old one from $oldDir ($($_.Exception.Message))" }
+                }
+            }
+        }
+        if ($swapWhy) {
+            Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+            [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: refused: $swapWhy; the previous export was kept")
+            exit 2
+        }
+        Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue
         [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: wrote $bundles ($worlds worlds)")
     }
 }
@@ -408,7 +436,7 @@ else {
     $ok = $sha -eq $entry.eboot_sha256 -and $len -eq $entry.eboot_bytes
     Add-Check 'eboot_elf' $ok $(if ($ok) { "$elfPath, pin ok ($len bytes)" } else { "$elfPath is not the pinned ELF ($len bytes, sha256 $sha)" }) $efix
 }
-$bfix = 'Run Prepare game data (tools\ps4_setup\d1-tester-setup.ps1 -MakeBundles): it builds the mission content from your own packages (about 90 seconds; needs the release''s node and tiger).'
+$bfix = 'Press Prepare in Setup: it builds the mission content from your game files (takes a minute or two).'
 try { $bundles = Get-D1BundlesStatus; Add-Check 'bundles' $bundles.Ready $(if ($bundles.Ready) { "$($bundles.Dir), $($bundles.Worlds) worlds (the table needs $($bundles.Needed))" } else { "not ready: $($bundles.Why)" }) $bfix }
 catch { Add-Check 'bundles' $false "could not check: $($_.Exception.Message)" $bfix }
 }

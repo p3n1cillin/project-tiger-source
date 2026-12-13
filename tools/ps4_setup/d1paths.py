@@ -238,7 +238,19 @@ def bundles_worlds_needed():
 
 
 def bundles_status():
-    """(ready, why): index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs."""
+    """(ready, why): index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
+    Never raises: a missing part of the install is (False, reason)."""
+    try:
+        if not EXPORT_TOOL.is_file():
+            return False, 'the export tool is missing from this install (tools/script-host/tools/export-bundles.mjs)'
+        if not (fixtures() / ACTIVITIES_TSV).is_file():
+            return False, f'the list of mission worlds is missing from this install ({fixtures() / ACTIVITIES_TSV})'
+        return _bundles_status()
+    except Exception as e:   # noqa: BLE001 - a status question must not raise
+        return False, f'could not check: {e}'
+
+
+def _bundles_status():
     d = bundles_dir()
     index = d / 'index.json'
     if not index.is_file():
@@ -296,10 +308,39 @@ def make_bundles(packages, node=None):
               f'(the table needs {needed}); nothing was kept', file=sys.stderr)
         return 2
     (tmp / '.d1-stamp').write_text(bundles_stamp() + '\n', encoding='utf-8', newline='\n')
-    shutil.rmtree(out, ignore_errors=True)
-    tmp.rename(out)
+    err = _swap_in(tmp, out)
+    if err:
+        shutil.rmtree(tmp, ignore_errors=True)
+        print(f'make-bundles: could not put the new export in place: {err}; the previous export was kept', file=sys.stderr)
+        return 2
     print(f'make-bundles: wrote {out} ({worlds} worlds)', file=sys.stderr)
     return 0
+
+
+def _swap_in(new, out):
+    """Replace `out` by `new` without ever losing a good `out`: out -> out.old, new -> out, then delete out.old; when the second
+    rename fails, out.old is put back. Returns None, or the reason (and then `out` is as it was)."""
+    old = out.with_name(out.name + '.old')
+    shutil.rmtree(old, ignore_errors=True)
+    if old.exists():
+        return f'cannot clear {old}'
+    had = out.exists()
+    try:
+        if had:
+            os.rename(out, old)
+    except OSError as e:
+        return f'cannot move {out} aside ({e})'
+    try:
+        os.rename(new, out)
+    except OSError as e:
+        if had:
+            try:
+                os.rename(old, out)
+            except OSError as e2:
+                return f'cannot move the new export into {out} ({e}) and cannot restore the old one from {old} ({e2})'
+        return f'cannot move the new export into {out} ({e})'
+    shutil.rmtree(old, ignore_errors=True)
+    return None
 
 
 def main():
