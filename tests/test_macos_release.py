@@ -197,9 +197,9 @@ class BuildTests(unittest.TestCase):
             names = subprocess.run(["unzip", "-Z1", str(out)], capture_output=True, text=True).stdout.split()
             top = "ProjectTiger-macos-9.9.9/"
             for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command",
-                      "bin/mac/node/bin/node", "bin/mac/node/LICENSE", "bin/tiger/packages/t.js"):
+                      "bin/macos/node/bin/node", "bin/macos/node/LICENSE", "bin/tiger/packages/t.js"):
                 self.assertIn(top + n, names)
-            self.assertNotIn(top + "bin/mac/node/include/x.h", names)
+            self.assertNotIn(top + "bin/macos/node/include/x.h", names)
             rel = subprocess.run(["unzip", "-p", str(out), top + "RELEASE.txt"], capture_output=True, text=True).stdout.splitlines()
             self.assertEqual(rel[0], "Project Tiger tester release 9.9.9")
             self.assertTrue(rel[1].startswith("macOS build: ") and COMMIT[:12] in rel[1])

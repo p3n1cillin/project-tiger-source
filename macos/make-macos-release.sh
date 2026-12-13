@@ -18,12 +18,12 @@
 #                     ("Emulator commit ...: <sha>"), and it goes into the "macOS build" line
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
 #   --node      the official node 22 darwin-arm64 tarball (node-v22.x-darwin-arm64.tar.gz; its SHA-256 is pinned in this script):
-#               bin/node and LICENSE go to bin/mac/node/ (the mission-script sidecar and the content export run on it).
+#               bin/node and LICENSE go to bin/macos/node/ (the mission-script sidecar and the content export run on it).
 #               An Intel Mac would need the darwin-x64 build: not shipped yet.
 #   --allow-missing   build a skeleton without servers or emulator (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/node (node.exe), bin/shadPS4, bin/servers/*.exe. bin/tiger stays.
-# Added: bin/macos/ (shadps4 and its Vulkan files), bin/macos/servers/, bin/mac/node/bin/node, Play-macOS.command, MACOS-RELEASE.md,
+# Added: bin/macos/ (shadps4 and its Vulkan files), bin/macos/servers/, bin/macos/node/bin/node, Play-macOS.command, MACOS-RELEASE.md,
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
@@ -112,7 +112,7 @@ else
     echo "placeholder: put the macOS server builds here" > "$dst/bin/macos/servers/PLACEHOLDER.txt"
     echo "placeholder: put shadps4 and its Vulkan files in bin/macos/" > "$dst/bin/macos/PLACEHOLDER.txt"
 fi
-# node 22 (official build, pinned): only bin/node and LICENSE are kept, at bin/mac/node/
+# node 22 (official build, pinned): only bin/node and LICENSE are kept, at bin/macos/node/
 NODE_VERSION="22.24.0"; NODE_FILE="node-v22.24.0-darwin-arm64.tar.gz"; NODE_SHA256="3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b"
 if [[ -n "$node" ]]; then
     if [[ -n "$node_sha_test" ]]; then
@@ -125,9 +125,9 @@ if [[ -n "$node" ]]; then
     top="$(tar -tf "$node" | sed -n 1p | cut -d/ -f1)"
     [[ -n "$top" ]] || die "the node tarball is empty"
     mkdir "$work/node"; tar -xf "$node" -C "$work/node" "$top/bin/node" "$top/LICENSE" || die "the node tarball has no bin/node or LICENSE"
-    mkdir -p "$dst/bin/mac/node/bin"
-    install -m 755 "$work/node/$top/bin/node" "$dst/bin/mac/node/bin/node"
-    install -m 644 "$work/node/$top/LICENSE" "$dst/bin/mac/node/LICENSE"
+    mkdir -p "$dst/bin/macos/node/bin"
+    install -m 755 "$work/node/$top/bin/node" "$dst/bin/macos/node/bin/node"
+    install -m 644 "$work/node/$top/LICENSE" "$dst/bin/macos/node/LICENSE"
 fi
 # the double-clickable starter sits at the top, beside RELEASE.txt
 install -m 755 "$msrc/Play-macOS.command" "$dst/Play-macOS.command"

@@ -57,7 +57,7 @@ in this repository. The settings generator is project code derived from the nati
 
 - [Node.js](https://nodejs.org/) 22 (MIT; the official build, pinned by SHA-256 in
   `tools/release/New-TesterRelease.ps1`): `bin/node/node.exe` (Windows) and the Linux and macOS
-  builds in `bin/linux/node/` and `bin/mac/node/`, each with its own `LICENSE`. They run
+  builds in `bin/linux/node/` and `bin/macos/node/`, each with its own `LICENSE`. They run
   `tools/script-host` (the mission-script sidecar and the content export) so a tester installs no Node.
 - The tiger runtime, trimmed by `tools/release/tiger-trim.ps1` into `bin/tiger/` (MIT, credited in
   `bin/tiger/LICENSES/`): the packages `bullshcript`, `gibbon` and `poodle` from Blam Network's tiger

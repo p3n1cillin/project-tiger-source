@@ -41,4 +41,4 @@ manual one) takes the new build.
 `tools/release/New-TesterRelease.ps1` is the same assembly for a local build; its header lists the inputs.
 The zip carries node 22 (`bin/node/`, pinned) and the trimmed tiger runtime (`bin/tiger/`, from `-TigerDir`, a built tiger checkout
 at 82c57cb; the workflow takes it from the repository variables `TIGER_BUILT_URL` and `TIGER_BUILT_SHA256`). The Linux and macOS zips add
-their own pinned node 22 at `bin/linux/node/` and `bin/mac/node/`. `fukugen-daihon` never ships.
+their own pinned node 22 at `bin/linux/node/` and `bin/macos/node/`. `fukugen-daihon` never ships.

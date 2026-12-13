@@ -225,7 +225,7 @@ jobs:
           bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh"
           for f in "$d/Play-macOS.command" "$d/bin/macos/shadps4" "$d/bin/macos/servers/d1-relay" "$d/bin/macos/moltenvk/libMoltenVK.dylib"; do test -x "$f" || { echo "::error::$f is missing or not executable"; exit 1; }; done
           test ! -e "$d/Destiny.exe" && test ! -e "$d/bin/pwsh" && test ! -e "$d/bin/servers" && test ! -e "$d/bin/node"
-          test -x "$d/bin/mac/node/bin/node" && test -f "$d/bin/mac/node/LICENSE" && test -d "$d/bin/tiger/packages/bullshcript/dist"
+          test -x "$d/bin/macos/node/bin/node" && test -f "$d/bin/macos/node/LICENSE" && test -d "$d/bin/tiger/packages/bullshcript/dist"
           test ! -e "$d/bin/tiger/packages/fukugen-daihon"
           grep -q "^macOS build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
           (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)
@@ -263,7 +263,7 @@ jobs:
           # the emulator is x86_64 (Rosetta 2 on Apple Silicon, native on Intel); a runner only checks the file
           file "$d/bin/macos/shadps4" | grep -q 'x86_64' || { echo "::error::shadps4 is not an x86_64 program"; exit 1; }
           # node 22 is the arm64 build (Apple Silicon); an Intel Mac has no node here yet
-          lipo -archs "$d/bin/mac/node/bin/node" | grep -q 'arm64' || { echo "::error::bin/mac/node/bin/node is not arm64"; exit 1; }
+          lipo -archs "$d/bin/macos/node/bin/node" | grep -q 'arm64' || { echo "::error::bin/macos/node/bin/node is not arm64"; exit 1; }
           # MoltenVK (the Intel Vulkan driver) must hold x86_64 code
           lipo -archs "$d/bin/macos/moltenvk/libMoltenVK.dylib" | grep -q 'x86_64' || { echo "::error::libMoltenVK.dylib has no x86_64 code"; exit 1; }
           # the runner script prints its usage (no game or network needed)
