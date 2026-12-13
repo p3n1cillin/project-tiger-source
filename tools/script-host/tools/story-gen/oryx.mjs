@@ -8,6 +8,7 @@ export const W = "act_moon_m6_reactor";
 const UC = "enc_uppercitadel_m6";
 const WI = "enc_wisdom_m6";
 const RE = "enc_reactor_m6";
+const LOW = "enc_lowercitadel_amb1";
 
 const SPECOPS = `${HDR.trim()}
 #
@@ -63,13 +64,14 @@ sp_objective_kill.finish()`,
       name: "phase_wisdom",
       region: "wisdom",
       short: "goto Wisdom, exit",
-      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
+      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Wisdom side of the Lower Citadel's ambush (the bundle enc_lowercitadel_amb1, slice set 40: the Wisdom transport, hall, waves and drop) is placed as the goto starts, in slice 40 where the capture has the party (ours: that these squads belong here is not observed). The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
       objectives: ["sp_objective_goto", "sp_objective_exit"],
       areas: { sp_objective_goto: "wisdom" },
       decls: [["location", "wisdom"]],
       monitors: ["pm_wisdom"],
-      encs: [WI],
+      encs: [WI, LOW],
       body: `sp_objective_goto.announce()
+${LOW}.begin_wisdom_side()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_exit.announce()
@@ -129,8 +131,21 @@ set_activity_complete()`,
   ],
   encounters: [
     {
+      bundle: LOW,
+      id: 0x651ac41f,
+      header: `The Lower Citadel's ambush: the bundle ${LOW} (slice set 40; the FNV-1 of the name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). Written, ours: the squads of its Wisdom side (the Wisdom transport sq_wisdom_trans, the Wisdom hall sq_hall_wisdom, the two Wisdom waves sq_wisdom_wave1 and sq_wisdom_wave2 and the Wisdom drop sq_drop_wisdom), placed together and not waited on (the capture of this mission does not show them, and what places them is not in the rows; the transport leaves on a dropship path that is not scripted). Not written: the Strength side, the wormway, the arena and its minions, the cutters, the dynamic objects, the squad groups (the rows list no children) and the kill volumes.`,
+      body(e) {
+        return `def begin_wisdom_side():
+    sc_wisdom_side.wake()
+
+# Stand-in (ours): placed together, not waited on.
+script sc_wisdom_side():
+    ${e.P("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom")}`;
+      },
+    },
+    {
       bundle: UC,
-      header: `The Upper Citadel: the encounter of phase_uppercitadel, in the bundle ${UC} (slice set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with their pilots. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the door (object), the fallen announce sequence, the kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list no children), the nav points and the encounter's AI objective.`,
+      header: `The Upper Citadel: the encounter of phase_uppercitadel, in the bundle ${UC} (slice set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with their pilots. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Opened, stand-in (ours): the door (o_door), as the first phase that lists the encounter starts its objective; the squads are pointed at the encounter's AI objective (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list no children) and the nav points.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_hall", "pt_ledge", "pt_window", "pt_temple", "pt_dropship_ledge", "pt_dropship_window");
@@ -160,7 +175,7 @@ def cleared():
     },
     {
       bundle: WI,
-      header: `The Hall of Wisdom: the encounter of phase_wisdom, in the bundle ${WI} (slice set 104). The hub's and ledge's dregs, the bridge anchor (with its knight), the neck's knight and troopers, the slope's dregs and the reactor's anchor, knight and troopers. Authored from the row names; the order is ours. The capture serves the slope's squads only during the stretch from Wisdom to the reactor, so the slope and the reactor squads are placed after the exit. Not written: the door (object), the kill volumes, the squad groups (the rows list no children) and the pt_wisdom trigger (no volume row).`,
+      header: `The Hall of Wisdom: the encounter of phase_wisdom, in the bundle ${WI} (slice set 104). The hub's and ledge's dregs, the bridge anchor (with its knight), the neck's knight and troopers, the slope's dregs and the reactor's anchor, knight and troopers. Authored from the row names; the order is ours. The capture serves the slope's squads only during the stretch from Wisdom to the reactor, so the slope and the reactor squads are placed after the exit. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_wisdom_m6). Not written: the kill volumes, the squad groups (the rows list no children) and the pt_wisdom trigger (no volume row).`,
       body(e) {
         e.bools.push("way_done = false", "stretch_done = false");
         e.trig("pt_bridge", "pt_neck", "pt_reactor");
@@ -194,7 +209,7 @@ def stretch_cleared():
     },
     {
       bundle: RE,
-      header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Not written: the capacitors, the door (objects), the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives, the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children).`,
+      header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written: the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children).`,
       extraDecls: [`${W}_interact sp_placement_button`, `${W}_specops sp_specops_reactor`],
       body(e) {
         e.bools.push("kill_done = false", "boss_done = false");

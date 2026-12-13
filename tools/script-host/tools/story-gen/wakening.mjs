@@ -6,6 +6,7 @@ import { squadSetClass } from "./batch9_common.mjs";
 export const W = "act_moon_m7_selection";
 const SEL = "enc_selection_m7";
 const STR = "enc_strength_m7";
+const LT = "enc_launchtubes_m7";
 // The arena squads of the selection bundle, in the order of its rows: the wizards (each with a major wizard actor), the knights, the
 // thralls, the troopers and the two minion troopers.
 const ARENA_SQUADS = [
@@ -51,12 +52,13 @@ sp_objective_goto.finish()`,
       name: "moon_m7_phase_selection",
       region: "selection",
       short: "goto the selection (through Strength)",
-      comment: `the way to the selection chamber. One objective, goto (a volume with its own trigger): active in slice 24 and then 88, strength (capture). The two exploders of the strength bundle (sq_m7_exploder1 and sq_m7_exploder2), the squads one run of the live capture serves on the load of slice 88, are placed as the objective starts (ours; whether they must die is not observed). The phase's monitor pm_selection is declared; its dialogue trigger (pt_selection_phase_dialog_a) is not written.`,
+      comment: `the way to the selection chamber. One objective, goto (a volume with its own trigger): active in slice 24 and then 88, strength (capture). The two exploders of the strength bundle (sq_m7_exploder1 and sq_m7_exploder2), the squads one run of the live capture serves on the load of slice 88, are placed as the objective starts (ours; whether they must die is not observed). The launch tubes squads of the bundle enc_launchtubes_m7 (the bowl, the tube and the floor) are placed as it starts too, each group when the party enters its volume (ours: that the capture does not serve them, and what places them is not in the rows). The route doors and gates of Strength open as the objective starts (stand-in, ours: the trigger is not in the rows). The phase's monitor pm_selection is declared; its dialogue trigger (pt_selection_phase_dialog_a) is not written.`,
       objectives: ["sp_objective_goto"],
       monitors: ["pm_selection"],
       decls: [["location", "selection"]],
-      encs: [STR],
+      encs: [LT, STR],
       body: `sp_objective_goto.announce()
+${LT}.begin_tubes()
 ${STR}.place_exploders()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()`,
@@ -77,7 +79,7 @@ sp_objective_goto.finish()`,
       name: "moon_m7_phase_selection_boss",
       region: "selection",
       short: "kill the boss (Crota)",
-      comment: `the boss. One objective, kill (no trigger of its own), active in slice 80 (capture). The phase's Crota trigger (pt_crota, volume tv_crota) is declared and is what the script waits on: the objective is done a short time after the party has entered it. Once the party has entered it the arena squads of the bundle ${SEL} (the wizards, knights, thralls and troopers and the two minion troopers; placed together, ours: the capture does not serve them and their order and timing are not in the rows) are placed and the objective is done once they are dead, then the oversoul squad (sp_specops_oversoul.sq_oversoul) is placed and waited on too. Stand-in (ours): which actor is Crota and what kills him is not in our data, so no boss is placed and the fight is these squads. The AI objective of the bundle (obj_selection_m7_boss) is not written: the generator has no way to point squads at an AI objective. The arena volume and its nav point are not written.`,
+      comment: `the boss. One objective, kill (no trigger of its own), active in slice 80 (capture). The phase's Crota trigger (pt_crota, volume tv_crota) is declared and is what the script waits on: the objective is done a short time after the party has entered it. Once the party has entered it the arena squads of the bundle ${SEL} (the wizards, knights, thralls and troopers and the two minion troopers; placed together, ours: the capture does not serve them and their order and timing are not in the rows) are placed and the objective is done once they are dead, then the oversoul squad (sp_specops_oversoul.sq_oversoul) is placed and waited on too. Stand-in (ours): which actor is Crota and what kills him is not in our data, so no boss is placed and the fight is these squads. The bundle holds two AI objectives (obj_selection_m7 and obj_selection_m7_boss) and which squad belongs to which is not in the rows, so no squad is pointed at either. The arena volume and its nav point are not written.`,
       objectives: ["sp_objective_kill"],
       trigs: ["pt_crota"],
       encs: [SEL],
@@ -99,6 +101,26 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    {
+      bundle: LT,
+      id: 0x52f0f353,
+      header: `The launch tubes of the way to the selection: the bundle ${LT} (slice set 24; the FNV-1 of the name is the group id 0x52f0f353). Written, ours: the bowl, tube and floor squads (the sq_bowl_*, sq_tube_* and sq_floor_* rows, the members of the squad groups sqg_bowl, sqg_tube and sqg_floor), each group placed once a player enters its volume (pt_bowl with tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor); the capture does not serve them and the order and trigger are not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with its pilot) and its control point paths, the squad groups themselves (the rows list no children), the door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's objects and the tasks of the AI objective that no squad name matches.`,
+      body(e) {
+        e.trig("pt_bowl", "pt_tube", "pt_floor");
+        const group = (g) => e.rows.bases(1, new RegExp(`^sq_${g}_`)).filter((n) => n !== "sq_bowl_cutter");
+        return `def begin_tubes():
+    sc_tubes.wake()
+
+# Stand-in (ours): each group is placed when a player enters its volume; they are not waited on.
+script sc_tubes():
+    sleep_until(pt_bowl.is_triggered())
+    ${e.P(...group("bowl"))}
+    sleep_until(pt_tube.is_triggered())
+    ${e.P(...group("tube"))}
+    sleep_until(pt_floor.is_triggered())
+    ${e.P(...group("floor"))}`;
+      },
+    },
     {
       bundle: SEL,
       header: `The selection chamber: the bundle ${SEL} (slice set 80). Written: the left and right twist troopers (sq_twist_left_trooper, sq_twist_right_trooper), the squads one run of the live capture serves. Written, ours (the capture serves none of them; the grouping is read from the row names): the arena squads (the four wizards with their major wizard actors, the four knights, thralls and troopers and the two minion troopers), placed together when the party enters the Crota volume, then the oversoul prefab's squad (sp_specops_oversoul.sq_oversoul) once they are dead. Stand-in: which actor is Crota and what kills him is not in our data. Not written: the rest of the bundle (the twist knights and troopers, the hall's knights and troopers, the cave, the deck and its ogre, the boss objective obj_selection_m7_boss, the Crota thrall spawns, the flame sequences, the enforcers, the oversoul's crystal, darkness and cast objects, the triggers and monitors): one run of the live capture does not serve them and what places them is not in the rows.`,

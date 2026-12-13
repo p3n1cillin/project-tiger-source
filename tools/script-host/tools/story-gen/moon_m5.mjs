@@ -41,6 +41,7 @@ def arm():
 
 export const spec = {
   world: W,
+  generic: true, // the gates driven in sc_ritual are the only door code here: the generic door and squad rules apply to the rest
   phaseBundle: W,
   start: ["hellmouth", "phase_2_hellmouth"],
   pad: 26,
@@ -139,7 +140,7 @@ ${RITUAL}.begin_ritual()
 sleep_until(${RITUAL}.first_wave_cleared())
 pf_gen_obj_jammer.announce()
 ${STR}.begin_later()
-sleep_until(${RITUAL}.ritual_cleared() and ${STR}.later_cleared())
+sleep_until(${RITUAL}.ritual_cleared())  # ours: the later squads (see begin_later) fight on their own now, the objective no longer waits for them
 pf_gen_obj_jammer.finish()
 pf_objective_kill.finish()`,
     },
@@ -201,18 +202,22 @@ def later_cleared():
         return `def begin_ritual():
     sc_ritual.wake()
 
-# The order one run of the live capture shows the rows change; the placement is ours, the order is capture.
+# The order one run of the live capture shows the rows change; the placement is ours, the order is capture. Each gate goes to device position 1 right after it is created (stand-in, ours: opened when it appears; the trigger is not in the rows).
 script sc_ritual():
     o_gate_rush.create()
+    o_gate_rush.set_device_position(1)
     ${e.P("sq_dark_ritual")}
     specops_moon_anomaly.arm()
     o_gate_intro.create()
+    o_gate_intro.set_device_position(1)
     o_gate_selection.create()
+    o_gate_selection.set_device_position(1)
     ${e.F(...WAVES[0])}
     first_wave_done = true
     ${e.F(...WAVES[1])}
     ${e.F(...WAVES[2])}
     o_gate_swords.create()
+    o_gate_swords.set_device_position(1)
     sleep_until(${e.D("sq_dark_ritual")})
     ritual_done = true
 

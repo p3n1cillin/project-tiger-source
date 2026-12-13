@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import fs from "node:fs";
 import path from "node:path";
-import { CARRY_CLASS, Enc, HDR, HELPERS, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
+import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
 const ind = (text, n = 4) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 
@@ -17,12 +17,42 @@ export function build(spec) {
   const classes = new Map(); // suffix -> text
   const stats = { phases: spec.phases.length, bundles: spec.encounters.length, rows: {} };
 
+  // A world whose own scripts already drive doors or point squads at an objective is left as it is (hand-tuned): the generic
+  // rules below (doors, squad objective and task) are stand-ins for the worlds that do neither.
+  const probe = spec.encounters.map((e) => { const p = new Enc(world, e.id ?? e.bundle); p.noArm = true; return e.body(p); });
+  const handTuned = !spec.generic && probe.some((b) => /set_device_position|set_objective|set_task/.test(b));
+  const listed = new Set(spec.phases.flatMap((p) => p.encs ?? []));
+  const doorsOf = new Set(); // bundles whose script has open_doors()
+  const opened = new Set();
+
   // encounters first (their decls are registered while their text is built)
   for (const e of spec.encounters) {
     const enc = new Enc(world, e.id ?? e.bundle);
-    const body = e.body(enc);
+    enc.noArm = handTuned;
+    enc.taskOverrides = e.tasks;
+    let body = e.body(enc);
+    // the lines of a multi-line call (see Enc.call) take the indent of the line they sit in
+    let indent = "";
+    body = body.split("\n").map((l) => {
+      if (!l.startsWith("\u0001")) { indent = /^\s*/.exec(l)[0]; return l; }
+      return indent + l.slice(1);
+    }).join("\n");
+    const obj = enc.objective();
+    const noTasks = !!obj && !Array.isArray(obj.tasks);
+    let doorText = "";
+    if (!handTuned && listed.has(e.bundle)) {
+      const doors = enc.doors().filter((n) => !new RegExp(`\\b${n}(\\[[^\\]]*\\])?\\.(create|set_device_position)\\(`).test(body));
+      if (doors.length) {
+        doorsOf.add(e.bundle);
+        const lines = doors.map((n) => (enc.rows.arrays.has(n)
+          ? `    for door in ${n}:\n        door.create()\n        door.set_device_position(1)`
+          : `    ${n}.create()\n    ${n}.set_device_position(1)`));
+        doorText = `\n\n# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows\ndef open_doors():\n${lines.join("\n")}`;
+      }
+    }
     const header = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${e.bundle}.es\n#\n${comment(e.header)}\n`;
-    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls(e.extraDecls ?? [])}\n\n${HELPERS}\n\n${body.trim()}\n`;
+    const helpers = handTuned ? HELPERS : armedHelpers(obj, noTasks);
+    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls(e.extraDecls ?? [])}\n\n${helpers}${doorText}\n\n${body.trim()}\n`;
     write(path.join(sub, `${e.bundle}.es`), text);
     stats.rows[e.bundle] = enc.rows.rows.length;
     stats.decls ??= {};
@@ -72,9 +102,21 @@ export function build(spec) {
       if (!ph.has(s)) throw new Error(`${p.name}: no sequence ${s}`);
       trigLines.push(`sequence ${s}`);
     }
+    // the first phase that lists an encounter with doors opens them, right after the phase's first announce()
+    let pbody = p.body.trim();
+    for (const en of p.encs ?? []) {
+      if (!doorsOf.has(en) || opened.has(en)) continue;
+      opened.add(en);
+      const ls = pbody.split("\n");
+      let at = ls.findIndex((l) => /\.announce\(\)/.test(l));
+      if (at < 0) at = ls.findIndex((l) => /set_state\(e_activity_lifetime_state\.active\)/.test(l));
+      const ind0 = at >= 0 ? /^\s*/.exec(ls[at])[0] : "";
+      ls.splice(at + 1, 0, `${ind0}${en}.open_doors()  # stand-in (ours): opened when the area's objective starts`);
+      pbody = ls.join("\n");
+    }
     const head = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${spec.world}_mission${i + 1}.esp\n#\n${comment(`Phase ${i + 1}, ${p.name}: ${p.comment}`)}\n`;
     const ui = p.userImport?.length ? `\ndef user_import():\n${ind(p.userImport.join("\n"))}\n` : "";
-    const text = `${head}\n${[...lines, ...trigLines].join("\n")}\n\nscript init(): pass\n\n${p.outro ? "script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified; the restored scripts were not read" : "script complete(): pass"}\n${ui}${p.defs ? `\n${p.defs.trim()}\n` : ""}\nscript main():\n${ind(p.body.trim())}\n`;
+    const text = `${head}\n${[...lines, ...trigLines].join("\n")}\n\nscript init(): pass\n\n${p.outro ? "script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified; the restored scripts were not read" : "script complete(): pass"}\n${ui}${p.defs ? `\n${p.defs.trim()}\n` : ""}\nscript main():\n${ind(pbody)}\n`;
     write(path.join(sub, `${spec.world}_mission${i + 1}.esp`), text);
   });
 
