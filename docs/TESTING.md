@@ -214,18 +214,23 @@ a server with no allow rule, or with a block rule, and says to run the network s
 
 ### Undo
 
-Run the undo before you move or delete the folder, and use the same folder you set up from, so the
-hosts block is found. Run `tools\ps4_setup\d1-lab-net-remove.cmd` as administrator (right-click, Run as administrator). It:
+Run `tools\ps4_setup\d1-lab-net-remove.cmd` as administrator (right-click, Run as administrator). Do it before you
+uninstall or move the folder, and before you play another game that uses the same sites (the setup redirects
+names such as `www.bungie.net`, and a Destiny 2 that finds them redirected fails with the error "Nightingale").
+It finds the hosts block whichever folder wrote it. It:
 
 - removes the 10.77.0.2 address,
-- points the hosts entries back at 127.0.0.1,
+- deletes the Project Tiger lines from the hosts file (every block from `# >>> D1 local redirects` to
+  `# <<< D1 local redirects`, including ones written by an older install folder; all other lines stay as they were,
+  and a `hosts.d1-backup-<date>` copy is saved next to the file),
 - puts the firewall rule back to blocking all outbound traffic for the emulator,
 - deletes the firewall group "D1 Reimagined servers" (the allow rules for the servers).
 
-It does **not** delete the adapter, the hosts block or the emulator's firewall rule. To remove those too:
+It does **not** delete the adapter or the emulator's firewall rule. To remove those too:
 
-1. Delete the lines between `# >>> D1 local redirects` and `# <<< D1 local redirects` from the hosts file
-   (or restore the `hosts.d1-backup-<date>` copy).
+1. If the undo cannot run (the folder is gone): delete the lines between `# >>> D1 local redirects` and
+   `# <<< D1 local redirects` from the hosts file by hand, as administrator, or restore the
+   `hosts.d1-backup-<date>` copy.
 2. Delete the firewall rule: `Remove-NetFirewallRule -DisplayName "D1 shadPS4 - block outbound"` in an
    administrator PowerShell.
 3. Remove the adapter, which the setup may have added for you: in Device Manager, under Network adapters,

@@ -8,7 +8,7 @@
 #            d1-activity-host, shadnet-server and the hosted-servers relay d1-relay) inbound on the lab address, by exact program path, in the
 #            firewall group "D1 Reimagined servers", and removes the block rules Windows creates when its
 #            prompt for those exact programs is cancelled (Block beats Allow). Every removed rule is logged.
-#   remove : restore 127.0.0.1 redirects and the full outbound block; remove the lab address and the
+#   remove : delete every D1 block from the hosts file (any install folder) and restore the full outbound block; remove the lab address and the
 #            firewall group "D1 Reimagined servers".
 # The game rejects a loopback-only transport (error marionberry / transport_method_invalid), which
 # is why it needs a real-looking interface. The adapter is virtual: nothing on it leaves this PC.
@@ -211,14 +211,35 @@ function Resolve-D1OwnServerBin([string]$ScriptRoot, [string]$Requested = '') {
     [pscustomobject]@{ Path = $long; Refused = $false; Messages = $msg.ToArray() }
 }
 if ($MyInvocation.InvocationName -eq '.') { return }
-function Write-Hosts([string]$target) {
-    $lines = @(Get-Content -LiteralPath $hosts)
-    $keep = New-Object System.Collections.Generic.List[string]; $skip = $false
-    foreach ($l in $lines) { if ($l -eq $begin) { $skip = $true; continue }; if ($l -eq $end) { $skip = $false; continue }; if (-not $skip) { $keep.Add($l) } }
+# The hosts file as text with one char per byte (Latin-1), so every line we do not own is written back byte for byte.
+# Returns the text without any D1 block: from a line starting '# >>> D1 local redirects' (whatever follows, so a block written by
+# an install in another folder goes too) to the next '# <<< D1 local redirects'. A begin line with no end line is left alone.
+function Remove-D1HostsBlocks([string]$text) {
+    $keep = New-Object System.Text.StringBuilder; $held = New-Object System.Text.StringBuilder; $inBlock = $false
+    foreach ($seg in [regex]::Split($text, '(?<=\n)')) {
+        if ($seg.Length -eq 0) { continue }
+        $t = $seg.TrimEnd("`r", "`n")
+        if (-not $inBlock) {
+            if ($t.StartsWith('# >>> D1 local redirects', [StringComparison]::Ordinal)) { $inBlock = $true; [void]$held.Append($seg) } else { [void]$keep.Append($seg) }
+        } elseif ($t -ceq $end) { $inBlock = $false; [void]$held.Clear() }
+        elseif ($t.StartsWith('# >>> D1 local redirects', [StringComparison]::Ordinal)) { [void]$keep.Append($held.ToString()); [void]$held.Clear(); [void]$held.Append($seg) }
+        else { [void]$held.Append($seg) }
+    }
+    [void]$keep.Append($held.ToString())
+    $keep.ToString()
+}
+function Write-Hosts([string]$target, [switch]$Remove) {
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $old = $latin1.GetString([IO.File]::ReadAllBytes($hosts))
+    $text = Remove-D1HostsBlocks $old
+    if ($Remove) { if ($text -ceq $old) { return } }
+    else {
+        if ($text.Length -and -not $text.EndsWith("`n")) { $text += "`r`n" }
+        $text += "$begin`r`n"; foreach ($n in $names) { $text += ('{0,-11} {1}' -f $target, $n) + "`r`n" }; $text += "$end`r`n"
+    }
     Copy-Item -LiteralPath $hosts -Destination "$hosts.d1-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
-    $keep.Add($begin); $names | ForEach-Object { $keep.Add(('{0,-11} {1}' -f $target, $_)) }; $keep.Add($end)
     $tmp = Join-Path $env:TEMP "hosts.d1.$PID.tmp"
-    [IO.File]::WriteAllLines($tmp, [string[]]$keep, [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllBytes($tmp, $latin1.GetBytes($text))
     for ($i = 1; $i -le 10; $i++) { try { Copy-Item -LiteralPath $tmp -Destination $hosts -Force -ErrorAction Stop; Remove-Item -LiteralPath $tmp; return } catch { Start-Sleep -Milliseconds 500 } }
     throw "Could not write $hosts; previous content is in $tmp"
 }
@@ -405,13 +426,13 @@ if ($Mode -eq 'apply') {
     Set-D1LabNetStep 'remove the lab address'
     Get-NetIPAddress -InterfaceAlias $alias -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
     Set-D1LabNetStep 'write the hosts redirects'
-    Write-Hosts '127.0.0.1'
+    Write-Hosts $null -Remove
     Set-D1LabNetStep 'set the emulator outbound block'
     Set-Block @('Any')
     Set-D1LabNetStep 'remove the server firewall rules'
     $mine = @(Get-NetFirewallRule -Group $D1ServerGroup -ErrorAction SilentlyContinue)
     if ($mine.Count) { Write-Host "Removing the firewall group '$D1ServerGroup': $(($mine | ForEach-Object DisplayName) -join ', ')"; $mine | Remove-NetFirewallRule }
-    Write-Host "Removed the lab address; redirects back to 127.0.0.1; full shadPS4 outbound block restored." -ForegroundColor Green
+    Write-Host "Removed the lab address; the hosts redirects removed; full shadPS4 outbound block restored." -ForegroundColor Green
 }
 Set-D1LabNetStep 'flush the DNS cache'
 ipconfig /flushdns | Out-Null
