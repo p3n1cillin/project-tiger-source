@@ -114,6 +114,7 @@ else
     echo "placeholder: put shadps4 and its Vulkan files in bin/macos/" > "$dst/bin/macos/PLACEHOLDER.txt"
 fi
 # node 22 (official build, pinned): only bin/node and LICENSE are kept, at bin/macos/node/
+# NODE_SHA256 is the node-v22.24.0-darwin-arm64.tar.gz line of https://nodejs.org/dist/v22.24.0/SHASUMS256.txt
 NODE_VERSION="22.24.0"; NODE_FILE="node-v22.24.0-darwin-arm64.tar.gz"; NODE_SHA256="3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b"
 if [[ -n "$node" ]]; then
     if [[ -n "$node_sha_test" ]]; then

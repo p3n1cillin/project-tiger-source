@@ -15,7 +15,7 @@
     packages/poodle/{package.json,dist-cjs/**}           what gibbon requires
     node_modules/@blamnetwork/poodle/                    the same poodle files: gibbon requires it by name and a zip holds no links
     node_modules/@craftycodie/cstruct/{package.json,dist,dist-cjs}
-    LICENSES/                                            each package's MIT notice and authors
+    LICENSES/                                            each package's MIT notice
   Declaration files, source maps and build info are left out. It never copies packages/fukugen-daihon (the restored
   mission scripts have no licence), .git, or any other node_modules. -CheckDir refuses a folder that holds anything
   else, lacks a runtime file or a notice, or holds fukugen-daihon.
@@ -41,6 +41,13 @@ $Required = @(
     'node_modules/@craftycodie/cstruct/package.json', 'node_modules/@craftycodie/cstruct/dist-cjs',
     'LICENSES/bullshcript.txt', 'LICENSES/gibbon.txt', 'LICENSES/poodle.txt', 'LICENSES/cstruct.txt')
 
+# The repository url a package.json names (a string, or an object with a url), or a failure: a notice must not guess it.
+function Get-RepoUrl($j) {
+    $u = if ($j.repository -is [string]) { $j.repository } elseif ($j.repository.url) { $j.repository.url } else { $null }
+    if (-not $u) { Fail "$($j.name) names no repository in its package.json: the cstruct notice needs updating" }
+    $u
+}
+
 function Test-TigerTrim([string]$dir) {
     $dir = (Resolve-Path -LiteralPath $dir).Path
     foreach ($r in $Required) { if (-not (Test-Path -LiteralPath (Join-Path $dir $r))) { Fail "the trim has no $r" } }
@@ -62,7 +69,7 @@ function Test-TigerTrim([string]$dir) {
         if ($j.license -ne 'MIT') { Fail "$($p.Key) is not MIT in its package.json ($($j.license))" }
         $n = [IO.File]::ReadAllText((Join-Path $dir "LICENSES/$($p.Key).txt"))
         if ($n -notmatch 'Permission is hereby granted, free of charge' -or $n -notmatch '(?m)^Copyright \(c\) ') { Fail "LICENSES/$($p.Key).txt does not hold the MIT text" }
-        $want = if ($p.Key -eq 'cstruct') { 'MIT per its package.json; no licence text is shipped upstream.' } else { 'Licensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no LICENSE file for this package; the MIT text below is copied from the same authors'' rsat package.' }
+        $want = if ($p.Key -eq 'cstruct') { "Licensed MIT per its package.json (repository: $(Get-RepoUrl $j)); no licence text is shipped with it." } else { 'Licensed MIT per its package.json. The upstream repository ships no LICENSE file for this package; the MIT text below is the one in the same repository''s packages/rsat/LICENSE.' }
         if (-not $n.Contains($want)) { Fail "LICENSES/$($p.Key).txt lacks the exact notice wording" }
     }
 }
@@ -95,9 +102,14 @@ foreach ($p in $parts) {
 }
 Get-ChildItem -LiteralPath $dst -Recurse -File -Force | Where-Object { $_.Name -match $skip } | Remove-Item -Force
 
-# Notices, worded exactly. The checkout has one MIT text, packages/rsat/LICENSE ("Copyright (c) 2026 Blam Network"); the
-# bullshcript, gibbon and poodle packages ship none of their own. cstruct ships none either and its package.json names no
-# author or year, so its copy says "the cstruct authors".
+# Notices, worded exactly, and only what the source shows. The checkout has one MIT text, packages/rsat/LICENSE ("Copyright
+# (c) 2026 Blam Network"); bullshcript, gibbon and poodle say MIT in their package.json and ship no licence file of their own.
+# cstruct says MIT, names its repository, ships no licence file, and names no author or year, so its copy says "the cstruct
+# authors". The facts are checked here; if one changes, the notice wording below needs updating, so the trim stops.
+function Assert-NoLicenceFile([string]$rel) {
+    $f = @(Get-ChildItem -LiteralPath (Join-Path $src $rel) -File -Force | Where-Object { $_.Name -match '(?i)^(licen[sc]e|copying|unlicen[sc]e)' })
+    if ($f) { Fail "$rel now ships $($f[0].Name): the notice wording in tiger-trim.ps1 and THIRD_PARTY.md needs updating" }
+}
 $mitSrc = Join-Path $src 'packages/rsat/LICENSE'
 if (-not (Test-Path -LiteralPath $mitSrc)) { Fail 'packages/rsat/LICENSE (the checkout MIT text) is missing' }
 $mit = [IO.File]::ReadAllText($mitSrc).Replace("`r`n", "`n")
@@ -108,16 +120,19 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 function Get-PkgJson([string]$rel) { Get-Content -Raw -LiteralPath (Join-Path $src "$rel/package.json") | ConvertFrom-Json }
 foreach ($n in 'bullshcript', 'gibbon', 'poodle') {
     $j = Get-PkgJson "packages/$n"
-    if ($j.license -ne 'MIT') { Fail "packages/$n is not MIT in its package.json ($($j.license))" }
-    $txt = "$($j.name) $($j.version)`nLicensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no LICENSE file for this package; the MIT text below is copied from the same authors' rsat package.`nSource: Blam Network's tiger repository (now private), checkout 82c57cb, packages/$n`n`n$mit"
+    if ($j.license -ne 'MIT') { Fail "packages/$n is not MIT in its package.json ($($j.license)): the notice wording needs updating" }
+    Assert-NoLicenceFile "packages/$n"
+    $txt = "$($j.name) $($j.version)`nLicensed MIT per its package.json. The upstream repository ships no LICENSE file for this package; the MIT text below is the one in the same repository's packages/rsat/LICENSE.`nSource: Blam Network's tiger repository (public until December 2026, private now), checkout 82c57cb, packages/$n`n`n$mit"
     [IO.File]::WriteAllText((Join-Path $lic "$n.txt"), $txt, $utf8)
 }
 $cj = Get-PkgJson 'node_modules/@craftycodie/cstruct'
-if ($cj.license -ne 'MIT') { Fail "cstruct is not MIT in its package.json ($($cj.license))" }
-$author = if ($cj.author -is [string] -and $cj.author) { $cj.author } elseif ($cj.author.name) { $cj.author.name } else { 'the cstruct authors' }
-$cmit = [regex]::Replace($mit, '(?m)^Copyright \(c\) .*$', "Copyright (c) $author")
+if ($cj.license -ne 'MIT') { Fail "cstruct is not MIT in its package.json ($($cj.license)): the notice wording needs updating" }
+Assert-NoLicenceFile 'node_modules/@craftycodie/cstruct'
+if ($cj.author) { Fail 'cstruct now names an author in its package.json: the notice wording needs updating' }
+$cmit = [regex]::Replace($mit, '(?m)^Copyright \(c\) .*$', 'Copyright (c) the cstruct authors')
+$cu = Get-RepoUrl $cj
 [IO.File]::WriteAllText((Join-Path $lic 'cstruct.txt'),
-    "$($cj.name) $($cj.version)`nMIT per its package.json; no licence text is shipped upstream.`nSource: https://github.com/craftycodie/cstruct`n`n$cmit", $utf8)
+    "$($cj.name) $($cj.version)`nLicensed MIT per its package.json (repository: $cu); no licence text is shipped with it.`n`n$cmit", $utf8)
 
 Test-TigerTrim $dst
 Write-Host "tiger-trim: $((Get-ChildItem -LiteralPath $dst -Recurse -File -Force).Count) files, $([math]::Round(((Get-ChildItem -LiteralPath $dst -Recurse -File -Force | Measure-Object Length -Sum).Sum) / 1MB, 1)) MB -> $dst"

@@ -320,7 +320,7 @@ try {
         ''
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         "Bundled node $($Node.Version) in bin/node/ (node.exe from the official node 22 win-x64 zip, SHA-256 $($Node.Sha256)). Licence: MIT, with the licences of its bundled dependencies; bin/node/LICENSE is its own. Source: https://nodejs.org/dist/v$($Node.Version)/. It runs only tools/script-host (the mission-script sidecar and the content export)."
-        "Bundled tiger runtime in bin/tiger/ (trimmed from Blam Network's tiger at 82c57cb: BullShcript, gibbon, poodle, and craftycodie's cstruct). Licence: MIT; each package's notice and authors are in bin/tiger/LICENSES/. Upstream is private now; see THIRD_PARTY.md. The restored mission scripts (fukugen-daihon) are not in this zip."
+        "Bundled tiger runtime in bin/tiger/ (trimmed from Blam Network's tiger at 82c57cb: BullShcript, gibbon, poodle, and craftycodie's cstruct). Licence: MIT; each package's MIT notice is in bin/tiger/LICENSES/. Upstream (Blam Network's tiger repository) was public and is private now (December 2026); see THIRD_PARTY.md. The restored mission scripts (fukugen-daihon) are not in this zip."
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         ''
         $Licence

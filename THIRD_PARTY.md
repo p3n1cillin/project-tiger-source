@@ -5,7 +5,8 @@ the user's owned content. Their tools, extracted outputs and game material are n
 in this repository. The settings generator is project code derived from the native layout.
 
 - [tiger-pkg](https://github.com/v4nguard/tiger-pkg): package inspection and extraction.
-- [Blam Network tiger](https://github.com/Blam-Network/tiger): package-format reference. Its MIT
+- [Blam Network tiger](https://github.com/Blam-Network/tiger) (this repository was public and is private now
+  (December 2026); the links to it below are kept for reference): package-format reference. Its MIT
   `packages/rsat` codec was an independent cross-check of our RSAT primitives
   ([notes/rsat-blam-crosscheck.md](notes/rsat-blam-crosscheck.md)). The native codec
   `ps4/d1-server/crates/d1-rsat` adapts no code from it: it is written from the owned eboot's own
@@ -64,11 +65,15 @@ in this repository. The settings generator is project code derived from the nati
   tiger `82c57cb`, built, and only the built JavaScript is shipped (`bullshcript/dist`, `gibbon/dist-cjs`,
   `poodle/dist-cjs`, `cstruct/dist` and `dist-cjs`). BullShcript runs the mission scripts; gibbon, poodle and cstruct
   read the owner's own packages for the export. Fukugen Daihon (below) is never in the release. The notices read:
-  - `bullshcript`, `gibbon`, `poodle`: "Licensed MIT per its package.json (authors: Blam Network, by Codie
-    (craftycodie)). The upstream repository ships no LICENSE file for this package; the MIT text below is copied
-    from the same authors' rsat package." The text is the tiger checkout's `packages/rsat/LICENSE`.
-  - `@craftycodie/cstruct`: "MIT per its package.json; no licence text is shipped upstream." The standard MIT text
-    follows, with "Copyright (c) the cstruct authors", because its package.json names no author or year.
+  - `bullshcript`, `gibbon`, `poodle`: "Licensed MIT per its package.json. The upstream repository ships no
+    LICENSE file for this package; the MIT text below is the one in the same repository's packages/rsat/LICENSE."
+    Then that text verbatim ("Copyright (c) 2026 Blam Network"). None of the three package.json files names an author.
+  - `@craftycodie/cstruct`: "Licensed MIT per its package.json (repository: <the url in its package.json>); no
+    licence text is shipped with it." Then the standard MIT text with "Copyright (c) the cstruct authors", because its
+    package.json names no author or year.
+  The trim fails if any of these facts changes (a package.json licence other than MIT, a LICENSE file appearing in one
+  of the four packages, or `packages/rsat/LICENSE` going missing), so the notices are never left claiming more than the
+  source shows.
 
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 

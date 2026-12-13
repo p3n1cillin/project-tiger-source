@@ -100,7 +100,7 @@ class TesterRelease(unittest.TestCase):
                  "packages/poodle/dist-cjs/index.js": "x",
                  "packages/rsat/LICENSE": MIT_TEXT,
                  "packages/fukugen-daihon/script.txt": "restored scripts, no licence",
-                 "node_modules/@craftycodie/cstruct/package.json": '{"name":"@craftycodie/cstruct","version":"2.0.0","license":"MIT"}',
+                 "node_modules/@craftycodie/cstruct/package.json": '{"name":"@craftycodie/cstruct","version":"2.0.0","license":"MIT","repository":{"type":"git","url":"git+https://example.invalid/cs/cstruct.git"}}',
                  "node_modules/@craftycodie/cstruct/dist-cjs/index.js": "x", "node_modules/@craftycodie/cstruct/dist/index.js": "x",
                  "node_modules/typescript/index.js": "not shipped", ".git/config": "no"}
         files.update(extra or {})
@@ -569,15 +569,39 @@ class TesterRelease(unittest.TestCase):
         with zipfile.ZipFile(z) as zf:
             for n in ("bullshcript", "gibbon", "poodle"):
                 t = zf.read(f"LICENSES/{n}.txt").decode()
-                self.assertIn("Licensed MIT per its package.json (authors: Blam Network, by Codie (craftycodie)). The upstream repository ships no "
-                              "LICENSE file for this package; the MIT text below is copied from the same authors' rsat package.", t)
+                self.assertIn("Licensed MIT per its package.json. The upstream repository ships no LICENSE file for this package; "
+                              "the MIT text below is the one in the same repository's packages/rsat/LICENSE.", t)
+                self.assertNotIn("authors:", t)
                 self.assertIn("Copyright (c) 2026 Blam Network", t)
                 self.assertIn("Permission is hereby granted, free of charge", t)
             t = zf.read("LICENSES/cstruct.txt").decode()
-            self.assertIn("MIT per its package.json; no licence text is shipped upstream.", t)
+            self.assertIn("Licensed MIT per its package.json (repository: git+https://example.invalid/cs/cstruct.git); "
+                          "no licence text is shipped with it.", t)
             self.assertIn("Copyright (c) the cstruct authors", t)
             self.assertNotIn("Blam Network", t)
             self.assertIn("Permission is hereby granted, free of charge", t)
+
+    def test_the_trim_stops_when_a_licence_fact_changes(self):
+        """The notices say what the source shows; if the source changes, the trim fails and says the wording needs updating."""
+        cases = {
+            "a licence file appears": {"packages/gibbon/LICENSE": "MIT"},
+            "cstruct gets a licence file": {"node_modules/@craftycodie/cstruct/LICENSE": "MIT"},
+            "cstruct names an author": {"node_modules/@craftycodie/cstruct/package.json":
+                                        '{"name":"@craftycodie/cstruct","version":"2","license":"MIT","author":"x","repository":"https://example.invalid/c"}'},
+            "cstruct names no repository": {"node_modules/@craftycodie/cstruct/package.json": '{"name":"@craftycodie/cstruct","version":"2","license":"MIT"}'},
+            "a package is not MIT": {"packages/poodle/package.json": '{"name":"@blamnetwork/poodle","version":"0.1.0","license":"ISC"}'},
+        }
+        for label, extra in cases.items():
+            with self.subTest(label):
+                self.make_tiger(extra)
+                r = self.run_script("-DryRun")
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("needs updating", said(r))
+        self.make_tiger()
+        (self.tiger / "packages" / "rsat" / "LICENSE").unlink()
+        r = self.run_script("-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("packages/rsat/LICENSE", said(r))
 
     def tz_args(self, z, h):
         return ["-NodeZip", str(self.node_zip), "-TigerTrimZip", str(z), "-TigerTrimSha256", h]
