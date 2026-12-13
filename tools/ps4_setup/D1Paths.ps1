@@ -282,30 +282,30 @@ function Get-D1BundlesWorldsNeeded {
     @($lines | ForEach-Object { ($_ -split "`t")[4] } | Where-Object { $_ -and $_ -ne '-' } | Sort-Object -Unique).Count
 }
 
-# { Ready; Why; Dir; Worlds; Needed }: index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
+# { Ready; Why; Tech; Dir; Worlds; Needed }: Why is plain (what Setup shows a tester), Tech the technical reason with paths (a log or report only). index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
 function Get-D1BundlesStatus {
-    $r = [pscustomobject]@{ Ready = $false; Why = ''; Dir = $null; Worlds = 0; Needed = 0 }
+    $r = [pscustomobject]@{ Ready = $false; Why = ''; Tech = ''; Dir = $null; Worlds = 0; Needed = 0 }
     try {
         $r.Dir = Get-D1BundlesDir
         $tool = Join-Path $script:D1RepoRoot 'tools\script-host\tools\export-bundles.mjs'
-        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $r.Why = 'the export tool is missing from this install (tools\script-host\tools\export-bundles.mjs)'; return $r }
+        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $r.Why = 'part of this install is missing'; $r.Tech = 'the export tool is missing: tools\script-host\tools\export-bundles.mjs'; return $r }
         $tsv = Get-D1Path Fixtures 'worlds\activities.tsv'
-        if (-not (Test-Path -LiteralPath $tsv -PathType Leaf)) { $r.Why = "the list of mission worlds is missing from this install ($tsv)"; return $r }
+        if (-not (Test-Path -LiteralPath $tsv -PathType Leaf)) { $r.Why = 'part of this install is missing'; $r.Tech = "the list of mission worlds is missing: $tsv"; return $r }
         Get-D1BundlesStatusFor $r
-    } catch { $r.Ready = $false; $r.Why = "could not check: $($_.Exception.Message)"; $r }
+    } catch { $r.Ready = $false; $r.Why = 'could not be checked'; $r.Tech = "could not check: $($_.Exception.Message)"; $r }
 }
 function Get-D1BundlesStatusFor($r) {
     $dir = $r.Dir
     $index = Join-Path $dir 'index.json'
     $stampFile = Join-Path $dir '.d1-stamp'
-    if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { $r.Why = "missing $index"; return $r }
+    if (-not (Test-Path -LiteralPath $index -PathType Leaf)) { $r.Why = 'not built yet'; $r.Tech = "missing $index"; return $r }
     $want = Get-D1BundlesStamp
     $have = if (Test-Path -LiteralPath $stampFile -PathType Leaf) { ([IO.File]::ReadAllText($stampFile)).Trim() } else { '' }
-    if ($have -ne $want) { $r.Why = "$stampFile is $(if ($have) { 'out of date (the export tool changed)' } else { 'missing' })"; return $r }
+    if ($have -ne $want) { $r.Why = $(if ($have) { 'needs to be built again' } else { 'not built yet' }); $r.Tech = "$stampFile is $(if ($have) { 'out of date (the export tool changed)' } else { 'missing' })"; return $r }
     try { $r.Worlds = @((Get-Content -LiteralPath $index -Raw | ConvertFrom-Json).worlds).Count }
-    catch { $r.Why = "cannot read ${index}: $($_.Exception.Message)"; return $r }
+    catch { $r.Why = 'needs to be built again'; $r.Tech = "cannot read ${index}: $($_.Exception.Message)"; return $r }
     $r.Needed = Get-D1BundlesWorldsNeeded
-    if ($r.Worlds -lt $r.Needed) { $r.Why = "$index has $($r.Worlds) worlds, the mission table needs $($r.Needed)"; return $r }
+    if ($r.Worlds -lt $r.Needed) { $r.Why = 'needs to be built again'; $r.Tech = "$index has $($r.Worlds) worlds, the mission table needs $($r.Needed)"; return $r }
     $r.Ready = $true
     $r
 }

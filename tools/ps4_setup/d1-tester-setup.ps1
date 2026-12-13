@@ -437,8 +437,15 @@ else {
     Add-Check 'eboot_elf' $ok $(if ($ok) { "$elfPath, pin ok ($len bytes)" } else { "$elfPath is not the pinned ELF ($len bytes, sha256 $sha)" }) $efix
 }
 $bfix = 'Press Prepare in Setup: it builds the mission content from your game files (takes a minute or two).'
-try { $bundles = Get-D1BundlesStatus; Add-Check 'bundles' $bundles.Ready $(if ($bundles.Ready) { "$($bundles.Dir), $($bundles.Worlds) worlds (the table needs $($bundles.Needed))" } else { "not ready: $($bundles.Why)" }) $bfix }
-catch { Add-Check 'bundles' $false "could not check: $($_.Exception.Message)" $bfix }
+# The row's text is plain (it is shown to the tester); the technical reason, with paths, goes to stderr (the log).
+try {
+    $bundles = Get-D1BundlesStatus
+    if (-not $bundles.Ready -and $bundles.Tech) { [Console]::Error.WriteLine("d1-tester-setup: bundles: $($bundles.Tech)") }
+    Add-Check 'bundles' $bundles.Ready $(if ($bundles.Ready) { 'ready' } else { "not ready: $($bundles.Why)" }) $bfix
+} catch {
+    [Console]::Error.WriteLine("d1-tester-setup: bundles: could not check: $($_.Exception.Message)")
+    Add-Check 'bundles' $false 'not ready: could not be checked' $bfix
+}
 }
 
 # -- the emulator and the servers ---------------------------------------------------------------------

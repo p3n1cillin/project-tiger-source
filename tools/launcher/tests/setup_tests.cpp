@@ -315,7 +315,10 @@ int main() {
     EXPECT(!shouldMakeBundles(false, {{"bundles", true, "d", ""}}) && !shouldMakeBundles(true, {{"bundles", false, "d", "f"}}));
     EXPECT(bundlesFailureText(1).find("missing a part it needs") != std::string::npos && bundlesFailureText(1).find("unzip it over this one") != std::string::npos);
     EXPECT(bundlesFailureText(2).find("Press Prepare again") != std::string::npos && bundlesFailureText(2).find("Send report") != std::string::npos);
-    EXPECT(bundlesFailureText(2).find("node") == std::string::npos && bundlesFailureText(3) == bundlesFailureText(2));
+    EXPECT(bundlesFailureText(3) == bundlesFailureText(2));
+    for (unsigned long c : {1ul, 2ul}) {   // no tool names in what a tester reads
+        for (const char* jargon : {"node", "tiger", ".mjs", "-MakeBundles"}) EXPECT(bundlesFailureText(c).find(jargon) == std::string::npos);
+    }
     EXPECT(plainProblem("bundles").find("-Make") == std::string::npos && plainProblem("bundles").find("node") == std::string::npos);
     EXPECT(setupMakeBundlesCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeBundles");
     EXPECT(setupRenameUpdateCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -RenameUpdate");

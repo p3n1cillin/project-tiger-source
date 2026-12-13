@@ -147,7 +147,8 @@ class MakeBundles(unittest.TestCase):
             (out / '.d1-stamp').write_text('build=56578 tool=old\n', encoding='utf-8')
             r = self.run_setup(lay, '-Json', env=env)
             self.assertFalse(self.checks(r)['bundles']['ok'])
-            self.assertIn('out of date', self.checks(r)['bundles']['detail'])
+            self.assertIn('built again', self.checks(r)['bundles']['detail'])
+            self.assertNotIn('.d1-stamp', self.checks(r)['bundles']['detail'])
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=env)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(len(node.calls()), 1)
@@ -220,6 +221,26 @@ class MakeBundles(unittest.TestCase):
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=env)
             self.assertEqual(r.returncode, 1)
             self.assertEqual(node.calls(), [])
+
+    def test_the_bundles_row_is_plain_for_a_tester(self):
+        jargon = ('export-bundles', '.mjs', 'activities', '.tsv', '.d1-stamp', 'index.json', 'node', 'tiger', '-MakeBundles', 'bundles-56578')
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            env = bundles_env(lay, tmp)
+            row = self.checks(self.run_setup(lay, '-Json', env=env))['bundles']          # nothing built yet
+            self.assertEqual(row['detail'], 'not ready: not built yet')
+            for text in (row['detail'], row['fix']):
+                for word in jargon:
+                    self.assertNotIn(word, text.lower() if word != '-MakeBundles' else text, (word, text))
+            out = self.bundles(lay)
+            write_export(out, 1)
+            (out / '.d1-stamp').write_text('build=56578 tool=old\n', encoding='utf-8')   # a stale export
+            row = self.checks(self.run_setup(lay, '-Json', env=env))['bundles']
+            self.assertEqual(row['detail'], 'not ready: needs to be built again')
+            write_export(out, needed())
+            (out / '.d1-stamp').write_text(stamp() + '\n', encoding='utf-8')
+            row = self.checks(self.run_setup(lay, '-Json', env=env))['bundles']          # ready
+            self.assertEqual((row['ok'], row['detail']), (True, 'ready'))
 
     def test_hosted_mode_has_nothing_to_build(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -351,8 +372,9 @@ class PathsTwins(unittest.TestCase):
                 victim.unlink()
                 self.assertEqual(self.ps(rel, 'Test-D1BundlesReady', env), 'False')
                 why = self.ps(rel, '(Get-D1BundlesStatus).Why', env)
-                self.assertIn('missing from this install', why)
-                self.assertIn(words, why)
+                self.assertEqual(why, 'part of this install is missing')                  # plain: what a tester may read
+                tech = self.ps(rel, '(Get-D1BundlesStatus).Tech', env)
+                self.assertIn(words, tech)                                                 # the detail stays technical
                 twin = self.python_twin(rel)
                 old = dict(os.environ)
                 try:
@@ -362,7 +384,13 @@ class PathsTwins(unittest.TestCase):
                     os.environ.clear()
                     os.environ.update(old)
                 self.assertFalse(ok)
-                self.assertIn(words, py_why)
+                self.assertEqual(py_why, 'part of this install is missing')
+                os.environ.update({k: v for k, v in env.items() if k.startswith('D1_')})
+                try:
+                    self.assertIn(words, twin.bundles_status(technical=True)[1])
+                finally:
+                    os.environ.clear()
+                    os.environ.update(old)
                 shutil.copy(TSV if victim.name == TSV.name else TOOL, victim)
 
     def test_ready_agrees_between_powershell_and_python(self):
@@ -451,6 +479,9 @@ class PythonMakeBundles(unittest.TestCase):
         self.assertEqual(d1paths.make_bundles(self.packages, node=stub), 1)                                       # tiger missing
         os.environ['D1_TIGER_DIR'] = str(self.tiger)
         self.assertEqual(d1paths.make_bundles(Path(self.tmp.name) / 'no dump', node=stub), 1)                     # dump missing
+        self.assertFalse(d1paths.bundles_dir().exists())
+        os.environ['D1_FIXTURES'] = str(Path(self.tmp.name) / 'no fixtures')                                       # the mission list missing
+        self.assertEqual(d1paths.make_bundles(self.packages, node=stub), 1)
         self.assertFalse(d1paths.bundles_dir().exists())
 
     def test_the_swap_never_loses_a_good_export(self):

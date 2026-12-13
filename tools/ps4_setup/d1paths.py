@@ -237,36 +237,39 @@ def bundles_worlds_needed():
     return len(worlds)
 
 
-def bundles_status():
+def bundles_status(technical=False):
     """(ready, why): index.json exists, the stamp matches, and the index holds at least as many worlds as the table needs.
-    Never raises: a missing part of the install is (False, reason)."""
+    Never raises. `why` is plain ("not built yet", "needs to be built again", "part of this install is missing"), the text a
+    tester may read; technical=True gives the reason with paths instead (for a log or the shell)."""
     try:
-        if not EXPORT_TOOL.is_file():
-            return False, 'the export tool is missing from this install (tools/script-host/tools/export-bundles.mjs)'
-        if not (fixtures() / ACTIVITIES_TSV).is_file():
-            return False, f'the list of mission worlds is missing from this install ({fixtures() / ACTIVITIES_TSV})'
-        return _bundles_status()
+        ok, plain, tech = _bundles_status()
     except Exception as e:   # noqa: BLE001 - a status question must not raise
-        return False, f'could not check: {e}'
+        ok, plain, tech = False, 'could not be checked', f'could not check: {e}'
+    return ok, (tech or plain) if technical else plain
 
 
 def _bundles_status():
+    if not EXPORT_TOOL.is_file():
+        return False, 'part of this install is missing', f'the export tool is missing: {EXPORT_TOOL}'
+    if not (fixtures() / ACTIVITIES_TSV).is_file():
+        return False, 'part of this install is missing', f'the list of mission worlds is missing: {fixtures() / ACTIVITIES_TSV}'
     d = bundles_dir()
     index = d / 'index.json'
     if not index.is_file():
-        return False, f'missing {index}'
+        return False, 'not built yet', f'missing {index}'
     stamp = d / '.d1-stamp'
     have = stamp.read_text(encoding='utf-8').strip() if stamp.is_file() else ''
     if have != bundles_stamp():
-        return False, f'{stamp} is ' + ('out of date (the export tool changed)' if have else 'missing')
+        return False, ('needs to be built again' if have else 'not built yet'), \
+            f'{stamp} is ' + ('out of date (the export tool changed)' if have else 'missing')
     try:
         worlds = len(json.loads(index.read_text(encoding='utf-8-sig')).get('worlds', []))
     except (OSError, ValueError, AttributeError) as e:
-        return False, f'cannot read {index}: {e}'
+        return False, 'needs to be built again', f'cannot read {index}: {e}'
     needed = bundles_worlds_needed()
     if worlds < needed:
-        return False, f'{index} has {worlds} worlds, the mission table needs {needed}'
-    return True, ''
+        return False, 'needs to be built again', f'{index} has {worlds} worlds, the mission table needs {needed}'
+    return True, '', ''
 
 
 def bundles_ready():
@@ -290,6 +293,8 @@ def make_bundles(packages, node=None):
         why = f'no packages folder: {packages}'
     elif not EXPORT_TOOL.is_file():
         why = f'missing {EXPORT_TOOL}'
+    elif not (fixtures() / ACTIVITIES_TSV).is_file():
+        why = f'the list of mission worlds is missing from this install ({fixtures() / ACTIVITIES_TSV})'
     if why:
         print(f'make-bundles: {why}', file=sys.stderr)
         return 1
@@ -347,7 +352,7 @@ def main():
     if len(sys.argv) > 2 and sys.argv[1] == 'make-bundles':   # `python d1paths.py make-bundles <dump>/packages`
         return make_bundles(sys.argv[2])
     if len(sys.argv) > 1 and sys.argv[1] == 'bundles-ready':  # exit 0 when the export is ready, else 1 and why
-        ok, why = bundles_status()
+        ok, why = bundles_status(technical=True)
         print('ready' if ok else f'not ready: {why}')
         return 0 if ok else 1
     if len(sys.argv) > 1:   # `python d1paths.py staging [child]`: print one location (for shell scripts)
