@@ -7,6 +7,18 @@
 //! sends and refuses a packet that names an unmapped kind, so list all of the world's kinds (read
 //! them with `d1-winguest.py sensor-clients --all --types`).
 //!
+//! `D1_AH_SENSE_ALL_TYPES=1` (default off; `ps4/profiles/full-game.env` turns it on, #804) makes
+//! the decoder resolve every typed-value descriptor type, not only
+//! `d1_oracle::sensor::TYPED_VALUE_TYPES`, so an entry carrying types outside that list decodes.
+//!
+//! `D1_AH_SENSE_NATIVE=1` (default off; not a profile knob) decodes the frames with the native
+//! `d1-rsat` decoder instead of Unicorn, and hands a body whose descriptor tag the native side does
+//! not implement to the Unicorn decoder. That fallback honours `D1_AH_SENSE_ALL_TYPES` exactly as
+//! the default path does and registers every unsupported type it has been told about for that B
+//! tag. It needs the owned 56578 executable (`D1_EBOOT`) like the default decoder; with the knob
+//! unset or `0`, or without a matching schema set, the Unicorn decoder runs unchanged. Native
+//! failures name the entry (group/kind/index, B tag, bit position) as the Unicorn path's do.
+//!
 //! The squad B image (tag [`SQUAD_B_TAG`], 160 bytes) carries the squad's live-member count at
 //! `+0x0C`. Run sense35 (28 Oct 2026) measured it natively: Divide squad 17 went 1 -> 0 at the
 //! moment the client reported the Vandal kill (incidents 2389/3056/2462/2512/3246/3856), and the
@@ -167,71 +179,116 @@ pub fn native_sense_enabled() -> bool {
     std::env::var("D1_AH_SENSE_NATIVE").is_ok_and(|v| v == "1")
 }
 
-/// Hybrid udt 6 decoder: native RSAT (`d1-rsat`) first, dynamically registering any statically
-/// unsupported kind-`0x22` descriptor tag in a per-tag `d1_oracle::ObjectOracle` fallback.
-/// Real wire/runtime errors fail closed without fallback.
-struct HybridSenseCodec {
-    rsat: &'static d1_rsat::Schemas,
+/// The client-codec side of the hybrid decoder: decodes one replicated body of `tag` with the
+/// descriptor types in `learned` registered (ignored when the backend resolves every type).
+trait OracleBackend {
+    fn decode(
+        &mut self,
+        tag: u32,
+        learned: &BTreeSet<u32>,
+        payload: &[u8],
+        seed: &[u8],
+    ) -> d1_rsat::Result<d1_rsat::Decoded>;
+}
+
+/// [`OracleBackend`] over `d1_oracle::ObjectOracle`, built exactly as the non-native path builds
+/// it (`d1_oracle::sensor_sense::SenseDecoder`): `D1_AH_SENSE_ALL_TYPES=1` resolves every
+/// descriptor (`with_all_types`), otherwise `TYPED_VALUE_TYPES` plus the learned types.
+struct UnicornBackend {
+    all_types: bool,
     oracles: HashMap<u32, (BTreeSet<u32>, d1_oracle::ObjectOracle)>,
 }
 
-impl HybridSenseCodec {
-    fn new(rsat: &'static d1_rsat::Schemas) -> Self {
-        Self { rsat, oracles: HashMap::new() }
+impl UnicornBackend {
+    fn from_env() -> Self {
+        Self {
+            all_types: d1_oracle::sensor_sense::all_types_knob(std::env::var("D1_AH_SENSE_ALL_TYPES").ok().as_deref()),
+            oracles: HashMap::new(),
+        }
     }
+}
 
-    fn oracle_decode(
+impl OracleBackend for UnicornBackend {
+    fn decode(
         &mut self,
         tag: u32,
-        extra_tag: Option<u32>,
+        learned: &BTreeSet<u32>,
         payload: &[u8],
         seed: &[u8],
     ) -> d1_rsat::Result<d1_rsat::Decoded> {
-        let needs_rebuild = match self.oracles.get(&tag) {
-            None => true,
-            Some((types, _)) => extra_tag.is_some_and(|t| t != tag && !types.contains(&t)),
-        };
-        if needs_rebuild {
-            let mut types: BTreeSet<u32> = self
-                .oracles
-                .get(&tag)
-                .map(|(t, _)| t.clone())
-                .unwrap_or_else(|| d1_oracle::sensor::TYPED_VALUE_TYPES.iter().copied().collect());
-            if let Some(t) = extra_tag.filter(|&t| t != tag) {
-                types.insert(t);
+        let frame = |e: d1_oracle::OracleError| d1_rsat::RsatError::Frame(e.to_string());
+        // All-types oracles never need a rebuild; narrow ones are rebuilt when a type is learned.
+        let stale = self.oracles.get(&tag).is_none_or(|(have, _)| !self.all_types && have != learned);
+        if stale {
+            let oracle = if self.all_types {
+                d1_oracle::ObjectOracle::with_all_types(tag)
+            } else {
+                let mut list: Vec<u32> = d1_oracle::sensor::TYPED_VALUE_TYPES.to_vec();
+                let extra: Vec<u32> = learned.iter().copied().filter(|t| !list.contains(t)).collect();
+                list.extend(extra);
+                d1_oracle::ObjectOracle::with_types(tag, &list)
             }
-            let list: Vec<u32> = types.iter().copied().collect();
-            let oracle = d1_oracle::ObjectOracle::with_types(tag, &list)
-                .map_err(|e| d1_rsat::RsatError::Frame(e.to_string()))?;
-            self.oracles.insert(tag, (types, oracle));
+            .map_err(frame)?;
+            self.oracles.insert(tag, (learned.clone(), oracle));
         }
         let (_, oracle) = self.oracles.get_mut(&tag).unwrap();
-        let d = oracle
-            .decode_replicated(payload, seed)
-            .map_err(|e| d1_rsat::RsatError::Frame(e.to_string()))?;
+        let d = oracle.decode_replicated(payload, seed).map_err(frame)?;
         Ok(d1_rsat::Decoded { tag: d.tag, bits: u64::from(d.bits), object: d.object })
     }
 }
 
-impl d1_rsat::sensor_sense::SenseCodec for HybridSenseCodec {
+/// Hybrid udt 6 decoder: the native codec first; a body it statically refuses (an unsupported
+/// descriptor tag) goes to the client codec, which keeps every type learned so far for that B tag.
+/// Real wire/runtime errors fail closed without fallback.
+struct HybridSenseCodec<N, B> {
+    native: N,
+    backend: B,
+    /// Unsupported descriptor tags the native side reported, per B tag.
+    learned: HashMap<u32, BTreeSet<u32>>,
+    /// Types already logged, so the fallback is announced once per type, not once per frame.
+    announced: BTreeSet<(u32, u32)>,
+}
+
+impl<N, B> HybridSenseCodec<N, B> {
+    fn with(native: N, backend: B) -> Self {
+        Self { native, backend, learned: HashMap::new(), announced: BTreeSet::new() }
+    }
+}
+
+impl<'a> HybridSenseCodec<d1_rsat::sensor_sense::NativeSenseCodec<'a>, UnicornBackend> {
+    fn new(rsat: &'a d1_rsat::Schemas) -> Self {
+        Self::with(d1_rsat::sensor_sense::NativeSenseCodec::new(rsat), UnicornBackend::from_env())
+    }
+}
+
+impl<N: d1_rsat::sensor_sense::SenseCodec, B: OracleBackend> d1_rsat::sensor_sense::SenseCodec
+    for HybridSenseCodec<N, B>
+{
     fn name(&mut self, payload: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
-        d1_rsat::Decoder::new(self.rsat).decode(d1_rsat::sensor::TAG_NAME_REF, payload)
+        self.native.name(payload)
     }
 
     fn size(&mut self, tag: u32) -> d1_rsat::Result<usize> {
-        Ok(self.rsat.get(tag)?.struct_size as usize)
+        self.native.size(tag)
     }
 
     fn body(&mut self, tag: u32, payload: &[u8], seed: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
-        match d1_rsat::Decoder::new(self.rsat).decode_replicated(tag, payload, seed) {
-            Ok(d) => Ok(d),
+        match self.native.body(tag, payload, seed) {
             Err(d1_rsat::RsatError::Unsupported { tag: missing_tag, what, .. }) => {
-                tracing::info!(
-                    "udt 6 native RSAT fallback for {tag:#010x} (unsupported {missing_tag:#010x}: {what}); using client codec"
-                );
-                self.oracle_decode(tag, Some(missing_tag), payload, seed)
+                if self.announced.insert((tag, missing_tag)) {
+                    tracing::info!(
+                        "udt 6 native RSAT fallback for {tag:#010x} (unsupported {missing_tag:#010x}: {what}); using client codec"
+                    );
+                } else {
+                    tracing::debug!("udt 6 native RSAT fallback for {tag:#010x} (unsupported {missing_tag:#010x})");
+                }
+                let learned = self.learned.entry(tag).or_default();
+                if missing_tag != tag {
+                    learned.insert(missing_tag);
+                }
+                self.backend.decode(tag, learned, payload, seed)
             }
-            Err(e) => Err(e),
+            other => other,
         }
     }
 }
@@ -261,7 +318,7 @@ fn to_oracle_frame(f: d1_rsat::sensor_sense::SenseFrame) -> d1_oracle::sensor_se
 enum WorkerDecoder {
     Native {
         schemas: HashMap<u8, u32>,
-        codec: HybridSenseCodec,
+        codec: HybridSenseCodec<d1_rsat::sensor_sense::NativeSenseCodec<'static>, UnicornBackend>,
         observations: d1_rsat::sensor_sense::Observations,
     },
     Oracle(d1_oracle::sensor_sense::SenseDecoder),
@@ -544,5 +601,119 @@ mod tests {
                 assert_eq!(ne.image, oe.image, "{step}: image bytes");
             }
         }
+    }
+
+    /// Native side that refuses every body naming the next type in `missing`, in order.
+    struct StubNative {
+        missing: Vec<u32>,
+        calls: usize,
+    }
+    impl d1_rsat::sensor_sense::SenseCodec for StubNative {
+        fn name(&mut self, _: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
+            Ok(d1_rsat::Decoded { tag: d1_rsat::sensor::TAG_NAME_REF, bits: 55, object: vec![0, 0, 0, 0, 4, 0, 5, 0] })
+        }
+        fn size(&mut self, _: u32) -> d1_rsat::Result<usize> { Ok(8) }
+        fn body(&mut self, tag: u32, _: &[u8], _: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
+            let t = self.missing[self.calls.min(self.missing.len() - 1)];
+            self.calls += 1;
+            Err(d1_rsat::RsatError::Unsupported { tag: t, field: 0, what: format!("stub type for {tag:#x}") })
+        }
+    }
+
+    /// Fallback that records what it was asked and answers with a fixed 8-bit body.
+    #[derive(Default)]
+    struct StubBackend {
+        asked: Vec<(u32, BTreeSet<u32>)>,
+    }
+    impl OracleBackend for StubBackend {
+        fn decode(&mut self, tag: u32, learned: &BTreeSet<u32>, _: &[u8], _: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
+            self.asked.push((tag, learned.clone()));
+            Ok(d1_rsat::Decoded { tag, bits: 8, object: vec![7; 8] })
+        }
+    }
+
+    /// A frame of `entries` entries whose 55-bit name and 8-bit body the stubs consume.
+    fn stub_frame(entries: usize) -> Vec<u8> {
+        let mut w = d1_rsat::bits::BitWriter::new();
+        w.write_bit(false);
+        w.write(1, 8);
+        w.write_bit(false);
+        for _ in 0..entries {
+            w.write_bit(true);
+            w.write(0, 32);
+            w.write(0, 23);
+            w.write(0, 8);
+            w.write(9, 32);
+        }
+        w.write_bit(false);
+        w.finish().1
+    }
+
+    #[test]
+    fn unsupported_body_goes_through_the_fallback_and_decodes() {
+        let schemas: HashMap<u8, u32> = [(4u8, 0x8080_0387)].into_iter().collect();
+        let mut codec = HybridSenseCodec::with(StubNative { missing: vec![0x8080_0842], calls: 0 }, StubBackend::default());
+        let mut obs = d1_rsat::sensor_sense::Observations::default();
+        let f = d1_rsat::sensor_sense::decode_frame_with(&stub_frame(1), &schemas, &mut codec, &mut obs).unwrap();
+        assert_eq!(f.entries.len(), 1);
+        assert_eq!(f.entries[0].image, vec![7; 8], "the fallback's image is the entry's image");
+        assert_eq!(f.entries[0].revision, 9);
+        assert_eq!(codec.backend.asked, vec![(0x8080_0387, BTreeSet::from([0x8080_0842]))]);
+    }
+
+    #[test]
+    fn fallback_accumulates_every_type_learned_for_the_tag_and_logs_each_once() {
+        let schemas: HashMap<u8, u32> = [(4u8, 0x8080_0387)].into_iter().collect();
+        // Two types outside the narrow list in one entry's lifetime (the Dome's carry two).
+        let mut codec = HybridSenseCodec::with(
+            StubNative { missing: vec![0x8080_2021, 0x8080_2A74], calls: 0 },
+            StubBackend::default(),
+        );
+        let mut obs = d1_rsat::sensor_sense::Observations::default();
+        d1_rsat::sensor_sense::decode_frame_with(&stub_frame(3), &schemas, &mut codec, &mut obs).unwrap();
+        let last = codec.backend.asked.last().unwrap();
+        assert_eq!(last.1, BTreeSet::from([0x8080_2021, 0x8080_2A74]));
+        assert_eq!(codec.backend.asked.len(), 3);
+        assert_eq!(codec.announced.len(), 2, "one announcement per (tag, type), not per frame");
+    }
+
+    #[test]
+    fn real_errors_do_not_fall_back() {
+        struct Broken;
+        impl d1_rsat::sensor_sense::SenseCodec for Broken {
+            fn name(&mut self, p: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> { StubNative { missing: vec![1], calls: 0 }.name(p) }
+            fn size(&mut self, _: u32) -> d1_rsat::Result<usize> { Ok(8) }
+            fn body(&mut self, _: u32, _: &[u8], _: &[u8]) -> d1_rsat::Result<d1_rsat::Decoded> {
+                Err(d1_rsat::RsatError::Runtime { tag: 1, what: "count past capacity".into() })
+            }
+        }
+        let schemas: HashMap<u8, u32> = [(4u8, 0x8080_0387)].into_iter().collect();
+        let mut codec = HybridSenseCodec::with(Broken, StubBackend::default());
+        let mut obs = d1_rsat::sensor_sense::Observations::default();
+        let e = d1_rsat::sensor_sense::decode_frame_with(&stub_frame(1), &schemas, &mut codec, &mut obs).unwrap_err();
+        assert!(e.to_string().contains("udt 6 entry 0x0/4/5"), "{e}");
+        assert!(codec.backend.asked.is_empty());
+    }
+
+    #[test]
+    fn all_types_fallback_ignores_learned_types_and_matches_native() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| std::path::Path::new(&p).is_file()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned 56578 executable for the all-types fallback check");
+            return;
+        }
+        let rsat = d1_rsat::schemas().expect("56578 schemas");
+        let mut img = vec![0u8; rsat.get(SQUAD_B_TAG).unwrap().struct_size as usize];
+        img[LIVE_COUNT_AT] = 3;
+        let enc = d1_rsat::Encoder::new(rsat).encode_replicated(SQUAD_B_TAG, &img).unwrap();
+        let seed = vec![0u8; img.len()];
+        let native = d1_rsat::Decoder::new(rsat).decode_replicated(SQUAD_B_TAG, &enc.payload, &seed).unwrap();
+        let mut backend = UnicornBackend { all_types: true, oracles: HashMap::new() };
+        // Two learned types the narrow list lacks: an all-types oracle must not need them listed.
+        let learned = BTreeSet::from([0x8080_2021, 0x8080_2A74]);
+        let via = backend.decode(SQUAD_B_TAG, &learned, &enc.payload, &seed).expect("all-types oracle decode");
+        assert_eq!((via.bits, via.object), (native.bits, native.object));
+        let again = backend.decode(SQUAD_B_TAG, &BTreeSet::new(), &enc.payload, &seed).unwrap();
+        assert_eq!(again.bits, native.bits, "an all-types oracle is built once, whatever was learned");
+        assert_eq!(backend.oracles.len(), 1);
     }
 }

@@ -67,7 +67,7 @@ struct NativeCodec {
 }
 
 /// The knob's reading: only `1` turns it on.
-fn all_types_knob(value: Option<&str>) -> bool {
+pub fn all_types_knob(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim() == "1")
 }
 

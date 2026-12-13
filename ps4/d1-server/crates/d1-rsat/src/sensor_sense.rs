@@ -8,8 +8,8 @@
 //!
 //! Because `d1-rsat` loads every anchored descriptor from the owned eboot rather than a fixed
 //! allowlist of kind-`0x22` typed values, prop state updates (`0x80800387` -> `0x80804117` ->
-//! `0x80804153`) carrying any eboot-resident command descriptor decode natively instead of
-//! faulting inside Unicorn's fake type registry.
+//! `0x80804153`) carrying any eboot-resident command descriptor decode natively, without the
+//! oracle's typed-value allowlist.
 
 use std::collections::HashMap;
 
@@ -153,6 +153,24 @@ fn remainder(bytes: &[u8], pos: usize) -> Vec<u8> {
     output
 }
 
+/// Say which entry a codec failure belongs to, as `d1_oracle::sensor_sense` does: a bare codec
+/// error names a tag but not the entry (kind, B tag, bit position) whose body it could not walk.
+/// The variant is kept, so [`RsatError::is_unsupported`] still tells a static refusal apart.
+fn with_entry_context(e: RsatError, name: SenseName, tag: u32, bit: u64) -> RsatError {
+    let ctx = format!(
+        "udt 6 entry {:#x}/{}/{} (kind {:#x}, B tag {tag:#010x}, body at bit {bit})",
+        name.group, name.kind, name.index, name.kind
+    );
+    match e {
+        RsatError::Unsupported { tag, field, what } => {
+            RsatError::Unsupported { tag, field, what: format!("{ctx}: {what}") }
+        }
+        RsatError::Runtime { tag, what } => RsatError::Runtime { tag, what: format!("{ctx}: {what}") },
+        RsatError::Wire { tag, what } => RsatError::Wire { tag, what: format!("{ctx}: {what}") },
+        other => RsatError::Frame(format!("{ctx}: {other}")),
+    }
+}
+
 /// Decode one udt 6 frame transactionally with a caller-provided [`SenseCodec`].
 pub fn decode_frame_with<C: SenseCodec>(
     payload: &[u8],
@@ -195,14 +213,18 @@ pub fn decode_frame_with<C: SenseCodec>(
                 name.kind, name.group, name.index
             ))
         })?;
-        let size = codec.size(tag)?;
+        let at = r.bit_pos();
+        let context = |e: RsatError| with_entry_context(e, name, tag, at);
+        let size = codec.size(tag).map_err(context)?;
         let reused_observation = pending.images.contains_key(&name);
         let seed = pending
             .images
             .get(&name)
             .cloned()
             .unwrap_or_else(|| vec![0; size]);
-        let decoded = codec.body(tag, &remainder(payload, r.bit_pos() as usize), &seed)?;
+        let decoded = codec
+            .body(tag, &remainder(payload, r.bit_pos() as usize), &seed)
+            .map_err(context)?;
         if decoded.bits == 0 || decoded.object.len() != size {
             return Err(RsatError::Frame(
                 "invalid udt 6 replicated body shape".into(),
@@ -281,8 +303,9 @@ mod tests {
         let enc = Encoder::new(s);
         // 0x80800387 is kind-4 prop B state: +0x20 command block (0x80804117) -> count @ +0x20,
         // array 0x80804153 @ +0x30 (3 x 64 B kind-0x22 typed values).
-        // Use 0x80800842 (not in d1_oracle::sensor::TYPED_VALUE_TYPES), which crashed Unicorn's
-        // SenseDecoder with a negative memset in Hangar.
+        // 0x80800842 is a test target from one observation, not a constant: a descriptor outside
+        // d1_oracle::sensor::TYPED_VALUE_TYPES, used only to show that a body naming such a type
+        // decodes natively. Nothing here ties it to a particular in-game fault.
         let prop_tag = 0x8080_0387u32;
         let cmd_tag = 0x8080_0842u32;
         assert!(s.check_decode(cmd_tag).is_ok());
@@ -317,5 +340,49 @@ mod tests {
         assert_eq!(e.revision, 42);
         assert_eq!(u32::from_le_bytes(e.image[0x20..0x24].try_into().unwrap()), 1);
         assert_eq!(u32::from_le_bytes(e.image[0x30..0x34].try_into().unwrap()), cmd_tag);
+    }
+
+    /// A codec that refuses every body, to see what the frame decoder says about it.
+    struct Refusing(RsatError);
+    impl SenseCodec for Refusing {
+        fn name(&mut self, _: &[u8]) -> Result<Decoded> {
+            Ok(Decoded { tag: TAG_NAME_REF, bits: 55, object: vec![0, 0, 0, 0, 4, 0, 5, 0] })
+        }
+        fn size(&mut self, _: u32) -> Result<usize> {
+            Ok(8)
+        }
+        fn body(&mut self, _: u32, _: &[u8], _: &[u8]) -> Result<Decoded> {
+            Err(match &self.0 {
+                RsatError::Unsupported { tag, field, what } => {
+                    RsatError::Unsupported { tag: *tag, field: *field, what: what.clone() }
+                }
+                _ => RsatError::Runtime { tag: 1, what: "boom".into() },
+            })
+        }
+    }
+
+    #[test]
+    fn codec_failures_name_the_entry_and_keep_their_kind() {
+        // initial, generation 3, reserved 0, has_entry, 55 name bits, then the body is refused.
+        let mut w = BitWriter::new();
+        w.write_bit(false);
+        w.write(3, 8);
+        w.write_bit(false);
+        w.write_bit(true);
+        w.write(0, 32);
+        w.write(0, 23);
+        w.write(0, 16);
+        let (_, payload) = w.finish();
+        let schemas = HashMap::from([(4u8, 0x8080_0387u32)]);
+        for (inner, unsupported) in [
+            (RsatError::Unsupported { tag: 9, field: 2, what: "thing".into() }, true),
+            (RsatError::Runtime { tag: 1, what: "boom".into() }, false),
+        ] {
+            let e = decode_frame_with(&payload, &schemas, &mut Refusing(inner), &mut Observations::default())
+                .unwrap_err();
+            assert_eq!(e.is_unsupported(), unsupported);
+            let text = e.to_string();
+            assert!(text.contains("udt 6 entry 0x0/4/5 (kind 0x4, B tag 0x80800387, body at bit 66)"), "{text}");
+        }
     }
 }
