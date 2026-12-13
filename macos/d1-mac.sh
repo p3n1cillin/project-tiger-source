@@ -38,6 +38,8 @@
 #   D1_DATA     where generated files and run folders go (default ~/Library/Application Support/D1Reimagined)
 #   D1_PLAYER_NAME  the Guardian name a run signs in as (3 to 16 letters, digits, _ or -; default D1Guardian): users.json user
 #               1000's shadnet_npid is set to it by config and at every hosted start
+#   D1_CREATE_GUARDIAN=1  on This PC the game's own character creation (race, gender, class, look) at sign-in, until a Guardian has been
+#               created, instead of the ready-made Titan (the responder's D1_CREATE_IF_NEW; the same opt-in as linux/d1-linux.sh)
 #
 # Hosted play also needs, in ~/.config/d1reimagined/:
 #   tester-key     your tester key, one line (mode 600; /tester-key in our Discord). It is only ever handed to d1-relay as a file.
@@ -280,6 +282,16 @@ EOF
         [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
         if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
     done < "$out/profile/server.env"
+    # D1_CREATE_GUARDIAN=1: the game's own character creation at sign-in, until a Guardian has been created, instead of the ready-made
+    # Titan (the same opt-in as linux/d1-linux.sh; the responder's D1_CREATE_IF_NEW; after the profile, so its lines cannot turn it off)
+    if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then
+        export D1_CREATE_IF_NEW=1
+        # The Mission 1 session has no player store: it gets the Orbit session's store knobs (ps4/profiles/full-game.env)
+        if [[ "${1:-orbit}" == mission1 ]]; then
+            export D1_STORE=1 D1_CREATION_FLAGS=content D1_STORE_CONTROL="$out/store-control.txt" D1_CHARACTER_USER_DATA=1
+            [[ -f "$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv" ]] && export D1_STARTING_KIT="$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv"
+        fi
+    fi
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
     cleanup() {

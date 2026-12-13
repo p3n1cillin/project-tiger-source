@@ -932,25 +932,24 @@ def version_text(v):
     return ".".join(str(x) for x in v)
 
 
-def local_store_dir():
-    """The This PC servers' player store: D1_STORE_DIR if the launcher has it, else the one the newest local run set for itself (a profile
-    can: the full-game profile does; the run folder's server-environment.txt or profile/server.env, as d1-linux.sh items-env reads it, whoever
-    started the run), else the responder's default (~/.d1reimagined/player-store)."""
-    if os.environ.get("D1_STORE_DIR"):
-        return Path(os.environ["D1_STORE_DIR"])
+def local_store_dir(script, session):
+    """The This PC servers' player store for a session (orbit or mission1), asked of d1-linux.sh store-dir so it is the folder the run
+    will use: the session's profile may set its own (the full-game profile does), else D1_STORE_DIR, else the responder's default.
+    None when the script cannot say."""
     try:
-        runs = sorted((x for x in (data_dir() / "runs").iterdir() if x.is_dir() and re.fullmatch(r"[0-9]{8}-[0-9]{6}", x.name)), reverse=True)
-    except OSError:
-        runs = []
-    for run in runs[:1]:
-        for name in ("server-environment.txt", "profile/server.env"):
-            try:
-                for line in (run / name).read_text(encoding="utf-8", errors="replace").splitlines():
-                    if line.startswith("D1_STORE_DIR=") and len(line) > len("D1_STORE_DIR="):
-                        return Path(line[len("D1_STORE_DIR="):].strip())
-            except OSError:
-                pass
-    return Path.home() / ".d1reimagined" / "player-store"
+        r = subprocess.run(["bash", str(script), "store-dir", session], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = r.stdout.strip().splitlines()
+    return Path(out[-1]) if r.returncode == 0 and out else None
+
+
+def local_session_running(script):
+    """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or the servers' ports in use)."""
+    try:
+        return subprocess.run(["bash", str(script), "running"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return True   # cannot tell: do not move the store
 
 
 def installed_version(root=None):
@@ -4115,7 +4114,19 @@ class Launcher(QMainWindow):
         if self.proc is not None or self.items_proc is not None:
             QMessageBox.information(self, "Start over on This PC", "Stop the game and the item manager first.")
             return
-        store = local_store_dir()
+        if self.script is None:
+            QMessageBox.information(self, "Start over on This PC", "The d1-linux.sh script was not found, so the This PC Guardian cannot be located.")
+            return
+        if local_session_running(self.script):
+            QMessageBox.information(self, "Start over on This PC", "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.")
+            return
+        session = self.session.currentData()
+        if session == "auto":
+            session = "orbit" if first_done() else "mission1"
+        store = local_store_dir(self.script, session)
+        if store is None:
+            QMessageBox.warning(self, "Start over on This PC", "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.")
+            return
         if not store.is_dir() or not any(store.iterdir()):
             QMessageBox.information(self, "Start over on This PC", "No Guardian has been saved on This PC yet, so there is nothing to put aside.")
             return

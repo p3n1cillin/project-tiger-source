@@ -255,7 +255,7 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
   **Start over as a new Guardian** (removes the marker). On This PC, **Guardian on This PC** chooses the ready-made Titan (default) or **Create my own**: the game's own character creation opens at
   sign-in (race, gender, class: Titan, Hunter or Warlock, and the look), the Guardian is saved between sessions with its class's starting gear
   (`D1_CREATE_GUARDIAN=1`, which sets the responder's `D1_CREATE_IF_NEW`). One Guardian is kept at a time: **Start over on This PC** puts the saved
-  Guardian aside (`~/.d1reimagined/player-store.<time>`, nothing is deleted) so creation is offered again, for another class. Advanced: the game and update folders and the developer options. There is no key-binding page on
+  Guardian aside (the folder the session's servers use, as `d1-linux.sh store-dir` says, with `.<time>` added; nothing is deleted) so creation is offered again, for another class. It refuses while a This PC session is running, whoever started it (`d1-linux.sh running`). Advanced: the game and update folders and the developer options. There is no key-binding page on
   Linux yet.
 - **Setup** has the game folder, the tester key and the checks (tools, folders, servers, game files, network, emulator settings, ports, key), each
   with a Run button, and **Set up everything**.

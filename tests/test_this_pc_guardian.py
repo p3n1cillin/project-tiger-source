@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The opt-in Guardian creation on This PC (D1_CREATE_GUARDIAN) on Linux and macOS, and the Linux launcher's "Start over on This PC".
+
+Offline: the creation block of each run script is cut out and run on its own (no emulator, no servers); store-dir and running are the
+real subcommands of linux/d1-linux.sh with a throw-away home and data folder. Nothing here starts a game or a server.
+"""
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_launcher_live_updates import L  # the launcher module, loaded with stand-in Qt classes
+from test_macos_tools import find_bash
+
+REPO = Path(__file__).resolve().parents[1]
+LINUX_SH = REPO / "linux" / "d1-linux.sh"
+MAC_SH = REPO / "macos" / "d1-mac.sh"
+BASH = find_bash()
+
+
+def creation_block(text: str) -> str:
+    """The `if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then ... fi` block, as the script has it."""
+    start = text.index('    if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then')
+    end = text.index("\n    fi\n", start) + len("\n    fi\n")
+    return text[start:end]
+
+
+def run_block(block: str, session: str, create: str | None, src: str) -> dict:
+    """Run the block with the variables the scripts have at that point and return the D1_* environment it leaves."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
+    if create is not None:
+        env["D1_CREATE_GUARDIAN"] = create
+    code = f'want={session}; set -- {session}; out=/run; D1_SRC="$1"; {block}\nenv | grep "^D1_" | sort'
+    r = subprocess.run([BASH, "-c", code.replace('D1_SRC="$1"', f'D1_SRC="{src}"'), "x", session], capture_output=True, text=True, env=env,
+                       stdin=subprocess.DEVNULL, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+    got.pop("D1_CREATE_GUARDIAN", None)   # the input, not something the block set
+    return got
+
+
+@unittest.skipUnless(BASH, "no bash to run the scripts' creation block")
+class CreationBlockTests(unittest.TestCase):
+    def check(self, script: Path):
+        text = script.read_text(encoding="utf-8")
+        block = creation_block(text)
+        with tempfile.TemporaryDirectory() as src:
+            for session in ("orbit", "mission1"):
+                with self.subTest(script=script.name, session=session):
+                    for create in (None, "", "0"):   # creation off: the environment is unchanged
+                        self.assertEqual(run_block(block, session, create, src), {}, f"create={create!r}")
+                    on = run_block(block, session, "1", src)
+                    self.assertEqual(on.get("D1_CREATE_IF_NEW"), "1")
+                    if session == "mission1":   # the Mission 1 session has no store of its own: it gets the Orbit session's knobs
+                        for k in ("D1_STORE", "D1_CREATION_FLAGS", "D1_STORE_CONTROL", "D1_CHARACTER_USER_DATA"):
+                            self.assertIn(k, on)
+                    else:
+                        self.assertEqual(set(on), {"D1_CREATE_IF_NEW"})
+
+    def test_linux(self):
+        self.check(LINUX_SH)
+
+    def test_macos(self):
+        self.check(MAC_SH)
+
+    def test_create_if_new_is_set_only_in_that_block(self):
+        for script in (LINUX_SH, MAC_SH):
+            text = script.read_text(encoding="utf-8")
+            code = [l for l in text.replace(creation_block(text), "").splitlines() if not l.lstrip().startswith("#")]
+            self.assertFalse([l for l in code if "D1_CREATE_IF_NEW" in l], script.name)
+
+
+@unittest.skipUnless(BASH, "no bash to run d1-linux.sh")
+class StoreDirAndRunningTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.home, self.data = t / "home", t / "data"
+        shim = t / "shim"
+        shim.mkdir()
+        # d1-linux.sh calls python3; give it one that is this interpreter where the machine has none
+        (shim / "python3").write_text(f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8", newline="\n")
+        (shim / "python3").chmod(0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
+        self.env.update(PATH=f"{shim.as_posix()}{os.pathsep}{os.environ['PATH']}", HOME=self.home.as_posix(), D1_SRC=REPO.as_posix(),
+                        D1_DATA=self.data.as_posix(), XDG_CONFIG_HOME=(t / "cfg").as_posix())
+        self.default = f"{self.home.as_posix()}/.d1reimagined/player-store"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sh(self, *args, **env):
+        return subprocess.run([BASH, str(LINUX_SH), *args], capture_output=True, text=True, env={**self.env, **env}, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_orbit_and_mission1_use_the_responders_default_unless_the_environment_names_one(self):
+        for session in ("orbit", "mission1"):
+            r = self.sh("store-dir", session)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(r.stdout.strip().endswith("/.d1reimagined/player-store"), r.stdout)
+        # a session's profile that unsets the folder (the Orbit tile's does) is not overridden by the environment of the launcher
+        self.assertTrue(self.sh("store-dir", "orbit", D1_STORE_DIR="/x/env-store").stdout.strip().endswith("/.d1reimagined/player-store"))
+        self.assertEqual(self.sh("store-dir", "mission1", D1_STORE_DIR="/x/env-store").stdout.strip(), "/x/env-store")
+
+    def test_a_profile_that_sets_its_own_folder_wins_over_the_environment(self):
+        prof = Path(self.tmp.name) / "own.env"
+        prof.write_text("[server]\nD1_STORE=1\nD1_STORE_DIR=${STAGING}/player-store-own\n", encoding="utf-8", newline="\n")
+        r = self.sh("store-dir", prof.as_posix(), D1_STORE_DIR="/x/env-store")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), f"{self.data.as_posix()}/staging/player-store-own")
+
+    def test_running_sees_the_servers_ports(self):
+        self.assertEqual(self.sh("running").returncode, 1)
+        s = socket.socket()
+        try:
+            try:
+                s.bind(("127.0.0.1", 4110))
+            except OSError:
+                self.skipTest("port 4110 is in use here")
+            s.listen(1)
+            self.assertEqual(self.sh("running").returncode, 0)
+        finally:
+            s.close()
+
+
+class StartOverTests(unittest.TestCase):
+    """Launcher.on_start_over_local with a stand-in window: which folder moves, and when it must not."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.shown = []
+        shown, answer = self.shown, {"yes": True}
+        self.answer = answer
+
+        class Box:
+            class StandardButton:
+                Yes, No = "yes", "no"
+
+            @staticmethod
+            def information(_w, title, text): shown.append(("info", text))
+
+            @staticmethod
+            def warning(_w, title, text): shown.append(("warn", text))
+
+            @staticmethod
+            def question(_w, title, text): shown.append(("ask", text)); return "yes" if answer["yes"] else "no"
+
+        self.saved = (L.QMessageBox, L.local_store_dir, L.local_session_running, L.first_done)
+        L.QMessageBox = Box
+        self.store = Path(self.tmp.name) / "player-store"
+        L.local_store_dir = lambda script, session: self.store
+        L.local_session_running = lambda script: False
+        L.first_done = lambda: True
+        self.win = types.SimpleNamespace(proc=None, items_proc=None, script=Path("d1-linux.sh"), say=lambda *_: None,
+                                         set_banner=lambda *_: None, session=types.SimpleNamespace(currentData=lambda: "auto"),
+                                         f={"D1_CREATE_GUARDIAN": types.SimpleNamespace(value=lambda: "1")})
+
+    def tearDown(self):
+        L.QMessageBox, L.local_store_dir, L.local_session_running, L.first_done = self.saved
+        self.tmp.cleanup()
+
+    def start_over(self):
+        L.Launcher.on_start_over_local(self.win)
+
+    def asides(self):
+        return [p for p in self.store.parent.iterdir() if p.name.startswith("player-store.")]
+
+    def test_moves_the_folder_the_script_names_aside(self):
+        self.store.mkdir()
+        (self.store / "account-1.json").write_text("{}", encoding="utf-8")
+        self.start_over()
+        self.assertFalse(self.store.exists())
+        (aside,) = self.asides()
+        self.assertTrue((aside / "account-1.json").is_file())   # nothing deleted
+
+    def test_says_so_when_no_guardian_is_saved(self):
+        self.start_over()
+        self.assertEqual([k for k, _ in self.shown], ["info"])
+        self.assertIn("No Guardian", self.shown[0][1])
+        self.assertEqual(self.asides(), [])
+
+    def test_declining_moves_nothing(self):
+        self.store.mkdir()
+        (self.store / "a").write_text("x", encoding="utf-8")
+        self.answer["yes"] = False
+        self.start_over()
+        self.assertTrue((self.store / "a").is_file())
+
+    def test_refuses_while_any_session_runs(self):
+        self.store.mkdir()
+        (self.store / "a").write_text("x", encoding="utf-8")
+        L.local_session_running = lambda script: True   # d1-linux.sh running: a run from a terminal counts too
+        self.start_over()
+        self.assertTrue((self.store / "a").is_file())
+        self.assertEqual([k for k, _ in self.shown], ["info"])
+
+    def test_refuses_while_the_launchers_own_run_goes(self):
+        self.store.mkdir()
+        (self.store / "a").write_text("x", encoding="utf-8")
+        self.win.proc = object()
+        self.start_over()
+        self.assertTrue((self.store / "a").is_file())
+
+    def test_unknown_store_is_reported_not_guessed(self):
+        L.local_store_dir = lambda script, session: None
+        self.start_over()
+        self.assertEqual([k for k, _ in self.shown], ["warn"])
+
+
+if __name__ == "__main__":
+    unittest.main()
