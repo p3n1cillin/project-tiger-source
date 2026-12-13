@@ -1025,10 +1025,9 @@ struct Managed {
 /// A relay server whose sets are started by a logging hook. The "ready" listener appears after
 /// `ready_after`, so a start can be made to take a while.
 async fn managed(busy_wait: Duration, ready_after: Duration, tag: &str) -> Managed {
-    let ready_port = {
-        let l = TcpListener::bind((ip(TARGET_LAB), 0)).await.unwrap();
-        l.local_addr().unwrap().port()
-    };
+    // A port from the counter, not bind-0-then-drop: an ephemeral port freed here can be taken by
+    // another test's outgoing connection before the listener below binds it.
+    let ready_port = free_port();
     tokio::spawn(async move {
         tokio::time::sleep(ready_after).await;
         let l = TcpListener::bind((ip(TARGET_LAB), ready_port)).await.unwrap();
@@ -1934,10 +1933,9 @@ async fn mapped(tag: &str) -> (Managed, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("d1relay-map-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let ready_port = {
-        let l = TcpListener::bind((ip(TARGET_LAB), 0)).await.unwrap();
-        l.local_addr().unwrap().port()
-    };
+    // A port from the counter, not bind-0-then-drop: an ephemeral port freed here can be taken by
+    // another test's outgoing connection before the listener below binds it.
+    let ready_port = free_port();
     tokio::spawn(async move {
         let l = TcpListener::bind((ip(TARGET_LAB), ready_port)).await.unwrap();
         loop {
