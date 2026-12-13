@@ -170,6 +170,19 @@ class DryRun(unittest.TestCase):
     def manifest(self, *args):
         return json.loads(self.run_dry('-Json', *args))
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows only: a script handed to PowerShell opens the "How do you want to open this file" dialog')
+    def test_the_sidecar_node_check_never_runs_a_script(self):
+        # D1_AH_SCRIPTS_SIDECAR's first word is checked with `--version`. When no node was found it can be a script
+        # (sidecar.mjs, or a .cmd): running that would ask the person how to open it, so only a .exe is ever run.
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / 'ran.txt'
+            fake = Path(tmp) / 'node.cmd'
+            fake.write_text(f'@echo off\r\necho ran> "{marker}"\r\necho v22.0.0\r\n', encoding='ascii')
+            m = self.manifest('-Name', 'dry-sidecar', '-Set',
+                              f'server:D1_AH_SCRIPTS=1,server:D1_AH_SCRIPTS_SIDECAR={fake} {Path(tmp) / "sidecar.mjs"}')
+            self.assertFalse(marker.exists(), 'the sidecar check ran a script instead of a program')
+            self.assertEqual(m['sidecar'].get('node', ''), '', m['sidecar'])
+
     def test_json_manifest(self):
         m = self.manifest('-Name', 'dry1', '-Set', 'D1_RSAT_NATIVE=0,server:D1_EXTRA_KNOB=5')
         knobs = {k['key']: k for k in m['knobs']}

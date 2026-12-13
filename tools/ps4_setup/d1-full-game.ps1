@@ -465,8 +465,11 @@ if ($knobs.Contains('D1_AH_SCRIPTS_SIDECAR') -and $knobs['D1_AH_SCRIPTS_SIDECAR'
     $parts = @($cmd -split '\s+' | Where-Object { $_ })
     $soft = -not $sidecar.needed
     if ($parts.Count -ge 1) {
-        $nodeOk = (Test-Path -LiteralPath $parts[0] -PathType Leaf) -or [bool](Get-Command $parts[0] -ErrorAction SilentlyContinue)
-        $ver = if ($nodeOk) { try { (& $parts[0] --version 2>$null) -join '' } catch { '' } } else { '' }
+        # Only a real program is run for its version. A script (sidecar.mjs when no node was found, or any other non-program
+        # path) is never invoked: PowerShell would hand it to Windows, which asks the person how to open it.
+        $nodeCmd = Get-Command -Name $parts[0] -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $nodeOk = [bool]$nodeCmd -and ($env:OS -ne 'Windows_NT' -or [System.IO.Path]::GetExtension($nodeCmd.Source) -ieq '.exe')
+        $ver = if ($nodeOk) { try { (& $nodeCmd.Source --version 2>$null) -join '' } catch { '' } } else { '' }
         $sidecar.node = $ver
         $major = if ($ver -match '^v(\d+)') { [int]$Matches[1] } else { 0 }
         Need 'node 22+ for the script sidecar' $parts[0] ($nodeOk -and $major -ge 22) $(if ($ver) { $ver } else { 'not found' }) -Soft:$soft
