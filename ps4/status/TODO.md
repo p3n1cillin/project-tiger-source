@@ -6,16 +6,20 @@ read [the current contributor checkpoint](../../docs/STATUS.md). The exact
 01.29 executable is missing here; these historical native observations are not
 a local boot acceptance result.
 
-> **5 December 2026 (PS4, build 56578).** In game, synthetic lab assist (nobody played the encounters):
-> King's Fall (kfh3) and Vault of Glass (vogh3) ran whole, nine and ten phases respectively, to CONTINUE; The Nexus (wh85)
-> ran whole. The earlier raid silent exits were the lab launcher's 25-minute session limit. Open: The Coming
-> War (235) needs flag 435, wh235b ended on a Vulkan device loss, retry pending; Siege of the Warmind (209)
-> crashes at eboot+0x4cd7ea. Twelve activities have only a 9-line start-only stub in the restored 56578 set
-> (coverage register, [`coverage.tsv`](coverage.tsv)); offline replay of a locally used third-party
-> restoration of the July 2014 live scripts reaches completion for five of them.
-> - [x] Run the four authored strikes (79, 80, 81, 86) whole in game (done 5 December with the lab assist, synthetic: st79, st80, st81, st86).
-> - [ ] Run 178, 187, 191, 198 and 209 whole in game on the locally loaded restored scripts.
-> - [ ] Rerun The Coming War whole with flag 435; root-cause the eboot+0x4cd7ea crash.
+> **13 December 2026, late (PS4, build 56578).** The status word for every mission, and the table of what the testers
+> found, are in [docs/STATUS.md](../../docs/STATUS.md). In short: Fist of Crota and The Wakening have been finished by a
+> tester; most other missions stall at an early objective; the rest of the story missions that ran whole did so with lab
+> assist only (not played missions).
+> - Live on Our servers, not yet seen in game: doors open and enemies get orders (#862); the Restoration start position (#876);
+>   a host teleport request held until the client arrives (#880, #883). Squad tracking for The Dark Within and The Warmind (#868)
+>   ran in a lab run with assist only; a real kill is not yet seen in game. Last Rites and Lost to Light are not covered by #868.
+> - The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) now start without waypoint markers on
+>   Our servers. Checked in game on Ishtar Collective only; they may stall at the first go-here step. Cause found: the marker's
+>   map area is not in the set the server announces to the game. Proper fix in progress.
+> - [x] Run the four authored strikes (79, 80, 81, 86) whole in the lab (done 5 December, lab assist only, not played: st79, st80, st81, st86).
+> - [ ] A played run of each mission that only ran with lab assist; a played run of the strikes and raids.
+> - [ ] Rerun The Coming War whole with flag 435 (it crashes on load in the testers' notes).
+> - [x] The eight "start-only stub" activities now have scripts of the project's own (#515 to #526).
 
 > ## ⭐⭐⭐ 2026-08-11 HEAD OF THE ITEM/VISUALS LANE ⇒ `design/geared-visuals-run-1.md` §7
 > ⛔⛔ **RETRACTED same day: "the fixtures were never DELIVERED" is FALSE.** The push fired
