@@ -186,17 +186,30 @@ check_net() { # the system-level pieces the chosen network needs
 BUNDLES_BUILD=56578
 EXPORT_TOOL_REL=tools/script-host/tools/export-bundles.mjs
 sha256_of() { if has_cmd sha256sum; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
-find_node() { # the release's node, else $D1_TOOLS/node/bin/node, else the one on PATH
+# Only a real program is ever run as node or python: an executable file that is not a script (.mjs, .cjs, .js, .py).
+real_program() { [[ -f "$1" && -x "$1" && "$1" != *.mjs && "$1" != *.cjs && "$1" != *.js && "$1" != *.py ]]; }
+find_node() { # the release's node, else $D1_TOOLS/node/bin/node, else the one on PATH (a program, never a function or a script)
     local c
     for c in "$D1_SRC/bin/linux/node/bin/node" "${D1_TOOLS:+$D1_TOOLS/node/bin/node}"; do
-        [[ -n "$c" && -x "$c" ]] && { printf '%s' "$c"; return 0; }
+        [[ -n "$c" ]] && real_program "$c" && { printf '%s' "$c"; return 0; }
     done
-    command -v node
+    c="$(type -P node 2>/dev/null || true)"
+    [[ -n "$c" ]] && real_program "$c" && { printf '%s' "$c"; return 0; }
+    return 1
 }
-find_tiger() { # the release's bin/tiger, else $D1_TIGER_DIR; a folder with the sidecar runtime (bullshcript) and the export's reader (gibbon)
+find_python() { # $D1_PYTHON, the release's bin/python/bin/python3, else python3 on PATH: for tools/ps4_setup/d1-tower-npcs.py
+    local c
+    for c in "${D1_PYTHON:-}" "$D1_SRC/bin/python/bin/python3"; do
+        [[ -n "$c" ]] && real_program "$c" && { printf '%s' "$c"; return 0; }
+    done
+    c="$(type -P python3 2>/dev/null || true)"
+    [[ -n "$c" ]] && real_program "$c" && { printf '%s' "$c"; return 0; }
+    return 1
+}
+find_tiger() { # the release's bin/tiger, else $D1_TIGER_DIR; a folder with the built BullShcript (the Windows start checks the same file)
     local c
     for c in "$D1_SRC/bin/tiger" "${D1_TIGER_DIR:-}"; do
-        [[ -n "$c" && -d "$c/packages/bullshcript/dist" && -d "$c/packages/gibbon/dist-cjs" ]] && { printf '%s' "$c"; return 0; }
+        [[ -n "$c" && -f "$c/packages/bullshcript/dist/versions/destiny1/v52553_16_09_28_1551_evil.js" ]] && { printf '%s' "$c"; return 0; }
     done
     return 1
 }
@@ -245,6 +258,17 @@ bridge_inputs() {
     [[ -n "$TIGER_BIN" ]] || die "Orbit on This PC runs the mission scripts and needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR to a folder that has it. Nothing was started."
     [[ -d "$D1_SRC/ps4/scripts/56578" && -f "$D1_SRC/tools/script-host/src/sidecar.mjs" ]] ||
         die "the mission scripts are missing from $D1_SRC (ps4/scripts/56578, tools/script-host): download the release again. Nothing was started."
+    [[ -f "$D1_SRC/ps4/fixtures/56578/scripts/activities.txt" ]] ||
+        die "the activity table $D1_SRC/ps4/fixtures/56578/scripts/activities.txt is missing: download the release again. Nothing was started."
+    PY_BIN="$(find_python || true)"
+    [[ -n "$PY_BIN" ]] || die "Orbit on This PC needs python 3 to place the Tower's characters (the release's bin/python, else python3 on PATH, or D1_PYTHON), and none was found. Nothing was started."
+    [[ -f "$D1_SRC/tools/ps4_setup/d1-tower-npcs.py" ]] || die "tools/ps4_setup/d1-tower-npcs.py is missing from $D1_SRC: download the release again. Nothing was started."
+    # ONE unlock list for both modes (the first non-comment line of orbit-unlock-flags.txt, as the Windows start reads it).
+    FLAGS_FILE="$D1_SRC/ps4/fixtures/56578/progression/orbit-unlock-flags.txt"
+    ORBIT_FLAGS=""
+    [[ ! -f "$FLAGS_FILE" ]] || ORBIT_FLAGS="$(tr -d '\r' < "$FLAGS_FILE" | awk '/^[[:space:]]*#/ || /^[[:space:]]*$/ {next} {gsub(/^[[:space:]]+|[[:space:]]+$/, ""); print; exit}')"
+    [[ "$ORBIT_FLAGS" =~ ^[0-9]+(,[0-9]+)*$ ]] ||
+        die "the unlock list $FLAGS_FILE is missing or not a comma-separated list of flag numbers: download the release again. Nothing was started."
     bundles_ready || die "the content export from your game files is missing or out of date ($BUNDLES). Run the Prepare step ($(basename "$0") prepare) once; Orbit on This PC needs it. Nothing was started."
 }
 # The orbit session's bridge, as on our servers: the full-game profile's script-bridge family with this machine's node, tiger and export.
@@ -265,6 +289,9 @@ bridge_env() { # $1 = the server binaries folder
         if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
     done < "$d/server.env"
     unset D1_AH_SCRIPTS_START_PHASE D1_AH_SCRIPTS_ASSIST D1_AH_SCRIPTS_ASSIST_KINDS D1_AH_ACTIVITY_REMAP D1_SCRIPTS_DIR
+    # Where the live orbit set (the VPS) and the Windows start differ from full-game.env: players are not ready on the client's own sense,
+    # and a returning account stops at character select; one shared unlock list.
+    export D1_AH_SCRIPTS_READY_ON_SENSE=0 D1_CHARACTER_SELECT=1 D1_UNLOCK_FLAGS="$ORBIT_FLAGS"
     for w in "$D1_SRC"/ps4/scripts/56578/*/; do
         [[ -d "$w" ]] || continue
         w="${w%/}"; dirs="${dirs:+$dirs;}${w##*/}=$w"
@@ -274,6 +301,25 @@ bridge_env() { # $1 = the server binaries folder
     if [[ "$NODE_BIN$D1_SRC" == *[[:space:]]* ]]; then bridge_links_dir; fi
     sc="$(plain_path "$NODE_BIN") $(plain_path "$D1_SRC/tools/script-host/src/sidecar.mjs")"; export D1_AH_SCRIPTS_SIDECAR="$sc"
     export D1_SCRIPTS_DIR_FOR="$dirs" D1_TIGER_DIR="$TIGER_BIN" D1_BUNDLES_DIR="$BUNDLES"
+    # The activity table is the committed one cut to the worlds that have a script folder (the VPS's activities-repo.txt; the Windows start does the same).
+    local stage="$D1_DATA/staging/launcher" fx="$D1_SRC/ps4/fixtures/56578" list=sensor-clients-city_tower_all-areas.txt
+    local old=sensor-clients-city_tower_default1-squads.txt tbl n
+    mkdir -p "$stage"
+    { echo "# Orbit's script bridge table: the committed table cut to the worlds with a script folder (d1-linux.sh / d1-mac.sh)"
+      printf '%s\n' "${dirs//;/$'\n'}" | cut -d= -f1 | awk 'NR == FNR {w[$1] = 1; next} /^#/ || NF < 2 {next} ($2 in w)' - "$fx/scripts/activities.txt"
+    } > "$stage/activities-repo.txt"
+    export D1_AH_SCRIPTS_ACTIVITIES="$stage/activities-repo.txt"
+    # The Tower's all-areas world table, at every start (the VPS orbit's D1_AH_WORLD_TABLE): a staged copy of the mission folder, the Tower's
+    # characters placed by d1-tower-npcs.py, and the table's two Tower rows pointed at the new list. Any failure stops the start.
+    rm -rf "$stage/mission"; cp -R "$fx/mission" "$stage/mission" || die "could not copy $fx/mission to $stage"
+    "$PY_BIN" -I "$D1_SRC/tools/ps4_setup/d1-tower-npcs.py" --out "$stage/mission/$list" --fixtures "$fx" >"$out/tower-npcs.log" 2>&1 ||
+        die "Orbit on This PC cannot start: d1-tower-npcs.py failed, so the Tower's characters cannot be placed (see $out/tower-npcs.log)"
+    tbl="$stage/mission/world-table-cine-live.txt"
+    n="$(grep -o -F "$old" "$tbl" 2>/dev/null | wc -l | tr -d ' ')"
+    [[ "$n" == 2 ]] || die "Orbit on This PC cannot start: expected the Tower's list named twice in $tbl, found $n (the world table changed?)"
+    sed "s/$old/$list/g" "$tbl" > "$tbl.new" && mv "$tbl.new" "$tbl"
+    [[ -s "$stage/mission/$list" ]] || die "Orbit on This PC cannot start: the Tower's list $list was not written"
+    export D1_AH_WORLD_TABLE="$tbl"
 }
 # prepare: the content export, from the base dump's packages (once; again when the build or the export tool changes).
 prepare_bundles() {
@@ -283,6 +329,7 @@ prepare_bundles() {
     [[ -n "$node" ]] || die "the content export needs node, which was not found (the release has it at $D1_SRC/bin/linux/node/bin/node). Download the release again, or install node 22. Prepare stopped here."
     tiger="$(find_tiger || true)"
     [[ -n "$tiger" ]] || die "the content export needs the tiger runtime (the release's bin/tiger), which was not found or is incomplete. Download the release again, or set D1_TIGER_DIR. Prepare stopped here."
+    [[ -d "$tiger/packages/gibbon/dist-cjs" ]] || die "the content export needs the tiger trim's gibbon reader (packages/gibbon/dist-cjs), which is missing: download the release again, or set D1_TIGER_DIR. Prepare stopped here."
     [[ -f "$D1_SRC/$EXPORT_TOOL_REL" ]] || die "missing $D1_SRC/$EXPORT_TOOL_REL: download the release again. Prepare stopped here."
     [[ -d "$D1_GAME/packages" ]] || die "no packages folder in your game folder ($D1_GAME/packages): the content export reads it. Prepare stopped here."
     say "building the content export from your game files (can take several minutes)..."

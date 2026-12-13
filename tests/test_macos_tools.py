@@ -310,6 +310,38 @@ class UnixBridgeTests(unittest.TestCase):
     """
 
     SCRIPTS = (("linux", LINUX_SH), ("mac", MAC_SH))
+    FLAGS = "98,419,433,440,830,832,833,834,435,128"   # a stand-in list: the real file belongs to the Windows branch (progression/orbit-unlock-flags.txt)
+
+    @classmethod
+    def setUpClass(cls):
+        """A throwaway source tree: the repository's fixtures, profiles and tools, empty script folders, and a temp unlock-list file."""
+        cls._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        root = Path(cls._tmp.name)
+        cls.SRC = root / "src"
+        fx = cls.SRC / "ps4" / "fixtures"
+        shutil.copytree(REPO / "ps4" / "fixtures" / "56578", fx / "56578")
+        shutil.copytree(REPO / "ps4" / "profiles", cls.SRC / "ps4" / "profiles")
+        for rel in ("tools/script-host/src", "tools/script-host/tools"):
+            shutil.copytree(REPO / rel, cls.SRC / rel, ignore=shutil.ignore_patterns("node_modules", "story-gen", "strike-gen"))
+        (cls.SRC / "tools" / "ps4_setup").mkdir(parents=True)
+        shutil.copy(REPO / "tools" / "ps4_setup" / "d1-tower-npcs.py", cls.SRC / "tools" / "ps4_setup")
+        (cls.SRC / "macos").mkdir()
+        shutil.copy(REPO / "macos" / "d1-profile.py", cls.SRC / "macos")
+        for d in (REPO / "ps4" / "scripts" / "56578").iterdir():
+            if d.is_dir():
+                (cls.SRC / "ps4" / "scripts" / "56578" / d.name).mkdir(parents=True)
+        flags = fx / "56578" / "progression" / "orbit-unlock-flags.txt"
+        if not flags.is_file():   # the Windows branch adds the real file; this copy exists only in the temp tree
+            flags.parent.mkdir(parents=True, exist_ok=True)
+            flags.write_text("# a stand-in\n" + cls.FLAGS + "\n", encoding="utf-8")
+        cls.flags_line = [l.strip() for l in flags.read_text(encoding="utf-8").splitlines() if l.strip() and not l.lstrip().startswith("#")][0]
+        cls.PYWRAP = root / "python3"
+        cls.PYWRAP.write_text(f'#!/bin/sh\nexec "{Path(__import__("sys").executable).as_posix()}" "$@"\n', encoding="utf-8")
+        cls.PYWRAP.chmod(0o755)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
 
     @staticmethod
     def block(text: str) -> str:
@@ -322,7 +354,7 @@ class UnixBridgeTests(unittest.TestCase):
         text = script.read_text(encoding="utf-8")
         pre = (
             "set -euo pipefail\n"
-            f'D1_SRC="{REPO.as_posix()}"; MACOS="$D1_SRC/macos"; HERE="$MACOS"; D1_DATA="{data.as_posix()}"\n'
+            f'D1_SRC="{self.SRC.as_posix()}"; MACOS="$D1_SRC/macos"; HERE="$MACOS"; D1_DATA="{data.as_posix()}"\n'
             'BUNDLES="$D1_DATA/bundles-56578"; D1_TOOLS="${D1_TOOLS_T:-}"; out="$D1_DATA/run"; mkdir -p "$out"\n'
             "say() { printf '%s\\n' \"$*\"; }\n"
             "die() { printf 'DIE: %s\\n' \"$*\" >&2; exit 1; }\n"
@@ -332,6 +364,7 @@ class UnixBridgeTests(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
         env["D1_TOOLS_T"] = tools.as_posix() if node else ""
         env["D1_TIGER_DIR"] = (tools / "tiger").as_posix() if tiger else ""
+        env["D1_PYTHON"] = self.PYWRAP.as_posix()
         env.update(extra_env or {})
         with tempfile.TemporaryDirectory() as tmp:   # a file, not -c: a long script with quotes does not survive Windows' command line
             harness = Path(tmp) / "harness.sh"
@@ -344,9 +377,15 @@ class UnixBridgeTests(unittest.TestCase):
         node.mkdir(parents=True)
         (node / "node").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (node / "node").chmod(0o755)
-        for sub in ("bullshcript/dist", "gibbon/dist-cjs"):
+        for sub in ("bullshcript/dist/versions/destiny1", "gibbon/dist-cjs"):
             (root / "tiger" / "packages" / sub).mkdir(parents=True)
+        (root / "tiger" / "packages" / "bullshcript" / "dist" / "versions" / "destiny1" / "v52553_16_09_28_1551_evil.js").write_text("//", encoding="utf-8")
         return root
+
+    def make_good_export(self, script, tools, data):
+        needed = int(self.run_block(script, "worlds_needed", tools, data).stdout.strip())
+        stamp = self.run_block(script, 'printf "%s" "$(bundles_stamp)"', tools, data).stdout
+        self.make_export(data, needed, stamp)
 
     def make_export(self, data: Path, worlds: int, stamp):
         b = data / "bundles-56578"
@@ -392,10 +431,11 @@ class UnixBridgeTests(unittest.TestCase):
                 self.assertIn("Nothing was started", r.stderr)
                 r = self.run_block(script, "bridge_inputs", tools, root / "ok", tiger=False)
                 self.assertIn("needs the tiger runtime", r.stderr)
-                (tools / "tiger" / "packages" / "gibbon" / "dist-cjs").rmdir()
+                built = tools / "tiger" / "packages" / "bullshcript" / "dist" / "versions" / "destiny1" / "v52553_16_09_28_1551_evil.js"
+                built.rename(built.with_suffix(".off"))
                 r = self.run_block(script, "bridge_inputs", tools, root / "ok")
-                self.assertIn("needs the tiger runtime", r.stderr)   # an incomplete trim is not enough
-                (tools / "tiger" / "packages" / "gibbon" / "dist-cjs").mkdir()
+                self.assertIn("needs the tiger runtime", r.stderr)   # no built BullShcript: not enough
+                built.with_suffix(".off").rename(built)
                 r = self.run_block(script, "bridge_inputs", tools, root / "none")
                 self.assertIn("content export", r.stderr)
                 self.assertIn("prepare", r.stderr)
@@ -406,7 +446,8 @@ class UnixBridgeTests(unittest.TestCase):
             with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 tools = self.fake_tools(root / "t")
-                tail = ('NODE_BIN="$(find_node)"; TIGER_BIN="$(find_tiger)"; bridge_env "$D1_DATA/bin"; env | grep -E "^D1_(AH_|SCRIPTS|TIGER|BUNDLES)" | sort')
+                tail = ('bridge_inputs; bridge_env "$D1_DATA/bin"; env | grep -E "^D1_(AH_|SCRIPTS|TIGER|BUNDLES|UNLOCK|CHARACTER)" | sort')
+                self.make_good_export(script, tools, root / "d")
                 lab = {"D1_AH_SCRIPTS_START_PHASE": "164:6", "D1_AH_SCRIPTS_ASSIST": "1", "D1_AH_SCRIPTS_ASSIST_KINDS": "x",
                        "D1_AH_ACTIVITY_REMAP": "164=1", "D1_SCRIPTS_DIR": "/lab/scripts"}
                 r = self.run_block(script, tail, tools, root / "d", extra_env=lab)
@@ -416,21 +457,93 @@ class UnixBridgeTests(unittest.TestCase):
                 node, sidecar = env["D1_AH_SCRIPTS_SIDECAR"].split(" ")
                 self.assertTrue(node.endswith("/node/bin/node"))
                 self.assertTrue(sidecar.endswith("tools/script-host/src/sidecar.mjs"))
-                self.assertEqual(env["D1_AH_SCRIPTS_ACTIVITIES"], REPO.as_posix() + "/ps4/fixtures/56578/scripts/activities.txt")
+                self.assertEqual(env["D1_AH_SCRIPTS_ACTIVITIES"], (root / "d" / "staging" / "launcher" / "activities-repo.txt").as_posix())
                 for k in ("D1_AH_SCRIPTS_SLICE_STATES", "D1_AH_SCRIPTS_INCIDENTS", "D1_AH_SCRIPTS_SLICE_LISTS", "D1_AH_SCRIPTS_WORLD_LOOT",
                           "D1_AH_SCRIPTS_DEVICE_RULES"):
-                    self.assertTrue(env[k].startswith(REPO.as_posix() + "/ps4/fixtures/56578/"), k)
+                    self.assertTrue(env[k].startswith(self.SRC.as_posix() + "/ps4/fixtures/56578/"), k)
                 for k, v in (("D1_AH_SCRIPTS_START_DELAY", "60"), ("D1_AH_SCRIPTS_ARRIVAL_CUSHION", "20"), ("D1_AH_SCRIPTS_LIST_RETRY", "10"),
-                             ("D1_AH_SCRIPTS_FORCE_PHASE_TELEPORT", "0"), ("D1_AH_OBJECTIVE_INCOMING_MODE", "2")):
+                             ("D1_AH_SCRIPTS_FORCE_PHASE_TELEPORT", "0"), ("D1_AH_OBJECTIVE_INCOMING_MODE", "2"),
+                             # the three decisions of the Windows start (f7223b1d): the VPS orbit's values
+                             ("D1_AH_SCRIPTS_READY_ON_SENSE", "0"), ("D1_CHARACTER_SELECT", "1"), ("D1_UNLOCK_FLAGS", self.flags_line)):
                     self.assertEqual(env[k], v, k)
                 for k in ("D1_AH_SCRIPTS_START_PHASE", "D1_AH_SCRIPTS_ASSIST", "D1_AH_SCRIPTS_ASSIST_KINDS", "D1_AH_ACTIVITY_REMAP", "D1_SCRIPTS_DIR"):
                     self.assertNotIn(k, env, k)
                 folders = sorted(p.name for p in (REPO / "ps4" / "scripts" / "56578").iterdir() if p.is_dir())
                 pairs = env["D1_SCRIPTS_DIR_FOR"].split(";")
                 self.assertEqual([p.split("=", 1)[0] for p in pairs], folders)
-                self.assertTrue(all(p.split("=", 1)[1] == f"{REPO.as_posix()}/ps4/scripts/56578/{p.split('=', 1)[0]}" for p in pairs))
+                self.assertTrue(all(p.split("=", 1)[1] == f"{self.SRC.as_posix()}/ps4/scripts/56578/{p.split('=', 1)[0]}" for p in pairs))
                 self.assertEqual(env["D1_TIGER_DIR"], (tools / "tiger").as_posix())
                 self.assertEqual(env["D1_BUNDLES_DIR"], (root / "d" / "bundles-56578").as_posix())
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_activity_table_the_world_table_and_the_tower_list(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "t")
+                self.make_good_export(script, tools, root / "d")
+                r = self.run_block(script, 'bridge_inputs; bridge_env "$D1_DATA/bin"; printf "%s" "$D1_AH_WORLD_TABLE"', tools, root / "d")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                stage = root / "d" / "staging" / "launcher"
+                table = stage / "mission" / "world-table-cine-live.txt"
+                self.assertEqual(Path(r.stdout).resolve(), table.resolve())
+                text = table.read_text(encoding="utf-8")
+                self.assertEqual(text.count("sensor-clients-city_tower_all-areas.txt"), 2)   # the Windows start requires exactly two
+                self.assertNotIn("sensor-clients-city_tower_default1-squads.txt", text)
+                self.assertTrue((stage / "mission" / "sensor-clients-city_tower_all-areas.txt").stat().st_size > 0)
+                # the activity table: the committed one cut to the worlds with a script folder
+                worlds = {p.name for p in (self.SRC / "ps4" / "scripts" / "56578").iterdir()}
+                src_rows = [l for l in (self.SRC / "ps4/fixtures/56578/scripts/activities.txt").read_text(encoding="utf-8").splitlines()
+                            if l and not l.startswith("#") and len(l.split()) >= 2 and l.split()[1] in worlds]
+                got = [l for l in (stage / "activities-repo.txt").read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+                self.assertEqual(got, src_rows)
+                self.assertGreater(len(got), 100)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_orbit_stops_on_python_flags_or_a_script_as_node(self):
+        for name, script in self.SCRIPTS:
+            with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = self.fake_tools(root / "t")
+                self.make_good_export(script, tools, root / "d")
+                r = self.run_block(script, "find_python() { return 1; }; bridge_inputs", tools, root / "d")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("needs python 3", r.stderr)
+                self.assertIn("Nothing was started", r.stderr)
+                # a python or node that is a script file is never accepted (and so never run)
+                (root / "x.py").write_text("#!/bin/sh\n", encoding="utf-8")
+                (root / "x.py").chmod(0o755)
+                r = self.run_block(script, f'real_program "{(root / "x.py").as_posix()}" && echo ran || echo refused', tools, root / "d")
+                self.assertEqual(r.stdout.strip(), "refused")
+                (tools / "node" / "bin" / "node").rename(tools / "node" / "bin" / "node.mjs")
+                r = self.run_block(script, "bridge_inputs", tools, root / "d", extra_env={"PATH": "/nonexistent"})
+                self.assertIn("needs node", r.stderr)
+                (tools / "node" / "bin" / "node.mjs").rename(tools / "node" / "bin" / "node")
+                # the unlock list: read from $D1_SRC at run time; missing or malformed stops the start
+                flags = self.SRC / "ps4" / "fixtures" / "56578" / "progression" / "orbit-unlock-flags.txt"
+                keep = flags.read_text(encoding="utf-8")
+                try:
+                    for body in (None, "# only a comment\n", "98, 419\n", "x\n"):
+                        if body is None:
+                            flags.unlink()
+                        else:
+                            flags.write_text(body, encoding="utf-8")
+                        r = self.run_block(script, "bridge_inputs", tools, root / "d")
+                        self.assertNotEqual(r.returncode, 0, body)
+                        self.assertIn("unlock list", r.stderr, body)
+                        self.assertIn("orbit-unlock-flags.txt", r.stderr)
+                    flags.write_text("# c\n\n  98,419  \n99\n", encoding="utf-8")   # the first non-comment line, trimmed
+                    r = self.run_block(script, 'bridge_inputs; printf "%s" "$ORBIT_FLAGS"', tools, root / "d")
+                    self.assertEqual(r.stdout, "98,419", r.stderr)
+                finally:
+                    flags.write_text(keep, encoding="utf-8")
+                # the table check: a failing d1-tower-npcs.py or a world table that lost its Tower rows stops the start
+                bad = root / "badpy"
+                bad.write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+                bad.chmod(0o755)
+                r = self.run_block(script, 'bridge_inputs; bridge_env "$D1_DATA/bin"', tools, root / "d", extra_env={"D1_PYTHON": bad.as_posix()})
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("d1-tower-npcs.py failed", r.stderr)
 
     @unittest.skipUnless(find_bash(), "needs bash")
     def test_a_path_with_a_space_reaches_the_sidecar_command_through_a_link(self):
@@ -470,7 +583,8 @@ class UnixBridgeTests(unittest.TestCase):
             with self.subTest(script=name), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 tools = self.fake_tools(root / "a b" / "t")
-                tail = ('NODE_BIN="$(find_node)"; TIGER_BIN="$(find_tiger)"; bridge_env "$D1_DATA/bin"; printf "%s" "$D1_AH_SCRIPTS_SIDECAR"')
+                tail = ('bridge_inputs; bridge_env "$D1_DATA/bin"; printf "%s" "$D1_AH_SCRIPTS_SIDECAR"')
+                self.make_good_export(script, tools, root / "d")
                 r = self.run_block(script, tail, tools, root / "d", extra_env={"XDG_RUNTIME_DIR": ""})
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(len(r.stdout.split()), 2, r.stdout)

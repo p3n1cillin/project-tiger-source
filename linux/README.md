@@ -122,6 +122,11 @@ three things, and `run` refuses to start (with a message naming them, before any
   tools/script-host/tools/export-bundles.mjs>`). `prepare` builds it (several minutes, once; again when the build or the tool
   changes) from `$D1_GAME/packages`. `prepare hosted` does not: our servers have their own.
 
+Orbit on This PC also matches our servers' orbit: character select on (`D1_CHARACTER_SELECT=1`), the one unlock list in
+`ps4/fixtures/56578/progression/orbit-unlock-flags.txt` (`D1_UNLOCK_FLAGS`), the players-ready knob as the VPS has it, and the Tower's all-areas world table, made at every
+start by `tools/ps4_setup/d1-tower-npcs.py` with python 3 (the release's `bin/python/bin/python3`, `D1_PYTHON`, else `python3` on `PATH`). A missing python, unlock list or a failed
+table stops the start with a message. Only real programs are run as node or python, never a script file.
+
 `run` starts the servers and the activity host, waits for them (a mission's first start can take many minutes while its
 schedule is encoded; it prints a line every 10 s), starts the game and stops everything when you close it or press Ctrl-C.
 A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the title.
