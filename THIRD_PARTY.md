@@ -53,6 +53,20 @@ in this repository. The settings generator is project code derived from the nati
   generated worlds (`act_venus_m01_engineering`, `act_cosmo_m1_dome_a`), the order and timing
   values its scripts give (from one retail capture), reproduced in our own code and words.
 
+## Bundled in the tester release
+
+- [Node.js](https://nodejs.org/) 22 (MIT; the official build, pinned by SHA-256 in
+  `tools/release/New-TesterRelease.ps1`): `bin/node/node.exe` (Windows) and the Linux and macOS
+  builds in `bin/linux/node/` and `bin/mac/node/`, each with its own `LICENSE`. They run
+  `tools/script-host` (the mission-script sidecar and the content export) so a tester installs no Node.
+- The tiger runtime, trimmed by `tools/release/tiger-trim.ps1` into `bin/tiger/` (MIT, credited in
+  `bin/tiger/LICENSES/`): the packages `bullshcript`, `gibbon` and `poodle` from Blam Network's tiger
+  repository, by Codie (craftycodie), and `@craftycodie/cstruct` (MIT, craftycodie). Upstream is private now;
+  the source is a local checkout at tiger `82c57cb`, built, and only the built JavaScript is shipped
+  (`bullshcript/dist`, `gibbon/dist-cjs`, `poodle/dist-cjs`, `cstruct/dist` and `dist-cjs`). BullShcript runs
+  the mission scripts; gibbon, poodle and cstruct read the owner's own packages for the export. Fukugen
+  Daihon (below) is never in the release.
+
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 
 `d1-activity-host`'s `encounter_framework.rs`, `pvp.rs` and the data under

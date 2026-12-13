@@ -12,25 +12,27 @@
 #   --emulator-commit the fork commit the AppImage was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "Linux build" line
 #   --emulator-note   free text for a "Linux emulator" line (e.g. which release the AppImage came from)
+#   --node      the official node 22 linux-x64 tarball (node-v22.x-linux-x64.tar.xz; its SHA-256 is pinned in this script):
+#               bin/node and LICENSE go to bin/linux/node/ (the mission-script sidecar and the content export run on it)
 #   --allow-missing   build a skeleton without servers or AppImage (for layout checks only; never publish it)
 #
-# Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
-# Added: linux/ (d1-linux.sh, d1-launcher.py), bin/linux/servers/, bin/linux/shadPS4.AppImage,
+# Dropped from the base: Destiny.exe, bin/pwsh, bin/node (node.exe), bin/shadPS4, bin/servers/*.exe. bin/tiger stays.
+# Added: linux/ (d1-linux.sh, d1-launcher.py), bin/linux/servers/, bin/linux/shadPS4.AppImage, bin/linux/node/bin/node,
 #        Play-Linux.sh, LINUX-RELEASE.md. RELEASE.txt gains a "Linux build" line (line 1 stays as it was,
 #        because d1-linux.sh reads the release version from it). SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-22)
+# (help: lines 4-24)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; allow=0; enote=""; ecommit=""
+base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; allow=0; enote=""; ecommit=""; node=""; node_sha_test=""
 while [[ $# -gt 0 ]]; do
-    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit)
+    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit|--node|--node-sha256)
         [[ $# -ge 2 ]] || { echo "make-linux-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
     case "$1" in
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --appimage) appimage="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --linux-src) lsrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
-        --emulator-commit) ecommit="$2"; shift 2 ;;
-        -h|--help) sed -n '4,22p' "$0"; exit 0 ;;
+        --emulator-commit) ecommit="$2"; shift 2 ;; --node) node="$2"; shift 2 ;; --node-sha256) node_sha_test="$2"; shift 2 ;;
+        -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -42,6 +44,7 @@ if [[ $allow -eq 0 ]]; then
     [[ -d "$servers" ]] || die "--servers <dir> is required"
     for b in "${need_bins[@]}"; do [[ -x "$servers/$b" ]] || die "missing or not executable: $servers/$b"; done
     [[ -f "$appimage" ]] || die "--appimage <file> is required"
+    [[ -n "$node" ]] || die "--node <node-v22.x-linux-x64.tar.xz> is required"
 fi
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 if [[ -f "$base" ]]; then
@@ -67,7 +70,7 @@ name="ProjectTiger-linux-${ver}"
 dst="$work/$name"
 mkdir "$dst"
 # copy everything except the Windows-only parts and anything that must not ship
-( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers \
+( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/node --exclude=./bin/shadPS4 --exclude=./bin/servers \
       --exclude=./SHA256SUMS.txt --exclude='*.pkg' --exclude=eboot.bin --exclude='*.key' --exclude='tester-key*' . ) | ( cd "$dst" && tar -xf - )
 # refuse to ship anything that looks like game data or a credential
 bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg' -o -name 'tester-key*' -o -name 'install-id*' \) | head -5)
@@ -82,6 +85,23 @@ if [[ $allow -eq 0 ]]; then
 else
     echo "placeholder: put the Linux server builds here" > "$dst/bin/linux/servers/PLACEHOLDER.txt"
     echo "placeholder: put shadPS4.AppImage in bin/linux/" > "$dst/bin/linux/PLACEHOLDER.txt"
+fi
+# node 22 (official build, pinned): only bin/node and LICENSE are kept, at bin/linux/node/
+NODE_VERSION="22.24.0"; NODE_FILE="node-v22.24.0-linux-x64.tar.xz"; NODE_SHA256="d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2"
+if [[ -n "$node" ]]; then
+    if [[ -n "$node_sha_test" ]]; then
+        [[ "${D1_RELEASE_TESTPIN:-}" == "1" ]] || die "--node-sha256 is for the tests only (it needs D1_RELEASE_TESTPIN=1)"
+        NODE_SHA256="$node_sha_test"
+    fi
+    [[ -f "$node" ]] || die "missing node tarball: $node"
+    if command -v sha256sum >/dev/null 2>&1; then nhash="$(sha256sum < "$node" | cut -d' ' -f1)"; else nhash="$(shasum -a 256 < "$node" | cut -d' ' -f1)"; fi
+    [[ "$nhash" == "$NODE_SHA256" ]] || die "refusing --node: its SHA-256 $nhash is not the pinned node $NODE_VERSION ($NODE_SHA256). Use $NODE_FILE from https://nodejs.org/dist/v$NODE_VERSION/"
+    top="$(tar -tf "$node" | sed -n 1p | cut -d/ -f1)"
+    [[ -n "$top" ]] || die "the node tarball is empty"
+    mkdir "$work/node"; tar -xf "$node" -C "$work/node" "$top/bin/node" "$top/LICENSE" || die "the node tarball has no bin/node or LICENSE"
+    mkdir -p "$dst/bin/linux/node/bin"
+    install -m 755 "$work/node/$top/bin/node" "$dst/bin/linux/node/bin/node"
+    install -m 644 "$work/node/$top/LICENSE" "$dst/bin/linux/node/LICENSE"
 fi
 cat > "$dst/Play-Linux.sh" <<'PLAY'
 #!/usr/bin/env bash

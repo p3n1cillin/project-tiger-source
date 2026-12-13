@@ -33,6 +33,16 @@ def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=GIT_ENV).stdout.strip()
 
 
+# What tiger-trim.ps1 takes from make_tiger()'s synthetic checkout (declaration files, src, fukugen-daihon, .git and other node_modules stay out).
+TIGER_TRIM = {f"bin/tiger/{n}" for n in (
+    "packages/bullshcript/package.json", "packages/bullshcript/dist/versions/destiny1/v1.js",
+    "packages/gibbon/package.json", "packages/gibbon/dist-cjs/index.js",
+    "packages/poodle/package.json", "packages/poodle/dist-cjs/index.js",
+    "node_modules/@blamnetwork/poodle/package.json", "node_modules/@blamnetwork/poodle/dist-cjs/index.js",
+    "node_modules/@craftycodie/cstruct/package.json", "node_modules/@craftycodie/cstruct/dist/index.js",
+    "node_modules/@craftycodie/cstruct/dist-cjs/index.js",
+    "LICENSES/bullshcript.txt", "LICENSES/gibbon.txt", "LICENSES/poodle.txt", "LICENSES/cstruct.txt")}
+
 # The launcher exe carries its version as "D1L-VERSION=<version>" (tools/launcher/src/destiny_main.cpp); the release script checks it.
 LAUNCHER_BYTES = b"launcher\0D1L-VERSION=0.1.0\0"
 
@@ -69,6 +79,39 @@ class TesterRelease(unittest.TestCase):
         self.python_files = {"python.exe": b"fake python", "pythonw.exe": b"fake pythonw", "LICENSE.txt": b"PSF",
                              "python99.dll": b"dll"}
         self.make_python_zip(self.python_files)
+        self.node_zip = self.tmp / "node-v9.9.9-win-x64.zip"
+        self.node_files = {"node-v9.9.9-win-x64/node.exe": b"fake node", "node-v9.9.9-win-x64/LICENSE": b"MIT",
+                           "node-v9.9.9-win-x64/npm.cmd": b"npm", "node-v9.9.9-win-x64/node_modules/npm/x.js": b"npm"}
+        self.make_node_zip(self.node_files)
+        self.tiger = self.tmp / "tiger"
+        self.make_tiger()
+
+    def make_tiger(self, extra=None):
+        """A synthetic tiger checkout (the shape tiger-trim.ps1 reads), with things that must not ship beside it."""
+        files = {"packages/bullshcript/package.json": '{"name":"@blamnetwork/bullshcript","version":"0.1.0","license":"MIT"}',
+                 "packages/bullshcript/dist/versions/destiny1/v1.js": "export {}", "packages/bullshcript/dist/x.d.ts": "d",
+                 "packages/bullshcript/src/secret.ts": "src",
+                 "packages/gibbon/package.json": '{"name":"@blamnetwork/gibbon","version":"0.1.0","license":"MIT"}',
+                 "packages/gibbon/dist-cjs/index.js": "x", "packages/gibbon/dist/index.js": "esm",
+                 "packages/poodle/package.json": '{"name":"@blamnetwork/poodle","version":"0.1.0","license":"MIT"}',
+                 "packages/poodle/dist-cjs/index.js": "x",
+                 "packages/rsat/LICENSE": "MIT License\n\nCopyright (c) 2026 Blam Network\n",
+                 "packages/fukugen-daihon/script.txt": "restored scripts, no licence",
+                 "node_modules/@craftycodie/cstruct/package.json": '{"name":"@craftycodie/cstruct","version":"2.0.0","license":"MIT"}',
+                 "node_modules/@craftycodie/cstruct/dist-cjs/index.js": "x", "node_modules/@craftycodie/cstruct/dist/index.js": "x",
+                 "node_modules/typescript/index.js": "not shipped", ".git/config": "no"}
+        files.update(extra or {})
+        shutil.rmtree(self.tiger, ignore_errors=True)
+        for name, data in files.items():
+            f = self.tiger / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(data)
+
+    def make_node_zip(self, files):
+        with zipfile.ZipFile(self.node_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        self.node_pin = hashlib.sha256(self.node_zip.read_bytes()).hexdigest()
 
     def make_python_zip(self, files):
         with zipfile.ZipFile(self.python_zip, "w", zipfile.ZIP_DEFLATED) as z:
@@ -82,10 +125,13 @@ class TesterRelease(unittest.TestCase):
                 z.writestr(name, data)
         self.pin = hashlib.sha256(self.pwsh_zip.read_bytes()).hexdigest()
 
+    def node_args(self):
+        return ["-NodeZip", str(self.node_zip), "-TigerDir", str(self.tiger)]
+
     def pin_args(self):
         """The pin is swapped for the synthetic zip's hash; the tests of the real pin set real_pin instead."""
         return [] if getattr(self, "real_pin", False) else ["-TestPinVersion", "9.9.9", "-TestPinSha256", self.pin,
-                                                            "-TestPythonSha256", self.python_pin]
+                                                            "-TestPythonSha256", self.python_pin, "-TestNodeSha256", self.node_pin]
 
     def script_env(self):
         """Only the tests of a swapped pin set D1_RELEASE_TESTPIN; a real pinned run never has it."""
@@ -97,7 +143,7 @@ class TesterRelease(unittest.TestCase):
     def test_a_swapped_pin_is_refused_without_the_environment_variable(self):
         cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
                "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234", "-Out", str(self.out),
-               "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args()]
+               "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.node_args(), *self.pin_args()]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env={k: v for k, v in os.environ.items() if k != "D1_RELEASE_TESTPIN"})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("D1_RELEASE_TESTPIN", said(r))
@@ -129,7 +175,7 @@ class TesterRelease(unittest.TestCase):
     def run_script(self, *extra, version="0.1.0"):
         cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", version, "-Repo", str(self.repo),
                "-LauncherExe", str(self.launcher), "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv),
-               "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
+               "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.node_args(), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
     def test_dry_run_lists_and_writes_nothing(self):
@@ -153,7 +199,8 @@ class TesterRelease(unittest.TestCase):
             names = set(z.namelist())
             want = {"README.md", "docs/TESTING.md", "Destiny.exe", "bin/shadPS4/shadPS4.exe", "bin/shadPS4/SDL3.dll",
                     "RELEASE.txt", "SHA256SUMS.txt", *(f"bin/servers/{n}.exe" for n in SERVERS),
-                    *(f"bin/pwsh/{n}" for n in self.pwsh_files), *(f"bin/python/{n}" for n in self.python_files)}
+                    *(f"bin/pwsh/{n}" for n in self.pwsh_files), *(f"bin/python/{n}" for n in self.python_files),
+                    "bin/node/node.exe", "bin/node/LICENSE", *TIGER_TRIM}
             self.assertEqual(names, want)
             for n, data in self.pwsh_files.items():
                 self.assertEqual(z.read(f"bin/pwsh/{n}"), data)
@@ -263,7 +310,7 @@ class TesterRelease(unittest.TestCase):
     def test_the_python_test_pin_needs_the_swapped_pwsh_pin(self):
         cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
                "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234", "-PwshZip", str(self.pwsh_zip),
-               "-PythonZip", str(self.python_zip), "-TestPythonSha256", self.python_pin, "-DryRun"]
+               "-PythonZip", str(self.python_zip), *self.node_args(), "-TestPythonSha256", self.python_pin, "-DryRun"]
         r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "D1_RELEASE_TESTPIN": "1"})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("for the tests only", said(r))
@@ -278,7 +325,7 @@ class TesterRelease(unittest.TestCase):
     def test_the_test_pin_needs_both_values(self):
         cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
                "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234", "-PwshZip", str(self.pwsh_zip),
-               "-PythonZip", str(self.python_zip), "-TestPinVersion", "9.9.9", "-DryRun"]
+               "-PythonZip", str(self.python_zip), *self.node_args(), "-TestPinVersion", "9.9.9", "-DryRun"]
         r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "D1_RELEASE_TESTPIN": "1"})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("go together", said(r))
@@ -396,7 +443,7 @@ class TesterRelease(unittest.TestCase):
 
     def test_refuses_a_bad_fork_commit(self):
         cmd = [PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
-               "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "not-a-sha", "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), "-DryRun"]
+               "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "not-a-sha", "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.node_args(), *self.pin_args(), "-DryRun"]
         self.assertNotEqual(subprocess.run(cmd, capture_output=True, text=True).returncode, 0)
 
     def test_refuses_a_launcher_stamped_with_another_version(self):
@@ -411,6 +458,79 @@ class TesterRelease(unittest.TestCase):
     def test_refuses_a_bad_version(self):
         r = self.run_script("-DryRun", version="latest")
         self.assertNotEqual(r.returncode, 0)
+
+    def test_the_zip_carries_node_and_the_tiger_trim_and_never_fukugen(self):
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            names = set(z.namelist())
+            release = z.read("RELEASE.txt").decode()
+            sums = z.read("SHA256SUMS.txt").decode()
+        for want in ["bin/node/node.exe", "bin/node/LICENSE", "bin/tiger/packages/bullshcript/dist/versions/destiny1/v1.js",
+                     "bin/tiger/packages/bullshcript/package.json", "bin/tiger/packages/gibbon/dist-cjs/index.js",
+                     "bin/tiger/packages/poodle/dist-cjs/index.js", "bin/tiger/node_modules/@blamnetwork/poodle/dist-cjs/index.js",
+                     "bin/tiger/node_modules/@craftycodie/cstruct/dist-cjs/index.js", "bin/tiger/LICENSES/bullshcript.txt",
+                     "bin/tiger/LICENSES/gibbon.txt", "bin/tiger/LICENSES/poodle.txt", "bin/tiger/LICENSES/cstruct.txt"]:
+            self.assertIn(want, names)
+            self.assertIn(want, sums)
+        for never in ["bin/node/npm.cmd", "bin/node/node_modules/npm/x.js", "bin/tiger/packages/bullshcript/src/secret.ts",
+                      "bin/tiger/packages/bullshcript/dist/x.d.ts", "bin/tiger/packages/gibbon/dist/index.js",
+                      "bin/tiger/node_modules/typescript/index.js"]:
+            self.assertNotIn(never, names)
+        self.assertFalse([n for n in names if "fukugen" in n.lower() or "/.git/" in n or n.startswith("bin/tiger/.git")])
+        self.assertIn("Bundled node ", release)
+        self.assertIn("Bundled tiger runtime", release)
+
+    def test_dry_run_names_node_and_tiger(self):
+        r = self.run_script("-DryRun")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("bin/node/", r.stdout)
+        self.assertIn("bin/tiger/", r.stdout)
+
+    def test_refuses_a_node_zip_that_is_not_the_pin(self):
+        r = subprocess.run([PWSH, "-NoProfile", "-File", str(SCRIPT), "-Version", "0.1.0", "-Repo", str(self.repo), "-LauncherExe", str(self.launcher),
+                            "-EmulatorDir", str(self.emu), "-ServerDir", str(self.srv), "-ForkCommit", "abc1234", "-PwshZip", str(self.pwsh_zip),
+                            "-PythonZip", str(self.python_zip), *self.node_args(), "-TestPinVersion", "9.9.9", "-TestPinSha256", self.pin,
+                            "-TestPythonSha256", self.python_pin, "-DryRun"],
+                           capture_output=True, text=True, env=self.script_env())
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not the pinned node 22.", said(r))
+
+    def test_refuses_a_node_zip_without_node_exe_or_licence(self):
+        for missing in ("node.exe", "LICENSE"):
+            with self.subTest(missing=missing):
+                self.make_node_zip({k: v for k, v in self.node_files.items() if not k.endswith("/" + missing)})
+                r = self.run_script("-DryRun")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(f"no {missing}", said(r))
+
+    def test_refuses_a_tiger_checkout_that_is_not_built(self):
+        shutil.rmtree(self.tiger / "packages" / "bullshcript" / "dist")
+        r = self.run_script("-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("missing packages/bullshcript/dist", said(r))
+        self.assertFalse(self.out.exists())
+
+    def test_the_tiger_trim_refuses_a_non_mit_package(self):
+        self.make_tiger({"packages/gibbon/package.json": '{"name":"@blamnetwork/gibbon","version":"0.1.0","license":"UNLICENSED"}'})
+        r = self.run_script("-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not MIT", said(r))
+
+    def test_the_tiger_trim_refuses_game_shaped_files(self):
+        self.make_tiger({"packages/bullshcript/dist/dump.dmp": "x"})
+        r = self.run_script("-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("forbidden", said(r))
+
+    def test_a_fukugen_folder_in_the_snapshot_is_refused(self):
+        (self.repo / "fukugen-daihon").mkdir()
+        (self.repo / "fukugen-daihon" / "a.txt").write_text("x")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "bad")
+        r = self.run_script("-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("fukugen-daihon", said(r))
 
     def test_real_repository_passes_the_guards(self):
         """The repository's own tree at HEAD holds nothing the guards refuse (dry run, nothing written)."""

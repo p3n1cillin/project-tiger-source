@@ -114,13 +114,20 @@ class BuildTests(unittest.TestCase):
         if not (self.bash and shutil.which("zip") and shutil.which("unzip")):
             self.skipTest("needs bash, zip and unzip")
 
-    def run_make(self, work: Path, *extra: str):
-        return subprocess.run([self.bash, str(MAKE), *extra], capture_output=True, text=True, cwd=work, stdin=subprocess.DEVNULL)
+    def run_make(self, work: Path, *extra: str, testpin: bool = True):
+        env = {k: v for k, v in os.environ.items() if k != "D1_RELEASE_TESTPIN"}
+        if testpin:
+            env["D1_RELEASE_TESTPIN"] = "1"   # lets --node-sha256 stand in for the pinned node hash
+        return subprocess.run([self.bash, str(MAKE), *extra], capture_output=True, text=True, cwd=work, stdin=subprocess.DEVNULL, env=env)
 
     def make_base(self, work: Path) -> Path:
         base = work / "base"
         (base / "bin" / "servers").mkdir(parents=True)
         (base / "bin" / "pwsh").mkdir()
+        (base / "bin" / "node").mkdir()
+        (base / "bin" / "node" / "node.exe").write_text("x")
+        (base / "bin" / "tiger" / "packages").mkdir(parents=True)
+        (base / "bin" / "tiger" / "packages" / "t.js").write_text("x")
         (base / "macos").mkdir()
         (base / "Destiny.exe").write_text("x")
         (base / "bin" / "servers" / "d1-relay.exe").write_text("x")
@@ -136,6 +143,19 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(self.run_make(Path(tmp), "--bogus").returncode, 2)
             self.assertEqual(self.run_make(Path(tmp), "--base").returncode, 2)
 
+    def make_node(self, work: Path):
+        """A synthetic node tarball laid out like the official one, and a --node-sha256 test pin for it."""
+        top = work / "nodesrc" / "node-v22.0.0-darwin-arm64"
+        (top / "bin").mkdir(parents=True)
+        (top / "bin" / "node").write_text("node")
+        (top / "LICENSE").write_text("MIT")
+        (top / "include").mkdir()
+        (top / "include" / "x.h").write_text("h")
+        tar = work / "node.tar.gz"
+        subprocess.run(["tar", "-czf", str(tar), "-C", str(work / "nodesrc"), "node-v22.0.0-darwin-arm64"], check=True)
+        import hashlib
+        return ["--node", str(tar), "--node-sha256", hashlib.sha256(tar.read_bytes()).hexdigest()]
+
     def test_skeleton_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -148,8 +168,9 @@ class BuildTests(unittest.TestCase):
             for n in ("Play-macOS.command", "macos/d1-mac.sh", "RELEASE.txt",
                       "SHA256SUMS.txt", "MACOS-RELEASE.md", "bin/macos/servers/PLACEHOLDER.txt"):
                 self.assertIn(top + n, names)
-            for n in ("Destiny.exe", "bin/pwsh", "bin/servers/d1-relay.exe"):
+            for n in ("Destiny.exe", "bin/pwsh", "bin/servers/d1-relay.exe", "bin/node/node.exe"):
                 self.assertNotIn(top + n, names)
+            self.assertIn(top + "bin/tiger/packages/t.js", names)
             self.assertTrue(all(n.startswith(top) for n in names))
 
     def test_full_build_checks_the_emulator_commit(self):
@@ -165,6 +186,8 @@ class BuildTests(unittest.TestCase):
             (emu / "shadps4").write_text("emu")
             (emu / "libvulkan.dylib").write_text("vk")
             args = ["--base", str(base), "--servers", str(servers), "--emulator", str(work / "emu")]
+            self.assertNotEqual(self.run_make(work, *args, "--out", str(work / "n.zip")).returncode, 0)   # --node is required
+            args += self.make_node(work)
             bad = self.run_make(work, *args, "--emulator-commit", "ffffffffff", "--out", str(work / "bad.zip"))
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("not the release's emulator commit", bad.stderr)
@@ -173,8 +196,10 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(ok.returncode, 0, ok.stderr)
             names = subprocess.run(["unzip", "-Z1", str(out)], capture_output=True, text=True).stdout.split()
             top = "ProjectTiger-macos-9.9.9/"
-            for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command"):
+            for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command",
+                      "bin/mac/node/bin/node", "bin/mac/node/LICENSE", "bin/tiger/packages/t.js"):
                 self.assertIn(top + n, names)
+            self.assertNotIn(top + "bin/mac/node/include/x.h", names)
             rel = subprocess.run(["unzip", "-p", str(out), top + "RELEASE.txt"], capture_output=True, text=True).stdout.splitlines()
             self.assertEqual(rel[0], "Project Tiger tester release 9.9.9")
             self.assertTrue(rel[1].startswith("macOS build: ") and COMMIT[:12] in rel[1])
@@ -194,7 +219,7 @@ class BuildTests(unittest.TestCase):
             mvk.mkdir()
             (mvk / "libMoltenVK.dylib").write_text("vk")
             (mvk / "MoltenVK_icd.json").write_text("{}")
-            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(emu)]
+            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(emu), *self.make_node(work)]
             bad = self.run_make(work, *args, "--moltenvk", str(work / "nope"), "--out", str(work / "bad.zip"))
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("missing", bad.stderr)
@@ -205,6 +230,18 @@ class BuildTests(unittest.TestCase):
             top = "ProjectTiger-macos-9.9.9/"
             for n in ("bin/macos/moltenvk/libMoltenVK.dylib", "bin/macos/moltenvk/MoltenVK_icd.json"):
                 self.assertIn(top + n, names)
+
+    def test_the_node_pin_is_enforced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            base = self.make_base(work)
+            node = self.make_node(work)
+            r = self.run_make(work, "--base", str(base), "--allow-missing", "--node", node[1], "--out", str(work / "o.zip"))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("not the pinned node", r.stderr)
+            r = self.run_make(work, "--base", str(base), "--allow-missing", "--node", node[1], "--node-sha256", node[3], "--out", str(work / "o.zip"), testpin=False)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("for the tests only", r.stderr)
 
     def test_refuses_game_data(self):
         with tempfile.TemporaryDirectory() as tmp:

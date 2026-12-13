@@ -12,6 +12,10 @@
     bin/pwsh/ (the official portable PowerShell 7 zip, pinned below; its LICENSE.txt and ThirdPartyNotices.txt stay)
     bin/python/ (the official python.org Windows embeddable zip, pinned below; its LICENSE.txt stays): runs the item
       manager (tools/item_manager) for the launcher's "Items (This PC)" button, so a tester installs no Python
+    bin/node/ (node.exe and LICENSE from the official node 22 win-x64 zip, pinned below): runs the mission-script
+      sidecar (tools/script-host) and the content export
+    bin/tiger/ (the trimmed tiger runtime, MIT, made by tools/release/tiger-trim.ps1 from -TigerDir; credited in
+      THIRD_PARTY.md): BullShcript for the sidecar, gibbon, poodle and cstruct for the export. Never fukugen-daihon.
     RELEASE.txt, SHA256SUMS.txt (hashes of the bundled files)
   Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. (0.1.11 to 0.1.15 also
   carried a copy named D1Reimagined-tester-<version>.zip for launchers 0.1.14 and older; retired at 0.1.16.) This second file contains the ZIP's hash for the
@@ -20,6 +24,9 @@
   file is refused. The pinned zip is exempt from the name, folder and size rules; everything else is not.
   -PythonZip must be the official python-<version>-embed-amd64.zip from https://www.python.org/ftp/python/<version>/ ,
   pinned the same way (required: the launcher's Items button runs the item manager with it).
+  -NodeZip must be the official node-v22.x-win-x64.zip from https://nodejs.org/dist/ (pinned, required). Only node.exe
+  and LICENSE go in, at bin/node/.
+  -TigerDir is the tiger checkout at 82c57cb with bullshcript and gibbon built; tiger-trim.ps1 copies the runtime out.
   It builds nothing, never touches the network and never uploads. It refuses a dirty tracked tree, a missing
   binary, and anything game-shaped (packages, eboot, captures, config.json, keys, files over -MaxFileMB).
   -LauncherExe must carry the release version: the exe holds the text "D1L-VERSION=<version>" (stamped by
@@ -27,7 +34,7 @@
   -DryRun lists what would go in and writes nothing.
 .EXAMPLE
   pwsh tools/release/New-TesterRelease.ps1 -Version 0.1.0 -LauncherExe <Destiny.exe> -EmulatorDir <fork build folder> `
-    -ServerDir <folder with the six server exes> -PwshZip <PowerShell-7.x.y-win-x64.zip> -PythonZip <python-3.x.y-embed-amd64.zip> -ForkCommit <fork sha> -Out <folder>
+    -ServerDir <folder with the six server exes> -PwshZip <PowerShell-7.x.y-win-x64.zip> -PythonZip <python-3.x.y-embed-amd64.zip> -NodeZip <node-v22.x.y-win-x64.zip> -TigerDir <tiger checkout> -ForkCommit <fork sha> -Out <folder>
 #>
 [CmdletBinding()]
 param(
@@ -39,8 +46,12 @@ param(
     [Parameter(Mandatory)][string]$PwshZip,
     # The pinned python.org embeddable zip (see $Python below): the launcher's Items button runs the item manager with it.
     [Parameter(Mandatory)][string]$PythonZip,
-    # Tests only (needs the test pin above): the SHA-256 of a synthetic Python zip.
+    # The pinned official node 22 zip (see $Node below) and the tiger checkout the runtime is trimmed from.
+    [Parameter(Mandatory)][string]$NodeZip,
+    [Parameter(Mandatory)][string]$TigerDir,
+    # Tests only (needs the test pin above): the SHA-256 of a synthetic Python zip, and of a synthetic node zip.
     [string]$TestPythonSha256,
+    [string]$TestNodeSha256,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{7,40}$')][string]$ForkCommit,
     [string]$Out = (Join-Path (Get-Location) 'dist'),
     [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
@@ -56,8 +67,11 @@ $ErrorActionPreference = 'Stop'
 # The working copy of the PowerShell zip (made below) is removed on every way out.
 $pwshWork = $null
 $pythonWork = $null
+$nodeWork = $null
+$tigerWork = $null
 function Remove-PwshWork {
-    foreach ($w in @($script:pwshWork, $script:pythonWork)) { if ($w -and (Test-Path -LiteralPath $w)) { Remove-Item -LiteralPath $w -Force -ErrorAction SilentlyContinue } }
+    foreach ($w in @($script:pwshWork, $script:pythonWork, $script:nodeWork)) { if ($w -and (Test-Path -LiteralPath $w)) { Remove-Item -LiteralPath $w -Force -ErrorAction SilentlyContinue } }
+    if ($script:tigerWork -and (Test-Path -LiteralPath $script:tigerWork)) { Remove-Item -LiteralPath $script:tigerWork -Recurse -Force -ErrorAction SilentlyContinue }
 }
 trap { Remove-PwshWork; break }
 
@@ -80,13 +94,22 @@ if ($TestPythonSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestPythonSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
     $Python.Sha256 = $TestPythonSha256.ToLowerInvariant()
 }
+# The one pinned node: the official Windows x64 zip from https://nodejs.org/dist/v<Version>/ (22.x LTS, MIT licence; the
+# hash is from that folder's SHASUMS256.txt). Only node.exe and LICENSE are used. Bumping it means changing these together.
+$Node = @{ Version = '22.24.0'; Sha256 = '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366' }
+if ($TestNodeSha256) {
+    if (-not $IsTestPin) { throw 'New-TesterRelease: -TestNodeSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
+    $Node.Sha256 = $TestNodeSha256.ToLowerInvariant()
+}
+$NodeRequired = 'node.exe', 'LICENSE'
 $PythonRequired ='python.exe', 'pythonw.exe', 'LICENSE.txt'
 $PwshRequired = 'pwsh.exe', 'LICENSE.txt', 'ThirdPartyNotices.txt'
 $ServerExes = 'd1-responder.exe', 'd1-activity-host.exe', 'shadnet-server.exe', 'd1-oracle.exe', 'd1-pkg.exe', 'd1-relay.exe'
 $Licence = 'Licence: GPL-2.0-or-later. The source for everything in this zip is in this zip (the repository snapshot) and at https://github.com/p3n1cillin/project-tiger-source ; the emulator is https://github.com/p3n1cillin/project-tiger-shadps4 (branch d1).'
 # Names that must never ship, matched on the file name or a folder name of the relative path.
 $ForbiddenName = '(?i)\.(pkg|pcap|pcapng|rif|pfs|key|pem|pfx|p12)$|^eboot(\.[^/]*)?$|^config\.json$|^param\.sfo$|\.(elf|self|sprx|sdat|edat|rap|dmp|cap|har)$'
-$ForbiddenDir = '(?i)^(sce_sys|\.git)$'
+# fukugen-daihon (the restored mission scripts) has no licence and never ships, in any folder.
+$ForbiddenDir = '(?i)^(sce_sys|\.git|fukugen-daihon)$'
 
 function Fail([string]$m) { throw "New-TesterRelease: $m" }
 function Invoke-Git { $o = & git -C $Repo @args 2>&1; if ($LASTEXITCODE -ne 0) { Fail "git $($args -join ' ') failed: $o" }; $o }
@@ -146,6 +169,24 @@ if ($PythonZip) {
     foreach ($need in $PythonRequired) { if ($pythonEntries -notcontains $need) { Fail "the Python zip has no $need at its top level" } }
 }
 
+# The bundled node: only the pinned zip, copied once. Its files sit in one top folder (node-v<x>-win-x64/).
+if (-not (Test-Path -LiteralPath $NodeZip -PathType Leaf)) { Fail "missing node zip: $NodeZip" }
+$nodeWork = Join-Path ([IO.Path]::GetTempPath()) "d1-node-$([guid]::NewGuid().ToString('N')).zip"
+Copy-Item -LiteralPath $NodeZip -Destination $nodeWork
+$nodeHash = (Get-FileHash -LiteralPath $nodeWork -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($nodeHash -ne $Node.Sha256) { Fail "refusing -NodeZip: its SHA-256 $nodeHash is not the pinned node $($Node.Version) ($($Node.Sha256)). Use node-v$($Node.Version)-win-x64.zip from https://nodejs.org/dist/v$($Node.Version)/" }
+$nz = [IO.Compression.ZipFile]::OpenRead($nodeWork)
+try { $nodeEntries = @($nz.Entries | ForEach-Object { $_.FullName }) } finally { $nz.Dispose() }
+foreach ($need in $NodeRequired) { if (-not @($nodeEntries | Where-Object { $_ -match "^[^/]+/$([regex]::Escape($need))$" })) { Fail "the node zip has no $need in its top folder" } }
+
+# The tiger runtime trim, made in a scratch folder first so the same checks run in a dry run.
+$tigerWork = Join-Path ([IO.Path]::GetTempPath()) "d1-tiger-$([guid]::NewGuid().ToString('N'))"
+& (Join-Path $PSScriptRoot 'tiger-trim.ps1') -TigerDir $TigerDir -Out $tigerWork | Out-Host
+$tigerStaged = @(Get-ChildItem -LiteralPath $tigerWork -Recurse -File -Name | ForEach-Object {
+    [pscustomobject]@{ Path = ('bin/tiger/' + ($_ -replace '\\', '/')); Size = (Get-Item -LiteralPath (Join-Path $tigerWork $_) -Force).Length } })
+$bad = @(Get-Forbidden $tigerStaged)
+if ($bad) { Fail "refusing: forbidden content in the tiger trim:`n  $($bad -join "`n  ")" }
+
 # Emulator runtime files: an allow list. shadPS4.exe and top-level *.dll files go in; anything else beside it
 # (backups, notes, user data, config, build leftovers, folders) is refused, never swept in.
 $emuRoot = (Resolve-Path -LiteralPath $EmulatorDir).Path
@@ -172,6 +213,8 @@ if ($DryRun) {
     foreach ($k in $binaries.Keys) { Write-Host "  $k  <-  $(Split-Path -Leaf $binaries[$k])" }
     foreach ($x in $emuExtra) { Write-Host "  $($x.Path)" }
     Write-Host "  bin/pwsh/  <-  PowerShell $($Pwsh.Version) ($($pwshEntries.Count) entries, hash verified)"
+    Write-Host "  bin/node/  <-  node $($Node.Version) (node.exe and LICENSE, hash verified)"
+    Write-Host "  bin/tiger/  <-  tiger runtime trim ($($tigerStaged.Count) files)"
     if ($PythonZip) { Write-Host "  bin/python/  <-  Python $($Python.Version) embeddable ($($pythonEntries.Count) entries, hash verified)" }
     Write-Host '  RELEASE.txt'; Write-Host '  SHA256SUMS.txt'
     Write-Host "  beside the ZIP: $zipSumsName"
@@ -222,6 +265,23 @@ try {
         $pythonFiles = @(Get-ChildItem -LiteralPath $pythonDir -Recurse -File -Name | ForEach-Object { 'bin/python/' + ($_ -replace '\\', '/') })
     }
 
+    # node: node.exe and its LICENSE only, from the pinned zip.
+    $nodeDir = Join-Path $stage 'bin/node'
+    New-Item -ItemType Directory -Force -Path $nodeDir | Out-Null
+    $nzf = [IO.Compression.ZipFile]::OpenRead($nodeWork)
+    try {
+        foreach ($need in $NodeRequired) {
+            $ent = $nzf.Entries | Where-Object { $_.FullName -match "^[^/]+/$([regex]::Escape($need))$" } | Select-Object -First 1
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($ent, (Join-Path $nodeDir $need), $true)
+        }
+    } finally { $nzf.Dispose() }
+    $nodeFiles = @($NodeRequired | ForEach-Object { "bin/node/$_" })
+
+    # tiger: the trim made above, copied as it is.
+    Copy-Item -LiteralPath $tigerWork -Destination (Join-Path $stage 'bin/tiger') -Recurse
+    $tigerFiles = @($tigerStaged | ForEach-Object { $_.Path })
+    if (@($tigerFiles | Where-Object { $_ -match '(?i)fukugen' })) { Fail 'fukugen-daihon is in the tiger trim' }
+
     $exeLines = foreach ($k in $binaries.Keys) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $k) -Algorithm SHA256).Hash.ToLowerInvariant(), $k }
     $release = @(
         "Project Tiger tester release $Version"
@@ -235,6 +295,8 @@ try {
         $exeLines
         ''
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
+        "Bundled node $($Node.Version) in bin/node/ (node.exe from the official node 22 win-x64 zip, SHA-256 $($Node.Sha256)). Licence: MIT, with the licences of its bundled dependencies; bin/node/LICENSE is its own. Source: https://nodejs.org/dist/v$($Node.Version)/. It runs only tools/script-host (the mission-script sidecar and the content export)."
+        "Bundled tiger runtime in bin/tiger/ (trimmed from Blam Network's tiger at 82c57cb: BullShcript, gibbon, poodle, and craftycodie's cstruct). Licence: MIT; each package's notice and authors are in bin/tiger/LICENSES/. Upstream is private now; see THIRD_PARTY.md. The restored mission scripts (fukugen-daihon) are not in this zip."
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         ''
         $Licence
@@ -245,7 +307,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $stage 'RELEASE.txt'), $release + "`n", $utf8)
 
     # SHA256SUMS.txt: every file we added to the snapshot (binaries, runtime files, RELEASE.txt).
-    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + 'RELEASE.txt' | Sort-Object -Unique
+    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + $nodeFiles + $tigerFiles + 'RELEASE.txt' | Sort-Object -Unique
     $sums = foreach ($p in $added) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $p) -Algorithm SHA256).Hash.ToLowerInvariant(), $p }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", $utf8)
 
