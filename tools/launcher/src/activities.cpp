@@ -71,12 +71,6 @@ std::vector<Activity> parseActivities(std::string_view text, std::vector<std::st
     return out;
 }
 
-const char* labMarker(const Activity& a) {
-    if (a.lab == "untested") return "(untested)";
-    if (a.lab == "untested-stand-in-start") return "(untested, placeholder start)";
-    return "";
-}
-
 const Activity* findActivity(const std::vector<Activity>& list, int index) {
     for (const Activity& a : list) {
         if (a.index == index) return &a;
@@ -94,23 +88,6 @@ bool parseActivityIndex(std::string_view text, int& out) {
     if (n < 1 || n > 65535) return false;
     out = n;
     return true;
-}
-
-bool canPlayActivity(const std::vector<Activity>& list, int selected) { return findActivity(list, selected) != nullptr; }
-
-std::vector<const Activity*> activitiesOfKind(const std::vector<Activity>& list, std::string_view kind) {
-    std::vector<const Activity*> out;
-    for (const Activity& a : list) {
-        if (a.kind == kind) out.push_back(&a);
-    }
-    return out;
-}
-
-const char* kindHeading(std::string_view kind) {
-    if (kind == "story") return "Story";
-    if (kind == "strike") return "Strikes";
-    if (kind == "raid") return "Raids";
-    return "Other";
 }
 
 std::string activityProblem(const std::vector<Activity>& list, Session session, bool hosted, int index) {

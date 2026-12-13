@@ -9,7 +9,8 @@
   carried its own copy of the start-up; this one only chooses which of this repository's scripts to
   run, and with what:
 
-    orbit     tools/ps4_setup/d1-full-game.ps1 -Profile tools/launcher/session-base.env: the geared
+    orbit     tools/ps4_setup/d1-full-game.ps1 -Profile tools/launcher/session-base.env, with the mission-script bridge on This PC
+              as on our servers (node, the tiger runtime and the content export from Setup; below): the geared
               Guardian at orbit with the Director open. The geared profile gets the completion flags
               tools/ps4_setup/d1-geared-profile-flags.ps1 sets, so the character screen draws the
               Guardian (built once; the stock geared profile is served if it cannot be built).
@@ -73,6 +74,34 @@ $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Setup = Join-Path $Repo 'tools\ps4_setup'
 . (Join-Path $Setup 'D1Paths.ps1')
+# TEMPORARY SHIM (this branch only; remove at merge): the setup branch adds Get-D1Node, Get-D1TigerDir, Get-D1BundlesDir and
+# Test-D1BundlesReady to D1Paths.ps1 (contract-play-only). Until then these stand in, with the contract's lookups.
+if (-not (Get-Command Get-D1Node -ErrorAction SilentlyContinue)) {
+    function Get-D1Node {
+        $exe = if (($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows) { 'node.exe' } else { 'node' }
+        $rel = Join-Path $Repo "bin\node\$exe"
+        if (Test-Path -LiteralPath $rel -PathType Leaf) { return $rel }
+        if (Test-D1PathSet Tools) { $t = Get-D1Path Tools "node\$exe"; if (Test-Path -LiteralPath $t -PathType Leaf) { return $t } }
+        $c = Get-Command node -ErrorAction SilentlyContinue
+        if ($c) { $c.Source } else { $null }
+    }
+    function Get-D1TigerDir {
+        $rel = Join-Path $Repo 'bin\tiger'
+        if (Test-Path -LiteralPath $rel -PathType Container) { return $rel }
+        if ($env:D1_TIGER_DIR) { $env:D1_TIGER_DIR } else { $null }
+    }
+    function Get-D1BundlesDir { Join-Path (Get-D1ConfigDir) 'bundles-56578' }
+    function Test-D1BundlesReady {
+        $dir = Get-D1BundlesDir
+        $tool = Join-Path $Repo 'tools\script-host\tools\export-bundles.mjs'
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'index.json') -PathType Leaf)) { return $false }
+        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { return $false }
+        $stamp = Join-Path $dir '.d1-stamp'
+        if (-not (Test-Path -LiteralPath $stamp -PathType Leaf)) { return $false }
+        $want = "build=56578 tool=$((Get-FileHash -LiteralPath $tool -Algorithm SHA256).Hash.ToLowerInvariant())"
+        ((@(Get-Content -LiteralPath $stamp -TotalCount 1)[0] + '').Trim()) -ceq $want
+    }
+}
 
 # A location, or its placeholder in a dry run when it is not set up on this machine.
 function Get-Loc([string]$Location, [string]$Child = '') {
@@ -82,6 +111,19 @@ function Get-Loc([string]$Location, [string]$Child = '') {
         $p = "<D1_$($Location.ToUpperInvariant())>"
         if ($Child) { "$p\$Child" } else { $p }
     }
+}
+# A path with blanks as its 8.3 short name where the drive has one (else the long path, quoted by the callee).
+function Get-ShortPath([string]$Path) {
+    if ($Path -notmatch '\s') { return $Path }
+    try {
+        $fso = New-Object -ComObject Scripting.FileSystemObject
+        if (Test-Path -LiteralPath $Path -PathType Container) { $short = $fso.GetFolder($Path).ShortPath }
+        elseif (Test-Path -LiteralPath $Path -PathType Leaf) { $short = $fso.GetFile($Path).ShortPath }
+        else { $short = Join-Path (Get-ShortPath (Split-Path $Path)) (Split-Path $Path -Leaf) }
+        if ($short -match '\s') { return $Path }   # no 8.3 name on this drive
+        $short
+    }
+    catch { $Path }   # no COM (not Windows), or the path is gone: the long path, quoted by the callee
 }
 function Show-Command([string]$Why, [string[]]$Words) {
     $quoted = $Words | ForEach-Object { if ($_ -match '[\s"]') { '"' + $_.Replace('"', '\"') + '"' } else { $_ } }
@@ -339,6 +381,58 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
     }
     $planned = @()   # what a dry run says it would write
 
+    # -- Orbit's script bridge, the same as on our servers (contract-play-only; the VPS orbit set: script bridge + store + public host) -------
+    # Hosted servers run their own copy: no local server starts, so the bridge stays off here. This PC's Orbit runs the activity host's
+    # bridge, so whatever the Director launches gets its mission scripts. Nothing is guessed: a missing node, tiger runtime or content
+    # export stops the start with the Setup step that makes it (a dry run lists what is missing and goes on).
+    if ($Session -eq 'orbit' -and $Hosted) { $set += @('server:D1_AH_SCRIPTS=', 'server:D1_AH_SCRIPTS_SIDECAR=') }
+    elseif ($Session -eq 'orbit') {
+        $missing = @()
+        $nodeExe = ''; $tigerDir = ''; $bundlesDir = ''
+        try { $nodeExe = "$(Get-D1Node)" } catch { $nodeExe = '' }
+        if ($nodeExe -and -not (Test-Path -LiteralPath $nodeExe -PathType Leaf)) { $c = Get-Command $nodeExe -ErrorAction SilentlyContinue; $nodeExe = if ($c) { $c.Source } else { '' } }
+        if (-not $nodeExe) { $missing += 'node 22 was not found (Setup installs it beside the launcher)' }
+        try { $tigerDir = "$(Get-D1TigerDir)" } catch { $tigerDir = '' }
+        if (-not $tigerDir -or -not (Test-Path -LiteralPath (Join-Path $tigerDir 'packages\bullshcript\dist\versions\destiny1\v52553_16_09_28_1551_evil.js') -PathType Leaf)) { $missing += 'the tiger runtime (bin\tiger, with the built BullShcript) was not found' }
+        $bundlesReady = $false
+        try { $bundlesDir = "$(Get-D1BundlesDir)"; $bundlesReady = [bool](Test-D1BundlesReady) } catch { $bundlesReady = $false }
+        if (-not $bundlesReady) { $missing += 'the mission content export (the Setup check "bundles", made from your own game dump) is missing or out of date' }
+        $scriptsRoot = Join-Path $Repo 'ps4\scripts\56578'
+        $worlds = @(Get-ChildItem -LiteralPath $scriptsRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name })
+        if (-not $worlds.Count) { $missing += 'ps4\scripts\56578 has no world folders (this install is incomplete: install the launcher again)' }
+        $sidecarMjs = Join-Path $Repo 'tools\script-host\src\sidecar.mjs'
+        if (-not (Test-Path -LiteralPath $sidecarMjs -PathType Leaf)) { $missing += 'tools\script-host\src\sidecar.mjs is missing (this install is incomplete: install the launcher again)' }
+        $Fx = Get-Loc Fixtures
+        $tableSrc = Join-Path $Fx 'scripts\activities.txt'
+        if (-not (Test-Path -LiteralPath $tableSrc -PathType Leaf)) { $missing += "the activity table $tableSrc is missing (this install is incomplete)" }
+        if ($missing.Count) {
+            $msg = "Orbit on This PC runs the mission scripts and cannot start: " + ($missing -join '; ') + '. Open Setup, finish its steps, then press Play again.'
+            if ($DryRun) { $planned += "MISSING: $msg" } else { throw $msg }
+        }
+        else {
+            $sidecar = "$(Get-ShortPath $nodeExe) $(Get-ShortPath $sidecarMjs)"
+            # D1_AH_SCRIPTS_SIDECAR is split on blanks: a path with a blank and no 8.3 name cannot be used.
+            if (($sidecar -split ' ').Count -ne 2) {
+                $msg = "Orbit on This PC cannot start: the sidecar command ($sidecar) has a blank in it and the drive has no 8.3 short names. Move the launcher or Setup's node to a folder without blanks."
+                if ($DryRun) { $planned += "MISSING: $msg" } else { throw $msg }
+            }
+            # The VPS's activity table is the committed one cut to the worlds that have a script folder (d1-orbit-env): the same here.
+            $worldSet = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+            foreach ($w in $worlds) { [void]$worldSet.Add($w) }
+            $kept = @([IO.File]::ReadAllText($tableSrc) -split "`r?`n" | Where-Object { $_ -and -not $_.StartsWith('#') -and ($_ -split '\s+').Count -ge 2 -and $worldSet.Contains(($_ -split '\s+')[1]) })
+            $orbitTable = Join-Path $stage 'activities-repo.txt'
+            $planned += "would write: $orbitTable (ps4/fixtures/56578/scripts/activities.txt cut to the $($worlds.Count) worlds with a script folder: $($kept.Count) rows)"
+            if (-not $DryRun) {
+                New-Item -ItemType Directory -Force $stage | Out-Null
+                [IO.File]::WriteAllText($orbitTable, ("# Orbit's script bridge table: the committed table cut to the worlds with a script folder (Start-D1Session.ps1)`n" + ($kept -join "`n") + "`n"))
+            }
+            $dirFor = ($worlds | ForEach-Object { $_ + '=${REPO}/ps4/scripts/56578/' + $_ }) -join ';'
+            $set += @("server:D1_AH_SCRIPTS_SIDECAR=$sidecar", 'server:D1_AH_SCRIPTS_ACTIVITIES=${STAGING}/launcher/activities-repo.txt',
+                "sidecar:D1_SCRIPTS_DIR_FOR=$dirFor", "sidecar:D1_TIGER_DIR=$tigerDir", "sidecar:D1_BUNDLES_DIR=$bundlesDir")
+            $planned += "orbit script bridge: D1_AH_SCRIPTS=1, D1_AH_SCRIPTS_SIDECAR=$sidecar, D1_TIGER_DIR=$tigerDir, D1_BUNDLES_DIR=$bundlesDir, D1_SCRIPTS_DIR empty, D1_SCRIPTS_DIR_FOR=$($worlds.Count) worlds (<id>=`${REPO}/ps4/scripts/56578/<id>)"
+        }
+    }
+
     if ($Session -eq 'orbit' -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
     elseif ($Session -eq 'orbit') {
         $gearedDir = Get-Loc Staging 'profile'
@@ -483,18 +577,6 @@ $profileKnobs = Read-EmulatorKnobs $profilePath
 # d1-agr-run.ps1 quotes every path it hands to a child process (ConvertTo-D1ProcessArg), so a folder with a blank in its path
 # works as it is. Where the drive has 8.3 short names the short name is still used (the D1_* location variables the lab's path
 # resolver reads first, and this repository's scripts); where it has none the long path is passed on unchanged.
-function Get-ShortPath([string]$Path) {
-    if ($Path -notmatch '\s') { return $Path }
-    try {
-        $fso = New-Object -ComObject Scripting.FileSystemObject
-        if (Test-Path -LiteralPath $Path -PathType Container) { $short = $fso.GetFolder($Path).ShortPath }
-        elseif (Test-Path -LiteralPath $Path -PathType Leaf) { $short = $fso.GetFile($Path).ShortPath }
-        else { $short = Join-Path (Get-ShortPath (Split-Path $Path)) (Split-Path $Path -Leaf) }
-        if ($short -match '\s') { return $Path }   # no 8.3 name on this drive
-        $short
-    }
-    catch { $Path }   # no COM (not Windows), or the path is gone: the long path, quoted by the callee
-}
 foreach ($pair in @(@('Fixtures', 'D1_FIXTURES'), @('Staging', 'D1_STAGING'), @('Workspace', 'D1_WORKSPACE'))) {
     if ($pair[0] -eq 'Workspace' -and (Test-D1TesterMode) -and -not (Test-D1PathSet Workspace)) { continue }   # tester mode has no lab workspace
     $full = Get-Loc $pair[0]

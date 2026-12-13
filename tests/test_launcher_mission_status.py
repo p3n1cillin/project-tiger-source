@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Linux launcher's live mission status (linux/d1-launcher.py), offline: the parse, the labels, and the failure modes of the fetch.
 
-The Windows launcher has the same rules in tools/launcher/src/mission_status.{h,cpp}. PyQt6 is not needed (see test_launcher_live_updates.py);
+The Windows launcher's copy of these rules (mission_status.{h,cpp}) was retired on 13 Dec with its Missions & strikes screen;
+this file stays only while linux/d1-launcher.py still carries the feed (the unix branch removes both). PyQt6 is not needed (see test_launcher_live_updates.py);
 the fetch is tested with a stand-in for http_open, so nothing touches the network.
 """
 import io

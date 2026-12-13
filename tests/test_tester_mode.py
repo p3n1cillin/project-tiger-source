@@ -393,7 +393,9 @@ class OrbitDryRun(unittest.TestCase):
 
     def dry(self, lay, *args, env=None):
         before = sorted(p for p in lay.tmp.rglob('*'))
-        r = pwsh(['-File', str(FULL_GAME), '-DryRun', '-Json', '-Profile', str(SESSION_PROFILE), '-Name', 'tester1', *args],
+        # The orbit profile has the script bridge on; its node, tiger runtime and content export are Start-D1Session.ps1's to give (OrbitBridgeStart),
+        # so this layout check, which has none of them, switches the bridge off the way a hosted orbit does.
+        r = pwsh(['-File', str(FULL_GAME), '-DryRun', '-Json', '-Profile', str(SESSION_PROFILE), '-Name', 'tester1', '-Set', 'server:D1_AH_SCRIPTS=', *args],
                  env or lay.env())
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(before, sorted(p for p in lay.tmp.rglob('*')), 'a dry run must write nothing')
@@ -541,14 +543,18 @@ class OrbitProfileParity(unittest.TestCase):
     LAB_ONLY = {
         'D1_STORE_DIR': "full-game's lab staging folder; This PC keeps the store's own default (the player's %LOCALAPPDATA%)",
         'D1_STORE_PLAYER': "the store's own default (local)",
-        'D1_AH_OBJECTIVE_INCOMING_MODE': 'script bridge: the incoming objective mode',
-        'D1_SCRIPTS_DIR': 'script sidecar: private restored scripts',
-        'D1_TIGER_DIR': 'script sidecar: the tiger checkout',
-        'D1_BUNDLES_DIR': 'script sidecar: the private bundle export',
+        'D1_SCRIPTS_DIR': "script sidecar: the lab's shared restored scripts; This PC, like our servers, names each world's own folder (D1_SCRIPTS_DIR_FOR)",
+        'D1_TIGER_DIR': "script sidecar: the lab's tiger checkout; Start-D1Session.ps1 sets the release's bin\\tiger (Get-D1TigerDir)",
         'D1_DRAW_STATS': 'emulator measurement knob',
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
-    LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
+    # The script bridge is part of the release orbit profile now (the same as our servers): inherited from full-game.env. These are the
+    # per-host values Start-D1Session.ps1 gives at the start (TestOrbitBridge), so the profile alone need not equal full-game's.
+    PER_HOST = ('D1_AH_SCRIPTS_SIDECAR',)
+    # Where the live VPS orbit set differs from full-game.env and This PC follows the VPS (the orbit overlay of d1-set-run).
+    VPS_ORBIT = {'D1_AH_SCRIPTS_READY_ON_SENSE': '0'}
+    # Lab-only bridge knobs: never in the orbit profile (a lab run sets them with -Set). FORCE_PHASE_TELEPORT=0 is the VPS's own value.
+    LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS_ASSIST', 'D1_AH_SCRIPTS_START_PHASE', 'D1_AH_HOLD_STEPS')
 
     def resolve(self, lay, profile):
         r = pwsh(['-File', str(FULL_GAME), '-DryRun', '-Json', '-Profile', str(profile), '-Name', 'tester1'], lay.env())
@@ -563,6 +569,9 @@ class OrbitProfileParity(unittest.TestCase):
 
     def lab_only(self, key):
         return key in self.LAB_ONLY or key.startswith(self.LAB_ONLY_PREFIXES)
+
+    def per_host(self, key):
+        return key in self.PER_HOST
 
     def test_orbit_resolves_the_full_game_gameplay_knobs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -579,16 +588,26 @@ class OrbitProfileParity(unittest.TestCase):
             with self.subTest(key=key):
                 if self.lab_only(key):
                     self.assertNotIn((section, key), orbit, f'{key} is lab-only but set in the orbit profile')
+                elif key in self.VPS_ORBIT:
+                    self.assertEqual(orbit.get((section, key)), self.VPS_ORBIT[key], f'{key} follows the VPS orbit set')
+                elif self.per_host(key):
+                    self.assertIn((section, key), orbit, f'{key} is per-host but missing from the orbit profile')
                 else:
                     self.assertEqual(orbit.get((section, key)), value,
                                      f'{key} (full-game.env) is neither inherited by session-base.env nor in LAB_ONLY')
 
-    def test_orbit_never_sets_the_script_bridge(self):
+    def test_orbit_has_the_script_bridge_and_no_lab_only_knob(self):
         with tempfile.TemporaryDirectory() as tmp:
             orbit = self.resolve(Layout(tmp), SESSION_PROFILE)
         keys = {k for _, k in orbit}
-        self.assertFalse({k for k in keys if k.startswith('D1_AH_SCRIPTS')}, 'the script bridge needs inputs a release lacks')
-        for key in ('D1_SCRIPTS_DIR', 'D1_TIGER_DIR', 'D1_BUNDLES_DIR', 'D1_AH_OBJECTIVE_INCOMING_MODE'):
+        # The same bridge as our servers (the VPS orbit set), inherited from full-game.env.
+        self.assertEqual(orbit.get(('server', 'D1_AH_SCRIPTS')), '1')
+        for key in ('D1_AH_SCRIPTS_SIDECAR', 'D1_AH_SCRIPTS_ACTIVITIES', 'D1_AH_SCRIPTS_SLICE_STATES', 'D1_AH_SCRIPTS_INCIDENTS',
+                    'D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_SCRIPTS_START_DELAY', 'D1_AH_SCRIPTS_INTRO_EXIT_MOVE', 'D1_AH_SCRIPTS_CINE_EXIT_MOVE'):
+            self.assertIn(key, keys)
+        # Nothing lab-only: no start phase, no fight assist, no step hold, no shared lab script folder, no lab tiger checkout.
+        self.assertFalse({k for k in keys if k.startswith(self.LAB_ONLY_PREFIXES)}, 'a lab-only bridge knob is in the orbit profile')
+        for key in ('D1_SCRIPTS_DIR', 'D1_TIGER_DIR'):
             self.assertNotIn(key, keys)
 
     def test_orbit_values_are_resolved_and_not_lab_paths(self):
@@ -622,6 +641,106 @@ class OrbitProfileParity(unittest.TestCase):
         text = self.FULL_GAME_PROFILE.read_text(encoding='utf-8')
         listed = set(re.findall(r'^\??(D1_[A-Z0-9_]+)=', text, re.M))
         self.assertEqual(sorted(k for k in self.LAB_ONLY if k not in listed), [], 'LAB_ONLY names a key full-game.env no longer has')
+
+
+@unittest.skipUnless(PWSH, 'pwsh is not installed')
+class OrbitBridgeStart(unittest.TestCase):
+    """Start-D1Session.ps1 -Session orbit on This PC (local servers) runs the mission-script bridge like our servers.
+
+    Offline: -DryRun prints the bridge environment and starts nothing. The node, the tiger runtime and the content export are
+    stand-ins made in a temp folder (a real node on PATH, empty folders, a hand-written stamp), so the check is of the wiring only.
+    """
+
+    LAUNCHER = REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1'
+    EXPORT_TOOL = REPO / 'tools' / 'script-host' / 'tools' / 'export-bundles.mjs'
+    SCRIPTS = REPO / 'ps4' / 'scripts' / '56578'
+
+    def setUp(self):
+        if not shutil.which('node'):
+            self.skipTest('node is not on PATH (the sidecar stand-in)')
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.lay = Layout(self.tmp.name)
+        self.tiger = Path(self.tmp.name) / 'tiger'
+        built = self.tiger / 'packages' / 'bullshcript' / 'dist' / 'versions' / 'destiny1'
+        built.mkdir(parents=True)
+        (built / 'v52553_16_09_28_1551_evil.js').write_text('// stand-in\n', encoding='utf-8')
+        self.env = self.lay.env(D1_TIGER_DIR=str(self.tiger))
+
+    def bundles_dir(self):
+        # Asked of D1Paths.ps1 when it has Get-D1BundlesDir (the setup branch), else the launcher's stand-in location.
+        code = (f". '{SETUP / 'D1Paths.ps1'}'; if (Get-Command Get-D1BundlesDir -ErrorAction SilentlyContinue) {{ Get-D1BundlesDir }} "
+                "else { Join-Path (Get-D1ConfigDir) 'bundles-56578' }")
+        r = pwsh(['-Command', code], self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return Path(r.stdout.strip())
+
+    def make_bundles(self):
+        d = self.bundles_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        (d / 'index.json').write_text(json.dumps({'build': 56578, 'problems': [], 'worlds': []}), encoding='utf-8')
+        digest = hashlib.sha256(self.EXPORT_TOOL.read_bytes()).hexdigest()
+        (d / '.d1-stamp').write_text(f'build=56578 tool={digest}\n', encoding='utf-8')
+        return d
+
+    def dry(self, *extra):
+        return pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge1', '-Settings',
+                     str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env'), '-DryRun', *extra], self.env)
+
+    def test_the_dry_run_prints_the_bridge_environment(self):
+        bundles = self.make_bundles()
+        r = self.dry()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        out = r.stdout
+        if 'MISSING: Orbit on This PC' in out and 'mission content export' in out:
+            self.skipTest('Test-D1BundlesReady (the setup branch) wants more than index.json and the stamp: ' + out)
+        self.assertNotIn('MISSING: Orbit on This PC', out)
+        worlds = sorted(p.name for p in self.SCRIPTS.iterdir() if p.is_dir())
+        self.assertGreater(len(worlds), 50)
+        line = next(l for l in out.splitlines() if l.startswith('orbit script bridge:'))
+        self.assertIn('D1_AH_SCRIPTS=1', line)
+        self.assertIn(f'D1_SCRIPTS_DIR_FOR={len(worlds)} worlds', line)
+        self.assertIn('sidecar.mjs', line)
+        self.assertEqual(norm(re.search(r'D1_TIGER_DIR=([^\s,]+)', line).group(1)), norm(self.tiger))
+        self.assertEqual(norm(re.search(r'D1_BUNDLES_DIR=([^\s,]+)', line).group(1)), norm(bundles))
+        # d1-full-game.ps1's own report of the resolved knobs (the server and sidecar sections).
+        self.assertRegex(out, r'(?m)^\s*D1_AH_SCRIPTS=1\s*$|D1_AH_SCRIPTS=1')
+        for key in ('D1_AH_SCRIPTS_START_PHASE', 'D1_AH_SCRIPTS_ASSIST', 'D1_AH_SCRIPTS_MISSION_PHASE'):
+            self.assertNotRegex(out, key + r'=\S')
+        # The activity table is cut to the worlds with a script folder.
+        self.assertIn('activities-repo.txt', out)
+        self.assertNotIn('MISSING', out)
+
+    def test_a_missing_content_export_names_the_setup_step(self):
+        r = self.dry()   # no bundles made
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        line = next(l for l in r.stdout.splitlines() if l.startswith('MISSING: Orbit on This PC'))
+        self.assertIn('mission content export', line)
+        self.assertIn('"bundles"', line)
+        self.assertIn('Open Setup', line)
+
+    def test_a_missing_tiger_runtime_names_it(self):
+        self.make_bundles()
+        env = dict(self.env)
+        env.pop('D1_TIGER_DIR')
+        r = pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge2', '-Settings',
+                  str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env'), '-DryRun'], env)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertRegex(r.stdout, r'MISSING: Orbit on This PC.*tiger runtime')
+
+    def test_a_real_start_stops_with_the_message(self):
+        r = pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge3', '-Settings',
+                  str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env')], self.env)
+        if 'A lab run is active' in r.stderr + r.stdout:
+            self.skipTest('a lab run is active on this PC')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('Orbit on This PC runs the mission scripts and cannot start', r.stderr + r.stdout)
+        self.assertIn('Open Setup', r.stderr + r.stdout)
+
+    def test_the_hosted_orbit_has_no_local_bridge(self):
+        # Our servers run their own copy: no node, tiger or export is asked for, and no local server starts.
+        text = self.LAUNCHER.read_text(encoding='utf-8')
+        self.assertIn("if ($Session -eq 'orbit' -and $Hosted) { $set += @('server:D1_AH_SCRIPTS=', 'server:D1_AH_SCRIPTS_SIDECAR=') }", text)
 
 
 @unittest.skipUnless(PWSH, 'pwsh is not installed')

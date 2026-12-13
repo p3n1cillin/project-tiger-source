@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The launcher's "Missions & strikes" start (offline): tools/launcher/activities.tsv, Start-D1Session.ps1 -Activity, and the
+"""The launcher's --activity start for the lab and the relay (offline; the home screen has no Missions & strikes any more): tools/launcher/activities.tsv, Start-D1Session.ps1 -Activity, and the
 relay client's --activity through Start-D1ContainedBoot.ps1 -RelayActivity.
 
 The session script runs with -DryRun only (nothing starts), against a throwaway lab folder and LOCALAPPDATA. The relay client is a
@@ -185,20 +185,22 @@ class LinuxLauncher(unittest.TestCase):
 
 
 class LauncherSource(unittest.TestCase):
-    """The launcher's C++, read as text: the flag, the home screen's Play rule, the picker's start and the report words."""
+    """The launcher's C++, read as text: the flag, the home screen's Play rule and the report words."""
 
-    def test_the_flag_the_tile_and_the_request(self):
+    def test_the_flag_stays_and_no_screen_lists_activities(self):
         main = (LAUNCHER / 'src' / 'destiny_main.cpp').read_text(encoding='utf-8')
         self.assertIn('L"--activity"', main)
-        self.assertIn('start(d1l::Session::Mission1, pick.index)', main)
         home = (LAUNCHER / 'src' / 'home_ui.cpp').read_text(encoding='utf-8')
-        # the home screen has Play only (the picker stays for the command line): no shortcut tiles, Play follows the first-playthrough rule
+        # the home screen has Play only (contract-play-only, 13 Dec): no Missions & strikes button, no picker; Play follows the first-playthrough rule
+        self.assertNotIn('Missions & strikes', home)
+        self.assertNotIn('PickActivity', home)
         self.assertNotIn('Jump straight in', home)
         self.assertNotIn('kShowShortcuts', home)
         self.assertIn('d1l::sessionForPlay(', home)
-        picker = (LAUNCHER / 'src' / 'activity_picker.cpp').read_text(encoding='utf-8')
-        self.assertIn('if ((play || enter) && canPlay)', picker)   # Enter and a double-click are gated like the Play button
-        self.assertIn('d1l::labMarker(', picker)                     # an untested row says so beside its name
+        for gone in ('activity_picker.cpp', 'activity_picker.h', 'mission_status.cpp', 'mission_status.h'):
+            self.assertFalse((LAUNCHER / 'src' / gone).exists(), f'{gone} is retired with the Missions & strikes screen')
+        for token in ('drawActivityPicker', 'pickerOpen', 'missionBoard', 'startMissionStatusFetch'):
+            self.assertNotIn(token, main)
         self.assertNotIn('_wtoi', main)                              # --activity is parsed by parseActivityIndex (digits only)
         self.assertIn('d1l::parseActivityIndex(', main)
         sess = (LAUNCHER / 'src' / 'session.cpp').read_text(encoding='utf-8')
