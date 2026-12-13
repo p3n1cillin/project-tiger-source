@@ -138,6 +138,21 @@ pub fn activate(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal
     Ok(format!("node {} of grid {} -> state {} (cost {costs:?}, grid.node_cost stand-in)", n.index, t.grid.hash, if n.is_random { 1 } else { state + 1 }))
 }
 
+/// `D1_TALENT_802_PRELEVELED=1`: accept an 802 for a node with no switched-off record.
+fn preleveled_802() -> bool {
+    std::env::var("D1_TALENT_802_PRELEVELED").is_ok_and(|v| v == "1")
+}
+
+/// The pre-leveled 802 rule: the item has XP, the grid level reaches the node, its prerequisites are
+/// active, and it is a switch (an exclusive peer is active), never a free first activation.
+fn preleveled_switch_ok(e: &[u8], g: &GridDef, n: &crate::rewards::tables::NodeDef) -> bool {
+    if el::u32_at(e, el::XP) == 0 {
+        return false;
+    }
+    let active = |i: u16| e.get(el::NODE_STATES + i as usize).is_some_and(|b| *b > 0);
+    grid_state(e, g).level().unwrap_or(0) >= n.grid_level && n.prerequisites.iter().all(|p| active(*p)) && n.exclusive_with.iter().any(|x| active(*x))
+}
+
 /// 802: make `node` the selected one of its exclusive set.
 pub fn change_step(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal> {
     let t = target(s, item)?;
@@ -152,12 +167,12 @@ pub fn change_step(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refu
     if e[at] > 0 {
         return Err(Refusal::new(Status::NotAvailable, format!("node {} is already selected", n.index)));
     }
-    let xp = el::u32_at(&e, el::XP);
     let byte = if let Some(b) = kept.remove(&n.index.to_string()).and_then(|v| v.as_u64()) {
         b
-    } else if xp > 0 && grid_state(&e, t.grid).level().unwrap_or(0) >= n.grid_level {
-        // Pre-leveled items (e.g. fixture/granted gear) only carry one active node per exclusive
-        // set in the element bytes and have no prior 801 history in `investment.grid.<item>`.
+    } else if preleveled_802() && preleveled_switch_ok(&e, t.grid, n) {
+        // Pre-leveled items (fixture/granted gear) carry one active node per exclusive set in the
+        // element bytes and no 801 history in `investment.grid.<item>`. Unsourced: no note or
+        // capture shows the live server accepting this, so it is behind D1_TALENT_802_PRELEVELED.
         1
     } else {
         return Err(Refusal::new(Status::NotAvailable, format!("node {} was never activated (801 first)", n.index)));
@@ -268,38 +283,73 @@ mod tests {
         assert_eq!(s.elements[&0x401][el::NODE_STATES + a as usize], 1);
     }
 
+    /// D1_TALENT_802_PRELEVELED is process-wide: tests that read or set it take this lock.
+    static KNOB: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn set_xp(s: &mut Snapshot, item: u64, xp: u32) {
+        s.elements.get_mut(&item).unwrap()[el::XP..el::XP + 4].copy_from_slice(&xp.to_le_bytes());
+    }
+
     #[test]
-    fn an_802_accepts_pre_leveled_exclusive_node_and_refuses_when_underleveled() {
-        let Some((content, g, _, (a, b))) = weapon() else { panic!("no weapon") };
+    fn an_802_for_a_pre_leveled_node_is_refused_unless_the_knob_is_on() {
+        let _g = KNOB.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((content, _, _, (a, b))) = weapon() else { panic!("no weapon") };
         let mut s = funded(content, 0x401);
         activate(&mut s, 0x401, a as i8).unwrap();
+        set_xp(&mut s, 0x401, 100_000);
 
-        // With 0 XP and no prior activation record in `investment.grid.<item>`, 802 refuses b.
+        // Knob off (default): the old refusal holds even though the item has XP.
+        std::env::remove_var("D1_TALENT_802_PRELEVELED");
         assert_eq!(change_step(&mut s, 0x401, b as i8).unwrap_err().status, Status::NotAvailable);
+        assert_eq!(s.elements[&0x401][el::NODE_STATES + a as usize], 1, "nothing changed");
 
-        // Give the item XP without any `investment.grid.<item>` attribute (as a pre-leveled grant).
+        // Knob on, 0 XP: still refused.
+        std::env::set_var("D1_TALENT_802_PRELEVELED", "1");
+        let mut zero = funded(content, 0x402);
+        activate(&mut zero, 0x402, a as i8).unwrap();
+        assert_eq!(change_step(&mut zero, 0x402, b as i8).unwrap_err().status, Status::NotAvailable);
+
+        // Knob on, XP and an active exclusive peer: accepted, free, the peer is remembered.
         let glimmer = s.quantity(869);
-        s.elements.get_mut(&0x401).unwrap()[el::XP..el::XP + 4].copy_from_slice(&100_000u32.to_le_bytes());
         s.log.clear();
-
         change_step(&mut s, 0x401, b as i8).unwrap();
+        std::env::remove_var("D1_TALENT_802_PRELEVELED");
         assert_eq!(s.quantity(869), glimmer, "802 is free");
         let e = &s.elements[&0x401];
         assert_eq!((e[el::NODE_STATES + b as usize], e[el::NODE_STATES + a as usize]), (1, 0));
         assert_eq!(s.log, vec![super::super::snapshot::Touch::Item(0x401)], "the item only");
-        assert_eq!(
-            s.attribute(&grid_attr(0x401)).and_then(|v| v.get(a.to_string())).and_then(Value::as_u64),
-            Some(1),
-            "switched-off peer a is recorded in investment.grid.<item>"
-        );
+        assert_eq!(s.attribute(&grid_attr(0x401)).and_then(|v| v.get(a.to_string())).and_then(Value::as_u64), Some(1));
+    }
 
-        // A node whose grid_level exceeds the item's XP-derived level is still refused even when xp > 0.
-        if let Some(high) = g.nodes.iter().find(|n| n.grid_level > 0 && (n.index as usize) < el::NODE_STATE_COUNT) {
+    #[test]
+    fn the_pre_leveled_802_is_never_a_free_activation() {
+        let _g = KNOB.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((content, g, free, (a, b))) = weapon() else { panic!("no weapon") };
+        std::env::set_var("D1_TALENT_802_PRELEVELED", "1");
+
+        // No exclusive peer active: a node of the pair is refused (it would be a free 801).
+        let mut s = funded(content, 0x401);
+        set_xp(&mut s, 0x401, 100_000);
+        assert_eq!(change_step(&mut s, 0x401, b as i8).unwrap_err().status, Status::NotAvailable);
+        // A node with no exclusive set at all is refused too.
+        assert_eq!(change_step(&mut s, 0x401, free as i8).unwrap_err().status, Status::NotAvailable);
+        assert_eq!(s.elements[&0x401][el::NODE_STATES..el::NODE_STATES + el::NODE_STATE_COUNT], [0u8; el::NODE_STATE_COUNT]);
+
+        // A switch to a node above the item's grid level is refused: give peer `a` an active byte
+        // and a high-level exclusive node, where the grid has one.
+        let high = g.nodes.iter().find(|n| n.grid_level > 0 && !n.exclusive_with.is_empty() && (n.index as usize) < el::NODE_STATE_COUNT
+            && n.exclusive_with.iter().all(|x| (*x as usize) < el::NODE_STATE_COUNT));
+        if let Some(high) = high {
             let mut low = funded(content, 0x402);
-            low.elements.get_mut(&0x402).unwrap()[el::XP..el::XP + 4].copy_from_slice(&1u32.to_le_bytes());
-            assert_eq!(grid_state(&low.elements[&0x402], g).level().unwrap_or(0), 0);
+            let mut e = low.elements[&0x402].clone();
+            e[el::NODE_STATES + high.exclusive_with[0] as usize] = 1;
+            low.set_element(0x402, e);
+            set_xp(&mut low, 0x402, 1);
+            assert!(grid_state(&low.elements[&0x402], g).level().unwrap_or(0) < high.grid_level);
             assert_eq!(change_step(&mut low, 0x402, high.index as i8).unwrap_err().status, Status::NotAvailable);
         }
+        std::env::remove_var("D1_TALENT_802_PRELEVELED");
+        let _ = a;
     }
 
     #[test]
