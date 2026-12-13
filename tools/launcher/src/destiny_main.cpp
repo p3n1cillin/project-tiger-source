@@ -283,8 +283,8 @@ void loadActivities() {
 // The live mission status (d1l/mission_status.h): fetched once at startup on a thread of its own, held to 3 s; the list shows the baked labels
 // until it lands and keeps them on any failure. Nothing is cached and the start never waits for it.
 d1l::MissionStatusBoard& missionBoard() {
-    static d1l::MissionStatusBoard board;
-    return board;
+    static d1l::MissionStatusBoard* const board = new d1l::MissionStatusBoard;  // never destroyed: the fetch thread may outlive main
+    return *board;
 }
 
 void startMissionStatusFetch() {
@@ -294,10 +294,12 @@ void startMissionStatusFetch() {
     if (url.empty() || d1lw::envVar(widen(d1l::kNoRemoteKnobsEnv).c_str()) == L"1") return;
     const HWND window = app.window;
     try {
-        std::thread([url, window] {
+        const ULONGLONG began = GetTickCount64();
+        std::thread([url, window, began] {
             try {
                 std::string body, error;
-                if (!d1_update::fetchSmallText(url, d1l::kMissionStatusMaxBytes, d1l::kMissionStatusTimeoutMs, body, error)) return;
+                if (!d1_update::fetchSmallText(url, d1l::kMissionStatusMaxBytes, d1l::kMissionStatusTimeoutMs, body, error, false)) return;
+                if (GetTickCount64() - began > static_cast<ULONGLONG>(d1l::kMissionStatusTimeoutMs)) return;  // the 3 s is in all: a late answer is dropped
                 d1l::MissionStatusMap m = d1l::parseMissionStatus(body);
                 if (m.empty()) return;
                 missionBoard().set(std::move(m));

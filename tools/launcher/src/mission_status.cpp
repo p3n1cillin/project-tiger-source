@@ -4,6 +4,8 @@
 // Project Tiger launcher - the live mission status, the pure parts (see mission_status.h).
 #include "mission_status.h"
 
+#include <algorithm>
+
 #include "d1l/json.h"
 #include "update.h"
 
@@ -12,21 +14,37 @@ namespace {
 
 bool knownStatus(std::string_view s) { return s == "works" || s == "issues" || s == "broken" || s == "crash" || s == "untested"; }
 
-// Plain text: control characters (and DEL) dropped, at most kMissionStatusNoteMax characters (UTF-8 sequences are never cut in the middle).
+// Plain text: control characters (C0, DEL, C1) and the bidi and format controls that can reorder or hide text are dropped, and at most
+// kMissionStatusNoteMax characters are kept (UTF-8 sequences are never cut in the middle; a stray continuation byte is dropped).
+bool dropped(unsigned c) {
+    return c < 0x20 || c == 0x7f || (c >= 0x80 && c <= 0x9f) || c == 0x200e || c == 0x200f || (c >= 0x202a && c <= 0x202e) ||
+           (c >= 0x2066 && c <= 0x2069);
+}
+
 std::string cleanNote(const std::string& in) {
     std::string out;
     std::size_t chars = 0;
-    for (const char ch : in) {
-        const unsigned char c = static_cast<unsigned char>(ch);
-        if (c < 0x20 || c == 0x7f) continue;
-        const bool continuation = (c & 0xC0) == 0x80;
-        if (!continuation) {
+    for (std::size_t i = 0; i < in.size();) {
+        const unsigned char c = static_cast<unsigned char>(in[i]);
+        std::size_t len = 1;
+        unsigned cp = c;
+        if (c >= 0xC0) {
+            len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+            cp = c & (0xFF >> (len + 1));
+            for (std::size_t k = 1; k < len && i + k < in.size() && (static_cast<unsigned char>(in[i + k]) & 0xC0) == 0x80; ++k) {
+                cp = (cp << 6) | (static_cast<unsigned char>(in[i + k]) & 0x3F);
+            }
+        } else if (c >= 0x80) {
+            ++i;  // a stray continuation byte
+            continue;
+        }
+        const std::size_t take = std::min(len, in.size() - i);
+        if (!dropped(cp)) {
             if (chars == kMissionStatusNoteMax) break;
             ++chars;
-        } else if (out.empty()) {
-            continue;  // a stray continuation byte at the start
+            out.append(in, i, take);
         }
-        out += ch;
+        i += take;
     }
     return out;
 }

@@ -74,7 +74,7 @@ def askpass_main():
 if len(sys.argv) > 1 and sys.argv[1] == "--askpass":
     askpass_main()
 
-from PyQt6.QtCore import QProcess, QProcessEnvironment, QRectF, QSettings, QSize, QThread, QTimer, QUrl, Qt, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QRectF, QSettings, QSize, QThread, QTimer, QUrl, Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPainter, QShortcut  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
@@ -1104,11 +1104,19 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def http_open(url, accept="*/*", timeout=20):
+class _SameHostRedirect(_SafeRedirect):
+    """A redirect that stays on the host of the request (the mission status fetch)."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).netloc.lower() != urllib.parse.urlsplit(req.full_url).netloc.lower():
+            raise UpdateError("the server sent the launcher to another host")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def http_open(url, accept="*/*", timeout=20, same_host=False):
     if not url_allowed(url):
         raise UpdateError("that address is not allowed (https only)")
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
-    return urllib.request.build_opener(_SafeRedirect).open(req, timeout=timeout)
+    return urllib.request.build_opener(_SameHostRedirect if same_host else _SafeRedirect).open(req, timeout=timeout)
 
 
 def fetch_latest_text():
@@ -1787,14 +1795,29 @@ class UpdateCheckThread(QThread):
             self.done.emit(None, None, f"{e.__class__.__name__}: {e}")
 
 
-class MissionStatusThread(QThread):
+class MissionStatusThread(QObject):
+    """The one status fetch at startup. A daemon thread, not a QThread: closing the launcher never waits for it and cannot abort on it, and
+    an answer that lands after close is dropped."""
     done = pyqtSignal(object)                     # {index: (status, note)}, empty on any failure
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.closed = False
+
+    def start(self):
+        threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
         try:
-            self.done.emit(parse_mission_status(fetch_mission_status_text(mission_status_url())))
+            result = parse_mission_status(fetch_mission_status_text(mission_status_url()))
         except Exception:                           # never let it take the launcher down
-            self.done.emit({})
+            result = {}
+        if self.closed:
+            return
+        try:
+            self.done.emit(result)
+        except RuntimeError:                        # the object is gone: the launcher closed
+            pass
 
 
 class StageThread(QThread):
@@ -2510,6 +2533,12 @@ def mission_status_url():
     return url if url_allowed(url) else ""
 
 
+def mission_char_dropped(c):
+    """Control characters (C0, DEL, C1) and the bidi and format controls that can reorder or hide text."""
+    o = ord(c)
+    return o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or o in (0x200E, 0x200F) or 0x202A <= o <= 0x202E or 0x2066 <= o <= 0x2069
+
+
 def parse_mission_status(text):
     """-> {index: (status, note)} for the valid entries; {} when the text is too large, not JSON, or its version is not 1. An entry with an
     unknown status or an index that is not a decimal 1-65535 is left out. The note is plain text: control characters dropped, cut to 100."""
@@ -2529,7 +2558,7 @@ def parse_mission_status(text):
         if status not in MISSION_STATUS_WORDS:
             continue
         note = entry.get("note")
-        note = "".join(c for c in note if c >= " " and c != "\x7f")[:MISSION_STATUS_NOTE_MAX] if isinstance(note, str) else ""
+        note = "".join(c for c in note if not mission_char_dropped(c))[:MISSION_STATUS_NOTE_MAX] if isinstance(note, str) else ""
         out[int(key)] = (status, note)
     return out
 
@@ -2553,7 +2582,7 @@ def fetch_mission_status_text(url):
     def work():
         deadline = time.monotonic() + MISSION_STATUS_TIMEOUT
         try:
-            with http_open(url, "application/json", MISSION_STATUS_TIMEOUT) as r:
+            with http_open(url, "application/json", MISSION_STATUS_TIMEOUT, same_host=True) as r:
                 data = b""
                 while len(data) <= MISSION_STATUS_MAX_BYTES:
                     if time.monotonic() > deadline:
@@ -4426,6 +4455,8 @@ class Launcher(QMainWindow):
         self.stop_items()
         if self.acct_thread is not None:
             self.acct_thread.wait(3000)
+        if self.mission_status_thread is not None:
+            self.mission_status_thread.closed = True
         if self.stage_thread is not None:
             self.stage_thread.stop = True
         for t in (self.update_check_thread, self.pending_thread, self.stage_thread):

@@ -60,7 +60,8 @@ void discardStaging(const std::wstring& root);
 
 // --- client knobs (d1l/remote_knobs.h) --------------------------------------------------------------------------------------
 // GET with a time budget for the whole call (a 3 s budget also sets the connect and receive timeouts). False with `error`.
-bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error);
+// `followRedirects` false: a redirect is an error (the mission status fetch, which must stay on its own address).
+bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error, bool followRedirects = true);
 // The knobs to add to this start: the server's document (cached in <root>\client-knobs.cache.json as the last good copy), else the cache,
 // else nothing; the tester's own knobs (process environment, `launcherEnvText`) are left alone. Never throws, never blocks longer than 3 s; every step goes to `log` (keys only, never values). `root` may be empty (no cache).
 // `allowText` is the release's remote-knobs.allow ("" or missing: nothing is allowed). The fetch is held to 3 s in all, on a thread of its own.

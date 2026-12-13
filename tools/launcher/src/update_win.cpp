@@ -177,7 +177,7 @@ std::string statusWords(int status) {
 }
 
 // GET with redirects followed (WinHTTP never follows https to http). `budgetMs` > 0: the whole call must end within it.
-bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD budgetMs, const Sink& sink, const LengthFn& onLength, std::string& error) {
+bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD budgetMs, const Sink& sink, const LengthFn& onLength, std::string& error, bool followRedirects = true) {
     const ULONGLONG began = GetTickCount64();
     URL_COMPONENTSW u{};
     u.dwStructSize = sizeof u;
@@ -220,6 +220,10 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
     if (!request.h) {
         error = "no request could be made";
         return false;
+    }
+    if (!followRedirects) {  // a redirect is then an HTTP 3xx answer, which is an error here
+        DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        WinHttpSetOption(request.h, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof policy);
     }
     const std::wstring header = std::wstring(L"Accept: ") + accept;
     if (!WinHttpSendRequest(request.h, header.c_str(), static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(request.h, nullptr)) {
@@ -1182,7 +1186,7 @@ void startBackground(const Config& config) {
 }
 
 // --- client knobs -----------------------------------------------------------------------------------------------------------
-bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error) {
+bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::string& body, std::string& error, bool followRedirects) {
     body.clear();
     return httpGet(url, L"application/json, */*", true, budgetMs,
                    [&](const char* p, DWORD n) {
@@ -1193,7 +1197,7 @@ bool fetchSmallText(const std::string& url, size_t cap, DWORD budgetMs, std::str
                        }
                        return true;
                    },
-                   nullptr, error);
+                   nullptr, error, followRedirects);
 }
 
 // fetchSmallText on a thread of its own, held to `budgetMs` in all: on a timeout the thread is left to finish by itself. It owns copies of

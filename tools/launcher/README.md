@@ -272,7 +272,7 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   The label after each mission is its live status: at startup the launcher asks `GET <origin>/api/mission-status` (3 s, on a thread of its own,
   `D1_MISSION_STATUS_URL` overrides, `D1_NO_REMOTE_KNOBS=1` switches it off) and shows `(works)`, `(issues: note)`, `(broken: note)`,
   `(crashes: note)` or `(untested)` in place of the lab label baked into the build. Any failure (network, bad JSON, version other than 1, a body over
-  256 KiB, an unknown status or index) keeps the baked label; nothing is cached (`d1l/mission_status.h`, `tests/test_launcher_mission_status.py`).
+  256 KiB, an unknown status or index) keeps the baked label; nothing is cached (`tools/launcher/src/mission_status.h`, `tests/test_launcher_mission_status.py`).
 - **tower** (This PC servers, the lab): the route lab run ec1 proved (build 56578, emulator fork d1 b5088541): A Guardian Rises started at its
   last phase, its real scripted completion, the rewards screen, CONTINUE, the reveal (165), Tower North. It is
   `tools/ps4_setup/d1-full-game.ps1` on `ps4/profiles/full-game.env` (the script bridge), with

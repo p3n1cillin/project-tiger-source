@@ -48,6 +48,11 @@ class Parse(unittest.TestCase):
         self.assertEqual(L.mission_marker("", live[1]), "(issues: " + "x" * 100 + ")")
         self.assertEqual(live[2][1], "<b>hi</b>&amp;")           # kept as text: the labels are drawn as PlainText, never interpreted
 
+    def test_bidi_format_and_c1_controls_are_dropped(self):
+        evil = "a\u202eb\u202ac\u2066d\u2069e\u200ef\u200fg\u0085h\u009fi"
+        live = L.parse_mission_status(doc({"1": entry("issues", evil)}))
+        self.assertEqual(live[1][1], "abcdefghi")
+
     def test_works_and_untested_show_no_note(self):
         live = L.parse_mission_status(doc({"1": entry("works", "fine"), "2": entry("untested", "n/a")}))
         self.assertEqual((L.mission_marker("", live[1]), L.mission_marker("", live[2])), ("(works)", "(untested)"))
@@ -78,13 +83,13 @@ class Fetch(unittest.TestCase):
         L.http_open, L.MISSION_STATUS_TIMEOUT = self.saved
 
     def test_good_answer(self):
-        L.http_open = lambda url, accept="*/*", timeout=20: Reply(doc({"1": entry("works")}).encode())
+        L.http_open = lambda url, accept="*/*", timeout=20, same_host=False: Reply(doc({"1": entry("works")}).encode())
         self.assertEqual(L.parse_mission_status(L.fetch_mission_status_text("https://example.test/api/mission-status")), {1: ("works", "")})
 
     def test_timeout_gives_nothing(self):
         L.MISSION_STATUS_TIMEOUT = 0.2
 
-        def slow(url, accept="*/*", timeout=20):
+        def slow(url, accept="*/*", timeout=20, same_host=False):
             time.sleep(1.0)
             return Reply(doc({"1": entry("works")}).encode())
         L.http_open = slow
@@ -97,7 +102,7 @@ class Fetch(unittest.TestCase):
         self.assertEqual(L.fetch_mission_status_text("https://example.test/x"), "")
 
     def test_network_error_gives_nothing(self):
-        def boom(url, accept="*/*", timeout=20):
+        def boom(url, accept="*/*", timeout=20, same_host=False):
             raise OSError("no route")
         L.http_open = boom
         self.assertEqual(L.fetch_mission_status_text("https://example.test/x"), "")
@@ -106,6 +111,15 @@ class Fetch(unittest.TestCase):
     def test_bad_json_answer_gives_baked(self):
         L.http_open = lambda url, accept="*/*", timeout=20: Reply(b"<html>502</html>")
         self.assertEqual(L.parse_mission_status(L.fetch_mission_status_text("https://example.test/x")), {})
+
+
+class Redirect(unittest.TestCase):
+    def test_only_the_same_host(self):
+        h = L._SameHostRedirect()
+        req = L.urllib.request.Request("https://d1reimagined.com/api/mission-status")
+        with self.assertRaises(L.UpdateError):
+            h.redirect_request(req, None, 302, "Found", {}, "https://evil.example/x")
+        self.assertIsNotNone(h.redirect_request(req, None, 302, "Found", {}, "https://d1reimagined.com/other"))
 
 
 class Url(unittest.TestCase):
