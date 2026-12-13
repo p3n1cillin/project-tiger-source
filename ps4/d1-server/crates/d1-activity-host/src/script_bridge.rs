@@ -1210,9 +1210,12 @@ impl ScriptedActivity {
 /// `D1_AH_SCRIPTS_INTRO_EXIT_MOVE`: a phase after the first, run while the client is still in the
 /// activity's start slice set (`here`), takes the host's move to `region` even across bubbles. The
 /// phase itself follows the intro's cinematic, so the client's cinematic_finished is not recorded
-/// separately; later moves from other sets stay walks (F37).
-fn intro_exit_move(knob: bool, index: u32, here: u32, start: Option<u32>, region: u32) -> bool {
-    knob && index >= 1 && start == Some(here) && region != here
+/// separately; later moves from other sets stay walks (F37). `walked_away`: the client already
+/// targeted another slice set itself (`Run::left_start_by_target`), so the believed start is stale
+/// and the host must not move it (Restoration hosted run, 13 Dec: the client targeted 48 before
+/// phase 1, and the move to 104 teleported it into the hangar boss area).
+fn intro_exit_move(knob: bool, index: u32, here: u32, start: Option<u32>, region: u32, walked_away: bool) -> bool {
+    knob && !walked_away && index >= 1 && start == Some(here) && region != here
 }
 
 /// `D1_AH_SCRIPTS_CINE_EXIT_MOVE`: a phase of a playable activity that begins while the client is
@@ -2035,6 +2038,10 @@ struct Run {
     /// The slice set of the host's own last move (a phase's teleport), until the client reports
     /// another one.
     host_moved: Option<u32>,
+    /// The slice set the client's own TARGET record named while no host move was in flight and it
+    /// was not the start set: the player walked out of the start before any phase moved it. Set
+    /// once, never cleared for the run (`intro_exit_move`).
+    left_start_by_target: Option<u32>,
     /// The client has been in `host_moved` (a report naming it, or the arrival) since that move.
     /// Until then a report of another set is the one it is leaving: run cx180e's client sent a
     /// udt 21 (a 12-byte update of its slice record) still naming 24 0.45 s after phase 3's move to 25, which ended the move and
@@ -2746,6 +2753,25 @@ impl ScriptBridge {
             ClientMessage::Other { user_defined_type: 18, struct_image } => self.on_incidents(struct_image, false, now),
             ClientMessage::ClientAuthoritativeDataUpdate { struct_image } => {
                 let u = |o: usize| struct_image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+                // The client's TARGET record (+0x158), under the rule of `State::track_target_search`.
+                if let (Some(index), Some(hash)) = (u(0x158), u(0x15C)) {
+                    let target = index & 0x3FF;
+                    if let Some(run) = self.run.as_mut() {
+                        if run.left_start_by_target.is_none()
+                            && run.host_moved.is_none()
+                            && hash != 0
+                            && target != 0x3FF
+                            && !(hash == 0x811C_9DC5 && target == 0)
+                            && run.activity.start.is_some_and(|s| s != target)
+                        {
+                            run.left_start_by_target = Some(target);
+                            tracing::info!(
+                                "script bridge: the client targets slice set {target} itself, away from the start {}; a later phase will not move it out of the intro (D1_AH_SCRIPTS_INTRO_EXIT_MOVE)",
+                                run.activity.start.unwrap_or(0)
+                            );
+                        }
+                    }
+                }
                 if let (Some(index), Some(hash)) = (u(0xB8), u(0xBC)) {
                     let region = index & 0x3FF;
                     if !matches!(hash, 0 | 0x811C_9DC5) && region != 0x3FF {
@@ -3085,6 +3111,7 @@ impl ScriptBridge {
             start_held_logged: false,
             believed_slice: self.served_start.or(start),
             host_moved: None,
+            left_start_by_target: None,
             move_reached: false,
             cine_set: None,
             moved_in: None,
@@ -3979,7 +4006,7 @@ impl ScriptBridge {
                 let walked = region.zip(here).filter(|&(r, c)| r != c && r >> 3 != c >> 3);
                 if let Some((r, c)) = walked {
                     if self.config.cine_exit_move
-                        && !intro_exit_move(self.config.intro_exit_move, index, c, run.activity.start, r)
+                        && !intro_exit_move(self.config.intro_exit_move, index, c, run.activity.start, r, run.left_start_by_target.is_some())
                         && !cine_exit_move(true, run.activity.end == EndKind::Gameplay, run.cine_set, c, r)
                     {
                         tracing::info!(
@@ -3995,7 +4022,7 @@ impl ScriptBridge {
                         );
                         None
                     }
-                    Some((r, c)) if intro_exit_move(self.config.intro_exit_move, index, c, run.activity.start, r) => {
+                    Some((r, c)) if intro_exit_move(self.config.intro_exit_move, index, c, run.activity.start, r, run.left_start_by_target.is_some()) => {
                         tracing::info!(
                             "⭐ script bridge: phase {index}: the client is still in the intro's start slice set {c}; the host moves it to {r} after the intro (as in the live intro-cinematic captures; D1_AH_SCRIPTS_INTRO_EXIT_MOVE)"
                         );
@@ -6637,13 +6664,86 @@ mod tests {
     /// for phase 1's 24 across bubbles; nothing else changes.
     #[test]
     fn the_intro_exit_move_is_only_the_first_move_out_of_the_start_slice_set() {
-        assert!(intro_exit_move(true, 1, 161, Some(161), 24), "161 -> 24 after the intro");
-        assert!(!intro_exit_move(false, 1, 161, Some(161), 24), "knob off: F37 stands");
-        assert!(!intro_exit_move(true, 0, 161, Some(161), 24), "not before the intro's phase ends");
-        assert!(!intro_exit_move(true, 2, 24, Some(161), 160), "24 -> 160 is walked (F37)");
-        assert!(!intro_exit_move(true, 3, 160, Some(161), 64), "160 -> 64 is walked (F37)");
-        assert!(!intro_exit_move(true, 1, 161, Some(161), 161), "already there");
-        assert!(!intro_exit_move(true, 1, 161, None, 24), "no start slice set");
+        assert!(intro_exit_move(true, 1, 161, Some(161), 24, false), "161 -> 24 after the intro");
+        assert!(!intro_exit_move(false, 1, 161, Some(161), 24, false), "knob off: F37 stands");
+        assert!(!intro_exit_move(true, 0, 161, Some(161), 24, false), "not before the intro's phase ends");
+        assert!(!intro_exit_move(true, 2, 24, Some(161), 160, false), "24 -> 160 is walked (F37)");
+        assert!(!intro_exit_move(true, 3, 160, Some(161), 64, false), "160 -> 64 is walked (F37)");
+        assert!(!intro_exit_move(true, 1, 161, Some(161), 161, false), "already there");
+        assert!(!intro_exit_move(true, 1, 161, None, 24, false), "no start slice set");
+        assert!(!intro_exit_move(true, 1, 161, Some(161), 24, true), "the client walked out itself");
+    }
+
+    /// A udt 21 image whose TARGET record (+0x158) names `index` with `hash`.
+    fn target(index: u32, hash: u32) -> ClientMessage {
+        let mut struct_image = vec![0u8; 0x220];
+        struct_image[0x158..0x15C].copy_from_slice(&index.to_le_bytes());
+        struct_image[0x15C..0x160].copy_from_slice(&hash.to_le_bytes());
+        ClientMessage::ClientAuthoritativeDataUpdate { struct_image }
+    }
+
+    /// Restoration's mission host bridge with `D1_AH_SCRIPTS_INTRO_EXIT_MOVE` on.
+    fn intro_exit_bridge() -> (ScriptBridge, Instant) {
+        let (mut b, t) = mission_host_bridge();
+        Arc::get_mut(&mut b.config).expect("the test's config is not shared").intro_exit_move = true;
+        (b, t)
+    }
+
+    /// P11 (13 Dec hosted run): the client targeted 48 out of the start 56 before phase 1 resolved
+    /// to 104; the host does not teleport it. A Stranger's Call (no target report) still gets the move.
+    #[test]
+    fn a_player_who_walked_out_of_the_start_is_not_moved_by_the_intro_exit() {
+        // (a) Restoration: start 56, the client targets 48, phase 1 runs in 104.
+        let (mut b, t) = intro_exit_bridge();
+        assert_eq!(b.run.as_ref().unwrap().activity.start, Some(56));
+        b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, Some(48));
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.take_region_request(), None, "the walk path: no host move");
+        assert_eq!(b.run.as_ref().unwrap().host_moved, None);
+        // The empty-name hash on a real index is a real target (as `track_target_search`).
+        let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(48, 0x811C_9DC5), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, Some(48));
+        // Never cleared: the client targeting the start again, or another set, keeps it.
+        b.on_client_message(&target(56, 0x1234_5678), 165, HOST, t);
+        b.on_client_message(&target(64, 0x1234_5678), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, Some(48));
+        // (b) no target report: the move after the intro.
+        let (mut b, t) = intro_exit_bridge();
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.take_region_request(), Some(104), "the intro exit move");
+        assert_eq!(b.run.as_ref().unwrap().host_moved, Some(104));
+        // The start itself as the target is not leaving it.
+        let (mut b, t) = intro_exit_bridge();
+        b.on_client_message(&target(56, 0x1234_5678), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.take_region_request(), Some(104));
+    }
+
+    #[test]
+    fn a_target_report_during_a_host_move_does_not_count_as_walking_out() {
+        // (c)
+        let (mut b, t) = intro_exit_bridge();
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.run.as_ref().unwrap().host_moved, Some(104));
+        b.on_client_message(&target(48, 0x1234_5678), 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
+    }
+
+    #[test]
+    fn an_invalid_target_does_not_count_as_walking_out() {
+        // (d) hash 0, index 0x3FF, the empty-name hash on index 0, a message with no TARGET record.
+        let (mut b, t) = intro_exit_bridge();
+        for msg in [target(48, 0), target(0x3FF, 0x1234_5678), target(0, 0x811C_9DC5), target(0, 0)] {
+            b.on_client_message(&msg, 165, HOST, t);
+            assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
+        }
+        b.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: vec![0u8; 0x100] }, 165, HOST, t);
+        assert_eq!(b.run.as_ref().unwrap().left_start_by_target, None);
+        b.apply(phase_in(Some(104)), t);
+        assert_eq!(b.take_region_request(), Some(104), "the move stands");
     }
 
     /// D1_AH_SCRIPTS_CINE_EXIT_MOVE (offline): Chamber of Night's phase 4 (R-JEBMVPW7): the host
