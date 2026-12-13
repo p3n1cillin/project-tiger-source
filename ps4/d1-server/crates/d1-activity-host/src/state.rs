@@ -648,6 +648,12 @@ pub struct ActivityInstance {
     frames_installed: u64,
     /// ⭐ The host teleport in progress: (state, slice-set index, when it was asked).
     slice_request: Option<(u8, u32, Instant)>,
+    /// The client reported the requested slice set as CURRENT (udt 21) since the request: it has
+    /// arrived, and the request's state 3 is what ends the client's teleport.
+    slice_arrived: bool,
+    /// When the host first saw that arrival (the next poll after it): state 3 stays for
+    /// `TELEPORT_DROP_AFTER` from here, so the arrived client sees it.
+    slice_arrived_at: Option<Instant>,
     /// `D1_AH_HOLD_STEPS_IN_SLICE_LOAD`: `Some(cap)` holds a due mission step while the client's
     /// slice-set transition is in flight, for at most `cap` (`D1_AH_HOLD_STEPS_MAX_S`).
     hold_steps_cap: Option<Duration>,
@@ -958,6 +964,8 @@ impl ActivityInstance {
             control_builds: Vec::new(),
             frames_installed: 0,
             slice_request: None,
+            slice_arrived: false,
+            slice_arrived_at: None,
             hold_steps_cap: None,
             follow_private_target: false,
             slice_load: None,
@@ -1066,8 +1074,7 @@ impl ActivityInstance {
         if let Some((region, peer, token)) = self.pah_region {
             self.pah_region = Some((region, peer, if token == u8::MAX { 1 } else { token + 1 }));
         }
-        self.slice_request = Some((1, r, now));
-        self.membership_dirty = true;
+        self.request_teleport(r, now);
     }
 
     pub fn ah_id(&self) -> u64 {
@@ -2365,23 +2372,55 @@ impl ActivityInstance {
     /// `sstm+0x3B0` to `-1` at the start of **every** slice-set transition, is re-scanned by
     /// `FUN_007775B0` at each transition without us having to re-send anything.
     /// `D1_AH_SLICE_REGION` / `D1_AH_SLICE_TOKEN` set it. ⇒ `historicaldocs/design/rung34-task7.md`.
-    /// How long the teleport request stays in state 1 before it is finished with state 3, and how
-    /// long state 3 stays before the request is dropped. Fixed times stand in for the 01.24
-    /// stand-in's wait on the client's slice record (state 4, then current).
+    /// The host teleport's request, from the client's side (labs darkwithin-0118-a and R-JEBMVPW7,
+    /// 13 Dec, read from the client's "host tel_state / client tel_state" lines): the client loads
+    /// the slice set on its own, then waits for the request to be in state 3 and ends its teleport
+    /// within half a second of seeing it. A request that is already gone when it arrives leaves it
+    /// waiting until its 120 s timeout, which kicks it to orbit (the Dome took 72 s to load).
+    /// So state 1 holds until the client reports the slice set as CURRENT, then state 3 goes out
+    /// and stays until well after that; the request is only dropped before an arrival when the
+    /// client's own timeout has passed. `TELEPORT_FINISH_AFTER` still sends state 3 if no arrival
+    /// is seen, which the client ignores while it is loading (darkwithin-0118-a).
     /// Incidents this soon after a step are the client echoing that step (a stop we sent comes
     /// back as incident 891 within half a second) and do not fire the next step.
     pub const INCIDENT_ECHO: Duration = Duration::from_secs(2);
     pub const TELEPORT_FINISH_AFTER: Duration = Duration::from_secs(20);
-    pub const TELEPORT_DROP_AFTER: Duration = Duration::from_secs(30);
+    /// How long state 3 stays after the client arrived.
+    pub const TELEPORT_DROP_AFTER: Duration = Duration::from_secs(10);
+    /// The client's own teleport timeout is 120 s; nothing the host sends after it helps.
+    pub const TELEPORT_GIVE_UP: Duration = Duration::from_secs(125);
+
+    /// Ask the group to move to slice set `r` (state 1 of the request).
+    fn request_teleport(&mut self, r: u32, now: Instant) {
+        self.slice_request = Some((1, r, now));
+        // Already there (a request for the slice set it reports): nothing to wait for.
+        self.slice_arrived = self.current_slice == Some(r);
+        self.slice_arrived_at = None;
+        self.membership_dirty = true;
+    }
 
     /// ⭐ `replicate_membership` again when a teleport state changed: state 1 → 3 → dropped.
     pub fn membership_due(&mut self, now: Instant) -> Option<AhPush> {
         if let Some((state, index, at)) = self.slice_request {
             let age = now.saturating_duration_since(at);
-            if state == 1 && age >= Self::TELEPORT_FINISH_AFTER {
+            if self.slice_arrived && self.slice_arrived_at.is_none() {
+                self.slice_arrived_at = Some(now);
+            }
+            if state == 1 && (self.slice_arrived || age >= Self::TELEPORT_FINISH_AFTER) {
                 self.slice_request = Some((3, index, at));
                 self.membership_dirty = true;
-            } else if state == 3 && age >= Self::TELEPORT_DROP_AFTER {
+                if self.slice_arrived {
+                    tracing::info!("⭐ teleport to slice set {index}: the client arrived after {:.1} s; the request finishes (state 3)", age.as_secs_f32());
+                } else {
+                    tracing::info!("⭐ teleport to slice set {index}: no arrival after {:.0} s; state 3 goes out and stays until the client arrives", age.as_secs_f32());
+                }
+            } else if state == 3
+                && (self.slice_arrived_at.is_some_and(|t| now.saturating_duration_since(t) >= Self::TELEPORT_DROP_AFTER)
+                    || age >= Self::TELEPORT_GIVE_UP)
+            {
+                if !self.slice_arrived {
+                    tracing::warn!("⚠ teleport to slice set {index}: the client did not report arriving within {} s; the request is dropped", Self::TELEPORT_GIVE_UP.as_secs());
+                }
                 self.slice_request = None;
                 self.membership_dirty = true;
                 // D1_AH_SCRIPTS hook (run fg2e): the teleport finished on these timers (the client
@@ -2799,8 +2838,7 @@ impl ActivityInstance {
             if let Some((region, peer, token)) = self.pah_region {
                 self.pah_region = Some((region, peer, if token == u8::MAX { 1 } else { token + 1 }));
             }
-            self.slice_request = Some((1, r, now));
-            self.membership_dirty = true;
+            self.request_teleport(r, now);
         }
         tracing::info!(
             "⭐ mission step {i} at +{:.0} s for activity index {}{}",
@@ -2903,6 +2941,9 @@ impl ActivityInstance {
             return;
         }
         tracing::info!("⭐ client is now in slice set {index} (hash {hash:#010x}, was {:?})", self.current_slice);
+        if matches!(self.slice_request, Some((_, r, _)) if r == index) {
+            self.slice_arrived = true;
+        }
         if self.current_slice.is_some() { self.squad_live.reset(); }
         self.current_slice = Some(index);
         if matches!(self.slice_load, Some((target, _)) if target == index) {
@@ -4059,9 +4100,75 @@ mod tests {
         };
         assert_eq!(req(i.membership_due(now)), Some((1, 112)), "state 1 asks for 112");
         assert!(i.membership_due(now + Duration::from_secs(5)).is_none(), "nothing new yet");
+        // No arrival seen: state 3 goes out on the fallback timer (the loading client ignores it)...
         assert_eq!(req(i.membership_due(now + Duration::from_secs(21))), Some((3, 112)), "state 3 finishes");
-        assert_eq!(req(i.membership_due(now + Duration::from_secs(31))), Some((0, 0)), "then the request is dropped");
+        // ...and stays while the client is still loading (darkwithin-0118-a: the Dome took 72 s;
+        // the old 30 s drop left the arrived client waiting until its 120 s timeout).
+        assert!(i.membership_due(now + Duration::from_secs(31)).is_none(), "not dropped before the arrival");
+        assert!(i.membership_due(now + Duration::from_secs(71)).is_none());
+        i.on_client_message(&slice_report(112), now + Duration::from_secs(72));
+        assert!(i.membership_due(now + Duration::from_secs(72)).is_none(), "the arrived client sees state 3");
+        assert!(i.membership_due(now + Duration::from_secs(80)).is_none());
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(82))), Some((0, 0)), "dropped 10 s after the arrival");
         assert_eq!(i.pah_region(), Some((112, 0, 2)), "the teleport is the second transition");
+    }
+
+    /// A udt 21 image whose CURRENT record (+0xB8) names private slice set `index` (FNV basis hash,
+    /// as hosted clients report it).
+    fn slice_report(index: u32) -> ClientMessage {
+        let mut image = vec![0u8; 0x220];
+        image[0xB8..0xBC].copy_from_slice(&index.to_le_bytes());
+        image[0xBC..0xC0].copy_from_slice(&0x811C_9DC5u32.to_le_bytes());
+        ClientMessage::ClientAuthoritativeDataUpdate { struct_image: image }
+    }
+
+    /// An arrival before the fallback timer finishes the request at once (labs: the client ended
+    /// its teleport within 0.5 s of state 3), and the request is dropped 10 s later.
+    #[test]
+    fn a_teleport_finishes_when_the_client_reports_the_slice_set() {
+        let (mut i, now) = instance();
+        i.set_pah_region(113, 0, 1);
+        i.on_client_message(&join_request([0; 4]), now);
+        let mut steps = std::collections::HashMap::new();
+        steps.insert(
+            i.activity_index(),
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+        );
+        i.set_mission_steps(steps);
+        assert!(i.advance_mission(now));
+        let req = |p: Option<AhPush>| match p.map(|p| p.message) {
+            Some(AhMessage::ReplicateMembership(m)) => m.slice_request(),
+            _ => None,
+        };
+        assert_eq!(req(i.membership_due(now)), Some((1, 112)));
+        i.on_client_message(&slice_report(112), now + Duration::from_secs(5));
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(5))), Some((3, 112)), "state 3 on the arrival");
+        assert!(i.membership_due(now + Duration::from_secs(14)).is_none());
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(15))), Some((0, 0)), "dropped 10 s later");
+    }
+
+    /// A client that never reports the slice set: the request is dropped once the client's own
+    /// 120 s teleport timeout has passed.
+    #[test]
+    fn a_teleport_with_no_arrival_is_dropped_after_the_client_timeout() {
+        let (mut i, now) = instance();
+        i.set_pah_region(113, 0, 1);
+        i.on_client_message(&join_request([0; 4]), now);
+        let mut steps = std::collections::HashMap::new();
+        steps.insert(
+            i.activity_index(),
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+        );
+        i.set_mission_steps(steps);
+        assert!(i.advance_mission(now));
+        let req = |p: Option<AhPush>| match p.map(|p| p.message) {
+            Some(AhMessage::ReplicateMembership(m)) => m.slice_request(),
+            _ => None,
+        };
+        assert_eq!(req(i.membership_due(now)), Some((1, 112)));
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(20))), Some((3, 112)));
+        assert!(i.membership_due(now + Duration::from_secs(124)).is_none());
+        assert_eq!(req(i.membership_due(now + Duration::from_secs(125))), Some((0, 0)));
     }
 
     /// `D1_AH_HOLD_STEPS_IN_SLICE_LOAD` fixtures: an instance in slice set 10 with a step list
