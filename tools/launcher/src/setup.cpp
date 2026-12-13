@@ -536,6 +536,11 @@ Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script) 
     return c;
 }
 
+bool shouldMakeBundles(bool hosted, const std::vector<CheckResult>& checks) {
+    if (hosted) return false;  // the hosted servers hold the content themselves
+    return !(hasCheck(checks, "bundles") && !checkFailed(checks, "bundles"));
+}
+
 Command setupRenameUpdateCommand(std::string_view pwsh, std::string_view script) {
     Command c;
     c.words = {std::string(pwsh), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", std::string(script), "-RenameUpdate"};

@@ -49,6 +49,7 @@ std::vector<d1l::CheckResult> allPassing() {
             chk("packages", true, "3 package file(s) in <Downloads>\\CUSA00219\\packages"),
             chk("manifest", true, "<Data>\\manifest.bin, pin ok (123456 bytes)"),
             chk("eboot_elf", true, "<Data>\\eboot.elf, pin ok (12345678 bytes)"),
+            chk("bundles", true, "<Data>\\bundles-56578, 224 worlds (the table needs 165)"),
             chk("emulator", true, "<Release>\\bin\\shadPS4\\shadPS4.exe"),
             chk("emulator_config", true, "<Release>\\bin\\shadPS4\\user\\config.json has the settings"),
             chk("servers", true, "all 4 servers in <Release>\\bin\\servers"),
@@ -60,7 +61,8 @@ std::vector<d1l::CheckResult> mixed() {
     std::vector<d1l::CheckResult> c = allPassing();
     c[5] = chk("manifest", false, "missing <Data>\\manifest.bin", "Press Prepare game data.");
     c[6] = chk("eboot_elf", false, "missing <Data>\\eboot.elf", "Press Prepare game data.");
-    c[10] = chk("network", false, "failing: adapter KM-TEST Loopback Adapter is missing; firewall block is missing",
+    c[7] = chk("bundles", false, "not ready: missing <Data>\\bundles-56578\\index.json", "Press Prepare game data.");
+    c[11] = chk("network", false, "failing: adapter KM-TEST Loopback Adapter is missing; firewall block is missing",
                 "Run tools\\ps4_setup\\d1-lab-net.cmd as administrator once.");
     return c;
 }
@@ -73,7 +75,7 @@ std::vector<d1l::CheckResult> noGame() {
     c[4] = chk("packages", false, "no D1_GAME folder", "Choose your game dump folder.");
     c[5] = chk("manifest", false, "missing <Data>\\manifest.bin", "Press Prepare game data.");
     c[6] = chk("eboot_elf", false, "missing <Data>\\eboot.elf", "Press Prepare game data.");
-    c[10] = chk("network", false, "failing: adapter KM-TEST Loopback Adapter is missing", "Run tools\\ps4_setup\\d1-lab-net.cmd as administrator once.");
+    c[11] = chk("network", false, "failing: adapter KM-TEST Loopback Adapter is missing", "Run tools\\ps4_setup\\d1-lab-net.cmd as administrator once.");
     return c;
 }
 
@@ -95,7 +97,7 @@ d1l_wizard::Summary summaryFor(const std::vector<d1l::CheckResult>& checks, bool
 std::vector<d1l::CheckResult> hostedList() {
     std::vector<d1l::CheckResult> c;
     for (const d1l::CheckResult& r : allPassing()) {
-        if (r.id != "manifest" && r.id != "eboot_elf" && r.id != "servers" && r.id != "network") c.push_back(r);
+        if (r.id != "manifest" && r.id != "eboot_elf" && r.id != "bundles" && r.id != "servers" && r.id != "network") c.push_back(r);
     }
     c.push_back(chk("relay", true, "<Release>\\bin\\servers\\d1-relay.exe"));
     return c;
@@ -231,6 +233,7 @@ std::vector<Shot> screens() {
     p.checks = mixed();
     p.checks[5] = chk("manifest", true, "<Data>\\manifest.bin, pin ok (123456 bytes)");
     p.checks[6] = chk("eboot_elf", true, "<Data>\\eboot.elf, pin ok (12345678 bytes)");
+    p.checks[7] = chk("bundles", true, "<Data>\\bundles-56578, 224 worlds (the table needs 165)");
     p.job = 2;
     p.status = "Waiting for the administrator network setup to finish\xE2\x80\xA6";
     setup("setup-running-network", p);

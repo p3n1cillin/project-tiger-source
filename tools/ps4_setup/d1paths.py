@@ -33,6 +33,10 @@ Use from a sibling script (works under `python -I`, which drops the script direc
     import d1paths
     log = d1paths.shadps4() / 'user' / 'log' / 'shad_log.txt'
 
+Content export (the mission-script sidecar's bundles, built by d1-tester-setup.ps1 -MakeBundles from the tester's dump):
+node_path(), tiger_dir(), bundles_dir() (<data>/bundles-56578) and bundles_ready(); `python d1paths.py make-bundles
+<dump>/packages` builds it and `python d1paths.py bundles-ready` reports it (exit 0 or 1).
+
 `python d1paths.py` prints every location and where it came from; `python d1paths.py staging`
 prints one (as a forward-slash path, for shell scripts). D1Paths.ps1 is the
 PowerShell twin and must resolve the same way.
@@ -182,13 +186,13 @@ def _is_release():
 
 
 def node_path():
-    """node 22: a release's bundled copy (bin/node/node.exe, bin/linux/node/bin/node, bin/mac/node/bin/node),
+    """node 22: a release's bundled copy (bin/node/node.exe, bin/linux/node/bin/node, bin/macos/node/bin/node),
     else D1_TOOLS/node/node(.exe), else node on the PATH; None when there is none."""
     if _is_release():
         if os.name == 'nt':
             cand = REPO / 'bin' / 'node' / 'node.exe'
         elif sys.platform == 'darwin':
-            cand = REPO / 'bin' / 'mac' / 'node' / 'bin' / 'node'
+            cand = REPO / 'bin' / 'macos' / 'node' / 'bin' / 'node'
         else:
             cand = REPO / 'bin' / 'linux' / 'node' / 'bin' / 'node'
         if cand.is_file():

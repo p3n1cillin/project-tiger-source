@@ -60,6 +60,7 @@ struct JobState {
     std::wstring warning;   // shown with the result, does not stop the job (low disk space)
     std::vector<d1l::CheckResult> checks;
     unsigned long exitCode = 1;
+    bool hosted = false;  // the mode when the job started (Job::Prepare: the hosted servers never build the content export)
     std::string servers;  // "hosted" or "local" from the check output's first line, "" when the script printed none
     std::wstring note;  // a problem that stopped the job (script missing, UAC declined...)
     bool networkLeftRunning = false;  // the elevated network setup outlived the wait
@@ -490,16 +491,17 @@ void workPrepare(JobState& j) {
         j.note = L"The setup script is missing: " + script;
         return;
     }
-    // What the last check listed: the manifest steps run when they failed (or nothing is known yet), the content export when the list has
-    // a "bundles" check (This PC; the hosted servers' list has none, they hold the content themselves).
-    bool wantManifest = true, wantBundles = false;
+    // The manifest steps run when the last check listed them failing (or nothing is known yet). The content export runs whenever the
+    // mode is local (no earlier check needed), unless the last check already found it ready; the script skips it when it is up to date.
+    bool wantManifest = true;
+    bool wantBundles = false;
     {
         std::lock_guard<std::mutex> g(last.lock);
         if (!last.checks.empty()) {
             wantManifest = d1l::checkFailed(last.checks, "manifest") || d1l::checkFailed(last.checks, "eboot_elf") ||
                            (!d1l::hasCheck(last.checks, "manifest") && !d1l::hasCheck(last.checks, "bundles"));
-            wantBundles = d1l::hasCheck(last.checks, "bundles");
         }
+        wantBundles = d1l::shouldMakeBundles(j.hosted, last.checks);
     }
     std::string out;
     DWORD code = 1;
@@ -634,6 +636,7 @@ void run(Job job, const std::wstring& status) {
     st->job = job;
     st->root = w.root;
     st->pwsh = w.pwsh;
+    st->hosted = w.hosted;
     st->dataRoot = widen(d1l::cleanPathInput(narrow(boxText(w.data))));
     w.state = st;
     w.busy = true;

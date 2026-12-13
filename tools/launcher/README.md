@@ -44,7 +44,7 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    (it is in the report redaction), on a command line or in the environment.
 3. The checks are the list `d1-tester-setup.ps1 -Json` returns (first line `{"servers":"hosted"}`; without it the mode is the
    launcher's own rule). Nothing else is listed or offered: **Prepare data** and **Set up network** appear only when the list has
-   a `manifest`/`eboot_elf` or `network` check (an older emulator), and an id the launcher does not know is shown as a plain row
+   a `manifest`/`eboot_elf`/`bundles` or `network` check (an older emulator), and an id the launcher does not know is shown as a plain row
    (`relay` is "Server connection program"). Counts such as "9 of 9 checks" are the number of checks returned plus one for the key.
 4. **Play** first runs the checks that need no address (PowerShell, leftovers of an earlier start, the game and emulator folders, the
    setup's own checks), so a broken game folder spends no request; the session's `-DryRun` needs the address (it is given it in its
@@ -89,8 +89,8 @@ of the game is in the zip.
    that contains exactly one `CUSA00219` folder. Choosing one writes
    `%APPDATA%\d1reimagined\paths.json`, or the file `D1_PATHS_CONFIG` names as in `tools/ps4_setup/D1Paths.ps1` (`root`, `game`, `shadps4`, `server_bin`; other keys already in it are kept) and runs
    `pwsh -NoProfile -ExecutionPolicy Bypass -File tools\ps4_setup\d1-tester-setup.ps1 -Json`. Each check (pwsh, game, eboot_pin, param_sfo,
-   packages, manifest, eboot_elf, emulator, emulator_config, servers, network; an id the launcher does not know is shown as a plain row) is a row: a tick or a cross, what was found, and the fix.
-3. **Prepare game data** runs by itself after a supported dump is chosen, when the manifest or eboot_elf check fails (it runs the same script with `-MakeManifest`; it can take a
+   packages, manifest, eboot_elf, bundles, emulator, emulator_config, servers, network; an id the launcher does not know is shown as a plain row) is a row: a tick or a cross, what was found, and the fix.
+3. **Prepare game data** runs by itself after a supported dump is chosen, when the manifest, eboot_elf or bundles check fails (it runs the same script with `-MakeManifest`, then, on This PC, `-MakeBundles`, the mission content built from your own packages, about 90 s; it can take a
    while, the window stays responsive). Before it, the data folder's drive is checked: under 1 GB free shows a warning.
 4. **Set up the network (needs admin once)** appears when the network check fails. It runs `tools\ps4_setup\d1-lab-net.cmd`
    with the Windows administrator prompt (you approve it), waits, then checks again. Destiny.exe never elevates itself; in a tester release the Setup window can start tools\ps4_setup\d1-lab-net.cmd as administrator through Windows' own UAC prompt, only when the tester presses "Set up network (administrator)".

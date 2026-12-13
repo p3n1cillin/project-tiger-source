@@ -309,6 +309,10 @@ int main() {
     EXPECT(setupCheckCommand("pwsh.exe", "C:/my repo/tools/ps4_setup/d1-tester-setup.ps1").line() ==
            "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File \"C:/my repo/tools/ps4_setup/d1-tester-setup.ps1\" -Json");
     EXPECT(setupMakeManifestCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeManifest");
+    // Prepare builds the content export in local mode with or without an earlier check, never when hosted, and not when it is ready.
+    EXPECT(shouldMakeBundles(false, {}) && !shouldMakeBundles(true, {}));
+    EXPECT(shouldMakeBundles(false, {{"bundles", false, "d", "f"}}) && shouldMakeBundles(false, {{"manifest", false, "d", "f"}}));
+    EXPECT(!shouldMakeBundles(false, {{"bundles", true, "d", ""}}) && !shouldMakeBundles(true, {{"bundles", false, "d", "f"}}));
     EXPECT(setupMakeBundlesCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -MakeBundles");
     EXPECT(setupRenameUpdateCommand("pwsh.exe", "s.ps1").line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -RenameUpdate");
 

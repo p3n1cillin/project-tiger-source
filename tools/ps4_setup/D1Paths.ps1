@@ -229,12 +229,12 @@ function Get-D1ServerBin { if (Test-D1PathSet ServerBin) { Get-D1Path ServerBin 
 
 # The content export (the mission-script sidecar's bundles, made by d1-tester-setup.ps1 -MakeBundles from the tester's own dump).
 # Get-D1Node: the node 22 that runs it. A release's bundled copy (Windows bin\node\node.exe, Linux bin/linux/node/bin/node,
-# macOS bin/mac/node/bin/node), else D1_TOOLS\node\node.exe, else node on the PATH; $null when there is none.
+# macOS bin/macos/node/bin/node), else D1_TOOLS\node\node.exe, else node on the PATH; $null when there is none.
 function Get-D1Node {
     $isWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
     if (Test-D1Release) {
         $rel = if ($isWin) { Join-Path $script:D1RepoRoot 'bin\node\node.exe' }
-               elseif ($IsMacOS) { Join-Path $script:D1RepoRoot 'bin/mac/node/bin/node' }
+               elseif ($IsMacOS) { Join-Path $script:D1RepoRoot 'bin/macos/node/bin/node' }
                else { Join-Path $script:D1RepoRoot 'bin/linux/node/bin/node' }
         if (Test-Path -LiteralPath $rel -PathType Leaf) { return $rel }
     }

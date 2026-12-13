@@ -32,7 +32,7 @@ D1PATHS_PS1 = SETUP / 'D1Paths.ps1'
 TOOL = REPO / 'tools' / 'script-host' / 'tools' / 'export-bundles.mjs'
 TSV = REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'activities.tsv'
 WINDOWS = os.name == 'nt'
-NODE_REL = Path('bin') / 'node' / 'node.exe' if WINDOWS else Path('bin') / ('mac' if sys.platform == 'darwin' else 'linux') / 'node' / 'bin' / 'node'
+NODE_REL = Path('bin') / 'node' / 'node.exe' if WINDOWS else Path('bin') / ('macos' if sys.platform == 'darwin' else 'linux') / 'node' / 'bin' / 'node'
 
 
 def stamp():
