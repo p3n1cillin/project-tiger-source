@@ -34,6 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: "${{ inputs.release_tag }}" }
+      - name: protoc (Intel)
+        # Homebrew has no protobuf bottle for macos-15-intel either; take protobuf's own prebuilt protoc.
+        if: matrix.arch == 'x86_64'
+        uses: arduino/setup-protoc@v3
+        with: { repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - name: Tools
         # protoc for shadnet-proto; cmake, ninja, pkg-config and libclang for d1-oracle's unicorn-engine (bindgen + QEMU).
         # Intel: Homebrew has no bottles on macos-15-intel, so `brew install llvm` compiled LLVM from source (hours) and then failed
@@ -50,12 +55,15 @@ jobs:
             brew install protobuf cmake ninja pkg-config llvm
             echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
           else
+            # cmake and ninja from PyPI wheels (Intel wheels exist; Homebrew would build from source)
             missing=""
-            for t in "protoc protobuf" "cmake cmake" "ninja ninja" "pkg-config pkgconf"; do
-              set -- $t
-              command -v "$1" > /dev/null 2>&1 || missing="$missing $2"
-            done
-            if [ -n "$missing" ]; then brew install --force-bottle $missing; fi
+            for t in cmake ninja; do command -v "$t" > /dev/null 2>&1 || missing="$missing $t"; done
+            if [ -n "$missing" ]; then
+              python3 -m pip install --user --break-system-packages $missing
+              echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+              export PATH="$(python3 -m site --user-base)/bin:$PATH"
+            fi
+            command -v pkg-config > /dev/null 2>&1 || brew install --force-bottle pkgconf
             dev="$(xcode-select -p)"
             lib=""
             for d in "$dev/usr/lib" "$dev/Toolchains/XcodeDefault.xctoolchain/usr/lib" /Library/Developer/CommandLineTools/usr/lib; do
