@@ -418,7 +418,7 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             }
             $sidecar = ($sidecarWords -join ' ')
             if (@($sidecarWords | Where-Object { -not $_ -or $_ -match '\s' }).Count -or ($sidecar -split ' ').Count -ne 2) {
-                $msg = "Orbit on This PC cannot start: its mission-script helper needs a path without spaces, and neither a short name nor a link could be made for $(@($nodeExe, $sidecarMjs) | Where-Object { $_ -match '\s' } | Select-Object -First 1). Move the launcher folder (and Setup's node folder) to a path without spaces, for example C:\D1, then press Play again."
+                $msg = "Orbit on This PC cannot start: its mission-script helper needs a path without spaces, and neither a short name nor a link could be made for $(@($nodeExe, $sidecarMjs) | Where-Object { $_ -match '\s' } | Select-Object -First 1). Move the launcher folder (and Setup's node folder) to a path without spaces, then press Play again."
                 if ($DryRun) {
                     $planned += "MISSING: $msg"
                     $sidecar = ''

@@ -569,7 +569,7 @@ class BlankFreeSidecarPaths(unittest.TestCase):
     def test_the_session_uses_it_and_says_what_to_do(self):
         text = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
         self.assertIn('Get-D1BlankFreePath', text)
-        self.assertIn('without spaces, for example', text)
+        self.assertIn('without spaces, then press Play again', text)
         host = (REPO / 'ps4' / 'd1-server' / 'crates' / 'd1-activity-host' / 'src' / 'script_bridge.rs').read_text(encoding='utf-8')
         self.assertIn('need("D1_AH_SCRIPTS_SIDECAR")?.split_whitespace()', host)   # the reason for all of this
 
