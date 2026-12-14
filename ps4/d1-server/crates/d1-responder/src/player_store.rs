@@ -2892,7 +2892,6 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
         write_entry_dyes(&mut peer_obj[p..p + 64], d);
         write_entry_dyes(&mut char_obj[c..c + 64], d);
     }
-    bump_loadout_generation();
     let mut table_note = String::new();
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
     // and derived armor stats (+0x838..+0x8B8) when opted in via `D1_LIVE_PERK_REBUILD=1`.
@@ -2963,6 +2962,9 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
         if stored {
             s.chr_mut().character = Some(character.clone());
         }
+        // Under the same lock as the write: a rebuild that snapshotted before it can never commit
+        // after it.
+        bump_loadout_generation();
         s.save(&format!("equip {instance:#x}: the loadout follows"))?;
     }
     queue_loadout_push(peer, key, character)?;
@@ -3082,6 +3084,7 @@ fn run_rebuild_perks(specs: &PerkSpecs, timeout: std::time::Duration) -> anyhow:
     let mut cmd = std::process::Command::new(&python);
     cmd.arg("-I")
         .arg(&tool)
+        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     for (flag, slot) in [
@@ -3107,6 +3110,7 @@ fn run_rebuild_perks(specs: &PerkSpecs, timeout: std::time::Duration) -> anyhow:
 /// line from stdout. Fails closed on non-zero exit or timeout.
 fn run_rebuild_perks_cmd(mut cmd: std::process::Command, timeout: std::time::Duration) -> anyhow::Result<Value> {
     use std::io::Read;
+    cmd.stdin(std::process::Stdio::null());
     let mut child = cmd.spawn()?;
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
@@ -3121,8 +3125,14 @@ fn run_rebuild_perks_cmd(mut cmd: std::process::Command, timeout: std::time::Dur
     let err_reader = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
     let deadline = std::time::Instant::now() + timeout;
     let status = loop {
-        if let Some(st) = child.try_wait()? {
-            break st;
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) => {}
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e.into());
+            }
         }
         if std::time::Instant::now() >= deadline {
             let _ = child.kill();
@@ -3133,8 +3143,18 @@ fn run_rebuild_perks_cmd(mut cmd: std::process::Command, timeout: std::time::Dur
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
     };
-    let stdout = out_reader.join().map_err(|_| anyhow::anyhow!("stdout reader panicked"))?;
-    let stderr = err_reader.join().map_err(|_| anyhow::anyhow!("stderr reader panicked"))?;
+    // The child is gone; a grandchild holding a pipe open must not hold us, so the readers get a
+    // bounded wait.
+    let join_bounded = |h: std::thread::JoinHandle<Vec<u8>>, what: &str| -> anyhow::Result<Vec<u8>> {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !h.is_finished() {
+            anyhow::ensure!(std::time::Instant::now() < end, "rebuild_perks {what} pipe still open after the child exited");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        h.join().map_err(|_| anyhow::anyhow!("{what} reader panicked"))
+    };
+    let stdout = join_bounded(out_reader, "stdout")?;
+    let stderr = join_bounded(err_reader, "stderr")?;
     anyhow::ensure!(status.success(), "rebuild_perks failed: {}", String::from_utf8_lossy(&stderr));
     let text = String::from_utf8_lossy(&stdout);
     let result: Value = text
@@ -3419,6 +3439,16 @@ fn rebuild_round() -> (u64, std::time::Duration) {
     rebuild_requests().lock().ok().and_then(|g| g.get(&pk).map(|e| (e.seq, e.delay))).unwrap_or_default()
 }
 
+/// Clear the current player's worker flag (a no-op after a normal finish).
+fn clear_rebuild_running() {
+    let pk = player_push_key();
+    if let Ok(mut g) = rebuild_requests().lock() {
+        if let Some(e) = g.get_mut(&pk) {
+            e.running = false;
+        }
+    }
+}
+
 /// A worker round that began at `seen` is over: true when no newer request arrived (the worker
 /// ends), false when one did (the worker runs another round).
 fn finish_rebuild_round(seen: u64) -> bool {
@@ -3443,6 +3473,14 @@ pub fn request_perk_rebuild(delay: std::time::Duration) {
     }
     let who = crate::players::current();
     std::thread::spawn(move || {
+        // A panic must not leave this player's worker flag set for good.
+        struct Clear(Option<Identity>);
+        impl Drop for Clear {
+            fn drop(&mut self) {
+                crate::players::run_as(self.0, clear_rebuild_running);
+            }
+        }
+        let _clear = Clear(who);
         crate::players::run_as(who, || loop {
             let (seen, delay) = rebuild_round();
             if !delay.is_zero() {
@@ -8454,6 +8492,42 @@ content_index	stats
             assert_eq!(current_loadout_generation(), before + 1);
         });
         crate::players::run_as(Some(other), || assert_eq!(current_loadout_generation(), a, "unmoved by the primary"));
+    }
+
+    /// An equip bumps the generation under its store lock, with the write: a rebuild that
+    /// snapshotted before the write is discarded at commit.
+    #[test]
+    fn a_rebuild_snapshotted_before_an_equip_write_is_discarded() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir("equip-vs-rebuild");
+        let id = Identity { account: 0xD100_0000_0000_9A01, character: 0xD100_0000_0000_9A11, profile: 0xD100_0000_0000_9A21 };
+        let mut s = Store::open(&dir.0, id.account, id.character, id.profile, &Sources::default()).unwrap();
+        s.chr_mut().roster.push(Card { name: "f0t1-d100000000000501.bin".into(), payload: vec![1] });
+        let m = Mutex::new(s);
+        crate::players::run_as(Some(id), || {
+            let (orig_char, orig_gen) = (m.lock().unwrap().character_soid(), current_loadout_generation());
+            // the equip's write, as follow_equip does it: payload and bump under one lock
+            {
+                let mut s = m.lock().unwrap();
+                s.chr_mut().roster[0].payload = vec![2];
+                bump_loadout_generation();
+            }
+            assert!(!commit_perk_rebuild(&m, orig_char, orig_gen, 0, 0x501, vec![9], vec![9], false).unwrap());
+            assert_eq!(m.lock().unwrap().chr().roster[0].payload, vec![2], "the equip's card stays");
+        });
+    }
+
+    /// A worker that panics must not leave the player's flag set.
+    #[test]
+    fn a_cleared_worker_flag_lets_the_next_request_start_one() {
+        let other = Identity { account: 0xD100_0000_0000_9B01, character: 0xD100_0000_0000_9B11, profile: 0xD100_0000_0000_9B21 };
+        crate::players::run_as(Some(other), || {
+            assert!(note_rebuild_request(std::time::Duration::ZERO));
+            assert!(!note_rebuild_request(std::time::Duration::ZERO));
+            clear_rebuild_running();
+            assert!(note_rebuild_request(std::time::Duration::ZERO));
+            clear_rebuild_running();
+        });
     }
 
     /// One worker per player: a request while one runs only moves the counter; the worker reruns once.
