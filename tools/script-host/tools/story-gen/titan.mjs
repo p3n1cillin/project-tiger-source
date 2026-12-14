@@ -24,7 +24,7 @@ export const spec = {
   mbinds: { 0: [["pm_enter_forge", "tv_enter_forge"]] },
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the two laser placements (pf_placement_activate_laser and pf_placement_focus_laser).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the two laser placements (pf_placement_activate_laser and pf_placement_focus_laser).", { disarm: true })],
   ],
   encountersComment: `The encounter is the mission's own bundle (0x9bbee020, served in slice set 0; slice set 1 serves the phase bundle, a dialogue bundle and the world's group only); no name was found for it, so it is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The mission's dialogue bundle (0xc17d6719) is not written.`,
   rootComment: `Bound by Fire (world ${W}; activity 248). The root starts nothing of its own: it declares the five phase rows of its bundle (0xd21c7894; no name was found for it, so the bundle is named by its group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are solarforge_goto (go to the forge), solarforge_activate (the two lasers), solarforge_cinematic, solarforge_kill and solarforge_end; the order of the first two is ours, as the export lists the lasers' phase first")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
@@ -55,11 +55,13 @@ pf_obj_goto_forge.finish()`,
       body: `pf_obj_activate_laser.announce()
 ${FORGE}.begin_activate()
 sleep_until(${FORGE}.activate_used())
+${FORGE}.activate_disarm()
 sleep_until(${FORGE}.lasers1_cleared())
 pf_obj_activate_laser.finish()
 pf_obj_focus_laser.announce()
 ${FORGE}.begin_focus()
 sleep_until(${FORGE}.focus_used())
+${FORGE}.focus_disarm()
 sleep_until(${FORGE}.lasers2_cleared())
 pf_obj_focus_laser.finish()`,
     },
@@ -130,12 +132,18 @@ def begin_activate():
 def activate_used():
     return pf_placement_activate_laser.used()
 
+def activate_disarm():
+    pf_placement_activate_laser.disarm()
+
 def begin_focus():
     pf_placement_focus_laser.arm()
     begin_lasers2()
 
 def focus_used():
     return pf_placement_focus_laser.used()
+
+def focus_disarm():
+    pf_placement_focus_laser.disarm()
 
 ${text}`;
       },

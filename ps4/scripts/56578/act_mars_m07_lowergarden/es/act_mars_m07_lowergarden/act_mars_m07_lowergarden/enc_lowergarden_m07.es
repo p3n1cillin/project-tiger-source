@@ -227,6 +227,9 @@ def arm_kiosk():
 def kiosk_used():
     return sp_placement_kiosk.used()
 
+def kiosk_disarm():
+    sp_placement_kiosk.disarm()
+
 def heart_door_opened():
     return heart_door_done
 

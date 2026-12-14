@@ -18,7 +18,7 @@ export const spec = {
   pad: 30,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by Tevis's interaction (pf_placement_tevis_interact).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by Tevis's interaction (pf_placement_tevis_interact).", { disarm: true })],
   ],
   encountersComment: `The encounters are the mission's own bundles (both served in slice set 0; slice set 1 serves the phase bundle, a dialogue bundle and the world's group); no name was found for either, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The mission's dialogue bundle (0xf6c84b0c) is not written.`,
   rootComment: `A Ranger Found (world ${W}; activity 247). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are longshot_goto (the interaction with Tevis), longshot_cinematic (the bow), longshot_kill and longshot_end, and the export lists them in that order")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
@@ -38,6 +38,7 @@ ${PUSH}.begin_push()
 sleep_until(${PUSH}.push_cleared())
 ${PUSH}.arm_tevis()
 sleep_until(${PUSH}.tevis_used())
+${PUSH}.tevis_disarm()
 pf_obj_tevis_interact.finish()`,
     },
     {
@@ -111,6 +112,9 @@ def arm_tevis():
 
 def tevis_used():
     return pf_placement_tevis_interact.used()
+
+def tevis_disarm():
+    pf_placement_tevis_interact.disarm()
 
 def raise_bow():
     o_tavis_cinematic.create()

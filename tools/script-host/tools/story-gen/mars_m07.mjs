@@ -112,7 +112,7 @@ export const spec = {
   start: ["plains", "phase_plains"],
   pad: 30,
   extraClasses: [
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the kiosk placement.")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the kiosk placement.", { disarm: true })],
     [`${W}_cutscene`, CUTSCENE_CLASS(W).replace("es${world}${world}_cutscene.esu", "es\\" + W + "\\" + W + "_cutscene.esu")], // the shared class text names its own file with an unexpanded template; written out here
     [`${W}_heart`, HEART],
     [`${W}_door`, DOOR],
@@ -196,6 +196,7 @@ sp_objective_glyphs.finish()
 sp_objective_kiosk.announce()
 ${LOW}.arm_kiosk()
 sleep_until(${LOW}.kiosk_used())
+${LOW}.kiosk_disarm()
 sp_objective_kiosk.finish()
 sp_objective_heart_goto.announce()
 sleep_until(sp_objective_heart_goto.reached())
@@ -452,6 +453,9 @@ def arm_kiosk():
 
 def kiosk_used():
     return sp_placement_kiosk.used()
+
+def kiosk_disarm():
+    sp_placement_kiosk.disarm()
 
 def heart_door_opened():
     return heart_door_done

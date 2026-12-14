@@ -26,7 +26,7 @@ export const spec = {
   pad: 30,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the antenna and the dead Titan (pf_placement_find_antenna and pf_placement_dead_titan).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the antenna and the dead Titan (pf_placement_find_antenna and pf_placement_dead_titan).", { disarm: true })],
     CLOUD,
   ],
   mbinds: { 3: [["pm_apex", "tv_apex"]] },
@@ -73,6 +73,7 @@ ${ENG}.begin_upstairs()
 sleep_until(${ENG}.upstairs_cleared())
 ${ENG}.arm_antenna()
 sleep_until(${ENG}.antenna_used())
+${ENG}.antenna_disarm()
 ${ENG}.begin_leaving()
 sleep_until(${ENG}.leaving_cleared())
 pf_obj_find_antenna.finish()`,
@@ -116,6 +117,7 @@ pf_obj_kill_vex.finish()`,
       body: `pf_obj_scan_titan.announce()
 ${DIG}.arm_titan()
 sleep_until(${DIG}.titan_used())
+${DIG}.titan_disarm()
 pf_obj_scan_titan.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
@@ -144,6 +146,9 @@ def arm_antenna():
 
 def antenna_used():
     return pf_placement_find_antenna.used()
+
+def antenna_disarm():
+    pf_placement_find_antenna.disarm()
 
 ${text}`;
       },
@@ -180,6 +185,9 @@ def arm_titan():
 
 def titan_used():
     return pf_placement_dead_titan.used()
+
+def titan_disarm():
+    pf_placement_dead_titan.disarm()
 
 ${text}`;
       },
