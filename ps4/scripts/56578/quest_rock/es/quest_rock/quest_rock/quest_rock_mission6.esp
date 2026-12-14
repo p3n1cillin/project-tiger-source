@@ -23,6 +23,7 @@ script main():
     pf_obj_scan_titan.announce()
     bundle_ff87b71e.arm_titan()
     sleep_until(bundle_ff87b71e.titan_used())
+    bundle_ff87b71e.titan_disarm()
     pf_obj_scan_titan.finish()
     sleep(3)  # open value: ours
     set_activity_complete()

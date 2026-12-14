@@ -123,6 +123,7 @@ script sc_garage_control():
     sleep(3)
     o_sparrow_terminal_cage.set_device_position(1)
     sleep_until(sp_placement_control.used())
+    sp_placement_control.disarm()
     o_door.set_device_position(1)
     o_lights.set_device_position(1)
     garage_done = true
@@ -135,6 +136,9 @@ def arm_vent():
 
 def vent_used():
     return sp_placement_vent.used()
+
+def vent_disarm():
+    sp_placement_vent.disarm()
 
 def arm_control():
     sp_placement_control.arm()

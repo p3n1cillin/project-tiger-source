@@ -10,6 +10,9 @@
 # workflow token do not start other workflows, so linux-release and macos-release are started here by workflow_dispatch.
 # Build-time downloads (the pinned PowerShell and Python zips, whose SHA-256 New-TesterRelease checks; chocolatey packages;
 # the emulator release asset) are fetch-only: nothing is uploaded anywhere but GitHub.
+# A release is only published for a commit whose CI workflow concluded success (job ci-gate; it waits a bounded time for a CI run
+# that is still going and fails closed when CI failed, was cancelled or never ran). A manual run with dry_run=false may set
+# skip_ci_gate for an emergency: that is written into the release notes. Dry runs only report the CI state.
 # Secrets: none beyond the workflow's own token.
 name: rolling-release
 on:
@@ -18,6 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run: { description: "Build only: publish nothing", type: boolean, default: true }
+      skip_ci_gate: { description: "EMERGENCY ONLY: publish even though CI has not passed on this commit (recorded in the release notes)", type: boolean, default: false }
 permissions:
   contents: read
 concurrency:
@@ -75,8 +79,116 @@ jobs:
           echo "compared with $tag" >> "$GITHUB_STEP_SUMMARY"
           cat plan.txt >> "$GITHUB_STEP_SUMMARY"
 
-  build:
+  ci-gate:
+    # fail closed: only a commit whose CI workflow (ci.yml) concluded success may be built for release
     needs: plan
+    if: ${{ needs.plan.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # a short look, the dispatch of CI when main's push did not start one, then a full CI run (about 25 min, up to 60 waited)
+    permissions:
+      contents: read
+      actions: write   # only to start ci.yml (workflow_dispatch) for a commit that has no CI run at all
+    outputs:
+      state: ${{ steps.ci.outputs.state }}
+      overridden: ${{ steps.ci.outputs.overridden }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_ci_gate && 'true' || 'false' }}
+      # a CI run that is still going is waited for; a commit with no CI run at all gets a short grace period (a push run may be
+      # about to appear), then CI is started by workflow_dispatch and its run looked for
+      CI_GATE_POLL_SECONDS: "60"
+      CI_GATE_MAX_WAIT_MINUTES: "60"
+      CI_GATE_NO_RUN_WAIT_SECONDS: "60"
+      CI_GATE_DISPATCH_WAIT_SECONDS: "180"
+    steps:
+      - name: CI must have passed on this exact commit
+        id: ci
+        run: |
+          # newest ci.yml run for this exact commit that is not a pull_request run (those are for the PR head, not the merge)
+          lookup() {
+            local line
+            line="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=30" \
+              --jq '[.workflow_runs[] | select(.event != "pull_request")] | sort_by(.created_at) | (last // empty) | [.status, (.conclusion // ""), .html_url] | join("|")')" || line=""
+            [ -n "$line" ] || return 1
+            IFS='|' read -r status conclusion url <<< "$line"
+          }
+          # state of that run: its conclusion once completed, running while it goes (waited for up to $1 seconds), none when absent
+          wait_for_ci() {
+            local limit=$1 begin=$SECONDS
+            while :; do
+              if lookup; then
+                if [ "$status" = completed ]; then state="${conclusion:-unknown}"; return; fi
+                state=running
+              else
+                state=none
+              fi
+              if [ $((SECONDS - begin)) -ge "$limit" ]; then return; fi
+              echo "CI on $GITHUB_SHA is $state; checking again in ${CI_GATE_POLL_SECONDS} s"
+              sleep "$CI_GATE_POLL_SECONDS"
+            done
+          }
+          finish() { echo "state=$state" >> "$GITHUB_OUTPUT"; echo "overridden=${overridden:-false}" >> "$GITHUB_OUTPUT"; }
+          overridden=false
+          quick=false
+          if [ "$DRY_RUN" = true ] || [ "$OVERRIDE" = true ]; then quick=true; fi   # report only; never wait or start CI
+          state=none
+          # 1. a short grace period for a push run that is about to appear
+          begin=$SECONDS
+          found=false
+          while :; do
+            if lookup; then found=true; break; fi
+            if [ "$quick" = true ] || [ $((SECONDS - begin)) -ge "$CI_GATE_NO_RUN_WAIT_SECONDS" ]; then break; fi
+            sleep "$CI_GATE_POLL_SECONDS"
+          done
+          # 2. still no run of any status (auto-merged PRs do not fire push workflows): start CI for this commit. Only ever when no
+          #    run exists, because ci.yml cancels an earlier run of the same commit's concurrency group.
+          if [ "$found" = false ] && [ "$quick" = false ]; then
+            since="$(date -u -d '30 seconds ago' +%Y-%m-%dT%H:%M:%SZ)"
+            echo "No CI run for $GITHUB_SHA: starting ci.yml on $GITHUB_REF_NAME"
+            if ! gh workflow run ci.yml --ref "$GITHUB_REF_NAME"; then
+              state=dispatch-failed
+            else
+              begin=$SECONDS
+              dispatched=""
+              while [ -z "$dispatched" ] && [ $((SECONDS - begin)) -lt "$CI_GATE_DISPATCH_WAIT_SECONDS" ]; do
+                sleep "$CI_GATE_POLL_SECONDS"
+                dispatched="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=$GITHUB_REF_NAME&per_page=10" \
+                  --jq '[.workflow_runs[] | select(.created_at >= "'"$since"'")] | sort_by(.created_at) | (last // empty) | .head_sha')" || dispatched=""
+              done
+              if [ -z "$dispatched" ]; then
+                state=dispatch-not-seen
+              elif [ "$dispatched" != "$GITHUB_SHA" ]; then
+                state=moved
+                finish
+                echo "::error::No release: $GITHUB_REF_NAME moved to $dispatched while CI was being started for $GITHUB_SHA, so the CI run is for another commit. The next scheduled run will pick up the new head."
+                exit 1
+              fi
+            fi
+          fi
+          # 3. wait for that run
+          if [ "$state" = none ]; then
+            if [ "$quick" = true ]; then limit=0; else limit=$((CI_GATE_MAX_WAIT_MINUTES * 60)); fi
+            wait_for_ci "$limit"
+          fi
+          echo "CI workflow on $GITHUB_SHA: $state ${url:-}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$state" = success ]; then finish; exit 0; fi
+          if [ "$DRY_RUN" = true ]; then
+            finish
+            echo "::warning::CI on $GITHUB_SHA is '$state', not success. This dry run publishes nothing, so it carries on."
+            exit 0
+          fi
+          if [ "$OVERRIDE" = true ]; then
+            overridden=true
+            finish
+            echo "::warning::CI GATE OVERRIDDEN (skip_ci_gate): CI on $GITHUB_SHA is '$state', not success. The release notes will say so."
+            exit 0
+          fi
+          finish
+          echo "::error::No release: the CI workflow on $GITHUB_SHA is '$state', not success (none = never ran, running = still going after the wait, dispatch-failed / dispatch-not-seen = starting CI did not work). Fix or re-run CI, then run rolling-release again; for a real emergency run it by hand with dry_run=false and skip_ci_gate=true."
+          exit 1
+
+  build:
+    needs: [plan, ci-gate]
     if: ${{ needs.plan.outputs.build == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 90
@@ -166,13 +278,17 @@ jobs:
 
   publish:
     # the only job that can write; never runs for a dry run, and only after every build step passed
-    needs: [plan, build]
+    needs: [plan, ci-gate, build]
     if: ${{ github.ref == 'refs/heads/main' && needs.plan.outputs.build == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write
+      issues: write
     env:
+      CI_STATE: ${{ needs.ci-gate.outputs.state }}
+      CI_OVERRIDDEN: ${{ needs.ci-gate.outputs.overridden }}
+      ACTOR: ${{ github.actor }}
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
       RANGE: ${{ needs.plan.outputs.range }}
@@ -193,6 +309,12 @@ jobs:
             echo
             echo "Built by CI because: $REASON."
             echo
+            if [ "$CI_OVERRIDDEN" = true ]; then
+              echo "CI GATE OVERRIDDEN: published although the CI workflow on this commit was '$CI_STATE' (skip_ci_gate, started by $ACTOR)."
+            else
+              echo "CI on this commit: $CI_STATE."
+            fi
+            echo
             echo "Emulator commit (project-tiger-shadps4, branch d1): $EMULATOR_COMMIT"
             echo "Source commit (project-tiger-source): $GITHUB_SHA"
             echo
@@ -207,6 +329,18 @@ jobs:
             --title "$TAG" --notes-file notes.md --latest
       - name: Start the Linux and macOS zips for the new release
         run: |
+          # no macOS emulator build on d1-latest: the macOS zip workflow would only fail, so it is not started and the notes say so
+          : > mac-note.txt
+          mac=start
+          # the same order the macOS zip job uses: the d1-<commit> release if it exists, else d1-latest
+          mactag="d1-${EMULATOR_COMMIT:0:7}"
+          gh release view "$mactag" --repo "$EMULATOR_REPO" > /dev/null 2>&1 || mactag=d1-latest
+          assets="$(gh release view "$mactag" --repo "$EMULATOR_REPO" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null || true)"
+          case " $assets " in
+            *" shadps4-d1-macos.zip "*) ;;
+            *) mac=skip; echo "macOS: not built (the emulator release $mactag has no shadps4-d1-macos.zip), so there is no macOS zip for this release." > mac-note.txt
+               echo "::notice::macOS leg skipped: $mactag has no shadps4-d1-macos.zip" ;;
+          esac
           start() {
             for i in 1 2 3; do
               gh workflow run "$1" -f release_tag="$TAG" -f upload=true && return 0
@@ -216,10 +350,22 @@ jobs:
             return 1
           }
           start linux-release.yml
-          start macos-release.yml
+          if [ "$mac" = start ]; then start macos-release.yml; fi
       - name: Mark the release rolling
         run: |
           # ops picks up only releases whose notes start with "rolling"
           sed -i '1s/.*/rolling/' notes.md
+          if [ -s mac-note.txt ]; then { echo; cat mac-note.txt; } >> notes.md; fi
           gh release edit "$TAG" --notes-file notes.md
           gh release view "$TAG" --json body --jq .body | head -n 1
+      - name: Say so when the release is left half done
+        if: ${{ failure() }}
+        run: |
+          # the release exists and may already be what testers update to: make the state visible
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release view "$TAG" --json body --jq .body > failed-notes.md || : > failed-notes.md
+            { echo "INCOMPLETE: rolling-release failed after this release was created (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Check the Linux and macOS zips before relying on it."; echo; cat failed-notes.md; } > incomplete-notes.md
+            gh release edit "$TAG" --notes-file incomplete-notes.md || true
+            gh issue create --title "rolling-release $TAG is incomplete" \
+              --body "rolling-release failed after creating $TAG. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. The notes now start with INCOMPLETE; finish or fix the release by hand." || true
+          fi

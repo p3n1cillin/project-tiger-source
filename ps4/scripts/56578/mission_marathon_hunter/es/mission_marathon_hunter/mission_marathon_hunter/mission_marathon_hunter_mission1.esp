@@ -28,4 +28,5 @@ script main():
     sleep_until(bundle_def1e620.push_cleared())
     bundle_def1e620.arm_tevis()
     sleep_until(bundle_def1e620.tevis_used())
+    bundle_def1e620.tevis_disarm()
     pf_obj_tevis_interact.finish()

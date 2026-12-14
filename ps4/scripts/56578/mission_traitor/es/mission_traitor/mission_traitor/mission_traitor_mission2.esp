@@ -31,5 +31,7 @@ script main():
     pf_eliminate_vanguard.finish()
     pf_tower_elevator.announce()
     bundle_253d3c66.begin_elevator()
+    bundle_253d3c66.arm_elevator()
     sleep_until(bundle_253d3c66.elevator_cleared())
+    bundle_253d3c66.disarm_elevator()
     pf_tower_elevator.finish()

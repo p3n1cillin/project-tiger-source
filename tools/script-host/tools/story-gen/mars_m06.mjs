@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
+import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "act_mars_m06_subway";
 const LOB = "enc_lobby_m06";
@@ -31,7 +31,7 @@ export const spec = {
   phaseBundle: W,
   start: ["plains", "phase_m06_battleground_goto"],
   pad: 32,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the subway's closing interaction.")]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the subway's closing interaction.", { listener: true })]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `A Rising Tide (world ${W}; activity 202 and the activities that name the same world). The root starts nothing of its own: it declares the eight phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the two lobby objectives overlap in that run and are run one after the other here; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: plains is slice set 144, battleground 8, lobby 96 and subway 176; slices 16 (bg_ruin) and 192 (transit) are passed through and are no phase's region). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 144 and move 144, 8, 16, 192, 96, 176. A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -132,9 +132,11 @@ pf_objective_generic_clear.finish()`,
       comment: `the end of the mission. One objective, an interaction (no trigger): its placement (pf_placement_subway_interact, an object with its filter in this phase) is placed as it starts and the objective is done once a player has used it (ours); one run of the live capture shows it served in slice 176, after which the activity completes. The phase then waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: ["pf_objective_subway_interact"],
       instances: [[`${W}_interact`, "pf_placement_subway_interact"]],
+      userImport: [listenerBind(W, W, "phase_m06_subway_close", "pf_placement_subway_interact", "pf_objective_subway_interact")].filter(Boolean).map((b) => b.line),
       body: `pf_objective_subway_interact.announce()
 pf_placement_subway_interact.arm()
 sleep_until(pf_placement_subway_interact.used())
+pf_placement_subway_interact.disarm()
 pf_objective_subway_interact.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,

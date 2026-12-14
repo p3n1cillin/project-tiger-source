@@ -25,4 +25,5 @@ script main():
     enc_dome_c_m4.arm_o2()
     enc_dome_c_m4.begin_console()
     sleep_until(enc_dome_c_m4.o2_used())
+    enc_dome_c_m4.o2_disarm()
     obj_m4_o2.finish()

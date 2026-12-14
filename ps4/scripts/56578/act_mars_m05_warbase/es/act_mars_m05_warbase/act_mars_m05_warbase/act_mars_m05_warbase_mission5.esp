@@ -22,6 +22,9 @@ script init(): pass
 
 script complete(): pass
 
+def user_import():
+    pf_placement_button_door.bind_listener("0x5B54C09C")
+
 script main():
     enc_gatehouse_m05.place_doors()
     pf_trigger_wall.announce()
@@ -34,6 +37,7 @@ script main():
     pf_objective_button_door.announce()
     pf_placement_button_door.arm()
     sleep_until(pf_placement_button_door.used())
+    pf_placement_button_door.disarm()
     enc_gatehouse_m05.begin_ambush_door()
     sleep_until(enc_gatehouse_m05.ambush_door_opened())
     pf_objective_button_door.finish()

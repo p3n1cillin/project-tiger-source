@@ -173,7 +173,7 @@ const ARCHIVE = {
   unobserved: "`phase_vault_outro` does",
   notWritten: [
     "The mission's dialogue (`seq_vn05_*`), music (`seq_act_venus_m5_*`) and power sequences, and the audio bundle's entrance, archive and vault triggers.",
-    "The vault door object (`o_vault_door`) and what the interactions do to the world (doors, panels, the terminal); the sparks panel sequence and its action points; the core volume (`tv_core`); the candy objects (explosive, dynamic); `light_seq_event1`.",
+    "What the interactions do to the world beyond the vault door (`o_vault_door`, moved to position 1 once the open-door interaction is used: ours, a stand-in), the panels and the terminal; the sparks panel sequence and its action points; the core volume (`tv_core`); the candy objects (explosive, dynamic); `light_seq_event1`.",
     "The squad groups (the rows list no children), the firing areas and their influencers, the follow tasks, the kill volume, the back volumes' use (`pt_back_mc01`, `pt_back_mc02`), the phase-side objects of the objectives (row type 61) and their nav points and action points.",
     "The ambient, loot and materials bundles of the slice sets and the public-event bundles; the public walk's own content (slices 160, 64, 120).",
     "Checkpoints and rewards: not in the rows.",

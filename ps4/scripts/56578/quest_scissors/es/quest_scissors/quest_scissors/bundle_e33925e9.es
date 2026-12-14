@@ -89,6 +89,9 @@ def arm_ghost():
 def ghost_used():
     return pf_placement_gate_ghost.used()
 
+def ghost_disarm():
+    pf_placement_gate_ghost.disarm()
+
 def begin_steps():
     sc_steps.wake()
 

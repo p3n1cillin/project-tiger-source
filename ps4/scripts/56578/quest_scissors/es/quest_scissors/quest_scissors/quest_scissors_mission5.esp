@@ -24,6 +24,7 @@ script main():
     pf_obj_northerntides_ghost.announce()
     bundle_e33925e9.arm_ghost()
     sleep_until(bundle_e33925e9.ghost_used())
+    bundle_e33925e9.ghost_disarm()
     pf_obj_northerntides_ghost.finish()
     sleep(3)  # open value: ours
     set_activity_complete()

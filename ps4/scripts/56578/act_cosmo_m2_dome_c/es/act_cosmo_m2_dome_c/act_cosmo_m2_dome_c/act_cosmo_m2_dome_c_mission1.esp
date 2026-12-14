@@ -12,7 +12,8 @@
 # the placement against one flag but does not itself begin the objective or arm the placement, and
 # the capture never moves this objective. The tank and road bundles are served by the capture from
 # the start until slice 72 is entered; the script places their squads as the objective starts
-# (ours; whether they must die is not observed).
+# (ours; whether they must die is not observed). Once the grid is used (or the area reached) the
+# script clears the grid's flag (disarm), so the prompt's scan ends.
 
 act_cosmo_m2_dome_c_objective_nav obj_m2_o1
 location delta_n
@@ -33,4 +34,5 @@ script main():
     bundle_51f665ba.place_tank()
     bundle_6071a5f0.place_road()
     sleep_until(bundle_a2f66e1a.grid_used() or pm_delta_n.test_any_inside())
+    bundle_a2f66e1a.disarm_grid()
     obj_m2_o1.finish()
