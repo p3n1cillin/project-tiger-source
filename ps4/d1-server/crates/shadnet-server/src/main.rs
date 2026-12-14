@@ -117,6 +117,27 @@ struct ServeArgs {
     /// Never bind the signaling UDP port, even with `--matching2`.
     #[arg(long)]
     no_signaling_udp: bool,
+
+    /// Most connections served at once; extra ones are closed at accept.
+    #[arg(long, default_value_t = 64)]
+    max_conns: usize,
+
+    /// Seconds a connection may stay silent before Login completes.
+    #[arg(long, default_value_t = 120)]
+    preauth_timeout_secs: u64,
+
+    /// Seconds of silence allowed between packets after login; 0 = unlimited.
+    #[arg(long, default_value_t = 0)]
+    idle_timeout_secs: u64,
+
+    /// Seconds a packet body may take to arrive after its header, and a write may take to be
+    /// accepted by the peer.
+    #[arg(long, default_value_t = 30)]
+    io_timeout_secs: u64,
+
+    /// Frames that may queue for one peer before it is disconnected.
+    #[arg(long, default_value_t = 4096)]
+    outbox_frames: usize,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,7 +213,16 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         signaling_udp,
     };
 
-    let state = Arc::new(ServerState::new(config));
+    let mut state = ServerState::new(config);
+    state.limits = shadnet_server::registry::Limits {
+        max_conns: args.max_conns.max(1),
+        preauth_timeout: std::time::Duration::from_secs(args.preauth_timeout_secs.max(1)),
+        idle_timeout: (args.idle_timeout_secs > 0).then(|| std::time::Duration::from_secs(args.idle_timeout_secs)),
+        io_timeout: std::time::Duration::from_secs(args.io_timeout_secs.max(1)),
+        outbox_frames: args.outbox_frames.max(1),
+    };
+    let state = Arc::new(state);
+    let conn_slots = Arc::new(tokio::sync::Semaphore::new(state.limits.max_conns));
 
     let listener = TcpListener::bind(args.bind)
         .await
@@ -233,10 +263,21 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         tokio::select! {
             accepted = listener.accept() => match accepted {
                 Ok((stream, peer)) => {
+                    let Ok(permit) = conn_slots.clone().try_acquire_owned() else {
+                        warn!(peer = %peer, max = state.limits.max_conns, "connection limit reached - closing");
+                        continue; // dropping the stream closes it
+                    };
                     let st = state.clone();
-                    tokio::spawn(async move { Session::run(stream, peer, st).await });
+                    tokio::spawn(async move {
+                        Session::run(stream, peer, st).await;
+                        drop(permit);
+                    });
                 }
-                Err(e) => warn!("accept failed: {e}"),
+                Err(e) => {
+                    warn!("accept failed: {e}");
+                    // e.g. out of file descriptors: do not spin.
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
             },
             _ = tokio::signal::ctrl_c() => {
                 info!(

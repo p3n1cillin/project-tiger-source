@@ -124,7 +124,7 @@ jobs:
             install -m 755 "ps4/d1-server/target/release/$b" macos-servers/
             [ "$(lipo -archs "macos-servers/$b")" = "$ARCH" ] || { echo "::error::$b is not a plain $ARCH Mach-O program"; exit 1; }
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-servers-${{ matrix.arch }}
           path: macos-servers/
@@ -149,7 +149,7 @@ jobs:
             case " $a " in *" arm64 "*) ;; *) echo "::error::$b has no arm64 code ($a)"; exit 1;; esac
             case " $a " in *" x86_64 "*) ;; *) echo "::error::$b has no x86_64 code ($a)"; exit 1;; esac
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-servers
           path: macos-servers/
@@ -255,7 +255,7 @@ jobs:
           test ! -e "$d/Destiny.exe" && test ! -e "$d/bin/pwsh" && test ! -e "$d/bin/servers"
           grep -q "^macOS build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
           (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ProjectTiger-macos
           path: |
