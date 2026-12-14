@@ -515,7 +515,11 @@ pub async fn serve(
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(st.limits.keys_poll).await;
-                let valid = st.keys.poll();
+                // File read and hashing are blocking IO: keep them off the async workers.
+                let k = st.clone();
+                let Ok(valid) = tokio::task::spawn_blocking(move || k.keys.poll()).await else {
+                    continue;
+                };
                 st.sessions.revoke_except(&valid);
             }
         })

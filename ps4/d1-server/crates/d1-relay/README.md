@@ -66,8 +66,11 @@ subprotocol `d1-relay.v1`.
 Keys file: `{"keys":[{"key_sha256":"<hex of sha256(utf8 key)>","tester":"<id>"}]}`. It is re-read
 whenever its content hash changes (a rewrite that keeps the mtime and size is still noticed). Tester
 ids are lowercase letters, digits, `.`, `_` and `-`; they may not end in `.`, be all dots, or be a
-Windows device name (`con`, `nul`, `com1` ...). An unreadable or invalid file keeps the previous keys
-(so a feed puller can fail without locking everyone out); only `{"keys":[]}` revokes everybody.
+Windows device name (`con`, `nul`, `com1` ...). A missing or invalid file keeps the previous keys
+for `D1R_KEYS_GRACE_SECS` seconds (default 60; 0 = at once), so a feed puller can fail briefly without
+locking everyone out. After that the key set is empty for NEW connections (established sessions are
+kept) until the file parses again; one error line is logged per state change. A valid file that drops
+a key revokes it at the next poll; `{"keys":[]}` revokes everybody.
 
 ### Limits and shutdown
 
