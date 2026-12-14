@@ -48,7 +48,8 @@ describe("objective classes with a navigation point", () => {
       const lines = readFileSync(path, "utf8").split(/\r?\n/);
       const at = (text) => lines.indexOf(text);
       assert.ok(at("nav_point _nav_point") >= 0, `${path} declares the nav point`);
-      const activate = at("    _player_objective.nav_point_activate(_nav_point)");
+      // nav_point_activate(_nav_point), or nav_point_activate_with_fallback(<what the objective points at>, _nav_point) (the kill and button objectives)
+      const activate = lines.findIndex((l) => l === "    _player_objective.nav_point_activate(_nav_point)" || /^    _player_objective\.nav_point_activate_with_fallback\(_\w+, _nav_point\)$/.test(l));
       const active = at("    _player_objective.set_active()");
       assert.ok(activate >= 0 && activate < active, `${path} activates the nav point before set_active()`);
       const finish = at("def finish():");

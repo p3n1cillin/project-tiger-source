@@ -90,14 +90,11 @@ describe("timer-lint", { skip }, () => {
     }
   });
 
-  it("flags the scan step of act_moon_m5_strength mission1 (sleep(10) after announce)", () => {
+  it("act_moon_m5_strength mission1 waits on the Ghost's line with a cap, not a bare timer after announce", () => {
     const r = lintWorld(api, join(SCRIPTS, "act_moon_m5_strength"));
-    const hit = r.flags.filter((f) => f.kind === "timer-after-objective" && f.file.endsWith("_mission1.esp"));
-    assert.equal(hit.length, 1);
-    assert.match(hit[0].detail, /\(10 s\)/);
+    assert.equal(r.flags.filter((f) => f.kind === "timer-after-objective" && f.file.endsWith("_mission1.esp")).length, 0);
     const step = r.steps.find((s) => s.file.endsWith("_mission1.esp"));
-    assert.equal(step.class, "timer");
-    assert.equal(step.seconds, 10);
+    assert.equal(step.class, "timeout-race");
   });
 
   it("--all over the committed 56578 folder prints a table and exits 0; --fail-on-flag exits 1", () => {

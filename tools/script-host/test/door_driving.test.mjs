@@ -54,18 +54,18 @@ describe("script text", () => {
       assert.equal(t.split(`${enc}.open_doors()`).length, 2, "called once");
     });
   }
-  it("Chamber of Night opens each ritual gate right after its create(), in sc_ritual's order", () => {
+  it("Chamber of Night creates its four gates at the start and moves each at a step of the chamber script (test/chamber_of_night.test.mjs has the steps)", () => {
     const t = read(CN, "bundle_d53aaa20.es");
-    const order = ["rush", "intro", "selection", "swords"].map((g) => `o_gate_${g}.create()\n    o_gate_${g}.set_device_position(1)`);
     let at = -1;
-    for (const s of order) {
-      const i = t.indexOf(s);
-      assert.ok(i > at, `${s} in order`);
-      at = i;
+    for (const g of ["rush", "intro", "selection", "swords"]) {
+      const c = t.indexOf(`o_gate_${g}.create()`);
+      assert.ok(c > at || g === "rush", `o_gate_${g} created`);
+      assert.match(t, new RegExp(`o_gate_${g}\\.set_device_position\\(1\\)`));
+      assert.ok(t.indexOf(`o_gate_${g}.set_device_position(1)`) > c, `${g}: created, then moved`);
     }
-    assert.ok(!t.includes("def open_doors"), "the ritual's gates are not opened a second time");
+    assert.ok(!t.includes("def open_doors"), "the chamber's gates are not opened a second time by the generic stand-in");
     const s = read(CN, `${CN}_mission7.esp`);
-    assert.ok(s.includes("sleep_until(bundle_d53aaa20.ritual_cleared())"), "the later-squads wait is loosened");
+    assert.ok(s.includes("sleep_until(bundle_d53aaa20.all_waves_done())"), "the jammer waits for the waves");
     assert.ok(!s.includes("later_cleared"));
   });
   it("no door is opened before it is created", () => {

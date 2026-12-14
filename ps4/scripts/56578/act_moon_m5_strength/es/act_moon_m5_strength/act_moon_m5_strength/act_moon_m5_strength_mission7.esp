@@ -3,36 +3,47 @@
 #
 # es\act_moon_m5_strength\act_moon_m5_strength\act_moon_m5_strength_mission7.esp
 #
-# Phase 7, phase_4_strength: the ritual. Two objectives that one run of the live capture shows
-# overlapping: kill (announced first) and the jammer (it appears while the kill is still
-# counting); here the jammer is announced after the first wave is dead and both are done once the
-# ritual's squads are dead (ours: how the two end is not observed). The phase's own trigger
-# (pt_obj_4) is declared and waited on before the fight (ours: what it is for is not observed).
-# The ritual bundle bundle_d53aaa20 (no name found) is placed in the order one run of the live
-# capture shows it change: the rush gate, the dark ritual squad, the anomaly, the intro and
-# selection gates, the waves, the swords gate (the Void hop-on and the anomaly's wizard-cast
-# hop-on are not written). The later squads of enc_strength_m5 (the Strength thralls, then the
-# annex troopers, the cave floor, the tower and the bridge) are placed after the first wave
-# (ours). The damage action point and the climax trigger group are not written.
+# Phase 7, phase_4_strength: the ritual. A hard wipe resets this phase. The ritual wakes at the
+# start of the phase (the chamber bundle bundle_d53aaa20: three wizards placed on their casting
+# task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill
+# objective counts 3 deaths of the squad whose import identifier the export gives (0x27C686D5, the
+# identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from
+# 0, and the climax trigger group is on while it counts. When it is complete the waves start and
+# the jammer objective goes up (its nav point is the phase's damage action point); the approach's
+# later squads (ours) are placed after the first wave; the jammer is done a pause after the last
+# wave. The kill needs the client's kills: the activity host does not send them, so without
+# D1_SCRIPTS_KILLS_FROM_ALIVE (see the script host's README) this wait does not end. The wave
+# pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates
+# move as the chamber script says.
 
-act_moon_m5_strength_objective_nav pf_objective_kill
+@hard_wipe()
 act_moon_m5_strength_objective pf_gen_obj_jammer
+trigger_group tg_moon_m5_climax_so
+nav_point ap_obj_4_damage
+act_moon_m5_strength_kill_nav pf_objective_kill
 encounter_handle enc_strength_m5
 encounter_handle bundle_d53aaa20
-trigger_volume tv_obj_4
-player_trigger pt_obj_4 bind(tv_obj_4)
 
 script init(): pass
 
 script complete(): pass
 
+def user_import():
+    pf_objective_kill.bind_kill("0x27C686D5", 3)
+
 script main():
-    pf_objective_kill.announce()
-    sleep_until(pt_obj_4.is_triggered())
     bundle_d53aaa20.begin_ritual()
-    sleep_until(bundle_d53aaa20.first_wave_cleared())
-    pf_gen_obj_jammer.announce()
-    enc_strength_m5.begin_later()
-    sleep_until(bundle_d53aaa20.ritual_cleared())  # ours: the later squads (see begin_later) fight on their own now, the objective no longer waits for them
-    pf_gen_obj_jammer.finish()
+    pf_objective_kill.announce()
+    tg_moon_m5_climax_so.activate()
+    sleep_until(pf_objective_kill.is_complete())
     pf_objective_kill.finish()
+    bundle_d53aaa20.begin_waves()
+    pf_gen_obj_jammer.announce()
+    pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
+    sleep_until(bundle_d53aaa20.first_wave_cleared())
+    enc_strength_m5.begin_later()
+    sleep_until(bundle_d53aaa20.all_waves_done())
+    sleep(1)  # open value: from one capture run
+    pf_gen_obj_jammer._player_objective.nav_point_clear()
+    pf_gen_obj_jammer.finish()
+    tg_moon_m5_climax_so.deactivate()
