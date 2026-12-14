@@ -215,7 +215,12 @@ function Resolve-D1OwnServerBin([string]$ScriptRoot, [string]$Requested = '') {
 # Read only: this never writes the hosts file.
 function Test-D1HostsBlock([string]$HostsPath) {
     try {
-        foreach ($line in [IO.File]::ReadLines($HostsPath)) { if ($line.StartsWith('# >>> D1 local redirects', [StringComparison]::Ordinal)) { return $true } }
+        # Only a whole block counts (a begin line and, after it, the end line): that is what the undo takes away, so the offer always works.
+        $begun = $false
+        foreach ($line in [IO.File]::ReadLines($HostsPath)) {
+            if ($line.StartsWith('# >>> D1 local redirects', [StringComparison]::Ordinal)) { $begun = $true }
+            elseif ($begun -and $line -ceq '# <<< D1 local redirects') { return $true }
+        }
     } catch { }
     $false
 }
