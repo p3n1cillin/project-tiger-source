@@ -2711,23 +2711,12 @@ impl ScriptBridge {
             run.move_reached = true;
         }
         run.arrival = Some(Arrival::Cushion { region, until: now + cushion });
-        let relist = if run.list_slice != Some(region) {
-            run.activity.slice_list(region).map(|list| (list, run.skip_key(), run.activity.lifetime))
-        } else {
-            None
-        };
-        if let Some((list, skip_key, lifetime)) = relist {
-            tracing::info!(
-                "script bridge: arrival in slice set {region} ({how}); restoring its list ({} rows, in full), the script clock runs in {:.0} s",
-                list.len() + 1,
-                cushion.as_secs_f64()
-            );
-            run.list_slice = Some(region);
-            relist_rows(&mut self.rows, skip_key, list, &[lifetime]);
+        let secs = cushion.as_secs_f64();
+        if self.relist_slice(region) {
+            tracing::info!("script bridge: arrival in slice set {region} ({how}); its list was restored, the script clock runs in {secs:.0} s");
         } else {
             tracing::info!(
-                "script bridge: arrival in slice set {region} ({how}); its list goes out in full again, the script clock runs in {:.0} s",
-                cushion.as_secs_f64()
+                "script bridge: arrival in slice set {region} ({how}); its list goes out in full again, the script clock runs in {secs:.0} s"
             );
             self.rows.request_full();
         }
@@ -2905,42 +2894,50 @@ impl ScriptBridge {
     fn activate_slice(&mut self, region: u32, now: Instant) {
         self.relist_public_start(region);
         // The new slice set's own list (generated tables): the live host sent its full list after
-        // the move, with the rows' current values. Do not let an in-flight report from the old
-        // slice revert the list while a phase move to another slice set is in flight.
-        let widen = self.relist_private_slices;
+        // the move, with the rows' current values. A move to another slice set is in flight: the report is the old slice's. It changes
+        // neither the list nor the active bundles, so the two stay on the move's target.
         let moving_elsewhere = matches!(
             self.run.as_ref().and_then(|r| r.arrival),
             Some(Arrival::Moving { region: target, .. }) if target != region
         );
-        if let Some(run) = self.run.as_mut() {
-            if !moving_elsewhere && run.list_slice.is_some() && run.list_slice != Some(region) {
-                // The live mission host relisted only for a private slice set a mission phase names.
-                let named = run.phase_slice == Some(region);
-                let phase_named = named || (widen && run.activity.mission_list.as_ref().is_some_and(|m| m.relists.contains_key(&region)));
-                if run.activity.mission_list.is_some() && !phase_named && !run.public_slice_logged.contains(&region) {
-                    run.public_slice_logged.push(region);
-                    tracing::info!(
-                        "script bridge: slice set {region}: no relist (public or not a phase's slice) (D1_AH_SCRIPTS_PUBLIC_START_LIST)"
-                    );
-                }
-                let list = if run.activity.mission_list.is_some() && !phase_named { None } else { run.activity.slice_list(region) };
-                if let Some(list) = list {
-                    if !named {
-                        tracing::info!("⭐ script bridge: slice set {region}: private set's list goes out (D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES)");
-                    }
-                    tracing::info!("script bridge: slice set {region}: its list ({} rows) goes out in full", list.len() + 1);
-                    run.list_slice = Some(region);
-                    let lifetime = run.activity.lifetime;
-                    relist_rows(&mut self.rows, run.skip_key(), list, &[lifetime]);
-                }
-            }
+        if !moving_elsewhere {
+            self.relist_slice(region);
         }
         if matches!(self.run.as_ref().and_then(|r| r.arrival), Some(Arrival::Moving { region: r, .. }) if r == region) {
             self.arrived(region, now, "the client reports it (udt 21)");
         }
-        if self.run.as_ref().is_some_and(|r| r.started) {
+        if !moving_elsewhere && self.run.as_ref().is_some_and(|r| r.started) {
             self.send_active_bundles(region);
         }
+    }
+
+    /// The list of slice set `region`, when the host is listing another one and the live host would
+    /// have relisted: a mission host only for a private slice set a mission phase names (or, with
+    /// `D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES`, one it has a relist for). Whether it went out.
+    fn relist_slice(&mut self, region: u32) -> bool {
+        let widen = self.relist_private_slices;
+        let Some(run) = self.run.as_mut() else { return false };
+        if run.list_slice.is_none() || run.list_slice == Some(region) {
+            return false;
+        }
+        let named = run.phase_slice == Some(region);
+        let phase_named = named || (widen && run.activity.mission_list.as_ref().is_some_and(|m| m.relists.contains_key(&region)));
+        if run.activity.mission_list.is_some() && !phase_named && !run.public_slice_logged.contains(&region) {
+            run.public_slice_logged.push(region);
+            tracing::info!(
+                "script bridge: slice set {region}: no relist (public or not a phase's slice) (D1_AH_SCRIPTS_PUBLIC_START_LIST)"
+            );
+        }
+        let list = if run.activity.mission_list.is_some() && !phase_named { None } else { run.activity.slice_list(region) };
+        let Some(list) = list else { return false };
+        if !named {
+            tracing::info!("⭐ script bridge: slice set {region}: private set's list goes out (D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES)");
+        }
+        tracing::info!("script bridge: slice set {region}: its list ({} rows) goes out in full", list.len() + 1);
+        run.list_slice = Some(region);
+        let lifetime = run.activity.lifetime;
+        relist_rows(&mut self.rows, run.skip_key(), list, &[lifetime]);
+        true
     }
 
     /// Make `region`'s bundles the active set (once per change). F44 (run agr24): BullShcript runs
@@ -8740,11 +8737,87 @@ mod tests {
         let mut msg = vec![0u8; 0xC0];
         msg[0xB8..0xBC].copy_from_slice(&25u32.to_le_bytes());
         msg[0xBC..0xC0].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        let bundles_before = shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::ActiveBundles { .. })).count();
+        let active_before = b.run.as_ref().unwrap().active_slice;
         b.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: msg }, 165, HOST, t0);
         assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
+        // Nor does the old slice set's rows go out, or its bundles become the active set.
+        assert_eq!(b.run.as_ref().unwrap().active_slice, active_before);
+        assert_ne!(b.run.as_ref().unwrap().active_slice, Some(25));
+        let bundles_after = shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::ActiveBundles { .. })).count();
+        assert_eq!(bundles_after, bundles_before, "the ignored report sends no bundles");
+        let old_rows = b.run.as_ref().unwrap().activity.slice_list(25).expect("slice set 25's list");
+        let new_rows = b.run.as_ref().unwrap().activity.slice_list(26).expect("slice set 26's list");
+        for (k, _) in old_rows.iter().filter(|(k, _)| !new_rows.iter().any(|(n, _)| n == k)) {
+            assert!(!b.rows.is_listed(k), "slice set 25's row {k:?} stays unlisted");
+        }
         // When the teleport finishes, slice set 26 remains active and /6/1 stays listed.
         b.teleport_finished(26, t0 + Duration::from_secs(1));
         assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
         assert!(b.rows.is_listed(&RowKey { group: CINE, kind: 6, index: 1 }));
+    }
+
+    /// The move ends by the arrival timeout (no report, no teleport_finished): the target's list
+    /// stays, and the old slice set's report after it is the client's own again.
+    #[test]
+    fn inflight_old_slice_report_then_arrival_by_timeout_keeps_the_target_list() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+        b.set_served_start(Some(25));
+        let mut t0 = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t0);
+        run_for(&mut b, &mut t0, 3.0, &mut Vec::new());
+        b.run.as_mut().unwrap().activity.mission_list = None;
+        b.apply(SidecarMsg::Phase { index: 1, name: Some("cine_reveal_26".into()), name_hash: None, slice_hash: None, region: Some(26) }, t0);
+        assert!(b.holding_for_arrival());
+        let mut msg = vec![0u8; 0xC0];
+        msg[0xB8..0xBC].copy_from_slice(&25u32.to_le_bytes());
+        msg[0xBC..0xC0].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        b.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: msg }, 165, HOST, t0);
+        assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
+        // Nothing arrives: the hold ends by the timeout, with slice set 26 listed.
+        run_for(&mut b, &mut t0, 119.0, &mut Vec::new());
+        assert!(b.holding_for_arrival());
+        run_for(&mut b, &mut t0, 4.0, &mut Vec::new());
+        assert!(!b.holding_for_arrival(), "taken as arrived after the timeout");
+        assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
+        assert_ne!(b.run.as_ref().unwrap().active_slice, Some(25));
+        assert!(b.rows.is_listed(&RowKey { group: CINE, kind: 6, index: 1 }));
+    }
+
+    /// A mission host's arrival relist follows the same rules as a client report: a slice set no
+    /// phase names (and the knob off) stays withheld, so the list the client holds is not changed.
+    #[test]
+    fn arrival_keeps_a_mission_hosts_withheld_slice_list_withheld() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+        b.set_served_start(Some(25));
+        b.set_relist_private_slices(false);
+        let mut t0 = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t0);
+        run_for(&mut b, &mut t0, 0.2, &mut Vec::new());
+        let rows = b.run.as_ref().unwrap().activity.slice_list(26).expect("slice set 26's list");
+        {
+            let run = b.run.as_mut().unwrap();
+            run.activity.mission_list = Some(MissionHostList {
+                public_slices: vec![],
+                relists: HashMap::from([(26, rows)]),
+                start_relist: (0, Vec::new()),
+            });
+            run.list_slice = Some(25);
+            run.phase_slice = None;
+            run.arrival = Some(Arrival::Moving { region: 26, since: t0 });
+        }
+        b.teleport_finished(26, t0 + Duration::from_secs(1));
+        assert!(matches!(b.run.as_ref().unwrap().arrival, Some(Arrival::Cushion { region: 26, .. })));
+        assert_eq!(b.run.as_ref().unwrap().list_slice, Some(25), "withheld: not a phase's slice set");
+        // The same arrival when a phase names the slice set restores its list.
+        {
+            let run = b.run.as_mut().unwrap();
+            run.phase_slice = Some(26);
+            run.arrival = Some(Arrival::Moving { region: 26, since: t0 });
+        }
+        b.teleport_finished(26, t0 + Duration::from_secs(2));
+        assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
     }
 }
