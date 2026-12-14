@@ -59,6 +59,19 @@ describe("Chamber of Night script text", () => {
       }
     }
   });
+  it("caps every wait on a squad count, retasks the second wave by the clock and never caps the ogre", () => {
+    const t = read("bundle_d53aaa20.es");
+    assert.match(t, /def sleep_until_dead\(sq, cap\):/);
+    assert.match(t, /sleep_until_timeout\(sq\.alive_count\(\) == 0, cap\)/);
+    assert.ok(!/sleep_until_dead\(\w+\)/.test(t), "no call without a cap");
+    assert.match(t, /dead_sq_knights_b = sleep_until_dead\(sq_knights_b, \d+\)/);
+    assert.match(t, /dead_sq_troopers_b = sleep_until_dead\(sq_troopers_b, \d+\)/);
+    assert.ok(t.indexOf("sq_troopers_b.set_task(") < t.indexOf("dead_sq_knights_b = sleep_until_dead(sq_knights_b"), "the retask comes before the wait");
+    assert.match(t, /sleep_until_boss_dead\(sq_minibosses\)/);
+    const boss = t.slice(t.indexOf("def sleep_until_boss_dead"), t.indexOf("# The four gates"));
+    assert.ok(!/sleep_until_timeout\(sq\.alive_count\(\) == 0/.test(boss), "the boss's fall is not capped");
+    assert.match(read(`${W}_mission7.esp`), /sleep_until\(pf_objective_kill\.is_complete\(\) or bundle_d53aaa20\.wizards_down\(\)\)/);
+  });
   it("opens each gate the waves use at a step of the chamber script", () => {
     const t = read("bundle_d53aaa20.es");
     for (const g of ["rush", "intro", "selection", "swords"]) assert.match(t, new RegExp(`o_gate_${g}\\.set_device_position\\(1\\)`));
@@ -69,11 +82,12 @@ describe("Chamber of Night script text", () => {
 });
 
 const bundlesPath = bundlesPathFor(W, process.env);
+const RITUAL_ID = 0xd53aaa20;
 const skip = bundlesPath ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
 // Runs the mission with only the messages the activity host sends. Returns { done, phase, phases, waiting }.
-async function play({ kills, maxSeconds }) {
+async function play({ kills, maxSeconds, silent = [], holdOgre = false }) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPath);
   const list = bundles.bundles ?? bundles;
@@ -88,16 +102,23 @@ async function play({ kills, maxSeconds }) {
   const buttonIdent = list.flatMap((b) => b.rows).find((r) => r.name === "phase_strength_complete.pf_objective_button_a._object").importIdent;
   const phases = new Map();
   let phase = "", done = false, t = 0;
+  const logs = [];
+  const placed = [];
+  const silentKeys = new Set(silent.map((n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; }));
+  const ogre = rowOf("sq_minibosses", RITUAL_ID);
+  const ogreKey = `${ogre.bundle}:${ogre.type_index}`;
   const pending = new Map(); // squad key -> { bundle, type_index, n, at, stage }
   const scan = (msgs) => {
     for (const m of msgs) {
       if (m.type === "phase") { phase = m.name; phases.set(m.name, t); }
       if (m.type === "activity_complete") done = true;
+      if (m.type === "log" && typeof m.text === "string" && /chamber:|^sq_/.test(m.text)) logs.push(`${t.toFixed(1)} ${m.text}`);
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
         if (c.kind === "squad" && c.state?.placedAt !== undefined && c.state.bodies > 0) {
           const k = `${c.item.bundle}:${c.item.typeIndex}`;
           const p = pending.get(k);
+          if (!p) placed.push(k);
           if (!p || p.placedAt !== c.state.placedAt) pending.set(k, { bundle: c.item.bundle, type_index: c.item.typeIndex, n: c.state.bodies, placedAt: c.state.placedAt, at: t, stage: 0, killedByScript: c.state.killed !== undefined });
           else if (c.state.killed !== undefined) p.killedByScript = true;
         }
@@ -124,12 +145,15 @@ async function play({ kills, maxSeconds }) {
     // the enemy-status reports: a placed squad is seen with its members, then all of them gone in one report
     for (const p of pending.values()) {
       if (p.stage === 0 && t - p.at > 3) { p.stage = 1; send({ type: "squad_alive", bundle: p.bundle, count: p.n, type_index: p.type_index }); }
-      else if (p.stage === 1 && t - p.at > 14 && !p.killedByScript) { p.stage = 2; send({ type: "squad_alive", bundle: p.bundle, count: 0, type_index: p.type_index }); }
+      else if (p.stage === 1 && t - p.at > 14 && !p.killedByScript) {
+        const key = `${p.bundle}:${p.type_index}`;
+        if (silentKeys.has(key) || (holdOgre && key === ogreKey)) continue;
+        p.stage = 2; send({ type: "squad_alive", bundle: p.bundle, count: 0, type_index: p.type_index }); }
     }
     if (phase === "phase_strength_complete" && phaseAge() > 5 && !once.has("button")) { once.add("button"); send({ type: "interaction", names: [buttonIdent] }); }
   }
   const waiting = session.runtime.debugSnapshot().threads.filter((x) => x.state !== "dead").map((x) => String(x.waitingOn));
-  return { done, phase, phases: [...phases.keys()], waiting };
+  return { done, phase, phases: [...phases.keys()], waiting, logs, placed, key: (n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; } };
 }
 
 describe("Chamber of Night, played with only the messages the activity host sends", { skip }, () => {
@@ -139,10 +163,26 @@ describe("Chamber of Night, played with only the messages the activity host send
     assert.equal(r.phases.length, 8);
     assert.equal(r.phases[7], "phase_strength_complete");
   });
-  it("with it off it stalls at the kill objective", async () => {
-    const r = await play({ kills: false, maxSeconds: 1500 });
-    assert.ok(!r.done);
-    assert.equal(r.phase, "phase_4_strength");
-    assert.ok(r.waiting.some((w) => /pf_objective_kill\.is_complete\(\)/.test(w)), r.waiting.join(" | "));
+  it("with no kill incident at all the wizards leaving the count still starts the waves and the mission completes", async () => {
+    const r = await play({ kills: false, maxSeconds: 3000 });
+    assert.ok(r.done, `stopped in ${r.phase}; waiting on ${r.waiting.join(" | ")}`);
+    assert.ok(r.placed.includes(r.key("sq_thrall_exploders_a1")), "the first wave was placed");
+    assert.ok(r.logs.some((l) => /the wizards were seen standing and are gone/.test(l)), r.logs.join(" | "));
+  });
+  it("with no squad_alive drop ever reported for the second wave it still reaches the ogre wave and door 3, and logs the timeouts", async () => {
+    const r = await play({ kills: true, maxSeconds: 3000, silent: ["sq_knights_b", "sq_troopers_b"] });
+    assert.ok(r.done, `stopped in ${r.phase}; waiting on ${r.waiting.join(" | ")}`);
+    for (const n of ["sq_minibosses", "sq_thrall_miniboss", "sq_troopers_c"]) assert.ok(r.placed.includes(r.key(n)), `${n} was placed`);
+    const all = r.logs.join("\n");
+    assert.match(all, /sq_knights_b did not fall/);
+    assert.match(all, /sq_troopers_b did not fall/);
+  });
+  it("completes only after the ogre squad is reported dead", async () => {
+    const held = await play({ kills: true, maxSeconds: 3000, holdOgre: true });
+    assert.ok(!held.done, "the mission must not complete while the ogre is reported alive");
+    assert.equal(held.phase, "phase_4_strength");
+    assert.ok(held.placed.includes(held.key("sq_minibosses")));
+    assert.ok(held.waiting.some((w) => /sq_minibosses|alive_count/.test(w)), held.waiting.join(" | "));
+    assert.ok(!held.logs.some((l) => /boss squad has fallen/.test(l)));
   });
 });

@@ -22,6 +22,7 @@
 bool first_wave_done = false
 bool waves_complete = false
 bool ritual_started = false
+bool wizards_gone = false
 object o_gate_rush
 object o_gate_intro
 object o_gate_selection
@@ -106,6 +107,9 @@ def begin_shard():
 def first_wave_cleared():
     return first_wave_done
 
+def wizards_down():
+    return wizards_gone
+
 def all_waves_done():
     return waves_complete
 
@@ -114,11 +118,31 @@ def place_on_task(sq, task):
     sq.set_task(task)
     sq.place()
 
-# A squad placed on its task is waited on until it has been seen standing and then fallen. The wait to see it standing is capped (an open
-# value, ours): a squad the party killed before it was waited on is never seen standing again, and would hold the waves for ever.
-def sleep_until_dead(sq):
+# A squad placed on its task is waited on until it has been seen standing and then fallen. Both waits are capped (open values, ours): a
+# squad the party killed before it was waited on is never seen standing again, and a squad's alive_count() is held up by the kill incidents
+# the host credited, so it may never read 0 for a squad the client reports gone; either would hold the waves for ever. A cap that ends the
+# wait writes a script line naming the squad.
+# Returns 0 when the squad fell (or was never seen standing), 1 when the wait for it to fall timed out, 2 when it was never seen standing;
+# the caller writes the script line, so the line names the squad.
+def sleep_until_dead(sq, cap):
     sleep_until_timeout(sq.alive_count() > 0, 20)
+    if sq.alive_count() == 0:
+        return 2
+    sleep_until_timeout(sq.alive_count() == 0, cap)
+    if sq.alive_count() > 0:
+        return 1
+    return 0
+
+# The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until it has been seen standing (no cap: a
+# boss that is never seen is a boss never placed, and the log names it every 60 s) and then until it has fallen (no cap either).
+def sleep_until_boss_dead(sq):
+    while sq.alive_count() == 0:
+        sleep_until_timeout(sq.alive_count() > 0, 60)
+        if sq.alive_count() == 0:
+            print("chamber: sq_minibosses (the ogre) is not seen standing yet")
+    print("chamber: sq_minibosses (the ogre) is seen standing, waiting for it to fall")
     sleep_until(sq.alive_count() == 0)
+    print("chamber: sq_minibosses (the ogre) has fallen")
 
 # The four gates exist from the start. The rush gate moves when its trigger fires, a pause later: the position value 1 is the one the
 # other missions' gates are sent (read from a different mission's device, not from these rows). Stand-in (ours): if the trigger is never
@@ -150,7 +174,10 @@ script sc_strength_music():
     sleep(1)  # open value: from one capture run
     bundle_f385d0ca.strength_music_mask(7)
 
-# The three wizards cast on the shard; the first to fall breaks the casting.
+# The three wizards cast on the shard; the first to fall breaks the casting. A squad's alive_count() is capped by the kill incidents the
+# host credited (a count the client reports dropping does not lower it by itself), so with fewer incidents than members it never reaches 0:
+# the wizards' fall is also read from the client's own raw count (count_at_firing_area(), the report alive_count() starts from). Stand-in
+# (ours): the raw count at 0 after it was seen at the full number means the wizards are gone, whether or not enough kills were credited.
 script sc_ritual():
     ritual_started = true
     sleep(6)  # open value: from one capture run
@@ -160,9 +187,12 @@ script sc_ritual():
     specops_moon_anomaly.cast_by(sq_dark_ritual)
     o_gate_intro.set_device_position(1)
     sleep_until(sq_dark_ritual.alive_count() >= 3)
-    sleep_until(sq_dark_ritual.alive_count() < 3)
+    sleep_until(sq_dark_ritual.alive_count() < 3 or sq_dark_ritual.count_at_firing_area() < 3)
     specops_moon_anomaly.set_position(0.5)  # extrapolated value (see the anomaly class)
     specops_moon_anomaly.break_cast()
+    sleep_until(sq_dark_ritual.alive_count() == 0 or sq_dark_ritual.count_at_firing_area() == 0)  # nothing else waits on this: the phase takes the kill objective OR this flag
+    wizards_gone = true
+    print("chamber: the wizards were seen standing and are gone, the waves may start")
 
 # The waves, in the order and with the gate moves one capture-timed run shows; the pauses are open values, the waits on a squad's death
 # are not. Gate position 0 shuts a gate, 1 opens it (the same extrapolation as above).
@@ -179,7 +209,11 @@ script sc_waves():
     place_on_task(sq_troopers_a, "0x7E57303C")
     sleep(9)  # open value: from one capture run
     sq_troopers_a.set_task("0x263BE300")
-    sleep_until_dead(sq_troopers_a)
+    dead_sq_troopers_a = sleep_until_dead(sq_troopers_a, 90)
+    if dead_sq_troopers_a == 1:
+        print("chamber: sq_troopers_a did not fall within 90 s of being seen (the client never reported its count at 0), carrying on")
+    if dead_sq_troopers_a == 2:
+        print("chamber: sq_troopers_a was never seen standing, carrying on")
     first_wave_done = true
     sleep(1)  # open value: from one capture run
     place_on_task(sq_thrall_exploders_b1, "0x8FC74ADA")
@@ -191,9 +225,18 @@ script sc_waves():
     sleep(5)  # open value: from one capture run
     place_on_task(sq_knights_b, "0x8FC74ADA")
     place_on_task(sq_troopers_b, "0x6F64E317")
-    sleep_until_dead(sq_knights_b)
-    sq_troopers_b.set_task("0xEF8C8A0E")
-    sleep_until_dead(sq_troopers_b)
+    sleep(9)  # open value: ours (wave a's pause)
+    sq_troopers_b.set_task("0xEF8C8A0E")  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
+    dead_sq_knights_b = sleep_until_dead(sq_knights_b, 60)
+    if dead_sq_knights_b == 1:
+        print("chamber: sq_knights_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
+    if dead_sq_knights_b == 2:
+        print("chamber: sq_knights_b was never seen standing, carrying on")
+    dead_sq_troopers_b = sleep_until_dead(sq_troopers_b, 60)
+    if dead_sq_troopers_b == 1:
+        print("chamber: sq_troopers_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
+    if dead_sq_troopers_b == 2:
+        print("chamber: sq_troopers_b was never seen standing, carrying on")
     sleep(9)  # open value: from one capture run
     seq_ogreroar_close.start()
     sleep(1)  # open value: from one capture run
@@ -204,7 +247,7 @@ script sc_waves():
     place_on_task(sq_thrall_miniboss, "0x8FC74ADA")
     sleep(1)  # open value: from one capture run
     place_on_task(sq_troopers_c, "0xB0A871C3")
-    sleep_until_dead(sq_minibosses)
+    sleep_until_boss_dead(sq_minibosses)
     sleep(1)  # open value: from one capture run
     sq_troopers_c.kill()
     ho_void_t01.clear_filter()

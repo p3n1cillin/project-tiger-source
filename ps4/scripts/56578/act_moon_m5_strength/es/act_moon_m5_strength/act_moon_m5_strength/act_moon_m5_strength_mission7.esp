@@ -11,10 +11,14 @@
 # 0, and the climax trigger group is on while it counts. When it is complete the waves start and
 # the jammer objective goes up (its nav point is the phase's damage action point); the approach's
 # later squads (ours) are placed after the first wave; the jammer is done a pause after the last
-# wave. The kill needs the client's kills: the activity host does not send them, so without
-# D1_SCRIPTS_KILLS_FROM_ALIVE (see the script host's README) this wait does not end. The wave
-# pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates
-# move as the chamber script says.
+# wave. The kill needs the client's kills, which the activity host does not send (see the script
+# host's README), and fewer than 3 credited kills never complete it: the phase also goes on once
+# the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers
+# are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap
+# (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not
+# complete without the ogre having been seen and fallen, and its script lines name it every minute
+# while it waits. The wave pauses and the tasks of the waves' squads are open values from one
+# capture-timed run; the gates move as the chamber script says.
 
 @hard_wipe()
 act_moon_m5_strength_objective pf_gen_obj_jammer
@@ -35,7 +39,7 @@ script main():
     bundle_d53aaa20.begin_ritual()
     pf_objective_kill.announce()
     tg_moon_m5_climax_so.activate()
-    sleep_until(pf_objective_kill.is_complete())
+    sleep_until(pf_objective_kill.is_complete() or bundle_d53aaa20.wizards_down())
     pf_objective_kill.finish()
     bundle_d53aaa20.begin_waves()
     pf_gen_obj_jammer.announce()
