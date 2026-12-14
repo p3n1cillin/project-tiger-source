@@ -24,11 +24,11 @@ index	kind	name	identifier	unlock	lab
 178	story	The Sword of Crota	act_moon_m4_uppercitadel	-	whole-assisted
 180	story	Chamber of Night	act_moon_m5_strength	435,128	whole-assisted
 182	story	Shrine of Oryx	act_moon_m6_reactor	-	untested
-184	story	A Stranger's Call	act_venus_m01_engineering	-	untested
-187	story	Ishtar Collective	act_venus_m02_southern_tides	-	untested
+184	story	A Stranger's Call	act_venus_m01_engineering	-	whole-assisted
+187	story	Ishtar Collective	act_venus_m02_southern_tides	-	whole-assisted
 189	story	The Archive	act_venus_m05_vault	-	untested
 191	story	Scourge of Winter	act_venus_m06_ketch	-	whole-assisted
-193	story	Eye of a Gate Lord	act_venus_m07_northern_tides	-	untested
+193	story	Eye of a Gate Lord	act_venus_m07_northern_tides	-	whole-assisted
 196	story	Exclusion Zone	act_mars_m01_valley	-	untested
 198	story	The Buried City	act_mars_m03_penthouse	-	whole-assisted
 200	story	The Garden's Spire	act_mars_m05_warbase	-	untested

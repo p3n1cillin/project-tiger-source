@@ -179,7 +179,7 @@ class LinuxLauncher(unittest.TestCase):
         table = {r[0]: r for r in rows()[1:]}
         self.assertEqual(table['164'][5], 'whole-assisted')
         self.assertEqual(table['387'][5], 'untested-stand-in-start')
-        self.assertEqual(len([r for r in table.values() if r[5] == 'untested']), 25)
+        self.assertEqual(len([r for r in table.values() if r[5] == 'untested']), 22)
         self.assertEqual(len([r for r in table.values() if r[5] == 'untested-stand-in-start']), 6)
         self.assertNotIn('612', table)   # Ritual of Sacrifice: cut from the game, stand-in start only
 

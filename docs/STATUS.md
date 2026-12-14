@@ -1,4 +1,4 @@
-# Contributor checkpoint — 13 December 2026 (late)
+# Contributor checkpoint — 14 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -17,14 +17,15 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (13 December 2026, late)
+## What works today (14 December 2026)
 
 For testers, in plain words:
 
 - You can start the story missions from Missions & strikes in the launcher, on Our servers. Most of them load.
 - Two have been finished by a tester: Fist of Crota and The Wakening (The Wakening only by teleporting through doors that stay shut).
 - Most of the others stall at an early objective, or at the last one. The table below says where.
-- Eight missions used to crash as they loaded. They now start without waypoint markers on Our servers. That has been checked in game on Ishtar Collective only, and they may stall at the first go-here step.
+- Eight missions used to crash as they loaded. Seven of them now start on Our servers without waypoint markers, and "go to" steps still finish. A tester's newest notes show Queen's Ransom and The Archive starting and exiting cleanly. The Coming War still crashes soon after the player starts walking.
+- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty, Sparrows cannot be summoned, and the special and heavy weapon slots are locked.
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - The rewards screen of a mission started from Missions & strikes cannot be left (#808). End session in the launcher is the way out.
 
@@ -40,26 +41,31 @@ For testers, in plain words:
 | not built | No script has been written. |
 | unknown | Not seen in game yet. |
 
-**Where "played by a tester" comes from.** It comes from the testers' mission notes, the same notes the Discord mission-status board shows (read 13 December 2026, 23:20 UTC). A mission that is not in those notes has not been tested by a tester, whatever its row says elsewhere: it is lab-only or unknown.
+**Where "played by a tester" comes from.** It comes from the testers' mission notes, the same notes the Discord mission-status board shows (re-sent 14 December 2026, 01:28 UTC; 45 missions). A mission that is not in those notes has not been tested by a tester, whatever its row says elsewhere: it is lab-only or unknown.
 
 **Missions in the testers' notes** (activity index in brackets):
 
 | Mission | State | Where it stops |
 | --- | --- | --- |
-| Fist of Crota (207) | completes (played by a tester) | Finishable with bugs: wrong spawn, no dialogue after the opening. |
-| The Wakening (211) | completes (played by a tester) | Doors stay shut; the tester teleported through them. |
-| Restoration (166) | plays partly: stalls | Objectives complete on their own; the player starts in A Guardian Rises' boss area. |
-| The Dark Within (168) | plays partly: stalls at the end | The final-room wizard dies but the mission does not end. |
-| The Warmind (170) | plays partly: stalls at find the vehicle grid | The Ghost never finishes syncing. |
+| Fist of Crota (207) | completes (played by a tester) | Finishable with bugs: wrong spawn, no dialogue after the opening, the Blade of Crota is there from the start, Sardok appears as soon as the last objective starts, the "A Dark Burden" debuff and the darkness zone in the last area are missing. |
+| The Wakening (211) | completes (played by a tester) | Doors in the Temple of Crota and The World's Grave stay shut; the tester teleported through them. Few enemies before the boss; some in the final room spawn out of bounds. |
+| Restoration (166) | plays partly: its own route does not run | The player starts in A Guardian Rises' boss area, whose enemies and boss work. "Mission Complete" shows after about two to three minutes whatever the player does. |
+| The Dark Within (168) | plays partly: stalls at the end | Still open: the final-room wizard dies but the mission does not end. |
+| The Warmind (170) | plays partly: stalls at find the vehicle grid | The sync prompt now appears, but the Ghost never finishes syncing. |
 | The Last Array (172) | plays partly: stalls at the first kill objective | No enemies in public loads. |
 | The Dark Beyond (174) | plays partly: stalls at track the guardian | The first objective never advances. |
 | The World's Grave (176) | plays partly: stalls at objective 3 | The knight's kill drops no item. |
 | The Sword of Crota (178) | plays partly: stalls at the first objective | The ritual site never updates it. |
-| Chamber of Night (180) | plays partly: stalls after the boss Ogre | No next objective; the final one does not spawn. |
+| Chamber of Night (180) | plays partly: stalls after the boss Ogre | The cutscene at the Temple door now returns control and the Hive enemies spawn. Most chamber enemies stay short of the room; the Ogre's door opens only after the Ogre dies, and no objective follows. "Scan hellmouth cracks" completes on its own. |
 | Shrine of Oryx (182) | plays partly: stalls at assassinate the baron | The baron does not spawn. |
-| A Stranger's Call (184) | plays partly: stalls at scan the conflux | The conflux does not spawn. Later crash reports (#805) are not in the notes. |
-| Ishtar Collective (187), The Archive (189), Eye of a Gate Lord (193) | crashes on load | After the Ghost finishes speaking (#805 family). |
-| A Kell Rising (214), Queen's Ransom (218), Wolves' Gambit (223), The Coming War (235) | crashes on load | After the opening dialogue or soon after loading (#805 family). |
+| A Stranger's Call (184) | plays partly: stalls at scan the conflux | The first two objectives complete on their own; the conflux does not spawn. |
+| Ishtar Collective (187) | plays partly: stalls at eliminate the fallen | Find a mind core completes on its own; no waypoints. Was a crash on load (#805). |
+| The Archive (189) | plays partly: stalls at kill all fallen | Not all the Fallen spawn or count. No waypoint markers. Was a crash on load (#805); the newest notes show it starting and exiting cleanly. |
+| Eye of a Gate Lord (193) | plays partly: stalls after the boss | The first objectives complete on their own; the boss comes as soon as the player steps on the plate; the mission does not end when he dies. Was a crash on load (#805). |
+| A Kell Rising (214) | plays partly: stalls at the first objective | The player cannot ride a heavy pike. Spawns too far ahead. Was a crash on load (#805). |
+| Queen's Ransom (218) | plays partly: stalls at override the lift controls | No interact prompt for the Ghost. No enemies in The Citadel; those in The Juncture stay in their spawn areas. The newest notes show it starting and exiting cleanly, without waypoint markers, and do not assess the rest. Was a crash on load (#805). |
+| Wolves' Gambit (223) | plays partly: stalls at eliminate the fallen | Wrong spawn and first objective; no enemies spawn in Templar's Well. Was a crash on load (#805). |
+| The Coming War (235) | crashes on load | Crashes after the player walks forward for a short while. |
 | Scourge of Winter (191) | plays partly: stalls at take out the kell's guard | The guards do not spawn. |
 | Exclusion Zone (196) | plays partly: stalls at the first door | No interact prompt. |
 | The Buried City (198) | plays partly: stalls at the first objective | Reaching the Hollows does not update it. |
@@ -94,7 +100,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; the
 | Squad tracking for The Dark Within and The Warmind (#868) | Live | A lab run with assist only; a real kill is not yet seen in game. Last Rites and Lost to Light are not covered by #868. |
 | Restoration start position (#876) | Live | Not yet seen in game. |
 | A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |
-| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) start without waypoint markers | Live, new sessions | Checked in game on Ishtar Collective only; they may stall at the first go-here step. The cause is found: the marker's map area is not in the set the server announces to the game. The proper fix is in progress. Our servers set `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` to those eight activities, and the play profile sets the same for This PC from the next release. |
+| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) start without waypoint markers | Live, new sessions | Seen by testers: the notes show seven of them played to a stall, and the two newest notes (Queen's Ransom, The Archive, after the update) show them starting, with location objectives still advancing and a clean exit; the older notes for the others are not dated to the update. The Coming War still crashes after a short walk. The cause is found: the marker's map area is not in the set the server announces to the game. The proper fix is in progress. Our servers set `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` to those eight activities, and the play profile sets the same for This PC from the next release. |
 
 ## Where the PS4 route stands
 

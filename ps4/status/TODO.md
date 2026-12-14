@@ -6,7 +6,7 @@ read [the current contributor checkpoint](../../docs/STATUS.md). The exact
 01.29 executable is missing here; these historical native observations are not
 a local boot acceptance result.
 
-> **13 December 2026, late (PS4, build 56578).** The status word for every mission, and the table of what the testers
+> **14 December 2026 (PS4, build 56578).** The status word for every mission, and the table of what the testers
 > found, are in [docs/STATUS.md](../../docs/STATUS.md). In short: Fist of Crota and The Wakening have been finished by a
 > tester; most other missions stall at an early objective; the rest of the story missions that ran whole did so with lab
 > assist only (not played missions).
@@ -14,11 +14,15 @@ a local boot acceptance result.
 >   a host teleport request held until the client arrives (#880, #883). Squad tracking for The Dark Within and The Warmind (#868)
 >   ran in a lab run with assist only; a real kill is not yet seen in game. Last Rites and Lost to Light are not covered by #868.
 > - The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) now start without waypoint markers on
->   Our servers. Checked in game on Ishtar Collective only; they may stall at the first go-here step. Cause found: the marker's
+>   Our servers. The testers' notes (14 December) show seven of them played to a stall, with "go to" steps still finishing in the
+>   two newest notes (Queen's Ransom, The Archive); The Coming War still crashes after a short walk. Cause found: the marker's
 >   map area is not in the set the server announces to the game. Proper fix in progress.
+> - Testers' notes of 14 December: The Dark Within still does not end after the wizard dies; Chamber of Night's chamber enemies
+>   stay short of the room, the Ogre's door opens late and no objective follows; Restoration starts in A Guardian Rises' boss area
+>   and shows "Mission Complete" after a few minutes on its own; Fist of Crota and The Wakening are still the two finished by a tester.
 > - [x] Run the four authored strikes (79, 80, 81, 86) whole in the lab (done 5 December, lab assist only, not played: st79, st80, st81, st86).
 > - [ ] A played run of each mission that only ran with lab assist; a played run of the strikes and raids.
-> - [ ] Rerun The Coming War whole with flag 435 (it crashes on load in the testers' notes).
+> - [ ] Rerun The Coming War whole with flag 435 (it still crashes after a short walk in the testers' notes).
 > - [x] The eight "start-only stub" activities now have scripts of the project's own (#515 to #526).
 
 > ## ⭐⭐⭐ 2026-08-11 HEAD OF THE ITEM/VISUALS LANE ⇒ `design/geared-visuals-run-1.md` §7
