@@ -27,6 +27,26 @@ CI's `script-host` job builds BullShcript from the public tiger repository at a 
 runs `node --test`. It does not check out Fukugen Daihon, so the tests that need the 56578 scripts
 skip there.
 
+## Kills derived from enemy status (opt-in, `D1_SCRIPTS_KILLS_FROM_ALIVE=1`)
+
+The activity host never sends `squad_kill` or `kill` (PROTOCOL.md lists them; the client's own kill report is not wired), so a kill
+objective bound to a squad's identifier (`kill_incident_listener.bind_squad_identifier`) never counts. With
+`D1_SCRIPTS_KILLS_FROM_ALIVE=1` in the sidecar's environment the sidecar derives them from the `squad_alive` reports it does get: a
+report whose count is lower than the last count for that squad row means members were lost, and for each lost member it does what the two
+messages do, `reportSquadKill` with the squad row's import identifier when the content export gives it one, and `reportKill` with
+`{assists: [], killer: {}, victim: {}}` (BullShcript's listeners need the count of kill incidents to cap a squad-scoped count and the
+`any_kill` listeners need an incident; nothing else is supplied, so a listener filtered on a killer, a victim, a bubble or a combatant name
+does not count these). A report that drops by several members credits each of them. Unset or any value but `1`: nothing changes.
+
+**This is a derivation from the client's enemy-status reports, not the client's own kill report.** It never credits the first report for a
+squad, a count that rises or repeats, a squad the script placed again (the count restarts: the next report is a first report), a squad the
+script killed with `squad.kill()` (until it is placed again), or anything after a hard wipe or a phase reset. What can still make it wrong:
+a member that leaves the count without dying (a despawn, a squad moved out of the sensed slice), a script that removes a squad by a way
+other than `kill()`, a report that arrives before the squad's placement is noted (the count restarts too late), a death the client reports
+before the first count reaches us (never credited), and kills that are not the party's (a friendly or the world's). Each credit is logged
+(`kills-from-alive: <squad> -N (a -> b) credited ...`). The scoreboard rules that listen to kills (unscoped, all players) also see the
+derived kill with no killer.
+
 ## Lab assist (synthetic)
 
 `D1_AH_SCRIPTS_ASSIST=SECONDS` (empty = off; never in a profile) lets a mission's scripts run from

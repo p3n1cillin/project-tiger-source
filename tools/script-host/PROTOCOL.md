@@ -91,6 +91,8 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `snapshot` | none | debugging | answers `snapshot` with BullShcript's `debugSnapshot()` |
 | `end` | none | the instance closes | answers `bye`; the process exits |
 
+The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_KILLS_FROM_ALIVE=1` in the sidecar's environment the sidecar derives them from `squad_alive` drops (a derivation from enemy status, not the client's kill report; see README.md, "Kills derived from enemy status"); with it unset, nothing is derived.
+
 **Differs from §4.3:**
 
 - `eval` (debug evaluation) is not implemented; use `snapshot`.

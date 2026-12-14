@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
+import { KillsFromAlive, keyOf } from "./kills_from_alive.mjs";
 import { installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -128,6 +129,8 @@ export class ActivitySession {
         .map((t) => scripts.scriptForBundle(t.bundle, this.activity.destination)?.path)
         .filter(Boolean),
     ]);
+    // OPT-IN (D1_SCRIPTS_KILLS_FROM_ALIVE): kills derived from squad_alive drops; undefined (nothing changes) unless asked for.
+    this.kills = options.killsFromAlive ? this.makeKills() : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -139,9 +142,14 @@ export class ActivitySession {
       onActivityComplete: () => this.activityComplete(),
       onActivityFlag: (hash, active) =>
         this.out.push({ active, hash: hash >>> 0, type: "activity_flag" }),
-      onItemChange: (change) => this.changes.push(change),
-      onItemsCleared: (items) =>
-        this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" }),
+      onItemChange: (change) => {
+        this.changes.push(change);
+        this.kills?.onChange(change, this.types.Squad);
+      },
+      onItemsCleared: (items) => {
+        this.kills?.onCleared(items);
+        this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
+      },
       onPhaseStarted: (decl) => this.phaseStarted(decl),
       phaseProgress: {
         read: () => this.phaseIndex,
@@ -159,6 +167,24 @@ export class ActivitySession {
     });
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
+  }
+
+  // The squad rows' import identifiers (the content export's importIdent), by item key.
+  makeKills() {
+    const idents = new Map();
+    for (const tag of this.bundles) {
+      for (const row of tag.rows) {
+        if (row.typeId === this.types.Squad && row.importIdent !== undefined && row.importIdent !== 0) {
+          idents.set(keyOf({ bundle: tag.bundle, typeIndex: row.typeIndex }), Number(row.importIdent) >>> 0);
+        }
+      }
+    }
+    return new KillsFromAlive({
+      identOf: (key) => idents.get(key),
+      kill: (details) => this.runtime.reportKill(details),
+      log: (text) => this.log(text),
+      squadKill: (ident) => this.runtime.reportSquadKill(ident),
+    });
   }
 
   log(line) {
@@ -400,6 +426,7 @@ export class ActivitySession {
         break;
       case "squad_alive":
         r.reportSquadAlive(item(msg), Number(msg.count));
+        this.kills?.onAlive(keyOf(item(msg)), Number(msg.count));
         break;
       case "squad_combat":
         r.reportSquadCombatCount(item(msg), Number(msg.count));
@@ -477,6 +504,7 @@ export class ActivitySession {
       }
       case "hard_wipe":
         r.resetCurrentPhase();
+        this.kills?.reset();
         break;
       case "snapshot":
         this.out.push({ snapshot: r.debugSnapshot(), type: "snapshot" });

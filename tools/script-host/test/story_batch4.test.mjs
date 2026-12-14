@@ -264,6 +264,63 @@ for (const strike of STRIKES) {
   });
 
   describe(`the replay of ${strike.title} on the content export`, { skip: skipReplay }, () => {
+    if (world === "act_moon_m3_lowercitadel") {
+      it("advances past the Knight when the client reports the combat squads cleared", async () => {
+        const bs = await loadBullshcript();
+        const bundles = readBundlesFile(bundlesFile);
+        const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+        const root = bundles.bundles.find((b) => b.bundle === (bs.api.fnv1(strike.phaseBundle) >>> 0));
+        const trigger = root.rows.find((r) => r.name === "phase_lowercitadel.pf_obj_ultra_trigger._player_trigger");
+        const encounter = bundles.bundles.find((b) => b.bundle === strike.encounters.enc_lowercitadel_amb1);
+        const waited = new Set([
+          "sq_drop_wisdom", "sq_drop_strength", "sq_arena",
+          "sq_arena_minions", "sq_arena_minions_2", "sq_strength_wave2",
+        ]);
+        const phasesWith = async (killsFromAlive) => {
+          const session = await ActivitySession.create({
+            activity: world, bs, bundles, emit: () => undefined,
+            incidents: IncidentTable.load(), killsFromAlive, phaseIndex: 1, scripts,
+          });
+          const messages = [];
+          const send = (message) => messages.push(...session.handle(message));
+          let tick = 0;
+          const advance = (seconds) => {
+            for (let i = 0; i < seconds * session.tickHz; i += 1) send({ now: ++tick, type: "tick" });
+          };
+          const phases = () => messages.filter((m) => m.type === "phase").map((m) => m.name);
+          send({ bundles: bundles.slices.find((s) => s.slice_set === 40).bundles, type: "active_bundles" });
+          send({ type: "start" });
+          send({ key: "0", type: "player_spawned" });
+          advance(20);
+          send({ bundle: root.bundle, type: "trigger", type_index: trigger.typeIndex });
+          advance(30);
+          const squadRows = new Map(encounter.rows.filter((r) => waited.has(r.name)).map((r) => [r.typeIndex, r.name]));
+          const placed = new Map(messages.filter((m) => m.type === "rows").flatMap((m) => m.changes)
+            .filter((c) => c.kind === "squad" && c.item.bundle === encounter.bundle &&
+              squadRows.has(c.item.typeIndex) && c.state.placedAt !== undefined)
+            .map((c) => [c.item.typeIndex, c.state.bodies]));
+          assert.equal(placed.size, waited.size, "all combat squads have been placed");
+          const alive = (type_index, count) => send({ bundle: encounter.bundle, count, type: "squad_alive", type_index });
+          for (const [index, count] of placed) {
+            assert.ok(count > 0);
+            alive(index, count);
+          }
+          advance(2);
+          const last = [...placed.keys()].at(-1);
+          for (const index of placed.keys()) {
+            if (index !== last) alive(index, 0);
+          }
+          advance(20);
+          assert.deepEqual(phases(), ["phase_lowercitadel"], "one combat squad still stands");
+          alive(last, 0);
+          advance(30);
+          return phases();
+        };
+        assert.deepEqual(await phasesWith(false), ["phase_lowercitadel"]);
+        assert.deepEqual(await phasesWith(true), ["phase_lowercitadel", "phase_strength"]);
+      });
+    }
+
     it("binds every declared member to a row of its bundle, with the row's type", async () => {
       const bs = await loadBullshcript();
       const scripts = ScriptSet.fromDir(bs.api, FOLDER);
