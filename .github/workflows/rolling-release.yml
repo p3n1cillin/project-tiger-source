@@ -268,7 +268,7 @@ jobs:
           $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try { $names = $z.Entries.FullName } finally { $z.Dispose() }
           foreach ($n in 'RELEASE.txt','Destiny.exe','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe') { if ($names -notcontains $n) { throw "zip has no $n" } }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rolling-tester-zip
           path: |
