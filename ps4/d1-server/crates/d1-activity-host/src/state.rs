@@ -72,6 +72,11 @@ struct LiveHosts {
 /// host that was forgotten long ago.
 const ENDED_HOSTS_CAP: usize = 4096;
 
+/// How often `incident_due` probes the control file (the listener calls it after every frame).
+const CONTROL_POLL_EVERY: Duration = Duration::from_millis(250);
+/// Most `clients` builds (one thread each) that may run at once; more lines are ignored with a warning.
+const MAX_CONTROL_BUILDS: usize = 4;
+
 impl LiveHosts {
     fn mark_ended(&mut self, id: u64) {
         if self.ended.len() >= ENDED_HOSTS_CAP {
@@ -636,6 +641,8 @@ pub struct ActivityInstance {
     /// ⭐ `D1_AH_CONTROL_FILE`: lines `incident TYPE BODYHEX` queue host incidents on demand
     /// (the file is consumed: read, then deleted). A diagnostic lever, like the 01.24 control file.
     control_file: Option<std::path::PathBuf>,
+    /// When `incident_due` last probed the control file (see [`CONTROL_POLL_EVERY`]).
+    last_control_poll: Option<Instant>,
     /// Builds the frame for a `clients GROUP PATH` control line.
     control_builder: Option<ControlBuilder>,
     /// `clients` frames being built off the tick: the client's own encoder takes seconds per squad
@@ -962,6 +969,7 @@ impl ActivityInstance {
             pending_incidents: Vec::new(),
             pending_envelopes: Vec::new(),
             control_file: None,
+            last_control_poll: None,
             control_builder: None,
             control_builds: Vec::new(),
             frames_installed: 0,
@@ -2519,7 +2527,13 @@ impl ActivityInstance {
     }
 
     pub fn incident_due(&mut self) -> Option<AhPush> {
-        self.poll_control();
+        // The listener reaches this after every frame, about 30 a second; the control file is a
+        // lab hand-off that does not need that, so probe it at most every CONTROL_POLL_EVERY.
+        let now = Instant::now();
+        if self.last_control_poll.is_none_or(|t| now.duration_since(t) >= CONTROL_POLL_EVERY) {
+            self.last_control_poll = Some(now);
+            self.poll_control();
+        }
         // D1_AH_SCRIPTS hook (script_bridge.rs): the completion envelope, a whole udt 18 image
         // (a chain of incidents and one body), once Live.
         if matches!(self.state, InstanceState::Live) {
@@ -2577,8 +2591,23 @@ impl ActivityInstance {
             self.control_builds.remove(0);
         }
         let Some(path) = self.control_file.as_ref() else { return };
-        let Ok(text) = std::fs::read_to_string(path) else { return };
-        let _ = std::fs::remove_file(path);
+        // Take the file by renaming it, then read the taken copy: a line appended after the rename
+        // lands in a fresh file for the next poll instead of being lost between a read and a delete,
+        // and a file that cannot be taken is left whole to be retried, never replayed. (The
+        // responder's store control file uses the same rename-to-`.taken` shape.)
+        let mut taken = path.clone().into_os_string();
+        taken.push(".taken");
+        let taken = std::path::PathBuf::from(taken);
+        if !path.exists() {
+            return;
+        }
+        if let Err(e) = std::fs::rename(path, &taken) {
+            tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
+            return;
+        }
+        let text = std::fs::read_to_string(&taken);
+        let _ = std::fs::remove_file(&taken);
+        let Ok(text) = text else { return };
         for line in text.lines() {
             let f: Vec<&str> = line.split_whitespace().collect();
             // `clients GROUP PATH`: the path is the rest of the line, so a folder with a blank in it (a drive without
@@ -2591,6 +2620,9 @@ impl ActivityInstance {
             if let Some((g, file)) = clients {
                 let group = u32::from_str_radix(g.trim_start_matches("0x"), 16).ok();
                 match (group, self.control_builder.clone()) {
+                    (Some(_), Some(_)) if self.control_builds.len() >= MAX_CONTROL_BUILDS => {
+                        tracing::warn!("control: ignored {line:?}: {MAX_CONTROL_BUILDS} sensor-client builds are already running");
+                    }
                     (Some(group), Some(b)) => {
                         let team0 = matches!(&self.sensor_team_frames, Some((_, _, set)) if set.contains(&self.activity_index));
                         let (tx, rx) = std::sync::mpsc::channel();
@@ -4562,6 +4594,66 @@ mod tests {
         i.poll_control();
         let got = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("the line was taken");
         assert_eq!(got, "C:/Some Folder/D1 tester/list.txt");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The control file is taken by rename: a line written after the take is read by the next poll,
+    /// not lost, and no `.taken` file is left behind.
+    #[test]
+    fn a_control_line_written_after_the_take_is_not_lost() {
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-take-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        i.set_control_file(control.clone());
+        std::fs::write(&control, "incident 1 aa\n").unwrap();
+        i.poll_control();
+        assert!(!control.exists() && !dir.join("ah-control.txt.taken").exists());
+        std::fs::write(&control, "incident 2 bb\n").unwrap();
+        i.poll_control();
+        assert_eq!(i.pending_incidents, vec![(1, vec![0xAA]), (2, vec![0xBB])]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `incident_due` runs after every frame; it must not touch the control file more than once per
+    /// CONTROL_POLL_EVERY, and must pick it up once that has passed.
+    #[test]
+    fn incident_due_probes_the_control_file_at_most_every_quarter_second() {
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-rate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        i.set_control_file(control.clone());
+        let _ = i.incident_due(); // first probe: nothing there
+        std::fs::write(&control, "incident 3 cc\n").unwrap();
+        let _ = i.incident_due();
+        assert!(control.exists(), "probed again inside the interval");
+        std::thread::sleep(CONTROL_POLL_EVERY + Duration::from_millis(50));
+        let _ = i.incident_due();
+        assert!(!control.exists(), "taken once the interval passed");
+        assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// More `clients` lines than MAX_CONTROL_BUILDS start no more threads.
+    #[test]
+    fn clients_control_builds_are_capped() {
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-cap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        let lines: String = (0..MAX_CONTROL_BUILDS + 3).map(|n| format!("clients 0x1 F:/l{n}.txt\n")).collect();
+        std::fs::write(&control, lines).unwrap();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        i.set_control_file(control);
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, _, _| {
+            let _ = wait.lock().unwrap().recv();
+            Ok(vec![1])
+        })));
+        i.poll_control();
+        assert_eq!(i.control_builds.len(), MAX_CONTROL_BUILDS);
+        drop(go); // let the stuck builds end
         let _ = std::fs::remove_dir_all(&dir);
     }
 
