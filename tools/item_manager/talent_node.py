@@ -136,8 +136,8 @@ def main(argv=None):
     ap.add_argument("--out-element", required=True)
     ap.add_argument("--out-peer", required=True)
     ap.add_argument("--ornaments", action="store_true",
-                    help="also record the chosen ornament in the item element's first extra content index (+0x26), "
-                         "only where that slot is empty or already holds one of this grid's own ornaments")
+                    help="also record the chosen ornament in the item element's first extra content index (+0x26; "
+                         "observed in game on one setup, layout not confirmed from the client), only where that slot is empty or already holds one of this grid's own ornaments")
     a = ap.parse_args(argv)
     os.makedirs(m.WORK, exist_ok=True)
     with open(a.element, "rb") as f:
@@ -166,13 +166,18 @@ def main(argv=None):
         nodes[a.node] = 1
         el[NODES_AT:NODES_AT + NODE_BYTES] = nodes
     active = [i for i in range(NODE_BYTES) if nodes[i] == 1]
-    # An ornament node plugs an ornament item with its own art; the item element lists the content to load
-    # at +0x26 (eight u16, 0xFFFF = none; only with --ornaments), and the responder points the Guardian's equipment at it.
-    ornament = ornament_of(grid, active)
-    if ornament["has"] and a.ornaments:
-        slot = struct.unpack_from("<H", el, 0x26)[0]
-        if slot == 0xFFFF or slot in ornament["plugs"]:  # never overwrite what the game put there
-            struct.pack_into("<H", el, 0x26, ornament["plug"] if ornament["plug"] is not None else 0xFFFF)
+    # Only with --ornaments (the responder's D1_ORNAMENTS): without it the manifest is not read, nothing is
+    # written at +0x26 and the result carries no "ornament". An ornament node plugs an ornament item with its
+    # own art. What +0x26 holds (the first of eight u16 extra-content slots, 0xFFFF = none) was observed in game
+    # on one setup (one tester, Linux); the field's layout is not confirmed from the client. So it is written
+    # only on a grid with ornament sockets, and only where the slot is empty or one of that grid's own ornaments.
+    ornament = None
+    if a.ornaments:
+        ornament = ornament_of(grid, active)
+        if ornament["has"]:
+            slot = struct.unpack_from("<H", el, 0x26)[0]
+            if slot == 0xFFFF or slot in ornament["plugs"]:  # never overwrite what the game put there
+                struct.pack_into("<H", el, 0x26, ornament["plug"] if ornament["plug"] is not None else 0xFFFF)
     with open(a.out_element, "wb") as f:
         f.write(m.encode(m.ITEM_TAG, bytes(el), "talent-el"))
     # Only a subclass's nodes are abilities on the peer view. A weapon's or armour's node changes the
@@ -184,7 +189,7 @@ def main(argv=None):
         with open(a.peer, "rb") as f, open(a.out_peer, "wb") as g:
             g.write(f.read())
         print(json.dumps({"ok": True, "grid": grid, "active": active, "changed": active != before, "subclass": False,
-                          "ornament": ornament}))
+                          **({"ornament": ornament} if ornament is not None else {})}))
         return 0
     # The peer view is rebuilt in this process (the fixup tool's own fix(), through the long-running
     # codec) rather than by a second Python and two codec processes: a node change took seconds.

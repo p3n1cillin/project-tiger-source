@@ -2244,7 +2244,7 @@ const EQUIPMENT_BYTES: usize = 20 * 64;
 /// 6, 7 and 8), with the art arrangement of its class where the table has one. The grant card's
 /// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock.
 pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8) -> Vec<u8> {
-    if class == 0 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
+    if class == 0 || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
         return grant.to_vec();
     }
     let mut list = current.to_vec();
@@ -2869,21 +2869,10 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     write_equipment_entry(&mut char_obj[c..c + 64], instance, content, weapon_object, arrangement);
     keep_vehicle_without_object(&mut peer_obj[p..p + 64], index, weapon_object);
     keep_vehicle_without_object(&mut char_obj[c..c + 64], index, weapon_object);
-    // The previous piece's extra arrangements (its ornament) stay in the entry otherwise and are drawn on
-    // the new armour: Days of Iron wore Nanomania's ornaments in the world (13 Dec).
-    if ornaments_enabled() && (1..=5).contains(&index) {
-        peer_obj[p + 0x0E..p + 0x1E].fill(0xFF);
-        char_obj[c + 0x0E..c + 0x1E].fill(0xFF);
-    }
-    // An ornament the item already carries (its element's extra content at +0x26) is drawn again when it
-    // is re-equipped; only a plug item (no equipped slot, art of its own) counts.
-    let carried = element.get(0x26..0x28).map(|b| u16::from_le_bytes([b[0], b[1]]))
-        .filter(|&c| c != 0xFFFF && art_row(c, class).is_some_and(|(a, o)| a != 0xFFFF && o == 255));
-    if ornaments_enabled() && carried.is_some() {
-        let mode = std::env::var("D1_ORNAMENT_MODE").unwrap_or_else(|_| "replace".into());
-        ornament_into_list(&mut peer_obj[p..p + 64], instance, carried, class, &mode);
-        ornament_into_list(&mut char_obj[c..c + 64], instance, carried, class, &mode);
-    }
+    // Ornament work (D1_ORNAMENTS, default off): nothing below touches the entry with the knob off.
+    let mode = std::env::var("D1_ORNAMENT_MODE").unwrap_or_else(|_| "replace".into());
+    equip_ornament(ornaments_enabled(), &mut peer_obj[p..p + 64], index, instance, &element, class, &mode);
+    equip_ornament(ornaments_enabled(), &mut char_obj[c..c + 64], index, instance, &element, class, &mode);
     // The item's own default dyes; without them the previous item's (or none) stayed.
     let dyes = default_dyes(&oracle, content);
     if let Some(d) = &dyes {
@@ -3027,6 +3016,26 @@ pub fn ornament_into_list(list: &mut [u8], instance: u64, plug: Option<u16>, cla
         list[at + 0x0E..at + 0x10].copy_from_slice(&extra.unwrap_or(0xFFFF).to_le_bytes());
     }
     Some(format!("entry {}: content {content}, art {main}, extra {}", at / 64, extra.map_or("none".into(), |e| e.to_string())))
+}
+
+/// The ornament part of an equip, on one 64-byte equipment entry; with `enabled` false it returns at once and
+/// leaves the entry as it was. On: an armour entry (1..=5) drops the previous piece's extra arrangements (its
+/// ornament stays in the entry otherwise and is drawn on the new armour: Days of Iron wore Nanomania's
+/// ornaments in the world, 13 Dec), then an ornament the item carries is drawn again. The item's carried
+/// ornament is read from its element's +0x26: observed in game on one setup (one tester, Linux); the field's
+/// layout is not confirmed from the client. Only a plug item (no equipped slot, art of its own) counts.
+pub fn equip_ornament(enabled: bool, entry: &mut [u8], index: usize, instance: u64, element: &[u8], class: u8, mode: &str) {
+    if !enabled {
+        return;
+    }
+    if (1..=5).contains(&index) && entry.len() >= 0x1E {
+        entry[0x0E..0x1E].fill(0xFF);
+    }
+    let carried = element.get(0x26..0x28).map(|b| u16::from_le_bytes([b[0], b[1]]))
+        .filter(|&c| c != 0xFFFF && art_row(c, class).is_some_and(|(a, o)| a != 0xFFFF && o == 255));
+    if carried.is_some() {
+        ornament_into_list(entry, instance, carried, class, mode);
+    }
 }
 
 /// `D1_ORNAMENTS=1`: a talent node that plugs an ornament changes what the Guardian wears (the equipped
@@ -4654,7 +4663,7 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
         // A created Guardian keeps its own peer card: `grant_equipment` writes the pickup's weapon
         // onto it. Putting the fixture's card here replaced the Guardian's look and gear with the
         // tutorial Titan's (a created Hunter turned into the Titan at the rifle).
-        if let Some(dir) = std::env::var("D1_LOOT_GRANT_ROSTER").ok().filter(|d| !d.is_empty()).filter(|_| !create_if_new()) {
+        if let Some(dir) = std::env::var("D1_LOOT_GRANT_ROSTER").ok().filter(|d| !d.is_empty()).filter(|_| !pickup_keeps_own_cards(create_if_new(), s.chr().created)) {
             let cards: Vec<_> = read_roster_dir(&dir).unwrap_or_default().into_iter()
                 .filter(|(n, _)| n.split_once('-').map(|(h, _)| h.ends_with("t1")).unwrap_or(false)).collect();
             s.put_cards(cards);
@@ -4665,6 +4674,13 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
     if let Some(p) = decode {
         decode_later(p);
     }
+}
+
+/// Whether a loot grant leaves the stored peer cards alone: only for a Guardian made through character
+/// creation (`created`) under `D1_CREATE_IF_NEW`, whose card holds its own look and gear. Any other character
+/// has the grant's cards put in as before.
+pub fn pickup_keeps_own_cards(create_if_new: bool, created: bool) -> bool {
+    create_if_new && created
 }
 
 /// The pickup's change to a profile object, applied to the character's current one: every byte the
@@ -7962,5 +7978,53 @@ content_index	stats
         assert_eq!((word(&list, 64 + 12), word(&list, 64 + 14)), (4170, 0xFFFF), "replace clears the extra");
         ornament_into_list(&mut list, 0xd100_0000_0001_0020, None, 1, "replace").unwrap();
         assert_eq!(word(&list, 64 + 12), 4023);
+    }
+
+    /// Knob off: the ornament part of an equip leaves the entry byte for byte as it was, even for an item
+    /// carrying an ornament and an armour entry with leftover extras. On: it drops them.
+    #[test]
+    fn equip_ornament_knob_off_changes_nothing() {
+        let plug = 6248u16; // an ornament plug item (table row with no equipped slot)
+        let mut element = vec![0u8; 0x30];
+        element[0x26..0x28].copy_from_slice(&plug.to_le_bytes());
+        let mut entry = vec![0u8; 64];
+        entry[0..8].copy_from_slice(&7u64.to_le_bytes());
+        entry[8..10].copy_from_slice(&5752u16.to_le_bytes());
+        entry[0x0C..0x0E].copy_from_slice(&4023u16.to_le_bytes());
+        entry[0x0E..0x1E].fill(0x11);
+        let before = entry.clone();
+        for mode in ["replace", "extra"] {
+            equip_ornament(false, &mut entry, 1, 7, &element, 1, mode);
+            assert_eq!(entry, before, "off: untouched ({mode})");
+        }
+        equip_ornament(true, &mut entry, 1, 7, &element, 1, "extra");
+        assert_ne!(entry, before, "on: the previous extras are dropped");
+    }
+
+    /// A loot grant keeps the stored cards only for a Guardian made through creation under the knob.
+    #[test]
+    fn a_pickup_replaces_cards_unless_created_under_the_knob() {
+        assert!(pickup_keeps_own_cards(true, true), "a created Guardian keeps its card");
+        assert!(!pickup_keeps_own_cards(true, false), "an existing character: as before");
+        assert!(!pickup_keeps_own_cards(false, true));
+        assert!(!pickup_keeps_own_cards(false, false));
+    }
+
+    /// A Warlock takes only the weapon entries too; an unknown class byte or a wrong-sized list takes the
+    /// grant's list whole, as a Titan does.
+    #[test]
+    fn a_pickup_for_a_warlock_or_odd_class_byte() {
+        let mut own = vec![0u8; EQUIPMENT_BYTES];
+        let mut grant = vec![0u8; EQUIPMENT_BYTES];
+        for o in 0..20 {
+            own[64 * o + 8..64 * o + 10].copy_from_slice(&(100 + o as u16).to_le_bytes());
+            grant[64 * o + 8..64 * o + 10].copy_from_slice(&(200 + o as u16).to_le_bytes());
+        }
+        let merged = grant_list_for_class(&own, &grant, 2);
+        let content = |o: usize| u16::from_le_bytes([merged[64 * o + 8], merged[64 * o + 9]]);
+        assert_eq!((content(0), content(1), content(5)), (100, 101, 105));
+        assert_eq!((content(6), content(7), content(8), content(9)), (206, 207, 208, 109));
+        assert_eq!(grant_list_for_class(&own, &grant, 0xFF), grant);
+        assert_eq!(grant_list_for_class(&own[..64], &grant, 1), grant);
     }
 }
