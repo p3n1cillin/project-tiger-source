@@ -96,6 +96,9 @@ def arm_titan():
 def titan_used():
     return pf_placement_dead_titan.used()
 
+def titan_disarm():
+    pf_placement_dead_titan.disarm()
+
 def begin_approach():
     sc_approach.wake()
 

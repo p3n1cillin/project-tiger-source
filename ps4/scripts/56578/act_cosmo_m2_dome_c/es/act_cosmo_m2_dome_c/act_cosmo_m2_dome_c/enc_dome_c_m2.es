@@ -99,6 +99,9 @@ def begin_pipe_room():
 def o3a_used():
     return obj_placement_m2_o3a.used()
 
+def disarm_o3a():
+    obj_placement_m2_o3a.disarm()
+
 script sc_pipe_room():
     fight([sq_fallen_piperoom01a, sq_fallen_piperoom01b], [])
     sleep(1.3)  # the 56578 reference script's timing

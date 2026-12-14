@@ -151,6 +151,9 @@ def arm_tevis():
 def tevis_used():
     return pf_placement_tevis_interact.used()
 
+def tevis_disarm():
+    pf_placement_tevis_interact.disarm()
+
 def raise_bow():
     o_tavis_cinematic.create()
     o_hunter_bow_orb.create()

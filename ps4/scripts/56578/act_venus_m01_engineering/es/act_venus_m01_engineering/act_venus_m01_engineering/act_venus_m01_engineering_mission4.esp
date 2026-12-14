@@ -28,6 +28,7 @@ script main():
     enc_entrance_m01.arm_block()
     enc_entrance_m01.begin_march()
     sleep_until(enc_entrance_m01.block_used())
+    enc_entrance_m01.block_disarm()
     pf_vex_block.finish()
     pf_kill_vex.announce()
     enc_entrance_m01.begin_mid()

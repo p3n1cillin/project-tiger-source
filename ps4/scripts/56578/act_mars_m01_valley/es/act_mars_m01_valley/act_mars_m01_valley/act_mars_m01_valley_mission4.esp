@@ -29,4 +29,5 @@ script main():
     enc_checkpoint_m01.begin_road()
     enc_checkpoint_m01.arm_console()
     sleep_until(enc_checkpoint_m01.console_used())
+    enc_checkpoint_m01.console_disarm()
     sp_objective_console.finish()

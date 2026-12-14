@@ -23,7 +23,7 @@ export const spec = {
   pad: 32,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex block (the conflux) of the entrance.")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex block (the conflux) of the entrance.", { disarm: true })],
   ],
   encountersComment: `The encounter is the mission's own bundle, in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `A Stranger's Call (world ${W}; activity 184 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the intro phase (phase_shattered_coast_intro, the cinematic of the start slice) and the outro phase (phase_engineering_outro) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
@@ -76,6 +76,7 @@ pf_enter_academy.finish()`,
 ${ENT}.arm_block()
 ${ENT}.begin_march()
 sleep_until(${ENT}.block_used())
+${ENT}.block_disarm()
 pf_vex_block.finish()
 pf_kill_vex.announce()
 ${ENT}.begin_mid()
@@ -122,6 +123,9 @@ set_activity_complete()`,
 
 def block_used():
     return pf_vex_block.used()
+
+def block_disarm():
+    pf_vex_block.disarm()
 
 def begin_march():
     sc_march.wake()

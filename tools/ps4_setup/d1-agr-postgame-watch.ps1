@@ -18,6 +18,10 @@
   granted first, because the completed profile equips it and the client looks every equipped item
   up in the inventory (a missing one faulted at eboot+0x573be6, reading +0x58 of the null result).
 
+  This script still pushes fixture profiles, which replace a saved Guardian whole: use it for store-off lab runs only.
+  The hosted twin, d1-postgame-watch.py, shares these cues and adds a store mode (D1_STORE=1: the states go through
+  D1_STORE_CONTROL, not fixture profiles); keep the two in step.
+
   The session must serve D1_PROFILE_PUSH_FILE=<Staging>\profile-push.bin and
   D1_AH_CONTROL_FILE=<Staging>\ah-control.txt (the defaults ending-run.ps1 and d1-agr-run.ps1 use).
   Start it beside the session (d1-agr-run.ps1 -Name N; this script -Name N). It writes

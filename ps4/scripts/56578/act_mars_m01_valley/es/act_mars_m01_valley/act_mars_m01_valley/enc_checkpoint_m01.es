@@ -100,6 +100,9 @@ def arm_console():
 def console_used():
     return sp_placement_console.used()
 
+def console_disarm():
+    sp_placement_console.disarm()
+
 def begin_boss():
     sc_ghost_cage.wake()
     sc_boss.wake()
