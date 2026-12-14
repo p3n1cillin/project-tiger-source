@@ -1565,6 +1565,23 @@ impl SelectState {
     }
 }
 
+/// The version of the next family-4 delta on a connection: one past what the client holds (the
+/// version of the last span or delta sent since the connection's latest baseline), else one past the
+/// baseline's own version, else 1.
+fn next_family4_version(held: Option<u32>, baseline: Option<u32>) -> u32 {
+    held.or(baseline).unwrap_or(0).wrapping_add(1)
+}
+
+/// A family-4 delta must be numbered strictly above what the client holds (`0x56AF60` refuses a
+/// repeat or a step back with `version_out_of_order`). Returns the version to send and whether it
+/// had to be corrected from `requested`.
+fn guard_family4_version(held: Option<u32>, requested: u32) -> (u32, bool) {
+    match held {
+        Some(h) if requested <= h => (h.wrapping_add(1), true),
+        _ => (requested, false),
+    }
+}
+
 /// FULL → WIRE: account field 3 cut from the account object and the 4/1 object dropped.
 /// `None` if the span is not the account + profile shape (an override, say).
 fn withhold_profile(full: &[u8]) -> Option<Vec<u8>> {
@@ -5488,10 +5505,18 @@ async fn main() -> Result<()> {
                                                                     // The version the client accepted is the one we sent in
                                                                     // the baseline; `0x56AF60` requires exactly `+1` and
                                                                     // names the value it expected when it refuses.
-                                                                    let want = d1_bap::queuez_span_version(&base)
-                                                                        .map(|v| v.wrapping_add(1))
-                                                                        .unwrap_or(1);
-                                                                    let version = env_num::<u32>("D1_FAMILY4_VERSION", want);
+                                                                    // ... but the client holds the LATEST family-4 version we
+                                                                    // sent (a profile / loot / select delta may have gone out
+                                                                    // after the baseline), so number from that, never from the
+                                                                    // baseline alone: a repeat is `version_out_of_order`.
+                                                                    let want = next_family4_version(
+                                                                        family4_version, d1_bap::queuez_span_version(&base));
+                                                                    let requested = env_num::<u32>("D1_FAMILY4_VERSION", want);
+                                                                    let (version, corrected) = guard_family4_version(family4_version, requested);
+                                                                    if corrected {
+                                                                        warn!("      WARNING family-4 delta version {requested} is not above the {} the client holds; sending {version} instead",
+                                                                              family4_version.unwrap_or(0));
+                                                                    }
                                                                     let body = build_family4_delta(&base, f4mode, version);
                                                                     match body {
                                                                         Some(b) => {
@@ -5978,6 +6003,46 @@ impl Drop for SaveOnClose {
 
 #[cfg(test)]
 mod tests {
+
+    /// The version numbering across one connection, as the responder drives it: a profile delta
+    /// that goes out between the baseline and the availability ping must not be repeated by it.
+    #[test]
+    fn family4_delta_versions_stay_above_what_the_client_holds() {
+        // working order: baseline v0, ping v1, profile v2, re-served full (v0), ping v1, profile v2, v3, v4
+        let mut held = Some(0u32);
+        let ping = next_family4_version(held, Some(0));
+        assert_eq!(ping, 1);
+        held = Some(ping);
+        assert_eq!(next_family4_version(held, Some(0)), 2);
+        held = Some(0); // the full re-serve records the span's own version
+        let ping = next_family4_version(held, Some(0));
+        assert_eq!(ping, 1);
+        held = Some(ping);
+        for want in [2, 3, 4] {
+            let v = next_family4_version(held, Some(0));
+            assert_eq!(v, want);
+            held = Some(v);
+        }
+        // failing order: re-served full (v0), profile push v1, THEN the ping: it was numbered
+        // from the baseline (1) and repeated the profile's version.
+        let mut held = Some(0u32);
+        let profile = next_family4_version(held, Some(0));
+        assert_eq!(profile, 1);
+        held = Some(profile);
+        let ping = next_family4_version(held, Some(0));
+        assert_eq!(ping, 2, "above the profile delta the client holds");
+        assert!(ping > held.unwrap());
+        assert_eq!(next_family4_version(None, Some(7)), 8);
+        assert_eq!(next_family4_version(None, None), 1);
+    }
+
+    #[test]
+    fn family4_version_guard_corrects_a_repeat_or_a_step_back() {
+        assert_eq!(guard_family4_version(Some(1), 1), (2, true));
+        assert_eq!(guard_family4_version(Some(5), 2), (6, true));
+        assert_eq!(guard_family4_version(Some(1), 2), (2, false));
+        assert_eq!(guard_family4_version(None, 1), (1, false));
+    }
     #[test]
     fn push_after_206_gate_decisions() {
         use super::{push_after_206_gate as g, PushGate::*};
