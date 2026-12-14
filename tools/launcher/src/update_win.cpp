@@ -177,14 +177,16 @@ std::string statusWords(int status) {
 }
 
 // GET with redirects followed (WinHTTP never follows https to http). `budgetMs` > 0: the whole call must end within it.
-bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD budgetMs, const Sink& sink, const LengthFn& onLength, std::string& error, bool followRedirects = true) {
+// `releaseHostsOnly`: the address (and the one a redirect ends at) must be on the release hosts (update.h assetUrlAllowed).
+bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD budgetMs, const Sink& sink, const LengthFn& onLength, std::string& error, bool followRedirects = true,
+             bool releaseHostsOnly = false) {
     const ULONGLONG began = GetTickCount64();
     URL_COMPONENTSW u{};
     u.dwStructSize = sizeof u;
     u.dwSchemeLength = u.dwHostNameLength = u.dwUrlPathLength = u.dwExtraInfoLength = static_cast<DWORD>(-1);
     const std::wstring wurl = widen(url);
-    if (!d1l::urlAllowed(url) || !WinHttpCrackUrl(wurl.c_str(), 0, 0, &u)) {
-        error = "the address is not allowed";
+    if (!(releaseHostsOnly ? d1l::assetUrlAllowed(url) : d1l::urlAllowed(url)) || !WinHttpCrackUrl(wurl.c_str(), 0, 0, &u)) {
+        error = releaseHostsOnly ? "the address is not one of the release hosts" : "the address is not allowed";
         return false;
     }
     const bool secure = u.nScheme == INTERNET_SCHEME_HTTPS;
@@ -231,6 +233,14 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
         error = e == ERROR_WINHTTP_TIMEOUT ? "the server did not answer in time" : "the server could not be reached (" + errorText(e) + ")";
         return false;
     }
+    if (releaseHostsOnly) {  // where the redirects ended: checked before any of the body is read
+        wchar_t finalUrl[4096] = L"";
+        DWORD finalSize = sizeof finalUrl;
+        if (!WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, finalUrl, &finalSize) || !d1l::assetUrlAllowed(narrow(finalUrl))) {
+            error = "the download was sent to an address that is not one of the release hosts";
+            return false;
+        }
+    }
     DWORD status = 0, size = sizeof status;
     if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX)) {
         error = "the server's answer could not be read";
@@ -270,7 +280,7 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
     }
 }
 
-bool fetchText(const std::string& url, size_t cap, bool quick, DWORD budgetMs, std::string& body, std::string& error) {
+bool fetchText(const std::string& url, size_t cap, bool quick, DWORD budgetMs, std::string& body, std::string& error, bool releaseHostsOnly = false) {
     body.clear();
     return httpGet(url, L"application/vnd.github+json, text/plain, */*", quick, budgetMs,
                    [&](const char* p, DWORD n) {
@@ -281,7 +291,7 @@ bool fetchText(const std::string& url, size_t cap, bool quick, DWORD budgetMs, s
                        }
                        return true;
                    },
-                   nullptr, error);
+                   nullptr, error, true, releaseHostsOnly);
 }
 
 // --- the run ----------------------------------------------------------------------------------------------------------------
@@ -415,7 +425,7 @@ bool download(const std::string& url, const std::wstring& to, std::uint64_t expe
             announced = n;
             setProgress(0, std::max(announced, expectSize), true);
         },
-        error);
+        error, true, true);
     CloseHandle(f);
     if (!ok) {
         DeleteFileW(lp(part).c_str());
@@ -466,7 +476,7 @@ bool stageRelease(const d1l::ReleaseInfo& info, const Run& r, std::vector<std::s
         return false;
     }
     std::string sums, error;
-    if (!fetchText(info.sumsUrl, 64 * 1024, false, 60000, sums, error)) {
+    if (!fetchText(info.sumsUrl, 64 * 1024, false, 60000, sums, error, true)) {
         why = "The checksum list could not be downloaded: " + error;
         return false;
     }
