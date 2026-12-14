@@ -17,7 +17,7 @@ export const spec = {
   pad: 30,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the dead Ghost (pf_placement_gate_ghost).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the dead Ghost (pf_placement_gate_ghost).", { disarm: true })],
   ],
   encountersComment: `The encounter is the mission's own bundle (0xe33925e9, served in slice set 104; no other world serves it); no name was found for it, so it is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The mission's second bundle (0x0c9a43ed), the dialogue and music, and the bundles the world's other slice sets serve are not written.`,
   rootComment: `A Ranger Lost (world ${W}; activity 265). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are opening_cri, northerntides_goto, northerntides_track, northerntides_kill and northerntides_gate, and their objectives are named goto, tvo, kill and ghost; the order is ours, read from the names (the export's row order is kill, goto, track, gate, opening, and its objective rows are kill, ghost, tvo, goto)")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. There is no end phase row: the last phase completes the activity. The mission's dialogue and music sequences and checkpoints are not written.`,
@@ -82,6 +82,7 @@ pf_obj_northerntides_kill.finish()`,
       body: `pf_obj_northerntides_ghost.announce()
 ${TIDES}.arm_ghost()
 sleep_until(${TIDES}.ghost_used())
+${TIDES}.ghost_disarm()
 pf_obj_northerntides_ghost.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
@@ -107,6 +108,9 @@ set_activity_complete()`,
 
 def ghost_used():
     return pf_placement_gate_ghost.used()
+
+def ghost_disarm():
+    pf_placement_gate_ghost.disarm()
 
 ${text}
 

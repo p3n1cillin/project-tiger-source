@@ -26,7 +26,7 @@ export const spec = {
   start: ["plains", "phase_plains_cinematic"],
   pad: 28,
   extraClasses: [
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the vent, control and console placements.")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the vent, control and console placements.", { disarm: true })],
     [`${W}_cutscene`, CUTSCENE_CLASS(W).replace("es${world}${world}_cutscene.esu", "es\\" + W + "\\" + W + "_cutscene.esu")], // the shared class text names its own file with an unexpanded template; written out here
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
@@ -59,6 +59,7 @@ ${PL}.begin_plains()
 ${PL}.place_garage()
 ${PL}.arm_vent()
 sleep_until(${PL}.vent_used())
+${PL}.vent_disarm()
 sp_objective_vent.finish()
 sp_objective_control.announce()
 sleep_until(pt_control_near.is_triggered())
@@ -92,6 +93,7 @@ sp_objective_console.announce()
 ${CP}.begin_road()
 ${CP}.arm_console()
 sleep_until(${CP}.console_used())
+${CP}.console_disarm()
 sp_objective_console.finish()`,
     },
     {
@@ -171,6 +173,7 @@ script sc_garage_control():
     sleep(3)
     o_sparrow_terminal_cage.set_device_position(1)
     sleep_until(sp_placement_control.used())
+    sp_placement_control.disarm()
     o_door.set_device_position(1)
     o_lights.set_device_position(1)
     garage_done = true
@@ -183,6 +186,9 @@ def arm_vent():
 
 def vent_used():
     return sp_placement_vent.used()
+
+def vent_disarm():
+    sp_placement_vent.disarm()
 
 def arm_control():
     sp_placement_control.arm()
@@ -218,6 +224,9 @@ def arm_console():
 
 def console_used():
     return sp_placement_console.used()
+
+def console_disarm():
+    sp_placement_console.disarm()
 
 def begin_boss():
     sc_ghost_cage.wake()

@@ -27,6 +27,7 @@ script main():
     sleep_until(bundle_7e4ce41d.upstairs_cleared())
     bundle_7e4ce41d.arm_antenna()
     sleep_until(bundle_7e4ce41d.antenna_used())
+    bundle_7e4ce41d.antenna_disarm()
     bundle_7e4ce41d.begin_leaving()
     sleep_until(bundle_7e4ce41d.leaving_cleared())
     pf_obj_find_antenna.finish()

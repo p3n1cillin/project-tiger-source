@@ -123,6 +123,9 @@ def arm_o2():
 def o2_used():
     return obj_placement_m4_o2.used()
 
+def o2_disarm():
+    obj_placement_m4_o2.disarm()
+
 # the console: device position 0.28 once it is used (the 56578 reference script's value; its flicker afterwards is not written)
 def begin_console():
     sc_o2_console_state.wake()
@@ -158,3 +161,7 @@ def assault_cleared():
 
 def arm_finish():
     obj_placement_m4_finish.arm()
+
+# the finish is done by the area, not by a use: its flag goes with the objective
+def disarm_finish():
+    obj_placement_m4_finish.disarm()

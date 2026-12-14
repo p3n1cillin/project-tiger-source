@@ -96,6 +96,9 @@ def arm_block():
 def block_used():
     return pf_vex_block.used()
 
+def block_disarm():
+    pf_vex_block.disarm()
+
 def begin_march():
     sc_march.wake()
 

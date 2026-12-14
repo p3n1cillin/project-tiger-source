@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
+import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "act_moon_m3_lowercitadel";
 const WIS = "enc_wisdom_amb1";
@@ -25,6 +25,9 @@ const CITADEL_STEPS = [
 const CITADEL_UNWAITED = ["sq_drop_wisdom_cutter", "sq_strength_trans", "sq_wisdom_trans"];
 const CITADEL_WAITED = CITADEL_STEPS.flat().filter((n) => !CITADEL_UNWAITED.includes(n));
 
+// The console's placement has no import identifier in the export: it is bound to the one of its objective's listener (read from the export).
+const BIND = listenerBind(W, W, "phase_strength_b", "pf_obj_strength_interact_place", "pf_obj_strength_interact");
+
 export const spec = {
   world: W,
   phaseBundle: W,
@@ -33,7 +36,7 @@ export const spec = {
   // The body below moves a device (set_device_position) itself; build.mjs would read that as a hand-tuned world and drop the
   // generic route doors and squad objectives, which this world still uses.
   generic: true,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the Strength interaction (the placement of the console).")]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the Strength interaction (the placement of the console).", { listener: true })]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `The World's Grave (world ${W}; activity 176 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the last phase (phase_strength_complete) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: accelerator is slice set 8, lowercitadel 40, strength 88, wisdom 104). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 8 (the activity table's private_start of 24 is never seen) and move 8, 104, 40, 88. A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -91,14 +94,16 @@ pf_objective_kill.finish()`,
       name: "phase_strength_b",
       region: "strength",
       short: "interact, defend",
-      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it (the doors are not: they are route doors, opened with the gates when the way to Strength starts), the rear squad being what the defence waits on (ours; the capture shows the objects and the squad during the interaction and the defence). The wave announcement (seq_wave_announce1), the climax trigger group and its volume are not written.`,
+      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it (the doors are not: they are route doors, opened with the gates when the way to Strength starts), the rear squad being what the defence waits on (ours; the capture shows the objects and the squad during the interaction and the defence). The placement's object has no import identifier in the export: it is bound to the identifier of the interaction's listener (pf_obj_strength_interact._object; ours: the pairing is read from the row names), so the flag and the interaction carry it, and the script clears the flag once it has seen the use (the Ghost's scan then ends). The wave announcement (seq_wave_announce1), the climax trigger group and its volume are not written.`,
       objectives: ["pf_obj_strength_interact", "pf_obj_strength_defend"],
       instances: [[`${W}_interact`, "pf_obj_strength_interact_place"]],
+      userImport: [BIND.line],
       encs: [STR],
       body: `pf_obj_strength_interact.announce()
 pf_obj_strength_interact_place.arm()
 ${STR}.begin_interact()
 sleep_until(pf_obj_strength_interact_place.used())
+pf_obj_strength_interact_place.disarm()
 ${STR}.console_scanned()
 pf_obj_strength_interact.finish()
 pf_obj_strength_defend.announce()
