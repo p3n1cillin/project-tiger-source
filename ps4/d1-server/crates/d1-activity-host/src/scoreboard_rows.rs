@@ -28,13 +28,13 @@
 //! | row `+0x110` | rewards count (i32, 3 bits) | 0: rewards reach the client through the profile |
 //! | `+0x4A10` | team count (i32, 4 bits), rows at `+0x4A14`, stride 56 (`0x808008A2`) | the teams, at most 12 |
 //! | team `+0` | team (i8, 6 bits) | the team id |
-//! | team `+1` | a bool, meaning open | 0 |
+//! | team `+1` | active (bool): the UI store copy `0x8005C0` skips a team whose `+1` is 0 | 0; stream R sets 1 ([`TEAM_ACTIVE`]) |
 //! | team `+4` | stat count (i32, 4 bits), stats (f32) at `+8` | the team column table |
 //! | `+0x4CB4` | global count (i32, 5 bits), values (f32) at `+0x4CB8` | the global column table |
 //! | `+0x4D18` | notification count (i32, 2 bits), rows at `+0x4D1C`, stride 16 (`0x8080099A`) | the notifications, at most 2 |
 //! | note `+0` / `+4` / `+0xC` | name hash (u32) / identity (8 bytes) / team (i8) | |
 //! | `+0x4D3C` | the display category (raw u32) | FNV-1 of nothing, as the post-game run served it |
-//! | `+0x4D40` | `0x8080055B` (i32, raw u64), meaning open | 0 |
+//! | `+0x4D40` | `0x8080055B`: the match clock, i32 world ticks elapsed in play ([`CLOCK_TICKS`]) and the u64 activity-host id ([`CLOCK_HOST`]) | 0; stream R fills it once play starts |
 //!
 //! **The columns are content, and only three are known.** A stat block is a list of f32 slots in
 //! the order of the activity mode's scoreboard definition. The post-game run read definition
@@ -88,6 +88,14 @@ pub const TEAM_ID: usize = 0x0;
 pub const TEAM_STAT_COUNT: usize = 0x4;
 pub const TEAM_STATS: usize = 0x8;
 pub const TEAM_STAT_CAPACITY: usize = 12;
+/// Team `+1`: the team row is active. 56578 eboot address, unverified: the UI store copy
+/// `0x8005C0` reads the rows at `+0x4A14` with stride `0x38` and skips a row whose `+1` is 0
+/// (`0x8005F4..0x800608`). Read from the code, not from a run.
+pub const TEAM_ACTIVE: usize = 0x1;
+/// Crucible team ids start at 16. 56578 eboot address, unverified: the store passes the team id
+/// to `0x801470` (`0x8006C8`), which resolves it through `0x51E9A0`; that it maps `id - 16` to the
+/// team slot was read once (10 Dec) and has not been traced again. The single reading here.
+pub const CRUCIBLE_TEAM_BASE: i8 = 16;
 
 pub const GLOBAL_COUNT: usize = 0x4CB4;
 pub const GLOBAL_VALUES: usize = 0x4CB8;
@@ -97,6 +105,14 @@ pub const NOTE_COUNT: usize = 0x4D18;
 pub const NOTE_ROWS: usize = 0x4D1C;
 pub const NOTE_STRIDE: usize = 16;
 pub const NOTE_CAPACITY: usize = 2;
+
+/// The match clock (`0x8080055B`). 56578 eboot address, unverified: the HUD store fill (`0x7FF9B0`)
+/// passes the scoreboard's copy of this field to `0x533360` (`0x7FFD0B..0x7FFD1D`), which resolves
+/// the host id and turns the ticks into seconds at store `+0x47E8`; at lifetime 3 it adds the time
+/// since the row arrived (`0x7FFD22..0x7FFD43`). With host id 0 the lookup fails and the HUD clock
+/// stays at 0:01 (one native run, 13 Dec, hooked at `0x7FFD22`).
+pub const CLOCK_TICKS: usize = 0x4D40;
+pub const CLOCK_HOST: usize = 0x4D48;
 
 pub const CATEGORY: usize = 0x4D3C;
 

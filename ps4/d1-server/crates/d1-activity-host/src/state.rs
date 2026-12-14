@@ -1675,11 +1675,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        if std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().is_some_and(|v| {
-            v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == self.activity_index)
-        }) {
-            s.set_playlist(self.activity_index, 0);
-        }
+        name_playlist(&mut s, self.activity_index, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -3297,9 +3293,43 @@ impl ActivityInstance {
     }
 }
 
+/// `D1_AH_PLAYLIST_ACTIVITIES` (comma-separated activity indices): when `index` is listed, the
+/// global activity state also names it as the playlist the client takes the match mode from
+/// (`+0x682`, entry 0 at `+0x684`; see [`GlobalActivityState::set_playlist`]). 56578 eboot
+/// address, unverified: `0x817841..0x817855` passes the state copy's `+0x1918` / `+0x191A` /
+/// `+0x191C` (the activity, this activity, its entry) to `0x7DD170`, which picks the mode and with
+/// it the scoreboard definition. With them 0 the client took activity 0's (the Tower's) mode, whose
+/// team list has no score (native run, 14 Dec). Which entry the live service named is open; 0 is
+/// the first. Unset, or the index not listed: the state is not touched.
+fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
+    if knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index)) {
+        s.set_playlist(index, 0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_playlist_knob_leaves_the_state_byte_identical_unless_it_names_the_activity() {
+        let base = || {
+            let mut s = GlobalActivityState::empty();
+            s.set_activity_index(401);
+            s
+        };
+        for knob in [None, Some(""), Some("400,402"), Some("junk")] {
+            let mut s = base();
+            name_playlist(&mut s, 401, knob);
+            assert_eq!(s.blob, base().blob, "knob {knob:?}: byte-identical");
+        }
+        let mut s = base();
+        name_playlist(&mut s, 401, Some("400, 401"));
+        let at = GlobalActivityState::ACTIVITY_INDEX + 2;
+        let diff: Vec<usize> = s.blob.iter().zip(&base().blob).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
+        assert!(diff.iter().all(|i| (at..at + 6).contains(i)), "only +0x682..+0x688 change: {diff:?}");
+        assert_eq!(u16::from_le_bytes([s.blob[at], s.blob[at + 1]]), 401);
+    }
 
     /// Tests that set the public-threshold knobs own the process environment one at a time.
     static PUBLIC_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());

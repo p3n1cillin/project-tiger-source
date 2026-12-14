@@ -33,6 +33,9 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
+//! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | The spawn team (player bundle A `+0x38`) the joining player's bundle is valued with; unset: 0 |
+//! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
+//! | `D1_AH_WORLD_PERIOD_MS` | (main.rs) Also the rate of the match clock and the timer row; unset: 30 world ticks a second |
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -49,6 +52,26 @@ use crate::scoreboard_rows::{self, Columns};
 
 /// A frame that would not encode is planned again after this.
 const CODEC_BACKOFF: Duration = Duration::from_secs(3);
+
+/// How many full lists a connection sends on its own timer, 10 s apart ([`FULL_RESEND_EVERY`]).
+/// A list sent at the join arrives before the client has built its world and is dropped, and the
+/// client sits in `activity:initial_slice_set_loading` (native run 20261213-022535). The client's
+/// own cues (udt 17, udt 21) also ask for the full list, so this timer is the fallback. Seven is a
+/// cap, not a measured value: 70 s covers the loads we saw (about 30 s), with room to spare, and
+/// stops a connection whose client never loads from re-sending forever.
+const FULL_RESEND_LIMIT: u64 = 7;
+const FULL_RESEND_EVERY: Duration = Duration::from_secs(10);
+
+/// World ticks a second: `1000 / D1_AH_WORLD_PERIOD_MS` (the period main.rs serves in udt 2
+/// `world_globals_state`). Unset, 30: the client's rate in one native run (13 Dec 06:20: 700 ticks
+/// shown as 23.3 s), not read from its code.
+fn world_ticks_per_second() -> f64 {
+    let period = std::env::var("D1_AH_WORLD_PERIOD_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|p| *p > 0.0);
+    period.map_or(30.0, |p| 1000.0 / p)
+}
+
+/// The host's udt-5 stamps a second ([`RowTable::tick`] counts in 100 ms).
+const STAMPS_PER_SECOND: f64 = 10.0;
 
 /// One Crucible map in the activity table.
 #[derive(Clone, Debug)]
@@ -340,10 +363,10 @@ impl CrucibleConn {
                         }
                         let mut rows = a.world.rows.clone();
                         rows.retain(|(k, _)| *k != a.world.lifetime);
-                        value_player_bundle(&mut rows, a.world.lifetime.group, id);
+                        value_player_bundle(&mut rows, a.world.lifetime.group, id, player_team());
                         rows.push((a.world.lifetime, self.lifetime_row(a.world.lifetime_state, None)));
                         self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority));
-                        self.full_resend_at = Some(now + std::time::Duration::from_secs(10));
+                        self.full_resend_at = Some(now + FULL_RESEND_EVERY);
                         self.activity = Some(a);
                     }
                     None => {
@@ -461,7 +484,7 @@ impl CrucibleConn {
                         if let (Some(key), Some(s)) = (self.scoreboard, self.last_board.clone()) {
                             let ids = &self.identities;
                             let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
-                            scoreboard_hud(&mut image, self.play_at, self.host);
+                            scoreboard_hud(&mut image, match_clock(self.play_at, self.host));
                             let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
                             let b = self.rows.get(&key).and_then(|r| r.b.clone());
                             self.rows.set(key, Row { has_a: true, has_b, a: Some((scoreboard_rows::TAG, image)), b });
@@ -476,7 +499,7 @@ impl CrucibleConn {
                     let Some(key) = self.scoreboard else { continue };
                     let ids = &self.identities;
                     let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
-                    scoreboard_hud(&mut image, self.play_at, self.host);
+                    scoreboard_hud(&mut image, match_clock(self.play_at, self.host));
                     self.last_board = Some(s.clone());
                     let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
                     let b = self.rows.get(&key).and_then(|r| r.b.clone());
@@ -495,9 +518,9 @@ impl CrucibleConn {
         self.pull(now);
         // a list sent before the client's world is built is dropped: re-send at 10 s steps.
         if self.full_resend_at.is_some_and(|t| now >= t) {
-            if self.rows.full_frames < 7 {
+            if self.rows.full_frames < FULL_RESEND_LIMIT {
                 self.rows.request_full();
-                self.full_resend_at = Some(now + std::time::Duration::from_secs(10));
+                self.full_resend_at = Some(now + FULL_RESEND_EVERY);
             } else {
                 self.full_resend_at = None;
             }
@@ -587,49 +610,96 @@ fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
     Some(d1_oracle::sensor::SensorAuthority::all_to_with(machine as u8, seq as u16, applied))
 }
 
-/// value the joining player's bundle in the Crucible world's list.
-fn value_player_bundle(rows: &mut [(RowKey, Row)], group: u32, id: &[u8]) {
-    use crate::row_encoders as re;
-    let Some(key) = re::player_key_of_identity(id) else { return };
-    let team: i32 = std::env::var("CB_PVP_TEAM").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
-    let pick = |g: u32, rows: &[(RowKey, Row)]| {
-        rows.iter().enumerate().filter(|(_, (k, _))| k.group == g && k.kind == re::KIND_PLAYER_BUNDLE).min_by_key(|(_, (k, _))| k.index).map(|(i, _)| i)
-    };
-    let Some(i) = pick(group, rows).or_else(|| pick(0x4786_C0E0, rows)) else {
-        tracing::warn!("crucible: the Crucible list has no player bundle record (kind 12)");
-        return;
-    };
-    let (k, r) = &mut rows[i];
-    let mut image = re::player_bundle_image(key, true);
-    image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
-    let had = r.a.is_some();
-    r.has_a = true;
-    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
-    tracing::info!("crucible: player bundle {k} valued for the joining player (team {team}, replaced a value: {had})");
+/// `D1_AH_CRUCIBLE_PLAYER_TEAM`: the spawn team the joining player's bundle carries (unset: 0).
+fn player_team() -> i32 {
+    std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
 }
 
-/// team rows active with Crucible ids 16.., and the match clock.
-fn scoreboard_hud(b: &mut [u8], play_at: Option<Instant>, host: Option<u64>) {
-    if b.len() < 0x4D50 {
+/// Value the joining player's bundle in the Crucible world's list, as
+/// [`crate::generated::apply_player_bundle`] does for a generated world's plain frame: the
+/// mission-form image for the join's key, spawn `team` at A `+0x38`, on `group`'s kind-12 record
+/// with the lowest sub. Unlike the generated worlds there is no fallback to the global group: a
+/// list whose own group has no bundle record is left alone, and so is a record that already
+/// has a value. True when valued.
+fn value_player_bundle(rows: &mut [(RowKey, Row)], group: u32, id: &[u8], team: i32) -> bool {
+    use crate::row_encoders as re;
+    let Some(key) = re::player_key_of_identity(id) else { return false };
+    let Some(i) = rows.iter().enumerate().filter(|(_, (k, _))| k.group == group && k.kind == re::KIND_PLAYER_BUNDLE).min_by_key(|(_, (k, _))| k.index).map(|(i, _)| i) else {
+        tracing::warn!("crucible: group {group:#x} has no player bundle record (kind 12): the bundle is not valued");
+        return false;
+    };
+    let (k, r) = &mut rows[i];
+    if r.a.is_some() {
+        tracing::info!("crucible: player bundle {k} already has a value: left as it is");
+        return false;
+    }
+    let mut image = re::player_bundle_image(key, true);
+    image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
+    r.has_a = true;
+    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
+    tracing::info!("crucible: player bundle {k} valued for the joining player (team {team})");
+    true
+}
+
+/// The match clock's value: world ticks since play started and the host id, once both are known.
+fn match_clock(play_at: Option<Instant>, host: Option<u64>) -> Option<(i32, u64)> {
+    let (at, h) = (play_at?, host?);
+    let ticks = (at.elapsed().as_secs_f64() * world_ticks_per_second()).min(f64::from(i32::MAX)) as i32;
+    Some((ticks, h))
+}
+
+/// What the top HUD needs from a scoreboard image ([`scoreboard_rows`] has the layout and where
+/// each field was read): every team row active, team ids moved to the Crucible ids (16..), and
+/// the match clock when `clock` is known. Nothing else in the image changes.
+fn scoreboard_hud(b: &mut [u8], clock: Option<(i32, u64)>) {
+    use scoreboard_rows as sr;
+    if b.len() < sr::SIZE {
         return;
     }
-    let n = i32::from_le_bytes(b[0x4A10..0x4A14].try_into().unwrap()).clamp(0, 12) as usize;
+    let n = i32::from_le_bytes(b[sr::TEAM_COUNT..sr::TEAM_COUNT + 4].try_into().unwrap()).clamp(0, sr::TEAM_CAPACITY as i32) as usize;
     for i in 0..n {
-        let t = 0x4A14 + 56 * i;
-        let id = b[t] as i8;
-        if (0..16).contains(&id) {
-            b[t] = (id + 16) as u8;
+        let t = sr::TEAM_ROWS + sr::TEAM_STRIDE * i;
+        let id = b[t + sr::TEAM_ID] as i8;
+        if (0..sr::CRUCIBLE_TEAM_BASE).contains(&id) {
+            b[t + sr::TEAM_ID] = (id + sr::CRUCIBLE_TEAM_BASE) as u8;
         }
-        b[t + 1] = 1;
+        b[t + sr::TEAM_ACTIVE] = 1;
     }
-    if let (Some(at), Some(h)) = (play_at, host) {
-        // host ticks: the world period the host serves (udt 2 world_globals_state, D1_AH_WORLD_PERIOD_MS); the client
-        // turns them into seconds with the same rate (13 Dec 06:20: 700 ticks read as 23.3 s = 30 per second)
-        let period = std::env::var("D1_AH_WORLD_PERIOD_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|p| *p > 0.0).unwrap_or(1000.0 / 30.0);
-        let ticks = (at.elapsed().as_secs_f64() * 1000.0 / period).min(f64::from(i32::MAX)) as i32;
-        b[0x4D40..0x4D44].copy_from_slice(&ticks.to_le_bytes());
-        b[0x4D48..0x4D50].copy_from_slice(&h.to_le_bytes());
+    if let Some((ticks, host)) = clock {
+        b[sr::CLOCK_TICKS..sr::CLOCK_TICKS + 4].copy_from_slice(&ticks.to_le_bytes());
+        b[sr::CLOCK_HOST..sr::CLOCK_HOST + 8].copy_from_slice(&host.to_le_bytes());
     }
+}
+
+/// The timer value (`0x80800AB3`, 36 bytes) of a frame group's kind-17 row. 56578 eboot
+/// addresses, unverified; the layout is read from the code that evaluates it, `0x52D2D0`:
+/// time left = base + offset - clamp(offset + round((now - start) x rate), min, max), divided by
+/// the world rate. The HUD's time text takes it from the activity lifetime's first linked timer
+/// (`0x50CA50` -> `0x51E260`; poked once to 125, it showed 2:06). `now` is the client's world-clock
+/// tick, set from each udt-5 frame's stamp (`0x6A2910`), so `start` is a host stamp and `rate`
+/// turns stamps into world ticks. `+0x1C` (a bool) and `+0x20` (an i32) are left 0: meaning open.
+mod timer {
+    pub const LEN: usize = 36;
+    pub const RUNNING: usize = 0x0;
+    pub const MIN: usize = 0x4;
+    pub const MAX: usize = 0x8;
+    pub const OFFSET: usize = 0xC;
+    pub const BASE: usize = 0x10;
+    pub const START: usize = 0x14;
+    pub const RATE: usize = 0x18;
+}
+
+/// A running timer image counting down `left` world ticks from host stamp `start`.
+fn timer_image(left: i32, start: u32, rate: f32) -> Vec<u8> {
+    let mut img = vec![0u8; timer::LEN];
+    img[timer::RUNNING] = 1;
+    img[timer::MIN..timer::MIN + 4].copy_from_slice(&0i32.to_le_bytes());
+    img[timer::MAX..timer::MAX + 4].copy_from_slice(&left.to_le_bytes());
+    img[timer::OFFSET..timer::OFFSET + 4].copy_from_slice(&0i32.to_le_bytes());
+    img[timer::BASE..timer::BASE + 4].copy_from_slice(&left.to_le_bytes());
+    img[timer::START..timer::START + 4].copy_from_slice(&start.to_le_bytes());
+    img[timer::RATE..timer::RATE + 4].copy_from_slice(&rate.to_le_bytes());
+    img
 }
 
 impl CrucibleConn {
@@ -677,24 +747,17 @@ impl CrucibleConn {
             tracing::info!("crucible: the match has no time limit: the timer row stays as it is");
             return;
         };
-        // Units, read from the client (13 Dec 07:30, store probe): the timer's time left is (base - (now - start) x rate)
-        // converted at the world rate (1000 / D1_AH_WORLD_PERIOD_MS = 30 per second: 5999 read as 200 s), while its
-        // `now` is the host stamp the frames carry (10 per second: the countdown ran at a third of game time with rate 1).
-        // So base/max are in world ticks, start is the session's stamp tick, and rate = world rate / stamp rate.
-        let period = std::env::var("D1_AH_WORLD_PERIOD_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|p| *p > 0.0).unwrap_or(1000.0 / 30.0);
-        let per_s = 1000.0 / period;
+        // base/max are world ticks; start is the host stamp now; rate turns stamps into world ticks.
+        // In one native run (13 Dec 07:30) rate 1 ran the countdown at a third of game time and
+        // rate 3 at one second a second.
+        let per_s = world_ticks_per_second();
         let left = (ends.saturating_sub(ms) as f64 / 1000.0 * per_s).min(f64::from(i32::MAX)) as i32;
         let start = match self.session_stamp {
             Some((t, at)) => t + (now.saturating_duration_since(at).as_millis() / 100) as u32,
             None => self.rows.tick(now),
         };
-        let rate = (per_s / 10.0) as f32;
-        let mut img = vec![0u8; 36];
-        img[0] = 1;
-        img[8..12].copy_from_slice(&left.to_le_bytes());
-        img[16..20].copy_from_slice(&left.to_le_bytes());
-        img[20..24].copy_from_slice(&start.to_le_bytes());
-        img[24..28].copy_from_slice(&rate.to_le_bytes());
+        let rate = (per_s / STAMPS_PER_SECOND) as f32;
+        let img = timer_image(left, start, rate);
         self.rows.set(key, Row { has_a: true, has_b: false, a: Some((re::TAG_TIMER, img)), b: None });
         tracing::info!("crucible: match clock: timer row {key} counts down {left} world ticks from stamp {start} at rate {rate}");
     }
@@ -948,7 +1011,7 @@ mod tests {
             // The full list goes out again on the client's cues and at 10 s steps for its first lists (a list
             // sent before the client's world is built is dropped); every other frame is a delta.
             let fulls = mine[1..].iter().filter(|p| p.full).count();
-            assert!(fulls <= 7, "conn {n}: {fulls} full lists re-sent");
+            assert!(fulls <= FULL_RESEND_LIMIT as usize, "conn {n}: {fulls} full lists re-sent");
             for p in mine[1..].iter().filter(|p| !p.full) {
                 assert!(p.entries.len() == 1, "one row per delta: {:?}", p.entries.iter().map(|e| e.0).collect::<Vec<_>>());
             }
@@ -1189,4 +1252,109 @@ mod tests {
         let p1 = s.players.iter().find(|p| p.character_key == crate::pvp_driver::tests::id(1).to_string()).unwrap();
         assert!(p1.stats.iter().any(|x| x.name_hash == crate::pvp::fnv1("kills") && x.value == 1.0));
     }
+
+    /// A synthetic scoreboard image with two teams (ids 0 and 1) and one column each.
+    fn two_team_image() -> Vec<u8> {
+        use crate::pvp::{ScoreboardState, StatEntry, TeamStatsEntry};
+        let s = ScoreboardState {
+            global: vec![],
+            notifications: vec![],
+            players: vec![],
+            teams: (0..2).map(|t| TeamStatsEntry { stats: vec![StatEntry { name_hash: crate::pvp::fnv1("score"), value: f64::from(100 * t) }], team: t }).collect(),
+        };
+        scoreboard_rows::image(&s, &Columns::default(), &|_| None)
+    }
+
+    #[test]
+    fn the_hud_writer_changes_only_the_team_ids_flags_and_clock() {
+        use scoreboard_rows as sr;
+        let before = two_team_image();
+        let mut after = before.clone();
+        scoreboard_hud(&mut after, Some((700, 0xD1A0_0000_0000_0001)));
+        let mut changed = vec![];
+        for (i, (x, y)) in before.iter().zip(&after).enumerate() {
+            if x != y {
+                changed.push(i);
+            }
+        }
+        let t0 = sr::TEAM_ROWS;
+        let t1 = sr::TEAM_ROWS + sr::TEAM_STRIDE;
+        let mut want = vec![t0, t0 + 1, t1, t1 + 1];
+        want.extend((sr::CLOCK_TICKS..sr::CLOCK_TICKS + 4).filter(|i| 700i32.to_le_bytes()[i - sr::CLOCK_TICKS] != 0));
+        want.extend((sr::CLOCK_HOST..sr::CLOCK_HOST + 8).filter(|i| 0xD1A0_0000_0000_0001u64.to_le_bytes()[i - sr::CLOCK_HOST] != 0));
+        assert_eq!(changed, want);
+        assert_eq!((after[t0] as i8, after[t1] as i8), (16, 17), "Crucible team ids");
+        assert_eq!((after[t0 + 1], after[t1 + 1]), (1, 1), "active");
+        assert_eq!(i32::from_le_bytes(after[sr::CLOCK_TICKS..sr::CLOCK_TICKS + 4].try_into().unwrap()), 700);
+        assert_eq!(u64::from_le_bytes(after[sr::CLOCK_HOST..sr::CLOCK_HOST + 8].try_into().unwrap()), 0xD1A0_0000_0000_0001);
+    }
+
+    #[test]
+    fn the_hud_writer_leaves_the_clock_alone_before_play_and_is_idempotent() {
+        let before = two_team_image();
+        let mut once = before.clone();
+        scoreboard_hud(&mut once, None);
+        let s = scoreboard_rows::CLOCK_TICKS;
+        assert_eq!(&once[s..scoreboard_rows::SIZE], &before[s..scoreboard_rows::SIZE], "no clock before play");
+        let mut twice = once.clone();
+        scoreboard_hud(&mut twice, None);
+        assert_eq!(once, twice, "ids already 16+ are not moved again");
+        let mut short = vec![0u8; 16];
+        scoreboard_hud(&mut short, Some((1, 1)));
+        assert_eq!(short, vec![0u8; 16], "a short image is left alone");
+    }
+
+    #[test]
+    fn the_timer_image_has_the_layout_the_client_evaluates() {
+        let img = timer_image(18_000, 6_192, 3.0);
+        assert_eq!(img.len(), 36);
+        let i = |o: usize| i32::from_le_bytes(img[o..o + 4].try_into().unwrap());
+        assert_eq!(img[timer::RUNNING], 1);
+        assert_eq!((i(timer::MIN), i(timer::MAX), i(timer::OFFSET), i(timer::BASE)), (0, 18_000, 0, 18_000));
+        assert_eq!(u32::from_le_bytes(img[timer::START..timer::START + 4].try_into().unwrap()), 6_192);
+        assert_eq!(f32::from_le_bytes(img[timer::RATE..timer::RATE + 4].try_into().unwrap()), 3.0);
+        assert!(img[0x1C..].iter().all(|b| *b == 0), "+0x1C and +0x20 untouched");
+        // The client's evaluation (0x52D2D0): 10 s of stamps at rate 3 is 30 world ticks gone.
+        let left = |now: u32| i(timer::BASE) + i(timer::OFFSET) - (i(timer::OFFSET) + ((now - 6_192) as f32 * 3.0).round() as i32).clamp(i(timer::MIN), i(timer::MAX));
+        assert_eq!(left(6_192 + 100), 18_000 - 300);
+    }
+
+    fn bundle_rows(group: u32, valued: bool) -> Vec<(RowKey, Row)> {
+        use crate::row_encoders as re;
+        let row = |a: Option<(u32, Vec<u8>)>| Row { has_a: a.is_some(), has_b: false, a, b: None };
+        vec![
+            (RowKey { group: 0x4786_C0E0, kind: re::KIND_PLAYER_BUNDLE, index: 5 }, row(None)),
+            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 9 }, row(None)),
+            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 7 }, row(valued.then(|| (re::TAG_PLAYER_BUNDLE, vec![7u8; 0x78])))),
+        ]
+    }
+
+    #[test]
+    fn the_player_bundle_goes_on_the_worlds_own_lowest_record() {
+        use crate::row_encoders as re;
+        let mut id = vec![0u8; 40];
+        id[0x18..0x20].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        let mut rows = bundle_rows(0xC2DA_CAF7, false);
+        assert!(value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 1));
+        let (_, a) = rows[2].1.a.clone().unwrap();
+        assert_eq!(a, { let mut w = re::player_bundle_image([8, 7, 6, 5, 4, 3, 2, 1], true); w[0x38..0x3C].copy_from_slice(&1i32.to_le_bytes()); w });
+        assert!(rows[0].1.a.is_none() && rows[1].1.a.is_none(), "no other record is touched");
+    }
+
+    #[test]
+    fn the_player_bundle_never_falls_back_or_overwrites() {
+        let mut id = vec![0u8; 40];
+        id[0x18..0x20].copy_from_slice(&[1; 8]);
+        // the world's group has no bundle record: the global group's is not used
+        let mut rows = bundle_rows(0xC2DA_CAF7, false);
+        let before = rows.clone();
+        assert!(!value_player_bundle(&mut rows, 0x1234_5678, &id, 0));
+        assert_eq!(rows, before);
+        // the lowest record already has a value: left as it is
+        let mut rows = bundle_rows(0xC2DA_CAF7, true);
+        let before = rows.clone();
+        assert!(!value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 0));
+        assert_eq!(rows, before);
+    }
+
 }
