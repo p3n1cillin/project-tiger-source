@@ -37,19 +37,18 @@ def load_stat_curves() -> tuple[dict[int, list[list[float]]], dict[int, dict[int
     """
     curves: dict[int, list[list[float]]] = {}
     slot_scales: dict[int, dict[int, float]] = {}
-    try:
-        data = json.loads(STAT_CURVES_PATH.read_text(encoding="utf-8"))
-        for row in data.get("data", []):
-            idx = int(row["index"])
-            if row.get("points"):
-                curves[idx] = row["points"]
-            sw = row.get("slot_weights") or []
-            if sw:
-                total = float(sum(int(w) for _, w in sw))
-                if total > 0.0:
-                    slot_scales[idx] = {int(k) >> 8: float(w) / total for k, w in sw}
-    except Exception:
-        pass
+    # A missing or unreadable curve file must fail the run (the caller skips the write): returning
+    # empty curves would make every derived stat 0 and overwrite the stored armor stats with zeros.
+    data = json.loads(STAT_CURVES_PATH.read_text(encoding="utf-8"))
+    for row in data.get("data", []):
+        idx = int(row["index"])
+        if row.get("points"):
+            curves[idx] = row["points"]
+        sw = row.get("slot_weights") or []
+        if sw:
+            total = float(sum(int(w) for _, w in sw))
+            if total > 0.0:
+                slot_scales[idx] = {int(k) >> 8: float(w) / total for k, w in sw}
     return curves, slot_scales
 
 
