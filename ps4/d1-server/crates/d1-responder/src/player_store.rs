@@ -1051,6 +1051,92 @@ impl Store {
         }
     }
 
+    /// `D1_SEED_LIGHT_400` at sign-on: each equipped, weighted item (curve 0's `slot_weights`) that is
+    /// byte-identical to its seed item in `seed` (SOID -> the fixture's element) apart from level
+    /// (+0x18) and curve offset (+0x20) is raised to level 60, offset 0, so the gear sums to Light 400
+    /// (stat-curves.json: level 60 -> 400). An item the player obtained (not in `seed`), changed
+    /// (any other byte differs) or already at level 60 or above is left alone; an element that does
+    /// not decode is left alone. The first time anything is raised the account history records it
+    /// (the migration is idempotent besides: a raised item is not raised again). Returns the number
+    /// of items raised. The profile is decoded first when only its payload is held.
+    pub fn seed_light_400_at_signon(
+        &mut self,
+        seed: &BTreeMap<u64, Vec<u8>>,
+        decode_profile: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+        decode_item: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+        encode_item: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+    ) -> usize {
+        use crate::investment::snapshot::element as el;
+        if !seed_light_400() || seed.is_empty() {
+            return 0;
+        }
+        let object = match self.chr().profile_object.clone() {
+            Some(o) => o,
+            None => {
+                let Some(payload) = self.chr().profile.clone() else { return 0 };
+                match decode_profile(&payload) {
+                    Ok(o) => o,
+                    Err(e) => {
+                        tracing::warn!("      ⛔ player store: the stored profile did not decode to raise its seeded gear ({e:#})");
+                        return 0;
+                    }
+                }
+            }
+        };
+        if object.len() != layout::OBJECT_BYTES {
+            return 0;
+        }
+        let Some(curve) = crate::content::stat_curves().first() else { return 0 };
+        // The seed item with its level and curve offset blanked: what must match to be "untouched".
+        let blank = |e: &[u8]| -> Option<Vec<u8>> {
+            let mut d = decode_item(e).ok()?;
+            if d.len() < el::CURVE_OFFSET + 2 {
+                return None;
+            }
+            d[el::LEVEL..el::LEVEL + 4].fill(0);
+            d[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].fill(0);
+            Some(d)
+        };
+        let mut raised = Vec::new();
+        for [key, _] in &curve.slot_weights {
+            let at = layout::EQUIPPED + 8 * usize::from(key >> 8);
+            let Some(soid) = object.get(at..at + 8).and_then(|b| b.try_into().ok()).map(u64::from_le_bytes) else { continue };
+            if soid == 0 || raised.iter().any(|(s, _)| *s == soid) {
+                continue;
+            }
+            let (Some(seed_element), Some(item)) = (seed.get(&soid), self.chr().items.iter().find(|i| i.soid == soid)) else { continue };
+            let (Some(seeded), Ok(mut now)) = (blank(seed_element), decode_item(&item.element)) else { continue };
+            if now.len() < el::CURVE_OFFSET + 2 || el::i32_at(&now, el::LEVEL) >= SEED_LIGHT_LEVEL {
+                continue;
+            }
+            let mut compare = now.clone();
+            compare[el::LEVEL..el::LEVEL + 4].fill(0);
+            compare[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].fill(0);
+            if compare != seeded {
+                continue;
+            }
+            el::set_i32(&mut now, el::LEVEL, SEED_LIGHT_LEVEL);
+            now[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&0i16.to_le_bytes());
+            match encode_item(&now) {
+                Ok(wire) => raised.push((soid, wire)),
+                Err(e) => tracing::warn!("      ⛔ item {soid:#x}: not raised to Light 400 ({e:#})"),
+            }
+        }
+        if raised.is_empty() {
+            return 0;
+        }
+        for (soid, wire) in &raised {
+            tracing::warn!("      💾 item {soid:#x}: seeded gear raised to level {SEED_LIGHT_LEVEL} (Light 400)");
+            self.put_item(*soid, wire);
+        }
+        if !self.record.history.iter().any(|c| c.what.contains(SEED_LIGHT_HISTORY)) {
+            if let Err(e) = self.save(&format!("{SEED_LIGHT_HISTORY} ({} item(s))", raised.len())) {
+                tracing::warn!("      ⛔ player store: {e}");
+            }
+        }
+        raised.len()
+    }
+
     /// `D1_LIGHT_FROM_GEAR` at sign-on: the stored profile without its stat override. The decoded
     /// object is edited and marked stale (the caller re-encodes); with only the payload, it is
     /// decoded first. A profile that does not decode is served as stored. Returns whether the
@@ -1907,6 +1993,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     |o| Ok(crate::vendor::encode(&oracle, "0x80801732", o, &crate::vendor::unique_name("signon-item-out"))?.0),
                     template.as_deref(),
                 );
+                run_seed_light_400(&mut s, &oracle);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 if s.chr().profile_stale {
@@ -1935,6 +2022,26 @@ fn global() -> Option<&'static Mutex<Store>> {
             }
         }
     }).as_ref()
+}
+
+/// `D1_SEED_LIGHT_400` at sign-on: the seed items come from the fixtures the store was seeded from
+/// (`D1_INVENTORY`, keyed as at seeding); without them nothing is raised.
+fn run_seed_light_400(s: &mut Store, oracle: &str) {
+    if !seed_light_400() {
+        return;
+    }
+    let src = Sources::from_env();
+    let Some(spec) = src.inventory.as_deref() else {
+        tracing::warn!("      ⛔ D1_SEED_LIGHT_400: no D1_INVENTORY to compare the stored gear with; nothing raised");
+        return;
+    };
+    let seed: BTreeMap<u64, Vec<u8>> = read_inventory(spec, src.item_soid_base).into_iter().map(|(soid, element, _)| (soid, element)).collect();
+    s.seed_light_400_at_signon(
+        &seed,
+        |p| crate::vendor::decode_object(oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light400-profile")),
+        |e| crate::vendor::decode_object(oracle, "0x80801732", e, &crate::vendor::unique_name("signon-light400-item-in")),
+        |o| Ok(crate::vendor::encode(oracle, "0x80801732", o, &crate::vendor::unique_name("signon-light400-item-out"))?.0),
+    );
 }
 
 /// `D1_STORE_SEED_COMPLETED=164[,…]`: the activity indices to seed completed (lab only).
@@ -2044,6 +2151,7 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
                     tracing::warn!("      ⛔ player store: re-encoding '{player}' without the Light override failed ({e:#}); serving the last encoding");
                 }
             }
+            run_seed_light_400(&mut s, &oracle);
             if s.record.player != player {
                 s.record.player = player.clone();
                 let _ = s.save(&format!("player {player}"));
@@ -2168,8 +2276,21 @@ const STAT_OVERRIDE_ABSENT: u8 = 0xFF;
 /// `D1_LIGHT_FROM_GEAR=1`: the served profile carries no Light/stat override, so the client derives
 /// Light from the equipped gear.
 pub(crate) fn light_from_gear() -> bool {
-    std::env::var("D1_LIGHT_FROM_GEAR").is_ok_and(|v| v == "1")
+    std::env::var("D1_LIGHT_FROM_GEAR").is_ok_and(|v| v == "1") || seed_light_400()
 }
+
+/// `D1_SEED_LIGHT_400` (on unless "0"): the seeded Guardian's equipped gear adds up to Light 400
+/// ([`Store::seed_light_400_at_signon`]) and the stat override is cleared, so the Light the client
+/// shows is the gear's. On by default in the code because a hosted set does not read the profile
+/// files: with the variable unset, Our servers gets this. `ps4/profiles/baseline.env` sets it to 0.
+pub(crate) fn seed_light_400() -> bool {
+    std::env::var("D1_SEED_LIGHT_400").map(|v| v.trim() != "0").unwrap_or(true)
+}
+
+/// The level a seeded item is raised to: the point on curve 0 (Light) that reads 400.
+const SEED_LIGHT_LEVEL: i32 = 60;
+/// The history line recorded once when a store's seeded gear was raised.
+const SEED_LIGHT_HISTORY: &str = "the seeded gear was raised to Light 400";
 
 /// Clear the profile's stat override: the present byte 0 and every entry `{0xFF, 0}` (the bulk
 /// reader 0x281860 applies each non-0xFF entry, and `{0, 0}` would set Light to 0). Every other
@@ -6917,7 +7038,7 @@ mod tests {
     /// for the re-encode; knob off, already clear, or a failed decode: unchanged.
     #[test]
     fn the_light_override_is_cleared_at_signon_only_with_the_knob() {
-        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _env = LightOff::new();
         let d = tempdir("light-signon");
         let mut s = open(&d.0, &lab_sources());
         let mut with = profile_object();
@@ -6946,7 +7067,181 @@ mod tests {
         s.chr_mut().profile_object = None;
         assert!(!s.clear_light_override_at_signon(|_| anyhow::bail!("no codec")));
         assert!(s.chr().profile_object.is_none());
+    }
+
+    /// Holds the env lock with `D1_SEED_LIGHT_400=0` (and `D1_LIGHT_FROM_GEAR` unset), the pre-knob
+    /// behaviour that older tests assume; restores both on drop.
+    struct LightOff(std::sync::MutexGuard<'static, ()>, Option<std::ffi::OsString>, Option<std::ffi::OsString>);
+    impl LightOff {
+        fn new() -> Self {
+            let g = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let saved = (std::env::var_os("D1_SEED_LIGHT_400"), std::env::var_os("D1_LIGHT_FROM_GEAR"));
+            std::env::set_var("D1_SEED_LIGHT_400", "0");
+            std::env::remove_var("D1_LIGHT_FROM_GEAR");
+            LightOff(g, saved.0, saved.1)
+        }
+    }
+    impl Drop for LightOff {
+        fn drop(&mut self) {
+            for (k, v) in [("D1_SEED_LIGHT_400", self.1.take()), ("D1_LIGHT_FROM_GEAR", self.2.take())] {
+                match v {
+                    Some(v) => std::env::set_var(k, v),
+                    None => std::env::remove_var(k),
+                }
+            }
+        }
+    }
+
+    /// D1_SEED_LIGHT_400: a store whose equipped slots hold the geared seed (every weighted slot an
+    /// item at level 40, offset 0, the helmet offset 70), the profile still carrying the fixture's
+    /// Light 385 override. Returns the store, the seed elements by SOID and the dir guard. The element
+    /// codec is the identity here (an element's wire is its image), so these run without the
+    /// executable; the fixtures' own elements are checked by the gated test below.
+    fn seeded_light_store(tag: &str) -> (Store, BTreeMap<u64, Vec<u8>>, Dir) {
+        use crate::investment::snapshot::element as el;
+        let d = tempdir(tag);
+        let mut s = open(&d.0, &lab_sources());
+        let mut profile = profile_object();
+        profile[STAT_OVERRIDE_PRESENT_AT] = 1;
+        for i in 0..STAT_OVERRIDE_ENTRIES {
+            profile[STAT_OVERRIDE_ENTRIES_AT + i * STAT_OVERRIDE_STRIDE] = STAT_OVERRIDE_ABSENT;
+        }
+        profile[STAT_OVERRIDE_ENTRIES_AT..STAT_OVERRIDE_ENTRIES_AT + 8].copy_from_slice(&[0, 0, 0, 0, 0x81, 0x01, 0, 0]);
+        let mut seed = BTreeMap::new();
+        let mut items = Vec::new();
+        for [key, _] in &crate::content::stat_curves()[0].slot_weights {
+            let index = usize::from(key >> 8);
+            let soid = 0xD100_0000_0000_0300 + index as u64;
+            let at = layout::EQUIPPED + 8 * index;
+            profile[at..at + 8].copy_from_slice(&soid.to_le_bytes());
+            let mut e = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+            e[..8].copy_from_slice(&soid.to_le_bytes());
+            e[el::CONTENT..el::CONTENT + 2].copy_from_slice(&(5000 + index as u16).to_le_bytes());
+            el::set_i32(&mut e, el::LEVEL, 40);
+            let offset: i16 = if index == 1 { 70 } else { 0 };
+            e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&offset.to_le_bytes());
+            seed.insert(soid, e.clone());
+            items.push(Item { soid, element: e, attributes: BTreeMap::new() });
+        }
+        assert_eq!(items.len(), 10, "ten Light-weighted slots");
+        s.chr_mut().items = items;
+        s.chr_mut().profile_object = Some(profile);
+        s.chr_mut().profile_source = "control".into();
+        (s, seed, d)
+    }
+
+    fn light_of(s: &Store) -> Option<u32> {
+        let items = s.chr().items.clone();
+        gear_light(s.chr().profile_object.as_ref().unwrap(), |soid| items.iter().find(|i| i.soid == soid).map(|i| i.element.clone()))
+    }
+
+    fn raise(s: &mut Store, seed: &BTreeMap<u64, Vec<u8>>) -> usize {
+        s.seed_light_400_at_signon(seed, |_| panic!("an object needs no decode"), |e| Ok(e.to_vec()), |o| Ok(o.to_vec()))
+    }
+
+    fn level_and_offset(s: &Store, soid: u64) -> (i32, i16) {
+        use crate::investment::snapshot::element as el;
+        let e = &s.chr().items.iter().find(|i| i.soid == soid).unwrap().element;
+        (el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET))
+    }
+
+    /// The seed as stored sums to 207 (the "385" came from the override); raised, its gear sums to 400.
+    #[test]
+    fn the_seeded_set_sums_to_light_400_once_raised() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_SEED_LIGHT_400");
+        let (mut s, seed, _d) = seeded_light_store("light400-sum");
+        assert_eq!(light_of(&s), Some(207));
+        assert_eq!(raise(&mut s, &seed), 10);
+        assert_eq!(light_of(&s), Some(400));
+        for soid in seed.keys() {
+            assert_eq!(level_and_offset(&s, *soid), (60, 0));
+        }
+    }
+
+    /// A stored account with untouched seed gear is migrated once: the second sign-on raises nothing
+    /// and the history carries the line once; the record on disk keeps the raised gear.
+    #[test]
+    fn untouched_seed_gear_is_migrated_once_and_recorded() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_SEED_LIGHT_400");
+        let (mut s, seed, d) = seeded_light_store("light400-once");
+        assert_eq!(raise(&mut s, &seed), 10);
+        let lines = |s: &Store| s.record.history.iter().filter(|c| c.what.contains("raised to Light 400")).count();
+        assert_eq!(lines(&s), 1, "recorded in the account history");
+        assert_eq!(raise(&mut s, &seed), 0, "never twice");
+        assert_eq!(lines(&s), 1);
+        s.save("test").unwrap();
+        let again = open(&d.0, &lab_sources());
+        assert_eq!(lines(&again), 1);
+        assert_eq!(again.chr().items.iter().map(|i| i.element.clone()).collect::<Vec<_>>(),
+                   s.chr().items.iter().map(|i| i.element.clone()).collect::<Vec<_>>());
+    }
+
+    /// An item the tester changed (another byte differs from the seed) or obtained (no seed item) is
+    /// left alone; the rest are raised.
+    #[test]
+    fn a_changed_or_obtained_item_is_left_alone() {
+        use crate::investment::snapshot::element as el;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_SEED_LIGHT_400");
+        let (mut s, mut seed, _d) = seeded_light_store("light400-changed");
+        let changed = 0xD100_0000_0000_0306u64; // the primary, with experience on it
+        let obtained = 0xD100_0000_0000_0308u64; // the heavy, not in the seed
+        for i in s.chr_mut().items.iter_mut() {
+            if i.soid == changed {
+                i.element[el::XP] = 9;
+            }
+        }
+        seed.remove(&obtained);
+        let before = s.chr().items.iter().filter(|i| i.soid == changed || i.soid == obtained).cloned().collect::<Vec<_>>();
+        assert_eq!(raise(&mut s, &seed), 8);
+        let after = s.chr().items.iter().filter(|i| i.soid == changed || i.soid == obtained).cloned().collect::<Vec<_>>();
+        assert_eq!(before, after, "bytes untouched");
+        assert_eq!(level_and_offset(&s, changed), (40, 0));
+        assert_eq!(level_and_offset(&s, 0xD100_0000_0000_0301), (60, 0), "the helmet is raised, its offset 70 to 0");
+        // An item above level 60 is not lowered.
+        for i in s.chr_mut().items.iter_mut() {
+            if i.soid == 0xD100_0000_0000_0307 {
+                el::set_i32(&mut i.element, el::LEVEL, 70);
+                seed.get_mut(&i.soid).map(|e| el::set_i32(e, el::LEVEL, 40));
+            }
+        }
+        assert_eq!(raise(&mut s, &seed), 0);
+        assert_eq!(level_and_offset(&s, 0xD100_0000_0000_0307).0, 70);
+    }
+
+    /// The stat override of a stored (control) profile is cleared at sign-on with the knob unset (the
+    /// default), so the client shows the gear's Light; D1_SEED_LIGHT_400=0 leaves the override and the
+    /// gear as stored.
+    #[test]
+    fn the_override_is_cleared_by_default_and_knob_0_changes_nothing() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = (std::env::var_os("D1_SEED_LIGHT_400"), std::env::var_os("D1_LIGHT_FROM_GEAR"));
         std::env::remove_var("D1_LIGHT_FROM_GEAR");
+        std::env::remove_var("D1_SEED_LIGHT_400");
+        let (mut s, seed, _d) = seeded_light_store("light400-override");
+        assert!(light_from_gear(), "on with both variables unset (what Our servers has)");
+        assert!(s.clear_light_override_at_signon(|_| panic!("an object needs no decode")));
+        assert_eq!(s.chr().profile_object.as_ref().unwrap()[STAT_OVERRIDE_PRESENT_AT], 0);
+        assert!(s.chr().profile_stale);
+        assert_eq!(raise(&mut s, &seed), 10);
+        assert_eq!(light_of(&s), Some(400));
+
+        std::env::set_var("D1_SEED_LIGHT_400", "0");
+        assert!(!light_from_gear(), "baseline: off");
+        let (mut s, seed, _d2) = seeded_light_store("light400-off");
+        let (items, profile) = (s.chr().items.clone(), s.chr().profile_object.clone());
+        assert!(!s.clear_light_override_at_signon(|_| panic!("knob off: no decode")));
+        assert_eq!(raise(&mut s, &seed), 0);
+        assert_eq!((s.chr().items.clone(), s.chr().profile_object.clone()), (items, profile));
+        assert!(s.record.history.iter().all(|c| !c.what.contains("Light 400")));
+        for (k, v) in [("D1_SEED_LIGHT_400", saved.0), ("D1_LIGHT_FROM_GEAR", saved.1)] {
+            match v {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
     }
 
     /// The card writers set what the client reads: the roster card's u16 at +0x20, the peer view's
@@ -7364,6 +7659,7 @@ mod tests {
     /// counted twice; a completion's reputation lands in the object that completed it.
     #[test]
     fn reputation_reaches_the_profile_push_through_the_exported_index() {
+        let _off = LightOff::new();
         let d = tempdir("reputation");
         let mut s = open(&d.0, &Sources::default());
         let vanguard = s.curves.by_name("faction_fotc_vanguard").and_then(|c| c.runtime_index).unwrap();
