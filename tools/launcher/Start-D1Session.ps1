@@ -409,10 +409,16 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             if ($DryRun) { $planned += "MISSING: $msg" } else { throw $msg }
         }
         else {
-            $sidecar = "$(Get-ShortPath $nodeExe) $(Get-ShortPath $sidecarMjs)"
-            # D1_AH_SCRIPTS_SIDECAR is split on blanks: a path with a blank and no 8.3 name cannot be used.
-            if (($sidecar -split ' ').Count -ne 2) {
-                $msg = "Orbit on This PC cannot start: the sidecar command ($sidecar) has a blank in it and the drive has no 8.3 short names. Move the launcher or Setup's node to a folder without blanks."
+            # D1_AH_SCRIPTS_SIDECAR is split on blanks (script_bridge.rs), so each of its two words must have none: the 8.3 short name where the
+            # drive has one, else a junction to the folder under a blank-free place (Get-D1BlankFreePath; a dry run only names it).
+            $sidecarWords = foreach ($word in @($nodeExe, $sidecarMjs)) {
+                $w2 = Get-ShortPath $word
+                if ($w2 -match '\s') { $w2 = Get-D1BlankFreePath $w2 -Plan:$DryRun }
+                if ($w2) { $w2 } else { '' }
+            }
+            $sidecar = ($sidecarWords -join ' ')
+            if (@($sidecarWords | Where-Object { -not $_ -or $_ -match '\s' }).Count -or ($sidecar -split ' ').Count -ne 2) {
+                $msg = "Orbit on This PC cannot start: its mission-script helper needs a path without spaces, and neither a short name nor a link could be made for $(@($nodeExe, $sidecarMjs) | Where-Object { $_ -match '\s' } | Select-Object -First 1). Move the launcher folder (and Setup's node folder) to a path without spaces, for example C:\D1, then press Play again."
                 if ($DryRun) {
                     $planned += "MISSING: $msg"
                     $sidecar = ''

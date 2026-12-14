@@ -540,6 +540,12 @@ std::string bundlesFailureText(unsigned long exitCode) {
     if (exitCode == 1) {
         return "This install is missing a part it needs. Download the latest release again and unzip it over this one.";
     }
+    if (exitCode == 3) {
+        return "Your game folder is not set up yet, or it has no packages in it. Press Find my game, choose the folder you copied the game into, then press Prepare again.";
+    }
+    if (exitCode == 4) {
+        return "The helper program that comes with this release is too old to read your game files. Download the latest release again and unzip it over this one.";
+    }
     return "Building the mission content from your game files failed. Press Prepare again; if it fails again, use Send report.";
 }
 

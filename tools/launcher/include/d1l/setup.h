@@ -155,7 +155,8 @@ Command setupMakeManifestCommand(std::string_view pwsh, std::string_view script)
 Command setupMakeBundlesCommand(std::string_view pwsh, std::string_view script);
 // Does Prepare also run -MakeBundles? Whenever the mode is local, whatever checks ran before (none is fine), unless the last check
 // already listed `bundles` as ok. Never in hosted mode.
-// What the tester reads when -MakeBundles ends with a failure: exit 1 (a part of the install is missing) or anything else (the export failed).
+// What the tester reads when -MakeBundles ends with a failure: exit 1 (a part of the install is missing), 3 (the game folder is not set or has no
+// packages), 4 (the bundled node is older than 22) or anything else (the export failed).
 std::string bundlesFailureText(unsigned long exitCode);
 bool shouldMakeBundles(bool hosted, const std::vector<CheckResult>& checks);
 // With -RenameUpdate: renames a split dump's update folder to `<base folder>-UPDATE` so the emulator overlays it (nothing else changes).

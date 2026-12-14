@@ -4,7 +4,7 @@
 # The "What works now" panel on the launcher's home screen (tools/launcher/src/home_ui.cpp). "## Heading" starts a section, "- text" is one line of it.
 ## Works
 - A Guardian Rises (Mission 1), then the reveal and on to the Tower, on This PC. On our servers it can still stop on the way: please send a report when it does.
-- Orbit on This PC: the Director's maps show their missions, and what it launches loads the project's scripts (Setup makes the content).
+- Orbit on This PC: the Director's maps show their missions, and Patrol the Cosmodrome launches from it.
 - The Tower: Tower North, the plaza and the hangar, on This PC.
 - Equipping gear changes your Guardian at once, and the item manager runs from the launcher (in sessions started from orbit).
 ## Experimental

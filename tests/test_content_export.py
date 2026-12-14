@@ -184,7 +184,7 @@ class MakeBundles(unittest.TestCase):
             self.assertIn('node is not found', r.stderr)
             old = StubNode(tmp, version='v20.1.0')
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(old.exe), env=bundles_env(lay, tmp))
-            self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.returncode, 4)
             self.assertIn('node 22 or newer', r.stderr)
             self.assertEqual(old.calls(), [])
             self.assertFalse(self.bundles(lay).exists())
@@ -210,16 +210,16 @@ class MakeBundles(unittest.TestCase):
             env = bundles_env(lay, tmp)
             env['D1_GAME'] = str(Path(tmp) / 'no dump here')
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=env)
-            self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.returncode, 3)
             self.assertIn('not a folder', r.stderr)
             shutil.rmtree(lay.game / 'packages')
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=bundles_env(lay, tmp))
-            self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.returncode, 3)
             self.assertIn('no packages folder', r.stderr)
             env = bundles_env(lay, tmp)
             env.pop('D1_GAME')
             r = self.run_setup(lay, '-MakeBundles', '-NodeExe', str(node.exe), env=env)
-            self.assertEqual(r.returncode, 1)
+            self.assertEqual(r.returncode, 3)
             self.assertEqual(node.calls(), [])
 
     def test_the_bundles_row_is_plain_for_a_tester(self):
@@ -523,6 +523,55 @@ class PythonMakeBundles(unittest.TestCase):
         self.assertEqual((d1paths.bundles_dir() / '.d1-stamp').read_text(encoding='utf-8').strip(), stamp())
         self.assertTrue(d1paths.bundles_ready())
         self.assertFalse(Path(str(d1paths.bundles_dir()) + '.new').exists())
+
+
+@unittest.skipUnless(PWSH and WINDOWS, 'a directory junction needs Windows and pwsh')
+class BlankFreeSidecarPaths(unittest.TestCase):
+    """The activity host splits D1_AH_SCRIPTS_SIDECAR on blanks (script_bridge.rs): a path with a blank is reached through a junction."""
+
+    def call(self, path, link_root, plan=False):
+        expr = f". '{D1PATHS_PS1}'; $r = Get-D1BlankFreePath '{path}' -LinkRoot '{link_root}' {'-Plan' if plan else ''}; if ($null -eq $r) {{ 'NULL' }} else {{ $r }}"
+        r = pwsh(['-Command', expr], dict(os.environ))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_a_path_with_a_blank_is_reached_through_a_junction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spaced = Path(tmp) / 'my folder'
+            spaced.mkdir()
+            (spaced / 'node.exe').write_text('x', encoding='utf-8')
+            plain = Path(tmp) / 'plain.exe'
+            plain.write_text('x', encoding='utf-8')
+            roots = Path(tmp) / 'links'
+            self.assertEqual(self.call(plain, roots), str(plain))             # no blank: untouched, nothing made
+            self.assertFalse(roots.exists())
+            planned = self.call(spaced / 'node.exe', roots, plan=True)
+            self.assertFalse(roots.exists())                                   # a dry run makes nothing
+            got = self.call(spaced / 'node.exe', roots)
+            self.assertEqual(got, planned)
+            self.assertEqual(len(got.split()), 1)                              # one word for the host's split
+            self.assertTrue(Path(got).is_file())
+            self.assertEqual(Path(got).read_text(encoding='utf-8'), 'x')
+            self.assertEqual(self.call(spaced / 'node.exe', roots), got)       # a second start reuses the link
+            other = Path(tmp) / 'other folder'
+            other.mkdir()
+            (other / 'sidecar.mjs').write_text('y', encoding='utf-8')
+            self.assertNotEqual(Path(self.call(other / 'sidecar.mjs', roots)).parent, Path(got).parent)   # one link per folder
+
+    def test_no_blank_free_place_is_null(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spaced = Path(tmp) / 'my folder'
+            spaced.mkdir()
+            (spaced / 'node.exe').write_text('x', encoding='utf-8')
+            blank_root = Path(tmp) / 'a root with blanks'
+            self.assertEqual(self.call(spaced / 'node.exe', blank_root), 'NULL')
+
+    def test_the_session_uses_it_and_says_what_to_do(self):
+        text = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
+        self.assertIn('Get-D1BlankFreePath', text)
+        self.assertIn('without spaces, for example', text)
+        host = (REPO / 'ps4' / 'd1-server' / 'crates' / 'd1-activity-host' / 'src' / 'script_bridge.rs').read_text(encoding='utf-8')
+        self.assertIn('need("D1_AH_SCRIPTS_SIDECAR")?.split_whitespace()', host)   # the reason for all of this
 
 
 if __name__ == '__main__':

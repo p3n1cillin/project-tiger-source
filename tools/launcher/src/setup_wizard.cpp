@@ -483,6 +483,13 @@ void workFind(JobState& j) {
     j.findRan = true;
 }
 
+// The Prepare status line: the content export is built on This PC only, so only there does it say so (the hosted servers hold the content).
+const wchar_t* prepareText(bool hosted, bool forYou) {
+    if (hosted) return forYou ? L"Preparing the game data for you: this can take a while. Keep this window open\x2026" : L"Preparing the game data: this can take a while. Keep this window open\x2026";
+    return forYou ? L"Preparing the game data and the mission content for you (takes a minute or two more): keep this window open\x2026"
+                  : L"Preparing the game data and the mission content (takes a minute or two more): keep this window open\x2026";
+}
+
 void workPrepare(JobState& j) {
     j.warning = diskWarning(j.dataRoot);
     // Progress comes from the script; nothing here parses it. The checks are re-run afterwards.
@@ -721,7 +728,7 @@ void advanceGuided() {
         if (!w.busy) stopGuided(0, L"Fix the folder named above, then press Set up everything again.");
         break;
     case d1l::GuidedDo::Prepare:
-        startPrepare(L"Preparing the game data and the mission content (takes a minute or two more): keep this window open\x2026");
+        startPrepare(prepareText(w.hosted, false));
         if (!w.busy) stopGuided(1, L"Fix the folder named above, then press Set up everything again.");
         break;
     case d1l::GuidedDo::Network:
@@ -1100,7 +1107,7 @@ void onWorkerDone() {
         setStatus(L"Something stopped. Read the message above, then try again.");
     }
     // Last, because it replaces the job state j refers to.
-    if (prepareNext) startPrepare(L"Preparing the game data and the mission content for you (takes a minute or two more): keep this window open\x2026");
+    if (prepareNext) startPrepare(prepareText(w.hosted, true));
     else if (w.guided) advanceGuided();
 }
 
@@ -1156,7 +1163,7 @@ void open(HWND notify, const std::wstring& root, const std::wstring& pwsh, bool 
         w.firstFind = firstRunFindAuto.exchange(false);
         startFind();
     } else if (action == d1l::NextStep::PrepareData && usable) {
-        startPrepare(L"Preparing the game data and the mission content (takes a minute or two more): keep this window open\x2026");
+        startPrepare(prepareText(w.hosted, false));
     } else if (action == d1l::NextStep::SetupNetwork && usable) {
         run(Job::Network, L"Waiting for the administrator network setup to finish\x2026");
     } else if (action == d1l::NextStep::InstallPowerShell) {
@@ -1413,7 +1420,7 @@ void runFix(d1l::FixAction a) {
     case d1l::FixAction::InstallPowerShell: run(Job::InstallPwsh, L"Installing PowerShell 7 in the window that opened\x2026"); break;
     case d1l::FixAction::FindGame: w.view = View::Checks; startFind(); break;
     case d1l::FixAction::ChooseFolder: w.pendingBrowse = 2; break;
-    case d1l::FixAction::PrepareData: startPrepare(L"Preparing the game data and the mission content (takes a minute or two more): keep this window open\x2026"); break;
+    case d1l::FixAction::PrepareData: startPrepare(prepareText(w.hosted, false)); break;
     case d1l::FixAction::SetupNetwork: run(Job::Network, L"Waiting for the administrator network setup to finish\x2026"); break;
     case d1l::FixAction::RenameUpdate: run(Job::RenameUpdate, L"Renaming the update folder\x2026"); break;
     case d1l::FixAction::None: break;
@@ -1748,7 +1755,7 @@ bool draw(ImVec2 size) {
                     w.view = View::Checks;
                     startFind();
                 } else if (i == 1) {
-                    startPrepare(L"Preparing the game data and the mission content (takes a minute or two more): keep this window open\x2026");
+                    startPrepare(prepareText(w.hosted, false));
                 } else if (i == 2) {
                     run(Job::Network, L"Waiting for the administrator network setup to finish\x2026");
                 } else {

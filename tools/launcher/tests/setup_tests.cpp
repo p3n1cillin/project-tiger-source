@@ -315,8 +315,11 @@ int main() {
     EXPECT(!shouldMakeBundles(false, {{"bundles", true, "d", ""}}) && !shouldMakeBundles(true, {{"bundles", false, "d", "f"}}));
     EXPECT(bundlesFailureText(1).find("missing a part it needs") != std::string::npos && bundlesFailureText(1).find("unzip it over this one") != std::string::npos);
     EXPECT(bundlesFailureText(2).find("Press Prepare again") != std::string::npos && bundlesFailureText(2).find("Send report") != std::string::npos);
-    EXPECT(bundlesFailureText(3) == bundlesFailureText(2));
-    for (unsigned long c : {1ul, 2ul}) {   // no tool names in what a tester reads
+    EXPECT(bundlesFailureText(3).find("game folder") != std::string::npos && bundlesFailureText(3).find("Find my game") != std::string::npos);
+    EXPECT(bundlesFailureText(4).find("too old") != std::string::npos && bundlesFailureText(4).find("Download the latest release") != std::string::npos);
+    EXPECT(bundlesFailureText(3) != bundlesFailureText(1) && bundlesFailureText(4) != bundlesFailureText(1) && bundlesFailureText(3) != bundlesFailureText(4));
+    EXPECT(bundlesFailureText(5) == bundlesFailureText(2));
+    for (unsigned long c : {1ul, 2ul, 3ul, 4ul}) {   // no tool names in what a tester reads
         for (const char* jargon : {"node", "tiger", ".mjs", "-MakeBundles"}) EXPECT(bundlesFailureText(c).find(jargon) == std::string::npos);
     }
     EXPECT(plainProblem("bundles").find("-Make") == std::string::npos && plainProblem("bundles").find("node") == std::string::npos);

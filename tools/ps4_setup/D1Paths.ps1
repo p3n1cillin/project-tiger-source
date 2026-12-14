@@ -230,6 +230,37 @@ function Get-D1ServerBin { if (Test-D1PathSet ServerBin) { Get-D1Path ServerBin 
 # The content export (the mission-script sidecar's bundles, made by d1-tester-setup.ps1 -MakeBundles from the tester's own dump).
 # Get-D1Node: the node 22 that runs it. A release's bundled copy (Windows bin\node\node.exe, Linux bin/linux/node/bin/node,
 # macOS bin/macos/node/bin/node), else D1_TOOLS\node\node.exe, else node on the PATH; $null when there is none.
+# Get-D1BlankFreePath: the activity host splits D1_AH_SCRIPTS_SIDECAR on blanks (script_bridge.rs), so each word of that command must
+# be a path without one. A path with a blank is reached through a directory junction to its folder under a blank-free place
+# (-LinkRoot, else ProgramData, Public, the system drive's root): <root>\d1-links\<12 hex of the folder's hash>\<file>. A junction needs no
+# administrator. -Plan only computes the path (a dry run makes nothing). $null when no blank-free place could be used.
+function Get-D1BlankFreePath([string]$Path, [string]$LinkRoot = '', [switch]$Plan) {
+    if ($Path -notmatch '\s') { return $Path }
+    $parent = Split-Path -Path $Path -Parent
+    $leaf = Split-Path -Path $Path -Leaf
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($parent.ToLowerInvariant()))) -replace '-', '').Substring(0, 12).ToLowerInvariant()
+    $roots = if ($LinkRoot) { @($LinkRoot) } else { @($env:ProgramData, $env:PUBLIC, "$($env:SystemDrive)\") }
+    foreach ($root in $roots) {
+        if (-not $root -or $root -match '\s') { continue }
+        $base = Join-Path $root 'd1-links'
+        $link = Join-Path $base $hash
+        if ($link -match '\s' -or $leaf -match '\s') { continue }
+        if ($Plan) { return (Join-Path $link $leaf) }
+        try {
+            New-Item -ItemType Directory -Force -Path $base | Out-Null
+            if (Test-Path -LiteralPath $link) {
+                $item = Get-Item -LiteralPath $link -Force
+                $same = $item.LinkType -and (@($item.Target) | Where-Object { $_.TrimEnd('\') -ieq $parent.TrimEnd('\') })
+                if (-not $same) { [IO.Directory]::Delete($link) }   # removes a junction only; a real folder (not empty) throws and the next place is tried
+            }
+            if (-not (Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $parent | Out-Null }
+            if (Test-Path -LiteralPath (Join-Path $link $leaf)) { return (Join-Path $link $leaf) }
+        } catch { continue }
+    }
+    $null
+}
+
 function Get-D1Node {
     $isWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
     if (Test-D1Release) {

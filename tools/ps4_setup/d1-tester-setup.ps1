@@ -253,24 +253,27 @@ if ($MakeBundles -and $Hosted) {
     exit 0
 }
 if ($MakeBundles) {
+    # Exit codes the launcher turns into plain sentences (bundlesFailureText): 1 a part of the install is missing, 2 refused or the export
+    # failed, 3 your game folder is not set up (or has no packages), 4 node is older than 22.
     $fail = $null
+    $failCode = 1
     $node = if ($NodeExe) { $NodeExe } else { Get-D1Node }
     $tiger = Get-D1TigerDir
     $tool = Join-Path $script:D1RepoRoot 'tools\script-host\tools\export-bundles.mjs'
     $bundles = Get-D1BundlesDir
     $packagesDir = if ($baseDir) { Join-Path $baseDir 'packages' } else { $null }
-    if (-not $game) { $fail = 'D1_GAME is not set' }
-    elseif (-not (Test-Path -LiteralPath $game -PathType Container)) { $fail = "D1_GAME is not a folder: $game" }
-    elseif (-not (Test-Path -LiteralPath $packagesDir -PathType Container)) { $fail = "no packages folder in D1_GAME: $packagesDir" }
+    if (-not $game) { $fail = 'D1_GAME is not set'; $failCode = 3 }
+    elseif (-not (Test-Path -LiteralPath $game -PathType Container)) { $fail = "D1_GAME is not a folder: $game"; $failCode = 3 }
+    elseif (-not (Test-Path -LiteralPath $packagesDir -PathType Container)) { $fail = "no packages folder in D1_GAME: $packagesDir"; $failCode = 3 }
     elseif (-not $node -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { $fail = 'node is not found: the release bundles it (bin\node), or set D1_TOOLS to a folder with node\node.exe' }
     elseif (-not $tiger) { $fail = 'the tiger runtime is not found: the release bundles it (bin\tiger), or set D1_TIGER_DIR' }
     elseif (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { $fail = "missing $tool" }
     elseif (-not (Test-Path -LiteralPath (Get-D1Path Fixtures 'worlds\activities.tsv') -PathType Leaf)) { $fail = 'the list of mission worlds is missing from this install (ps4\fixtures\56578\worlds\activities.tsv)' }
     else {
         $nodeVersion = ((& $node --version 2>$null) | Select-Object -First 1)
-        if ("$nodeVersion" -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) { $fail = "node 22 or newer is needed ($node says '$nodeVersion')" }
+        if ("$nodeVersion" -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) { $fail = "node 22 or newer is needed ($node says '$nodeVersion')"; $failCode = 4 }
     }
-    if ($fail) { [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: $fail"); exit 1 }
+    if ($fail) { [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: $fail"); exit $failCode }
     $inside = [IO.Path]::GetRelativePath($script:D1RepoRoot, [IO.Path]::GetFullPath($bundles))
     if ($inside -eq '.' -or -not ($inside.StartsWith('..') -or [IO.Path]::IsPathRooted($inside))) {
         [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: refused: $bundles is inside the repository; the export holds row names, which are game data. Set the data folder (D1_ROOT) elsewhere.")
