@@ -210,6 +210,25 @@ function Resolve-D1OwnServerBin([string]$ScriptRoot, [string]$Requested = '') {
     }
     [pscustomobject]@{ Path = $long; Refused = $false; Messages = $msg.ToArray() }
 }
+# -- what the player is told (plain words): shared by this script, the setup check and the boot ----------------------
+# The line this script's hosts block begins with (Write-Hosts below; a block written by an install in another folder begins the same way).
+# Read only: this never writes the hosts file.
+function Test-D1HostsBlock([string]$HostsPath) {
+    try {
+        foreach ($line in [IO.File]::ReadLines($HostsPath)) { if ($line.StartsWith('# >>> D1 local redirects', [StringComparison]::Ordinal)) { return $true } }
+    } catch { }
+    $false
+}
+function Get-D1OldNetworkNotice {
+    'The old network setup is still on this PC. Destiny no longer needs it: it now uses its own private network and changes nothing in Windows. ' +
+    'The old setup can stop other games from signing in. To remove it, right-click d1-lab-net-remove.cmd (in the tools\ps4_setup folder of this release) and choose Run as administrator.'
+}
+# Windows without the network classes its adapter commands read (Get-NetAdapter and the others) says "Invalid class" and the like.
+function Test-D1CimClassError([string]$Message) { [bool]($Message -match 'Invalid class|Invalid namespace|Cannot connect to CIM server|Provider load failure') }
+function Get-D1NetworkErrorText([string]$Message) {
+    if (-not (Test-D1CimClassError $Message)) { return $Message }
+    'This Windows cannot read its network adapters, so the old network setup cannot run here. You do not need it: update to the current release, which uses its own private network and needs no network setup.'
+}
 if ($MyInvocation.InvocationName -eq '.') { return }
 # The hosts file as text with one char per byte (Latin-1), so every line we do not own is written back byte for byte.
 # Returns the text without any D1 block: from a line starting '# >>> D1 local redirects' (whatever follows, so a block written by
@@ -325,7 +344,9 @@ $names   = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'd1-hosts.txt') | W
 
 if ($Mode -eq 'apply') {
     Set-D1LabNetStep 'find the virtual network adapter'
-    $nic = Get-NetAdapter -IncludeHidden | Where-Object { ($_.ComponentID -eq '*msloop' -or $_.InterfaceDescription -like 'Microsoft KM-TEST Loopback Adapter*') } | Select-Object -First 1
+    # A Windows without the adapter classes says "Invalid class": the reason shown says what that means (the raw text stays in the log).
+    try { $nic = Get-NetAdapter -IncludeHidden | Where-Object { ($_.ComponentID -eq '*msloop' -or $_.InterfaceDescription -like 'Microsoft KM-TEST Loopback Adapter*') } | Select-Object -First 1 }
+    catch { Add-D1LabNetLog "Get-NetAdapter failed: $($_.Exception.Message)"; throw (Get-D1NetworkErrorText $_.Exception.Message) }
     if (-not $nic) {
         # Add the virtual adapter ourselves (D1Loopback.ps1); only when that fails, fall back to the hardware wizard.
         Write-Host 'Adding the virtual network adapter (Microsoft KM-TEST Loopback Adapter)...' -ForegroundColor Yellow
@@ -442,7 +463,7 @@ ipconfig /flushdns | Out-Null
     Add-D1LabNetLog "$($_.InvocationInfo.PositionMessage)"
     Add-D1LabNetLog "$($_.ScriptStackTrace)"
     Write-Host "The network setup failed in this step: $script:labNetStep" -ForegroundColor Red
-    Write-Host "Reason: $why" -ForegroundColor Red
+    Write-Host "Reason: $(Get-D1NetworkErrorText $why)" -ForegroundColor Red
     if ($script:labNetLog) { Write-Host "The same text is saved in $script:labNetLog" -ForegroundColor Red }
     Write-Host 'The emulator''s outbound block is never removed before its new rule exists. Fix the reason above, then run this again.' -ForegroundColor Yellow
     Exit-D1LabNet 3

@@ -22,6 +22,9 @@ Local: the eleven checks pwsh, game, eboot_pin, param_sfo, packages, manifest, e
 Hosted servers need no prepared game data, no local servers and (with an emulator that carries its own contained network: the exe holds
 the string D1_NET_CONTAINED) no network setup. Their checks are pwsh, game, eboot_pin, param_sfo, packages, emulator, emulator_config
 and relay (d1-relay.exe in the server folder); with an older emulator, network as well.
+One more row, old_network (ok false, a warning that never blocks a start), appears only on the hosted servers with an emulator that carries its own
+contained network, and only when the Windows hosts file still holds the redirect block the old network setup (d1-lab-net.ps1) wrote: it says
+the setup is no longer needed and how to remove it.
 One more row, sku_config, appears (ok false, a warning that never blocks a start) only when the dump's sku_config.txt looks changed by a
 text-mode FTP copy: at most 64 KB, at least one LF byte, every LF byte directly after a CR byte.
 Nothing on the system is changed, except by -MakeManifest, which writes the manifest file and the ELF, and by
@@ -58,7 +61,9 @@ param(
     # The d1-pkg to run for -MakeManifest (default: ServerBin\d1-pkg.exe).
     [string]$PkgExe = '',
     # launcher.env, the launcher's settings file: its D1_SERVERS (local or hosted) decides which checks are made.
-    [string]$Settings = $(if ($env:APPDATA) { Join-Path $env:APPDATA 'd1reimagined\launcher.env' } else { '' })
+    [string]$Settings = $(if ($env:APPDATA) { Join-Path $env:APPDATA 'd1reimagined\launcher.env' } else { '' }),
+    # The hosts file read (never written) for the lab network's redirects and for the old network setup's block. Tests point it at a stand-in.
+    [string]$SystemHosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)   # piped -Json output is UTF-8
@@ -418,7 +423,7 @@ function Get-NetworkProblems {
         foreach ($m in @(Get-D1ServerFirewallProblems @(Get-D1ServerFirewallRules $programs) $programs $LabIp)) { $p.Add($m) }
     }
     $hostsFile = Join-Path $PSScriptRoot 'd1-hosts.txt'
-    $hostsText = Get-Content -LiteralPath "$env:SystemRoot\System32\drivers\etc\hosts" -ErrorAction SilentlyContinue
+    $hostsText = Get-Content -LiteralPath $SystemHosts -ErrorAction SilentlyContinue
     $wanted = @(Get-Content -LiteralPath $hostsFile | Where-Object { $_ -match '^\s*127\.0\.0\.1\s+(\S+)' } | ForEach-Object { ($_ -split '\s+')[1] })
     $missing = @($wanted | Where-Object { $n = $_; -not ($hostsText | Where-Object { $_ -match "^\s*$([regex]::Escape($LabIp))\s+$([regex]::Escape($n))\s*$" }) })
     if ($missing.Count) { $p.Add("hosts redirects applied ($($missing.Count) of $($wanted.Count) missing)") }
@@ -435,7 +440,18 @@ if ($needNetwork) {
     try {
         $netProblems = @(Get-NetworkProblems)
         Add-Check 'network' ($netProblems.Count -eq 0) $(if ($netProblems.Count) { "failing: $($netProblems -join '; ')" } else { "lab network ready ($LabIp, firewall block, hosts)" }) $netFix
-    } catch { Add-Check 'network' $false "could not check: $($_.Exception.Message)" $netFix }
+    } catch {
+        # The raw reason goes to the log (stderr); the row says what it means. "Invalid class": this Windows lacks the adapter classes the old setup reads.
+        [Console]::Error.WriteLine("d1-tester-setup: network: could not check: $($_.Exception.Message)")
+        $netFixText = if (Test-D1CimClassError $_.Exception.Message) { 'Update to the current release: it needs no network setup. Then press Check again.' } else { $netFix }
+        Add-Check 'network' $false "could not check: $(Get-D1NetworkErrorText $_.Exception.Message)" $netFixText
+    }
+}
+# The old network setup's redirects, still in the Windows hosts file while the emulator's own contained network is used (hosted servers): no
+# longer needed, and they can stop other games from signing in. A warning (never blocks); the fix is the old setup's own undo, run by the
+# player as administrator. Only said here: nothing is written.
+if ($Hosted -and $emuExe -and (Test-Path -LiteralPath $emuExe -PathType Leaf) -and -not $needNetwork -and (Test-D1HostsBlock $SystemHosts)) {
+    Add-Check 'old_network' $false (Get-D1OldNetworkNotice) 'Right-click tools\ps4_setup\d1-lab-net-remove.cmd and choose Run as administrator (the Remove it button in Setup does this), then press Check again.'
 }
 
 # -- report ---------------------------------------------------------------------------------------------
@@ -445,12 +461,12 @@ elseif ($Hosted) { 'servers: hosted (the checks of the hosted servers)' }
 foreach ($r in $results) {
     if ($Json) { $r | ConvertTo-Json -Compress }
     else {
-        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
+        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config' -or $r.check -eq 'old_network') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
         if ($r.fix) { '     fix: ' + $r.fix }
     }
 }
 # -MakeManifest's exit code is its own job's (it only reaches here with the ELF and manifest written and
 # pinned; refusals exit 2 and missing prerequisites exit 1 above): the summary may still show other failing
 # checks (the network, say), which the Prepare step is not about.
-# sku_config is a warning (a damaged-looking file can be valid by chance), so it alone never makes the exit code 1.
-exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' }).Count) { 1 } else { 0 })
+# sku_config and old_network are warnings (a damaged-looking file can be valid by chance; the old redirects are only in the way), so they alone never make the exit code 1.
+exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' -and $_.check -ne 'old_network' }).Count) { 1 } else { 0 })

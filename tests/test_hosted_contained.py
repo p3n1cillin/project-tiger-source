@@ -749,7 +749,7 @@ class TesterSetupLists(unittest.TestCase):
     HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'emulator', 'emulator_config', 'relay']
     LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
 
-    def run_setup(self, lay, settings, capable, with_relay=True):
+    def run_setup(self, lay, settings, capable, with_relay=True, hosts_text=''):
         exe = lay.emu / 'shadPS4.exe'
         exe.write_bytes(b'MZ' + (b'\0' + NEEDLE + b'\0' if capable else b'\0'))
         if with_relay:
@@ -757,7 +757,9 @@ class TesterSetupLists(unittest.TestCase):
         f = lay.tmp / 'launcher.env'
         if settings is not None:
             f.write_text(settings)
-        r = run_pwsh(['-File', str(TESTER_SETUP), '-Json', '-Settings', str(f)], lay.env())
+        hosts = lay.tmp / 'hosts-standin'
+        hosts.write_text(hosts_text)
+        r = run_pwsh(['-File', str(TESTER_SETUP), '-Json', '-Settings', str(f), '-SystemHosts', str(hosts)], lay.env())
         lines = [json.loads(l) for l in r.stdout.splitlines() if l.strip()]
         return r, lines
 
@@ -776,6 +778,34 @@ class TesterSetupLists(unittest.TestCase):
             r, lines = self.run_setup(lay, 'D1_SERVERS=hosted\n', capable=False)
             self.assertEqual([l['check'] for l in lines[1:]], self.HOSTED + ['network'])
 
+    BLOCK = '127.0.0.1 localhost\r\n# >>> D1 local redirects (x)\r\n10.77.0.2   signon.deadorbit.net\r\n# <<< D1 local redirects\r\n'
+
+    def test_the_old_hosts_block_is_a_warning_row_that_never_blocks(self):
+        from test_tester_mode import Layout
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            r, lines = self.run_setup(lay, 'D1_SERVERS=hosted\n', capable=True, hosts_text=self.BLOCK)
+            old = next(l for l in lines[1:] if l['check'] == 'old_network')
+            self.assertFalse(old['ok'])
+            self.assertIn('no longer needs it', old['detail'])
+            self.assertIn('can stop other games from signing in', old['detail'])
+            self.assertIn('d1-lab-net-remove.cmd', old['fix'])
+            self.assertEqual([l['check'] for l in lines[1:] if l['check'] != 'old_network'], self.HOSTED)
+            self.assertEqual([l['check'] for l in lines[1:] if not l['ok']], ['old_network'])
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)   # a warning: the exit code keeps its meaning
+
+    def test_no_old_network_row_without_the_block_or_with_an_older_emulator(self):
+        from test_tester_mode import Layout
+        with tempfile.TemporaryDirectory() as tmp:
+            r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=hosted\n', capable=True)
+            self.assertEqual([l['check'] for l in lines[1:]], self.HOSTED)
+        with tempfile.TemporaryDirectory() as tmp:   # the old emulator needs that block
+            r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=hosted\n', capable=False, hosts_text=self.BLOCK)
+            self.assertNotIn('old_network', [l['check'] for l in lines[1:]])
+        with tempfile.TemporaryDirectory() as tmp:   # This PC takes the lab network: its block is still needed
+            r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=local\n', capable=True, hosts_text=self.BLOCK)
+            self.assertNotIn('old_network', [l['check'] for l in lines[1:]])
+
     def test_a_missing_relay_fails_its_check_with_a_fix(self):
         from test_tester_mode import Layout
         with tempfile.TemporaryDirectory() as tmp:
@@ -793,6 +823,47 @@ class TesterSetupLists(unittest.TestCase):
             r, lines = self.run_setup(lay, 'D1_SERVERS=local\n', capable=True)
             self.assertEqual(lines[0], {'servers': 'local'})
             self.assertEqual([l['check'] for l in lines[1:]], self.LOCAL)
+
+
+class OldNetworkSetup(BootBase):
+    """The old network setup's hosts block (d1-lab-net.ps1) and a Windows without the adapter classes, on the boot. Read only: the hosts file
+    is a stand-in (-SystemHosts), the cmdlets are the file's doubles, nothing real is changed or started."""
+
+    BLOCK = '127.0.0.1 localhost\r\n# >>> D1 local redirects (tools/contain-d1.ps1)\r\n10.77.0.2   signon.deadorbit.net\r\n# <<< D1 local redirects\r\n'
+
+    def test_the_hosts_block_is_named_never_changed_with_the_contained_network(self):
+        self.hosts.write_bytes(self.BLOCK.encode('ascii'))
+        before = self.hosts.read_bytes()
+        r, out = self.boot(self.emu_capable)
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('The old network setup is still on this PC. Destiny no longer needs it', out)
+        self.assertIn('can stop other games from signing in', out)
+        self.assertIn('d1-lab-net-remove.cmd', out)
+        self.assertIn('Run as administrator', out)
+        self.assertTrue(self.receipt()['oldNetworkSetupInHosts'])
+        self.assertEqual(self.hosts.read_bytes(), before)   # never edited
+
+    def test_no_notice_without_the_block_or_with_the_old_emulator_that_needs_it(self):
+        self.hosts.write_text('127.0.0.1 localhost\r\n')
+        r, out = self.boot(self.emu_capable)
+        self.assertNotIn('old network setup', out)
+        self.assertNotIn('oldNetworkSetupInHosts', self.receipt())
+        self.setUp()
+        self.hosts.write_text(self.BLOCK)
+        r, out = self.boot(self.emu_plain)
+        self.assertNotIn('no longer needs it', out)
+
+    def test_invalid_class_is_said_in_plain_words_on_the_lab_path(self):
+        stub = STUBS.replace("Log 'Get-NetAdapter'; [pscustomobject]", "Log 'Get-NetAdapter'; throw 'Invalid class'; [pscustomobject]")
+        self.assertNotEqual(stub, STUBS)
+        self.driver.write_text(stub, encoding='utf-8')
+        r, out = self.boot(self.emu_plain)
+        self.assertNotEqual(r.returncode, 0, out)
+        self.assertIn('This Windows cannot read its network adapters', out)
+        self.assertIn('update to the current release', out)
+        self.assertNotIn('Invalid class', out)
+        self.assertFalse(self.seen.exists(), 'the emulator started')
+        self.assertFalse(self.args_file.exists(), 'the relay started')
 
 
 class RealChain(BootBase):

@@ -47,7 +47,7 @@ using d1lw::exists;
 using d1lw::narrow;
 using d1lw::widen;
 
-enum class Job { Check, Prepare, Network, Find, InstallPwsh, RenameUpdate };
+enum class Job { Check, Prepare, Network, RemoveNetwork, Find, InstallPwsh, RenameUpdate };
 enum class View { Checks, Found };  // what the right-hand panel lists
 
 // What one worker produces. Owned by shared_ptr so a worker never touches memory the screen has dropped.
@@ -195,8 +195,8 @@ std::wstring toBackslashes(std::wstring s) {
 }
 
 void setStatus(const std::wstring& s) { w.status = narrow(s); }
-// Everything else is ready but the sku_config warning row must be read: Setup stays open, Go to Play is the player's choice.
-const wchar_t* const kWarnStatus = L"You can play, but sku_config.txt looks damaged. Read the note next to it, or press Go to Play.";
+// Everything else is ready but a warning row (sku_config, or the old network setup) must be read: Setup stays open, Go to Play is the player's choice.
+const wchar_t* const kWarnStatus = L"You can play, but there is a note to read first. Read the note next to the warning, or press Go to Play.";
 
 // --- the hosted servers' tester key ------------------------------------------------------------------------------
 
@@ -523,10 +523,13 @@ void workRenameUpdate(JobState& j) {
     if (j.note.empty()) workCheck(j);
 }
 
+// Job::Network runs the old administrator network setup (an emulator without its own network); Job::RemoveNetwork runs its undo, which takes
+// the redirects it wrote out of the Windows hosts file. Both ask Windows for permission (UAC) when the player presses the button.
 void workNetwork(JobState& j) {
-    const std::wstring cmd = j.root + L"\\tools\\ps4_setup\\d1-lab-net.cmd";
+    const bool remove = j.job == Job::RemoveNetwork;
+    const std::wstring cmd = j.root + (remove ? L"\\tools\\ps4_setup\\d1-lab-net-remove.cmd" : L"\\tools\\ps4_setup\\d1-lab-net.cmd");
     if (!exists(cmd)) {
-        j.note = L"The network setup script is missing: " + cmd;
+        j.note = (remove ? L"The script that removes the old network setup is missing: " : L"The network setup script is missing: ") + cmd;
         return;
     }
     const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
@@ -542,9 +545,10 @@ void workNetwork(JobState& j) {
     const unsigned long long notBefore = (static_cast<unsigned long long>(startedAt.dwHighDateTime) << 32) | startedAt.dwLowDateTime;
     if (!ShellExecuteExW(&sei) || !sei.hProcess) {
         const DWORD e = GetLastError();
-        j.networkFailed = true;
-        j.note = e == ERROR_CANCELLED ? L"The administrator prompt was declined, so the network was not set up. Press \"Set up network\" to try again."
-                                      : L"The network setup could not be started (Windows error " + std::to_wstring(e) + L").";
+        j.networkFailed = !remove;
+        j.note = e == ERROR_CANCELLED ? (remove ? L"The administrator prompt was declined, so the old network setup was not removed. Press \"Remove it\" to try again."
+                                                : L"The administrator prompt was declined, so the network was not set up. Press \"Set up network\" to try again.")
+                                      : (remove ? L"The removal could not be started (Windows error " : L"The network setup could not be started (Windows error ") + std::to_wstring(e) + L").";
     } else {
         // Waits up to ten minutes; a longer run is left alone (never killed) and reported.
         const DWORD waited = WaitForSingleObject(sei.hProcess, 10 * 60 * 1000);
@@ -557,8 +561,12 @@ void workNetwork(JobState& j) {
                      L"When it has finished, press Check again. To run it again, restart Destiny.";
         } else {
             workCheck(j);
-            if (code != 0) j.networkFailed = true;
-            if (code != 0 && j.note.empty()) {
+            if (code != 0 && !remove) j.networkFailed = true;
+            if (code != 0 && remove && j.note.empty()) {
+                j.note = L"The old network setup could not be removed (exit code " + std::to_wstring(code) +
+                         L"). Right-click d1-lab-net-remove.cmd in the tools\\ps4_setup folder and choose Run as administrator.";
+            }
+            if (code != 0 && !remove && j.note.empty()) {
                 bool fresh = false;
                 const std::string log = d1_report::networkSetupLogText(notBefore, fresh);
                 j.note = widen(d1l::networkSetupNote(code, log, fresh));
@@ -623,7 +631,7 @@ void run(Job job, const std::wstring& status) {
     std::thread([job, hwnd, st] {
         if (job == Job::Check) workCheck(*st);
         if (job == Job::Prepare) workPrepare(*st);
-        if (job == Job::Network) workNetwork(*st);
+        if (job == Job::Network || job == Job::RemoveNetwork) workNetwork(*st);
         if (job == Job::RenameUpdate) workRenameUpdate(*st);
         if (job == Job::Find) workFind(*st);
         if (job == Job::InstallPwsh) workInstallPwsh(*st);
@@ -1227,7 +1235,8 @@ int stepOfJob(Job j) {
     case Job::RenameUpdate:
     case Job::InstallPwsh: return 0;
     case Job::Prepare: return 1;
-    case Job::Network: return 2;
+    case Job::Network:
+    case Job::RemoveNetwork: return 2;
     case Job::Check: return 3;
     }
     return 3;
@@ -1388,6 +1397,7 @@ void runFix(d1l::FixAction a) {
     case d1l::FixAction::ChooseFolder: w.pendingBrowse = 2; break;
     case d1l::FixAction::PrepareData: startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026"); break;
     case d1l::FixAction::SetupNetwork: run(Job::Network, L"Waiting for the administrator network setup to finish\x2026"); break;
+    case d1l::FixAction::RemoveOldNetwork: run(Job::RemoveNetwork, L"Waiting for the administrator step that removes the old network setup\x2026"); break;
     case d1l::FixAction::RenameUpdate: run(Job::RenameUpdate, L"Renaming the update folder\x2026"); break;
     case d1l::FixAction::None: break;
     }
@@ -1573,7 +1583,7 @@ void checksPanel(ImDrawList* dl, ImVec2 min, ImVec2 max) {
             if (r.action != d1l::FixAction::None) {
                 const std::string fixLabel = d1l::fixActionLabel(r.action);
                 btnW = buttonWidth(fixLabel.c_str(), S(ds::compact));
-                const bool allowed = !w.busy && !(r.action == d1l::FixAction::SetupNetwork && w.networkLeftRunning);
+                const bool allowed = !w.busy && !((r.action == d1l::FixAction::SetupNetwork || r.action == d1l::FixAction::RemoveOldNetwork) && w.networkLeftRunning);
                 if (button(("##fix" + r.c->id).c_str(), ImVec2(max.x - pad - btnW, line1 - S(ds::compact) * 0.5f), ImVec2(btnW, S(ds::compact)), fixLabel.c_str(),
                            ButtonKind::GoldOutline, allowed).pressed) {
                     runFix(r.action);

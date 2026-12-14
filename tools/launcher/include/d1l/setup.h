@@ -121,7 +121,8 @@ constexpr const char* kSkuConfigSizeText =
     "dump in binary mode.";
 constexpr const char* kSkuConfigUnreadableText =
     "sku_config.txt could not be read to check it. If the game closes itself about 6 seconds in, copy it again from your own dump in binary mode.";
-// A failed row with one of these ids is a warning: shown, never a stop (sku_config from the setup script, sku_size from the launcher).
+// A failed row with one of these ids is a warning: shown, never a stop (sku_config and old_network from the setup script, sku_size from the launcher).
+// old_network: the old network setup's redirects are still in the Windows hosts file, and the emulator's own network makes them unnecessary.
 bool isWarningCheckId(std::string_view id);
 // True when the first 8 bytes are 01 00 00 00 00 00 00 00 (at least 8 bytes given).
 bool skuConfigHeaderGood(std::string_view firstBytes);
@@ -194,7 +195,7 @@ std::string nextStepHint(NextStep s);
 // --- what fixes a failed check ---------------------------------------------------------------------------------------
 
 // The one button a failed check gets, when the launcher can fix it (the Setup screen puts it on the row).
-enum class FixAction { None, InstallPowerShell, FindGame, ChooseFolder, PrepareData, SetupNetwork, RenameUpdate };
+enum class FixAction { None, InstallPowerShell, FindGame, ChooseFolder, PrepareData, SetupNetwork, RenameUpdate, RemoveOldNetwork };
 FixAction fixActionFor(std::string_view checkId);
 // The text d1-tester-setup.ps1 puts in a failed param_sfo detail when a split dump's update folder has a name the emulator does not overlay.
 constexpr const char* kRenameUpdateMarker = "overlays an update only when it is named";

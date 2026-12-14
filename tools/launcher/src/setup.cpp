@@ -429,7 +429,7 @@ std::string describeCheck(const CheckResult& c) {
     return s;
 }
 
-bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == kSkuSizeCheckId; }
+bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == kSkuSizeCheckId; }
 
 bool skuConfigHeaderGood(std::string_view firstBytes) {
     static const char kHead[8] = {1, 0, 0, 0, 0, 0, 0, 0};
@@ -479,6 +479,7 @@ std::string plainCheckLabel(std::string_view id) {
                    {"emulator_config", "Emulator settings"},
                    {"servers", "Servers"},
                    {"network", "Network"},
+                   {"old_network", "Old network setup"},
                    {"relay", "Server connection program"},
                    {kKeyCheckId, "Your tester key"}};
     for (const auto& l : kLabels) {
@@ -665,6 +666,7 @@ FixAction fixActionFor(std::string_view id) {
     if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
     if (id == "manifest" || id == "eboot_elf") return FixAction::PrepareData;
     if (id == "network") return FixAction::SetupNetwork;
+    if (id == "old_network") return FixAction::RemoveOldNetwork;
     return FixAction::None;
 }
 
@@ -675,6 +677,7 @@ std::string fixActionLabel(FixAction a) {
     case FixAction::ChooseFolder: return "Choose folder";
     case FixAction::PrepareData: return "Prepare";
     case FixAction::SetupNetwork: return "Set up";
+    case FixAction::RemoveOldNetwork: return "Remove it";
     case FixAction::RenameUpdate: return "Rename update folder";
     case FixAction::None: break;
     }
@@ -699,6 +702,7 @@ std::string plainProblem(std::string_view id) {
         {"emulator_config", "The emulator's settings file is not ready."},
         {"servers", "The local game servers that come with this release are missing."},
         {"network", "The private game network is not set up yet."},
+        {"old_network", "The old network setup is still on this PC. Destiny no longer needs it: it now uses its own private network and changes nothing in Windows. The old setup can stop other games from signing in. Press Remove it (Windows asks for permission once) to take it away."},
         {"relay", "The program that connects Destiny to our servers is missing from this release."},
         {kKeyCheckId, "Destiny needs your tester key to connect to our servers."}};
     for (const auto& s : kSentences) {
