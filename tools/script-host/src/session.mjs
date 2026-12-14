@@ -186,7 +186,15 @@ export class ActivitySession {
       }
     }
     return new KillsFromAlive({
-      creditRow: (key, ident) => creditRowKill(this.runtime, key, ident),
+      // If BullShcript's internals have changed, say so and fall back to its own route: a mission must not stop on this.
+      creditRow: (key, ident) => {
+        try {
+          creditRowKill(this.runtime, key, ident);
+        } catch (error) {
+          this.log(`kills-from-alive: ${key} not credited to its row (${error.message}); reported by identifier instead`);
+          this.runtime.reportSquadKill(ident);
+        }
+      },
       identOf: (key) => idents.get(key),
       kill: (details) => this.runtime.reportKill(details),
       log: (text) => this.log(text),
