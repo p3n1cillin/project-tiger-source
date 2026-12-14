@@ -229,7 +229,7 @@ function Resolve-Profile([string]$Wanted) {
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
-if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
+if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a picked story mission, strike or raid yet; launch it from the Director in Orbit instead (Orbit on This PC runs the mission scripts)." }
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch
 # publishes the rewards screens and CONTINUE goes to the Tower (activity 165 on world-table-tower.txt). The lab's tower stays d1-full-game.ps1's.
 $missionTower = $Session -eq 'tower' -and (Test-D1TesterMode)

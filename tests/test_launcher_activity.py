@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The launcher's --activity start for the lab and the relay (offline; the home screen has no Missions & strikes any more): tools/launcher/activities.tsv, Start-D1Session.ps1 -Activity, and the
+"""The launcher's "Missions & strikes" start (offline): tools/launcher/activities.tsv, Start-D1Session.ps1 -Activity, and the
 relay client's --activity through Start-D1ContainedBoot.ps1 -RelayActivity.
 
 The session script runs with -DryRun only (nothing starts), against a throwaway lab folder and LOCALAPPDATA. The relay client is a
@@ -166,12 +166,14 @@ class BootActivity(unittest.TestCase):
 
 
 class LinuxLauncher(unittest.TestCase):
-    """linux/d1-launcher.py is Play only: no Missions & strikes page, button, list or live status feed, and no Tower choice.
-    --activity stays in d1-linux.sh (hosted mission1 INDEX) for the lab and the relay."""
+    """linux/d1-launcher.py reads the same table and marks the untested rows (read as text and by running read_activities' rules)."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.text = (REPO / 'linux' / 'd1-launcher.py').read_text(encoding='utf-8')
+    def test_the_marker_words_and_the_lab_check(self):
+        text = (REPO / 'linux' / 'd1-launcher.py').read_text(encoding='utf-8')
+        self.assertIn('LAB_VALUES = ("whole-assisted", "untested", "untested-stand-in-start")', text)
+        self.assertIn('"untested": "(untested)"', text)
+        self.assertIn('"untested-stand-in-start": "(untested, placeholder start)"', text)
+        self.assertIn('col[5] not in LAB_VALUES', text)
 
     def test_the_untested_rows_are_in_the_table_with_their_markers(self):
         table = {r[0]: r for r in rows()[1:]}
@@ -181,41 +183,22 @@ class LinuxLauncher(unittest.TestCase):
         self.assertEqual(len([r for r in table.values() if r[5] == 'untested-stand-in-start']), 6)
         self.assertNotIn('612', table)   # Ritual of Sacrifice: cut from the game, stand-in start only
 
-    def test_the_picker_the_list_and_the_status_feed_are_gone(self):
-        for gone in ('Missions & strikes', 'Missions && strikes', 'build_activity_tab', 'act_list', 'read_activities', 'activity_problem',
-                     'launcher/activities.tsv', 'mission_status', 'MissionStatusThread', 'mission_marker', 'LAB_VALUES', 'activity_pick',
-                     'MISSION_STATUS', 'api/mission-status'):
-            self.assertNotIn(gone, self.text, gone)
-
-    def test_no_tower_choice_but_the_play_rule_stays(self):
-        self.assertNotIn('"tower"', self.text)
-        self.assertNotIn('self.session', self.text)         # no "Start at" box: Play only
-        self.assertNotIn('Start at', self.text)
-        self.assertIn('session = "orbit" if first_done() else "mission1"', self.text)
-
-    def test_the_launcher_never_asks_the_script_for_an_activity(self):
-        self.assertNotIn('str(activity)', self.text)
-        self.assertIn('self.script_cmd("hosted", session)', self.text)
-        self.assertIn('self.script_cmd("run", session)', self.text)
-
 
 class LauncherSource(unittest.TestCase):
-    """The launcher's C++, read as text: the flag, the home screen's Play rule and the report words."""
+    """The launcher's C++, read as text: the flag, the home screen's Play rule, the picker's start and the report words."""
 
-    def test_the_flag_stays_and_no_screen_lists_activities(self):
+    def test_the_flag_the_tile_and_the_request(self):
         main = (LAUNCHER / 'src' / 'destiny_main.cpp').read_text(encoding='utf-8')
         self.assertIn('L"--activity"', main)
+        self.assertIn('start(d1l::Session::Mission1, pick.index)', main)
         home = (LAUNCHER / 'src' / 'home_ui.cpp').read_text(encoding='utf-8')
-        # the home screen has Play only (contract-play-only, 13 Dec): no Missions & strikes button, no picker; Play follows the first-playthrough rule
-        self.assertNotIn('Missions & strikes', home)
-        self.assertNotIn('PickActivity', home)
+        # the home screen has Play only (the picker stays for the command line): no shortcut tiles, Play follows the first-playthrough rule
         self.assertNotIn('Jump straight in', home)
         self.assertNotIn('kShowShortcuts', home)
         self.assertIn('d1l::sessionForPlay(', home)
-        for gone in ('activity_picker.cpp', 'activity_picker.h', 'mission_status.cpp', 'mission_status.h'):
-            self.assertFalse((LAUNCHER / 'src' / gone).exists(), f'{gone} is retired with the Missions & strikes screen')
-        for token in ('drawActivityPicker', 'pickerOpen', 'missionBoard', 'startMissionStatusFetch'):
-            self.assertNotIn(token, main)
+        picker = (LAUNCHER / 'src' / 'activity_picker.cpp').read_text(encoding='utf-8')
+        self.assertIn('if ((play || enter) && canPlay)', picker)   # Enter and a double-click are gated like the Play button
+        self.assertIn('d1l::labMarker(', picker)                     # an untested row says so beside its name
         self.assertNotIn('_wtoi', main)                              # --activity is parsed by parseActivityIndex (digits only)
         self.assertIn('d1l::parseActivityIndex(', main)
         sess = (LAUNCHER / 'src' / 'session.cpp').read_text(encoding='utf-8')

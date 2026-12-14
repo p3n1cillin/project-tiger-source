@@ -57,6 +57,8 @@
 #include "d1l/ui_bridge.h"
 #endif
 #include "account_ui.h"
+#include "activity_picker.h"
+#include "mission_status.h"
 #include "bug_report.h"
 #include "event_log.h"
 #include "d1l/first_playthrough.h"
@@ -152,7 +154,7 @@ struct App {
     bool gfxReported = false;  // the "lost the graphics device" box was shown
     bool crashOffered = false; // the failed-start dialog on screen offers "Send a crash report"
     bool saveReportAsked = false;  // "Save bug report" on the Starting screen was pressed: written after the frame
-    bool endSessionAsked = false;  // "End session" on the Playing screen of a mission started with --activity was pressed: done after the frame
+    bool endSessionAsked = false;  // "End session" on the Playing screen of a Missions & strikes session was pressed: done after the frame
     bool openCrashReport = false;  // that button was pressed: open the dialog after the frame
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
@@ -187,10 +189,15 @@ struct App {
     int retriesFull = 0, retriesKey = 0, waitSeconds = 0;
     ULONGLONG waitStart = 0;
     int deferredAutostart = 0;
-    // activities.tsv: the list that checks --activity, and the activity of this start (0: none; Mission 1 on our servers only).
+    // Missions & strikes (activities.tsv): the list, the activity of this start (0: none; Mission 1 on our servers only), the last one picked,
+    // and the list screen.
     std::vector<d1l::Activity> activities;
     std::vector<d1l::WorkSection> whatWorks;  // what-works.txt, read once at start; empty (file missing or unreadable): the home screen has no panel
     int activity = 0;
+    int activityPick = 0;
+    bool pickerOpen = false;
+    d1ui::PickerState picker;
+    d1ui::PickerAct pickerPending;
     bool retryUpdateAsked = false;
     bool updatingRestart = false;
     bool autoReportSent = false;
@@ -264,11 +271,44 @@ int cliActivity = 0;  // --activity <index> on the command line
 constexpr wchar_t kActivitiesRel[] = L"\\tools\\launcher\\activities.tsv";
 constexpr wchar_t kAllowRel[] = L"\\tools\\launcher\\remote-knobs.allow";  // the knobs the server may switch (ships with each release)
 
-// The activity list (--activity), from the repository; empty when the file is missing (an --activity start is then refused).
+// The Missions & strikes list, from the repository; empty when the file is missing (the tile then opens an empty list: Play stays off).
 void loadActivities() {
     std::vector<std::string> warnings;
     app.activities = d1l::parseActivities(readFile(app.root + kActivitiesRel), &warnings);
     for (const std::string& w : warnings) d1_events::write(L"activities: " + widen(w));
+    int pick = 0;
+    if (d1l::parseLastPick(readFile(stateFile()), pick) && d1l::findActivity(app.activities, pick)) app.activityPick = pick;
+}
+
+// The live mission status (d1l/mission_status.h): fetched once at startup on a thread of its own, held to 3 s; the list shows the baked labels
+// until it lands and keeps them on any failure. Nothing is cached and the start never waits for it.
+d1l::MissionStatusBoard& missionBoard() {
+    static d1l::MissionStatusBoard* const board = new d1l::MissionStatusBoard;  // never destroyed: the fetch thread may outlive main
+    return *board;
+}
+
+void startMissionStatusFetch() {
+    std::string releaseUrl = d1l::kLatestReleaseUrl;
+    if (const std::wstring over = d1lw::envVar(widen(d1l::kApiOverrideEnv).c_str()); !over.empty()) releaseUrl = narrow(over);
+    const std::string url = d1l::missionStatusUrl(releaseUrl, narrow(d1lw::envVar(widen(d1l::kMissionStatusUrlEnv).c_str())));
+    if (url.empty() || d1lw::envVar(widen(d1l::kNoRemoteKnobsEnv).c_str()) == L"1") return;
+    const HWND window = app.window;
+    try {
+        const ULONGLONG began = GetTickCount64();
+        std::thread([url, window, began] {
+            try {
+                std::string body, error;
+                if (!d1_update::fetchSmallText(url, d1l::kMissionStatusMaxBytes, d1l::kMissionStatusTimeoutMs, body, error, false)) return;
+                if (GetTickCount64() - began > static_cast<ULONGLONG>(d1l::kMissionStatusTimeoutMs)) return;  // the 3 s is in all: a late answer is dropped
+                d1l::MissionStatusMap m = d1l::parseMissionStatus(body);
+                if (m.empty()) return;
+                missionBoard().set(std::move(m));
+                if (window) InvalidateRect(window, nullptr, FALSE);
+            } catch (...) {
+            }
+        }).detach();
+    } catch (...) {
+    }
 }
 
 void saveLastSession(d1l::Session s) {
@@ -276,7 +316,7 @@ void saveLastSession(d1l::Session s) {
     if (file.empty()) return;
     d1lw::makeDirs(file.substr(0, file.find_last_of(L'\\')));
     // The tester terms' acceptance lives in this file too: carried over, never dropped by a new "last session".
-    d1lw::writeFile(file, d1l::formatLastSession(s) + d1l::termsAcceptedLines(readFile(file)));  // best effort: a failure only loses the default tile
+    d1lw::writeFile(file, d1l::formatLastSession(s, app.activity, app.activityPick) + d1l::termsAcceptedLines(readFile(file)));  // best effort: a failure only loses the default tile
 }
 
 // --- the tester terms (d1l/terms.h) ------------------------------------------------------------------------------------------------
@@ -1079,6 +1119,7 @@ void start(d1l::Session s, int activity = 0) {
         return;
     }
     app.activity = activity;
+    if (activity > 0) app.activityPick = activity;
     auto& facts = d1_report::sessionFacts();
     facts = {};
     FILETIME playTime{};
@@ -1334,7 +1375,7 @@ void clearRelay() {
 }
 
 // Back to the home screen, whatever was going on (a request, a countdown); an answer still on its way counts for nothing.
-// A story mission, strike or raid started with --activity (activity 0 is the first story's own route, which ends in the Tower).
+// A story mission, strike or raid picked in Missions & strikes (activity 0 is the first story's own route, which ends in the Tower).
 bool missionRoute() { return app.session == d1l::Session::Mission1 && app.activity != 0; }
 
 void cancelToHome() {
@@ -1566,12 +1607,12 @@ void tick() {
             setOutcome(L"the game is running");
             app.phase = Phase::Playing;
             if (missionRoute()) {
-                // A mission started with --activity has no way to Orbit: holding triangle on the Activity Rewards screen goes
+                // A mission started from Missions & strikes has no way to Orbit: holding triangle on the Activity Rewards screen goes
                 // nowhere. The launcher stays reachable (minimised: the taskbar and Alt+Tab) with "End session", which ends this
                 // session's processes like Cancel and returns to the menu.
                 ShowWindow(app.window, SW_SHOWMINNOACTIVE);
                 setStatus(L"Your mission is running",
-                          L"Finished, or stuck on the Activity Rewards screen? A mission started from the command line has no Orbit to hold triangle for. Press Alt+Tab to "
+                          L"Finished, or stuck on the Activity Rewards screen? Missions & strikes has no Orbit to hold triangle for. Press Alt+Tab to "
                           L"this window and choose End session: the game stops and you are back at the menu.");
             } else {
                 ShowWindow(app.window, SW_HIDE);
@@ -1950,6 +1991,8 @@ void renderFrame() {
         if (act == d1ui::UpdateAct::Retry) app.retryUpdateAsked = true;
         if (act == d1ui::UpdateAct::Close) PostMessageW(app.window, WM_CLOSE, 0, 0);
         animating = st.phase != d1_update::Phase::Failed;
+    } else if (app.phase == Phase::Choose && app.pickerOpen) {
+        app.pickerPending = d1ui::drawActivityPicker(app.picker, app.activities, size, &missionBoard());
     } else if (app.phase == Phase::Choose) {
         d1ui::HomeModel model;
         model.tester = d1l_wizard::testerMode();
@@ -2038,7 +2081,7 @@ void runPending() {
     }
     if (app.endSessionAsked) {  // "End session": the mission session's own processes stop (by the job and the tracked ids), then the menu
         app.endSessionAsked = false;
-        logEvent(L"End session pressed (a mission started with --activity, activity " + std::to_wstring(app.activity) + L")");
+        logEvent(L"End session pressed (Missions & strikes, activity " + std::to_wstring(app.activity) + L")");
         setOutcome(L"the player ended the mission session from the launcher");
         app.gameSeen = false;
         app.gameHwnd = nullptr;
@@ -2134,7 +2177,23 @@ void runPending() {
         app.closeAsked = false;
         if (d1l_wizard::isOpen() && d1l_wizard::requestClose(app.window)) invalidate();
     }
+    if (const d1ui::PickerAct pick = app.pickerPending; pick.kind != d1ui::PickerKind::None) {
+        app.pickerPending = {};
+        app.pickerOpen = false;
+        if (pick.kind == d1ui::PickerKind::Play) {
+            logEvent(L"Missions & strikes: Play pressed, activity " + std::to_wstring(pick.index));
+            start(d1l::Session::Mission1, pick.index);
+        }
+        invalidate();
+        return;
+    }
     switch (act.kind) {
+    case d1ui::HomeKind::PickActivity:
+        app.pickerOpen = true;
+        app.picker.selected = app.activityPick;
+        app.picker.scroll = 0.0f;
+        app.picker.reveal = true;
+        break;
     case d1ui::HomeKind::Play: start(act.session); break;
     case d1ui::HomeKind::OpenSetup: d1l_wizard::open(app.window, app.root, app.pwsh, false, act.step); break;
     case d1ui::HomeKind::BugReport: d1l_wizard::bugReport(app.window, app.root); break;
@@ -2551,6 +2610,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     loadActivities();
+    startMissionStatusFetch();
     loadWhatWorks();
     loadTerms();
     selectLastSessionTile();

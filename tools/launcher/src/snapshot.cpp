@@ -18,6 +18,7 @@
 #include "d1l/hosted.h"
 #include "account_ui.h"
 #include "destiny_settings.h"
+#include "activity_picker.h"
 #include "d1l/activities.h"
 #include "d1l/terms.h"
 #include "d1l/what_works.h"
@@ -137,7 +138,7 @@ const char* const kSampleWhatWorks =
     "- The Tower: Tower North, the plaza and the hangar, on This PC.\n"
     "## Experimental\n"
     "- Orbit on our servers: you sign in and reach Orbit, but the Director shows the planets only, with nothing to launch yet. We are working on it.\n"
-    "- Director missions and strikes (This PC and our servers): launch them in Orbit. Enemies appear in private areas; in public areas they and other objects are often missing, and some doors don't open.\n"
+    "- Missions & strikes (our servers): story missions, strikes and raids on the project's own scripts. Our lab played many to the end with a helper that does the fights; nobody has yet by hand, and on our servers some stop while loading.\n"
     "## Not yet\n"
     "- Crucible, public events, Prison of Elders.\n"
     "- Activities from The Taken King, The Dark Below and House of Wolves can show \"Requirements Not Met\".\n";
@@ -303,6 +304,17 @@ std::vector<Shot> screens() {
     // The hosted servers: made-up key and details only.
     home("home-hosted-nokey", 0, true, hostedSummary(hostedList(), false));
     home("home-hosted-ready", 0, true, hostedSummary(hostedList(), true));
+    list.push_back({"activity-picker", [](ImVec2 size) {
+                        const std::vector<d1l::Activity> sample = d1l::parseActivities(
+                            "index\tkind\tname\tidentifier\tunlock\tlab\n"
+                            "168\tstory\tSample mission\tsample_story\t-\twhole-assisted\n"
+                            "170\tstory\tSample mission two\tsample_story_2\t-\twhole-assisted\n"
+                            "79\tstrike\tSample strike\tsample_strike\t-\twhole-assisted\n"
+                            "12\traid\tSample raid\tsample_raid\t128\twhole-assisted\n");
+                        d1ui::PickerState st;
+                        st.selected = 170;
+                        d1ui::drawActivityPicker(st, sample, size);
+                    }});
     {
         d1l_wizard::Preview h;
         h.hosted = true;

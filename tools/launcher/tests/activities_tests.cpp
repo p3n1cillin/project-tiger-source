@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Unit tests for the activity list behind --activity: activities.tsv parsing, the session request, the This PC rule and the saved pick.
+// Unit tests for the Missions & strikes list: activities.tsv parsing, the picker's session request, the This PC rule and the saved pick.
 // Run: build.ps1 -Test
 #include <cstdio>
 #include <fstream>
@@ -32,8 +32,8 @@ int main() {
             "\xEF\xBB\xBF# comment\r\nindex\tkind\tname\tidentifier\tunlock\tlab\r\n"
             "168\tstory\tThe Dark Within\tact_cosmo_m1_dome_a\t-\twhole-assisted\r\n"
             "\r\n"
-            "79\tstrike\tCosmodrome strike (cosmo_portal_2)\tcosmo_portal_2\t-\twhole-assisted\n"
-            "12\traid\tVault of Glass\tvenus_raid_1\t128\twhole-assisted\n"
+            "79\tstrike\tCosmodrome strike (cosmo_portal_2)\tcosmo_portal_2\t-\tuntested\n"
+            "12\traid\tVault of Glass\tvenus_raid_1\t128\tuntested-stand-in-start\n"
             "x\tstory\tBad index\tid\t-\twhole-assisted\n"
             "0\tstory\tZero\tid\t-\twhole-assisted\n"
             "70000\tstory\tToo big\tid\t-\twhole-assisted\n"
@@ -46,13 +46,17 @@ int main() {
         EXPECT(warnings.size() == 7);
         EXPECT(list[0].index == 168 && list[0].kind == "story" && list[0].name == "The Dark Within" && list[0].identifier == "act_cosmo_m1_dome_a");
         EXPECT(list[0].unlock == "-" && list[0].lab == "whole-assisted");
+        EXPECT(std::string(labMarker(list[0])).empty());
         EXPECT(list[1].index == 79 && list[1].name == "Cosmodrome strike (cosmo_portal_2)");
+        EXPECT(std::string(labMarker(list[1])) == "(untested)");
         EXPECT(list[2].index == 12 && list[2].unlock == "128");
+        EXPECT(std::string(labMarker(list[2])) == "(untested, placeholder start)");
         EXPECT(findActivity(list, 79) && !findActivity(list, 80));
+        EXPECT(activitiesOfKind(list, "raid").size() == 1 && activitiesOfKind(list, "strike")[0]->index == 79);
         EXPECT(parseActivities("").empty());
     }
 
-    // The committed list: every row parses (no warnings), each kind has entries, no repeated index.
+    // The committed list: every row parses (no warnings), each kind has entries, the picker's headings, no repeated index.
     {
         std::ifstream in(D1L_ACTIVITIES_TSV, std::ios::binary);
         EXPECT(in.good());
@@ -61,22 +65,18 @@ int main() {
         std::vector<std::string> warnings;
         const std::vector<Activity> list = parseActivities(ss.str(), &warnings);
         EXPECT(warnings.empty());
-        int story = 0, strike = 0, raid = 0;
-        for (const Activity& a : list) {
-            story += a.kind == "story";
-            strike += a.kind == "strike";
-            raid += a.kind == "raid";
-            EXPECT((a.lab == "whole-assisted" || a.lab == "untested" || a.lab == "untested-stand-in-start") && !a.identifier.empty());
-        }
-        EXPECT(story > 0 && strike > 0 && raid > 0 && story + strike + raid == static_cast<int>(list.size()));
-        EXPECT(story == 46);
+        EXPECT(!activitiesOfKind(list, "story").empty() && !activitiesOfKind(list, "strike").empty() && !activitiesOfKind(list, "raid").empty());
+        EXPECT(activitiesOfKind(list, "story").size() + activitiesOfKind(list, "strike").size() + activitiesOfKind(list, "raid").size() == list.size());
+        for (const Activity& a : list) EXPECT((a.lab == "whole-assisted" || a.lab == "untested" || a.lab == "untested-stand-in-start") && !a.identifier.empty());
+        EXPECT(activitiesOfKind(list, "story").size() == 46);
         EXPECT(findActivity(list, 164) && findActivity(list, 387) && findActivity(list, 168));
+        EXPECT(std::string(kindHeading("story")) == "Story" && std::string(kindHeading("strike")) == "Strikes" && std::string(kindHeading("raid")) == "Raids");
     }
 
     const std::vector<Activity> list = parseActivities(
         "index\tkind\tname\tidentifier\tunlock\tlab\n168\tstory\tThe Dark Within\tact_cosmo_m1_dome_a\t-\twhole-assisted\n");
 
-    // The session request: the mission1 session with -Activity; no activity leaves the command as it was.
+    // The picker's session request: the mission1 session with -Activity; no activity leaves the command as it was.
     {
         const Command c = sessionCommand(Session::Mission1, "pwsh", "Start-D1Session.ps1", "play-1", "", false, 168);
         EXPECT(c.line() == "pwsh -NoProfile -ExecutionPolicy Bypass -File Start-D1Session.ps1 -Session mission1 -Name play-1 -Activity 168");
@@ -96,6 +96,11 @@ int main() {
     EXPECT(!activityProblem(list, Session::Mission1, true, -1).empty());
     EXPECT(activityProblem(list, Session::Orbit, false, 0).empty());
 
+    // The picker's Play (button, Enter, double-click) needs a listed row: an empty list or an unlisted index starts nothing.
+    EXPECT(canPlayActivity(list, 168));
+    EXPECT(!canPlayActivity(list, 0) && !canPlayActivity(list, 169));
+    EXPECT(!canPlayActivity({}, 168) && !canPlayActivity({}, 0));
+
     // --activity: digits only.
     {
         int n = 0;
@@ -112,13 +117,21 @@ int main() {
     EXPECT(sessionWithActivity(Session::Mission1, 0) == "mission1");
     EXPECT(activityStatus(list, 168) == "The Dark Within" && activityStatus(list, 5).empty());
 
-    // The saved session line: the state file keeps "last_session=<id>" and nothing about activities.
+    // The saved pick: the session line stays readable by the old parser; the activity and the last pick are their own lines.
     {
         Session s = Session::Orbit;
-        const std::string line = formatLastSession(Session::Mission1);
-        EXPECT(line == "last_session=mission1\n");
-        EXPECT(parseLastSession(line, s) && s == Session::Mission1);
+        int n = 0;
+        const std::string both = formatLastSession(Session::Mission1, 168, 168);
+        EXPECT(both == "last_session=mission1\nlast_activity=168\nlast_pick=168\n");
+        EXPECT(parseLastSession(both, s) && s == Session::Mission1);
+        EXPECT(parseLastActivity(both, n) && n == 168);
+        n = 0;
+        EXPECT(parseLastPick(both, n) && n == 168);
         EXPECT(formatLastSession(Session::Orbit) == "last_session=orbit\n");
+        EXPECT(!parseLastActivity("last_session=orbit\n", n) && !parseLastPick("last_session=orbit\n", n));
+        EXPECT(!parseLastActivity("last_activity=abc\n", n) && !parseLastActivity("last_activity=0\n", n) && !parseLastActivity("last_activity=70000\n", n));
+        EXPECT(parseLastPick("\xEF\xBB\xBFlast_pick=12\r\n", n) && n == 12);
+        EXPECT(parseLastSession("last_session=mission1\nlast_activity=3\n", s));
     }
 
     if (failures == 0) std::printf("activities_tests: all passed\n");

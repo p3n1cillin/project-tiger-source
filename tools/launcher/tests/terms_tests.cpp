@@ -83,7 +83,7 @@ int main() {
     // The acceptance: stored beside last_session= in the state file, equal version exactly.
     {
         const Terms t = parseTerms("version 2026-12-10\n## H\ntext\n");
-        const std::string base = formatLastSession(Session::Orbit);
+        const std::string base = formatLastSession(Session::Orbit, 0, 168);
         EXPECT(!termsAccepted(base, t));                          // nothing stored
         EXPECT(!termsAccepted("", t) && storedTermsVersion("").empty());
         const std::string accepted = withTermsAccepted(base, t.version, "2026-12-10T12:00:00Z");
@@ -91,6 +91,8 @@ int main() {
         EXPECT(accepted.find("terms_accepted_version=2026-12-10\n") != std::string::npos && accepted.find("terms_accepted_utc=2026-12-10T12:00:00Z\n") != std::string::npos);
         Session s = Session::Tower;
         EXPECT(parseLastSession(accepted, s) && s == Session::Orbit);  // the other lines are kept
+        int pick = 0;
+        EXPECT(parseLastPick(accepted, pick) && pick == 168);
         // A changed version asks again; so does any difference at all.
         const Terms changed = parseTerms("version 2026-12-11\n## H\ntext\n");
         EXPECT(!termsAccepted(accepted, changed));
@@ -111,7 +113,7 @@ int main() {
         const std::string withdrawn = withoutTermsAccepted(accepted);
         EXPECT(!termsAccepted(withdrawn, t) && withdrawn.find("terms_accepted") == std::string::npos && withdrawn == base);
         // "last session" rewrites the file from scratch: the acceptance lines are carried over.
-        const std::string rewritten = formatLastSession(Session::Mission1) + termsAcceptedLines(accepted);
+        const std::string rewritten = formatLastSession(Session::Mission1, 0, 0) + termsAcceptedLines(accepted);
         EXPECT(termsAccepted(rewritten, t));
         EXPECT(termsAcceptedLines(base).empty());
     }
@@ -119,7 +121,7 @@ int main() {
     // The decline: stored like the acceptance (terms_declined_*), the latest decision for the version wins, a new version asks again.
     {
         const Terms t = parseTerms("version 2026-12-10b\n## H\ntext\n");
-        const std::string base = formatLastSession(Session::Orbit);
+        const std::string base = formatLastSession(Session::Orbit, 0, 168);
         EXPECT(termsDecision(base, t) == TermsDecision::None && termsDecision("", t) == TermsDecision::None);  // first launch: nothing stored
         EXPECT(termsDecision(base, parseTerms("")) == TermsDecision::None);                                   // no valid terms: no decision
         const std::string declined = withTermsDeclined(base, t.version, "2026-12-10T12:00:00Z");
@@ -127,7 +129,8 @@ int main() {
         EXPECT(declined.find("terms_declined_version=2026-12-10b\n") != std::string::npos && declined.find("terms_declined_utc=2026-12-10T12:00:00Z\n") != std::string::npos);
         EXPECT(declined.find("terms_accepted") == std::string::npos);
         Session s = Session::Tower;
-        EXPECT(parseLastSession(declined, s) && s == Session::Orbit);  // the other lines are kept
+        int pick = 0;
+        EXPECT(parseLastSession(declined, s) && s == Session::Orbit && parseLastPick(declined, pick) && pick == 168);  // the other lines are kept
         // Latest wins: accept after decline, decline after accept (Withdraw): each replaces the other pair.
         const std::string accepted = withTermsAccepted(declined, t.version, "2026-12-10T13:00:00Z");
         EXPECT(termsDecision(accepted, t) == TermsDecision::Accepted && accepted.find("terms_declined") == std::string::npos);
@@ -145,7 +148,7 @@ int main() {
         EXPECT(termsDecision("terms_declined_version=2026-12-10b\r\n", t) == TermsDecision::Declined);
         EXPECT(termsDecision("\xEF\xBB\xBFterms_declined_version=2026-12-10b\n", t) == TermsDecision::Declined);
         // "last session" rewrites the file from scratch: the decline lines are carried over, and both pairs when both are there.
-        const std::string rewritten = formatLastSession(Session::Mission1) + termsAcceptedLines(declined);
+        const std::string rewritten = formatLastSession(Session::Mission1, 0, 0) + termsAcceptedLines(declined);
         EXPECT(termsDecision(rewritten, t) == TermsDecision::Declined);
         EXPECT(withoutTermsAccepted(declined) == base);  // clearing removes the decline lines too
         // A declined or undecided answer turns nothing on (Play is not part of this: nothing here can lock it).

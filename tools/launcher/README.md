@@ -271,15 +271,19 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   (`d1-agr-run.ps1 -Hosted`) with `-RelaySession tower` and mission1's profile (`session-base.env`). The relay's own set for
   "tower" decides what the servers serve; the local schedule, unlock list and world table that branch builds are inputs
   `d1-agr-run.ps1` requires and the hosted servers do not read. No node, tiger or bundle export is needed on the PC.
-- **`--activity <index>`** (the lab and the relay; no screen on the launcher offers it, the home screen is Play only and the in-game Director
-  chooses the activity): `Start-D1Session.ps1 -Session mission1 -Activity <index>`, with the index from `tools/launcher/activities.tsv` (index, kind, name,
+- **Missions & strikes** (tester release, our servers only; command line only: `--activity <index>`; the home screen no longer has a tile for it):
+  `Start-D1Session.ps1 -Session mission1 -Activity <index>`, with the index from `tools/launcher/activities.tsv` (index, kind, name,
   game identifier, unlock flags for the operator, how the lab played it). Valid only with mission1 on hosted servers; else the script
   stops with a message. It passes `-RelayActivity <index>` down to `Start-D1ContainedBoot.ps1`, which gives the relay client
   `--activity <index>`; the Discord status is the activity's name; a bug report's session line reads `mission1 activity <index>`.
-  A mission started this way has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it), so the launcher stays reachable while it runs:
+  With This PC servers it is refused (a tester release lacks the content export and scripts table).
+  A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it), so the launcher stays reachable while it runs:
   it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button. That stops the session's
   processes like Cancel does (the job and the tracked process ids, the config files put back) and returns to the menu (#808).
-  The live mission-status feed and the mission list screen were removed with the Missions & strikes button (13 Dec).
+  The label after each mission is its live status: at startup the launcher asks `GET <origin>/api/mission-status` (3 s, on a thread of its own,
+  `D1_MISSION_STATUS_URL` overrides, `D1_NO_REMOTE_KNOBS=1` switches it off) and shows `(works)`, `(issues: note)`, `(broken: note)`,
+  `(crashes: note)` or `(untested)` in place of the lab label baked into the build. Any failure (network, bad JSON, version other than 1, a body over
+  256 KiB, an unknown status or index) keeps the baked label; nothing is cached (`tools/launcher/src/mission_status.h`, `tests/test_launcher_mission_status.py`).
 - **tower** (This PC servers, the lab): the route lab run ec1 proved (build 56578, emulator fork d1 b5088541): A Guardian Rises started at its
   last phase, its real scripted completion, the rewards screen, CONTINUE, the reveal (165), Tower North. It is
   `tools/ps4_setup/d1-full-game.ps1` on `ps4/profiles/full-game.env` (the script bridge), with
