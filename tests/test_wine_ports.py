@@ -14,7 +14,7 @@ import unittest
 
 from test_hosted_session import BOOT, EXTRACT, PWSH, run_pwsh
 
-FUNCS = 'Test-D1Cmdlet,Write-D1Degrade,Get-D1TcpListen,Get-D1UdpEndpoint,Get-D1ListenerScope,Assert-D1ServerPortsFree'
+FUNCS = 'Test-D1Cmdlet,Write-D1Degrade,Get-D1TcpListen,Get-D1UdpEndpoint,Get-D1ListenerScope,Get-D1PortHolderText,Assert-D1ServerPortsFree'
 NO_CMDLETS = r'''
 function Test-D1Cmdlet([string]$Name) { $false }
 function Get-NetTCPConnection { throw "The term 'Get-NetTCPConnection' is not recognized" }
@@ -105,6 +105,26 @@ try {{ Assert-D1ServerPortsFree; "assert=ok" }} catch {{ "assert=$($_.Exception.
 ''')
         self.assertIn('busy=1', out)
         self.assertNotIn('not recognized', out)
+
+    def test_the_refusal_names_the_port_the_program_and_what_to_do(self):
+        out = self.run_driver(r'''
+function Test-D1Cmdlet([string]$Name) { $true }
+function Get-NetTCPConnection { param($State, $ErrorAction)
+    @([pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 8080; OwningProcess = $PID }) }
+function Get-NetUDPEndpoint { param($ErrorAction) @() }
+try { Assert-D1ServerPortsFree; "assert=ok" } catch { "assert=$($_.Exception.Message)" }
+"holder=$(Get-D1PortHolderText ([pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 8080; OwningProcess = 0 }))"
+''')
+        self.assertIn('127.0.0.1:8080 (held by ', out)
+        self.assertIn(', pid ', out)
+        self.assertIn('Our servers', out)
+        self.assertIn('holder=127.0.0.1:8080\n', out.replace('\r', '') + '\n')
+
+    def test_the_127_fallback_refusal_names_the_programs_too(self):
+        text = BOOT.read_text(encoding='utf-8')
+        line = next(l for l in text.splitlines() if 'server ports already in use on 127.0.0.1' in l)
+        self.assertIn('Get-D1PortHolderText', line)
+        self.assertIn('Our servers', line)
 
     def test_the_normal_path_uses_the_cmdlets_and_filters_by_owner(self):
         out = self.run_driver(r'''
