@@ -525,54 +525,65 @@ class PythonMakeBundles(unittest.TestCase):
         self.assertFalse(Path(str(d1paths.bundles_dir()) + '.new').exists())
 
 
-@unittest.skipUnless(PWSH and WINDOWS, 'a directory junction needs Windows and pwsh')
-class BlankFreeSidecarPaths(unittest.TestCase):
-    """The activity host splits D1_AH_SCRIPTS_SIDECAR on blanks (script_bridge.rs): a path with a blank is reached through a junction."""
+@unittest.skipUnless(PWSH and WINDOWS, 'the 8.3 short name needs Windows and pwsh')
+class SidecarPathsWithABlank(unittest.TestCase):
+    """The activity host splits D1_AH_SCRIPTS_SIDECAR on blanks (script_bridge.rs): a path with a blank is used through its 8.3 short name
+    where the volume has one; otherwise the start stops with a plain message. Nothing else is made (no links, no folders)."""
+    SESSION = REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1'
 
-    def call(self, path, link_root, plan=False):
-        expr = f". '{D1PATHS_PS1}'; $r = Get-D1BlankFreePath '{path}' -LinkRoot '{link_root}' {'-Plan' if plan else ''}; if ($null -eq $r) {{ 'NULL' }} else {{ $r }}"
-        r = pwsh(['-Command', expr], dict(os.environ))
+    def short(self, path):
+        text = self.SESSION.read_text(encoding='utf-8')
+        start = text.index('function Get-ShortPath')
+        func = text[start:text.index('# True for a real program only', start)]
+        r = pwsh(['-Command', f"{func}\n(Get-ShortPath '{path}')"], dict(os.environ))
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.strip()
 
-    def test_a_path_with_a_blank_is_reached_through_a_junction(self):
+    def test_the_short_name_is_used_when_the_volume_gives_one_else_the_path_is_returned_as_it_is(self):
         with tempfile.TemporaryDirectory() as tmp:
             spaced = Path(tmp) / 'my folder'
             spaced.mkdir()
             (spaced / 'node.exe').write_text('x', encoding='utf-8')
-            plain = Path(tmp) / 'plain.exe'
-            plain.write_text('x', encoding='utf-8')
-            roots = Path(tmp) / 'links'
-            self.assertEqual(self.call(plain, roots), str(plain))             # no blank: untouched, nothing made
-            self.assertFalse(roots.exists())
-            planned = self.call(spaced / 'node.exe', roots, plan=True)
-            self.assertFalse(roots.exists())                                   # a dry run makes nothing
-            got = self.call(spaced / 'node.exe', roots)
-            self.assertEqual(got, planned)
-            self.assertEqual(len(got.split()), 1)                              # one word for the host's split
-            self.assertTrue(Path(got).is_file())
-            self.assertEqual(Path(got).read_text(encoding='utf-8'), 'x')
-            self.assertEqual(self.call(spaced / 'node.exe', roots), got)       # a second start reuses the link
-            other = Path(tmp) / 'other folder'
-            other.mkdir()
-            (other / 'sidecar.mjs').write_text('y', encoding='utf-8')
-            self.assertNotEqual(Path(self.call(other / 'sidecar.mjs', roots)).parent, Path(got).parent)   # one link per folder
+            got = self.short(spaced / 'node.exe')
+            if ' ' in got:
+                self.assertEqual(Path(got), spaced / 'node.exe')    # no short name on this volume: unchanged, and the start stops (below)
+            else:
+                self.assertTrue(Path(got).is_file())                  # one word for the host's split
+                self.assertEqual(Path(got).read_text(encoding='utf-8'), 'x')
+            self.assertEqual(self.short(Path(tmp) / 'plain.exe'), str(Path(tmp) / 'plain.exe'))
 
-    def test_no_blank_free_place_is_null(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            spaced = Path(tmp) / 'my folder'
-            spaced.mkdir()
-            (spaced / 'node.exe').write_text('x', encoding='utf-8')
-            blank_root = Path(tmp) / 'a root with blanks'
-            self.assertEqual(self.call(spaced / 'node.exe', blank_root), 'NULL')
+    def test_without_a_short_name_the_start_stops_with_a_plain_message_and_a_dry_run_lists_it(self):
+        text = self.SESSION.read_text(encoding='utf-8')
+        self.assertIn('Move the launcher folder (and Setup\'s node folder) to a path without spaces, then press Play again.', text)
+        block = text[text.index('$sidecarWords = foreach'):]
+        block = block[:block.index("# The VPS's activity table")]
+        self.assertIn('Get-ShortPath $word', block)
+        self.assertIn('$planned += "MISSING: $msg"', block)         # a dry run lists it
+        self.assertIn('} else { throw $msg }', block)               # a start stops
+        self.assertNotRegex(block, r'(?i)junction|symlink|mklink|New-Item')
 
-    def test_the_session_uses_it_and_says_what_to_do(self):
-        text = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
-        self.assertIn('Get-D1BlankFreePath', text)
-        self.assertIn('without spaces, then press Play again', text)
-        host = (REPO / 'ps4' / 'd1-server' / 'crates' / 'd1-activity-host' / 'src' / 'script_bridge.rs').read_text(encoding='utf-8')
-        self.assertIn('need("D1_AH_SCRIPTS_SIDECAR")?.split_whitespace()', host)   # the reason for all of this
+    def test_no_script_or_source_makes_a_link(self):
+        import re
+        bad = re.compile(r'(?i)ItemType\s+(Junction|SymbolicLink)|mklink|CreateSymbolicLink|Get-D1BlankFreePath')
+        hits = []
+        for folder in (REPO / 'tools' / 'launcher', REPO / 'tools' / 'ps4_setup'):
+            for f in folder.rglob('*'):
+                if not f.is_file() or f.suffix.lower() not in ('.ps1', '.cmd', '.py', '.cpp', '.h'):
+                    continue
+                rel = f.relative_to(REPO).as_posix()
+                if '/tests/' in rel or '/third_party/' in rel or 'node_modules' in rel or '.generated' in rel:
+                    continue
+                if bad.search(f.read_text(encoding='utf-8', errors='replace')):
+                    hits.append(rel)
+        self.assertEqual(hits, [])
 
+
+class MakeBundlesUnexpectedErrors(unittest.TestCase):
+    def test_an_uncaught_error_exits_2_not_1(self):
+        text = TESTER_SETUP.read_text(encoding='utf-8')
+        block = text[text.index('if ($MakeBundles) {\ntry {') if 'if ($MakeBundles) {\ntry {' in text else text.index('if ($MakeBundles) {'):]
+        self.assertIn('try {', block[:80])
+        self.assertRegex(block, r'\} catch \{[^}]*failed: \$\(\$_\.Exception\.Message\)[^}]*exit 2')
 
 if __name__ == '__main__':
     unittest.main()

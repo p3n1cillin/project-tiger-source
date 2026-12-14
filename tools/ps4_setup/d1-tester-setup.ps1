@@ -253,6 +253,7 @@ if ($MakeBundles -and $Hosted) {
     exit 0
 }
 if ($MakeBundles) {
+try {
     # Exit codes the launcher turns into plain sentences (bundlesFailureText): 1 a part of the install is missing, 2 refused or the export
     # failed, 3 your game folder is not set up (or has no packages), 4 node is older than 22.
     $fail = $null
@@ -326,6 +327,11 @@ if ($MakeBundles) {
         Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue
         [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: wrote $bundles ($worlds worlds)")
     }
+} catch {
+    # An unexpected error is "the export failed" (exit 2), never "a part of the install is missing" (exit 1).
+    [Console]::Error.WriteLine("d1-tester-setup -MakeBundles: failed: $($_.Exception.Message)")
+    exit 2
+}
 }
 
 # -- pwsh -------------------------------------------------------------------------------------------
