@@ -252,6 +252,23 @@ BUCKET_NAMES = {
 # yet a hidden exotic there still blocks equipping another exotic.
 PADLOCK_SUBS = {2: 615, 3: 616, 4: 614}
 PADLOCK_COMPLETIONS = 0x53C0
+
+
+def open_held_slots(obj):
+    """The game's own rule, as the responder applies it at sign-in (D1_UNLOCK_SLOTS): a weapon slot whose
+    bucket holds an item is open (completion sub 2). A given or kept special or heavy weapon would
+    otherwise sit behind a padlock and could not be equipped (tester reports, 0.1.18). Returns the
+    buckets opened (2 primary, 3 special, 4 heavy); an empty bucket keeps its padlock."""
+    opened = []
+    if len(obj) < PADLOCK_COMPLETIONS + 1 + max(PADLOCK_SUBS.values()) or len(obj) < SLOTS + 32 * 340:
+        return opened  # not a whole profile object
+    for bucket, sub in PADLOCK_SUBS.items():
+        first, count, _ = BUCKETS[bucket]
+        held = any(struct.unpack_from("<H", obj, SLOTS + 32 * s)[0] != 0xFFFF for s in range(first, first + count))
+        if held and obj[PADLOCK_COMPLETIONS + sub] != 2:
+            obj[PADLOCK_COMPLETIONS + sub] = 2
+            opened.append(bucket)
+    return opened
 TIERS = {2: "Basic", 3: "Common", 4: "Rare", 5: "Legendary", 6: "Exotic"}
 CLASSES = {0: "Titan", 1: "Hunter", 2: "Warlock", 3: "Any"}
 
@@ -1272,7 +1289,7 @@ def guardian():
             except Refused as e:
                 can, why = False, str(e)
             sub = PADLOCK_SUBS.get(bucket)
-            padlocked = sub is not None and inst in worn and obj[PADLOCK_COMPLETIONS + sub] != 2
+            padlocked = sub is not None and obj[PADLOCK_COMPLETIONS + sub] != 2
             held.append({
                 "padlocked": padlocked,
                 "slot": slot, "content": content, "name": d.get("name") or f"Item #{content}",
@@ -1364,6 +1381,7 @@ def push(profile_obj, item, what):
         raise Refused("the last change is still waiting for the game (is it signed in?). Try again in a moment")
     import dress_guardian
     dress_guardian.ensure_progressions_present(profile_obj)
+    open_held_slots(profile_obj)
     profile = encode(PROFILE_TAG, profile_obj, "profile")
     base = os.path.splitext(push_path)[0]
     if item:
@@ -1826,7 +1844,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
             with LOCK:
                 if self.path == "/api/give":
-                    level = max(1, min(MAX_LIGHT_LEVEL, int(body.get("level", 40))))
+                    level = max(1, min(MAX_LIGHT_LEVEL, int(body.get("level", 60))))
                     return self._send(200, give(int(body["content"]), int(body.get("quantity", 1)), level))
                 if self.path == "/api/remove":
                     return self._send(200, remove(int(body["slot"])))
