@@ -130,9 +130,12 @@ A client may ask for one specific activity (a 56578 activity index) with `--acti
 `"activity": N` in the Hello, and the Ack echoes it when accepted. Only the `mission1` session takes
 one (any other session is refused with `activity needs the mission1 session`). The server accepts an
 index only if it is listed in the file named by `--activities FILE` or the `D1R_ACTIVITIES`
-environment variable (read once at start): one activity per line, the first whitespace-separated
+environment variable: one activity per line, the first whitespace-separated
 field the decimal index, `#` starts a comment, blank lines ignored; a bad line stops the server at
-start and names the line. With no file every request that carries an activity is refused with
+start and names the line. The file is checked on every Hello that carries an activity and re-read when
+its content changed (no restart needed; an `activities reloaded` line logs the new count). A later
+edit with a bad line, or a deleted file, keeps the previous list and logs a warning (the bad line is
+named); it never stops the relay or empties the list. With no file every request that carries an activity is refused with
 `activity not offered`, as is an index not in the file. The relay only passes the index on as
 `D1R_ACTIVITY`; what the hook does with it is up to the operator. A running set is reused only for
 the same activity: a different one (or none) restarts it once the tester's old sessions are gone,

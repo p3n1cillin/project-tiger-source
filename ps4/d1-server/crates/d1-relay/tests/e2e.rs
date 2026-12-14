@@ -2419,6 +2419,11 @@ async fn low_port_offset_that_overflows_is_a_config_error_before_any_bind() {
 
 /// A static-set server offering `offered` (None: no activities file).
 async fn activity_server(offered: Option<&str>) -> String {
+    activity_server_with(offered, None).await
+}
+
+/// Like `activity_server`, but offering the activities in `file` (re-read when it changes).
+async fn activity_server_with(offered: Option<&str>, file: Option<std::path::PathBuf>) -> String {
     let keys = write_keys(&[(KEY, "alice")]);
     let mut state = ServerState::new(
         KeyStore::open(keys).unwrap(),
@@ -2431,6 +2436,9 @@ async fn activity_server(offered: Option<&str>) -> String {
     );
     if let Some(text) = offered {
         state = state.with_activities(server::parse_activities(text).unwrap());
+    }
+    if let Some(f) = file {
+        state = state.with_activities_file(f).unwrap();
     }
     let state = Arc::new(state);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2484,6 +2492,36 @@ async fn offered_activity_is_accepted_and_echoed_and_others_are_refused() {
     let a = hello_activity(&url, "mission1", None).await;
     assert_eq!(a["ok"], true);
     assert!(a.get("activity").is_none(), "{a}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn activities_file_edits_apply_without_restart() {
+    let dir = std::env::temp_dir().join(format!("d1relay-acts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("activities.txt");
+    std::fs::write(&p, "164\n300\n").unwrap();
+    let url = activity_server_with(None, Some(p.clone())).await;
+    let err = |a: serde_json::Value| a["error"].as_str().map(str::to_owned);
+    assert_eq!(err(hello_activity(&url, "mission1", Some(250)).await).as_deref(), Some("activity not offered"));
+    // an index added after start is accepted
+    std::fs::write(&p, "164\n300\n250 added later\n").unwrap();
+    let a = hello_activity(&url, "mission1", Some(250)).await;
+    assert_eq!(a["ok"], true, "{a}");
+    // a removed index is refused
+    std::fs::write(&p, "164\n250\n").unwrap();
+    assert_eq!(err(hello_activity(&url, "mission1", Some(300)).await).as_deref(), Some("activity not offered"));
+    // a broken edit keeps the old list
+    std::fs::write(&p, "164\nzzz\n").unwrap();
+    assert_eq!(hello_activity(&url, "mission1", Some(250)).await["ok"], true);
+    assert_eq!(err(hello_activity(&url, "mission1", Some(300)).await).as_deref(), Some("activity not offered"));
+    // a deleted file keeps it too
+    std::fs::remove_file(&p).unwrap();
+    assert_eq!(hello_activity(&url, "mission1", Some(250)).await["ok"], true);
+    // and a same-size edit is detected once the file is back
+    std::fs::write(&p, "164\n251\n").unwrap();
+    assert_eq!(hello_activity(&url, "mission1", Some(251)).await["ok"], true);
+    assert_eq!(err(hello_activity(&url, "mission1", Some(250)).await).as_deref(), Some("activity not offered"));
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -20,6 +20,7 @@ use axum::Router;
 use futures_util::{SinkExt, StreamExt};
 use hyper::server::conn::http1;
 use hyper_util::rt::{TokioIo, TokioTimer};
+use sha2::Digest;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -60,7 +61,7 @@ pub struct ServerState {
     /// Folder for the session map files (`--session-map`); nothing is written when unset.
     session_map: Option<std::path::PathBuf>,
     /// The activity indexes a tester may ask for (`D1R_ACTIVITIES`); None offers none.
-    activities: Option<HashSet<u16>>,
+    activities: Option<Activities>,
     /// The port OPEN_ITEMS streams connect to on each session's own loopback address
     /// (`--items-port`); None leaves the feature off and the Ack silent about it.
     items_port: Option<u16>,
@@ -84,6 +85,43 @@ pub fn parse_activities(text: &str) -> Result<HashSet<u16>, String> {
         }
     }
     Ok(out)
+}
+
+/// The offered activities: a fixed set, or a file re-read when its content changes.
+struct Activities {
+    path: Option<std::path::PathBuf>,
+    cur: Mutex<(Option<[u8; 32]>, HashSet<u16>)>,
+}
+
+impl Activities {
+    /// Whether `a` is offered; a changed file is re-read first (same content-hash detection as the
+    /// keys file). A file that is gone or no longer parses keeps the previous list.
+    fn contains(&self, a: u16) -> bool {
+        let mut cur = self.cur.lock().unwrap();
+        if let Some(path) = &self.path {
+            match std::fs::read(path) {
+                Err(e) => {
+                    if cur.0.take().is_some() {
+                        tracing::warn!("activities file cannot be read, keeping the previous list: {e}");
+                    }
+                }
+                Ok(bytes) => {
+                    let h: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+                    if cur.0 != Some(h) {
+                        cur.0 = Some(h); // also for a bad file, so it is not retried and re-logged
+                        match parse_activities(&String::from_utf8_lossy(&bytes)) {
+                            Ok(set) => {
+                                tracing::info!(count = set.len(), "activities reloaded");
+                                cur.1 = set;
+                            }
+                            Err(e) => tracing::warn!("activities file reload failed, keeping the previous list: {e}"),
+                        }
+                    }
+                }
+            }
+        }
+        cur.1.contains(&a)
+    }
 }
 
 /// One session map file: which log session's folder a session's set writes to.
@@ -112,8 +150,19 @@ impl ServerState {
 
     /// Offer these activity indexes to testers on the `mission1` session.
     pub fn with_activities(mut self, set: HashSet<u16>) -> Self {
-        self.activities = Some(set);
+        self.activities = Some(Activities { path: None, cur: Mutex::new((None, set)) });
         self
+    }
+
+    /// Offer the activities listed in `path`, and pick up later edits of it without a restart. The
+    /// file must parse now; a later bad edit keeps the previous list.
+    pub fn with_activities_file(mut self, path: std::path::PathBuf) -> Result<Self, String> {
+        let bytes = std::fs::read(&path).map_err(|e| format!("activities file: {e}"))?;
+        let set = parse_activities(&String::from_utf8_lossy(&bytes))?;
+        tracing::info!(count = set.len(), "activities offered");
+        let h: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+        self.activities = Some(Activities { path: Some(path), cur: Mutex::new((Some(h), set)) });
+        Ok(self)
     }
 
     /// Carry OPEN_ITEMS streams to this port of the session's own set (and say so in the Ack).
@@ -614,7 +663,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         if hello.session != "mission1" {
             return refuse(&mut sink, "activity needs the mission1 session").await;
         }
-        if !s.activities.as_ref().is_some_and(|set| set.contains(&a)) {
+        if !s.activities.as_ref().is_some_and(|set| set.contains(a)) {
             return refuse(&mut sink, "activity not offered").await;
         }
     }

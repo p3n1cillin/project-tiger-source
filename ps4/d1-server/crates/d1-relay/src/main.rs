@@ -264,10 +264,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             }
             let activities = activities.or_else(|| std::env::var_os("D1R_ACTIVITIES").filter(|v| !v.is_empty()).map(PathBuf::from));
             if let Some(f) = activities {
-                let text = std::fs::read_to_string(&f).map_err(|e| anyhow::anyhow!("activities file: {e}"))?;
-                let set = server::parse_activities(&text).map_err(anyhow::Error::msg)?;
-                tracing::info!(count = set.len(), "activities offered");
-                state = state.with_activities(set);
+                state = state.with_activities_file(f).map_err(anyhow::Error::msg)?;
             }
             if let Some(port) = items_port {
                 tracing::info!(port, "items stream offered");
