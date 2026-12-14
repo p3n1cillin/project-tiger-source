@@ -2884,7 +2884,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ORACLE_SERVE", "1", "Run one d1-oracle process for every codec call instead of one per call (0 = one per call)"),
     ("D1_ORACLE_WORKDIR", "<unset>", "Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats)"),
     ("D1_TALENT_NODE_TOOL", "<unset>", "tools/item_manager/talent_node.py: a talent node chosen in game (802) is applied and pushed; unset = logged only"),
-    ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = opt-in: rebuild active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`), and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character` via `D1_REBUILD_PERKS_TOOL` on equip (403), talent change (801/802), and activity join. Needs `D1_PYTHON`, `D1_PKGDIR`, and `D1_EBOOT`; fails closed (skips write) if any grid cannot be read. Unset/0 = off, as before"),
+    ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = EXPERIMENTAL opt-in, keep off until a lab run confirms it: rebuild the active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`) and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character` via `D1_REBUILD_PERKS_TOOL` on equip (403), after a talent change (801/802) and once after an activity join (a worker per player, a newer request replaces a pending one). Needs `D1_PYTHON`, `D1_PKGDIR` and `D1_EBOOT`. Fails closed per table: an item that does not decode leaves its tables untouched, stats are written only when every equipped armor entry was derived, a malformed tool reply writes nothing. UNVERIFIED in game: the weapon perk tables at peer `+0x7D8/+0x7F8/+0x818`, the curve-to-stat mapping (1/5/6/7), the roll weighting, the `curve_off/10` clamp, and the 12 s join delay (a stand-in). Unset/0 = off, as before"),
     ("D1_REBUILD_PERKS_TOOL", "<unset>", "Path to `tools/item_manager/rebuild_perks.py` (used only when `D1_LIVE_PERK_REBUILD=1`; falls back to sibling of `D1_TALENT_NODE_TOOL`)"),
     ("D1_PYTHON", "python", "The Python that runs `D1_TALENT_NODE_TOOL` and `D1_REBUILD_PERKS_TOOL`"),
     ("D1_VEHICLE_OBJECT", "<unset>", "Object record for an equipped sparrow whose definition names none (equipment entry 10)"),
@@ -4388,20 +4388,6 @@ async fn main() -> Result<()> {
                                                                                 Err(e) => warn!("      [conv] ⛔ investment {id} push REFUSED by the push accept-set: {e}"),
                                                                             }
                                                                         }
-                                                                        if (id == 801 || id == 802) && player_store::live_perk_rebuild_enabled() {
-                                                                            player_store::bump_loadout_generation();
-                                                                            let who = crate::players::current();
-                                                                            std::thread::spawn(move || {
-                                                                                crate::players::run_as(who, || {
-                                                                                    match player_store::rebuild_equipped_perks_and_queue_push() {
-                                                                                        Ok(what) => warn!("      ⭐⭐ PERKS REBUILT ({id}): {what}"),
-                                                                                        Err(e) => warn!("      ⛔ perks rebuild ({id}) skipped: {e:#}"),
-                                                                                    }
-                                                                                });
-                                                                            });
-                                                                        } else if id == 801 || id == 802 {
-                                                                            player_store::bump_loadout_generation();
-                                                                        }
                                                                         Some(d1_bap::investment_message_response_with_body(i.sequence, id, st, &served.reply))
                                                                     } else {
                                                                     let schema_body = if id == d1_bap::INVESTMENT_MESSAGE_ID_503 {
@@ -4598,7 +4584,11 @@ async fn main() -> Result<()> {
                                                                         warn!("      ⭐ TALENT ({id}) ({}B request): {}", req.len(),
                                                                               req.iter().map(|x| format!("{x:02x}")).collect::<String>());
                                                                         if id != 803 {
-                                                                            std::thread::spawn(move || {
+                                                                            // The talent change runs as the player who sent it: this thread has
+                                                                            // no player context of its own, so the store, the push slot and the
+                                                                            // rebuild all follow `who`.
+                                                                            let who = crate::players::current();
+                                                                            std::thread::spawn(move || crate::players::run_as(who, || {
                                                                                 let oracle = vendor::oracle_path();
                                                                                 let tag = if id == 801 { "0x8080171F" } else { "0x8080174D" };
                                                                                 let applied = vendor::decode_object(&oracle, tag, &req, "talent").and_then(|o| {
@@ -4607,10 +4597,13 @@ async fn main() -> Result<()> {
                                                                                     player_store::apply_talent_node(instance, o[8])
                                                                                 });
                                                                                 match applied {
-                                                                                    Ok(what) => warn!("      ⭐⭐ TALENT NODE APPLIED ({id}): {what}"),
+                                                                                    Ok(what) => {
+                                                                                        warn!("      ⭐⭐ TALENT NODE APPLIED ({id}): {what}");
+                                                                                        player_store::request_perk_rebuild(std::time::Duration::ZERO);
+                                                                                    }
                                                                                     Err(e) => warn!("      ⛔ talent node ({id}) not applied: {e:#}"),
                                                                                 }
-                                                                            });
+                                                                            }));
                                                                         }
                                                                         Some(d1_bap::investment_701_response_body())
                                                                     } else if id == 905 {
@@ -4979,20 +4972,7 @@ async fn main() -> Result<()> {
                                                                             let mut f = d1_bap::reply_header(
                                                                                 TYPE_GET_ACTIVITY_HOST_PROXY_RESPONSE, i.sequence);
                                                                             f.extend_from_slice(&body);
-                                                                            if player_store::live_perk_rebuild_enabled() {
-                                                                                let who = crate::players::current();
-                                                                                std::thread::spawn(move || {
-                                                                                    for delay in [12u64, 12u64] {
-                                                                                        std::thread::sleep(std::time::Duration::from_secs(delay));
-                                                                                        crate::players::run_as(who, || {
-                                                                                            match player_store::rebuild_equipped_perks_and_queue_push() {
-                                                                                                Ok(what) => warn!("      ⭐⭐ ACTIVITY JOIN PERKS PUSH: {what}"),
-                                                                                                Err(e) => warn!("      ⛔ activity join perks push skipped: {e:#}"),
-                                                                                            }
-                                                                                        });
-                                                                                    }
-                                                                                });
-                                                                            }
+                                                                            player_store::request_perk_rebuild(player_store::PERK_JOIN_DELAY);
                                                                             Some(f)
                                                                         }
                                                                         Err(e) => {

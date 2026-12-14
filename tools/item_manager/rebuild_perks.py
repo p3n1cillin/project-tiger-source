@@ -151,14 +151,14 @@ def derive_item_stats(
     curves: dict[int, list[list[float]]],
     slot_scales: dict[int, dict[int, float]],
     spec: str,
-) -> dict[int, int]:
+) -> dict[int, int] | None:
     """Compute Defense (1), Intellect (5), Discipline (6), Strength (7) for one equipped
     armor/ghost/artifact using stat-curves.json slot_weights and 0x80801787 grid stat records.
     Format: <eq_idx>:<grid>:<active_csv>:<roll8_hex>:<level>:<curve_offset>
     """
     parts = spec.split(":")
     if len(parts) < 6:
-        return {}
+        return None
     eq_idx = int(parts[0], 0)
     grid = int(parts[1], 0)
     active = {int(x) for x in parts[2].split(",") if x.strip()}
@@ -169,10 +169,13 @@ def derive_item_stats(
 
     armor_slots = slot_scales.get(5, {})
     totals: dict[int, int] = {}
-    if eq_idx in armor_slots and 1 in curves:
-        totals[1] = int(round(interp_curve(curves[1], eff_level)))
+    # An entry the curves do not cover is not derived: the caller must not write stats from a
+    # partial result.
+    if eq_idx not in armor_slots or 1 not in curves:
+        return None
+    totals[1] = int(round(interp_curve(curves[1], eff_level)))
 
-    if grid == 0xFFFF or not active or eq_idx not in armor_slots:
+    if grid == 0xFFFF or not active:
         return totals
 
     _, d, nodes = tg.read_grid(grid)
@@ -233,7 +236,7 @@ def main() -> int:
 
     if args.subclass:
         g, active, _ = parse_spec(args.subclass)
-        if g != 0xFFFF:
+        if g != 0xFFFF and active:
             res = tg.abilities(g, active)
             slots = res["slots"]
             char_perks_raw.extend(perks_for_spec(tg, args.subclass, 32))
@@ -242,10 +245,15 @@ def main() -> int:
         char_perks_raw.extend(perks_for_spec(tg, spec, 32))
 
     char_stats: dict[str, int] = {}
+    derived_items: list[int] = []
     if args.stat_item:
         agg: dict[int, int] = {1: 0, 5: 0, 6: 0, 7: 0}
         for spec in args.stat_item:
-            for k, v in derive_item_stats(tg, curves, slot_scales, spec).items():
+            got = derive_item_stats(tg, curves, slot_scales, spec)
+            if got is None:
+                continue
+            derived_items.append(int(spec.split(":")[0], 0))
+            for k, v in got.items():
                 agg[k] = agg.get(k, 0) + v
         char_stats = {str(k): int(v) for k, v in agg.items()}
 
@@ -253,10 +261,15 @@ def main() -> int:
         "ok": True,
         "slots": slots,
         "char_perks": dedup_perks(char_perks_raw, 32),
-        "primary_perks": perks_for_spec(tg, args.primary, 16),
-        "special_perks": perks_for_spec(tg, args.special, 16),
-        "heavy_perks": perks_for_spec(tg, args.heavy, 16),
+        # A weapon table is reported only for a weapon that was passed in (null otherwise), so the
+        # caller can tell "empty table" from "not asked".
+        "primary_perks": perks_for_spec(tg, args.primary, 16) if args.primary else None,
+        "special_perks": perks_for_spec(tg, args.special, 16) if args.special else None,
+        "heavy_perks": perks_for_spec(tg, args.heavy, 16) if args.heavy else None,
         "char_stats": char_stats,
+        # Equipment indices whose stats were derived in full; the caller writes stats only when it
+        # covers every armor entry it passed.
+        "derived_items": derived_items,
     }
     print(json.dumps(out))
     return 0
