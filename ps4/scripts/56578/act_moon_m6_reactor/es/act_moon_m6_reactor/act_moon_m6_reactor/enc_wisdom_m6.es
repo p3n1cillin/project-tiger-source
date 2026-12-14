@@ -95,12 +95,12 @@ def begin_way():
 
 script sc_way():
     fight([sq_hub_dreg, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
-    sleep_until(pt_bridge.is_triggered())
+    sleep_until_timeout(pt_bridge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     arm_squad(sq_bridge_anchor)
     sq_bridge_anchor.set_task("0xB59BA6DE")  # ours (name match)
     sq_bridge_anchor.place()
     sleep_until(squads_dead([sq_bridge_anchor], []))
-    sleep_until(pt_neck.is_triggered())
+    sleep_until_timeout(pt_neck.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     fight([sq_neck_trooper_a, sq_neck_trooper_b, sq_neck_knight], [])
     way_done = true
 
@@ -112,7 +112,7 @@ def begin_stretch():
 
 script sc_stretch():
     fight([sq_slope_dreg_a, sq_slope_dreg_b, sq_slope_dreg_c], [])
-    sleep_until(pt_reactor.is_triggered())
+    sleep_until_timeout(pt_reactor.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     place_squads([sq_reactor_trooper_a, sq_reactor_trooper_b, sq_reactor_trooper_c], [])
     arm_squad(sq_reactor_knight)
     sq_reactor_knight.set_task("0xAD74F9CF")  # ours (name match)

@@ -156,16 +156,16 @@ script sc_wisdom_side():
 # dropship and the temple at their volumes.
 script sc_fight():
     ${e.F(/^sq_entry_/)}
-    sleep_until(pt_hall.is_triggered())
+    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_hall_/)}
-    sleep_until(pt_ledge.is_triggered())
+    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_ledge_/)}
-    sleep_until(pt_dropship_ledge.is_triggered())
+    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F("sq_dropship_ledge")}
-    sleep_until(pt_window.is_triggered())
-    sleep_until(pt_dropship_window.is_triggered())
+    sleep_until_timeout(pt_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_dropship_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F("sq_dropship_window")}
-    sleep_until(pt_temple.is_triggered())
+    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_temple_/, "sq_chain_wizard")}
     fight_done = true
 
@@ -185,9 +185,9 @@ def cleared():
 
 script sc_way():
     ${e.F("sq_hub_dreg", /^sq_ledge_/)}
-    sleep_until(pt_bridge.is_triggered())
+    sleep_until_timeout(pt_bridge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F("sq_bridge_anchor")}
-    sleep_until(pt_neck.is_triggered())
+    sleep_until_timeout(pt_neck.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_neck_/)}
     way_done = true
 
@@ -199,7 +199,7 @@ def begin_stretch():
 
 script sc_stretch():
     ${e.F(/^sq_slope_/)}
-    sleep_until(pt_reactor.is_triggered())
+    sleep_until_timeout(pt_reactor.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_reactor_/)}
     stretch_done = true
 
@@ -219,11 +219,11 @@ def stretch_cleared():
     sc_kill.wake()
 
 script sc_kill():
-    sleep_until(pt_entry.is_triggered())
+    sleep_until_timeout(pt_entry.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_entry_/, /^sq_ledge_/)}
-    sleep_until(pt_foyer.is_triggered())
+    sleep_until_timeout(pt_foyer.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_foyer_/)}
-    sleep_until(pt_storage.is_triggered())
+    sleep_until_timeout(pt_storage.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_storage_/)}
     kill_done = true
 
@@ -240,9 +240,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    sleep_until(pt_chamber_approach.is_triggered())
+    sleep_until_timeout(pt_chamber_approach.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.F(/^sq_chamber_/)}
-    sleep_until(pt_chamber.is_triggered())
+    sleep_until_timeout(pt_chamber.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     ${e.P(/^sq_minions_/, "sq_boss")}
     wait_fall(sq_boss__knight_ultra)
     sleep_until(${e.D(/^sq_minions_/)})

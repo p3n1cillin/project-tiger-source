@@ -113,20 +113,20 @@ def begin_fight():
 # dropship and the temple at their volumes.
 script sc_fight():
     fight([sq_entry_trooper_a, sq_entry_trooper_b], [])
-    sleep_until(pt_hall.is_triggered())
+    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     fight([sq_hall_dreg_a, sq_hall_dreg_b, sq_hall_dreg_c, sq_hall_vandal_a, sq_hall_vandal_b, sq_hall_captain], [])
-    sleep_until(pt_ledge.is_triggered())
+    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     place_squads([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c], [])
     arm_squad(sq_ledge_servitor)
     sq_ledge_servitor.set_task("0xF880C6A3")  # ours (name match)
     sq_ledge_servitor.place()
     sleep_until(squads_dead([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c, sq_ledge_servitor], []))
-    sleep_until(pt_dropship_ledge.is_triggered())
+    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     fight([sq_dropship_ledge], [])
-    sleep_until(pt_window.is_triggered())
-    sleep_until(pt_dropship_window.is_triggered())
+    sleep_until_timeout(pt_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_dropship_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     fight([sq_dropship_window], [])
-    sleep_until(pt_temple.is_triggered())
+    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
     place_squads([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c], [])
     arm_squad(sq_chain_wizard)
     sq_chain_wizard.set_task("0x3668A9B2")  # ours (name match)
