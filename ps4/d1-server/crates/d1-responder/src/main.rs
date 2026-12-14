@@ -2657,6 +2657,10 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
             continue;
         };
         warn!("      ⭐ roster {fam}/{ty}: {name} ({} B, instance {instance:#010x}, key {key:#018x})", raw.len());
+        if (fam, ty) == (0, 1) && std::env::var("D1_LOG_PEER_EQUIPMENT").is_ok_and(|v| v.trim() == "1") {
+            // What the served peer card puts on the Guardian: tells a stored card that is right from one the world overwrites.
+            warn!("      ⭐ served peer card wears: {}", player_store::peer_equipment_note(&raw));
+        }
         items.push((instance, key, raw));
     }
     if items.is_empty() {
@@ -2886,12 +2890,15 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_TALENT_NODE_TOOL", "<unset>", "tools/item_manager/talent_node.py: a talent node chosen in game (802) is applied and pushed; unset = logged only"),
     ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = EXPERIMENTAL opt-in, keep off until a lab run confirms it: rebuild the active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`) and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character` via `D1_REBUILD_PERKS_TOOL` on equip (403), after a talent change (801/802) and once after an activity join (a worker per player, a newer request replaces a pending one). Needs `D1_PYTHON`, `D1_PKGDIR` and `D1_EBOOT`. Fails closed per table: an item that does not decode leaves its tables untouched, stats are written only when every equipped armor entry was derived, a malformed tool reply writes nothing. UNVERIFIED in game: the weapon perk tables at peer `+0x7D8/+0x7F8/+0x818`, the curve-to-stat mapping (1/5/6/7), the roll weighting, the `curve_off/10` clamp, and the 12 s join delay (a stand-in). Unset/0 = off, as before"),
     ("D1_REBUILD_PERKS_TOOL", "<unset>", "Path to `tools/item_manager/rebuild_perks.py` (used only when `D1_LIVE_PERK_REBUILD=1`; falls back to sibling of `D1_TALENT_NODE_TOOL`)"),
-    ("D1_PYTHON", "python", "The Python that runs `D1_TALENT_NODE_TOOL` and `D1_REBUILD_PERKS_TOOL`"),
+    ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL` and `D1_REBUILD_PERKS_TOOL`"),
+    ("D1_ORNAMENTS", "0", "1 = an ornament node chosen in game (802) changes the worn piece's art and is remembered in the item (+0x26); an equip drops the previous piece's extra arrangements and brings back the item's ornament. Needs D1_TALENT_NODE_TOOL"),
+    ("D1_ORNAMENT_MODE", "replace", "With D1_ORNAMENTS: `replace` = the ornament's art takes the equipped entry's main art (+0x0C); `extra` = it goes in the entry's first extra slot (+0x0E) beside the item's own (13 Dec in game: only a helmet's showed)"),
+    ("D1_LOG_PEER_EQUIPMENT", "0", "1 = log what the served peer card (0/1) wears each time the roster is built (decodes the card: for diagnosis only)"),
     ("D1_VEHICLE_OBJECT", "<unset>", "Object record for an equipped sparrow whose definition names none (equipment entry 10)"),
     ("D1_WEAPON_OBJECT_OVERRIDES", "<unset>", "content=object,...: weapon object records used instead of the art table's on a live equip"),
 
     ("D1_DISCORD_STATUS_FILE", "<unset>", "Path of the Discord presence status file (JSON: details, state, image keys, start, updated). The responder writes it at sign-on (orbit); the activity host writes the activity it serves. Unset = off"),
-    ("D1_UNLOCK_SLOTS", "<unset>", "1 = at sign-in, open a weapon slot (profile completion sub 615 primary, 616 special, 614 heavy) when the stored inventory holds an item in that weapon bucket (0x02, 0x03, 0x04), as a pickup does (#776), so a store saved before that rule no longer keeps a held special or heavy weapon behind a padlock. An empty bucket stays padlocked. Needs the player store. Unset/anything else = off, as before"),
+    ("D1_UNLOCK_SLOTS", "<unset>", "on unless 0: at sign-in, open a weapon slot (profile completion sub 615 primary, 616 special, 614 heavy) when the stored inventory holds an item in that weapon bucket (0x02, 0x03, 0x04), as a pickup does (#776), so a store saved before that rule no longer keeps a held special or heavy weapon behind a padlock. An empty bucket stays padlocked. Needs the player store. 0 = off (it was off unless 1 before this change: a special or heavy weapon given by the item manager stayed padlocked)"),
     ("D1_ITEM_LEVEL_CAP", "<unset>", "1 = opt-in cap on an item's value (level plus quality bonus): a dropped or infused item above it becomes exactly it. Any positive level enables it (60 holds Attack/Defense at 400). The game's own curves continue past 60 (stat-curves.json: 70 gives 500, 80 gives 600), so the cap is our choice, not a game limit. Unset/0 = off, items are as the game gives them"),
     ("D1_ROSTER_CARDS_PROFILE_SOID", "<unset>", "1 = serve the roster cards (peer view 0/1, roster card 2/1) under the character's profile SOID, with the contacts linked to it, and push an equip's peer card under it too. The character screen's nameplate looked the peer view up by the profile SOID and found nothing under the fixtures' link key. Based on one observation (10 Dec), unverified in game. Needs D1_EBOOT and the player store. Unset/0 = cards as stored, as before"),
     ("D1_CHARACTER_USER_DATA", "<unset>", "1 = keep the character user data the client saves with investment 702 (what the inventory remembers, such as the items already looked at; player store) and write it into the profile's field [7] at sign-in. Needs D1_EBOOT and the player store. Unset/0 = off, as before"),
