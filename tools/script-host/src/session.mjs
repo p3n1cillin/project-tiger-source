@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
+import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, keyOf } from "./kills_from_alive.mjs";
 import { installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
@@ -131,6 +132,10 @@ export class ActivitySession {
     ]);
     // OPT-IN (D1_SCRIPTS_KILLS_FROM_ALIVE): kills derived from squad_alive drops; undefined (nothing changes) unless asked for.
     this.kills = options.killsFromAlive ? this.makeKills(options.killsGate) : undefined;
+    // OPT-IN (D1_SCRIPTS_DEFAULT_TASK): a default task for placed squads that have an objective and no task; undefined (nothing changes) unless asked for.
+    this.defaultTask = options.defaultTask && !this.standIn
+      ? new DefaultTask({ bundles: this.bundles, fnv1: this.api.fnv1, log: (line) => this.log(line), types: this.types })
+      : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -143,11 +148,12 @@ export class ActivitySession {
       onActivityFlag: (hash, active) =>
         this.out.push({ active, hash: hash >>> 0, type: "activity_flag" }),
       onItemChange: (change) => {
-        this.changes.push(change);
+        this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
       },
       onItemsCleared: (items) => {
         this.kills?.onCleared(items);
+        this.defaultTask?.reset();
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
       },
       onPhaseStarted: (decl) => this.phaseStarted(decl),

@@ -16,6 +16,7 @@ import { createInterface } from "node:readline";
 import { assistFromEnv } from "./assist.mjs";
 import { loadBullshcript } from "./bullshcript.mjs";
 import { IncidentTable } from "./incidents.mjs";
+import { defaultTaskEnv } from "./default_task.mjs";
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { guessAreaBundles, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
@@ -121,6 +122,7 @@ export class Sidecar {
       assist,
       bs,
       bundles,
+      defaultTask: defaultTaskEnv(env),
       emit: (m) => this.send(m),
       extraBundles,
       incidents,

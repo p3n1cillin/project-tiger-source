@@ -27,6 +27,28 @@ CI's `script-host` job builds BullShcript from the public tiger repository at a 
 runs `node --test`. It does not check out Fukugen Daihon, so the tests that need the 56578 scripts
 skip there.
 
+## Default task for placed squads (`D1_SCRIPTS_DEFAULT_TASK=1`; off when unset, and off in both profiles until a lab run shows squads moving)
+
+The 56578 client moves a squad to firing areas only when its squad row carries the objective reference and a top-level task index with that
+task's influencer; it never picks a task itself. A script gives one with `set_task()`, and most of ours call `set_objective()` and never
+`set_task()`, so those squads leave the host with task -1 and stand at their spawn. With the knob on, a squad change that places bodies on a
+squad that has an objective and no task is given one in `src/default_task.mjs` (one place, whichever script placed it). **This is ours, a
+stand-in, not the original script's choice.** A script's own `set_task` always wins. Rules, in order, each logged once per squad per
+placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
+
+1. **name**: the squad's name (last dotted part, `[i]` dropped, a leading `sq_` removed; failing that trailing digits, then a trailing
+   `_<letter>`, stripped one step at a time: `_a1` -> `_a` -> none, `01` -> none) is, by BullShcript's FNV-1, a task name of its objective.
+2. **nearest**: the task whose option firing areas are nearest the squad's spawn centroid, skipping a task whose options all have a limit
+   and whose summed `max_live` is below the squad's bodies. The content export carries no positions for squads, cells or firing areas
+   (squad rows hold cells and member archetype hashes, firing areas are named rows), so the sidecar gives no geometry and this rule never
+   fires. No coordinates are invented; the rule is implemented and tested on synthetic geometry for when a source exists.
+3. **first**: the objective's lowest-index task with at least one option naming a firing area. An export without task options (made
+   before #842) cannot say; task 0 is taken and the log line says "first, export has no option data".
+
+A squad placed with no objective is left alone (a script or generator gap). `tools/task-report.mjs` (`D1_BUNDLES_DIR=<exports> node
+tools/task-report.mjs [--only a,b] [--lines]`) runs every world folder under ps4/scripts/56578 offline and prints, per world, the squads
+placed, those whose task came from the script, from each rule, none, and those with no objective. Offline: nothing here says a squad moves.
+
 ## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 
 The activity host never sends `squad_kill` or `kill` (PROTOCOL.md lists them; the client's own kill report is not wired), so a kill
