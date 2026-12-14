@@ -17,7 +17,7 @@
 
 use crate::frame::{Frame, MAX_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
 use crate::ports::Allowlist;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -40,6 +40,11 @@ pub const UDP_IDLE: Duration = Duration::from_secs(120);
 pub const PINGS_PER_SEC: u32 = 4;
 const TICK: Duration = Duration::from_secs(5);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Per session: items streams open at once, and opens (refused ones included) per window.
+pub const ITEMS_MAX_CONCURRENT: usize = 2;
+pub const ITEMS_OPENS_PER_WINDOW: usize = 8;
+pub const ITEMS_WINDOW: Duration = Duration::from_secs(10);
 
 pub const STREAM_CAP: usize = 4 << 20;
 pub const SESSION_CAP: usize = 64 << 20;
@@ -251,6 +256,10 @@ struct State {
     tasks: HashMap<u32, AbortHandle>,
     flows: HashMap<u32, Flow>,
     flow_keys: HashMap<(u8, u16, SocketAddr), u32>,
+    /// Ids of the running items streams (a subset of `tasks`).
+    items: HashSet<u32>,
+    /// When the recent OPEN_ITEMS frames arrived (server side rate limit).
+    item_opens: VecDeque<Instant>,
 }
 
 pub struct Mux {
@@ -259,6 +268,9 @@ pub struct Mux {
     ports: Arc<Allowlist>,
     label: String,
     limits: Limits,
+    /// Server: the fixed port OPEN_ITEMS connects to on the session's loopback address (None: the
+    /// feature is off). Client: Some when the server advertised items (the value is unused).
+    items: Option<u16>,
     inbound: Arc<AtomicUsize>,
     state: Mutex<State>,
 }
@@ -275,12 +287,26 @@ impl Mux {
         label: String,
         limits: Limits,
     ) -> Arc<Mux> {
+        Mux::with_items(side, out, ports, label, limits, None)
+    }
+
+    /// As `with_limits`, with the items stream: on a server `items` is the port OPEN_ITEMS connects to,
+    /// on a client `Some(_)` means the server advertised items.
+    pub fn with_items(
+        side: Side,
+        out: OutQueue,
+        ports: Arc<Allowlist>,
+        label: String,
+        limits: Limits,
+        items: Option<u16>,
+    ) -> Arc<Mux> {
         Arc::new(Mux {
             side,
             out,
             ports,
             label,
             limits,
+            items,
             inbound: Arc::new(AtomicUsize::new(0)),
             state: Mutex::new(State {
                 closed: false,
@@ -291,6 +317,8 @@ impl Mux {
                 tasks: HashMap::new(),
                 flows: HashMap::new(),
                 flow_keys: HashMap::new(),
+                items: HashSet::new(),
+                item_opens: VecDeque::new(),
             }),
         })
     }
@@ -318,6 +346,12 @@ impl Mux {
             }
         }
         st.flow_keys.clear();
+        st.items.clear();
+    }
+
+    /// The session's short id for logs (the label is `tester/session` on a server).
+    fn short_id(&self) -> &str {
+        self.label.rsplit('/').next().unwrap_or(&self.label)
     }
 
     /// A stream task ended by itself.
@@ -325,14 +359,19 @@ impl Mux {
         let mut st = self.state.lock().unwrap();
         st.streams.remove(&id);
         st.tasks.remove(&id);
+        if st.items.remove(&id) {
+            drop(st);
+            tracing::info!(session = %self.short_id(), "items stream closed");
+        }
     }
 
-    /// Drop a stream now: forget it and abort its task.
-    fn kill_stream(st: &mut State, id: u32) {
+    /// Drop a stream now: forget it and abort its task. True when it was an items stream.
+    fn kill_stream(st: &mut State, id: u32) -> bool {
         st.streams.remove(&id);
         if let Some(a) = st.tasks.remove(&id) {
             a.abort();
         }
+        st.items.remove(&id)
     }
 
     // ----- one stream: a connected local/target TCP socket -----
@@ -422,11 +461,20 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(role, port);
+        self.spawn_connect(&mut st, id, addr, false);
+        Ok(())
+    }
+
+    /// Connect to `addr` in a task and run the stream over it; the result goes back as OPEN_RESULT.
+    fn spawn_connect(self: &Arc<Self>, st: &mut State, id: u32, addr: SocketAddr, items: bool) {
         let (tx, rx) = mpsc::unbounded_channel();
         let me = self.clone();
         let h = tokio::spawn(async move {
             match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
                 Ok(Ok(s)) => {
+                    if items {
+                        tracing::info!(session = %me.short_id(), "items stream opened");
+                    }
                     me.out.send(&Frame::OpenResult { id, status: ST_OK });
                     me.clone().stream_task(id, s, rx).await;
                 }
@@ -438,6 +486,60 @@ impl Mux {
         });
         st.tasks.insert(id, h.abort_handle());
         st.streams.insert(id, StreamEntry { tx, queued: Arc::new(AtomicUsize::new(0)) });
+        if items {
+            st.items.insert(id);
+        }
+    }
+
+    /// Client: a local connection was accepted on the items listener. Dropped unless the server
+    /// advertised items for this session.
+    pub fn client_open_items(self: &Arc<Self>, sock: TcpStream) {
+        let mut st = self.state.lock().unwrap();
+        if self.items.is_none() || st.closed || st.tasks.len() >= MAX_STREAMS {
+            tracing::warn!(session = %self.short_id(), "items connection dropped: not offered or session closed");
+            return;
+        }
+        let id = st.next_id;
+        st.next_id += 1;
+        let (tx, rx) = mpsc::unbounded_channel();
+        self.out.send(&Frame::OpenItems { id });
+        let h = tokio::spawn(self.clone().stream_task(id, sock, rx));
+        st.tasks.insert(id, h.abort_handle());
+        st.streams.insert(id, StreamEntry { tx, queued: Arc::new(AtomicUsize::new(0)) });
+        st.items.insert(id);
+    }
+
+    /// Server: OPEN_ITEMS. The target is never taken from the client: it is the session's own
+    /// loopback address (the one its game streams use for role 1) at the configured items port.
+    /// Refusals (feature off, too many open, too many opens) leave the session up.
+    fn server_open_items(self: &Arc<Self>, targets: &Targets, id: u32) -> Result<(), End> {
+        let mut st = self.state.lock().unwrap();
+        if st.closed {
+            return Ok(());
+        }
+        if id <= st.last_open {
+            return Err(End::Protocol(format!("stream id {id} reused or out of order")));
+        }
+        st.last_open = id;
+        let Some(port) = self.items else {
+            self.out.send(&Frame::OpenResult { id, status: ST_NOT_ALLOWED });
+            return Ok(());
+        };
+        let now = Instant::now();
+        while st.item_opens.front().is_some_and(|t| now.duration_since(*t) >= ITEMS_WINDOW) {
+            st.item_opens.pop_front();
+        }
+        st.item_opens.push_back(now);
+        if st.item_opens.len() > ITEMS_OPENS_PER_WINDOW
+            || st.items.len() >= ITEMS_MAX_CONCURRENT
+            || st.tasks.len() >= MAX_STREAMS
+        {
+            tracing::warn!(session = %self.short_id(), "items stream refused: over the limit");
+            self.out.send(&Frame::OpenResult { id, status: ST_TOO_MANY });
+            return Ok(());
+        }
+        let addr = targets.addr(1, port);
+        self.spawn_connect(&mut st, id, addr, true);
         Ok(())
     }
 
@@ -587,9 +689,12 @@ impl Mux {
                     return Ok(());
                 }
                 if started.elapsed() >= self.limits.stall_grace {
-                    Self::kill_stream(&mut st, id);
+                    let was_items = Self::kill_stream(&mut st, id);
                     drop(st);
                     tracing::warn!(session = %self.label, id, "stream reset: local side not reading");
+                    if was_items {
+                        tracing::info!(session = %self.short_id(), "items stream closed");
+                    }
                     self.out.send(&Frame::Close { id });
                     return Ok(());
                 }
@@ -604,6 +709,12 @@ impl Mux {
             (_, Frame::Pong(_)) => {}
             (Side::Server(t), Frame::OpenTcp { id, role, port }) => {
                 return self.server_open_tcp(t, id, role, port);
+            }
+            (Side::Server(t), Frame::OpenItems { id }) => {
+                return self.server_open_items(t, id);
+            }
+            (Side::Client, Frame::OpenItems { .. }) => {
+                return Err(End::Protocol("OPEN_ITEMS sent to a client".into()))
             }
             (Side::Client, Frame::OpenResult { id, status }) => {
                 if status != ST_OK {

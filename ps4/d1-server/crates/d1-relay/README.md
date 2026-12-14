@@ -15,7 +15,7 @@ d1-relay client --url wss://HOST/relay/v1 (--key-file PATH | env D1_RELAY_KEY) \
     --install-id UUID --release STR --session orbit|mission1|tower \
     [--lab-addr 10.77.0.2] [--loop-addr 127.0.0.1] [--launcher-version V] \
     [--ports allowlist.json] [--port-offset N] [--low-port-offset N] [--loop-ports 31313,31315] \
-    [--activity N]
+    [--activity N] [--items-port PORT]
 ```
 
 It binds its listeners before connecting. By default it binds every allowlisted listener.
@@ -26,6 +26,10 @@ uses this option with the contained emulator, which uses host loopback for shadn
 Linux under Wine or Proton, which refuses those ports to ordinary programs; the emulator is told the same
 offset. Streams are still tagged with the original port, so the server side is unchanged. N must keep
 1023+N at most 65535. `--port-offset` stays a test option and is added on top.
+`--items-port PORT` (default off) is for the item manager: once the server's Ack says it carries items, the
+client listens on `127.0.0.1:PORT` (that address only) and carries each connection as one items stream
+to the tester's own server set. If the server does not offer it, the client does not listen and logs
+one line saying so.
 Bind failures print `d1-relay: cannot bind <addr>:<port>: <err>` to stderr and exit with code 2.
 
 Client stdout lines:
@@ -52,7 +56,7 @@ d1-relay server --keys keys.json [--listen 127.0.0.1:7000] [--ports allowlist.js
     [--sentinel-addr 127.77.255.254] --launch-cmd CMD [--stop-cmd CMD] \
     [--store-root DIR] [--log-root DIR] [--ready-timeout 120] [--idle-stop 600] \
     [--addr-template 127.77.{slot}.2] [--loop-template 127.77.{slot}.1] [--target-port-offset N] \
-    [--admin-listen 127.0.0.1:7001 --admin-token-file PATH] [--session-map DIR] [--activities FILE]
+    [--admin-listen 127.0.0.1:7001 --admin-token-file PATH] [--session-map DIR] [--activities FILE] [--items-port PORT]
 ```
 
 Run the server on a VPS behind a TLS-terminating reverse proxy; it listens on plain HTTP on `--listen`
@@ -136,6 +140,18 @@ like an account change. A client without `--activity` behaves as before. A hook 
 something other than what was asked (it held a pick back, say, until the prologue is played) writes a
 file `no-reuse` in `D1R_LOG_DIR`: once the set has no open session, the next request restarts it
 instead of reusing it.
+
+### Items stream (`--items-port`)
+
+With `--items-port PORT` the Ack carries `"items": true` (the field is absent otherwise, and an older client
+ignores it). A client that saw it may send `0x05 OPEN_ITEMS` (no payload after the id; any payload is a
+malformed frame). The client never names an address or port: the server connects to `PORT` on the
+session's own loopback address (the role 1 address of that tester's slot, the one the game's loopback
+streams use), so a tester can reach only their own set. The answer is an `OPEN_RESULT`; DATA, CLOSE and flow
+control are the game streams' own, and the bytes are never parsed. Without the flag the open is refused
+(status 2). Per session, at most 2 items streams are open at once and at most 8 opens (refused ones
+included) are accepted per 10 seconds; beyond that the open gets status 3 and the session stays up.
+Logs say "items stream opened/closed" with the session id only.
 
 ### Session map (`--session-map DIR`)
 
@@ -264,7 +280,7 @@ The reason is logged after sanitising (printable ASCII, 64 characters).
 
 First client message, text JSON: `{"v":1,"session":"orbit"|"mission1"|"tower","tester_key":..,"install_id":..,"launcher_version":..,"release":..}`;
 reply `{"ok":true,"session":..,"slot":N}` or `{"ok":false,"error":..}` then close. Then binary frames,
-`u8 type | u32 id BE | payload`: `0x01 OPEN_TCP` (u8 role, u16 port), `0x04 OPEN_RESULT` (u8 status:
+`u8 type | u32 id BE | payload`: `0x01 OPEN_TCP` (u8 role, u16 port), `0x05 OPEN_ITEMS` (no payload; see "Items stream"), `0x04 OPEN_RESULT` (u8 status:
 0 ok, 1 failed, 2 port not allowed, 3 too many streams), `0x02 DATA` (at most 65536 bytes), `0x03 CLOSE`,
 `0x10 UDP` (u8 role, u16 port, datagram), `0x20/0x21 PING/PONG` (u64; an empty payload reads as 0).
 Role 0 is the lab address (10.77.0.2 on the client), role 1 the loopback address. Stream ids must

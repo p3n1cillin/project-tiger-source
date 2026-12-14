@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Client mode: bind the game's local ports, then carry everything over one WebSocket.
 
-use crate::mux::{out_queue, End, Mux, Side};
+use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::ports::Allowlist;
 use crate::ws::{pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_MESSAGE, SUBPROTOCOL};
 use futures_util::{SinkExt, StreamExt};
@@ -46,6 +46,9 @@ pub struct ClientConfig {
     pub loop_ports: Option<Vec<u16>>,
     /// An activity index to ask the server for (only with the `mission1` session).
     pub activity: Option<u16>,
+    /// Listen on 127.0.0.1:<port> for the item manager and carry each connection as an OPEN_ITEMS
+    /// stream, but only once the server's Ack advertises items. None: off.
+    pub items_port: Option<u16>,
 }
 
 /// First port the system may reserve for privileged programs.
@@ -202,6 +205,32 @@ fn bind_all(cfg: &ClientConfig, cur: &Current) -> Result<Guard, ClientError> {
     Ok(guard)
 }
 
+/// The items listener: loopback only, whatever else the client binds.
+pub(crate) fn bind_items(port: u16) -> std::io::Result<TcpListener> {
+    let std_l = std::net::TcpListener::bind(SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), port))?;
+    std_l.set_nonblocking(true)?;
+    TcpListener::from_std(std_l)
+}
+
+/// Accept items connections for as long as the client runs; each goes to the current session, which
+/// drops it unless that session's server advertised items.
+fn spawn_items_listener(l: TcpListener, cur: Current) -> AbortHandle {
+    tokio::spawn(async move {
+        loop {
+            match l.accept().await {
+                Ok((sock, _)) => {
+                    let m = cur.borrow().clone();
+                    if let Some(m) = m {
+                        m.client_open_items(sock);
+                    }
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        }
+    })
+    .abort_handle()
+}
+
 fn tls_config() -> Arc<rustls::ClientConfig> {
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
     let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -258,13 +287,13 @@ async fn connect(url: &str) -> Result<(BoxSink, BoxStream), String> {
 }
 
 enum Attempt {
-    Up(BoxSink, BoxStream, String, u32),
+    Up(BoxSink, BoxStream, String, u32, bool),
     Refused(String),
     Failed(String),
 }
 
 enum Handshake {
-    Ok { session: String, slot: u32 },
+    Ok { session: String, slot: u32, items: bool },
     Refused(String),
     Failed(String),
 }
@@ -289,8 +318,8 @@ async fn handshake(cfg: &ClientConfig, sink: &mut BoxSink, stream: &mut BoxStrea
             Ok(Ack { ok: true, activity, .. }) if activity != cfg.activity => {
                 Handshake::Refused("the server did not take the chosen activity (it may be older)".into())
             }
-            Ok(Ack { ok: true, session: Some(session), slot: Some(slot), .. }) => {
-                Handshake::Ok { session, slot }
+            Ok(Ack { ok: true, session: Some(session), slot: Some(slot), items, .. }) => {
+                Handshake::Ok { session, slot, items }
             }
             Ok(Ack { ok: false, error, .. }) => Handshake::Refused(error.unwrap_or_else(|| "refused".into())),
             _ => Handshake::Failed("malformed handshake reply".into()),
@@ -317,10 +346,12 @@ fn terminal(end: &End) -> Option<&'static str> {
 /// Dropping the future releases the listeners.
 pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) -> ClientError {
     let (cur_tx, cur_rx) = watch::channel::<Option<Arc<Mux>>>(None);
-    let _guard = match bind_all(&cfg, &cur_rx) {
+    let mut _guard = match bind_all(&cfg, &cur_rx) {
         Ok(g) => g,
         Err(e) => return e,
     };
+    let mut items_listening = false;
+    let mut items_noted = false;
     let mut backoff = 1u64;
     let mut announced = false;
     let mut busy_since: Option<tokio::time::Instant> = None;
@@ -331,19 +362,46 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 Err(e) => return Attempt::Failed(e),
             };
             match handshake(&cfg, &mut sink, &mut stream).await {
-                Handshake::Ok { session, slot } => Attempt::Up(sink, stream, session, slot),
+                Handshake::Ok { session, slot, items } => Attempt::Up(sink, stream, session, slot, items),
                 Handshake::Refused(e) => Attempt::Refused(e),
                 Handshake::Failed(e) => Attempt::Failed(e),
             }
         }
         .await;
         match attempt {
-            Attempt::Up(sink, stream, session, slot) => {
+            Attempt::Up(sink, stream, session, slot, items) => {
                 backoff = 1;
                 busy_since = None;
                 tracing::info!(%session, slot, "relay session up");
                 let (out, out_rx) = out_queue();
-                let mux = Mux::new(Side::Client, out, cfg.ports.clone(), session.clone());
+                // The listener opens only once the server has said it carries items, and stays up across
+                // reconnects; a session whose server no longer offers items drops its connections.
+                let advertised = cfg.items_port.is_some() && items;
+                if let Some(port) = cfg.items_port {
+                    if !items {
+                        if !items_noted {
+                            items_noted = true;
+                            tracing::info!("the server does not offer the items stream; not listening for it");
+                        }
+                    } else if !items_listening {
+                        match bind_items(port) {
+                            Ok(l) => {
+                                items_listening = true;
+                                _guard.0.push(spawn_items_listener(l, cur_rx.clone()));
+                                tracing::info!(port, "items stream listening on 127.0.0.1");
+                            }
+                            Err(e) => tracing::warn!(port, "cannot listen for the items stream: {}", e.kind()),
+                        }
+                    }
+                }
+                let mux = Mux::with_items(
+                    Side::Client,
+                    out,
+                    cfg.ports.clone(),
+                    session.clone(),
+                    Limits::default(),
+                    advertised.then_some(0),
+                );
                 // install the session before announcing it: a connection accepted after Ready must find it
                 let _ = cur_tx.send(Some(mux.clone()));
                 if !announced {
@@ -370,5 +428,18 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
         let _ = events.send(ClientEvent::Reconnecting);
         tokio::time::sleep(Duration::from_secs(backoff)).await;
         backoff = (backoff * 2).min(30);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn items_listener_binds_127_0_0_1_only() {
+        let l = bind_items(0).unwrap();
+        let a = l.local_addr().unwrap();
+        assert_eq!(a.ip(), IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        assert!(!a.ip().is_unspecified());
     }
 }

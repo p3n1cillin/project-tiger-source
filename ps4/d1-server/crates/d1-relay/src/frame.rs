@@ -8,6 +8,9 @@ pub const T_OPEN_TCP: u8 = 0x01;
 pub const T_DATA: u8 = 0x02;
 pub const T_CLOSE: u8 = 0x03;
 pub const T_OPEN_RESULT: u8 = 0x04;
+/// Opens an items stream: no payload; the server alone decides where it connects. Only valid when
+/// the server's Ack advertised `items`.
+pub const T_OPEN_ITEMS: u8 = 0x05;
 pub const T_UDP: u8 = 0x10;
 pub const T_PING: u8 = 0x20;
 pub const T_PONG: u8 = 0x21;
@@ -25,6 +28,7 @@ pub const ST_TOO_MANY: u8 = 3;
 pub enum Frame {
     OpenTcp { id: u32, role: u8, port: u16 },
     OpenResult { id: u32, status: u8 },
+    OpenItems { id: u32 },
     Data { id: u32, data: Vec<u8> },
     Close { id: u32 },
     Udp { id: u32, role: u8, port: u16, data: Vec<u8> },
@@ -72,6 +76,7 @@ impl Frame {
                 v.push(*status);
                 v
             }
+            Frame::OpenItems { id } => head(T_OPEN_ITEMS, *id, 0),
             Frame::Data { id, data } => {
                 let mut v = head(T_DATA, *id, data.len());
                 v.extend_from_slice(data);
@@ -117,6 +122,12 @@ impl Frame {
                     return Err(FrameError::BadLength("OPEN_RESULT"));
                 }
                 Ok(Frame::OpenResult { id, status: p[0] })
+            }
+            T_OPEN_ITEMS => {
+                if !p.is_empty() {
+                    return Err(FrameError::BadLength("OPEN_ITEMS"));
+                }
+                Ok(Frame::OpenItems { id })
             }
             T_DATA => {
                 if p.len() > MAX_DATA {
@@ -169,6 +180,7 @@ mod tests {
         rt(Frame::Data { id: 7, data: vec![1, 2, 3] });
         rt(Frame::Data { id: 7, data: vec![9; MAX_DATA] });
         rt(Frame::Close { id: 9 });
+        rt(Frame::OpenItems { id: 11 });
         rt(Frame::Udp { id: 3, role: 0, port: 3075, data: vec![0xaa; 100] });
         rt(Frame::Udp { id: 3, role: 0, port: 3075, data: vec![] });
         rt(Frame::Ping(u64::MAX));
@@ -181,6 +193,14 @@ mod tests {
         assert_eq!(b, [0x01, 1, 2, 3, 4, 1, 0x7a, 0x51]);
         let b = Frame::Ping(1).encode();
         assert_eq!(b, [0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    }
+
+    #[test]
+    fn open_items_carries_no_address_or_port() {
+        assert_eq!(Frame::OpenItems { id: 0x0102_0304 }.encode(), [0x05, 1, 2, 3, 4]);
+        // any payload (a client trying to name a target) is a bad frame
+        assert!(Frame::decode(&[T_OPEN_ITEMS, 0, 0, 0, 1, 127, 0, 0, 1, 0, 80]).is_err());
+        assert!(Frame::decode(&[T_OPEN_ITEMS, 0, 0, 0, 1, 0]).is_err());
     }
 
     #[test]

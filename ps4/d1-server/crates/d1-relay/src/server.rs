@@ -4,7 +4,7 @@
 //! reverse proxy; it never sees or logs a peer address.
 
 use crate::keys::KeyStore;
-use crate::mux::{out_queue, End, Mux, Side};
+use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::ports::Allowlist;
 use crate::sets::{SessionEnder, Sets};
 use crate::ws::{
@@ -61,6 +61,9 @@ pub struct ServerState {
     session_map: Option<std::path::PathBuf>,
     /// The activity indexes a tester may ask for (`D1R_ACTIVITIES`); None offers none.
     activities: Option<HashSet<u16>>,
+    /// The port OPEN_ITEMS streams connect to on each session's own loopback address
+    /// (`--items-port`); None leaves the feature off and the Ack silent about it.
+    items_port: Option<u16>,
 }
 
 /// Parse an activities file: one activity per line, the first whitespace-separated field the decimal
@@ -113,6 +116,12 @@ impl ServerState {
         self
     }
 
+    /// Carry OPEN_ITEMS streams to this port of the session's own set (and say so in the Ack).
+    pub fn with_items_port(mut self, port: u16) -> Self {
+        self.items_port = Some(port);
+        self
+    }
+
     /// Write `<dir>/<session>`; a failure is logged and never fails the session.
     async fn write_session_map(&self, tester: &str, session: &str, log_session: &str, slot: u32) {
         let Some(dir) = &self.session_map else { return };
@@ -153,6 +162,7 @@ impl ServerState {
             active: AtomicUsize::new(0),
             session_map: None,
             activities: None,
+            items_port: None,
         }
     }
 }
@@ -566,7 +576,7 @@ async fn reply(sink: &mut BoxSink, ack: &Ack) {
 }
 
 async fn refuse(sink: &mut BoxSink, error: &str) {
-    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()) }).await;
+    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()), items: false }).await;
     let _ = sink.send(WsOut::Close(1000)).await;
 }
 
@@ -639,15 +649,24 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     s.write_session_map(&tester, &session_id, &lease.log_session, lease.slot).await;
     reply(
         &mut sink,
-        &Ack { ok: true, session: Some(session_id.clone()), slot: Some(lease.slot), activity: hello.activity, error: None },
+        &Ack {
+            ok: true,
+            session: Some(session_id.clone()),
+            slot: Some(lease.slot),
+            activity: hello.activity,
+            error: None,
+            items: s.items_port.is_some(),
+        },
     )
     .await;
     let (out, out_rx) = out_queue();
-    let mux = Mux::new(
+    let mux = Mux::with_items(
         Side::Server(lease.targets.clone()),
         out,
         s.ports.clone(),
         format!("{tester}/{session_id}"),
+        Limits::default(),
+        s.items_port,
     );
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
     tracing::info!(%tester, session = %session_id, ?end, "session end");

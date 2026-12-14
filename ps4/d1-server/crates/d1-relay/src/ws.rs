@@ -149,6 +149,10 @@ pub struct Ack {
     pub activity: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The server carries OPEN_ITEMS streams (`--items-port`). Absent from the JSON when false, and
+    /// an older client ignores it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub items: bool,
 }
 
 /// If the session future is cancelled (server shutdown), its tasks must not outlive it.

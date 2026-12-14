@@ -244,6 +244,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         low_port_offset: 0,
         loop_ports: None,
         activity: None,
+        items_port: None,
     }
 }
 
@@ -1200,6 +1201,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         low_port_offset: 0,
         loop_ports: None,
         activity: None,
+        items_port: None,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let err = tokio::time::timeout(Duration::from_secs(30), client::run(cfg, tx)).await.unwrap();
@@ -1623,6 +1625,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         low_port_offset: 0,
         loop_ports: None,
         activity: None,
+        items_port: None,
     }
 }
 
@@ -2569,4 +2572,358 @@ async fn a_changed_activity_restarts_the_set_once_it_is_free() {
     );
     drop(l4);
     let _ = std::fs::remove_file(&log);
+}
+
+// ---- items stream (OPEN_ITEMS, --items-port) ----
+
+const OTHER_LOOP: &str = "127.0.0.5";
+
+/// A port free on every rig address and on 127.0.0.5.
+fn items_free_port() -> u16 {
+    loop {
+        let p = free_port();
+        if std::net::TcpListener::bind((ip(OTHER_LOOP), p)).is_ok() {
+            return p;
+        }
+    }
+}
+
+/// Tags every reply with `tag:`; counts accepted connections.
+async fn items_endpoint(addr: &str, port: u16, tag: &'static str) -> Arc<std::sync::atomic::AtomicUsize> {
+    let l = TcpListener::bind((ip(addr), port)).await.unwrap();
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let c = count.clone();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = l.accept().await.unwrap();
+            c.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut b = vec![0u8; 4096];
+                while let Ok(n) = s.read(&mut b).await {
+                    if n == 0 {
+                        break;
+                    }
+                    let mut out = format!("{tag}:").into_bytes();
+                    out.extend_from_slice(&b[..n]);
+                    if s.write_all(&out).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    count
+}
+
+/// Accepts and drops at once, so an items stream ends by itself.
+async fn dropping_endpoint(addr: &str, port: u16) {
+    let l = TcpListener::bind((ip(addr), port)).await.unwrap();
+    tokio::spawn(async move {
+        loop {
+            let _ = l.accept().await;
+        }
+    });
+}
+
+/// A static-set server whose slot has loopback address `loopback`, a TARGET_LAB echo as its one game
+/// port, and the items feature at `items` (None: off). Returns (url, echo port).
+async fn items_server(loopback: &str, items: Option<u16>) -> (String, u16) {
+    let (echo_l, echo) = tcp_listener(TARGET_LAB).await;
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo_l.accept().await.unwrap();
+            tokio::spawn(async move {
+                let (mut r, mut w) = s.split();
+                let _ = tokio::io::copy(&mut r, &mut w).await;
+            });
+        }
+    });
+    let mut state = ServerState::new(
+        KeyStore::open(write_keys(&[(KEY, "alice")])).unwrap(),
+        Arc::new(Allowlist { role0: RolePorts { tcp: vec![echo], udp: vec![] }, role1: RolePorts::default() }),
+        Sets::Static { slot: 3, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(loopback), port_offset: 0 } },
+        ServerLimits::default(),
+    );
+    if let Some(p) = items {
+        state = state.with_items_port(p);
+    }
+    let state = Arc::new(state);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+    (format!("ws://{addr}/relay/v1"), echo)
+}
+
+fn items_client_cfg(url: &str, echo: u16, items_port: Option<u16>) -> ClientConfig {
+    let mut cfg = plain_client_cfg(url, echo);
+    cfg.key = KEY.into();
+    cfg.items_port = items_port;
+    cfg
+}
+
+async fn items_roundtrip(port: u16, msg: &[u8]) -> Vec<u8> {
+    let mut s = TcpStream::connect((ip(CLIENT_LAB), port)).await.unwrap();
+    s.write_all(msg).await.unwrap();
+    let mut got = Vec::new();
+    let mut b = [0u8; 256];
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while got.len() < msg.len() + 2 {
+            let n = s.read(&mut b).await.unwrap();
+            assert!(n > 0, "stream closed early");
+            got.extend_from_slice(&b[..n]);
+        }
+    })
+    .await
+    .expect("no reply");
+    got
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn items_stream_round_trips_to_the_tester_slot_address() {
+    let p = items_free_port();
+    let (url, echo) = items_server(TARGET_LOOP, Some(p)).await;
+    items_endpoint(TARGET_LOOP, p, "A").await;
+    let c = items_free_port();
+    let (h, _, _) = start_client_with_config(items_client_cfg(&url, echo, Some(c))).await;
+    assert_eq!(items_roundtrip(c, b"list").await, b"A:list");
+    assert_eq!(items_roundtrip(c, b"again").await, b"A:again");
+    // game streams are unaffected
+    let mut g = app_connect(CLIENT_LAB, echo).await;
+    g.write_all(b"game").await.unwrap();
+    let mut b = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(5), g.read_exact(&mut b)).await.unwrap().unwrap();
+    assert_eq!(&b, b"game");
+    h.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn items_stream_only_reaches_the_own_slot_address() {
+    let p = items_free_port();
+    // A's slot has an endpoint; B's slot (another address, same port) has none
+    let (url_a, echo_a) = items_server(TARGET_LOOP, Some(p)).await;
+    let a_count = items_endpoint(TARGET_LOOP, p, "A").await;
+    let (url_b, echo_b) = items_server(OTHER_LOOP, Some(p)).await;
+    let (ca, cb) = (items_free_port(), items_free_port());
+    let (ha, _, _) = start_client_with_config(items_client_cfg(&url_a, echo_a, Some(ca))).await;
+    let (hb, _, _) = start_client_with_config(items_client_cfg(&url_b, echo_b, Some(cb))).await;
+    // B reaches nothing: its stream ends with no data, and A's endpoint never sees a connection from it
+    let mut s = TcpStream::connect((ip(CLIENT_LAB), cb)).await.unwrap();
+    let _ = s.write_all(b"steal").await;
+    let mut b = [0u8; 16];
+    let n = tokio::time::timeout(Duration::from_secs(15), s.read(&mut b)).await.unwrap().unwrap_or(0);
+    assert_eq!(n, 0, "B got data it must not");
+    assert_eq!(a_count.load(std::sync::atomic::Ordering::SeqCst), 0);
+    // once B's slot has its own endpoint, B gets B's
+    items_endpoint(OTHER_LOOP, p, "B").await;
+    assert_eq!(items_roundtrip(cb, b"x").await, b"B:x");
+    assert_eq!(items_roundtrip(ca, b"x").await, b"A:x");
+    assert_eq!(a_count.load(std::sync::atomic::Ordering::SeqCst), 1);
+    ha.abort();
+    hb.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn items_off_on_the_server_means_no_ack_field_no_listener_and_working_game_streams() {
+    let (url, echo) = items_server(TARGET_LOOP, None).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    let ack = raw_hello(&mut sink, &mut stream, KEY).await;
+    assert_eq!(ack["ok"], true);
+    assert!(ack.get("items").is_none(), "{ack}");
+    drop((sink, stream));
+    let c = items_free_port();
+    let (h, _, _) = start_client_with_config(items_client_cfg(&url, echo, Some(c))).await;
+    assert!(TcpStream::connect((ip(CLIENT_LAB), c)).await.is_err(), "client listens although the server has no items");
+    let mut g = app_connect(CLIENT_LAB, echo).await;
+    g.write_all(b"game").await.unwrap();
+    let mut b = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(5), g.read_exact(&mut b)).await.unwrap().unwrap();
+    assert_eq!(&b, b"game");
+    h.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ack_advertises_items_when_the_server_has_it() {
+    let (url, _) = items_server(TARGET_LOOP, Some(items_free_port())).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    let ack = raw_hello(&mut sink, &mut stream, KEY).await;
+    assert_eq!(ack["items"], true);
+    assert_eq!(ack["ok"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_client_never_sends_open_items_to_a_server_that_does_not_advertise_it() {
+    use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+    // an old server: acks without `items` and would end the session on an unknown frame type
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", l.local_addr().unwrap());
+    let types = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    let t2 = types.clone();
+    let alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let a2 = alive.clone();
+    tokio::spawn(async move {
+        let (sock, _) = l.accept().await.unwrap();
+        let cb = |_: &Request, mut resp: Response| {
+            resp.headers_mut().insert("Sec-WebSocket-Protocol", "d1-relay.v1".parse().unwrap());
+            Ok(resp)
+        };
+        let mut ws = tokio_tungstenite::accept_hdr_async(sock, cb).await.unwrap();
+        let _ = ws.next().await;
+        ws.send(Message::Text(r#"{"ok":true,"session":"s","slot":1}"#.into())).await.unwrap();
+        while let Some(Ok(m)) = ws.next().await {
+            if let Message::Binary(b) = m {
+                t2.lock().unwrap().push(b[0]);
+            }
+        }
+        a2.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+    let c = items_free_port();
+    let mut cfg = plain_client_cfg(&url, free_port());
+    cfg.items_port = Some(c);
+    let (h, _, _) = start_client_with_config(cfg).await;
+    // nothing listens, so there is nothing to map to a stream
+    assert!(TcpStream::connect((ip(CLIENT_LAB), c)).await.is_err());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!types.lock().unwrap().contains(&0x05), "OPEN_ITEMS sent: {:?}", types.lock().unwrap());
+    assert!(alive.load(std::sync::atomic::Ordering::SeqCst), "the session ended");
+    h.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_old_style_client_works_against_a_server_with_items() {
+    let p = items_free_port();
+    let (url, echo) = items_server(TARGET_LOOP, Some(p)).await;
+    let (h, _, _) = start_client_with_config(items_client_cfg(&url, echo, None)).await;
+    let mut g = app_connect(CLIENT_LAB, echo).await;
+    g.write_all(b"old").await.unwrap();
+    let mut b = [0u8; 3];
+    tokio::time::timeout(Duration::from_secs(5), g.read_exact(&mut b)).await.unwrap().unwrap();
+    assert_eq!(&b, b"old");
+    h.abort();
+}
+
+async fn raw_open_items(sink: &mut RawSink, id: u32) {
+    sink.send(Message::Binary(Frame::OpenItems { id }.encode().into())).await.unwrap();
+}
+
+async fn raw_open_result(stream: &mut RawStream, id: u32) -> u8 {
+    loop {
+        match raw_frame(stream).await {
+            Frame::OpenResult { id: i, status } if i == id => return status,
+            Frame::Ping(_) => {}
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+}
+
+async fn raw_ping_pong(sink: &mut RawSink, stream: &mut RawStream) {
+    sink.send(Message::Binary(Frame::Ping(42).encode().into())).await.unwrap();
+    loop {
+        match raw_frame(stream).await {
+            Frame::Pong(42) => return,
+            Frame::Ping(_) | Frame::Close { .. } => {}
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn at_most_two_items_streams_at_once_and_the_session_stays_up() {
+    let p = items_free_port();
+    let (url, _) = items_server(TARGET_LOOP, Some(p)).await;
+    items_endpoint(TARGET_LOOP, p, "A").await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    assert_eq!(raw_hello(&mut sink, &mut stream, KEY).await["items"], true);
+    for id in [1, 2] {
+        raw_open_items(&mut sink, id).await;
+        assert_eq!(raw_open_result(&mut stream, id).await, 0);
+    }
+    raw_open_items(&mut sink, 3).await;
+    assert_eq!(raw_open_result(&mut stream, 3).await, 3);
+    raw_ping_pong(&mut sink, &mut stream).await;
+    // closing one frees a place (the close reaches the endpoint, which ends the stream)
+    sink.send(Message::Binary(Frame::Close { id: 1 }.encode().into())).await.unwrap();
+    let mut ok = false;
+    for id in 10..20 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        raw_open_items(&mut sink, id).await;
+        if raw_open_result(&mut stream, id).await == 0 {
+            ok = true;
+            break;
+        }
+    }
+    assert!(ok, "no place freed after CLOSE");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn at_most_eight_items_opens_per_window_and_the_session_stays_up() {
+    let p = items_free_port();
+    let (url, _) = items_server(TARGET_LOOP, Some(p)).await;
+    dropping_endpoint(TARGET_LOOP, p).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    raw_hello(&mut sink, &mut stream, KEY).await;
+    for id in 1..=8 {
+        raw_open_items(&mut sink, id).await;
+        assert_eq!(raw_open_result(&mut stream, id).await, 0, "open {id}");
+        // the endpoint drops the connection, which frees the concurrency place
+        loop {
+            match raw_frame(&mut stream).await {
+                Frame::Close { id: i } if i == id => break,
+                Frame::Ping(_) => {}
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+    }
+    raw_open_items(&mut sink, 9).await;
+    assert_eq!(raw_open_result(&mut stream, 9).await, 3);
+    raw_ping_pong(&mut sink, &mut stream).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn open_items_with_the_feature_off_is_refused_and_the_session_stays_up() {
+    let (url, _) = items_server(TARGET_LOOP, None).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    raw_hello(&mut sink, &mut stream, KEY).await;
+    raw_open_items(&mut sink, 1).await;
+    assert_eq!(raw_open_result(&mut stream, 1).await, 2);
+    raw_ping_pong(&mut sink, &mut stream).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn open_items_cannot_carry_a_target() {
+    let p = items_free_port();
+    let (url, _) = items_server(TARGET_LOOP, Some(p)).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    raw_hello(&mut sink, &mut stream, KEY).await;
+    // OPEN_ITEMS with an address and port after the id: a malformed frame, which ends the session
+    sink.send(Message::Binary(vec![0x05, 0, 0, 0, 1, 127, 0, 0, 1, 0, 80].into())).await.unwrap();
+    let ended = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            match stream.next().await {
+                None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return true,
+                Some(Ok(Message::Binary(b))) => {
+                    assert!(!matches!(Frame::decode(&b), Ok(Frame::OpenResult { status: 0, .. })))
+                }
+                Some(Ok(_)) => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(ended);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_items_listener_is_loopback_only() {
+    let p = items_free_port();
+    let (url, echo) = items_server(TARGET_LOOP, Some(p)).await;
+    items_endpoint(TARGET_LOOP, p, "A").await;
+    let c = items_free_port();
+    let (h, _, _) = start_client_with_config(items_client_cfg(&url, echo, Some(c))).await;
+    assert_eq!(items_roundtrip(c, b"q").await, b"A:q");
+    // 127.0.0.1 only: the other loopback addresses are not bound
+    assert!(TcpStream::connect((ip(CLIENT_LOOP), c)).await.is_err());
+    assert!(TcpStream::connect((ip(OTHER_LOOP), c)).await.is_err());
+    h.abort();
 }
