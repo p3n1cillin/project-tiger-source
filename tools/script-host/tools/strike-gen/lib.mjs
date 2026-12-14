@@ -101,13 +101,20 @@ export class Enc {
     if (fn === "squads_dead" || this.noArm) return plain;
     // A squad whose name matches a task of the bundle's AI objective is armed with it before it is placed (ours, name match). The
     // lines after the first start with \u0001: build.mjs gives them the indent of the line they sit in.
-    const ts = singles.filter((n) => this.taskOf(n)), ta = arrays.filter((n) => this.taskOf(n));
+    // A squad that has a task by name, or an objective of its own (squadObjectives), is armed one by one.
+    const special = (n) => this.taskOf(n) || this.explicitObjective(n);
+    const ts = singles.filter(special), ta = arrays.filter(special);
     if (!ts.length && !ta.length) return plain;
     const parts = [];
     const rest = [singles.filter((n) => !ts.includes(n)), arrays.filter((n) => !ta.includes(n))];
     if (rest[0].length || rest[1].length) parts.push(`place_squads(${this.list(rest[0])}, ${this.list(rest[1])})`);
-    for (const n of ts) parts.push(`arm_squad(${n})`, `${n}.set_task("${this.taskOf(n)}")  # ours (name match)`, `${n}.place()`);
-    for (const n of ta) parts.push(`for sq in ${n}:`, "    arm_squad(sq)", `    sq.set_task("${this.taskOf(n)}")  # ours (name match)`, "    sq.place()");
+    const arm = (n, v, ind) => {
+      const o = this.explicitObjective(n);
+      return o ? `${ind}${v}.set_objective(${o.name})  # ours (${o.why})` : `${ind}arm_squad(${v})`;
+    };
+    const task = (n, v, ind) => (this.taskOf(n) ? [`${ind}${v}.set_task("${this.taskOf(n)}")  # ours (name match)`] : []);
+    for (const n of ts) parts.push(arm(n, n, ""), ...task(n, n, ""), `${n}.place()`);
+    for (const n of ta) parts.push(`for sq in ${n}:`, arm(n, "sq", "    "), ...task(n, "sq", "    "), "    sq.place()");
     if (fn === "fight") parts.push(`sleep_until(squads_dead(${this.list(singles)}, ${this.list(arrays)}))`);
     return parts.join("\n\u0001");
   }
@@ -116,15 +123,30 @@ export class Enc {
   objective() {
     if (this._objective !== undefined) return this._objective;
     const os = this.rows.rows.filter((r) => r.typeId === 3 && !r.name.includes(".") && !r.name.startsWith("pf_"));
-    this._objective = !this.noArm && os.length === 1 && this.decls.some(([t]) => t === "squad") ? os[0] : null;
+    const forced = this.forcedObjective ? os.find((r) => r.name === this.forcedObjective) : null;
+    if (this.forcedObjective && !forced) throw new Error(`${this.bundle}: no objective ${this.forcedObjective}`);
+    this._objective = !this.noArm && this.decls.some(([t]) => t === "squad") ? (forced ?? (os.length === 1 ? os[0] : null)) : null;
     if (this._objective) this.decl("objective", this._objective.name);
     return this._objective;
+  }
+  // The objective a spec gives one squad (squadObjectives: [[pattern, objective row, why], ...], the first pattern the squad's name
+  // matches; a string pattern is the whole name), or null. Declared on first use; null with noArm. The squad's own objective beats the
+  // bundle's.
+  explicitObjective(name) {
+    if (this.noArm || !this.squadObjectives) return null;
+    const hit = this.squadObjectives.find(([pat]) => (typeof pat === "string" ? pat === name : pat.test(name)));
+    if (!hit) return null;
+    const row = this.rows.rows.find((r) => r.typeId === 3 && r.name === hit[1]);
+    if (!row) throw new Error(`${this.bundle}: no objective ${hit[1]}`);
+    this.decl("objective", row.name);
+    row.why = hit[2] ?? "name match";
+    return row;
   }
   // The task of the objective whose name is the FNV-1 of the squad's stem (its name without sq_ and any [i]), as "0x%08X", when
   // exactly one task has it. An entry of this.taskOverrides (squad name -> literal) wins and must be a task of the objective, or
   // the build throws. Null with no objective, no task data in the export, or no match.
   taskOf(name) {
-    const o = this._objective ?? this.objective();
+    const o = this.explicitObjective(name) ?? this._objective ?? this.objective();
     if (!o || !Array.isArray(o.tasks)) return null;
     const names = o.tasks.map((t) => t.name >>> 0);
     const lit = (h) => `0x${(h >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;

@@ -16,6 +16,8 @@
 act_moon_m1_launchtubes_objective pf_gen_obj_explore
 act_moon_m1_launchtubes_objective_nav pf_objective_button_a
 act_moon_m1_launchtubes_objective pf_gen_obj_defend
+nav_point ap_obj_1
+nav_point ap_obj_2
 act_moon_m1_launchtubes_interact pf_placement_button_a
 encounter_handle bundle_2495f541
 
@@ -25,14 +27,18 @@ script complete(): pass
 
 script main():
     pf_gen_obj_explore.announce()
+    pf_gen_obj_explore._player_objective.nav_point_activate(ap_obj_1)  # stand-in (ours): The way points are stand-ins (ours): each plain objective is pointed at the phase's action point named for it.
     bundle_2495f541.begin_interior()
     sleep_until(bundle_2495f541.interior_cleared())
+    pf_gen_obj_explore._player_objective.nav_point_clear()
     pf_gen_obj_explore.finish()
     pf_objective_button_a.announce()
     pf_placement_button_a.arm()
     sleep_until(pf_placement_button_a.used())
     pf_objective_button_a.finish()
     pf_gen_obj_defend.announce()
+    pf_gen_obj_defend._player_objective.nav_point_activate(ap_obj_2)  # stand-in (ours)
     bundle_2495f541.begin_defend()
     sleep_until(bundle_2495f541.defend_cleared())
+    pf_gen_obj_defend._player_objective.nav_point_clear()
     pf_gen_obj_defend.finish()

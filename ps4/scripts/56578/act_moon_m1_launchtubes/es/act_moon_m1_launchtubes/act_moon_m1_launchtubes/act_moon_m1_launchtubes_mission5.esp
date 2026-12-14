@@ -13,8 +13,9 @@
 # music trigger pt_music_lt_alt and its volume are not written.
 
 act_moon_m1_launchtubes_objective pf_gen_obj_find_guardian
-act_moon_m1_launchtubes_objective_nav pf_objective_button_false
-act_moon_m1_launchtubes_interact pf_placement_button_false
+nav_point ap_find_guardian
+act_moon_m1_launchtubes_button_nav pf_objective_button_false
+act_moon_m1_launchtubes_interact_bound pf_placement_button_false
 encounter_handle bundle_43f9e8c0
 trigger_volume tv_guardian_down
 player_trigger pt_guardian_down bind(tv_guardian_down)
@@ -23,13 +24,19 @@ script init(): pass
 
 script complete(): pass
 
+def user_import():
+    pf_objective_button_false.bind_button("0xB5C2FDD1")
+    pf_placement_button_false.bind_button("0xB5C2FDD1")
+
 script main():
     pf_gen_obj_find_guardian.announce()
     bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
+    pf_gen_obj_find_guardian._player_objective.nav_point_activate(ap_find_guardian)  # stand-in (ours): the action point named for the objective
     bundle_43f9e8c0.begin_helipad()
     sleep_until(pt_guardian_down.is_triggered())
+    pf_gen_obj_find_guardian._player_objective.nav_point_clear()
     pf_gen_obj_find_guardian.finish()
     pf_objective_button_false.announce()
     pf_placement_button_false.arm()
-    sleep_until(pf_placement_button_false.used())
+    sleep_until(pf_objective_button_false.is_complete())
     pf_objective_button_false.finish()

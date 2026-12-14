@@ -11,6 +11,7 @@
 # sv_moon_m1_door_so) are not written.
 
 act_moon_m1_launchtubes_objective pf_gen_obj_kill_all
+nav_point ap_kill_all
 encounter_handle bundle_43f9e8c0
 
 script init(): pass
@@ -19,6 +20,8 @@ script complete(): pass
 
 script main():
     pf_gen_obj_kill_all.announce()
+    pf_gen_obj_kill_all._player_objective.nav_point_activate(ap_kill_all)  # stand-in (ours): the action point named for the objective
     bundle_43f9e8c0.begin_gate()
     sleep_until(bundle_43f9e8c0.gate_cleared())
+    pf_gen_obj_kill_all._player_objective.nav_point_clear()
     pf_gen_obj_kill_all.finish()

@@ -1,13 +1,103 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { HDR, comment } from "../strike-gen/lib.mjs";
+import { HDR, World, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "act_moon_m1_launchtubes";
 // No name was found for the mission's two encounter bundles: each is a file named for its group id (ours).
 const ACC = "bundle_2495f541";
 const LT = "bundle_43f9e8c0";
+
+// The import identifiers the export gives the objectives' binding rows (<phase>.<objective>._object, row type 61). The placement
+// rows of the second and third button (type 4) carry none, so each button is bound by its objective's identifier, as Chamber of
+// Night's is (moon_m5.mjs). Read from the export when the generator runs, never typed in.
+const hex = (n) => `0x${(n >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+const buttonIdent = (phase, objective) => {
+  const r = new World(W).bundle(W).rows.find((x) => x.typeId === 61 && x.name === `${phase}.${objective}._object`);
+  if (!r?.importIdent) throw new Error(`${phase}.${objective}._object has no import identifier`);
+  return hex(r.importIdent);
+};
+
+// Our reading of the Dark Beyond's way points: the phases name action points (rows ap_*, type 44) that no script of ours used, so
+// the objectives that have no nav point row of their own showed no way point. Stand-ins (ours): which objective each action point
+// belongs to is read from its name (ap_find_guardian, ap_kill_all) or its number (ap_obj_1 and ap_obj_2 of the accelerator phase go
+// with its two plain objectives, explore and defend, in the capture's order; the button between them has its own nav point row).
+const WAYPOINT_NOTE = "The way points are stand-ins (ours): each plain objective is pointed at the phase's action point named for it.";
+
+// The button objective for the two buttons whose placement rows carry no identifier: done once the interaction listener bound by the
+// objective's identifier has counted a use (Chamber of Night's class, moon_m5.mjs). The first button keeps its own class: its
+// placement row has the identifier.
+const BUTTON_CLASS = `${HDR.trim()}
+#
+# es\\${W}\\${W}_button_nav.esu
+#
+${comment(`The button objective as the bundle keeps it (rows <phase>.<objective>._player_objective, ._incoming_sequence, ._completion_sequence, ._nav_point and ._object): done once a player has used the object. The object's binding row, the activity flag that lets the players use it and the interaction listener are all bound by the one import identifier the export gives that binding row, which is also the identifier of the placement object (see ${W}_interact_bound). Open values: how long the incoming line may hold the objective is not known; 15 s is our placeholder. Our name for the class.`)}
+
+player_objective _player_objective
+sequence _incoming_sequence
+sequence _completion_sequence
+nav_point _nav_point
+encounter_binding _object
+activity_flag _activity_flag
+interactable_incident_listener _incident_listener
+
+def bind_button(identifier):
+    _object.import_only_bind_object(identifier)
+    _activity_flag.import_only_bind(identifier)
+    _incident_listener.import_only_bind(identifier)
+
+def is_complete():
+    return _incident_listener.get_count() > 0
+
+def announce():
+    _incoming_sequence.start()
+    _player_objective.set_incoming()
+    sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.nav_point_activate_with_fallback(_object, _nav_point)
+    _player_objective.set_active()
+    _incident_listener.reset()
+    _activity_flag.activate()
+
+def finish():
+    _activity_flag.clear()
+    _player_objective.set_complete()
+    _player_objective.nav_point_clear()
+    _completion_sequence.start()
+    sleep_until_timeout(_completion_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.clear()
+`;
+
+const BOUND_INTERACT = `${HDR.trim()}
+#
+# es\\${W}\\${W}_interact_bound.esu
+#
+${comment(`An interaction as the bundle keeps it (rows <name>._object and <name>._object_filter), for a placement whose object row carries no import identifier: the object and the activity flag are bound by the identifier the export gives the objective's binding row (bind_button, called from the phase's user_import), the way Chamber of Night's button is; the button objective (${W}_button_nav) is what counts the use. Our name for the class.`)}
+
+object _object
+object_filter _object_filter
+activity_flag _activity_flag
+interactable _use
+
+def user_import():
+    _use.import_only_bind(_object)
+
+def bind_button(identifier):
+    _object.import_only_bind(identifier)
+    _activity_flag.import_only_bind(identifier)
+
+def arm():
+    _object.create()
+    _object_filter.add_players_with_activity_flag(_activity_flag)
+    _use.set_enabled_player_filter(_object_filter)
+    _activity_flag.activate()
+
+def disarm():
+    _activity_flag.clear()
+
+def used():
+    return _use.is_active()
+`;
 
 const CUTSCENE = `${HDR.trim()}
 #
@@ -31,7 +121,9 @@ export const spec = {
   pad: 28,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the button placements (button_a, button_false and button_ghost).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the first button placement (button_a).")],
+    [`${W}_interact_bound`, BOUND_INTERACT],
+    [`${W}_button_nav`, BUTTON_CLASS],
   ],
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and from when, is capture (see the README). The sequence and audio bundles are not written.`,
   rootComment: `The Dark Beyond (world ${W}; activity 174 and the activities that name the same world). The root starts nothing of its own: it declares the nine phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_intro_cin, the introduction cinematic) and of phase_4_launchtubes (its cinematic, between the door and the fifth phase) are inferred, and phase_launchtubes_complete is the last by the capture; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics' contents and checkpoints are not written.`,
@@ -55,19 +147,24 @@ sleep_until(pf_cine_109_mnr.done())`,
       short: "explore, the button, defend",
       comment: `the accelerator. Three objectives in the order one run of the live capture shows them: pf_gen_obj_explore, pf_objective_button_a and pf_gen_obj_defend (none has a trigger of its own). The accelerator's squads (the bundle ${ACC}, active in slice 8, capture) are split between them by our reading of the row names: the interior squads go with the explore objective, the drop, north, east and pike squads with the defend objective. The button is an interaction (the phase's pf_placement_button_a: an object with an interactable), done once used (ours: nothing observed says what completes the objectives). The phase's trigger group and volume (tg_m1_accel_combat, sv_m1_accel_combat), its volume tv_obj_defend and its action points are not written.`,
       objectives: ["pf_gen_obj_explore", "pf_objective_button_a", "pf_gen_obj_defend"],
+      decls: [["nav_point", "ap_obj_1"], ["nav_point", "ap_obj_2"]],
       instances: [[`${W}_interact`, "pf_placement_button_a"]],
       encs: [ACC],
       body: `pf_gen_obj_explore.announce()
+pf_gen_obj_explore._player_objective.nav_point_activate(ap_obj_1)  # stand-in (ours): ${WAYPOINT_NOTE}
 ${ACC}.begin_interior()
 sleep_until(${ACC}.interior_cleared())
+pf_gen_obj_explore._player_objective.nav_point_clear()
 pf_gen_obj_explore.finish()
 pf_objective_button_a.announce()
 pf_placement_button_a.arm()
 sleep_until(pf_placement_button_a.used())
 pf_objective_button_a.finish()
 pf_gen_obj_defend.announce()
+pf_gen_obj_defend._player_objective.nav_point_activate(ap_obj_2)  # stand-in (ours)
 ${ACC}.begin_defend()
 sleep_until(${ACC}.defend_cleared())
+pf_gen_obj_defend._player_objective.nav_point_clear()
 pf_gen_obj_defend.finish()`,
     },
     {
@@ -97,17 +194,24 @@ pf_objective_goto.finish()`,
       region: "launchtubes",
       short: "find the Guardian, the button",
       comment: `the launch tubes. Two objectives in the order one run of the live capture shows them: pf_gen_obj_find_guardian and pf_objective_button_false (neither has a trigger of its own). The encounter bundle ${LT} wakes on entering slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours), and the objective is done when the phase's trigger pt_guardian_down has fired (inferred from the row name; trigger firing is never on the wire). The second is an interaction (the phase's pf_placement_button_false: an object with an interactable), done once used (ours). The phase's music trigger pt_music_lt_alt and its volume are not written.`,
-      objectives: ["pf_gen_obj_find_guardian", "pf_objective_button_false"],
+      objectives: ["pf_gen_obj_find_guardian"],
       trigs: ["pt_guardian_down"],
-      instances: [[`${W}_interact`, "pf_placement_button_false"]],
+      decls: [["nav_point", "ap_find_guardian"]],
+      instances: [[`${W}_button_nav`, "pf_objective_button_false"], [`${W}_interact_bound`, "pf_placement_button_false"]],
+      userImport: [
+        `pf_objective_button_false.bind_button("${buttonIdent("phase_3_launchtubes", "pf_objective_button_false")}")`,
+        `pf_placement_button_false.bind_button("${buttonIdent("phase_3_launchtubes", "pf_objective_button_false")}")`,
+      ],
       encs: [LT],
       body: `pf_gen_obj_find_guardian.announce()
+pf_gen_obj_find_guardian._player_objective.nav_point_activate(ap_find_guardian)  # stand-in (ours): the action point named for the objective
 ${LT}.begin_helipad()
 sleep_until(pt_guardian_down.is_triggered())
+pf_gen_obj_find_guardian._player_objective.nav_point_clear()
 pf_gen_obj_find_guardian.finish()
 pf_objective_button_false.announce()
 pf_placement_button_false.arm()
-sleep_until(pf_placement_button_false.used())
+sleep_until(pf_objective_button_false.is_complete())
 pf_objective_button_false.finish()`,
     },
     {
@@ -116,10 +220,13 @@ pf_objective_button_false.finish()`,
       short: "kill them all at the gate",
       comment: `the gate. One objective, pf_gen_obj_kill_all (no trigger of its own), with the phase's wave announce sequence and action points (not written). The gate squads of the encounter bundle ${LT} (sq_gate_*, served around this objective, capture) and the gate's objects are placed as it starts (ours), and the objective is done once they are dead (ours: what counts is not observed). The phase's trigger group and volume (tg_moon_m1_door_so, sv_moon_m1_door_so) are not written.`,
       objectives: ["pf_gen_obj_kill_all"],
+      decls: [["nav_point", "ap_kill_all"]],
       encs: [LT],
       body: `pf_gen_obj_kill_all.announce()
+pf_gen_obj_kill_all._player_objective.nav_point_activate(ap_kill_all)  # stand-in (ours): the action point named for the objective
 ${LT}.begin_gate()
 sleep_until(${LT}.gate_cleared())
+pf_gen_obj_kill_all._player_objective.nav_point_clear()
 pf_gen_obj_kill_all.finish()`,
     },
     {
@@ -154,11 +261,15 @@ pf_objective_kill.finish()`,
       short: "the ghost button, the end",
       outro: true,
       comment: `the end. One objective, pf_objective_button_ghost (no trigger of its own; its phase-side object is not written): an interaction (the phase's pf_placement_button_ghost: an object with an interactable), done once used (ours). The mission then ends, by our choice (nothing observed says how it ends): the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
-      objectives: ["pf_objective_button_ghost"],
-      instances: [[`${W}_interact`, "pf_placement_button_ghost"]],
+      objectives: [],
+      instances: [[`${W}_button_nav`, "pf_objective_button_ghost"], [`${W}_interact_bound`, "pf_placement_button_ghost"]],
+      userImport: [
+        `pf_objective_button_ghost.bind_button("${buttonIdent("phase_launchtubes_complete", "pf_objective_button_ghost")}")`,
+        `pf_placement_button_ghost.bind_button("${buttonIdent("phase_launchtubes_complete", "pf_objective_button_ghost")}")`,
+      ],
       body: `pf_objective_button_ghost.announce()
 pf_placement_button_ghost.arm()
-sleep_until(pf_placement_button_ghost.used())
+sleep_until(pf_objective_button_ghost.is_complete())
 pf_objective_button_ghost.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
@@ -168,6 +279,11 @@ set_activity_complete()`,
     {
       bundle: ACC,
       id: 0x2495f541,
+      // The bundle holds three AI objectives (obj_accelerator_ch1 and the two patrols, obj_patrol and obj_patrol_exit), so no squad was
+      // ever pointed at one and the accelerator's squads stood at their spawn. The squads here are the accelerator's fight, whose
+      // objective is obj_accelerator_ch1 (ours: it is the one with the interior, drop, north and pike tasks these squads are named for;
+      // the patrols are ambient). A squad whose name is a task of it gets that task.
+      objective: "obj_accelerator_ch1",
       header: `The accelerator: in the bundle 0x2495f541 (no name found for it), active in slice 8 in the capture. Written: the interior squads (sq_interior_back, melee, front), the drop squads (sq_drop_initial, a, c, d), the north dome and ridge squads, the east left and right squads and the pike squads (sq_pike, a, b). Which objective they belong to is ours. Not written: the other drop squads (b, sniper, servitor) and the dropships, the patrol objectives (obj_patrol, obj_patrol_exit), the two placements (pf_placement_button_a, button_b: the phase holds its own), the wave announce sequences and action points, the audio sequences, the triggers, volumes and kill volumes, and what places any of them (trigger firing is never on the wire). Authored from the row names.`,
       body(e) {
         e.bools.push("interior_done = false", "defend_done = false");

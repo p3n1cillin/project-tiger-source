@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\act_moon_m1_launchtubes\act_moon_m1_launchtubes_interact_bound.esu
+#
+# An interaction as the bundle keeps it (rows <name>._object and <name>._object_filter), for a
+# placement whose object row carries no import identifier: the object and the activity flag are
+# bound by the identifier the export gives the objective's binding row (bind_button, called from
+# the phase's user_import), the way Chamber of Night's button is; the button objective
+# (act_moon_m1_launchtubes_button_nav) is what counts the use. Our name for the class.
+
+object _object
+object_filter _object_filter
+activity_flag _activity_flag
+interactable _use
+
+def user_import():
+    _use.import_only_bind(_object)
+
+def bind_button(identifier):
+    _object.import_only_bind(identifier)
+    _activity_flag.import_only_bind(identifier)
+
+def arm():
+    _object.create()
+    _object_filter.add_players_with_activity_flag(_activity_flag)
+    _use.set_enabled_player_filter(_object_filter)
+    _activity_flag.activate()
+
+def disarm():
+    _activity_flag.clear()
+
+def used():
+    return _use.is_active()

@@ -19,6 +19,7 @@ bool defend_done = false
 squad sq_interior_back
 squad sq_interior_melee
 squad sq_interior_front
+objective obj_accelerator_ch1
 squad sq_drop_initial
 squad sq_drop_a
 squad sq_drop_c
@@ -32,7 +33,7 @@ squad sq_pike_a
 squad sq_pike_b
 
 def arm_squad(sq):
-    pass
+    sq.set_objective(obj_accelerator_ch1)
 
 def place_group(squads):
     for sq in squads:
@@ -80,7 +81,11 @@ def begin_interior():
     sc_interior.wake()
 
 script sc_interior():
-    fight([sq_interior_back, sq_interior_melee, sq_interior_front], [])
+    place_squads([sq_interior_back, sq_interior_front], [])
+    arm_squad(sq_interior_melee)
+    sq_interior_melee.set_task("0x89055BCC")  # ours (name match)
+    sq_interior_melee.place()
+    sleep_until(squads_dead([sq_interior_back, sq_interior_melee, sq_interior_front], []))
     interior_done = true
 
 def interior_cleared():
@@ -90,9 +95,21 @@ def begin_defend():
     sc_defend.wake()
 
 script sc_defend():
-    fight([sq_drop_initial, sq_drop_a, sq_drop_c, sq_drop_d], [])
-    fight([sq_north_dome, sq_north_ridge, sq_east_left, sq_east_right], [])
-    fight([sq_pike, sq_pike_a, sq_pike_b], [])
+    place_squads([sq_drop_a, sq_drop_c, sq_drop_d], [])
+    arm_squad(sq_drop_initial)
+    sq_drop_initial.set_task("0x81B1F773")  # ours (name match)
+    sq_drop_initial.place()
+    sleep_until(squads_dead([sq_drop_initial, sq_drop_a, sq_drop_c, sq_drop_d], []))
+    place_squads([sq_north_dome, sq_east_left, sq_east_right], [])
+    arm_squad(sq_north_ridge)
+    sq_north_ridge.set_task("0x095E0E9E")  # ours (name match)
+    sq_north_ridge.place()
+    sleep_until(squads_dead([sq_north_dome, sq_north_ridge, sq_east_left, sq_east_right], []))
+    place_squads([sq_pike, sq_pike_a], [])
+    arm_squad(sq_pike_b)
+    sq_pike_b.set_task("0xAA129FDF")  # ours (name match)
+    sq_pike_b.place()
+    sleep_until(squads_dead([sq_pike, sq_pike_a, sq_pike_b], []))
     defend_done = true
 
 def defend_cleared():

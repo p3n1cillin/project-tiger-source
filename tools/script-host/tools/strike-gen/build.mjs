@@ -30,6 +30,8 @@ export function build(spec) {
     const enc = new Enc(world, e.id ?? e.bundle);
     enc.noArm = handTuned;
     enc.taskOverrides = e.tasks;
+    enc.forcedObjective = e.objective; // the bundle's AI objective for its squads when it has several (ours; the spec says why)
+    enc.squadObjectives = e.squadObjectives; // [[squad name or pattern, objective row, why]]: a squad's own objective
     let body = e.body(enc);
     // the lines of a multi-line call (see Enc.call) take the indent of the line they sit in
     let indent = "";
