@@ -69,6 +69,34 @@ re-deriving and review before anything here is trusted or wired into the launche
 - **`noafk.py`** turns off the inactivity kick. It also puts in a guard for a null component read
   (0x82C6D9) that crashed the game once bots fired real ammo.
 
+## Private Matches (`matchbots.py`)
+
+`matchbots.py` watches the client and fills each Private Match with bots, by game type:
+
+1. **Game type.** When the client enters a `pvp_` world it reads the launched activity hash from the run
+   folder's `launched-activity.txt` (the responder's activity follow writes it) and looks the playlist up in
+   `ps4/fixtures/56578/activities/crucible.json`: teams, team size, players. Control gets 11 bots (6v6),
+   Skirmish 5 (3v3), Rumble 5 (free-for-all).
+2. **Map and limits.** The lobby's choice never reaches the servers (the game sends it to its fireteam over the
+   platform session, which the emulator does not carry), so `pmmap.py` reads it from the client while the
+   lobby is open: u16 pairs {game type, map} followed by the options as {option, value index} pairs, and the
+   content's option value lists (score and time limits). Nothing is kept by address: each read finds them by
+   value and structure. It writes `crucible-lobby.txt` (`HASH MAP score=N time=S` per game type) in the run
+   folder. Nothing reads that file yet; an activity host that does can follow separately.
+3. **Bots.** Then it turns the inactivity kick off (`noafk.py`), adds the bots (`bodylab.py --do bots:N`) and
+   runs the brains for the time limit plus 10 minutes. It asks `brainsrun.py` for a free-for-all
+   (`CB_TEAM_MODE=ffa`) and the map's routes (`map=`, `navscan.py`); with the brain on `main` those are not
+   there yet, so Rumble plays as two teams and the bots walk without routes. A later pull request brings them.
+
+`py -3 lab/crucible-bots/bodylab/matchbots.py` keeps watching; `matchbots.py once` handles one match.
+`D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the emulator log) override the default locations.
+
+The match HUD, clock and scores in a native Private Match come from the activity host (#1009), not from here,
+and the `crucible-bot-join` / `crucible-bot-report` control lines only do something on a host with #1009.
+
+This is a lab tool: every bot lives inside your one client, so a match simulates a 6v6 rather than exercising
+Crucible matchmaking. Bots that join through `d1-mp`/shadnet matchmaking would test that, later.
+
 ## Running it
 
 You need Windows, Python 3, the project's emulator build and the local servers, set up as in
@@ -92,10 +120,12 @@ content patch. That patch is built from game data, so it is not in the repositor
 
 ## Seen in the game
 
-All runs: 56578 (01.33), the d1reimagined shadPS4 fork, local servers, Rusted Lands, one PC, December 2026.
+All runs: 56578 (01.33), project-tiger-shadps4 a5784ec, local servers, one PC, December 2026. Rusted Lands unless
+a row says otherwise.
 
 | Area | State |
 |---|---|
+| Private Match fill (`matchbots.py`) | Working (14 Dec, runs 20261214-141029 to 20261214-172514, with the brain from the later refresh and the activity host from #1009): Control 11 bots, Skirmish 5, Rumble 5 free-for-all, on The Anomaly and Bannerfall. Lobby map and limits read correctly (Control 20000 / 12:00, a Skirmish set to 2500). Not run with the brain on `main`. |
 | Firing, reload, weapon switching (incl. heavy), melee, grenade | Working. A bot meleed the tester to death in 3.2 s. |
 | Bots damage you and each other, teams, no friendly fire | Working. A 6v6 run gave about 104 kill credits in 6 minutes. |
 | Precision hits | Working. Learned crit height 1.38 m over 18 hits. |
@@ -118,6 +148,7 @@ All runs: 56578 (01.33), the d1reimagined shadPS4 fork, local servers, Rusted La
 
 | Path | Role |
 |---|---|
+| `bodylab/matchbots.py`, `bodylab/pmmap.py` | Private Match companion: game type → bot count; the lobby's map and limits |
 | `bodylab/bodylab.py` | Command console (`--do "cmd;cmd"`): `bots N`, `localize`, `brains SECS` and probes |
 | `bodylab/phantom.py` | Add, dress and spawn bot players |
 | `bodylab/actions.py` | The action-override cave |

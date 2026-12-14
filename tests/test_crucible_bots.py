@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The crucible bots' pure parts (offline): the spawn map and the aim calibration. No game, no emulator."""
+import json
 import math
 import random
 import sys
@@ -87,6 +88,49 @@ class AimCalTests(unittest.TestCase):
         self.assertEqual(self.cal.best()['near'][0], f'{good:+.3f}')
         picks = [self.cal.pick(5) for _ in range(400)]
         self.assertGreater(picks.count(good), 200)   # exploits the winner, still explores (25%)
+
+
+
+class PrivateMatchTests(unittest.TestCase):
+    """The Private Match helpers' pure parts (matchbots.py, pmmap.py): no game, no emulator."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(BODYLAB.parent / 'lab'))
+        import pmmap
+        import matchbots
+        cls.pmmap, cls.matchbots = pmmap, matchbots
+
+    def test_a_clear_map_needs_three_copies_and_twice_the_runner_up(self):
+        from collections import Counter
+        clear = self.pmmap.clear
+        self.assertEqual(clear(Counter({131: 8, 152: 1})), 131)
+        self.assertIsNone(clear(Counter({131: 2})), 'two copies are not a choice')
+        self.assertIsNone(clear(Counter({131: 7, 144: 4})), 'content holding the same pair can outvote the lobby')
+        self.assertIsNone(clear(Counter()))
+
+    def test_limits_read_the_option_lists_by_index(self):
+        table = [[0.0]] * 24
+        table[1] = [2500.0, 5000.0, 10000.0, 15000.0, 20000.0, 30000.0]
+        table[18] = [300.0, 420.0, 600.0, 720.0, 900.0, 1800.0]
+        self.assertEqual(self.pmmap.limits([(1, 4), (18, 3), (21, 0)], table), (20000.0, 720))
+        self.assertEqual(self.pmmap.limits([(99, 0)], table), (None, None), 'an option past the table is unknown')
+
+    def test_the_activity_table_names_the_maps(self):
+        # pmmap.table() needs no private input: without the mod's generated table it reads the committed
+        # ps4/fixtures/56578/worlds/activities.tsv, so this runs (and passes) on CI.
+        t = self.pmmap.table()
+        maps = {i: r for i, r in t.items() if r[2].startswith('pvp_')}
+        self.assertTrue(maps, 'the world table has Crucible maps')
+        self.assertTrue(all(r[0] for r in maps.values()), 'every map row has its hash')
+
+    def test_a_launched_playlist_finds_its_mode(self):
+        d = json.load(open(self.matchbots.CRUCIBLE, encoding='utf-8'))
+        for pl in d['playlists'][:20]:
+            mode = self.matchbots.mode_for(pl['hash'])
+            self.assertIsNotNone(mode, pl['name'])
+            self.assertGreater(int(mode['max_players']), 0)
+        self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
 
 
 if __name__ == '__main__':
