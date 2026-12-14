@@ -32,8 +32,8 @@ int main() {
             "\xEF\xBB\xBF# comment\r\nindex\tkind\tname\tidentifier\tunlock\tlab\r\n"
             "168\tstory\tThe Dark Within\tact_cosmo_m1_dome_a\t-\twhole-assisted\r\n"
             "\r\n"
-            "79\tstrike\tCosmodrome strike (cosmo_portal_2)\tcosmo_portal_2\t-\twhole-assisted\n"
-            "12\traid\tVault of Glass\tvenus_raid_1\t128\twhole-assisted\n"
+            "79\tstrike\tCosmodrome strike (cosmo_portal_2)\tcosmo_portal_2\t-\tuntested\n"
+            "12\traid\tVault of Glass\tvenus_raid_1\t128\tuntested-stand-in-start\n"
             "x\tstory\tBad index\tid\t-\twhole-assisted\n"
             "0\tstory\tZero\tid\t-\twhole-assisted\n"
             "70000\tstory\tToo big\tid\t-\twhole-assisted\n"
@@ -48,7 +48,9 @@ int main() {
         EXPECT(list[0].unlock == "-" && list[0].lab == "whole-assisted");
         EXPECT(std::string(labMarker(list[0])).empty());
         EXPECT(list[1].index == 79 && list[1].name == "Cosmodrome strike (cosmo_portal_2)");
+        EXPECT(std::string(labMarker(list[1])) == "(untested)");
         EXPECT(list[2].index == 12 && list[2].unlock == "128");
+        EXPECT(std::string(labMarker(list[2])) == "(untested, placeholder start)");
         EXPECT(findActivity(list, 79) && !findActivity(list, 80));
         EXPECT(activitiesOfKind(list, "raid").size() == 1 && activitiesOfKind(list, "strike")[0]->index == 79);
         EXPECT(parseActivities("").empty());
@@ -67,15 +69,7 @@ int main() {
         EXPECT(activitiesOfKind(list, "story").size() + activitiesOfKind(list, "strike").size() + activitiesOfKind(list, "raid").size() == list.size());
         for (const Activity& a : list) EXPECT((a.lab == "whole-assisted" || a.lab == "untested" || a.lab == "untested-stand-in-start") && !a.identifier.empty());
         EXPECT(activitiesOfKind(list, "story").size() == 46);
-        const Activity* u = findActivity(list, 164);
-        const Activity* s = findActivity(list, 387);
-        const Activity* w = findActivity(list, 168);
-        EXPECT(u && s && w);
-        if (u && s && w) {
-            EXPECT(std::string(labMarker(*u)) == "(untested)");
-            EXPECT(std::string(labMarker(*s)) == "(untested, placeholder start)");
-            EXPECT(std::string(labMarker(*w)).empty());
-        }
+        EXPECT(findActivity(list, 164) && findActivity(list, 387) && findActivity(list, 168));
         EXPECT(std::string(kindHeading("story")) == "Story" && std::string(kindHeading("strike")) == "Strikes" && std::string(kindHeading("raid")) == "Raids");
     }
 
