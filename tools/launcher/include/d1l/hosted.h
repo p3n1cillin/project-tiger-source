@@ -142,6 +142,9 @@ bool setupOpensAfterFailure(bool tester, std::string_view refused, std::string_v
 // asking for a bug report, or else one plain sentence and no log text; otherwise startFailureText with the secrets hidden.
 std::string windowFailureText(std::string_view refused, std::string_view bootErr, std::string_view logTail, std::string_view logPath,
                               bool tester, bool hostedMode, const std::vector<std::string>& secrets, std::string_view emulatorLog = {});
+// Whether the start script's log tail holds its refusal for a game or servers of this install that are still running (the fixed wording of
+// Start-D1Session.ps1). That is the player's own situation, not a crash: the window says one fixed sentence (no paths) and no crash report is filed.
+bool installStillRunningRefusal(std::string_view logTail);
 // The dry-run problem lines of the preflight dialog: secrets hidden; in hosted mode also without a line that names the servers.
 std::string windowProblemLines(std::string_view lines, bool hostedMode, const std::vector<std::string>& secrets);
 

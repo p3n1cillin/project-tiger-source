@@ -284,17 +284,39 @@ if ($Hosted) {
 # install's own emulator and server folders). Another shadPS4 the player has open for something else is not ours and never blocks
 # Play. A process whose path cannot be read is reported too (it may well be ours). Each result: Id, Name, Path.
 # With no folders at all (the install's folders could not be read) it falls back to the old rule: every process with one of the names.
-# Paths are compared in one form: the full path with 8.3 short names expanded (kernel32 GetLongPathName; the raw full path when that
-# is not available). A junction in the folder path is not followed here: Destiny.exe's own check does that before this script runs.
+# Paths are compared in one form, the same as Destiny.exe's check: the final path of the opened file or folder (kernel32
+# GetFinalPathNameByHandle: junctions, symbolic links and 8.3 short names resolved); failing that the long form (GetLongPathName);
+# failing that the plain full path.
 function ConvertTo-D1LongPath([string]$Path) {
     $full = [IO.Path]::GetFullPath($Path)
     if (-not $IsWindows -and $PSVersionTable.PSEdition -ne 'Desktop') { return $full }
     try {
-        if (-not ('D1Win32LongPath' -as [type])) {
-            Add-Type -Namespace '' -Name D1Win32LongPath -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern uint GetLongPathName(string shortPath, System.Text.StringBuilder longPath, uint size);' -ErrorAction Stop
+        if (-not ('D1Win32Path' -as [type])) {
+            Add-Type -Namespace '' -Name D1Win32Path -ErrorAction Stop -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+public static extern System.IntPtr CreateFileW(string name, uint access, uint share, System.IntPtr security, uint disposition, uint flags, System.IntPtr template);
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern uint GetFinalPathNameByHandleW(System.IntPtr file, System.Text.StringBuilder path, uint size, uint flags);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern bool CloseHandle(System.IntPtr handle);
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern uint GetLongPathNameW(string shortPath, System.Text.StringBuilder longPath, uint size);
+'@
         }
         $sb = New-Object System.Text.StringBuilder 32768
-        $n = [D1Win32LongPath]::GetLongPathName($full, $sb, 32768)
+        # access 0, share read|write|delete, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS (a folder can be opened)
+        $h = [D1Win32Path]::CreateFileW($full, 0, 7, [IntPtr]::Zero, 3, 0x02000000, [IntPtr]::Zero)
+        if ($h -ne [IntPtr](-1)) {
+            try { $n = [D1Win32Path]::GetFinalPathNameByHandleW($h, $sb, 32768, 0) } finally { [void][D1Win32Path]::CloseHandle($h) }
+            if ($n -gt 0 -and $n -lt 32768) {
+                $text = $sb.ToString()
+                if ($text.StartsWith('\\?\UNC\')) { return '\\' + $text.Substring(8) }
+                if ($text.StartsWith('\\?\')) { return $text.Substring(4) }
+                return $text
+            }
+        }
+        $sb.Clear() | Out-Null
+        $n = [D1Win32Path]::GetLongPathNameW($full, $sb, 32768)
         if ($n -gt 0 -and $n -lt 32768) { return $sb.ToString() }
     } catch { }
     $full

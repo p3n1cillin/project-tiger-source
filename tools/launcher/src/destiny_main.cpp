@@ -1776,7 +1776,9 @@ void tick() {
             logEvent(L"the boot script recorded a refusal");
             setOutcome(L"the boot script refused the start (see boot-refused.txt)");
         }
-        maybeAutoReport("crash", refused.empty() ? "start failed" : "boot refused", false);
+        // Leftovers of this install still running is the player's own situation (the script refuses before anything starts): no crash report.
+        if (!d1l::installStillRunningRefusal(tail)) maybeAutoReport("crash", refused.empty() ? "start failed" : "boot refused", false);
+        else logEvent(L"the start script refused: this install's game or servers are still running");
         const bool tester = d1l_wizard::testerMode();
         // The emulator's log (once, here, on the thread that already reads the logs of a failure): a known fatal line explains the failure.
         const std::string emulatorLog = d1_report::emulatorLogForFailure(runFolder, app.root, (GetTickCount64() - app.startedAt) / 1000 + 5);

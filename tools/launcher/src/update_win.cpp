@@ -178,8 +178,11 @@ std::string statusWords(int status) {
 
 // GET with redirects followed (WinHTTP never follows https to http). `budgetMs` > 0: the whole call must end within it.
 // `releaseHostsOnly`: the address (and the one a redirect ends at) must be on the release hosts (update.h assetUrlAllowed).
+// With `releaseHostsOnly` redirects are not left to WinHTTP: each one is read here and its address checked against the allowlist before it
+// is requested (at most kMaxHops of them); the final address is checked once more before any of the body is read.
+constexpr int kMaxHops = 5;
 bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD budgetMs, const Sink& sink, const LengthFn& onLength, std::string& error, bool followRedirects = true,
-             bool releaseHostsOnly = false) {
+             bool releaseHostsOnly = false, int hops = 0) {
     const ULONGLONG began = GetTickCount64();
     URL_COMPONENTSW u{};
     u.dwStructSize = sizeof u;
@@ -223,7 +226,7 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
         error = "no request could be made";
         return false;
     }
-    if (!followRedirects) {  // a redirect is then an HTTP 3xx answer, which is an error here
+    if (!followRedirects || releaseHostsOnly) {  // a redirect is then an HTTP 3xx answer, which is an error here
         DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
         WinHttpSetOption(request.h, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof policy);
     }
@@ -234,12 +237,15 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
         return false;
     }
     if (releaseHostsOnly) {  // where the redirects ended: checked before any of the body is read
-        wchar_t finalUrl[4096] = L"";
-        DWORD finalSize = sizeof finalUrl;
-        if (!WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, finalUrl, &finalSize)) {
+        DWORD finalSize = 0;
+        WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, nullptr, &finalSize);  // the needed size, in bytes: signed asset addresses are long
+        std::wstring finalUrl(finalSize / sizeof(wchar_t) + 1, L'\0');
+        finalSize = static_cast<DWORD>(finalUrl.size() * sizeof(wchar_t));
+        if (finalSize <= sizeof(wchar_t) || !WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, finalUrl.data(), &finalSize)) {
             error = "the download was refused because the address it ended at could not be read (" + errorText(GetLastError()) + ")";
             return false;
         }
+        finalUrl.resize(wcslen(finalUrl.c_str()));
         if (!d1l::assetUrlAllowed(narrow(finalUrl))) {
             error = "the download was sent to an address that is not one of the release hosts";
             return false;
@@ -249,6 +255,29 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
     if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX)) {
         error = "the server's answer could not be read";
         return false;
+    }
+    if (releaseHostsOnly && (status == 301 || status == 302 || status == 303 || status == 307 || status == 308)) {
+        DWORD locSize = 0;
+        WinHttpQueryHeaders(request.h, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, nullptr, &locSize, WINHTTP_NO_HEADER_INDEX);
+        std::wstring loc(locSize / sizeof(wchar_t) + 1, L'\0');
+        locSize = static_cast<DWORD>(loc.size() * sizeof(wchar_t));
+        if (locSize <= sizeof(wchar_t) || !WinHttpQueryHeaders(request.h, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, loc.data(), &locSize, WINHTTP_NO_HEADER_INDEX)) {
+            error = "the download was refused because a redirect did not say where to";
+            return false;
+        }
+        loc.resize(wcslen(loc.c_str()));
+        std::string next = narrow(loc);
+        if (!next.empty() && next[0] == '/') next = std::string(secure ? "https://" : "http://") + narrow(host) + (u.nPort != (secure ? 443 : 80) ? ":" + std::to_string(u.nPort) : std::string()) + next;
+        if (hops >= kMaxHops) {
+            error = "the download was refused because it was redirected too many times";
+            return false;
+        }
+        if (!d1l::assetUrlAllowed(next)) {
+            error = "the download was redirected to an address that is not one of the release hosts";
+            return false;
+        }
+        return httpGet(next, accept, quick, budgetMs ? (budgetMs > GetTickCount64() - began ? static_cast<DWORD>(budgetMs - (GetTickCount64() - began)) : 1) : 0, sink, onLength, error,
+                       followRedirects, releaseHostsOnly, hops + 1);
     }
     if (status != 200) {
         error = statusWords(static_cast<int>(status));

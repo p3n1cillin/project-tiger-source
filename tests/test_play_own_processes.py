@@ -2,8 +2,9 @@
 """Play is refused only for this install's own emulator and servers (Start-D1Session.ps1), offline.
 
 A player who has another shadPS4 open for something else must still be able to press Play. The two functions that decide it are
-cut out of the script by its syntax tree and run against throwaway copies of a harmless Windows program renamed to shadPS4.exe:
-one in a folder that stands for the install, one elsewhere. Nothing of the project is started; the copies are stopped by process id.
+cut out of the script by its syntax tree and run against throwaway copies of a harmless Windows program renamed to zzprobe.exe:
+one in a folder that stands for the install, one elsewhere. The copies are named zzprobe.exe, not shadPS4.exe, so that a real launcher's
+own check never sees them (the functions take the names to look for). Nothing of the project is started; the copies are stopped by process id.
 """
 import json
 import os
@@ -29,23 +30,34 @@ foreach ($n in 'ConvertTo-D1LongPath', 'Get-D1OwnRunningProcess', 'Get-D1OwnRunn
     . ([scriptblock]::Create($f.Extent.Text))
 }
 New-Item -ItemType Directory -Force (Join-Path $Own 'emu'), (Join-Path $Other 'emu') | Out-Null
-$ownExe = Join-Path $Own 'emu\shadPS4.exe'; $otherExe = Join-Path $Other 'emu\shadPS4.exe'
+$ownExe = Join-Path $Own 'emu\zzprobe.exe'; $otherExe = Join-Path $Other 'emu\zzprobe.exe'
 Copy-Item $Dummy $ownExe; Copy-Item $Dummy $otherExe
 $started = @()
 try {
-    $none = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
+    $none = @(Get-D1OwnRunningProcess @('zzprobe') @((Join-Path $Own 'emu')))
     $o = Start-Process $otherExe -ArgumentList '-n', '40', '127.0.0.1' -WindowStyle Hidden -PassThru; $started += $o
     Start-Sleep -Milliseconds 600
-    $onlyOther = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
+    $onlyOther = @(Get-D1OwnRunningProcess @('zzprobe') @((Join-Path $Own 'emu')))
     $m = Start-Process $ownExe -ArgumentList '-n', '40', '127.0.0.1' -WindowStyle Hidden -PassThru; $started += $m
     Start-Sleep -Milliseconds 600
-    $both = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
-    $wrongName = @(Get-D1OwnRunningProcess @('d1-responder') @((Join-Path $Own 'emu')))
-    $noFolders = @(Get-D1OwnRunningProcess @('shadPS4') @())
+    $both = @(Get-D1OwnRunningProcess @('zzprobe') @((Join-Path $Own 'emu')))
+    $wrongName = @(Get-D1OwnRunningProcess @('d1-zzother') @((Join-Path $Own 'emu')))
+    # The install reached through a junction: the same folder, so a process running from it still counts.
+    $junc = Join-Path $Own 'junc'
+    cmd /c mklink /J "$junc" (Join-Path $Own 'emu') | Out-Null
+    $viaJunction = if (Test-Path -LiteralPath (Join-Path $junc 'zzprobe.exe')) { @(Get-D1OwnRunningProcess @('zzprobe') @($junc)).Count } else { -1 }
+    # A sibling folder that only shares the start of the name is not the install.
+    New-Item -ItemType Directory -Force (Join-Path $Own 'rel'), (Join-Path $Own 'rel2') | Out-Null
+    Copy-Item $Dummy (Join-Path $Own 'rel2\zzprobe.exe')
+    $r2 = Start-Process (Join-Path $Own 'rel2\zzprobe.exe') -ArgumentList '-n', '40', '127.0.0.1' -WindowStyle Hidden -PassThru; $started += $r2
+    Start-Sleep -Milliseconds 600
+    $sibling = @(Get-D1OwnRunningProcess @('zzprobe') @((Join-Path $Own 'rel')) | Where-Object { $_.Id -eq $r2.Id }).Count
+    $siblingOwn = @(Get-D1OwnRunningProcess @('zzprobe') @((Join-Path $Own 'rel2')) | Where-Object { $_.Id -eq $r2.Id }).Count
+    $noFolders = @(Get-D1OwnRunningProcess @('zzprobe') @())
     $text = Get-D1OwnRunningText $both
     $textUnknown = Get-D1OwnRunningText $noFolders -FoldersUnknown
     [pscustomobject]@{ none = $none.Count; onlyOther = $onlyOther.Count; both = @($both | ForEach-Object { $_.Id }); mine = $m.Id; other = $o.Id
-        wrongName = $wrongName.Count; noFolders = $noFolders.Count; text = $text; textUnknown = $textUnknown } | ConvertTo-Json -Compress
+        wrongName = $wrongName.Count; noFolders = $noFolders.Count; viaJunction = $viaJunction; sibling = $sibling; siblingOwn = $siblingOwn; text = $text; textUnknown = $textUnknown } | ConvertTo-Json -Compress
 } finally {
     foreach ($p in $started) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { } }
 }
@@ -71,7 +83,13 @@ class OwnProcessesOnly(unittest.TestCase):
         self.assertEqual(got['both'], [got['mine']] if not isinstance(got['both'], int) else got['both'])
         self.assertNotIn(got['other'], got['both'] if isinstance(got['both'], list) else [got['both']])
         self.assertEqual(got['wrongName'], 0)
-        self.assertEqual(got['noFolders'], 2, 'with no folders known it falls back to refusing by name')
+        if got['viaJunction'] == -1:
+            print('junction not created: the junction case was skipped')
+        else:
+            self.assertGreaterEqual(got['viaJunction'], 1, 'a folder reached through a junction is the same folder')
+        self.assertEqual(got['sibling'], 0, 'rel2 is not inside rel')
+        self.assertEqual(got['siblingOwn'], 1)
+        self.assertGreaterEqual(got['noFolders'], 2, 'with no folders known it falls back to refusing by name')
         self.assertIn('could not be read', got['textUnknown'])
         self.assertNotIn('Other emulator windows', got['textUnknown'])
         self.assertIn('process id %d' % got['mine'], got['text'])

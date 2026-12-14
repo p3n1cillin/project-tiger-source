@@ -49,11 +49,17 @@ bool setupOpensAfterFailure(bool tester, std::string_view refused, std::string_v
     return refused.substr(0, 20) != "The game's emulator ";
 }
 
+bool installStillRunningRefusal(std::string_view logTail) {
+    return logTail.find("This install's own game or servers are still running") != std::string_view::npos ||
+           logTail.find("so any program with these names counts as running") != std::string_view::npos;
+}
+
 std::string windowFailureText(std::string_view refused, std::string_view bootErr, std::string_view logTail, std::string_view logPath,
                               bool tester, bool hostedMode, const std::vector<std::string>& secrets, std::string_view emulatorLog) {
     // The emulator log's known fatal line: only the table's own words, never the log line.
     if (const std::string why = fatalExplanation(emulatorLog); !why.empty()) return why;
     if (hostedMode) {
+        if (installStillRunningRefusal(logTail)) return "This install's game or servers are still running. Close the game window, wait a few seconds and try again.";
         if (const std::string line = emulatorRefusalLine(refused, secrets); !line.empty()) return line + "\nPlease send us a bug report, so we can see why.";
         return "Destiny could not start on our servers. Please send us a crash report, so we can see why.";
     }
