@@ -6,8 +6,10 @@
 # Strength: the bundle enc_strength_m5 (slice set 88). Written: sq_cave_ledge and sq_hall (served
 # on the entry to 88), then the squads one run of the live capture shows later (sq_m5_thrall_a and
 # sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower and sq_bridge). Not written: the cave
-# thrall, the annex ogre, the cutter, the gate objects, the triggers and the squad groups: one run
-# of the live capture does not show them change and what places them is not in the rows.
+# thrall, the annex ogre, the cutter, the triggers and the squad groups: one run of the live
+# capture does not show them change and what places them is not in the rows. Its gate objects
+# (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic
+# stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).
 
 @activity_bundle("enc_strength_m5")
 bool later_done = false

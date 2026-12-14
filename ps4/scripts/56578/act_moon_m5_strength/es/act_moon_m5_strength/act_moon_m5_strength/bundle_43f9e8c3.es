@@ -6,9 +6,11 @@
 # The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the
 # eleven squads one run of the live capture shows activate in slice 24, in that order (the low and
 # high court squads, the tube shuttle, front, rear and thralls, and the end squads). Not written:
-# the other court, hold-point, gate and end squads, the gate objects, the triggers and the
-# monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the
-# live capture does not show them change and what places them is not in the rows.
+# the other court, hold-point, gate and end squads, the triggers and the monitor, the squad groups
+# (the rows list no children) and the ogre roar sequence: one run of the live capture does not
+# show them change and what places them is not in the rows. The gate objects (o_gate_exit,
+# o_gate_intro, o_gate_blocker) are opened by the generic stand-in when the first phase that lists
+# the bundle starts its objective.
 
 @activity_bundle(0x43f9e8c3)
 squad sq_court_low_b

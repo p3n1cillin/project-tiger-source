@@ -1,77 +1,483 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { HDR, comment } from "../strike-gen/lib.mjs";
+import { HDR, World, comment } from "../strike-gen/lib.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "act_moon_m5_strength";
 const STR = "enc_strength_m5";
-// No name was found for these two bundles: each is a file named for its group id (ours).
+// No name was found for these three bundles: each is a file named for its group id (ours).
 const TUBES = "bundle_43f9e8c3";
 const RITUAL = "bundle_d53aaa20";
+const AUDIO = "bundle_f385d0ca";
+const RITUAL_ID = 0xd53aaa20;
 
 const TUBE_SQUADS = [
   "sq_court_low_b", "sq_court_high_b", "sq_tube_shuttle", "sq_tube_thrall_a", "sq_tube_front", "sq_tube_rear", "sq_tube_thrall_b",
   "sq_tube_rear_upper", "sq_tube_thrall_c", "sq_end_center_thrall", "sq_end_exit_thrall",
 ];
-// The ritual's waves in the order one run of the live capture shows them change (sq_dark_ritual first, listed apart).
-const WAVES = [
-  ["sq_thrall_exploders_a1", "sq_knights_a", "sq_troopers_a"],
-  ["sq_thrall_exploders_b1", "sq_thrall_exploders_b2", "sq_knights_b", "sq_troopers_b"],
-  ["sq_minibosses", "sq_troopers_c", "sq_thrall_miniboss"],
-];
 const LATER = ["sq_m5_thrall_a", "sq_m5_thrall_b", "sq_annex_troopers", "sq_cave_floor", "sq_tower", "sq_bridge"];
 
+// ---- open values ------------------------------------------------------------------------------------------------------------
+// Every number below is a timing or a choice read from ONE run of the project's own capture (Xbox 360 build 51539 for the slices; the
+// timings and task choices of the chamber come from one capture-timed run, see the README). Each is an open value: a test target, not a
+// constant. Where the rows allow it the script waits on a sequence's is_done() or a game condition and the number is only the pause
+// that run shows after it.
+const OV = {
+  hellmouthLead: 10, // s from ready to the first objective going active
+  hellmouthCap: 120, // s: the longest the Hellmouth objective waits for the Ghost's lines (ours; guards a bundle that never runs)
+  hellmouthAfterLine: 2, // s between the last Hellmouth line ending and the objective clearing
+  tubesLead: 3, // s before the cinematic trigger objective goes up, and before the cinematic starts
+  rushGatePause: 1, // s between the rush trigger and the rush gate moving
+  ritualLead: 6, // s from the ritual waking to the wizards being placed
+  anomalyPause: 1, // s from the wizards placed to the anomaly objects created
+  ritualToWave: 7, // s from the waves waking to the first exploders
+  waveA2: 8, // s from the first exploders to the knights and troopers of wave a
+  retaskA: 9, // s from wave a placed to its troopers being retasked
+  afterA: 1, // s from wave a dead to the exploders of b
+  b2: 5, // s between the two exploder squads of b
+  b3: 5, // s from the second exploders to the knights and troopers of b
+  roar: 9, // s from the troopers of b dead to the ogre's roar
+  ogre: 1, // s from the roar to the ogre
+  miniboss: 1, // s from the ogre to the thrall miniboss
+  troopersC: 1, // s from the thrall miniboss to the last troopers
+  afterOgre: 1, // s from the ogre dead to the leftover troopers being killed
+  musicPause: [1, 2, 1, 1], // s: strength music after the gate trigger, the line after the music, the mask steps after the wizards and the anomaly
+  pressToLine: 4, // s from the button press to the Ghost's line
+  afterLine: 1, // s from that line to the music stopping, and from the music stopping to the objective clearing
+  shardToLine: 6, // s from the objective clearing to the last Ghost line
+  shardSteps: [1, 5, 7, 11], // s: the anomaly's rise after the clear, and the aura, shard and darkness being deleted after it
+  seenCap: 20, // s (ours): the longest a placed squad is waited on to be seen standing
+  ascentPause: 0.5, // s from the last Ghost line ending to the ascent music
+};
+// Start offsets (s from ready) of the Ghost's Hellmouth lines in that run; the lines wait on each other's is_done() and pause the rest.
+const HELLMOUTH_LINES = [["seq_d_o1_s02", 0], ["seq_d_o1_s04", 1], ["seq_d_o1_s01", 3], ["seq_d_o1_s075", 40], ["seq_d_o1_s078", 86], ["seq_d_o1_s08", 91]];
+const LAUNCH_LINES = ["seq_d_o2_s01", "seq_d_o2_s012", "seq_d_o2_s014"];
+// Which task of the ritual's one AI objective each squad is given: the objective's tasks are in the export; which squad takes which is
+// one capture-timed run's reading (open). Each hash must be a task of the objective or the generator throws.
+const TASK = {
+  cast: 0xe3cc09ad, thrall: 0x8fc74ada, knightsA: 0xbb715615, troopersA: 0x7e57303c, troopersARetask: 0x263be300,
+  troopersB: 0x6f64e317, troopersBRetask: 0xef8c8a0e, ogre: 0x9fb5090e, troopersC: 0xb0a871c3,
+};
+const MASKS = [1, 3, 7, 15, 31, 63, 127, 255]; // the strength music's switch-mask steps (each adds a bit)
+
+const hex = (n) => `0x${(n >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+
+// What the export says about the ritual and the button (read when the generator runs, never copied from a brief).
+let facts;
+function exportFacts() {
+  if (facts) return facts;
+  const w = new World(W);
+  const ritual = w.bundle(RITUAL_ID);
+  const phase = w.bundle(W);
+  const row = (b, name) => {
+    const r = b.rows.find((x) => x.name === name);
+    if (!r) throw new Error(`no row ${name}`);
+    return r;
+  };
+  const wizards = row(ritual, "sq_dark_ritual");
+  const killSquad = row(phase, "phase_4_strength.pf_objective_kill._squad");
+  const button = row(phase, "phase_strength_complete.pf_objective_button_a._object");
+  if (!wizards.importIdent || wizards.importIdent !== killSquad.importIdent) throw new Error("the kill objective's squad and sq_dark_ritual do not share an import identifier");
+  if (!button.importIdent) throw new Error("the button's object has no import identifier");
+  const tasks = new Set(row(ritual, "obj_strength_ch1").tasks.map((t) => t.name >>> 0));
+  for (const [k, v] of Object.entries(TASK)) if (!tasks.has(v)) throw new Error(`task ${k} (${hex(v)}) is not a task of obj_strength_ch1`);
+  const dur = (name) => {
+    const r = row(w.bundle(0xf385d0ca), name);
+    return r.sequenceDurationSeconds ?? 0;
+  };
+  facts = { wizardIdent: hex(wizards.importIdent), wizardCount: wizards.cells.length, buttonIdent: hex(button.importIdent), dur };
+  return facts;
+}
+
+const T = (k) => `"${hex(TASK[k])}"`;
+const round = (n) => Math.round(n * 10) / 10;
+
+// ---- classes ------------------------------------------------------------------------------------------------------------------
 const ANOMALY = `${HDR.trim()}
 #
 # es\\${W}\\${W}_anomaly.esu
 #
-${comment(`The ritual's anomaly prefab as the bundle keeps it (rows specops_moon_anomaly.o_darkness, .o_traveler_shard and .o_wizard_aura, with a wizard-cast hop-on and its filter): the three objects one run of the live capture shows change during the ritual. The script places them; the hop-on and the filter are not written. Our name for the class.`)}
+${comment(`The ritual's anomaly prefab as the bundle keeps it (rows specops_moon_anomaly.o_darkness, .o_traveler_shard and .o_wizard_aura, a wizard-cast hop-on and its object filter): the three objects the live capture shows change during the ritual, the filter naming the wizards casting and the hop-on that takes it. The device position the objects are moved to (0.5 when the first wizard falls, 1 when the shard is used) is extrapolated from another mission's reading of a device (the Breach tripwires and lights), not read from these objects: open value. Our name for the class.`)}
 
 object o_darkness
 object o_traveler_shard
 object o_wizard_aura
+object_filter ofi_anomaly_wizard_cast
+hop_on ho_anomaly_wizard_cast
 
 def arm():
     o_darkness.create()
     o_traveler_shard.create()
     o_wizard_aura.create()
+
+def cast_by(sq):
+    ofi_anomaly_wizard_cast.add(sq)
+    ho_anomaly_wizard_cast.set_filter(ofi_anomaly_wizard_cast)
+
+def break_cast():
+    ofi_anomaly_wizard_cast.clear()
+
+def set_position(position):
+    o_darkness.set_device_position(position)
+    o_traveler_shard.set_device_position(position)
+    o_wizard_aura.set_device_position(position)
 `;
 
-export const spec = {
-  world: W,
-  generic: true, // the gates driven in sc_ritual are the only door code here: the generic door and squad rules apply to the rest
-  phaseBundle: W,
-  start: ["hellmouth", "phase_2_hellmouth"],
-  pad: 26,
-  extraClasses: [
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the button placement at the end of the mission.")],
-    [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_anomaly`, ANOMALY],
-  ],
-  encountersComment: `The encounters are the mission's own bundles: ${STR} in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README) and two without a name found, each a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
-  rootComment: `Chamber of Night (world ${W}; activity 180 and the activities that name the same world). The root starts nothing of its own: it declares the eight phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the cinematic phase (phase_cinematic) is inferred from the slice that run shows; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
-  regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: accelerator is slice set 8, hellmouth 16, launchtubes 24 and 25 (one hash for both), strength 88). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 16 and move 16, 48, 24, 25 (the cinematic), 24, 88. A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
-  sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
-  phases: [
+const KILL_CLASS = `${HDR.trim()}
+#
+# es\\${W}\\${W}_kill_nav.esu
+#
+${comment(`A kill-count objective as the bundle keeps it (rows <phase>.<objective>._player_objective, ._incoming_sequence, ._completion_sequence, ._nav_point and ._squad): kill a number of the members of the squad the objective's binding row names by its import identifier, with a progress counter from 0. The count is the squad's own size in the export; the identifier is the export's. The listener counts the squad's deaths the client reports (see the script host's README: the activity host does not send them unless the kills are derived from the enemy status reports). Open values: how long the incoming line may hold the objective is not known; 15 s is our placeholder. Our name for the class.`)}
+
+player_objective _player_objective
+sequence _incoming_sequence
+sequence _completion_sequence
+nav_point _nav_point
+encounter_binding _squad
+kill_incident_listener _incident_listener
+string_hash _identifier
+int _count
+string_hash _any_kill_hash = "any_kill"
+
+def bind_kill(identifier, count):
+    _identifier = identifier
+    _count = count
+    return _squad.import_only_bind_object(identifier)
+
+def is_complete():
+    return _incident_listener.get_count() >= _count
+
+def announce():
+    _incoming_sequence.start()
+    _player_objective.set_incoming()
+    sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.nav_point_activate_with_fallback(_squad, _nav_point)
+    _player_objective.set_active()
+    _player_objective.progress_activate(0, _count)
+    _incident_listener.reset()
+    _incident_listener.bind_squad_identifier(_identifier)
+    _incident_listener.bind_incident_name_hash(_any_kill_hash)
+    progress_watcher.restart()
+
+script progress_watcher():
+    while _player_objective.is_active() and not _player_objective.progress_is_complete():
+        _player_objective.progress_update(_incident_listener.get_count())
+        sleep(1)
+
+def finish():
+    _player_objective.set_complete()
+    _player_objective.nav_point_clear()
+    _completion_sequence.start()
+    sleep_until_timeout(_completion_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.clear()
+`;
+
+const BUTTON_CLASS = `${HDR.trim()}
+#
+# es\\${W}\\${W}_button_nav.esu
+#
+${comment(`The button objective as the bundle keeps it (rows <phase>.<objective>._player_objective, ._incoming_sequence, ._completion_sequence, ._nav_point and ._object): done once a player has used the object. The object's binding row, the activity flag that lets the players use it and the interaction listener are all bound by the one import identifier the export gives that binding row, which is also the identifier of the placement object (see ${W}_interact). Open values: how long the incoming line may hold the objective is not known; 15 s is our placeholder. Our name for the class.`)}
+
+player_objective _player_objective
+sequence _incoming_sequence
+sequence _completion_sequence
+nav_point _nav_point
+encounter_binding _object
+activity_flag _activity_flag
+interactable_incident_listener _incident_listener
+
+def bind_button(identifier):
+    _object.import_only_bind_object(identifier)
+    _activity_flag.import_only_bind(identifier)
+    _incident_listener.import_only_bind(identifier)
+
+def is_complete():
+    return _incident_listener.get_count() > 0
+
+def announce():
+    _incoming_sequence.start()
+    _player_objective.set_incoming()
+    sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.nav_point_activate_with_fallback(_object, _nav_point)
+    _player_objective.set_active()
+    _incident_listener.reset()
+    _activity_flag.activate()
+
+def finish():
+    _activity_flag.clear()
+    _player_objective.set_complete()
+    _player_objective.nav_point_clear()
+    _completion_sequence.start()
+    sleep_until_timeout(_completion_sequence.is_done(), 15)  # open value (see above)
+    _player_objective.clear()
+`;
+
+const INTERACT = `${HDR.trim()}
+#
+# es\\${W}\\${W}_interact.esu
+#
+${comment(`The button's placement as the bundle keeps it (rows <name>._object and <name>._object_filter): an object with an interactable bound to it, usable by the players holding the activity flag. The object and the flag are bound by the import identifier the export gives the button objective's binding row (the placement object row has none of its own). What using it does in the world is not written. Our name for the class.`)}
+
+object _object
+object_filter _object_filter
+activity_flag _activity_flag
+interactable _use
+
+def user_import():
+    _use.import_only_bind(_object)
+
+def bind_button(identifier):
+    _object.import_only_bind(identifier)
+    _activity_flag.import_only_bind(identifier)
+
+def arm():
+    _object.create()
+    _object_filter.add_players_with_activity_flag(_activity_flag)
+    _use.set_enabled_player_filter(_object_filter)
+    _activity_flag.activate()
+
+def disarm():
+    _activity_flag.clear()
+
+def used():
+    return _use.is_active()
+`;
+
+// ---- the audio bundle ---------------------------------------------------------------------------------------------------------
+function audioBody(e) {
+  const f = exportFacts();
+  for (const [n] of HELLMOUTH_LINES) e.decl("sequence", n);
+  for (const n of ["seq_music_intro", "seq_d_o2_s03", "seq_strength_music", "seq_d_o2_s05", "seq_d_o2_s06", "seq_d_o2_s07", "seq_music_ascent", ...LAUNCH_LINES]) e.decl("sequence", n);
+  e.bools.push("hellmouth_done = false", "launch_stop = false");
+  const steps = [];
+  let prev = null;
+  for (const [name, at] of HELLMOUTH_LINES) {
+    if (prev) {
+      const gap = at - prev[1], d = f.dur(prev[0]);
+      if (gap >= d) steps.push(`    sleep_until(${prev[0]}.is_done())`, `    sleep(${round(gap - d)})  # open value: from one capture run`);
+      else steps.push(`    sleep(${gap})  # open value: from one capture run`);
+    }
+    steps.push(`    ${name}.start()`);
+    prev = [name, at];
+  }
+  return `def hellmouth_lines_done():
+    return hellmouth_done
+
+def cine_trigger_reached():
+    launch_stop = true
+
+def after_cinematic():
+    seq_d_o2_s03.start()
+
+def chamber_line_stop():
+    seq_d_o2_s03.stop()
+
+# The chamber's music and the ending's lines. They are rows of this bundle: the chamber and the last phase call these.
+def strength_music_start():
+    seq_strength_music.start()
+
+def strength_music_mask(mask):
+    seq_strength_music.set_switch_mask(mask)
+
+def strength_music_stop():
+    seq_strength_music.stop()
+
+def strength_line():
+    seq_d_o2_s05.start()
+
+def ending_line():
+    seq_d_o2_s06.start()
+
+def ending_line_done():
+    return seq_d_o2_s06.is_done()
+
+def shard_line():
+    seq_d_o2_s07.start()
+
+def shard_line_done():
+    return seq_d_o2_s07.is_done()
+
+def ascent_music():
+    seq_music_ascent.start()
+
+# The Ghost's lines and the intro music, from the moment the party is ready. Each line waits for the one before to end (is_done) and then
+# pauses the time one capture run shows between the two; those pauses are open values.
+@startup()
+script sc_audio_main():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    seq_music_intro.start()
+${steps.join("\n")}
+    sleep_until(${prev[0]}.is_done())
+    hellmouth_done = true
+${LAUNCH_LINES.map((n) => `    ${n}.start()`).join("\n")}
+    sleep_until(launch_stop)
+${LAUNCH_LINES.map((n) => `    ${n}.stop()`).join("\n")}`;
+}
+
+// ---- the chamber bundle -------------------------------------------------------------------------------------------------------
+function ritualBody(e) {
+  const f = exportFacts();
+  const gates = ["o_gate_rush", "o_gate_intro", "o_gate_selection", "o_gate_swords"];
+  e.obj(...gates);
+  e.decl("objective", "obj_strength_ch1");
+  e.sq("sq_dark_ritual", "sq_thrall_exploders_a1", "sq_knights_a", "sq_troopers_a", "sq_thrall_exploders_b1", "sq_thrall_exploders_b2", "sq_knights_b", "sq_troopers_b", "sq_minibosses", "sq_thrall_miniboss", "sq_troopers_c");
+  e.trig("pt_gate", "pt_gate_rush");
+  for (const n of ["seq_wave_announce1", "seq_wave_announce3", "seq_ogreroar_close"]) e.decl("sequence", n);
+  e.decl("hop_on", "ho_void_t01");
+  e.bools.push("first_wave_done = false", "waves_complete = false", "ritual_started = false");
+  const m = (i) => `${AUDIO}.strength_music_mask(${MASKS[i]})`;
+  const [m1, m2, m3, m4] = OV.musicPause;
+  const [s1, s2, s3, s4] = OV.shardSteps;
+  return `def begin_ritual():
+    sc_ritual.wake()
+
+def begin_waves():
+    sc_waves.wake()
+
+def begin_shard():
+    sc_shard.wake()
+
+def first_wave_cleared():
+    return first_wave_done
+
+def all_waves_done():
+    return waves_complete
+
+def place_on_task(sq, task):
+    sq.set_objective(obj_strength_ch1)
+    sq.set_task(task)
+    sq.place()
+
+# A squad placed on its task is waited on until it has been seen standing and then fallen. The wait to see it standing is capped (an open
+# value, ours): a squad the party killed before it was waited on is never seen standing again, and would hold the waves for ever.
+def sleep_until_dead(sq):
+    sleep_until_timeout(sq.alive_count() > 0, ${OV.seenCap})
+    sleep_until(sq.alive_count() == 0)
+
+# The four gates exist from the start. The rush gate moves when its trigger fires, a pause later: the position value 1 is the one the
+# other missions' gates are sent (read from a different mission's device, not from these rows). Stand-in (ours): if the trigger is never
+# reported, the gate moves when the ritual starts, so a party is never shut out of the chamber.
+@startup()
+script sc_chamber_main():
+${gates.map((g) => `    ${g}.create()`).join("\n")}
+    sq_dark_ritual.set_objective(obj_strength_ch1)
+    sleep_until(pt_gate_rush.is_triggered() or ritual_started)
+    sleep(${OV.rushGatePause})  # open value: from one capture run
+    o_gate_rush.set_device_position(1)
+
+# The strength music starts when the party passes the gate and steps up with the ritual and the waves (the waves' steps are in sc_waves).
+@startup()
+script sc_strength_music():
+    sleep_until(pt_gate.is_triggered())
+    sleep(${m1})  # open value: from one capture run
+    ${AUDIO}.strength_music_start()
+    ${m(0)}
+    sleep(${m2})  # open value: from one capture run
+    ${AUDIO}.strength_line()
+    sleep_until(sq_dark_ritual.alive_count() > 0)
+    sleep(${m3})  # open value: from one capture run
+    ${m(1)}
+    sleep_until(specops_moon_anomaly.o_darkness.get_device_position() >= 0.5)
+    sleep(${m4})  # open value: from one capture run
+    ${m(2)}
+
+# The three wizards cast on the shard; the first to fall breaks the casting.
+script sc_ritual():
+    ritual_started = true
+    sleep(${OV.ritualLead})  # open value: from one capture run
+    place_on_task(sq_dark_ritual, ${T("cast")})  # which task is the wizards' is from one capture run
+    sleep(${OV.anomalyPause})  # open value: from one capture run
+    specops_moon_anomaly.arm()
+    specops_moon_anomaly.cast_by(sq_dark_ritual)
+    o_gate_intro.set_device_position(1)
+    sleep_until(sq_dark_ritual.alive_count() >= ${f.wizardCount})
+    sleep_until(sq_dark_ritual.alive_count() < ${f.wizardCount})
+    specops_moon_anomaly.set_position(0.5)  # extrapolated value (see the anomaly class)
+    specops_moon_anomaly.break_cast()
+
+# The waves, in the order and with the gate moves one capture-timed run shows; the pauses are open values, the waits on a squad's death
+# are not. Gate position 0 shuts a gate, 1 opens it (the same extrapolation as above).
+script sc_waves():
+    o_gate_intro.set_device_position(0)
+    pt_gate.reset()
+    sleep(${OV.ritualToWave})  # open value: from one capture run
+    place_on_task(sq_thrall_exploders_a1, ${T("thrall")})
+    o_gate_selection.set_device_position(1)
+    seq_wave_announce1.start()
+    ${m(3)}
+    sleep(${OV.waveA2})  # open value: from one capture run
+    place_on_task(sq_knights_a, ${T("knightsA")})
+    place_on_task(sq_troopers_a, ${T("troopersA")})
+    sleep(${OV.retaskA})  # open value: from one capture run
+    sq_troopers_a.set_task(${T("troopersARetask")})
+    sleep_until_dead(sq_troopers_a)
+    first_wave_done = true
+    sleep(${OV.afterA})  # open value: from one capture run
+    place_on_task(sq_thrall_exploders_b1, ${T("thrall")})
+    sleep(${OV.b2})  # open value: from one capture run
+    place_on_task(sq_thrall_exploders_b2, ${T("thrall")})
+    o_gate_intro.set_device_position(1)
+    seq_wave_announce3.start()
+    ${m(4)}
+    sleep(${OV.b3})  # open value: from one capture run
+    place_on_task(sq_knights_b, ${T("thrall")})
+    place_on_task(sq_troopers_b, ${T("troopersB")})
+    sleep_until_dead(sq_knights_b)
+    sq_troopers_b.set_task(${T("troopersBRetask")})
+    sleep_until_dead(sq_troopers_b)
+    sleep(${OV.roar})  # open value: from one capture run
+    seq_ogreroar_close.start()
+    sleep(${OV.ogre})  # open value: from one capture run
+    place_on_task(sq_minibosses, ${T("ogre")})
+    o_gate_swords.set_device_position(1)
+    ${m(5)}
+    sleep(${OV.miniboss})  # open value: from one capture run
+    place_on_task(sq_thrall_miniboss, ${T("thrall")})
+    sleep(${OV.troopersC})  # open value: from one capture run
+    place_on_task(sq_troopers_c, ${T("troopersC")})
+    sleep_until_dead(sq_minibosses)
+    sleep(${OV.afterOgre})  # open value: from one capture run
+    sq_troopers_c.kill()
+    ho_void_t01.clear_filter()
+    ${m(6)}
+    waves_complete = true
+
+# The end of the ritual: the anomaly rises, then the aura, the shard and the darkness are taken away.
+script sc_shard():
+    sleep(${s1})  # open value: from one capture run
+    specops_moon_anomaly.set_position(1)  # extrapolated value (see the anomaly class)
+    sleep(${s2})  # open value: from one capture run
+    specops_moon_anomaly.o_wizard_aura.delete_object()
+    sleep(${s3})  # open value: from one capture run
+    specops_moon_anomaly.o_traveler_shard.delete_object()
+    sleep(${s4})  # open value: from one capture run
+    specops_moon_anomaly.o_darkness.delete_object()`;
+}
+
+function phases() {
+  const f = exportFacts();
+  return [
     {
       name: "phase_2_hellmouth",
       region: "hellmouth",
       short: "the Hellmouth interactions (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. One objective, a multiple interaction (four binding rows of its own, not written; it has no trigger): active in slice 16. What the four interactions are and what completes the objective are not observed: the 10 s wait is an open value, a placeholder of ours.`,
+      comment: `the start, so once the party is ready the activity goes live here. One objective, a multiple interaction (four binding rows of its own, not written; it has no trigger): active in slice 16 a pause after the party is ready, while the Ghost's lines run (the audio bundle ${AUDIO}). What the four interactions are and what completes the objective are not observed. The project's own capture-timed run clears it by the clock; this script does not copy that clock: it waits for the Ghost's last Hellmouth line (a game condition, the end of the audio bundle's chain) and then the pause that run shows, with a cap in case the audio bundle never runs. No player condition is known for this objective: that is open. The pauses are open values, from one capture run.`,
       objectives: ["obj_m5_multi_interact"],
       decls: [["location", "hellmouth"]],
+      encs: [AUDIO],
       body: `${READY}
+sleep(${OV.hellmouthLead})  # open value: from one capture run
 obj_m5_multi_interact.announce()
-sleep(10)  # open value: ours, nothing observed says what the interactions are
+sleep_until_timeout(${AUDIO}.hellmouth_lines_done(), ${OV.hellmouthCap})  # the cap is an open value, ours
+sleep(${OV.hellmouthAfterLine})  # open value: from one capture run
 obj_m5_multi_interact.finish()`,
     },
     {
       name: "phase_goto_launchtubes",
       region: "hellmouth",
       short: "goto the launch tubes",
-      comment: `the walk to the launch tubes. One objective, goto (the trigger has no volume row and is bound to the phase's location row, launchtubes): one run of the live capture shows it served in slices 16, 48 and 24.`,
+      comment: `the walk to the launch tubes. One objective, goto (the trigger has no volume row and is bound to the phase's location row, launchtubes): one run of the live capture shows it served in slices 16, 48 and 24. The phase stays in region hellmouth (16) so the client walks 16, 48, 24 as that run does.`,
       objectives: ["pf_objective_goto"],
       areas: { pf_objective_goto: "launchtubes" },
       decls: [["location", "launchtubes"]],
@@ -83,42 +489,50 @@ pf_objective_goto.finish()`,
       name: "phase_3_launchtubes",
       region: "launchtubes",
       short: "the cinematic trigger",
-      comment: `the launch tubes. One objective, the cinematic trigger (a volume with its own trigger), active in slice 24 in one run of the live capture; the party then enters slice 25, the cinematic.`,
+      comment: `the launch tubes. One objective, the cinematic trigger (a volume with its own trigger), active in slice 24 a pause after the phase starts; the party then enters slice 25, the cinematic. The Ghost's launch tube lines (the audio bundle) stop when the trigger is reached. The pause is an open value, from one capture run.`,
       objectives: ["pf_obj_cine_trigger"],
-      body: `pf_obj_cine_trigger.announce()
+      encs: [AUDIO],
+      body: `sleep(${OV.tubesLead})  # open value: from one capture run
+pf_obj_cine_trigger.announce()
 sleep_until(pf_obj_cine_trigger.reached())
+${AUDIO}.cine_trigger_reached()
 pf_obj_cine_trigger.finish()`,
     },
     {
       name: "phase_cinematic",
       region: "launchtubes",
       short: "the cinematic (inferred)",
-      comment: `the cinematic. Inferred: one run of the live capture shows the party in slice 25, a slice of the same region as 24 that holds the door device (o_door_device) changing and returns to 24; this phase row holds the door device and the cinematic (pf_cine_110a_mrt) and no objective, so it is placed here. The cinematic plays and the phase ends when it is done (a player watching or skipping it). What the door device does is not written.`,
+      comment: `the cinematic. Inferred: one run of the live capture shows the party in slice 25, a slice of the same region as 24 that holds the door device (o_door_device) changing and returns to 24; this phase row holds the door device and the cinematic (pf_cine_110a_mrt) and no objective, so it is placed here. The cinematic starts a pause into the phase (open value, from one capture run) and the phase ends when it is done (a player watching or skipping it). What the door device does is not written.`,
       objectives: [],
       decls: [["object", "o_door_device"]],
       instances: [[`${W}_cutscene`, "pf_cine_110a_mrt"]],
-      body: `pf_cine_110a_mrt.play()
+      body: `sleep(${OV.tubesLead})  # open value: from one capture run
+pf_cine_110a_mrt.play()
 sleep_until(pf_cine_110a_mrt.done())`,
     },
     {
       name: "phase_goto_strength",
       region: "launchtubes",
       short: "goto Strength",
-      comment: `the way to Strength, back in slice 24. One objective, goto (the trigger has no volume row and is bound to the phase's location row, strength): active in 24 and done after the party enters 88. The launch tubes squads of ${TUBES} that one run of the live capture shows activate in slice 24 during it (the court, the tube and the end squads, in the order that run shows) are placed as the objective starts (ours: that they belong to it, and whether they must die, is not observed).`,
+      comment: `the way to Strength, back in slice 24 (not 88: a phase placed in 88 would move the client out of the cinematic's slice set across bubbles; the party walks to 88 as the live capture shows). It waits for the party to be ready after the cinematic, then starts the Ghost's line for the walk (the audio bundle). One objective, goto (the trigger has no volume row and is bound to the phase's location row, strength): active in 24 and done after the party enters 88. The line stops when the objective is reached. The launch tubes squads of ${TUBES} that one run of the live capture shows activate in slice 24 during it (the court, the tube and the end squads, in the order that run shows) are placed as the objective starts (ours: that they belong to it, and whether they must die, is not observed).`,
       objectives: ["pf_objective_goto"],
       areas: { pf_objective_goto: "strength" },
       decls: [["location", "strength"]],
-      encs: [TUBES],
-      body: `pf_objective_goto.announce()
+      encs: [TUBES, AUDIO],
+      body: `sleep_until(c_player_script_utilities.all_players_are_ready())
+${AUDIO}.after_cinematic()
+pf_objective_goto.announce()
 ${TUBES}.place_tubes()
 sleep_until(pf_objective_goto.reached())
+${AUDIO}.chamber_line_stop()
 pf_objective_goto.finish()`,
     },
     {
       name: "phase_strength_start",
       region: "strength",
       short: "the ritual trigger",
-      comment: `the entry to Strength. One objective, the ritual trigger (a volume with its own trigger), active in slice 88. The two squads of ${STR} that one run of the live capture serves on the entry to 88 (sq_cave_ledge and sq_hall) are placed as the objective starts (ours; whether they must die is not observed).`,
+      hardWipe: true,
+      comment: `the entry to Strength. A hard wipe resets this phase (the annotation is the one the chamber phases carry). One objective, the ritual trigger (a volume with its own trigger), active in slice 88. The two squads of ${STR} that one run of the live capture serves on the entry to 88 (sq_cave_ledge and sq_hall) are placed as the objective starts (ours; whether they must die is not observed).`,
       objectives: ["pf_obj_ritual_trigger"],
       encs: [STR],
       body: `pf_obj_ritual_trigger.announce()
@@ -130,41 +544,92 @@ pf_obj_ritual_trigger.finish()`,
       name: "phase_4_strength",
       region: "strength",
       short: "kill, the jammer",
-      comment: `the ritual. Two objectives that one run of the live capture shows overlapping: kill (announced first) and the jammer (it appears while the kill is still counting); here the jammer is announced after the first wave is dead and both are done once the ritual's squads are dead (ours: how the two end is not observed). The phase's own trigger (pt_obj_4) is declared and waited on before the fight (ours: what it is for is not observed). The ritual bundle ${RITUAL} (no name found) is placed in the order one run of the live capture shows it change: the rush gate, the dark ritual squad, the anomaly, the intro and selection gates, the waves, the swords gate (the Void hop-on and the anomaly's wizard-cast hop-on are not written). The later squads of ${STR} (the Strength thralls, then the annex troopers, the cave floor, the tower and the bridge) are placed after the first wave (ours). The damage action point and the climax trigger group are not written.`,
-      objectives: ["pf_objective_kill", "pf_gen_obj_jammer"],
-      trigs: ["pt_obj_4"],
+      hardWipe: true,
+      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills: the activity host does not send them, so without D1_SCRIPTS_KILLS_FROM_ALIVE (see the script host's README) this wait does not end. The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
+      objectives: ["pf_gen_obj_jammer"],
+      decls: [["trigger_group", "tg_moon_m5_climax_so"], ["nav_point", "ap_obj_4_damage"]],
+      instances: [[`${W}_kill_nav`, "pf_objective_kill"]],
+      userImport: [`pf_objective_kill.bind_kill("${f.wizardIdent}", ${f.wizardCount})`],
       encs: [STR, RITUAL],
-      body: `pf_objective_kill.announce()
-sleep_until(pt_obj_4.is_triggered())
-${RITUAL}.begin_ritual()
-sleep_until(${RITUAL}.first_wave_cleared())
+      body: `${RITUAL}.begin_ritual()
+pf_objective_kill.announce()
+tg_moon_m5_climax_so.activate()
+sleep_until(pf_objective_kill.is_complete())
+pf_objective_kill.finish()
+${RITUAL}.begin_waves()
 pf_gen_obj_jammer.announce()
+pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
+sleep_until(${RITUAL}.first_wave_cleared())
 ${STR}.begin_later()
-sleep_until(${RITUAL}.ritual_cleared())  # ours: the later squads (see begin_later) fight on their own now, the objective no longer waits for them
+sleep_until(${RITUAL}.all_waves_done())
+sleep(1)  # open value: from one capture run
+pf_gen_obj_jammer._player_objective.nav_point_clear()
 pf_gen_obj_jammer.finish()
-pf_objective_kill.finish()`,
+tg_moon_m5_climax_so.deactivate()`,
     },
     {
       name: "phase_strength_complete",
       region: "strength",
       short: "the button (the end)",
       outro: true,
-      comment: `the end. One objective, the button (the objective has no trigger): the button's placement object (pf_placement_button_a, an object with its filter; one run of the live capture shows its row change after the objective starts) is placed as it starts (ours) and the objective is done once a player has used it. The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
-      objectives: ["pf_objective_button_a"],
-      instances: [[`${W}_interact`, "pf_placement_button_a"]],
+      comment: `the end. One objective, the button: the objective's binding row, the placement object (pf_placement_button_a), the activity flag and the interaction listener are all bound by the import identifier the export gives the objective's binding row (${f.buttonIdent}); it is done once a player has used it. Then the ending as one capture-timed run shows it: the Ghost's line, the strength music stopped and its mask stepped to its last value, the objective cleared, the shard sequence (the chamber bundle: the anomaly rises, the aura, shard and darkness are deleted), the last line, the ascent music, and the activity completes. Each pause is an open value from one capture run; the lines are waited on by their is_done(). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). Using the button needs D1_AH_SCRIPTS_INTERACTABLE on the activity host.`,
+      objectives: [],
+      decls: [],
+      instances: [
+        [`${W}_button_nav`, "pf_objective_button_a"],
+        [`${W}_interact`, "pf_placement_button_a"],
+      ],
+      userImport: [`pf_objective_button_a.bind_button("${f.buttonIdent}")`, `pf_placement_button_a.bind_button("${f.buttonIdent}")`],
+      encs: [RITUAL, AUDIO],
       body: `pf_objective_button_a.announce()
 pf_placement_button_a.arm()
-sleep_until(pf_placement_button_a.used())
+sleep_until(pf_objective_button_a.is_complete())
+sleep(${OV.pressToLine})  # open value: from one capture run
+${AUDIO}.ending_line()
+sleep_until(${AUDIO}.ending_line_done())
+sleep(${OV.afterLine})  # open value: from one capture run
+${AUDIO}.strength_music_stop()
+${AUDIO}.strength_music_mask(${MASKS[7]})
+sleep(${OV.afterLine})  # open value: from one capture run
 pf_objective_button_a.finish()
-sleep(3)  # open value: ours
+${RITUAL}.begin_shard()
+sleep(${OV.shardToLine})  # open value: from one capture run
+${AUDIO}.shard_line()
+sleep_until(${AUDIO}.shard_line_done())
+sleep(${OV.ascentPause})  # open value: from one capture run
+${AUDIO}.ascent_music()
 set_activity_complete()`,
     },
+  ];
+}
+
+let cached;
+export const spec = {
+  world: W,
+  generic: true, // the gates driven in the chamber script are the only door code there: the generic door and squad rules apply to the rest
+  phaseBundle: W,
+  start: ["hellmouth", "phase_2_hellmouth"],
+  pad: 26,
+  extraClasses: [
+    [`${W}_interact`, INTERACT],
+    [`${W}_button_nav`, BUTTON_CLASS],
+    [`${W}_kill_nav`, KILL_CLASS],
+    [`${W}_cutscene`, CUTSCENE_CLASS(W)],
+    [`${W}_anomaly`, ANOMALY],
   ],
+  encountersComment: `The encounters are the mission's own bundles: ${STR} in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README) and three without a name found, each a file named for its group id (the launch tubes, the chamber and the sequence bundle with the Ghost's lines and the music). Which phase and objective a squad belongs to is ours, except where the README says the order is capture-timed; every pause that comes from one run is marked open in the scripts.`,
+  rootComment: `Chamber of Night (world ${W}; activity 180 and the activities that name the same world). The root starts nothing of its own: it declares the eight phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the chamber's flow, its waves, its gates, the Ghost's lines and the music follow one capture-timed run of the project's own (every timing from it is an open value, marked so); the place of the cinematic phase (phase_cinematic) is inferred from the slice that run shows. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. Checkpoints are not written.`,
+  regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: accelerator is slice set 8, hellmouth 16, launchtubes 24 and 25 (one hash for both), strength 88). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 16 and move 16, 48, 24, 25 (the cinematic), 24, 88. A phase's region here is the slice its first objective is served in in that run (the goto to Strength stays in launchtubes: the party walks on to 88 as that run shows). The capture is of one run: it gives the order and the slices, not timings.`,
+  sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
+  get phases() {
+    cached ??= phases();
+    return cached;
+  },
   encounters: [
     {
       bundle: TUBES,
       id: 0x43f9e8c3,
-      header: `The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the eleven squads one run of the live capture shows activate in slice 24, in that order (the low and high court squads, the tube shuttle, front, rear and thralls, and the end squads). Not written: the other court, hold-point, gate and end squads, the gate objects, the triggers and the monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the eleven squads one run of the live capture shows activate in slice 24, in that order (the low and high court squads, the tube shuttle, front, rear and thralls, and the end squads). Not written: the other court, hold-point, gate and end squads, the triggers and the monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the live capture does not show them change and what places them is not in the rows. The gate objects (o_gate_exit, o_gate_intro, o_gate_blocker) are opened by the generic stand-in when the first phase that lists the bundle starts its objective.`,
       body(e) {
         return `def place_tubes():
 ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
@@ -172,7 +637,7 @@ ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
     },
     {
       bundle: STR,
-      header: `Strength: the bundle ${STR} (slice set 88). Written: sq_cave_ledge and sq_hall (served on the entry to 88), then the squads one run of the live capture shows later (sq_m5_thrall_a and sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower and sq_bridge). Not written: the cave thrall, the annex ogre, the cutter, the gate objects, the triggers and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `Strength: the bundle ${STR} (slice set 88). Written: sq_cave_ledge and sq_hall (served on the entry to 88), then the squads one run of the live capture shows later (sq_m5_thrall_a and sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower and sq_bridge). Not written: the cave thrall, the annex ogre, the cutter, the triggers and the squad groups: one run of the live capture does not show them change and what places them is not in the rows. Its gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
       body(e) {
         e.bools.push("later_done = false");
         return `def place_entry():
@@ -193,40 +658,16 @@ def later_cleared():
     },
     {
       bundle: RITUAL,
-      id: 0xd53aaa20,
-      header: `The ritual: the bundle 0xd53aaa20 (slice set 88; no name found for it). Written: the four gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_swords), the dark ritual squad (sq_dark_ritual) and the anomaly prefab (specops_moon_anomaly: o_darkness, o_traveler_shard, o_wizard_aura), and the waves one run of the live capture shows change, in that order: the first exploders, knights and troopers, the second exploders, knights and troopers, the minibosses, the third troopers and the thrall miniboss. Not written: sq_thrall, sq_thrall_intro, sq_thrall_exploders_a2 and _b3, sq_minibosses_tier2, the lasers, ghosts and the damage void, the Void hop-on (ho_void_t01) and the anomaly's wizard-cast hop-on and filter, the hazard filter, the wave announcement sequences and action points, the gate triggers and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
-      extraDecls: [`${W}_anomaly specops_moon_anomaly`],
-      body(e) {
-        e.bools.push("first_wave_done = false", "ritual_done = false");
-        e.obj("o_gate_rush", "o_gate_intro", "o_gate_selection", "o_gate_swords");
-        return `def begin_ritual():
-    sc_ritual.wake()
-
-# The order one run of the live capture shows the rows change; the placement is ours, the order is capture. Each gate goes to device position 1 right after it is created (stand-in, ours: opened when it appears; the trigger is not in the rows).
-script sc_ritual():
-    o_gate_rush.create()
-    o_gate_rush.set_device_position(1)
-    ${e.P("sq_dark_ritual")}
-    specops_moon_anomaly.arm()
-    o_gate_intro.create()
-    o_gate_intro.set_device_position(1)
-    o_gate_selection.create()
-    o_gate_selection.set_device_position(1)
-    ${e.F(...WAVES[0])}
-    first_wave_done = true
-    ${e.F(...WAVES[1])}
-    ${e.F(...WAVES[2])}
-    o_gate_swords.create()
-    o_gate_swords.set_device_position(1)
-    sleep_until(${e.D("sq_dark_ritual")})
-    ritual_done = true
-
-def first_wave_cleared():
-    return first_wave_done
-
-def ritual_cleared():
-    return ritual_done`;
-      },
+      id: RITUAL_ID,
+      header: `The chamber: the bundle 0xd53aaa20 (slice set 88; no name found for it). Written: the four gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_swords) with their moves, the dark ritual squad (sq_dark_ritual) and the anomaly prefab (specops_moon_anomaly: o_darkness, o_traveler_shard, o_wizard_aura, its wizard-cast filter and hop-on), the waves (the exploders, knights and troopers of a and b, the minibosses, the thrall miniboss and the last troopers) with the announce sequences, the ogre's roar, the Void hop-on's filter clearing, the strength music and its switch masks, and the leftover troopers' kill. Every squad is placed on a task of the bundle's one AI objective: which task goes with which squad is one capture-timed run's reading (the tasks themselves are the export's; open). Device positions: 1 opens a gate, 0 shuts it; the value is the one other missions' devices are read with, not read from these rows. Not written: sq_thrall, sq_thrall_intro, sq_thrall_exploders_a2 and _b3, sq_minibosses_tier2, the lasers, ghosts and the damage void, the hazard filter, the action points and the squad groups: nothing says what places them. Which of the squads of the waves the client reports and how is not known here.`,
+      extraDecls: [`${W}_anomaly specops_moon_anomaly`, `encounter_handle ${AUDIO}`],
+      body: ritualBody,
+    },
+    {
+      bundle: AUDIO,
+      id: 0xf385d0ca,
+      header: `The Ghost's lines and the music: the bundle 0xf385d0ca (no name found for it; 37 rows, 24 of them sequences). Written: the Hellmouth lines in order (each waits for the one before to end, then pauses the time one capture-timed run shows), the launch tubes lines (started together, stopped when the cinematic trigger is reached), the cinematic's after-line and the intro music. The strength music and the ending's lines are driven from the chamber bundle and the last phase (they name these sequence rows). Not written: seq_d_o1_s03, s05, s06, s07, s09, seq_d_o2_s02, s04, s052 and the nine volumes beside them (nothing says when they start). The lines are heard only if the client plays the sequence rows the host sends; the stop and switch-mask calls do not reach the client yet (the activity host drops them).`,
+      body: audioBody,
     },
   ],
 };

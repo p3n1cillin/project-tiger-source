@@ -46,7 +46,6 @@ describe("interaction classes with an object filter", () => {
       assert.ok(!text.includes("enable_all_players"), `${path} does not enable all players`);
       for (const line of [
         "activity_flag _activity_flag",
-        "_activity_flag.import_only_bind(_object.import_identifier())",
         "_object_filter.add_players_with_activity_flag(_activity_flag)",
         "_use.set_enabled_player_filter(_object_filter)",
         "_activity_flag.activate()",
@@ -54,6 +53,12 @@ describe("interaction classes with an object filter", () => {
       ]) {
         assert.ok(text.includes(line), `${path} has ${line}`);
       }
+      // the flag is bound by the object's import identifier; Chamber of Night's placement object has none of its own, so its class is
+      // given the identifier the export gives the button objective's binding row (bind_button) instead
+      assert.ok(
+        text.includes("_activity_flag.import_only_bind(_object.import_identifier())") || text.includes("_activity_flag.import_only_bind(identifier)"),
+        `${path} binds the flag by an identifier`
+      );
     }
   });
 });
