@@ -2930,22 +2930,40 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     Ok(format!("entry {index}: content {content}, arrangement {arrangement}, weapon object {weapon_object}{table_note}; peer card and character queued"))
 }
 
+/// The Python that runs `D1_TALENT_NODE_TOOL`: `D1_PYTHON` when set and not empty, else `python` on
+/// Windows and `python3` elsewhere (a Linux host has no `python`), so a hosted session needs no setting.
+fn python_command() -> String {
+    std::env::var("D1_PYTHON").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| if cfg!(windows) { "python" } else { "python3" }.into())
+}
+
 /// The peer view (decoded) with the abilities of `element`'s grid and active nodes: the talent tool
 /// with node -1 (no change), served like the node changes.
 fn subclass_abilities_for(element: &[u8], peer_obj: &[u8]) -> anyhow::Result<Vec<u8>> {
     subclass_rebuild(element, peer_obj, None).map(|(_, peer)| peer)
 }
 
-/// The talent grid (index in the client's grid table) of each subclass, by content index. A created
-/// Guardian's subclass element is a copy of the served Striker's (grid 132), so it needs its own:
-/// Hunter Bladedancer 708 and Gunslinger 709, Titan Striker 710 and Defender 711, Warlock Sunsinger
-/// 712 and Voidwalker 713. From the archived manifest's `talentGridHash` joined to
-/// `fixtures/56578/items/talent-grid-index.tsv` (hash -> index).
+/// The subclass table (`fixtures/56578/items/subclass-grid.tsv`, from the archived manifest by
+/// `tools/item_manager/subclass_grids.py`): content index -> (talent grid index, class).
+fn subclass_table() -> &'static std::collections::HashMap<u16, (u16, u8)> {
+    static TABLE: OnceLock<std::collections::HashMap<u16, (u16, u8)>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/items/subclass-grid.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("content_index"))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                Some((f.first()?.parse().ok()?, (f.get(4)?.parse().ok()?, f.get(2)?.parse().ok()?)))
+            })
+            .collect()
+    })
+}
+
+/// The talent grid (index in the client's grid table) of a subclass, by content index. A created
+/// Guardian's subclass element is a copy of the served Striker's (grid 132), so it needs its own.
+/// The table is the manifest's `talentGridHash` joined to `talent-grid-index.tsv`; a subclass it does
+/// not list has no grid here (None: its element keeps the grid it was copied with).
 pub fn subclass_grid(content: u16) -> Option<u16> {
-    match content {
-        708..=713 => Some(content - 578),
-        _ => None,
-    }
+    subclass_table().get(&content).map(|&(grid, _)| grid)
 }
 
 /// [`subclass_abilities_for`]'s run, also returning the element: the talent tool on `element`
@@ -2953,7 +2971,7 @@ pub fn subclass_grid(content: u16) -> Option<u16> {
 /// that is set. Returns (element encoded, peer view decoded).
 fn subclass_rebuild(element: &[u8], peer_obj: &[u8], grid: Option<u16>) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
-    let python = std::env::var("D1_PYTHON").unwrap_or_else(|_| "python".into());
+    let python = python_command();
     let oracle = crate::vendor::oracle_path();
     let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, peer_obj, &crate::vendor::unique_name("sub-peer"))?;
     let dir = std::env::temp_dir().join(crate::vendor::unique_name("d1-subclass"));
@@ -3093,7 +3111,7 @@ fn ornament_equipment(instance: u64, plug: Option<u16>) -> anyhow::Result<Option
 /// the client with the next profile push, the peer view with the loadout push.
 pub fn apply_talent_node(instance: u64, node: u8) -> anyhow::Result<String> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
-    let python = std::env::var("D1_PYTHON").unwrap_or_else(|_| "python".into());
+    let python = python_command();
     let m = global().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let (element, peer_at, peer, key, character, profile) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -3849,6 +3867,9 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                         // A subclass is a copy of the served Striker (grid 132): its own grid and default nodes,
                         // and the abilities of the equipped one on the cards (the talent tool, D1_TALENT_NODE_TOOL).
                         if bucket == SUBCLASS_BUCKET {
+                            if subclass_grid(content).is_none() {
+                                events.push(format!("⚠ subclass {content}: no talent grid in subclass-grid.tsv; it keeps the copied grid"));
+                            }
                             if let (Some(grid), Some((_, peer))) = (subclass_grid(content), card_objs.first()) {
                                 match subclass_rebuild(&encoded, peer, Some(grid)) {
                                     Ok((element, _)) => {
@@ -7940,17 +7961,58 @@ content_index	stats
         assert_eq!(grant_list_for_class(&hunter, &grant, 0), grant, "a Titan takes the grant's list");
     }
 
-    /// Each starting and second subclass has its own grid (the archived manifest's talentGridHash
-    /// joined to the grid table): Bladedancer 130, Gunslinger 131, Striker 132 (the served one),
-    /// Defender 133, Sunsinger 134, Voidwalker 135.
+    /// Each class's own kit (the retail starting kit plus its starting subclass) lands on the card the
+    /// way the Hunter's does: every item in the entry its definition names, the content set, the
+    /// arrangement that class's row gives. Titan and Warlock were untested before.
+    #[test]
+    fn each_class_kit_lands_on_the_peer_cards_equipment() {
+        let kit = crate::character_create::parse_kit(include_str!("../../../../fixtures/56578/characters/starting-kit-retail.tsv"));
+        for class in 0u8..3 {
+            let mut card = vec![0u8; 2632];
+            for i in 0..PEER_EQUIP_SLOTS {
+                let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
+                card[at..at + 8].copy_from_slice(&(0xd100_0000_0000_0300u64 + i as u64).to_le_bytes());
+                card[at + 8..at + 10].copy_from_slice(&6514u16.to_le_bytes());
+                card[at + 0x0C..at + 0x0E].copy_from_slice(&3362u16.to_le_bytes());
+            }
+            let mut wants: Vec<(u8, u16)> = kit[&class].iter().copied().filter(|(b, _)| CLASS_KIT_BUCKETS.contains(b)).collect();
+            wants.push((SUBCLASS_BUCKET, STARTING_SUBCLASS[class as usize]));
+            let events = apply_kit_to_card(&mut card, class, &wants);
+            assert!(!events.iter().any(|e| e.contains("no art-arrangement row")), "class {class}: {events:?}");
+            let mut landed = 0;
+            for &(_, content) in &wants {
+                let (arrangement, ordinal) = art_row(content, class).unwrap_or_else(|| panic!("class {class}: content {content} has no art row"));
+                let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * ordinal as usize;
+                assert_eq!(u16::from_le_bytes([card[at + 8], card[at + 9]]), content, "class {class}: content {content} in entry {ordinal}");
+                assert_eq!(u16::from_le_bytes([card[at + 0x0C], card[at + 0x0D]]), arrangement, "class {class}: arrangement of {content}");
+                assert_eq!(&card[at..at + 8], &(0xd100_0000_0000_0300u64 + ordinal as u64).to_le_bytes(), "the instance is kept");
+                landed += 1;
+            }
+            assert!(landed >= 7, "class {class}: armour, class item, Ghost and subclass all landed ({landed})");
+        }
+    }
+
+    /// Every subclass the table names has a grid that exists in the client's grid table, and the
+    /// class the manifest gives it is the class each starting and second subclass is listed under
+    /// (so the STARTING_SUBCLASS / SECOND_SUBCLASS pairing is checked against content too). The
+    /// numbers come from `subclass-grid.tsv` (the manifest's talentGridHash joined to the grid table);
+    /// tests/test_subclass_grids.py re-derives it from the manifest where that is present.
     #[test]
     fn each_subclass_has_its_own_talent_grid() {
-        let got: Vec<_> = (708u16..=713).map(|c| subclass_grid(c)).collect();
-        assert_eq!(got, [Some(130), Some(131), Some(132), Some(133), Some(134), Some(135)]);
-        assert_eq!(subclass_grid(16), None);
-        for class in 0..3 {
-            assert!(subclass_grid(STARTING_SUBCLASS[class]).is_some() && subclass_grid(SECOND_SUBCLASS[class]).is_some());
+        let grids: std::collections::HashSet<u16> = include_str!("../../../../fixtures/56578/items/talent-grid-index.tsv")
+            .lines().filter(|l| !l.starts_with('#') && !l.starts_with("index")).filter_map(|l| l.split_whitespace().next()?.parse().ok()).collect();
+        assert!(!subclass_table().is_empty());
+        for (&content, &(grid, _)) in subclass_table() {
+            assert_eq!(subclass_grid(content), Some(grid));
+            assert!(grids.contains(&grid), "subclass {content}: grid {grid} is not in the grid table");
         }
+        for class in 0..3u8 {
+            for content in [STARTING_SUBCLASS[class as usize], SECOND_SUBCLASS[class as usize]] {
+                let &(_, table_class) = subclass_table().get(&content).unwrap_or_else(|| panic!("subclass {content} is not in the table"));
+                assert_eq!(table_class, class, "subclass {content} belongs to class {table_class}, listed under {class}");
+            }
+        }
+        assert_eq!(subclass_grid(16), None);
     }
 
     /// An ornament points the equipped entry at the plug's art: beside the item's own (extra) or in
