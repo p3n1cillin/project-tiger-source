@@ -133,8 +133,16 @@ export class ActivitySession {
     // OPT-IN (D1_SCRIPTS_KILLS_FROM_ALIVE): kills derived from squad_alive drops; undefined (nothing changes) unless asked for.
     this.kills = options.killsFromAlive ? this.makeKills(options.killsGate) : undefined;
     // OPT-IN (D1_SCRIPTS_DEFAULT_TASK): a default task for placed squads that have an objective and no task; undefined (nothing changes) unless asked for.
-    this.defaultTask = options.defaultTask && !this.standIn
-      ? new DefaultTask({ bundles: this.bundles, fnv1: this.api.fnv1, log: (line) => this.log(line), types: this.types })
+    // OPT-IN (D1_SCRIPTS_DEFAULT_OBJECTIVE = "1" | "base"): the same hook also gives a placed squad with no objective one (and so a task, whether or not the task knob is on).
+    this.defaultTask = (options.defaultTask || options.defaultObjective) && !this.standIn
+      ? new DefaultTask({
+          bundles: this.bundles,
+          fnv1: this.api.fnv1,
+          log: (line) => this.log(line),
+          objectiveMode: options.defaultObjective || undefined,
+          tasks: Boolean(options.defaultTask),
+          types: this.types,
+        })
       : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,

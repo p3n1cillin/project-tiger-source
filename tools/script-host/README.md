@@ -45,9 +45,42 @@ placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
 3. **first**: the objective's lowest-index task with at least one option naming a firing area. An export without task options (made
    before #842) cannot say; task 0 is taken and the log line says "first, export has no option data".
 
-A squad placed with no objective is left alone (a script or generator gap). `tools/task-report.mjs` (`D1_BUNDLES_DIR=<exports> node
+A squad placed with no objective is left alone (a script or generator gap), unless `D1_SCRIPTS_DEFAULT_OBJECTIVE` is on (next section). `tools/task-report.mjs` (`D1_BUNDLES_DIR=<exports> node
 tools/task-report.mjs [--only a,b] [--lines]`) runs every world folder under ps4/scripts/56578 offline and prints, per world, the squads
 placed, those whose task came from the script, from each rule, none, and those with no objective. Offline: nothing here says a squad moves.
+
+## Default objective for placed squads (`D1_SCRIPTS_DEFAULT_OBJECTIVE=1` or `base`; off when unset, and off in both profiles until a lab run shows squads moving)
+
+A squad row with no objective stands at its spawn: the client registers a squad with an AI objective's task only when the row names the
+objective, and the content export carries no squad -> objective reference at all (the `squads` field of an objective task lists trigger
+volumes, never squads), so 3,491 of 4,997 placed squads in the offline report had none. With the knob on, a squad change that places bodies
+on a squad whose script gave it **no objective** is given one by `src/default_objective.mjs`, hooked in `src/default_task.mjs` (the same
+place as the default task). **This is ours, a stand-in for a link the original scripts made implicitly (a bundle's one objective, a prefab's
+own `_objective`), derived from names in the 56578 content exports; never the original's choice.** A script's own `set_objective` or
+`set_task` always wins and is never changed. The objective goes on the squad change in the very shape `set_objective` writes (the state
+field `objective: {bundle, typeId, typeIndex}`), so the activity host's squad encoder and its `objective_due` announcement treat it like a
+scripted one. **The objective knob implies the default task for the squads it gave an objective to**, with or without
+`D1_SCRIPTS_DEFAULT_TASK` (an objective without a task leaves the squad standing); a squad whose script gave the objective still gets a
+task only with `D1_SCRIPTS_DEFAULT_TASK=1`. Scope is the squad row's own bundle, and only objectives that have tasks. Rules, in order, first
+hit wins, each logged once per squad per placement as `default-objective: <squad> -> <objective> (<rule>)`:
+
+0. **task-name** (OURS): an objective in the bundle has a task named FNV-1 of the squad's stem (leading `sq_` removed, a trailing
+   `_squadNN` stripped, then trailing digits / a trailing `_<letter>` one step at a time), and only one objective has. The objective **and
+   that task** are given (not the first task). It beats the token rule where they disagree (an exact task name matched the original 14 of 14).
+1. **prefab-prefix** (OURS): the squad row's dotted prefix (`sp_x.sq_y` -> `sp_x`) equals the dotted prefix of exactly one objective.
+2. **sole-objective** (OURS): the bundle has exactly one top-level objective (no `.` in its name, not `pf_*`).
+3. **own-token** (OURS, among two or more top-level objectives): tokens of the objective's name that not every top-level objective shares
+   (`obj`, `sq`, numbers, `m03` dropped, `wave0` = `w0`) all occur in the squad's name; one such objective, or the one with the most own
+   tokens when several do. A tie is left open.
+4. **base-objective** (OURS, only with `base`; **weak**: it disagreed with an exact task name 13 times out of 14): no token matched and
+   exactly one top-level objective has no own token.
+
+A squad no rule settles is left open and alone, logged once per placement as `default-objective: <squad> left open (several|none)`
+(`several`: some rule found more than one candidate; `none`: no candidate, or the bundle has no objective with tasks). Offline coverage
+over the 3,511 unlinked rows: about 54% with `1`, 62% with `base`; `tools/task-report.mjs --objective 1|base` prints the per-world counts
+by rule and the squads left open. Failure cases: several objectives with no token in the squad name (the original chose by phase), an
+`obj_x` / `obj_x_alt` pair, a sole objective that was really an ambient one, and every default task being ours (squads move to the wrong
+firing area; in the original the task index 0 matched 1 call in 34). Offline, from static exports: nothing here says a squad moves in game.
 
 ## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 

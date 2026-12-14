@@ -6,9 +6,12 @@
 // under ps4/scripts/56578 is run offline on its content export the way the replay tests run it (from phase 0, the lab assist
 // releasing the player-only waits, synthetic), with the default task on, and reported as one row: the distinct squads placed, how
 // many got their task from the script (set_task), from each default rule (name, nearest, first), none, or had no objective at
-// all (the script or generator never called set_objective: listed). Offline, synthetic: nothing here says a squad moves in game.
+// all (the script or generator never called set_objective: listed). With --objective 1|base (D1_SCRIPTS_DEFAULT_OBJECTIVE, src/default_objective.mjs)
+// a second table counts, per world, the squads whose objective came from the script, from each default rule (task-name, prefab-prefix,
+// sole-objective, own-token, and base-objective with "base") and those left open (several candidates / none). Offline, synthetic: nothing
+// here says a squad moves in game.
 //
-//   D1_BUNDLES_DIR=<exports> node tools/task-report.mjs [--scripts DIR] [--seconds 3600] [--assist 20] [--only a,b] [--lines]
+//   D1_BUNDLES_DIR=<exports> node tools/task-report.mjs [--scripts DIR] [--seconds 3600] [--assist 20] [--only a,b] [--lines] [--objective 1|base]
 //
 // D1_BUNDLES_DIR should be an export that carries task options (export-bundles.mjs since #842); on an older one rule `first`
 // cannot see firing areas and takes task 0. Names and counts only leave this tool; no script text.
@@ -33,7 +36,7 @@ export function worldFolders(root = SCRIPTS_ROOT) {
 }
 
 // One world, offline. Returns { error } or { messages, logs, summary, session }.
-export async function runWorld({ bs, world, bundlesDir, root = SCRIPTS_ROOT, defaultTask = true, seconds = 3600, assistSeconds = 20, incidents }) {
+export async function runWorld({ bs, world, bundlesDir, root = SCRIPTS_ROOT, defaultTask = true, defaultObjective, seconds = 3600, assistSeconds = 20, incidents }) {
   const path = bundlesPathFor(world, { D1_BUNDLES_DIR: bundlesDir });
   if (!path) return { error: "no content export" };
   let scripts;
@@ -49,6 +52,7 @@ export async function runWorld({ bs, world, bundlesDir, root = SCRIPTS_ROOT, def
       assist: assistSeconds > 0 ? { kinds: KINDS, seconds: assistSeconds } : undefined,
       bs,
       bundles: readBundlesFile(path),
+      defaultObjective,
       defaultTask,
       emit: () => undefined,
       incidents: incidents ?? IncidentTable.load(),
@@ -91,31 +95,55 @@ export function table(rows) {
   return lines.join("\n") + "\n";
 }
 
+export const OBJECTIVE_RULES = ["script", "task-name", "prefab-prefix", "sole-objective", "own-token", "base-objective", "open-several", "open-none"];
+
+// Per world: squads placed, by how each got its objective (D1_SCRIPTS_DEFAULT_OBJECTIVE). A squad with no objective and no knob is in no column.
+export function objectiveTable(rows) {
+  const lines = [
+    `| world | squads placed | ${OBJECTIVE_RULES.join(" | ")} | no objective left |`,
+    `|---|---:|${OBJECTIVE_RULES.map(() => "---:").join("|")}|---:|`,
+  ];
+  const sum = Object.fromEntries(OBJECTIVE_RULES.map((k) => [k, 0]));
+  let placed = 0;
+  let left = 0;
+  for (const r of rows) {
+    if (r.error) continue;
+    const o = r.summary.objective ?? {};
+    lines.push(`| ${r.world} | ${r.summary.placed} | ${OBJECTIVE_RULES.map((k) => o[k] ?? 0).join(" | ")} | ${r.summary.noObjective.length} |`);
+    for (const k of OBJECTIVE_RULES) sum[k] += o[k] ?? 0;
+    placed += r.summary.placed;
+    left += r.summary.noObjective.length;
+  }
+  lines.push(`| total | ${placed} | ${OBJECTIVE_RULES.map((k) => sum[k]).join(" | ")} | ${left} |`);
+  return lines.join("\n") + "\n";
+}
+
 const self = process.argv[1]?.replaceAll("\\", "/");
 if (self && import.meta.url.endsWith(self.slice(self.lastIndexOf("/")))) {
   const argv = process.argv.slice(2);
   const opt = (k, d) => (argv.indexOf(k) < 0 ? d : argv[argv.indexOf(k) + 1]);
   const bundlesDir = process.env.D1_BUNDLES_DIR;
   if (!bundlesDir) {
-    console.error("usage: D1_BUNDLES_DIR=<exports> task-report.mjs [--scripts DIR] [--seconds N] [--assist N] [--only a,b] [--lines]");
+    console.error("usage: D1_BUNDLES_DIR=<exports> task-report.mjs [--scripts DIR] [--seconds N] [--assist N] [--only a,b] [--lines] [--objective 1|base]");
     process.exit(2);
   }
   const root = opt("--scripts", SCRIPTS_ROOT);
   const only = opt("--only")?.split(",");
+  const defaultObjective = opt("--objective");
   const bs = await loadBullshcript();
   const incidents = IncidentTable.load();
   const rows = [];
   const detail = [];
   for (const world of worldFolders(root)) {
     if (only && !only.includes(world)) continue;
-    const r = await runWorld({ assistSeconds: Number(opt("--assist", 20)), bs, bundlesDir, incidents, root, seconds: Number(opt("--seconds", 3600)), world });
+    const r = await runWorld({ assistSeconds: Number(opt("--assist", 20)), bs, bundlesDir, defaultObjective, incidents, root, seconds: Number(opt("--seconds", 3600)), world });
     rows.push({ world, ...r });
     console.error(`${world}: ${r.error ?? JSON.stringify({ ...r.summary, noObjective: r.summary.noObjective.length })}`);
     if (!r.error) {
       detail.push(`\n## ${world}`);
       if (r.summary.noObjective.length > 0) detail.push(`no objective (${r.summary.noObjective.length}): ${[...new Set(r.summary.noObjective)].join(", ")}`);
-      if (argv.includes("--lines")) detail.push(...r.logs.filter((l) => l.startsWith("default-task:")));
+      if (argv.includes("--lines")) detail.push(...r.logs.filter((l) => l.startsWith("default-task:") || l.startsWith("default-objective:")));
     }
   }
-  process.stdout.write(table(rows) + detail.join("\n") + "\n");
+  process.stdout.write(table(rows) + (defaultObjective ? "\nobjective, by how each placed squad got it (--objective " + defaultObjective + ")\n\n" + objectiveTable(rows) : "") + detail.join("\n") + "\n");
 }

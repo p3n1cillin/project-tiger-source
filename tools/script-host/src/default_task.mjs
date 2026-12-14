@@ -18,7 +18,12 @@
 //            never fires; it is here so it can once a source for positions exists. No coordinates are invented.
 //   first    the objective's lowest-index task with at least one option that names a firing area. An export that has no option data at
 //            all (older exports) cannot say, so its task 0 is taken and the log line says so.
-// A squad with no objective at all is left alone. Nothing changes when the knob is off: apply() is not even constructed.
+// A squad with no objective at all is left alone, unless D1_SCRIPTS_DEFAULT_OBJECTIVE is on (src/default_objective.mjs): then a placed
+// squad whose script gave it no objective is given one first and, whether or not D1_SCRIPTS_DEFAULT_TASK is on, the rules above run on
+// it (the objective knob implies the task for the squads it gave an objective to; a squad whose script gave the objective still gets a
+// task only with the task knob). Nothing changes when both knobs are off: apply() is not even constructed.
+
+import { pickObjective } from "./default_objective.mjs";
 
 const nameOfRow = (row) => String(row.name ?? "");
 
@@ -92,9 +97,13 @@ export function pickFirstTask(tasks) {
 }
 
 export class DefaultTask {
-  // options: { bundles, types, fnv1, log(text), geometry? }
-  constructor({ bundles, types, fnv1, log, geometry }) {
+  // options: { bundles, types, fnv1, log(text), geometry?, objectiveMode?: "1" | "base", tasks?: false }
+  // objectiveMode set: squads with no objective get one (src/default_objective.mjs). tasks false: only a squad given an objective here gets a task.
+  constructor({ bundles, types, fnv1, log, geometry, objectiveMode, tasks = true }) {
     this.types = types;
+    this.objectiveMode = objectiveMode;
+    this.tasksForAll = tasks;
+    this.objectivesByBundle = new Map(); // bundle -> objective rows that have tasks
     this.fnv1 = fnv1;
     this.log = log ?? (() => undefined);
     this.geometry = geometry;
@@ -103,6 +112,11 @@ export class DefaultTask {
       for (const row of tag.rows) {
         if (row.typeId === types.Squad || row.typeId === types.Objective) {
           this.rows.set(`${row.typeId}:${tag.bundle >>> 0}:${row.typeIndex}`, row);
+          if (row.typeId === types.Objective && (row.tasks ?? []).length > 0) {
+            const at = this.objectivesByBundle.get(tag.bundle >>> 0) ?? [];
+            at.push(row);
+            this.objectivesByBundle.set(tag.bundle >>> 0, at);
+          }
         }
       }
     }
@@ -132,7 +146,7 @@ export class DefaultTask {
     const row = this.rows.get(`${this.types.Squad}:${key}`);
     if (!row) return change;
     let mem = this.squads.get(key);
-    if (!mem) this.squads.set(key, (mem = { bodies: 0, decided: false, given: undefined, wave: undefined }));
+    if (!mem) this.squads.set(key, (mem = { bodies: 0, decided: false, given: undefined, givenObjective: undefined, objDecided: false, wave: undefined }));
     const bodies = state.bodies ?? 0;
     const placing = bodies > 0 && (mem.bodies <= 0 || state.wave !== mem.wave);
     mem.bodies = bodies;
@@ -140,6 +154,8 @@ export class DefaultTask {
     if (bodies <= 0) {
       mem.decided = false;
       mem.given = undefined;
+      mem.givenObjective = undefined;
+      mem.objDecided = false;
       return change;
     }
     const stat = this.stat(key, nameOfRow(row));
@@ -147,6 +163,8 @@ export class DefaultTask {
       stat.placements += 1;
       mem.decided = false;
       mem.given = undefined;
+      mem.givenObjective = undefined;
+      mem.objDecided = false;
     }
     if (typeof state.task === "number" && state.task >= 0) {
       if (!mem.decided) {
@@ -156,16 +174,75 @@ export class DefaultTask {
       }
       return change; // the script's own set_task wins
     }
-    if (!state.objective) {
+    let objective = state.objective;
+    if (objective && mem.givenObjective) {
+      // The script named an objective after we gave one: its own wins, and the task is chosen again on it.
+      mem.givenObjective = undefined;
+      mem.decided = false;
+      mem.given = undefined;
+    }
+    if (objective && !mem.objDecided) {
+      mem.objDecided = true;
+      stat.objective = "script";
+    }
+    if (!objective && this.objectiveMode) {
+      if (!mem.objDecided) {
+        mem.objDecided = true;
+        mem.givenObjective = this.chooseObjective(row, item.bundle, stat);
+      }
+      objective = mem.givenObjective?.objective;
+    }
+    if (!objective) {
       if (!mem.decided) stat.how = stat.how === undefined ? "no-objective" : stat.how;
       return change;
     }
+    if (!this.tasksForAll && !mem.givenObjective) return change;
     if (!mem.decided) {
       mem.decided = true;
-      mem.given = this.choose(row, state.objective, bodies, stat);
+      mem.given = mem.givenObjective?.task !== undefined
+        ? this.chosen(row, objective, mem.givenObjective.task, mem.givenObjective.label, stat)
+        : this.choose(row, objective, bodies, stat);
     }
-    if (!mem.given) return change;
-    return { ...change, state: { ...state, task: mem.given.task, taskInfluencer: mem.given.taskInfluencer } };
+    if (!mem.given && !mem.givenObjective) return change;
+    const next = { ...state };
+    if (mem.givenObjective) next.objective = mem.givenObjective.objective;
+    if (mem.given) {
+      next.task = mem.given.task;
+      next.taskInfluencer = mem.given.taskInfluencer;
+    }
+    return { ...change, state: next };
+  }
+
+  // The objective for a squad that has none (mode "1" or "base"); logged once per placement.
+  chooseObjective(row, bundle, stat) {
+    const pick = pickObjective({
+      fnv1: this.fnv1,
+      mode: this.objectiveMode,
+      objectives: this.objectivesByBundle.get(bundle >>> 0) ?? [],
+      rowName: row.name,
+    });
+    if (!pick.objective) {
+      stat.objective = `open-${pick.open}`;
+      this.log(`default-objective: ${row.name} left open (${pick.open})`);
+      return undefined;
+    }
+    stat.objective = pick.rule;
+    this.log(`default-objective: ${row.name} -> ${pick.objective.name} (${pick.rule})`);
+    return {
+      label: pick.label,
+      objective: { bundle: bundle >>> 0, typeId: this.types.Objective, typeIndex: pick.objective.typeIndex },
+      task: pick.task,
+    };
+  }
+
+  // A task the objective rule already named (rule 0): no further choice, the same log line the name rule writes.
+  chosen(row, objective, index, label, stat) {
+    const obj = this.rows.get(`${this.types.Objective}:${objective.bundle >>> 0}:${objective.typeIndex}`);
+    const task = obj.tasks[index];
+    stat.how = "name";
+    stat.task = index;
+    this.log(`default-task: ${row.name} -> task ${index} "${label}" (name)`);
+    return { task: index, taskInfluencer: task.influencer };
   }
 
   choose(row, objective, bodies, stat) {
@@ -199,10 +276,12 @@ export class DefaultTask {
 
   // Per-run summary for tools/task-report.mjs: one count per distinct squad placed, by how it got its task.
   summary() {
-    const out = { name: 0, first: 0, nearest: 0, none: 0, noObjective: [], placed: 0, placements: 0, script: 0 };
+    const out = { name: 0, first: 0, nearest: 0, none: 0, noObjective: [], objective: {}, placed: 0, placements: 0, script: 0 };
     for (const s of this.stats.values()) {
       out.placed += 1;
       out.placements += s.placements;
+      // By how the squad last got its objective: script, a default rule, or open-several / open-none (D1_SCRIPTS_DEFAULT_OBJECTIVE).
+      if (s.objective) out.objective[s.objective] = (out.objective[s.objective] ?? 0) + 1;
       if (s.how === "no-objective") out.noObjective.push(s.name);
       else if (s.how in out) out[s.how] += 1;
       else out.none += 1;
