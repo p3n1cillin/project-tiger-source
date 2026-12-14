@@ -14,3 +14,7 @@ def place_oversoul():
 
 def oversoul_dead():
     return sq_oversoul.alive_count() == 0
+
+def wait_oversoul():
+    sleep_until_timeout(sq_oversoul.alive_count() > 0, 30)  # open value: ours
+    sleep_until(sq_oversoul.alive_count() == 0)

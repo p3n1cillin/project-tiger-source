@@ -29,7 +29,7 @@ const CN = "act_moon_m5_strength";
 const CASES = [
   [WK, "enc_launchtubes_m7.es", "obj_launchtubes_m7"],
   [WK, "enc_strength_m7.es", "obj_strength_m7"],
-  [WK, "enc_selection_m7.es", null], // obj_selection_m7 and obj_selection_m7_boss
+  [WK, "enc_selection_m7.es", null, true], // obj_selection_m7 and obj_selection_m7_boss: no bundle default, each squad has its own
   [OR, "enc_uppercitadel_m6.es", "obj_uppercitadel_m6"],
   [OR, "enc_wisdom_m6.es", "obj_wisdom_m6"],
   [OR, "enc_reactor_m6.es", "obj_reactor_m6"],
@@ -38,7 +38,7 @@ const CASES = [
 ];
 
 describe("script text", () => {
-  for (const [world, file, obj] of CASES) {
+  for (const [world, file, obj, perSquad] of CASES) {
     it(`${file} ${obj ? `points squads at ${obj}` : "arms nothing (no single objective)"}`, () => {
       const t = read(world, file);
       assert.match(t, /def place_group\(squads\):\n {4}for sq in squads:\n {8}arm_squad\(sq\)\n {8}sq\.place\(\)/);
@@ -48,7 +48,7 @@ describe("script text", () => {
         assert.match(t, new RegExp(`def arm_squad\\(sq\\):\\n {4}sq\\.set_objective\\(${obj}\\)\\n`));
       } else {
         assert.match(t, /def arm_squad\(sq\):\n {4}pass\n/);
-        assert.ok(!/^objective /m.test(t));
+        assert.equal(/^objective /m.test(t), !!perSquad);
       }
     });
   }

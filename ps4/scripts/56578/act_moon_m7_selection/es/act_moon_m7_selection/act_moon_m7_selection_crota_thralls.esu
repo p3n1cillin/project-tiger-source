@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es${world}${name}.esu
+#
+# A thrall spawn of the Crota fight as the bundle keeps it (rows hive_crota_thrall_spawn_<n>.t00
+# to .t05 and the x variants, each with an __ai actor). The script places the squads; the prefab's
+# effect object, sequence, nav point and squad group are not written. Our name for the class.
+
+squad t00
+squad t00_x
+squad t01_x
+squad t02_x
+squad t01
+squad t02
+squad t03
+squad t04
+squad t05
+
+def place_all():
+    t00.place()
+    t00_x.place()
+    t01_x.place()
+    t02_x.place()
+    t01.place()
+    t02.place()
+    t03.place()
+    t04.place()
+    t05.place()
