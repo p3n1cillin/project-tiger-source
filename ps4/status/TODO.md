@@ -15,9 +15,13 @@ a local boot acceptance result.
 >   ran in a lab run with assist only; a real kill is not yet seen in game. Last Rites and Lost to Light are not covered by #868.
 > - The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) now start without waypoint markers on
 >   Our servers. The testers' notes (14 December) show seven of them played to a stall, with "go to" steps still finishing in the
->   two newest notes (Queen's Ransom, The Archive); The Coming War still crashes after a short walk. Cause found: the marker's
->   map area is not in the set the server announces to the game. Proper fix in progress.
-> - Testers' notes of 14 December: The Dark Within still does not end after the wizard dies; Chamber of Night's chamber enemies
+>   two newest notes (Queen's Ransom, The Archive); The Coming War still crashes after a short walk. The cause is not found: "the marker's
+>   map area is not in the set the server announces" was checked against eleven worlds and does not hold. The stopgap
+>   (no markers in the affected missions) stays.
+> - 14 December, later: kills are now passed on to mission steps (#891, #894, #897). Testers saw The Dark Within end after the
+>   Wizard and The World's Grave move past the Knight. Chamber of Night has a rebuilt flow (#898), not yet played by a tester.
+>   Enemies that stand at their spawn: cause seen in the lab, fix written and off (#896).
+> - Testers' notes of 14 December (earlier): The Dark Within still does not end after the wizard dies; Chamber of Night's chamber enemies
 >   stay short of the room, the Ogre's door opens late and no objective follows; Restoration starts in A Guardian Rises' boss area
 >   and shows "Mission Complete" after a few minutes on its own; Fist of Crota and The Wakening are still the two finished by a tester.
 > - [x] Run the four authored strikes (79, 80, 81, 86) whole in the lab (done 5 December, lab assist only, not played: st79, st80, st81, st86).
