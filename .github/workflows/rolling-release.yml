@@ -30,8 +30,6 @@ concurrency:
 env:
   EMULATOR_REPO: p3n1cillin/project-tiger-shadps4
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
-  # the Rust toolchain every release workflow builds with; linux-release.yml and macos-release.yml name the same version
-  RUST_TOOLCHAIN: "1.99.0"
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -158,14 +156,6 @@ jobs:
             ps4/d1-server/target
           key: rolling-release-${{ hashFiles('ps4/d1-server/Cargo.lock') }}
           restore-keys: rolling-release-
-      - name: Pinned Rust toolchain
-        shell: pwsh
-        run: |
-          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup default $env:RUST_TOOLCHAIN
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustc --version
       - name: Native build dependencies for shadnet-proto and d1-oracle
         shell: pwsh
         run: |

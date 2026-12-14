@@ -21,9 +21,6 @@ on:
       upload:        { description: "Attach the macOS zip to the source release", type: boolean, default: false }
 permissions:
   contents: read
-env:
-  # the Rust toolchain every release workflow builds with (rolling-release.yml and linux-release.yml name the same version)
-  RUST_TOOLCHAIN: "1.99.0"
 jobs:
   gate:
     runs-on: ubuntu-22.04
@@ -106,11 +103,7 @@ jobs:
             echo "LIBCLANG_PATH=$lib" >> "$GITHUB_ENV"
             echo "libclang: $lib"; clang --version | head -n 1; protoc --version; cmake --version | head -n 1; ninja --version
           fi
-      - name: Pinned Rust toolchain
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          rustc --version
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build the servers
         working-directory: ps4/d1-server
         run: |

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Shape of the release workflows: rolling-release.yml, linux-release.yml, macos-release.yml.
 
-What these protect (audit findings H2, H4, M1, M7, M17):
+What these protect (audit findings H2, H4, M1, M7 --locked, M17):
   - a rolling release is only built and published when the CI workflow concluded success on the exact commit (job ci-gate),
     with an explicit, default-off override that the release notes record;
   - the Linux and macOS zip workflows run only for tester releases (tag vX.Y.Z, no pre-release) and skip with a notice
     otherwise; the macOS one also skips when the emulator release has no shadps4-d1-macos.zip;
-  - every cargo build in the three uses --locked and one Rust version, the same in all three.
+  - every cargo build in the three uses --locked.
 
 The checks read the workflow text, so they need no PyYAML and cannot skip on CI. When PyYAML is importable the files are
 also parsed. The ci-gate script is run under bash with a stub `gh` (skipped only where bash is missing, never on Linux CI)."""
@@ -240,19 +240,13 @@ class TesterReleaseOnly(unittest.TestCase):
             self.assertNotRegex(other, pattern)
 
 
-class Toolchain(unittest.TestCase):
-    def test_one_version_everywhere_and_locked(self):
-        versions = set()
+class Locked(unittest.TestCase):
+    def test_cargo_is_locked(self):
         for name, text in TEXT.items():
-            m = re.search(r'(?m)^  RUST_TOOLCHAIN: "(\d+\.\d+\.\d+)"$', text)
-            self.assertTrue(m, f"{name}: no pinned RUST_TOOLCHAIN")
-            versions.add(m.group(1))
-            self.assertNotIn("rust-toolchain@stable", text, name)
-            self.assertIn("rustup default", text, name)
+            self.assertNotIn("RUST_TOOLCHAIN", text, name)   # the toolchain follows CI, not a release-only pin
             for line in text.split("\n"):
                 if re.search(r"\bcargo (build|test|run)\b", line) and not line.lstrip().startswith("#"):
                     self.assertIn("--locked", line, f"{name}: cargo without --locked: {line.strip()}")
-        self.assertEqual(len(versions), 1, versions)
 
 
 if __name__ == "__main__":
