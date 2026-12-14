@@ -145,7 +145,7 @@ script sc_wisdom_side():
     },
     {
       bundle: UC,
-      header: `The Upper Citadel: the encounter of phase_uppercitadel, in the bundle ${UC} (slice set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with their pilots. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Opened, stand-in (ours): the door (o_door), as the first phase that lists the encounter starts its objective; the squads are pointed at the encounter's AI objective (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list no children) and the nav points.`,
+      header: `The Upper Citadel: the encounter of phase_uppercitadel, in the bundle ${UC} (slice set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with their pilots. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Opened, stand-in (ours): the door (o_door), as the first phase that lists the encounter starts its objective; the squads are pointed at the encounter's AI objective (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list no children) and the nav points. Stand-ins (ours): each wait on a player volume has a 45 s cap (an open value) that starts only once the previous group of the route is dead, or, for the first wait of a phase, when the phase's goto has been reached, so a volume that never reports cannot hold the route back and a group is never placed before the party has fought its way there; Frigoris and his minions are placed after the chamber squads are dead and pt_chamber, or its 45 s cap counted from that death.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_hall", "pt_ledge", "pt_window", "pt_temple", "pt_dropship_ledge", "pt_dropship_window");
@@ -156,16 +156,15 @@ script sc_wisdom_side():
 # dropship and the temple at their volumes.
 script sc_fight():
     ${e.F(/^sq_entry_/)}
-    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_hall_/)}
-    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_ledge_/)}
-    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F("sq_dropship_ledge")}
-    sleep_until_timeout(pt_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
-    sleep_until_timeout(pt_dropship_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_window.is_triggered() and pt_dropship_window.is_triggered(), 45)  # open value: ours; one cap for the two volumes, counted from when the previous group is dead
     ${e.F("sq_dropship_window")}
-    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_temple_/, "sq_chain_wizard")}
     fight_done = true
 
@@ -175,7 +174,7 @@ def cleared():
     },
     {
       bundle: WI,
-      header: `The Hall of Wisdom: the encounter of phase_wisdom, in the bundle ${WI} (slice set 104). The hub's and ledge's dregs, the bridge anchor (with its knight), the neck's knight and troopers, the slope's dregs and the reactor's anchor, knight and troopers. Authored from the row names; the order is ours. The capture serves the slope's squads only during the stretch from Wisdom to the reactor, so the slope and the reactor squads are placed after the exit. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_wisdom_m6). Not written: the kill volumes, the squad groups (the rows list no children) and the pt_wisdom trigger (no volume row).`,
+      header: `The Hall of Wisdom: the encounter of phase_wisdom, in the bundle ${WI} (slice set 104). The hub's and ledge's dregs, the bridge anchor (with its knight), the neck's knight and troopers, the slope's dregs and the reactor's anchor, knight and troopers. Authored from the row names; the order is ours. The capture serves the slope's squads only during the stretch from Wisdom to the reactor, so the slope and the reactor squads are placed after the exit. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_wisdom_m6). Not written: the kill volumes, the squad groups (the rows list no children) and the pt_wisdom trigger (no volume row). Stand-ins (ours): each wait on a player volume has a 45 s cap (an open value) that starts only once the previous group of the route is dead, or, for the first wait of a phase, when the phase's goto has been reached, so a volume that never reports cannot hold the route back and a group is never placed before the party has fought its way there; Frigoris and his minions are placed after the chamber squads are dead and pt_chamber, or its 45 s cap counted from that death.`,
       body(e) {
         e.bools.push("way_done = false", "stretch_done = false");
         e.trig("pt_bridge", "pt_neck", "pt_reactor");
@@ -185,9 +184,9 @@ def cleared():
 
 script sc_way():
     ${e.F("sq_hub_dreg", /^sq_ledge_/)}
-    sleep_until_timeout(pt_bridge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_bridge.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F("sq_bridge_anchor")}
-    sleep_until_timeout(pt_neck.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_neck.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_neck_/)}
     way_done = true
 
@@ -199,7 +198,7 @@ def begin_stretch():
 
 script sc_stretch():
     ${e.F(/^sq_slope_/)}
-    sleep_until_timeout(pt_reactor.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_reactor.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_reactor_/)}
     stretch_done = true
 
@@ -209,7 +208,7 @@ def stretch_cleared():
     },
     {
       bundle: RE,
-      header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written: the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children).`,
+      header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written: the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children). Stand-ins (ours): each wait on a player volume has a 45 s cap (an open value) that starts only once the previous group of the route is dead, or, for the first wait of a phase, when the phase's goto has been reached, so a volume that never reports cannot hold the route back and a group is never placed before the party has fought its way there; Frigoris and his minions are placed after the chamber squads are dead and pt_chamber, or its 45 s cap counted from that death.`,
       extraDecls: [`${W}_interact sp_placement_button`, `${W}_specops sp_specops_reactor`],
       body(e) {
         e.bools.push("kill_done = false", "boss_done = false");
@@ -219,11 +218,11 @@ def stretch_cleared():
     sc_kill.wake()
 
 script sc_kill():
-    sleep_until_timeout(pt_entry.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_entry.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_entry_/, /^sq_ledge_/)}
-    sleep_until_timeout(pt_foyer.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_foyer.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_foyer_/)}
-    sleep_until_timeout(pt_storage.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_storage.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_storage_/)}
     kill_done = true
 
@@ -240,9 +239,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    sleep_until_timeout(pt_chamber_approach.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_chamber_approach.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.F(/^sq_chamber_/)}
-    sleep_until_timeout(pt_chamber.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_chamber.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     ${e.P(/^sq_minions_/, "sq_boss")}
     wait_fall(sq_boss__knight_ultra)
     sleep_until(${e.D(/^sq_minions_/)})

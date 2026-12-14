@@ -11,7 +11,12 @@
 # lists the encounter starts its objective; the squads are pointed at the encounter's AI objective
 # (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the
 # control-point sets of the dropships' flights, the squad groups (the rows list no children) and
-# the nav points.
+# the nav points. Stand-ins (ours): each wait on a player volume has a 45 s cap (an open value)
+# that starts only once the previous group of the route is dead, or, for the first wait of a
+# phase, when the phase's goto has been reached, so a volume that never reports cannot hold the
+# route back and a group is never placed before the party has fought its way there; Frigoris and
+# his minions are placed after the chamber squads are dead and pt_chamber, or its 45 s cap counted
+# from that death.
 
 @activity_bundle("enc_uppercitadel_m6")
 bool fight_done = false
@@ -113,20 +118,19 @@ def begin_fight():
 # dropship and the temple at their volumes.
 script sc_fight():
     fight([sq_entry_trooper_a, sq_entry_trooper_b], [])
-    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_hall.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     fight([sq_hall_dreg_a, sq_hall_dreg_b, sq_hall_dreg_c, sq_hall_vandal_a, sq_hall_vandal_b, sq_hall_captain], [])
-    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_ledge.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     place_squads([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c], [])
     arm_squad(sq_ledge_servitor)
     sq_ledge_servitor.set_task("0xF880C6A3")  # ours (name match)
     sq_ledge_servitor.place()
     sleep_until(squads_dead([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c, sq_ledge_servitor], []))
-    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_dropship_ledge.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     fight([sq_dropship_ledge], [])
-    sleep_until_timeout(pt_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
-    sleep_until_timeout(pt_dropship_window.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_window.is_triggered() and pt_dropship_window.is_triggered(), 45)  # open value: ours; one cap for the two volumes, counted from when the previous group is dead
     fight([sq_dropship_window], [])
-    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_temple.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     place_squads([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c], [])
     arm_squad(sq_chain_wizard)
     sq_chain_wizard.set_task("0x3668A9B2")  # ours (name match)

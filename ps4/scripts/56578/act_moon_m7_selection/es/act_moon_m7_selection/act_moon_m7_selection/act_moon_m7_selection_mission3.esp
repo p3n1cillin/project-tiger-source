@@ -19,5 +19,6 @@ script complete(): pass
 script main():
     sp_objective_goto.announce()
     enc_selection_m7.place_twist()
+    enc_selection_m7.begin_route()
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()

@@ -18,7 +18,6 @@ act_moon_m7_selection_goto_nav sp_objective_goto
 location selection
 encounter_handle enc_launchtubes_m7
 encounter_handle enc_strength_m7
-encounter_handle enc_selection_m7
 player_monitor pm_selection
 
 script init(): pass
@@ -31,6 +30,5 @@ script main():
     enc_launchtubes_m7.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_launchtubes_m7.begin_tubes()
     enc_strength_m7.place_exploders()
-    enc_selection_m7.begin_route()
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()

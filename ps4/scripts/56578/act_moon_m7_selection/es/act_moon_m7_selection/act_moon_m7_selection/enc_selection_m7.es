@@ -14,10 +14,20 @@
 # the deck and its ogre, the boss objective obj_selection_m7_boss, the Crota thrall spawns, the
 # flame sequences, the enforcers, the oversoul's crystal, darkness and cast objects, the triggers
 # and monitors): one run of the live capture does not serve them and what places them is not in
-# the rows.
+# the rows. Stand-ins (ours): the route's five groups (twist, cave, hall, deck, ogre) are placed
+# when their volume reports; as a way round a volume that never reports the twist has a 45 s cap
+# counted from the start of the hall phase and each later group a gate that opens 45 s after the
+# previous group is placed and dead (open values); which squads go with which volume, and the two
+# objectives (obj_selection_m7 for the route, obj_selection_m7_boss for the arena squads), are
+# read from the names; the soul is waited on only after it has been reported alive, with no
+# timeout; the three Crota thrall spawns are placed 20 s apart after the soul is placed.
 
 @activity_bundle("enc_selection_m7")
 bool arena_done = false
+bool cave_open = false
+bool hall_open = false
+bool deck_open = false
+bool ogre_open = false
 trigger_volume tv_twist
 player_trigger pt_twist bind(tv_twist)
 trigger_volume tv_cave
@@ -129,9 +139,10 @@ def place_twist():
     sq_twist_right_trooper.set_task("0x854C2F9D")  # ours (name match)
     sq_twist_right_trooper.place()
 
-# The route to the arena, placed by its own volumes, each in a thread of its own so one volume that never reports does not hold the
-# rest back, and by the cap at the latest (open values, ours: the squads of the route are never left unplaced). The twist's left and
-# right troopers are place_twist(), above. Which volume goes with which squads is read from the names (ours).
+# The route to the arena: five groups, each in a thread of its own, placed when its player volume reports. Stand-ins (ours), as a way round a
+# volume that never reports: the first group has a 45 s cap counted from the start of the hall phase (the party has reached the
+# selection); every later group has a gate that opens 45 s after the previous group is placed AND dead. Nothing runs from the start of
+# the mission. The twist's left and right troopers are place_twist(), above. Which volume goes with which squads is read from the names.
 def begin_route():
     sc_route_twist.wake()
     sc_route_cave.wake()
@@ -140,7 +151,7 @@ def begin_route():
     sc_route_ogre.wake()
 
 script sc_route_twist():
-    sleep_until_timeout(pt_twist.is_triggered(), 30)  # open value: ours
+    sleep_until_timeout(pt_twist.is_triggered(), 45)  # open value: ours, counted from the start of the hall phase
     sq_twist_trooper_a.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_twist_trooper_a.place()
     sq_twist_trooper_b.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
@@ -155,9 +166,12 @@ script sc_route_twist():
     sq_twist_knight_a.place()
     sq_twist_knight_b.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_twist_knight_b.place()
+    sleep_until(squads_dead([sq_twist_trooper_a, sq_twist_trooper_b, sq_twist_trooper_c, sq_twist_trooper_d, sq_twist_trooper_e, sq_twist_knight_a, sq_twist_knight_b], []))
+    sleep(45)  # open value: ours, after the group is dead
+    cave_open = true
 
 script sc_route_cave():
-    sleep_until_timeout(pt_cave.is_triggered(), 60)  # open value: ours
+    sleep_until(pt_cave.is_triggered() or cave_open)
     sq_cave_trooper_a.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_cave_trooper_a.place()
     sq_cave_trooper_b.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
@@ -173,9 +187,12 @@ script sc_route_cave():
     sq_cave_wizard.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_cave_wizard.set_task("0x8340F8D0")  # ours (name match)
     sq_cave_wizard.place()
+    sleep_until(squads_dead([sq_cave_trooper_a, sq_cave_trooper_b, sq_cave_trooper_c, sq_cave_thrall_a, sq_cave_thrall_b, sq_cave_thrall_c, sq_cave_wizard], []))
+    sleep(45)  # open value: ours, after the group is dead
+    hall_open = true
 
 script sc_route_hall():
-    sleep_until_timeout(pt_hall.is_triggered(), 90)  # open value: ours
+    sleep_until(pt_hall.is_triggered() or hall_open)
     sq_hall_trooper_a.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_hall_trooper_a.place()
     sq_hall_trooper_b.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
@@ -186,19 +203,26 @@ script sc_route_hall():
     sq_hall_knight_cleaver.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_hall_knight_cleaver.set_task("0x503C94C3")  # ours (name match)
     sq_hall_knight_cleaver.place()
+    sleep_until(squads_dead([sq_hall_trooper_a, sq_hall_trooper_b, sq_hall_knight, sq_hall_knight_cleaver], []))
+    sleep(45)  # open value: ours, after the group is dead
+    deck_open = true
 
 script sc_route_deck():
-    sleep_until_timeout(pt_deck.is_triggered(), 120)  # open value: ours
+    sleep_until(pt_deck.is_triggered() or deck_open)
     sq_deck_thrall_a.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_deck_thrall_a.place()
     sq_deck_thrall_b.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_deck_thrall_b.place()
+    sleep_until(squads_dead([sq_deck_thrall_a, sq_deck_thrall_b], []))
+    sleep(45)  # open value: ours, after the group is dead
+    ogre_open = true
 
 script sc_route_ogre():
-    sleep_until_timeout(pt_deck_ogre.is_triggered(), 150)  # open value: ours
+    sleep_until(pt_deck_ogre.is_triggered() or ogre_open)
     sq_deck_ogre.set_objective(obj_selection_m7)  # ours (its tasks are named for these squads)
     sq_deck_ogre.set_task("0x768A7A88")  # ours (name match)
     sq_deck_ogre.place()
+    sleep_until(squads_dead([sq_deck_ogre], []))
 
 def begin_arena():
     sc_arena.wake()

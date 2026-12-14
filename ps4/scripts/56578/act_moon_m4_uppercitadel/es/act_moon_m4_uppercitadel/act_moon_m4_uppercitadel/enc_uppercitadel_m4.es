@@ -11,7 +11,11 @@
 # ours (the rows say neither). Not written: the doors and gate locks (objects), the relic
 # container (om_relic_container and its volume), the wizard's spawn performance, the kill volumes,
 # the squad groups (the rows list no children), the overlook exit volume and the sword's shatter
-# hop-on.
+# hop-on. Stand-ins (ours): the two waits on the chain room's volumes have a 45 s cap (an open
+# value): the first counts from the start of the chain room phase (which follows the cleared
+# overlook and the relic step), the second from when the room's own squads are dead. Which
+# objective each squad has is read from its name: the room's own objective for the overlook and
+# the room's first squads, and obj_uppercitadel_m4_w0 to _w3 for the waves of that number.
 
 @activity_bundle("enc_uppercitadel_m4")
 bool overlook_done = false
@@ -145,7 +149,7 @@ def begin_chainroom():
 
 # The room's own squads at its entry, then the four waves once the party is at the pool.
 script sc_chainroom():
-    sleep_until_timeout(pt_chainroom_enter.is_triggered(), 45)  # open value: ours; the room's squads must not wait on one volume
+    sleep_until_timeout(pt_chainroom_enter.is_triggered(), 45)  # open value: ours; the cap counts from the start of this phase, which follows the cleared overlook
     sq_chainroom_anchor1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
     sq_chainroom_anchor1.place()
     sq_chainroom_melee1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
@@ -161,7 +165,7 @@ script sc_chainroom():
     sq_chainroom_support4.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
     sq_chainroom_support4.place()
     sleep_until(squads_dead([sq_chainroom_anchor1, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4], []))
-    sleep_until_timeout(pt_chainroom_pool_approach.is_triggered(), 45)  # open value: ours
+    sleep_until_timeout(pt_chainroom_pool_approach.is_triggered(), 45)  # open value: ours; the cap counts from when the room's squads are dead
     sq_chainroom_wave0_melee1.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
     sq_chainroom_wave0_melee1.place()
     sq_chainroom_wave0_melee2.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)

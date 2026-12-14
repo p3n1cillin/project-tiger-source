@@ -14,8 +14,8 @@ import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, readBundlesFile } from "../src/session.mjs";
 
 // options: world, scripts (the ps4/scripts/56578 folder), exportPath, maxSeconds, trigDelay (s into a phase before its triggers fire),
-// kills (derive kills from squad_alive), fire (name => bool: which player triggers the player walks into; default all)
-export async function hostPlay({ world, scripts, exportPath, maxSeconds = 1500, trigDelay = 8, kills = true, fire = () => true }) {
+// kills (derive kills from squad_alive), mute (regex on a squad's row name: the host never reports that squad), zero (regex: the host only ever reports that squad with no members), fire (name => bool: which player triggers the player walks into; default all)
+export async function hostPlay({ world, scripts, exportPath, maxSeconds = 1500, trigDelay = 8, kills = true, mute = null, zero = null, fire = () => true }) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(exportPath);
   const list = bundles.bundles ?? bundles;
@@ -74,7 +74,8 @@ export async function hostPlay({ world, scripts, exportPath, maxSeconds = 1500, 
       }
     }
     for (const p of pending.values()) {
-      if (p.stage === 0 && t - p.at > 3) { p.stage = 1; send({ bundle: p.bundle, count: p.n, type: "squad_alive", type_index: p.type_index }); }
+      if (mute && mute.test(nameOf(p.bundle, p.type_index, 1) ?? "")) continue;
+      if (p.stage === 0 && t - p.at > 3) { p.stage = 1; send({ bundle: p.bundle, count: zero && zero.test(nameOf(p.bundle, p.type_index, 1) ?? "") ? 0 : p.n, type: "squad_alive", type_index: p.type_index }); }
       else if (p.stage === 1 && t - p.at > 14 && !p.killedByScript) { p.stage = 2; send({ bundle: p.bundle, count: 0, type: "squad_alive", type_index: p.type_index }); }
     }
   }

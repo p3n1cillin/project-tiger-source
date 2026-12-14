@@ -14,7 +14,12 @@
 # hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three
 # minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the
 # boss and clear filters, the action points, the kill volume, the announce sequences and the squad
-# groups (the rows list no children).
+# groups (the rows list no children). Stand-ins (ours): each wait on a player volume has a 45 s
+# cap (an open value) that starts only once the previous group of the route is dead, or, for the
+# first wait of a phase, when the phase's goto has been reached, so a volume that never reports
+# cannot hold the route back and a group is never placed before the party has fought its way
+# there; Frigoris and his minions are placed after the chamber squads are dead and pt_chamber, or
+# its 45 s cap counted from that death.
 
 @activity_bundle("enc_reactor_m6")
 bool kill_done = false
@@ -119,15 +124,15 @@ def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
-    sleep_until_timeout(pt_entry.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_entry.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     fight([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
-    sleep_until_timeout(pt_foyer.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_foyer.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     place_squads([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c], [])
     arm_squad(sq_foyer_knight)
     sq_foyer_knight.set_task("0xDF88D6F0")  # ours (name match)
     sq_foyer_knight.place()
     sleep_until(squads_dead([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], []))
-    sleep_until_timeout(pt_storage.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_storage.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     place_squads([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b], [])
     arm_squad(sq_storage_ogre)
     sq_storage_ogre.set_task("0x4593F72A")  # ours (name match)
@@ -148,9 +153,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    sleep_until_timeout(pt_chamber_approach.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_chamber_approach.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     fight([sq_chamber_trooper_a, sq_chamber_trooper_b], [])
-    sleep_until_timeout(pt_chamber.is_triggered(), 45)  # open value: ours; the route must not hang on one volume
+    sleep_until_timeout(pt_chamber.is_triggered(), 45)  # open value: ours; the cap counts from when the previous group is dead
     place_squads([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b, sq_boss], [])
     wait_fall(sq_boss__knight_ultra)
     sleep_until(squads_dead([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b], []))
