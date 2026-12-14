@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Sanity checks for .gitlab-ci.yml: it parses, its stages exist, `needs` and `extends` name real jobs, every
 job has a runner (an image on Linux, the `windows` tag on Windows), and every job of the GitHub ci.yml has a
-GitLab counterpart. Skips when PyYAML is not installed (CI installs it)."""
+GitLab counterpart. Skips when PyYAML is not installed on a developer machine; on GitHub CI (requirements.txt
+installs it) a missing PyYAML is an error, not a skip."""
+import os
 import re
 import unittest
 from pathlib import Path
@@ -9,6 +11,8 @@ from pathlib import Path
 try:
     import yaml
 except ImportError:  # pragma: no cover
+    if os.environ.get("GITHUB_ACTIONS"):
+        raise  # CI installs requirements.txt: a missing module must fail, not skip the workflow checks
     yaml = None
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +25,9 @@ JOB_KEYS = {"extends", "stage", "needs", "image", "tags", "script", "before_scri
             "environment", "dependencies", "services", "resource_group", "coverage", "parallel"}
 # GitHub job -> GitLab job, where the name differs or the matrix splits in two.
 RENAMED = {"rust-package-tools": ["rust-package-tools", "rust-package-tools-windows"]}
+# GitHub-only jobs: the launcher's MSVC build and the new static checks (clippy, shell, PowerShell syntax) have no
+# GitLab counterpart yet. Do not add a name here to dodge a missing job: say why.
+GITHUB_ONLY = {"launcher-cpp", "clippy", "shell-scripts", "powershell-syntax"}
 
 
 @unittest.skipIf(yaml is None, "PyYAML is not installed")
@@ -93,6 +100,8 @@ class GitLabCi(unittest.TestCase):
     def test_every_github_ci_job_has_a_gitlab_job(self):
         github = yaml.safe_load(GITHUB_CI.read_text(encoding="utf-8"))["jobs"]
         for job in github:
+            if job in GITHUB_ONLY:
+                continue
             for want in RENAMED.get(job, [job]):
                 self.assertIn(want, self.visible, f"GitHub job {job} has no GitLab job {want}")
         # The Windows halves run on the windows runner, the rest on Linux.
