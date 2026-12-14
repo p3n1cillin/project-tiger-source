@@ -15,7 +15,7 @@
 #   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
 #                        (default; runs the mission-script bridge, so it needs node, bin/tiger and the content export) or Mission 1
 #                        (A Guardian Rises); Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers (ACTIVITY and tower: for the lab, no menu entry)
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh perfcheck  while the game runs (second Terminal tab): where the time goes, saved to the run folder
@@ -691,7 +691,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
     case "$session" in orbit|mission1|tower) ;; *) die "hosted plays orbit, mission1 or tower" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
-            die "an activity index (1-65535, a lab option: no menu entry picks it) goes only with: hosted mission1 INDEX"
+            die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
     fi
     [[ -f "$PATCH" ]] || die "missing $PATCH: run d1-mac.sh prepare hosted"
     [[ -x "$bin/d1-relay" ]] || die "missing $bin/d1-relay: cd $D1_SRC/ps4/d1-server && cargo build --release"

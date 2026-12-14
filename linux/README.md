@@ -138,7 +138,7 @@ A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the 
 ```sh
 ./linux/d1-linux.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./linux/d1-linux.sh config           # once
-./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower (ACTIVITY and tower are for the lab: no launcher screen picks them)
+./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
 ```
 
 `hosted tower` is the Windows launcher's Tower session: on our servers the Tower is Mission 1's own start (the hosted set plays

@@ -13,7 +13,7 @@
 #   d1-linux.sh config            emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-linux.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator on This PC, as the launcher's Orbit (default; runs the mission-script
 #                                 bridge, so it needs node, bin/tiger and the content export) or Mission 1 (A Guardian Rises); Ctrl-C or closing the game stops all
-#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers (ACTIVITY and tower: for the lab, no launcher screen)
+#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-linux.sh perfcheck         while the game runs (second terminal): where the time goes (needs perf)
 #   d1-linux.sh status            what is set up and what is listening
 #   d1-linux.sh store-dir [SESSION]  the folder holding the This PC Guardian for that session (the launcher's "Start over on This PC")
@@ -809,7 +809,7 @@ cmd_hosted() { # $1 = orbit | mission1, $2 = an activity index (mission1 only)
     case "$session" in orbit|mission1|tower) ;; *) die "hosted plays orbit, mission1 or tower" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
-            die "an activity index (1-65535, a lab option: no launcher screen picks it) goes only with: hosted mission1 INDEX"
+            die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
     fi
     [[ -f "$PATCH" ]] || die "missing $PATCH: run d1-linux.sh prepare hosted"
     [[ -x "$bin/d1-relay" ]] || die "missing $bin/d1-relay: cd $D1_SRC/ps4/d1-server && cargo build --release"
