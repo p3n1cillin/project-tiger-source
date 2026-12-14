@@ -1682,7 +1682,6 @@ void tick() {
     }
 
     const std::wstring runFolder = d1_report::lastRunFolder(app.logPath, nullptr, app.startedFileTime);
-    const std::string refused = runFolder.empty() ? std::string() : readFile(runFolder + L"\\boot-refused.txt");
     if (gameClosed) {
         unsigned long emulatorCode = 0;
         const bool haveCode = app.watch.exitOf(app.emulatorId, emulatorCode);
@@ -1708,10 +1707,13 @@ void tick() {
     }
     KillTimer(app.window, kTimer);
     stopEverything();  // the job: also ends every server and helper the script left behind
-    if (!app.gameSeen || !refused.empty()) {
+    // The boot helper can miss the game window and write a refusal after a crash.
+    // The launcher has already observed the window when gameClosed is true.
+    if (!app.gameSeen) {
         const std::string log = readFile(app.logPath);
         const std::string tail = d1l::lastLines(log, 14);
         // The contained boot's refusal ("Refusing ...") is in the run folder, not in the start log.
+        const std::string refused = runFolder.empty() ? std::string() : readFile(runFolder + L"\\boot-refused.txt");
         const std::string bootErr = runFolder.empty() ? std::string() : readFile(runFolder + L"\\boot.err");
         if (!refused.empty()) {
             logEvent(L"the boot script recorded a refusal");
