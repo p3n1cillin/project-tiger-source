@@ -680,11 +680,12 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                         }
                     }
                     if !skip {
-                        if let Ok(ship) =
-                            super::loot::grant_item(&mut a, own, ARCADIA_CLASS_JUMPSHIP, cmd.seed)
-                        {
-                            g.items.extend(ship.items);
-                            g.rules.extend(ship.rules);
+                        match super::loot::grant_item(&mut a, own, ARCADIA_CLASS_JUMPSHIP, cmd.seed) {
+                            Ok(ship) => {
+                                g.items.extend(ship.items);
+                                g.rules.extend(ship.rules);
+                            }
+                            Err(err) => tracing::warn!("mission1 ship grant: the Arcadia grant failed ({err:#}); no ship given"),
                         }
                     }
                 }
