@@ -280,10 +280,33 @@ if ($Hosted) {
     }
 }
 
+# The processes of THIS install that are still running: those named in $Names whose program file is inside one of $Folders (the
+# install's own emulator and server folders). Another shadPS4 the player has open for something else is not ours and never blocks
+# Play. A process whose path cannot be read is reported too (it may well be ours). Each result: Id, Name, Path.
+function Get-D1OwnRunningProcess([string[]]$Names, [string[]]$Folders) {
+    $roots = @($Folders | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar })
+    foreach ($proc in @(Get-Process -Name $Names -ErrorAction SilentlyContinue)) {
+        $path = $null
+        try { $path = $proc.Path } catch { $path = $null }
+        if (-not $path) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = '' }; continue }
+        $full = [IO.Path]::GetFullPath($path)
+        foreach ($root in $roots) {
+            if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = $full }; break }
+        }
+    }
+}
+function Get-D1OwnRunningText([object[]]$Found) {
+    $parts = @($Found | ForEach-Object { "$($_.Name) (process id $($_.Id)$(if ($_.Path) { ', ' + $_.Path } else { ', its location could not be read' }))" })
+    "This install's own game or servers are still running: $($parts -join '; '). Close the game window and wait a few seconds, then press Play again. If it does not go away, end that process in Task Manager. Other emulator windows you have open are fine and are not touched."
+}
 if (-not $DryRun) {
-    $running = @(Get-Process shadPS4, d1-activity-host, d1-responder, shadnet-server -ErrorAction SilentlyContinue)
-    if ($Hosted) { $running += @(Get-Process d1-relay -ErrorAction SilentlyContinue) }
-    if ($running.Count) { throw "A lab run is active (process ids $($running.Id -join ', ')). Close the game window and wait a few seconds." }
+    $ownFolders = @()
+    try { $ownFolders += Get-D1Path ShadPS4 } catch { }
+    try { $sb = Get-D1ServerBin; if ($sb) { $ownFolders += $sb } else { $ownFolders += Get-D1Path Workspace 'd1-server\target\release' } } catch { }
+    $ownNames = @('shadPS4', 'd1-activity-host', 'd1-responder', 'shadnet-server')
+    if ($Hosted) { $ownNames += 'd1-relay' }
+    $running = @(Get-D1OwnRunningProcess $ownNames $ownFolders)
+    if ($running.Count) { throw (Get-D1OwnRunningText $running) }
 }
 if ($Hosted -and -not $DryRun) {
     # The address and the status file travel in the environment to the boot (see above); nothing else carries them.

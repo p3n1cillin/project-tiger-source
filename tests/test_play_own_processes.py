@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Play is refused only for this install's own emulator and servers (Start-D1Session.ps1), offline.
+
+A player who has another shadPS4 open for something else must still be able to press Play. The two functions that decide it are
+cut out of the script by its syntax tree and run against throwaway copies of a harmless Windows program renamed to shadPS4.exe:
+one in a folder that stands for the install, one elsewhere. Nothing of the project is started; the copies are stopped by process id.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SESSION = REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1'
+PWSH = shutil.which('pwsh')
+WINDOWS = os.name == 'nt'
+
+DRIVER = r'''
+param([string]$Script, [string]$Own, [string]$Other, [string]$Dummy)
+$ErrorActionPreference = 'Stop'
+$ast = [Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+foreach ($n in 'Get-D1OwnRunningProcess', 'Get-D1OwnRunningText') {
+    $f = $ast.Find({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n }, $true)
+    if (-not $f) { throw "missing $n" }
+    . ([scriptblock]::Create($f.Extent.Text))
+}
+New-Item -ItemType Directory -Force (Join-Path $Own 'emu'), (Join-Path $Other 'emu') | Out-Null
+$ownExe = Join-Path $Own 'emu\shadPS4.exe'; $otherExe = Join-Path $Other 'emu\shadPS4.exe'
+Copy-Item $Dummy $ownExe; Copy-Item $Dummy $otherExe
+$started = @()
+try {
+    $none = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
+    $o = Start-Process $otherExe -ArgumentList '-n', '40', '127.0.0.1' -WindowStyle Hidden -PassThru; $started += $o
+    Start-Sleep -Milliseconds 600
+    $onlyOther = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
+    $m = Start-Process $ownExe -ArgumentList '-n', '40', '127.0.0.1' -WindowStyle Hidden -PassThru; $started += $m
+    Start-Sleep -Milliseconds 600
+    $both = @(Get-D1OwnRunningProcess @('shadPS4') @((Join-Path $Own 'emu')))
+    $wrongName = @(Get-D1OwnRunningProcess @('d1-responder') @((Join-Path $Own 'emu')))
+    $noFolders = @(Get-D1OwnRunningProcess @('shadPS4') @())
+    $text = Get-D1OwnRunningText $both
+    [pscustomobject]@{ none = $none.Count; onlyOther = $onlyOther.Count; both = @($both | ForEach-Object { $_.Id }); mine = $m.Id; other = $o.Id
+        wrongName = $wrongName.Count; noFolders = $noFolders.Count; text = $text } | ConvertTo-Json -Compress
+} finally {
+    foreach ($p in $started) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { } }
+}
+'''
+
+
+@unittest.skipUnless(PWSH and WINDOWS, 'needs pwsh on Windows (it runs a renamed copy of a Windows program)')
+class OwnProcessesOnly(unittest.TestCase):
+    def test_another_emulator_does_not_block_play_but_this_installs_does(self):
+        dummy = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'PING.EXE'
+        if not dummy.is_file():
+            self.skipTest('no ping.exe to copy')
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            driver = tmp / 'driver.ps1'
+            driver.write_text(DRIVER, encoding='utf-8')
+            r = subprocess.run([PWSH, '-NoProfile', '-File', str(driver), str(SESSION), str(tmp / 'own'), str(tmp / 'other'), str(dummy)],
+                               capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got['none'], 0)
+        self.assertEqual(got['onlyOther'], 0, 'a shadPS4 from another folder must not block Play')
+        self.assertEqual(got['both'], [got['mine']] if not isinstance(got['both'], int) else got['both'])
+        self.assertNotIn(got['other'], got['both'] if isinstance(got['both'], list) else [got['both']])
+        self.assertEqual(got['wrongName'], 0)
+        self.assertEqual(got['noFolders'], 0)
+        self.assertIn('process id %d' % got['mine'], got['text'])
+        self.assertIn('Task Manager', got['text'])
+        self.assertNotIn('lab run', got['text'])
+
+    def test_the_script_uses_it_and_no_longer_refuses_by_name_alone(self):
+        text = SESSION.read_text(encoding='utf-8')
+        self.assertIn('Get-D1OwnRunningProcess $ownNames $ownFolders', text)
+        self.assertNotRegex(text, r'Get-Process shadPS4, d1-activity-host')
+        self.assertNotIn('A lab run is active', text)
+
+
+if __name__ == '__main__':
+    unittest.main()
