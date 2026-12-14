@@ -24,6 +24,7 @@ squad sq_overlook_anchor1
 squad sq_overlook_support1
 squad sq_overlook_support3
 squad sq_overlook_support4
+objective obj_uppercitadel_m4
 squad sq_chainroom_anchor1
 squad sq_chainroom_melee1
 squad sq_chainroom_melee2
@@ -40,14 +41,17 @@ squad sq_chainroom_wave0_support1
 squad sq_chainroom_wave0_support2
 squad sq_chainroom_wave0_support3
 squad sq_chainroom_wave0_support4
+objective obj_uppercitadel_m4_w0
 squad sq_chainroom_wave1_major1
 squad sq_chainroom_wave1_melee1
 squad sq_chainroom_wave1_melee2
 squad sq_chainroom_wave1_melee3
+objective obj_uppercitadel_m4_w1
 squad sq_chainroom_wave2_major1
 squad sq_chainroom_wave2_support1
 squad sq_chainroom_wave2_support2
 squad sq_chainroom_wave2_support3
+objective obj_uppercitadel_m4_w2
 squad sq_chainroom_wave3_major1
 squad sq_chainroom_wave3_melee1
 squad sq_chainroom_wave3_melee2
@@ -55,6 +59,7 @@ squad sq_chainroom_wave3_melee3
 squad sq_chainroom_wave3_support1
 squad sq_chainroom_wave3_support2
 squad sq_chainroom_wave3_support3
+objective obj_uppercitadel_m4_w3
 object o_gate_lock01
 object o_gate_lock02
 object o_gate_lock03
@@ -118,7 +123,15 @@ def begin_overlook():
     sc_overlook.wake()
 
 script sc_overlook():
-    fight([sq_overlook_anchor1, sq_overlook_support1, sq_overlook_support3, sq_overlook_support4], [])
+    sq_overlook_anchor1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_overlook_anchor1.place()
+    sq_overlook_support1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_overlook_support1.place()
+    sq_overlook_support3.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_overlook_support3.place()
+    sq_overlook_support4.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_overlook_support4.place()
+    sleep_until(squads_dead([sq_overlook_anchor1, sq_overlook_support1, sq_overlook_support3, sq_overlook_support4], []))
     overlook_done = true
 
 def overlook_cleared():
@@ -132,13 +145,75 @@ def begin_chainroom():
 
 # The room's own squads at its entry, then the four waves once the party is at the pool.
 script sc_chainroom():
-    sleep_until(pt_chainroom_enter.is_triggered())
-    fight([sq_chainroom_anchor1, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4], [])
-    sleep_until(pt_chainroom_pool_approach.is_triggered())
-    fight([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], [])
-    fight([sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3], [])
-    fight([sq_chainroom_wave2_major1, sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3], [])
-    fight([sq_chainroom_wave3_major1, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3], [])
+    sleep_until_timeout(pt_chainroom_enter.is_triggered(), 45)  # open value: ours; the room's squads must not wait on one volume
+    sq_chainroom_anchor1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_anchor1.place()
+    sq_chainroom_melee1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_melee1.place()
+    sq_chainroom_melee2.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_melee2.place()
+    sq_chainroom_support1.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_support1.place()
+    sq_chainroom_support2.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_support2.place()
+    sq_chainroom_support3.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_support3.place()
+    sq_chainroom_support4.set_objective(obj_uppercitadel_m4)  # ours (the room's own objective)
+    sq_chainroom_support4.place()
+    sleep_until(squads_dead([sq_chainroom_anchor1, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4], []))
+    sleep_until_timeout(pt_chainroom_pool_approach.is_triggered(), 45)  # open value: ours
+    sq_chainroom_wave0_melee1.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_melee1.place()
+    sq_chainroom_wave0_melee2.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_melee2.place()
+    sq_chainroom_wave0_melee3.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_melee3.place()
+    sq_chainroom_wave0_melee4.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_melee4.place()
+    sq_chainroom_wave0_melee5.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_melee5.place()
+    sq_chainroom_wave0_support1.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_support1.place()
+    sq_chainroom_wave0_support2.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_support2.place()
+    sq_chainroom_wave0_support3.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_support3.place()
+    sq_chainroom_wave0_support4.set_objective(obj_uppercitadel_m4_w0)  # ours (wave 0, by name)
+    sq_chainroom_wave0_support4.place()
+    sleep_until(squads_dead([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], []))
+    sq_chainroom_wave1_major1.set_objective(obj_uppercitadel_m4_w1)  # ours (wave 1, by name)
+    sq_chainroom_wave1_major1.place()
+    sq_chainroom_wave1_melee1.set_objective(obj_uppercitadel_m4_w1)  # ours (wave 1, by name)
+    sq_chainroom_wave1_melee1.place()
+    sq_chainroom_wave1_melee2.set_objective(obj_uppercitadel_m4_w1)  # ours (wave 1, by name)
+    sq_chainroom_wave1_melee2.place()
+    sq_chainroom_wave1_melee3.set_objective(obj_uppercitadel_m4_w1)  # ours (wave 1, by name)
+    sq_chainroom_wave1_melee3.place()
+    sleep_until(squads_dead([sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3], []))
+    sq_chainroom_wave2_major1.set_objective(obj_uppercitadel_m4_w2)  # ours (wave 2, by name)
+    sq_chainroom_wave2_major1.place()
+    sq_chainroom_wave2_support1.set_objective(obj_uppercitadel_m4_w2)  # ours (wave 2, by name)
+    sq_chainroom_wave2_support1.place()
+    sq_chainroom_wave2_support2.set_objective(obj_uppercitadel_m4_w2)  # ours (wave 2, by name)
+    sq_chainroom_wave2_support2.place()
+    sq_chainroom_wave2_support3.set_objective(obj_uppercitadel_m4_w2)  # ours (wave 2, by name)
+    sq_chainroom_wave2_support3.place()
+    sleep_until(squads_dead([sq_chainroom_wave2_major1, sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3], []))
+    sq_chainroom_wave3_major1.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_major1.place()
+    sq_chainroom_wave3_melee1.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_melee1.place()
+    sq_chainroom_wave3_melee2.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_melee2.place()
+    sq_chainroom_wave3_melee3.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_melee3.place()
+    sq_chainroom_wave3_support1.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_support1.place()
+    sq_chainroom_wave3_support2.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_support2.place()
+    sq_chainroom_wave3_support3.set_objective(obj_uppercitadel_m4_w3)  # ours (wave 3, by name)
+    sq_chainroom_wave3_support3.place()
+    sleep_until(squads_dead([sq_chainroom_wave3_major1, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3], []))
     chainroom_done = true
 
 def chainroom_cleared():

@@ -116,6 +116,14 @@ set_activity_complete()`,
       bundle: UC,
       header: `The Upper Citadel: the encounter of phase_m4_uppercitadel and phase_m4_uppercitadel_darkness, in the bundle ${UC} (slice set 96). The overlook's anchor (with a knight) and supports, the chain room's anchor (with a wizard), melee and support squads and its four waves, and the sword prefab (sp_shared_uppercitadel_simple and the encounter's AI objectives are not written). Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the doors and gate locks (objects), the relic container (om_relic_container and its volume), the wizard's spawn performance, the kill volumes, the squad groups (the rows list no children), the overlook exit volume and the sword's shatter hop-on.`,
       extraDecls: [`${W}_relic pf_sword_relic`],
+      // The bundle holds five AI objectives, so no squad was ever pointed at one (35 squads stood at their spawn). Stand-ins (ours,
+      // read from the names): the unsuffixed objective is the room's own (the overlook and the chain room's first squads) and
+      // obj_uppercitadel_m4_w0 to _w3 go with the squads of the same wave number.
+      squadObjectives: [
+        [/^sq_overlook_/, "obj_uppercitadel_m4", "the room's own objective"],
+        [/^sq_chainroom_(anchor|melee|support)\d+$/, "obj_uppercitadel_m4", "the room's own objective"],
+        ...[0, 1, 2, 3].map((n) => [new RegExp(`^sq_chainroom_wave${n}_`), `obj_uppercitadel_m4_w${n}`, `wave ${n}, by name`]),
+      ],
       body(e) {
         e.bools.push("overlook_done = false", "chainroom_done = false");
         e.trig("pt_chainroom_enter", "pt_chainroom_pool_approach");
@@ -137,9 +145,9 @@ def begin_chainroom():
 
 # The room's own squads at its entry, then the four waves once the party is at the pool.
 script sc_chainroom():
-    sleep_until(pt_chainroom_enter.is_triggered())
+    sleep_until_timeout(pt_chainroom_enter.is_triggered(), 45)  # open value: ours; the room's squads must not wait on one volume
     ${e.F(/^sq_chainroom_(anchor|melee|support)\d+$/)}
-    sleep_until(pt_chainroom_pool_approach.is_triggered())
+    sleep_until_timeout(pt_chainroom_pool_approach.is_triggered(), 45)  # open value: ours
     ${e.F(/^sq_chainroom_wave0_/)}
     ${e.F(/^sq_chainroom_wave1_/)}
     ${e.F(/^sq_chainroom_wave2_/)}
