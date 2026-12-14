@@ -598,6 +598,15 @@ int main() {
         EXPECT(blockingChecksText({{"game", true, "d", ""}, ok}).empty() && nextStepFor({{"game", true, "d", ""}, ok}, true) == NextStep::Play && !hasWarning({ok}));
         EXPECT(isWarningCheckId("sku_config") && !isWarningCheckId("game") && !isWarningCheckId(kSkuFileCheckId));
     }
+    {
+        // The old network setup's redirects, when still in the hosts file, are a warning with its own button (never a stop).
+        EXPECT(nextStepFor({{"game", true, "d", ""}, {"network", false, "failing: x", "y"}}, true) == NextStep::SetupNetwork);
+        const std::vector<CheckResult> old = {{"game", true, "d", ""}, {"old_network", false, "n", "f"}};
+        EXPECT(isWarningCheckId("old_network") && hasWarning(old) && blockingChecksText(old).empty());
+        EXPECT(nextStepFor(old, true) == NextStep::Play && allChecksPassed(old, 0));
+        EXPECT(fixActionFor("old_network") == FixAction::RemoveOldNetwork && fixActionLabel(FixAction::RemoveOldNetwork) == "Remove it");
+        EXPECT(plainCheckLabel("old_network") == "Old network setup" && plainProblem("old_network").find("no longer needs it") != std::string::npos);
+    }
     fs::remove_all(tmp);
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

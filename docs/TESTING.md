@@ -162,6 +162,15 @@ Controls and Keys. **Save** keeps your changes and **Cancel** leaves without sav
 
 ## What the network setup changes
 
+Our servers with the current emulator (its file holds the text `D1_NET_CONTAINED`) need none of this: the game's network is private inside
+the emulator and nothing is added to Windows. If you ran the network setup earlier, its redirect lines are still in the Windows hosts file.
+Setup then shows an "Old network setup" note (a warning, it never stops you) with a **Remove it** button, and Play says the same in its log:
+the lines are no longer needed and can stop other games from signing in. **Remove it** runs `d1-lab-net-remove.cmd` (below) after Windows'
+own permission prompt; nothing edits the hosts file without that click.
+
+If the network setup stops with the message that this Windows cannot read its network adapters (Windows reported "Invalid class"), you do
+not need it: update to the current release.
+
 The game refuses to run on a loopback-only network. So the setup (`tools/ps4_setup/d1-lab-net.ps1`, started
 by `d1-lab-net.cmd`) makes a private, virtual address that nothing outside your PC can reach. It changes
 four things:

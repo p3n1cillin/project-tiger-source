@@ -32,7 +32,7 @@ if ($env:T_STATE -and (Test-Path -LiteralPath $env:T_STATE)) { foreach ($l in @(
 function Test-D1Administrator { $env:T_ADMIN -ne '0' }
 if (-not $env:T_REAL_READ) { function Read-Host { param($Prompt) '' } }   # T_REAL_READ: the real Read-Host, which throws without a console
 function ipconfig { }
-function Get-NetAdapter { [pscustomobject]@{ Name = 'D1 Lab'; ComponentID = '*msloop'; InterfaceDescription = 'stand-in' } }
+function Get-NetAdapter { if ($env:T_NETADAPTER_ERROR) { throw $env:T_NETADAPTER_ERROR }; [pscustomobject]@{ Name = 'D1 Lab'; ComponentID = '*msloop'; InterfaceDescription = 'stand-in' } }
 function Rename-NetAdapter { }
 function Get-NetIPAddress { }
 function Remove-NetIPAddress { }
@@ -129,6 +129,20 @@ class LabNetErrors(unittest.TestCase):
         self.assertIn('STEP: set the emulator outbound block', self.log)
         self.assertIn('Applied:', self.log)
         self.assertIn('10.77.0.2', (self.sysroot / 'System32' / 'drivers' / 'etc' / 'hosts').read_text())
+
+    def test_invalid_class_says_what_it_means_and_what_to_do(self):
+        # Some Windows PCs have no adapter class: "Invalid class" is not shown as it is; the raw text stays in the log.
+        code, out, rules = self.run_setup(T_NETADAPTER_ERROR='Invalid class')
+        self.assertEqual(code, 3, out)
+        self.assertIn('The network setup failed in this step: find the virtual network adapter', out)
+        self.assertIn('This Windows cannot read its network adapters', out)
+        self.assertIn('update to the current release', out)
+        self.assertNotIn('Reason: Invalid class', out)
+        self.assertIn('Get-NetAdapter failed: Invalid class', self.log)
+        # any other reason is shown as it was
+        code, out, rules = self.run_setup(T_NETADAPTER_ERROR='stand-in: some other failure')
+        self.assertEqual(code, 3, out)
+        self.assertIn('Reason: stand-in: some other failure', out)
 
     def test_log_is_in_the_staging_folder_when_it_exists_and_is_overwritten(self):
         staging = self.tmp / 'root' / 'd1preservation-main' / 'cfw-staging'

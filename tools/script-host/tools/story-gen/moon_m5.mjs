@@ -48,6 +48,10 @@ const OV = {
   shardToLine: 6, // s from the objective clearing to the last Ghost line
   shardSteps: [1, 5, 7, 11], // s: the anomaly's rise after the clear, and the aura, shard and darkness being deleted after it
   seenCap: 20, // s (ours): the longest a placed squad is waited on to be seen standing
+  deadCapA: 90, // s (open value, ours): the longest the first wave's troopers are waited on to fall once seen; the client may never report their count reaching 0
+  deadCapB: 60, // s (open value, ours): the same for each of the second wave's knights and troopers (the squads the 14 Dec sessions stalled on)
+  retaskB: 9, // s (open value, ours: the first wave's pause, retaskA, reused) from wave b's knights and troopers placed to its troopers being retasked
+  bossLog: 60, // s (open value, ours): how often the ogre's wait writes a script line while the ogre is not yet seen or not yet dead
   ascentPause: 0.5, // s from the last Ghost line ending to the ascent music
 };
 // Start offsets (s from ready) of the Ghost's Hellmouth lines in that run; the lines wait on each other's is_done() and pause the rest.
@@ -90,6 +94,12 @@ function exportFacts() {
   return facts;
 }
 
+// A capped wait on a squad and the script line it writes when the cap or the seen-wait ended it (the line names the squad).
+const DEAD = (sq, cap) => `dead_${sq} = sleep_until_dead(${sq}, ${cap})
+    if dead_${sq} == 1:
+        print("chamber: ${sq} did not fall within ${cap} s of being seen (the client never reported its count at 0), carrying on")
+    if dead_${sq} == 2:
+        print("chamber: ${sq} was never seen standing, carrying on")`;
 const T = (k) => `"${hex(TASK[k])}"`;
 const round = (n) => Math.round(n * 10) / 10;
 
@@ -325,7 +335,7 @@ function ritualBody(e) {
   e.trig("pt_gate", "pt_gate_rush");
   for (const n of ["seq_wave_announce1", "seq_wave_announce3", "seq_ogreroar_close"]) e.decl("sequence", n);
   e.decl("hop_on", "ho_void_t01");
-  e.bools.push("first_wave_done = false", "waves_complete = false", "ritual_started = false");
+  e.bools.push("first_wave_done = false", "waves_complete = false", "ritual_started = false", "wizards_gone = false");
   const m = (i) => `${AUDIO}.strength_music_mask(${MASKS[i]})`;
   const [m1, m2, m3, m4] = OV.musicPause;
   const [s1, s2, s3, s4] = OV.shardSteps;
@@ -341,6 +351,9 @@ def begin_shard():
 def first_wave_cleared():
     return first_wave_done
 
+def wizards_down():
+    return wizards_gone
+
 def all_waves_done():
     return waves_complete
 
@@ -349,11 +362,31 @@ def place_on_task(sq, task):
     sq.set_task(task)
     sq.place()
 
-# A squad placed on its task is waited on until it has been seen standing and then fallen. The wait to see it standing is capped (an open
-# value, ours): a squad the party killed before it was waited on is never seen standing again, and would hold the waves for ever.
-def sleep_until_dead(sq):
+# A squad placed on its task is waited on until it has been seen standing and then fallen. Both waits are capped (open values, ours): a
+# squad the party killed before it was waited on is never seen standing again, and a squad's alive_count() is held up by the kill incidents
+# the host credited, so it may never read 0 for a squad the client reports gone; either would hold the waves for ever. A cap that ends the
+# wait writes a script line naming the squad.
+# Returns 0 when the squad fell (or was never seen standing), 1 when the wait for it to fall timed out, 2 when it was never seen standing;
+# the caller writes the script line, so the line names the squad.
+def sleep_until_dead(sq, cap):
     sleep_until_timeout(sq.alive_count() > 0, ${OV.seenCap})
+    if sq.alive_count() == 0:
+        return 2
+    sleep_until_timeout(sq.alive_count() == 0, cap)
+    if sq.alive_count() > 0:
+        return 1
+    return 0
+
+# The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until it has been seen standing (no cap: a
+# boss that is never seen is a boss never placed, and the log names it every ${OV.bossLog} s) and then until it has fallen (no cap either).
+def sleep_until_boss_dead(sq):
+    while sq.alive_count() == 0:
+        sleep_until_timeout(sq.alive_count() > 0, ${OV.bossLog})
+        if sq.alive_count() == 0:
+            print("chamber: sq_minibosses (the ogre) is not seen standing yet")
+    print("chamber: sq_minibosses (the ogre) is seen standing, waiting for it to fall")
     sleep_until(sq.alive_count() == 0)
+    print("chamber: sq_minibosses (the ogre) has fallen")
 
 # The four gates exist from the start. The rush gate moves when its trigger fires, a pause later: the position value 1 is the one the
 # other missions' gates are sent (read from a different mission's device, not from these rows). Stand-in (ours): if the trigger is never
@@ -382,9 +415,13 @@ script sc_strength_music():
     sleep(${m4})  # open value: from one capture run
     ${m(2)}
 
-# The three wizards cast on the shard; the first to fall breaks the casting.
+# The three wizards cast on the shard; the first to fall breaks the casting. A squad's alive_count() is capped by the kill incidents the
+# host credited (a count the client reports dropping does not lower it by itself), so with fewer incidents than members it never reaches 0:
+# the wizards' fall is also read from the client's own raw count (count_at_firing_area(), the report alive_count() starts from). Stand-in
+# (ours): the raw count at 0 after it was seen at the full number means the wizards are gone, whether or not enough kills were credited.
 script sc_ritual():
     ritual_started = true
+    wizards_gone = false  # a retry after a wipe starts the ritual again: the wizards must be seen and fall again
     sleep(${OV.ritualLead})  # open value: from one capture run
     place_on_task(sq_dark_ritual, ${T("cast")})  # which task is the wizards' is from one capture run
     sleep(${OV.anomalyPause})  # open value: from one capture run
@@ -392,9 +429,12 @@ script sc_ritual():
     specops_moon_anomaly.cast_by(sq_dark_ritual)
     o_gate_intro.set_device_position(1)
     sleep_until(sq_dark_ritual.alive_count() >= ${f.wizardCount})
-    sleep_until(sq_dark_ritual.alive_count() < ${f.wizardCount})
+    sleep_until(sq_dark_ritual.alive_count() < ${f.wizardCount} or sq_dark_ritual.count_at_firing_area() < ${f.wizardCount})
     specops_moon_anomaly.set_position(0.5)  # extrapolated value (see the anomaly class)
     specops_moon_anomaly.break_cast()
+    sleep_until(sq_dark_ritual.alive_count() == 0 or sq_dark_ritual.count_at_firing_area() == 0)  # nothing else waits on this: the phase takes the kill objective OR this flag
+    wizards_gone = true
+    print("chamber: the wizards were seen standing and are gone, the waves may start")
 
 # The waves, in the order and with the gate moves one capture-timed run shows; the pauses are open values, the waits on a squad's death
 # are not. Gate position 0 shuts a gate, 1 opens it (the same extrapolation as above).
@@ -411,7 +451,7 @@ script sc_waves():
     place_on_task(sq_troopers_a, ${T("troopersA")})
     sleep(${OV.retaskA})  # open value: from one capture run
     sq_troopers_a.set_task(${T("troopersARetask")})
-    sleep_until_dead(sq_troopers_a)
+    ${DEAD("sq_troopers_a", OV.deadCapA)}
     first_wave_done = true
     sleep(${OV.afterA})  # open value: from one capture run
     place_on_task(sq_thrall_exploders_b1, ${T("thrall")})
@@ -423,9 +463,10 @@ script sc_waves():
     sleep(${OV.b3})  # open value: from one capture run
     place_on_task(sq_knights_b, ${T("thrall")})
     place_on_task(sq_troopers_b, ${T("troopersB")})
-    sleep_until_dead(sq_knights_b)
-    sq_troopers_b.set_task(${T("troopersBRetask")})
-    sleep_until_dead(sq_troopers_b)
+    sleep(${OV.retaskB})  # open value: ours (wave a's pause)
+    sq_troopers_b.set_task(${T("troopersBRetask")})  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
+    ${DEAD("sq_knights_b", OV.deadCapB)}
+    ${DEAD("sq_troopers_b", OV.deadCapB)}
     sleep(${OV.roar})  # open value: from one capture run
     seq_ogreroar_close.start()
     sleep(${OV.ogre})  # open value: from one capture run
@@ -436,7 +477,7 @@ script sc_waves():
     place_on_task(sq_thrall_miniboss, ${T("thrall")})
     sleep(${OV.troopersC})  # open value: from one capture run
     place_on_task(sq_troopers_c, ${T("troopersC")})
-    sleep_until_dead(sq_minibosses)
+    sleep_until_boss_dead(sq_minibosses)
     sleep(${OV.afterOgre})  # open value: from one capture run
     sq_troopers_c.kill()
     ho_void_t01.clear_filter()
@@ -545,7 +586,7 @@ pf_obj_ritual_trigger.finish()`,
       region: "strength",
       short: "kill, the jammer",
       hardWipe: true,
-      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills: the activity host does not send them, so without D1_SCRIPTS_KILLS_FROM_ALIVE (see the script host's README) this wait does not end. The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
+      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills, which the activity host does not send (see the script host's README), and fewer than ${f.wizardCount} credited kills never complete it: the phase also goes on once the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not complete without the ogre having been seen and fallen, and its script lines name it every minute while it waits. The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
       objectives: ["pf_gen_obj_jammer"],
       decls: [["trigger_group", "tg_moon_m5_climax_so"], ["nav_point", "ap_obj_4_damage"]],
       instances: [[`${W}_kill_nav`, "pf_objective_kill"]],
@@ -554,7 +595,7 @@ pf_obj_ritual_trigger.finish()`,
       body: `${RITUAL}.begin_ritual()
 pf_objective_kill.announce()
 tg_moon_m5_climax_so.activate()
-sleep_until(pf_objective_kill.is_complete())
+sleep_until(pf_objective_kill.is_complete() or ${RITUAL}.wizards_down())
 pf_objective_kill.finish()
 ${RITUAL}.begin_waves()
 pf_gen_obj_jammer.announce()

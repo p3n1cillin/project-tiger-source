@@ -387,6 +387,9 @@ function Set-D1NetHostPortsEnv([string]$Ports) {
 }
 # -- containment ----------------------------------------------------------------------------------
 $exe = (Get-Item -LiteralPath $Emulator).FullName
+# Helpers only (the dot-sourced script runs nothing): the old network setup's block in the hosts file, and the plain words for a
+# Windows without the adapter classes ("Invalid class").
+. (Join-Path $PSScriptRoot 'd1-lab-net.ps1')
 # Hosted servers and an emulator that carries its own contained network (the ASCII string D1_NET_CONTAINED is in the exe): the
 # emulator's network is the contained one (guest 10.77.0.2, host side 127.77.0.2, only the names of the hosts list resolve, everything
 # else is refused inside the emulator), so there is no lab adapter, firewall block or hosts redirect to check. The emulator must then
@@ -410,14 +413,23 @@ if ($Contained) {
 }
 # Where Windows reaches the servers: the contained host address, the lab address, or loopback.
 $target = if ($Contained) { $ContainedHost } else { $(if ($LabIp) { $LabIp } else { '127.0.0.1' }) }
+$OldNetworkSetup = $false
 if ($Contained) {
     Check 'contained network: the emulator carries it (D1_NET_CONTAINED); no lab adapter, firewall block or hosts redirect is used' $true "guest $LabIp, host $ContainedHost"
+    # The old network setup's redirects, still in the hosts file: not needed any more, and they can break other games' sign-in. Only said, never changed.
+    $OldNetworkSetup = Test-D1HostsBlock $SystemHosts
+    if ($OldNetworkSetup) {
+        Write-D1BootProgress 'the old network setup is still in the hosts file (no longer needed)'
+        Write-Host (Get-D1OldNetworkNotice)
+    }
 } else {
 # The firewall block, the lab adapter and the hosts redirect are Windows-only: under Wine an emulator without its own contained network cannot be started.
 if (Test-D1Wine) {
     if ($Hosted) { throw 'Refusing: this emulator build has no contained network, which Wine/Proton needs for our servers; update to the current tester release.' }
     throw 'Refusing: This PC servers need the Windows lab network, which Wine/Proton does not have; on Linux choose Our servers in Settings.'
 }
+# A Windows without the network classes these commands read says "Invalid class": the refusal then says what that means.
+try {
 $profiles = Get-NetFirewallProfile
 Check 'all firewall profiles enabled' (@($profiles | Where-Object { -not $_.Enabled }).Count -eq 0) (@($profiles | ForEach-Object { "$($_.Name)=$($_.Enabled)" }) -join ' ')
 $blocks = @(Get-NetFirewallRule -PolicyStore ActiveStore -Direction Outbound -Action Block -Enabled True -ErrorAction SilentlyContinue |
@@ -440,6 +452,11 @@ Check 'hosts redirects applied' ($missing.Count -eq 0 -or $AllowUnredirected) ([
 foreach ($hostName in $wanted | Where-Object { $missing -notcontains $_ }) {
     $resolved = @(try { [Net.Dns]::GetHostAddresses($hostName) | ForEach-Object { $_.ToString() } } catch { 'UNRESOLVED' })
     if (@($resolved | Where-Object { $_ -ne $target -and $_ -ne '::1' }).Count) { Check "resolves to ${target}: $hostName" $false $resolved }
+}
+} catch {
+    if (-not (Test-D1CimClassError $_.Exception.Message)) { throw }
+    Write-D1BootProgress "the lab network could not be read: $($_.Exception.Message)"
+    Check 'the lab network can be read on this Windows' $false (Get-D1NetworkErrorText $_.Exception.Message)
 }
 }
 # shadPS4 0.19's -i also drops an explicit -p patch, so with -ClientPatch the emulator's automatic
@@ -491,6 +508,7 @@ $receipt = [ordered]@{
     mode = if ($NoEmulator) { 'servers only' } elseif ($NoServers) { 'emulator only' } else { 'servers and emulator' }
 }
 # Hosted servers: which network the emulator runs on (the contained one when its exe carries it, else the lab adapter's).
+if ($OldNetworkSetup) { $receipt.oldNetworkSetupInHosts = $true }
 if ($Hosted) { $receipt.network = if ($Contained) { [ordered]@{ kind = 'contained'; guest = $LabIp; host = $ContainedHost } } else { [ordered]@{ kind = 'lab adapter'; guest = $LabIp } } }
 $failed = @($checks.Keys | Where-Object { -not $checks[$_].pass })
 if ($failed.Count) {
