@@ -34,3 +34,14 @@ def finish():
     _completion_sequence.start()
     sleep_until_timeout(_completion_sequence.is_done(), 15)  # open value (see above)
     _player_objective.clear()
+
+def announce_now():
+    _player_objective.nav_point_activate(_nav_point)
+    _player_objective.set_active()
+
+def complete_now():
+    _player_objective.set_complete()
+    _player_objective.nav_point_clear()
+
+def end_silent():
+    _player_objective.clear()

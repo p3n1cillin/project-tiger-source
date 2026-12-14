@@ -67,7 +67,7 @@ export function build(spec) {
     for (const o of p.objectives ?? []) {
       const f = ph.flags(o);
       if (!ph.has(`${o}._player_objective`)) throw new Error(`${p.name}: no objective ${o}`);
-      const { cls, text } = objectiveClass(spec.world, f);
+      const { cls, text } = objectiveClass(spec.world, f, spec.objectiveImmediate === true);
       classes.set(cls, text);
       lines.push(`${cls} ${o}`);
       if (f.trig && !f.vol) {

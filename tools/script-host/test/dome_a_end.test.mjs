@@ -28,20 +28,21 @@ describe("The Dark Within's ending", () => {
   it("phase 2 waits for the wizard to appear, then die, then 0.8 s, then ends the objective", () => {
     const p = text(`${world}_mission2.esp`);
     inOrder(p, [
-      "enc_dome_a_m1.begin_upper()", "sleep_until(enc_dome_a_m1.wizard_seen())", "sleep_until(enc_dome_a_m1.wizard_dead())", "sleep(0.8)", "obj_m1_o2.finish()",
+      "enc_dome_a_m1.begin_upper()", "sleep_until(enc_dome_a_m1.wizard_seen())", "sleep_until(enc_dome_a_m1.wizard_dead())", "sleep(0.8)", "bundle_8bd80dbe.stop_upper_lines()", "obj_m1_o2.complete_now()", "obj_m1_o2.end_silent()",
     ]);
+    assert.doesNotMatch(p, /obj_m1_o2\.finish\(\)/);
     assert.doesNotMatch(p, /upper_cleared/);
   });
   it("phase 3 waits for the far-side trigger, then 1.7 s, then completes the activity", () => {
     const p = text(`${world}_mission3.esp`);
-    inOrder(p, ["sleep_until(enc_dome_a_m1.far_side_reached())", "sleep(1.7)", "set_activity_complete()"]);
+    inOrder(p, ["sleep_until(enc_dome_a_m1.far_side_reached())", "bundle_8bd80dbe.outro()", "sleep(1.7)", "set_activity_complete()"]);
     assert.doesNotMatch(p, /sleep\(3\)/);
   });
-  it("the encounter declares the trigger with its volume and places the last rush squads after the wizard dies", () => {
+  it("the encounter declares the trigger with its volume and gives the last rush squads their tasks after the wizard dies", () => {
     const e = text("enc_dome_a_m1.es");
     assert.match(e, /player_trigger pt_upper_rush02_spawn bind\(tv_upper_rush02_spawn\)/);
     const u = e.slice(e.indexOf("script sc_upper():"), e.indexOf("def wizard_seen"));
-    inOrder(u, ["sq_hive_upper_wizard01]", "sleep_until(squads_dead([sq_hive_upper_wizard01], []))", "place_squads([sq_hive_upper_rush02, sq_hive_upper_back02]"]);
+    inOrder(u, ["sleep_until(pt_thrall_unfreeze.is_triggered())", "place_on_task(sq_hive_upper_wizard01", "sleep_until_dead(sq_hive_upper_wizard01)", "place_on_task(sq_hive_upper_rush02", "place_on_task(sq_hive_upper_back02"]);
     assert.match(e, /def wizard_seen\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) > 0/);
     assert.match(e, /def wizard_dead\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) == 0/);
   });

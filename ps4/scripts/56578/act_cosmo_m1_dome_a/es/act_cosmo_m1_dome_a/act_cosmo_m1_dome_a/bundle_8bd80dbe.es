@@ -4,14 +4,19 @@
 # es\act_cosmo_m1_dome_a\act_cosmo_m1_dome_a\bundle_8bd80dbe.es
 #
 # The sequence bundle 0x8bd80dbe (no name found for it): the Ghost's lines and the music. Written:
-# the lines the 56578 reference script starts as soon as the party is ready (seq_d_o1_s018,
-# seq_d_o1_s02, seq_d_o2_s015, seq_d_o2_s04 and the music intro seq_m_intro), in its order. The
-# first phase calls the methods that start and stop the others the reference's mission starts and
-# stops (the first line, the door line and the scan line, the basement line). Not written: the
-# music cue seq_m_cue1 and its switch mask (no duration), and the lines the reference starts from
-# the dome's other point triggers (seq_d_o3_s01, seq_d_o3_s016, seq_d_o3_s05, seq_m_outro, which
-# the original starts on the trigger the last phase now waits on): not done, the outro is not
-# started.
+# the lines and the music the 56578 reference script starts as soon as the party is ready
+# (seq_d_o1_s018, seq_d_o1_s02, seq_d_o2_s015, seq_d_o2_s04, the music intro seq_m_intro and the
+# music cue seq_m_cue1 with switch mask 3), in its order. The first phase calls the methods that
+# start and stop the others the reference's mission starts and stops (the first line, the door
+# line and the scan line, the basement line); the Hive encounter calls the music mask steps (7,
+# then 15), the basement arrival line (seq_d_o3_s01), the wizard line (seq_d_o3_s016) and the
+# upper-floor line (seq_d_o3_s05) on the point triggers the reference uses; the last phase starts
+# the outro (seq_m_outro) on the far-side trigger; the second phase stops the basement line, the
+# wizard line and the music cue when the wizard is dead. The stop and switch-mask calls are made
+# as the reference makes them; the activity host does not send them to the client yet. The trigger
+# pt_d_o3_s016_start is this bundle's own: the reference does not use it, the wizard line also
+# starts on it (open: which trigger the retail game fires). Not written: seq_d_o3_s05_alt and the
+# cue's three alternates.
 
 @activity_bundle(0x8bd80dbe)
 sequence seq_d_o1_s015
@@ -23,7 +28,13 @@ sequence seq_d_o2_s03
 sequence seq_d_o2_s04
 sequence seq_d_o3_s01
 sequence seq_d_o3_s012
+sequence seq_d_o3_s016
+sequence seq_d_o3_s05
 sequence seq_m_intro
+sequence seq_m_cue1
+sequence seq_m_outro
+trigger_volume tv_d_o3_s016_start
+player_trigger pt_d_o3_s016_start bind(tv_d_o3_s016_start)
 
 def place_group(squads):
     for sq in squads:
@@ -71,6 +82,8 @@ def begin_lines():
     seq_d_o2_s015.start()
     seq_d_o2_s04.start()
     seq_m_intro.start()
+    seq_m_cue1.start()
+    seq_m_cue1.set_switch_mask(3)
 
 def first_line():
     sc_ghost_opening.wake()
@@ -97,3 +110,26 @@ def stop_early_lines():
 def basement_line():
     seq_d_o3_s01.stop()
     seq_d_o3_s012.start()
+
+def music_mask(mask):
+    seq_m_cue1.set_switch_mask(mask)
+
+def basement_arrival_line():
+    seq_d_o3_s01.start()
+
+def wizard_line():
+    seq_d_o3_s016.start()
+
+def wizard_line_trigger_reached():
+    return pt_d_o3_s016_start.is_triggered()
+
+def upper_line():
+    seq_d_o3_s05.start()
+
+def outro():
+    seq_m_outro.start()
+
+def stop_upper_lines():
+    seq_d_o3_s012.stop()
+    seq_d_o3_s016.stop()
+    seq_m_cue1.stop()

@@ -247,7 +247,7 @@ export function classSuffix(f) {
   return f.nav ? `${base}_nav` : base;
 }
 
-export function objectiveClass(world, f) {
+export function objectiveClass(world, f, immediate = false) {
   const cls = `${world}_${classSuffix(f)}`;
   const lines = [HDR.trim(), "#", `# es\\${world}\\${cls}.esu`, "#"];
   const what = [
@@ -276,6 +276,14 @@ export function objectiveClass(world, f) {
   if (f.nav) lines.push("    _player_objective.nav_point_clear()");
   if (f.comp) lines.push("    _completion_sequence.start()", "    sleep_until_timeout(_completion_sequence.is_done(), 15)  # open value (see above)");
   lines.push("    _player_objective.clear()");
+  if (immediate) {
+    // begun without the incoming step; completed and ended apart (a silent end plays no completion line)
+    lines.push("", "def announce_now():");
+    if (f.nav) lines.push("    _player_objective.nav_point_activate(_nav_point)");
+    lines.push("    _player_objective.set_active()", "", "def complete_now():", "    _player_objective.set_complete()");
+    if (f.nav) lines.push("    _player_objective.nav_point_clear()");
+    lines.push("", "def end_silent():", "    _player_objective.clear()");
+  }
   return { cls, text: lines.join("\n") + "\n" };
 }
 

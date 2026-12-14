@@ -23,14 +23,23 @@ const DIR = join(SCRIPTS, world, "es", world, world);
 
 // the order the reference starts them in (from the party being ready), the first five at once
 const ORDER = [
-  "seq_d_o1_s018", "seq_d_o1_s02", "seq_d_o2_s015", "seq_d_o2_s04", "seq_m_intro", // ready
+  "seq_d_o1_s018", "seq_d_o1_s02", "seq_d_o2_s015", "seq_d_o2_s04", "seq_m_intro", "seq_m_cue1", // ready
   "seq_d_o1_s015", // 1.5 s + 1.3 s after ready
   "seq_d_o2_s02", // the first objective reached
   "seq_d_o2_s03", // once the line before it is done
+  "seq_hive_wave_announce", // the first basement trigger
+  "seq_d_o3_s01", // the second basement trigger
   "seq_d_o3_s012", // the third objective reached
+  "seq_d_o3_s016", // the wizard's trigger
+  "seq_d_o3_s05", // the upper floor's fallback trigger
+  "seq_m_outro", // the far-side trigger
 ];
-// reference lines that start from point triggers this script does not declare: never started here
-const SKIPPED = ["seq_d_o3_s01", "seq_d_o3_s016", "seq_d_o3_s05", "seq_m_outro", "seq_m_cue1", "seq_hive_wave_announce"];
+// the lines the reference starts from point triggers, each on its own trigger (script text)
+const ON_TRIGGER = [
+  ["enc_dome_a_m1.es", "pt_spawn_hive_intro02", "basement_arrival_line()"],
+  ["enc_dome_a_m1.es", "pt_upper_rush01_spawn", "wizard_line()"],
+  ["enc_dome_a_m1.es", "pt_upper_wizard_fallback_disable", "upper_line()"],
+];
 
 describe("The Dark Within's dialogue script text", () => {
   const phase = readFileSync(join(DIR, `${world}_mission1.esp`), "utf8");
@@ -58,8 +67,17 @@ describe("The Dark Within's dialogue script text", () => {
     assert.ok(lines.includes("sleep_until_timeout(seq_d_o2_s02.is_done(), 30)"), "the scan line waits with the reference timeout");
     assert.ok(!phase.includes("sequence "), "the phase file declares no sequence: its members must be rows of its own bundle");
   });
-  it("starts none of the point-trigger lines", () => {
-    for (const n of SKIPPED) assert.ok(!new RegExp(`${n}\.start\(\)`).test(phase + lines), `${n} not started`);
+  it("starts the point-trigger lines on their triggers, with no timeout on the wait", () => {
+    for (const [file, trigger, call] of ON_TRIGGER) {
+      const e = readFileSync(join(DIR, file), "utf8");
+      const m = new RegExp(`sleep_until\\([^\\n]*${trigger}\\.is_triggered\\([^\\n]*\\)\\n(?:    [^\\n]*\\n)*?    [^\\n]*${call.replace(/[()]/g, "\\$&")}`).exec(e);
+      assert.ok(m, `${trigger} starts ${call}`);
+      assert.ok(!/sleep_until_timeout\(/.test(m[0]), "no timeout");
+    }
+    const main = phase.slice(phase.indexOf("script main():"));
+    assert.ok(!/obj_m1_o1b\.announce\(\)/.test(main), "o1b begins at once");
+    assert.ok(readFileSync(join(DIR, `${world}_mission3.esp`), "utf8").includes("bundle_8bd80dbe.outro()"));
+    assert.ok(lines.includes("seq_m_cue1.set_switch_mask(3)") && lines.includes("seq_m_cue1.stop()"));
   });
 });
 
@@ -112,11 +130,11 @@ describe("The Dark Within's dialogue on the content export", { skip }, () => {
     console.log(`# timeline (script seconds): ${played.map((p) => `${p.name}@${p.t.toFixed(1)}`).join(" ")}`);
     // the five ready lines share a tick, so their relative order is the order of their starts in the script
     assert.deepEqual(got, ORDER);
-    for (const p of played) assert.ok(p.row.sequenceHasBlueprint && p.row.sequenceDurationSeconds > 0, `${p.name} has a blueprint and a duration`);
+    // the Ghost lines have a blueprint and a duration; the music and the wave announce rows do not all (export)
+    for (const p of played.filter((x) => x.name.startsWith("seq_d_"))) assert.ok(p.row.sequenceHasBlueprint && p.row.sequenceDurationSeconds > 0, `${p.name} has a blueprint and a duration`);
     const t = Object.fromEntries(played.map((p) => [p.name, p.t]));
     assert.ok(Math.abs(t.seq_d_o1_s015 - t.seq_d_o1_s018 - 2.8) < 0.5, "the first line 1.5 + 1.3 s after ready");
     assert.ok(t.seq_d_o2_s02 > t.seq_d_o1_s015 && t.seq_d_o2_s03 > t.seq_d_o2_s02 && t.seq_d_o3_s012 > t.seq_d_o2_s03);
     assert.ok(t.seq_d_o2_s03 - t.seq_d_o2_s02 <= 30 + 0.5, "the scan line follows within the reference timeout");
-    for (const n of SKIPPED) assert.ok(!got.includes(n), `${n} is not started`);
   });
 });

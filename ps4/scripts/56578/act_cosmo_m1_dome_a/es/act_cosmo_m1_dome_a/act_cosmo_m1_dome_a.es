@@ -13,8 +13,7 @@
 # is read from row names and is ours or inferred wherever it says so. It is not Bungie's script
 # (see the README beside the scripts). The bundle lists the phases in no order. The mission's
 # Ghost lines the reference starts when the party is ready or from its mission file are written
-# (the sequence bundle); its music cues, the lines it starts from point triggers, its cinematics
-# and checkpoints are not.
+# (the sequence bundle); its cinematics and checkpoints are not.
 #
 #   act_cosmo_m1_dome_a_mission1.esp  cosmo_m1_phase00_dome_a      the dome, the basement (the start)
 #   act_cosmo_m1_dome_a_mission2.esp  cosmo_m1_phase01_dome_a      the upper dome

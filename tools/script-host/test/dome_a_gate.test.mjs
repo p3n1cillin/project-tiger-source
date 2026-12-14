@@ -34,11 +34,12 @@ describe("The Dark Within's basement script text", () => {
       "sleep_until(obj_placement_m1_o1b.used())",
       "keypad.set_device_position(0.4)",
       "keypad.set_device_position(1)",
-      "place_squads([sq_hive_basement_thrall01, sq_hive_basement_troopers01], [])",
+      "place_on_task(sq_hive_basement_thrall01",
+      "place_on_task(sq_hive_basement_troopers01",
       "o_door01.set_device_position(1)",
-      "place_squads([sq_hive_scare02b], [])",
-      "place_squads([sq_hive_scare02a, sq_hive_scare02c], [])",
-      "place_squads([sq_hive_scare02d], [])",
+      "sq_hive_scare02b.place()",
+      "sq_hive_scare02a.place()",
+      "sq_hive_scare02d.place()",
     ].map(at);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), "the steps come in the reference's order");
     assert.ok(!text.slice(0, text.indexOf("script sc_basement():")).includes("set_device_position"), "no device write outside the script");

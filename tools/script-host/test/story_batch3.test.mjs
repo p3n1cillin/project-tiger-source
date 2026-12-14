@@ -250,7 +250,7 @@ for (const strike of STRIKES) {
       const announced = [];
       strike.phases.forEach(([phase], i) => {
         const text = readFileSync(join(FOLDER, `es/${world}/${world}/${world}_mission${i + 1}.esp`), "utf8");
-        for (const m of text.matchAll(/^\s+(\w+)\.announce\(\)$/gm)) announced.push(`${phase}.${m[1]}`);
+        for (const m of text.matchAll(/^\s+(\w+)\.announce(?:_now)?\(\)(?: {2}#.*)?$/gm)) announced.push(`${phase}.${m[1]}`);
       });
       assert.deepEqual(announced, strike.objectives, "the objectives, in the capture's order");
       const errors = [...scripts.errorsByPath].flatMap(([path, list]) => list.map((e) => `${path}:${e}`));

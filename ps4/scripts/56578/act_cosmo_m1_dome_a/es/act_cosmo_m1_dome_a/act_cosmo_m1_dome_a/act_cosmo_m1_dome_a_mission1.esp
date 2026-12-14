@@ -6,21 +6,24 @@
 # Phase 1, cosmo_m1_phase00_dome_a: the start, so once the party is ready the activity goes live
 # here. Three objectives in the order one run of the live capture shows them: obj_m1_o1a (a volume
 # with its own trigger, active in the start slice 56 and announced again on entering 64; that its
-# trigger is done when the party is in the volume is inferred from the row names), obj_m1_o1b (no
-# trigger of its own; the basement's placement, an object with an interactable, and the basement
-# squads belong to it, ours: the capture shows the squads of the Hive bundle served once slice 64
-# is entered, not which objective they belong to) and obj_m1_o1c (a volume with its own trigger).
-# The tank and road bundles are served by the capture from the start until slice 64 is entered;
-# the script places their squads as the first objective starts (ours; whether they must die is not
-# observed). The phase's monitor pm_dome_a is declared. The Ghost's lines follow the 56578
-# reference script's order and timing: five lines start when the party is ready (the sequence
-# bundle), the first of the mission 1.5 s plus 1.3 s after that (seq_d_o1_s015), the line that
-# sends the player to the door (seq_d_o2_s02) as the first objective is reached, the scan line
-# (seq_d_o2_s03) once that one is done (waiting at most 30 s, the reference script's timeout),
-# three of the early lines stop 5 s after the first objective ends, and the line on reaching the
-# basement (seq_d_o3_s012) as the third is reached. Trigger firing is never on the wire: what
-# completes obj_m1_o1b is ours (the placement's use).
+# trigger is done when the party is in the volume is inferred from the row names), obj_m1_o1b
+# (begun at once, held 6.9 s after it completes and ended silently; no trigger of its own; the
+# basement's placement, an object with an interactable, and the basement squads belong to it,
+# ours: the capture shows the squads of the Hive bundle served once slice 64 is entered, not which
+# objective they belong to) and obj_m1_o1c (a volume with its own trigger). The tank and road
+# bundles are served by the capture from the start until slice 64 is entered; the script does not
+# place their squads (ours, and the activity host holds their rows back; set
+# D1_GEN_DARK_WITHIN_ROAD=1 when generating to place them as the first objective starts). The
+# phase's monitor pm_dome_a is declared. The Ghost's lines follow the 56578 reference script's
+# order and timing: five lines and the music start when the party is ready (the lines bundle), the
+# first of the mission 1.5 s plus 1.3 s after that (seq_d_o1_s015), the line that sends the player
+# to the door (seq_d_o2_s02) as the first objective is reached, the scan line (seq_d_o2_s03) once
+# that one is done (waiting at most 30 s, the reference script's timeout), three of the early
+# lines stop 5 s after the first objective ends, and the line on reaching the basement
+# (seq_d_o3_s012) as the third is reached. Trigger firing is never on the wire: what completes
+# obj_m1_o1b is ours (the placement's use).
 
+@hard_wipe()
 act_cosmo_m1_dome_a_goto_nav obj_m1_o1a
 act_cosmo_m1_dome_a_objective_nav obj_m1_o1b
 act_cosmo_m1_dome_a_goto_nav obj_m1_o1c
@@ -42,17 +45,18 @@ script main():
     sleep(1.5)  # the 56578 reference script's timing: the first line and the first objective start after it
     bundle_8bd80dbe.first_line()
     obj_m1_o1a.announce()
-    bundle_51f665ba.place_tank()
-    bundle_6071a5f0.place_road()
     sleep_until(obj_m1_o1a.reached())
     bundle_8bd80dbe.door_line()
     obj_m1_o1a.finish()
     sleep(5)  # the 56578 reference script's timing
     bundle_8bd80dbe.stop_early_lines()
-    obj_m1_o1b.announce()
+    obj_m1_o1b.announce_now()  # the reference begins it at once, with no incoming step
     enc_dome_a_m1.begin_basement()
     sleep_until(enc_dome_a_m1.placement_used())
-    obj_m1_o1b.finish()
+    obj_m1_o1b.complete_now()
+    sleep(6.9)  # the 56578 reference script's timing: the objective stays up while the scan runs
+    obj_m1_o1b.end_silent()
+    sleep(5)  # the 56578 reference script's timing
     obj_m1_o1c.announce()
     sleep_until(obj_m1_o1c.reached())
     bundle_8bd80dbe.basement_line()

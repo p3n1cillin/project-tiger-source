@@ -9,11 +9,13 @@
 # serves them, and the objective is done shortly after the Hive wizard (sq_hive_upper_wizard01)
 # has appeared and then died, not once every upper squad is dead. That is the original mission
 # script's flow, as order and value: the wait for the wizard to stand and then fall, 0.8 s, then
-# the objective ends. The original's ending also stops three of the mission's lines and music
-# cues; this script does not.
+# the objective ends. The original's ending stops three of the mission's lines and music cues and
+# ends the objective silently, as this script does.
 
+@hard_wipe()
 act_cosmo_m1_dome_a_objective obj_m1_o2
 encounter_handle enc_dome_a_m1
+encounter_handle bundle_8bd80dbe
 
 script init(): pass
 
@@ -25,4 +27,6 @@ script main():
     sleep_until(enc_dome_a_m1.wizard_seen())
     sleep_until(enc_dome_a_m1.wizard_dead())
     sleep(0.8)  # from the original mission script: 0.8 s after the wizard dies
-    obj_m1_o2.finish()
+    bundle_8bd80dbe.stop_upper_lines()
+    obj_m1_o2.complete_now()
+    obj_m1_o2.end_silent()  # the reference ends it silently

@@ -11,6 +11,7 @@
 # scripts' usage, unverified; the restored scripts were not read for this folder).
 
 encounter_handle enc_dome_a_m1
+encounter_handle bundle_8bd80dbe
 
 script init(): pass
 
@@ -19,5 +20,6 @@ script complete():
 
 script main():
     sleep_until(enc_dome_a_m1.far_side_reached())
+    bundle_8bd80dbe.outro()
     sleep(1.7)  # from the original mission script: 1.7 s after the player is in the far-side trigger volume
     set_activity_complete()
