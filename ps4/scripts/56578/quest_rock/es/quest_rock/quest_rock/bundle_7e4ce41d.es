@@ -89,6 +89,9 @@ def arm_antenna():
 def antenna_used():
     return pf_placement_find_antenna.used()
 
+def antenna_disarm():
+    pf_placement_find_antenna.disarm()
+
 def begin_antenna():
     sc_antenna.wake()
 

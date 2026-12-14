@@ -18,7 +18,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_traitor/mission_traitor.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_traitor/mission_traitor/mission_traitor_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_traitor/mission_traitor/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for either) |
-| `es/mission_traitor/*.esu` | small classes for rows that come in groups (the phase objective and its variants, no other class) |
+| `es/mission_traitor/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the elevator's controls) |
 
 ## The binder is written from the rows
 

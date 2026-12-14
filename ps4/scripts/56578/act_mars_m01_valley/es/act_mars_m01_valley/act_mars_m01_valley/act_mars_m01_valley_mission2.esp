@@ -34,6 +34,7 @@ script main():
     enc_plains_m01.place_garage()
     enc_plains_m01.arm_vent()
     sleep_until(enc_plains_m01.vent_used())
+    enc_plains_m01.vent_disarm()
     sp_objective_vent.finish()
     sp_objective_control.announce()
     sleep_until(pt_control_near.is_triggered())

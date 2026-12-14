@@ -21,7 +21,7 @@ export const spec = {
   phaseBundle: W,
   start: ["delta_n", `${P}00_array`],
   pad: 28,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the o2 and finish placements.")]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the o2 and finish placements.", { disarm: true })]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). The sequence bundle (0xf9e600a7) is not written.`,
   rootComment: `The Last Array (world ${W}; activity 172 and the activities that name the same world). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the flow inside a phase is read from row names and is ours or inferred wherever it says so. The third phase's second objective (obj_m4_o3b) is never seen in that run and is not scripted as reached (open). It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: array is slice set 0, delta_n 48, dome_a 64, dome_c 72). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 48 (the activity table's start) and move 48, 64, 72. The first phase plays in the start slice (its first objective is active in 48, its second in the slices after it); the later phases play in dome_c (72), the slice their names carry, the second phase's objective being announced again on entering 72. The phase name's own region, array (slice set 0), is never seen in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -61,6 +61,7 @@ sleep_until(${DOMEC}.corridors_cleared())
 ${DOMEC}.arm_o2()
 ${DOMEC}.begin_console()
 sleep_until(${DOMEC}.o2_used())
+${DOMEC}.o2_disarm()
 obj_m4_o2.finish()`,
     },
     {
@@ -88,6 +89,7 @@ obj_m4_o3a.finish()`,
       body: `obj_m4_finish.announce()
 ${DOMEC}.arm_finish()
 sleep_until(obj_m4_finish.reached())
+${DOMEC}.disarm_finish()
 obj_m4_finish.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
@@ -148,6 +150,9 @@ def arm_o2():
 def o2_used():
     return obj_placement_m4_o2.used()
 
+def o2_disarm():
+    obj_placement_m4_o2.disarm()
+
 # the console: device position 0.28 once it is used (the 56578 reference script's value; its flicker afterwards is not written)
 def begin_console():
     sc_o2_console_state.wake()
@@ -182,7 +187,11 @@ def assault_cleared():
     return assault_done
 
 def arm_finish():
-    obj_placement_m4_finish.arm()`;
+    obj_placement_m4_finish.arm()
+
+# the finish is done by the area, not by a use: its flag goes with the objective
+def disarm_finish():
+    obj_placement_m4_finish.disarm()`;
       },
     },
   ],

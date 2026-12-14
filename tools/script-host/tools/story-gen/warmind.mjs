@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
+import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "act_cosmo_m2_dome_c";
 const P = "cosmo_m2_phase";
@@ -35,13 +35,18 @@ def used():
     return _use.is_active()
 `;
 
+// Both placements carry an import identifier of their own in the export, the same as their objective's listener (checked here, and this
+// throws if not), so no listener binding is written.
+listenerBind(W, W, `${P}00_delta_n`, "obj_placement_m2_o1", "obj_m2_o1", 0xa2f66e1a);
+listenerBind(W, W, `${P}02_dome_c`, "obj_placement_m2_o3a", "obj_m2_o3", DOME);
+
 export const spec = {
   world: W,
   phaseBundle: W,
   start: ["delta_s", `${P}00_delta_n`],
   pad: 28,
   extraClasses: [
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the o1 and o3a placements.")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the o1 and o3a placements.", { disarm: true })],
     [`${W}_interact_plain`, INTERACT_PLAIN],
   ],
   encountersComment: `The encounters are the mission's own bundles. One has a name (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README); the road and dry sea bundles have none and are files named for their group id. The sequence bundle (0x82945a01) is not written.`,
@@ -53,7 +58,7 @@ export const spec = {
       name: `${P}00_delta_n`,
       region: "delta_s",
       short: "delta north (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. One objective, obj_m2_o1 (no trigger of its own), active from the start slice 56 and done once a player has used the vehicle grid's placement (obj_placement_m2_o1, in the shared public bundle 0xa2f66e1a) or is in the phase's monitor volume pm_delta_n, whichever comes first. The area fallback is ours, kept so the mission cannot stall while the grid prompt is unverified in game. Arming that placement is inferred: the original mission script declares the objective and the placement against one flag but does not itself begin the objective or arm the placement, and the capture never moves this objective.  The tank and road bundles are served by the capture from the start until slice 72 is entered; the script places their squads as the objective starts (ours; whether they must die is not observed).`,
+      comment: `the start, so once the party is ready the activity goes live here. One objective, obj_m2_o1 (no trigger of its own), active from the start slice 56 and done once a player has used the vehicle grid's placement (obj_placement_m2_o1, in the shared public bundle 0xa2f66e1a) or is in the phase's monitor volume pm_delta_n, whichever comes first. The area fallback is ours, kept so the mission cannot stall while the grid prompt is unverified in game. Arming that placement is inferred: the original mission script declares the objective and the placement against one flag but does not itself begin the objective or arm the placement, and the capture never moves this objective.  The tank and road bundles are served by the capture from the start until slice 72 is entered; the script places their squads as the objective starts (ours; whether they must die is not observed). Once the grid is used (or the area reached) the script clears the grid's flag (disarm), so the prompt's scan ends.`,
       objectives: ["obj_m2_o1"],
       monitors: ["pm_delta_n"],
       decls: [["location", "delta_n"]],
@@ -64,6 +69,7 @@ ${AMBIENT}.arm_grid()
 ${TANK}.place_tank()
 ${ROAD}.place_road()
 sleep_until(${AMBIENT}.grid_used() or pm_delta_n.test_any_inside())
+${AMBIENT}.disarm_grid()
 obj_m2_o1.finish()`,
     },
     {
@@ -87,12 +93,13 @@ obj_m2_o2b.finish()`,
       name: `${P}02_dome_c`,
       region: "dome_c",
       short: "the pipe room, the guards",
-      comment: `the dome, the first objective, obj_m2_o3 (no trigger of its own; its phase-side object is not written). The encounter's first placement (obj_placement_m2_o3a, an object with an interactable) is armed, the pipe room and guard squads are placed in the order one run of the live capture serves them, and the objective is done once the placement has been used (ours: what completes it is not observed).`,
+      comment: `the dome, the first objective, obj_m2_o3 (no trigger of its own; its phase-side object is not written). The encounter's first placement (obj_placement_m2_o3a, an object with an interactable) is armed, the pipe room and guard squads are placed in the order one run of the live capture serves them, and the objective is done once the placement has been used (ours: what completes it is not observed); the script then clears the placement's flag (disarm), so the scan ends.`,
       objectives: ["obj_m2_o3"],
       encs: [DOME],
       body: `obj_m2_o3.announce()
 ${DOME}.begin_pipe_room()
 sleep_until(${DOME}.o3a_used())
+${DOME}.disarm_o3a()
 obj_m2_o3.finish()`,
     },
     {
@@ -135,7 +142,11 @@ set_activity_complete()`,
     obj_placement_m2_o1.arm()
 
 def grid_used():
-    return obj_placement_m2_o1.used()`;
+    return obj_placement_m2_o1.used()
+
+# the flag goes once the grid is used or the party has reached the volume (it is only raised by arm_grid)
+def disarm_grid():
+    obj_placement_m2_o1.disarm()`;
       },
     },
     {
@@ -151,6 +162,9 @@ def grid_used():
 
 def o3a_used():
     return obj_placement_m2_o3a.used()
+
+def disarm_o3a():
+    obj_placement_m2_o3a.disarm()
 
 script sc_pipe_room():
     ${e.F("sq_fallen_piperoom01a", "sq_fallen_piperoom01b")}

@@ -1,5 +1,7 @@
 # Builds the Linux release zip from a published (Windows) tester release.
-# It runs by itself when a release is published (the tag comes from the release and the zip is attached to it).
+# It runs by itself when a tester release is published (the tag comes from the release and the zip is attached to it). A tester
+# release is a non-pre-release whose tag is vX.Y.Z, the tags rolling-release.yml creates; any other published release (a
+# deps-* build input, a pre-release, a weekly progress release) is skipped by the gate job with a notice, not failed.
 # To redo one by hand: Actions > linux-release > Run workflow.
 #   release_tag:   tag of the project-tiger-source release whose zip is the base, e.g. v0.1.12
 #   emulator_repo: where the shadPS4 AppImage was published (its release asset)
@@ -20,7 +22,31 @@ on:
 permissions:
   contents: read
 jobs:
+  gate:
+    runs-on: ubuntu-22.04
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+    steps:
+      - name: Only tester releases get a Linux zip
+        id: gate
+        run: |
+          if [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$PRERELEASE" != true ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::release_tag '$RELEASE_TAG' is not a tester release tag (vX.Y.Z)"
+            exit 1
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped: release '$RELEASE_TAG' (pre-release: ${PRERELEASE:-false}) is not a tester release (tag vX.Y.Z, not a pre-release); there is no Linux zip to build."
+          fi
+
   linux-zip:
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     # an older Ubuntu keeps the servers runnable on older distros (glibc is forward-compatible only)
     runs-on: ubuntu-22.04
     env:
@@ -40,7 +66,7 @@ jobs:
         working-directory: ps4/d1-server
         env:
           RUSTFLAGS: "-C link-arg=-latomic"
-        run: cargo build --release
+        run: cargo build --locked --release -p d1-activity-host -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
       - name: Collect server binaries
         run: |
           mkdir -p linux-servers
