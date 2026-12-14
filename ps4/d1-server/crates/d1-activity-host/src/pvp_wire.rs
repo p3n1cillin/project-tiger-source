@@ -203,6 +203,19 @@ pub struct CrucibleConn {
     codec: Option<CodecWorker>,
     in_flight: Option<FramePlan>,
     retry_at: Option<Instant>,
+    /// when the match's play (lifetime 3) began, for the HUD clock.
+    play_at: Option<Instant>,
+    /// the last scoreboard state, sent again with the clock when play starts.
+    last_board: Option<crate::pvp::ScoreboardState>,
+    /// the match's map and playlist, for bots joining it.
+    match_map: Option<(u32, Option<u32>)>,
+    /// the world this connection was served and the activity it launched (state.rs sets both at the join).
+    pub joined_world: Option<String>,
+    pub launched_hash: Option<u32>,
+    /// the session's udt-5 stamp tick and when it was read.
+    pub session_stamp: Option<(u32, Instant)>,
+    /// when the full list goes out again (see `sensor_due`).
+    full_resend_at: Option<Instant>,
     /// Which match (the driver's serial) and how far into its publishes this connection is.
     cursor: Option<(u64, usize)>,
     queue: VecDeque<Vec<Publish>>,
@@ -230,6 +243,13 @@ impl CrucibleConn {
             codec: None,
             in_flight: None,
             retry_at: None,
+            full_resend_at: None,
+            play_at: None,
+            last_board: None,
+            match_map: None,
+            joined_world: None,
+            launched_hash: None,
+            session_stamp: None,
             cursor: None,
             queue: VecDeque::new(),
             identities: HashMap::new(),
@@ -260,7 +280,14 @@ impl CrucibleConn {
             ClientMessage::JoinRequest { struct_image } => {
                 use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY, JOIN_REQUEST_PROPERTIES};
                 let Some(id) = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE) else { return };
-                let Some((map, line)) = self.config.activity(activity_index) else {
+                // a Private Match mode has no line of its own: the served world's line
+                let found = self.config.activity(activity_index).or_else(|| {
+                    let w = self.joined_world.as_deref()?;
+                    let i = self.config.activities.iter().filter(|(_, a)| a.world.world == w).map(|(i, _)| *i).min()?;
+                    tracing::info!("crucible: activity {activity_index} has no Crucible line; it plays on {w} (line {i})");
+                    self.config.activity(i)
+                });
+                let Some((map, line)) = found else {
                     if self.host.take().is_some() {
                         tracing::info!("crucible: activity {activity_index} is not a Crucible map; this connection leaves its match");
                         self.leave(ms);
@@ -278,7 +305,14 @@ impl CrucibleConn {
                 if self.host.is_some_and(|h| h != host) {
                     self.leave(ms);
                 }
-                let playlist = line.as_ref().and_then(|l| l.playlist).or(self.config.playlist);
+                // the launched Private Match mode is the playlist when the Crucible data knows it
+                let launched_mode = self.launched_hash.filter(|h| {
+                    self.config.registry.lock().ok().is_some_and(|r| r.config().data.playlist(*h).is_some())
+                });
+                if let Some(h) = launched_mode {
+                    tracing::info!("crucible: the launched playlist {h:#010x} is the match's mode");
+                }
+                let playlist = launched_mode.or(line.as_ref().and_then(|l| l.playlist)).or(self.config.playlist);
                 self.poll_matches_file();
                 let joined = self.config.registry.lock().map_err(|_| "the match registry is poisoned".to_string()).and_then(|mut r| {
                     r.join(host, map, playlist, member, ms)?;
@@ -296,6 +330,7 @@ impl CrucibleConn {
                 }
                 self.host = Some(host);
                 self.me = Some(me);
+                self.match_map = Some((map, playlist));
                 match line {
                     Some(a) => {
                         self.scoreboard = a.scoreboard_key();
@@ -305,8 +340,10 @@ impl CrucibleConn {
                         }
                         let mut rows = a.world.rows.clone();
                         rows.retain(|(k, _)| *k != a.world.lifetime);
+                        value_player_bundle(&mut rows, a.world.lifetime.group, id);
                         rows.push((a.world.lifetime, self.lifetime_row(a.world.lifetime_state, None)));
-                        self.rows.load_world(rows, a.world.authority.clone());
+                        self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority));
+                        self.full_resend_at = Some(now + std::time::Duration::from_secs(10));
                         self.activity = Some(a);
                     }
                     None => {
@@ -317,6 +354,11 @@ impl CrucibleConn {
                 self.in_flight = None;
                 self.cursor = None;
                 self.queue.clear();
+            }
+            // the client's own cues that it (re)built its world: send everything again.
+            ClientMessage::RequestStateRefresh { .. } | ClientMessage::ClientAuthoritativeDataUpdate { .. } if self.active() => {
+                tracing::info!("crucible: client cue (state refresh / slice update): full list again");
+                self.rows.request_full();
             }
             ClientMessage::Other { user_defined_type: 18, struct_image } => {
                 let (Some(host), Some(me)) = (self.host, self.me) else { return };
@@ -414,13 +456,28 @@ impl CrucibleConn {
         for p in group {
             match p {
                 Publish::Lifetime { state, score_to_win } => {
+                    if state == 3 && self.play_at.is_none() {
+                        self.play_at = Some(Instant::now());
+                        if let (Some(key), Some(s)) = (self.scoreboard, self.last_board.clone()) {
+                            let ids = &self.identities;
+                            let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
+                            scoreboard_hud(&mut image, self.play_at, self.host);
+                            let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
+                            let b = self.rows.get(&key).and_then(|r| r.b.clone());
+                            self.rows.set(key, Row { has_a: true, has_b, a: Some((scoreboard_rows::TAG, image)), b });
+                            tracing::info!("crucible: play started: scoreboard sent again with the match clock (host {:?})", self.host);
+                        }
+                        self.match_clock_row();
+                    }
                     let row = self.lifetime_row(state, score_to_win);
                     self.rows.set(lifetime, row);
                 }
                 Publish::Scoreboard(s) => {
                     let Some(key) = self.scoreboard else { continue };
                     let ids = &self.identities;
-                    let image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
+                    let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
+                    scoreboard_hud(&mut image, self.play_at, self.host);
+                    self.last_board = Some(s.clone());
                     let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
                     let b = self.rows.get(&key).and_then(|r| r.b.clone());
                     self.rows.set(key, Row { has_a: true, has_b, a: Some((scoreboard_rows::TAG, image)), b });
@@ -436,6 +493,15 @@ impl CrucibleConn {
             return None;
         }
         self.pull(now);
+        // a list sent before the client's world is built is dropped: re-send at 10 s steps.
+        if self.full_resend_at.is_some_and(|t| now >= t) {
+            if self.rows.full_frames < 7 {
+                self.rows.request_full();
+                self.full_resend_at = Some(now + std::time::Duration::from_secs(10));
+            } else {
+                self.full_resend_at = None;
+            }
+        }
         let mut frame = None;
         while let Some(done) = self.codec.as_mut().and_then(CodecWorker::poll) {
             match done {
@@ -500,6 +566,7 @@ impl CrucibleConn {
                         self.rows.sent(&plan, now);
                         self.retry_at = None;
                         self.frames_sent += 1;
+                        if plan.full { tracing::info!("crucible: udt 5 full list #{} sent ({} rows)", self.rows.full_frames, plan.entries.len()); }
                         Some(f.bytes)
                     }
                     Err(e) => fail(self, plan, e),
@@ -507,6 +574,140 @@ impl CrucibleConn {
             }
             Err(e) => fail(self, plan, e),
         }
+    }
+}
+
+/// the launch's `D1_AH_SENSOR_AUTHORITY=<machine>[,<seq>[,<applied>]]`, parsed as main.rs does.
+fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
+    let v = std::env::var("D1_AH_SENSOR_AUTHORITY").ok()?;
+    let mut it = v.split(',').map(|s| s.trim().parse::<u32>().ok());
+    let machine = it.next()??;
+    let seq = it.next().flatten().unwrap_or(1);
+    let applied = it.next().flatten().unwrap_or(1) != 0;
+    Some(d1_oracle::sensor::SensorAuthority::all_to_with(machine as u8, seq as u16, applied))
+}
+
+/// value the joining player's bundle in the Crucible world's list.
+fn value_player_bundle(rows: &mut [(RowKey, Row)], group: u32, id: &[u8]) {
+    use crate::row_encoders as re;
+    let Some(key) = re::player_key_of_identity(id) else { return };
+    let team: i32 = std::env::var("CB_PVP_TEAM").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    let pick = |g: u32, rows: &[(RowKey, Row)]| {
+        rows.iter().enumerate().filter(|(_, (k, _))| k.group == g && k.kind == re::KIND_PLAYER_BUNDLE).min_by_key(|(_, (k, _))| k.index).map(|(i, _)| i)
+    };
+    let Some(i) = pick(group, rows).or_else(|| pick(0x4786_C0E0, rows)) else {
+        tracing::warn!("crucible: the Crucible list has no player bundle record (kind 12)");
+        return;
+    };
+    let (k, r) = &mut rows[i];
+    let mut image = re::player_bundle_image(key, true);
+    image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
+    let had = r.a.is_some();
+    r.has_a = true;
+    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
+    tracing::info!("crucible: player bundle {k} valued for the joining player (team {team}, replaced a value: {had})");
+}
+
+/// team rows active with Crucible ids 16.., and the match clock.
+fn scoreboard_hud(b: &mut [u8], play_at: Option<Instant>, host: Option<u64>) {
+    if b.len() < 0x4D50 {
+        return;
+    }
+    let n = i32::from_le_bytes(b[0x4A10..0x4A14].try_into().unwrap()).clamp(0, 12) as usize;
+    for i in 0..n {
+        let t = 0x4A14 + 56 * i;
+        let id = b[t] as i8;
+        if (0..16).contains(&id) {
+            b[t] = (id + 16) as u8;
+        }
+        b[t + 1] = 1;
+    }
+    if let (Some(at), Some(h)) = (play_at, host) {
+        // host ticks: the world period the host serves (udt 2 world_globals_state, D1_AH_WORLD_PERIOD_MS); the client
+        // turns them into seconds with the same rate (13 Dec 06:20: 700 ticks read as 23.3 s = 30 per second)
+        let period = std::env::var("D1_AH_WORLD_PERIOD_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|p| *p > 0.0).unwrap_or(1000.0 / 30.0);
+        let ticks = (at.elapsed().as_secs_f64() * 1000.0 / period).min(f64::from(i32::MAX)) as i32;
+        b[0x4D40..0x4D44].copy_from_slice(&ticks.to_le_bytes());
+        b[0x4D48..0x4D50].copy_from_slice(&h.to_le_bytes());
+    }
+}
+
+impl CrucibleConn {
+    /// a bot (a lab bot with no console, crucible-bot-join in the control file) joins this connection's match as a member.
+    pub fn bot_join(&mut self, character: u64, fireteam: u64, now: Instant) {
+        let (Some(host), Some((map, playlist))) = (self.host, self.match_map) else {
+            tracing::warn!("crucible: bot {character:#x} cannot join: this connection is in no match");
+            return;
+        };
+        let mut identity = vec![0u8; 40];
+        identity[0..8].copy_from_slice(b"cbbot\0\0\0");
+        identity[0x18..0x20].copy_from_slice(&character.to_le_bytes());
+        identity[0x20..0x28].copy_from_slice(&fireteam.to_le_bytes());
+        let member = Member::new(crate::rewards::CharacterRef { identity }, None, fireteam);
+        let ms = self.config.ms(now);
+        let r = self.config.registry.lock().map_err(|_| "the match registry is poisoned".to_string())
+            .and_then(|mut r| r.join(host, map, playlist, member, ms));
+        match r {
+            Ok(()) => tracing::info!("crucible: bot {character:#x} joins host {host:#018x} (fireteam {fireteam:#x})"),
+            Err(e) => tracing::warn!("crucible: bot {character:#x} could not join: {e}"),
+        }
+    }
+
+    /// this table's stamps count from the session's stamp origin.
+    pub fn align_stamp(&mut self, tick: u32, at: Instant) {
+        self.rows.align_to(tick, at);
+    }
+
+    /// the match's time left on the frame group's timer row.
+    fn match_clock_row(&mut self) {
+        use crate::row_encoders as re;
+        let (Some(host), Some(a)) = (self.host, self.activity.as_ref()) else { return };
+        let group = a.world.lifetime.group;
+        let Some(key) = self.rows.rows().map(|(k, _)| *k).filter(|k| k.group == group && k.kind == re::KIND_TIMER).min_by_key(|k| k.index) else {
+            tracing::warn!("crucible: the frame group {group:#x} has no timer row (kind 17): no match clock on screen");
+            return;
+        };
+        let now = Instant::now();
+        let ms = self.config.ms(now);
+        let ends = self.config.registry.lock().ok().and_then(|r| match r.get(host).map(|d| d.phase().clone()) {
+            Some(crate::pvp::MatchPhase::Playing { ends_at, .. }) => ends_at,
+            _ => None,
+        });
+        let Some(ends) = ends else {
+            tracing::info!("crucible: the match has no time limit: the timer row stays as it is");
+            return;
+        };
+        // Units, read from the client (13 Dec 07:30, store probe): the timer's time left is (base - (now - start) x rate)
+        // converted at the world rate (1000 / D1_AH_WORLD_PERIOD_MS = 30 per second: 5999 read as 200 s), while its
+        // `now` is the host stamp the frames carry (10 per second: the countdown ran at a third of game time with rate 1).
+        // So base/max are in world ticks, start is the session's stamp tick, and rate = world rate / stamp rate.
+        let period = std::env::var("D1_AH_WORLD_PERIOD_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|p| *p > 0.0).unwrap_or(1000.0 / 30.0);
+        let per_s = 1000.0 / period;
+        let left = (ends.saturating_sub(ms) as f64 / 1000.0 * per_s).min(f64::from(i32::MAX)) as i32;
+        let start = match self.session_stamp {
+            Some((t, at)) => t + (now.saturating_duration_since(at).as_millis() / 100) as u32,
+            None => self.rows.tick(now),
+        };
+        let rate = (per_s / 10.0) as f32;
+        let mut img = vec![0u8; 36];
+        img[0] = 1;
+        img[8..12].copy_from_slice(&left.to_le_bytes());
+        img[16..20].copy_from_slice(&left.to_le_bytes());
+        img[20..24].copy_from_slice(&start.to_le_bytes());
+        img[24..28].copy_from_slice(&rate.to_le_bytes());
+        self.rows.set(key, Row { has_a: true, has_b: false, a: Some((re::TAG_TIMER, img)), b: None });
+        tracing::info!("crucible: match clock: timer row {key} counts down {left} world ticks from stamp {start} at rate {rate}");
+    }
+
+    /// a bot reports incidents (56578 incident indices), as its console's udt 18 would.
+    pub fn bot_report(&mut self, character: u64, incidents: &[u32], now: Instant) {
+        let Some(host) = self.host else { return };
+        let names: Vec<u32> = incidents.iter().filter_map(|t| self.config.catalog.name_hash(*t)).collect();
+        let ms = self.config.ms(now);
+        if let Ok(mut r) = self.config.registry.lock() {
+            r.report(host, character, &names, ms);
+        }
+        tracing::info!("crucible: bot {character:#x} reports {incidents:?}");
     }
 }
 
@@ -744,8 +945,11 @@ mod tests {
             let mine: Vec<&FramePlan> = w.frames.iter().filter(|(c, _)| *c == n).map(|(_, p)| p).collect();
             assert!(mine[0].full && mine[0].init, "the full list first");
             assert_eq!(mine[0].entries.len(), 3, "every row of the map's list");
-            for p in &mine[1..] {
-                assert!(!p.full);
+            // The full list goes out again on the client's cues and at 10 s steps for its first lists (a list
+            // sent before the client's world is built is dropped); every other frame is a delta.
+            let fulls = mine[1..].iter().filter(|p| p.full).count();
+            assert!(fulls <= 7, "conn {n}: {fulls} full lists re-sent");
+            for p in mine[1..].iter().filter(|p| !p.full) {
                 assert!(p.entries.len() == 1, "one row per delta: {:?}", p.entries.iter().map(|e| e.0).collect::<Vec<_>>());
             }
             // The frame before 6 is the final board, with the winner's score.

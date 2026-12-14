@@ -374,6 +374,17 @@ impl RowTable {
         }
     }
 
+    /// count the stamp from another clock's origin (`tick` read at `at`), when it is off by
+    /// more than a second.
+    pub fn align_to(&mut self, tick: u32, at: Instant) {
+        let Some(origin) = at.checked_sub(std::time::Duration::from_millis(u64::from(tick) * 100)) else { return };
+        let off = self.t0.map(|t| if t > origin { t - origin } else { origin - t });
+        if off.is_none_or(|d| d > std::time::Duration::from_secs(1)) {
+            tracing::info!("crucible: udt 5 stamps now count from the session's origin (was off by {off:?})");
+            self.t0 = Some(origin);
+        }
+    }
+
     /// The 10 Hz stamp at `now`, counted from the table's first call.
     pub fn tick(&mut self, now: Instant) -> u32 {
         let t0 = *self.t0.get_or_insert(now);
@@ -613,5 +624,20 @@ mod tests {
         let mut want = d1_oracle::sensor::heartbeat_frame(1, 20);
         want[5] |= 0x40; // init is bit 41
         assert_eq!(f, want);
+    }
+
+    #[test]
+    fn aligned_stamps_continue_the_sessions_clock() {
+        // The Crucible list starts ~30 s after the join; its stamps must continue the plain frames' (the session's
+        // stamp origin), or the match clock reads 30 s too much.
+        let t0 = Instant::now();
+        let mut t = RowTable::new(1);
+        let now = t0 + Duration::from_secs(31);
+        t.tick(now);
+        assert_eq!(t.tick(now), 0, "unaligned: counts from its own first call");
+        t.align_to(310, now);
+        assert_eq!(t.tick(now + Duration::from_secs(1)), 320);
+        t.align_to(321, now + Duration::from_secs(1)); // within a second: left alone
+        assert_eq!(t.tick(now + Duration::from_secs(1)), 320);
     }
 }

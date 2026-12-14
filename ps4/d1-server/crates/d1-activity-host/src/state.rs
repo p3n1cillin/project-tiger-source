@@ -1292,7 +1292,14 @@ impl ActivityInstance {
             };
             let (slot, physics) = self.group.as_ref().map_or((None, true), |g| (g.slot(), g.is_physics_host()));
             let host = self.ah_id;
+            let world_served = self.activity_name.clone();
+            let launched_hash = self.followed_activity_index().map(|(h, _)| h);
             if let Some(c) = self.crucible.as_mut() {
+                if matches!(msg, ClientMessage::JoinRequest { .. }) {
+                    // the served world and the launched activity, for a Private Match mode
+                    c.joined_world = Some(world_served.clone());
+                    c.launched_hash = launched_hash;
+                }
                 c.on_client_message(msg, host, index, slot, physics, now);
             }
         }
@@ -1459,7 +1466,13 @@ impl ActivityInstance {
             }
         }
         // ── stream R hook ── a Crucible map's udt 5 is its match's (pvp_wire.rs).
-        if let Some(c) = self.crucible.as_mut().filter(|c| c.active()) {
+        // the match's rows only after the plain frame loaded the map.
+        let crucible_ready = self.sensors_sent >= 4;
+        if let Some(c) = self.crucible.as_mut().filter(|c| crucible_ready && c.active()) {
+            if let Some(s) = self.sensor_stamp.as_mut() {
+                c.session_stamp = Some((s.tick(now), now));
+                c.align_stamp(s.tick(now), now);
+            }
             let payload = c.sensor_due(now)?;
             self.sensors_sent += 1;
             self.last_pushed = now;
@@ -1661,6 +1674,12 @@ impl ActivityInstance {
             .unwrap_or_else(|_| GlobalActivityState::empty());
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
+        // a Private Match game type is also the playlist the client takes the mode from
+        if std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().is_some_and(|v| {
+            v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == self.activity_index)
+        }) {
+            s.set_playlist(self.activity_index, 0);
+        }
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -2636,6 +2655,26 @@ impl ActivityInstance {
                     _ => tracing::warn!("control: ignored line {line:?} (bad group, or no builder)"),
                 }
                 continue;
+            }
+            // the mod's bots join the Crucible match and report their own incidents.
+            let hex64 = |s: &str| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok();
+            match f.as_slice() {
+                ["crucible-bot-join", id, ft] => {
+                    match (hex64(id), hex64(ft), self.crucible.as_mut()) {
+                        (Some(id), Some(ft), Some(c)) => c.bot_join(id, ft, Instant::now()),
+                        _ => tracing::warn!("control: ignored line {line:?} (bad id, or no Crucible match)"),
+                    }
+                    continue;
+                }
+                ["crucible-bot-report", id, rest @ ..] => {
+                    let inc: Vec<u32> = rest.iter().filter_map(|t| t.parse().ok()).collect();
+                    match (hex64(id), self.crucible.as_mut()) {
+                        (Some(id), Some(c)) => c.bot_report(id, &inc, Instant::now()),
+                        _ => tracing::warn!("control: ignored line {line:?} (bad id, or no Crucible match)"),
+                    }
+                    continue;
+                }
+                _ => {}
             }
             let parsed = match f.as_slice() {
                 ["incident", t, hex] => t.parse::<u32>().ok().zip(
