@@ -670,11 +670,18 @@ class OrbitBridgeStart(unittest.TestCase):
         built.mkdir(parents=True)
         (built / 'v52553_16_09_28_1551_evil.js').write_text('// stand-in\n', encoding='utf-8')
         self.env = self.lay.env(D1_TIGER_DIR=str(self.tiger))
+        # Exercise the launcher's actual command parser even when PATH's Node is
+        # installed under a path with spaces and 8.3 names are unavailable.
+        node = Path(shutil.which('node'))
+        if any(c.isspace() for c in str(node)):
+            tools = Path(self.tmp.name) / 'tools'
+            node_dir = tools / 'node'
+            node_dir.mkdir(parents=True)
+            shutil.copyfile(node, node_dir / ('node' + EXE))
+            self.env['D1_TOOLS'] = str(tools)
 
     def bundles_dir(self):
-        # Asked of D1Paths.ps1 when it has Get-D1BundlesDir (the setup branch), else the launcher's stand-in location.
-        code = (f". '{SETUP / 'D1Paths.ps1'}'; if (Get-Command Get-D1BundlesDir -ErrorAction SilentlyContinue) {{ Get-D1BundlesDir }} "
-                "else { Join-Path (Get-D1ConfigDir) 'bundles-56578' }")
+        code = f". '{SETUP / 'D1Paths.ps1'}'; Get-D1BundlesDir"
         r = pwsh(['-Command', code], self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
         return Path(r.stdout.strip())
@@ -682,7 +689,9 @@ class OrbitBridgeStart(unittest.TestCase):
     def make_bundles(self):
         d = self.bundles_dir()
         d.mkdir(parents=True, exist_ok=True)
-        (d / 'index.json').write_text(json.dumps({'build': 56578, 'problems': [], 'worlds': []}), encoding='utf-8')
+        with (REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'activities.tsv').open(encoding='utf-8') as table:
+            worlds = sorted({row.split('\t')[4] for row in table if row.strip() and not row.startswith('#')} - {'world', '-'})
+        (d / 'index.json').write_text(json.dumps({'build': 56578, 'problems': [], 'worlds': worlds}), encoding='utf-8')
         digest = hashlib.sha256(self.EXPORT_TOOL.read_bytes()).hexdigest()
         (d / '.d1-stamp').write_text(f'build=56578 tool={digest}\n', encoding='utf-8')
         return d
@@ -696,8 +705,6 @@ class OrbitBridgeStart(unittest.TestCase):
         r = self.dry()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         out = r.stdout
-        if 'MISSING: Orbit on This PC' in out and 'mission content export' in out:
-            self.skipTest('Test-D1BundlesReady (the setup branch) wants more than index.json and the stamp: ' + out)
         self.assertNotIn('MISSING: Orbit on This PC', out)
         worlds = sorted(p.name for p in self.SCRIPTS.iterdir() if p.is_dir())
         self.assertGreater(len(worlds), 50)
@@ -719,8 +726,7 @@ class OrbitBridgeStart(unittest.TestCase):
         self.make_bundles()
         r = self.dry()
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        if 'MISSING: Orbit on This PC' in r.stdout:
-            self.skipTest(r.stdout)
+        self.assertNotIn('MISSING: Orbit on This PC', r.stdout)
         out = r.stdout
         self.assertIn('d1-tower-npcs.py --out', out)
         self.assertIn('sensor-clients-city_tower_all-areas.txt', out)
@@ -745,8 +751,7 @@ class OrbitBridgeStart(unittest.TestCase):
         self.assertNotIn('2480', flags)
         self.make_bundles()
         r = self.dry()
-        if 'MISSING: Orbit on This PC' in r.stdout:
-            self.skipTest(r.stdout)
+        self.assertNotIn('MISSING: Orbit on This PC', r.stdout)
         self.assertIn('orbit unlock flags (progression/orbit-unlock-flags.txt): ' + lines[0], r.stdout)
 
     def test_no_node_never_runs_a_script_as_a_program(self):
@@ -754,6 +759,7 @@ class OrbitBridgeStart(unittest.TestCase):
         # "How do you want to open this file?" dialog). Nothing is invoked: the dry run says node was not found.
         self.make_bundles()
         env = dict(self.env)
+        env.pop('D1_TOOLS', None)
         env['PATH'] = os.pathsep.join(p for p in env['PATH'].split(os.pathsep) if not any((Path(p) / n).exists() for n in ('node.exe', 'node')))
         r = pwsh(['-File', str(self.LAUNCHER), '-Session', 'orbit', '-Name', 'bridge5', '-Settings',
                   str(Path(self.tmp.name) / 'appdata' / 'd1reimagined' / 'launcher.env'), '-DryRun'], env)

@@ -74,35 +74,6 @@ $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Setup = Join-Path $Repo 'tools\ps4_setup'
 . (Join-Path $Setup 'D1Paths.ps1')
-# TEMPORARY SHIM (this branch only; remove at merge): the setup branch adds Get-D1Node, Get-D1TigerDir, Get-D1BundlesDir and
-# Test-D1BundlesReady to D1Paths.ps1 (contract-play-only). Until then these stand in, with the contract's lookups.
-if (-not (Get-Command Get-D1Node -ErrorAction SilentlyContinue)) {
-    function Get-D1Node {
-        $exe = if (($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows) { 'node.exe' } else { 'node' }
-        $rel = Join-Path $Repo "bin\node\$exe"
-        if (Test-Path -LiteralPath $rel -PathType Leaf) { return $rel }
-        if (Test-D1PathSet Tools) { $t = Get-D1Path Tools "node\$exe"; if (Test-Path -LiteralPath $t -PathType Leaf) { return $t } }
-        $n = Resolve-RealProgram 'node'
-        if ($n) { $n } else { $null }
-    }
-    function Get-D1TigerDir {
-        $rel = Join-Path $Repo 'bin\tiger'
-        if (Test-Path -LiteralPath $rel -PathType Container) { return $rel }
-        if ($env:D1_TIGER_DIR) { $env:D1_TIGER_DIR } else { $null }
-    }
-    function Get-D1BundlesDir { Join-Path (Get-D1ConfigDir) 'bundles-56578' }
-    function Test-D1BundlesReady {
-        $dir = Get-D1BundlesDir
-        $tool = Join-Path $Repo 'tools\script-host\tools\export-bundles.mjs'
-        if (-not (Test-Path -LiteralPath (Join-Path $dir 'index.json') -PathType Leaf)) { return $false }
-        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { return $false }
-        $stamp = Join-Path $dir '.d1-stamp'
-        if (-not (Test-Path -LiteralPath $stamp -PathType Leaf)) { return $false }
-        $want = "build=56578 tool=$((Get-FileHash -LiteralPath $tool -Algorithm SHA256).Hash.ToLowerInvariant())"
-        ((@(Get-Content -LiteralPath $stamp -TotalCount 1)[0] + '').Trim()) -ceq $want
-    }
-}
-
 # A location, or its placeholder in a dry run when it is not set up on this machine.
 function Get-Loc([string]$Location, [string]$Child = '') {
     try { if ($Child) { Get-D1Path $Location $Child } else { Get-D1Path $Location } }
@@ -120,7 +91,7 @@ function Get-ShortPath([string]$Path) {
         if (Test-Path -LiteralPath $Path -PathType Container) { $short = $fso.GetFolder($Path).ShortPath }
         elseif (Test-Path -LiteralPath $Path -PathType Leaf) { $short = $fso.GetFile($Path).ShortPath }
         else { $short = Join-Path (Get-ShortPath (Split-Path $Path)) (Split-Path $Path -Leaf) }
-        if ($short -match '\s') { return $Path }   # no 8.3 name on this drive
+        if (-not $short -or $short -match '\s') { return $Path }   # no 8.3 name on this drive
         $short
     }
     catch { $Path }   # no COM (not Windows), or the path is gone: the long path, quoted by the callee
@@ -442,7 +413,10 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             # D1_AH_SCRIPTS_SIDECAR is split on blanks: a path with a blank and no 8.3 name cannot be used.
             if (($sidecar -split ' ').Count -ne 2) {
                 $msg = "Orbit on This PC cannot start: the sidecar command ($sidecar) has a blank in it and the drive has no 8.3 short names. Move the launcher or Setup's node to a folder without blanks."
-                if ($DryRun) { $planned += "MISSING: $msg" } else { throw $msg }
+                if ($DryRun) {
+                    $planned += "MISSING: $msg"
+                    $sidecar = ''
+                } else { throw $msg }
             }
             # The VPS's activity table is the committed one cut to the worlds that have a script folder (d1-orbit-env): the same here.
             $worldSet = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
