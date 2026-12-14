@@ -890,7 +890,7 @@ function showDetail() {
   if (i.givable && !xc) {
     $("give").onclick = () => post("/api/give", {
       content: i.content,
-      level: +($("lvl") || {}).value || 40,
+      level: +($("lvl") || {}).value || 60,
       quantity: +($("qty") || {}).value || 1
     });
   }
