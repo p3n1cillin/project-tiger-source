@@ -29,6 +29,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use shadnet_wire::ErrorType;
 
@@ -38,6 +39,38 @@ use crate::rooms::{Endpoint, RoomTable};
 /// A connection's outbox. Replies and notifications both go through it, in order, so a
 /// `MEMBER_JOINED` can never overtake the `JoinRoomReply` that has to precede it.
 pub type Outbox = tokio::sync::mpsc::UnboundedSender<Vec<u8>>;
+
+/// Resource bounds for one server. The defaults are generous for the game's real traffic (small
+/// requests, nothing idle for long); each is a `shadnet-server serve` flag.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Connections served at once; further ones are closed at accept.
+    pub max_conns: usize,
+    /// How long a connection may stay silent before `Login` completes.
+    pub preauth_timeout: Duration,
+    /// Silence allowed between packets after login; `None` = unlimited.
+    pub idle_timeout: Option<Duration>,
+    /// Once a packet header has arrived the body must follow within this; a write that the peer
+    /// does not accept within it also ends the connection.
+    pub io_timeout: Duration,
+    /// Frames that may wait in a connection's outbox before the peer is disconnected.
+    pub outbox_frames: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            max_conns: 64,
+            preauth_timeout: Duration::from_secs(120),
+            idle_timeout: None,
+            io_timeout: Duration::from_secs(30),
+            outbox_frames: 4096,
+        }
+    }
+}
+
+/// Distinct npids the unauthenticated UDP registration channel may add; a known npid still updates.
+pub const MAX_SIGNALING_ENTRIES: usize = 1024;
 
 /// What the server knows about one live connection.
 #[derive(Debug, Clone)]
@@ -57,6 +90,7 @@ pub struct SessionHandle {
 #[derive(Debug)]
 pub struct ServerState {
     pub config: ServerConfig,
+    pub limits: Limits,
     sessions: Mutex<HashMap<u64, SessionHandle>>,
     /// npid → conn_id, for the login-collision check and for `RequestSignalingInfos` lookups.
     by_npid: Mutex<HashMap<String, u64>>,
@@ -95,6 +129,7 @@ impl ServerState {
         let first_user_id = config.identity.user_id;
         Self {
             config,
+            limits: Limits::default(),
             sessions: Mutex::new(HashMap::new()),
             by_npid: Mutex::new(HashMap::new()),
             identities: Mutex::new(HashMap::new()),
@@ -227,7 +262,11 @@ impl ServerState {
 
     /// Record a `(npid → source addr:port)` observation from the UDP registration channel.
     pub fn observe_signaling(&self, npid: &str, from: SocketAddr) {
-        self.signaling.lock().unwrap().insert(npid.to_string(), from);
+        let mut map = self.signaling.lock().unwrap();
+        if map.len() >= MAX_SIGNALING_ENTRIES && !map.contains_key(npid) {
+            return; // unauthenticated UDP must not grow this without bound
+        }
+        map.insert(npid.to_string(), from);
     }
 
     pub fn signaling_observation(&self, npid: &str) -> Option<SocketAddr> {
@@ -491,5 +530,17 @@ mod tests {
         assert_eq!(state.session_count(), 0);
         let b = handle(&state, "PlayerA", 3);
         assert!(state.login(b, "PlayerA").is_ok());
+    }
+
+    #[test]
+    fn signaling_map_is_capped_but_known_npids_still_update() {
+        let state = ServerState::new(cfg(IdentityMode::Fixed));
+        for i in 0..MAX_SIGNALING_ENTRIES + 50 {
+            state.observe_signaling(&format!("p{i}"), addr(2));
+        }
+        assert_eq!(state.signaling_count(), MAX_SIGNALING_ENTRIES);
+        assert!(state.signaling_observation(&format!("p{}", MAX_SIGNALING_ENTRIES + 1)).is_none());
+        state.observe_signaling("p0", addr(9));
+        assert_eq!(state.signaling_observation("p0"), Some(addr(9)));
     }
 }
