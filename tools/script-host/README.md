@@ -27,7 +27,7 @@ CI's `script-host` job builds BullShcript from the public tiger repository at a 
 runs `node --test`. It does not check out Fukugen Daihon, so the tests that need the 56578 scripts
 skip there.
 
-## Kills derived from enemy status (opt-in, `D1_SCRIPTS_KILLS_FROM_ALIVE=1`)
+## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 
 The activity host never sends `squad_kill` or `kill` (PROTOCOL.md lists them; the client's own kill report is not wired), so a kill
 objective bound to a squad's identifier (`kill_incident_listener.bind_squad_identifier`) never counts. With
@@ -37,6 +37,17 @@ messages do, `reportSquadKill` with the squad row's import identifier when the c
 `{assists: [], killer: {}, victim: {}}` (BullShcript's listeners need the count of kill incidents to cap a squad-scoped count and the
 `any_kill` listeners need an incident; nothing else is supplied, so a listener filtered on a killer, a victim, a bubble or a combatant name
 does not count these). A report that drops by several members credits each of them. Unset or any value but `1`: nothing changes.
+
+**The gate (on whenever the derivation is on; `D1_SCRIPTS_KILLS_FROM_ALIVE_GATE=0` turns it off).** A count drop is credited only for as many
+members as the client also reported kills: a `kill` incident that arrived up to 3 s before the drop, or arrives up to 1 s after it
+(`KILLS_GATE` in `src/kills_from_alive.mjs`), one incident per member. The client's count and its kill incident are not in one frame, so
+both orders are allowed. This is what keeps a squad that leaves the count without being killed (unloaded with its slice set, a boss that
+blinks away, a despawn) from being credited as a kill. Limits: a death the client reports no kill incident for is not credited; a friendly
+or world kill that produces an incident can be matched to an unrelated drop that falls inside the window; and a squad whose members share
+one import identifier with other squads is NOT fixed by this (the identifier counts every squad that carries it, and `squad_alive` is
+per squad row, so the credit goes to the shared identifier from whichever squad dropped; that case needs its own change). The profile
+knob is in the `[sidecar]` section, which the activity host passes on: the sidecar is spawned from the host's environment, so it inherits
+the variable (the host adds only `D1_SCRIPT_*` variables). It does nothing unless the script bridge (`D1_AH_SCRIPTS`) is on.
 
 **This is a derivation from the client's enemy-status reports, not the client's own kill report.** It never credits the first report for a
 squad, a count that rises or repeats, a squad the script placed again (the count restarts: the next report is a first report), a squad the

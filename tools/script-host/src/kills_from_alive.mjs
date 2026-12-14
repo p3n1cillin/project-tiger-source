@@ -17,7 +17,14 @@
 
 export class KillsFromAlive {
   // options: { identOf(key) -> import identifier or undefined, squadKill(ident), kill(details), log(text) }
-  constructor({ identOf, squadKill, kill, log }) {
+  // gate (optional): seconds {before, after}. When set, a drop is credited only for as many members as kill incidents ("kill" 1825)
+  // arrived within `before` s before it, or arrive within `after` s after it (the client's count and its kill incident are not
+  // in one frame: in the 14 Dec run the incident came 0.05-0.34 s before the count in 16 of 20 drops and 0.05-0.41 s after in 4).
+  // A drop no kill incident goes with (a squad unloaded with its slice set, a boss that blinks away) is never credited.
+  constructor({ identOf, squadKill, kill, log, gate }) {
+    this.gate = gate;
+    this.tokens = []; // seconds of kill incidents not yet matched to a drop
+    this.owed = []; // { key, ident, n, at } drops waiting for a kill incident
     this.identOf = identOf;
     this.squadKill = squadKill;
     this.kill = kill;
@@ -34,8 +41,31 @@ export class KillsFromAlive {
     return s;
   }
 
-  // A squad_alive report. Returns how many members it credited.
-  onAlive(key, count) {
+  // A kill incident (the client reported a kill). `now` is seconds on the session clock.
+  onKillIncident(now) {
+    if (!this.gate) return 0;
+    this.owed = this.owed.filter((o) => now - o.at <= this.gate.after);
+    const o = this.owed[0];
+    if (!o) {
+      this.tokens.push(now);
+      return 0;
+    }
+    o.n -= 1;
+    if (o.n === 0) this.owed.shift();
+    this.credit(o.key, o.ident, 1, "kill incident after the drop");
+    return 1;
+  }
+
+  credit(key, ident, n, why) {
+    for (let i = 0; i < n; i += 1) {
+      if (ident !== undefined) this.squadKill(ident);
+      this.kill(minimalKillDetails());
+    }
+    this.log(`kills-from-alive: ${key} -${n} credited (${why})`);
+  }
+
+  // A squad_alive report. Returns how many members it credited. `now` (seconds) is needed only with the gate.
+  onAlive(key, count, now = 0) {
     const s = this.state(key);
     const previous = s.last;
     s.last = count;
@@ -46,6 +76,14 @@ export class KillsFromAlive {
     }
     const lost = previous - count;
     const ident = this.identOf(key);
+    if (this.gate) {
+      this.tokens = this.tokens.filter((t) => now - t <= this.gate.before);
+      const n = Math.min(lost, this.tokens.length);
+      this.tokens.splice(0, n);
+      if (n > 0) this.credit(key, ident, n, "kill incident before the drop");
+      if (lost > n) this.owed.push({ at: now, ident, key, n: lost - n });
+      return n;
+    }
     for (let i = 0; i < lost; i += 1) {
       if (ident !== undefined) this.squadKill(ident);
       this.kill(minimalKillDetails());
@@ -69,21 +107,26 @@ export class KillsFromAlive {
       s.last = undefined;
       s.muted = false;
       s.killed = state.killed;
+      this.owed = this.owed.filter((o) => o.key !== key);
     }
     if (state.killed !== undefined && state.killed !== s.killed) {
       s.killed = state.killed;
       s.muted = true;
       s.last = undefined;
+      this.owed = this.owed.filter((o) => o.key !== key);
     }
   }
 
   // The runtime cleared rows (a hard wipe or a phase reset): the squads start over.
   onCleared(items) {
     for (const item of items ?? []) this.squads.delete(keyOf(item));
+    this.owed = [];
   }
 
   reset() {
     this.squads.clear();
+    this.tokens = [];
+    this.owed = [];
   }
 }
 
@@ -97,3 +140,8 @@ export const minimalKillDetails = () => ({ assists: [], killer: {}, victim: {} }
 
 // D1_SCRIPTS_KILLS_FROM_ALIVE=1 turns the derivation on; anything else (unset, empty, 0) leaves it off.
 export const killsFromAliveEnv = (env = process.env) => (env.D1_SCRIPTS_KILLS_FROM_ALIVE ?? "").trim() === "1";
+
+// With the knob above on, the gate is on too (credit a drop only when a kill incident goes with it); D1_SCRIPTS_KILLS_FROM_ALIVE_GATE=0
+// turns the gate off. Unset or anything else leaves it on, so the two cannot be half-set by mistake.
+export const killsGateEnv = (env = process.env) => (env.D1_SCRIPTS_KILLS_FROM_ALIVE_GATE ?? "").trim() !== "0";
+export const KILLS_GATE = { after: 1.0, before: 3.0 }; // seconds; the 14 Dec run: incident 0.41 s after .. 2.3 s before the count

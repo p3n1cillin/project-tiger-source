@@ -91,7 +91,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `snapshot` | none | debugging | answers `snapshot` with BullShcript's `debugSnapshot()` |
 | `end` | none | the instance closes | answers `bye`; the process exits |
 
-The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_KILLS_FROM_ALIVE=1` in the sidecar's environment the sidecar derives them from `squad_alive` drops (a derivation from enemy status, not the client's kill report; see README.md, "Kills derived from enemy status"); with it unset, nothing is derived.
+The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_KILLS_FROM_ALIVE=1` in the sidecar's environment the sidecar derives them from `squad_alive` drops (a derivation from enemy status, not the client's kill report; see README.md, "Kills derived from enemy status"); with it unset, nothing is derived. The derivation is gated (on unless `D1_SCRIPTS_KILLS_FROM_ALIVE_GATE=0`): a drop is credited only when the client also reported a `kill` incident within 3 s before or 1 s after it, one incident per member. A death with no kill incident is not credited, and squads that share one import identifier are not fixed by this.
 
 **Differs from §4.3:**
 

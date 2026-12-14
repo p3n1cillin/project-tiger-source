@@ -16,7 +16,7 @@ import { createInterface } from "node:readline";
 import { assistFromEnv } from "./assist.mjs";
 import { loadBullshcript } from "./bullshcript.mjs";
 import { IncidentTable } from "./incidents.mjs";
-import { killsFromAliveEnv } from "./kills_from_alive.mjs";
+import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { guessAreaBundles, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
@@ -125,6 +125,7 @@ export class Sidecar {
       extraBundles,
       incidents,
       killsFromAlive: killsFromAliveEnv(env),
+      killsGate: killsGateEnv(env),
       phaseIndex: msg.phase_index,
       scripts,
       seed: msg.seed,

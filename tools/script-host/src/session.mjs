@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
-import { KillsFromAlive, keyOf } from "./kills_from_alive.mjs";
+import { KILLS_GATE, KillsFromAlive, keyOf } from "./kills_from_alive.mjs";
 import { installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -130,7 +130,7 @@ export class ActivitySession {
         .filter(Boolean),
     ]);
     // OPT-IN (D1_SCRIPTS_KILLS_FROM_ALIVE): kills derived from squad_alive drops; undefined (nothing changes) unless asked for.
-    this.kills = options.killsFromAlive ? this.makeKills() : undefined;
+    this.kills = options.killsFromAlive ? this.makeKills(options.killsGate) : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -170,7 +170,7 @@ export class ActivitySession {
   }
 
   // The squad rows' import identifiers (the content export's importIdent), by item key.
-  makeKills() {
+  makeKills(gate) {
     const idents = new Map();
     for (const tag of this.bundles) {
       for (const row of tag.rows) {
@@ -184,6 +184,7 @@ export class ActivitySession {
       kill: (details) => this.runtime.reportKill(details),
       log: (text) => this.log(text),
       squadKill: (ident) => this.runtime.reportSquadKill(ident),
+      ...(gate ? { gate: KILLS_GATE } : {}),
     });
   }
 
@@ -426,7 +427,7 @@ export class ActivitySession {
         break;
       case "squad_alive":
         r.reportSquadAlive(item(msg), Number(msg.count));
-        this.kills?.onAlive(keyOf(item(msg)), Number(msg.count));
+        this.kills?.onAlive(keyOf(item(msg)), Number(msg.count), this.now / this.tickHz);
         break;
       case "squad_combat":
         r.reportSquadCombatCount(item(msg), Number(msg.count));
@@ -597,6 +598,7 @@ export class ActivitySession {
       default:
         break;
     }
+    if (found.name === "kill") this.kills?.onKillIncident(this.now / this.tickHz);
     this.runtime.reportClientIncident(found.hash >>> 0);
   }
 
