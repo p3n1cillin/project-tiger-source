@@ -129,6 +129,9 @@ pub struct KeyStore {
     path: PathBuf,
     /// How long a missing or unparseable file keeps the last good keys for NEW connections.
     grace: Duration,
+    /// Serialises whole refreshes (read + parse + swap) so a stale read cannot overwrite a newer
+    /// one. Never held by lookups; they only take `cur`, briefly and never across file IO.
+    refresh_gate: Mutex<()>,
     cur: Mutex<Loaded>,
 }
 
@@ -186,6 +189,7 @@ impl KeyStore {
         Ok(KeyStore {
             path,
             grace,
+            refresh_gate: Mutex::new(()),
             cur: Mutex::new(Loaded {
                 content_hash: Some(Sha256::digest(&bytes).into()),
                 entries,
@@ -210,7 +214,20 @@ impl KeyStore {
     /// Re-read when the content changed. The file IO and parse happen outside the lock; only the
     /// swap is under it. A file that cannot be read or parsed keeps the previous keys for
     /// established connections and, after the grace, admits no new ones (one log line per change).
+    ///
+    /// A handshake lookup (`force == false`) that finds another refresh already running skips its
+    /// own and goes on with the current set, so it waits only for the brief `cur` lock. `poll`
+    /// (`force == true`) waits its turn.
     fn refresh(&self, force: bool) {
+        let _gate = if force {
+            self.refresh_gate.lock().unwrap_or_else(|e| e.into_inner())
+        } else {
+            match self.refresh_gate.try_lock() {
+                Ok(g) => g,
+                Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) => return,
+            }
+        };
         {
             let mut cur = self.cur.lock().unwrap();
             if !force && cur.checked.elapsed() < LOOKUP_THROTTLE {

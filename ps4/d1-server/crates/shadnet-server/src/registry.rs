@@ -70,6 +70,7 @@ impl Default for Limits {
 }
 
 /// Distinct npids the unauthenticated UDP registration channel may add; a known npid still updates.
+/// Known limit: nothing is evicted, so once full a new npid is ignored until restart.
 pub const MAX_SIGNALING_ENTRIES: usize = 1024;
 
 /// What the server knows about one live connection.

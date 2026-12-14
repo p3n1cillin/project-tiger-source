@@ -20,7 +20,7 @@ use std::net::SocketAddr;
 
 use prost::Message;
 use shadnet_wire::{
-    encode_notification, encode_reply, read_packet_timed, write_all, Command, ErrorType, Notification,
+    encode_notification, encode_reply, read_packet_timed, write_all_timed, Command, ErrorType, Notification,
     Packet, PacketType, ReadError,
 };
 use tokio::net::TcpStream;
@@ -54,22 +54,23 @@ impl Session {
 
         // The outbox stays an unbounded channel (other sessions push notifications into it from
         // sync code, so back-pressure would stall them). The writer enforces the bound instead:
-        // a peer that lets more than `outbox_frames` frames pile up, or that does not take a write
-        // within `io_timeout`, is disconnected. The reader loop below ends when this task does.
+        // a peer that lets more than `outbox_frames` frames pile up, or that does not take a 64 KiB
+        // write piece within `io_timeout`, is disconnected. Known limit: memory can still grow at the
+        // producers' rate until the stall timeout fires. The reader loop below ends when this task does.
         let mut writer_task = tokio::spawn(async move {
             while let Some(bytes) = rx.recv().await {
                 if rx.len() > limits.outbox_frames {
                     warn!(peer = %peer, "outbox over {} frames - disconnecting a peer that does not read", limits.outbox_frames);
                     return;
                 }
-                match tokio::time::timeout(limits.io_timeout, write_all(&mut writer, &bytes)).await {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => {
-                        warn!("write failed: {e}");
+                match write_all_timed(&mut writer, &bytes, limits.io_timeout).await {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {
+                        warn!(peer = %peer, "write stalled for {:?} - disconnecting", limits.io_timeout);
                         return;
                     }
-                    Err(_) => {
-                        warn!(peer = %peer, "write stalled for {:?} - disconnecting", limits.io_timeout);
+                    Err(e) => {
+                        warn!("write failed: {e}");
                         return;
                     }
                 }

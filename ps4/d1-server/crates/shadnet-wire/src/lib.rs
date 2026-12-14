@@ -464,8 +464,8 @@ async fn within<T>(
 }
 
 /// [`read_packet`] with time limits. `header_timeout` bounds the wait for a whole header (the idle
-/// time between packets; `None` waits forever). `body_timeout` bounds the rest of the packet once
-/// its header has arrived. A timeout is reported as `ReadError::Io` with `ErrorKind::TimedOut`.
+/// time between packets; `None` waits forever). `body_timeout` bounds each 64 KiB chunk of the packet once
+/// its header has arrived (progress based: a slow but moving peer is not cut). A timeout is reported as `ReadError::Io` with `ErrorKind::TimedOut`.
 ///
 /// The payload buffer grows as bytes arrive (at most `BODY_CHUNK` ahead), so a header that claims
 /// 8 MiB and then stalls costs 64 KiB, not 8 MiB. [`MAX_PACKET_SIZE`] is unchanged: it is the
@@ -497,16 +497,16 @@ where
 
     let payload_len = total as usize - HEADER_SIZE;
     let mut payload: Vec<u8> = Vec::with_capacity(payload_len.min(BODY_CHUNK));
-    let body = async {
-        while payload.len() < payload_len {
-            let start = payload.len();
-            let n = (payload_len - start).min(BODY_CHUNK);
-            payload.resize(start + n, 0);
-            reader.read_exact(&mut payload[start..]).await?;
-        }
-        Ok(())
-    };
-    within(body_timeout, body).await.map_err(ReadError::Io)?;
+    // The timeout is per chunk (progress based), not per packet: a large body on a slow link keeps
+    // going as long as every 64 KiB chunk completes within `body_timeout`.
+    while payload.len() < payload_len {
+        let start = payload.len();
+        let n = (payload_len - start).min(BODY_CHUNK);
+        payload.resize(start + n, 0);
+        within(body_timeout, reader.read_exact(&mut payload[start..]))
+            .await
+            .map_err(ReadError::Io)?;
+    }
 
     Ok(Packet {
         // An unknown discriminant is still worth surfacing, so fall back to Request rather than
@@ -524,6 +524,22 @@ where
 {
     writer.write_all(bytes).await?;
     writer.flush().await
+}
+
+/// [`write_all`] where every 64 KiB piece must be accepted within `timeout` (progress based; a
+/// peer that keeps reading slowly is not cut, one that stops is). A timeout is `ErrorKind::TimedOut`.
+pub async fn write_all_timed<W>(
+    writer: &mut W,
+    bytes: &[u8],
+    timeout: std::time::Duration,
+) -> std::io::Result<()>
+where
+    W: AsyncWriteExt + Unpin,
+{
+    for piece in bytes.chunks(BODY_CHUNK) {
+        within(Some(timeout), writer.write_all(piece)).await?;
+    }
+    within(Some(timeout), writer.flush()).await
 }
 
 #[cfg(test)]
@@ -641,5 +657,36 @@ mod tests {
             client.write_all(&header(total)).await.unwrap();
             assert!(matches!(read_packet(&mut server).await, Err(ReadError::Corrupt(t)) if t == total));
         }
+    }
+
+    #[tokio::test]
+    async fn a_slow_but_moving_body_longer_than_the_timeout_reads_whole() {
+        let payload: Vec<u8> = (0..1024 * 1024u32).map(|i| (i % 241) as u8).collect();
+        let bytes = framed(PacketType::Request, 32, 5, &payload);
+        let (mut client, mut server) = tokio::io::duplex(256 * 1024);
+        let send = tokio::spawn(async move {
+            // 8 pieces, 120 ms apart: each gap is under the 300 ms timeout, the total (~1 s) is over.
+            let piece = bytes.len() / 8 + 1;
+            for part in bytes.chunks(piece) {
+                client.write_all(part).await.unwrap();
+                tokio::time::sleep(Duration::from_millis(120)).await;
+            }
+            client
+        });
+        let started = std::time::Instant::now();
+        let p = read_packet_timed(&mut server, Some(Duration::from_secs(10)), Some(Duration::from_millis(300)))
+            .await
+            .unwrap();
+        assert!(started.elapsed() > Duration::from_millis(300));
+        assert_eq!(p.payload, payload);
+        let _ = send.await;
+    }
+
+    #[tokio::test]
+    async fn a_writer_that_stops_taking_data_times_out() {
+        let (mut client, _server) = tokio::io::duplex(1024);
+        let big = vec![1u8; 256 * 1024];
+        let r = write_all_timed(&mut client, &big, Duration::from_millis(100)).await;
+        assert_eq!(r.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
     }
 }

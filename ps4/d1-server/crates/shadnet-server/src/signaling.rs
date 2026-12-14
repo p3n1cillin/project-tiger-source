@@ -133,6 +133,8 @@ pub async fn serve(bind: SocketAddr, state: Arc<ServerState>) {
                 // error; it says nothing about the socket. Keep listening.
                 if is_transient_recv_error(e.kind()) {
                     debug!("signaling recv: transient error ignored: {e}");
+                    // never spin hot if the error repeats
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
                     continue;
                 }
                 consecutive_errors += 1;
