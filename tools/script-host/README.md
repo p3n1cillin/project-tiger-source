@@ -65,9 +65,11 @@ members as the client also reported kills: a `kill` incident that arrived up to 
 (`KILLS_GATE` in `src/kills_from_alive.mjs`), one incident per member. The client's count and its kill incident are not in one frame, so
 both orders are allowed. This is what keeps a squad that leaves the count without being killed (unloaded with its slice set, a boss that
 blinks away, a despawn) from being credited as a kill. Limits: a death the client reports no kill incident for is not credited; a friendly
-or world kill that produces an incident can be matched to an unrelated drop that falls inside the window; and a squad whose members share
-one import identifier with other squads is NOT fixed by this (the identifier counts every squad that carries it, and `squad_alive` is
-per squad row, so the credit goes to the shared identifier from whichever squad dropped; that case needs its own change). The profile
+or world kill that produces an incident can be matched to an unrelated drop that falls inside the window. **Squads that share one import
+identifier:** BullShcript's `reportSquadKill(ident)` cannot name the row without a position (the incident has none), so a drop on such a
+row is credited to that row itself (`creditRowKill` in `src/kills_from_alive.mjs`: the row's `creditedKills`, which `alive_count()` reads
+for a shared identifier, plus the identifier's count); the log line says `credited to the row (ident 0x... shared by N rows)`. Unique and
+missing identifiers go the old way. The profile
 knob is in the `[sidecar]` section, which the activity host passes on: the sidecar is spawned from the host's environment, so it inherits
 the variable (the host adds only `D1_SCRIPT_*` variables). It does nothing unless the script bridge (`D1_AH_SCRIPTS`) is on.
 

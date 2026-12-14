@@ -14,14 +14,23 @@
 //   - a squad the script killed with squad.kill() (the drop that follows is the script's own, not a player's), until it is placed again;
 //   - anything after the rows were cleared (a hard wipe or a phase reset): every squad starts over.
 // A drop of several members in one report credits each of them.
+//
+// A squad row whose import identifier several rows share cannot be named by `reportSquadKill(ident)` alone: BullShcript credits that
+// to a row only with a position or when one row is left standing, and the incident has no position. The drop itself is per row, so
+// with `sharedBy` and `creditRow` given (the session does) the kill is credited to the row that lost the member (creditRowKill below).
 
 export class KillsFromAlive {
-  // options: { identOf(key) -> import identifier or undefined, squadKill(ident), kill(details), log(text) }
+  // options: { identOf(key) -> import identifier or undefined, squadKill(ident), kill(details), log(text),
+  //   sharedBy(ident) -> how many squad rows carry the identifier (optional), creditRow(key, ident) (optional) }
+  // With both of the last two given, a drop on a row whose identifier 2 or more rows carry is credited to that row (creditRow) instead of
+  // squadKill(ident); without them, or for a unique or missing identifier, nothing differs.
   // gate (optional): seconds {before, after}. When set, a drop is credited only for as many members as kill incidents ("kill" 1825)
   // arrived within `before` s before it, or arrive within `after` s after it (the client's count and its kill incident are not
   // in one frame: in the 14 Dec run the incident came 0.05-0.34 s before the count in 16 of 20 drops and 0.05-0.41 s after in 4).
   // A drop no kill incident goes with (a squad unloaded with its slice set, a boss that blinks away) is never credited.
-  constructor({ identOf, squadKill, kill, log, gate }) {
+  constructor({ identOf, squadKill, kill, log, gate, sharedBy, creditRow }) {
+    this.sharedBy = sharedBy;
+    this.creditRow = creditRow;
     this.gate = gate;
     this.tokens = []; // seconds of kill incidents not yet matched to a drop
     this.owed = []; // { key, ident, n, at } drops waiting for a kill incident
@@ -52,14 +61,30 @@ export class KillsFromAlive {
     }
     o.n -= 1;
     if (o.n === 0) this.owed.shift();
-    this.credit(o.key, o.ident, 1, "kill incident after the drop");
+    this.credit(o.key, o.ident, 1, "kill incident after the drop", o.from, o.to);
     return 1;
   }
 
-  credit(key, ident, n, why) {
+  // The number of rows sharing `ident` when this drop is to be credited to its own row, else 0.
+  sharedRows(ident) {
+    if (ident === undefined || !this.sharedBy || !this.creditRow) return 0;
+    const n = this.sharedBy(ident);
+    return n >= 2 ? n : 0;
+  }
+
+  // from/to: the counts of the drop (only the shared-row log line names them).
+  credit(key, ident, n, why, from, to) {
+    const shared = this.sharedRows(ident);
     for (let i = 0; i < n; i += 1) {
-      if (ident !== undefined) this.squadKill(ident);
+      if (shared) this.creditRow(key, ident);
+      else if (ident !== undefined) this.squadKill(ident);
       this.kill(minimalKillDetails());
+    }
+    if (shared) {
+      this.log(
+        `kills-from-alive: ${key} -${n} (${from} -> ${to}) credited to the row (ident 0x${ident.toString(16)} shared by ${shared} rows)`
+      );
+      return;
     }
     this.log(`kills-from-alive: ${key} -${n} credited (${why})`);
   }
@@ -80,13 +105,21 @@ export class KillsFromAlive {
       this.tokens = this.tokens.filter((t) => now - t <= this.gate.before);
       const n = Math.min(lost, this.tokens.length);
       this.tokens.splice(0, n);
-      if (n > 0) this.credit(key, ident, n, "kill incident before the drop");
-      if (lost > n) this.owed.push({ at: now, ident, key, n: lost - n });
+      if (n > 0) this.credit(key, ident, n, "kill incident before the drop", previous, count);
+      if (lost > n) this.owed.push({ at: now, from: previous, ident, key, n: lost - n, to: count });
       return n;
     }
+    const shared = this.sharedRows(ident);
     for (let i = 0; i < lost; i += 1) {
-      if (ident !== undefined) this.squadKill(ident);
+      if (shared) this.creditRow(key, ident);
+      else if (ident !== undefined) this.squadKill(ident);
       this.kill(minimalKillDetails());
+    }
+    if (shared) {
+      this.log(
+        `kills-from-alive: ${key} -${lost} (${previous} -> ${count}) credited to the row (ident 0x${ident.toString(16)} shared by ${shared} rows)`
+      );
+      return lost;
     }
     this.log(
       `kills-from-alive: ${key} -${lost} (${previous} -> ${count}) credited` +
@@ -128,6 +161,26 @@ export class KillsFromAlive {
     this.tokens = [];
     this.owed = [];
   }
+}
+
+// Credits one kill to one squad row of a shared import identifier. BullShcript has no public entry for it: its own route,
+// reportSquadKill(ident, at?) -> creditSharedKill(ident, at) (encounter_host.ts), picks the row by position or "only one standing" and
+// otherwise leaves the kill owed. What creditSharedKill does once it has picked a row is `world.record(key).creditedKills += 1`, which is
+// what alive_count()/kills read for a row of a shared identifier (squadIncidentDeaths, squadDeathsOf); reportSquadKill first adds one to
+// `world.identKills` for the identifier (the count for scopes). This does both for the row we know, so it reads and writes those two
+// internals. They are checked here and an unexpected shape throws, so an upstream change fails the first kill, not silently
+// (and test/kills_from_alive_shared.test.mjs checks the shape against the real BullShcript).
+// `key` is this file's keyOf form; BullShcript's itemKey writes the bundle in hex.
+export function creditRowKill(runtime, key, ident) {
+  const world = runtime?.world;
+  if (typeof world?.record !== "function" || !(world.identKills instanceof Map)) {
+    throw new Error("BullShcript changed: world.record()/world.identKills are gone (kills_from_alive.creditRowKill)");
+  }
+  const [bundle, typeIndex] = key.split(":");
+  const record = world.record(`${Number(bundle).toString(16)}:${typeIndex}`);
+  if (typeof record !== "object" || record === null) throw new Error("BullShcript changed: world.record() no longer returns a record");
+  record.creditedKills = (record.creditedKills ?? 0) + 1;
+  world.identKills.set(ident, (world.identKills.get(ident) ?? 0) + 1);
 }
 
 export const keyOf = (item) => `${Number(item.bundle) >>> 0}:${Number(item.typeIndex)}`;

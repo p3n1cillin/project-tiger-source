@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
 import { DefaultTask } from "./default_task.mjs";
-import { KILLS_GATE, KillsFromAlive, keyOf } from "./kills_from_alive.mjs";
+import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
 import { installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -186,9 +186,12 @@ export class ActivitySession {
       }
     }
     return new KillsFromAlive({
+      creditRow: (key, ident) => creditRowKill(this.runtime, key, ident),
       identOf: (key) => idents.get(key),
       kill: (details) => this.runtime.reportKill(details),
       log: (text) => this.log(text),
+      // The host's own count of the rows carrying an identifier (the rows creditSharedKill chooses between).
+      sharedBy: (ident) => this.runtime.identSquads().get(ident)?.size ?? 0,
       squadKill: (ident) => this.runtime.reportSquadKill(ident),
       ...(gate ? { gate: KILLS_GATE } : {}),
     });
