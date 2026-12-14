@@ -180,6 +180,7 @@ script sc_strength_music():
 # (ours): the raw count at 0 after it was seen at the full number means the wizards are gone, whether or not enough kills were credited.
 script sc_ritual():
     ritual_started = true
+    wizards_gone = false  # a retry after a wipe starts the ritual again: the wizards must be seen and fall again
     sleep(6)  # open value: from one capture run
     place_on_task(sq_dark_ritual, "0xE3CC09AD")  # which task is the wizards' is from one capture run
     sleep(1)  # open value: from one capture run

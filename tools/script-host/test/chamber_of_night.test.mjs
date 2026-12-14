@@ -183,6 +183,6 @@ describe("Chamber of Night, played with only the messages the activity host send
     assert.equal(held.phase, "phase_4_strength");
     assert.ok(held.placed.includes(held.key("sq_minibosses")));
     assert.ok(held.waiting.some((w) => /sq_minibosses|alive_count/.test(w)), held.waiting.join(" | "));
-    assert.ok(!held.logs.some((l) => /boss squad has fallen/.test(l)));
+    assert.ok(!held.logs.some((l) => /\(the ogre\) has fallen/.test(l)));
   });
 });
