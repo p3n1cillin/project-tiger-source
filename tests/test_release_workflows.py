@@ -84,7 +84,8 @@ class RollingGate(unittest.TestCase):
     def test_gate_job_reads_ci_for_the_exact_commit(self):
         gate = job_block(self.text, "ci-gate")
         self.assertIn("actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA", gate)
-        self.assertIn("actions: read", gate)
+        self.assertIn("actions: write", gate)
+        self.assertIn("gh workflow run ci.yml --ref", gate)
         self.assertIn("sleep", gate)   # bounded wait for a run that is still going
         self.assertIn("exit 1", gate)
 
@@ -119,12 +120,14 @@ class RollingGate(unittest.TestCase):
         for job in ("plan", "build"):
             self.assertNotIn("permissions:", job_block(self.text, job))
         self.assertNotIn("contents: write", job_block(self.text, "ci-gate"))
+        self.assertEqual(len(re.findall(r"actions: write", self.text)), 2)   # ci-gate (start CI) and publish (start the zips)
 
     def test_macos_is_not_started_without_its_emulator_asset(self):
         publish = job_block(self.text, "publish")
         self.assertIn("shadps4-d1-macos.zip", publish)
         self.assertIn('if [ "$mac" = start ]; then start macos-release.yml; fi', publish)
         self.assertIn("macOS: not built", publish)
+        self.assertIn('mactag="d1-${EMULATOR_COMMIT:0:7}"', publish)
 
     def test_half_published_release_is_flagged(self):
         publish = job_block(self.text, "publish")
@@ -135,19 +138,28 @@ class RollingGate(unittest.TestCase):
 
 @unittest.skipUnless(find_bash(), "bash is not installed")
 class GateScript(unittest.TestCase):
-    """Runs the ci-gate script under bash with a stub `gh` that prints canned `status<TAB>conclusion<TAB>url` lines."""
+    """Runs the ci-gate script under bash with a stub `gh`.
+
+    `answers` are the successive replies to the "newest ci.yml run for this commit" query (`status|conclusion|url`, empty = no
+    run; the last one repeats). `dispatched` is the head_sha of the run the dispatch created (empty = none seen)."""
 
     @classmethod
     def setUpClass(cls):
         cls.script = step_script(job_block(TEXT["rolling-release"], "ci-gate"), "CI must have passed on this exact commit")
 
-    def run_gate(self, answers, *, dry_run="false", override="false", max_wait="0", no_run_wait="0"):
+    def run_gate(self, answers, *, dispatched="", dry_run="false", override="false", max_wait="0", no_run_wait="0", dispatch_wait="1"):
+        sha = "a" * 40
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "answers").write_text("".join(a + "\n" for a in answers), encoding="utf-8", newline="\n")
+            (d / "dispatched").write_text(dispatched.replace("SHA", sha), encoding="utf-8", newline="\n")
             stub = d / "gh"
             stub.write_text(
                 '#!/usr/bin/env bash\n'
+                'if [ "$1" = workflow ]; then echo "$*" >> "$STUB_DIR/dispatch-calls"; exit 0; fi\n'
+                'case "$*" in\n'
+                '  *event=workflow_dispatch*) cat "$STUB_DIR/dispatched"; exit 0 ;;\n'
+                'esac\n'
                 'f="$STUB_DIR/answers"; n="$STUB_DIR/n"; i=$(cat "$n" 2>/dev/null || echo 0)\n'
                 'total=$(wc -l < "$f"); [ "$i" -ge "$total" ] && i=$((total - 1))\n'
                 '[ "$total" -gt 0 ] && sed -n "$((i + 1))p" "$f"\n'
@@ -159,40 +171,82 @@ class GateScript(unittest.TestCase):
                 f.write_text("", encoding="utf-8")
             posix = lambda p: str(p).replace("\\", "/")   # noqa: E731
             env = dict(os.environ, STUB_DIR=posix(d), GITHUB_OUTPUT=posix(out), GITHUB_STEP_SUMMARY=posix(summary),
-                       GITHUB_REPOSITORY="o/r", GITHUB_SHA="a" * 40, DRY_RUN=dry_run, OVERRIDE=override,
-                       CI_GATE_POLL_SECONDS="0", CI_GATE_MAX_WAIT_MINUTES=max_wait, CI_GATE_NO_RUN_WAIT_MINUTES=no_run_wait)
-            env["PATH"] = posix(d) + os.pathsep + env["PATH"] if os.name != "nt" else posix(d) + ":" + env.get("PATH", "")
+                       GITHUB_REPOSITORY="o/r", GITHUB_SHA=sha, GITHUB_REF_NAME="main", DRY_RUN=dry_run, OVERRIDE=override,
+                       CI_GATE_POLL_SECONDS="0", CI_GATE_MAX_WAIT_MINUTES=max_wait, CI_GATE_NO_RUN_WAIT_SECONDS=no_run_wait,
+                       CI_GATE_DISPATCH_WAIT_SECONDS=dispatch_wait)
+            env["PATH"] = posix(d) + (os.pathsep if os.name != "nt" else ":") + env.get("PATH", "")
             sh = d / "gate.sh"
             sh.write_text(self.script, encoding="utf-8", newline="\n")
-            r = subprocess.run([find_bash(), posix(sh)], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
-            return r, out.read_text(encoding="utf-8")
+            r = subprocess.run([find_bash(), posix(sh)], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+            calls = d / "dispatch-calls"
+            return r, out.read_text(encoding="utf-8"), (calls.read_text(encoding="utf-8") if calls.exists() else "")
 
-    def test_success_passes(self):
-        r, out = self.run_gate(["completed\tsuccess\thttps://x/1"])
+    def test_existing_success_passes_without_dispatch(self):
+        r, out, calls = self.run_gate(["completed|success|https://x/1"])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("state=success", out)
         self.assertIn("overridden=false", out)
+        self.assertEqual(calls, "")
 
-    def test_failure_cancelled_and_no_run_fail_closed(self):
-        for answer in ("completed\tfailure\thttps://x/1", "completed\tcancelled\thttps://x/1", "completed\t\thttps://x/1", ""):
-            r, out = self.run_gate([answer])
+    def test_failure_cancelled_empty_conclusion_fail_closed_without_dispatch(self):
+        for answer in ("completed|failure|https://x/1", "completed|cancelled|https://x/1", "completed||https://x/1"):
+            r, out, calls = self.run_gate([answer])
             self.assertEqual(r.returncode, 1, (answer, r.stdout, r.stderr))
             self.assertIn("No release", r.stdout + r.stderr)
+            self.assertEqual(calls, "", "a finished run must never be answered with a new dispatch")
+        self.assertIn("state=unknown", out)   # an empty conclusion is its own state, the URL does not shift into it
 
-    def test_still_running_waits_then_passes_or_times_out(self):
-        r, out = self.run_gate(["in_progress\t\thttps://x/1", "completed\tsuccess\thttps://x/1"], max_wait="1")
+    def test_no_run_starts_ci_and_passes_on_success(self):
+        r, out, calls = self.run_gate(["", "completed|success|https://x/2"], dispatched="SHA")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("state=success", out)
-        r, out = self.run_gate(["in_progress\t\thttps://x/1"], max_wait="0")
+        self.assertIn("workflow run ci.yml --ref main", calls)
+
+    def test_no_run_starts_ci_and_fails_on_failure(self):
+        r, out, calls = self.run_gate(["", "completed|failure|https://x/2"], dispatched="SHA")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("state=failure", out)
+        self.assertTrue(calls)
+
+    def test_dispatched_run_for_another_commit_fails_with_a_clear_message(self):
+        r, out, calls = self.run_gate([""], dispatched="b" * 40)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("moved", r.stdout + r.stderr)
+        self.assertIn("next scheduled run will pick up the new head", r.stdout + r.stderr)
+        self.assertIn("state=moved", out)
+
+    def test_dispatch_never_seen_fails_closed(self):
+        r, out, calls = self.run_gate([""], dispatched="")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("state=dispatch-not-seen", out)
+
+    def test_pull_request_only_history_counts_as_no_run(self):
+        # the query drops pull_request runs, so a history of only those reaches the gate as "no run": CI is started
+        gate = job_block(TEXT["rolling-release"], "ci-gate")
+        self.assertIn('select(.event != "pull_request")', gate)
+        r, out, calls = self.run_gate(["", "completed|success|https://x/3"], dispatched="SHA")
+        self.assertEqual(r.returncode, 0)
+        self.assertTrue(calls)
+
+    def test_still_running_waits_then_passes_or_times_out(self):
+        r, out, calls = self.run_gate(["in_progress||https://x/1", "completed|success|https://x/1"], max_wait="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("state=success", out)
+        self.assertEqual(calls, "", "a run that is still going must never be answered with a dispatch")
+        r, out, calls = self.run_gate(["in_progress||https://x/1"], max_wait="0")
         self.assertEqual(r.returncode, 1)
         self.assertIn("state=running", out)
+        self.assertEqual(calls, "")
 
-    def test_override_and_dry_run(self):
-        r, out = self.run_gate(["completed\tfailure\thttps://x/1"], override="true")
+    def test_override_and_dry_run_never_dispatch_or_wait(self):
+        r, out, calls = self.run_gate(["completed|failure|https://x/1"], override="true")
         self.assertEqual(r.returncode, 0)
         self.assertIn("overridden=true", out)
-        r, out = self.run_gate(["completed\tfailure\thttps://x/1"], dry_run="true")
-        self.assertEqual(r.returncode, 0)
+        r, out, calls = self.run_gate([""], override="true")
+        self.assertEqual((r.returncode, calls), (0, ""))
+        self.assertIn("state=none", out)
+        r, out, calls = self.run_gate([""], dry_run="true")
+        self.assertEqual((r.returncode, calls), (0, ""))
         self.assertIn("overridden=false", out)
 
 
@@ -213,6 +267,7 @@ class TesterReleaseOnly(unittest.TestCase):
         gate = job_block(text, "gate")
         self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", gate)
         self.assertIn("shadps4-d1-macos.zip", gate)
+        self.assertIn('"d1-${commit:0:7}"', gate)   # d1-<commit> first, d1-latest after, as the zip job does
         self.assertIn("::notice::Skipped", gate)
         first = job_block(text, "macos-servers-build")
         self.assertIn("needs: gate", first)
