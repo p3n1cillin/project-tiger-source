@@ -5,18 +5,18 @@
 #
 # Strength: the bundle enc_strength_m3 (slice set 88). Written: the squads one run of the live
 # capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the
-# pushes, the two first exploders and sq_m3_rear), and the four objects it shows during the
-# interaction and the defence (o_m3_console_scan, o_m3_doors, o_m3_console_cage, o_m3_spec_ops).
-# Not written: the squads that run does not list (sq_cave_ledge, sq_hall, sq_annex_ogre,
-# sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c, the exploders 3 and 4 and the shrieker),
-# the gate objects, the bubble, intro, guard-entry, objective and rush triggers, the firing areas
-# and squad groups: what places them is not in the rows.
+# pushes, the two first exploders and sq_m3_rear), and the objects it shows during the interaction
+# and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is a route
+# door, opened with the four gates). Not written: the squads that run does not list
+# (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c,
+# the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry,
+# objective and rush triggers, the firing areas and squad groups: what places them is not in the
+# rows.
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
 bool rear_done = false
 object o_m3_console_scan
-object o_m3_doors
 object o_m3_console_cage
 object o_m3_spec_ops
 squad sq_cave_thrall
@@ -40,6 +40,7 @@ object o_gate_rush
 object o_gate_intro
 object o_gate_selection
 object o_gate_selection_b
+object o_m3_doors
 
 def arm_squad(sq):
     pass
@@ -96,6 +97,8 @@ def open_doors():
     o_gate_selection.set_device_position(1)
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
+    o_m3_doors.create()
+    o_m3_doors.set_device_position(1)
 
 def begin_kill():
     sc_kill.wake()
@@ -124,9 +127,14 @@ script sc_kill():
 def kill_cleared():
     return kill_done
 
+# The scan console is a device: it is created and put at rest (position 0), the way the sibling Moon missions
+# raise their scan devices, so the object goes out with a device state and not as a bare row; the scan itself (position 1) is
+# console_scanned(), called once a player has used the placement object. Stand-in (ours): which actor of the original is the
+# object the Ghost scans is not in our data; o_m3_console_scan is the row named for it, and the position values are the sibling
+# missions' (0 at rest, 1 once done).
 def begin_interact():
     o_m3_console_scan.create()
-    o_m3_doors.create()
+    o_m3_console_scan.set_device_position(0)
     o_m3_console_cage.create()
     o_m3_spec_ops.create()
     sc_rear.wake()
@@ -134,6 +142,9 @@ def begin_interact():
 script sc_rear():
     fight([sq_m3_rear], [])
     rear_done = true
+
+def console_scanned():
+    o_m3_console_scan.set_device_position(1)
 
 def rear_cleared():
     return rear_done

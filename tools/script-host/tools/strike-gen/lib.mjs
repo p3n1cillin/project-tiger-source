@@ -139,8 +139,13 @@ export class Enc {
   }
   // The route doors and gates of the bundle (kind-4 rows named o_door* / o_gate*, bar dummies, devices, chests and cages), declared
   // as objects.
-  doors() {
+  // `extra` names more door rows (an encounter's own spelling, e.g. o_m3_doors); each must be an object row of the bundle.
+  doors(extra = []) {
     const names = this.rows.bases(4, /^o_(door|gate)/).filter((n) => !/_dummy|_device|chest|cage/.test(n));
+    for (const n of extra) {
+      if (this.rows.type(n) !== 4) throw new Error(`${this.bundle}: ${n} is not an object row`);
+      if (!names.includes(n)) names.push(n);
+    }
     names.forEach((n) => this.decl("object", n));
     return names;
   }

@@ -81,6 +81,7 @@ The test also checks that every declared member (65 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the wait before the activity completes. Open value, ours.
 - The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
+- `o_m3_doors` is opened with the four gates (a route door by its row; ours). The scan console `o_m3_console_scan` is created at rest (device position 0) with the interaction and moved to 1 once a player has used the placement object (ours: which actor of the original the Ghost scans is not in our data).
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture shows them activate and says no more).
 
 ## Not observable (open)

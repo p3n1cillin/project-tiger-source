@@ -41,7 +41,7 @@ export function build(spec) {
     const noTasks = !!obj && !Array.isArray(obj.tasks);
     let doorText = "";
     if (!handTuned && listed.has(e.bundle)) {
-      const doors = enc.doors().filter((n) => !new RegExp(`\\b${n}(\\[[^\\]]*\\])?\\.(create|set_device_position)\\(`).test(body));
+      const doors = enc.doors(e.doors).filter((n) => !new RegExp(`\\b${n}(\\[[^\\]]*\\])?\\.(create|set_device_position)\\(`).test(body));
       if (doors.length) {
         doorsOf.add(e.bundle);
         const lines = doors.map((n) => (enc.rows.arrays.has(n)

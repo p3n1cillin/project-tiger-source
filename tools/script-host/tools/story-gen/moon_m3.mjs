@@ -30,6 +30,9 @@ export const spec = {
   phaseBundle: W,
   start: ["accelerator", "phase_wisdom"],
   pad: 26,
+  // The body below moves a device (set_device_position) itself; build.mjs would read that as a hand-tuned world and drop the
+  // generic route doors and squad objectives, which this world still uses.
+  generic: true,
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the Strength interaction (the placement of the console).")]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `The World's Grave (world ${W}; activity 176 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the last phase (phase_strength_complete) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
@@ -88,7 +91,7 @@ pf_objective_kill.finish()`,
       name: "phase_strength_b",
       region: "strength",
       short: "interact, defend",
-      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, door, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_doors, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it, the rear squad being what the defence waits on (ours; the capture shows the objects and the squad during the interaction and the defence). The wave announcement (seq_wave_announce1), the climax trigger group and its volume are not written.`,
+      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it (the doors are not: they are route doors, opened with the gates when the way to Strength starts), the rear squad being what the defence waits on (ours; the capture shows the objects and the squad during the interaction and the defence). The wave announcement (seq_wave_announce1), the climax trigger group and its volume are not written.`,
       objectives: ["pf_obj_strength_interact", "pf_obj_strength_defend"],
       instances: [[`${W}_interact`, "pf_obj_strength_interact_place"]],
       encs: [STR],
@@ -96,6 +99,7 @@ pf_objective_kill.finish()`,
 pf_obj_strength_interact_place.arm()
 ${STR}.begin_interact()
 sleep_until(pf_obj_strength_interact_place.used())
+${STR}.console_scanned()
 pf_obj_strength_interact.finish()
 pf_obj_strength_defend.announce()
 sleep_until(${STR}.rear_cleared())
@@ -146,10 +150,13 @@ def citadel_cleared():
     },
     {
       bundle: STR,
-      header: `Strength: the bundle ${STR} (slice set 88). Written: the squads one run of the live capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the pushes, the two first exploders and sq_m3_rear), and the four objects it shows during the interaction and the defence (o_m3_console_scan, o_m3_doors, o_m3_console_cage, o_m3_spec_ops). Not written: the squads that run does not list (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c, the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry, objective and rush triggers, the firing areas and squad groups: what places them is not in the rows.`,
+      // o_m3_doors is a route door by its row (the rows name no trigger for it): it is created and moved with the four gates by
+      // the generic open_doors() the first phase that lists this bundle calls. Stand-in (ours): which door it is, and what opens it.
+      doors: ["o_m3_doors"],
+      header: `Strength: the bundle ${STR} (slice set 88). Written: the squads one run of the live capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the pushes, the two first exploders and sq_m3_rear), and the objects it shows during the interaction and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is a route door, opened with the four gates). Not written: the squads that run does not list (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c, the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry, objective and rush triggers, the firing areas and squad groups: what places them is not in the rows.`,
       body(e) {
         e.bools.push("kill_done = false", "rear_done = false");
-        e.obj("o_m3_console_scan", "o_m3_doors", "o_m3_console_cage", "o_m3_spec_ops");
+        e.obj("o_m3_console_scan", "o_m3_console_cage", "o_m3_spec_ops");
         const kill = KILL_SQUADS.map((n) => `    ${e.P(n)}`).join("\n");
         return `def begin_kill():
     sc_kill.wake()
@@ -163,9 +170,14 @@ ${kill}
 def kill_cleared():
     return kill_done
 
+# The scan console is a device: it is created and put at rest (position 0), the way the sibling Moon missions
+# raise their scan devices, so the object goes out with a device state and not as a bare row; the scan itself (position 1) is
+# console_scanned(), called once a player has used the placement object. Stand-in (ours): which actor of the original is the
+# object the Ghost scans is not in our data; o_m3_console_scan is the row named for it, and the position values are the sibling
+# missions' (0 at rest, 1 once done).
 def begin_interact():
     o_m3_console_scan.create()
-    o_m3_doors.create()
+    o_m3_console_scan.set_device_position(0)
     o_m3_console_cage.create()
     o_m3_spec_ops.create()
     sc_rear.wake()
@@ -173,6 +185,9 @@ def begin_interact():
 script sc_rear():
     ${e.F("sq_m3_rear")}
     rear_done = true
+
+def console_scanned():
+    o_m3_console_scan.set_device_position(1)
 
 def rear_cleared():
     return rear_done`;
