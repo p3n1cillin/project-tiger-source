@@ -225,6 +225,18 @@ describe("replay on the content export", { skip }, () => {
     });
   }
 
+  it("Queen's Ransom: the elevator's controls are armed under the elevator listener's identifier and cleared when the objective ends", async () => {
+    const world = "mission_traitor";
+    const ident = listenerIdent(world, "phase_lower_tower_elevator", "pf_tower_elevator");
+    const r = await play(world, new Set([ident]), (ev) => idx(ev, (e) => e.kind === "flag" && !e.active && e.hash === ident) >= 0, 1500);
+    const raised = idx(r.events, (e) => e.kind === "flag" && e.hash === ident && e.active);
+    assert.ok(raised >= 0, "the flag is raised");
+    assert.ok(idx(r.events, (e) => e.kind === "flag" && e.hash === ident && !e.active, raised) > raised, "and cleared when the objective ends");
+    const generic = readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows).find((x) => x.name === "pf_ia_interact._object");
+    assert.ok(generic?.importIdent, "the shared bundle's pf_ia_interact is in the export");
+    assert.ok(!r.events.some((e) => e.kind === "flag" && e.active && e.hash === generic.importIdent >>> 0), "and is not armed");
+  });
+
   it("The Warmind: the grid's flag is cleared after the use and the mission goes on to the next interaction", async () => {
     const grid = listenerIdent(WARMIND, "cosmo_m2_phase00_delta_n", "obj_m2_o1");
     const r = await play(WARMIND, new Set([grid]), (ev) => idx(ev, (e) => e.kind === "flag" && e.active && e.hash !== grid) >= 0, 600);

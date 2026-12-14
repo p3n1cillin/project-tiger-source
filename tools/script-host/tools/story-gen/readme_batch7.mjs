@@ -147,7 +147,7 @@ const QUEEN = {
   title: "Queen's Ransom",
   activity: 218,
   spec: "traitor.mjs",
-  extraClass: "no other class",
+  extraClass: "the elevator's controls",
   encLayout: "| `es/mission_traitor/mission_traitor/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for either) |\n",
   provenance: `**The start slice is \`capture\`: slice set 224** (\`warp_ruins\`), which matches the fixture. Slices 224 and 32 are served by public hosts; their content is not part of the mission script.
 

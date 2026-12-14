@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY } from "../strike-gen/build.mjs";
 import { buildBatch7, sections } from "./batch7_common.mjs";
+import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "mission_traitor";
 // The regions are slice sets' own names (warp_ruins 224, lower_tower 96, tower 192). No name was found for the mission's two script
@@ -11,6 +12,20 @@ const START = "warp_ruins";
 const LOWER = "bundle_253d3c66";
 const TOWER = "bundle_8a595800";
 
+// The elevator's controls: the lower tower's bundle holds the object pf_tower_elevator._object with its filter, whose import identifier is
+// the one of the elevator objective's listener (checked here, this throws if not). It is armed while the elevator objective runs and its
+// flag is cleared when the objective ends (ours: what using it does, and whether the use completes the objective, is not observed; the
+// objective still ends on the squads). The shared bundle's generic pf_ia_interact (0x8cc31436) is not armed: nothing in this world's rows
+// pairs it with an objective.
+listenerBind(W, W, "phase_lower_tower_elevator", "pf_tower_elevator", "pf_tower_elevator", 0x253d3c66);
+
+const elevatorControls = `# The elevator's controls (ours: what using them does is not written): armed while the elevator objective runs, cleared when it ends.
+def arm_elevator():
+    pf_tower_elevator.arm()
+
+def disarm_elevator():
+    pf_tower_elevator.disarm()`;
+
 const G = (o) => `${o}.announce()\nsleep_until(${o}.reached())\n${o}.finish()`;
 
 export const spec = {
@@ -18,6 +33,7 @@ export const spec = {
   phaseBundle: W,
   start: [START, "phase_lower_tower_main"],
   pad: 26,
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the tower elevator's controls (pf_tower_elevator, in the lower tower's bundle).", { disarm: true })]],
   encountersComment: `The encounters are the mission's own bundles; neither has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The bundle served on the entry to slice 192 that holds only blocks and a volume (0x4c527387) is not written.`,
   rootComment: `Queen's Ransom (world ${W}; activity 218 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order; the order here is the one that run shows them in, and the last phase (tower_outro) is inferred. The start slice and the slice after it (224 and 32) are served by public hosts and are not part of the mission script. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: warp_ruins is slice set 224, lower_tower 96 and tower 192). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 224 and move 224, 32, 96, 192. A phase's region here is the slice its first objective is served in: the first phase in warp_ruins, the elevator and ascent phases in lower_tower and the rest in tower. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -48,7 +64,9 @@ sleep_until(${LOWER}.vanguard_cleared())
 pf_eliminate_vanguard.finish()
 pf_tower_elevator.announce()
 ${LOWER}.begin_elevator()
+${LOWER}.arm_elevator()
 sleep_until(${LOWER}.elevator_cleared())
+${LOWER}.disarm_elevator()
 pf_tower_elevator.finish()`,
     },
     {
@@ -108,13 +126,14 @@ set_activity_complete()`,
     {
       bundle: LOWER,
       id: 0x253d3c66,
-      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). Written: the squads one run of the live capture shows change, in that order: the Vex bottom squad 2; the Fallen sniper, the two Fallen reinforcement squads, the Vex bottom squad 3 and the cloud squad; the major Vandal blade squad. Not written: the other Vex and Fallen bottom squads, the major captain and the entrance squad, the gravity lift shield, the bridge lock cage, the dynamic and explosive objects, the elevator's object and filter, the three triggers, the blade-vandal monitor and the volumes and the firing areas: one run of the live capture does not show them change and what places them is not in the rows.`,
+      extraDecls: [`${W}_interact pf_tower_elevator`],
+      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). Written: the squads one run of the live capture shows change, in that order: the Vex bottom squad 2; the Fallen sniper, the two Fallen reinforcement squads, the Vex bottom squad 3 and the cloud squad; the major Vandal blade squad. Also written: the elevator's controls (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator objective's listener), armed while the elevator objective runs and cleared when it ends. Not written: the other Vex and Fallen bottom squads, the major captain and the entrance squad, the gravity lift shield, the bridge lock cage, the dynamic and explosive objects, the three triggers, the blade-vandal monitor and the volumes and the firing areas: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        return sections(e, {
+        return `${elevatorControls}\n\n${sections(e, {
           vanguard: [{ p: ["sq_vex_btm02"] }, { p: ["sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"] }, { w: ["sq_vex_btm02", "sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"] }],
           elevator: [{ pw: ["sq_vex_btm03", "sq_cloud"] }],
           ascend: [{ p: ["sq_major_vandal_blade"] }],
-        });
+        })}`;
       },
     },
     {

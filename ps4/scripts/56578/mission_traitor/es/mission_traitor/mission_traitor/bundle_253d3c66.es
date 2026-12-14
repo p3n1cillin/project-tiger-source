@@ -6,11 +6,13 @@
 # The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). Written: the squads
 # one run of the live capture shows change, in that order: the Vex bottom squad 2; the Fallen
 # sniper, the two Fallen reinforcement squads, the Vex bottom squad 3 and the cloud squad; the
-# major Vandal blade squad. Not written: the other Vex and Fallen bottom squads, the major captain
-# and the entrance squad, the gravity lift shield, the bridge lock cage, the dynamic and explosive
-# objects, the elevator's object and filter, the three triggers, the blade-vandal monitor and the
-# volumes and the firing areas: one run of the live capture does not show them change and what
-# places them is not in the rows.
+# major Vandal blade squad. Also written: the elevator's controls (pf_tower_elevator, an object
+# with its filter and an import identifier, the same as the elevator objective's listener), armed
+# while the elevator objective runs and cleared when it ends. Not written: the other Vex and
+# Fallen bottom squads, the major captain and the entrance squad, the gravity lift shield, the
+# bridge lock cage, the dynamic and explosive objects, the three triggers, the blade-vandal
+# monitor and the volumes and the firing areas: one run of the live capture does not show them
+# change and what places them is not in the rows.
 
 @activity_bundle(0x253d3c66)
 bool vanguard_done = false
@@ -24,6 +26,7 @@ squad sq_vex_btm03
 squad sq_cloud
 squad sq_major_vandal_blade
 objective obj_lower_tower_m09
+mission_traitor_interact pf_tower_elevator
 
 def arm_squad(sq):
     sq.set_objective(obj_lower_tower_m09)
@@ -69,6 +72,13 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# The elevator's controls (ours: what using them does is not written): armed while the elevator objective runs, cleared when it ends.
+def arm_elevator():
+    pf_tower_elevator.arm()
+
+def disarm_elevator():
+    pf_tower_elevator.disarm()
 
 def begin_vanguard():
     sc_vanguard.wake()
