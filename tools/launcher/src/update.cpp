@@ -134,7 +134,9 @@ bool assetUrlAllowed(std::string_view url) {
         host = host.substr(0, colon);
     }
     const std::string h = lowerAscii(host);
-    for (const char* allowed : {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "d1reimagined.com"}) {
+    // Exact host names, no wildcard subdomains. Moving release hosting to any other host needs a launcher release first (installed
+    // launchers refuse it), so add the new host here and ship that release before the move.
+    for (const char* allowed : {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "d1reimagined.com", "git.d1reimagined.com"}) {
         if (h == allowed) return true;
     }
     return false;

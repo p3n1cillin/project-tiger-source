@@ -283,21 +283,39 @@ if ($Hosted) {
 # The processes of THIS install that are still running: those named in $Names whose program file is inside one of $Folders (the
 # install's own emulator and server folders). Another shadPS4 the player has open for something else is not ours and never blocks
 # Play. A process whose path cannot be read is reported too (it may well be ours). Each result: Id, Name, Path.
+# With no folders at all (the install's folders could not be read) it falls back to the old rule: every process with one of the names.
+# Paths are compared in one form: the full path with 8.3 short names expanded (kernel32 GetLongPathName; the raw full path when that
+# is not available). A junction in the folder path is not followed here: Destiny.exe's own check does that before this script runs.
+function ConvertTo-D1LongPath([string]$Path) {
+    $full = [IO.Path]::GetFullPath($Path)
+    if (-not $IsWindows -and $PSVersionTable.PSEdition -ne 'Desktop') { return $full }
+    try {
+        if (-not ('D1Win32LongPath' -as [type])) {
+            Add-Type -Namespace '' -Name D1Win32LongPath -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern uint GetLongPathName(string shortPath, System.Text.StringBuilder longPath, uint size);' -ErrorAction Stop
+        }
+        $sb = New-Object System.Text.StringBuilder 32768
+        $n = [D1Win32LongPath]::GetLongPathName($full, $sb, 32768)
+        if ($n -gt 0 -and $n -lt 32768) { return $sb.ToString() }
+    } catch { }
+    $full
+}
 function Get-D1OwnRunningProcess([string[]]$Names, [string[]]$Folders) {
-    $roots = @($Folders | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar })
+    $roots = @($Folders | Where-Object { $_ } | ForEach-Object { (ConvertTo-D1LongPath $_).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar })
     foreach ($proc in @(Get-Process -Name $Names -ErrorAction SilentlyContinue)) {
         $path = $null
         try { $path = $proc.Path } catch { $path = $null }
+        if (-not $roots.Count) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = $path }; continue }
         if (-not $path) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = '' }; continue }
-        $full = [IO.Path]::GetFullPath($path)
+        $full = ConvertTo-D1LongPath $path
         foreach ($root in $roots) {
             if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = $full }; break }
         }
     }
 }
-function Get-D1OwnRunningText([object[]]$Found) {
+function Get-D1OwnRunningText([object[]]$Found, [switch]$FoldersUnknown) {
     $parts = @($Found | ForEach-Object { "$($_.Name) (process id $($_.Id)$(if ($_.Path) { ', ' + $_.Path } else { ', its location could not be read' }))" })
-    "This install's own game or servers are still running: $($parts -join '; '). Close the game window and wait a few seconds, then press Play again. If it does not go away, end that process in Task Manager. Other emulator windows you have open are fine and are not touched."
+    $lead = if ($FoldersUnknown) { "The install's emulator and server folders could not be read, so any program with these names counts as running" } else { "This install's own game or servers are still running" }
+    "${lead}: $($parts -join '; '). Close the game window and wait a few seconds, then press Play again. If it does not go away, end that process in Task Manager.$(if (-not $FoldersUnknown) { ' Other emulator windows you have open are fine and are not touched.' })"
 }
 if (-not $DryRun) {
     $ownFolders = @()
@@ -306,7 +324,7 @@ if (-not $DryRun) {
     $ownNames = @('shadPS4', 'd1-activity-host', 'd1-responder', 'shadnet-server')
     if ($Hosted) { $ownNames += 'd1-relay' }
     $running = @(Get-D1OwnRunningProcess $ownNames $ownFolders)
-    if ($running.Count) { throw (Get-D1OwnRunningText $running) }
+    if ($running.Count) { throw (Get-D1OwnRunningText $running -FoldersUnknown:(-not $ownFolders.Count)) }
 }
 if ($Hosted -and -not $DryRun) {
     # The address and the status file travel in the environment to the boot (see above); nothing else carries them.

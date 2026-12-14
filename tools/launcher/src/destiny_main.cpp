@@ -433,15 +433,6 @@ std::vector<ProcessEntry> allProcesses() {
     return list;
 }
 
-bool anyNamed(const std::vector<ProcessEntry>& all, std::initializer_list<const wchar_t*> names) {
-    for (const ProcessEntry& p : all) {
-        for (const wchar_t* n : names) {
-            if (_wcsicmp(p.name.c_str(), n) == 0) return true;
-        }
-    }
-    return false;
-}
-
 // The ids of every process in the job (the script, the servers, the emulator and what they started).
 std::vector<DWORD> jobProcessIds() {
     std::vector<DWORD> ids;
@@ -739,6 +730,60 @@ std::wstring describe(d1l::Session s) {
 // Script or relay output that a window shows: the secrets (the tester key, the relay address) hidden as in a bug report.
 std::string shown(const std::string& text) { return d1l::hideSecretsIn(text, d1_hosted::secretsForRedaction()); }
 
+// A path in one canonical form, so that the 8.3 name, a junction or a different case of the same folder compare equal: the final path of
+// the opened file or folder; failing that the long form; failing that the full path; failing that the text as given.
+std::wstring canonicalPath(const std::wstring& raw) {
+    if (raw.empty()) return raw;
+    HANDLE h = CreateFileW(raw.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        std::wstring buf(32768, L'\0');
+        const DWORD n = GetFinalPathNameByHandleW(h, buf.data(), static_cast<DWORD>(buf.size()), VOLUME_NAME_DOS);
+        CloseHandle(h);
+        if (n > 0 && n < buf.size()) {
+            buf.resize(n);
+            if (buf.compare(0, 8, L"\\\\?\\UNC\\") == 0) return L"\\\\" + buf.substr(8);
+            if (buf.compare(0, 4, L"\\\\?\\") == 0) return buf.substr(4);
+            return buf;
+        }
+    }
+    std::wstring full(32768, L'\0');
+    DWORD n = GetFullPathNameW(raw.c_str(), static_cast<DWORD>(full.size()), full.data(), nullptr);
+    if (n == 0 || n >= full.size()) return raw;
+    full.resize(n);
+    std::wstring longForm(32768, L'\0');
+    n = GetLongPathNameW(full.c_str(), longForm.data(), static_cast<DWORD>(longForm.size()));
+    if (n == 0 || n >= longForm.size()) return full;
+    longForm.resize(n);
+    return longForm;
+}
+
+// The programs of this install that are still running: processes named like one of ours whose image path is inside `folders` (the
+// install's own emulator and server folders), or whose path cannot be read (it may well be ours). Another shadPS4 the player has open
+// for something else is not listed. Each entry reads "name (process id N, path)".
+std::vector<std::wstring> ownRunning(const std::vector<ProcessEntry>& all, std::initializer_list<const wchar_t*> names, const std::vector<std::wstring>& folders) {
+    std::vector<std::wstring> canonical;
+    for (const std::wstring& f : folders) {
+        if (!f.empty()) canonical.push_back(canonicalPath(f));
+    }
+    std::vector<std::wstring> found;
+    for (const ProcessEntry& p : all) {
+        bool ours = false;
+        for (const wchar_t* n : names) ours = ours || _wcsicmp(p.name.c_str(), n) == 0;
+        if (!ours) continue;
+        std::wstring path;
+        if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, p.id)) {
+            ProcInfo info;
+            if (queryProcess(h, info)) path = canonicalPath(info.path);
+            CloseHandle(h);
+        }
+        bool inside = path.empty();
+        for (const std::wstring& f : canonical) inside = inside || d1l::pathIsInside(path, f);
+        if (!inside) continue;
+        found.push_back(p.name + L" (process id " + std::to_wstring(p.id) + L", " + (path.empty() ? L"its location could not be read" : path) + L")");
+    }
+    return found;
+}
+
 // The checks that need no relay address: PowerShell, running leftovers, the folders, the emulator, the setup's own checks. Empty = ready.
 // Runs on a worker thread, before the address is asked for (so a broken game folder spends no request).
 std::wstring localChecks(std::wstring root, std::wstring pwsh) {
@@ -752,10 +797,6 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     };
     if (pwsh.empty()) {
         return needsSetup(L"PowerShell 7 (pwsh.exe) was not found.\n\nInstall it (https://aka.ms/powershell) and start Destiny again.");
-    }
-    const auto all = allProcesses();
-    if (anyNamed(all, {L"shadPS4.exe", L"d1-responder.exe", L"shadnet-server.exe", L"d1-activity-host.exe", L"d1-relay.exe"})) {
-        return L"Destiny or its local servers are already running.\n\nClose the game window, wait a few seconds and try again.";
     }
     std::string out;
     DWORD code = 0;
@@ -771,6 +812,22 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     if (!exists(emulatorDir + L"\\shadPS4.exe")) {
         return needsSetup(L"The emulator was not found.\n\nExpected shadPS4.exe in " + emulatorDir +
                L".\nBuild or install the project's shadPS4 fork there (tools\\ps4_setup\\README.md) or set D1_SHADPS4.");
+    }
+    {
+        // Leftovers of THIS install only: another emulator the player has open for something else is fine. The install's own folders are
+        // the emulator's, the install's bin (bundled emulator and servers) and a D1_SERVER_BIN given by the player; the start script
+        // repeats the check with the exact server folder.
+        std::vector<std::wstring> folders = {emulatorDir, root + L"\\bin"};
+        wchar_t serverBin[MAX_PATH] = L"";
+        if (GetEnvironmentVariableW(L"D1_SERVER_BIN", serverBin, MAX_PATH) > 0) folders.push_back(serverBin);
+        const auto left = ownRunning(allProcesses(), {L"shadPS4.exe", L"d1-responder.exe", L"shadnet-server.exe", L"d1-activity-host.exe", L"d1-relay.exe"}, folders);
+        if (!left.empty()) {
+            std::wstring list;
+            for (const std::wstring& one : left) list += (list.empty() ? L"" : L"\n") + one;
+            return L"This install's game or servers are still running:\n\n" + list +
+                   L"\n\nClose the game window, wait a few seconds and try again. If it does not go away, end that process in Task Manager. "
+                   L"Other emulator windows you have open are fine.";
+        }
     }
     app.emulatorDir = emulatorDir;
     d1_report::setEmulatorFolder(emulatorDir);  // the report adds the emulator's live log from here

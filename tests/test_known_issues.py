@@ -23,7 +23,8 @@ class KnownIssues(unittest.TestCase):
         self.assertEqual(self.lines[0], '# Known issues: current tester build')
 
     def test_no_release_number_is_written_in_it(self):
-        self.assertNotRegex(self.text, r'\b\d+\.\d+\.\d+\b', 'a release number goes stale: point at the release page instead')
+        for pattern in (r'\b0\.\d+\.\d+\b', r'(?i)\b(build|version|release|v)\s*\d+\.\d+(\.\d+)?\b'):
+            self.assertNotRegex(self.text, pattern, 'a release number goes stale: point at the release page instead')
 
     def test_it_fits_one_discord_message(self):
         self.assertLess(len(self.text), LIMIT, f'{len(self.text)} characters: trim it under {LIMIT}')

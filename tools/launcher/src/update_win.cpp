@@ -236,7 +236,11 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
     if (releaseHostsOnly) {  // where the redirects ended: checked before any of the body is read
         wchar_t finalUrl[4096] = L"";
         DWORD finalSize = sizeof finalUrl;
-        if (!WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, finalUrl, &finalSize) || !d1l::assetUrlAllowed(narrow(finalUrl))) {
+        if (!WinHttpQueryOption(request.h, WINHTTP_OPTION_URL, finalUrl, &finalSize)) {
+            error = "the download was refused because the address it ended at could not be read (" + errorText(GetLastError()) + ")";
+            return false;
+        }
+        if (!d1l::assetUrlAllowed(narrow(finalUrl))) {
             error = "the download was sent to an address that is not one of the release hosts";
             return false;
         }

@@ -316,6 +316,19 @@ int main() {
         EXPECT(pathWithFirst(L"C:\\Windows", L"") == L"C:\\Windows");
     }
 
+    {
+        using namespace d1l;
+        EXPECT(pathIsInside(L"C:\\x\\rel\\bin\\shadPS4\\shadPS4.exe", L"C:\\x\\rel\\bin\\shadPS4"));
+        EXPECT(pathIsInside(L"c:/X/Rel/bin/shadps4/ShadPS4.exe", L"C:\\x\\rel\\bin\\shadPS4\\"));  // slash style, case, trailing separator
+        EXPECT(pathIsInside(L"C:\\x\\rel\\bin\\servers\\d1-relay.exe", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"C:\\x\\rel2\\shadPS4.exe", L"C:\\x\\rel"));              // a sibling that shares the start of the name
+        EXPECT(!pathIsInside(L"C:\\x\\rel", L"C:\\x\\rel"));                             // the folder itself
+        EXPECT(!pathIsInside(L"C:\\x\\rel\\", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"D:\\Other\\shadPS4.exe", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"C:\\x\\rel\\a.exe", L""));
+        EXPECT(!pathIsInside(L"", L"C:\\x\\rel"));
+    }
+
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

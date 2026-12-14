@@ -85,6 +85,9 @@ void testUrlsAndReleaseJson() {
     EXPECT(assetUrlAllowed("https://github.com:443/a.zip"));
     EXPECT(assetUrlAllowed("http://127.0.0.1:8080/a.zip"));
     EXPECT(assetUrlAllowed("http://localhost/a.zip"));
+    EXPECT(assetUrlAllowed("https://git.d1reimagined.com/project-tiger/project-tiger-source/releases/download/v0.1.8/SHA256SUMS.txt"));
+    EXPECT(!assetUrlAllowed("https://evil.d1reimagined.com/a.zip"));  // no wildcard subdomains
+    EXPECT(!assetUrlAllowed("https://d1reimagined.com.evil.example/a.zip"));
     EXPECT(!assetUrlAllowed("https://example.com/a.zip"));
     EXPECT(!assetUrlAllowed("https://raw.githubusercontent.com/a/b.zip"));
     EXPECT(!assetUrlAllowed("https://github.com.evil.example/a.zip"));

@@ -40,7 +40,8 @@ constexpr const char* kApiOverrideEnv = "D1_UPDATE_API";
 // https always; plain http only to 127.0.0.1 or localhost (a fake release server for the tests). No user name in the URL.
 bool urlAllowed(std::string_view url);
 // Where the zip and SHA256SUMS.txt may come from: the release hosts only. https to github.com, objects.githubusercontent.com and
-// release-assets.githubusercontent.com (GitHub's own asset hosts that a github.com release download redirects to), or d1reimagined.com;
+// release-assets.githubusercontent.com (GitHub's own asset hosts that a github.com release download redirects to), d1reimagined.com or
+// git.d1reimagined.com (the project's documented mirror); moving release hosting anywhere else needs a launcher release first;
 // plain http to 127.0.0.1 / localhost only (the tests' fake release server). Exact host names, default port. Also applied to the
 // address a download ends up at after redirects.
 bool assetUrlAllowed(std::string_view url);

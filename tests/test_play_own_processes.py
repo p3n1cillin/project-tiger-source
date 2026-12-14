@@ -23,7 +23,7 @@ DRIVER = r'''
 param([string]$Script, [string]$Own, [string]$Other, [string]$Dummy)
 $ErrorActionPreference = 'Stop'
 $ast = [Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
-foreach ($n in 'Get-D1OwnRunningProcess', 'Get-D1OwnRunningText') {
+foreach ($n in 'ConvertTo-D1LongPath', 'Get-D1OwnRunningProcess', 'Get-D1OwnRunningText') {
     $f = $ast.Find({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n }, $true)
     if (-not $f) { throw "missing $n" }
     . ([scriptblock]::Create($f.Extent.Text))
@@ -43,8 +43,9 @@ try {
     $wrongName = @(Get-D1OwnRunningProcess @('d1-responder') @((Join-Path $Own 'emu')))
     $noFolders = @(Get-D1OwnRunningProcess @('shadPS4') @())
     $text = Get-D1OwnRunningText $both
+    $textUnknown = Get-D1OwnRunningText $noFolders -FoldersUnknown
     [pscustomobject]@{ none = $none.Count; onlyOther = $onlyOther.Count; both = @($both | ForEach-Object { $_.Id }); mine = $m.Id; other = $o.Id
-        wrongName = $wrongName.Count; noFolders = $noFolders.Count; text = $text } | ConvertTo-Json -Compress
+        wrongName = $wrongName.Count; noFolders = $noFolders.Count; text = $text; textUnknown = $textUnknown } | ConvertTo-Json -Compress
 } finally {
     foreach ($p in $started) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { } }
 }
@@ -70,7 +71,9 @@ class OwnProcessesOnly(unittest.TestCase):
         self.assertEqual(got['both'], [got['mine']] if not isinstance(got['both'], int) else got['both'])
         self.assertNotIn(got['other'], got['both'] if isinstance(got['both'], list) else [got['both']])
         self.assertEqual(got['wrongName'], 0)
-        self.assertEqual(got['noFolders'], 0)
+        self.assertEqual(got['noFolders'], 2, 'with no folders known it falls back to refusing by name')
+        self.assertIn('could not be read', got['textUnknown'])
+        self.assertNotIn('Other emulator windows', got['textUnknown'])
         self.assertIn('process id %d' % got['mine'], got['text'])
         self.assertIn('Task Manager', got['text'])
         self.assertNotIn('lab run', got['text'])
