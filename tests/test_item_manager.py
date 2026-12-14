@@ -801,3 +801,20 @@ class ClanUnitTests(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn("could not be checked", why)
             self.assertEqual(store.read_bytes(), before)
+
+    def test_a_held_special_and_heavy_weapon_open_their_padlocks_in_the_pushed_profile(self):
+        im = self.im
+        obj = bytearray(im.PROFILE_BYTES)
+        for s in range(340):
+            struct.pack_into("<H", obj, im.SLOTS + 32 * s, 0xFFFF)
+        sub = im.PADLOCK_SUBS
+        self.assertEqual(im.open_held_slots(obj), [], "no weapon held: every padlock stays")
+        primary = im.BUCKETS[2][0]
+        struct.pack_into("<H", obj, im.SLOTS + 32 * primary, 100)
+        self.assertEqual(im.open_held_slots(obj), [2])
+        # The tester's give: a special and a heavy weapon, slot contents only.
+        struct.pack_into("<H", obj, im.SLOTS + 32 * im.BUCKETS[3][0], 200)
+        struct.pack_into("<H", obj, im.SLOTS + 32 * im.BUCKETS[4][0], 300)
+        self.assertEqual(im.open_held_slots(obj), [3, 4])
+        self.assertEqual([obj[im.PADLOCK_COMPLETIONS + sub[b]] for b in (2, 3, 4)], [2, 2, 2])
+        self.assertEqual(im.open_held_slots(obj), [], "a second pass changes nothing")

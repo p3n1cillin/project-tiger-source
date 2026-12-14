@@ -1153,7 +1153,7 @@ impl Store {
         true
     }
 
-    /// D1 `D1_UNLOCK_SLOTS=1` (off otherwise): the game's own rule, a weapon slot opens the first time
+    /// D1 `D1_UNLOCK_SLOTS` (on; `0` turns it off): the game's own rule, a weapon slot opens the first time
     /// the character holds a weapon for it ([`crate::vendors::purchase::open_weapon_slot`], #776). A
     /// store saved before the pickup rule existed can hold a special or heavy weapon behind a padlock.
     /// At sign-on the stored inventory is read: a slot whose weapon bucket (0x02 primary, 0x03 special,
@@ -4992,9 +4992,11 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
 /// The weapon buckets whose first item opens a slot: primary, special, heavy.
 const WEAPON_BUCKETS: [u8; 3] = [0x02, 0x03, 0x04];
 
-/// `D1_UNLOCK_SLOTS`: on only when the value is `1`.
+/// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
+/// It was off unless `1` until testers found a special or heavy weapon given by the item manager
+/// still behind its padlock.
 fn unlock_slots_enabled() -> bool {
-    std::env::var("D1_UNLOCK_SLOTS").is_ok_and(|v| v.trim() == "1")
+    std::env::var("D1_UNLOCK_SLOTS").map(|v| v.trim() != "0").unwrap_or(true)
 }
 
 /// The profile slots of a character weapon bucket.
@@ -6814,7 +6816,7 @@ mod tests {
         assert!(!s.equip_held_emblem_at_signon(|_| panic!("an empty emblem bucket needs no decode")));
     }
 
-    /// D1_UNLOCK_SLOTS=1: a weapon slot opens only for a bucket that holds an item; knob off or unset
+    /// D1_UNLOCK_SLOTS (default on): a weapon slot opens only for a bucket that holds an item; `0`
     /// changes nothing.
     #[test]
     fn the_weapon_slots_open_at_signon_only_for_held_buckets() {
@@ -6845,7 +6847,7 @@ mod tests {
         let mut s = open(&d.0, &lab_sources());
         let mut fresh = object.clone();
         fresh[sub_at(616)] = 0;
-        for knob in [None, Some("0"), Some("true")] {
+        for knob in [Some("0"), Some(" 0 ")] {
             match knob {
                 Some(v) => std::env::set_var("D1_UNLOCK_SLOTS", v),
                 None => std::env::remove_var("D1_UNLOCK_SLOTS"),
@@ -6857,7 +6859,7 @@ mod tests {
             assert_eq!(s.chr().profile_object.as_deref(), Some(&fresh[..]));
             assert!(!s.chr().profile_stale);
         }
-        std::env::set_var("D1_UNLOCK_SLOTS", "1");
+        std::env::remove_var("D1_UNLOCK_SLOTS"); // unset: on, the default
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         assert_eq!(s.chr().profile_object.as_ref().unwrap()[sub_at(616)], 2);
         assert!(s.chr().profile_stale);
@@ -6869,6 +6871,46 @@ mod tests {
         s.chr_mut().summary = Some(summarize(&empty, &s.curves));
         assert!(!s.unlock_slots_at_signon(|_| panic!("no held weapon: no decode")));
         std::env::remove_var("D1_UNLOCK_SLOTS");
+    }
+
+    /// The testers' sequence (0.1.18): a Guardian that holds only a primary, a special and a heavy weapon
+    /// put into the profile slots the way the item manager gives them (content in the slot, no completion
+    /// touched), then sign-on with the knob unset. The profile the client is sent (the object that is
+    /// re-encoded) has the special and heavy padlocks open; a Guardian with no such weapon keeps them.
+    #[test]
+    fn a_given_special_and_heavy_weapon_are_unlocked_in_the_profile_sent_at_signon() {
+        use super::*;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_UNLOCK_SLOTS");
+        let sub_at = |sub: usize| crate::store::PROFILE_COMPLETIONS + sub;
+        let put = |object: &mut Vec<u8>, bucket: u8, content: u16| {
+            let slot = weapon_bucket_slots(bucket).expect("weapon bucket").start;
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(slot);
+            object[e..e + 2].copy_from_slice(&content.to_le_bytes());
+        };
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        for s in 0..layout::ITEM_SLOT_COUNT {
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * s;
+            object[e..e + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        put(&mut object, 0x02, 100);
+        object[sub_at(615)] = 2; // the Missions Guardian: the Khvostov, primary open
+        let d = tempdir("unlock-given");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile_object = Some(object.clone());
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        assert!(!s.unlock_slots_at_signon(|_| panic!("nothing to open")), "a primary alone opens nothing more");
+        assert_eq!((object[sub_at(616)], object[sub_at(614)]), (0, 0), "special and heavy stay padlocked");
+        // The tool gives a special and a heavy: slot contents only.
+        put(&mut object, 0x03, 200);
+        put(&mut object, 0x04, 300);
+        s.chr_mut().profile_object = Some(object.clone());
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        s.chr_mut().profile_stale = false;
+        assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
+        let sent = s.chr().profile_object.as_ref().unwrap();
+        assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)]), (2, 2, 2));
+        assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
     /// D1_LIGHT_FROM_GEAR at sign-on: a stored profile with the override is cleared and left stale
