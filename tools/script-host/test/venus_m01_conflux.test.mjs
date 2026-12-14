@@ -64,7 +64,7 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
     assert.match(sensors, /pf_sensor01\.announce\(\)\n\s+sleep\(54\)/);
     assert.match(sensors, /pf_sensor02\.announce\(\)\n\s+sleep\(40\)/);
     const block = text(`${WORLD}_mission4.esp`);
-    assert.match(block, /sleep_until\(enc_entrance_m01\.block_used\(\)\)\n\s+pf_vex_block\.finish\(\)/);
+    assert.match(block, /sleep_until\(enc_entrance_m01\.block_used\(\)\)\n\s+enc_entrance_m01\.block_disarm\(\)\n\s+pf_vex_block\.finish\(\)/);
     assert.ok(!block.includes("march_cleared"), "the marching squads no longer end the block");
     const enc = text("enc_entrance_m01.es");
     assert.match(enc, /act_venus_m01_engineering_interact pf_vex_block/);

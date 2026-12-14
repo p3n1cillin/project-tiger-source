@@ -60,3 +60,7 @@ def arm_grid():
 
 def grid_used():
     return obj_placement_m2_o1.used()
+
+# the flag goes once the grid is used or the party has reached the volume (it is only raised by arm_grid)
+def disarm_grid():
+    obj_placement_m2_o1.disarm()

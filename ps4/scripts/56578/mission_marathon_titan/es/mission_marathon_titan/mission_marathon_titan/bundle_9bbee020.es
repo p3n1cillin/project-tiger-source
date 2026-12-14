@@ -107,12 +107,18 @@ def begin_activate():
 def activate_used():
     return pf_placement_activate_laser.used()
 
+def activate_disarm():
+    pf_placement_activate_laser.disarm()
+
 def begin_focus():
     pf_placement_focus_laser.arm()
     begin_lasers2()
 
 def focus_used():
     return pf_placement_focus_laser.used()
+
+def focus_disarm():
+    pf_placement_focus_laser.disarm()
 
 def begin_lasers1():
     sc_lasers1.wake()

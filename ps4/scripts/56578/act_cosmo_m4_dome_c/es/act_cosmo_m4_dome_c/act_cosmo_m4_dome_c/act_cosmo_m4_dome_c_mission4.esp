@@ -24,6 +24,7 @@ script main():
     obj_m4_finish.announce()
     enc_dome_c_m4.arm_finish()
     sleep_until(obj_m4_finish.reached())
+    enc_dome_c_m4.disarm_finish()
     obj_m4_finish.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
