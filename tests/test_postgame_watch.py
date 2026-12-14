@@ -39,7 +39,8 @@ class Watch(unittest.TestCase):
         (self.logs / 'activity-host.log').write_text('\n'.join(CUES) + '\n')
         self.control = t / 'store-control.txt'
         self.taken = []   # what the store would have read, batch by batch
-        self.pushed = []  # (name, content) of each profile-push.bin the responder would have taken
+        self.pushed = []  # the content of each profile-push.bin the responder would have taken
+        self.extras = []  # the .item and .soid beside each (None when absent)
         self.published = []
 
     def sleep(self, _seconds):
@@ -49,16 +50,25 @@ class Watch(unittest.TestCase):
         push = self.run_dir / 'profile-push.bin'
         if push.exists():
             self.pushed.append(push.read_bytes()); push.unlink()
+            item, soid = push.with_suffix('.item'), push.with_suffix('.soid')
+            self.extras.append((item.read_bytes().decode() if item.exists() else None,
+                                soid.read_text().strip() if soid.exists() else None))
         ah = self.run_dir / 'ah-control.txt'
         if ah.exists():
             self.published.append(ah.read_text().strip()); ah.unlink()
 
     def watcher(self, store, control=None):
+        """store True/False pins the mode; None reads it from the set's files as the hosted run does."""
         calls = iter([True, False])  # the host is up for the first poll, gone for the second
-        w = watch.Watcher(str(self.run_dir), str(self.logs), str(self.fx), 1, store=store,
-                          control=str(self.control) if control else '', sleep=self.sleep,
-                          alive=lambda: next(calls, False), taken_wait=3, poll=0, settle=0)
-        return w
+        return watch.Watcher(str(self.run_dir), str(self.logs), str(self.fx), 1, store=store,
+                             control=str(self.control) if control else '', sleep=self.sleep,
+                             alive=lambda: next(calls, False), taken_wait=3, poll=0, settle=0)
+
+    def settings(self, env=None):
+        return watch.store_settings(str(self.run_dir), str(self.logs), env or {})
+
+    def quick_cue(self):
+        (self.logs / 'activity-host.log').write_text('activity 0x6e0dae89 complete\n')
 
     def log(self):
         return (self.logs / 'postgame-watch.log').read_text()
@@ -89,12 +99,59 @@ class Watch(unittest.TestCase):
         self.assertIn('no D1_STORE_CONTROL', self.log())
         self.assertEqual(len(self.published), 2)
 
-    def test_the_mode_comes_from_the_env_var_before_the_recorded_environment(self):
-        (self.logs / 'server-environment.txt').write_text('D1_STORE=1\nD1_STORE_CONTROL=/x/control.txt\n')
-        self.assertEqual(watch.store_settings(str(self.logs), {}), (True, '/x/control.txt'))
-        self.assertEqual(watch.store_settings(str(self.logs), {'D1_STORE': '0'}), (False, '/x/control.txt'))
-        (self.logs / 'server-environment.txt').write_text('D1_STORE=0\n')
-        self.assertEqual(watch.store_settings(str(self.logs), {}), (False, ''))
+    def test_decoy_store_knobs_do_not_turn_the_store_on_but_d1_store_does(self):
+        env = self.logs / 'server-environment.txt'
+        decoys = 'D1_STORE_DIR=/srv/store\nD1_STORE_PLAYER=local\nD1_STORE_SEED_COMPLETED=164\nD1_STORE_SAVE_SECS=300\n'
+        env.write_text(decoys)
+        self.assertEqual(self.settings(), (True, False, ''))
+        env.write_text(decoys + 'D1_STORE=1\nD1_STORE_CONTROL=/x/control.txt\n')
+        self.assertEqual(self.settings(), (True, True, '/x/control.txt'))
+        self.assertEqual(self.settings({'D1_STORE': '0'}), (True, True, '/x/control.txt'))  # any source on wins
+        env.write_text('D1_STORE=0\n')
+        self.assertEqual(self.settings({'D1_STORE': '0'}), (True, False, ''))
+
+    def test_store_env_in_the_run_folder_alone_turns_the_store_on(self):
+        (self.run_dir / 'store.env').write_text(f'D1_STORE=1\nD1_STORE_CONTROL={self.control}\n')
+        self.assertEqual(self.settings(), (True, True, str(self.control)))
+        (self.run_dir / 'store.env').unlink()
+        (self.run_dir / 'server-environment.txt').write_text('D1_STORE=1\n')
+        self.assertEqual(self.settings(), (True, True, ''))
+        (self.run_dir / 'store.env').write_text(f'D1_STORE=1\nD1_STORE_CONTROL={self.control}\n')
+        self.assertEqual(self.watcher(None).run_loop(), 0)
+        self.assertEqual(self.taken, [['activity 164', 'xp 0'], ['xp 900'], ['complete 164', 'give 2390487995']])
+        self.assertEqual(self.pushed, [])
+
+    def test_no_readable_settings_pushes_no_profile_and_still_publishes(self):
+        self.assertEqual(self.settings(), (False, False, ''))
+        self.assertEqual(self.watcher(None).run_loop(), 0)
+        self.assertEqual((self.taken, self.pushed), ([], []))
+        self.assertFalse((self.run_dir / 'profile-push.bin').exists())
+        self.assertIn('cannot tell whether the store is on; no profile pushed', self.log())
+        self.assertEqual(len(self.published), 2)
+
+    def test_a_readable_file_saying_the_store_is_off_pushes_the_fixtures(self):
+        (self.logs / 'server-environment.txt').write_text('D1_STORE_DIR=/srv/store\n')
+        self.assertEqual(self.watcher(None).run_loop(), 0)
+        self.assertEqual(len(self.pushed), 3)
+
+    def test_the_quick_cue_store_off_pushes_the_rifle_then_the_owned_profile_then_the_lists(self):
+        self.quick_cue()
+        self.assertEqual(self.watcher(False).run_loop(), 0)
+        self.assertEqual([b.decode() for b in self.pushed], ['characters/grants/profile-tutorial-th.bin',
+                                                             'postgame/arcadia-profile-xp900-owned.draft.bin'])
+        self.assertEqual(self.extras, [('characters/grants/khvostov-3598.bin', 'd100000000000401'),
+                                       ('postgame/arcadia-3517-inventory.draft.bin', 'd1000000000003f1')])
+        self.assertEqual(len(self.published), 2)
+        self.assertTrue(self.published[0].endswith('scoreboard-arcadia-ratio30.draft.txt'))
+        self.assertTrue(self.published[1].endswith('agr-postgame-phase7.draft.txt'))
+
+    def test_the_quick_cue_store_on_writes_no_profile_file(self):
+        self.quick_cue()
+        self.assertEqual(self.watcher(True, control=True).run_loop(), 0)
+        self.assertEqual(self.taken, [['complete 164', 'give 2390487995']])
+        self.assertEqual((self.pushed, self.extras), ([], []))
+        self.assertIn('Breach rifle grant is skipped', self.log())
+        self.assertEqual(len(self.published), 2)
 
     def test_a_missing_fixture_stops_the_store_off_watcher(self):
         (self.fx / 'postgame' / 'profile-active164-xp0.draft.bin').unlink()

@@ -17,9 +17,12 @@ Two ways to reach those states:
               states go through the store's command file (D1_STORE_CONTROL) instead, and the store pushes its
               own profile to the client: `activity 164` + `xp 0`; `xp 900`; `complete 164`, then
               `give 2390487995` (the Arcadia). Equipping it at the ship slot has no store command: left out.
-The mode comes from the env var D1_STORE if set, else from LOGS/server-environment.txt (what the responder
-itself ran with; this process may not inherit the set's environment). D1_STORE_CONTROL is read the same way.
-With the store on and no control file named, no profile is touched (it logs why); the lists still publish.
+The mode is decided at each profile state, and the store counts as on if ANY source says D1_STORE=1: the env var,
+LOGS/server-environment.txt, RUN/server-environment.txt, RUN/store.env (what the responder itself ran with; this
+process may not inherit the set's environment). D1_STORE_CONTROL comes from the same sources. If no source can be
+read at all, nothing is known and no fixture profile is pushed (it would replace a saved Guardian); fixtures are
+pushed only when a source was readable and the store is off. With the store on and no control file named, no profile
+is touched either (it logs why); the lists still publish.
 Sends no input and reads no game memory. Ends when the activity host (AH_PID) stops."""
 import os, re, shutil, sys, time
 
@@ -28,34 +31,48 @@ ACTIVITY = 164             # A Guardian Rises (index)
 
 
 def read_env_file(path):
+    """NAME=value lines as a dict, or None if the file cannot be read."""
     out = {}
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             for line in f:
-                k, eq, v = line.strip().partition('=')
+                line = line.strip()
+                if line.startswith('export '):
+                    line = line[7:].strip()
+                k, eq, v = line.partition('=')
                 if eq:
-                    out[k] = v
+                    out[k.strip()] = v.strip().strip('"\'')
     except OSError:
-        pass
+        return None
     return out
 
 
-def store_settings(logs, environ=None):
-    """(store_on, control_path) from the env var, else the set's server-environment.txt."""
+def store_settings(run, logs, environ=None):
+    """(known, store_on, control_path). The store is on if any source says D1_STORE=1; `known` is False only when
+    no source (env var or file) could be read, so a caller must not guess the store is off."""
     environ = os.environ if environ is None else environ
-    recorded = read_env_file(os.path.join(logs, 'server-environment.txt'))
-    store = environ.get('D1_STORE', recorded.get('D1_STORE', ''))
-    control = environ.get('D1_STORE_CONTROL', recorded.get('D1_STORE_CONTROL', ''))
-    return store.strip() == '1', control.strip()
+    sources = []
+    if 'D1_STORE' in environ:
+        sources.append(environ)
+    for path in (os.path.join(logs, 'server-environment.txt'), os.path.join(run, 'server-environment.txt'),
+                 os.path.join(run, 'store.env')):
+        got = read_env_file(path)
+        if got is not None:
+            sources.append(got)
+    known = bool(sources)
+    store = any(src.get('D1_STORE', '').strip() == '1' for src in sources)
+    control = ''
+    for src in [environ] + sources:
+        if src.get('D1_STORE_CONTROL', '').strip():
+            control = src['D1_STORE_CONTROL'].strip(); break
+    return known, store, control
 
 
 class Watcher:
     def __init__(self, run, logs, fx, ah_pid, store=None, control=None, sleep=time.sleep, clock=time.time,
                  alive=None, start_wait=900, taken_wait=120, poll=2, settle=3):
         self.run, self.logs, self.fx, self.ah_pid = run, logs, fx, ah_pid
-        if store is None:
-            store, control = store_settings(logs)
-        self.store, self.control = store, control
+        self.fixed = None if store is None else (True, bool(store), control or '')  # tests pin the mode
         self.sleep, self.clock = sleep, clock
         self.alive = alive or (lambda: os.path.exists(f'/proc/{ah_pid}'))
         self.taken_wait, self.poll, self.settle = taken_wait, poll, settle
@@ -63,41 +80,51 @@ class Watcher:
         self.out = os.path.join(logs, 'postgame-watch.log')
         self.start_timeout = clock() + start_wait
 
+    def mode(self):
+        """(known, store_on, control), re-read at each use."""
+        return self.fixed or store_settings(self.run, self.logs)
+
     def note(self, text):
         with open(self.out, 'a', encoding='utf-8') as f:
             f.write(time.strftime('%H:%M:%S ') + text + '\n')
 
-    def check_files(self):
+    def fixture_paths(self):
         post, ch = os.path.join(self.fx, 'postgame'), os.path.join(self.fx, 'characters')
+        return {
+            'xp0': os.path.join(post, 'profile-active164-xp0.draft.bin'),
+            'xp900': os.path.join(post, 'profile-active164-xp900.draft.bin'),
+            'owned': os.path.join(post, 'arcadia-profile-xp900-owned.draft.bin'),
+            'item': os.path.join(post, 'arcadia-3517-inventory.draft.bin'),
+            'rifle': os.path.join(ch, 'grants', 'khvostov-3598.bin'),
+            'rifleProf': os.path.join(ch, 'grants', 'profile-tutorial-th.bin'),
+        }
+
+    def check_files(self):
         need = {
-            'scoreboard': os.path.join(post, 'agr-postgame-scoreboard-arcadia-ratio30.draft.txt'),
+            'scoreboard': os.path.join(self.fx, 'postgame', 'agr-postgame-scoreboard-arcadia-ratio30.draft.txt'),
             'phase7': os.path.join(self.fx, 'mission', 'agr-postgame-phase7.draft.txt'),
         }
-        if not self.store:
-            need.update({
-                'xp0': os.path.join(post, 'profile-active164-xp0.draft.bin'),
-                'xp900': os.path.join(post, 'profile-active164-xp900.draft.bin'),
-                'owned': os.path.join(post, 'arcadia-profile-xp900-owned.draft.bin'),
-                'item': os.path.join(post, 'arcadia-3517-inventory.draft.bin'),
-                'rifle': os.path.join(ch, 'grants', 'khvostov-3598.bin'),
-                'rifleProf': os.path.join(ch, 'grants', 'profile-tutorial-th.bin'),
-            })
+        known, store, control = self.mode()
         self.note(f'watching {self.host_log}')
-        if self.store:
-            if self.control:
-                self.note(f'STORE MODE: D1_STORE=1; profile states go through the store control file {self.control}, '
+        if not known:
+            self.note('cannot tell whether the store is on; no profile pushed (the lists still publish)')
+        elif store:
+            if control:
+                self.note(f'STORE MODE: D1_STORE=1; profile states go through the store control file {control}, '
                           'no profile-push.bin')
             else:
                 self.note('STORE MODE: D1_STORE=1 but no D1_STORE_CONTROL is set; the saved Guardian is left alone and '
                           'no profile state is sent')
         else:
             self.note('PUSH MODE: the store is off; fixture profiles go to profile-push.bin')
+        if known and not store:
+            need.update(self.fixture_paths())
         for k, p in need.items():
             if not os.path.exists(p):
                 self.note(f'MISSING {k} : {p}; stopping'); return None
             if ' ' in p:
                 self.note(f'path has a blank (control lines split at spaces): {p}; stopping'); return None
-        self.need = need
+        self.need = {**self.fixture_paths(), **need}
         return need
 
     def wait_taken(self, path, seconds, what):
@@ -127,32 +154,49 @@ class Watcher:
         self.put(file, target)
         self.wait_taken(target, self.taken_wait, f'profile push ({what})')
 
-    def store_state(self, lines, what):
+    def store_state(self, lines, what, control):
         """One batch of store commands: written whole, after the last batch was taken (the store renames the
         file to take it, so a second write over an untaken file would lose the first)."""
-        if not self.control:
+        if not control:
             self.note(f'no store control file: {what} not sent'); return
-        self.wait_taken(self.control, self.taken_wait, 'the store control file')
-        self.write(self.control, ''.join(l + '\n' for l in lines))
+        self.wait_taken(control, self.taken_wait, 'the store control file')
+        self.write(control, ''.join(l + '\n' for l in lines))
         self.note(f'store control ({what}): ' + '; '.join(lines))
-        self.wait_taken(self.control, self.taken_wait, f'store commands ({what})')
+        self.wait_taken(control, self.taken_wait, f'store commands ({what})')
         self.sleep(self.settle)  # the store applies the batch after taking it, then pushes its own profile
 
     def state(self, name):
-        if self.store:
+        known, store, control = self.mode()
+        what = {'xp0': 'activity 164, XP 0', 'xp900': 'activity 164, XP 900',
+                'owned': 'mission complete, XP 900, Arcadia owned'}[name]
+        if not known:
+            self.note(f'cannot tell whether the store is on; no profile pushed ({what})'); return
+        if store:
             lines = {
-                'xp0': ([f'activity {ACTIVITY}', 'xp 0'], 'activity 164, XP 0'),
-                'xp900': (['xp 900'], 'activity 164, XP 900'),
-                'owned': ([f'complete {ACTIVITY}', f'give {ARCADIA_HASH}'], 'mission complete, XP 900, Arcadia given'),
+                'xp0': [f'activity {ACTIVITY}', 'xp 0'],
+                'xp900': ['xp 900'],
+                'owned': [f'complete {ACTIVITY}', f'give {ARCADIA_HASH}'],
             }[name]
-            self.store_state(*lines)
+            self.store_state(lines, what, control)
+            return
+        fx = self.fixture_paths()
+        for k in ('item', 'owned') if name == 'owned' else (name,):
+            if not os.path.exists(fx[k]):
+                self.note(f'MISSING {k} : {fx[k]}; {what} not pushed'); return
+        if name == 'owned':
+            self.push_profile(fx['owned'], what, fx['item'], 'd1000000000003f1')
         else:
-            what = {'xp0': 'activity 164, XP 0', 'xp900': 'activity 164, XP 900',
-                    'owned': 'mission complete, XP 900, Arcadia owned'}[name]
-            if name == 'owned':
-                self.push_profile(self.need['owned'], what, self.need['item'], 'd1000000000003f1')
-            else:
-                self.push_profile(self.need[name], what)
+            self.push_profile(fx[name], what)
+
+    def rifle(self):
+        known, store, _ = self.mode()
+        if not known:
+            self.note('cannot tell whether the store is on; no profile pushed (the Breach rifle)'); return
+        if store:
+            self.note('the Breach rifle grant is skipped in store mode (no item hash is pinned for it)'); return
+        fx = self.fixture_paths()
+        self.push_profile(fx['rifleProf'], 'the Breach rifle (skipped by the schedule)', fx['rifle'], 'd100000000000401')
+        self.sleep(5)
 
     def publish(self, file, what):
         control = os.path.join(self.run, 'ah-control.txt')
@@ -196,12 +240,7 @@ class Watcher:
                 st['done'] = True
                 self.sleep(5)
                 if st['quick']:
-                    if self.store:
-                        self.note('the Breach rifle grant is skipped in store mode (no item hash is pinned for it)')
-                    else:
-                        self.push_profile(need['rifleProf'], 'the Breach rifle (skipped by the schedule)',
-                                          need['rifle'], 'd100000000000401')
-                        self.sleep(5)
+                    self.rifle()
                 self.state('owned')
                 self.sleep(20)
                 self.publish(need['scoreboard'], 'scoreboard')
