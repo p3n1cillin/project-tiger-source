@@ -162,8 +162,8 @@ const WAKENING = {
   regionCheck: "The regions `accelerator` 8, `launchtubes` 24, `moonbase` 48, `selection` 80 and `strength` 88 each equal the region hash of that slice set, which is the check that a match is not a hash coincidence.",
   orderLabel: "`capture` except the last phase, which is inferred (above)",
   phases: [
-    ["1", "`moon_m7_phase_launchtubes`", "`accelerator` (8, the start)", "goto", "none", "ready, then the goto to the launch tubes"],
-    ["2", "`moon_m7_phase_selection`", "`selection` (80)", "goto", "`enc_launchtubes_m7`, `enc_strength_m7`", "the launch tubes bowl, tube and floor squads at their volumes (ours), the two exploders, the gates of Strength opened (stand-in), then the goto through Strength"],
+    ["1", "`moon_m7_phase_launchtubes`", "`accelerator` (8, the start)", "goto", "`enc_launchtubes_m7`", "ready, the launch tubes' gates opened and their bowl, tube and floor squads set to be placed at their volumes (stand-in, ours: the party walks those rooms during this goto), then the goto to the launch tubes"],
+    ["2", "`moon_m7_phase_selection`", "`selection` (80)", "goto", "`enc_strength_m7`", "the two exploders, the gates of Strength opened (stand-in), then the goto through Strength"],
     ["3", "`moon_m7_phase_selection_hall`", "`selection` (80)", "goto", "`enc_selection_m7`", "the two twist troopers, then the hall goto"],
     ["4", "`moon_m7_phase_selection_boss`", "`selection` (80)", "kill", "none", "Crota's trigger, a 10 s wait (open value), then the kill is done"],
     ["5", "`moon_m7_phase_selection_final`", "`selection` (80)", "none (inferred)", "none", "a 3 s wait (ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],

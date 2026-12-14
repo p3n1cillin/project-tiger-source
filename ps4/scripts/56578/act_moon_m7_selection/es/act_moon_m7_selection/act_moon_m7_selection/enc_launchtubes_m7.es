@@ -7,11 +7,14 @@
 # FNV-1 of the name is the group id 0x52f0f353). Written, ours: the bowl, tube and floor squads
 # (the sq_bowl_*, sq_tube_* and sq_floor_* rows, the members of the squad groups sqg_bowl,
 # sqg_tube and sqg_floor), each group placed once a player enters its volume (pt_bowl with
-# tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor); the capture does not serve them and the
-# order and trigger are not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with its
-# pilot) and its control point paths, the squad groups themselves (the rows list no children), the
-# door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's objects
-# and the tasks of the AI objective that no squad name matches.
+# tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor), the watch started, and the gates opened,
+# by the first phase (the goto to the launch tubes), because the party walks these rooms while
+# that goto is the active objective. Stand-in (ours): the volume of each room is the nearest thing
+# to the trigger of the original's room, which is not in the rows; the capture does not serve the
+# squads and their order is not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with
+# its pilot) and its control point paths, the squad groups themselves (the rows list no children),
+# the door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's
+# objects and the tasks of the AI objective that no squad name matches.
 
 @activity_bundle(0x52f0f353)
 trigger_volume tv_bowl

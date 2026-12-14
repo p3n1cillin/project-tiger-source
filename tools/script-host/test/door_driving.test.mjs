@@ -29,6 +29,7 @@ const CN = "act_moon_m5_strength";
 
 // world -> encounter -> [the doors it opens, the phase file that calls open_doors]
 const EXPECT = [
+  [WK, "enc_launchtubes_m7", ["o_gate_intro", "o_gate_blocker", "o_gate_exit"], `${WK}_mission1.esp`],
   [WK, "enc_strength_m7", ["o_gate_intro", "o_gate_selection", "o_gate_selection_b", "o_gate_rush"], `${WK}_mission2.esp`],
   [OR, "enc_uppercitadel_m6", ["o_door"], `${OR}_mission2.esp`],
   [OR, "enc_wisdom_m6", ["o_door"], `${OR}_mission3.esp`],

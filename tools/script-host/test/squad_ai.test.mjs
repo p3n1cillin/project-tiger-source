@@ -52,11 +52,12 @@ describe("script text", () => {
       }
     });
   }
-  it("the Wakening hangs the new launch tubes encounter on the selection phase before the exploders", () => {
-    const p = read(WK, `${WK}_mission2.esp`);
+  it("the Wakening hangs the launch tubes encounter on the first phase (the goto to the launch tubes), not on the selection phase", () => {
+    const p = read(WK, `${WK}_mission1.esp`);
     assert.match(p, /encounter_handle enc_launchtubes_m7/);
     assert.ok(p.indexOf("enc_launchtubes_m7.begin_tubes()") > 0);
-    assert.ok(p.indexOf("enc_launchtubes_m7.begin_tubes()") < p.indexOf("enc_strength_m7.place_exploders()"));
+    assert.ok(p.indexOf("enc_launchtubes_m7.begin_tubes()") < p.indexOf("sleep_until(sp_objective_goto.reached())"));
+    assert.doesNotMatch(read(WK, `${WK}_mission2.esp`), /^(encounter_handle enc_launchtubes_m7|\s+enc_launchtubes_m7\.)/m);
     const t = read(WK, "enc_launchtubes_m7.es");
     assert.match(t, /@activity_bundle\(0x52f0f353\)/);
     assert.ok(t.indexOf("pt_bowl.is_triggered()") < t.indexOf("pt_tube.is_triggered()") && t.indexOf("pt_tube.is_triggered()") < t.indexOf("pt_floor.is_triggered()"));

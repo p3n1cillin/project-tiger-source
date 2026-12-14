@@ -64,7 +64,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 |---|---|---|---|---|---|
 | 1 | `phase_wisdom` | `accelerator` (8, the start) | goto the Lower Citadel | `enc_wisdom_amb1` | ready, the bridge squads, then the goto |
 | 2 | `phase_lowercitadel` | `lowercitadel` (40) | ultra trigger, loot | `enc_lowercitadel_amb1` | the trigger, then the loot once the eight steps are dead (ours) |
-| 3 | `phase_strength` | `lowercitadel` (40) | goto Strength, kill | `enc_strength_m3` | the goto, then the kill once the squads are dead (ours); two music triggers declared |
+| 3 | `phase_strength` | `lowercitadel` (40) | goto Strength, kill | `enc_strength_m3` | the goto, then the kill once the squads are dead or a player has reached the objective volume `pt_obj` (stand-in, ours); two music triggers declared |
 | 4 | `phase_strength_b` | `strength` (88) | interact, defend | `enc_strength_m3` | the placement object, used once; then the rear squad (ours) |
 | 5 | `phase_strength_complete` | `strength` (88) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
@@ -72,7 +72,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 
 ## Offline replay against the content export (synthetic, the lab assist's 20 s release; script seconds)
 
-`phase_wisdom` begins at 0 s, `phase_lowercitadel` 23, `phase_strength` 69, `phase_strength_b` 116, `phase_strength_complete` 143, `activity_complete` at about 146 s with 7 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+`phase_wisdom` begins at 0 s, `phase_lowercitadel` 23, `phase_strength` 69, `phase_strength_b` 115, `phase_strength_complete` 142, `activity_complete` at about 145 s with 8 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (65 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows

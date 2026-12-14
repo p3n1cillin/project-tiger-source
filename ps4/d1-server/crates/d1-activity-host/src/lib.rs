@@ -87,6 +87,7 @@ pub mod generated;
 pub mod group; // MP(H): several clients in one instance
 pub mod incident_catalog;
 pub mod listener;
+#[cfg(feature = "lua")]
 pub mod lua_content; // D1_AH_LUA: per-activity content.lua loaded into a typed plan (spike, offline only)
 pub mod noworld; // D1_AH_NOWORLD_RESOLVE: a stub path for activities whose row names no world
 pub mod messages;

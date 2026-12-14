@@ -85,6 +85,8 @@ class StaticTests(unittest.TestCase):
         try:
             import yaml
         except ImportError:
+            if os.environ.get("GITHUB_ACTIONS"):
+                self.fail("PyYAML is not installed on GitHub CI: requirements.txt must install it")
             self.skipTest("PyYAML is not installed")
         wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         on = wf.get("on", wf.get(True))

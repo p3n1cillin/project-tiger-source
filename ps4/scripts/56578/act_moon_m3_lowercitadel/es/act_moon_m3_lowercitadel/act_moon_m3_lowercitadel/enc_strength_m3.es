@@ -5,17 +5,19 @@
 #
 # Strength: the bundle enc_strength_m3 (slice set 88). Written: the squads one run of the live
 # capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the
-# pushes, the two first exploders and sq_m3_rear), and the objects it shows during the interaction
-# and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is a route
-# door, opened with the four gates). Not written: the squads that run does not list
+# pushes, the two first exploders and sq_m3_rear), and the objective trigger pt_obj (the stand-in
+# that ends the kill when a player reaches its volume), and the objects it shows during the
+# interaction and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is
+# a route door, opened with the four gates). Not written: the squads that run does not list
 # (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c,
-# the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry,
-# objective and rush triggers, the firing areas and squad groups: what places them is not in the
-# rows.
+# the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry and
+# rush triggers, the firing areas and squad groups: what places them is not in the rows.
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
 bool rear_done = false
+trigger_volume tv_obj
+player_trigger pt_obj bind(tv_obj)
 object o_m3_console_scan
 object o_m3_console_cage
 object o_m3_spec_ops
@@ -126,6 +128,11 @@ script sc_kill():
 
 def kill_cleared():
     return kill_done
+
+# Stand-in (ours): the kill is over when the load is dead or a player has reached the objective volume (pt_obj). The wait on the load
+# alone held the scan back until every squad of it was dead, and a squad the host never hears of would hold it for ever.
+def kill_gate_open():
+    return kill_done or pt_obj.is_triggered()
 
 # The scan console is a device: it is created and put at rest (position 0), the way the sibling Moon missions
 # raise their scan devices, so the object goes out with a device state and not as a bare row; the scan itself (position 1) is
