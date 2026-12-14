@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Shape of the release workflows: rolling-release.yml, linux-release.yml, macos-release.yml.
+
+What these protect (audit findings H2, H4, M1, M7, M17):
+  - a rolling release is only built and published when the CI workflow concluded success on the exact commit (job ci-gate),
+    with an explicit, default-off override that the release notes record;
+  - the Linux and macOS zip workflows run only for tester releases (tag vX.Y.Z, no pre-release) and skip with a notice
+    otherwise; the macOS one also skips when the emulator release has no shadps4-d1-macos.zip;
+  - every cargo build in the three uses --locked and one Rust version, the same in all three.
+
+The checks read the workflow text, so they need no PyYAML and cannot skip on CI. When PyYAML is importable the files are
+also parsed. The ci-gate script is run under bash with a stub `gh` (skipped only where bash is missing, never on Linux CI)."""
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WF = ROOT / ".github" / "workflows"
+FILES = {n: WF / f"{n}.yml" for n in ("rolling-release", "linux-release", "macos-release")}
+TEXT = {n: p.read_text(encoding="utf-8") for n, p in FILES.items()}
+
+
+def job_block(text: str, job: str) -> str:
+    """The text of one top-level job (two-space indented key under jobs:)."""
+    m = re.search(rf"^  {re.escape(job)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text, re.S | re.M)
+    assert m, f"no job {job}"
+    return m.group(1)
+
+
+def step_script(block: str, step_name: str) -> str:
+    """The `run: |` script of the step with that name, dedented."""
+    i = block.index(f"- name: {step_name}")
+    j = block.index("run: |\n", i)
+    lines = []
+    for line in block[j + len("run: |\n"):].split("\n"):
+        if line.strip() and not line.startswith("          "):
+            break
+        lines.append(line[10:])
+    return "\n".join(lines) + "\n"
+
+
+def find_bash():
+    if os.name != "nt":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    roots = [Path(git).resolve().parent.parent] if git else []
+    roots.append(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git")
+    for root in roots:
+        for rel in ("bin/bash.exe", "usr/bin/bash.exe"):
+            if (root / rel).is_file():
+                return str(root / rel)
+    return None
+
+
+class Parse(unittest.TestCase):
+    def test_files_are_sane(self):
+        for name, text in TEXT.items():
+            self.assertNotIn("\t", text, f"{name}: tab characters")
+            self.assertRegex(text, rf"(?m)^name: {name}$")
+        try:
+            import yaml
+        except ImportError:
+            return   # the text checks below still run
+        for name, text in TEXT.items():
+            doc = yaml.safe_load(text)
+            self.assertIn("jobs", doc, name)
+            self.assertTrue(doc.get("on", doc.get(True)), name)
+
+    def test_inputs_never_pasted_into_scripts(self):
+        for name, text in TEXT.items():
+            for m in re.finditer(r"run: \|\n(.*?)(?=\n      - |\n  [\w-]+:\n|\Z)", text, re.S):
+                self.assertNotIn("${{", m.group(1), f"{name}: an expression inside a run script")
+
+
+class RollingGate(unittest.TestCase):
+    text = TEXT["rolling-release"]
+
+    def test_gate_job_reads_ci_for_the_exact_commit(self):
+        gate = job_block(self.text, "ci-gate")
+        self.assertIn("actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA", gate)
+        self.assertIn("actions: read", gate)
+        self.assertIn("sleep", gate)   # bounded wait for a run that is still going
+        self.assertIn("exit 1", gate)
+
+    def test_build_and_publish_need_the_gate(self):
+        self.assertRegex(job_block(self.text, "build"), r"needs: \[plan, ci-gate\]")
+        self.assertRegex(job_block(self.text, "publish"), r"needs: \[plan, ci-gate, build\]")
+        for job in ("build", "publish"):
+            self.assertNotRegex(job_block(self.text, job), r"always\(\)|!cancelled\(\)",
+                                f"{job} must not run past a failed gate")
+
+    def test_override_is_manual_default_off_and_recorded(self):
+        self.assertRegex(self.text, r"skip_ci_gate: \{[^}]*type: boolean, default: false \}")
+        self.assertIn("EMERGENCY", self.text)
+        gate = job_block(self.text, "ci-gate")
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.skip_ci_gate", gate)
+        publish = job_block(self.text, "publish")
+        self.assertIn("CI GATE OVERRIDDEN", publish)
+        self.assertIn("needs.ci-gate.outputs.overridden", publish)
+
+    def test_existing_gates_kept(self):
+        self.assertIn("refs/heads/main", job_block(self.text, "publish"))
+        self.assertIn("!(github.event_name == 'workflow_dispatch' && inputs.dry_run)", job_block(self.text, "publish"))
+        build = job_block(self.text, "build")
+        for needle in ("New-TesterRelease.ps1", "-Version $env:VERSION", "SHA256SUMS.txt does not match the zip",
+                       "d1-latest moved", "PowerShell-7.7.0-win-x64.zip", "python-3.14.11-embed-amd64.zip",
+                       "-PwshZip ci-pwsh.zip -PythonZip ci-python.zip"):
+            self.assertIn(needle, build)
+        self.assertIn("sha256sum -c SHA256SUMS.txt", job_block(self.text, "publish"))
+
+    def test_only_publish_can_write(self):
+        self.assertEqual(re.findall(r"(?m)^permissions:\n  contents: read\n", self.text), ["permissions:\n  contents: read\n"])
+        for job in ("plan", "build"):
+            self.assertNotIn("permissions:", job_block(self.text, job))
+        self.assertNotIn("contents: write", job_block(self.text, "ci-gate"))
+
+    def test_macos_is_not_started_without_its_emulator_asset(self):
+        publish = job_block(self.text, "publish")
+        self.assertIn("shadps4-d1-macos.zip", publish)
+        self.assertIn('if [ "$mac" = start ]; then start macos-release.yml; fi', publish)
+        self.assertIn("macOS: not built", publish)
+
+    def test_half_published_release_is_flagged(self):
+        publish = job_block(self.text, "publish")
+        self.assertIn("if: ${{ failure() }}", publish)
+        self.assertIn("INCOMPLETE", publish)
+        self.assertIn("issues: write", publish)
+
+
+@unittest.skipUnless(find_bash(), "bash is not installed")
+class GateScript(unittest.TestCase):
+    """Runs the ci-gate script under bash with a stub `gh` that prints canned `status<TAB>conclusion<TAB>url` lines."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.script = step_script(job_block(TEXT["rolling-release"], "ci-gate"), "CI must have passed on this exact commit")
+
+    def run_gate(self, answers, *, dry_run="false", override="false", max_wait="0", no_run_wait="0"):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "answers").write_text("".join(a + "\n" for a in answers), encoding="utf-8", newline="\n")
+            stub = d / "gh"
+            stub.write_text(
+                '#!/usr/bin/env bash\n'
+                'f="$STUB_DIR/answers"; n="$STUB_DIR/n"; i=$(cat "$n" 2>/dev/null || echo 0)\n'
+                'total=$(wc -l < "$f"); [ "$i" -ge "$total" ] && i=$((total - 1))\n'
+                '[ "$total" -gt 0 ] && sed -n "$((i + 1))p" "$f"\n'
+                'echo $((i + 1)) > "$n"\n', encoding="utf-8", newline="\n")
+            stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+            out = d / "out.txt"
+            summary = d / "summary.txt"
+            for f in (out, summary):
+                f.write_text("", encoding="utf-8")
+            posix = lambda p: str(p).replace("\\", "/")   # noqa: E731
+            env = dict(os.environ, STUB_DIR=posix(d), GITHUB_OUTPUT=posix(out), GITHUB_STEP_SUMMARY=posix(summary),
+                       GITHUB_REPOSITORY="o/r", GITHUB_SHA="a" * 40, DRY_RUN=dry_run, OVERRIDE=override,
+                       CI_GATE_POLL_SECONDS="0", CI_GATE_MAX_WAIT_MINUTES=max_wait, CI_GATE_NO_RUN_WAIT_MINUTES=no_run_wait)
+            env["PATH"] = posix(d) + os.pathsep + env["PATH"] if os.name != "nt" else posix(d) + ":" + env.get("PATH", "")
+            sh = d / "gate.sh"
+            sh.write_text(self.script, encoding="utf-8", newline="\n")
+            r = subprocess.run([find_bash(), posix(sh)], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            return r, out.read_text(encoding="utf-8")
+
+    def test_success_passes(self):
+        r, out = self.run_gate(["completed\tsuccess\thttps://x/1"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("state=success", out)
+        self.assertIn("overridden=false", out)
+
+    def test_failure_cancelled_and_no_run_fail_closed(self):
+        for answer in ("completed\tfailure\thttps://x/1", "completed\tcancelled\thttps://x/1", "completed\t\thttps://x/1", ""):
+            r, out = self.run_gate([answer])
+            self.assertEqual(r.returncode, 1, (answer, r.stdout, r.stderr))
+            self.assertIn("No release", r.stdout + r.stderr)
+
+    def test_still_running_waits_then_passes_or_times_out(self):
+        r, out = self.run_gate(["in_progress\t\thttps://x/1", "completed\tsuccess\thttps://x/1"], max_wait="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("state=success", out)
+        r, out = self.run_gate(["in_progress\t\thttps://x/1"], max_wait="0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("state=running", out)
+
+    def test_override_and_dry_run(self):
+        r, out = self.run_gate(["completed\tfailure\thttps://x/1"], override="true")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("overridden=true", out)
+        r, out = self.run_gate(["completed\tfailure\thttps://x/1"], dry_run="true")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("overridden=false", out)
+
+
+class TesterReleaseOnly(unittest.TestCase):
+    def test_linux_gate(self):
+        text = TEXT["linux-release"]
+        gate = job_block(text, "gate")
+        self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", gate)
+        self.assertIn('"$PRERELEASE" != true', gate)
+        self.assertIn("::notice::Skipped", gate)
+        zip_job = job_block(text, "linux-zip")
+        self.assertIn("needs: gate", zip_job)
+        self.assertIn("needs.gate.outputs.run == 'true'", zip_job)
+        self.assertRegex(job_block(text, "attach"), r"needs: linux-zip")
+
+    def test_macos_gate(self):
+        text = TEXT["macos-release"]
+        gate = job_block(text, "gate")
+        self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", gate)
+        self.assertIn("shadps4-d1-macos.zip", gate)
+        self.assertIn("::notice::Skipped", gate)
+        first = job_block(text, "macos-servers-build")
+        self.assertIn("needs: gate", first)
+        self.assertIn("needs.gate.outputs.run == 'true'", first)
+        # everything else hangs off that job, so a skip skips the run without failing it
+        self.assertIn("needs: macos-servers-build", job_block(text, "macos-servers"))
+        self.assertIn("needs: macos-servers", job_block(text, "macos-zip"))
+        self.assertIn("needs: macos-zip", job_block(text, "macos-smoke"))
+        self.assertRegex(job_block(text, "attach"), r"needs: \[macos-zip, macos-smoke\]")
+
+    def test_tag_pattern_is_what_rolling_creates(self):
+        # the rolling plan names tags vX.Y.Z (rolling_plan.py next_version); the gates match exactly that
+        sys.path.insert(0, str(ROOT / "tools" / "release"))
+        try:
+            import rolling_plan as rp
+            tag = "v" + rp.next_version(["v0.1.18", "v0.1.19", "deps-tiger-trim-82c57cb"])
+            plan_tag = rp.TAG_RE
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(tag, "v0.1.20")
+        pattern = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
+        self.assertEqual(plan_tag.pattern, r"^v(\d+)\.(\d+)\.(\d+)$")
+        self.assertRegex(tag, pattern)
+        for other in ("deps-tiger-trim-82c57cb", "weekly-2026-12-13", "rolling-pending", "v0.1", "v0.1.19-rc1"):
+            self.assertNotRegex(other, pattern)
+
+
+class Toolchain(unittest.TestCase):
+    def test_one_version_everywhere_and_locked(self):
+        versions = set()
+        for name, text in TEXT.items():
+            m = re.search(r'(?m)^  RUST_TOOLCHAIN: "(\d+\.\d+\.\d+)"$', text)
+            self.assertTrue(m, f"{name}: no pinned RUST_TOOLCHAIN")
+            versions.add(m.group(1))
+            self.assertNotIn("rust-toolchain@stable", text, name)
+            self.assertIn("rustup default", text, name)
+            for line in text.split("\n"):
+                if re.search(r"\bcargo (build|test|run)\b", line) and not line.lstrip().startswith("#"):
+                    self.assertIn("--locked", line, f"{name}: cargo without --locked: {line.strip()}")
+        self.assertEqual(len(versions), 1, versions)
+
+
+if __name__ == "__main__":
+    unittest.main()

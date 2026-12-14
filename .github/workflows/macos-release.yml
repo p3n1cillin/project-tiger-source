@@ -1,5 +1,7 @@
 # Builds the macOS release zip from a published (Windows) tester release, the way linux-release builds the Linux one.
-# It runs by hand: Actions > macos-release > Run workflow.
+# It runs by hand (Actions > macos-release > Run workflow) and rolling-release.yml starts it for each tester release (tag vX.Y.Z).
+# The gate job skips the whole run, successfully and with a notice, when the emulator release has no shadps4-d1-macos.zip: the
+# fork's d1-latest does not carry one today, so no macOS zip can be built until the emulator's CI publishes it.
 #   release_tag:   tag of the project-tiger-source release whose zip is the base, e.g. v0.1.12
 #   emulator_repo: where the shadPS4 macOS build was published (its release asset)
 #   emulator_tag:  the emulator release to take shadps4-d1-macos.zip from. Empty: d1-<commit> if it exists, else d1-latest.
@@ -19,8 +21,38 @@ on:
       upload:        { description: "Attach the macOS zip to the source release", type: boolean, default: false }
 permissions:
   contents: read
+env:
+  # the Rust toolchain every release workflow builds with (rolling-release.yml and linux-release.yml name the same version)
+  RUST_TOOLCHAIN: "1.99.0"
 jobs:
+  gate:
+    runs-on: ubuntu-22.04
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EMULATOR_REPO: ${{ inputs.emulator_repo }}
+      EMULATOR_TAG: ${{ inputs.emulator_tag }}
+    steps:
+      - name: Only tester releases with a macOS emulator build get a macOS zip
+        id: gate
+        run: |
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::release_tag '$RELEASE_TAG' is not a tester release tag (vX.Y.Z)"
+            exit 1
+          fi
+          tag="${EMULATOR_TAG:-d1-latest}"
+          assets="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null || true)"
+          case " $assets " in
+            *" shadps4-d1-macos.zip "*) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "run=false" >> "$GITHUB_OUTPUT"
+               echo "::notice::Skipped: emulator release $tag in $EMULATOR_REPO has no shadps4-d1-macos.zip, so no macOS zip is built for $RELEASE_TAG. Needs: the emulator's CI publishing shadps4-d1-macos.zip on that release." ;;
+          esac
+
   macos-servers-build:
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
     strategy:
       fail-fast: true
       matrix:
@@ -74,11 +106,15 @@ jobs:
             echo "LIBCLANG_PATH=$lib" >> "$GITHUB_ENV"
             echo "libclang: $lib"; clang --version | head -n 1; protoc --version; cmake --version | head -n 1; ninja --version
           fi
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Pinned Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
       - name: Build the servers
         working-directory: ps4/d1-server
         run: |
-          cargo build --release -p d1-activity-host -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
+          cargo build --locked --release -p d1-activity-host -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
       - name: Collect server binaries
         env:
           ARCH: ${{ matrix.arch }}
