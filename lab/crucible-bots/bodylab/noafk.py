@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
-"""Switch off the inactivity kick in the running game (see bodylab.no_afk). Safe to run any time; repeats are no-ops.
-
-Also puts in the null-marker guard that bots firing with real ammo need (see the end of this file).
-All addresses are 56578 (01.33) and were found in a live lab session: re-derive before trusting them elsewhere."""
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
+"""Switch off the inactivity kick in the running game (see bodylab.no_afk). Safe to run any time; repeats are no-ops."""
 import os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'unlock'))
@@ -27,12 +24,12 @@ if blk:
 else:
     print('no-afk: tunables block not there yet')
 
-# The kick still came with the timeout off: it is the in-world state's prerequisite 1 failing with reason
+# The kick still came with the timeout off (23:55): it is the in-world state's prerequisite 1 failing with reason
 # 0x12 (0x792CD0 loops the prerequisites, 0x792ED0 checks one: 0 pass, 1 pending, else fail, reason in [rcx]).
 # Hook that one call (0x792D32) so a failure whose reason is 0x12 (inactivity) counts as a pass.
 import ctypes
 from ctypes import wintypes as wt
-SITE, TARGET, TRAMP = 0x792D32, 0x792ED0, 0x18D4320  # 56578 eboot address, unverified (no source in #809)
+SITE, TARGET, TRAMP = 0x792D32, 0x792ED0, 0x18D4320  # 56578 eboot address, unverified
 CAVE = bytes.fromhex('4883ec0849bbd02e790000005a5a41ffd34883c40883f801740d85c0740941833c2412750231c0c3')
 site = base + SITE
 cur = p.read(site, 5)
@@ -57,7 +54,7 @@ elif cur[0] == 0xE8 and dest == base + TARGET:
 else:
     print(f'no-afk: 0x792D32 is not the expected call ({cur.hex()}); hook not installed')
 
-# Bots firing with ammo crashed the game at 0x82C6ED: 0x82C670 (copy one 16-byte marker row of an object's
+# 08:26: bots firing with ammo crashed the game at 0x82C6ED: 0x82C670 (copy one 16-byte marker row of an object's
 # component at +0x58) has no null check, and a bot's weapon has no such component. Make the null case return
 # false through the existing 'xor al,al; ret' at 0x82C721: 'je 0x82C6E7' (74 0C at 0x82C6D9) -> 'je 0x82C721' (74 46).
 # The callers (0x81F538 / 0x81F708 loops) ignore the result, so the row just keeps its old value.

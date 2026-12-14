@@ -6,8 +6,9 @@ Bot Guardians that play Crucible against you and each other, offline, on the pro
 **Off unless you run it by hand.** Nothing here is part of a profile, the launcher or the servers: the
 scripts attach to a running game and change only that game's memory, so closing the game undoes them.
 
-Status: early. A 6v6 (you plus 11 bots) runs on Rusted Lands and the bots fight, but the aim is weak and
-every address below was found in a live lab session on one PC. They are 56578 (01.33) addresses and need
+Status: early. A 6v6 (you plus 11 bots) runs on Rusted Lands and the bots fight. Aim, navigation away from Rusted
+Lands and grenade use are still weak, and every address below was found in live lab sessions on one PC. They are
+56578 (01.33) addresses and need
 re-deriving and review before anything here is trusted or wired into the launcher.
 
 ## How bots join a match
@@ -103,7 +104,9 @@ All runs: 56578 (01.33), the d1reimagined shadPS4 fork, local servers, Rusted La
 | Supers | Input works (Golden Gun came out), but there is no reliable "super ready" signal, so it is off (`SUPER_SLOT=False`). |
 | Spawn zones and flipping | Spawns are learned. Bots don't follow team zones or flips yet. |
 | Health and shield fields | Not found yet. Damage numbers come from the hook instead. |
-| PvE (strikes, Nightfalls, raids) | Not started. Needs enemy squads as targets, boss weak points and mechanics. |
+| PvE (strikes, Nightfalls, raids) | Early: bots target mission squads with per-enemy health offsets; not tuned. |
+| Play away from Rusted Lands | Poor. No nav data was found on The Anomaly, so bots walk into walls and jump at ledges; grenades often hit themselves; reaction is slow (the aim waits to settle before firing). |
+| Crash guards (`guard*.py`) | Each patches a client crash seen after bot rebuilds or in PvE. Each checks the 7-12 bytes it replaces (exactly the bytes its jump overwrites) and that its 14-byte trampoline slot is empty, and refuses to install otherwise. Build 56578 only, unverified. |
 
 ## Where help is wanted
 
@@ -128,3 +131,6 @@ All runs: 56578 (01.33), the d1reimagined shadPS4 fork, local servers, Rusted La
 | `bodylab/brainsrun.py` | Runs a match on an open game |
 | `bodylab/goto.py`, `bodylab/shot.py`, `bodylab/noafk.py` | Positions, window screenshots, the inactivity kick |
 | `lab/lab.py`, `director/director.py`, `perf/sampler.py`, `unlock/unlock_crucible.py` | Shared helpers: the game attach, entity probes, frame timing, the memory reader loader |
+| `bodylab/navscan.py`, `bodylab/navmesh.py` | The nav-data memory scan and routes (Rusted Lands only so far) |
+| `bodylab/guard*.py` | Crash guards (code caves) for client crashes seen in bot sessions |
+| `bodylab/godaim.py` | Lab-only aim probe: chains into the action cave, patches no game code itself |

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Match director (crucible-bots): a timed, scored match against the enemy squads on a Crucible map.
 
     py -3 director.py 135 [--count 3] [--respawn 12] [--time 600] [--score 50] [--rematch 20]
@@ -46,6 +46,11 @@ RESULTS = os.path.join(MOD, 'training', 'matches-vs-enemies.csv')
 STATE = re.compile(r"Entering state '([^']+)'")
 INCIDENT = re.compile(r'incident (\d+) reported by the client')
 KILL, DIED, SUICIDE = 1825, 2079, 643
+# mod.json "crucible_match" (default on): the d1-activity-host's Crucible match host runs the match.
+try:
+    MATCH_HOST = json.load(open(os.path.join(MOD, 'mod.json'))).get('crucible_match', True)
+except (OSError, ValueError):
+    MATCH_HOST = True
 SNAP_EVERY = 3  # read the squads every 3 s (each read walks the game's memory; less load on the emulator)
 
 
@@ -68,7 +73,7 @@ class Batches:
         return out
 # The in-game Crucible rows (Rusted Lands' frame group 0xc2dacaf7): the scoreboard (kind 15, sub 1, value type
 # 0x808008D0) and the lifetime (`@phase N` in a control list: 3 play, 6 results, 7 post-game, 8 end of activity).
-SCOREBOARD_KIND, SCOREBOARD_TYPE = 0xF, 0x808008D0
+SCOREBOARD_KIND, SCOREBOARD_TYPE = 0xF, 0x808008D0  # 56578 eboot address, unverified
 PLAYER_KEY = bytes.fromhex('d100000000000201')  # the d1reimagined Guardian's player key, as rows carry it
 
 
@@ -145,6 +150,11 @@ def write_state(**kw):
 
 def send(game, frame_group, squads, note, phase=None, board=None):
     """Serve the live client list with every squad's current (generation, count)."""
+    if MATCH_HOST:
+        # 06:05 (13 Dec): the project's Crucible match host owns the match (lifetime, scoreboard, clock). A director
+        # list with `@phase 8` and its own zero scoreboard was what froze the HUD clock (the clock runs only at
+        # lifetime 3) and kept the score at 0. With the match host on, the director serves the enemy squads only.
+        phase, board = None, None
     local, cl = game.clients()
     run, control = lab.run_folder()
     lines = [f'# crucible-bots director: {note}']
@@ -336,7 +346,7 @@ def play(game, gs, a, frame_group, map_name):
                     enemy += 1
                     feed.append([time.time(), 'You died' if DIED in batch else 'Suicide'])
             left = a.time - (time.time() - t0)
-            if you >= a.score or enemy >= a.score or left <= 0:
+            if not MATCH_HOST and (you >= a.score or enemy >= a.score or left <= 0):
                 result = 'VICTORY' if you > enemy else 'DEFEAT' if enemy > you else 'DRAW'
                 break
             guard_report(game)

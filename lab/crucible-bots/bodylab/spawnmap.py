@@ -15,7 +15,8 @@ FILE = os.path.join(HERE, 'spawnmap.json')
 
 
 class SpawnMap:
-    def __init__(self, key='default'):
+    def __init__(self, key=None):
+        key = key or os.environ.get('CB_MAP_KEY', 'default')   # 14 Dec: the match's map (matchbots.py)
         self.key = key
         try:
             allm = json.load(open(FILE))
@@ -76,6 +77,14 @@ class SpawnMap:
         pts = [v[:3] for v in self.floor.values() if v[3] >= 3]
         return pts + [s[:3] for s in self.spawns]
 
+    def zones(self):
+        """23:35: the spawn points in two halves (seeded by the two farthest apart), like Crucible's team sides."""
+        pts = [s[:3] for s in self.spawns]
+        a, b = max(((p, q) for p in pts for q in pts), key=lambda pq: math.dist(pq[0][:2], pq[1][:2]))
+        za = [p for p in pts if math.dist(p[:2], a[:2]) <= math.dist(p[:2], b[:2])]
+        zb = [p for p in pts if p not in za]
+        return za, zb
+
     def choose(self, team, players, team_of):
         """players: {i: xyz} of living players. -> (x, y, z) or None (no map knowledge yet)."""
         c = self.candidates()
@@ -83,6 +92,25 @@ class SpawnMap:
             return None
         enemies = [xyz for i, xyz in players.items() if team_of(i) != team]
         friends = [xyz for i, xyz in players.items() if team_of(i) == team]
+        # team sides: each team owns the half nearer its own people at the first choice; when two or more enemies
+        # stand in a team's half (within 15 m of its points), that team's spawns flip to the other half
+        if len(self.spawns) >= 4:
+            za, zb = self.zones()
+            if not hasattr(self, 'home'):
+                self.home = {}
+            if team not in self.home and friends:
+                cx = sum(f[0] for f in friends) / len(friends); cy = sum(f[1] for f in friends) / len(friends)
+                da = min(math.dist((cx, cy), p[:2]) for p in za); db = min(math.dist((cx, cy), p[:2]) for p in zb)
+                self.home[team] = 0 if da <= db else 1
+                self.home.setdefault(1 - team if team in (0, 1) else -1, 1 - self.home[team])
+            h = self.home.get(team)
+            if h is not None:
+                mine, other = (za, zb) if h == 0 else (zb, za)
+                held = sum(1 for e in enemies if any(math.dist(e[:2], p[:2]) < 15 for p in mine))
+                pool = other if held >= 2 else mine
+                self.flips = getattr(self, 'flips', 0) + (1 if held >= 2 else 0)
+                if len(pool) >= 1:
+                    c = pool
         scored = []
         for pt in c:
             de = min((math.dist(pt, e) for e in enemies), default=60.0)
@@ -92,7 +120,7 @@ class SpawnMap:
                 score -= 100
             scored.append((score, pt))
         scored.sort(reverse=True)
-        return random.choice(scored[:3])[1]
+        return random.choice(scored[:min(3, len(scored))])[1]
 
     def save(self):
         try:

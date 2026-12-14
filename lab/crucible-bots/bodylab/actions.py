@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Player actions for the second Guardian (crucible-bots): the per-tick simulation update's player_actions.
 
 Code (01.33 eboot): the sim tick 0x74BE60 calls the players update 0x914A80 at 0x74C092 with rdi = the tick's
@@ -17,11 +17,19 @@ import ctypes, struct, time
 from ctypes import wintypes as wt
 import goto, phantom
 
-UPDATE = 0x26C70E0  # 56578 eboot address, unverified (no source in #809)
-SITE, TARGET = 0x74C092, 0x914A80  # 56578 eboot address, unverified (no source in #809)
-TRAMP = 0x18D4300  # 56578 eboot address, unverified (no source in #809)
+UPDATE = 0x26C70E0  # 56578 eboot address, unverified
+SITE, TARGET = 0x74C092, 0x914A80  # 56578 eboot address, unverified
+TRAMP = 0x18D4300  # 56578 eboot address, unverified
 CAVE = bytes.fromhex('48b8000000000000a5a58038017562575341544989f8448b6010488d58404585e47447448b0b498d70204d69d1e00000004a8d3c164989fbb91c000000fcf348a5450fab4810488d73048b0e83f9ff740d8b56044189140b4883c608ebec4881c30001000041ffccebb4ff4008415c5b5f48b8804a910000005a5affe0')
 # data: +0 on, +8 ticks, +0x10 N slots; slot k at +0x40 + k*0x100: u32 player index, then (u32 offset, u32 value)..., 0xFFFFFFFF
+
+
+# 05:05: the game's own line-of-sight test, run for a request table every tick (chained after the action cave):
+# 0x3F2680(_, entity a, entity b) -> al = 1 when a can see b (a Havok ray with the line-of-sight mask, both
+# ignored; loscheck.py: you vs you 1, a bot 1 m away 1, across buildings 0).
+LOS_FN = 0x3F2680  # 56578 eboot address, unverified
+LOS_CAVE = bytes.fromhex('5756525141504151534154415548bb1111111111111111448b234183fc20760641bc200000004531ed4585e47428428b74eb10428b54eb1431ff48b82222222222222222ffd04288842b0008000041ffc54539e572d8ff4308415d415c5b41594158595a5e5f48b83333333333333333ffe0')
+# los data: +0 count (<= 32), +8 ticks, +0x10 pairs (u32 a, u32 b), +0x800 one result byte per pair
 
 
 class Actions:
@@ -41,6 +49,18 @@ class Actions:
                 c[i:i + 8] = struct.pack('<Q', self.data)
             elif tag == b'\x5a\x5a':
                 c[i:i + 8] = struct.pack('<Q', self.base + (struct.unpack_from('<Q', c, i)[0] & 0xFFFFFFFFFFFF))
+        # chain the line-of-sight cave between our action cave and the players update
+        self.los_data = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x04)
+        self.los_code = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x40)
+        if self.los_data and self.los_code:
+            lc = bytearray(LOS_CAVE)
+            for tag, val in ((b'\x11' * 8, self.los_data), (b'\x22' * 8, self.base + LOS_FN), (b'\x33' * 8, self.base + TARGET)):
+                i = lc.index(tag); lc[i:i + 8] = struct.pack('<Q', val)
+            self.p.write(self.los_data, b'\0' * 0x10)
+            self.p.write(self.los_code, bytes(lc))
+            tgt = struct.pack('<Q', self.base + TARGET)
+            i = c.rindex(tgt)
+            c[i:i + 8] = struct.pack('<Q', self.los_code)
         self.p.write(self.code, bytes(c))
         self.indices = list(index) if isinstance(index, (list, tuple)) else [index]
         self.index = self.indices[0]
@@ -95,6 +115,21 @@ class Actions:
 
     def off(self):
         self.p.write(self.data, b'\x00')
+
+    def los_request(self, pairs):
+        """Ask the game for line of sight between up to 32 (entity a, entity b) pairs, answered every tick."""
+        if not self.los_data:
+            return
+        pairs = [(a & 0xFFFFFFFF, b & 0xFFFFFFFF) for a, b in pairs[:32]]
+        blob = b''.join(struct.pack('<II', a, b) for a, b in pairs)
+        self.p.write(self.los_data + 0x10, blob)
+        self.p.write(self.los_data, struct.pack('<I', len(pairs)))
+
+    def los_results(self, n):
+        return list(self.p.read(self.los_data + 0x800, n)) if self.los_data and n else []
+
+    def los_ticks(self):
+        return self.p.u(self.los_data + 8, 'I') if self.los_data else 0
 
     def ticks(self):
         return self.p.u(self.data + 8, 'I')

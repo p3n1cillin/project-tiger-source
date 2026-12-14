@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Body lab (crucible-bots): boot into Rusted Lands ONCE, then try Guardian-body variants live, in seconds.
 
     body-lab.bat          (or: py -3 bodylab.py, or py -3 bodylab.py --attach when you are already in the map)
@@ -43,9 +43,9 @@ sys.path.insert(0, os.path.join(MOD, 'perf'))
 import sampler  # noqa: E402  (passive frame timing: perf/frames-log.txt)
 
 LOG = os.path.join(HERE, 'bodylab-log.txt')
-DEF_TAG = 0x80E661E6
-GROUP = 0x41D61611
-FRAME = 0xC2DACAF7
+DEF_TAG = 0x80E661E6  # 56578 eboot address, unverified
+GROUP = 0x41D61611  # 56578 eboot address, unverified
+FRAME = 0xC2DACAF7  # 56578 eboot address, unverified
 VDIR = os.path.join(HERE, 'variants')
 
 
@@ -61,8 +61,6 @@ def say(m=''):
 
 
 def variants():
-    if not os.path.exists(os.path.join(VDIR, 'variants.json')):
-        return []   # enemy-body variants are built from game data and are not in the repository
     meta = json.load(open(os.path.join(VDIR, 'variants.json')))
     out = []
     for name in sorted(meta):
@@ -129,9 +127,9 @@ def use(game, vs, i):
     return ok
 
 
-SPECS = (0x80E661D2, 0x80E661D3)   # the squad specs (class 0x808012D9) that name the enemy definition
+SPECS = (0x80E661D2, 0x80E661D3)   # the squad specs (class 0x808012D9) that name the enemy definition | 56578, unverified
 SPEC_AT = (0xE0, 0x240, 0x3A0)       # where each names it
-PLAYER_DEF = 0x80A6A06C
+PLAYER_DEF = 0x80A6A06C  # 56578 eboot address, unverified
 # already known to crash in the lab: the base part and 0x80CD0D6E (null fields), 0x80CD18A9 (too big to swap live)
 SKIP_SWEEP = ('809de53a', '80cd0d6e', '80cd18a9')
 
@@ -253,9 +251,6 @@ def main():
     open(LOG, 'a').close()
     say('body lab start')
     if '--attach' not in sys.argv:
-        if not os.path.exists(os.path.join(MOD, 'quick', 'quick_test.py')):
-            sys.exit('Load a Crucible map first, then run with --attach (the boot-into-map script is not in this '
-                     'lab copy: it needs the enemy content patch, which is game material). See README.md.')
         os.environ['CB_NO_DIRECTOR'] = '1'
         r = subprocess.run([sys.executable, '-u', os.path.join(MOD, 'quick', 'quick_test.py'), '135', '--no-spawn'])
         if r.returncode:
@@ -266,9 +261,7 @@ def main():
     subprocess.run([sys.executable, '-u', os.path.join(HERE, 'noafk.py')])   # + the prerequisite hook
     sampler.start(game, 'body lab')
     vs = variants()
-    try:
-        if not vs:
-            raise SystemExit('no enemy-body variants here')   # the enemy definition matters only for the enemy-body commands; the Guardian commands work without it
+    try:   # the enemy definition matters only for the enemy-body commands; the Guardian commands work without it
         obj = def_object(game)
         open(os.path.join(HERE, 'live-def.bin'), 'wb').write(game.p.read(obj, len(vs[0][1])))
         cur, info = current(game, vs)
@@ -618,13 +611,38 @@ def main():
                     time.sleep(2)
                 if time.time() - t_w > 1:
                     time.sleep(8)
+                # 22:05: each bot starts at a learned spawn point of its team's side (no drop + 10 s rebuilds later)
+                spots_ = {}
+                try:
+                    import spawnmap as _sm, brain as _br
+                    sm_ = _sm.SpawnMap()
+                    if len(sm_.spawns) >= 4:
+                        me_ = phantom.players(game)['players'][0].get('position')
+                        pts_ = sorted((s_[:3] for s_ in sm_.spawns), key=lambda q: math.dist(q[:2], me_[:2]) if isinstance(me_, list) else 0)
+                        half_ = len(pts_) // 2
+                        mine_, theirs_ = pts_[:half_], pts_[half_:]
+                        for i2_ in range(1, n_ + 1):
+                            side_ = mine_ if _br.team_of(i2_) == 0 else theirs_
+                            spots_[i2_] = side_[(i2_ // 2) % len(side_)]
+                        # 05:45: the spawn map is Rusted Lands'. In any other world (a strike) its points are
+                        # meaningless and a body built at one would fall out of the world: only use spots near you
+                        if isinstance(me_, list) and min(math.dist(q[:2], me_[:2]) for q in pts_) > 120:
+                            say('bots: not on the spawn-map world (nearest learned spawn > 120 m): placing near you')
+                            spots_ = {}
+                except Exception as exc_:  # noqa: BLE001
+                    say(f'bots: no spawn spots ({exc_}); placing near you')
                 for i_ in range(1, n_ + 1):
                     st_ = phantom.players(game)
                     rec_ = next((r for r in st_['players'] if r['i'] == i_), None)
                     if rec_ and rec_['active'] and rec_['unit_644'] not in (0, 0xFFFFFFFF):
                         continue
+                    if rec_ and rec_['active']:
+                        # 04:36: an existing bot without a body (an enemy killed it): building it a body crashed
+                        # the game (0x65B7F2) four times tonight. Leave it; only brand-new players get bodies here.
+                        say(f'bots: player {i_} exists without a body: not rebuilt (crash risk)')
+                        continue
                     try:
-                        phantom.add_bot(game, say, i_)
+                        phantom.add_bot(game, say, i_, at=spots_.get(i_))
                     except OSError as exc:
                         say(f'bots: player {i_}: {exc}')
                         break

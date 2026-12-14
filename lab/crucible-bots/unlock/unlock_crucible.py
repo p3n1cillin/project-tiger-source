@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
 """Unlock the Crucible page of the Director for this session (crucible-bots mod).
 
 The Director shows a playlist only when its unlock flags are set. The game keeps the flags it
@@ -49,15 +46,9 @@ def running_emulator():
 
 
 def load_winguest():
-    # In the repository: <repo>/lab/crucible-bots -> <repo>/tools/ps4_setup. Elsewhere (a copy beside an
-    # installed build): D1_APP, or "d1reimagined_app" in mod.json, names the app folder.
-    setup = os.path.normpath(os.path.join(MOD, '..', '..', 'tools', 'ps4_setup'))
-    if not os.path.exists(os.path.join(setup, 'd1-winguest.py')):
-        app = os.environ.get('D1_APP')
-        if not app:
-            cfg = json.load(open(os.path.join(MOD, 'mod.json'), encoding='utf-8'))
-            app = os.path.join(MOD, cfg.get('d1reimagined_app', '../../d1reimagined/app'))
-        setup = os.path.join(os.path.normpath(app), 'tools', 'ps4_setup')
+    cfg = json.load(open(os.path.join(MOD, 'mod.json'), encoding='utf-8'))
+    app = os.path.normpath(os.path.join(MOD, cfg.get('d1reimagined_app', '../../d1reimagined/app')))
+    setup = os.path.join(app, 'tools', 'ps4_setup')
     sys.path.insert(0, setup)
     src = open(os.path.join(setup, 'd1-winguest.py'), encoding='utf-8').read()
     g = {'__name__': 'd1_winguest_lib', '__file__': os.path.join(setup, 'd1-winguest.py')}

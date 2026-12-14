@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Second Guardian (crucible-bots): turn the client patch's phantom member on and watch the player pipeline.
 
 The patch (content/prepare.py PHANTOM_PATCH) adds a second member to each replicate_membership push while the flag
@@ -10,10 +10,11 @@ at eboot 0x2F6AF40 is set. The client's own code should then add player record 1
 (d1reimagined ps4/design/player-in-world.md 1.10): players block count, players[i]+0x0C spawn bits, +0x1660
 definition, +0x644 biped handle, and the biped's position.
 """
+import os
 import struct, time
 import goto
 
-FLAG, COUNTER = 0x2F6AF40, 0x2F6AF44  # 56578 eboot address, unverified (no source in #809)
+FLAG, COUNTER = 0x2F6AF40, 0x2F6AF44  # 56578 eboot address, unverified
 PLAYERS = 0x273EA80          # "players" block pointer in OUR eboot (01.33: registered by 0x90C710 -> 0x23F290("players", 0x14, 0x2AF0)). | 56578, unverified
                              # The d1reimagined docs say 0x2725700, but that is the 01.29 eboot.
 STRIDE = 0x2AF0
@@ -75,7 +76,7 @@ import ctypes
 from ctypes import wintypes as wt
 
 REPL_BLOCK = 0x273DCD0       # replicated players block: +0xD0 + i*0xE8 = add records (0x906750 re-adds from it) | 56578, unverified
-ADD_PLAYER = 0x90EE70  # 56578 eboot address, unverified (no source in #809)
+ADD_PLAYER = 0x90EE70  # 56578 eboot address, unverified
 # Hook sites: a call that runs every frame on the game's main thread, inside the frame's simulation step:
 # main loop 0x594460 -> 0x5938E0 -> 0x74B590 (sim step) -> 0x74B680 (drain the sim queues; 5x per step).
 # (try 2 used 0xBAD376, the call into the add-player element's dispatcher: it only runs when such an element
@@ -86,8 +87,8 @@ ADD_PLAYER = 0x90EE70  # 56578 eboot address, unverified (no source in #809)
 # but the body build touches the game thread's TLS (0xCB147A: fs-relative profiler slot, null on TIME_CONTROL) and
 # the game halted. The players update itself, 0x914A80, is called from the simulation tick 0x74BE60 at 0x74C092
 # (call 0x914A80, rdi = the tick context, kept by the cave): that is the thread that builds the local player's body.
-SITES = [(0x74C092, 0x914A80)]  # 56578 eboot address, unverified (no source in #809)
-CAVE = 0x18D4280  # 56578 eboot address, unverified (no source in #809)
+SITES = [(0x74C092, 0x914A80)]  # 56578 eboot address, unverified
+CAVE = 0x18D4280  # 56578 eboot address, unverified
 
 
 def player0(game):
@@ -120,6 +121,14 @@ def build_record(game, salt=0):
     out = bytearray(repl or built)
     out[0x13] ^= 0x40                      # a different identity: not the local player
     out[0x12] ^= salt & 0xFF               # and a different one per bot
+    # 14 Dec (CB_BOT_KEYS=1, experiment): the bot's own character key. The add (0xD0EE70, VA, 56578 / our 01.33 eboot)
+    # copies rec+0xA0 into the network-player entry's key (+0x18; rec+0x98 goes to +0x20, measured 11:21 with
+    # idtable.py), which the scoreboard resolves its rows through
+    # (0x703410). Copied from player 0, every bot carried your key, so the match host's rows for the bots (named
+    # 0xCB0B00000000000N, the id brain.py joins them with) found no player and the Ghost roster listed only you.
+    # Set at the add only: changing the key of a live entry crashed the game (divide by zero at 0x810253, 11:08).
+    if salt and os.environ.get('CB_BOT_KEYS') == '1':
+        out[0x98:0xA8] = struct.pack('<Q', 0xCB0B000000000000 | (salt & 0xFF)) * 2
     return bytes(out), src, {'rebuilt': built.hex(), 'replicated': repl.hex() if repl else None}
 
 
@@ -224,12 +233,15 @@ def dress(game, index, say):
 #   scope 0x24C4F0(g,1); params = 0x100FD30(desc); component [0x1975088]/[0x1975070] +0xC = 0x301C80(net entry);
 #   0x308960(params, transform); component [0x19B1BE8]/[0x19B1BE0] team entry via 0x309360 + 0x26C2210/4;
 #   component [0x191AE38]/[0x191AE18] +0xD = 1; biped = 0x32DBF0(params); obj = 0x6ED9F0(biped); 0x24C560(g);
-#   attach 0x9139F0(player, obj).   Assembled with keystone (build script not included), 26 eboot-relative fixups.
+#   attach 0x9139F0(player, obj).   Source: the lab's spawn/build.py (keystone; not in this repository), 26 eboot-relative fixups.
 SPAWN_CODE = bytes.fromhex('554889e55341544155415641574883ec084989f741c78770010000ffffffff418bbf6001000048b860ae660000005a5affd04885c00f84ab0200008338ff0f84a20200004989c5498d9f0008000048c743280000000048c7430800000000c74310ffffffff48c7030000000048c743201000000048c74318000800004889df418b750048b8a08c300000005a5affd084c00f844f020000498d3fbe0100000048b8f0c4240000005a5affd04889df48b830fd000100005a5affd04989c64889df48b88850970100005a5a488b008b3048b87050970100005a5a488b008b1048b8d090300000005a5affd04885c074504989c448b880ea730200005a5a488b00488b4008410fb78f600100004869c9f02a00008b7c080481e7ff1f000048b88095680200005a5a0faf78104803780848b8801c300000005a5affd0418944240c4c89f7498db74001000048b86089300000005a5affd04889df48b8e81b9b0100005a5a488b008b3048b8e01b9b0100005a5a488b008b1048b8d090300000005a5affd04885c074634989c448b8f01b9b0100005a5a488b008b10498b4c2410498d74241048ffc14889df48b86093300000005a5affd0498d442418490344241848b910226c0200005a5a8b11498b4c24108954c808490fbe550948be14226c0200005a5a8b14968954c80c4889df48b838ae910100005a5a488b008b3048b818ae910100005a5a488b008b1048b8d090300000005a5affd04885c07404c6400d014c89f748b8f0db320000005a5affd04189877001000083f8ff0f849800000089c748b8f0d96e0000005a5affd041898774010000498d3f48b860c5240000005a5affd0418bbf60010000418bb77401000048b8f039910000005a5affd0418bbf7001000048b8009e220000005a5affd083f8ff743925ff1f000048b9f097680200005a5a0faf4110488b79084863492848234c07084801c74829cf4989bf7801000048b8b0ef210000005a5affd0418b8770010000eb14498d3f48b860c5240000005a5affd0b8ffffffff4883c408415f415e415d415c5b5dc3')
 
 
 BODY_TEAM = {}          # player index -> team slot for its body (see spawn_body)
 BODY_TEAM_FN = None     # or a function index -> slot
+
+
+_LAST_XF = None
 
 
 def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
@@ -268,11 +280,19 @@ def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
             break
         except OSError:
             continue
+    global _LAST_XF
     if unit is None:
-        raise OSError('no body anywhere to take a transform from')
-    th = p.u(unit + 0x2C, 'I')
-    T = p.u(base + goto.TRANSFORM_BASE, 'Q') + (th & 0x1FFF) * p.u(base + goto.TRANSFORM_STRIDE, 'I')
-    xf = bytearray(p.read(T + 0xD0, 0x20))
+        # 22:20: you were dead and the start spread had dropped every bot: nothing to copy. Reuse the last
+        # transform we read (rotation + the word at +0x1C), moved to the spot.
+        if _LAST_XF is None or at is None:
+            raise OSError('no body anywhere to take a transform from')
+        xf = bytearray(_LAST_XF)
+        say('  no living body: using the last transform seen')
+    else:
+        th = p.u(unit + 0x2C, 'I')
+        T = p.u(base + goto.TRANSFORM_BASE, 'Q') + (th & 0x1FFF) * p.u(base + goto.TRANSFORM_STRIDE, 'I')
+        xf = bytearray(p.read(T + 0xD0, 0x20))
+        _LAST_XF = bytes(xf)
     x, y, z = struct.unpack_from('<3f', xf, 0x10)
     # +0.6 m: at your height a body on rising ground starts inside it and falls through the map (03:00 run: players
     # 1 and 3 dropped to z -19.75 and lost their bodies); from 0.6 m up it just drops onto the floor
@@ -282,6 +302,12 @@ def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
     struct.pack_into('<3f', xf, 0x10, x + offset[0], y + offset[1], z + 0.6)
     p.write(data + 0x140, bytes(xf))
     p.write(data + 0x160, struct.pack('<I', handle))
+    # 01:35 (13 Dec): a player slot the game never added has a bare index for a handle (0x6, no salt in the high half).
+    # Building a body for it fails (biped 0xffffffff) every 10 s, and the runs that did it crashed the game at 0x7D6737 /
+    # 0x8293A0 as every body dropped (brainsrun 00:49:30, 01:00:17). Refuse it.
+    if handle >> 16 == 0 or handle == 0xFFFFFFFF:
+        say(f'  not building player {index}: handle {handle:#x} is not a live player handle')
+        return None
     say(f'  building player {index} (handle {handle:#x}) a body at offset {offset} from you')
     res = call_live(game, fn, 0, say, rsi=data, absolute=True)
     obj = p.u(data + 0x174, 'I')
@@ -313,7 +339,7 @@ def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
     return res
 
 
-def add_bot(game, say, index=None):
+def add_bot(game, say, index=None, at=None):
     """Add one bot player with a body (the guardian flow): add -> dress -> body. Returns its index."""
     import math
     st = players(game)
@@ -329,7 +355,7 @@ def add_bot(game, say, index=None):
     # (player 3's first two spots kept losing the body; (-2.2, -4.6) is where bots stood in the 03:39 brains run)
     open_floor = [(-2.2, -4.6), (4.4, -1.8), (-3.8, -1.2), (3.1, -5.1), (5.5, -0.4), (0.8, -5.4), (-2.8, -2.1), (4.1, -2.7)]
     off = (3.0 * math.cos(ang) + index * 0.5, 3.0 * math.sin(ang)) if index < 3 else open_floor[(index - 3) % len(open_floor)]
-    spawn_body(game, index, say, offset=off)
+    spawn_body(game, index, say, offset=off, at=at)   # at: a spawn point (22:05: start spread out, no drop/rebuild)
     return index
 
 

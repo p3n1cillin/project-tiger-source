@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Move your Guardian next to a squad member (body lab: `go [row]`, and automatically after `t`).
 
 A port of d1reimagined's own "Teleport forward" (shadPS4 fork, src/core/d1_teleport.cpp, build 56578; lab-confirmed
@@ -11,8 +11,8 @@ Only your own Guardian is written.
 """
 import math, struct
 
-PLAYER_POOL, OBJECT_TABLE = 0x273EA80, 0x26897F0  # 56578 eboot address, unverified (no source in #809)
-TRANSFORM_BASE, TRANSFORM_STRIDE, BODY_HANDLES = 0x2692228, 0x2692230, 0x2647B88  # 56578 eboot address, unverified (no source in #809)
+PLAYER_POOL, OBJECT_TABLE = 0x273EA80, 0x26897F0  # 56578 eboot address, unverified
+TRANSFORM_BASE, TRANSFORM_STRIDE, BODY_HANDLES = 0x2692228, 0x2692230, 0x2647B88  # 56578 eboot address, unverified
 
 
 def _object(p, base, handle):

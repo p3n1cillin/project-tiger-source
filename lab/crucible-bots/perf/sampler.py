@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Passive frame sampler (crucible-bots): runs inside the director and body lab, nothing to start by hand.
 
 A background thread reads the game's engine clock (tick count at *(eboot+0x26BC880)+0x0C) once a millisecond
@@ -14,7 +14,7 @@ lines (D1_DRAW_STATS=1, set by content/prepare.py) are in its log for the same s
 import os, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLOCK_PTR = 0x26BC880  # 56578 eboot address, unverified (no source in #809)
+CLOCK_PTR = 0x26BC880  # 56578 eboot address, unverified
 _started = None
 
 

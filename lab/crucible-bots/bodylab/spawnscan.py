@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
 """py job: find the map's spawn points fast. Your Guardian is dropped under the map (the kill volume gets it) N times;
 each time the game respawns you, the spot and facing go into the spawn map (spawnmap.json: spawns + spawn_log).
 Bots stand still meanwhile. args: N (default 30)"""

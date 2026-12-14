@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Enemy lab (crucible-bots): boot into a map ONCE, then try squad spawns in seconds.
 
     py -3 lab.py           Rusted Lands (135)
@@ -29,8 +29,8 @@ from unlock_crucible import running_emulator, load_winguest  # noqa: E402
 
 MAP = next((a for a in sys.argv[1:] if a.isdigit()), '135')
 LOG = os.path.join(HERE, 'lab-log.txt')
-SQUAD_A, SQUAD_B = 0x8080071E, 0x80800357
-ABSENT = (0x811C9DC5, 0xFF, 0xFFFF)
+SQUAD_A, SQUAD_B = 0x8080071E, 0x80800357  # 56578 eboot address, unverified
+ABSENT = (0x811C9DC5, 0xFF, 0xFFFF)  # 56578 eboot address, unverified
 
 
 def say(m=''):

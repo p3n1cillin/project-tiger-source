@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Damage-event tap (crucible-bots). The HUD's event handlers for the local player's damage events live in a table
 of member-function pointers in the eboot's data: [eboot+0x19A5278] = 0x73F3D0 ('caused damage to', edx=1) and
 [eboot+0x19A5290] = 0x73F6B0 ('received damage from'). Both start with ev = 0x3283F0(esi = event index). The tap
@@ -18,7 +18,7 @@ HOOKS = [  # (function, bytes replaced, return address, prologue to replay (befo
     (0x73F3D0, 16, 0x73F3E0, bytes.fromhex('554889e5535048 89fb89f7'.replace(' ', '')), 1),
     (0x73F6B0, 17, 0x73F6C1, bytes.fromhex('554889e541565348 89fb89f7'.replace(' ', '')), 2),
 ]
-EVENT_OF = 0x3283F0  # 56578 eboot address, unverified (no source in #809)
+EVENT_OF = 0x3283F0  # 56578 eboot address, unverified
 RING, ESIZE = 256, 0x108
 
 

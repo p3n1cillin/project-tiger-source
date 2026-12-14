@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # ADDRESS PROVENANCE: every eboot address, offset and code site in this file is for build 56578 (the 01.33 eboot).
-# Source: unverified. The PR (Broadcastsage #809) names no Ghidra export or capture; the author reports reading
-# them from the client's code in one live lab session. Re-derive before trusting them (see README.md).
+# Source: unverified. Read from the client's code in live lab sessions (emulator a5784ec); no Ghidra export or
+# capture backs them yet. Re-derive before trusting them (see README.md).
 """Find the fire input (crucible-bots): hold one flag bit of the bot's action (+4) at a time while the bot aims at
 player 0, and diff player 0's unit object/record for floats that drop (shield/health) and the bot's own record for
 fields that change only under that bit (ammo, weapon state).
@@ -1352,7 +1352,7 @@ class DownWatch:
 # Teams. 0x1D9CE0(teamA, teamB) is the game's disposition test: 1 friendly (same team or allied bit set in the
 # matrix at [eboot+0x25D9CB0]), 0 hostile, 2 no team (-1/-2). A player's team: object of handle player record +4;
 # if that object's +0x54 != -1 the team is the signed byte at +0xA0 (0x301CB0).
-ALLY_MATRIX_PTR = 0x25D9CB0  # 56578 eboot address, unverified (no source in #809)
+ALLY_MATRIX_PTR = 0x25D9CB0  # 56578 eboot address, unverified
 
 
 TEAM_TABLE = 0x2689580   # 14:45: a plain array (entries [+8], stride [+0x10] = 0x1C0), not the object table | 56578, unverified
@@ -1400,7 +1400,7 @@ def setteam(game, idx, team, say):
 # the array at [eboot+0x25D9CC0] (0x5DC bytes). A player's biped handle is at its team-table entry +0x54; the
 # per-frame player update (0x301580) copies the biped's byte into the entry's +0xA0, which 0x1D9CE0 compares.
 # You are 0; our bodies start at -1 (no team). Written once it stays (set at biped init / team change only).
-TEAM_ARRAY_PTR = 0x25D9CC0  # 56578 eboot address, unverified (no source in #809)
+TEAM_ARRAY_PTR = 0x25D9CC0  # 56578 eboot address, unverified
 
 
 def body_team_slot(game, idx):
