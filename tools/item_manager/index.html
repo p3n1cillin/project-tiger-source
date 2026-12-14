@@ -862,7 +862,7 @@ function showDetail() {
     : i.givable
     ? `<div class="givebox">
         <div class="row">${i.instanced
-          ? `<label>Item level <input id="lvl" type="number" min="1" max="60" value="40"></label>`
+          ? `<label>Item level <input id="lvl" type="number" min="1" max="60" value="60"></label>`
           : `<label>Amount <input id="qty" type="number" min="1" max="${i.stack}" value="1"></label>`}</div>
         <button class="primary give" id="give">Give to my Guardian</button>
         ${i.instanced ? `<div class="hint">Item level sets Attack / Defense: 40 is 200, 60 is 400 (the cap).</div>` : ""}
@@ -890,7 +890,7 @@ function showDetail() {
   if (i.givable && !xc) {
     $("give").onclick = () => post("/api/give", {
       content: i.content,
-      level: +($("lvl") || {}).value || 40,
+      level: +($("lvl") || {}).value || 60,
       quantity: +($("qty") || {}).value || 1
     });
   }
@@ -1047,7 +1047,7 @@ function renderXp(g) {
     </div>
     <div id="savedCard"></div>`;
 
-  const giveCur = qty => post("/api/give", { content: Number($("curPick").value), quantity: qty, level: 40 });
+  const giveCur = qty => post("/api/give", { content: Number($("curPick").value), quantity: qty, level: 60 });
   $("curGive").onclick = () => giveCur(Number($("curQty").value));
   $("curMax").onclick = () => giveCur(money.find(m => m[0] === Number($("curPick").value))[2]);
   // Guardians kept aside (a new Guardian replaces the stored one; the old one is saved first).
@@ -1350,7 +1350,7 @@ $("giveAll").onclick = async () => {
     if (!i) continue;
     $("msg").textContent = `Giving ${++done} of ${entries.length}: ${label(i)}…`;
     try {
-      const r = await (await fetch("/api/give", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: c, level: s.level || 40, quantity: s.qty || 1 }) })).json();
+      const r = await (await fetch("/api/give", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: c, level: s.level || 60, quantity: s.qty || 1 }) })).json();
       if (r.error) say(r.error, false);
       else selected.delete(c);
     } catch (e) { say("Item manager not answering: " + e, false); }
@@ -1373,7 +1373,7 @@ function renderSelected() {
     const name = i ? label(i) : "Item #" + c;
     const iconHtml = i ? icon(i, i.slot) : "";
     const input = i && i.instanced
-      ? `<label>lvl <input type="number" min="1" max="80" value="${s.level || 40}" data-lvl="${c}"></label>`
+      ? `<label>lvl <input type="number" min="1" max="80" value="${s.level || 60}" data-lvl="${c}"></label>`
       : `<label>qty <input type="number" min="1" max="${i ? i.stack : 99}" value="${s.qty || 1}" data-qty="${c}"></label>`;
     return `<div class="held">
       ${iconHtml}
@@ -1382,7 +1382,7 @@ function renderSelected() {
     </div>`;
   }).join("");
   $("selected").querySelectorAll("input[data-lvl]").forEach(inp => {
-    inp.onchange = () => { const s = selected.get(+inp.dataset.lvl); if (s) s.level = +inp.value || 40; };
+    inp.onchange = () => { const s = selected.get(+inp.dataset.lvl); if (s) s.level = +inp.value || 60; };
   });
   $("selected").querySelectorAll("input[data-qty]").forEach(inp => {
     inp.onchange = () => { const s = selected.get(+inp.dataset.qty); if (s) s.qty = +inp.value || 1; };
@@ -1430,7 +1430,7 @@ $("grid").onclick = e => {
     if (selected.has(c)) selected.delete(c);
     else {
       const it = items.find(i => i.content === c);
-      selected.set(c, { level: it && it.instanced ? 40 : null, qty: it && !it.instanced ? 1 : null });
+      selected.set(c, { level: it && it.instanced ? 60 : null, qty: it && !it.instanced ? 1 : null });
       showPanel("queue");
     }
     // Repaint just this tile: a full redraw rebuilds every tile on screen.

@@ -62,6 +62,152 @@ now passed.
 8. **Bungie's architecture as the spec.** Checkpoint relaunch from `insertion_point` incidents, and live captures
    replayed against our host as conformance tests.
 
+## Known problems to fix
+
+Every problem testers have reported, or that a lab run showed, as of 14 Dec 2026, with its GitHub issue.
+Grouped by area. A line leaves this list when a tester confirms the fix in game.
+
+### Missions (story)
+
+- A Guardian Rises: the Khvostov room in the Wall stays dark ~1 min, then the rifle objective lags ~20 s (#554)
+- A Guardian Rises: ~7 Fallen skiffs stack up outside the Wall, with heavy lag (#555)
+- Mission 1 (AGR): Dock 13 -> The Steppes invisible exit barrier softlock (#634)
+- The Dark Within: the mission does not end after the Wizard (#804) (closed 14 Dec: a tester confirmed the fix)
+- The World's Grave: loads and plays partway, then can't progress past midway (#806) (progress confirmed by testers; doors and scan console fix awaiting a retest)
+- The Wakening: Crota and the Wakers never spawn (mission still finishes) (#807)
+- Last Rites and Lost to Light: enemies are reported as a type the server cannot read, so kills are not tracked (#912)
+- Public areas in missions often have no enemies or objects (#913)
+- Several missions: objectives complete on their own or are skipped (#914)
+- Ghost dialogue stops after the opening line in most missions (#915)
+- Enemy ships do not follow their paths or despawn and can appear inside walls (#916)
+- Buffs and debuffs from missions are not applied (A Dark Burden, Last Rites invisibility, Grasp of the King, Crota's jump block) (#917)
+- The Dark Within: Ghost wizard line missing and some enemies spawn wrongly (#918)
+- The Wakening: Temple of Crota outside door stays shut, few enemies before the boss room, two acolytes stuck (#919)
+- Shrine of Oryx: the baron never spawns, doors stay shut and the route has no enemies (#920)
+- The Dark Beyond: the first objective "track the guardian" never advances (#921)
+- The Sword of Crota: first objective "find the hellmouth ritual site" never updates (#922)
+- The Warmind: the Ghost never finishes scanning the vehicle grid (#923)
+- The Last Array: stops at the first kill objective (no enemies in Skywatch) (#924)
+- Restoration: the mission completes by itself after two or three minutes (#925)
+- Fist of Crota: the player starts in the wrong place (on a roof) (#926)
+- Fist of Crota: Blade of Crota pre-spawned, Sardok spawns too early, darkness zone missing (#927)
+- Siege of the Warmind: doors closed, Omnigul does not teleport away, final enemies missing (#928)
+- A Stranger's Call: the conflux never spawns (#929)
+- The Ishtar Collective: stalls at "eliminate the fallen" (#930)
+- The Archive: stalls at "kill all fallen" (#931)
+- Eye of a Gate Lord: the mission does not end after the boss, which appears too early (#932)
+- A Kell Rising: cannot ride the heavy pike and enemies spawn too far ahead (#933)
+- Queen's Ransom: no prompt at the lift controls, no enemies in the Citadel (#934)
+- Wolves' Gambit: wrong spawn, no first objective, no enemies in Templar's Well (#935)
+- Scourge of Winter: the Kell's guard never spawns (#936)
+- Exclusion Zone: the first door has no interact prompt (#937)
+- The Buried City: the first objective does not update at The Hollows (#938)
+- The Garden's Spire: the scan terminal has no interact prompt (#939)
+- A Rising Tide: the first objective "reach the scablands" never updates (#940)
+- The Black Garden: the entrance portal never opens and public areas have no enemies (#941)
+- Regicide: the starting rupture is inactive and its portal does not open (#942)
+- The Silent Fang: closed gate between the breach and the gateway, enemies missing (#943)
+- Cayde's Stash: wrong waypoint, walking the route does not update the objective (#944)
+- Paradox: the first objective completes itself, the vault door stays shut, no Taken spawn (#945)
+- The Dreadnaught: stops at "disarm the weapon"; blights and prompts absent (#946)
+- The Promethean Code: no Taken in The Mine, bunker doors shut (#947)
+- Last Rites: loads in the wrong place with no waypoints (#948)
+- Lost to Light: wrong spawn, Baxx never taken, doors closed (#949)
+- The Walls Come Down and Download Complete: start in the wrong place (#950)
+- Tenebrous Tunnels (activity 225) has no mission script (#955)
+- Blighted Coven (activity 261) has no mission script (#956)
+- A New Den (activity 256) has no mission script (#957)
+- Knock Knock (activity 246) has no mission script (#958)
+- The Prime's Path (activity 244) has no mission script (#959)
+- A Guardian Rises: smaller fidelity gaps (Wall lighting, pipe-crawl enemy, intro skip camera) (#962)
+- Gold chests do not appear or cannot be opened (#979)
+
+### Strikes and raids
+
+- Fallen S.A.B.E.R.: the Warsat never spawns (#819)
+- The Shadow Thief (Taken King): the ketch teleporter does not work, Temple doors shut (#952)
+- Shield Brothers: the waypoint leads to a closed door (#953)
+
+### Crashes
+
+- A Guardian Rises: crash after meleeing a Vandal among the crates (once; did not reproduce) (#556)
+- crash: guest faults at eboot+0x7423df (sparrow) and eboot+0xf89613 (Cosmodrome) (#604)
+- Mission 1: crash in the tunnel towards the Divide above 30 fps (retest on 0.1.10) (#662)
+- crash: physics linearcast job runs on a reused job record after the entity-bucket guard (eboot+0x20f35b / 0x20f30c) (#666)
+- crash: orbit on one laptop at eboot+0x573be6 (activity reward tracker?), 84–87 s in (#670)
+- crash on load: The Ishtar Collective and Eye of a Gate Lord (Venus), during physics join (#805) (loads again without waypoint markers; the real fix is still open)
+- The Coming War: the game crashes soon after loading in (#905)
+- The Wakening: black-screen crash when the Circle of Bones area loads (#906)
+- Vulkan device loss (presenter assertion) during The Dark Within (#907)
+- Fist of Crota: crash while fighting Sardok (#908)
+- Every mission crashes a few seconds after the splash screen (one tester) (#909)
+- Crash at KERNELBASE+0x6055c (new site, seen once in 24 hours) (#910)
+- Strike 288 sometimes returns to the title with error "chicken" (#954)
+- A Guardian Rises: black world after the first cutscene (sound works) (#960)
+- A Guardian Rises: black screen after creating a second new Guardian (#961)
+
+### Gear and progression
+
+- expansions: The Dark Below and House of Wolves show as DLC-required (#683)
+- Missions & strikes: Light shows 385 but plays under 200, so Rise of Iron and Summoner's Circle enemies cannot be damaged (#966)
+- Special and heavy weapon slots are padlocked (#967)
+- A new Hunter or Warlock gets the preset Titan's gear and subclass (#968)
+- Weapon and armour perks seem non-functional on our servers (#972)
+- Tower NPCs and vendors do not open on our servers (#973)
+
+### Director and Orbit
+
+- Tower: Mission Complete -> CONTINUE does nothing, or Tower North loads for minutes (#688)
+- Missions & strikes: no way to leave the Activity Rewards screen after a mission (#808)
+- King of the Mountain and one Plaguelands mission refuse to start ("no access to this activity") (#951)
+- Orbit Director shows the wrong set of activity nodes (#975)
+- Missions are level-gated from Orbit: is the gate value right? (#976)
+
+### Launcher and setup
+
+- launcher: after a game crash, buttons respond only to repeated quick presses (#811)
+- Linux: the Windows zip under Proton closes about 5 seconds after start (#911)
+- This PC setup: network setup fails at "Find the virtual network adapter: Invalid class" (#981)
+- This PC: the check says the network is not set up although the adapter exists (Windows 10) (#982)
+- Windows Smart App Control blocks the relay program (#984)
+- First start fails to get configuration files (#988)
+- The launcher does not find game files from a digital copy (no param.sfo) (#989)
+- Network tab names old files after an auto-update; the named captain despawns after going back to Dock 13 (#990)
+- docs: known issues text still says build 0.1.14 (#992)
+
+### This PC parity
+
+- The Sparrow cannot be summoned on our servers (#964)
+- No XP or levelling on our servers (#969)
+- Item manager works only on This PC, not on our servers (#970)
+- Weapon and armour textures uncoloured and scope zoom wrong on our servers (#971)
+- Tower from the Director on This PC: the hangar-stakes overlay does not play (#974)
+
+### Servers
+
+- Relay waits the full 300 s after the server set already exited (#983)
+- A share of runs refuse to start (17 of 117 in 24 hours) (#991)
+- CI: the "workflows (pull_request)" check keeps failing on a contributor's pull requests (#994)
+
+### Emulator and display
+
+- PC controls: keyboard and mouse for D1 on PC (#113)
+- Tester feedback 7–9 Dec: smaller problems (#663) (umbrella)
+- F10 panel: graphics settings and the render-size change do not persist after a restart (#684)
+- Activity Rewards: the mouse cursor freezes while the inventory is open (#685)
+- F10 field of view also widens cutscenes (#686)
+- Ghost left lying face down after summoning the Sparrow with the Ghost out (#812)
+- Ghost is held out, floating or inside the player at spawn (#963)
+- The ship does not render in orbit or during transitions (#965)
+- Roster card toggle must default to on or the card shows black (#977)
+- The Ghost's light does not work in dark areas (#978)
+- Subtitles do not show (#980)
+- Frame rate above the refresh rate caps at the refresh rate (#985)
+- Recoil grows above 30 fps; a render size of 2560x1440 misplaces planets in the Director (#986)
+- Keyboard and mouse: firing stops movement keys and the in-game cursor does not follow the mouse (#987)
+- Orbit: nameplate emblem turns black while the character screen is open (#995)
+- Orbit: the three weapon tiles show a loading circle for a few seconds after opening the character screen (#996)
+
 ## How to keep this file honest
 
 - A milestone moves only on evidence: a run id, build 56578 and the emulator commit for in-game claims,

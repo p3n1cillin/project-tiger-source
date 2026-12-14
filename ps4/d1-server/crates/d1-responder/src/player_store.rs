@@ -1153,7 +1153,7 @@ impl Store {
         true
     }
 
-    /// D1 `D1_UNLOCK_SLOTS=1` (off otherwise): the game's own rule, a weapon slot opens the first time
+    /// D1 `D1_UNLOCK_SLOTS` (on; `0` turns it off): the game's own rule, a weapon slot opens the first time
     /// the character holds a weapon for it ([`crate::vendors::purchase::open_weapon_slot`], #776). A
     /// store saved before the pickup rule existed can hold a special or heavy weapon behind a padlock.
     /// At sign-on the stored inventory is read: a slot whose weapon bucket (0x02 primary, 0x03 special,
@@ -2238,6 +2238,29 @@ pub fn push_profile(what: &str) -> anyhow::Result<()> {
 const CHARACTER_EQUIPMENT_AT: usize = 0x250;
 const EQUIPMENT_BYTES: usize = 20 * 64;
 
+/// The equipment list a pickup leaves on a Guardian of `class`, from its own (`current`) and the
+/// grant card's (`grant`, the tutorial Titan with the reward): a Titan takes the grant's list; any
+/// other class keeps its own gear and subclass and takes only the weapon entries (equipped ordinals
+/// 6, 7 and 8), with the art arrangement of its class where the table has one. The grant card's
+/// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock.
+pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8) -> Vec<u8> {
+    if class == 0 || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
+        return grant.to_vec();
+    }
+    let mut list = current.to_vec();
+    for ordinal in 6..=8usize {
+        let at = 64 * ordinal;
+        list[at..at + 64].copy_from_slice(&grant[at..at + 64]);
+        let content = u16::from_le_bytes([list[at + 8], list[at + 9]]);
+        if content != 0xFFFF {
+            if let Some((arrangement, _)) = art_row(content, class) {
+                list[at + 0x0C..at + 0x0E].copy_from_slice(&arrangement.to_le_bytes());
+            }
+        }
+    }
+    list
+}
+
 /// A pickup's equipment change on this character's own objects: the equipment list of `grant_peer`
 /// (a peer view, e.g. the `D1_LOOT_GRANT_ROSTER` card with the rifle in the primary slot) written
 /// into the stored peer view and the stored character object, which keep everything else (the
@@ -2262,9 +2285,11 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     let (character, stored) = character_or_derived(&s, &oracle)?;
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     write_peer_level(&mut peer_obj, store_level(&s), store_gear_light(&s));
+    let class = peer_obj.get(0x0A).copied().unwrap_or(0);
+    let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class);
     peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES].copy_from_slice(&list);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
-    write_card_level(&mut char_obj, store_level(&s));
+    write_card_level(&mut char_obj, store_level(&s), store_gear_light(&s));
     char_obj
         .get_mut(CHARACTER_EQUIPMENT_AT..CHARACTER_EQUIPMENT_AT + EQUIPMENT_BYTES)
         .ok_or_else(|| anyhow::anyhow!("the character object is short"))?
@@ -2744,16 +2769,16 @@ fn character_or_derived(s: &Store, oracle: &str) -> anyhow::Result<(Vec<u8>, boo
     let soid = s.character_soid();
     anyhow::ensure!(soid != 0, "no stored character object, and no store character to derive one for");
     let cards: Vec<(String, Vec<u8>)> = s.chr().roster.iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
-    select_card_from_cards(oracle, soid, &cards, store_level(s))
+    select_card_from_cards(oracle, soid, &cards, store_level(s), store_gear_light(s))
         .map(|c| (c, false))
         .ok_or_else(|| anyhow::anyhow!("no stored character object, and none derived from the f0t1 card"))
 }
 
-/// The character object's level (u32 at +0x68, f32 at +0x70, as [`set_card_level`] writes it).
-fn write_card_level(char_obj: &mut [u8], level: Option<u32>) {
+/// The character object's level (u32 at +0x68, effective rating f32 at +0x70).
+fn write_card_level(char_obj: &mut [u8], level: Option<u32>, light: Option<u32>) {
     if let (Some(l), Some(w)) = (level, char_obj.get_mut(0x68..0x74)) {
         w[..4].copy_from_slice(&l.to_le_bytes());
-        w[8..12].copy_from_slice(&(l as f32).to_le_bytes());
+        w[8..12].copy_from_slice(&effective_rating(l, light).to_le_bytes());
     }
 }
 
@@ -2859,7 +2884,7 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     anyhow::ensure!(index < 20, "equipped entry {index} is out of range");
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let oracle = crate::vendor::oracle_path();
-    let class = std::env::var("D1_CHARACTER_CLASS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0u8);
+    let env_class = std::env::var("D1_CHARACTER_CLASS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0u8);
     let (element, peer_at, peer, key, (character, stored)) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let element = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
@@ -2873,12 +2898,14 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
         let character = character_or_derived(&s, &oracle)?;
         (element, peer_at, card.payload.clone(), key, character)
     };
-    let (arrangement, weapon_object) = art_numbers(&oracle, &element, content, class)?;
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
+    // The class is the card's own (a created Hunter's armour is Hunter art), not the launch setting's.
+    let class = peer_obj.get(0x0A).copied().filter(|c| *c < 3).unwrap_or(env_class);
+    let (arrangement, weapon_object) = art_numbers(&oracle, &element, content, class)?;
     let (level, light) = m.lock().ok().map(|s| (store_level(&s), store_gear_light(&s))).unwrap_or((None, None));
     write_peer_level(&mut peer_obj, level, light);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
-    write_card_level(&mut char_obj, level);
+    write_card_level(&mut char_obj, level, light);
     let p = PEER_EQUIPMENT_AT + 64 * index;
     let c = CHARACTER_EQUIPMENT_AT + 64 * index;
     anyhow::ensure!(peer_obj.len() >= p + 64 && char_obj.len() >= c + 64, "the stored objects are short");
@@ -2886,6 +2913,10 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     write_equipment_entry(&mut char_obj[c..c + 64], instance, content, weapon_object, arrangement);
     keep_vehicle_without_object(&mut peer_obj[p..p + 64], index, weapon_object);
     keep_vehicle_without_object(&mut char_obj[c..c + 64], index, weapon_object);
+    // Ornament work (D1_ORNAMENTS, default off): nothing below touches the entry with the knob off.
+    let mode = std::env::var("D1_ORNAMENT_MODE").unwrap_or_else(|_| "replace".into());
+    equip_ornament(ornaments_enabled(), &mut peer_obj[p..p + 64], index, instance, &element, class, &mode);
+    equip_ornament(ornaments_enabled(), &mut char_obj[c..c + 64], index, instance, &element, class, &mode);
     // The item's own default dyes; without them the previous item's (or none) stayed.
     let dyes = default_dyes(&oracle, content);
     if let Some(d) = &dyes {
@@ -3080,7 +3111,7 @@ fn run_rebuild_perks(specs: &PerkSpecs, timeout: std::time::Duration) -> anyhow:
         })
         .map_err(|_| anyhow::anyhow!("D1_REBUILD_PERKS_TOOL is unset"))?;
     anyhow::ensure!(std::path::Path::new(&tool).is_file(), "rebuild_perks tool not found: {tool}");
-    let python = std::env::var("D1_PYTHON").unwrap_or_else(|_| "python".into());
+    let python = python_command();
     let mut cmd = std::process::Command::new(&python);
     cmd.arg("-I")
         .arg(&tool)
@@ -3500,11 +3531,48 @@ pub fn request_perk_rebuild(delay: std::time::Duration) {
     });
 }
 
+/// The Python that runs `D1_TALENT_NODE_TOOL`: `D1_PYTHON` when set and not empty, else `python` on
+/// Windows and `python3` elsewhere (a Linux host has no `python`), so a hosted session needs no setting.
+fn python_command() -> String {
+    std::env::var("D1_PYTHON").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| if cfg!(windows) { "python" } else { "python3" }.into())
+}
+
 /// The peer view (decoded) with the abilities of `element`'s grid and active nodes: the talent tool
 /// with node -1 (no change), served like the node changes.
 fn subclass_abilities_for(element: &[u8], peer_obj: &[u8]) -> anyhow::Result<Vec<u8>> {
+    subclass_rebuild(element, peer_obj, None).map(|(_, peer)| peer)
+}
+
+/// The subclass table (`fixtures/56578/items/subclass-grid.tsv`, from the archived manifest by
+/// `tools/item_manager/subclass_grids.py`): content index -> (talent grid index, class).
+fn subclass_table() -> &'static std::collections::HashMap<u16, (u16, u8)> {
+    static TABLE: OnceLock<std::collections::HashMap<u16, (u16, u8)>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/items/subclass-grid.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("content_index"))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                Some((f.first()?.parse().ok()?, (f.get(4)?.parse().ok()?, f.get(2)?.parse().ok()?)))
+            })
+            .collect()
+    })
+}
+
+/// The talent grid (index in the client's grid table) of a subclass, by content index. A created
+/// Guardian's subclass element is a copy of the served Striker's (grid 132), so it needs its own.
+/// The table is the manifest's `talentGridHash` joined to `talent-grid-index.tsv`; a subclass it does
+/// not list has no grid here (None: its element keeps the grid it was copied with).
+pub fn subclass_grid(content: u16) -> Option<u16> {
+    subclass_table().get(&content).map(|&(grid, _)| grid)
+}
+
+/// [`subclass_abilities_for`]'s run, also returning the element: the talent tool on `element`
+/// (encoded) and `peer_obj` (decoded), after giving the element `grid` with its default nodes when
+/// that is set. Returns (element encoded, peer view decoded).
+fn subclass_rebuild(element: &[u8], peer_obj: &[u8], grid: Option<u16>) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
-    let python = std::env::var("D1_PYTHON").unwrap_or_else(|_| "python".into());
+    let python = python_command();
     let oracle = crate::vendor::oracle_path();
     let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, peer_obj, &crate::vendor::unique_name("sub-peer"))?;
     let dir = std::env::temp_dir().join(crate::vendor::unique_name("d1-subclass"));
@@ -3512,17 +3580,128 @@ fn subclass_abilities_for(element: &[u8], peer_obj: &[u8]) -> anyhow::Result<Vec
     let (el_in, peer_in, el_out, peer_out) = (dir.join("el.bin"), dir.join("peer.bin"), dir.join("el2.bin"), dir.join("peer2.bin"));
     std::fs::write(&el_in, element)?;
     std::fs::write(&peer_in, &peer)?;
-    let out = crate::oracle_proc::Command::with_prefix(&python, ["-I", tool.as_str()])
-        .arg("--element").arg(&el_in).arg("--peer").arg(&peer_in).arg("--node").arg("-1")
-        .arg("--out-element").arg(&el_out).arg("--out-peer").arg(&peer_out)
-        .output()?;
+    let mut command = crate::oracle_proc::Command::with_prefix(&python, ["-I", tool.as_str()]);
+    command.arg("--element").arg(&el_in).arg("--peer").arg(&peer_in).arg("--node").arg("-1")
+        .arg("--out-element").arg(&el_out).arg("--out-peer").arg(&peer_out);
+    if let Some(g) = grid {
+        command.arg("--grid").arg(g.to_string());
+    }
+    let out = command.output()?;
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let result: Value = text.lines().rev().find_map(|l| serde_json::from_str(l.trim()).ok())
         .ok_or_else(|| anyhow::anyhow!("the talent tool printed nothing"))?;
     anyhow::ensure!(result["ok"].as_bool() == Some(true), "the talent tool refused: {}", result["error"]);
     let rebuilt = std::fs::read(&peer_out)?;
+    let element = std::fs::read(&el_out)?;
     let _ = std::fs::remove_dir_all(&dir);
-    decoded(&oracle, PEER_TAG, &rebuilt)
+    Ok((element, decoded(&oracle, PEER_TAG, &rebuilt)?))
+}
+
+/// A peer card's worn equipment as text, for the log: `entry:content/art(+extra)` of each filled entry.
+pub fn peer_equipment_note(payload: &[u8]) -> String {
+    let oracle = crate::vendor::oracle_path();
+    let Ok(obj) = decoded(&oracle, PEER_TAG, payload) else { return "(card not decoded)".into() };
+    let Some(list) = obj.get(PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES) else { return "(card short)".into() };
+    let word = |at: usize| u16::from_le_bytes([list[at], list[at + 1]]);
+    let class = obj.get(0x0A).copied().unwrap_or(0);
+    let mut out = vec![format!("class {class}")];
+    for i in 0..list.len() / 64 {
+        let at = 64 * i;
+        if word(at + 8) != 0xFFFF {
+            let extra = word(at + 14);
+            out.push(format!("{i}:{}/{}{}", word(at + 8), word(at + 12), if extra != 0xFFFF { format!("+{extra}") } else { String::new() }));
+        }
+    }
+    out.join(" ")
+}
+
+/// An armour or weapon ornament on an equipment list (20 entries of 64 B): the entry holding
+/// `instance` points at the ornament's art, or back at the item's own when `plug` is None. The
+/// ornament is its own item (an "extra" arrangement beside the item's, or a replacement for it),
+/// and which the client draws is not known: `D1_ORNAMENT_MODE` = `extra` (the plug's
+/// arrangement in the entry's first extra slot at +0x0E, the main one at the item's own) or
+/// `replace` (the default since the 13 Dec test: the plug's arrangement at +0x0C). Returns what it did, or None when no entry holds
+/// the instance (the item is not equipped).
+pub fn ornament_into_list(list: &mut [u8], instance: u64, plug: Option<u16>, class: u8, mode: &str) -> Option<String> {
+    let at = (0..list.len() / 64).find(|i| u64::from_le_bytes(list[64 * i..64 * i + 8].try_into().unwrap()) == instance)? * 64;
+    let content = u16::from_le_bytes([list[at + 8], list[at + 9]]);
+    let own = art_row(content, class).map(|r| r.0).unwrap_or(0xFFFF);
+    let ornament = plug.and_then(|p| art_row(p, class)).map(|r| r.0).filter(|&a| a != 0xFFFF);
+    let (main, extra) = if mode == "replace" { (ornament.unwrap_or(own), None) } else { (own, ornament) };
+    list[at + 0x0C..at + 0x0E].copy_from_slice(&main.to_le_bytes());
+    if mode == "replace" {
+        list[at + 0x0E..at + 0x1E].fill(0xFF); // no leftover extras from an earlier test or item
+    } else {
+        list[at + 0x0E..at + 0x10].copy_from_slice(&extra.unwrap_or(0xFFFF).to_le_bytes());
+    }
+    Some(format!("entry {}: content {content}, art {main}, extra {}", at / 64, extra.map_or("none".into(), |e| e.to_string())))
+}
+
+/// The ornament part of an equip, on one 64-byte equipment entry; with `enabled` false it returns at once and
+/// leaves the entry as it was. On: an armour entry (1..=5) drops the previous piece's extra arrangements (its
+/// ornament stays in the entry otherwise and is drawn on the new armour: Days of Iron wore Nanomania's
+/// ornaments in the world, 13 Dec), then an ornament the item carries is drawn again. The item's carried
+/// ornament is read from its element's +0x26: observed in game on one setup (one tester, Linux); the field's
+/// layout is not confirmed from the client. Only a plug item (no equipped slot, art of its own) counts.
+pub fn equip_ornament(enabled: bool, entry: &mut [u8], index: usize, instance: u64, element: &[u8], class: u8, mode: &str) {
+    if !enabled {
+        return;
+    }
+    if (1..=5).contains(&index) && entry.len() >= 0x1E {
+        entry[0x0E..0x1E].fill(0xFF);
+    }
+    let carried = element.get(0x26..0x28).map(|b| u16::from_le_bytes([b[0], b[1]]))
+        .filter(|&c| c != 0xFFFF && art_row(c, class).is_some_and(|(a, o)| a != 0xFFFF && o == 255));
+    if carried.is_some() {
+        ornament_into_list(entry, instance, carried, class, mode);
+    }
+}
+
+/// `D1_ORNAMENTS=1`: a talent node that plugs an ornament changes what the Guardian wears (the equipped
+/// entry's art), an equip drops the previous piece's extra arrangements and brings back an ornament the
+/// item carries. Default off: the ornament work rests on in-game tests of one player (13 Dec).
+fn ornaments_enabled() -> bool {
+    std::env::var("D1_ORNAMENTS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// The ornament a node chose, onto the stored peer view and character object (the equipped entry of
+/// `instance`). Returns the encoded (peer, character) to push, or None when the item is not equipped.
+fn ornament_equipment(instance: u64, plug: Option<u16>) -> anyhow::Result<Option<(Vec<u8>, Vec<u8>, String)>> {
+    let m = global().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+    let oracle = crate::vendor::oracle_path();
+    let mode = std::env::var("D1_ORNAMENT_MODE").unwrap_or_else(|_| "replace".into());
+    let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+    let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-"))
+        .ok_or_else(|| anyhow::anyhow!("no stored peer card (f0t1)"))?;
+    let peer = s.chr().roster[peer_at].payload.clone();
+    let (character, stored) = character_or_derived(&s, &oracle)?;
+    let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
+    let class = peer_obj.get(0x0A).copied().unwrap_or(0);
+    let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
+    let note = {
+        let list = peer_obj.get_mut(PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES)
+            .ok_or_else(|| anyhow::anyhow!("the peer view is short"))?;
+        ornament_into_list(list, instance, plug, class, &mode)
+    };
+    let Some(note) = note else { return Ok(None) };
+    if let Some(list) = char_obj.get_mut(CHARACTER_EQUIPMENT_AT..CHARACTER_EQUIPMENT_AT + EQUIPMENT_BYTES) {
+        ornament_into_list(list, instance, plug, class, &mode);
+    }
+    let (peer, character) = std::thread::scope(|t| {
+        let p = t.spawn(|| crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("ornament")));
+        let c = t.spawn(|| crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("ornament")));
+        (p.join(), c.join())
+    });
+    let peer = peer.map_err(|_| anyhow::anyhow!("peer encode panicked"))??.0;
+    let character = character.map_err(|_| anyhow::anyhow!("character encode panicked"))??.0;
+    remember_decoded(PEER_TAG, &peer, &peer_obj);
+    remember_decoded(CARD_TAG, &character, &char_obj);
+    s.chr_mut().roster[peer_at].payload = peer.clone();
+    if stored {
+        s.chr_mut().character = Some(character.clone());
+    }
+    s.save(&format!("ornament on {instance:#x}"))?;
+    Ok(Some((peer, character, format!("{note} ({mode})"))))
 }
 
 /// A talent node the game asked for (investment 801/802 `{u64 item, i8 node}`): the node joins the
@@ -3533,7 +3712,7 @@ fn subclass_abilities_for(element: &[u8], peer_obj: &[u8]) -> anyhow::Result<Vec
 /// the client with the next profile push, the peer view with the loadout push.
 pub fn apply_talent_node(instance: u64, node: u8) -> anyhow::Result<String> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
-    let python = std::env::var("D1_PYTHON").unwrap_or_else(|_| "python".into());
+    let python = python_command();
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let (element, peer_at, peer, key, character, profile) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -3556,10 +3735,13 @@ pub fn apply_talent_node(instance: u64, node: u8) -> anyhow::Result<String> {
     std::fs::write(&peer_in, &peer)?;
     // Served (oracle_proc): the tool stays running between changes, so a change does not pay for
     // starting Python and its codec (~0.7 s of the 1.3 s measured on 14 Nov).
-    let out = crate::oracle_proc::Command::with_prefix(&python, ["-I", tool.as_str()])
-        .arg("--element").arg(&el_in).arg("--peer").arg(&peer_in).arg("--node").arg(node.to_string())
-        .arg("--out-element").arg(&el_out).arg("--out-peer").arg(&peer_out)
-        .output()?;
+    let mut command = crate::oracle_proc::Command::with_prefix(&python, ["-I", tool.as_str()]);
+    command.arg("--element").arg(&el_in).arg("--peer").arg(&peer_in).arg("--node").arg(node.to_string())
+        .arg("--out-element").arg(&el_out).arg("--out-peer").arg(&peer_out);
+    if ornaments_enabled() {
+        command.arg("--ornaments");
+    }
+    let out = command.output()?;
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let result: Value = text.lines().rev().find_map(|l| serde_json::from_str(l.trim()).ok())
         .ok_or_else(|| anyhow::anyhow!("the talent tool printed nothing: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("")))?;
@@ -3574,12 +3756,23 @@ pub fn apply_talent_node(instance: u64, node: u8) -> anyhow::Result<String> {
         s.save(&format!("talent node {node} of {instance:#x}"))?;
     }
     write_push_with_item(&profile, Some((instance, &new_element)))?;
-    // The peer view changes only for a subclass (its abilities); a weapon's node is the item alone.
+    // The peer view changes for a subclass (its abilities) and for an ornament (the equipped entry's
+    // art); any other node is the item alone.
+    let mut note = if result["subclass"].as_bool() == Some(false) { " (not a subclass: item only)".to_string() } else { String::new() };
     if result["subclass"].as_bool() != Some(false) {
         queue_loadout_push(new_peer, key, character)?;
+    } else if ornaments_enabled() && result["ornament"]["has"].as_bool() == Some(true) {
+        let plug = result["ornament"]["plug"].as_u64().map(|p| p as u16);
+        match ornament_equipment(instance, plug) {
+            Ok(Some((peer, character, what))) => {
+                queue_loadout_push(peer, key, character)?;
+                note = format!(" (ornament {}: {what})", plug.map_or("off".into(), |p| p.to_string()));
+            }
+            Ok(None) => note = format!(" (ornament {}: the item is not equipped, so the card is unchanged)", plug.map_or("off".into(), |p| p.to_string())),
+            Err(e) => note = format!(" (⛔ ornament not applied to the cards: {e:#})"),
+        }
     }
-    Ok(format!("item {instance:#x} node {node}: grid {}, active {}{}", result["grid"], result["active"],
-               if result["subclass"].as_bool() == Some(false) { " (not a subclass: item only)" } else { "" }))
+    Ok(format!("item {instance:#x} node {node}: grid {}, active {}{note}", result["grid"], result["active"]))
 }
 
 /// Whether the store's profile must be pushed: its reputation folded in, and the object edited
@@ -3847,6 +4040,67 @@ pub fn class_kit(class: u8) -> Vec<(u8, u16)> {
     wants
 }
 
+/// The peer view's (`0x808017FD`) equipment entries: 20 of 64 bytes from `+0x218` (the select
+/// card's `+0x250`, moved with the stats block). Entry `+0x00` is the item instance, `+0x08` the
+/// content index (`0xFFFF` = empty) and `+0x0C` the art-arrangement index that picks the model.
+const PEER_EQUIP_AT: usize = 0x218;
+const PEER_EQUIP_STRIDE: usize = 0x40;
+const PEER_EQUIP_SLOTS: usize = 20;
+
+/// `(content index, class)` -> `(art arrangement, equipped-array ordinal)`, from the generated
+/// `item-art-arrangement.tsv` (`d1-oracle art-arrangement`): the arrangement is class-correct and
+/// the ordinal is the entry the client reads the item from. `0xFF` = the item has no entry.
+fn art_row(content: u16, class: u8) -> Option<(u16, u8)> {
+    static TABLE: OnceLock<std::collections::HashMap<(u16, u8), (u16, u8)>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/items/item-art-arrangement.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("content_index"))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                Some(((f.first()?.parse().ok()?, f.get(3)?.parse().ok()?), (f.get(4)?.parse().ok()?, f.get(5)?.parse().ok()?)))
+            })
+            .collect()
+    })
+    .get(&(content, class))
+    .copied()
+}
+
+/// Put the class's starting gear on a decoded peer view's equipment, as [`apply_kit_to_profile`]
+/// does on the profile: each `(bucket, content)` goes into the entry the item's own definition
+/// names (its equipped-array ordinal), keeping that entry's instance, and takes the class-correct
+/// art arrangement. An entry the served card leaves empty stays empty. Without this the card kept
+/// the tutorial Titan's armour and Striker, and that card is what builds the Guardian in the world
+/// (run: a created Hunter showed Hunter in the inventory and played as the Titan). Returns one event
+/// line per item.
+pub fn apply_kit_to_card(card: &mut [u8], class: u8, wants: &[(u8, u16)]) -> Vec<String> {
+    let mut events = Vec::new();
+    for &(_, content) in wants {
+        let Some((arrangement, ordinal)) = art_row(content, class) else {
+            events.push(format!("card gear: content {content} has no art-arrangement row for class {class}; left as it was"));
+            continue;
+        };
+        if ordinal as usize >= PEER_EQUIP_SLOTS {
+            events.push(format!("card gear: content {content} names no equipment entry (ordinal {ordinal}); left as it was"));
+            continue;
+        }
+        let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * ordinal as usize;
+        let Some(entry) = card.get_mut(at..at + PEER_EQUIP_STRIDE) else {
+            events.push("⛔ card gear: the peer view is too short; gear not written".into());
+            return events;
+        };
+        let was = u16::from_le_bytes([entry[8], entry[9]]);
+        if was == 0xFFFF {
+            events.push(format!("card gear: entry {ordinal} is empty on the served card; content {content} not added"));
+            continue;
+        }
+        entry[8..10].copy_from_slice(&content.to_le_bytes());
+        entry[0x0C..0x0E].copy_from_slice(&arrangement.to_le_bytes());
+        events.push(format!("card gear: entry {ordinal} {was} -> {content} (arrangement {arrangement})"));
+    }
+    events
+}
+
 /// Put each `(bucket, content)` into the first occupied slot of that character bucket in a decoded
 /// profile object, keeping its instance. Returns `(instance, content, bucket)` for each changed
 /// instanced slot; an empty bucket is left empty (the served set has nothing equipped there).
@@ -4094,14 +4348,22 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
         let cards = view(|s| s.chr().roster.iter().filter(|c| c.name.starts_with("f0t1-"))
             .map(|c| (c.name.clone(), c.payload.clone())).collect::<Vec<_>>()).unwrap_or_default();
         let mut new_cards = Vec::new();
+        // The cards as decoded with the look and gear in, for the subclass's abilities (below).
+        let mut card_objs: Vec<(String, Vec<u8>)> = Vec::new();
+        let card_wants = class_kit(look[2]);
         for (name, payload) in cards {
             let step = crate::vendor::decode_object(&oracle, PEER_VIEW_TAG, &payload, "created-look-card").and_then(|mut obj| {
                 anyhow::ensure!(write_look(&mut obj, &look), "the decoded card is too short");
-                Ok(crate::vendor::encode(&oracle, PEER_VIEW_TAG, &obj, &crate::vendor::unique_name("created-look-card"))?.0)
+                for line in apply_kit_to_card(&mut obj, look[2], &card_wants) {
+                    tracing::info!("      {name}: {line}");
+                }
+                let encoded = crate::vendor::encode(&oracle, PEER_VIEW_TAG, &obj, &crate::vendor::unique_name("created-look-card"))?.0;
+                Ok((encoded, obj))
             });
             match step {
-                Ok(encoded) => {
+                Ok((encoded, obj)) => {
                     events.push(format!("created look written into {name}"));
+                    card_objs.push((name.clone(), obj));
                     new_cards.push((name, encoded));
                 }
                 Err(e) => events.push(format!("⛔ created look: {name} kept as it was ({e:#})")),
@@ -4121,6 +4383,8 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             .and_then(|c| current_store().and_then(|m| m.lock().ok().map(|mut s| (c, s.mint_item_soid()))));
         let mut new_items = Vec::new();
         let mut second_from: Option<(u64, u64)> = None;
+        // The class's starting subclass element once it has its own talent grid: the cards' abilities come from it.
+        let mut starter_element: Option<Vec<u8>> = None;
         let object = object.map(|o| o.map(|mut obj| {
             if !write_look(&mut obj, &look) {
                 events.push("⛔ created look: the profile object is too short; look not written".into());
@@ -4200,8 +4464,27 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                     Ok(crate::vendor::encode(&oracle, "0x80801732", &item, &crate::vendor::unique_name("class-kit-item"))?.0)
                 });
                 match step {
-                    Ok(encoded) => {
+                    Ok(mut encoded) => {
                         events.push(format!("class kit: bucket {bucket:#x} -> content {content} (instance {instance:#x})"));
+                        // A subclass is a copy of the served Striker (grid 132): its own grid and default nodes,
+                        // and the abilities of the equipped one on the cards (the talent tool, D1_TALENT_NODE_TOOL).
+                        if bucket == SUBCLASS_BUCKET {
+                            if subclass_grid(content).is_none() {
+                                events.push(format!("⚠ subclass {content}: no talent grid in subclass-grid.tsv; it keeps the copied grid"));
+                            }
+                            if let (Some(grid), Some((_, peer))) = (subclass_grid(content), card_objs.first()) {
+                                match subclass_rebuild(&encoded, peer, Some(grid)) {
+                                    Ok((element, _)) => {
+                                        events.push(format!("subclass {content}: talent grid {grid} with its default nodes"));
+                                        if STARTING_SUBCLASS.get(look[2] as usize) == Some(&content) {
+                                            starter_element = Some(element.clone());
+                                        }
+                                        encoded = element;
+                                    }
+                                    Err(e) => events.push(format!("⛔ subclass {content}: talent grid {grid} not set ({e:#}); it keeps the copied grid")),
+                                }
+                            }
+                        }
                         new_items.push((instance, encoded));
                     }
                     Err(e) => events.push(format!("⛔ class kit: item {instance:#x} kept ({e:#})")),
@@ -4209,6 +4492,22 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             }
             obj
         }));
+        if let Some(element) = &starter_element {
+            for (name, obj) in &card_objs {
+                let rebuilt = subclass_rebuild(element, obj, None).and_then(|(_, peer)| {
+                    Ok(crate::vendor::encode(&oracle, PEER_VIEW_TAG, &peer, &crate::vendor::unique_name("created-look-card"))?.0)
+                });
+                match rebuilt {
+                    Ok(encoded) => {
+                        events.push(format!("{name}: the abilities are the starting subclass's"));
+                        if let Some(c) = new_cards.iter_mut().find(|c| c.0 == *name) {
+                            c.1 = encoded;
+                        }
+                    }
+                    Err(e) => events.push(format!("⛔ {name}: abilities not rebuilt ({e:#}); the card keeps the copied subclass's")),
+                }
+            }
+        }
         let mut profile_edited = false;
         with("created look", |s| {
             // `D1_CREATE_IF_NEW`: the created mark goes into this save, whether or not the look
@@ -4527,13 +4826,24 @@ fn gear_light(profile: &[u8], element: impl Fn(u64) -> Option<Vec<u8>>) -> Optio
 /// The item element tag (`0x80801732`), for the native codec.
 const ITEM_ELEMENT_TAG: u32 = 0x8080_1732;
 
-/// Write `level` into a decoded peer view (u32 at +0x30, f32 at +0x38), and `light` at
-/// [`PEER_LIGHT_AT`], so a peer card re-encoded for a push carries the store character's own values
-/// even before [`cards_following_level`] ran.
+/// Effective combat rating (peer `+0x38` f32 / character `+0x70` f32): max of character level and
+/// the exported 56578 Light-curve level ([`crate::content::level_for_light`], e.g. 200 -> 40.0,
+/// 260 -> 46.0, 400 -> 60.0) so Light-gated Director activities do not report "Impossible".
+fn effective_rating(level: u32, light: Option<u32>) -> f32 {
+    let base = level as f32;
+    match light.and_then(crate::content::level_for_light) {
+        Some(from_light) => base.max(from_light),
+        None => base,
+    }
+}
+
+/// Write `level` into a decoded peer view (u32 at +0x30, effective rating f32 at +0x38), and
+/// `light` at [`PEER_LIGHT_AT`], so a peer card re-encoded for a push carries the store
+/// character's own values even before [`cards_following_level`] ran.
 fn write_peer_level(obj: &mut [u8], level: Option<u32>, light: Option<u32>) {
     if let (Some(l), Some(w)) = (level, obj.get_mut(0x30..0x3C)) {
         w[..4].copy_from_slice(&l.to_le_bytes());
-        w[8..12].copy_from_slice(&(l as f32).to_le_bytes());
+        w[8..12].copy_from_slice(&effective_rating(l, light).to_le_bytes());
     }
     if let (Some(l), Some(w)) = (light, obj.get_mut(PEER_LIGHT_AT..PEER_LIGHT_AT + 4)) {
         w.copy_from_slice(&l.to_le_bytes());
@@ -4580,7 +4890,7 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
     let before = obj.clone();
     obj[at..at + 4].copy_from_slice(&level.to_le_bytes());
     if let Some(f) = float_at {
-        obj[f..f + 4].copy_from_slice(&(level as f32).to_le_bytes());
+        obj[f..f + 4].copy_from_slice(&effective_rating(level, light).to_le_bytes());
     }
     if let Some(l) = light {
         obj[light_at..light_at + 4].copy_from_slice(&l.to_le_bytes());
@@ -4682,9 +4992,11 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
 /// The weapon buckets whose first item opens a slot: primary, special, heavy.
 const WEAPON_BUCKETS: [u8; 3] = [0x02, 0x03, 0x04];
 
-/// `D1_UNLOCK_SLOTS`: on only when the value is `1`.
+/// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
+/// It was off unless `1` until testers found a special or heavy weapon given by the item manager
+/// still behind its padlock.
 fn unlock_slots_enabled() -> bool {
-    std::env::var("D1_UNLOCK_SLOTS").is_ok_and(|v| v.trim() == "1")
+    std::env::var("D1_UNLOCK_SLOTS").map(|v| v.trim() != "0").unwrap_or(true)
 }
 
 /// The profile slots of a character weapon bucket.
@@ -4827,7 +5139,7 @@ fn own_peer_card(soid: u64, cards: &[(String, Vec<u8>)]) -> Option<&(String, Vec
 /// and, with `level`, carries that level (u32 at +0x68, f32 at +0x70: the peer's +0x30/+0x38 re-laid,
 /// the fields [`set_card_level`] writes). None, with a warning naming why, when there is no such card
 /// or a step fails.
-fn select_card_from_cards(oracle: &str, soid: u64, cards: &[(String, Vec<u8>)], level: Option<u32>) -> Option<Vec<u8>> {
+fn select_card_from_cards(oracle: &str, soid: u64, cards: &[(String, Vec<u8>)], level: Option<u32>, light: Option<u32>) -> Option<Vec<u8>> {
     let Some((name, payload)) = own_peer_card(soid, cards) else {
         let n = cards.iter().filter(|(n, _)| n.starts_with("f0t1-")).count();
         tracing::warn!("      ⛔ character select: no peer card for {soid:#x} ({n} f0t1 card(s), none named for it); the 3/1 card stays as it was");
@@ -4845,7 +5157,7 @@ fn select_card_from_cards(oracle: &str, soid: u64, cards: &[(String, Vec<u8>)], 
         card[..8].copy_from_slice(&soid.to_le_bytes());
         if let Some(l) = level {
             card[0x68..0x6C].copy_from_slice(&l.to_le_bytes());
-            card[0x70..0x74].copy_from_slice(&(l as f32).to_le_bytes());
+            card[0x70..0x74].copy_from_slice(&effective_rating(l, light).to_le_bytes());
         }
         Ok(crate::vendor::encode(oracle, SELECT_CARD_TAG, &card, &crate::vendor::unique_name("select-card"))?.0)
     };
@@ -4873,10 +5185,13 @@ pub fn select_card_from_roster(serving: u64) -> Option<Vec<u8>> {
         tracing::warn!("      ⛔ character select: the store's character is {soid:#x} but family 3 is served for {serving:#x}; the 3/1 card stays as it was");
         return None;
     }
-    let level = view(|s| s.chr().summary.as_ref().map(|m| m.level)
-        .or_else(|| s.curves.by_name(progression::CHARACTER_LEVEL).map(|c| c.level(0)))).flatten();
+    let (level, light) = view(|s| (
+        s.chr().summary.as_ref().map(|m| m.level)
+            .or_else(|| s.curves.by_name(progression::CHARACTER_LEVEL).map(|c| c.level(0))),
+        store_gear_light(s),
+    )).unwrap_or((None, None));
     let cards = roster_cards_as_stored()?;
-    select_card_from_cards(&crate::vendor::oracle_path(), soid, &cards, level)
+    select_card_from_cards(&crate::vendor::oracle_path(), soid, &cards, level, light)
 }
 
 /// Decode `payload` with the client's codec off the caller's task, then adopt it.
@@ -4984,7 +5299,10 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
                 decode = Some(p.to_vec());
             }
         }
-        if let Some(dir) = std::env::var("D1_LOOT_GRANT_ROSTER").ok().filter(|d| !d.is_empty()) {
+        // A created Guardian keeps its own peer card: `grant_equipment` writes the pickup's weapon
+        // onto it. Putting the fixture's card here replaced the Guardian's look and gear with the
+        // tutorial Titan's (a created Hunter turned into the Titan at the rifle).
+        if let Some(dir) = std::env::var("D1_LOOT_GRANT_ROSTER").ok().filter(|d| !d.is_empty()).filter(|_| !pickup_keeps_own_cards(create_if_new(), s.chr().created)) {
             let cards: Vec<_> = read_roster_dir(&dir).unwrap_or_default().into_iter()
                 .filter(|(n, _)| n.split_once('-').map(|(h, _)| h.ends_with("t1")).unwrap_or(false)).collect();
             s.put_cards(cards);
@@ -4995,6 +5313,13 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
     if let Some(p) = decode {
         decode_later(p);
     }
+}
+
+/// Whether a loot grant leaves the stored peer cards alone: only for a Guardian made through character
+/// creation (`created`) under `D1_CREATE_IF_NEW`, whose card holds its own look and gear. Any other character
+/// has the grant's cards put in as before.
+pub fn pickup_keeps_own_cards(create_if_new: bool, created: bool) -> bool {
+    create_if_new && created
 }
 
 /// The pickup's change to a profile object, applied to the character's current one: every byte the
@@ -5500,21 +5825,19 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
 fn set_card_level(level: u32) -> anyhow::Result<String> {
     let m = global().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
-    let (peer_at, peer, key, (character, stored)) = {
+    let (peer_at, peer, key, (character, stored), light) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-"))
             .ok_or_else(|| anyhow::anyhow!("no stored peer card"))?;
         let card = &s.chr().roster[peer_at];
         let key = card.name.trim_end_matches(".bin").rsplit('-').next()
             .and_then(|k| u64::from_str_radix(k, 16).ok()).ok_or_else(|| anyhow::anyhow!("peer card has no key"))?;
-        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?)
+        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?, store_gear_light(&s))
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
-    for (o, at) in [(&mut peer_obj, 0x30usize), (&mut char_obj, 0x68usize)] {
-        o[at..at + 4].copy_from_slice(&level.to_le_bytes());
-        o[at + 8..at + 12].copy_from_slice(&(level as f32).to_le_bytes());
-    }
+    write_peer_level(&mut peer_obj, Some(level), light);
+    write_card_level(&mut char_obj, Some(level), light);
     let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("level"))?;
     let (character, _) = crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("level"))?;
     remember_decoded(PEER_TAG, &peer, &peer_obj);
@@ -6493,7 +6816,7 @@ mod tests {
         assert!(!s.equip_held_emblem_at_signon(|_| panic!("an empty emblem bucket needs no decode")));
     }
 
-    /// D1_UNLOCK_SLOTS=1: a weapon slot opens only for a bucket that holds an item; knob off or unset
+    /// D1_UNLOCK_SLOTS (default on): a weapon slot opens only for a bucket that holds an item; `0`
     /// changes nothing.
     #[test]
     fn the_weapon_slots_open_at_signon_only_for_held_buckets() {
@@ -6524,7 +6847,7 @@ mod tests {
         let mut s = open(&d.0, &lab_sources());
         let mut fresh = object.clone();
         fresh[sub_at(616)] = 0;
-        for knob in [None, Some("0"), Some("true")] {
+        for knob in [Some("0"), Some(" 0 ")] {
             match knob {
                 Some(v) => std::env::set_var("D1_UNLOCK_SLOTS", v),
                 None => std::env::remove_var("D1_UNLOCK_SLOTS"),
@@ -6536,7 +6859,7 @@ mod tests {
             assert_eq!(s.chr().profile_object.as_deref(), Some(&fresh[..]));
             assert!(!s.chr().profile_stale);
         }
-        std::env::set_var("D1_UNLOCK_SLOTS", "1");
+        std::env::remove_var("D1_UNLOCK_SLOTS"); // unset: on, the default
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         assert_eq!(s.chr().profile_object.as_ref().unwrap()[sub_at(616)], 2);
         assert!(s.chr().profile_stale);
@@ -6548,6 +6871,46 @@ mod tests {
         s.chr_mut().summary = Some(summarize(&empty, &s.curves));
         assert!(!s.unlock_slots_at_signon(|_| panic!("no held weapon: no decode")));
         std::env::remove_var("D1_UNLOCK_SLOTS");
+    }
+
+    /// The testers' sequence (0.1.18): a Guardian that holds only a primary, a special and a heavy weapon
+    /// put into the profile slots the way the item manager gives them (content in the slot, no completion
+    /// touched), then sign-on with the knob unset. The profile the client is sent (the object that is
+    /// re-encoded) has the special and heavy padlocks open; a Guardian with no such weapon keeps them.
+    #[test]
+    fn a_given_special_and_heavy_weapon_are_unlocked_in_the_profile_sent_at_signon() {
+        use super::*;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_UNLOCK_SLOTS");
+        let sub_at = |sub: usize| crate::store::PROFILE_COMPLETIONS + sub;
+        let put = |object: &mut Vec<u8>, bucket: u8, content: u16| {
+            let slot = weapon_bucket_slots(bucket).expect("weapon bucket").start;
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(slot);
+            object[e..e + 2].copy_from_slice(&content.to_le_bytes());
+        };
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        for s in 0..layout::ITEM_SLOT_COUNT {
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * s;
+            object[e..e + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        put(&mut object, 0x02, 100);
+        object[sub_at(615)] = 2; // the Missions Guardian: the Khvostov, primary open
+        let d = tempdir("unlock-given");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile_object = Some(object.clone());
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        assert!(!s.unlock_slots_at_signon(|_| panic!("nothing to open")), "a primary alone opens nothing more");
+        assert_eq!((object[sub_at(616)], object[sub_at(614)]), (0, 0), "special and heavy stay padlocked");
+        // The tool gives a special and a heavy: slot contents only.
+        put(&mut object, 0x03, 200);
+        put(&mut object, 0x04, 300);
+        s.chr_mut().profile_object = Some(object.clone());
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        s.chr_mut().profile_stale = false;
+        assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
+        let sent = s.chr().profile_object.as_ref().unwrap();
+        assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)]), (2, 2, 2));
+        assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
     /// D1_LIGHT_FROM_GEAR at sign-on: a stored profile with the override is cleared and left stale
@@ -6835,9 +7198,9 @@ mod tests {
         let two = vec![card("f0t1-0000000000000501.bin"), card("f0t1-0000000000000502.bin")];
         assert!(own_peer_card(0x101, &two).is_none(), "several, none named for it");
         assert_eq!(own_peer_card(0x502, &two).unwrap().0, "f0t1-0000000000000502.bin", "the one named for it");
-        assert!(select_card_from_cards("unused", 0x501, &[], None).is_none());
+        assert!(select_card_from_cards("unused", 0x501, &[], None, None).is_none());
         let junk = vec![card("f0t1-0000000000000501.bin")];
-        assert!(select_card_from_cards("unused", 0x501, &junk, None).is_none(), "an undecodable card");
+        assert!(select_card_from_cards("unused", 0x501, &junk, None, None).is_none(), "an undecodable card");
     }
 
     /// The fixture's f0t1 card becomes a 3/1 card whose decoded class/race/gender are the peer's.
@@ -6858,7 +7221,7 @@ mod tests {
         // of the game: every value below is compared with what the same card decodes to.
         assert_eq!(soid, 0xD100_0000_0000_0501);
         let cards = vec![(name.to_string(), f0)];
-        let payload = select_card_from_cards("unused: native codec", soid, &cards, None).expect("derived");
+        let payload = select_card_from_cards("unused: native codec", soid, &cards, None, None).expect("derived");
         let card = decode(SELECT_CARD_TAG, &payload);
         assert_eq!(card.len(), SELECT_CARD_STRUCT);
         assert_eq!([card[8], card[9], card[0xA]], [peer[8], peer[9], peer[0xA]], "race, gender, class");
@@ -6870,7 +7233,7 @@ mod tests {
         // its own SOID, with the store's level written where the level moved to (+0x68 u32, +0x70 f32);
         // identity and emblem slot unchanged.
         const STORE_CHARACTER: u64 = 0xD100_0000_0000_0101;
-        let payload = select_card_from_cards("unused: native codec", STORE_CHARACTER, &cards, Some(1)).expect("derived");
+        let payload = select_card_from_cards("unused: native codec", STORE_CHARACTER, &cards, Some(1), None).expect("derived");
         let own = decode(SELECT_CARD_TAG, &payload);
         assert_eq!(u64::from_le_bytes(own[..8].try_into().unwrap()), STORE_CHARACTER);
         assert_eq!(own[8..0x30], card[8..0x30]);
@@ -8554,5 +8917,278 @@ content_index	stats
             let (seen, _) = rebuild_round();
             assert!(finish_rebuild_round(seen));
         });
+    }
+
+    #[test]
+    fn effective_rating_and_card_levels_follow_exported_light_curve() {
+        assert!((effective_rating(40, None) - 40.0).abs() < 1e-4);
+        assert!((effective_rating(40, Some(180)) - 40.0).abs() < 1e-4, "below level 40 Light stays at character level");
+        assert!((effective_rating(40, Some(200)) - 40.0).abs() < 1e-4);
+        assert!((effective_rating(40, Some(260)) - 46.0).abs() < 1e-4, "260 Light boundary");
+        assert!((effective_rating(40, Some(400)) - 60.0).abs() < 1e-4, "400 Light cap");
+
+        let mut peer = vec![0u8; PEER_LIGHT_AT + 4];
+        write_peer_level(&mut peer, Some(40), Some(400));
+        assert_eq!(u32::from_le_bytes(peer[0x30..0x34].try_into().unwrap()), 40);
+        assert!((f32::from_le_bytes(peer[0x38..0x3C].try_into().unwrap()) - 60.0).abs() < 1e-4);
+        assert_eq!(u32::from_le_bytes(peer[PEER_LIGHT_AT..PEER_LIGHT_AT + 4].try_into().unwrap()), 400);
+
+        let mut card = vec![0u8; 0x80];
+        write_card_level(&mut card, Some(40), Some(260));
+        assert_eq!(u32::from_le_bytes(card[0x68..0x6C].try_into().unwrap()), 40);
+        assert!((f32::from_le_bytes(card[0x70..0x74].try_into().unwrap()) - 46.0).abs() < 1e-4);
+
+        // With D1_LIGHT_FROM_GEAR unset, store_gear_light returns None so cards keep plain level.
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_LIGHT_FROM_GEAR");
+        std::env::remove_var("D1_LIGHT_FROM_GEAR");
+        let d = tempdir("light-knob-off");
+        let s = open(&d.0, &lab_sources());
+        assert_eq!(store_gear_light(&s), None);
+        let mut plain_card = vec![0u8; 0x80];
+        write_card_level(&mut plain_card, Some(40), store_gear_light(&s));
+        assert!((f32::from_le_bytes(plain_card[0x70..0x74].try_into().unwrap()) - 40.0).abs() < 1e-4);
+        match saved {
+            Some(v) => std::env::set_var("D1_LIGHT_FROM_GEAR", v),
+            None => std::env::remove_var("D1_LIGHT_FROM_GEAR"),
+        }
+    }
+
+    /// `select_card_from_cards` writes the curve-derived rating at +0x70 when Light is supplied,
+    /// and keeps the plain level when `D1_LIGHT_FROM_GEAR` is off (`store_gear_light` -> `None`).
+    #[test]
+    fn select_card_from_cards_applies_light_curve_rating_and_respects_knob() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_LIGHT_FROM_GEAR");
+        let name = "f0t1-d100000000000501.bin";
+        let f0 = std::fs::read(fixtures().join("characters/rosters-f0-tutorial").join(name)).unwrap();
+        let decode = |tag: &str, p: &[u8]| d1_rsat::decode(u32::from_str_radix(&tag[2..], 16).unwrap(), p).expect("native decode").object;
+        let cards = vec![(name.to_string(), f0)];
+        const STORE_CHARACTER: u64 = 0xD100_0000_0000_0101;
+
+        // With Light supplied (D1_LIGHT_FROM_GEAR=1 path): +0x68 stays 40, +0x70 becomes 60.0 (400 Light) / 46.0 (260 Light).
+        let payload_400 = select_card_from_cards("unused: native codec", STORE_CHARACTER, &cards, Some(40), Some(400)).expect("derived 400");
+        let card_400 = decode(SELECT_CARD_TAG, &payload_400);
+        assert_eq!(u32::from_le_bytes(card_400[0x68..0x6C].try_into().unwrap()), 40);
+        assert!((f32::from_le_bytes(card_400[0x70..0x74].try_into().unwrap()) - 60.0).abs() < 1e-4);
+
+        let payload_260 = select_card_from_cards("unused: native codec", STORE_CHARACTER, &cards, Some(40), Some(260)).expect("derived 260");
+        let card_260 = decode(SELECT_CARD_TAG, &payload_260);
+        assert_eq!(u32::from_le_bytes(card_260[0x68..0x6C].try_into().unwrap()), 40);
+        assert!((f32::from_le_bytes(card_260[0x70..0x74].try_into().unwrap()) - 46.0).abs() < 1e-4);
+
+        // With D1_LIGHT_FROM_GEAR off: store_gear_light yields None, so +0x70 stays at plain level 40.0.
+        std::env::remove_var("D1_LIGHT_FROM_GEAR");
+        let d = tempdir("select-card-knob-off");
+        let s = open(&d.0, &lab_sources());
+        let light_off = store_gear_light(&s);
+        assert_eq!(light_off, None);
+        let payload_off = select_card_from_cards("unused: native codec", STORE_CHARACTER, &cards, Some(40), light_off).expect("derived off");
+        let card_off = decode(SELECT_CARD_TAG, &payload_off);
+        assert_eq!(u32::from_le_bytes(card_off[0x68..0x6C].try_into().unwrap()), 40);
+        assert!((f32::from_le_bytes(card_off[0x70..0x74].try_into().unwrap()) - 40.0).abs() < 1e-4);
+
+        match saved {
+            Some(v) => std::env::set_var("D1_LIGHT_FROM_GEAR", v),
+            None => std::env::remove_var("D1_LIGHT_FROM_GEAR"),
+        }
+    }
+
+    /// The peer view's gear follows the created class: the kit's items land in the entries their
+    /// own definitions name, keep the served instance, take the class's arrangement, and an empty
+    /// entry stays empty. (Built on a synthetic view: the codec needs the game's executable.)
+    #[test]
+    fn the_class_kit_lands_on_the_peer_cards_equipment() {
+        let mut card = vec![0u8; 2632];
+        for i in 0..PEER_EQUIP_SLOTS {
+            let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
+            card[at..at + 8].copy_from_slice(&(0xd100_0000_0000_0300u64 + i as u64).to_le_bytes());
+            card[at + 8..at + 10].copy_from_slice(&6514u16.to_le_bytes());
+            card[at + 0x0C..at + 0x0E].copy_from_slice(&3362u16.to_le_bytes());
+        }
+        // Entry 12 (the emblem) empty on the served card.
+        let e12 = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * 12;
+        card[e12 + 8..e12 + 10].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        // Hunter: helmet 16, gauntlets 10, chest 12, legs 18, class item 14, Ghost 862, emblem 829, Gunslinger 709.
+        let wants = [(0x07, 16u16), (0x08, 10), (0x09, 12), (0x0A, 18), (0x0B, 14), (0x0E, 862), (0x19, 829), (0x06, 709)];
+        let events = apply_kit_to_card(&mut card, 1, &wants);
+        let at = |o: usize| PEER_EQUIP_AT + PEER_EQUIP_STRIDE * o;
+        let content = |o: usize| u16::from_le_bytes([card[at(o) + 8], card[at(o) + 9]]);
+        let art = |o: usize| u16::from_le_bytes([card[at(o) + 0x0C], card[at(o) + 0x0D]]);
+        assert_eq!(content(0), 709, "the Gunslinger replaces the Striker");
+        assert_eq!(content(1), 16);
+        assert_eq!(content(2), 10);
+        assert_eq!(content(3), 12);
+        assert_eq!(content(4), 18);
+        assert_eq!(content(5), 14);
+        assert_eq!(content(11), 862);
+        assert_eq!(content(12), 0xFFFF, "an entry the served card leaves empty stays empty");
+        // The Hunter helmet's arrangement is the table's class-1 row, not the Titan's.
+        assert_eq!(Some(art(1)), art_row(16, 1).map(|r| r.0));
+        assert_eq!(art_row(16, 1), Some((8, 1)), "the Hunter helmet: arrangement 8, equipped ordinal 1");
+        // The instance of each entry is kept.
+        assert_eq!(&card[at(2)..at(2) + 8], &(0xd100_0000_0000_0302u64).to_le_bytes());
+        assert!(events.iter().any(|e| e.contains("entry 12 is empty")));
+        // The untouched entries keep what they had.
+        assert_eq!(content(7), 6514);
+    }
+
+    /// A pickup leaves a Hunter its own armour and subclass and gives it the weapon; a Titan takes
+    /// the grant's whole list.
+    #[test]
+    fn a_pickup_keeps_a_hunters_gear() {
+        let entry = |list: &mut Vec<u8>, o: usize, content: u16| {
+            list[64 * o + 8..64 * o + 10].copy_from_slice(&content.to_le_bytes());
+        };
+        let mut hunter = vec![0u8; EQUIPMENT_BYTES];
+        let mut grant = vec![0u8; EQUIPMENT_BYTES];
+        for o in 0..20 {
+            entry(&mut hunter, o, 0xFFFF);
+            entry(&mut grant, o, 0xFFFF);
+        }
+        entry(&mut hunter, 0, 709);
+        entry(&mut hunter, 1, 16);
+        entry(&mut grant, 0, 710);
+        entry(&mut grant, 1, 1065);
+        entry(&mut grant, 6, 3598);
+        let merged = grant_list_for_class(&hunter, &grant, 1);
+        let content = |l: &[u8], o: usize| u16::from_le_bytes([l[64 * o + 8], l[64 * o + 9]]);
+        assert_eq!(content(&merged, 0), 709, "the subclass stays the Hunter's");
+        assert_eq!(content(&merged, 1), 16, "the helmet stays the Hunter's");
+        assert_eq!(content(&merged, 6), 3598, "the rifle arrives");
+        assert_eq!(grant_list_for_class(&hunter, &grant, 0), grant, "a Titan takes the grant's list");
+    }
+
+    /// Each class's own kit (the retail starting kit plus its starting subclass) lands on the card the
+    /// way the Hunter's does: every item in the entry its definition names, the content set, the
+    /// arrangement that class's row gives. Titan and Warlock were untested before.
+    #[test]
+    fn each_class_kit_lands_on_the_peer_cards_equipment() {
+        let kit = crate::character_create::parse_kit(include_str!("../../../../fixtures/56578/characters/starting-kit-retail.tsv"));
+        for class in 0u8..3 {
+            let mut card = vec![0u8; 2632];
+            for i in 0..PEER_EQUIP_SLOTS {
+                let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
+                card[at..at + 8].copy_from_slice(&(0xd100_0000_0000_0300u64 + i as u64).to_le_bytes());
+                card[at + 8..at + 10].copy_from_slice(&6514u16.to_le_bytes());
+                card[at + 0x0C..at + 0x0E].copy_from_slice(&3362u16.to_le_bytes());
+            }
+            let mut wants: Vec<(u8, u16)> = kit[&class].iter().copied().filter(|(b, _)| CLASS_KIT_BUCKETS.contains(b)).collect();
+            wants.push((SUBCLASS_BUCKET, STARTING_SUBCLASS[class as usize]));
+            let events = apply_kit_to_card(&mut card, class, &wants);
+            assert!(!events.iter().any(|e| e.contains("no art-arrangement row")), "class {class}: {events:?}");
+            let mut landed = 0;
+            for &(_, content) in &wants {
+                let (arrangement, ordinal) = art_row(content, class).unwrap_or_else(|| panic!("class {class}: content {content} has no art row"));
+                let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * ordinal as usize;
+                assert_eq!(u16::from_le_bytes([card[at + 8], card[at + 9]]), content, "class {class}: content {content} in entry {ordinal}");
+                assert_eq!(u16::from_le_bytes([card[at + 0x0C], card[at + 0x0D]]), arrangement, "class {class}: arrangement of {content}");
+                assert_eq!(&card[at..at + 8], &(0xd100_0000_0000_0300u64 + ordinal as u64).to_le_bytes(), "the instance is kept");
+                landed += 1;
+            }
+            assert!(landed >= 7, "class {class}: armour, class item, Ghost and subclass all landed ({landed})");
+        }
+    }
+
+    /// Every subclass the table names has a grid that exists in the client's grid table, and the
+    /// class the manifest gives it is the class each starting and second subclass is listed under
+    /// (so the STARTING_SUBCLASS / SECOND_SUBCLASS pairing is checked against content too). The
+    /// numbers come from `subclass-grid.tsv` (the manifest's talentGridHash joined to the grid table);
+    /// tests/test_subclass_grids.py re-derives it from the manifest where that is present.
+    #[test]
+    fn each_subclass_has_its_own_talent_grid() {
+        let grids: std::collections::HashSet<u16> = include_str!("../../../../fixtures/56578/items/talent-grid-index.tsv")
+            .lines().filter(|l| !l.starts_with('#') && !l.starts_with("index")).filter_map(|l| l.split_whitespace().next()?.parse().ok()).collect();
+        assert!(!subclass_table().is_empty());
+        for (&content, &(grid, _)) in subclass_table() {
+            assert_eq!(subclass_grid(content), Some(grid));
+            assert!(grids.contains(&grid), "subclass {content}: grid {grid} is not in the grid table");
+        }
+        for class in 0..3u8 {
+            for content in [STARTING_SUBCLASS[class as usize], SECOND_SUBCLASS[class as usize]] {
+                let &(_, table_class) = subclass_table().get(&content).unwrap_or_else(|| panic!("subclass {content} is not in the table"));
+                assert_eq!(table_class, class, "subclass {content} belongs to class {table_class}, listed under {class}");
+            }
+        }
+        assert_eq!(subclass_grid(16), None);
+    }
+
+    /// An ornament points the equipped entry at the plug's art: beside the item's own (extra) or in
+    /// its place (replace), and back again with no plug. The Spliced Nanomania Mask (content 5752)
+    /// is Hunter art 4023; its two ornaments are content 6248 (art 4170) and 7332 (art 4448).
+    #[test]
+    fn an_ornament_points_the_equipped_entry_at_its_art() {
+        let mut list = vec![0u8; EQUIPMENT_BYTES];
+        for i in 0..20 {
+            list[64 * i + 8..64 * i + 10].copy_from_slice(&0xFFFFu16.to_le_bytes());
+            list[64 * i + 12..64 * i + 14].copy_from_slice(&0xFFFFu16.to_le_bytes());
+            list[64 * i + 14..64 * i + 30].fill(0xFF);
+        }
+        list[64..72].copy_from_slice(&0xd100_0000_0001_0020u64.to_le_bytes());
+        list[64 + 8..64 + 10].copy_from_slice(&5752u16.to_le_bytes());
+        let word = |l: &[u8], at: usize| u16::from_le_bytes([l[at], l[at + 1]]);
+        assert!(ornament_into_list(&mut list, 0xd100_0000_0000_0001, Some(6248), 1, "extra").is_none(), "not equipped");
+        ornament_into_list(&mut list, 0xd100_0000_0001_0020, Some(6248), 1, "extra").unwrap();
+        assert_eq!((word(&list, 64 + 12), word(&list, 64 + 14)), (4023, 4170));
+        ornament_into_list(&mut list, 0xd100_0000_0001_0020, Some(7332), 1, "extra").unwrap();
+        assert_eq!((word(&list, 64 + 12), word(&list, 64 + 14)), (4023, 4448));
+        ornament_into_list(&mut list, 0xd100_0000_0001_0020, None, 1, "extra").unwrap();
+        assert_eq!((word(&list, 64 + 12), word(&list, 64 + 14)), (4023, 0xFFFF));
+        ornament_into_list(&mut list, 0xd100_0000_0001_0020, Some(6248), 1, "replace").unwrap();
+        assert_eq!((word(&list, 64 + 12), word(&list, 64 + 14)), (4170, 0xFFFF), "replace clears the extra");
+        ornament_into_list(&mut list, 0xd100_0000_0001_0020, None, 1, "replace").unwrap();
+        assert_eq!(word(&list, 64 + 12), 4023);
+    }
+
+    /// Knob off: the ornament part of an equip leaves the entry byte for byte as it was, even for an item
+    /// carrying an ornament and an armour entry with leftover extras. On: it drops them.
+    #[test]
+    fn equip_ornament_knob_off_changes_nothing() {
+        let plug = 6248u16; // an ornament plug item (table row with no equipped slot)
+        let mut element = vec![0u8; 0x30];
+        element[0x26..0x28].copy_from_slice(&plug.to_le_bytes());
+        let mut entry = vec![0u8; 64];
+        entry[0..8].copy_from_slice(&7u64.to_le_bytes());
+        entry[8..10].copy_from_slice(&5752u16.to_le_bytes());
+        entry[0x0C..0x0E].copy_from_slice(&4023u16.to_le_bytes());
+        entry[0x0E..0x1E].fill(0x11);
+        let before = entry.clone();
+        for mode in ["replace", "extra"] {
+            equip_ornament(false, &mut entry, 1, 7, &element, 1, mode);
+            assert_eq!(entry, before, "off: untouched ({mode})");
+        }
+        equip_ornament(true, &mut entry, 1, 7, &element, 1, "extra");
+        assert_ne!(entry, before, "on: the previous extras are dropped");
+    }
+
+    /// A loot grant keeps the stored cards only for a Guardian made through creation under the knob.
+    #[test]
+    fn a_pickup_replaces_cards_unless_created_under_the_knob() {
+        assert!(pickup_keeps_own_cards(true, true), "a created Guardian keeps its card");
+        assert!(!pickup_keeps_own_cards(true, false), "an existing character: as before");
+        assert!(!pickup_keeps_own_cards(false, true));
+        assert!(!pickup_keeps_own_cards(false, false));
+    }
+
+    /// A Warlock takes only the weapon entries too; an unknown class byte or a wrong-sized list takes the
+    /// grant's list whole, as a Titan does.
+    #[test]
+    fn a_pickup_for_a_warlock_or_odd_class_byte() {
+        let mut own = vec![0u8; EQUIPMENT_BYTES];
+        let mut grant = vec![0u8; EQUIPMENT_BYTES];
+        for o in 0..20 {
+            own[64 * o + 8..64 * o + 10].copy_from_slice(&(100 + o as u16).to_le_bytes());
+            grant[64 * o + 8..64 * o + 10].copy_from_slice(&(200 + o as u16).to_le_bytes());
+        }
+        let merged = grant_list_for_class(&own, &grant, 2);
+        let content = |o: usize| u16::from_le_bytes([merged[64 * o + 8], merged[64 * o + 9]]);
+        assert_eq!((content(0), content(1), content(5)), (100, 101, 105));
+        assert_eq!((content(6), content(7), content(8), content(9)), (206, 207, 208, 109));
+        assert_eq!(grant_list_for_class(&own, &grant, 0xFF), grant);
+        assert_eq!(grant_list_for_class(&own[..64], &grant, 1), grant);
     }
 }
