@@ -733,10 +733,10 @@ int main() {
         EXPECT(isWarningCheckId("old_network") && hasWarning(old) && blockingChecksText(old).empty());
         EXPECT(nextStepFor(old, true) == NextStep::Play && allChecksPassed(old, 0));
         EXPECT(fixActionFor("old_network") == FixAction::RemoveOldNetwork && fixActionLabel(FixAction::RemoveOldNetwork) == "Remove it");
-        // modules: a failed row sends the tester back to the dump; a missing sce_module folder is only a warning
+        // modules: a failed row sends the tester back to the dump; a missing sce_module folder or library fails it too
         EXPECT(fixActionFor("modules") == FixAction::ChooseFolder && plainProblem("modules").find("sce_module") != std::string::npos);
         EXPECT(nextStepFor({{"game", true, "d", ""}, {"modules", false, "x", "y"}}, true) == NextStep::FindGame);
-        for (const char* id : {"modules_missing", "modules_other", "modules_unread"}) {
+        for (const char* id : {"modules_other", "modules_unread"}) {
             const std::vector<CheckResult> mm = {{"game", true, "d", ""}, {id, false, "n", "f"}};
             EXPECT(isWarningCheckId(id) && hasWarning(mm) && blockingChecksText(mm).empty() && nextStepFor(mm, true) == NextStep::Play && allChecksPassed(mm, 0));
         }

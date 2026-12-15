@@ -357,9 +357,9 @@ in `sce_module` as "not valid ELF file"). The `modules` check opens every `.prx`
 (hidden ones too), reads only its first bytes and applies the same header tests the emulator does; with a base and an update folder, the update's file is used where it has
 one, else the base's. Only the libraries the emulator certainly loads from the game folder (the `IsGame` entries of its sysmodule table: libSceFios2, libc,
 libSceFace, libSceSmart, libSceHand and the other game-folder libraries) can fail the row: Setup then says how many of how many (and the first name) and asks you to
-make a full decrypted copy of your own game again, including the `sce_module` folder. A bad header in any other module file is the warning `modules_other`
+make a full decrypted copy of your own game again, including the `sce_module` folder. The row also fails when the dump has no `sce_module` folder, or when `libc.prx` or `libSceFios2.prx` is missing from it (the emulator cannot start the game without those two, and Setup names the missing file). A bad header in any other module file is the warning `modules_other`
 (the game may still start), a file that could not be read just now (in use, a cloud placeholder) is the warning `modules_unread` and is not held against the dump,
-and a dump with no `sce_module` folder at all is the warning `modules_missing` (we do not yet know whether a dump can start without it). None of the warnings stops **Play**.
+None of the warnings stops **Play**.
 
 ## Reporting a problem
 

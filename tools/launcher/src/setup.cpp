@@ -588,7 +588,7 @@ std::string describeCheck(const CheckResult& c) {
     return s;
 }
 
-bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == "modules_missing" || id == "modules_other" || id == "modules_unread" || id == kSkuSizeCheckId; }
+bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == "modules_other" || id == "modules_unread" || id == kSkuSizeCheckId; }
 
 bool skuConfigHeaderGood(std::string_view firstBytes) {
     static const char kHead[8] = {1, 0, 0, 0, 0, 0, 0, 0};
@@ -630,7 +630,6 @@ std::string plainCheckLabel(std::string_view id) {
                    {"param_sfo", "Game info (param.sfo)"},
                    {"packages", "Game packages"},
                    {"modules", "Game libraries (sce_module)"},
-                   {"modules_missing", "Game libraries (sce_module)"},
                    {"modules_other", "Game libraries (sce_module)"},
                    {"modules_unread", "Game libraries (sce_module)"},
                    {"sku_config", "Game file sku_config.txt"},
@@ -858,7 +857,7 @@ std::string plainProblem(std::string_view id) {
         {"packages", "The dump has no packages folder with the game files."},
         {kSkuFileCheckId, kSkuConfigDamagedText},
         {kSkuSizeCheckId, kSkuConfigSizeText},
-        {"modules", "Some of the game's library files (the sce_module folder) are not decrypted or are damaged, so the game would close a few seconds after starting. Make a full decrypted copy of your own game again, including the sce_module folder."},
+        {"modules", "Some of the game's library files (the sce_module folder) are missing, not decrypted or damaged, so the game would close a few seconds after starting. Make a full decrypted copy of your own game again, including the sce_module folder."},
         {"sku_config", "sku_config.txt looks changed by a text-mode copy (FTP programs do this to .txt files). If the game closes right after it starts, copy sku_config.txt again with the transfer type set to Binary."},
         {"manifest", "The game data has not been prepared yet."},
         {"eboot_elf", "The game's executable has not been prepared yet."},

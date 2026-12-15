@@ -27,7 +27,8 @@ contained network, and only when the Windows hosts file still holds the redirect
 the setup is no longer needed and how to remove it.
 One more row, modules, fails when a *.prx or *.sprx file in the game's sce_module folder is not in a form the emulator can load (its loader's own
 header tests: a SELF wrapper it accepts, or a plain 64-bit PS4 ELF); the folder the emulator mounts is read, with the update's file winning where it
-has one. No sce_module folder at all is the warning row modules_missing (never blocks; not known whether a dump can start without it). Only files the emulator certainly
+has one. The same row also fails when there is no sce_module folder, or when libc.prx or libSceFios2.prx is missing from it (the emulator cannot start the game
+without them). Only files the emulator certainly
 loads from the game folder (the IsGame entries of its sysmodule table) can fail the row; a bad header in any other module file is the warning row modules_other,
 and files that could not be read are the warning row modules_unread.
 One more row, sku_config, appears (ok false, a warning that never blocks a start) only when the dump's sku_config.txt looks changed by a
@@ -344,6 +345,10 @@ function Test-D1ModuleFile([string]$Path) {
 # a warning (the game may never load it).
 $script:D1GameModules = @('libSceFios2', 'libc', 'libSceFace', 'libSceSmart', 'libSceHand', 'libSceS3DConversion', 'libSceHeadTracker', 'libSceFaceTracker', 'libSceHandTracker',
     'libSceAudioLatencyEstimation', 'libSceNpToolkit', 'libSceJobManager', 'libSceNpToolkit2', 'libSceNpCppWebApi', 'libSceFontGsm') | ForEach-Object { "$_.prx".ToLowerInvariant() }
+# The two libraries the emulator cannot start the game without: shadPS4 fork src/core/libraries/sysmodule/sysmodule_internal.cpp, preloadModulesForLibkernel, asserts
+# ("cannot be loaded, but the guest attempted to use it") when exactly these two fail to load; for the other IsGame libraries it only logs. Names compared without case.
+$script:D1RequiredModules = @('libc.prx', 'libSceFios2.prx')
+$modFixText = 'Make a full decrypted copy of your own game again, including the sce_module folder.'
 if ($haveGame) {
     # The files the emulator sees under /app0/sce_module: the base's, with the update's file in their place where it has one (by name). Hidden files count.
     $modDirs = @($baseDir) + @($(if ($dump -and $dump.Kind -eq 'split' -and $dump.Update) { $dump.Update }))
@@ -357,7 +362,7 @@ if ($haveGame) {
         }
     }
     if (-not $anyModDir) {
-        Add-Check 'modules_missing' $false "no sce_module folder in $baseDir; the game's libraries were not checked" 'If the game closes a few seconds after starting, make a full decrypted copy of your own game again, including the sce_module folder.'
+        Add-Check 'modules' $false "the game copy has no sce_module folder; the game would close a few seconds after starting." $modFixText
     } else {
         $badGame = @(); $badOther = @(); $unread = @(); $okCount = 0
         foreach ($k in @($modFiles.Keys | Sort-Object)) {
@@ -367,9 +372,12 @@ if ($haveGame) {
                 default { if ($script:D1GameModules -contains $k) { $badGame += $k } else { $badOther += $k } }
             }
         }
-        if ($badGame.Count) {
+        $missingReq = @($script:D1RequiredModules | Where-Object { -not $modFiles.ContainsKey($_.ToLowerInvariant()) })
+        if ($missingReq.Count) {
+            Add-Check 'modules' $false "$($missingReq[0]) is missing from sce_module; the game would close a few seconds after starting." $modFixText
+        } elseif ($badGame.Count) {
             Add-Check 'modules' $false "$($badGame.Count) of $($modFiles.Count) files in sce_module are not in a form the emulator can load (first: $($modFiles[$badGame[0]].Name)). The game copy is not fully decrypted or is damaged; the game would close a few seconds after starting." `
-                'Make a full decrypted copy of your own game again, including the sce_module folder.'
+                $modFixText
         } else { Add-Check 'modules' $true "$okCount file(s) in sce_module can be loaded by the emulator" }
         if ($badOther.Count) {
             Add-Check 'modules_other' $false "$($badOther.Count) other file(s) in sce_module are not in a form the emulator can load (first: $($modFiles[$badOther[0]].Name)). The game may still start; if it closes right after starting, make a full decrypted copy again." `
@@ -545,12 +553,12 @@ elseif ($Hosted) { 'servers: hosted (the checks of the hosted servers)' }
 foreach ($r in $results) {
     if ($Json) { $r | ConvertTo-Json -Compress }
     else {
-        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config' -or $r.check -eq 'old_network' -or $r.check -eq 'modules_missing' -or $r.check -eq 'modules_other' -or $r.check -eq 'modules_unread') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
+        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config' -or $r.check -eq 'old_network' -or $r.check -eq 'modules_other' -or $r.check -eq 'modules_unread') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
         if ($r.fix) { '     fix: ' + $r.fix }
     }
 }
 # -MakeManifest's exit code is its own job's (it only reaches here with the ELF and manifest written and
 # pinned; refusals exit 2 and missing prerequisites exit 1 above): the summary may still show other failing
 # checks (the network, say), which the Prepare step is not about.
-# sku_config, old_network, modules_missing, modules_other and modules_unread are warnings (a damaged-looking file can be valid by chance; the old redirects are only in the way), so they alone never make the exit code 1.
-exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' -and $_.check -ne 'old_network' -and $_.check -ne 'modules_missing' -and $_.check -ne 'modules_other' -and $_.check -ne 'modules_unread' }).Count) { 1 } else { 0 })
+# sku_config, old_network, modules_other and modules_unread are warnings (a damaged-looking file can be valid by chance; the old redirects are only in the way), so they alone never make the exit code 1.
+exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' -and $_.check -ne 'old_network' -and $_.check -ne 'modules_other' -and $_.check -ne 'modules_unread' }).Count) { 1 } else { 0 })
