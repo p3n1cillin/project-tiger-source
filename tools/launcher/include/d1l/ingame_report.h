@@ -49,6 +49,26 @@ std::string inGameResultJson(std::int64_t requestedUnixMs, bool ok, std::string_
 // The message for a send that did not end as Created: "offline" (no answer), else "upload failed: <http status>"; the local-servers case says so.
 std::string inGameFailureMessage(SendOutcome outcome, int httpStatus);
 
+// How many in-game reports one session takes, and the least time between two (steady-clock milliseconds).
+constexpr int kInGameMaxPerSession = 5;
+constexpr std::int64_t kInGameMinGapMs = 60 * 1000;
+enum class InGameGate { Ok, TooSoon, LimitReached };
+// Whether a request may be sent: `accepted` reports were taken so far in this session, the last at `lastAcceptedMs` (any value when none).
+InGameGate inGameGate(int accepted, std::int64_t lastAcceptedMs, std::int64_t nowMs);
+// The result message for a refusal ("" for Ok).
+std::string inGameGateMessage(InGameGate g);
+
+// Takes the request file for this worker: renames it to a private name beside it (report-request.<tag>.taking), so the emulator's next
+// atomic write cannot meet a half-done read, then reads (at most kInGameRequestMaxBytes) and deletes the private file.
+// None: there was no request, or it could not be renamed yet (try again later; nothing was changed).
+enum class TakeResult { None, Taken, Unreadable };
+TakeResult takeRequestFile(const std::filesystem::path& request, std::string_view tag, std::string& bytes);
+// Deletes private copies (report-request.*.taking) a stopped worker left beside `request`.
+void removeTakenFiles(const std::filesystem::path& request);
+
+// Reads at most `maxBytes` of a plain file; false when it is larger or unreadable.
+bool readFileBounded(const std::filesystem::path& file, std::uint64_t maxBytes, std::string& out);
+
 struct ScreenshotCandidate {
     std::string name;
     std::int64_t writeUnixMs = 0;

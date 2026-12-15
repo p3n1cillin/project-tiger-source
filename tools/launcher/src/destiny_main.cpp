@@ -1399,6 +1399,8 @@ void launch() {
         facts.lastOutcome = "the start is under way";
         d1_upload::setTesterId(app.hosted ? app.testerId : std::string());  // This PC: no tester id in a report
     }
+    // What an in-game report is built from (the worker may not read UI data); until it is given the worker leaves a request alone. Not per tick: it reads files.
+    d1_ingame::publish(d1l_wizard::currentReportInputs(app.root), d1_report::sessionFacts());
     logEvent(L"start script started: pid=" + std::to_wstring(pi.dwProcessId) + L", session " + widen(d1l::sessionWithActivity(app.session, app.activity)) +
              (app.hosted ? L", our servers" : L", This PC") + L", try " + std::to_wstring(app.retriesFull + app.retriesKey + 1));
     app.tracker = std::make_unique<d1l::SessionTracker>(GetCurrentProcessId(), app.startedFileTime,
@@ -1913,7 +1915,6 @@ void tick() {
     }
     if (!app.process) return;
     syncNoticeFile();  // the notice file follows the server's notice while a session runs
-    d1_ingame::publish(d1l_wizard::currentReportInputs(app.root), d1_report::sessionFacts());  // what an in-game report is built from (the worker may not read UI data)
     const bool scriptEnded = WaitForSingleObject(app.process, 0) == WAIT_OBJECT_0;
     const auto all = allProcesses();
     const auto inJob = jobProcessIds();
@@ -1955,6 +1956,7 @@ void tick() {
             d1_report::sessionFacts().windowSeen = 1;
             setOutcome(L"the game is running");
             app.phase = Phase::Playing;
+            d1_ingame::publish(d1l_wizard::currentReportInputs(app.root), d1_report::sessionFacts());  // the game is up: the facts a report shows have changed
             // Never hidden, on any route: minimised without activating (the taskbar and Alt+Tab), with "End session" (and Items on Our servers)
             // here. A mission started from Missions & strikes has no way to Orbit: holding triangle on the Activity Rewards screen goes
             // nowhere. End session ends this session's processes like Cancel and returns to the menu.
@@ -3061,6 +3063,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     stopEverything();  // the session job and the emulator's files first: never dependent on graphics teardown
     d1_upload::waitForAutoSubmit(5000);
+    d1_ingame::shutdown(5000);  // an in-game report still sending was queued first: a cut-off one is retried at the next start
 #ifdef D1L_WEBVIEW_UI
     app.webUi.reset();
 #endif

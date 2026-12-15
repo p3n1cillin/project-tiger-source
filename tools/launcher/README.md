@@ -494,6 +494,11 @@ description `[in-game] <note>` (`(no note)` when empty; the position is added wh
 (under 10 MiB) as `screenshot.png`. Nothing in the request names a path or an address. The answer is written atomically to the result file:
 `{"schema":1,"requested_unix_ms":<same>,"ok":true|false,"id":"<report id or empty>","message":"<why not, e.g. offline, upload failed: 503>"}`; a request that
 cannot be read gets `ok:false` and "the request could not be read". On your own local servers the report is kept on the PC and not sent, as with the button.
+A session takes at most 5 in-game reports, at least 60 s apart; a request over that is answered `ok:false` ("a report was sent less than a minute ago",
+"the in-game report limit for this session is reached"). A report is queued in `pending-reports` (the automatic reports' cap) before it is sent and
+dropped from there when sent, so one cut off by closing the launcher is retried at the next start. The request is taken by renaming it to a private name
+before it is read, and is left where it is until the launcher is ready. A request whose time cannot be read is answered with `requested_unix_ms` 0, and
+the emulator accepts a result carrying its own `requested_unix_ms` or 0.
 
 ## The item manager on our servers
 

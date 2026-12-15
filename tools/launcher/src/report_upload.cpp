@@ -340,6 +340,37 @@ d1l::ReportMeta buildMetaBase(const Inputs& in, const std::string& kind, const d
     return m;
 }
 
+// The one way the three senders (the dialog, the automatic report, the in-game report) make the zip: RELEASE.txt read (never an online-only
+// file), the files collected, trimmed to the upload limit, zipped. `extra` (the in-game screenshot) is added after the trim, which is given
+// room for it, so a picture that does not shrink is never the "largest file" that gets dropped.
+enum class Pack { Ok, GatherFailed, TooLarge };
+struct Packed {
+    Pack stage = Pack::Ok;
+    std::string problem;                                // GatherFailed: collect's words
+    std::vector<std::pair<std::string, size_t>> shown;  // what the zip holds
+    std::string zip;                                    // filled for Ok and TooLarge
+    d1l::ReleaseFacts release;
+};
+Packed packReport(const Inputs& in, const d1l::SessionFacts& snapshot, const d1l::ReportFile* extra = nullptr) {
+    Packed p;
+    const std::wstring releaseFile = in.root + L"\\RELEASE.txt";
+    p.release = d1l::parseReleaseText(d1l::mayOpenForReport(GetFileAttributesW(releaseFile.c_str())) ? d1lw::readFile(releaseFile) : std::string());
+    std::vector<d1l::ReportFile> files;
+    p.problem = narrow(d1_report::collect(in.root, in.releaseLabel, in.checks, in.launcherLog, in.runRoots, files, &snapshot));
+    if (!p.problem.empty()) {
+        p.stage = Pack::GatherFailed;
+        return p;
+    }
+    const size_t budget = d1l::kReportMaxBytes - d1l::kMetaReserve;
+    const size_t room = extra ? extra->bytes.size() + 512 : 0;
+    d1l::StagedTrim t = d1l::trimReportFilesStaged(std::move(files), budget > room ? budget - room : 0);  // (collect already did: a safety)
+    if (!t.fits) p.stage = Pack::TooLarge;
+    if (extra) t.files.push_back(*extra);
+    for (const d1l::ReportFile& f : t.files) p.shown.push_back({f.name, f.bytes.size()});
+    p.zip = d1l::makeZip(t.files);
+    return p;
+}
+
 std::atomic<bool> termsInForce{false};
 std::atomic<bool> autoReportsSwitch{true};  // Settings > Automatic reports
 
@@ -643,20 +674,12 @@ void open(const Inputs& in, const char* kind) {
     s.gather = std::make_shared<Gather>();
     const d1l::SessionFacts sessionSnapshot = d1_report::sessionFacts();
     std::thread([g = s.gather, in, sessionSnapshot] {
-        // RELEASE.txt is read here, not on the window's thread, and never when Windows marks it online-only.
-        const std::wstring releaseFile = in.root + L"\\RELEASE.txt";
-        const d1l::ReleaseFacts release =
-            d1l::parseReleaseText(d1l::mayOpenForReport(GetFileAttributesW(releaseFile.c_str())) ? d1lw::readFile(releaseFile) : std::string());
-        std::vector<d1l::ReportFile> files;
-        std::string problem = narrow(d1_report::collect(in.root, in.releaseLabel, in.checks, in.launcherLog, in.runRoots, files, &sessionSnapshot));
-        std::vector<std::pair<std::string, size_t>> shown;
-        std::string zip;
-        if (problem.empty()) {
-            d1l::StagedTrim t = d1l::trimReportFilesStaged(std::move(files), d1l::kReportMaxBytes - d1l::kMetaReserve);  // (collect already did: a safety)
-            if (!t.fits) problem = "The report is too large to send.";
-            for (const d1l::ReportFile& f : t.files) shown.push_back({f.name, f.bytes.size()});
-            zip = d1l::makeZip(t.files);
-        }
+        // The files, the release and the zip: the shared packer (packReport), here on the worker, never the window's thread.
+        Packed packed = packReport(in, sessionSnapshot);
+        std::string problem = packed.stage == Pack::GatherFailed ? packed.problem : packed.stage == Pack::TooLarge ? "The report is too large to send." : std::string();
+        const d1l::ReleaseFacts release = packed.release;
+        std::vector<std::pair<std::string, size_t>> shown = std::move(packed.shown);
+        std::string zip = std::move(packed.zip);
         std::lock_guard<std::mutex> guard(g->lock);
         g->problem = std::move(problem);
         g->files = std::move(shown);
@@ -697,23 +720,18 @@ void submitAuto(const Inputs& in, const char* kind, const std::string& descripti
                 autoCv.notify_all();
             }
         } guard;
-        const std::wstring releaseFile = in.root + L"\\RELEASE.txt";
-        const d1l::ReleaseFacts release =
-            d1l::parseReleaseText(d1l::mayOpenForReport(GetFileAttributesW(releaseFile.c_str())) ? d1lw::readFile(releaseFile) : std::string());
-        meta.release = release.version;
-        meta.emulatorRev = release.emulatorRev;
-        std::vector<d1l::ReportFile> files;
-        const std::string problem = narrow(d1_report::collect(in.root, in.releaseLabel, in.checks, in.launcherLog, in.runRoots, files, &sessionSnapshot));
-        if (!problem.empty()) {
+        const Packed packed = packReport(in, sessionSnapshot);
+        meta.release = packed.release.version;
+        meta.emulatorRev = packed.release.emulatorRev;
+        if (packed.stage == Pack::GatherFailed) {
             d1_events::write(L"auto-report skipped: files could not be gathered");
             return;
         }
-        d1l::StagedTrim t = d1l::trimReportFilesStaged(std::move(files), d1l::kReportMaxBytes - d1l::kMetaReserve);
-        if (!t.fits) {
+        if (packed.stage == Pack::TooLarge) {
             d1_events::write(L"auto-report skipped: report too large");
             return;
         }
-        const std::string zipBytes = d1l::makeZip(t.files);
+        const std::string& zipBytes = packed.zip;
         const std::string metaJson = d1l::buildMetaJson(d1l::redactMeta(std::move(meta), d1_report::thisPcRedaction()));
         if (d1l::isLocalServersMeta(metaJson)) {  // own local servers: saved on this PC with no attempt spent, never sent
             fs::path saved;
@@ -773,40 +791,40 @@ InGameOutcome submitInGame(const Inputs& in, const d1l::SessionFacts& sessionSna
     }
     meta.description = description;
     meta.uploadUid = newUploadUid();
-    const std::wstring releaseFile = in.root + L"\\RELEASE.txt";
-    const d1l::ReleaseFacts release =
-        d1l::parseReleaseText(d1l::mayOpenForReport(GetFileAttributesW(releaseFile.c_str())) ? d1lw::readFile(releaseFile) : std::string());
-    meta.release = release.version;
-    meta.emulatorRev = release.emulatorRev;
-    std::vector<d1l::ReportFile> files;
-    if (!narrow(d1_report::collect(in.root, in.releaseLabel, in.checks, in.launcherLog, in.runRoots, files, &sessionSnapshot)).empty()) {
-        out.message = "the report files could not be gathered";
+    const d1l::ReportFile shot{d1l::kInGameScreenshotName, screenshotPng};
+    const Packed packed = packReport(in, sessionSnapshot, screenshotPng.empty() ? nullptr : &shot);
+    if (packed.stage != Pack::Ok) {
+        out.message = packed.stage == Pack::GatherFailed ? "the report files could not be gathered" : "the report is too large";
         return out;
     }
-    // The picture is added after the trim (a PNG does not shrink, and must not be the "largest file" that gets dropped); the rest is trimmed to make room.
-    const std::size_t budget = d1l::kReportMaxBytes - d1l::kMetaReserve;
-    const std::size_t shotCost = screenshotPng.empty() ? 0 : screenshotPng.size() + 512;
-    d1l::StagedTrim t = d1l::trimReportFilesStaged(std::move(files), budget > shotCost ? budget - shotCost : 0);
-    if (!t.fits) {
-        out.message = "the report is too large";
-        return out;
-    }
-    if (!screenshotPng.empty()) t.files.push_back({d1l::kInGameScreenshotName, screenshotPng});
-    const std::string zipBytes = d1l::makeZip(t.files);
+    meta.release = packed.release.version;
+    meta.emulatorRev = packed.release.emulatorRev;
     const std::string metaJson = d1l::buildMetaJson(d1l::redactMeta(std::move(meta), d1_report::thisPcRedaction()));
-    if (d1l::isLocalServersMeta(metaJson)) {  // as the dialog: kept on this PC, never sent
-        savePending(metaJson, zipBytes, 0);
+    // Queue first, as the automatic report does (kAutoPendingCap bounds the folder): a launcher that exits mid-send loses nothing, and a
+    // failure that can be retried is tried again at the next start with the same upload_uid.
+    const bool room = pendingCount() < static_cast<size_t>(d1l::kAutoPendingCap);
+    if (d1l::isLocalServersMeta(metaJson)) {  // own local servers: kept on this PC with no attempt spent, never sent
+        if (room) savePending(metaJson, packed.zip, 0);
         out.message = d1l::inGameFailureMessage(d1l::SendOutcome::LocalOnly, 0);
         return out;
     }
-    const std::string zipName = "ProjectTiger-report-" + stampLocal() + ".zip";
-    const Result r = sendOnce(metaJson, zipName, zipBytes);
+    fs::path queued;
+    if (room) queued = savePending(metaJson, packed.zip, 0);
+    const Result r = sendOnce(metaJson, "ProjectTiger-report-" + stampLocal() + ".zip", packed.zip, 30000);
+    const d1l::PendingStep step = d1l::pendingAfterAttempt(0, r.outcome);
     if (r.outcome == d1l::SendOutcome::Created) {
+        if (!queued.empty()) removePending(queued);
         out.ok = true;
         out.id = r.id;
         return out;
     }
-    if (r.outcome == d1l::SendOutcome::RateLimited) savePending(metaJson, zipBytes, 1);  // as the dialog: tried again at the next start
+    if (!queued.empty()) {
+        if (step.action == d1l::PendingAction::Keep) {
+            if (!d1l::writeDurable(fs::path(queued.wstring() + L".state"), d1l::writePendingState(step.attempts))) removePending(queued);
+        } else {
+            removePending(queued);
+        }
+    }
     out.message = d1l::inGameFailureMessage(r.outcome, r.status);
     return out;
 }

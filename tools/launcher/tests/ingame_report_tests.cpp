@@ -143,6 +143,61 @@ void folder() {
     fs::remove_all(dir, ec);
 }
 
+void gate() {
+    using G = d1l::InGameGate;
+    const std::int64_t gap = d1l::kInGameMinGapMs;
+    EXPECT(d1l::inGameGate(0, 0, 0) == G::Ok);                       // the first one at once
+    EXPECT(d1l::inGameGate(1, 1000, 1000 + gap - 1) == G::TooSoon);  // less than a minute after the last
+    EXPECT(d1l::inGameGate(1, 1000, 1000 + gap) == G::Ok);           // a minute is enough
+    EXPECT(d1l::inGameGate(4, 1000, 1000 + gap) == G::Ok);
+    EXPECT(d1l::inGameGate(d1l::kInGameMaxPerSession, 1000, 1000 + 100 * gap) == G::LimitReached);  // the sixth, however late
+    EXPECT(d1l::inGameGate(d1l::kInGameMaxPerSession, 1000, 1000) == G::LimitReached);                // the limit wins over the interval
+    EXPECT(d1l::inGameGateMessage(G::TooSoon) == "a report was sent less than a minute ago");
+    EXPECT(d1l::inGameGateMessage(G::LimitReached) == "the in-game report limit for this session is reached");
+    EXPECT(d1l::inGameGateMessage(G::Ok).empty());
+    EXPECT(d1l::kInGameMaxPerSession == 5 && gap == 60000);
+}
+
+void take() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "d1l-ingame-take-test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+    const fs::path req = dir / d1l::kReportRequestFileName;
+    std::string out;
+    EXPECT(d1l::takeRequestFile(req, "r1", out) == d1l::TakeResult::None);  // no request: nothing happens
+    std::ofstream(req, std::ios::binary) << kGood;
+    EXPECT(d1l::takeRequestFile(req, "r1", out) == d1l::TakeResult::Taken && out == kGood);
+    EXPECT(!fs::exists(req));  // the public name is free again for the emulator's next write
+    EXPECT(fs::directory_iterator(dir) == fs::directory_iterator());  // and the private copy is gone
+    // a request the emulator writes while ours is taken is not touched by it
+    std::ofstream(req, std::ios::binary) << "x";
+    std::ofstream(dir / "report-request.r9.taking", std::ios::binary) << "left by a stopped worker";
+    d1l::removeTakenFiles(req);
+    EXPECT(fs::exists(req) && !fs::exists(dir / "report-request.r9.taking"));
+    // too large to be ours: Unreadable, and still consumed
+    std::ofstream(req, std::ios::binary) << std::string(d1l::kInGameRequestMaxBytes + 1, ' ');
+    EXPECT(d1l::takeRequestFile(req, "r2", out) == d1l::TakeResult::Unreadable && out.empty() && !fs::exists(req));
+    // the bounded read
+    const fs::path f = dir / "f.bin";
+    std::ofstream(f, std::ios::binary) << "12345";
+    EXPECT(d1l::readFileBounded(f, 5, out) && out == "12345");
+    EXPECT(!d1l::readFileBounded(f, 4, out));
+    EXPECT(!d1l::readFileBounded(dir / "missing", 100, out));
+    fs::remove_all(dir, ec);
+}
+
+void unreadableTime() {
+    // a request whose time cannot be read is still answered, with requested_unix_ms 0 (the emulator accepts its own or 0)
+    d1l::InGameRequest r;
+    std::string err;
+    EXPECT(!d1l::parseInGameRequest("garbage", r, err) && r.requestedUnixMs == 0);
+    EXPECT(!d1l::parseInGameRequest("{\"schema\":1,\"requested_unix_ms\":\"soon\",\"note\":\"x\",\"screenshot_requested\":false}", r, err) && r.requestedUnixMs == 0);
+    EXPECT(d1l::inGameResultJson(r.requestedUnixMs, false, "", "the request could not be read") ==
+           "{\"schema\":1,\"requested_unix_ms\":0,\"ok\":false,\"id\":\"\",\"message\":\"the request could not be read\"}");
+}
+
 }  // namespace
 
 int main() {
@@ -152,6 +207,9 @@ int main() {
     result();
     pick();
     folder();
+    gate();
+    take();
+    unreadableTime();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

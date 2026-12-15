@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <system_error>
 #include <thread>
 
@@ -17,6 +18,9 @@
 
 namespace d1l {
 namespace {
+
+constexpr const char* kReportRequestPrefix = "report-request.";
+
 
 std::string printableAscii(std::string_view s, std::size_t maxChars) {
     std::string out;
@@ -143,6 +147,62 @@ std::string inGameFailureMessage(SendOutcome outcome, int httpStatus) {
     return httpStatus > 0 ? "upload failed: " + std::to_string(httpStatus) : "upload failed";
 }
 
+InGameGate inGameGate(int accepted, std::int64_t lastAcceptedMs, std::int64_t nowMs) {
+    if (accepted >= kInGameMaxPerSession) return InGameGate::LimitReached;
+    if (accepted > 0 && nowMs - lastAcceptedMs < kInGameMinGapMs) return InGameGate::TooSoon;
+    return InGameGate::Ok;
+}
+
+std::string inGameGateMessage(InGameGate g) {
+    switch (g) {
+    case InGameGate::Ok: return {};
+    case InGameGate::TooSoon: return "a report was sent less than a minute ago";
+    case InGameGate::LimitReached: break;
+    }
+    return "the in-game report limit for this session is reached";
+}
+
+bool readFileBounded(const std::filesystem::path& file, std::uint64_t maxBytes, std::string& out) {
+    std::error_code ec;
+    const std::uintmax_t size = std::filesystem::file_size(file, ec);
+    if (ec || size > maxBytes) return false;
+    std::ifstream f(file, std::ios::binary);
+    if (!f) return false;
+    std::string data(static_cast<std::size_t>(size), '\0');
+    f.read(data.data(), static_cast<std::streamsize>(data.size()));
+    if (static_cast<std::size_t>(f.gcount()) != data.size()) return false;
+    char extra;
+    if (f.read(&extra, 1) && f.gcount() > 0) return false;  // it grew past what was measured
+    out = std::move(data);
+    return true;
+}
+
+TakeResult takeRequestFile(const std::filesystem::path& request, std::string_view tag, std::string& bytes) {
+    namespace fs = std::filesystem;
+    bytes.clear();
+    fs::path mine = request.parent_path() / (std::string(kReportRequestPrefix) + std::string(tag) + ".taking");
+    std::error_code ec;
+    fs::rename(request, mine, ec);
+    if (ec) return TakeResult::None;
+    const bool ok = readFileBounded(mine, kInGameRequestMaxBytes, bytes);
+    fs::remove(mine, ec);
+    if (!ok) bytes.clear();
+    return ok ? TakeResult::Taken : TakeResult::Unreadable;
+}
+
+void removeTakenFiles(const std::filesystem::path& request) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    for (fs::directory_iterator it(request.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        const std::string prefix = kReportRequestPrefix;
+        if (name.size() > prefix.size() + 7 && name.compare(0, prefix.size(), prefix) == 0 && name.compare(name.size() - 7, 7, ".taking") == 0) {
+            std::error_code e2;
+            fs::remove(it->path(), e2);
+        }
+    }
+}
+
 int pickScreenshot(const std::vector<ScreenshotCandidate>& candidates, std::int64_t requestedUnixMs, std::uint64_t maxBytes) {
     int best = -1;
     for (std::size_t i = 0; i < candidates.size(); ++i) {
@@ -177,7 +237,7 @@ bool waitForScreenshot(const std::filesystem::path& folder, std::int64_t request
         if (pick >= 0) {
             std::string data;
             static const char sig[] = "\x89PNG\r\n\x1a\n";
-            if (readFileBytes(folder / cands[static_cast<std::size_t>(pick)].name, data) && data.size() >= 8 && data.compare(0, 8, sig, 8) == 0) {
+            if (readFileBounded(folder / cands[static_cast<std::size_t>(pick)].name, kInGameScreenshotMaxBytes - 1, data) && data.size() >= 8 && data.compare(0, 8, sig, 8) == 0) {
                 bytes = std::move(data);
                 return true;
             }
