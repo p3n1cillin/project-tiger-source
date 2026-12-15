@@ -788,6 +788,7 @@ script sc_array():
     fight([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02], [])
     fight([sq_dropship_fallen02, sq_objective_dropsquad03, sq_objective_dropsquad04], [])
     fight([sq_dropship_fallen03, sq_objective_dropsquad05, sq_objective_dropsquad06], [])
+    pt_hive_array.reset()
     sleep_until(pt_hive_array.is_triggered())
     fight([sq_array_hive_initial, sq_array_hive_initial_1, sq_array_hive_initial_2, sq_array_fallen_initial, sq_array_fallen_initial_1, sq_array_hive_trickle, sq_array_hive_trickle_1], [])
     fight([sq_array_hive_boomer, sq_array_hive_boomer_1, sq_array_hive_dropsquad, sq_array_hive_dropsquad_1, sq_array_hive_dropsquad_melee, sq_array_hive_dropsquad_melee_1, sq_array_hive_shrieker, sq_array_hive_shrieker_1], [])
@@ -804,8 +805,10 @@ def begin_end():
 # with the Fallen trash and its two bosses, at the second; then the basement's Hive.
 script sc_end():
     fight([sq_objective_endsquad], [])
+    pt_hivetrash01.reset()
     sleep_until(pt_hivetrash01.is_triggered())
     fight([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02], [])
+    pt_hivetrash02.reset()
     sleep_until(pt_hivetrash02.is_triggered())
     fight([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02, sq_fallen_trash_door], [])
     fight([sq_hive_initial, sq_hive_initial_1, sq_hive_initial_2, sq_hive_initial_ogre, sq_hive_initial_ogre_1, sq_hive_initial_ogre_2, sq_hive_initial_reinforce, sq_hive_initial_reinforce_1], [])

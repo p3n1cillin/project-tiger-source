@@ -210,12 +210,14 @@ def begin_way():
 
 script sc_way():
     fight([sq_hub_dreg, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
+    pt_bridge.reset()
     sleep_until(pt_bridge.is_triggered())
     arm_squad(sq_bridge_anchor)
     sq_bridge_anchor.set_task("0xB59BA6DE")  # ours (name match)
     carry_mark(sq_bridge_anchor)
     sq_bridge_anchor.place()
     sleep_until(squads_dead([sq_bridge_anchor], []))
+    pt_neck.reset()
     sleep_until(pt_neck.is_triggered())
     fight([sq_neck_trooper_a, sq_neck_trooper_b, sq_neck_knight], [])
     way_done = true
@@ -228,6 +230,7 @@ def begin_stretch():
 
 script sc_stretch():
     fight([sq_slope_dreg_a, sq_slope_dreg_b, sq_slope_dreg_c], [])
+    pt_reactor.reset()
     sleep_until(pt_reactor.is_triggered())
     place_squads([sq_reactor_trooper_a, sq_reactor_trooper_b, sq_reactor_trooper_c], [])
     arm_squad(sq_reactor_knight)

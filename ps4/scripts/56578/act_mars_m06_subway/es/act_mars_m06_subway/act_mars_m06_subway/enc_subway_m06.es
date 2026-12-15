@@ -261,15 +261,20 @@ def begin_gates():
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_gates():
+    pt_entry.reset()
     sleep_until(pt_entry.is_triggered())
     place_squads([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4, sq_plat_wide_cloud], [])
+    pt_tracks_slope_enter.reset()
     sleep_until(pt_tracks_slope_enter.is_triggered())
     place_squads([sq_plat_thin_support1, sq_plat_thin_support2], [])
+    pt_warpgate1.reset()
     sleep_until(pt_warpgate1.is_triggered())
     place_squads([sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4], [])
+    pt_warpgate2.reset()
     sleep_until(pt_warpgate2.is_triggered())
     place_squads([sq_warpgate2_support1, sq_warpgate2_support4], [])
     place_squads([sq_warpgate2_support2, sq_warpgate2_support3], [])
+    pt_warpgate3and4and5.reset()
     sleep_until(pt_warpgate3and4and5.is_triggered())
     place_squads([sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1], [])
     place_squads([sq_warpgate3_support2, sq_warpgate5_support2], [])

@@ -123,6 +123,7 @@ def begin_array():
     sc_array.wake()
 
 script sc_array():
+    pt_spawn_enemies.reset()
     sleep_until(pt_spawn_enemies.is_triggered())
     fight([sq_fallen_overwatch, sq_fallen_overwatch_1, sq_hive_brawl, sq_hive_brawl_1, sq_hive_interior], [])
     array_done = true

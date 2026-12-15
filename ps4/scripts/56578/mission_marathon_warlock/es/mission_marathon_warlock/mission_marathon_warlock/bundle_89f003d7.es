@@ -154,6 +154,7 @@ def begin_site1():
 script sc_site1():
     _o_meditate_pfx_1.create()
     place_squads([_sq_dropship_squad_1_initial], [])
+    pt_meditate_site_encounter_1.reset()
     sleep_until(pt_meditate_site_encounter_1.is_triggered())
     place_squads([_sq_meditate_site_1_initial], [])
     sleep_until(squads_dead([_sq_meditate_site_1_initial], []))
@@ -168,6 +169,7 @@ def begin_site2():
 script sc_site2():
     _o_meditate_pfx_2.create()
     place_squads([_sq_dropship_squad_2_initial], [])
+    pt_meditate_site_encounter_2.reset()
     sleep_until(pt_meditate_site_encounter_2.is_triggered())
     place_squads([_sq_meditate_site_2_initial], [])
     sleep_until(squads_dead([_sq_meditate_site_2_initial], []))
@@ -182,6 +184,7 @@ def begin_site3():
 script sc_site3():
     _o_meditate_pfx_3.create()
     place_squads([_sq_dropship_squad_3_initial], [])
+    pt_meditate_site_encounter_3.reset()
     sleep_until(pt_meditate_site_encounter_3.is_triggered())
     place_squads([_sq_meditate_site_3_initial], [])
     sleep_until(squads_dead([_sq_meditate_site_3_initial], []))

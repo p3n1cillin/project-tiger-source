@@ -38,6 +38,7 @@ def done(o):
 script main():
     show(po_approach)
     bundle_02136f70.begin_grotto()
+    pt_grotto.reset()
     sleep_until(pt_grotto.is_triggered())
     done(po_approach)
     show(po_fight)

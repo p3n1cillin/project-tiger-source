@@ -22,8 +22,10 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_temp_scan_codes01.reset()
     sleep_until(pt_temp_scan_codes01.is_triggered())
     o_auto_door02.set_device_position(1)
+    pt_dialog_70.reset()
     sleep_until(pt_dialog_70.is_triggered())
     obj_r1_s2_strike2_phase02_m1.announce()
     enc_dolphin_dome_c_dlc03.begin_majors()

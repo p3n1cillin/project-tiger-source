@@ -35,6 +35,7 @@ script main():
     sleep_until(enc_mind_a_reliquary.fallen_cleared())
     sleep_until(goto_carry_mind_a.reached())
     goto_carry_mind_a.finish()
+    pt_dialog_roomentry.reset()
     sleep_until(pt_dialog_roomentry.is_triggered())
     generic_objective_contain1.announce()
     enc_mind_a_reliquary.begin_fodder()

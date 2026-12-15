@@ -259,12 +259,15 @@ def begin_dock():
     sc_dock.wake()
 
 script sc_dock():
+    pt_near_dock.reset()
     sleep_until(pt_near_dock.is_triggered())
     place_squads([], [sq_dock_fallen])
     sleep_until(squads_dead([], [sq_dock_fallen]))
+    pt_mid_dock.reset()
     sleep_until(pt_mid_dock.is_triggered())
     place_squads([sq_dropship_front], [sq_dock_snipers])
     sleep_until(squads_dead([sq_dropship_front], [sq_dock_snipers]))
+    pt_back_dock.reset()
     sleep_until(pt_back_dock.is_triggered())
     place_squads([sq_dropship_back], [])
     sleep_until(squads_dead([sq_dropship_back], []))

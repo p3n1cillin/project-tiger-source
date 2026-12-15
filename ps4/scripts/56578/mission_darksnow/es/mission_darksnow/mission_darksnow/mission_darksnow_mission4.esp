@@ -23,6 +23,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    reveal_trigger.reset()
     sleep_until(reveal_trigger.is_triggered())
     kill_taken_objective.announce()
     bundle_0e747941.place_reveal()

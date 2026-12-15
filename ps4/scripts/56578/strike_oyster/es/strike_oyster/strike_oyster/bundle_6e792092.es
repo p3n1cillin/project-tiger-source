@@ -225,8 +225,10 @@ def begin_gateway():
 
 # The gateway at the start volume, then the court at its own.
 script sc_gateway():
+    pt_launchtubes_start01.reset()
     sleep_until(pt_launchtubes_start01.is_triggered())
     fight([sq_gateway_hive_drop, sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee], [])
+    pt_court.reset()
     sleep_until(pt_court.is_triggered())
     fight([sq_court_hive01], [])
     gateway_done = true
@@ -239,12 +241,16 @@ def begin_bowl():
 
 # The pods on the descent, the tube at its volume, the tube objective squads at the objective's.
 script sc_bowl():
+    pt_descent.reset()
     sleep_until(pt_descent.is_triggered())
     fight([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], [])
+    pt_tube.reset()
     sleep_until(pt_tube.is_triggered())
     fight([sq_tube_fallen01, sq_tube_hive01], [])
+    pt_objective.reset()
     sleep_until(pt_objective.is_triggered())
     fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen01, sq_tube_obj_fallen02], [])
+    pt_arena_end.reset()
     sleep_until(pt_arena_end.is_triggered())
     bowl_done = true
 

@@ -205,8 +205,10 @@ def begin_approach():
 # The first waves, the suicide volume's, then the hydra volume's and the last ones.
 script sc_approach():
     fight([sq_strike01, sq_strike02, sq_strike03, sq_strike04], [])
+    pt_dig_site_suicide.reset()
     sleep_until(pt_dig_site_suicide.is_triggered())
     fight([sq_strike05a, sq_strike05b, sq_strike05c, sq_strike06, sq_strike07], [])
+    pt_dig_site_hydra.reset()
     sleep_until(pt_dig_site_hydra.is_triggered())
     fight([sq_strike08, sq_strike09, sq_strike10], [])
     approach_done = true

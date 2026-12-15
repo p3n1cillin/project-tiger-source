@@ -131,8 +131,10 @@ script sc_ascent():
     arm_squad(sq_transition_front)
     sq_transition_front.set_task("0x8B7E8CA0")  # ours (name match)
     sq_transition_front.place()
+    pt_mid_stairs.reset()
     sleep_until(pt_mid_stairs.is_triggered())
     place_squads([sq_cloud_mid_hill, sq_mid_hill01, sq_mid_hill02], [])
+    pt_top_hill.reset()
     sleep_until(pt_top_hill.is_triggered())
     place_squads([sq_cloud_top_hill, sq_top_hill01, sq_top_hill02], [])
 

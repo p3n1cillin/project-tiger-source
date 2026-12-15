@@ -88,11 +88,13 @@ def begin_pocket():
 
 # The groups in the order one run of the live capture shows them activate; which trigger starts which group is ours.
 script sc_pocket():
+    pt_pocket.reset()
     sleep_until(pt_pocket.is_triggered())
     place_squads([sq_pocket_goblins01, sq_pocket_goblins02], [])
     arm_squad(sq_hco_goblins)
     sq_hco_goblins.set_task("0xECDCCDEC")  # ours (name match)
     sq_hco_goblins.place()
+    pt_gate01.reset()
     sleep_until(pt_gate01.is_triggered())
     arm_squad(sq_gate01_goblins)
     sq_gate01_goblins.set_task("0x9375DEA0")  # ours (name match)
@@ -100,6 +102,7 @@ script sc_pocket():
     arm_squad(sq_gate01_anchor)
     sq_gate01_anchor.set_task("0xD0A6019F")  # ours (name match)
     sq_gate01_anchor.place()
+    pt_gate02.reset()
     sleep_until(pt_gate02.is_triggered())
     place_squads([sq_gate02_goblins], [])
     arm_squad(sq_gate02_harpies)
@@ -108,6 +111,7 @@ script sc_pocket():
     arm_squad(sq_gate03_goblins)
     sq_gate03_goblins.set_task("0x4065352A")  # ours (name match)
     sq_gate03_goblins.place()
+    pt_gate03.reset()
     sleep_until(pt_gate03.is_triggered())
     place_squads([sq_gate03_goblins_a, sq_gate06_harpies], [])
     arm_squad(sq_gate05_anchor)

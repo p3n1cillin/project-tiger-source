@@ -374,6 +374,7 @@ def begin_fodder():
     sc_fodder.wake()
 
 script sc_fodder():
+    pt_sq_mind_a_fodder.reset()
     sleep_until(pt_sq_mind_a_fodder.is_triggered())
     fight([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_fodder_3, sq_mind_a_fodder_anchor_3, sq_mind_a_fodder_4, sq_mind_a_fodder_anchor_4])
     fight([sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1])

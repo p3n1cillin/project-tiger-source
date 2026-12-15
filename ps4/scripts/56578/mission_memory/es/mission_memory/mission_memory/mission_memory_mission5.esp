@@ -33,6 +33,7 @@ script main():
     pobj_gotorail.announce()
     o_rail_lean_interactable.create()
     bundle_3d46de1e.begin_approach()
+    pt_rail.reset()
     sleep_until(pt_rail.is_triggered())
     sleep_until(bundle_3d46de1e.approach_cleared())
     pobj_gotorail.finish()

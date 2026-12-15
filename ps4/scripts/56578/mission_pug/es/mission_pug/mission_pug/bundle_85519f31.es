@@ -105,6 +105,7 @@ def begin_climb():
     sc_climb.wake()
 
 script sc_climb():
+    pt_climb_dropship.reset()
     sleep_until(pt_climb_dropship.is_triggered())
     place_squads([sq_dropship_mtn_climb_1], [])
 

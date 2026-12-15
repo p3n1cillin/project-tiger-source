@@ -97,6 +97,7 @@ script sc_blast():
     hive_crota_thrall_spawn_1.place_x()
     hive_crota_thrall_spawn_2.place_x()
     hive_crota_thrall_spawn_3.place_x()
+    pt_omnigul_start.reset()
     sleep_until(pt_omnigul_start.is_triggered())
     arm_squad(sq_omnigul)
     sq_omnigul.set_task("0x12D2AD5E")  # ours (name match)

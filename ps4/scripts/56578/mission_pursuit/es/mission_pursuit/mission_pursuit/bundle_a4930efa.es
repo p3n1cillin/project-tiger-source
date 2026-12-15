@@ -253,10 +253,13 @@ def begin_ledge():
     sc_ledge.wake()
 
 script sc_ledge():
+    intro_spawn_player_trigger.reset()
     sleep_until(intro_spawn_player_trigger.is_triggered())
     place_squads([skolas_squad, ledge_skiff_squad, ledge_dreg_squads[0]], [])
     sleep_until(squads_dead([ledge_skiff_squad, ledge_dreg_squads[0]], []))
+    ledge_player_trigger.reset()
     sleep_until(ledge_player_trigger.is_triggered())
+    skolas_flee_player_trigger.reset()
     sleep_until(skolas_flee_player_trigger.is_triggered())
     ledge_done = true
 

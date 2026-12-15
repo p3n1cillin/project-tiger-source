@@ -184,9 +184,11 @@ def begin_approach():
 script sc_approach():
     place_squads([sq_hallways01], [])
     sleep_until(squads_dead([sq_hallways01], []))
+    pt_staircase_spawn.reset()
     sleep_until(pt_staircase_spawn.is_triggered())
     place_squads([sq_staircase01], [])
     sleep_until(squads_dead([sq_staircase01], []))
+    pt_downstairs_spawn.reset()
     sleep_until(pt_downstairs_spawn.is_triggered())
     place_squads([sq_downstairs01, sq_balcony01], [])
     sleep_until(squads_dead([sq_downstairs01, sq_balcony01], []))

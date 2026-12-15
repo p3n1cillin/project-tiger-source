@@ -111,16 +111,19 @@ def begin_tubes():
 
 # Stand-in (ours): each group is placed when a player enters its volume; they are not waited on.
 script sc_tubes():
+    pt_bowl.reset()
     sleep_until(pt_bowl.is_triggered())
     place_squads([sq_bowl_wizard_a, sq_bowl_wizard_b, sq_bowl_trooper_a, sq_bowl_trooper_b, sq_bowl_trooper_c], [])
     arm_squad(sq_bowl_knight)
     sq_bowl_knight.set_task("0x017298B3")  # ours (name match)
     sq_bowl_knight.place()
+    pt_tube.reset()
     sleep_until(pt_tube.is_triggered())
     place_squads([sq_tube_knight_a, sq_tube_knight_b, sq_tube_trooper_a, sq_tube_trooper_b, sq_tube_trooper_c], [])
     arm_squad(sq_tube_ogre)
     sq_tube_ogre.set_task("0x5ED3A887")  # ours (name match)
     sq_tube_ogre.place()
+    pt_floor.reset()
     sleep_until(pt_floor.is_triggered())
     place_squads([sq_floor_knight_a, sq_floor_knight_b, sq_floor_knight_cleaver_a, sq_floor_knight_cleaver_b, sq_floor_trooper_a, sq_floor_trooper_b, sq_floor_trooper_c, sq_floor_trooper_d, sq_floor_thrall_a, sq_floor_thrall_b, sq_floor_thrall_c], [])
     arm_squad(sq_floor_wizard)

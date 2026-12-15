@@ -235,6 +235,7 @@ def begin_approach():
 
 script sc_approach():
     fight([sq_equipment01, sq_equipment02, sq_equipment03], [])
+    pt_hall.reset()
     sleep_until(pt_hall.is_triggered())
     place_squads([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03], [])
     arm_squad(sq_control_servitor)
@@ -242,8 +243,10 @@ script sc_approach():
     carry_mark(sq_control_servitor)
     sq_control_servitor.place()
     sleep_until(squads_dead([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor], []))
+    pt_right_mc.reset()
     sleep_until(pt_right_mc.is_triggered())
     fight([sq_control_right_mc], [])
+    pt_left_mc.reset()
     sleep_until(pt_left_mc.is_triggered())
     fight([sq_control_left_mc], [])
 
@@ -251,6 +254,7 @@ def begin_throne():
     sc_throne.wake()
 
 script sc_throne():
+    pt_front_throne.reset()
     sleep_until(pt_front_throne.is_triggered())
     place_squads([sq_throne_front], [])
     arm_squad(sq_throne_back)
@@ -258,6 +262,7 @@ script sc_throne():
     carry_mark(sq_throne_back)
     sq_throne_back.place()
     sleep_until(squads_dead([sq_throne_front, sq_throne_back], []))
+    pt_throne.reset()
     sleep_until(pt_throne.is_triggered())
     place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])
     wait_fall(sq_throne_captain__captain)

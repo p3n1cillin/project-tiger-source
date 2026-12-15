@@ -28,6 +28,7 @@ script main():
     pf_interact_boss_placement.arm()
     sleep_until(pf_interact_boss_placement.used())
     pf_interact_boss_objective.finish()
+    pt_open_arena.reset()
     sleep_until(pt_open_arena.is_triggered())
     pf_disable_turrets.announce()
     enc_crux_overlord.arm_controls()

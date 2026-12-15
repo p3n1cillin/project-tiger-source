@@ -265,8 +265,10 @@ def begin_inside():
 # at its own.
 script sc_inside():
     fight([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])
+    pt_inleft_ambush.reset()
     sleep_until(pt_inleft_ambush.is_triggered())
     fight([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], [])
+    pt_inright_ambush.reset()
     sleep_until(pt_inright_ambush.is_triggered())
     fight([sq_oath_inright, sq_oath_inright_1, sq_oath_inright_2, sq_oath_inright_sniper, sq_oath_inright_sniper_1], [])
     inside_done = true

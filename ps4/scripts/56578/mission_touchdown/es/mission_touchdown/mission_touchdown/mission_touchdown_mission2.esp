@@ -36,6 +36,7 @@ script main():
     sleep_until(find_path.reached())
     find_path.finish()
     goto_core.announce()
+    objective_fallback_trigger.reset()
     sleep_until_timeout(objective_fallback_trigger.is_triggered(), 60)  # open value: ours
     goto_core.finish()
     goto_core_fallback.announce()

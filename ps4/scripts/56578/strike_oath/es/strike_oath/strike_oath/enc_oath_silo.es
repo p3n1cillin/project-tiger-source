@@ -447,10 +447,13 @@ def begin_silo():
 
 script sc_silo():
     fight([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4], [])
+    pt_silo2.reset()
     sleep_until(pt_silo2.is_triggered())
     fight([sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1], [])
+    pt_silo3.reset()
     sleep_until(pt_silo3.is_triggered())
     fight([sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6], [])
+    pt_silo4.reset()
     sleep_until(pt_silo4.is_triggered())
     fight([sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2], [])
     silo_done = true

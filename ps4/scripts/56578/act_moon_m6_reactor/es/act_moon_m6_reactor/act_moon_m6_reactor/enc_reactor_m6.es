@@ -318,8 +318,10 @@ def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
+    pt_entry.reset()
     sleep_until(pt_entry.is_triggered())
     fight([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
+    pt_foyer.reset()
     sleep_until(pt_foyer.is_triggered())
     place_squads([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c], [])
     arm_squad(sq_foyer_knight)
@@ -327,6 +329,7 @@ script sc_kill():
     carry_mark(sq_foyer_knight)
     sq_foyer_knight.place()
     sleep_until(squads_dead([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], []))
+    pt_storage.reset()
     sleep_until(pt_storage.is_triggered())
     place_squads([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b], [])
     arm_squad(sq_storage_ogre)
@@ -349,8 +352,10 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
+    pt_chamber_approach.reset()
     sleep_until(pt_chamber_approach.is_triggered())
     fight([sq_chamber_trooper_a, sq_chamber_trooper_b], [])
+    pt_chamber.reset()
     sleep_until(pt_chamber.is_triggered())
     place_squads([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b, sq_boss], [])
     wait_fall(sq_boss__knight_ultra)

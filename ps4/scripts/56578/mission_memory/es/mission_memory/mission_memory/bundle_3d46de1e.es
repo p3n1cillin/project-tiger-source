@@ -230,6 +230,7 @@ def begin_reinforcements():
     sc_reinforcements.wake()
 
 script sc_reinforcements():
+    pt_dropship.reset()
     sleep_until(pt_dropship.is_triggered())
     place_squads([sq_reinforcementsdropship, sq_reinforcements], [])
     sleep_until(squads_dead([sq_reinforcementsdropship, sq_reinforcements], []))
@@ -242,6 +243,7 @@ def begin_ketch():
     sc_ketch.wake()
 
 script sc_ketch():
+    pt_gangplank.reset()
     sleep_until(pt_gangplank.is_triggered())
     place_squads([sq_gangplank_jumpers, sq_the_originals], [])
     sleep_until(squads_dead([sq_gangplank_jumpers, sq_the_originals], []))

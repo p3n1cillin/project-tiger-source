@@ -199,6 +199,7 @@ def begin_e1():
     sc_e1.wake()
 
 script sc_e1():
+    pt_spawn_encounters_1_2.reset()
     sleep_until(pt_spawn_encounters_1_2.is_triggered())
     place_squads([_sq_dropship_encounter_1_fodder_a, _sq_dropship_encounter_1_fodder_b, _sq_dropship_encounter_1_fodder_c], [])
     place_squads([_sq_encounter_1_fodder_a, _sq_encounter_1_fodder_b, _sq_encounter_1_fodder_c], [])

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { armTriggerWaits, isScriptFile } from "./arm.mjs";
 import { fnv1, load } from "./h.mjs";
 
 // the committed scripts: <repo>/ps4/scripts/56578 (this file is <repo>/tools/script-host/tools/strike-gen/lib.mjs)
@@ -11,7 +12,8 @@ export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservat
 
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text.replace(/\r/g, ""));
+  const clean = text.replace(/\r/g, "");
+  fs.writeFileSync(file, isScriptFile(file) ? armTriggerWaits(clean) : clean);
 }
 export const wrap = (text, width = 96) => {
   const out = [];
@@ -282,7 +284,10 @@ export function objectiveClass(world, f) {
     lines.push("    _incoming_sequence.start()", "    _player_objective.set_incoming()", "    sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see above)");
   } else lines.push("    _player_objective.set_incoming()");
   if (f.nav) lines.push("    _player_objective.nav_point_activate(_nav_point)");
-  lines.push("    _player_objective.set_active()", "");
+  lines.push("    _player_objective.set_active()");
+  // the originals' trigger objectives end objective_begin() with _player_trigger.reset(): the host writes the trigger armed and the client reports the party's arrival
+  if (f.trig) lines.push("    _player_trigger.reset()");
+  lines.push("");
   if (f.trig) lines.push("def reached():\n    return _player_trigger.is_triggered()\n");
   lines.push("def finish():", "    _player_objective.set_complete()");
   if (f.nav) lines.push("    _player_objective.nav_point_clear()");

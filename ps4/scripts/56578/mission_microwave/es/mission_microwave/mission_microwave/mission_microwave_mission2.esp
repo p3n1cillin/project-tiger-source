@@ -27,6 +27,7 @@ script main():
     kill_taken_objective.announce()
     bundle_6bb0c6e1.begin_d()
     bundle_6bb0c6e1.begin_c()
+    arena_trigger.reset()
     sleep_until(arena_trigger.is_triggered())
     sleep_until(bundle_6bb0c6e1.d_cleared())
     sleep_until(bundle_6bb0c6e1.c_cleared())

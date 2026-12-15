@@ -23,6 +23,7 @@ script complete():
 
 script main():
     sp_objective_monitor.announce()
+    pt_overlook_near.reset()
     sleep_until(pt_overlook_near.is_triggered())
     sleep(10)  # open value: ours, nothing observed says what the monitor needs
     sp_objective_monitor.finish()

@@ -40,6 +40,7 @@ script main():
     sleep(10)  # open value: ours, nothing observed says what completes the console
     pobj_console.finish()
     pobj_library.announce()
+    pt_library.reset()
     sleep_until(pt_library.is_triggered())
     pobj_library.finish()
     pobj_workshop.announce()
@@ -50,6 +51,7 @@ script main():
     sleep(10)  # open value: ours, nothing observed says what completes the turret activation
     pobj_activate_turrets.finish()
     pobj_defend.announce()
+    pt_ambush.reset()
     sleep_until(pt_ambush.is_triggered())
     bundle_c7ffb218.begin_ambush()
     sleep_until(bundle_c7ffb218.ambush_cleared())

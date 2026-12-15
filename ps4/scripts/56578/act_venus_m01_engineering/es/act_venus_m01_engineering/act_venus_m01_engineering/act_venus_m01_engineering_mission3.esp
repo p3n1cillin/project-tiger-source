@@ -18,5 +18,6 @@ script complete(): pass
 
 script main():
     pf_enter_academy.announce()
+    pt_entrance.reset()
     sleep_until(pt_entrance.is_triggered())
     pf_enter_academy.finish()

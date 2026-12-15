@@ -25,6 +25,7 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pobj_approach.announce()
     bundle_5a332d63.begin_approach()
+    pt_approach.reset()
     sleep_until(pt_approach.is_triggered())
     sleep_until(bundle_5a332d63.approach_cleared())
     pobj_approach.finish()

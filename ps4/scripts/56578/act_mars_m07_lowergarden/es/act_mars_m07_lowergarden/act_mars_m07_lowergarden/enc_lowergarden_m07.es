@@ -398,6 +398,7 @@ def begin_lower():
 # is not written), the control goes to 1 4 s later, and 2 s after that the spire's scaffolding and eye appear and the cage goes to 1 (the 56578
 # reference script's order and timing; its glyph objects are not written)
 script sc_west_devices():
+    pt_glyph_a.reset()
     sleep_until(pt_glyph_a.is_triggered())
     sleep(1)
     o_west_ghost_cage.create()
@@ -413,6 +414,7 @@ script sc_west_devices():
 # after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0 and the block comes up for 1 s before it goes to 1 (the block is
 # only raised while the kiosk has not been used, ours: it is cleared when the kiosk is used and must never stay up)
 script sc_east_devices():
+    pt_glyph_b.reset()
     sleep_until(pt_glyph_b.is_triggered())
     sleep(1)
     o_east_ghost_cage.create()
@@ -458,6 +460,7 @@ script sc_kiosk_devices():
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_lower():
+    pt_foyer.reset()
     sleep_until(pt_foyer.is_triggered())
     place_squads([sq_foyer_goblin_a, sq_foyer_goblin_b, sq_foyer_hobgoblin], [])
     sleep_until(pt_glyph_a.is_triggered())
@@ -466,6 +469,7 @@ script sc_lower():
     place_squads([sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d], [])
     sleep_until(squads_dead([sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d], []))
     glyphs_done = true
+    pt_center.reset()
     sleep_until(pt_center.is_triggered())
     place_squads([sq_center_hydra], [])
     place_squads([sq_glyph_a_anchor, sq_glyph_b_anchor], [])

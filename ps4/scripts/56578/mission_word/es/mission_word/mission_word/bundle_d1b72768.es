@@ -225,6 +225,7 @@ def begin_underdock():
     sc_underdock.wake()
 
 script sc_underdock():
+    pt_on_dock.reset()
     sleep_until(pt_on_dock.is_triggered())
     place_squads([], [sq_underdock_hive])
     sleep_until(squads_dead([], [sq_underdock_hive]))

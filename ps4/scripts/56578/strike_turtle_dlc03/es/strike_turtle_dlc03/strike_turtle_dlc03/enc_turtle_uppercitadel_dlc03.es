@@ -273,8 +273,10 @@ def begin_hall():
 
 # The overlook at its skirmish volume, then the lower hall at its own.
 script sc_hall():
+    pt_spawn_overlook_skirmish.reset()
     sleep_until(pt_spawn_overlook_skirmish.is_triggered())
     fight([sq_overlook_hive01a, sq_overlook_hive01b, sq_overlook_hive02], [])
+    pt_spawn_skirmish.reset()
     sleep_until(pt_spawn_skirmish.is_triggered())
     fight([sq_lowerhall_bouncer01, sq_lowerhall_hive01, sq_lowerhall_hive03], [])
     hall_done = true

@@ -23,5 +23,6 @@ script complete(): pass
 script main():
     pf_ascend_steps.announce()
     enc_north_tides_m07.begin_ascent()
+    pt_top_stairs.reset()
     sleep_until(pt_top_stairs.is_triggered())
     pf_ascend_steps.finish()

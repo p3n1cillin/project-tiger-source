@@ -32,5 +32,6 @@ script main():
     sleep_until(bundle_d46e0aaa.a_cleared())
     bundle_d46e0aaa.begin_b()
     sleep_until(bundle_d46e0aaa.b_cleared())
+    base_trigger.reset()
     sleep_until(base_trigger.is_triggered())
     track_shade_objective.finish()

@@ -173,8 +173,10 @@ def begin_bridge():
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_bridge_approach():
+    pt_bridge_spawn.reset()
     sleep_until(pt_bridge_spawn.is_triggered())
     place_squads([sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_dropship], [])
+    pt_bridge_approach.reset()
     sleep_until(pt_bridge_approach.is_triggered())
     place_squads([sq_lastline_top_a], [])
     place_squads([sq_bridge_a_b], [])
@@ -190,8 +192,10 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
+    pt_preboss.reset()
     sleep_until(pt_preboss.is_triggered())
     place_squads([sq_preboss1, sq_preboss2], [])
+    pt_boss.reset()
     sleep_until(pt_boss.is_triggered())
     place_squads([sq_boss_intro], [])
     place_squads([sq_boss], [])

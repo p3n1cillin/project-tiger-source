@@ -37,6 +37,7 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     engineering_bubble_objective.announce()
+    pt_engineering_entrance01.reset()
     sleep_until(pt_engineering_entrance01.is_triggered())
     enc_engineering_lobster.begin_floors()
     sleep_until(engineering_bubble_objective.reached())

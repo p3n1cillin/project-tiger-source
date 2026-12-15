@@ -183,10 +183,13 @@ def begin_plains():
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_plains():
     place_squads([sq_dropship_base], [])
+    pt_plains.reset()
     sleep_until(pt_plains.is_triggered())
     place_squads([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx], [])
+    pt_base_mid.reset()
     sleep_until(pt_base_mid.is_triggered())
     place_squads([sq_backup_legionary_a, sq_backup_legionary_b], [])
+    pt_door.reset()
     sleep_until(pt_door.is_triggered())
     place_squads([sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c], [])
     sleep_until(squads_dead([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c, sq_dropship_base], []))

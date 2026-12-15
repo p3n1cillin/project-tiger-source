@@ -24,11 +24,13 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_dialog_30.reset()
     sleep_until(pt_dialog_30.is_triggered())
     obj_r1_s2_strike2_phase04_m1.announce()
     enc_dolphin_dome_c_dlc03.begin_end()
     sleep_until(enc_dolphin_dome_c_dlc03.end_cleared())
     obj_r1_s2_strike2_phase04_m1.finish()
     obj_r1_s2_strike2_phase04_m2.announce()
+    pt_strike2_phase04.reset()
     sleep_until(pt_strike2_phase04.is_triggered())
     obj_r1_s2_strike2_phase04_m2.finish()

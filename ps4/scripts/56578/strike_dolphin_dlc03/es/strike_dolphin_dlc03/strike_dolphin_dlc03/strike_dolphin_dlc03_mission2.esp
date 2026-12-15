@@ -26,11 +26,15 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_md_10_40.reset()
     sleep_until(pt_md_10_40.is_triggered())
+    pt_cue3_start.reset()
     sleep_until(pt_cue3_start.is_triggered())
     enc_dolphin_dome_c_dlc03.begin_ground()
     sleep_until(enc_dolphin_dome_c_dlc03.ground_cleared())
+    pt_objective_start01.reset()
     sleep_until(pt_objective_start01.is_triggered())
     obj_r1_s2_strike2_phase01_m1.announce()
+    pt_dome_c_central01.reset()
     sleep_until(pt_dome_c_central01.is_triggered())
     obj_r1_s2_strike2_phase01_m1.finish()

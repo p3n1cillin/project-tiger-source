@@ -158,6 +158,7 @@ def begin_outer():
     sc_outer.wake()
 
 script sc_outer():
+    pt_enter_bubble.reset()
     sleep_until(pt_enter_bubble.is_triggered())
     fight([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]])
     fight([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]])

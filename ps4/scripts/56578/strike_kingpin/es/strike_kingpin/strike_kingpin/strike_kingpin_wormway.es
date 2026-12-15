@@ -425,6 +425,7 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
+    pt_boss_intro.reset()
     sleep_until(pt_boss_intro.is_triggered())
     place_group([sq_boss])
     wait_fall(sq_boss__knight)

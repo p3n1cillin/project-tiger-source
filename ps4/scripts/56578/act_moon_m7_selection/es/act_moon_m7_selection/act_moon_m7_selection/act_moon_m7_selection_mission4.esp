@@ -26,6 +26,7 @@ script complete(): pass
 
 script main():
     sp_objective_kill.announce()
+    pt_crota.reset()
     sleep_until(pt_crota.is_triggered())
     enc_selection_m7.begin_arena()
     sleep_until(enc_selection_m7.arena_cleared())

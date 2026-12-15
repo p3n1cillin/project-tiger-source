@@ -162,6 +162,7 @@ def begin_bridge():
 # drop come when the party reaches the reinforcement volume.
 script sc_bridge():
     fight([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
+    pt_reinforce.reset()
     sleep_until(pt_reinforce.is_triggered())
     fight([sq_oath_bridge_drop], [sq_oath_bridgereinf])
     bridge_done = true

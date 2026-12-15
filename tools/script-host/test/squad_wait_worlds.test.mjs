@@ -171,7 +171,7 @@ describe("squad waits on the content export, no counts from the client (offline,
     assert.ok(lines(held, /sq_follow_f1 has not been reported alive yet \(never carried on: in the last fight/).length >= 1);
   });
 
-  it("The Coming War (mission_darksnow): the Taken knight is a named boss (footage of the original): never carried on, the step ends when the client reports it fall; a trigger fired before its phase is kept", async () => {
+  it("The Coming War (mission_darksnow): the Taken knight is a named boss (footage of the original): never carried on, the step ends when the client reports it fall; a trigger fired before its phase's arm is forgotten, one after it ends the phase", async () => {
     const down = { taken_knight_squad: [1, [30, 0]] };
     const r = await replay("mission_darksnow", 1700, { flowAny: [], report: down, untilComplete: true });
     assert.equal(r.carried("taken_knight_squad").length, 0, "never carried on");
@@ -185,12 +185,16 @@ describe("squad waits on the content export, no counts from the client (offline,
     const held = await replay("mission_darksnow", 900, { report: { taken_knight_squad: [1] } });
     assert.equal(held.carried("taken_knight_squad").length, 0);
     assert.ok(!held.phaseNames.includes("goto_airfield_phase"));
-    // A player trigger the client sent before its phase was active is kept: the enter-base trigger fired at 1 s (before the phase that
-    // waits on it starts, about 21 s) still ends that phase as it starts.
-    const early = await replay("mission_darksnow", 120, { kinds: ["interactable", "cinematic", "ready"], fire: [[1, "kill_cabal_stronghold_phase.enter_base_trigger_volume_objective._player_trigger"]] });
+    // The phase's trigger objective arms its trigger as it goes active (as the originals' do), and the client fires once per arm: a fire
+    // from before the arm is forgotten, one after it ends the phase.
+    const trig = "kill_cabal_stronghold_phase.enter_base_trigger_volume_objective._player_trigger";
+    const stale = await replay("mission_darksnow", 120, { kinds: ["interactable", "cinematic", "ready"], fire: [[1, trig]] });
+    assert.ok(stale.phaseAt("kill_cabal_stronghold_phase") !== undefined, "the phase starts");
+    assert.equal(stale.phaseAt("enter_base_phase"), undefined, "a fire from before the arm does not end the phase");
+    const early = await replay("mission_darksnow", 120, { kinds: ["interactable", "cinematic", "ready"], fire: [[1, trig], [40, trig]] });
     const start = early.phaseAt("kill_cabal_stronghold_phase");
     const next = early.phaseAt("enter_base_phase");
-    assert.ok(start !== undefined && next !== undefined && next - start < 10, `the early fire is kept (${start} -> ${next})`);
+    assert.ok(start !== undefined && next !== undefined && next - start < 25, `the fire after the arm ends the phase (${start} -> ${next})`);
   });
 
   it("The Coming War (mission_darksnow): the live capture crosses the exfil phase's fly-in trigger before the goto trigger: either order ends the mission, with no squad waited on at the end", async () => {

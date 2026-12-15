@@ -22,5 +22,6 @@ def user_import():
 
 script main():
     pf_obj_travel_to_st.announce()
+    pt_engineering.reset()
     sleep_until(pt_engineering.is_triggered())
     pf_obj_travel_to_st.finish()

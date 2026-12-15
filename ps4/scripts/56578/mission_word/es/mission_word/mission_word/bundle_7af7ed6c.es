@@ -188,6 +188,7 @@ def begin_defenses():
     sc_defenses.wake()
 
 script sc_defenses():
+    pt_release_enemies.reset()
     sleep_until(pt_release_enemies.is_triggered())
     place_squads([], [sq_fallen_defense])
     sleep_until(squads_dead([], [sq_fallen_defense]))
@@ -208,6 +209,7 @@ def begin_surprise():
     sc_surprise.wake()
 
 script sc_surprise():
+    pt_dropship.reset()
     sleep_until(pt_dropship.is_triggered())
     place_squads([sq_dropship, sq_hive_surprise], [])
     sleep_until(squads_dead([sq_dropship, sq_hive_surprise], []))

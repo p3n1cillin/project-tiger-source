@@ -193,6 +193,7 @@ def begin_bosses():
     sc_bosses.wake()
 
 script sc_bosses():
+    pt_crux_start.reset()
     sleep_until(pt_crux_start.is_triggered())
     fight([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02])
     fight([sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02])

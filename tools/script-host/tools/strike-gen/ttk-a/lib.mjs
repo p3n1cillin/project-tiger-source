@@ -3,6 +3,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { armTriggerWaits, isScriptFile } from "../arm.mjs";
 export const OUT = process.env.D1_STRIKE_GEN_OUT ?? resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../ps4/scripts/56578");
 export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
 export function loadWorld(w) {
@@ -12,7 +13,8 @@ export function loadWorld(w) {
 }
 export function write(path, text) {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text.replace(/\n+$/, "\n"));
+  const clean = text.replace(/\n+$/, "\n");
+  writeFileSync(path, isScriptFile(path) ? armTriggerWaits(clean) : clean);
 }
 export function wrapComment(text, width = 96) {
   const out = [];

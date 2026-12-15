@@ -25,6 +25,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_start.reset()
     sleep_until(pt_start.is_triggered())
     sp_objective_pit.announce()
     enc_catacombs_m07.begin_catacombs()

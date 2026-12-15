@@ -249,6 +249,7 @@ script sc_chamber_main():
     o_gate_selection.create()
     o_gate_swords.create()
     sq_dark_ritual.set_objective(obj_strength_ch1)
+    pt_gate_rush.reset()
     sleep_until(pt_gate_rush.is_triggered() or ritual_started)
     sleep(1)  # open value: from one capture run
     o_gate_rush.set_device_position(1)

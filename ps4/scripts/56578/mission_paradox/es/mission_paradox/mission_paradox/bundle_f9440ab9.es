@@ -247,6 +247,7 @@ script sc_waves():
     carry_mark(wave_3_rear_squads[1])
     wave_3_rear_squads[1].place()
     sleep_until(squads_dead([wave_3_rear_squads[0], wave_3_rear_squads[1]], []))
+    wave_4_chase_trigger.reset()
     sleep_until(wave_4_chase_trigger.is_triggered())
     carry_mark(wave_4_hobgoblin_squads[0])
     wave_4_hobgoblin_squads[0].place()

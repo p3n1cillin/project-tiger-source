@@ -81,7 +81,9 @@ def wait_fall(boss):
 script main():
     obj_goto_gondola.announce()
     place_group([sq_intro_shanks, sq_study_dreg01, sq_study_dreg02, sq_study_dreg03, sq_study_dreg04])
+    pt_gondola_approach.reset()
     sleep_until(pt_gondola_approach.is_triggered())
     place_group([sq_gondola_defense])
+    pt_gondola.reset()
     sleep_until(pt_gondola.is_triggered())
     obj_goto_gondola.finish()

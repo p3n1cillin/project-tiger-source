@@ -673,6 +673,7 @@ def begin_eye():
     sc_eye.wake()
 
 script sc_eye():
+    pt_eye_start.reset()
     sleep_until(pt_eye_start.is_triggered())
     fight([sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals, sq_eye_shanks, sq_eye_dagger_dregs, sq_eye_shank_bait], [sq_eye_sword_vandal])
     fight([], [sq_eye_exit_dregs])
@@ -689,10 +690,13 @@ def begin_bay():
 
 # The hall at its volume, the overlook's snipers at theirs, the bay's squads at the bay's.
 script sc_bay():
+    hall_player_trigger.reset()
     sleep_until(hall_player_trigger.is_triggered())
     fight([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals], [])
+    overlook_player_trigger.reset()
     sleep_until(overlook_player_trigger.is_triggered())
     fight([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers], [])
+    bay_player_trigger.reset()
     sleep_until(bay_player_trigger.is_triggered())
     fight([sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks], [])
     bay_done = true
@@ -716,6 +720,7 @@ def begin_chase():
     sc_chase.wake()
 
 script sc_chase():
+    depot_player_trigger.reset()
     sleep_until(depot_player_trigger.is_triggered())
     fight([sq_chase_shanks, sq_chase_dregs, sq_chase_vandals], [])
     chase_done = true
@@ -728,6 +733,7 @@ def begin_boss():
 
 # The escorts, the boss's tank, then the final boss; the shanks' rain and the shriekers with the escorts.
 script sc_boss():
+    pt_boss_trigger.reset()
     sleep_until(pt_boss_trigger.is_triggered())
     place_squads([sq_boss_left_capt, sq_shrieker_left, sq_shrieker_center, sq_shrieker_right, sq_boss_tank], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank, sq_boss_third_exp_shanks, sq_boss_third_dreggs, sq_boss_shanks_rain])
     wait_fall(sq_boss_tank__boss)

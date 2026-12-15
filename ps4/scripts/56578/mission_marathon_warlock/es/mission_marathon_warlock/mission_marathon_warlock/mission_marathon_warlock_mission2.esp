@@ -45,5 +45,6 @@ script main():
     bundle_5520742a.begin_seekers()
     for o in arc_wave_cycle:
         o.create()
+    pm_cutscene_trigger.reset()
     sleep_until(pm_cutscene_trigger.is_triggered())
     pf_obj_attune_arc.finish()

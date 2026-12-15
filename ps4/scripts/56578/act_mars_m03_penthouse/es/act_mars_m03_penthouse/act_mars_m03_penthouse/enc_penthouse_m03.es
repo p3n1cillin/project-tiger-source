@@ -234,12 +234,16 @@ def begin_rooms():
     sc_rooms.wake()
 
 script sc_rooms():
+    pt_room0_entry.reset()
     sleep_until(pt_room0_entry.is_triggered())
     fight([sq_room0_support1], [])
+    pt_room1_entry.reset()
     sleep_until(pt_room1_entry.is_triggered())
     fight([sq_room1_anchor1, sq_room1_support1, sq_room1_support2, sq_room1_support3], [])
+    pt_room1_mid.reset()
     sleep_until(pt_room1_mid.is_triggered())
     fight([sq_room1_support4, sq_room1_support5, sq_room1_support6], [])
+    pt_room2and3.reset()
     sleep_until(pt_room2and3.is_triggered())
     fight([sq_room2_support1, sq_room2_support2], [])
 
@@ -247,6 +251,7 @@ def begin_room3():
     sc_room3.wake()
 
 script sc_room3():
+    pt_room3_whole.reset()
     sleep_until(pt_room3_whole.is_triggered())
     fight([sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave1_support3], [])
     fight([sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3], [])

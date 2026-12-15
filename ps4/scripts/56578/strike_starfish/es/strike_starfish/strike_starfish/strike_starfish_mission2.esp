@@ -25,14 +25,17 @@ script complete(): pass
 
 script main():
     obj_s1_phase01_m1.announce()
+    pt_wake_trash01.reset()
     sleep_until(pt_wake_trash01.is_triggered())
     enc_refinery_starfish.begin_trash()
     sleep_until(obj_s1_phase01_m1.reached())
     obj_s1_phase01_m1.finish()
     obj_s1_phase01_m2.announce()
+    pt_wake_playfight01.reset()
     sleep_until(pt_wake_playfight01.is_triggered())
     enc_refinery_starfish.begin_playfight()
     sleep_until(enc_refinery_starfish.trash_cleared())
     sleep_until(enc_refinery_starfish.playfight_cleared())
+    pt_refinery_central01.reset()
     sleep_until(pt_refinery_central01.is_triggered())
     obj_s1_phase01_m2.finish()

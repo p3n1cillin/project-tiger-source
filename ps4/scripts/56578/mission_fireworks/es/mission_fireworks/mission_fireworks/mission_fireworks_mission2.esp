@@ -34,6 +34,7 @@ def user_import():
 
 script main():
     pobj_locate.announce()
+    pt_locate.reset()
     sleep_until(pt_locate.is_triggered())
     pobj_locate.finish()
     pobj_defend.announce()

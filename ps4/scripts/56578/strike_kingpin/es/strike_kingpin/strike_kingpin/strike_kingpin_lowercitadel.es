@@ -89,6 +89,7 @@ def begin_fight():
     sc_fight.wake()
 
 script sc_fight():
+    pt_lc_enter.reset()
     sleep_until(pt_lc_enter.is_triggered())
     fight([sq_landing])
     fight([sq_taken[0], sq_taken[1]])

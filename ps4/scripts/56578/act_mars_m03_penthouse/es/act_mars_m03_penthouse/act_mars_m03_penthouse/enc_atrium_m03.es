@@ -232,10 +232,13 @@ def begin_office():
     sc_office.wake()
 
 script sc_office():
+    pt_office_entry.reset()
     sleep_until(pt_office_entry.is_triggered())
     fight([sq_office_cabal_support1, sq_office_cabal_support2], [])
+    pt_office_mid.reset()
     sleep_until(pt_office_mid.is_triggered())
     fight([sq_office_cabal_support3, sq_office_cabal_support4], [])
+    pt_office_exit.reset()
     sleep_until(pt_office_exit.is_triggered())
     fight([sq_office_cabal_support5, sq_office_cabal_support6], [])
     office_done = true
@@ -244,8 +247,10 @@ def begin_atrium():
     sc_atrium.wake()
 
 script sc_atrium():
+    pt_atrium_entry.reset()
     sleep_until(pt_atrium_entry.is_triggered())
     fight([sq_atrium_dn_cabal_support1, sq_atrium_dn_cabal_support2, sq_atrium_dn_cabal_support3, sq_atrium_dn_cabal_support4, sq_atrium_dn_vex_cloud1, sq_atrium_dn_vex_cloud2, sq_atrium_dn_vex_anchor1, sq_atrium_dn_vex_support1, sq_atrium_dn_vex_support2], [])
+    pt_atrium_mid.reset()
     sleep_until(pt_atrium_mid.is_triggered())
     fight([sq_atrium_up_cabal_anchor1, sq_atrium_up_cabal_support1, sq_atrium_up_cabal_support2, sq_atrium_up_cabal_support3], [])
     atrium_done = true

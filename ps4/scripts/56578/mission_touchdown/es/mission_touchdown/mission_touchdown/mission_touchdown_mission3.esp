@@ -37,11 +37,16 @@ script complete(): pass
 script main():
     goto_core.announce()
     bundle_45de78dc.place_guards()
+    view_trigger.reset()
     sleep_until_timeout(view_trigger.is_triggered(), 60)  # open value: ours
     goto_core_fallback.announce()
+    fallback_trigger.reset()
     sleep_until(view_trigger.is_triggered() or fallback_trigger.is_triggered())
     goto_core.finish()
     goto_core_fallback.finish()
     disable_shroud.announce()
+    breech_node_capture_trigger.reset()
+    passage_node_capture_trigger.reset()
+    wall_node_capture_trigger.reset()
     sleep_until(breech_node_capture_trigger.is_triggered() and passage_node_capture_trigger.is_triggered() and wall_node_capture_trigger.is_triggered())
     disable_shroud.finish()

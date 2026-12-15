@@ -27,6 +27,7 @@ def user_import():
 
 script main():
     pf_po_analyze.announce()
+    pt_dome.reset()
     sleep_until(pt_dome.is_triggered())
     pf_ia_analyze.arm()
     sleep_until(pf_ia_analyze.used())

@@ -29,6 +29,7 @@ script complete(): pass
 
 script main():
     sp_objective_vent.announce()
+    pt_dunes.reset()
     sleep_until(pt_dunes.is_triggered())
     enc_plains_m01.begin_plains()
     enc_plains_m01.place_garage()
@@ -37,6 +38,7 @@ script main():
     enc_plains_m01.vent_disarm()
     sp_objective_vent.finish()
     sp_objective_control.announce()
+    pt_control_near.reset()
     sleep_until(pt_control_near.is_triggered())
     enc_plains_m01.arm_control()
     enc_plains_m01.begin_garage_control()

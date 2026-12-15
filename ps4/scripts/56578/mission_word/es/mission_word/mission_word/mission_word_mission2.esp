@@ -36,6 +36,7 @@ def done(o):
 script main():
     show(po_start)
     bundle_d1b72768.begin_tanker()
+    pt_tanker_skrimish.reset()
     sleep_until(pt_tanker_skrimish.is_triggered())
     done(po_start)
     show(po_key)

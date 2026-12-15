@@ -30,6 +30,7 @@ def user_import():
 
 script main():
     pobj_defuse_bomb1.announce()
+    pt_bomb1.reset()
     sleep_until(pt_bomb1.is_triggered())
     o_bomb1_capture_zone.create()
     o_bomb1_hack_device.create()

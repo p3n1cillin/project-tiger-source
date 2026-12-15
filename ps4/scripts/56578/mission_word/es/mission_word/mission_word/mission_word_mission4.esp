@@ -30,6 +30,7 @@ def done(o):
 
 script main():
     show(po_open)
+    pt_near_crate.reset()
     sleep_until(pt_near_crate.is_triggered())
     done(po_open)
     show(po_clues_collect)

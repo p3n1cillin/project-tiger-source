@@ -29,12 +29,15 @@ script complete(): pass
 
 script main():
     pobj_goto_breach.announce()
+    pt_breach_room.reset()
     sleep_until(pt_breach_room.is_triggered())
     pobj_goto_breach.finish()
     pobj_hintbreach.announce()
     o_siva_scan.create()
+    pt_breach_blood.reset()
     sleep_until(pt_breach_blood.is_triggered())
     bundle_d04b35d2.begin_fake()
+    pt_breach_bosstrigger.reset()
     sleep_until(pt_breach_bosstrigger.is_triggered())
     sleep_until(bundle_d04b35d2.fake_cleared())
     pobj_hintbreach.finish()

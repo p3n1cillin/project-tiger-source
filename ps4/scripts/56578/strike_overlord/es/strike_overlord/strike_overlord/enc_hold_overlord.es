@@ -260,6 +260,7 @@ def begin_tank():
 # (pt_anchor_back); the tank comes with its adds in three rounds.
 script sc_tank():
     fight([sq_tank_sentries, sq_tank_frontguard])
+    pt_anchor_back.reset()
     sleep_until(pt_anchor_back.is_triggered())
     fight([sq_tank_backguard, sq_named_gladiator, sq_named_centurion])
     place_group([sq_tank])

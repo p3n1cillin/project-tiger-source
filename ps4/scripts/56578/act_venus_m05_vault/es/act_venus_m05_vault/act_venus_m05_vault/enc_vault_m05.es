@@ -375,8 +375,10 @@ def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
+    pt_ambush1.reset()
     sleep_until(pt_ambush1.is_triggered())
     fight([sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int1_f4, sq_int1_f5], [])
+    pt_ambush2.reset()
     sleep_until(pt_ambush2.is_triggered())
     fight([sq_int2_f1, sq_int2_f2, sq_int2_f3, sq_int2_f4, sq_int2_f5, sq_int2_f6], [])
     sleep_until(pm_follow_up.test_any_inside())

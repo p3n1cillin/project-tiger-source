@@ -197,12 +197,16 @@ def begin_block():
 
 script sc_block():
     fight([sq_initial_lower, sq_initial_thrall01, sq_initial_thrall02])
+    pt_open_door.reset()
     sleep_until(pt_open_door.is_triggered())
     fight([sq_rabbit, sq_main_trooper])
+    pt_spawn_thrall.reset()
     sleep_until(pt_spawn_thrall.is_triggered())
     fight([sq_thrall_from_soup, sq_shadow_thrall1, sq_shadow_thrall2])
+    pt_second_spawn.reset()
     sleep_until(pt_second_spawn.is_triggered())
     fight([sq_troopers1, sq_troopers2, sq_wizard1, sq_wizard2])
+    pt_reinforce.reset()
     sleep_until(pt_reinforce.is_triggered())
     fight([sq_reinf_left, sq_reinf_right, sq_anchor_wizard, sq_named_wizard, sq_named_knight, sq_lurkturret_left, sq_lurkturret_right])
     block_done = true

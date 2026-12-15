@@ -141,6 +141,7 @@ def begin_fight():
 # The downstairs squads when the party is in the archive, then the upper sniper,
 # the vault's anchors and the back squad.
 script sc_fight():
+    pt_archive01.reset()
     sleep_until(pt_archive01.is_triggered())
     place_squads([sq_downstairs01, sq_downstairs02], [])
     arm_squad(sq_downstairs_shanks)

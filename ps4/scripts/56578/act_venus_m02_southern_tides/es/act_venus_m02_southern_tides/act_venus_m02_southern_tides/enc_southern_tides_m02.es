@@ -374,8 +374,10 @@ def begin_secure():
 # The Fallen in three groups, the second and third once the party is at a fallback volume.
 script sc_secure():
     fight([sq_fallen01, sq_fallen02, sq_fallen03, sq_fallen04, sq_fallen_dropship1], [])
+    pt_fallen_fallback01.reset()
     sleep_until(pt_fallen_fallback01.is_triggered())
     fight([sq_fallen05, sq_fallen06, sq_fallen07], [])
+    pt_fallen_fallback02.reset()
     sleep_until(pt_fallen_fallback02.is_triggered())
     fight([sq_fallen08, sq_fallen09, sq_fallen_dropship2], [])
     secure_done = true

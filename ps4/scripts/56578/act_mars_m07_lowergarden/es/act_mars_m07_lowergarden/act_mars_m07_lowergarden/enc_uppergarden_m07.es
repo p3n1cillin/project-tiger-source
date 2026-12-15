@@ -259,18 +259,22 @@ script sc_pit_door():
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_upper():
     place_squads([sq_overlook_hobgoblin], [])
+    pt_gulch.reset()
     sleep_until(pt_gulch.is_triggered())
     place_squads([sq_gulch_cyclops, sq_cloud_gulch_cyclops], [])
     place_squads([sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c], [])
     place_squads([sq_gulch_goblin_a_a, sq_gulch_goblin_a_b, sq_cloud_gulch], [])
     place_squads([sq_gulch_goblin_b_a], [])
+    pt_pit.reset()
     sleep_until(pt_pit.is_triggered())
     place_squads([sq_overlook_goblin, sq_pit_goblin_a, sq_pit_goblin_b], [])
     place_squads([sq_boss, sq_cloud_boss], [])
     boss_placed = true
     place_squads([sq_pit_goblin_c], [])
+    pt_stair.reset()
     sleep_until(pt_stair.is_triggered())
     place_squads([sq_stair_goblin, sq_stair_hobgoblin_a, sq_stair_hobgoblin_b], [])
+    pt_bottom.reset()
     sleep_until(pt_bottom.is_triggered())
     place_squads([sq_bottom_minotaur, sq_bottom_harpy_a, sq_bottom_harpy_b], [])
     sleep_until(squads_dead([sq_overlook_hobgoblin, sq_gulch_cyclops, sq_cloud_gulch_cyclops, sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c, sq_gulch_goblin_a_a, sq_gulch_goblin_a_b, sq_cloud_gulch, sq_gulch_goblin_b_a, sq_overlook_goblin, sq_pit_goblin_a, sq_pit_goblin_b, sq_boss, sq_cloud_boss, sq_pit_goblin_c, sq_stair_goblin, sq_stair_hobgoblin_a, sq_stair_hobgoblin_b, sq_bottom_minotaur, sq_bottom_harpy_a, sq_bottom_harpy_b], []))

@@ -95,11 +95,13 @@ def begin_south():
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_south():
+    pt_s_cloud_spawn.reset()
     sleep_until(pt_s_cloud_spawn.is_triggered())
     place_squads([sq_s_cloud1, sq_s_cloud2_support2], [])
     place_squads([sq_s_cloud1_support1], [])
     place_squads([sq_s_cloud2], [])
     place_squads([sq_s_cloud2_support1], [])
+    pt_s_back_spawn.reset()
     sleep_until(pt_s_back_spawn.is_triggered())
     place_squads([sq_s_back_support1, sq_s_back_support2], [])
 
@@ -107,9 +109,11 @@ def begin_north():
     sc_north.wake()
 
 script sc_north():
+    pt_n_plat_spawn.reset()
     sleep_until(pt_n_plat_spawn.is_triggered())
     place_squads([sq_n_plat_support1], [])
     place_squads([sq_n_mezz_support1], [])
+    pt_n_pit_approach.reset()
     sleep_until(pt_n_pit_approach.is_triggered())
     place_squads([sq_n_pit_turret], [])
     place_squads([sq_n_cloud1, sq_n_cloud1_support1, sq_n_cloud1_support2, sq_n_cloud1_support3], [])

@@ -22,6 +22,7 @@ script main():
     trigger_volume_objective_crypt.announce()
     enc_crypt_reliquary.begin_fodder()
     sleep_until(enc_crypt_reliquary.fodder_cleared())
+    pt_catwalkentry.reset()
     sleep_until(pt_catwalkentry.is_triggered())
     sleep_until(trigger_volume_objective_crypt.reached())
     trigger_volume_objective_crypt.finish()

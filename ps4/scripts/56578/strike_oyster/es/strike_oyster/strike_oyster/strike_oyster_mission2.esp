@@ -21,6 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_to_moonthrone.reset()
     sleep_until(pt_to_moonthrone.is_triggered())
     ketch_trigger_volume_objective.announce()
     bundle_cc212d95.begin_guard()

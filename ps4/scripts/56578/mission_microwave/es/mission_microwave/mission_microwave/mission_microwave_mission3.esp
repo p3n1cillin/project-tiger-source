@@ -27,6 +27,7 @@ script complete():
 script main():
     kill_shade_objective.announce()
     lure_object.create()
+    lure_trigger.reset()
     sleep_until(lure_trigger.is_triggered())
     bundle_6bb0c6e1.begin_boss()
     sleep_until(bundle_6bb0c6e1.boss_cleared())

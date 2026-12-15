@@ -401,6 +401,7 @@ def begin_fallen():
     sc_fallen.wake()
 
 script sc_fallen():
+    pt_start_figthing.reset()
     sleep_until(pt_start_figthing.is_triggered())
     fight([sq_fallen_start, sq_fallen_skiff], [])
     fight([sq_fallen_reinf01_d, sq_fallen_reinf01_1_d, sq_fallen_reinf01_2, sq_fallen_reinf01_3], [])

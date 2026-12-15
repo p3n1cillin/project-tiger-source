@@ -155,6 +155,7 @@ def begin_a():
 
 script sc_a():
     taken_fx_object.create()
+    encounter_a_trigger.reset()
     sleep_until(encounter_a_trigger.is_triggered())
     place_squads([], [encounter_a_primary_squads])
     sleep_until(squads_dead([], [encounter_a_primary_squads]))
@@ -171,6 +172,7 @@ def begin_b():
     sc_b.wake()
 
 script sc_b():
+    encounter_b_trigger.reset()
     sleep_until(encounter_b_trigger.is_triggered())
     place_squads([encounter_b_centurion_squad], [encounter_b_knight_squads])
     sleep_until(squads_dead([encounter_b_centurion_squad], [encounter_b_knight_squads]))

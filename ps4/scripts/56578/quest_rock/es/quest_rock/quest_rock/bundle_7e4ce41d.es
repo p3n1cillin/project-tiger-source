@@ -180,6 +180,7 @@ def begin_upstairs():
     sc_upstairs.wake()
 
 script sc_upstairs():
+    pt_eng_upstairs_spawn.reset()
     sleep_until(pt_eng_upstairs_spawn.is_triggered())
     place_squads([sq_eng_upstairs_main, sq_eng_upstairs_balcony, sq_eng_upstairs_flank], [])
     sleep_until(squads_dead([sq_eng_upstairs_main, sq_eng_upstairs_balcony, sq_eng_upstairs_flank], []))
@@ -192,6 +193,7 @@ def begin_leaving():
     sc_leaving.wake()
 
 script sc_leaving():
+    pt_eng_leaving_spawn.reset()
     sleep_until(pt_eng_leaving_spawn.is_triggered())
     place_squads([sq_eng_leaving01, sq_eng_leaving02], [])
     sleep_until(squads_dead([sq_eng_leaving01, sq_eng_leaving02], []))

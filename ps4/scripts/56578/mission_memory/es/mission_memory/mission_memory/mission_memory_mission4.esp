@@ -30,5 +30,6 @@ script main():
     pobj_combatbreach.finish()
     pobj_stashbreach.announce()
     o_fallen_stash.create()
+    pt_breach_treasure.reset()
     sleep_until(pt_breach_treasure.is_triggered())
     pobj_stashbreach.finish()

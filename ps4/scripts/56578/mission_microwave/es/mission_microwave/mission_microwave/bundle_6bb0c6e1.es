@@ -294,6 +294,7 @@ def begin_c():
 
 script sc_c():
     taken_fx_object.create()
+    encounter_c_trigger.reset()
     sleep_until(encounter_c_trigger.is_triggered())
     place_squads([encounter_c_shadow_squad, encounter_c_centurion_squad], [encounter_c_wizard_squads, encounter_c_psion_squads])
     sleep_until(squads_dead([encounter_c_shadow_squad, encounter_c_centurion_squad], [encounter_c_wizard_squads, encounter_c_psion_squads]))

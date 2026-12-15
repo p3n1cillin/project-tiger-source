@@ -1072,18 +1072,25 @@ def begin_hillside():
 # The Fallen of the hill at their volumes; the Hive of the hillside at the attack volumes in the order
 # of their names (ours).
 script sc_hillside():
+    pt_fallen_hill_spawn.reset()
     sleep_until(pt_fallen_hill_spawn.is_triggered())
     fight([sq_hill_fallen_ledge], [sq_hill_fallen_initial, sq_hill_fallen_hall_ambush])
+    pt_fallen_hill_start_skirmish.reset()
     sleep_until(pt_fallen_hill_start_skirmish.is_triggered())
     fight([sq_hill_fallen_ogre, sq_hill_fallen_ogre_1], [sq_hill_fallen_skirmish, sq_hill_fallen_hive])
+    pt_fallen_hill_skiff_drop.reset()
     sleep_until(pt_fallen_hill_skiff_drop.is_triggered())
     fight([sq_hill_fallen_skiff], [])
+    pt_spawn_boss_attack01.reset()
     sleep_until(pt_spawn_boss_attack01.is_triggered())
     fight([sq_hillside_hive01, sq_hillside_hive02], [])
+    pt_hill01.reset()
     sleep_until(pt_hill01.is_triggered())
     fight([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers], [])
+    pt_spawn_boss_attack02.reset()
     sleep_until(pt_spawn_boss_attack02.is_triggered())
     fight([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce], [])
+    pt_final_hillside.reset()
     sleep_until(pt_final_hillside.is_triggered())
     hillside_done = true
 

@@ -367,8 +367,10 @@ def begin_chainroom():
 
 # The room's own squads at its entry, then the four waves once the party is at the pool.
 script sc_chainroom():
+    pt_chainroom_enter.reset()
     sleep_until(pt_chainroom_enter.is_triggered())
     fight([sq_chainroom_anchor1, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4], [])
+    pt_chainroom_pool_approach.reset()
     sleep_until(pt_chainroom_pool_approach.is_triggered())
     fight([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], [])
     fight([sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3], [])

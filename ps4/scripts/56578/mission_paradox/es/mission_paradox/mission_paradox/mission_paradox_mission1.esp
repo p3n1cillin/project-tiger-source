@@ -32,5 +32,6 @@ script main():
     sleep(10)  # open value: ours, nothing observed says what completes the vault opening
     open_vault_objective.finish()
     explore_vault_objective.announce()
+    baby_ruins_trigger.reset()
     sleep_until(baby_ruins_trigger.is_triggered())
     explore_vault_objective.finish()

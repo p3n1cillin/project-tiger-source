@@ -201,8 +201,10 @@ def begin_cliff():
     sc_cliff.wake()
 
 script sc_cliff():
+    cliff_shank_exploder_player_trigger.reset()
     sleep_until(cliff_shank_exploder_player_trigger.is_triggered())
     place_squads([cliff_shank_exploder_squads[0], cliff_shank_exploder_squads[1], cliff_shank_exploder_squads[2], cliff_shank_exploder_squads[3]], [])
+    cliff_skiff_player_trigger.reset()
     sleep_until(cliff_skiff_player_trigger.is_triggered())
     place_squads([cliff_skiff_squad], [])
     place_squads([cliff_dreg_squads[0]], [])

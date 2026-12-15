@@ -33,9 +33,11 @@ def done(o):
 
 script main():
     show(po_lock)
+    pt_goto_dock.reset()
     sleep_until(pt_goto_dock.is_triggered())
     bundle_ead3eaca.begin_dock()
     sleep_until(bundle_ead3eaca.dock_cleared())
     bundle_ead3eaca.arm_locks()
+    pt_near_lock.reset()
     sleep_until(pt_near_lock.is_triggered())
     done(po_lock)

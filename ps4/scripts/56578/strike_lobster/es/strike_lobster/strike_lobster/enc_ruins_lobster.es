@@ -263,6 +263,7 @@ def begin_ledge():
     sc_ledge.wake()
 
 script sc_ledge():
+    pt_ledge.reset()
     sleep_until(pt_ledge.is_triggered())
     fight([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04], [])
     ledge_done = true
@@ -275,6 +276,7 @@ def begin_waves():
 
 # The kick-off volume releases the warp storms and the three strike waves, one after the other.
 script sc_waves():
+    pt_kickoff.reset()
     sleep_until(pt_kickoff.is_triggered())
     fight([warpstorm01, warpstorm02, warpstorm03], [])
     fight([sq_strike01_4, sq_strike01_6, sq_strike01_8], [])

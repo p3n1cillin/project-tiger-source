@@ -114,10 +114,13 @@ def begin_road():
 
 # The groups in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
 script sc_checkpoint_road():
+    pt_road.reset()
     sleep_until(pt_road.is_triggered())
     place_squads([sq_road_front_legionary, sq_road_front_phalanx], [])
+    pt_front.reset()
     sleep_until(pt_front.is_triggered())
     place_squads([sq_road_overlook_legionary, sq_road_overlook_phalanx], [])
+    pt_bunker.reset()
     sleep_until(pt_bunker.is_triggered())
     place_squads([sq_bunker_legionary_a, sq_bunker_legionary_b], [])
     place_squads([sq_bunker_legionary_c, sq_bunker_legionary_d], [])

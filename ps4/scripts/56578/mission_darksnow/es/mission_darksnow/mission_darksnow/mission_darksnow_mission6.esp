@@ -25,6 +25,7 @@ script complete(): pass
 script main():
     exfil_trigger_volume_objective.announce()
     bundle_15823806.place_airfield()
+    ship_fly_in_trigger.reset()
     sleep_until(ship_fly_in_trigger.is_triggered())
     sleep_until(exfil_trigger_volume_objective.reached())
     exfil_trigger_volume_objective.finish()
