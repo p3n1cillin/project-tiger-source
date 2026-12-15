@@ -385,7 +385,7 @@ class HostedServerTests(ServerCase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
-        self.assertEqual(im._store_dir(), str(self.store))
+        self.assertEqual(os.path.realpath(im._store_dir()), os.path.realpath(self.store))  # short and long Windows names
         self.assertEqual(im._control_path(), str(self.root / "run" / "store-control.txt"))
         self.assertEqual(im._push_path(), str(self.root / "run" / "profile-push.bin"))
         self.assertNotEqual(im._oracle_path(), "/elsewhere/oracle")
