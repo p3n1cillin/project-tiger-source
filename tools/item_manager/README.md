@@ -112,3 +112,23 @@ them those three buttons get "unknown command" from the responder; everything el
 | `D1_ITEM_MANAGER_NO_FETCH` | unset | `1`: never download names or icons (offline use, tests). |
 
 Nothing the tool writes goes into the repository (`state.json` is kept in `D1_ITEM_MANAGER_DATA`).
+
+`D1_ITEM_MANAGER_BIND` (an IPv4 address inside `127.0.0.0/8`, default `127.0.0.1`) is the address to listen on; anything
+else, a name or an IPv6 address included, refuses to start. The page's Host check still accepts only `127.0.0.1:<port>`
+and `localhost:<port>`. A request body is at most 256 KiB (413 beyond).
+
+## Hosted mode
+
+`D1_ITEMS_HOSTED=1` runs one item manager per tester session on a shared Linux host, reached only through the relay's items
+stream. It refuses to start (one line on stderr, exit status 1) unless all of these are set and valid: `D1_STORE_DIR` (an
+existing folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (absolute paths of two different files in existing folders),
+`D1_ITEM_MANAGER_DATA` (created if missing), `D1_ITEM_MANAGER_BIND` and `D1_ITEM_MANAGER_PORT`.
+
+In hosted mode it never looks for a run folder and never scans `/proc`: the responder counts as running while the file named
+by `D1_RESPONDER_ALIVE_FILE` exists (unset: running as long as the item manager is). It makes no outbound connection:
+`/api/names/fetch`, `/icon/` and `/api/player-name` answer 403 with `{"ok":false,"error":"not available on Our servers"}`,
+and `/api/status` lists them as `disabled` (`"hosted": true`) so the page shows one line and hides those controls. Every
+write is checked to lie in `D1_STORE_DIR`, `D1_ITEM_MANAGER_DATA` (links resolved) or to be the control file, the push file
+or the three names the push writes beside it (`.tmp`, `.item`, `.soid`); at most three store backups are kept. Read-only
+inputs it still uses: the repository's fixtures, `D1_DIM_MANIFEST_DIR`, the oracle (`D1_ORACLE`) and the game files it reads
+(`D1_EBOOT`, `D1_PKGDIR`).
