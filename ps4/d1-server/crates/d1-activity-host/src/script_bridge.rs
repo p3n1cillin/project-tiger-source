@@ -540,6 +540,9 @@ pub fn public_row_links() -> &'static PublicRowLinks {
 
 impl Drop for ScriptBridge {
     fn drop(&mut self) {
+        if let Some(a) = self.ambient.take() {
+            public_row_links().forget_if(a.route, a.owner);
+        }
         if let Some((id, q)) = self.ready_link.take() {
             interaction_links().remove_ready_if_same(id, &q);
         }
@@ -579,6 +582,9 @@ pub enum SidecarMsg {
         unresolved: Vec<Value>,
         #[serde(default)]
         drives_lifetime: bool,
+        /// The scripts that run (`D1_AH_PUBLIC_AMBIENT` reads it: none means nothing to serve).
+        #[serde(default)]
+        script_tags: Vec<Value>,
     },
     Rows {
         #[serde(alias = "rows")]
@@ -2212,7 +2218,33 @@ pub struct ScriptBridge {
     scoreboard: bool,
     /// `D1_AH_STATUS_FILE`: the live mission state as JSON for the lab bot (observes only; `None` = off).
     status: Option<crate::status_file::StatusFile>,
+    /// `D1_AH_PUBLIC_AMBIENT`: this bridge runs a public instance's ambient world ([`Self::start_ambient_world`]).
+    ambient: Option<AmbientRun>,
 }
+
+/// A bridge that runs one public instance's ambient bundles: where its row changes go, and the
+/// bundles the scripts run for.
+#[derive(Debug, Clone)]
+struct AmbientRun {
+    /// The key the rows are routed under in [`public_row_links`] (see [`ambient_route_key`]).
+    route: u64,
+    /// This bridge's claim on that key.
+    owner: usize,
+    /// The region's bundle set: the sidecar's `active_bundles`.
+    bundles: Vec<u32>,
+    region: String,
+}
+
+/// The [`public_row_links`] key a public instance's ambient rows go under: the instance's host
+/// id, set apart from a mission host's own id (a mission bridge may route under the same number).
+pub fn ambient_route_key(public_host: u64) -> u64 {
+    public_host ^ 0xA3B1_E000_0000_0000
+}
+
+/// The sentinel activity index of an ambient world's run (no table activity has it).
+const AMBIENT_INDEX: u16 = u16::MAX;
+
+static AMBIENT_OWNERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 
 impl std::fmt::Debug for ScriptBridge {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -2391,7 +2423,79 @@ impl ScriptBridge {
             framework_events: Vec::new(),
             scoreboard: scoreboard_knob(),
             status: crate::status_file::StatusFile::from_env(Instant::now()),
+            ambient: None,
         }
+    }
+
+    /// `D1_AH_PUBLIC_AMBIENT`: run the ambient scripts of a public instance's region. `world` is the
+    /// ambient world (the sidecar's `activity`; its content export is `D1_BUNDLES_DIR/<world>.json`,
+    /// the stub path of a world no script starts), `rows` the instance's list (the rows the scripts'
+    /// changes may update), `bundles` the region's bundle set, and `public_host` the instance's host
+    /// id: every row change the scripts make is routed to the public instances registered under
+    /// [`ambient_route_key`]`(public_host)`, which serve it in their own udt 5 deltas. The bridge's own
+    /// frames are not the instance's and are to be dropped by the caller. Needs [`Self::sensor_due`]
+    /// polled to run.
+    pub fn start_ambient_world(
+        &mut self,
+        world: &str,
+        rows: Vec<(RowKey, Row)>,
+        bundles: &[u32],
+        public_host: u64,
+        region: &str,
+        now: Instant,
+    ) {
+        let group = crate::incident_catalog::fnv1(world);
+        let activity = ScriptedActivity {
+            index: AMBIENT_INDEX,
+            activity: world.to_string(),
+            hash: 0,
+            group,
+            rows,
+            // Never in a public list: the run's own lifetime record stays in this bridge.
+            lifetime: RowKey { group, kind: crate::row_encoders::KIND_LIFETIME, index: 0 },
+            lifetime_state: 0,
+            listed_phase: None,
+            team: -1,
+            authority: None,
+            bundles_path: None,
+            bundle_groups: HashMap::new(),
+            regions: HashMap::new(),
+            end: EndKind::Gameplay,
+            hashes: None,
+            world: world.to_string(),
+            start: None,
+            next: None,
+            slice_groups: HashMap::new(),
+            slice_rows: Arc::new(HashMap::new()),
+            phase_slices: HashMap::new(),
+            bubble_slices: HashMap::new(),
+            public_twins: HashMap::new(),
+            values: HashMap::new(),
+            mission_list: None,
+        };
+        self.host_id = public_host;
+        let route = ambient_route_key(public_host);
+        let owner = AMBIENT_OWNERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if let Some(old) = self.ambient.take() {
+            public_row_links().forget_if(old.route, old.owner);
+        }
+        self.ambient = Some(AmbientRun { route, owner, bundles: bundles.to_vec(), region: region.to_string() });
+        self.begin_run(activity, AMBIENT_INDEX, now);
+        if let Some(run) = self.run.as_mut() {
+            // No client answers this list, and nothing is rewarded: the scripts start after the cushion.
+            run.sensed_at = Some(now);
+            run.rewarded = true;
+        }
+        tracing::info!(
+            "⭐ public instance {public_host:#018x}: ambient scripts of {world} ({region}) start: {} bundles, rows routed under {route:#018x} (D1_AH_PUBLIC_AMBIENT)",
+            bundles.len()
+        );
+    }
+
+    /// The ambient run's state, for the instance's log and tests: `None` when this bridge runs none.
+    pub fn ambient_started(&self) -> Option<bool> {
+        self.ambient.as_ref()?;
+        Some(self.run.as_ref().is_some_and(|r| r.started && r.halted.is_none()))
     }
 
     /// Lab/tests: replaces the knob (`D1_AH_STATUS_FILE`); `None` turns the status file off.
@@ -3020,6 +3124,11 @@ impl ScriptBridge {
             }
             return;
         };
+        self.begin_run(activity, activity_index, now);
+    }
+
+    /// Start (or restart) the run of `activity`: its list loaded, its sidecar due.
+    fn begin_run(&mut self, activity: ScriptedActivity, activity_index: u16, now: Instant) {
         if let Some(run) = self.run.as_ref() {
             if run.activity.index == activity_index && run.halted.is_none() && !run.ended {
                 // The same world joined again: the client set its world up again, so every row
@@ -3646,6 +3755,10 @@ impl ScriptBridge {
             if let Some(region) = self.run.as_ref().and_then(|r| r.current_slice.or(r.believed_slice)) {
                 self.send_active_bundles(region);
             }
+            // D1_AH_PUBLIC_AMBIENT: the region's bundle set is the active set.
+            if let Some(bundles) = self.ambient.as_ref().map(|a| a.bundles.clone()) {
+                self.send(HostMsg::ActiveBundles { bundles });
+            }
             self.send(HostMsg::Start);
             let waiting: Vec<HostMsg> = self.run.as_mut().map(|r| r.before_start.drain(..).collect()).unwrap_or_default();
             for m in waiting {
@@ -3926,9 +4039,22 @@ impl ScriptBridge {
                     if stand_in { "; STAND-IN rows: only the lifetime goes on the wire" } else { "" },
                 );
             }
-            SidecarMsg::Ready { unresolved, .. } => {
+            SidecarMsg::Ready { unresolved, script_tags, .. } => {
                 if !unresolved.is_empty() {
                     tracing::warn!("script bridge: {} has {} unresolved bindings", run.activity.activity, unresolved.len());
+                }
+                if script_tags.is_empty() {
+                    if let Some(a) = self.ambient.take() {
+                        tracing::info!(
+                            "public ambient: {} has no ambient script for {} (no script runs on its bundles); nothing started (D1_AH_PUBLIC_AMBIENT)",
+                            run.activity.activity,
+                            a.region
+                        );
+                        public_row_links().forget_if(a.route, a.owner);
+                        if let Some(run) = self.run.take() {
+                            self.stop_run(run, now);
+                        }
+                    }
                 }
             }
             SidecarMsg::Rows { changes } => {
@@ -4532,9 +4658,14 @@ impl ScriptBridge {
                 // D1_AH_SCRIPTS_INTERACTABLE: a row this bridge's list does not name goes on to the
                 // public instances beside it, which may list it (the live public host served it).
                 let route = (self.encoders.interactable() && !self.rows.is_listed(&key)).then(|| row.clone());
+                let to_ambient = self.ambient.as_ref().map(|a| (a.route, a.owner, row.clone()));
                 let changed = self.rows.set(key, row);
                 if let (Some(row), true, Some((mh, q))) = (route, changed, self.interaction_link.as_ref()) {
                     public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, key, &row);
+                }
+                // D1_AH_PUBLIC_AMBIENT: every row the ambient scripts change goes to the public instance.
+                if let (Some((route, owner, row)), true) = (to_ambient, changed) {
+                    public_row_links().route_row(route, owner, key, &row);
                 }
                 if let Some(o) = objective {
                     self.objective_due(o);
@@ -4959,6 +5090,110 @@ pub fn bundle_armed(image: &[u8]) -> bool {
     image.len() > 9 && image[8] == 1 && image[9] == 1
 }
 
+/// Test support for the ambient run (also used by `public_host`'s tests): a bridge whose sidecar
+/// is a fake that answers like a stub world's: `loaded`, then on `start` a `ready` (with or without
+/// scripts) and a placed squad change of [`AMBIENT_BUNDLE`]'s record [`AMBIENT_SQUAD_INDEX`].
+#[cfg(test)]
+pub(crate) mod ambient_test_support {
+    use super::*;
+    use crate::row_encoders::EncodedFrame;
+
+    /// The Cosmodrome ambient bundle of the Last Array's start region (a test target, from the public fixture).
+    pub const AMBIENT_BUNDLE: u32 = 0xa2f6_6e1a;
+    pub const AMBIENT_SQUAD_INDEX: i16 = 4;
+
+    #[derive(Default)]
+    pub struct Log {
+        pub sent: Vec<HostMsg>,
+        pub launches: u32,
+    }
+
+    struct Fake {
+        log: Arc<Mutex<Log>>,
+        out: VecDeque<LinkEvent>,
+        scripts: bool,
+    }
+
+    impl SidecarLink for Fake {
+        fn send(&mut self, msg: &HostMsg) -> Result<(), String> {
+            self.log.lock().unwrap().sent.push(msg.clone());
+            match msg {
+                HostMsg::Hello { .. } => self.out.push_back(LinkEvent::Msg(SidecarMsg::Loaded {
+                    stand_in: false,
+                    stub: true,
+                    drives_lifetime: false,
+                    compile_errors: Vec::new(),
+                })),
+                HostMsg::Start => {
+                    let tags = if self.scripts { vec![Value::from("tag")] } else { Vec::new() };
+                    self.out.push_back(LinkEvent::Msg(SidecarMsg::Ready { unresolved: Vec::new(), drives_lifetime: false, script_tags: tags }));
+                    if self.scripts {
+                        self.out.push_back(LinkEvent::Msg(SidecarMsg::Rows {
+                            changes: vec![ItemChange {
+                                item: ItemRef { bundle: AMBIENT_BUNDLE, type_id: 1, type_index: AMBIENT_SQUAD_INDEX },
+                                kind: "squad".into(),
+                                state: serde_json::json!({"carried": false, "wave": 1, "roster": [1, 2]}),
+                                initial: false,
+                                wire: None,
+                            }],
+                        }));
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        }
+
+        fn poll(&mut self) -> Option<LinkEvent> {
+            self.out.pop_front()
+        }
+    }
+
+    pub fn bridge(log: &Arc<Mutex<Log>>, scripts: bool) -> ScriptBridge {
+        let config = ScriptConfig {
+            sidecar: vec!["fake".into()],
+            activities: HashMap::new(),
+            gen: 0,
+            tail: None,
+            incidents: crate::incident_catalog::tests::synthetic(),
+            incidents_path: None,
+            mission_phase: true,
+            send_unlisted: false,
+            delta_init: false,
+            scoreboard_columns: Vec::new(),
+            rewards: Arc::new(Mutex::new(LoggedRewards)),
+            codec: Arc::new(|| {
+                CodecWorker::inline(Box::new(|job| match job {
+                    CodecJob::Frame(plan) => {
+                        let mut bytes = d1_oracle::sensor::heartbeat_frame(plan.gen, 0);
+                        bytes.push(plan.entries.len() as u8);
+                        CodecDone::Frame(Ok(EncodedFrame { bytes, stamp_bit: 9 }))
+                    }
+                    CodecJob::Object { .. } => CodecDone::Object(Ok((725, vec![0xCC; 91]))),
+                }))
+            }),
+            active_bundles: true,
+            start_delay: Duration::ZERO,
+            arrival_cushion: Duration::ZERO,
+            force_phase_teleport: false,
+            intro_exit_move: false,
+            cine_exit_move: false,
+            list_retry: None,
+            world_loot: Vec::new(),
+            device_rules: Vec::new(),
+            assist: None,
+        };
+        let log = log.clone();
+        ScriptBridge::with_launcher(
+            Arc::new(config),
+            Box::new(move |_| {
+                log.lock().unwrap().launches += 1;
+                Ok(Box::new(Fake { log: log.clone(), out: VecDeque::new(), scripts }) as Box<dyn SidecarLink>)
+            }),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     /// F52: the device rules table parses, and a prop's command goes from at rest to armed.
@@ -5288,7 +5523,7 @@ mod tests {
                         self.out.push_back(LinkEvent::Closed("crashed".into()));
                         return Ok(());
                     }
-                    reply(SidecarMsg::Ready { unresolved: Vec::new(), drives_lifetime: true });
+                    reply(SidecarMsg::Ready { unresolved: Vec::new(), drives_lifetime: true, script_tags: Vec::new() });
                     if self.shared.lock().unwrap().combined_start {
                         reply(SidecarMsg::Rows { changes: vec![lifetime(0), lifetime(3), playing(0, false), playing(1, false)] });
                     } else {
@@ -5442,10 +5677,23 @@ mod tests {
         activity: ScriptedActivity,
         start_delay: Duration,
     ) -> ScriptBridge {
+        let config = config_with(shared, HashMap::from([(165, activity)]), start_delay);
         let s = shared.clone();
-        let config = ScriptConfig {
+        ScriptBridge::with_launcher(
+            Arc::new(config),
+            Box::new(move |_| {
+                s.lock().unwrap().launches += 1;
+                Ok(Box::new(FakeSidecar { shared: s.clone(), out: VecDeque::new(), stage: 0, stage_at: 0, die_after_start, stand_in })
+                    as Box<dyn SidecarLink>)
+            }),
+        )
+    }
+
+    fn config_with(shared: &Arc<Mutex<Shared>>, activities: HashMap<u16, ScriptedActivity>, start_delay: Duration) -> ScriptConfig {
+        let s = shared.clone();
+        ScriptConfig {
             sidecar: vec!["fake".into()],
-            activities: HashMap::from([(165, activity)]),
+            activities,
             gen: 0,
             tail: None,
             incidents: crate::incident_catalog::tests::synthetic(),
@@ -5466,16 +5714,7 @@ mod tests {
             world_loot: Vec::new(),
             device_rules: Vec::new(),
             assist: None,
-        };
-        let s = shared.clone();
-        ScriptBridge::with_launcher(
-            Arc::new(config),
-            Box::new(move |_| {
-                s.lock().unwrap().launches += 1;
-                Ok(Box::new(FakeSidecar { shared: s.clone(), out: VecDeque::new(), stage: 0, stage_at: 0, die_after_start, stand_in })
-                    as Box<dyn SidecarLink>)
-            }),
-        )
+        }
     }
 
     fn bridge(shared: &Arc<Mutex<Shared>>, die_after_start: bool) -> ScriptBridge {
@@ -5549,6 +5788,70 @@ mod tests {
                 frames.push(f);
             }
         }
+    }
+
+    // ── D1_AH_PUBLIC_AMBIENT: a public instance's ambient run ──
+
+    fn squad_row(index: i16) -> (RowKey, Row) {
+        (
+            RowKey { group: ambient_test_support::AMBIENT_BUNDLE, kind: crate::row_encoders::KIND_SQUAD, index },
+            Row { has_a: true, has_b: true, a: None, b: None },
+        )
+    }
+
+    #[test]
+    fn an_ambient_run_starts_the_region_bundles_and_routes_its_rows() {
+        use ambient_test_support::*;
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut b = ambient_test_support::bridge(&log, true);
+        let host = 0xD1A0_0000_0000_0A01;
+        let inbox = PublicInboxRef::default();
+        public_row_links().register(ambient_route_key(host), &inbox);
+        let mut t = Instant::now();
+        let bundles = [AMBIENT_BUNDLE, 0x1111_2222];
+        b.start_ambient_world("ambient_test_world", vec![squad_row(AMBIENT_SQUAD_INDEX), squad_row(5)], &bundles, host, "Earth region 48", t);
+        assert_eq!(b.ambient_started(), Some(false));
+        run_for(&mut b, &mut t, 5.0, &mut Vec::new());
+        assert_eq!(b.ambient_started(), Some(true));
+        let sent = log.lock().unwrap().sent.clone();
+        assert!(matches!(&sent[0], HostMsg::Hello { activity, bundles_path: None, .. } if activity == "ambient_test_world"), "{sent:?}");
+        let at = |m: &HostMsg| sent.iter().position(|s| s == m);
+        let (active, start) = (at(&HostMsg::ActiveBundles { bundles: bundles.to_vec() }), at(&HostMsg::Start));
+        assert!(active.is_some() && active < start, "the region's bundles are active before the scripts start: {sent:?}");
+        let routed = inbox.lock().unwrap().rows.clone();
+        let (key, row) = &routed[0];
+        assert_eq!((key.group, key.kind, key.index), (AMBIENT_BUNDLE, crate::row_encoders::KIND_SQUAD, AMBIENT_SQUAD_INDEX));
+        assert!(row.a.is_some(), "the squad has a value");
+        assert_eq!(routed.len(), 1, "only the changed row");
+        drop(b);
+        // The bridge stopping takes its values from the route.
+        let late = PublicInboxRef::default();
+        public_row_links().register(ambient_route_key(host), &late);
+        assert!(late.lock().unwrap().rows.is_empty());
+    }
+
+    #[test]
+    fn an_ambient_run_without_scripts_starts_nothing() {
+        use ambient_test_support::*;
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut b = ambient_test_support::bridge(&log, false);
+        let host = 0xD1A0_0000_0000_0A02;
+        let inbox = PublicInboxRef::default();
+        public_row_links().register(ambient_route_key(host), &inbox);
+        let mut t = Instant::now();
+        b.start_ambient_world("ambient_test_world", vec![squad_row(AMBIENT_SQUAD_INDEX)], &[AMBIENT_BUNDLE], host, "Earth region 7", t);
+        run_for(&mut b, &mut t, 5.0, &mut Vec::new());
+        assert_eq!(b.ambient_started(), None, "no scripts: the run is gone");
+        assert!(inbox.lock().unwrap().rows.is_empty());
+        assert!(log.lock().unwrap().sent.contains(&HostMsg::End), "the sidecar is told to end");
+    }
+
+    #[test]
+    fn a_bridge_without_an_ambient_run_routes_nothing_new() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let b = bridge(&shared, false);
+        assert_eq!(b.ambient_started(), None);
+        assert!(b.ambient.is_none());
     }
 
     // ── D1_AH_SCRIPTS_SCOREBOARD: the kind-15 scoreboard at the completion ──

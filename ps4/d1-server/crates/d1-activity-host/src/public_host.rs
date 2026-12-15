@@ -50,7 +50,7 @@ use crate::open_world::{
 use crate::public_events::{schedule_for, BubbleScriptBridge, EventNotice, EventResult, PublicEventRunner};
 use crate::public_registry::{InstanceKey, JoinKind, PublicRegistry};
 use crate::rows::{reshape, Row, RowKey};
-use crate::script_bridge::{public_row_links, PublicInbox, PublicInboxRef};
+use crate::script_bridge::{public_row_links, PublicInbox, PublicInboxRef, ScriptBridge};
 
 /// `join_request +0x38`: the session type (3 starts an instance, 2 joins one).
 pub const JOIN_SESSION_TYPE: usize = 0x38;
@@ -497,6 +497,9 @@ impl RegionPlan {
     }
 }
 
+/// `D1_AH_PUBLIC_AMBIENT`: builds the bridge an instance's ambient run uses.
+pub type AmbientFactory = Arc<dyn Fn() -> ScriptBridge + Send + Sync>;
+
 /// The services an instance's open world calls: stream A2's script bridge and stream M's rewards.
 #[derive(Clone)]
 pub struct OpenWorldServices {
@@ -556,13 +559,18 @@ pub struct PublicRows {
     /// `D1_AH_PUBLIC_GROW`: routed rows the served list did not name when they arrived; they are
     /// taken again when a grown list names them.
     unlisted: BTreeMap<RowKey, Row>,
+    /// `D1_AH_PUBLIC_AMBIENT` is on for this host: the instance's own ambient run's rows are served.
+    ambient: bool,
+    /// The inbox of the instance's ambient run (see [`ambient_route_key`]), and whether it is registered.
+    ambient_inbox: PublicInboxRef,
+    ambient_registered: bool,
     /// `D1_AH_PUBLIC_GROW` is on: park unlisted routed rows (off: they are dropped, as before).
     park: bool,
 }
 
 impl Clone for PublicRows {
     fn clone(&self) -> Self {
-        Self { on: self.on, park: self.park, ..Self::default() }
+        Self { on: self.on, park: self.park, ambient: self.ambient, ..Self::default() }
     }
 }
 
@@ -589,7 +597,19 @@ impl PublicRows {
     }
 
     fn registered(&self) -> bool {
-        self.on && self.mission_host != 0
+        (self.on && self.mission_host != 0) || self.ambient_registered
+    }
+
+    /// `D1_AH_PUBLIC_AMBIENT`: this instance (`host_id`) serves the rows its own ambient run routes
+    /// ([`ambient_route_key`]); the shape is the served list's, as for the mission's rows.
+    fn register_ambient(&mut self, host_id: u64, list: &[SensorClientRef], slot: i16) {
+        self.shape = list.iter().map(|c| (key_of(c), (c.has_a, c.has_b))).collect();
+        if self.player.is_none() {
+            self.player = Some(RowKey { group: PUBLIC_PLAYERS_GROUP, kind: crate::row_encoders::KIND_PLAYER_BUNDLE, index: slot })
+                .filter(|k| self.shape.contains_key(k));
+        }
+        public_row_links().register(crate::script_bridge::ambient_route_key(host_id), &self.ambient_inbox);
+        self.ambient_registered = true;
     }
 
     /// `D1_AH_PUBLIC_GROW`: the served list changed (grown, or back to the first one): only its rows
@@ -626,6 +646,13 @@ impl PublicRows {
             let PublicInbox { rows, flags } = &mut *i;
             (std::mem::take(rows), flags.take())
         };
+        // The instance's own ambient run's rows (never its flags: those are the mission's).
+        let ambient_rows = if self.ambient_registered {
+            std::mem::take(&mut self.ambient_inbox.lock().unwrap_or_else(|e| e.into_inner()).rows)
+        } else {
+            Vec::new()
+        };
+        let rows: Vec<(RowKey, Row)> = rows.into_iter().chain(ambient_rows).collect();
         let held = std::mem::take(&mut self.unlisted);
         for (key, mut row) in held.into_iter().chain(rows) {
             let Some(&(has_a, has_b)) = self.shape.get(&key) else {
@@ -740,6 +767,10 @@ pub struct PublicHost {
     /// Shared by every connection (and, later, by matchmaking).
     registry: Arc<Mutex<PublicRegistry>>,
     role: Option<HostRole>,
+    /// `D1_AH_PUBLIC_AMBIENT`: makes a bridge for an instance's ambient run ([`Self::with_ambient_scripts`]).
+    ambient: Option<AmbientFactory>,
+    /// The ambient runs, by instance host id, shared by every connection to the instance.
+    ambient_runs: Arc<Mutex<HashMap<u64, ScriptBridge>>>,
     /// The joined client's identity (the registry's key), and its 8-byte key (the open world's).
     identity: crate::rewards::CharacterRef,
     character: u64,
@@ -811,6 +842,8 @@ impl PublicHost {
             selected: None,
             plans: Arc::new(HashMap::new()),
             services: None,
+            ambient: None,
+            ambient_runs: Arc::new(Mutex::new(HashMap::new())),
             worlds: Arc::new(Mutex::new(HashMap::new())),
             host_id: 0,
             public_checksums: Arc::new(HashMap::new()),
@@ -998,6 +1031,20 @@ impl PublicHost {
         self.worlds.lock().ok()?.get(&self.host_id).map(f)
     }
 
+    /// `D1_AH_PUBLIC_AMBIENT`: each instance runs its region's ambient bundles' scripts
+    /// ([`ScriptBridge::start_ambient_world`]) and serves the rows they change in its own udt 5
+    /// deltas. Without this nothing changes.
+    pub fn with_ambient_scripts(mut self, make: AmbientFactory) -> Self {
+        self.ambient = Some(make);
+        self.routed.ambient = true;
+        self
+    }
+
+    /// The ambient run of this connection's instance, for tests and the log.
+    pub fn ambient_started(&self) -> Option<bool> {
+        self.ambient_runs.lock().ok()?.get(&self.host_id)?.ambient_started()
+    }
+
     fn world_mut<R>(&self, f: impl FnOnce(&mut InstanceWorld, &OpenWorldServices) -> Result<R, String>) -> Result<R, String> {
         let services = self.services.as_ref().ok_or("no open world on this host")?;
         let mut worlds = self.worlds.lock().map_err(|e| e.to_string())?;
@@ -1017,9 +1064,12 @@ impl PublicHost {
             return;
         }
         let bundles: Vec<u32> = plan.bundles.iter().map(|(h, _)| *h).collect();
-        if let Ok(mut b) = services.bridge.lock() {
-            if let Err(e) = b.start_bundles(host_id, &bundles) {
-                tracing::warn!("⚠ public instance {host_id:#018x}: bundles not started: {e}");
+        let ambient = self.start_ambient(key, host_id, &bundles, now);
+        if !ambient {
+            if let Ok(mut b) = services.bridge.lock() {
+                if let Err(e) = b.start_bundles(host_id, &bundles) {
+                    tracing::warn!("⚠ public instance {host_id:#018x}: bundles not started: {e}");
+                }
             }
         }
         let events = bundles
@@ -1041,10 +1091,41 @@ impl PublicHost {
         worlds.insert(host_id, InstanceWorld { key, events, loot, patrol, completions: Vec::new() });
     }
 
+    /// `D1_AH_PUBLIC_AMBIENT`: start the instance's ambient run. Whether one started. A region whose
+    /// destination has no ambient world starts nothing and says so once.
+    fn start_ambient(&self, key: InstanceKey, host_id: u64, bundles: &[u32], now: Instant) -> bool {
+        let Some(make) = self.ambient.clone() else { return false };
+        let InstanceKey::Bubble { destination, region } = key else { return false };
+        let Some(world) = ambient_world_of(destination) else {
+            tracing::info!("public ambient: {destination:?} region {region} has no ambient world; no ambient script started (D1_AH_PUBLIC_AMBIENT)");
+            return false;
+        };
+        let Some(list) = self.lists.get(&key) else {
+            tracing::info!("public ambient: region {region} has no served list; no ambient script started (D1_AH_PUBLIC_AMBIENT)");
+            return false;
+        };
+        let rows = list.iter().map(Row::from_client).collect();
+        let Ok(mut runs) = self.ambient_runs.lock() else { return false };
+        let bridge = runs.entry(host_id).or_insert_with(|| {
+            let mut b = make();
+            b.start_ambient_world(world, rows, bundles, host_id, &format!("{destination:?} region {region}"), now);
+            b
+        });
+        bridge.ambient_started().is_some()
+    }
+
     /// Advance the instance's event rotations. Called from the host's tick; any connection to the
     /// instance may call it, and a second call at the same time does nothing more.
     pub fn tick(&self, now: Instant) {
         let host = self.host_id;
+        // D1_AH_PUBLIC_AMBIENT: the ambient run's clock; its own frames are not the instance's.
+        if self.ambient.is_some() {
+            if let Ok(mut runs) = self.ambient_runs.lock() {
+                if let Some(b) = runs.get_mut(&host) {
+                    let _ = b.sensor_due(now);
+                }
+            }
+        }
         let _ = self.world_mut(|world, services| {
             let mut bridge = services.bridge.lock().map_err(|e| e.to_string())?;
             let mut rewards = services.rewards.lock().map_err(|e| e.to_string())?;
@@ -1301,6 +1382,10 @@ impl PublicHost {
         // D1_AH_SCRIPTS_INTERACTABLE: the mission bridge's rows and flags for this instance's list.
         if let (true, Some(mh), Some(list), true) = (self.routed.on, self.mission_host(), served, self.personal.is_some()) {
             self.routed.register(mh, list, self.peer_slot.unwrap_or(0).min(i16::MAX as usize) as i16);
+        }
+        // D1_AH_PUBLIC_AMBIENT: this instance's own ambient run's rows.
+        if let (true, Some(list), true) = (self.routed.ambient, served, self.personal.is_some()) {
+            self.routed.register_ambient(host_id, list, self.peer_slot.unwrap_or(0).min(i16::MAX as usize) as i16);
         }
         // F32: the joining client's own frame, as the live instance served it: the join grant
         // (blocks 0..bubbles and 64 to its machine, seq 1) and its key in the players group's
@@ -1765,6 +1850,81 @@ mod tests {
         assert_eq!((named(record(&fc, 0)), named(record(&fc, 1))), (ka, kc));
         let d = a.take_routed_delta();
         assert_eq!((d.len(), d[0].name_sub, named(&d[0])), (1, 1, kc));
+    }
+
+    // ---- D1_AH_PUBLIC_AMBIENT (offline: a fake sidecar, no client) ----
+
+    /// Region 56 of Earth with the player records and two squad rows of the ambient bundle, an open
+    /// world over a recording bridge, and (when `ambient`) the ambient run's factory.
+    fn ambient_template(ambient: bool) -> (PublicHost, Frames, Arc<Mutex<crate::public_events::RecordingBridge>>, Arc<Mutex<crate::script_bridge::ambient_test_support::Log>>) {
+        use crate::script_bridge::ambient_test_support as t;
+        let key = InstanceKey::Bubble { destination: Destination::Earth, region: 56 };
+        let mut text: String = (0..16).map(|i| format!("0xeaaf16e2 0xc {i} 1 1\n")).collect();
+        text.push_str(&format!("{:#x} 0x1 {} 1 1\n{:#x} 0x1 9 1 1\n", t::AMBIENT_BUNDLE, t::AMBIENT_SQUAD_INDEX, t::AMBIENT_BUNDLE));
+        let list = PublicRegionList::parse(key, "t", &text);
+        let log: Frames = Arc::default();
+        let l = log.clone();
+        let encode: PersonalEncoder = Arc::new(move |_, clients| {
+            l.lock().unwrap().push(clients.to_vec());
+            Ok(vec![0x56])
+        });
+        let bridge = Arc::new(Mutex::new(crate::public_events::RecordingBridge::default()));
+        let services = OpenWorldServices { bridge: bridge.clone(), rewards: Arc::new(Mutex::new(crate::open_world::LoggedRewards)) };
+        let mut p = host_with(&[(key, Ok(vec![0x56]))]).with_personal_frames(&[list.clone()], encode).with_open_world(&[list], services);
+        let sidecar = Arc::new(Mutex::new(t::Log::default()));
+        if ambient {
+            let s = sidecar.clone();
+            p = p.with_ambient_scripts(Arc::new(move || t::bridge(&s, true)));
+        }
+        (p, log, bridge, sidecar)
+    }
+
+    #[test]
+    fn with_the_ambient_knob_off_the_instance_starts_nothing_new() {
+        let (template, log, bridge, sidecar) = ambient_template(false);
+        let mut a = template.clone();
+        let host = 0xD1A0_0000_0000_0B01;
+        enter(&mut a, &log, 0xD1A0_0000_0000_0B02, 1, host, 0);
+        let mut t = Instant::now();
+        for _ in 0..40 {
+            t += std::time::Duration::from_millis(250);
+            a.tick(t);
+        }
+        assert_eq!(a.ambient_started(), None);
+        assert_eq!(sidecar.lock().unwrap().launches, 0, "no sidecar");
+        assert!(a.take_routed_delta().is_empty(), "no rows");
+        // The shared bridge was asked for the bundles, as before.
+        assert!(bridge.lock().unwrap().calls.iter().any(|c| matches!(c, crate::public_events::BridgeCall::StartBundles { .. })));
+    }
+
+    #[test]
+    fn with_the_ambient_knob_on_the_instance_runs_its_bundles_and_serves_their_rows() {
+        use crate::script_bridge::ambient_test_support as t;
+        let (template, log, bridge, sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0B11;
+        let (mut a, mut b) = (template.clone(), template.clone());
+        enter(&mut a, &log, 0xD1A0_0000_0000_0B12, 1, host, 0);
+        assert_eq!(a.ambient_started(), Some(false), "the run is up, its scripts not yet started");
+        assert!(bridge.lock().unwrap().calls.is_empty(), "the ambient run owns the instance's bundles");
+        let mut now = Instant::now();
+        let mut delta = Vec::new();
+        for _ in 0..40 {
+            now += std::time::Duration::from_millis(250);
+            a.tick(now);
+            delta.extend(a.take_routed_delta());
+        }
+        assert_eq!(a.ambient_started(), Some(true));
+        assert_eq!(sidecar.lock().unwrap().launches, 1);
+        let squad = delta.iter().find(|c| c.name_hash == t::AMBIENT_BUNDLE && c.name_sub == t::AMBIENT_SQUAD_INDEX).expect("the squad row goes out");
+        assert!(squad.a_value.is_some(), "with a value");
+        assert!(delta.iter().all(|c| c.name_sub != 9 || c.name_hash != t::AMBIENT_BUNDLE), "only the rows the scripts changed");
+        assert!(a.take_routed_delta().is_empty(), "once");
+        // A second connection to the same instance shares the run and is told the current value.
+        let (_, first) = enter(&mut b, &log, 0xD1A0_0000_0000_0B13, 2, host, 1);
+        b.tick(now);
+        assert_eq!(sidecar.lock().unwrap().launches, 1, "one run per instance");
+        let squad = first.iter().find(|c| c.name_hash == t::AMBIENT_BUNDLE && c.name_sub == t::AMBIENT_SQUAD_INDEX).expect("listed");
+        assert!(squad.a_value.is_some(), "its first full list carries the current value");
     }
 
     #[test]

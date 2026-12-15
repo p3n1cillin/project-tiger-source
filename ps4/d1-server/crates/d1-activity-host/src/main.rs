@@ -1252,8 +1252,25 @@ fn main() -> anyhow::Result<()> {
                         std::collections::HashMap::new()
                     }
                 };
-                Some(
-                    d1_activity_host::public_host::PublicHost::new(
+                // D1_AH_PUBLIC_AMBIENT=1 (default off): each public instance runs its region's ambient
+                // bundles' scripts and serves the rows they change. Needs D1_AH_SCRIPTS=1 and D1_AH_PUBLIC_HOST=1.
+                let ambient_factory: Option<d1_activity_host::public_host::AmbientFactory> =
+                    if std::env::var("D1_AH_PUBLIC_AMBIENT").is_ok_and(|v| v.trim() == "1") {
+                        match script_config.clone() {
+                            Some(c) => {
+                                tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - public instances run their region's ambient scripts");
+                                Some(std::sync::Arc::new(move || d1_activity_host::script_bridge::ScriptBridge::new(c.clone())))
+                            }
+                            None => {
+                                tracing::warn!("⚠ D1_AH_PUBLIC_AMBIENT=1 needs D1_AH_SCRIPTS=1; no ambient script runs");
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                Some({
+                    let host = d1_activity_host::public_host::PublicHost::new(
                         std::sync::Arc::new(frames),
                         std::sync::Arc::new(std::sync::Mutex::new(
                             d1_activity_host::public_registry::PublicRegistry::new(ah_id.wrapping_add(0x1000)),
@@ -1264,8 +1281,12 @@ fn main() -> anyhow::Result<()> {
                     // F32: each joining client's own frame (the join grant, its player record).
                     .with_personal_frames(&lists, d1_activity_host::public_host::personal_frame_encoder(codec.clone(), gen))
                     // D1_AH_PUBLIC_GROW: with the knob off the grown lists are empty and nothing changes.
-                    .with_grown(&lists),
-                )
+                    .with_grown(&lists);
+                    match ambient_factory {
+                        Some(f) => host.with_ambient_scripts(f),
+                        None => host,
+                    }
+                })
             } else {
                 None
             };
