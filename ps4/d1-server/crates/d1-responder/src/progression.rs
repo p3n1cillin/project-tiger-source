@@ -438,6 +438,10 @@ fn uncomplete_with(obj: &mut [u8], activity: u16, reward: Option<&Reward>, from_
     if reward.is_none() && own.is_none() {
         anyhow::bail!("no rewards-table row for activity {activity}: no completion subs to clear");
     }
+    // A sub the activity table gives several activities (difficulty variants, or another mission's row) may be another
+    // completed activity's byte too: the table fallback leaves it set rather than clear what it cannot tell apart.
+    let kept = own.filter(|&s| sub_shared(activity, s));
+    let own = own.filter(|_| kept.is_none());
     let mut cleared = Vec::new();
     let listed = reward.into_iter().flat_map(|r| r.subs.iter().map(|&(sub, _)| sub)).chain(own);
     for sub in listed {
@@ -448,10 +452,18 @@ fn uncomplete_with(obj: &mut [u8], activity: u16, reward: Option<&Reward>, from_
             cleared.push(sub);
         }
     }
+    let note = kept.map(|s| format!("; own sub {s} kept: other activities share it")).unwrap_or_default();
     Ok(if cleared.is_empty() {
-        format!("activity {activity} was not completed: nothing to clear")
+        format!("activity {activity} was not completed: nothing to clear{note}")
     } else {
-        format!("activity {activity} completion cleared (subs {cleared:?} back to 0)")
+        format!("activity {activity} completion cleared (subs {cleared:?} back to 0){note}")
+    })
+}
+
+/// Whether another activity of the activity table has the same kind-3 completion sub as `activity`.
+fn sub_shared(activity: u16, sub: u16) -> bool {
+    crate::tables::tables().activities.iter().any(|(&a, d)| {
+        a != activity && d.completion.is_some_and(|(_, kind, s)| kind == 3 && s == sub)
     })
 }
 
@@ -642,8 +654,30 @@ mod tests {
         complete_aside_with(&mut o, &curves, 275, None, true).unwrap();
         assert_eq!(sub_at(&o, 936), 2);
         assert_eq!(activity_record(&o), Some((165, false)));
-        uncomplete_with(&mut o, 275, None, true).unwrap();
-        assert_eq!(sub_at(&o, 936), 0);
+        // 936 is also 276's, 548's and 599's (variants): it is kept, not cleared.
+        assert!(uncomplete_with(&mut o, 275, None, true).unwrap().contains("own sub 936 kept"));
+        assert_eq!(sub_at(&o, 936), 2);
+    }
+
+    #[test]
+    fn an_uncomplete_clears_a_sub_only_its_own_activity_has() {
+        let curves = Curves::load();
+        let t = crate::tables::tables();
+        let mut count = std::collections::HashMap::<u16, usize>::new();
+        for d in t.activities.values() {
+            if let Some((_, 3, s)) = d.completion {
+                *count.entry(s).or_default() += 1;
+            }
+        }
+        let (a, sub) = t.activities.iter()
+            .filter_map(|(&a, d)| d.completion.filter(|&(_, k, s)| k == 3 && s != 673 && count[&s] == 1).map(|(_, _, s)| (a, s)))
+            .min()
+            .expect("an activity whose completion sub no other activity has");
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, a, None, None, true).unwrap();
+        assert_eq!(sub_at(&o, sub as usize), 2);
+        uncomplete_with(&mut o, a, None, true).unwrap();
+        assert_eq!(sub_at(&o, sub as usize), 0);
     }
 
     #[test]
