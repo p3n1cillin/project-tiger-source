@@ -10,10 +10,12 @@
 //
 // Environment: D1_SCRIPTS_DIR (the script folder, unless `hello` names one),
 // D1_BULLSHCRIPT_DIR or D1_TIGER_DIR (the BullShcript checkout),
-// D1_SCRIPT_HOST_LOG=quiet|lua (stderr detail; default: no Lua notes).
+// D1_SCRIPT_HOST_LOG=quiet|lua (stderr detail; default: no Lua notes),
+// D1_SCRIPTS_TRACE_CALLS=1 (a short trace of object, interact and squad calls on stderr; off when unset).
 
 import { createInterface } from "node:readline";
 import { assistFromEnv } from "./assist.mjs";
+import { CallTrace, callTraceEnv } from "./call_trace.mjs";
 import { loadBullshcript } from "./bullshcript.mjs";
 import { IncidentTable } from "./incidents.mjs";
 import { defaultObjectiveEnv } from "./default_objective.mjs";
@@ -35,6 +37,8 @@ export class Sidecar {
     this.write = write;
     this.env = env;
     this.logLua = logLua;
+    // OPT-IN (D1_SCRIPTS_TRACE_CALLS), read once: undefined when off, so nothing is picked or sent.
+    this.trace = callTraceEnv(env) ? new CallTrace() : undefined;
     this.session = undefined;
     this.scriptSets = new Map();
   }
@@ -43,6 +47,9 @@ export class Sidecar {
     // Lua notes only when asked; stub calls and unanswered natives always.
     // The assist's lines (lab, synthetic) always go out so the host can count them.
     const assisted = msg.type === "log" && typeof msg.text === "string" && /^(?:⚠ ASSIST|assist \(lab)/.test(msg.text);
+    // The call trace goes out as its own message type, which the process prints on stderr and never puts on the wire.
+    const traced = msg.type === "log" ? this.trace?.pick(msg.text) : undefined;
+    if (traced !== undefined) this.write({ text: traced, type: "trace" });
     if (msg.type === "log" && !this.logLua && !msg.stub && !msg.missing && !assisted) {
       return;
     }
@@ -186,6 +193,10 @@ async function main() {
   const sidecar = new Sidecar({
     logLua: mode === "lua",
     write: (msg) => {
+      if (msg.type === "trace") {
+        process.stderr.write(`script-host: ${msg.text}\n`);
+        return;
+      }
       process.stdout.write(`${JSON.stringify(msg)}\n`);
       if (mode !== "quiet" && (msg.type === "error" || msg.type === "phase" || msg.type === "ended")) {
         process.stderr.write(`script-host: ${msg.type} ${msg.text ?? msg.name ?? ""}\n`);

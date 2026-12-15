@@ -162,6 +162,18 @@ the final "false" mode, and `is_alive()` by "true", each after its own SECONDS, 
 boss to stand comes before the wait for it to fall; a world object's `is_alive()` (a chest, a
 node) is not assisted.
 
+## Call trace (`D1_SCRIPTS_TRACE_CALLS=1`; off when unset, in no profile)
+
+BullShcript notes every native call as a `lua ...` line, and those stay off the wire unless `D1_SCRIPT_HOST_LOG=lua`. With the knob on
+(read once, when the sidecar starts) a short subset goes to stderr as `script-host: trace: <line>`, beside the `script-host: phase <name>`
+line, so the host logs it as `sidecar: script-host: trace: ...`. It is never a protocol message. The subset: object create and destroy
+(`<row> t4#N object present gen G` / `object absent gen G`), interact arm and disarm (`add_players_with_activity_flag`,
+`interactable set_enabled_player_filter`, `activity flag 0x... set|cleared`, and the interactable's `_use:is_active() -> v`), squad place
+(`<squad> t1#N bodies=B`), the count `alive_count()` reads (`squad <bundle>:<index> alive N (reported)`; the key is the squad's
+bundle and type index) and the `sleep_until` a script is held on (`thread <t> has waited 20 ticks on "<condition>"`). A polled or counted
+value is passed only when it differs from the last one passed for that subject: no line per tick, and at most 4000 lines a session.
+`src/call_trace.mjs`, tests in `test/call_trace.test.mjs`.
+
 ## Layout
 
 | Path | What it does |
