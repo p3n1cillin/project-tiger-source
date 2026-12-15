@@ -14,7 +14,6 @@
 - **Linux**: use the **Linux zip**. The Windows zip under Proton can close ~5 s after start; not fixed.
 - **This PC** is a local copy of Our servers (experimental); network setup once per folder.
 - Updates install when `Destiny.exe` starts.
-- The 15 Dec rolling release did not publish (#1050).
 
 **Your dump**
 - Closes ~2 s after start: Setup now stops if `sce_module` lacks `libc.prx` or `libSceFios2.prx`. Else re-copy `sku_config.txt` in FTP **Binary** mode.
