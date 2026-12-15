@@ -42,14 +42,16 @@ def main():
 
     # This activity's world: the identifier column of the committed scripts table.
     table = os.path.join(fixtures, 'scripts', 'activities.txt')
-    world = None
+    world = activity = None
     with open(table, encoding='utf-8') as f:
         for line in f:
             p = line.split()
             if p and not p[0].startswith('#') and p[0] == index:
-                world = p[1]
+                # Column 2 is the @activity the sidecar runs; world= names the world when they differ (a Prison of Elders level).
+                activity = p[1]
+                world = next((c[len('world='):] for c in p[2:] if c.startswith('world=')), p[1])
                 break
-    if not world or not re.fullmatch(r'[A-Za-z0-9_]{1,64}', world):
+    if not world or not re.fullmatch(r'[A-Za-z0-9_]{1,64}', world) or not re.fullmatch(r'[A-Za-z0-9_]{1,64}', activity):
         o.die(WHO, f'activity {index} is not in {table}')
     scripts = os.path.join(repo, 'ps4', 'scripts', '56578', world)
     override = os.environ.get('D1H_SCRIPTS_OVERRIDE_DIR', '')
@@ -90,7 +92,7 @@ def main():
         'D1_AH_SCRIPTS_START_DELAY': '60',
         'D1_UNLOCK_FLAGS': ','.join(flags),
         'D1_SCRIPTS_DIR': scripts,
-        'D1_SCRIPTS_DIR_FOR': f'{world}={scripts}',
+        'D1_SCRIPTS_DIR_FOR': f'{activity}={scripts}',
         'D1_TIGER_DIR': o.TIGER,
         'D1_BUNDLES_DIR': o.BUNDLES,
     })

@@ -64,9 +64,16 @@ def main():
                 continue
             total += 1
             cols = raw.split()
-            if len(cols) >= 2 and cols[1] in folders:
+            # Column 2 is the @activity; world= names the world folder when they differ (a Prison of Elders level), and the
+            # activity then gets its own D1_SCRIPTS_DIR_FOR entry for that folder.
+            world = next((c[len('world='):] for c in cols[2:] if c.startswith('world=')), cols[1] if len(cols) >= 2 else '')
+            if len(cols) >= 2 and world in folders:
                 lines.append(raw)
                 kept += 1
+                if cols[1] != world and cols[1] not in folders and re.fullmatch(r'[A-Za-z0-9_]{1,64}', cols[1]):
+                    alias = f'{cols[1]}={os.path.join(root, world)}'
+                    if alias not in worlds:
+                        worlds.append(alias)
     if kept == 0:
         o.die(WHO, f'{table}: no row has a script folder')
     filtered = os.path.join(run, 'activities-repo.txt')

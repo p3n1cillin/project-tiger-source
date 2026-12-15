@@ -3,7 +3,7 @@
 # quest mission, strike, raid and arena with a world in ps4/fixtures/56578/worlds/. Identifiers only.
 # Needs D1_AH_WORLDS (the world tables, for @generated) and ps4/fixtures/56578/scripts/slice-states.tsv.
 # 473 activities; 27 more have no world yet (listed at the end).
-# 41 of them name a world that neither a restored script nor ps4/scripts/56578 starts: the sidecar serves those as
+# 28 of them name a world that neither a restored script nor ps4/scripts/56578 starts: the sidecar serves those as
 # start-only stubs on their content bundles ("no script" below).
 # Vault of Glass (ACTIVITY_TYPE_RAID, world cross-checked)
 12 venus_raid_1 0x4786c0e0 @generated start=224 hash=0x9e80e7c7 type=0x79cbded5 type2=0x79cbded5 place=0xe6bbd7c8
@@ -35,30 +35,30 @@
 25 venus_portal_1 0xf29221f5 @generated start=120 hash=0xde63ee77 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # Weekly Nightfall Strike (Strike, world generated)
 26 cosmo_portal_2 0x4786c0e0 @generated start=88 hash=0x115da802 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
-# Prison of Elders (ARENA, world cross-checked; no script: a start-only stub)
+# Prison of Elders (ARENA, world cross-checked)
 27 arena_champion 0x24c67333 @generated start=8 hash=0xca475a4c type=0x288be48a type2=0x288be48a place=0x95c17d0f
-# The Forever Eater (ARENA_CHALLENGE, world cross-checked; no script: a start-only stub)
-28 arena_champion 0x24c67333 @generated start=8 hash=0x7ba82b47 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# The Forever Eater (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# The Forever Eater (ARENA_CHALLENGE, world cross-checked)
+28 arena_champion_l32 0x24c67333 @generated start=8 hash=0x7ba82b47 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
+# The Forever Eater (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 29 arena_champion 0x24c67333 @generated start=8 hash=0x7ba82b44 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Broken Legion (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 30 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659d type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Broken Legion (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 31 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659e type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Machine Wrath (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Machine Wrath (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 32 arena_champion 0x24c67333 @generated start=8 hash=0x4801f56c type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Machine Wrath (ARENA_CHALLENGE, world cross-checked; no script: a start-only stub)
-33 arena_champion 0x24c67333 @generated start=8 hash=0x4801f56f type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Cult of the Worm (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Machine Wrath (ARENA_CHALLENGE, world cross-checked)
+33 arena_champion_l34 0x24c67333 @generated start=8 hash=0x4801f56f world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
+# Cult of the Worm (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 34 arena_champion 0x24c67333 @generated start=8 hash=0xd119cfe9 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Cult of the Worm (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Cult of the Worm (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 35 arena_champion 0x24c67333 @generated start=8 hash=0xd119cfea type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 36 arena_champion 0x24c67333 @generated start=8 hash=0x55ea7c27 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 37 arena_champion 0x24c67333 @generated start=8 hash=0x55ea7c24 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
-# Skolas's Revenge (ARENA_CHALLENGE, world cross-checked; no script: a start-only stub)
-38 arena_champion 0x24c67333 @generated start=8 hash=0x8aa7cde7 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
+# Skolas's Revenge (ARENA_CHALLENGE, world cross-checked)
+38 arena_champion_l35 0x24c67333 @generated start=8 hash=0x8aa7cde7 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f
 # Weekly Heroic Strike (Strike, world generated)
 41 venus_portal_2 0x4786c0e0 @generated start=24 hash=0x610c8e85 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # Weekly Heroic Strike (Strike, world generated)
@@ -489,7 +489,7 @@
 330 strike_kingpin 0x4786c0e0 @generated start=112 hash=0x7b8b5941 type=0xac34f818 type2=0xac34f818 place=0xba7b60b2
 # Winter's Run (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
 331 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0x8258ae75 type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
-# Prison of Elders (ARENA, world generated; no script: a start-only stub)
+# Prison of Elders (ARENA, world generated; no script of its own: runs the world's default @activity (another level's flow))
 335 arena_champion 0x24c67333 @generated start=8 hash=0x5c784b7b type=0x288be48a type2=0x288be48a place=0x95c17d0f
 # Prison of Elders: Taken (ARENA, world generated; no script: a start-only stub)
 336 arena_goldfish 0x24c67333 @generated start=8 hash=0x2400935f type=0x288be48a type2=0x288be48a place=0x95c17d0f
