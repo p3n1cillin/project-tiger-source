@@ -64,6 +64,14 @@ int main() {
     EXPECT(hostedItemsButton(true, true).enabled);
     EXPECT(!hostedItemsButton(true, false).enabled && std::strcmp(hostedItemsButton(true, false).tip, "Not available on this server yet.") == 0);
     EXPECT(!hostedItemsButton(false, false).enabled && std::strstr(hostedItemsButton(false, false).tip, "Start the game") != nullptr);
+    EXPECT(relayItemsCannotBind("cannot-bind") && relayItemsCannotBind("cannot-bind\n") && relayItemsCannotBind(" cannot-bind\r\n"));
+    EXPECT(!relayItemsCannotBind("none") && !relayItemsCannotBind("50123") && !relayItemsCannotBind("cannot bind") && !relayItemsCannotBind(""));
+    EXPECT(parseRelayItems("cannot-bind") == 0);
+    EXPECT(!hostedItemsButton(true, false, true).enabled &&
+           std::strcmp(hostedItemsButton(true, false, true).tip, "The item manager could not start on this PC. Close the game and press Play again.") == 0);
+    EXPECT(std::strcmp(hostedItemsButton(true, false, false).tip, "Not available on this server yet.") == 0);  // none: unchanged
+    EXPECT(hostedItemsButton(true, true, true).enabled);  // a port the file names wins
+    EXPECT(!hostedItemsButton(false, false, true).enabled && std::strstr(hostedItemsButton(false, false, true).tip, "Start the game") != nullptr);
     EXPECT(std::strcmp(kRelayItemsFile, "relay-items.txt") == 0);
 
     // Start with the launcher: needs the setting and a working Items button (so never on our servers, never without Python or script).

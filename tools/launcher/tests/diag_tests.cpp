@@ -512,6 +512,8 @@ int main() {
 
     // --- the play trace (playtrace.txt): on the allow-list, and the first thing cut when the report is too large: its first 2 MB and last 8 MB stay.
     {
+        // the item manager's address file (a loopback port) is not on the allow-list: never in a report
+        for (const char* bad : {"relay-items.txt", "boot/relay-items.txt", "run\\boot\\relay-items.txt"}) EXPECT(!reportFileAllowed(bad));
         for (const char* ok : {"playtrace.txt", "boot/playtrace.txt", "run\\boot\\PLAYTRACE.TXT"}) EXPECT(reportFileAllowed(ok));
         for (const char* bad : {"playtrace.txt.bak", "old-playtrace.txt", "playtrace.bin", "frames/playtrace.txt"}) EXPECT(!reportFileAllowed(bad));
         EXPECT(isPlaytraceName("run/playtrace.txt") && isPlaytraceName("playtrace.txt") && isPlaytraceName("run-sibling/play-1/playtrace.txt"));

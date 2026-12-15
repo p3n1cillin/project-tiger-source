@@ -211,14 +211,33 @@ class FakeRelay(unittest.TestCase):
         items = self.run_dir / 'relay-items.txt'
         self.start('items', more=" '' 0 0 50123")
         self.assertEqual(items.read_bytes(), b'50123\n')
-        for mode in ('noitems', 'nobind'):
-            items.unlink()
-            self.start(mode, more=" '' 0 0 50123")
-            self.assertEqual(items.read_bytes(), b'none\n', mode)
+        items.unlink()
+        self.start('noitems', more=" '' 0 0 50123")
+        self.assertEqual(items.read_bytes(), b'none\n')
+        items.unlink()
+        self.start('nobind', more=" '' 0 0 50123")
+        self.assertEqual(items.read_bytes(), b'cannot-bind\n')
         # a relay that says nothing about items (an older one): none, after the wait
         items.unlink()
         self.start('ready', more=" '' 0 0 50123")
         self.assertEqual(items.read_bytes(), b'none\n')
+
+    def test_an_old_relay_answer_is_deleted_before_the_relay_starts(self):
+        items = self.run_dir / 'relay-items.txt'
+        items.write_text('50123\n')
+        self.start('refused', more=" '' 0 0 50123")   # the relay never says anything about items
+        self.assertFalse(items.exists())
+        items.write_text('50123\n')
+        self.start('ready', more=" '' 0 0 50123")
+        self.assertEqual(items.read_bytes(), b'none\n')   # not the old 50123
+
+    def test_the_wait_for_the_items_line_is_two_seconds_at_most(self):
+        import time
+        t = time.time()
+        self.start('ready', more=" '' 0 0 50123")
+        took = time.time() - t
+        self.assertLess(took, 12, took)   # the pwsh start itself is slow; the old 5 s wait plus it was longer
+        self.assertIn('AddSeconds(2)', BOOT.read_text(encoding='utf-8').split('function Start-D1Relay')[1].split('return [pscustomobject]')[0])
 
     def test_the_last_items_line_wins_after_a_reconnect(self):
         self.run_dir.joinpath('relay.log').write_text('d1-relay: ready session=s-1 slot=2\nd1-relay: items port=50123\nd1-relay: reconnecting\n'
@@ -229,6 +248,10 @@ class FakeRelay(unittest.TestCase):
         env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Get-D1RelayItemsResult,Sync-D1RelayItems', 'RUN_DIR': str(self.run_dir)}
         r = run_pwsh(['-File', str(drv)], env)
         self.assertEqual(r.stdout.split(), ['none', 'none'], r.stdout + r.stderr)
+        self.run_dir.joinpath('relay.log').write_text('d1-relay: ready session=s-1 slot=2\nd1-relay: items port=50123\nd1-relay: reconnecting\n'
+                                                      'd1-relay: items cannot bind\n')
+        r = run_pwsh(['-File', str(drv)], env)
+        self.assertEqual(r.stdout.split(), ['cannot-bind', 'cannot-bind'], r.stdout + r.stderr)
 
     def test_the_low_port_offset_is_20000_under_wine_and_0_on_windows_and_the_emulator_env_follows(self):
         body = (

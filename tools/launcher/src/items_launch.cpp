@@ -77,6 +77,7 @@ struct Hosted {
     int chosen = 0;
     std::wstring runFolder;
     bool offered = false;
+    bool cannotBind = false;
     ULONGLONG readAt = 0;  // GetTickCount64 of the last reading (0: never)
 } hosted;
 std::mutex hostedLock;
@@ -103,6 +104,27 @@ int probePort() {
     return d1l::itemsPortValid(port) ? port : 0;
 }
 
+// True when the relay client's process (relay.pid in the run folder, or its boot\ folder) is gone: the file is then stale.
+bool relayEnded(const std::wstring& runFolder) {
+    for (const wchar_t* sub : {L"", L"\\boot"}) {
+        const std::string text = d1lw::readFile(runFolder + sub + L"\\relay.pid");
+        if (text.empty()) continue;
+        long pid = 0;
+        for (const char c : text) {
+            if (c < '0' || c > '9') { if (c == '\r' || c == '\n' || c == ' ') continue; return false; }
+            pid = pid * 10 + (c - '0');
+            if (pid > 0x7fffffff) return false;
+        }
+        if (pid <= 0) return false;
+        HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+        if (!h) return GetLastError() == ERROR_INVALID_PARAMETER;  // no such process; any other error: assume it runs
+        const bool gone = WaitForSingleObject(h, 0) == WAIT_OBJECT_0;
+        CloseHandle(h);
+        return gone;
+    }
+    return false;  // no pid file: no signal, the file is believed
+}
+
 // What relay-items.txt says now (the run folder, or its boot\ folder); true only when it names the port the launcher chose. Read at most
 // every 1.5 s (the button is drawn every frame); `fresh` reads at once (the button was pressed).
 bool offeredNow(bool fresh) {
@@ -112,11 +134,15 @@ bool offeredNow(bool fresh) {
     if (!fresh && hosted.readAt != 0 && now - hosted.readAt < 1500) return hosted.offered;
     hosted.readAt = now;
     int port = 0;
+    bool cannot = false;
     for (const wchar_t* sub : {L"", L"\\boot"}) {
         const std::string text = d1lw::readFile(hosted.runFolder + sub + L"\\" + d1lw::widen(d1l::kRelayItemsFile));
-        if (!text.empty()) { port = d1l::parseRelayItems(text); break; }
+        if (!text.empty()) { port = d1l::parseRelayItems(text); cannot = d1l::relayItemsCannotBind(text); break; }
     }
+    // The relay client ended while the game may still run: the answer is stale, the button is idle again.
+    if (relayEnded(hosted.runFolder)) { port = 0; cannot = false; }
     hosted.offered = port == hosted.chosen;
+    hosted.cannotBind = cannot;
     return hosted.offered;
 }
 
@@ -148,7 +174,10 @@ d1l::ItemsButton button(bool ourServers) {
     if (ourServers) {
         bool started;
         { std::lock_guard<std::mutex> g(hostedLock); started = hosted.chosen != 0; }
-        return d1l::hostedItemsButton(started, offeredNow(false));
+        const bool offered = offeredNow(false);
+        bool cannot;
+        { std::lock_guard<std::mutex> g(hostedLock); cannot = hosted.cannotBind; }
+        return d1l::hostedItemsButton(started, offered, cannot);
     }
     // Looked at once: the files do not appear or vanish while the launcher is open.
     static const bool havePython = d1lw::exists(pythonExe());

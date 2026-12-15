@@ -67,7 +67,8 @@ inline ItemsButton itemsButton(bool ourServers, bool havePython, bool haveScript
 // --- The item manager on our servers --------------------------------------------------------------------------------------------------
 // The relay client (d1-relay client --items-port <port>) listens on 127.0.0.1:<port> once the server offers the items stream, and carries each
 // connection to the session's item manager on the server. The start script writes what the client said to relay-items.txt in the run folder:
-// exactly the port number, or the word "none". The launcher chose the port, so only that port is believed.
+// exactly the port number, the word "none" (the server does not offer items) or "cannot-bind" (the relay client could not listen on the port).
+// The launcher chose the port, so only that port is believed.
 constexpr const char* kRelayItemsFile = "relay-items.txt";
 
 inline bool itemsPortValid(long port) { return port >= 1 && port <= 65535; }
@@ -88,10 +89,18 @@ inline int parseRelayItems(std::string_view text) {
     return itemsPortValid(v) ? static_cast<int>(v) : 0;
 }
 
+// Whether relay-items.txt says "cannot-bind" (blanks and one line end around it allowed).
+inline bool relayItemsCannotBind(std::string_view text) {
+    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r' || text.front() == '\n')) text.remove_prefix(1);
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r' || text.back() == '\n')) text.remove_suffix(1);
+    return text == "cannot-bind";
+}
+
 // The Items button on our servers. `started`: a session was started (a port chosen); `offered`: the server offers items and the relay client
-// listens on the chosen port (relay-items.txt names it).
-inline ItemsButton hostedItemsButton(bool started, bool offered) {
+// listens on the chosen port (relay-items.txt names it); `cannotBind`: the file says cannot-bind.
+inline ItemsButton hostedItemsButton(bool started, bool offered, bool cannotBind = false) {
     if (offered) return {true, "Opens the item manager for your Guardian on our servers, in your browser."};
+    if (started && cannotBind) return {false, "The item manager could not start on this PC. Close the game and press Play again."};
     if (started) return {false, "Not available on this server yet."};
     return {false, "Start the game on our servers first. This opens the item manager for your Guardian, if the server offers it."};
 }

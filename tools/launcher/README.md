@@ -490,12 +490,22 @@ binds port 0, reads the port, closes it again, and tries once more if that fails
 to the relay client as `--items-port <n>` (`-RelayItemsPort` on the boot scripts, `launch:RELAY_ITEMS_PORT` for orbit and tower). The launcher also
 gives the start script `D1_ITEMS_URL=http://127.0.0.1:<n>` (`d1l::sessionEnvAdditions`, only on our servers), which the emulator's F10 "Open item
 manager" uses. The relay client prints one line after `ready`: `d1-relay: items port=<n>` (listening), `d1-relay: items not offered` or `d1-relay: items
-cannot bind`. The start script writes the answer to `relay-items.txt` in the run folder, exactly the port number or the word `none`, and rewrites it
-when a reconnect changes it; when it is `none` the boot removes `D1_ITEMS_URL` before the emulator starts. The launcher reads the file (every 1.5 s for
-the button, and again when the button is pressed) and believes it only when it names the port it chose. The button then opens exactly
-`http://127.0.0.1:<n>` in the browser; otherwise it is greyed out and says "Not available on this server yet.", and pressing it says the same. When the
-session ends the port, the address and the run folder are forgotten and the button is idle again. This PC is unchanged. The port and address are not in
-the launcher's own logs, and `relay-items.txt` is not part of a bug report.
+cannot bind`. The start script deletes any old `relay-items.txt` before it starts the relay, and writes the answer to `relay-items.txt` in the run
+folder: exactly the port number, the word `none` (the server does not offer items) or `cannot-bind`. It rewrites the file when a reconnect changes the
+answer. The script waits at most 2 seconds for the line (it is on the start path); an older relay client prints no line and gets `none`. The launcher
+reads the file (every 1.5 s for the button, and again when the button is pressed) and believes a port only when it is the one it chose. The button then
+opens exactly `http://127.0.0.1:<n>` in the browser. For `none` it is greyed out and says "Not available on this server yet."; for `cannot-bind` it is
+greyed out and says "The item manager could not start on this PC. Close the game and press Play again." Pressing a greyed button says the same. If the
+relay client's process (`relay.pid`) is gone while the game still runs, the file is stale and the button is back to "Not available on this server yet.".
+When the session ends the port, the address and the run folder are forgotten and the button is idle again. This PC is unchanged. The port and
+address are not in the launcher's own logs, and `relay-items.txt` is not part of a bug report (it is not on the report file allow-list,
+`reportFileAllowed`); `relay.log` is, and holds the loopback port line.
+
+`D1_ITEMS_URL` in the game's environment is decided once, when the game starts: the boot script keeps it only when the relay's answer is the chosen
+port by then (within the 2 seconds), and removes it otherwise. So the two buttons can disagree later: if the server stops offering items after a
+reconnect, the launcher's button greys out, but the in-game F10 "Open item manager" button still opens an address that does not load until the
+session is restarted. If the items line arrives only after the game started without the address, the launcher's button enables and works, and the
+in-game button needs a restart of the session.
 
 ## Settings file and paths
 

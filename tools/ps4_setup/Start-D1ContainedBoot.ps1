@@ -83,7 +83,7 @@ param(
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity. Only with -RelaySession mission1.
     [ValidateRange(0, 65535)][int]$RelayActivity = 0,
     # A local port (the launcher's choice) for the relay client's --items-port: the item manager of Our servers. 0 = off. Needs -Hosted.
-    # The result (the port, or 'none') is written to relay-items.txt in the run folder once the relay is ready.
+    # The result (the port, 'none' or 'cannot-bind') is written to relay-items.txt in the run folder once the relay is ready.
     [ValidateRange(0, 65535)][int]$RelayItemsPort = 0,
     # How long the emulator has to write its "D1 contained network: ..." line (hosted servers with a contained-network emulator). Tests shorten it.
     # Not 30: the emulator writes its log in 4 KiB blocks and flushes it only when a block fills, and the line is logged while
@@ -659,17 +659,18 @@ function Get-D1BlockedStartHint([string]$Name, [string]$Message) {
            else { 'a security program (or Windows Security''s Controlled folder access) blocked it' }
     "Refusing: Windows would not start $Name ($Message): $who. Allow the release folder in your security program (or restore $Name from its quarantine), then press Play again. Smart App Control can't allow single programs: if it is on, Windows Security > App & browser control > Smart App Control settings decides."
 }
-# What the relay client said about the items stream (stdout, after `ready`): the port it listens on, or 'none' (not offered, or the port could
-# not be bound). $null while it has said nothing. The last such line wins: a reconnect to a server that stopped offering items says so.
+# What the relay client said about the items stream (stdout, after `ready`): the port it listens on, 'none' (the server does not offer it) or
+# 'cannot-bind' (the client could not bind the port). $null while it has said nothing. The last such line wins: a reconnect to a server that stopped offering items says so.
 function Get-D1RelayItemsResult([string]$RunDir) {
     $f = Join-Path $RunDir 'relay.log'
     if (-not (Test-Path -LiteralPath $f)) { return $null }
     $last = @(Get-Content -LiteralPath $f -ErrorAction SilentlyContinue | Where-Object { $_ -match '^d1-relay: items (port=\d+|not offered|cannot bind)\s*$' }) | Select-Object -Last 1
     if (-not $last) { return $null }
     if ($last -match '^d1-relay: items port=(\d+)') { return $Matches[1] }
+    if ($last -match 'cannot bind') { return 'cannot-bind' }
     'none'
 }
-# relay-items.txt in the run folder: exactly the port number, or the word none (the launcher reads it). Written only when it changes.
+# relay-items.txt in the run folder: exactly the port number, the word none or the word cannot-bind (the launcher reads it). Written only when it changes.
 function Sync-D1RelayItems([string]$RunDir) {
     $v = Get-D1RelayItemsResult $RunDir
     if ($null -eq $v) { return $null }
@@ -691,6 +692,8 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
     if ($ItemsPort -gt 0) { $relayWords += @('--items-port', [string]$ItemsPort) }
     $relayArgs = $relayWords | ForEach-Object { Format-RelayArg $_ }
     $outLog = Join-Path $RunDir 'relay.log'; $errLog = Join-Path $RunDir 'relay.err.log'
+    # An answer left by an earlier start of this run folder is never this relay's: gone before the relay starts.
+    Remove-Item -LiteralPath (Join-Path $RunDir 'relay-items.txt') -Force -ErrorAction SilentlyContinue
     # Windows can refuse to run the release's programs: a security program or Smart App Control blocks d1-relay.exe while it
     # loads, and Start-Process then fails with "Access is denied" (0.1.15, a tester's Windows 11 PC; the relay ended 0xC0000022).
     try {
@@ -712,8 +715,8 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
             $relaySessionId = $Matches[1]
             [IO.File]::WriteAllText((Join-Path $RunDir 'relay-session.txt'), $relaySessionId + "`n")
             if ($ItemsPort -gt 0) {
-                # The items line follows `ready` at once; no line within 5 s means none.
-                $itemsDeadline = (Get-Date).AddSeconds(5)
+                # The items line follows `ready` at once; none within 2 s (this is on the start path; an older relay client prints no line) means none.
+                $itemsDeadline = (Get-Date).AddSeconds(2)
                 do { $items = Sync-D1RelayItems $RunDir; if ($null -ne $items) { break }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $itemsDeadline)
                 if ($null -eq $items) { [IO.File]::WriteAllText((Join-Path $RunDir 'relay-items.txt'), "none`n") }
             }
