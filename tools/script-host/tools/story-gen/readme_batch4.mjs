@@ -17,7 +17,7 @@ function readme(m) {
 
 BullShcript source for the story mission ${title} (world \`${world}\`; activity ${activity} and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. ${m.origin ?? "It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder."} The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way the other story missions were (#515, #519); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
@@ -71,7 +71,7 @@ The test also checks that every declared member (${m.members} of them) is a row 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (\`*_objective*.esu\`, \`*_goto*.esu\`). Open value, placeholder of ours.
-- 30 s: how long a boss's \`is_alive()\` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
+${m.bossNote ?? `- 30 s: how long a boss's \`is_alive()\` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.`}
 ${m.openValues}
 ## Not observable (open)
 
@@ -189,23 +189,54 @@ const NIGHT = {
 
 const STRANGER = {
   world: "act_venus_m01_engineering",
-  sources: "**One community source:** the sensor scan lengths and the conflux interaction (54 s and 40 s, and the conflux completing its objective when used) follow Blam Network's restored 56578 mission scripts (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md), as values and order in our own words. Every other flow below is read from row names and is labelled ours or inferred.",
+  origin: "The entrance and sensor behaviour also draws on the 56578 reference.",
+  sources: "The 56578 reference gives the scan lengths, interaction, dialogue order, hard wipes and overlapping objectives. Its encounter implementation is missing. See THIRD_PARTY.md.",
+  bossNote: "There is no boss gate in the entrance.",
   title: "A Stranger's Call",
   activity: 184,
   spec: "venus_m01.mjs",
-  extraClass: "the cutscene, the interaction (the Vex block and the sensor terminals)",
-  encLayout: "| `es/act_venus_m01_engineering/act_venus_m01_engineering/enc_entrance_m01.es` | the entrance encounter, named for its bundle |\n| `es/act_venus_m01_engineering/act_venus_m01_engineering/bundle_22859cf8.es` | the sensors' encounter (no name found; the file is named for its group id) |\n",
+  extraClass: "the cutscene, the interaction and the per-placement squad wait",
+  encLayout: "| `es/act_venus_m01_engineering/act_venus_m01_engineering/bundle_529d4bdc.es` | entrance dialogue |\n| `es/act_venus_m01_engineering/act_venus_m01_engineering/enc_entrance_m01.es` | the entrance encounter, named for its bundle |\n| `es/act_venus_m01_engineering/act_venus_m01_engineering/bundle_22859cf8.es` | the sensors' encounter (no name found; the file is named for its group id) |\n",
   provenance: `**The start slice is \`capture\`: slice set 161** (the intro cinematic; \`shattered_coast\` is the region hash of 160 and 161), which matches the fixture.
 
 **The slice sequence is \`capture\`:** one run of the live capture shows 161, 24, 160, 64, 65 (\`shattered_coast\`, a slice with no name found, \`shattered_coast\`, \`entrance\`, \`entrance\`; 65 is the outro). The objective order in that run is \`capture\`: the first sensor in 24; the second sensor in 160; the academy goto in 160 and 64; the Vex block, kill the Vex and resist the Vex in 64, the last two overlapping (resist turns on as kill winds down and they end together); then slice 65 and the activity completes.
 
 **The first and last phases are inferred.** \`phase_shattered_coast_intro\` (the intro cinematic row, \`pf_112_vnr\`) is placed first because that run starts in the intro cinematic's slice, and \`phase_engineering_outro\` (the outro cinematic row, \`pf_113_str\`) last because it is the slice the run ends in. The type-60 order of the others is \`capture\`. The root-level trigger \`pt_in_baby_shat\` and its location \`baby_shat\` belong to no phase and are not written.
 
-**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The entrance bundle's waves in the order that run shows (the target dummies; the first cloud with the three marching squads; the middle snipers and goblins and the fifth cloud; the anchor, the centre squad and the second cloud; the defensive centre squads, right ledge, left ledge and defensive anchors with their clouds) and its three monitors. Which objective the waves belong to is ours, from a tester's report (0.1.19) that the Vex arrived during the scan of the conflux and belong to resist the Vex: the dummies are placed with the Vex block (the scan) and every Vex squad when resist the Vex begins. Stand-in: the original trigger of the waves is not in our data.`,
+**The placement order comes from one capture.** The sequential gates are ours: the encounter's clearance rules are not in our data.
+We assign the marchers and middle wave to conflux clearance and the last three waves to entrance clearance.
+One observation (session ending 0041) showed \`sq_cloud02\` alive throughout the middle wait. Excluding every cloud is an open value, ours. All seven still spawn.
+At each release the script names any earlier or current cloud still reported standing.
+
+| Wait | Release | Placed without gating |
+|---|---|---|
+| Scan | Player uses \`pf_vex_block\` | \`sq_dummies\` |
+| Ghost after use | \`md_vn01_020_60\` finishes, then \`md_vn01_020_70\` finishes alongside the first march | |
+| March 1 | \`sq_march01\` | \`sq_cloud01\` |
+| March 2 | \`sq_march02\` | |
+| March 3 | \`sq_march03\` | |
+| Middle | \`sq_mid_snipers\`, \`sq_mid_goblins\`, \`sq_anchor\`, \`sq_center01\` | \`sq_cloud05\`, \`sq_cloud02\` |
+| Right | \`sq_def_center01\`, \`sq_def_center02\`, \`sq_right_ledge_sniper\` | \`sq_cloud03\`, \`sq_right_ledge_cloud\` |
+| Left | \`sq_left_ledge_sniper\` | \`sq_left_ledge_cloud\` |
+| Anchors | \`sq_def_anchor01\`, \`sq_def_anchor02\` | \`sq_cloud04\` |
+| Entrance | Defence gates clear and at least one defence squad has fallen | |
+| Closing | After entrance clearance, end Kill the Vex, pause 1 s, end Resist, pause 6 s (1 + 5), wait for \`md_vn01_020_100\` to finish | |
+
+**Each listed fighter has its own wait.** Ours, open values. A positive client report removes the cap. The raw count must then hold at zero for 3 s to filter brief dips.
+A positive reading resets the hold. Credited kills alone cannot override a positive count.
+With no positive report (silence or zero only), carry that squad once at 60 s from its own placement to avoid waiting forever for a missing spawn.
+The phase polls every script tick (10 Hz in the bridge). Hard wipes discard the phase and its counters. Re-placement starts a full allowance.
+Requiring a confirmed defence fall is ours, to prevent an entirely silent defence from winning on time alone. Late reports still work.
+The 15 s limits are ours. An incoming line ends or reaches its limit before activation. The completion line starts **after** completion and only delays clearing the display.
+
+**Offline checks.** Run \`node --test test/venus_m01_conflux.test.mjs\` from the script host with the export.
+The direct replays use no assist. For activity 184 on This PC and Our servers use the same generated world and enable \`D1_SCRIPT_HOST_LOG=lua\` for the check.
+Look for \`venus: waiting\`, the per-squad reason, \`still standing\` for any live clouds, and \`venus: released\`. Verify both objectives overlap and the closing line precedes the outro.`,
   names: "The phase bundle is the world's own name; the entrance encounter matched a name (`enc_entrance_m01`); the other bundles of the world hold no name found. `29cbd99a` holds loot candy objects (not written) and `38ec3ea6` monitors and dig site squads only (not written).",
   bundles: [
     ["`act_venus_m01_engineering`", "`0x7b7ae5f8`", "the six phase rows (type 60), their objectives, triggers, volumes and the two cinematics (51 rows)"],
     ["`bundle_22859cf8`", "`0x22859cf8`", "the sensors: the two terminals (`pf_sensor01`, `pf_sensor02`: an object and its filter each), the cage objects, the patrol beacons (105 rows)"],
+    ["`bundle_529d4bdc`", "`0x529d4bdc`", "entrance dialogue among 39 rows"],
     ["`enc_entrance_m01`", "`0x288128f1`", "the entrance: the marchers, the clouds, the defensive waves, the Vex block (151 rows)"],
   ],
   regionCheck: "The regions `shattered_coast` (160 and 161) and `entrance` (64 and 65) each equal the region hash of those slice sets (one hash for both), and `0x8E80D8BE` is that of slice set 24, which is the check that a match is not a hash coincidence.",
@@ -214,17 +245,17 @@ const STRANGER = {
     ["1", "`phase_shattered_coast_intro`", "`shattered_coast` (161, the start)", "none", "none", "ready, then the intro cinematic until it is done (inferred first)"],
     ["2", "`phase_shattered_coast_sensors`", "`0x8E80D8BE` (24)", "sensor 1, sensor 2", "`bundle_22859cf8`", "each terminal is armed as its objective is announced and the objective waits for a player to use it (the interact prompt; the activity-flag filter form, as the conflux), then the Ghost's scan wait, 54 s and 40 s (the 56578 reference timing; stand-in: that the scan follows the use and whether the player must stay are not observed), then the objective's completion line"],
     ["3", "`phase_entrance_goto`", "`shattered_coast` (160)", "enter the academy", "none", "the phase's trigger (`pt_entrance`)"],
-    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block (scan the conflux)", "`enc_entrance_m01`", "the conflux model (`o_vex_block_network_a`) is created when the block is armed (ours: read from the name); the block is done when a player uses the conflux (interaction, as in the reference; the activity-flag filter form is ours); only the target dummies are placed during the scan, no Vex squad (a tester's report); `pf_kill_vex` is declared and not announced (stand-in, see below)"],
-    ["5", "`phase_entrance_resist_vex`", "`entrance` (64)", "resist the Vex", "`enc_entrance_m01`", "every Vex squad is placed when it begins, wave by wave, each once the one before is dead (the three marching waves, the middle waves, the three defensive groups; a stand-in timing, ours); done once they are dead (ours)"],
+    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block, Kill the Vex", "`enc_entrance_m01`", "Place the model and dummies with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence."],
+    ["5", "`phase_entrance_resist_vex`", "`entrance` (64)", "Resist the Vex", "`enc_entrance_m01`", "Start the objective with the first defensive group. Finish both combat objectives after clearance, then play the closing dialogue."],
     ["6", "`phase_engineering_outro`", "`entrance` (65)", "none (inferred)", "none", "the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run (the intro and outro: the slices of their cinematics).",
-  replay: "`phase_shattered_coast_intro` begins at 0 s, `phase_shattered_coast_sensors` 21, `phase_entrance_goto` 161, `phase_entrance_vex_conflux` 184, `phase_entrance_resist_vex` 207, `phase_engineering_outro` 355, `activity_complete` at about 378 s, with the lab assist releasing every wait (one of them the player's use of each of the two sensor terminals and of the conflux; without them the replay stops at the first sensor)",
-  members: 48,
-  openValues: "- 54 s and 40 s: how long the Ghost's scan runs after a sensor terminal is used, the 56578 reference script's timing (one reference). Stand-in: that the scan follows the use, and whether the player must stay for it, are not observed; each wait starts after the objective's incoming line has finished (up to 15 s), so completion is a little later than in the reference. An optional reminder line before the second sensor and a closing line are not rows of this bundle and are not written.\n- The Vex block is done by a player using the conflux (the reference completes it on the block's interactable); the marching squads no longer end it. Ours: the interaction is the activity-flag filter form (an object, a filter and an interactable).\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the Vex block and the waves belong to the objectives above, are ours. Stand-in: that run shows kill the Vex and resist the Vex overlapping and ending together, so resist the Vex carries the whole fight and `pf_kill_vex` is not announced.\n",
-  openList: "Here `pf_kill_vex` is not announced (see above). Open: what the original trigger of the Vex waves is; what a sensor needs beyond the use and the wait (whether the player must stay for the scan); what using the conflux does in the world; the objectives' own overlap; the squads that run does not show change.",
+  replay: "With synthetic squad reports and assisted player actions, the intro starts at 0 s, the sensors at 21, the academy approach at 161, conflux at 184, defence at 228 and the outro at 254. The activity completes at about 277 s",
+  members: 60,
+  openValues: "- 54 s and 40 s: how long the Ghost's scan runs after a sensor terminal is used, the 56578 reference script's timing (one reference). Stand-in: that the scan follows the use, and whether the player must stay for it, are not observed; each wait starts after the objective's incoming line has finished (up to 15 s), so completion is a little later than in the reference. An optional reminder line before the second sensor and a closing line are not rows of this bundle and are not written.\n- The Vex block is done by a player using the conflux (the reference completes it on the block's interactable); the marching squads no longer end it. Ours: the interaction is the activity-flag filter form (an object, a filter and an interactable).\n- 3 s: the wait before the activity completes. Open value, ours.\n- Ours, inferred from names and the prompt without a model. Create `o_vex_block_network_a` when arming the block. The dummy placement and mapping of captured squads to waves are also ours.\n",
+  openList: "The original wave triggers and clearance rules, any requirement to stay near the sensors and the squads absent from the capture remain open.",
   notWritten: [
-    "The mission's dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
+    "Music and dialogue beyond the three entrance lines and the objectives' own sequences.",
     "The sensors' own bundle beyond the two terminals (the cage objects, the patrol beacons and the rest), the phase's globals, the nav points and action points, the kill and resist volumes, `pt_in_baby_shat` and its location `baby_shat`.",
     "The door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and action point, the candy objects and the dig-site bundle.",
     "The squad groups (the rows list no children).",
