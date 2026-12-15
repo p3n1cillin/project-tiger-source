@@ -16,5 +16,7 @@ def raise():
     o_polyp.create()
     sq_taken.place()
 
+# The squad's wait is the shared rule's (tools/strike-gen/carry.mjs): a squad the export gives no member archetype is not tracked and keeps the
+# plain count, released at once (ours; the rows of all four polyps are like that, which the generator checks against the export).
 def dead():
     return sq_taken.alive_count() == 0

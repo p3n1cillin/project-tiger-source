@@ -28,17 +28,24 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_bunker_psion_a:
-        return cw_0.gone(sq, "sq_bunker_psion_a", false)
+        return cw_0.gone(sq_bunker_psion_a, "sq_bunker_psion_a", false, "")
     if sq == sq_bunker_psion_b:
-        return cw_1.gone(sq, "sq_bunker_psion_b", false)
+        return cw_1.gone(sq_bunker_psion_b, "sq_bunker_psion_b", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_bunker_psion_a, "sq_bunker_psion_a", false)
-        cw_1.observe(sq_bunker_psion_b, "sq_bunker_psion_b", false)
+        held = false
+        held = cw_0.observe(sq_bunker_psion_a, "sq_bunker_psion_a", false, "") or held
+        held = cw_1.observe(sq_bunker_psion_b, "sq_bunker_psion_b", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

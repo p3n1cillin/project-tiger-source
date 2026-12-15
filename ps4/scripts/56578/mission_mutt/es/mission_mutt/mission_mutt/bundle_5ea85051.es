@@ -87,59 +87,66 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == exterior_ground_inf01_squad:
-        return cw_0.gone(sq, "exterior_ground_inf01_squad", false)
+        return cw_0.gone(exterior_ground_inf01_squad, "exterior_ground_inf01_squad", false, "")
     if sq == exterior_ground_inf02_squad:
-        return cw_1.gone(sq, "exterior_ground_inf02_squad", false)
+        return cw_1.gone(exterior_ground_inf02_squad, "exterior_ground_inf02_squad", false, "")
     if sq == exterior_ship_sniper01_squad:
-        return cw_2.gone(sq, "exterior_ship_sniper01_squad", false)
+        return cw_2.gone(exterior_ship_sniper01_squad, "exterior_ship_sniper01_squad", false, "")
     if sq == exterior_ship_inf01_squad:
-        return cw_3.gone(sq, "exterior_ship_inf01_squad", false)
+        return cw_3.gone(exterior_ship_inf01_squad, "exterior_ship_inf01_squad", false, "")
     if sq == exterior_ship_anchor01_squad:
-        return cw_4.gone(sq, "exterior_ship_anchor01_squad", false)
+        return cw_4.gone(exterior_ship_anchor01_squad, "exterior_ship_anchor01_squad", false, "")
     if sq == halls_fallen_inf01_squad:
-        return cw_5.gone(sq, "halls_fallen_inf01_squad", false)
+        return cw_5.gone(halls_fallen_inf01_squad, "halls_fallen_inf01_squad", false, "")
     if sq == halls_fallen_inf02_squad:
-        return cw_6.gone(sq, "halls_fallen_inf02_squad", false)
+        return cw_6.gone(halls_fallen_inf02_squad, "halls_fallen_inf02_squad", false, "")
     if sq == engines_fallen_front01_squad:
-        return cw_7.gone(sq, "engines_fallen_front01_squad", false)
+        return cw_7.gone(engines_fallen_front01_squad, "engines_fallen_front01_squad", false, "")
     if sq == engines_fallen_mid01_squad:
-        return cw_8.gone(sq, "engines_fallen_mid01_squad", false)
+        return cw_8.gone(engines_fallen_mid01_squad, "engines_fallen_mid01_squad", false, "")
     if sq == engines_fallen_mid02_squad:
-        return cw_9.gone(sq, "engines_fallen_mid02_squad", false)
+        return cw_9.gone(engines_fallen_mid02_squad, "engines_fallen_mid02_squad", false, "")
     if sq == engines_fallen_anchor01_squad:
-        return cw_10.gone(sq, "engines_fallen_anchor01_squad", false)
+        return cw_10.gone(engines_fallen_anchor01_squad, "engines_fallen_anchor01_squad", false, "")
     if sq == engines_fallen_anchor02_squad:
-        return cw_11.gone(sq, "engines_fallen_anchor02_squad", false)
+        return cw_11.gone(engines_fallen_anchor02_squad, "engines_fallen_anchor02_squad", false, "")
     if sq == engines_fallen_shanks_left_squad:
-        return cw_12.gone(sq, "engines_fallen_shanks_left_squad", false)
+        return cw_12.gone(engines_fallen_shanks_left_squad, "engines_fallen_shanks_left_squad", false, "")
     if sq == engines_fallen_crawler1_squad:
-        return cw_13.gone(sq, "engines_fallen_crawler1_squad", false)
+        return cw_13.gone(engines_fallen_crawler1_squad, "engines_fallen_crawler1_squad", false, "")
     if sq == engines_fallen_crawler2_squad:
-        return cw_14.gone(sq, "engines_fallen_crawler2_squad", false)
+        return cw_14.gone(engines_fallen_crawler2_squad, "engines_fallen_crawler2_squad", false, "")
     if sq == engines_fallen_swinger1_squad:
-        return cw_15.gone(sq, "engines_fallen_swinger1_squad", false)
+        return cw_15.gone(engines_fallen_swinger1_squad, "engines_fallen_swinger1_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(exterior_ground_inf01_squad, "exterior_ground_inf01_squad", false)
-        cw_1.observe(exterior_ground_inf02_squad, "exterior_ground_inf02_squad", false)
-        cw_2.observe(exterior_ship_sniper01_squad, "exterior_ship_sniper01_squad", false)
-        cw_3.observe(exterior_ship_inf01_squad, "exterior_ship_inf01_squad", false)
-        cw_4.observe(exterior_ship_anchor01_squad, "exterior_ship_anchor01_squad", false)
-        cw_5.observe(halls_fallen_inf01_squad, "halls_fallen_inf01_squad", false)
-        cw_6.observe(halls_fallen_inf02_squad, "halls_fallen_inf02_squad", false)
-        cw_7.observe(engines_fallen_front01_squad, "engines_fallen_front01_squad", false)
-        cw_8.observe(engines_fallen_mid01_squad, "engines_fallen_mid01_squad", false)
-        cw_9.observe(engines_fallen_mid02_squad, "engines_fallen_mid02_squad", false)
-        cw_10.observe(engines_fallen_anchor01_squad, "engines_fallen_anchor01_squad", false)
-        cw_11.observe(engines_fallen_anchor02_squad, "engines_fallen_anchor02_squad", false)
-        cw_12.observe(engines_fallen_shanks_left_squad, "engines_fallen_shanks_left_squad", false)
-        cw_13.observe(engines_fallen_crawler1_squad, "engines_fallen_crawler1_squad", false)
-        cw_14.observe(engines_fallen_crawler2_squad, "engines_fallen_crawler2_squad", false)
-        cw_15.observe(engines_fallen_swinger1_squad, "engines_fallen_swinger1_squad", false)
+        held = false
+        held = cw_0.observe(exterior_ground_inf01_squad, "exterior_ground_inf01_squad", false, "") or held
+        held = cw_1.observe(exterior_ground_inf02_squad, "exterior_ground_inf02_squad", false, "") or held
+        held = cw_2.observe(exterior_ship_sniper01_squad, "exterior_ship_sniper01_squad", false, "") or held
+        held = cw_3.observe(exterior_ship_inf01_squad, "exterior_ship_inf01_squad", false, "") or held
+        held = cw_4.observe(exterior_ship_anchor01_squad, "exterior_ship_anchor01_squad", false, "") or held
+        held = cw_5.observe(halls_fallen_inf01_squad, "halls_fallen_inf01_squad", false, "") or held
+        held = cw_6.observe(halls_fallen_inf02_squad, "halls_fallen_inf02_squad", false, "") or held
+        held = cw_7.observe(engines_fallen_front01_squad, "engines_fallen_front01_squad", false, "") or held
+        held = cw_8.observe(engines_fallen_mid01_squad, "engines_fallen_mid01_squad", false, "") or held
+        held = cw_9.observe(engines_fallen_mid02_squad, "engines_fallen_mid02_squad", false, "") or held
+        held = cw_10.observe(engines_fallen_anchor01_squad, "engines_fallen_anchor01_squad", false, "") or held
+        held = cw_11.observe(engines_fallen_anchor02_squad, "engines_fallen_anchor02_squad", false, "") or held
+        held = cw_12.observe(engines_fallen_shanks_left_squad, "engines_fallen_shanks_left_squad", false, "") or held
+        held = cw_13.observe(engines_fallen_crawler1_squad, "engines_fallen_crawler1_squad", false, "") or held
+        held = cw_14.observe(engines_fallen_crawler2_squad, "engines_fallen_crawler2_squad", false, "") or held
+        held = cw_15.observe(engines_fallen_swinger1_squad, "engines_fallen_swinger1_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_mutt: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

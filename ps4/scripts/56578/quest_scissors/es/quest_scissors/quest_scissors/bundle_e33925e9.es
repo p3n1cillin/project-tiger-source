@@ -94,59 +94,60 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_steps_alt01:
-        return cw_0.gone(sq, "sq_steps_alt01", false)
+        return cw_0.gone(sq_steps_alt01, "sq_steps_alt01", false, "")
     if sq == sq_steps_alt02:
-        return cw_1.gone(sq, "sq_steps_alt02", false)
+        return cw_1.gone(sq_steps_alt02, "sq_steps_alt02", false, "")
     if sq == sq_steps_fork01:
-        return cw_2.gone(sq, "sq_steps_fork01", false)
+        return cw_2.gone(sq_steps_fork01, "sq_steps_fork01", false, "")
     if sq == sq_steps_choke01:
-        return cw_3.gone(sq, "sq_steps_choke01", false)
+        return cw_3.gone(sq_steps_choke01, "sq_steps_choke01", false, "")
     if sq == sq_ambush01:
-        return cw_4.gone(sq, "sq_ambush01", false)
+        return cw_4.gone(sq_ambush01, "sq_ambush01", false, "")
     if sq == sq_ambush02:
-        return cw_5.gone(sq, "sq_ambush02", false)
+        return cw_5.gone(sq_ambush02, "sq_ambush02", false, "")
     if sq == sq_ambush03:
-        return cw_6.gone(sq, "sq_ambush03", false)
+        return cw_6.gone(sq_ambush03, "sq_ambush03", false, "")
     if sq == sq_ambush04:
-        return cw_7.gone(sq, "sq_ambush04", false)
+        return cw_7.gone(sq_ambush04, "sq_ambush04", false, "")
     if sq == sq_ambush_cloud01:
-        return cw_8.gone(sq, "sq_ambush_cloud01", false)
+        return cw_8.skip("sq_ambush_cloud01")
     if sq == sq_ambush_cloud02:
-        return cw_9.gone(sq, "sq_ambush_cloud02", false)
+        return cw_9.skip("sq_ambush_cloud02")
     if sq == sq_ambush_cloud03:
-        return cw_10.gone(sq, "sq_ambush_cloud03", false)
+        return cw_10.skip("sq_ambush_cloud03")
     if sq == sq_ambush_cloud04:
-        return cw_11.gone(sq, "sq_ambush_cloud04", false)
+        return cw_11.skip("sq_ambush_cloud04")
     if sq == sq_ambush05:
-        return cw_12.gone(sq, "sq_ambush05", false)
+        return cw_12.gone(sq_ambush05, "sq_ambush05", false, "")
     if sq == sq_ambush_cloud05:
-        return cw_13.gone(sq, "sq_ambush_cloud05", false)
+        return cw_13.skip("sq_ambush_cloud05")
     if sq == sq_ambush06:
-        return cw_14.gone(sq, "sq_ambush06", false)
+        return cw_14.gone(sq_ambush06, "sq_ambush06", false, "")
     if sq == sq_ambush_cloud06:
-        return cw_15.gone(sq, "sq_ambush_cloud06", false)
+        return cw_15.skip("sq_ambush_cloud06")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_steps_alt01, "sq_steps_alt01", false)
-        cw_1.observe(sq_steps_alt02, "sq_steps_alt02", false)
-        cw_2.observe(sq_steps_fork01, "sq_steps_fork01", false)
-        cw_3.observe(sq_steps_choke01, "sq_steps_choke01", false)
-        cw_4.observe(sq_ambush01, "sq_ambush01", false)
-        cw_5.observe(sq_ambush02, "sq_ambush02", false)
-        cw_6.observe(sq_ambush03, "sq_ambush03", false)
-        cw_7.observe(sq_ambush04, "sq_ambush04", false)
-        cw_8.observe(sq_ambush_cloud01, "sq_ambush_cloud01", false)
-        cw_9.observe(sq_ambush_cloud02, "sq_ambush_cloud02", false)
-        cw_10.observe(sq_ambush_cloud03, "sq_ambush_cloud03", false)
-        cw_11.observe(sq_ambush_cloud04, "sq_ambush_cloud04", false)
-        cw_12.observe(sq_ambush05, "sq_ambush05", false)
-        cw_13.observe(sq_ambush_cloud05, "sq_ambush_cloud05", false)
-        cw_14.observe(sq_ambush06, "sq_ambush06", false)
-        cw_15.observe(sq_ambush_cloud06, "sq_ambush_cloud06", false)
+        held = false
+        held = cw_0.observe(sq_steps_alt01, "sq_steps_alt01", false, "") or held
+        held = cw_1.observe(sq_steps_alt02, "sq_steps_alt02", false, "") or held
+        held = cw_2.observe(sq_steps_fork01, "sq_steps_fork01", false, "") or held
+        held = cw_3.observe(sq_steps_choke01, "sq_steps_choke01", false, "") or held
+        held = cw_4.observe(sq_ambush01, "sq_ambush01", false, "") or held
+        held = cw_5.observe(sq_ambush02, "sq_ambush02", false, "") or held
+        held = cw_6.observe(sq_ambush03, "sq_ambush03", false, "") or held
+        held = cw_7.observe(sq_ambush04, "sq_ambush04", false, "") or held
+        held = cw_12.observe(sq_ambush05, "sq_ambush05", false, "") or held
+        held = cw_14.observe(sq_ambush06, "sq_ambush06", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_scissors: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

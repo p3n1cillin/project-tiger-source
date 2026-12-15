@@ -75,26 +75,33 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == _sq_hive_portal_thrall_bot:
-        return cw_0.gone(sq, "_sq_hive_portal_thrall_bot", false)
+        return cw_0.gone(_sq_hive_portal_thrall_bot, "_sq_hive_portal_thrall_bot", false, "")
     if sq == _sq_hive_portal_thrall_mid:
-        return cw_1.gone(sq, "_sq_hive_portal_thrall_mid", false)
+        return cw_1.gone(_sq_hive_portal_thrall_mid, "_sq_hive_portal_thrall_mid", false, "")
     if sq == _sq_hive_portal_thrall_top:
-        return cw_2.gone(sq, "_sq_hive_portal_thrall_top", false)
+        return cw_2.gone(_sq_hive_portal_thrall_top, "_sq_hive_portal_thrall_top", false, "")
     if sq == _sq_hive_range_vs_rocksteady_c:
-        return cw_3.gone(sq, "_sq_hive_range_vs_rocksteady_c", false)
+        return cw_3.gone(_sq_hive_range_vs_rocksteady_c, "_sq_hive_range_vs_rocksteady_c", false, "")
     if sq == _sq_echo:
-        return cw_4.gone(sq, "_sq_echo", false)
+        return cw_4.gone(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(_sq_hive_portal_thrall_bot, "_sq_hive_portal_thrall_bot", false)
-        cw_1.observe(_sq_hive_portal_thrall_mid, "_sq_hive_portal_thrall_mid", false)
-        cw_2.observe(_sq_hive_portal_thrall_top, "_sq_hive_portal_thrall_top", false)
-        cw_3.observe(_sq_hive_range_vs_rocksteady_c, "_sq_hive_range_vs_rocksteady_c", false)
-        cw_4.observe(_sq_echo, "_sq_echo", false)
+        held = false
+        held = cw_0.observe(_sq_hive_portal_thrall_bot, "_sq_hive_portal_thrall_bot", false, "") or held
+        held = cw_1.observe(_sq_hive_portal_thrall_mid, "_sq_hive_portal_thrall_mid", false, "") or held
+        held = cw_2.observe(_sq_hive_portal_thrall_top, "_sq_hive_portal_thrall_top", false, "") or held
+        held = cw_3.observe(_sq_hive_range_vs_rocksteady_c, "_sq_hive_range_vs_rocksteady_c", false, "") or held
+        held = cw_4.observe(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_omen: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

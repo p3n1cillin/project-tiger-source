@@ -93,56 +93,63 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_strike01:
-        return cw_0.gone(sq, "sq_strike01", false)
+        return cw_0.gone(sq_strike01, "sq_strike01", false, "")
     if sq == sq_strike02:
-        return cw_1.gone(sq, "sq_strike02", false)
+        return cw_1.gone(sq_strike02, "sq_strike02", false, "")
     if sq == sq_strike03:
-        return cw_2.gone(sq, "sq_strike03", false)
+        return cw_2.gone(sq_strike03, "sq_strike03", false, "")
     if sq == sq_strike04:
-        return cw_3.gone(sq, "sq_strike04", false)
+        return cw_3.gone(sq_strike04, "sq_strike04", false, "")
     if sq == sq_strike05a:
-        return cw_4.gone(sq, "sq_strike05a", false)
+        return cw_4.gone(sq_strike05a, "sq_strike05a", false, "")
     if sq == sq_strike05b:
-        return cw_5.gone(sq, "sq_strike05b", false)
+        return cw_5.gone(sq_strike05b, "sq_strike05b", false, "")
     if sq == sq_strike05c:
-        return cw_6.gone(sq, "sq_strike05c", false)
+        return cw_6.gone(sq_strike05c, "sq_strike05c", false, "")
     if sq == sq_strike06:
-        return cw_7.gone(sq, "sq_strike06", false)
+        return cw_7.gone(sq_strike06, "sq_strike06", false, "")
     if sq == sq_strike07:
-        return cw_8.gone(sq, "sq_strike07", false)
+        return cw_8.gone(sq_strike07, "sq_strike07", false, "")
     if sq == sq_strike08:
-        return cw_9.gone(sq, "sq_strike08", false)
+        return cw_9.gone(sq_strike08, "sq_strike08", false, "")
     if sq == sq_strike09:
-        return cw_10.gone(sq, "sq_strike09", false)
+        return cw_10.gone(sq_strike09, "sq_strike09", false, "")
     if sq == sq_strike10:
-        return cw_11.gone(sq, "sq_strike10", false)
+        return cw_11.gone(sq_strike10, "sq_strike10", false, "")
     if sq == sq_pad_counter1:
-        return cw_12.gone(sq, "sq_pad_counter1", false)
+        return cw_12.gone(sq_pad_counter1, "sq_pad_counter1", false, "")
     if sq == sq_pad_counter2:
-        return cw_13.gone(sq, "sq_pad_counter2", false)
+        return cw_13.gone(sq_pad_counter2, "sq_pad_counter2", false, "")
     if sq == sq_pad_counter3:
-        return cw_14.gone(sq, "sq_pad_counter3", false)
+        return cw_14.gone(sq_pad_counter3, "sq_pad_counter3", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_strike01, "sq_strike01", false)
-        cw_1.observe(sq_strike02, "sq_strike02", false)
-        cw_2.observe(sq_strike03, "sq_strike03", false)
-        cw_3.observe(sq_strike04, "sq_strike04", false)
-        cw_4.observe(sq_strike05a, "sq_strike05a", false)
-        cw_5.observe(sq_strike05b, "sq_strike05b", false)
-        cw_6.observe(sq_strike05c, "sq_strike05c", false)
-        cw_7.observe(sq_strike06, "sq_strike06", false)
-        cw_8.observe(sq_strike07, "sq_strike07", false)
-        cw_9.observe(sq_strike08, "sq_strike08", false)
-        cw_10.observe(sq_strike09, "sq_strike09", false)
-        cw_11.observe(sq_strike10, "sq_strike10", false)
-        cw_12.observe(sq_pad_counter1, "sq_pad_counter1", false)
-        cw_13.observe(sq_pad_counter2, "sq_pad_counter2", false)
-        cw_14.observe(sq_pad_counter3, "sq_pad_counter3", false)
+        held = false
+        held = cw_0.observe(sq_strike01, "sq_strike01", false, "") or held
+        held = cw_1.observe(sq_strike02, "sq_strike02", false, "") or held
+        held = cw_2.observe(sq_strike03, "sq_strike03", false, "") or held
+        held = cw_3.observe(sq_strike04, "sq_strike04", false, "") or held
+        held = cw_4.observe(sq_strike05a, "sq_strike05a", false, "") or held
+        held = cw_5.observe(sq_strike05b, "sq_strike05b", false, "") or held
+        held = cw_6.observe(sq_strike05c, "sq_strike05c", false, "") or held
+        held = cw_7.observe(sq_strike06, "sq_strike06", false, "") or held
+        held = cw_8.observe(sq_strike07, "sq_strike07", false, "") or held
+        held = cw_9.observe(sq_strike08, "sq_strike08", false, "") or held
+        held = cw_10.observe(sq_strike09, "sq_strike09", false, "") or held
+        held = cw_11.observe(sq_strike10, "sq_strike10", false, "") or held
+        held = cw_12.observe(sq_pad_counter1, "sq_pad_counter1", false, "") or held
+        held = cw_13.observe(sq_pad_counter2, "sq_pad_counter2", false, "") or held
+        held = cw_14.observe(sq_pad_counter3, "sq_pad_counter3", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_lobster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

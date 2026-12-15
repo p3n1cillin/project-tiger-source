@@ -48,29 +48,36 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen_m0_drop_1:
-        return cw_0.gone(sq, "sq_fallen_m0_drop_1", false)
+        return cw_0.gone(sq_fallen_m0_drop_1, "sq_fallen_m0_drop_1", false, "")
     if sq == sq_fallen_m0_sniper:
-        return cw_1.gone(sq, "sq_fallen_m0_sniper", false)
+        return cw_1.gone(sq_fallen_m0_sniper, "sq_fallen_m0_sniper", false, "")
     if sq == sq_fallen_m0_drop_2:
-        return cw_2.gone(sq, "sq_fallen_m0_drop_2", false)
+        return cw_2.gone(sq_fallen_m0_drop_2, "sq_fallen_m0_drop_2", false, "")
     if sq == sq_fallen_m0_drop_2_b:
-        return cw_3.gone(sq, "sq_fallen_m0_drop_2_b", false)
+        return cw_3.gone(sq_fallen_m0_drop_2_b, "sq_fallen_m0_drop_2_b", false, "")
     if sq == sq_fallen_m0_upgrade:
-        return cw_4.gone(sq, "sq_fallen_m0_upgrade", false)
+        return cw_4.gone(sq_fallen_m0_upgrade, "sq_fallen_m0_upgrade", false, "")
     if sq == sq_fallen_m0_exit_shanks:
-        return cw_5.gone(sq, "sq_fallen_m0_exit_shanks", false)
+        return cw_5.gone(sq_fallen_m0_exit_shanks, "sq_fallen_m0_exit_shanks", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen_m0_drop_1, "sq_fallen_m0_drop_1", false)
-        cw_1.observe(sq_fallen_m0_sniper, "sq_fallen_m0_sniper", false)
-        cw_2.observe(sq_fallen_m0_drop_2, "sq_fallen_m0_drop_2", false)
-        cw_3.observe(sq_fallen_m0_drop_2_b, "sq_fallen_m0_drop_2_b", false)
-        cw_4.observe(sq_fallen_m0_upgrade, "sq_fallen_m0_upgrade", false)
-        cw_5.observe(sq_fallen_m0_exit_shanks, "sq_fallen_m0_exit_shanks", false)
+        held = false
+        held = cw_0.observe(sq_fallen_m0_drop_1, "sq_fallen_m0_drop_1", false, "") or held
+        held = cw_1.observe(sq_fallen_m0_sniper, "sq_fallen_m0_sniper", false, "") or held
+        held = cw_2.observe(sq_fallen_m0_drop_2, "sq_fallen_m0_drop_2", false, "") or held
+        held = cw_3.observe(sq_fallen_m0_drop_2_b, "sq_fallen_m0_drop_2_b", false, "") or held
+        held = cw_4.observe(sq_fallen_m0_upgrade, "sq_fallen_m0_upgrade", false, "") or held
+        held = cw_5.observe(sq_fallen_m0_exit_shanks, "sq_fallen_m0_exit_shanks", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_cosmo_m0_highway: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

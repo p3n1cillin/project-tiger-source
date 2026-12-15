@@ -132,80 +132,87 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == wizard_squad:
-        return cw_0.gone(sq, "wizard_squad", false)
+        return cw_0.gone(wizard_squad, "wizard_squad", false, "")
     if sq == left_catwalk_patrol_squad:
-        return cw_1.gone(sq, "left_catwalk_patrol_squad", false)
+        return cw_1.gone(left_catwalk_patrol_squad, "left_catwalk_patrol_squad", false, "")
     if sq == right_catwalk_patrol_squad:
-        return cw_2.gone(sq, "right_catwalk_patrol_squad", false)
+        return cw_2.gone(right_catwalk_patrol_squad, "right_catwalk_patrol_squad", false, "")
     if sq == left_tower_patrol_squad:
-        return cw_3.gone(sq, "left_tower_patrol_squad", false)
+        return cw_3.gone(left_tower_patrol_squad, "left_tower_patrol_squad", false, "")
     if sq == right_tower_patrol_squad:
-        return cw_4.gone(sq, "right_tower_patrol_squad", false)
+        return cw_4.gone(right_tower_patrol_squad, "right_tower_patrol_squad", false, "")
     if sq == left_pit_patrol_squad:
-        return cw_5.gone(sq, "left_pit_patrol_squad", false)
+        return cw_5.gone(left_pit_patrol_squad, "left_pit_patrol_squad", false, "")
     if sq == center_pit_patrol_squad:
-        return cw_6.gone(sq, "center_pit_patrol_squad", false)
+        return cw_6.gone(center_pit_patrol_squad, "center_pit_patrol_squad", false, "")
     if sq == right_pit_patrol_squad:
-        return cw_7.gone(sq, "right_pit_patrol_squad", false)
+        return cw_7.gone(right_pit_patrol_squad, "right_pit_patrol_squad", false, "")
     if sq == taken_right_sniper_squad:
-        return cw_8.gone(sq, "taken_right_sniper_squad", false)
+        return cw_8.gone(taken_right_sniper_squad, "taken_right_sniper_squad", false, "")
     if sq == taken_left_sniper_squad:
-        return cw_9.gone(sq, "taken_left_sniper_squad", false)
+        return cw_9.gone(taken_left_sniper_squad, "taken_left_sniper_squad", false, "")
     if sq == taken_bottom_squad:
-        return cw_10.gone(sq, "taken_bottom_squad", false)
+        return cw_10.gone(taken_bottom_squad, "taken_bottom_squad", false, "")
     if sq == taken_right_thrall_squad:
-        return cw_11.gone(sq, "taken_right_thrall_squad", false)
+        return cw_11.gone(taken_right_thrall_squad, "taken_right_thrall_squad", false, "")
     if sq == taken_left_thrall_squad:
-        return cw_12.gone(sq, "taken_left_thrall_squad", false)
+        return cw_12.gone(taken_left_thrall_squad, "taken_left_thrall_squad", false, "")
     if sq == taken_left_adds_squad:
-        return cw_13.gone(sq, "taken_left_adds_squad", false)
+        return cw_13.gone(taken_left_adds_squad, "taken_left_adds_squad", false, "")
     if sq == taken_right_adds_squad:
-        return cw_14.gone(sq, "taken_right_adds_squad", false)
+        return cw_14.gone(taken_right_adds_squad, "taken_right_adds_squad", false, "")
     if sq == taken_right_squad:
-        return cw_15.gone(sq, "taken_right_squad", false)
+        return cw_15.gone(taken_right_squad, "taken_right_squad", false, "")
     if sq == taken_left_squad:
-        return cw_16.gone(sq, "taken_left_squad", false)
+        return cw_16.gone(taken_left_squad, "taken_left_squad", false, "")
     if sq == taken_left_tower_squad:
-        return cw_17.gone(sq, "taken_left_tower_squad", false)
+        return cw_17.gone(taken_left_tower_squad, "taken_left_tower_squad", false, "")
     if sq == taken_right_tower_squad:
-        return cw_18.gone(sq, "taken_right_tower_squad", false)
+        return cw_18.gone(taken_right_tower_squad, "taken_right_tower_squad", false, "")
     if sq == taken_right_back_squad:
-        return cw_19.gone(sq, "taken_right_back_squad", false)
+        return cw_19.gone(taken_right_back_squad, "taken_right_back_squad", true, "in the last fight of this world, before its end")
     if sq == taken_left_back_squad:
-        return cw_20.gone(sq, "taken_left_back_squad", false)
+        return cw_20.gone(taken_left_back_squad, "taken_left_back_squad", true, "in the last fight of this world, before its end")
     if sq == ultra_ogre_squad:
-        return cw_21.gone(sq, "ultra_ogre_squad", false)
+        return cw_21.gone(ultra_ogre_squad, "ultra_ogre_squad", true, "in the last fight of this world, before its end")
     if sq == ultra_centurion_squad:
-        return cw_22.gone(sq, "ultra_centurion_squad", false)
+        return cw_22.gone(ultra_centurion_squad, "ultra_centurion_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(wizard_squad, "wizard_squad", false)
-        cw_1.observe(left_catwalk_patrol_squad, "left_catwalk_patrol_squad", false)
-        cw_2.observe(right_catwalk_patrol_squad, "right_catwalk_patrol_squad", false)
-        cw_3.observe(left_tower_patrol_squad, "left_tower_patrol_squad", false)
-        cw_4.observe(right_tower_patrol_squad, "right_tower_patrol_squad", false)
-        cw_5.observe(left_pit_patrol_squad, "left_pit_patrol_squad", false)
-        cw_6.observe(center_pit_patrol_squad, "center_pit_patrol_squad", false)
-        cw_7.observe(right_pit_patrol_squad, "right_pit_patrol_squad", false)
-        cw_8.observe(taken_right_sniper_squad, "taken_right_sniper_squad", false)
-        cw_9.observe(taken_left_sniper_squad, "taken_left_sniper_squad", false)
-        cw_10.observe(taken_bottom_squad, "taken_bottom_squad", false)
-        cw_11.observe(taken_right_thrall_squad, "taken_right_thrall_squad", false)
-        cw_12.observe(taken_left_thrall_squad, "taken_left_thrall_squad", false)
-        cw_13.observe(taken_left_adds_squad, "taken_left_adds_squad", false)
-        cw_14.observe(taken_right_adds_squad, "taken_right_adds_squad", false)
-        cw_15.observe(taken_right_squad, "taken_right_squad", false)
-        cw_16.observe(taken_left_squad, "taken_left_squad", false)
-        cw_17.observe(taken_left_tower_squad, "taken_left_tower_squad", false)
-        cw_18.observe(taken_right_tower_squad, "taken_right_tower_squad", false)
-        cw_19.observe(taken_right_back_squad, "taken_right_back_squad", false)
-        cw_20.observe(taken_left_back_squad, "taken_left_back_squad", false)
-        cw_21.observe(ultra_ogre_squad, "ultra_ogre_squad", false)
-        cw_22.observe(ultra_centurion_squad, "ultra_centurion_squad", false)
+        held = false
+        held = cw_0.observe(wizard_squad, "wizard_squad", false, "") or held
+        held = cw_1.observe(left_catwalk_patrol_squad, "left_catwalk_patrol_squad", false, "") or held
+        held = cw_2.observe(right_catwalk_patrol_squad, "right_catwalk_patrol_squad", false, "") or held
+        held = cw_3.observe(left_tower_patrol_squad, "left_tower_patrol_squad", false, "") or held
+        held = cw_4.observe(right_tower_patrol_squad, "right_tower_patrol_squad", false, "") or held
+        held = cw_5.observe(left_pit_patrol_squad, "left_pit_patrol_squad", false, "") or held
+        held = cw_6.observe(center_pit_patrol_squad, "center_pit_patrol_squad", false, "") or held
+        held = cw_7.observe(right_pit_patrol_squad, "right_pit_patrol_squad", false, "") or held
+        held = cw_8.observe(taken_right_sniper_squad, "taken_right_sniper_squad", false, "") or held
+        held = cw_9.observe(taken_left_sniper_squad, "taken_left_sniper_squad", false, "") or held
+        held = cw_10.observe(taken_bottom_squad, "taken_bottom_squad", false, "") or held
+        held = cw_11.observe(taken_right_thrall_squad, "taken_right_thrall_squad", false, "") or held
+        held = cw_12.observe(taken_left_thrall_squad, "taken_left_thrall_squad", false, "") or held
+        held = cw_13.observe(taken_left_adds_squad, "taken_left_adds_squad", false, "") or held
+        held = cw_14.observe(taken_right_adds_squad, "taken_right_adds_squad", false, "") or held
+        held = cw_15.observe(taken_right_squad, "taken_right_squad", false, "") or held
+        held = cw_16.observe(taken_left_squad, "taken_left_squad", false, "") or held
+        held = cw_17.observe(taken_left_tower_squad, "taken_left_tower_squad", false, "") or held
+        held = cw_18.observe(taken_right_tower_squad, "taken_right_tower_squad", false, "") or held
+        held = cw_19.observe(taken_right_back_squad, "taken_right_back_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(taken_left_back_squad, "taken_left_back_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(ultra_ogre_squad, "ultra_ogre_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(ultra_centurion_squad, "ultra_centurion_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_souvenir: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

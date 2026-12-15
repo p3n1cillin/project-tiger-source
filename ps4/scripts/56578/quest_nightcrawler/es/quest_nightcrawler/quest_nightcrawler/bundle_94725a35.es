@@ -67,41 +67,48 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_left_1_a:
-        return cw_0.gone(sq, "sq_left_1_a", false)
+        return cw_0.gone(sq_left_1_a, "sq_left_1_a", false, "")
     if sq == sq_right_1_a:
-        return cw_1.gone(sq, "sq_right_1_a", false)
+        return cw_1.gone(sq_right_1_a, "sq_right_1_a", false, "")
     if sq == sq_left_1_b:
-        return cw_2.gone(sq, "sq_left_1_b", false)
+        return cw_2.gone(sq_left_1_b, "sq_left_1_b", false, "")
     if sq == sq_right_1_b:
-        return cw_3.gone(sq, "sq_right_1_b", false)
+        return cw_3.gone(sq_right_1_b, "sq_right_1_b", false, "")
     if sq == sq_mid_l_1_a:
-        return cw_4.gone(sq, "sq_mid_l_1_a", false)
+        return cw_4.gone(sq_mid_l_1_a, "sq_mid_l_1_a", false, "")
     if sq == sq_mid_r_1_a:
-        return cw_5.gone(sq, "sq_mid_r_1_a", false)
+        return cw_5.gone(sq_mid_r_1_a, "sq_mid_r_1_a", false, "")
     if sq == sq_mid_l_2_a:
-        return cw_6.gone(sq, "sq_mid_l_2_a", false)
+        return cw_6.gone(sq_mid_l_2_a, "sq_mid_l_2_a", false, "")
     if sq == sq_mid_r_2_a:
-        return cw_7.gone(sq, "sq_mid_r_2_a", false)
+        return cw_7.gone(sq_mid_r_2_a, "sq_mid_r_2_a", false, "")
     if sq == sq_wiz_l:
-        return cw_8.gone(sq, "sq_wiz_l", false)
+        return cw_8.gone(sq_wiz_l, "sq_wiz_l", false, "")
     if sq == sq_wiz_r:
-        return cw_9.gone(sq, "sq_wiz_r", false)
+        return cw_9.gone(sq_wiz_r, "sq_wiz_r", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_left_1_a, "sq_left_1_a", false)
-        cw_1.observe(sq_right_1_a, "sq_right_1_a", false)
-        cw_2.observe(sq_left_1_b, "sq_left_1_b", false)
-        cw_3.observe(sq_right_1_b, "sq_right_1_b", false)
-        cw_4.observe(sq_mid_l_1_a, "sq_mid_l_1_a", false)
-        cw_5.observe(sq_mid_r_1_a, "sq_mid_r_1_a", false)
-        cw_6.observe(sq_mid_l_2_a, "sq_mid_l_2_a", false)
-        cw_7.observe(sq_mid_r_2_a, "sq_mid_r_2_a", false)
-        cw_8.observe(sq_wiz_l, "sq_wiz_l", false)
-        cw_9.observe(sq_wiz_r, "sq_wiz_r", false)
+        held = false
+        held = cw_0.observe(sq_left_1_a, "sq_left_1_a", false, "") or held
+        held = cw_1.observe(sq_right_1_a, "sq_right_1_a", false, "") or held
+        held = cw_2.observe(sq_left_1_b, "sq_left_1_b", false, "") or held
+        held = cw_3.observe(sq_right_1_b, "sq_right_1_b", false, "") or held
+        held = cw_4.observe(sq_mid_l_1_a, "sq_mid_l_1_a", false, "") or held
+        held = cw_5.observe(sq_mid_r_1_a, "sq_mid_r_1_a", false, "") or held
+        held = cw_6.observe(sq_mid_l_2_a, "sq_mid_l_2_a", false, "") or held
+        held = cw_7.observe(sq_mid_r_2_a, "sq_mid_r_2_a", false, "") or held
+        held = cw_8.observe(sq_wiz_l, "sq_wiz_l", false, "") or held
+        held = cw_9.observe(sq_wiz_r, "sq_wiz_r", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_nightcrawler: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

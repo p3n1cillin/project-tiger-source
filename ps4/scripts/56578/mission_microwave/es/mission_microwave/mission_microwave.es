@@ -28,10 +28,11 @@
 @activity_bundle("mission_microwave")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes: airfield is
 # slice set 0, base slice set 8 and impactsite slice set 16; slice set 24's name was not found).
-# The world's table starts in slice set 0, which is where the script starts; the live capture
-# (Xbox 360, build 51539) shows the party start in slice set 8 (base), a known difference left as
-# it is (the world table is not changed here, see the README).
-# slices: inferred from the row names; the live capture (Xbox 360, build 51539) shows slice set 8 as the start (see the README); test targets, not constants
+# The world's table starts in slice set 0, which is where the script starts and where a native run
+# of the live capture (build 51539) starts the party (slice set 0 at about 19 s, slice set 8 at
+# about 225 s). An earlier capture batch had been read as starting in slice set 8; the table
+# follows the native run (see the README).
+# slices: inferred from the row names; a native run of the live capture (build 51539) starts in slice set 0 and reaches slice set 8 at about 225 s (see the README); test targets, not constants
 @activity("mission_microwave")
 @start_slice("airfield", "airfield_phase")
 @phase("airfield_phase", "airfield")

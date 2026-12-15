@@ -223,152 +223,150 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_hawk_1:
-        return cw_0.gone(sq, "sq_hawk_1", false)
+        return cw_0.skip("sq_hawk_1")
     if sq == sq_wave1_frontleft:
-        return cw_1.gone(sq, "sq_wave1_frontleft", false)
+        return cw_1.gone(sq_wave1_frontleft, "sq_wave1_frontleft", false, "")
     if sq == sq_wave1_frontright:
-        return cw_2.gone(sq, "sq_wave1_frontright", false)
+        return cw_2.gone(sq_wave1_frontright, "sq_wave1_frontright", false, "")
     if sq == sq_wave1_back:
-        return cw_3.gone(sq, "sq_wave1_back", false)
+        return cw_3.gone(sq_wave1_back, "sq_wave1_back", false, "")
     if sq == sq_skiff_front:
-        return cw_4.gone(sq, "sq_skiff_front", false)
+        return cw_4.skip("sq_skiff_front")
     if sq == sq_wave2_back:
-        return cw_5.gone(sq, "sq_wave2_back", false)
+        return cw_5.gone(sq_wave2_back, "sq_wave2_back", false, "")
     if sq == sq_wave2_frontright:
-        return cw_6.gone(sq, "sq_wave2_frontright", false)
+        return cw_6.gone(sq_wave2_frontright, "sq_wave2_frontright", false, "")
     if sq == sq_wave2_frontleft:
-        return cw_7.gone(sq, "sq_wave2_frontleft", false)
+        return cw_7.gone(sq_wave2_frontleft, "sq_wave2_frontleft", false, "")
     if sq == sq_skiff_front2:
-        return cw_8.gone(sq, "sq_skiff_front2", false)
+        return cw_8.skip("sq_skiff_front2")
     if sq == sq_skiff_back:
-        return cw_9.gone(sq, "sq_skiff_back", false)
+        return cw_9.skip("sq_skiff_back")
     if sq == sq_wave3_frontright:
-        return cw_10.gone(sq, "sq_wave3_frontright", false)
+        return cw_10.gone(sq_wave3_frontright, "sq_wave3_frontright", false, "")
     if sq == sq_wave3_frontleft:
-        return cw_11.gone(sq, "sq_wave3_frontleft", false)
+        return cw_11.gone(sq_wave3_frontleft, "sq_wave3_frontleft", false, "")
     if sq == sq_wave3_back:
-        return cw_12.gone(sq, "sq_wave3_back", false)
+        return cw_12.gone(sq_wave3_back, "sq_wave3_back", false, "")
     if sq == sq_skiff_bomb1:
-        return cw_13.gone(sq, "sq_skiff_bomb1", false)
+        return cw_13.skip("sq_skiff_bomb1")
     if sq == sq_skiff2_bomb1:
-        return cw_14.gone(sq, "sq_skiff2_bomb1", false)
+        return cw_14.skip("sq_skiff2_bomb1")
     if sq == sq_left_arch:
-        return cw_15.gone(sq, "sq_left_arch", false)
+        return cw_15.gone(sq_left_arch, "sq_left_arch", false, "")
     if sq == sq_left_ledge:
-        return cw_16.gone(sq, "sq_left_ledge", false)
+        return cw_16.gone(sq_left_ledge, "sq_left_ledge", false, "")
     if sq == sq_left_courtyard:
-        return cw_17.gone(sq, "sq_left_courtyard", false)
+        return cw_17.gone(sq_left_courtyard, "sq_left_courtyard", false, "")
     if sq == sq_left_catwalk:
-        return cw_18.gone(sq, "sq_left_catwalk", false)
+        return cw_18.gone(sq_left_catwalk, "sq_left_catwalk", false, "")
     if sq == sq_left_hallway:
-        return cw_19.gone(sq, "sq_left_hallway", false)
+        return cw_19.gone(sq_left_hallway, "sq_left_hallway", false, "")
     if sq == sq_left_fodder:
-        return cw_20.gone(sq, "sq_left_fodder", false)
+        return cw_20.gone(sq_left_fodder, "sq_left_fodder", false, "")
     if sq == sq_left_bomb_guards:
-        return cw_21.gone(sq, "sq_left_bomb_guards", false)
+        return cw_21.gone(sq_left_bomb_guards, "sq_left_bomb_guards", false, "")
     if sq == sq_left_upper:
-        return cw_22.gone(sq, "sq_left_upper", false)
+        return cw_22.gone(sq_left_upper, "sq_left_upper", false, "")
     if sq == sq_left_rooftop:
-        return cw_23.gone(sq, "sq_left_rooftop", false)
+        return cw_23.gone(sq_left_rooftop, "sq_left_rooftop", false, "")
     if sq == sq_left_back_rooftop_1:
-        return cw_24.gone(sq, "sq_left_back_rooftop_1", false)
+        return cw_24.gone(sq_left_back_rooftop_1, "sq_left_back_rooftop_1", false, "")
     if sq == sq_left_back_rooftop_2:
-        return cw_25.gone(sq, "sq_left_back_rooftop_2", false)
+        return cw_25.gone(sq_left_back_rooftop_2, "sq_left_back_rooftop_2", false, "")
     if sq == sq_left_back_hallway:
-        return cw_26.gone(sq, "sq_left_back_hallway", false)
+        return cw_26.gone(sq_left_back_hallway, "sq_left_back_hallway", false, "")
     if sq == sq_skiff_bomb2:
-        return cw_27.gone(sq, "sq_skiff_bomb2", false)
+        return cw_27.skip("sq_skiff_bomb2")
     if sq == sq_skiff2_bomb2:
-        return cw_28.gone(sq, "sq_skiff2_bomb2", false)
+        return cw_28.skip("sq_skiff2_bomb2")
     if sq == sq_right_arch:
-        return cw_29.gone(sq, "sq_right_arch", false)
+        return cw_29.gone(sq_right_arch, "sq_right_arch", false, "")
     if sq == sq_right_ledge:
-        return cw_30.gone(sq, "sq_right_ledge", false)
+        return cw_30.gone(sq_right_ledge, "sq_right_ledge", false, "")
     if sq == sq_right_courtyard:
-        return cw_31.gone(sq, "sq_right_courtyard", false)
+        return cw_31.gone(sq_right_courtyard, "sq_right_courtyard", false, "")
     if sq == sq_right_catwalk:
-        return cw_32.gone(sq, "sq_right_catwalk", false)
+        return cw_32.gone(sq_right_catwalk, "sq_right_catwalk", false, "")
     if sq == sq_right_hallway:
-        return cw_33.gone(sq, "sq_right_hallway", false)
+        return cw_33.gone(sq_right_hallway, "sq_right_hallway", false, "")
     if sq == sq_right_fodder:
-        return cw_34.gone(sq, "sq_right_fodder", false)
+        return cw_34.gone(sq_right_fodder, "sq_right_fodder", false, "")
     if sq == sq_right_bomb_guards:
-        return cw_35.gone(sq, "sq_right_bomb_guards", false)
+        return cw_35.gone(sq_right_bomb_guards, "sq_right_bomb_guards", false, "")
     if sq == sq_right_upper:
-        return cw_36.gone(sq, "sq_right_upper", false)
+        return cw_36.gone(sq_right_upper, "sq_right_upper", false, "")
     if sq == sq_right_rooftop:
-        return cw_37.gone(sq, "sq_right_rooftop", false)
+        return cw_37.gone(sq_right_rooftop, "sq_right_rooftop", false, "")
     if sq == sq_right_back_rooftop_1:
-        return cw_38.gone(sq, "sq_right_back_rooftop_1", false)
+        return cw_38.gone(sq_right_back_rooftop_1, "sq_right_back_rooftop_1", false, "")
     if sq == sq_right_back_rooftop_2:
-        return cw_39.gone(sq, "sq_right_back_rooftop_2", false)
+        return cw_39.gone(sq_right_back_rooftop_2, "sq_right_back_rooftop_2", false, "")
     if sq == sq_right_back_hallway:
-        return cw_40.gone(sq, "sq_right_back_hallway", false)
+        return cw_40.gone(sq_right_back_hallway, "sq_right_back_hallway", false, "")
     if sq == sq_hawk_2:
-        return cw_41.gone(sq, "sq_hawk_2", false)
+        return cw_41.skip("sq_hawk_2")
     if sq == sq_boss:
-        return cw_42.gone(sq, "sq_boss", true)
+        return cw_42.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     if sq == sq_boss_fodder1:
-        return cw_43.gone(sq, "sq_boss_fodder1", false)
+        return cw_43.gone(sq_boss_fodder1, "sq_boss_fodder1", true, "in the last fight of this world, before its end")
     if sq == sq_boss_fodder2:
-        return cw_44.gone(sq, "sq_boss_fodder2", false)
+        return cw_44.gone(sq_boss_fodder2, "sq_boss_fodder2", true, "in the last fight of this world, before its end")
     if sq == sq_boss_fodder3:
-        return cw_45.gone(sq, "sq_boss_fodder3", false)
+        return cw_45.gone(sq_boss_fodder3, "sq_boss_fodder3", true, "in the last fight of this world, before its end")
     if sq == sq_boss_fodder4:
-        return cw_46.gone(sq, "sq_boss_fodder4", false)
+        return cw_46.gone(sq_boss_fodder4, "sq_boss_fodder4", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_hawk_1, "sq_hawk_1", false)
-        cw_1.observe(sq_wave1_frontleft, "sq_wave1_frontleft", false)
-        cw_2.observe(sq_wave1_frontright, "sq_wave1_frontright", false)
-        cw_3.observe(sq_wave1_back, "sq_wave1_back", false)
-        cw_4.observe(sq_skiff_front, "sq_skiff_front", false)
-        cw_5.observe(sq_wave2_back, "sq_wave2_back", false)
-        cw_6.observe(sq_wave2_frontright, "sq_wave2_frontright", false)
-        cw_7.observe(sq_wave2_frontleft, "sq_wave2_frontleft", false)
-        cw_8.observe(sq_skiff_front2, "sq_skiff_front2", false)
-        cw_9.observe(sq_skiff_back, "sq_skiff_back", false)
-        cw_10.observe(sq_wave3_frontright, "sq_wave3_frontright", false)
-        cw_11.observe(sq_wave3_frontleft, "sq_wave3_frontleft", false)
-        cw_12.observe(sq_wave3_back, "sq_wave3_back", false)
-        cw_13.observe(sq_skiff_bomb1, "sq_skiff_bomb1", false)
-        cw_14.observe(sq_skiff2_bomb1, "sq_skiff2_bomb1", false)
-        cw_15.observe(sq_left_arch, "sq_left_arch", false)
-        cw_16.observe(sq_left_ledge, "sq_left_ledge", false)
-        cw_17.observe(sq_left_courtyard, "sq_left_courtyard", false)
-        cw_18.observe(sq_left_catwalk, "sq_left_catwalk", false)
-        cw_19.observe(sq_left_hallway, "sq_left_hallway", false)
-        cw_20.observe(sq_left_fodder, "sq_left_fodder", false)
-        cw_21.observe(sq_left_bomb_guards, "sq_left_bomb_guards", false)
-        cw_22.observe(sq_left_upper, "sq_left_upper", false)
-        cw_23.observe(sq_left_rooftop, "sq_left_rooftop", false)
-        cw_24.observe(sq_left_back_rooftop_1, "sq_left_back_rooftop_1", false)
-        cw_25.observe(sq_left_back_rooftop_2, "sq_left_back_rooftop_2", false)
-        cw_26.observe(sq_left_back_hallway, "sq_left_back_hallway", false)
-        cw_27.observe(sq_skiff_bomb2, "sq_skiff_bomb2", false)
-        cw_28.observe(sq_skiff2_bomb2, "sq_skiff2_bomb2", false)
-        cw_29.observe(sq_right_arch, "sq_right_arch", false)
-        cw_30.observe(sq_right_ledge, "sq_right_ledge", false)
-        cw_31.observe(sq_right_courtyard, "sq_right_courtyard", false)
-        cw_32.observe(sq_right_catwalk, "sq_right_catwalk", false)
-        cw_33.observe(sq_right_hallway, "sq_right_hallway", false)
-        cw_34.observe(sq_right_fodder, "sq_right_fodder", false)
-        cw_35.observe(sq_right_bomb_guards, "sq_right_bomb_guards", false)
-        cw_36.observe(sq_right_upper, "sq_right_upper", false)
-        cw_37.observe(sq_right_rooftop, "sq_right_rooftop", false)
-        cw_38.observe(sq_right_back_rooftop_1, "sq_right_back_rooftop_1", false)
-        cw_39.observe(sq_right_back_rooftop_2, "sq_right_back_rooftop_2", false)
-        cw_40.observe(sq_right_back_hallway, "sq_right_back_hallway", false)
-        cw_41.observe(sq_hawk_2, "sq_hawk_2", false)
-        cw_42.observe(sq_boss, "sq_boss", true)
-        cw_43.observe(sq_boss_fodder1, "sq_boss_fodder1", false)
-        cw_44.observe(sq_boss_fodder2, "sq_boss_fodder2", false)
-        cw_45.observe(sq_boss_fodder3, "sq_boss_fodder3", false)
-        cw_46.observe(sq_boss_fodder4, "sq_boss_fodder4", false)
+        held = false
+        held = cw_1.observe(sq_wave1_frontleft, "sq_wave1_frontleft", false, "") or held
+        held = cw_2.observe(sq_wave1_frontright, "sq_wave1_frontright", false, "") or held
+        held = cw_3.observe(sq_wave1_back, "sq_wave1_back", false, "") or held
+        held = cw_5.observe(sq_wave2_back, "sq_wave2_back", false, "") or held
+        held = cw_6.observe(sq_wave2_frontright, "sq_wave2_frontright", false, "") or held
+        held = cw_7.observe(sq_wave2_frontleft, "sq_wave2_frontleft", false, "") or held
+        held = cw_10.observe(sq_wave3_frontright, "sq_wave3_frontright", false, "") or held
+        held = cw_11.observe(sq_wave3_frontleft, "sq_wave3_frontleft", false, "") or held
+        held = cw_12.observe(sq_wave3_back, "sq_wave3_back", false, "") or held
+        held = cw_15.observe(sq_left_arch, "sq_left_arch", false, "") or held
+        held = cw_16.observe(sq_left_ledge, "sq_left_ledge", false, "") or held
+        held = cw_17.observe(sq_left_courtyard, "sq_left_courtyard", false, "") or held
+        held = cw_18.observe(sq_left_catwalk, "sq_left_catwalk", false, "") or held
+        held = cw_19.observe(sq_left_hallway, "sq_left_hallway", false, "") or held
+        held = cw_20.observe(sq_left_fodder, "sq_left_fodder", false, "") or held
+        held = cw_21.observe(sq_left_bomb_guards, "sq_left_bomb_guards", false, "") or held
+        held = cw_22.observe(sq_left_upper, "sq_left_upper", false, "") or held
+        held = cw_23.observe(sq_left_rooftop, "sq_left_rooftop", false, "") or held
+        held = cw_24.observe(sq_left_back_rooftop_1, "sq_left_back_rooftop_1", false, "") or held
+        held = cw_25.observe(sq_left_back_rooftop_2, "sq_left_back_rooftop_2", false, "") or held
+        held = cw_26.observe(sq_left_back_hallway, "sq_left_back_hallway", false, "") or held
+        held = cw_29.observe(sq_right_arch, "sq_right_arch", false, "") or held
+        held = cw_30.observe(sq_right_ledge, "sq_right_ledge", false, "") or held
+        held = cw_31.observe(sq_right_courtyard, "sq_right_courtyard", false, "") or held
+        held = cw_32.observe(sq_right_catwalk, "sq_right_catwalk", false, "") or held
+        held = cw_33.observe(sq_right_hallway, "sq_right_hallway", false, "") or held
+        held = cw_34.observe(sq_right_fodder, "sq_right_fodder", false, "") or held
+        held = cw_35.observe(sq_right_bomb_guards, "sq_right_bomb_guards", false, "") or held
+        held = cw_36.observe(sq_right_upper, "sq_right_upper", false, "") or held
+        held = cw_37.observe(sq_right_rooftop, "sq_right_rooftop", false, "") or held
+        held = cw_38.observe(sq_right_back_rooftop_1, "sq_right_back_rooftop_1", false, "") or held
+        held = cw_39.observe(sq_right_back_rooftop_2, "sq_right_back_rooftop_2", false, "") or held
+        held = cw_40.observe(sq_right_back_hallway, "sq_right_back_hallway", false, "") or held
+        held = cw_42.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_43.observe(sq_boss_fodder1, "sq_boss_fodder1", true, "in the last fight of this world, before its end") or held
+        held = cw_44.observe(sq_boss_fodder2, "sq_boss_fodder2", true, "in the last fight of this world, before its end") or held
+        held = cw_45.observe(sq_boss_fodder3, "sq_boss_fodder3", true, "in the last fight of this world, before its end") or held
+        held = cw_46.observe(sq_boss_fodder4, "sq_boss_fodder4", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_research: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

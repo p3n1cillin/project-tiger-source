@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_pandora\strike_pandora\strike_pandora\enc_block_pandora.es
+# es\strike_pandora\strike_pandora\enc_block_pandora.es
 #
 # The block: the encounter of block_goto, in the bundle whose group id is 0x62f33e56 (slice set
 # 0, region block; its name was not found, so the file name is ours and the bundle is written as
@@ -105,68 +105,75 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_initial_lower:
-        return cw_0.gone(sq, "sq_initial_lower", false)
+        return cw_0.gone(sq_initial_lower, "sq_initial_lower", false, "")
     if sq == sq_initial_thrall01:
-        return cw_1.gone(sq, "sq_initial_thrall01", false)
+        return cw_1.gone(sq_initial_thrall01, "sq_initial_thrall01", false, "")
     if sq == sq_initial_thrall02:
-        return cw_2.gone(sq, "sq_initial_thrall02", false)
+        return cw_2.gone(sq_initial_thrall02, "sq_initial_thrall02", false, "")
     if sq == sq_rabbit:
-        return cw_3.gone(sq, "sq_rabbit", false)
+        return cw_3.gone(sq_rabbit, "sq_rabbit", false, "")
     if sq == sq_main_trooper:
-        return cw_4.gone(sq, "sq_main_trooper", false)
+        return cw_4.gone(sq_main_trooper, "sq_main_trooper", false, "")
     if sq == sq_thrall_from_soup:
-        return cw_5.gone(sq, "sq_thrall_from_soup", false)
+        return cw_5.gone(sq_thrall_from_soup, "sq_thrall_from_soup", false, "")
     if sq == sq_shadow_thrall1:
-        return cw_6.gone(sq, "sq_shadow_thrall1", false)
+        return cw_6.gone(sq_shadow_thrall1, "sq_shadow_thrall1", false, "")
     if sq == sq_shadow_thrall2:
-        return cw_7.gone(sq, "sq_shadow_thrall2", false)
+        return cw_7.gone(sq_shadow_thrall2, "sq_shadow_thrall2", false, "")
     if sq == sq_troopers1:
-        return cw_8.gone(sq, "sq_troopers1", false)
+        return cw_8.gone(sq_troopers1, "sq_troopers1", false, "")
     if sq == sq_troopers2:
-        return cw_9.gone(sq, "sq_troopers2", false)
+        return cw_9.gone(sq_troopers2, "sq_troopers2", false, "")
     if sq == sq_wizard1:
-        return cw_10.gone(sq, "sq_wizard1", false)
+        return cw_10.gone(sq_wizard1, "sq_wizard1", false, "")
     if sq == sq_wizard2:
-        return cw_11.gone(sq, "sq_wizard2", false)
+        return cw_11.gone(sq_wizard2, "sq_wizard2", false, "")
     if sq == sq_reinf_left:
-        return cw_12.gone(sq, "sq_reinf_left", false)
+        return cw_12.gone(sq_reinf_left, "sq_reinf_left", false, "")
     if sq == sq_reinf_right:
-        return cw_13.gone(sq, "sq_reinf_right", false)
+        return cw_13.gone(sq_reinf_right, "sq_reinf_right", false, "")
     if sq == sq_anchor_wizard:
-        return cw_14.gone(sq, "sq_anchor_wizard", false)
+        return cw_14.gone(sq_anchor_wizard, "sq_anchor_wizard", false, "")
     if sq == sq_named_wizard:
-        return cw_15.gone(sq, "sq_named_wizard", false)
+        return cw_15.gone(sq_named_wizard, "sq_named_wizard", false, "")
     if sq == sq_named_knight:
-        return cw_16.gone(sq, "sq_named_knight", false)
+        return cw_16.gone(sq_named_knight, "sq_named_knight", false, "")
     if sq == sq_lurkturret_left:
-        return cw_17.gone(sq, "sq_lurkturret_left", false)
+        return cw_17.gone(sq_lurkturret_left, "sq_lurkturret_left", false, "")
     if sq == sq_lurkturret_right:
-        return cw_18.gone(sq, "sq_lurkturret_right", false)
+        return cw_18.gone(sq_lurkturret_right, "sq_lurkturret_right", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_initial_lower, "sq_initial_lower", false)
-        cw_1.observe(sq_initial_thrall01, "sq_initial_thrall01", false)
-        cw_2.observe(sq_initial_thrall02, "sq_initial_thrall02", false)
-        cw_3.observe(sq_rabbit, "sq_rabbit", false)
-        cw_4.observe(sq_main_trooper, "sq_main_trooper", false)
-        cw_5.observe(sq_thrall_from_soup, "sq_thrall_from_soup", false)
-        cw_6.observe(sq_shadow_thrall1, "sq_shadow_thrall1", false)
-        cw_7.observe(sq_shadow_thrall2, "sq_shadow_thrall2", false)
-        cw_8.observe(sq_troopers1, "sq_troopers1", false)
-        cw_9.observe(sq_troopers2, "sq_troopers2", false)
-        cw_10.observe(sq_wizard1, "sq_wizard1", false)
-        cw_11.observe(sq_wizard2, "sq_wizard2", false)
-        cw_12.observe(sq_reinf_left, "sq_reinf_left", false)
-        cw_13.observe(sq_reinf_right, "sq_reinf_right", false)
-        cw_14.observe(sq_anchor_wizard, "sq_anchor_wizard", false)
-        cw_15.observe(sq_named_wizard, "sq_named_wizard", false)
-        cw_16.observe(sq_named_knight, "sq_named_knight", false)
-        cw_17.observe(sq_lurkturret_left, "sq_lurkturret_left", false)
-        cw_18.observe(sq_lurkturret_right, "sq_lurkturret_right", false)
+        held = false
+        held = cw_0.observe(sq_initial_lower, "sq_initial_lower", false, "") or held
+        held = cw_1.observe(sq_initial_thrall01, "sq_initial_thrall01", false, "") or held
+        held = cw_2.observe(sq_initial_thrall02, "sq_initial_thrall02", false, "") or held
+        held = cw_3.observe(sq_rabbit, "sq_rabbit", false, "") or held
+        held = cw_4.observe(sq_main_trooper, "sq_main_trooper", false, "") or held
+        held = cw_5.observe(sq_thrall_from_soup, "sq_thrall_from_soup", false, "") or held
+        held = cw_6.observe(sq_shadow_thrall1, "sq_shadow_thrall1", false, "") or held
+        held = cw_7.observe(sq_shadow_thrall2, "sq_shadow_thrall2", false, "") or held
+        held = cw_8.observe(sq_troopers1, "sq_troopers1", false, "") or held
+        held = cw_9.observe(sq_troopers2, "sq_troopers2", false, "") or held
+        held = cw_10.observe(sq_wizard1, "sq_wizard1", false, "") or held
+        held = cw_11.observe(sq_wizard2, "sq_wizard2", false, "") or held
+        held = cw_12.observe(sq_reinf_left, "sq_reinf_left", false, "") or held
+        held = cw_13.observe(sq_reinf_right, "sq_reinf_right", false, "") or held
+        held = cw_14.observe(sq_anchor_wizard, "sq_anchor_wizard", false, "") or held
+        held = cw_15.observe(sq_named_wizard, "sq_named_wizard", false, "") or held
+        held = cw_16.observe(sq_named_knight, "sq_named_knight", false, "") or held
+        held = cw_17.observe(sq_lurkturret_left, "sq_lurkturret_left", false, "") or held
+        held = cw_18.observe(sq_lurkturret_right, "sq_lurkturret_right", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_pandora: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

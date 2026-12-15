@@ -225,164 +225,171 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_oath_silo1:
-        return cw_0.gone(sq, "sq_oath_silo1", false)
+        return cw_0.gone(sq_oath_silo1, "sq_oath_silo1", false, "")
     if sq == sq_oath_silo1_1:
-        return cw_1.gone(sq, "sq_oath_silo1_1", false)
+        return cw_1.gone(sq_oath_silo1_1, "sq_oath_silo1_1", false, "")
     if sq == sq_oath_silo1_2:
-        return cw_2.gone(sq, "sq_oath_silo1_2", false)
+        return cw_2.gone(sq_oath_silo1_2, "sq_oath_silo1_2", false, "")
     if sq == sq_oath_room1:
-        return cw_3.gone(sq, "sq_oath_room1", false)
+        return cw_3.gone(sq_oath_room1, "sq_oath_room1", false, "")
     if sq == sq_oath_room1_1:
-        return cw_4.gone(sq, "sq_oath_room1_1", false)
+        return cw_4.gone(sq_oath_room1_1, "sq_oath_room1_1", false, "")
     if sq == sq_oath_room1_2:
-        return cw_5.gone(sq, "sq_oath_room1_2", false)
+        return cw_5.gone(sq_oath_room1_2, "sq_oath_room1_2", false, "")
     if sq == sq_oath_room1_3:
-        return cw_6.gone(sq, "sq_oath_room1_3", false)
+        return cw_6.gone(sq_oath_room1_3, "sq_oath_room1_3", false, "")
     if sq == sq_oath_room1_4:
-        return cw_7.gone(sq, "sq_oath_room1_4", false)
+        return cw_7.gone(sq_oath_room1_4, "sq_oath_room1_4", false, "")
     if sq == sq_oath_silo2:
-        return cw_8.gone(sq, "sq_oath_silo2", false)
+        return cw_8.gone(sq_oath_silo2, "sq_oath_silo2", false, "")
     if sq == sq_oath_silo2_1:
-        return cw_9.gone(sq, "sq_oath_silo2_1", false)
+        return cw_9.gone(sq_oath_silo2_1, "sq_oath_silo2_1", false, "")
     if sq == sq_oath_silo2_2:
-        return cw_10.gone(sq, "sq_oath_silo2_2", false)
+        return cw_10.gone(sq_oath_silo2_2, "sq_oath_silo2_2", false, "")
     if sq == sq_oath_silo2_3:
-        return cw_11.gone(sq, "sq_oath_silo2_3", false)
+        return cw_11.gone(sq_oath_silo2_3, "sq_oath_silo2_3", false, "")
     if sq == sq_oath_room2:
-        return cw_12.gone(sq, "sq_oath_room2", false)
+        return cw_12.gone(sq_oath_room2, "sq_oath_room2", false, "")
     if sq == sq_oath_room2_1:
-        return cw_13.gone(sq, "sq_oath_room2_1", false)
+        return cw_13.gone(sq_oath_room2_1, "sq_oath_room2_1", false, "")
     if sq == sq_oath_silo3:
-        return cw_14.gone(sq, "sq_oath_silo3", false)
+        return cw_14.gone(sq_oath_silo3, "sq_oath_silo3", false, "")
     if sq == sq_oath_silo3_1:
-        return cw_15.gone(sq, "sq_oath_silo3_1", false)
+        return cw_15.gone(sq_oath_silo3_1, "sq_oath_silo3_1", false, "")
     if sq == sq_oath_silo3_2:
-        return cw_16.gone(sq, "sq_oath_silo3_2", false)
+        return cw_16.gone(sq_oath_silo3_2, "sq_oath_silo3_2", false, "")
     if sq == sq_oath_room3:
-        return cw_17.gone(sq, "sq_oath_room3", false)
+        return cw_17.gone(sq_oath_room3, "sq_oath_room3", false, "")
     if sq == sq_oath_room3_1:
-        return cw_18.gone(sq, "sq_oath_room3_1", false)
+        return cw_18.gone(sq_oath_room3_1, "sq_oath_room3_1", false, "")
     if sq == sq_oath_room3_2:
-        return cw_19.gone(sq, "sq_oath_room3_2", false)
+        return cw_19.gone(sq_oath_room3_2, "sq_oath_room3_2", false, "")
     if sq == sq_oath_room3_3:
-        return cw_20.gone(sq, "sq_oath_room3_3", false)
+        return cw_20.gone(sq_oath_room3_3, "sq_oath_room3_3", false, "")
     if sq == sq_oath_room3_4:
-        return cw_21.gone(sq, "sq_oath_room3_4", false)
+        return cw_21.gone(sq_oath_room3_4, "sq_oath_room3_4", false, "")
     if sq == sq_oath_room3_5:
-        return cw_22.gone(sq, "sq_oath_room3_5", false)
+        return cw_22.gone(sq_oath_room3_5, "sq_oath_room3_5", false, "")
     if sq == sq_oath_room3_6:
-        return cw_23.gone(sq, "sq_oath_room3_6", false)
+        return cw_23.gone(sq_oath_room3_6, "sq_oath_room3_6", false, "")
     if sq == sq_oath_silo4:
-        return cw_24.gone(sq, "sq_oath_silo4", false)
+        return cw_24.gone(sq_oath_silo4, "sq_oath_silo4", false, "")
     if sq == sq_oath_silo4_1:
-        return cw_25.gone(sq, "sq_oath_silo4_1", false)
+        return cw_25.gone(sq_oath_silo4_1, "sq_oath_silo4_1", false, "")
     if sq == sq_oath_room4:
-        return cw_26.gone(sq, "sq_oath_room4", false)
+        return cw_26.gone(sq_oath_room4, "sq_oath_room4", false, "")
     if sq == sq_oath_room4_1:
-        return cw_27.gone(sq, "sq_oath_room4_1", false)
+        return cw_27.gone(sq_oath_room4_1, "sq_oath_room4_1", false, "")
     if sq == sq_oath_room5:
-        return cw_28.gone(sq, "sq_oath_room5", false)
+        return cw_28.gone(sq_oath_room5, "sq_oath_room5", false, "")
     if sq == sq_oath_room5_1:
-        return cw_29.gone(sq, "sq_oath_room5_1", false)
+        return cw_29.gone(sq_oath_room5_1, "sq_oath_room5_1", false, "")
     if sq == sq_oath_room5_2:
-        return cw_30.gone(sq, "sq_oath_room5_2", false)
+        return cw_30.gone(sq_oath_room5_2, "sq_oath_room5_2", false, "")
     if sq == sq_oath_adds[0]:
-        return cw_31.gone(sq, "sq_oath_adds[0]", false)
+        return cw_31.gone(sq_oath_adds[0], "sq_oath_adds[0]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_adds[1]:
-        return cw_32.gone(sq, "sq_oath_adds[1]", false)
+        return cw_32.gone(sq_oath_adds[1], "sq_oath_adds[1]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_adds[2]:
-        return cw_33.gone(sq, "sq_oath_adds[2]", false)
+        return cw_33.gone(sq_oath_adds[2], "sq_oath_adds[2]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_adds[3]:
-        return cw_34.gone(sq, "sq_oath_adds[3]", false)
+        return cw_34.gone(sq_oath_adds[3], "sq_oath_adds[3]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_adds[4]:
-        return cw_35.gone(sq, "sq_oath_adds[4]", false)
+        return cw_35.gone(sq_oath_adds[4], "sq_oath_adds[4]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[0]:
-        return cw_36.gone(sq, "sq_oath_addshank[0]", false)
+        return cw_36.gone(sq_oath_addshank[0], "sq_oath_addshank[0]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[1]:
-        return cw_37.gone(sq, "sq_oath_addshank[1]", false)
+        return cw_37.gone(sq_oath_addshank[1], "sq_oath_addshank[1]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[2]:
-        return cw_38.gone(sq, "sq_oath_addshank[2]", false)
+        return cw_38.gone(sq_oath_addshank[2], "sq_oath_addshank[2]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[3]:
-        return cw_39.gone(sq, "sq_oath_addshank[3]", false)
+        return cw_39.gone(sq_oath_addshank[3], "sq_oath_addshank[3]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[4]:
-        return cw_40.gone(sq, "sq_oath_addshank[4]", false)
+        return cw_40.gone(sq_oath_addshank[4], "sq_oath_addshank[4]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[5]:
-        return cw_41.gone(sq, "sq_oath_addshank[5]", false)
+        return cw_41.gone(sq_oath_addshank[5], "sq_oath_addshank[5]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[6]:
-        return cw_42.gone(sq, "sq_oath_addshank[6]", false)
+        return cw_42.gone(sq_oath_addshank[6], "sq_oath_addshank[6]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[7]:
-        return cw_43.gone(sq, "sq_oath_addshank[7]", false)
+        return cw_43.gone(sq_oath_addshank[7], "sq_oath_addshank[7]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[8]:
-        return cw_44.gone(sq, "sq_oath_addshank[8]", false)
+        return cw_44.gone(sq_oath_addshank[8], "sq_oath_addshank[8]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[9]:
-        return cw_45.gone(sq, "sq_oath_addshank[9]", false)
+        return cw_45.gone(sq_oath_addshank[9], "sq_oath_addshank[9]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[10]:
-        return cw_46.gone(sq, "sq_oath_addshank[10]", false)
+        return cw_46.gone(sq_oath_addshank[10], "sq_oath_addshank[10]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[11]:
-        return cw_47.gone(sq, "sq_oath_addshank[11]", false)
+        return cw_47.gone(sq_oath_addshank[11], "sq_oath_addshank[11]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[12]:
-        return cw_48.gone(sq, "sq_oath_addshank[12]", false)
+        return cw_48.gone(sq_oath_addshank[12], "sq_oath_addshank[12]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[13]:
-        return cw_49.gone(sq, "sq_oath_addshank[13]", false)
+        return cw_49.gone(sq_oath_addshank[13], "sq_oath_addshank[13]", true, "in the last fight of this world, before its end")
     if sq == sq_oath_addshank[14]:
-        return cw_50.gone(sq, "sq_oath_addshank[14]", false)
+        return cw_50.gone(sq_oath_addshank[14], "sq_oath_addshank[14]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_oath_silo1, "sq_oath_silo1", false)
-        cw_1.observe(sq_oath_silo1_1, "sq_oath_silo1_1", false)
-        cw_2.observe(sq_oath_silo1_2, "sq_oath_silo1_2", false)
-        cw_3.observe(sq_oath_room1, "sq_oath_room1", false)
-        cw_4.observe(sq_oath_room1_1, "sq_oath_room1_1", false)
-        cw_5.observe(sq_oath_room1_2, "sq_oath_room1_2", false)
-        cw_6.observe(sq_oath_room1_3, "sq_oath_room1_3", false)
-        cw_7.observe(sq_oath_room1_4, "sq_oath_room1_4", false)
-        cw_8.observe(sq_oath_silo2, "sq_oath_silo2", false)
-        cw_9.observe(sq_oath_silo2_1, "sq_oath_silo2_1", false)
-        cw_10.observe(sq_oath_silo2_2, "sq_oath_silo2_2", false)
-        cw_11.observe(sq_oath_silo2_3, "sq_oath_silo2_3", false)
-        cw_12.observe(sq_oath_room2, "sq_oath_room2", false)
-        cw_13.observe(sq_oath_room2_1, "sq_oath_room2_1", false)
-        cw_14.observe(sq_oath_silo3, "sq_oath_silo3", false)
-        cw_15.observe(sq_oath_silo3_1, "sq_oath_silo3_1", false)
-        cw_16.observe(sq_oath_silo3_2, "sq_oath_silo3_2", false)
-        cw_17.observe(sq_oath_room3, "sq_oath_room3", false)
-        cw_18.observe(sq_oath_room3_1, "sq_oath_room3_1", false)
-        cw_19.observe(sq_oath_room3_2, "sq_oath_room3_2", false)
-        cw_20.observe(sq_oath_room3_3, "sq_oath_room3_3", false)
-        cw_21.observe(sq_oath_room3_4, "sq_oath_room3_4", false)
-        cw_22.observe(sq_oath_room3_5, "sq_oath_room3_5", false)
-        cw_23.observe(sq_oath_room3_6, "sq_oath_room3_6", false)
-        cw_24.observe(sq_oath_silo4, "sq_oath_silo4", false)
-        cw_25.observe(sq_oath_silo4_1, "sq_oath_silo4_1", false)
-        cw_26.observe(sq_oath_room4, "sq_oath_room4", false)
-        cw_27.observe(sq_oath_room4_1, "sq_oath_room4_1", false)
-        cw_28.observe(sq_oath_room5, "sq_oath_room5", false)
-        cw_29.observe(sq_oath_room5_1, "sq_oath_room5_1", false)
-        cw_30.observe(sq_oath_room5_2, "sq_oath_room5_2", false)
-        cw_31.observe(sq_oath_adds[0], "sq_oath_adds[0]", false)
-        cw_32.observe(sq_oath_adds[1], "sq_oath_adds[1]", false)
-        cw_33.observe(sq_oath_adds[2], "sq_oath_adds[2]", false)
-        cw_34.observe(sq_oath_adds[3], "sq_oath_adds[3]", false)
-        cw_35.observe(sq_oath_adds[4], "sq_oath_adds[4]", false)
-        cw_36.observe(sq_oath_addshank[0], "sq_oath_addshank[0]", false)
-        cw_37.observe(sq_oath_addshank[1], "sq_oath_addshank[1]", false)
-        cw_38.observe(sq_oath_addshank[2], "sq_oath_addshank[2]", false)
-        cw_39.observe(sq_oath_addshank[3], "sq_oath_addshank[3]", false)
-        cw_40.observe(sq_oath_addshank[4], "sq_oath_addshank[4]", false)
-        cw_41.observe(sq_oath_addshank[5], "sq_oath_addshank[5]", false)
-        cw_42.observe(sq_oath_addshank[6], "sq_oath_addshank[6]", false)
-        cw_43.observe(sq_oath_addshank[7], "sq_oath_addshank[7]", false)
-        cw_44.observe(sq_oath_addshank[8], "sq_oath_addshank[8]", false)
-        cw_45.observe(sq_oath_addshank[9], "sq_oath_addshank[9]", false)
-        cw_46.observe(sq_oath_addshank[10], "sq_oath_addshank[10]", false)
-        cw_47.observe(sq_oath_addshank[11], "sq_oath_addshank[11]", false)
-        cw_48.observe(sq_oath_addshank[12], "sq_oath_addshank[12]", false)
-        cw_49.observe(sq_oath_addshank[13], "sq_oath_addshank[13]", false)
-        cw_50.observe(sq_oath_addshank[14], "sq_oath_addshank[14]", false)
+        held = false
+        held = cw_0.observe(sq_oath_silo1, "sq_oath_silo1", false, "") or held
+        held = cw_1.observe(sq_oath_silo1_1, "sq_oath_silo1_1", false, "") or held
+        held = cw_2.observe(sq_oath_silo1_2, "sq_oath_silo1_2", false, "") or held
+        held = cw_3.observe(sq_oath_room1, "sq_oath_room1", false, "") or held
+        held = cw_4.observe(sq_oath_room1_1, "sq_oath_room1_1", false, "") or held
+        held = cw_5.observe(sq_oath_room1_2, "sq_oath_room1_2", false, "") or held
+        held = cw_6.observe(sq_oath_room1_3, "sq_oath_room1_3", false, "") or held
+        held = cw_7.observe(sq_oath_room1_4, "sq_oath_room1_4", false, "") or held
+        held = cw_8.observe(sq_oath_silo2, "sq_oath_silo2", false, "") or held
+        held = cw_9.observe(sq_oath_silo2_1, "sq_oath_silo2_1", false, "") or held
+        held = cw_10.observe(sq_oath_silo2_2, "sq_oath_silo2_2", false, "") or held
+        held = cw_11.observe(sq_oath_silo2_3, "sq_oath_silo2_3", false, "") or held
+        held = cw_12.observe(sq_oath_room2, "sq_oath_room2", false, "") or held
+        held = cw_13.observe(sq_oath_room2_1, "sq_oath_room2_1", false, "") or held
+        held = cw_14.observe(sq_oath_silo3, "sq_oath_silo3", false, "") or held
+        held = cw_15.observe(sq_oath_silo3_1, "sq_oath_silo3_1", false, "") or held
+        held = cw_16.observe(sq_oath_silo3_2, "sq_oath_silo3_2", false, "") or held
+        held = cw_17.observe(sq_oath_room3, "sq_oath_room3", false, "") or held
+        held = cw_18.observe(sq_oath_room3_1, "sq_oath_room3_1", false, "") or held
+        held = cw_19.observe(sq_oath_room3_2, "sq_oath_room3_2", false, "") or held
+        held = cw_20.observe(sq_oath_room3_3, "sq_oath_room3_3", false, "") or held
+        held = cw_21.observe(sq_oath_room3_4, "sq_oath_room3_4", false, "") or held
+        held = cw_22.observe(sq_oath_room3_5, "sq_oath_room3_5", false, "") or held
+        held = cw_23.observe(sq_oath_room3_6, "sq_oath_room3_6", false, "") or held
+        held = cw_24.observe(sq_oath_silo4, "sq_oath_silo4", false, "") or held
+        held = cw_25.observe(sq_oath_silo4_1, "sq_oath_silo4_1", false, "") or held
+        held = cw_26.observe(sq_oath_room4, "sq_oath_room4", false, "") or held
+        held = cw_27.observe(sq_oath_room4_1, "sq_oath_room4_1", false, "") or held
+        held = cw_28.observe(sq_oath_room5, "sq_oath_room5", false, "") or held
+        held = cw_29.observe(sq_oath_room5_1, "sq_oath_room5_1", false, "") or held
+        held = cw_30.observe(sq_oath_room5_2, "sq_oath_room5_2", false, "") or held
+        held = cw_31.observe(sq_oath_adds[0], "sq_oath_adds[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(sq_oath_adds[1], "sq_oath_adds[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_oath_adds[2], "sq_oath_adds[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_34.observe(sq_oath_adds[3], "sq_oath_adds[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_35.observe(sq_oath_adds[4], "sq_oath_adds[4]", true, "in the last fight of this world, before its end") or held
+        held = cw_36.observe(sq_oath_addshank[0], "sq_oath_addshank[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_37.observe(sq_oath_addshank[1], "sq_oath_addshank[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_38.observe(sq_oath_addshank[2], "sq_oath_addshank[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_39.observe(sq_oath_addshank[3], "sq_oath_addshank[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_40.observe(sq_oath_addshank[4], "sq_oath_addshank[4]", true, "in the last fight of this world, before its end") or held
+        held = cw_41.observe(sq_oath_addshank[5], "sq_oath_addshank[5]", true, "in the last fight of this world, before its end") or held
+        held = cw_42.observe(sq_oath_addshank[6], "sq_oath_addshank[6]", true, "in the last fight of this world, before its end") or held
+        held = cw_43.observe(sq_oath_addshank[7], "sq_oath_addshank[7]", true, "in the last fight of this world, before its end") or held
+        held = cw_44.observe(sq_oath_addshank[8], "sq_oath_addshank[8]", true, "in the last fight of this world, before its end") or held
+        held = cw_45.observe(sq_oath_addshank[9], "sq_oath_addshank[9]", true, "in the last fight of this world, before its end") or held
+        held = cw_46.observe(sq_oath_addshank[10], "sq_oath_addshank[10]", true, "in the last fight of this world, before its end") or held
+        held = cw_47.observe(sq_oath_addshank[11], "sq_oath_addshank[11]", true, "in the last fight of this world, before its end") or held
+        held = cw_48.observe(sq_oath_addshank[12], "sq_oath_addshank[12]", true, "in the last fight of this world, before its end") or held
+        held = cw_49.observe(sq_oath_addshank[13], "sq_oath_addshank[13]", true, "in the last fight of this world, before its end") or held
+        held = cw_50.observe(sq_oath_addshank[14], "sq_oath_addshank[14]", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_oath: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

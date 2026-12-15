@@ -90,68 +90,75 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_tanker_sniper[0]:
-        return cw_0.gone(sq, "sq_tanker_sniper[0]", false)
+        return cw_0.gone(sq_tanker_sniper[0], "sq_tanker_sniper[0]", false, "")
     if sq == sq_tanker_sniper[1]:
-        return cw_1.gone(sq, "sq_tanker_sniper[1]", false)
+        return cw_1.gone(sq_tanker_sniper[1], "sq_tanker_sniper[1]", false, "")
     if sq == sq_tanker_sniper[2]:
-        return cw_2.gone(sq, "sq_tanker_sniper[2]", false)
+        return cw_2.gone(sq_tanker_sniper[2], "sq_tanker_sniper[2]", false, "")
     if sq == sq_tanker_sniper[3]:
-        return cw_3.gone(sq, "sq_tanker_sniper[3]", false)
+        return cw_3.gone(sq_tanker_sniper[3], "sq_tanker_sniper[3]", false, "")
     if sq == sq_tanker_sniper[4]:
-        return cw_4.gone(sq, "sq_tanker_sniper[4]", false)
+        return cw_4.gone(sq_tanker_sniper[4], "sq_tanker_sniper[4]", false, "")
     if sq == sq_tanker_hive[0]:
-        return cw_5.gone(sq, "sq_tanker_hive[0]", false)
+        return cw_5.gone(sq_tanker_hive[0], "sq_tanker_hive[0]", false, "")
     if sq == sq_tanker_hive[1]:
-        return cw_6.gone(sq, "sq_tanker_hive[1]", false)
+        return cw_6.gone(sq_tanker_hive[1], "sq_tanker_hive[1]", false, "")
     if sq == sq_tanker_hive[2]:
-        return cw_7.gone(sq, "sq_tanker_hive[2]", false)
+        return cw_7.gone(sq_tanker_hive[2], "sq_tanker_hive[2]", false, "")
     if sq == sq_underdock_hive[0]:
-        return cw_8.gone(sq, "sq_underdock_hive[0]", false)
+        return cw_8.gone(sq_underdock_hive[0], "sq_underdock_hive[0]", false, "")
     if sq == sq_underdock_hive[1]:
-        return cw_9.gone(sq, "sq_underdock_hive[1]", false)
+        return cw_9.gone(sq_underdock_hive[1], "sq_underdock_hive[1]", false, "")
     if sq == sq_underdock_hive[2]:
-        return cw_10.gone(sq, "sq_underdock_hive[2]", false)
+        return cw_10.gone(sq_underdock_hive[2], "sq_underdock_hive[2]", false, "")
     if sq == sq_underdock_fallen[0]:
-        return cw_11.gone(sq, "sq_underdock_fallen[0]", false)
+        return cw_11.gone(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "")
     if sq == sq_underdock_fallen[1]:
-        return cw_12.gone(sq, "sq_underdock_fallen[1]", false)
+        return cw_12.gone(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "")
     if sq == sq_underdock_fallen[2]:
-        return cw_13.gone(sq, "sq_underdock_fallen[2]", false)
+        return cw_13.gone(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "")
     if sq == sq_underdock_fallen[3]:
-        return cw_14.gone(sq, "sq_underdock_fallen[3]", false)
+        return cw_14.gone(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "")
     if sq == sq_underdock_fallen[4]:
-        return cw_15.gone(sq, "sq_underdock_fallen[4]", false)
+        return cw_15.gone(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "")
     if sq == sq_underdock_fallen[5]:
-        return cw_16.gone(sq, "sq_underdock_fallen[5]", false)
+        return cw_16.gone(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "")
     if sq == sq_key_boss_posse:
-        return cw_17.gone(sq, "sq_key_boss_posse", false)
+        return cw_17.gone(sq_key_boss_posse, "sq_key_boss_posse", false, "")
     if sq == sq_key_miniboss:
-        return cw_18.gone(sq, "sq_key_miniboss", true)
+        return cw_18.gone(sq_key_miniboss, "sq_key_miniboss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_tanker_sniper[0], "sq_tanker_sniper[0]", false)
-        cw_1.observe(sq_tanker_sniper[1], "sq_tanker_sniper[1]", false)
-        cw_2.observe(sq_tanker_sniper[2], "sq_tanker_sniper[2]", false)
-        cw_3.observe(sq_tanker_sniper[3], "sq_tanker_sniper[3]", false)
-        cw_4.observe(sq_tanker_sniper[4], "sq_tanker_sniper[4]", false)
-        cw_5.observe(sq_tanker_hive[0], "sq_tanker_hive[0]", false)
-        cw_6.observe(sq_tanker_hive[1], "sq_tanker_hive[1]", false)
-        cw_7.observe(sq_tanker_hive[2], "sq_tanker_hive[2]", false)
-        cw_8.observe(sq_underdock_hive[0], "sq_underdock_hive[0]", false)
-        cw_9.observe(sq_underdock_hive[1], "sq_underdock_hive[1]", false)
-        cw_10.observe(sq_underdock_hive[2], "sq_underdock_hive[2]", false)
-        cw_11.observe(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false)
-        cw_12.observe(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false)
-        cw_13.observe(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false)
-        cw_14.observe(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false)
-        cw_15.observe(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false)
-        cw_16.observe(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false)
-        cw_17.observe(sq_key_boss_posse, "sq_key_boss_posse", false)
-        cw_18.observe(sq_key_miniboss, "sq_key_miniboss", true)
+        held = false
+        held = cw_0.observe(sq_tanker_sniper[0], "sq_tanker_sniper[0]", false, "") or held
+        held = cw_1.observe(sq_tanker_sniper[1], "sq_tanker_sniper[1]", false, "") or held
+        held = cw_2.observe(sq_tanker_sniper[2], "sq_tanker_sniper[2]", false, "") or held
+        held = cw_3.observe(sq_tanker_sniper[3], "sq_tanker_sniper[3]", false, "") or held
+        held = cw_4.observe(sq_tanker_sniper[4], "sq_tanker_sniper[4]", false, "") or held
+        held = cw_5.observe(sq_tanker_hive[0], "sq_tanker_hive[0]", false, "") or held
+        held = cw_6.observe(sq_tanker_hive[1], "sq_tanker_hive[1]", false, "") or held
+        held = cw_7.observe(sq_tanker_hive[2], "sq_tanker_hive[2]", false, "") or held
+        held = cw_8.observe(sq_underdock_hive[0], "sq_underdock_hive[0]", false, "") or held
+        held = cw_9.observe(sq_underdock_hive[1], "sq_underdock_hive[1]", false, "") or held
+        held = cw_10.observe(sq_underdock_hive[2], "sq_underdock_hive[2]", false, "") or held
+        held = cw_11.observe(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "") or held
+        held = cw_12.observe(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "") or held
+        held = cw_13.observe(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "") or held
+        held = cw_14.observe(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "") or held
+        held = cw_15.observe(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "") or held
+        held = cw_16.observe(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "") or held
+        held = cw_17.observe(sq_key_boss_posse, "sq_key_boss_posse", false, "") or held
+        held = cw_18.observe(sq_key_miniboss, "sq_key_miniboss", true, "a boss") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_word: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -150,6 +150,11 @@ export class ActivitySession {
     this.squadReports = new Map();
     // LAB ONLY: what the assist synthesised for a squad (item key -> true). Never the client's.
     this.assistReports = new Map();
+    // What the generated waits read (natives56578.mjs held_down(), reports_flowing()): when a squad that was reported alive was
+    // reported at 0 (key -> script seconds; a count above 0 or a new placement drops it), and whether any squad has been reported alive since
+    // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
+    this.squadDown = new Map();
+    this.reportFlow = { on: false };
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -170,6 +175,7 @@ export class ActivitySession {
           if (row.typeId === this.types.Squad) {
             this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.assistReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
+            this.squadDown.delete(this.api.itemKey(row.bundle, row.typeIndex));
           }
         }
         this.kills?.onCleared(items);
@@ -191,7 +197,7 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports);
+    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, { down: this.squadDown, flow: this.reportFlow });
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
   }
@@ -467,8 +473,17 @@ export class ActivitySession {
         const row = item(msg);
         const count = Number(msg.count);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
-        this.squadReports.set(key, count > 0 || this.squadReports.get(key) === true);
+        const wasAlive = this.squadReports.get(key) === true;
+        // The report is written first: a count that rises from 0 reads as a new placement to the squad's body bookkeeping (natives56578.mjs
+        // drops the history then), and the client's own report must stay in it.
         r.reportSquadAlive(row, count);
+        this.squadReports.set(key, count > 0 || wasAlive);
+        if (count > 0) {
+          this.reportFlow.on = true;
+          this.squadDown.delete(key);
+        } else if (wasAlive && !this.squadDown.has(key)) {
+          this.squadDown.set(key, this.runtime.now);
+        }
         this.kills?.onAlive(keyOf(row), count, this.now / this.tickHz);
         break;
       }
@@ -549,6 +564,8 @@ export class ActivitySession {
       case "hard_wipe":
         this.squadReports.clear();
         this.assistReports.clear();
+        this.squadDown.clear();
+        this.reportFlow.on = false;
         r.resetCurrentPhase();
         this.kills?.reset();
         break;

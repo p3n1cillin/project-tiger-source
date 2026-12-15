@@ -5,10 +5,13 @@
 #
 # Phase 2, base_entrance_phase: the base entrance (inferred from the name). One objective,
 # kill_taken_objective (no trigger of its own; its rows carry no phase prefix, so placing it in
-# this phase is ours). The phase's arena trigger (arena_trigger, bound to arena_volume) is waited
-# on, then the base bundle's (bundle_6bb0c6e1) encounter c (the wizards, shadow, psions, centurion
-# and the polyps) and encounter d are fought one after the other (ours); the objective is done
-# once they are all dead. The arena door device and the dialogue sequences are not written.
+# this phase is ours). The base bundle's (bundle_6bb0c6e1) encounter d is placed as the phase
+# begins and encounter c (the wizards, shadow, psions, centurion and the polyps) when its own
+# trigger is crossed, in the order a native run of the live capture shows them (d right after the
+# base trigger, then c; the capture has the arena trigger after both); the phase's arena trigger
+# (arena_trigger, bound to arena_volume) is then waited on, and the objective is done once the
+# arena trigger is crossed and both encounters are dead (ours). The arena door device and the
+# dialogue sequences are not written.
 
 trigger_volume arena_volume
 player_trigger arena_trigger bind(arena_volume)
@@ -21,9 +24,9 @@ script complete(): pass
 
 script main():
     kill_taken_objective.announce()
-    sleep_until(arena_trigger.is_triggered())
-    bundle_6bb0c6e1.begin_c()
-    sleep_until(bundle_6bb0c6e1.c_cleared())
     bundle_6bb0c6e1.begin_d()
+    bundle_6bb0c6e1.begin_c()
+    sleep_until(arena_trigger.is_triggered())
     sleep_until(bundle_6bb0c6e1.d_cleared())
+    sleep_until(bundle_6bb0c6e1.c_cleared())
     kill_taken_objective.finish()

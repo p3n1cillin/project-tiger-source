@@ -67,35 +67,42 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_eng_antenna_anchor01:
-        return cw_0.gone(sq, "sq_eng_antenna_anchor01", false)
+        return cw_0.gone(sq_eng_antenna_anchor01, "sq_eng_antenna_anchor01", false, "")
     if sq == sq_eng_antenna_back01:
-        return cw_1.gone(sq, "sq_eng_antenna_back01", false)
+        return cw_1.gone(sq_eng_antenna_back01, "sq_eng_antenna_back01", false, "")
     if sq == sq_eng_antenna_left01:
-        return cw_2.gone(sq, "sq_eng_antenna_left01", false)
+        return cw_2.gone(sq_eng_antenna_left01, "sq_eng_antenna_left01", false, "")
     if sq == sq_eng_upstairs_main:
-        return cw_3.gone(sq, "sq_eng_upstairs_main", false)
+        return cw_3.gone(sq_eng_upstairs_main, "sq_eng_upstairs_main", false, "")
     if sq == sq_eng_upstairs_balcony:
-        return cw_4.gone(sq, "sq_eng_upstairs_balcony", false)
+        return cw_4.gone(sq_eng_upstairs_balcony, "sq_eng_upstairs_balcony", false, "")
     if sq == sq_eng_upstairs_flank:
-        return cw_5.gone(sq, "sq_eng_upstairs_flank", false)
+        return cw_5.gone(sq_eng_upstairs_flank, "sq_eng_upstairs_flank", false, "")
     if sq == sq_eng_leaving01:
-        return cw_6.gone(sq, "sq_eng_leaving01", false)
+        return cw_6.gone(sq_eng_leaving01, "sq_eng_leaving01", false, "")
     if sq == sq_eng_leaving02:
-        return cw_7.gone(sq, "sq_eng_leaving02", false)
+        return cw_7.gone(sq_eng_leaving02, "sq_eng_leaving02", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_eng_antenna_anchor01, "sq_eng_antenna_anchor01", false)
-        cw_1.observe(sq_eng_antenna_back01, "sq_eng_antenna_back01", false)
-        cw_2.observe(sq_eng_antenna_left01, "sq_eng_antenna_left01", false)
-        cw_3.observe(sq_eng_upstairs_main, "sq_eng_upstairs_main", false)
-        cw_4.observe(sq_eng_upstairs_balcony, "sq_eng_upstairs_balcony", false)
-        cw_5.observe(sq_eng_upstairs_flank, "sq_eng_upstairs_flank", false)
-        cw_6.observe(sq_eng_leaving01, "sq_eng_leaving01", false)
-        cw_7.observe(sq_eng_leaving02, "sq_eng_leaving02", false)
+        held = false
+        held = cw_0.observe(sq_eng_antenna_anchor01, "sq_eng_antenna_anchor01", false, "") or held
+        held = cw_1.observe(sq_eng_antenna_back01, "sq_eng_antenna_back01", false, "") or held
+        held = cw_2.observe(sq_eng_antenna_left01, "sq_eng_antenna_left01", false, "") or held
+        held = cw_3.observe(sq_eng_upstairs_main, "sq_eng_upstairs_main", false, "") or held
+        held = cw_4.observe(sq_eng_upstairs_balcony, "sq_eng_upstairs_balcony", false, "") or held
+        held = cw_5.observe(sq_eng_upstairs_flank, "sq_eng_upstairs_flank", false, "") or held
+        held = cw_6.observe(sq_eng_leaving01, "sq_eng_leaving01", false, "") or held
+        held = cw_7.observe(sq_eng_leaving02, "sq_eng_leaving02", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_rock: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

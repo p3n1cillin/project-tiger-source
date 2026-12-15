@@ -129,80 +129,87 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_ruins_ledge01:
-        return cw_0.gone(sq, "sq_ruins_ledge01", false)
+        return cw_0.gone(sq_ruins_ledge01, "sq_ruins_ledge01", false, "")
     if sq == sq_ruins_ledge02:
-        return cw_1.gone(sq, "sq_ruins_ledge02", false)
+        return cw_1.gone(sq_ruins_ledge02, "sq_ruins_ledge02", false, "")
     if sq == sq_ruins_ledge03:
-        return cw_2.gone(sq, "sq_ruins_ledge03", false)
+        return cw_2.gone(sq_ruins_ledge03, "sq_ruins_ledge03", false, "")
     if sq == sq_ruins_ledge04:
-        return cw_3.gone(sq, "sq_ruins_ledge04", false)
+        return cw_3.gone(sq_ruins_ledge04, "sq_ruins_ledge04", false, "")
     if sq == warpstorm01:
-        return cw_4.gone(sq, "warpstorm01", false)
+        return cw_4.gone(warpstorm01, "warpstorm01", false, "")
     if sq == warpstorm02:
-        return cw_5.gone(sq, "warpstorm02", false)
+        return cw_5.gone(warpstorm02, "warpstorm02", false, "")
     if sq == warpstorm03:
-        return cw_6.gone(sq, "warpstorm03", false)
+        return cw_6.gone(warpstorm03, "warpstorm03", false, "")
     if sq == sq_strike01_4:
-        return cw_7.gone(sq, "sq_strike01_4", false)
+        return cw_7.gone(sq_strike01_4, "sq_strike01_4", false, "")
     if sq == sq_strike01_6:
-        return cw_8.gone(sq, "sq_strike01_6", false)
+        return cw_8.gone(sq_strike01_6, "sq_strike01_6", false, "")
     if sq == sq_strike01_8:
-        return cw_9.gone(sq, "sq_strike01_8", false)
+        return cw_9.gone(sq_strike01_8, "sq_strike01_8", false, "")
     if sq == sq_strike02_4:
-        return cw_10.gone(sq, "sq_strike02_4", false)
+        return cw_10.gone(sq_strike02_4, "sq_strike02_4", false, "")
     if sq == sq_strike02_6:
-        return cw_11.gone(sq, "sq_strike02_6", false)
+        return cw_11.gone(sq_strike02_6, "sq_strike02_6", false, "")
     if sq == sq_strike02_8:
-        return cw_12.gone(sq, "sq_strike02_8", false)
+        return cw_12.gone(sq_strike02_8, "sq_strike02_8", false, "")
     if sq == sq_strike03_4:
-        return cw_13.gone(sq, "sq_strike03_4", false)
+        return cw_13.gone(sq_strike03_4, "sq_strike03_4", false, "")
     if sq == sq_strike03_6:
-        return cw_14.gone(sq, "sq_strike03_6", false)
+        return cw_14.gone(sq_strike03_6, "sq_strike03_6", false, "")
     if sq == sq_strike03_8:
-        return cw_15.gone(sq, "sq_strike03_8", false)
+        return cw_15.gone(sq_strike03_8, "sq_strike03_8", false, "")
     if sq == sq_boss:
-        return cw_16.gone(sq, "sq_boss", true)
+        return cw_16.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard01:
-        return cw_17.gone(sq, "sq_boss_guard01", false)
+        return cw_17.gone(sq_boss_guard01, "sq_boss_guard01", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard02:
-        return cw_18.gone(sq, "sq_boss_guard02", false)
+        return cw_18.gone(sq_boss_guard02, "sq_boss_guard02", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard03:
-        return cw_19.gone(sq, "sq_boss_guard03", false)
+        return cw_19.gone(sq_boss_guard03, "sq_boss_guard03", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard04:
-        return cw_20.gone(sq, "sq_boss_guard04", false)
+        return cw_20.gone(sq_boss_guard04, "sq_boss_guard04", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard05:
-        return cw_21.gone(sq, "sq_boss_guard05", false)
+        return cw_21.gone(sq_boss_guard05, "sq_boss_guard05", true, "in the last fight of this world, before its end")
     if sq == sq_boss_guard06:
-        return cw_22.gone(sq, "sq_boss_guard06", false)
+        return cw_22.gone(sq_boss_guard06, "sq_boss_guard06", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_ruins_ledge01, "sq_ruins_ledge01", false)
-        cw_1.observe(sq_ruins_ledge02, "sq_ruins_ledge02", false)
-        cw_2.observe(sq_ruins_ledge03, "sq_ruins_ledge03", false)
-        cw_3.observe(sq_ruins_ledge04, "sq_ruins_ledge04", false)
-        cw_4.observe(warpstorm01, "warpstorm01", false)
-        cw_5.observe(warpstorm02, "warpstorm02", false)
-        cw_6.observe(warpstorm03, "warpstorm03", false)
-        cw_7.observe(sq_strike01_4, "sq_strike01_4", false)
-        cw_8.observe(sq_strike01_6, "sq_strike01_6", false)
-        cw_9.observe(sq_strike01_8, "sq_strike01_8", false)
-        cw_10.observe(sq_strike02_4, "sq_strike02_4", false)
-        cw_11.observe(sq_strike02_6, "sq_strike02_6", false)
-        cw_12.observe(sq_strike02_8, "sq_strike02_8", false)
-        cw_13.observe(sq_strike03_4, "sq_strike03_4", false)
-        cw_14.observe(sq_strike03_6, "sq_strike03_6", false)
-        cw_15.observe(sq_strike03_8, "sq_strike03_8", false)
-        cw_16.observe(sq_boss, "sq_boss", true)
-        cw_17.observe(sq_boss_guard01, "sq_boss_guard01", false)
-        cw_18.observe(sq_boss_guard02, "sq_boss_guard02", false)
-        cw_19.observe(sq_boss_guard03, "sq_boss_guard03", false)
-        cw_20.observe(sq_boss_guard04, "sq_boss_guard04", false)
-        cw_21.observe(sq_boss_guard05, "sq_boss_guard05", false)
-        cw_22.observe(sq_boss_guard06, "sq_boss_guard06", false)
+        held = false
+        held = cw_0.observe(sq_ruins_ledge01, "sq_ruins_ledge01", false, "") or held
+        held = cw_1.observe(sq_ruins_ledge02, "sq_ruins_ledge02", false, "") or held
+        held = cw_2.observe(sq_ruins_ledge03, "sq_ruins_ledge03", false, "") or held
+        held = cw_3.observe(sq_ruins_ledge04, "sq_ruins_ledge04", false, "") or held
+        held = cw_4.observe(warpstorm01, "warpstorm01", false, "") or held
+        held = cw_5.observe(warpstorm02, "warpstorm02", false, "") or held
+        held = cw_6.observe(warpstorm03, "warpstorm03", false, "") or held
+        held = cw_7.observe(sq_strike01_4, "sq_strike01_4", false, "") or held
+        held = cw_8.observe(sq_strike01_6, "sq_strike01_6", false, "") or held
+        held = cw_9.observe(sq_strike01_8, "sq_strike01_8", false, "") or held
+        held = cw_10.observe(sq_strike02_4, "sq_strike02_4", false, "") or held
+        held = cw_11.observe(sq_strike02_6, "sq_strike02_6", false, "") or held
+        held = cw_12.observe(sq_strike02_8, "sq_strike02_8", false, "") or held
+        held = cw_13.observe(sq_strike03_4, "sq_strike03_4", false, "") or held
+        held = cw_14.observe(sq_strike03_6, "sq_strike03_6", false, "") or held
+        held = cw_15.observe(sq_strike03_8, "sq_strike03_8", false, "") or held
+        held = cw_16.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_boss_guard01, "sq_boss_guard01", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_boss_guard02, "sq_boss_guard02", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_boss_guard03, "sq_boss_guard03", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_boss_guard04, "sq_boss_guard04", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_boss_guard05, "sq_boss_guard05", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_boss_guard06, "sq_boss_guard06", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_lobster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

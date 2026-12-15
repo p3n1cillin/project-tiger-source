@@ -15,8 +15,8 @@ const CLOUD = squadSetClass(
   W,
   "cloud",
   ["_cloud_squad"],
-  "A Vex cloud as the bundle keeps it (rows vex_cloud[i]._cloud_squad). The script places the squad; the cloud's own members are not written.",
-  "def place_all():\n    _cloud_squad.place()\n\ndef dead():\n    return _cloud_squad.alive_count() == 0"
+  "A Vex cloud as the bundle keeps it (rows vex_cloud[i]._cloud_squad). The script places the squad; the cloud's own members are not written. The squad's one member is a cloud (a transport archetype for the shared squad wait, carry.mjs): placed, never waited on, and the client is not asked about it, so dead() is true and says so once.",
+  `bool said = false\n\ndef place_all():\n    _cloud_squad.place()\n\ndef dead():\n    if not said:\n        said = true\n        print("${W}: a Vex cloud (_cloud_squad) not waited on (transport)")\n    return true`
 );
 
 export const spec = {

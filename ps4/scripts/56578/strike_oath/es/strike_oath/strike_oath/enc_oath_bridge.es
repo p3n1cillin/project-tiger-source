@@ -62,44 +62,50 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_oath_bridge_land:
-        return cw_0.gone(sq, "sq_oath_bridge_land", false)
+        return cw_0.gone(sq_oath_bridge_land, "sq_oath_bridge_land", false, "")
     if sq == sq_oath_bridgedef[0]:
-        return cw_1.gone(sq, "sq_oath_bridgedef[0]", false)
+        return cw_1.gone(sq_oath_bridgedef[0], "sq_oath_bridgedef[0]", false, "")
     if sq == sq_oath_bridgedef[1]:
-        return cw_2.gone(sq, "sq_oath_bridgedef[1]", false)
+        return cw_2.gone(sq_oath_bridgedef[1], "sq_oath_bridgedef[1]", false, "")
     if sq == sq_oath_bridgedef[2]:
-        return cw_3.gone(sq, "sq_oath_bridgedef[2]", false)
+        return cw_3.gone(sq_oath_bridgedef[2], "sq_oath_bridgedef[2]", false, "")
     if sq == sq_oath_bridgedef[3]:
-        return cw_4.gone(sq, "sq_oath_bridgedef[3]", false)
+        return cw_4.gone(sq_oath_bridgedef[3], "sq_oath_bridgedef[3]", false, "")
     if sq == sq_oath_bridgeatk[0]:
-        return cw_5.gone(sq, "sq_oath_bridgeatk[0]", false)
+        return cw_5.gone(sq_oath_bridgeatk[0], "sq_oath_bridgeatk[0]", false, "")
     if sq == sq_oath_bridgeatk[1]:
-        return cw_6.gone(sq, "sq_oath_bridgeatk[1]", false)
+        return cw_6.gone(sq_oath_bridgeatk[1], "sq_oath_bridgeatk[1]", false, "")
     if sq == sq_oath_bridge_drop:
-        return cw_7.gone(sq, "sq_oath_bridge_drop", false)
+        return cw_7.skip("sq_oath_bridge_drop")
     if sq == sq_oath_bridgereinf[0]:
-        return cw_8.gone(sq, "sq_oath_bridgereinf[0]", false)
+        return cw_8.gone(sq_oath_bridgereinf[0], "sq_oath_bridgereinf[0]", false, "")
     if sq == sq_oath_bridgereinf[1]:
-        return cw_9.gone(sq, "sq_oath_bridgereinf[1]", false)
+        return cw_9.gone(sq_oath_bridgereinf[1], "sq_oath_bridgereinf[1]", false, "")
     if sq == sq_oath_bridgereinf[2]:
-        return cw_10.gone(sq, "sq_oath_bridgereinf[2]", false)
+        return cw_10.gone(sq_oath_bridgereinf[2], "sq_oath_bridgereinf[2]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_oath_bridge_land, "sq_oath_bridge_land", false)
-        cw_1.observe(sq_oath_bridgedef[0], "sq_oath_bridgedef[0]", false)
-        cw_2.observe(sq_oath_bridgedef[1], "sq_oath_bridgedef[1]", false)
-        cw_3.observe(sq_oath_bridgedef[2], "sq_oath_bridgedef[2]", false)
-        cw_4.observe(sq_oath_bridgedef[3], "sq_oath_bridgedef[3]", false)
-        cw_5.observe(sq_oath_bridgeatk[0], "sq_oath_bridgeatk[0]", false)
-        cw_6.observe(sq_oath_bridgeatk[1], "sq_oath_bridgeatk[1]", false)
-        cw_7.observe(sq_oath_bridge_drop, "sq_oath_bridge_drop", false)
-        cw_8.observe(sq_oath_bridgereinf[0], "sq_oath_bridgereinf[0]", false)
-        cw_9.observe(sq_oath_bridgereinf[1], "sq_oath_bridgereinf[1]", false)
-        cw_10.observe(sq_oath_bridgereinf[2], "sq_oath_bridgereinf[2]", false)
+        held = false
+        held = cw_0.observe(sq_oath_bridge_land, "sq_oath_bridge_land", false, "") or held
+        held = cw_1.observe(sq_oath_bridgedef[0], "sq_oath_bridgedef[0]", false, "") or held
+        held = cw_2.observe(sq_oath_bridgedef[1], "sq_oath_bridgedef[1]", false, "") or held
+        held = cw_3.observe(sq_oath_bridgedef[2], "sq_oath_bridgedef[2]", false, "") or held
+        held = cw_4.observe(sq_oath_bridgedef[3], "sq_oath_bridgedef[3]", false, "") or held
+        held = cw_5.observe(sq_oath_bridgeatk[0], "sq_oath_bridgeatk[0]", false, "") or held
+        held = cw_6.observe(sq_oath_bridgeatk[1], "sq_oath_bridgeatk[1]", false, "") or held
+        held = cw_8.observe(sq_oath_bridgereinf[0], "sq_oath_bridgereinf[0]", false, "") or held
+        held = cw_9.observe(sq_oath_bridgereinf[1], "sq_oath_bridgereinf[1]", false, "") or held
+        held = cw_10.observe(sq_oath_bridgereinf[2], "sq_oath_bridgereinf[2]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_oath: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

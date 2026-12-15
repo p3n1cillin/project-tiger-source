@@ -76,50 +76,57 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == guard01_squad:
-        return cw_0.gone(sq, "guard01_squad", false)
+        return cw_0.gone(guard01_squad, "guard01_squad", false, "")
     if sq == minion_hive01_squad:
-        return cw_1.gone(sq, "minion_hive01_squad", false)
+        return cw_1.gone(minion_hive01_squad, "minion_hive01_squad", false, "")
     if sq == minion_hive02_squad:
-        return cw_2.gone(sq, "minion_hive02_squad", false)
+        return cw_2.gone(minion_hive02_squad, "minion_hive02_squad", false, "")
     if sq == minion_hive03_squad:
-        return cw_3.gone(sq, "minion_hive03_squad", false)
+        return cw_3.gone(minion_hive03_squad, "minion_hive03_squad", false, "")
     if sq == anchor_hive01_squad:
-        return cw_4.gone(sq, "anchor_hive01_squad", false)
+        return cw_4.gone(anchor_hive01_squad, "anchor_hive01_squad", false, "")
     if sq == guard02_squad:
-        return cw_5.gone(sq, "guard02_squad", false)
+        return cw_5.gone(guard02_squad, "guard02_squad", false, "")
     if sq == officer01_squad:
-        return cw_6.gone(sq, "officer01_squad", false)
+        return cw_6.gone(officer01_squad, "officer01_squad", false, "")
     if sq == officer02_squad:
-        return cw_7.gone(sq, "officer02_squad", false)
+        return cw_7.gone(officer02_squad, "officer02_squad", false, "")
     if sq == guard03_squad:
-        return cw_8.gone(sq, "guard03_squad", false)
+        return cw_8.gone(guard03_squad, "guard03_squad", false, "")
     if sq == minion_hive04_squad:
-        return cw_9.gone(sq, "minion_hive04_squad", false)
+        return cw_9.gone(minion_hive04_squad, "minion_hive04_squad", false, "")
     if sq == minion_hive05_squad:
-        return cw_10.gone(sq, "minion_hive05_squad", false)
+        return cw_10.gone(minion_hive05_squad, "minion_hive05_squad", false, "")
     if sq == minion_hive06_squad:
-        return cw_11.gone(sq, "minion_hive06_squad", false)
+        return cw_11.gone(minion_hive06_squad, "minion_hive06_squad", false, "")
     if sq == anchor_hive02_squad:
-        return cw_12.gone(sq, "anchor_hive02_squad", false)
+        return cw_12.gone(anchor_hive02_squad, "anchor_hive02_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(guard01_squad, "guard01_squad", false)
-        cw_1.observe(minion_hive01_squad, "minion_hive01_squad", false)
-        cw_2.observe(minion_hive02_squad, "minion_hive02_squad", false)
-        cw_3.observe(minion_hive03_squad, "minion_hive03_squad", false)
-        cw_4.observe(anchor_hive01_squad, "anchor_hive01_squad", false)
-        cw_5.observe(guard02_squad, "guard02_squad", false)
-        cw_6.observe(officer01_squad, "officer01_squad", false)
-        cw_7.observe(officer02_squad, "officer02_squad", false)
-        cw_8.observe(guard03_squad, "guard03_squad", false)
-        cw_9.observe(minion_hive04_squad, "minion_hive04_squad", false)
-        cw_10.observe(minion_hive05_squad, "minion_hive05_squad", false)
-        cw_11.observe(minion_hive06_squad, "minion_hive06_squad", false)
-        cw_12.observe(anchor_hive02_squad, "anchor_hive02_squad", false)
+        held = false
+        held = cw_0.observe(guard01_squad, "guard01_squad", false, "") or held
+        held = cw_1.observe(minion_hive01_squad, "minion_hive01_squad", false, "") or held
+        held = cw_2.observe(minion_hive02_squad, "minion_hive02_squad", false, "") or held
+        held = cw_3.observe(minion_hive03_squad, "minion_hive03_squad", false, "") or held
+        held = cw_4.observe(anchor_hive01_squad, "anchor_hive01_squad", false, "") or held
+        held = cw_5.observe(guard02_squad, "guard02_squad", false, "") or held
+        held = cw_6.observe(officer01_squad, "officer01_squad", false, "") or held
+        held = cw_7.observe(officer02_squad, "officer02_squad", false, "") or held
+        held = cw_8.observe(guard03_squad, "guard03_squad", false, "") or held
+        held = cw_9.observe(minion_hive04_squad, "minion_hive04_squad", false, "") or held
+        held = cw_10.observe(minion_hive05_squad, "minion_hive05_squad", false, "") or held
+        held = cw_11.observe(minion_hive06_squad, "minion_hive06_squad", false, "") or held
+        held = cw_12.observe(anchor_hive02_squad, "anchor_hive02_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_toaster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

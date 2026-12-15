@@ -85,38 +85,44 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_bridge_a_a:
-        return cw_0.gone(sq, "sq_bridge_a_a", false)
+        return cw_0.gone(sq_bridge_a_a, "sq_bridge_a_a", false, "")
     if sq == sq_bridge_b_a:
-        return cw_1.gone(sq, "sq_bridge_b_a", false)
+        return cw_1.gone(sq_bridge_b_a, "sq_bridge_b_a", false, "")
     if sq == sq_lastline:
-        return cw_2.gone(sq, "sq_lastline", false)
+        return cw_2.gone(sq_lastline, "sq_lastline", false, "")
     if sq == sq_dropship:
-        return cw_3.gone(sq, "sq_dropship", false)
+        return cw_3.skip("sq_dropship")
     if sq == sq_lastline_top_a:
-        return cw_4.gone(sq, "sq_lastline_top_a", false)
+        return cw_4.gone(sq_lastline_top_a, "sq_lastline_top_a", false, "")
     if sq == sq_bridge_a_b:
-        return cw_5.gone(sq, "sq_bridge_a_b", false)
+        return cw_5.gone(sq_bridge_a_b, "sq_bridge_a_b", false, "")
     if sq == sq_bridge_b_b:
-        return cw_6.gone(sq, "sq_bridge_b_b", false)
+        return cw_6.gone(sq_bridge_b_b, "sq_bridge_b_b", false, "")
     if sq == sq_bridge_b_c:
-        return cw_7.gone(sq, "sq_bridge_b_c", false)
+        return cw_7.gone(sq_bridge_b_c, "sq_bridge_b_c", false, "")
     if sq == sq_boss:
-        return cw_8.gone(sq, "sq_boss", true)
+        return cw_8.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_bridge_a_a, "sq_bridge_a_a", false)
-        cw_1.observe(sq_bridge_b_a, "sq_bridge_b_a", false)
-        cw_2.observe(sq_lastline, "sq_lastline", false)
-        cw_3.observe(sq_dropship, "sq_dropship", false)
-        cw_4.observe(sq_lastline_top_a, "sq_lastline_top_a", false)
-        cw_5.observe(sq_bridge_a_b, "sq_bridge_a_b", false)
-        cw_6.observe(sq_bridge_b_b, "sq_bridge_b_b", false)
-        cw_7.observe(sq_bridge_b_c, "sq_bridge_b_c", false)
-        cw_8.observe(sq_boss, "sq_boss", true)
+        held = false
+        held = cw_0.observe(sq_bridge_a_a, "sq_bridge_a_a", false, "") or held
+        held = cw_1.observe(sq_bridge_b_a, "sq_bridge_b_a", false, "") or held
+        held = cw_2.observe(sq_lastline, "sq_lastline", false, "") or held
+        held = cw_4.observe(sq_lastline_top_a, "sq_lastline_top_a", false, "") or held
+        held = cw_5.observe(sq_bridge_a_b, "sq_bridge_a_b", false, "") or held
+        held = cw_6.observe(sq_bridge_b_b, "sq_bridge_b_b", false, "") or held
+        held = cw_7.observe(sq_bridge_b_c, "sq_bridge_b_c", false, "") or held
+        held = cw_8.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m05_warbase: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -103,32 +103,39 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == taken_mid_squad01:
-        return cw_0.gone(sq, "taken_mid_squad01", false)
+        return cw_0.gone(taken_mid_squad01, "taken_mid_squad01", false, "")
     if sq == taken_mid_squad02:
-        return cw_1.gone(sq, "taken_mid_squad02", false)
+        return cw_1.gone(taken_mid_squad02, "taken_mid_squad02", false, "")
     if sq == sniper_mid_lower_squad:
-        return cw_2.gone(sq, "sniper_mid_lower_squad", false)
+        return cw_2.gone(sniper_mid_lower_squad, "sniper_mid_lower_squad", false, "")
     if sq == sniper_mid_upper_squad:
-        return cw_3.gone(sq, "sniper_mid_upper_squad", false)
+        return cw_3.gone(sniper_mid_upper_squad, "sniper_mid_upper_squad", false, "")
     if sq == anchor_mid_squad:
-        return cw_4.gone(sq, "anchor_mid_squad", false)
+        return cw_4.gone(anchor_mid_squad, "anchor_mid_squad", false, "")
     if sq == fallen_mid_squad:
-        return cw_5.gone(sq, "fallen_mid_squad", false)
+        return cw_5.gone(fallen_mid_squad, "fallen_mid_squad", false, "")
     if sq == boss_squad:
-        return cw_6.gone(sq, "boss_squad", true)
+        return cw_6.gone(boss_squad, "boss_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(taken_mid_squad01, "taken_mid_squad01", false)
-        cw_1.observe(taken_mid_squad02, "taken_mid_squad02", false)
-        cw_2.observe(sniper_mid_lower_squad, "sniper_mid_lower_squad", false)
-        cw_3.observe(sniper_mid_upper_squad, "sniper_mid_upper_squad", false)
-        cw_4.observe(anchor_mid_squad, "anchor_mid_squad", false)
-        cw_5.observe(fallen_mid_squad, "fallen_mid_squad", false)
-        cw_6.observe(boss_squad, "boss_squad", true)
+        held = false
+        held = cw_0.observe(taken_mid_squad01, "taken_mid_squad01", false, "") or held
+        held = cw_1.observe(taken_mid_squad02, "taken_mid_squad02", false, "") or held
+        held = cw_2.observe(sniper_mid_lower_squad, "sniper_mid_lower_squad", false, "") or held
+        held = cw_3.observe(sniper_mid_upper_squad, "sniper_mid_upper_squad", false, "") or held
+        held = cw_4.observe(anchor_mid_squad, "anchor_mid_squad", false, "") or held
+        held = cw_5.observe(fallen_mid_squad, "fallen_mid_squad", false, "") or held
+        held = cw_6.observe(boss_squad, "boss_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_elevator: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

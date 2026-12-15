@@ -129,77 +129,84 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_plat_wide_support1:
-        return cw_0.gone(sq, "sq_plat_wide_support1", false)
+        return cw_0.gone(sq_plat_wide_support1, "sq_plat_wide_support1", false, "")
     if sq == sq_plat_wide_support2:
-        return cw_1.gone(sq, "sq_plat_wide_support2", false)
+        return cw_1.gone(sq_plat_wide_support2, "sq_plat_wide_support2", false, "")
     if sq == sq_plat_wide_support3:
-        return cw_2.gone(sq, "sq_plat_wide_support3", false)
+        return cw_2.gone(sq_plat_wide_support3, "sq_plat_wide_support3", false, "")
     if sq == sq_plat_wide_support4:
-        return cw_3.gone(sq, "sq_plat_wide_support4", false)
+        return cw_3.gone(sq_plat_wide_support4, "sq_plat_wide_support4", false, "")
     if sq == sq_plat_wide_cloud:
-        return cw_4.gone(sq, "sq_plat_wide_cloud", false)
+        return cw_4.gone(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "")
     if sq == sq_plat_thin_support1:
-        return cw_5.gone(sq, "sq_plat_thin_support1", false)
+        return cw_5.gone(sq_plat_thin_support1, "sq_plat_thin_support1", false, "")
     if sq == sq_plat_thin_support2:
-        return cw_6.gone(sq, "sq_plat_thin_support2", false)
+        return cw_6.gone(sq_plat_thin_support2, "sq_plat_thin_support2", false, "")
     if sq == sq_warpgate1_support1:
-        return cw_7.gone(sq, "sq_warpgate1_support1", false)
+        return cw_7.gone(sq_warpgate1_support1, "sq_warpgate1_support1", false, "")
     if sq == sq_warpgate1_support3:
-        return cw_8.gone(sq, "sq_warpgate1_support3", false)
+        return cw_8.gone(sq_warpgate1_support3, "sq_warpgate1_support3", false, "")
     if sq == sq_warpgate1_support4:
-        return cw_9.gone(sq, "sq_warpgate1_support4", false)
+        return cw_9.gone(sq_warpgate1_support4, "sq_warpgate1_support4", false, "")
     if sq == sq_warpgate2_support1:
-        return cw_10.gone(sq, "sq_warpgate2_support1", false)
+        return cw_10.gone(sq_warpgate2_support1, "sq_warpgate2_support1", false, "")
     if sq == sq_warpgate2_support4:
-        return cw_11.gone(sq, "sq_warpgate2_support4", false)
+        return cw_11.gone(sq_warpgate2_support4, "sq_warpgate2_support4", false, "")
     if sq == sq_warpgate2_support2:
-        return cw_12.gone(sq, "sq_warpgate2_support2", false)
+        return cw_12.gone(sq_warpgate2_support2, "sq_warpgate2_support2", false, "")
     if sq == sq_warpgate2_support3:
-        return cw_13.gone(sq, "sq_warpgate2_support3", false)
+        return cw_13.gone(sq_warpgate2_support3, "sq_warpgate2_support3", false, "")
     if sq == sq_warpgate3_support1:
-        return cw_14.gone(sq, "sq_warpgate3_support1", false)
+        return cw_14.gone(sq_warpgate3_support1, "sq_warpgate3_support1", false, "")
     if sq == sq_warpgate4_major_anchor1:
-        return cw_15.gone(sq, "sq_warpgate4_major_anchor1", false)
+        return cw_15.gone(sq_warpgate4_major_anchor1, "sq_warpgate4_major_anchor1", false, "")
     if sq == sq_warpgate4_support1:
-        return cw_16.gone(sq, "sq_warpgate4_support1", false)
+        return cw_16.gone(sq_warpgate4_support1, "sq_warpgate4_support1", false, "")
     if sq == sq_warpgate5_support1:
-        return cw_17.gone(sq, "sq_warpgate5_support1", false)
+        return cw_17.gone(sq_warpgate5_support1, "sq_warpgate5_support1", false, "")
     if sq == sq_warpgate3_support2:
-        return cw_18.gone(sq, "sq_warpgate3_support2", false)
+        return cw_18.gone(sq_warpgate3_support2, "sq_warpgate3_support2", false, "")
     if sq == sq_warpgate5_support2:
-        return cw_19.gone(sq, "sq_warpgate5_support2", false)
+        return cw_19.gone(sq_warpgate5_support2, "sq_warpgate5_support2", false, "")
     if sq == sq_warpgate4_support2:
-        return cw_20.gone(sq, "sq_warpgate4_support2", false)
+        return cw_20.gone(sq_warpgate4_support2, "sq_warpgate4_support2", false, "")
     if sq == sq_warpgate5_support_infinite:
-        return cw_21.gone(sq, "sq_warpgate5_support_infinite", false)
+        return cw_21.gone(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false)
-        cw_1.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false)
-        cw_2.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false)
-        cw_3.observe(sq_plat_wide_support4, "sq_plat_wide_support4", false)
-        cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false)
-        cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false)
-        cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false)
-        cw_7.observe(sq_warpgate1_support1, "sq_warpgate1_support1", false)
-        cw_8.observe(sq_warpgate1_support3, "sq_warpgate1_support3", false)
-        cw_9.observe(sq_warpgate1_support4, "sq_warpgate1_support4", false)
-        cw_10.observe(sq_warpgate2_support1, "sq_warpgate2_support1", false)
-        cw_11.observe(sq_warpgate2_support4, "sq_warpgate2_support4", false)
-        cw_12.observe(sq_warpgate2_support2, "sq_warpgate2_support2", false)
-        cw_13.observe(sq_warpgate2_support3, "sq_warpgate2_support3", false)
-        cw_14.observe(sq_warpgate3_support1, "sq_warpgate3_support1", false)
-        cw_15.observe(sq_warpgate4_major_anchor1, "sq_warpgate4_major_anchor1", false)
-        cw_16.observe(sq_warpgate4_support1, "sq_warpgate4_support1", false)
-        cw_17.observe(sq_warpgate5_support1, "sq_warpgate5_support1", false)
-        cw_18.observe(sq_warpgate3_support2, "sq_warpgate3_support2", false)
-        cw_19.observe(sq_warpgate5_support2, "sq_warpgate5_support2", false)
-        cw_20.observe(sq_warpgate4_support2, "sq_warpgate4_support2", false)
-        cw_21.observe(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false)
+        held = false
+        held = cw_0.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false, "") or held
+        held = cw_1.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false, "") or held
+        held = cw_2.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false, "") or held
+        held = cw_3.observe(sq_plat_wide_support4, "sq_plat_wide_support4", false, "") or held
+        held = cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "") or held
+        held = cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false, "") or held
+        held = cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false, "") or held
+        held = cw_7.observe(sq_warpgate1_support1, "sq_warpgate1_support1", false, "") or held
+        held = cw_8.observe(sq_warpgate1_support3, "sq_warpgate1_support3", false, "") or held
+        held = cw_9.observe(sq_warpgate1_support4, "sq_warpgate1_support4", false, "") or held
+        held = cw_10.observe(sq_warpgate2_support1, "sq_warpgate2_support1", false, "") or held
+        held = cw_11.observe(sq_warpgate2_support4, "sq_warpgate2_support4", false, "") or held
+        held = cw_12.observe(sq_warpgate2_support2, "sq_warpgate2_support2", false, "") or held
+        held = cw_13.observe(sq_warpgate2_support3, "sq_warpgate2_support3", false, "") or held
+        held = cw_14.observe(sq_warpgate3_support1, "sq_warpgate3_support1", false, "") or held
+        held = cw_15.observe(sq_warpgate4_major_anchor1, "sq_warpgate4_major_anchor1", false, "") or held
+        held = cw_16.observe(sq_warpgate4_support1, "sq_warpgate4_support1", false, "") or held
+        held = cw_17.observe(sq_warpgate5_support1, "sq_warpgate5_support1", false, "") or held
+        held = cw_18.observe(sq_warpgate3_support2, "sq_warpgate3_support2", false, "") or held
+        held = cw_19.observe(sq_warpgate5_support2, "sq_warpgate5_support2", false, "") or held
+        held = cw_20.observe(sq_warpgate4_support2, "sq_warpgate4_support2", false, "") or held
+        held = cw_21.observe(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m06_subway: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

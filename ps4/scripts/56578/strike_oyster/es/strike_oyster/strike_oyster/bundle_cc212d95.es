@@ -106,65 +106,72 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_captain:
-        return cw_0.gone(sq, "sq_captain", false)
+        return cw_0.gone(sq_captain, "sq_captain", false, "")
     if sq == sq_vandals_right:
-        return cw_1.gone(sq, "sq_vandals_right", false)
+        return cw_1.gone(sq_vandals_right, "sq_vandals_right", false, "")
     if sq == sq_sniper_rock:
-        return cw_2.gone(sq, "sq_sniper_rock", false)
+        return cw_2.gone(sq_sniper_rock, "sq_sniper_rock", false, "")
     if sq == sq_sniper_back_left:
-        return cw_3.gone(sq, "sq_sniper_back_left", false)
+        return cw_3.gone(sq_sniper_back_left, "sq_sniper_back_left", false, "")
     if sq == sq_sniper_back_right:
-        return cw_4.gone(sq, "sq_sniper_back_right", false)
+        return cw_4.gone(sq_sniper_back_right, "sq_sniper_back_right", false, "")
     if sq == sq_sniper_teleporter_left:
-        return cw_5.gone(sq, "sq_sniper_teleporter_left", false)
+        return cw_5.gone(sq_sniper_teleporter_left, "sq_sniper_teleporter_left", false, "")
     if sq == sq_sniper_teleporter_right:
-        return cw_6.gone(sq, "sq_sniper_teleporter_right", false)
+        return cw_6.gone(sq_sniper_teleporter_right, "sq_sniper_teleporter_right", false, "")
     if sq == sq_sniper_far_right:
-        return cw_7.gone(sq, "sq_sniper_far_right", false)
+        return cw_7.gone(sq_sniper_far_right, "sq_sniper_far_right", false, "")
     if sq == sq_vandal_sword_left:
-        return cw_8.gone(sq, "sq_vandal_sword_left", false)
+        return cw_8.gone(sq_vandal_sword_left, "sq_vandal_sword_left", false, "")
     if sq == sq_vandal_sword_right:
-        return cw_9.gone(sq, "sq_vandal_sword_right", false)
+        return cw_9.gone(sq_vandal_sword_right, "sq_vandal_sword_right", false, "")
     if sq == sq_dreg_major_left:
-        return cw_10.gone(sq, "sq_dreg_major_left", false)
+        return cw_10.gone(sq_dreg_major_left, "sq_dreg_major_left", false, "")
     if sq == sq_dreg_major_right:
-        return cw_11.gone(sq, "sq_dreg_major_right", false)
+        return cw_11.gone(sq_dreg_major_right, "sq_dreg_major_right", false, "")
     if sq == sq_ship_right_melee:
-        return cw_12.gone(sq, "sq_ship_right_melee", false)
+        return cw_12.gone(sq_ship_right_melee, "sq_ship_right_melee", false, "")
     if sq == sq_ship_right_captain:
-        return cw_13.gone(sq, "sq_ship_right_captain", false)
+        return cw_13.gone(sq_ship_right_captain, "sq_ship_right_captain", false, "")
     if sq == sq_ship_left_captain:
-        return cw_14.gone(sq, "sq_ship_left_captain", false)
+        return cw_14.gone(sq_ship_left_captain, "sq_ship_left_captain", false, "")
     if sq == sq_ship_left_melee:
-        return cw_15.gone(sq, "sq_ship_left_melee", false)
+        return cw_15.gone(sq_ship_left_melee, "sq_ship_left_melee", false, "")
     if sq == sq_ship_left_snipers:
-        return cw_16.gone(sq, "sq_ship_left_snipers", false)
+        return cw_16.gone(sq_ship_left_snipers, "sq_ship_left_snipers", false, "")
     if sq == sq_boss:
-        return cw_17.gone(sq, "sq_boss", true)
+        return cw_17.gone(sq_boss, "sq_boss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_captain, "sq_captain", false)
-        cw_1.observe(sq_vandals_right, "sq_vandals_right", false)
-        cw_2.observe(sq_sniper_rock, "sq_sniper_rock", false)
-        cw_3.observe(sq_sniper_back_left, "sq_sniper_back_left", false)
-        cw_4.observe(sq_sniper_back_right, "sq_sniper_back_right", false)
-        cw_5.observe(sq_sniper_teleporter_left, "sq_sniper_teleporter_left", false)
-        cw_6.observe(sq_sniper_teleporter_right, "sq_sniper_teleporter_right", false)
-        cw_7.observe(sq_sniper_far_right, "sq_sniper_far_right", false)
-        cw_8.observe(sq_vandal_sword_left, "sq_vandal_sword_left", false)
-        cw_9.observe(sq_vandal_sword_right, "sq_vandal_sword_right", false)
-        cw_10.observe(sq_dreg_major_left, "sq_dreg_major_left", false)
-        cw_11.observe(sq_dreg_major_right, "sq_dreg_major_right", false)
-        cw_12.observe(sq_ship_right_melee, "sq_ship_right_melee", false)
-        cw_13.observe(sq_ship_right_captain, "sq_ship_right_captain", false)
-        cw_14.observe(sq_ship_left_captain, "sq_ship_left_captain", false)
-        cw_15.observe(sq_ship_left_melee, "sq_ship_left_melee", false)
-        cw_16.observe(sq_ship_left_snipers, "sq_ship_left_snipers", false)
-        cw_17.observe(sq_boss, "sq_boss", true)
+        held = false
+        held = cw_0.observe(sq_captain, "sq_captain", false, "") or held
+        held = cw_1.observe(sq_vandals_right, "sq_vandals_right", false, "") or held
+        held = cw_2.observe(sq_sniper_rock, "sq_sniper_rock", false, "") or held
+        held = cw_3.observe(sq_sniper_back_left, "sq_sniper_back_left", false, "") or held
+        held = cw_4.observe(sq_sniper_back_right, "sq_sniper_back_right", false, "") or held
+        held = cw_5.observe(sq_sniper_teleporter_left, "sq_sniper_teleporter_left", false, "") or held
+        held = cw_6.observe(sq_sniper_teleporter_right, "sq_sniper_teleporter_right", false, "") or held
+        held = cw_7.observe(sq_sniper_far_right, "sq_sniper_far_right", false, "") or held
+        held = cw_8.observe(sq_vandal_sword_left, "sq_vandal_sword_left", false, "") or held
+        held = cw_9.observe(sq_vandal_sword_right, "sq_vandal_sword_right", false, "") or held
+        held = cw_10.observe(sq_dreg_major_left, "sq_dreg_major_left", false, "") or held
+        held = cw_11.observe(sq_dreg_major_right, "sq_dreg_major_right", false, "") or held
+        held = cw_12.observe(sq_ship_right_melee, "sq_ship_right_melee", false, "") or held
+        held = cw_13.observe(sq_ship_right_captain, "sq_ship_right_captain", false, "") or held
+        held = cw_14.observe(sq_ship_left_captain, "sq_ship_left_captain", false, "") or held
+        held = cw_15.observe(sq_ship_left_melee, "sq_ship_left_melee", false, "") or held
+        held = cw_16.observe(sq_ship_left_snipers, "sq_ship_left_snipers", false, "") or held
+        held = cw_17.observe(sq_boss, "sq_boss", true, "a boss") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_oyster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

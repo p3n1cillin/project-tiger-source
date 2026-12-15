@@ -129,89 +129,96 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == guard1_squad:
-        return cw_0.gone(sq, "guard1_squad", false)
+        return cw_0.gone(guard1_squad, "guard1_squad", false, "")
     if sq == intruder1_squad:
-        return cw_1.gone(sq, "intruder1_squad", false)
+        return cw_1.gone(intruder1_squad, "intruder1_squad", false, "")
     if sq == guard2_squad:
-        return cw_2.gone(sq, "guard2_squad", false)
+        return cw_2.gone(guard2_squad, "guard2_squad", false, "")
     if sq == guard7_squad:
-        return cw_3.gone(sq, "guard7_squad", false)
+        return cw_3.gone(guard7_squad, "guard7_squad", false, "")
     if sq == intruder2_squad:
-        return cw_4.gone(sq, "intruder2_squad", false)
+        return cw_4.gone(intruder2_squad, "intruder2_squad", false, "")
     if sq == guard3_squad:
-        return cw_5.gone(sq, "guard3_squad", false)
+        return cw_5.gone(guard3_squad, "guard3_squad", false, "")
     if sq == guard4_squad:
-        return cw_6.gone(sq, "guard4_squad", false)
+        return cw_6.gone(guard4_squad, "guard4_squad", false, "")
     if sq == guard5_squad:
-        return cw_7.gone(sq, "guard5_squad", false)
+        return cw_7.gone(guard5_squad, "guard5_squad", false, "")
     if sq == guard6_squad:
-        return cw_8.gone(sq, "guard6_squad", false)
+        return cw_8.gone(guard6_squad, "guard6_squad", false, "")
     if sq == taken_ultra_squad:
-        return cw_9.gone(sq, "taken_ultra_squad", false)
+        return cw_9.gone(taken_ultra_squad, "taken_ultra_squad", true, "a boss")
     if sq == wave1_fallen1_squad:
-        return cw_10.gone(sq, "wave1_fallen1_squad", false)
+        return cw_10.gone(wave1_fallen1_squad, "wave1_fallen1_squad", false, "")
     if sq == wave1_fallen2_squad:
-        return cw_11.gone(sq, "wave1_fallen2_squad", false)
+        return cw_11.gone(wave1_fallen2_squad, "wave1_fallen2_squad", false, "")
     if sq == wave1_fallen3_squad:
-        return cw_12.gone(sq, "wave1_fallen3_squad", false)
+        return cw_12.gone(wave1_fallen3_squad, "wave1_fallen3_squad", false, "")
     if sq == wave1_fallen4_squad:
-        return cw_13.gone(sq, "wave1_fallen4_squad", false)
+        return cw_13.gone(wave1_fallen4_squad, "wave1_fallen4_squad", false, "")
     if sq == wave1_fallen5_squad:
-        return cw_14.gone(sq, "wave1_fallen5_squad", false)
+        return cw_14.gone(wave1_fallen5_squad, "wave1_fallen5_squad", false, "")
     if sq == wave1_fallen6_squad:
-        return cw_15.gone(sq, "wave1_fallen6_squad", false)
+        return cw_15.gone(wave1_fallen6_squad, "wave1_fallen6_squad", false, "")
     if sq == wave2_cabal1_squad:
-        return cw_16.gone(sq, "wave2_cabal1_squad", false)
+        return cw_16.gone(wave2_cabal1_squad, "wave2_cabal1_squad", false, "")
     if sq == wave2_cabal3_squad:
-        return cw_17.gone(sq, "wave2_cabal3_squad", false)
+        return cw_17.gone(wave2_cabal3_squad, "wave2_cabal3_squad", false, "")
     if sq == wave2_cabal4_squad:
-        return cw_18.gone(sq, "wave2_cabal4_squad", false)
+        return cw_18.gone(wave2_cabal4_squad, "wave2_cabal4_squad", false, "")
     if sq == wave2_cabal2_squad:
-        return cw_19.gone(sq, "wave2_cabal2_squad", false)
+        return cw_19.gone(wave2_cabal2_squad, "wave2_cabal2_squad", false, "")
     if sq == wave2_cabal5_squad:
-        return cw_20.gone(sq, "wave2_cabal5_squad", false)
+        return cw_20.gone(wave2_cabal5_squad, "wave2_cabal5_squad", false, "")
     if sq == wave2_cabal6_squad:
-        return cw_21.gone(sq, "wave2_cabal6_squad", false)
+        return cw_21.gone(wave2_cabal6_squad, "wave2_cabal6_squad", false, "")
     if sq == wave3_hive1_squad:
-        return cw_22.gone(sq, "wave3_hive1_squad", false)
+        return cw_22.gone(wave3_hive1_squad, "wave3_hive1_squad", false, "")
     if sq == wave3_hive1_summon_squad:
-        return cw_23.gone(sq, "wave3_hive1_summon_squad", false)
+        return cw_23.gone(wave3_hive1_summon_squad, "wave3_hive1_summon_squad", false, "")
     if sq == wave3_hive2_squad:
-        return cw_24.gone(sq, "wave3_hive2_squad", false)
+        return cw_24.gone(wave3_hive2_squad, "wave3_hive2_squad", true, "in the last fight of this world, before its end")
     if sq == wave3_hive3_squad:
-        return cw_25.gone(sq, "wave3_hive3_squad", false)
+        return cw_25.gone(wave3_hive3_squad, "wave3_hive3_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(guard1_squad, "guard1_squad", false)
-        cw_1.observe(intruder1_squad, "intruder1_squad", false)
-        cw_2.observe(guard2_squad, "guard2_squad", false)
-        cw_3.observe(guard7_squad, "guard7_squad", false)
-        cw_4.observe(intruder2_squad, "intruder2_squad", false)
-        cw_5.observe(guard3_squad, "guard3_squad", false)
-        cw_6.observe(guard4_squad, "guard4_squad", false)
-        cw_7.observe(guard5_squad, "guard5_squad", false)
-        cw_8.observe(guard6_squad, "guard6_squad", false)
-        cw_9.observe(taken_ultra_squad, "taken_ultra_squad", false)
-        cw_10.observe(wave1_fallen1_squad, "wave1_fallen1_squad", false)
-        cw_11.observe(wave1_fallen2_squad, "wave1_fallen2_squad", false)
-        cw_12.observe(wave1_fallen3_squad, "wave1_fallen3_squad", false)
-        cw_13.observe(wave1_fallen4_squad, "wave1_fallen4_squad", false)
-        cw_14.observe(wave1_fallen5_squad, "wave1_fallen5_squad", false)
-        cw_15.observe(wave1_fallen6_squad, "wave1_fallen6_squad", false)
-        cw_16.observe(wave2_cabal1_squad, "wave2_cabal1_squad", false)
-        cw_17.observe(wave2_cabal3_squad, "wave2_cabal3_squad", false)
-        cw_18.observe(wave2_cabal4_squad, "wave2_cabal4_squad", false)
-        cw_19.observe(wave2_cabal2_squad, "wave2_cabal2_squad", false)
-        cw_20.observe(wave2_cabal5_squad, "wave2_cabal5_squad", false)
-        cw_21.observe(wave2_cabal6_squad, "wave2_cabal6_squad", false)
-        cw_22.observe(wave3_hive1_squad, "wave3_hive1_squad", false)
-        cw_23.observe(wave3_hive1_summon_squad, "wave3_hive1_summon_squad", false)
-        cw_24.observe(wave3_hive2_squad, "wave3_hive2_squad", false)
-        cw_25.observe(wave3_hive3_squad, "wave3_hive3_squad", false)
+        held = false
+        held = cw_0.observe(guard1_squad, "guard1_squad", false, "") or held
+        held = cw_1.observe(intruder1_squad, "intruder1_squad", false, "") or held
+        held = cw_2.observe(guard2_squad, "guard2_squad", false, "") or held
+        held = cw_3.observe(guard7_squad, "guard7_squad", false, "") or held
+        held = cw_4.observe(intruder2_squad, "intruder2_squad", false, "") or held
+        held = cw_5.observe(guard3_squad, "guard3_squad", false, "") or held
+        held = cw_6.observe(guard4_squad, "guard4_squad", false, "") or held
+        held = cw_7.observe(guard5_squad, "guard5_squad", false, "") or held
+        held = cw_8.observe(guard6_squad, "guard6_squad", false, "") or held
+        held = cw_9.observe(taken_ultra_squad, "taken_ultra_squad", true, "a boss") or held
+        held = cw_10.observe(wave1_fallen1_squad, "wave1_fallen1_squad", false, "") or held
+        held = cw_11.observe(wave1_fallen2_squad, "wave1_fallen2_squad", false, "") or held
+        held = cw_12.observe(wave1_fallen3_squad, "wave1_fallen3_squad", false, "") or held
+        held = cw_13.observe(wave1_fallen4_squad, "wave1_fallen4_squad", false, "") or held
+        held = cw_14.observe(wave1_fallen5_squad, "wave1_fallen5_squad", false, "") or held
+        held = cw_15.observe(wave1_fallen6_squad, "wave1_fallen6_squad", false, "") or held
+        held = cw_16.observe(wave2_cabal1_squad, "wave2_cabal1_squad", false, "") or held
+        held = cw_17.observe(wave2_cabal3_squad, "wave2_cabal3_squad", false, "") or held
+        held = cw_18.observe(wave2_cabal4_squad, "wave2_cabal4_squad", false, "") or held
+        held = cw_19.observe(wave2_cabal2_squad, "wave2_cabal2_squad", false, "") or held
+        held = cw_20.observe(wave2_cabal5_squad, "wave2_cabal5_squad", false, "") or held
+        held = cw_21.observe(wave2_cabal6_squad, "wave2_cabal6_squad", false, "") or held
+        held = cw_22.observe(wave3_hive1_squad, "wave3_hive1_squad", false, "") or held
+        held = cw_23.observe(wave3_hive1_summon_squad, "wave3_hive1_summon_squad", false, "") or held
+        held = cw_24.observe(wave3_hive2_squad, "wave3_hive2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(wave3_hive3_squad, "wave3_hive3_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_toaster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

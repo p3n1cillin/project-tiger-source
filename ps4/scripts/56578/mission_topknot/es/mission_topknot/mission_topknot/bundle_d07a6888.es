@@ -82,53 +82,60 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == stage1_minion1_squad:
-        return cw_0.gone(sq, "stage1_minion1_squad", false)
+        return cw_0.gone(stage1_minion1_squad, "stage1_minion1_squad", false, "")
     if sq == stage1_minion2_squad:
-        return cw_1.gone(sq, "stage1_minion2_squad", false)
+        return cw_1.gone(stage1_minion2_squad, "stage1_minion2_squad", false, "")
     if sq == stage1_minion1_turret_squad:
-        return cw_2.gone(sq, "stage1_minion1_turret_squad", false)
+        return cw_2.gone(stage1_minion1_turret_squad, "stage1_minion1_turret_squad", false, "")
     if sq == stage1_minion2_turret_squad:
-        return cw_3.gone(sq, "stage1_minion2_turret_squad", false)
+        return cw_3.gone(stage1_minion2_turret_squad, "stage1_minion2_turret_squad", false, "")
     if sq == stage1_anchor1_squad:
-        return cw_4.gone(sq, "stage1_anchor1_squad", false)
+        return cw_4.gone(stage1_anchor1_squad, "stage1_anchor1_squad", false, "")
     if sq == stage2_minion1_squad:
-        return cw_5.gone(sq, "stage2_minion1_squad", false)
+        return cw_5.gone(stage2_minion1_squad, "stage2_minion1_squad", false, "")
     if sq == stage2_anchor1_squad:
-        return cw_6.gone(sq, "stage2_anchor1_squad", false)
+        return cw_6.gone(stage2_anchor1_squad, "stage2_anchor1_squad", false, "")
     if sq == stage3_minion1_squad:
-        return cw_7.gone(sq, "stage3_minion1_squad", false)
+        return cw_7.gone(stage3_minion1_squad, "stage3_minion1_squad", false, "")
     if sq == stage3_minion2_squad:
-        return cw_8.gone(sq, "stage3_minion2_squad", false)
+        return cw_8.gone(stage3_minion2_squad, "stage3_minion2_squad", false, "")
     if sq == stage3_anchor1_squad:
-        return cw_9.gone(sq, "stage3_anchor1_squad", false)
+        return cw_9.gone(stage3_anchor1_squad, "stage3_anchor1_squad", false, "")
     if sq == stage4_minion1_node5_squad:
-        return cw_10.gone(sq, "stage4_minion1_node5_squad", false)
+        return cw_10.gone(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false, "")
     if sq == stage4_minion1_node3_squad:
-        return cw_11.gone(sq, "stage4_minion1_node3_squad", false)
+        return cw_11.gone(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "")
     if sq == stage4_minion1_node2_squad:
-        return cw_12.gone(sq, "stage4_minion1_node2_squad", false)
+        return cw_12.gone(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", false, "")
     if sq == deadking_squad:
-        return cw_13.gone(sq, "deadking_squad", false)
+        return cw_13.gone(deadking_squad, "deadking_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(stage1_minion1_squad, "stage1_minion1_squad", false)
-        cw_1.observe(stage1_minion2_squad, "stage1_minion2_squad", false)
-        cw_2.observe(stage1_minion1_turret_squad, "stage1_minion1_turret_squad", false)
-        cw_3.observe(stage1_minion2_turret_squad, "stage1_minion2_turret_squad", false)
-        cw_4.observe(stage1_anchor1_squad, "stage1_anchor1_squad", false)
-        cw_5.observe(stage2_minion1_squad, "stage2_minion1_squad", false)
-        cw_6.observe(stage2_anchor1_squad, "stage2_anchor1_squad", false)
-        cw_7.observe(stage3_minion1_squad, "stage3_minion1_squad", false)
-        cw_8.observe(stage3_minion2_squad, "stage3_minion2_squad", false)
-        cw_9.observe(stage3_anchor1_squad, "stage3_anchor1_squad", false)
-        cw_10.observe(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false)
-        cw_11.observe(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false)
-        cw_12.observe(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", false)
-        cw_13.observe(deadking_squad, "deadking_squad", false)
+        held = false
+        held = cw_0.observe(stage1_minion1_squad, "stage1_minion1_squad", false, "") or held
+        held = cw_1.observe(stage1_minion2_squad, "stage1_minion2_squad", false, "") or held
+        held = cw_2.observe(stage1_minion1_turret_squad, "stage1_minion1_turret_squad", false, "") or held
+        held = cw_3.observe(stage1_minion2_turret_squad, "stage1_minion2_turret_squad", false, "") or held
+        held = cw_4.observe(stage1_anchor1_squad, "stage1_anchor1_squad", false, "") or held
+        held = cw_5.observe(stage2_minion1_squad, "stage2_minion1_squad", false, "") or held
+        held = cw_6.observe(stage2_anchor1_squad, "stage2_anchor1_squad", false, "") or held
+        held = cw_7.observe(stage3_minion1_squad, "stage3_minion1_squad", false, "") or held
+        held = cw_8.observe(stage3_minion2_squad, "stage3_minion2_squad", false, "") or held
+        held = cw_9.observe(stage3_anchor1_squad, "stage3_anchor1_squad", false, "") or held
+        held = cw_10.observe(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false, "") or held
+        held = cw_11.observe(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "") or held
+        held = cw_12.observe(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", false, "") or held
+        held = cw_13.observe(deadking_squad, "deadking_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_topknot: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -19,6 +19,17 @@ static_array<squad, 2> deck_shank_shock_turret_squads
 squad pool_skiff_squad
 objective main_objective
 mission_pursuit_squadwait cw_0
+mission_pursuit_squadwait cw_1
+mission_pursuit_squadwait cw_2
+mission_pursuit_squadwait cw_3
+mission_pursuit_squadwait cw_4
+mission_pursuit_squadwait cw_5
+mission_pursuit_squadwait cw_6
+mission_pursuit_squadwait cw_7
+mission_pursuit_squadwait cw_8
+mission_pursuit_squadwait cw_9
+mission_pursuit_squadwait cw_10
+mission_pursuit_squadwait cw_11
 
 def arm_squad(sq):
     sq.set_objective(main_objective)
@@ -27,18 +38,79 @@ def arm_squad(sq):
 def carry_mark(sq):
     if sq == pool_skiff_squad:
         cw_0.mark()
+    if sq == pool_wave1_dreg_squads[0]:
+        cw_1.mark()
+    if sq == pool_wave1_dreg_squads[1]:
+        cw_2.mark()
+    if sq == pool_wave1_dreg_squads[2]:
+        cw_3.mark()
+    if sq == pool_wave1_dreg_squads[3]:
+        cw_4.mark()
+    if sq == pool_wave2_shank_squads[0]:
+        cw_5.mark()
+    if sq == pool_wave2_shank_squads[1]:
+        cw_6.mark()
+    if sq == pool_wave2_shank_squads[2]:
+        cw_7.mark()
+    if sq == pool_wave2_shank_squads[3]:
+        cw_8.mark()
+    if sq == deck_servitor_major_squads[0]:
+        cw_9.mark()
+    if sq == deck_shank_shock_turret_squads[0]:
+        cw_10.mark()
+    if sq == deck_shank_shock_turret_squads[1]:
+        cw_11.mark()
     pass
 
 def squad_gone(sq):
     if sq == pool_skiff_squad:
-        return cw_0.gone(sq, "pool_skiff_squad", false)
+        return cw_0.skip("pool_skiff_squad")
+    if sq == pool_wave1_dreg_squads[0]:
+        return cw_1.gone(pool_wave1_dreg_squads[0], "pool_wave1_dreg_squads[0]", false, "")
+    if sq == pool_wave1_dreg_squads[1]:
+        return cw_2.gone(pool_wave1_dreg_squads[1], "pool_wave1_dreg_squads[1]", false, "")
+    if sq == pool_wave1_dreg_squads[2]:
+        return cw_3.gone(pool_wave1_dreg_squads[2], "pool_wave1_dreg_squads[2]", false, "")
+    if sq == pool_wave1_dreg_squads[3]:
+        return cw_4.gone(pool_wave1_dreg_squads[3], "pool_wave1_dreg_squads[3]", false, "")
+    if sq == pool_wave2_shank_squads[0]:
+        return cw_5.gone(pool_wave2_shank_squads[0], "pool_wave2_shank_squads[0]", false, "")
+    if sq == pool_wave2_shank_squads[1]:
+        return cw_6.gone(pool_wave2_shank_squads[1], "pool_wave2_shank_squads[1]", false, "")
+    if sq == pool_wave2_shank_squads[2]:
+        return cw_7.gone(pool_wave2_shank_squads[2], "pool_wave2_shank_squads[2]", false, "")
+    if sq == pool_wave2_shank_squads[3]:
+        return cw_8.gone(pool_wave2_shank_squads[3], "pool_wave2_shank_squads[3]", false, "")
+    if sq == deck_servitor_major_squads[0]:
+        return cw_9.gone(deck_servitor_major_squads[0], "deck_servitor_major_squads[0]", false, "")
+    if sq == deck_shank_shock_turret_squads[0]:
+        return cw_10.gone(deck_shank_shock_turret_squads[0], "deck_shank_shock_turret_squads[0]", false, "")
+    if sq == deck_shank_shock_turret_squads[1]:
+        return cw_11.gone(deck_shank_shock_turret_squads[1], "deck_shank_shock_turret_squads[1]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(pool_skiff_squad, "pool_skiff_squad", false)
+        held = false
+        held = cw_1.observe(pool_wave1_dreg_squads[0], "pool_wave1_dreg_squads[0]", false, "") or held
+        held = cw_2.observe(pool_wave1_dreg_squads[1], "pool_wave1_dreg_squads[1]", false, "") or held
+        held = cw_3.observe(pool_wave1_dreg_squads[2], "pool_wave1_dreg_squads[2]", false, "") or held
+        held = cw_4.observe(pool_wave1_dreg_squads[3], "pool_wave1_dreg_squads[3]", false, "") or held
+        held = cw_5.observe(pool_wave2_shank_squads[0], "pool_wave2_shank_squads[0]", false, "") or held
+        held = cw_6.observe(pool_wave2_shank_squads[1], "pool_wave2_shank_squads[1]", false, "") or held
+        held = cw_7.observe(pool_wave2_shank_squads[2], "pool_wave2_shank_squads[2]", false, "") or held
+        held = cw_8.observe(pool_wave2_shank_squads[3], "pool_wave2_shank_squads[3]", false, "") or held
+        held = cw_9.observe(deck_servitor_major_squads[0], "deck_servitor_major_squads[0]", false, "") or held
+        held = cw_10.observe(deck_shank_shock_turret_squads[0], "deck_shank_shock_turret_squads[0]", false, "") or held
+        held = cw_11.observe(deck_shank_shock_turret_squads[1], "deck_shank_shock_turret_squads[1]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_pursuit: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -41,26 +41,33 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_locker_room:
-        return cw_0.gone(sq, "sq_locker_room", false)
+        return cw_0.gone(sq_locker_room, "sq_locker_room", false, "")
     if sq == sq_overwatch:
-        return cw_1.gone(sq, "sq_overwatch", false)
+        return cw_1.gone(sq_overwatch, "sq_overwatch", false, "")
     if sq == sq_computer_room:
-        return cw_2.gone(sq, "sq_computer_room", false)
+        return cw_2.gone(sq_computer_room, "sq_computer_room", false, "")
     if sq == sq_transition:
-        return cw_3.gone(sq, "sq_transition", false)
+        return cw_3.gone(sq_transition, "sq_transition", false, "")
     if sq == sq_scan:
-        return cw_4.gone(sq, "sq_scan", false)
+        return cw_4.gone(sq_scan, "sq_scan", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_locker_room, "sq_locker_room", false)
-        cw_1.observe(sq_overwatch, "sq_overwatch", false)
-        cw_2.observe(sq_computer_room, "sq_computer_room", false)
-        cw_3.observe(sq_transition, "sq_transition", false)
-        cw_4.observe(sq_scan, "sq_scan", false)
+        held = false
+        held = cw_0.observe(sq_locker_room, "sq_locker_room", false, "") or held
+        held = cw_1.observe(sq_overwatch, "sq_overwatch", false, "") or held
+        held = cw_2.observe(sq_computer_room, "sq_computer_room", false, "") or held
+        held = cw_3.observe(sq_transition, "sq_transition", false, "") or held
+        held = cw_4.observe(sq_scan, "sq_scan", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_memory: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

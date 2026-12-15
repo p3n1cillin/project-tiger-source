@@ -112,77 +112,84 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_final_thrall_a:
-        return cw_0.gone(sq, "sq_final_thrall_a", false)
+        return cw_0.gone(sq_final_thrall_a, "sq_final_thrall_a", false, "")
     if sq == sq_final_alcolyte_a:
-        return cw_1.gone(sq, "sq_final_alcolyte_a", false)
+        return cw_1.gone(sq_final_alcolyte_a, "sq_final_alcolyte_a", false, "")
     if sq == sq_final_knights_a:
-        return cw_2.gone(sq, "sq_final_knights_a", false)
+        return cw_2.gone(sq_final_knights_a, "sq_final_knights_a", false, "")
     if sq == sq_final_wizards_a:
-        return cw_3.gone(sq, "sq_final_wizards_a", false)
+        return cw_3.gone(sq_final_wizards_a, "sq_final_wizards_a", false, "")
     if sq == sq_final_thrall_b:
-        return cw_4.gone(sq, "sq_final_thrall_b", false)
+        return cw_4.gone(sq_final_thrall_b, "sq_final_thrall_b", false, "")
     if sq == sq_final_alcolyte_b:
-        return cw_5.gone(sq, "sq_final_alcolyte_b", false)
+        return cw_5.gone(sq_final_alcolyte_b, "sq_final_alcolyte_b", false, "")
     if sq == sq_final_knights_b:
-        return cw_6.gone(sq, "sq_final_knights_b", false)
+        return cw_6.gone(sq_final_knights_b, "sq_final_knights_b", false, "")
     if sq == sq_final_wizards_b:
-        return cw_7.gone(sq, "sq_final_wizards_b", false)
+        return cw_7.gone(sq_final_wizards_b, "sq_final_wizards_b", false, "")
     if sq == sq_final_thrall_c:
-        return cw_8.gone(sq, "sq_final_thrall_c", false)
+        return cw_8.gone(sq_final_thrall_c, "sq_final_thrall_c", false, "")
     if sq == sq_final_alcolyte_c:
-        return cw_9.gone(sq, "sq_final_alcolyte_c", false)
+        return cw_9.gone(sq_final_alcolyte_c, "sq_final_alcolyte_c", false, "")
     if sq == sq_final_knights_c:
-        return cw_10.gone(sq, "sq_final_knights_c", false)
+        return cw_10.gone(sq_final_knights_c, "sq_final_knights_c", false, "")
     if sq == sq_final_wizards_c:
-        return cw_11.gone(sq, "sq_final_wizards_c", false)
+        return cw_11.gone(sq_final_wizards_c, "sq_final_wizards_c", false, "")
     if sq == sq_final_thrall_d:
-        return cw_12.gone(sq, "sq_final_thrall_d", false)
+        return cw_12.gone(sq_final_thrall_d, "sq_final_thrall_d", false, "")
     if sq == sq_final_alcolyte_d:
-        return cw_13.gone(sq, "sq_final_alcolyte_d", false)
+        return cw_13.gone(sq_final_alcolyte_d, "sq_final_alcolyte_d", false, "")
     if sq == sq_final_knights_d:
-        return cw_14.gone(sq, "sq_final_knights_d", false)
+        return cw_14.gone(sq_final_knights_d, "sq_final_knights_d", false, "")
     if sq == sq_final_wizards_d:
-        return cw_15.gone(sq, "sq_final_wizards_d", false)
+        return cw_15.gone(sq_final_wizards_d, "sq_final_wizards_d", false, "")
     if sq == sq_final_thrall_e:
-        return cw_16.gone(sq, "sq_final_thrall_e", false)
+        return cw_16.gone(sq_final_thrall_e, "sq_final_thrall_e", true, "in the last fight of this world, before its end")
     if sq == sq_final_alcolyte_e:
-        return cw_17.gone(sq, "sq_final_alcolyte_e", false)
+        return cw_17.gone(sq_final_alcolyte_e, "sq_final_alcolyte_e", true, "in the last fight of this world, before its end")
     if sq == sq_final_knights_e:
-        return cw_18.gone(sq, "sq_final_knights_e", false)
+        return cw_18.gone(sq_final_knights_e, "sq_final_knights_e", true, "in the last fight of this world, before its end")
     if sq == sq_final_wizards_e:
-        return cw_19.gone(sq, "sq_final_wizards_e", false)
+        return cw_19.gone(sq_final_wizards_e, "sq_final_wizards_e", true, "in the last fight of this world, before its end")
     if sq == sq_final_ogre_a:
-        return cw_20.gone(sq, "sq_final_ogre_a", false)
+        return cw_20.gone(sq_final_ogre_a, "sq_final_ogre_a", true, "in the last fight of this world, before its end")
     if sq == sq_final_ogre_b:
-        return cw_21.gone(sq, "sq_final_ogre_b", false)
+        return cw_21.gone(sq_final_ogre_b, "sq_final_ogre_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_final_thrall_a, "sq_final_thrall_a", false)
-        cw_1.observe(sq_final_alcolyte_a, "sq_final_alcolyte_a", false)
-        cw_2.observe(sq_final_knights_a, "sq_final_knights_a", false)
-        cw_3.observe(sq_final_wizards_a, "sq_final_wizards_a", false)
-        cw_4.observe(sq_final_thrall_b, "sq_final_thrall_b", false)
-        cw_5.observe(sq_final_alcolyte_b, "sq_final_alcolyte_b", false)
-        cw_6.observe(sq_final_knights_b, "sq_final_knights_b", false)
-        cw_7.observe(sq_final_wizards_b, "sq_final_wizards_b", false)
-        cw_8.observe(sq_final_thrall_c, "sq_final_thrall_c", false)
-        cw_9.observe(sq_final_alcolyte_c, "sq_final_alcolyte_c", false)
-        cw_10.observe(sq_final_knights_c, "sq_final_knights_c", false)
-        cw_11.observe(sq_final_wizards_c, "sq_final_wizards_c", false)
-        cw_12.observe(sq_final_thrall_d, "sq_final_thrall_d", false)
-        cw_13.observe(sq_final_alcolyte_d, "sq_final_alcolyte_d", false)
-        cw_14.observe(sq_final_knights_d, "sq_final_knights_d", false)
-        cw_15.observe(sq_final_wizards_d, "sq_final_wizards_d", false)
-        cw_16.observe(sq_final_thrall_e, "sq_final_thrall_e", false)
-        cw_17.observe(sq_final_alcolyte_e, "sq_final_alcolyte_e", false)
-        cw_18.observe(sq_final_knights_e, "sq_final_knights_e", false)
-        cw_19.observe(sq_final_wizards_e, "sq_final_wizards_e", false)
-        cw_20.observe(sq_final_ogre_a, "sq_final_ogre_a", false)
-        cw_21.observe(sq_final_ogre_b, "sq_final_ogre_b", false)
+        held = false
+        held = cw_0.observe(sq_final_thrall_a, "sq_final_thrall_a", false, "") or held
+        held = cw_1.observe(sq_final_alcolyte_a, "sq_final_alcolyte_a", false, "") or held
+        held = cw_2.observe(sq_final_knights_a, "sq_final_knights_a", false, "") or held
+        held = cw_3.observe(sq_final_wizards_a, "sq_final_wizards_a", false, "") or held
+        held = cw_4.observe(sq_final_thrall_b, "sq_final_thrall_b", false, "") or held
+        held = cw_5.observe(sq_final_alcolyte_b, "sq_final_alcolyte_b", false, "") or held
+        held = cw_6.observe(sq_final_knights_b, "sq_final_knights_b", false, "") or held
+        held = cw_7.observe(sq_final_wizards_b, "sq_final_wizards_b", false, "") or held
+        held = cw_8.observe(sq_final_thrall_c, "sq_final_thrall_c", false, "") or held
+        held = cw_9.observe(sq_final_alcolyte_c, "sq_final_alcolyte_c", false, "") or held
+        held = cw_10.observe(sq_final_knights_c, "sq_final_knights_c", false, "") or held
+        held = cw_11.observe(sq_final_wizards_c, "sq_final_wizards_c", false, "") or held
+        held = cw_12.observe(sq_final_thrall_d, "sq_final_thrall_d", false, "") or held
+        held = cw_13.observe(sq_final_alcolyte_d, "sq_final_alcolyte_d", false, "") or held
+        held = cw_14.observe(sq_final_knights_d, "sq_final_knights_d", false, "") or held
+        held = cw_15.observe(sq_final_wizards_d, "sq_final_wizards_d", false, "") or held
+        held = cw_16.observe(sq_final_thrall_e, "sq_final_thrall_e", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_final_alcolyte_e, "sq_final_alcolyte_e", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_final_knights_e, "sq_final_knights_e", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_final_wizards_e, "sq_final_wizards_e", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_final_ogre_a, "sq_final_ogre_a", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_final_ogre_b, "sq_final_ogre_b", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_screw_dlc01: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

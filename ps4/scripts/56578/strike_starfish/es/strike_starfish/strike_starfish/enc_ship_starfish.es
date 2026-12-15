@@ -143,98 +143,104 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_bossbattle_fallen01:
-        return cw_0.gone(sq, "sq_bossbattle_fallen01", false)
+        return cw_0.gone(sq_bossbattle_fallen01, "sq_bossbattle_fallen01", false, "")
     if sq == sq_bossbattle_fallen02:
-        return cw_1.gone(sq, "sq_bossbattle_fallen02", false)
+        return cw_1.gone(sq_bossbattle_fallen02, "sq_bossbattle_fallen02", false, "")
     if sq == sq_bossbattle_fallen03:
-        return cw_2.gone(sq, "sq_bossbattle_fallen03", false)
+        return cw_2.gone(sq_bossbattle_fallen03, "sq_bossbattle_fallen03", false, "")
     if sq == sq_bossbattle_fallen04:
-        return cw_3.gone(sq, "sq_bossbattle_fallen04", false)
+        return cw_3.gone(sq_bossbattle_fallen04, "sq_bossbattle_fallen04", false, "")
     if sq == sq_bossbattle_sweeper01:
-        return cw_4.gone(sq, "sq_bossbattle_sweeper01", false)
+        return cw_4.gone(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false, "")
     if sq == sq_bossbattle_anticheese01:
-        return cw_5.gone(sq, "sq_bossbattle_anticheese01", false)
+        return cw_5.gone(sq_bossbattle_anticheese01, "sq_bossbattle_anticheese01", false, "")
     if sq == sq_bossbattle_anticheese02:
-        return cw_6.gone(sq, "sq_bossbattle_anticheese02", false)
+        return cw_6.gone(sq_bossbattle_anticheese02, "sq_bossbattle_anticheese02", false, "")
     if sq == sq_dropship_fallen01:
-        return cw_7.gone(sq, "sq_dropship_fallen01", false)
+        return cw_7.skip("sq_dropship_fallen01")
     if sq == sq_bossbattle_dropsquad01:
-        return cw_8.gone(sq, "sq_bossbattle_dropsquad01", false)
+        return cw_8.gone(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_dropsquad02:
-        return cw_9.gone(sq, "sq_bossbattle_dropsquad02", false)
+        return cw_9.gone(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", true, "in the last fight of this world, before its end")
     if sq == sq_arc_cannon:
-        return cw_10.gone(sq, "sq_arc_cannon", false)
+        return cw_10.gone(sq_arc_cannon, "sq_arc_cannon", true, "in the last fight of this world, before its end")
     if sq == sq_solar_cannon:
-        return cw_11.gone(sq, "sq_solar_cannon", false)
+        return cw_11.gone(sq_solar_cannon, "sq_solar_cannon", true, "in the last fight of this world, before its end")
     if sq == sq_void_cannon:
-        return cw_12.gone(sq, "sq_void_cannon", false)
+        return cw_12.gone(sq_void_cannon, "sq_void_cannon", true, "in the last fight of this world, before its end")
     if sq == sq_arc_cannon_1:
-        return cw_13.gone(sq, "sq_arc_cannon_1", false)
+        return cw_13.gone(sq_arc_cannon_1, "sq_arc_cannon_1", true, "in the last fight of this world, before its end")
     if sq == sq_solar_cannon_1:
-        return cw_14.gone(sq, "sq_solar_cannon_1", false)
+        return cw_14.gone(sq_solar_cannon_1, "sq_solar_cannon_1", true, "in the last fight of this world, before its end")
     if sq == sq_void_cannon_1:
-        return cw_15.gone(sq, "sq_void_cannon_1", false)
+        return cw_15.gone(sq_void_cannon_1, "sq_void_cannon_1", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_a1:
-        return cw_16.gone(sq, "sq_bossbattle_cannon_support_a1", false)
+        return cw_16.gone(sq_bossbattle_cannon_support_a1, "sq_bossbattle_cannon_support_a1", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_a2:
-        return cw_17.gone(sq, "sq_bossbattle_cannon_support_a2", false)
+        return cw_17.gone(sq_bossbattle_cannon_support_a2, "sq_bossbattle_cannon_support_a2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_s1:
-        return cw_18.gone(sq, "sq_bossbattle_cannon_support_s1", false)
+        return cw_18.gone(sq_bossbattle_cannon_support_s1, "sq_bossbattle_cannon_support_s1", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_s2:
-        return cw_19.gone(sq, "sq_bossbattle_cannon_support_s2", false)
+        return cw_19.gone(sq_bossbattle_cannon_support_s2, "sq_bossbattle_cannon_support_s2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_v1:
-        return cw_20.gone(sq, "sq_bossbattle_cannon_support_v1", false)
+        return cw_20.gone(sq_bossbattle_cannon_support_v1, "sq_bossbattle_cannon_support_v1", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_cannon_support_v2:
-        return cw_21.gone(sq, "sq_bossbattle_cannon_support_v2", false)
+        return cw_21.gone(sq_bossbattle_cannon_support_v2, "sq_bossbattle_cannon_support_v2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boss01:
-        return cw_22.gone(sq, "sq_bossbattle_boss01", true)
+        return cw_22.gone(sq_bossbattle_boss01, "sq_bossbattle_boss01", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_shanks01:
-        return cw_23.gone(sq, "sq_bossbattle_shanks01", false)
+        return cw_23.gone(sq_bossbattle_shanks01, "sq_bossbattle_shanks01", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_shanks02:
-        return cw_24.gone(sq, "sq_bossbattle_shanks02", false)
+        return cw_24.gone(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_shanks03:
-        return cw_25.gone(sq, "sq_bossbattle_shanks03", false)
+        return cw_25.gone(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_shanks04:
-        return cw_26.gone(sq, "sq_bossbattle_shanks04", false)
+        return cw_26.gone(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_reinf01:
-        return cw_27.gone(sq, "sq_bossbattle_reinf01", false)
+        return cw_27.gone(sq_bossbattle_reinf01, "sq_bossbattle_reinf01", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_reinf02:
-        return cw_28.gone(sq, "sq_bossbattle_reinf02", false)
+        return cw_28.gone(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_bossbattle_fallen01, "sq_bossbattle_fallen01", false)
-        cw_1.observe(sq_bossbattle_fallen02, "sq_bossbattle_fallen02", false)
-        cw_2.observe(sq_bossbattle_fallen03, "sq_bossbattle_fallen03", false)
-        cw_3.observe(sq_bossbattle_fallen04, "sq_bossbattle_fallen04", false)
-        cw_4.observe(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false)
-        cw_5.observe(sq_bossbattle_anticheese01, "sq_bossbattle_anticheese01", false)
-        cw_6.observe(sq_bossbattle_anticheese02, "sq_bossbattle_anticheese02", false)
-        cw_7.observe(sq_dropship_fallen01, "sq_dropship_fallen01", false)
-        cw_8.observe(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", false)
-        cw_9.observe(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", false)
-        cw_10.observe(sq_arc_cannon, "sq_arc_cannon", false)
-        cw_11.observe(sq_solar_cannon, "sq_solar_cannon", false)
-        cw_12.observe(sq_void_cannon, "sq_void_cannon", false)
-        cw_13.observe(sq_arc_cannon_1, "sq_arc_cannon_1", false)
-        cw_14.observe(sq_solar_cannon_1, "sq_solar_cannon_1", false)
-        cw_15.observe(sq_void_cannon_1, "sq_void_cannon_1", false)
-        cw_16.observe(sq_bossbattle_cannon_support_a1, "sq_bossbattle_cannon_support_a1", false)
-        cw_17.observe(sq_bossbattle_cannon_support_a2, "sq_bossbattle_cannon_support_a2", false)
-        cw_18.observe(sq_bossbattle_cannon_support_s1, "sq_bossbattle_cannon_support_s1", false)
-        cw_19.observe(sq_bossbattle_cannon_support_s2, "sq_bossbattle_cannon_support_s2", false)
-        cw_20.observe(sq_bossbattle_cannon_support_v1, "sq_bossbattle_cannon_support_v1", false)
-        cw_21.observe(sq_bossbattle_cannon_support_v2, "sq_bossbattle_cannon_support_v2", false)
-        cw_22.observe(sq_bossbattle_boss01, "sq_bossbattle_boss01", true)
-        cw_23.observe(sq_bossbattle_shanks01, "sq_bossbattle_shanks01", false)
-        cw_24.observe(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", false)
-        cw_25.observe(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", false)
-        cw_26.observe(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", false)
-        cw_27.observe(sq_bossbattle_reinf01, "sq_bossbattle_reinf01", false)
-        cw_28.observe(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", false)
+        held = false
+        held = cw_0.observe(sq_bossbattle_fallen01, "sq_bossbattle_fallen01", false, "") or held
+        held = cw_1.observe(sq_bossbattle_fallen02, "sq_bossbattle_fallen02", false, "") or held
+        held = cw_2.observe(sq_bossbattle_fallen03, "sq_bossbattle_fallen03", false, "") or held
+        held = cw_3.observe(sq_bossbattle_fallen04, "sq_bossbattle_fallen04", false, "") or held
+        held = cw_4.observe(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false, "") or held
+        held = cw_5.observe(sq_bossbattle_anticheese01, "sq_bossbattle_anticheese01", false, "") or held
+        held = cw_6.observe(sq_bossbattle_anticheese02, "sq_bossbattle_anticheese02", false, "") or held
+        held = cw_8.observe(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(sq_arc_cannon, "sq_arc_cannon", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_solar_cannon, "sq_solar_cannon", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_void_cannon, "sq_void_cannon", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_arc_cannon_1, "sq_arc_cannon_1", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_solar_cannon_1, "sq_solar_cannon_1", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_void_cannon_1, "sq_void_cannon_1", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_bossbattle_cannon_support_a1, "sq_bossbattle_cannon_support_a1", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_bossbattle_cannon_support_a2, "sq_bossbattle_cannon_support_a2", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_bossbattle_cannon_support_s1, "sq_bossbattle_cannon_support_s1", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_bossbattle_cannon_support_s2, "sq_bossbattle_cannon_support_s2", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_bossbattle_cannon_support_v1, "sq_bossbattle_cannon_support_v1", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_bossbattle_cannon_support_v2, "sq_bossbattle_cannon_support_v2", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_bossbattle_boss01, "sq_bossbattle_boss01", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_bossbattle_shanks01, "sq_bossbattle_shanks01", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_bossbattle_reinf01, "sq_bossbattle_reinf01", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_starfish: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

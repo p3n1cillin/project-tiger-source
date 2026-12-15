@@ -64,20 +64,27 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == _sq_meditate_site_1_initial:
-        return cw_0.gone(sq, "_sq_meditate_site_1_initial", false)
+        return cw_0.gone(_sq_meditate_site_1_initial, "_sq_meditate_site_1_initial", false, "")
     if sq == _sq_meditate_site_2_initial:
-        return cw_1.gone(sq, "_sq_meditate_site_2_initial", false)
+        return cw_1.gone(_sq_meditate_site_2_initial, "_sq_meditate_site_2_initial", false, "")
     if sq == _sq_meditate_site_3_initial:
-        return cw_2.gone(sq, "_sq_meditate_site_3_initial", false)
+        return cw_2.gone(_sq_meditate_site_3_initial, "_sq_meditate_site_3_initial", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(_sq_meditate_site_1_initial, "_sq_meditate_site_1_initial", false)
-        cw_1.observe(_sq_meditate_site_2_initial, "_sq_meditate_site_2_initial", false)
-        cw_2.observe(_sq_meditate_site_3_initial, "_sq_meditate_site_3_initial", false)
+        held = false
+        held = cw_0.observe(_sq_meditate_site_1_initial, "_sq_meditate_site_1_initial", false, "") or held
+        held = cw_1.observe(_sq_meditate_site_2_initial, "_sq_meditate_site_2_initial", false, "") or held
+        held = cw_2.observe(_sq_meditate_site_3_initial, "_sq_meditate_site_3_initial", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_marathon_warlock: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

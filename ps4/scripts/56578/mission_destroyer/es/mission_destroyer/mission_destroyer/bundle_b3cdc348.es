@@ -212,149 +212,156 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == summoner1_squad:
-        return cw_0.gone(sq, "summoner1_squad", false)
+        return cw_0.gone(summoner1_squad, "summoner1_squad", false, "")
     if sq == summoner2_squad:
-        return cw_1.gone(sq, "summoner2_squad", false)
+        return cw_1.gone(summoner2_squad, "summoner2_squad", false, "")
     if sq == summoner3_squad:
-        return cw_2.gone(sq, "summoner3_squad", false)
+        return cw_2.gone(summoner3_squad, "summoner3_squad", false, "")
     if sq == mezzanine1_squad:
-        return cw_3.gone(sq, "mezzanine1_squad", false)
+        return cw_3.gone(mezzanine1_squad, "mezzanine1_squad", false, "")
     if sq == mezzanine2_squad:
-        return cw_4.gone(sq, "mezzanine2_squad", false)
+        return cw_4.gone(mezzanine2_squad, "mezzanine2_squad", false, "")
     if sq == shadow1_squad:
-        return cw_5.gone(sq, "shadow1_squad", false)
+        return cw_5.gone(shadow1_squad, "shadow1_squad", false, "")
     if sq == shadow2_squad:
-        return cw_6.gone(sq, "shadow2_squad", false)
+        return cw_6.gone(shadow2_squad, "shadow2_squad", false, "")
     if sq == shadow3_squad:
-        return cw_7.gone(sq, "shadow3_squad", false)
+        return cw_7.gone(shadow3_squad, "shadow3_squad", false, "")
     if sq == sentry1_squad:
-        return cw_8.gone(sq, "sentry1_squad", false)
+        return cw_8.gone(sentry1_squad, "sentry1_squad", false, "")
     if sq == sentry2_squad:
-        return cw_9.gone(sq, "sentry2_squad", false)
+        return cw_9.gone(sentry2_squad, "sentry2_squad", false, "")
     if sq == hound3_squad:
-        return cw_10.gone(sq, "hound3_squad", false)
+        return cw_10.gone(hound3_squad, "hound3_squad", false, "")
     if sq == hound4_squad:
-        return cw_11.gone(sq, "hound4_squad", false)
+        return cw_11.gone(hound4_squad, "hound4_squad", false, "")
     if sq == hound5_squad:
-        return cw_12.gone(sq, "hound5_squad", false)
+        return cw_12.gone(hound5_squad, "hound5_squad", false, "")
     if sq == hound6_squad:
-        return cw_13.gone(sq, "hound6_squad", false)
+        return cw_13.gone(hound6_squad, "hound6_squad", false, "")
     if sq == sentry3_squad:
-        return cw_14.gone(sq, "sentry3_squad", false)
+        return cw_14.gone(sentry3_squad, "sentry3_squad", false, "")
     if sq == sentry5_squad:
-        return cw_15.gone(sq, "sentry5_squad", false)
+        return cw_15.gone(sentry5_squad, "sentry5_squad", false, "")
     if sq == sentry6_squad:
-        return cw_16.gone(sq, "sentry6_squad", false)
+        return cw_16.gone(sentry6_squad, "sentry6_squad", false, "")
     if sq == swarm_s01_squad:
-        return cw_17.gone(sq, "swarm_s01_squad", false)
+        return cw_17.gone(swarm_s01_squad, "swarm_s01_squad", false, "")
     if sq == swarm_s02_squad:
-        return cw_18.gone(sq, "swarm_s02_squad", false)
+        return cw_18.gone(swarm_s02_squad, "swarm_s02_squad", false, "")
     if sq == swarm_s03_squad:
-        return cw_19.gone(sq, "swarm_s03_squad", false)
+        return cw_19.gone(swarm_s03_squad, "swarm_s03_squad", false, "")
     if sq == swarm_s04_squad:
-        return cw_20.gone(sq, "swarm_s04_squad", false)
+        return cw_20.gone(swarm_s04_squad, "swarm_s04_squad", false, "")
     if sq == swarm_s05_squad:
-        return cw_21.gone(sq, "swarm_s05_squad", false)
+        return cw_21.gone(swarm_s05_squad, "swarm_s05_squad", false, "")
     if sq == swarm_s06_squad:
-        return cw_22.gone(sq, "swarm_s06_squad", false)
+        return cw_22.gone(swarm_s06_squad, "swarm_s06_squad", false, "")
     if sq == swarm_s07_squad:
-        return cw_23.gone(sq, "swarm_s07_squad", false)
+        return cw_23.gone(swarm_s07_squad, "swarm_s07_squad", false, "")
     if sq == swarm_s08_squad:
-        return cw_24.gone(sq, "swarm_s08_squad", false)
+        return cw_24.gone(swarm_s08_squad, "swarm_s08_squad", false, "")
     if sq == swarm_s09_squad:
-        return cw_25.gone(sq, "swarm_s09_squad", false)
+        return cw_25.gone(swarm_s09_squad, "swarm_s09_squad", false, "")
     if sq == swarm_s10_squad:
-        return cw_26.gone(sq, "swarm_s10_squad", false)
+        return cw_26.gone(swarm_s10_squad, "swarm_s10_squad", false, "")
     if sq == swarm_s11_squad:
-        return cw_27.gone(sq, "swarm_s11_squad", false)
+        return cw_27.gone(swarm_s11_squad, "swarm_s11_squad", false, "")
     if sq == swarm_s12_squad:
-        return cw_28.gone(sq, "swarm_s12_squad", false)
+        return cw_28.gone(swarm_s12_squad, "swarm_s12_squad", false, "")
     if sq == swarm_s13_squad:
-        return cw_29.gone(sq, "swarm_s13_squad", false)
+        return cw_29.gone(swarm_s13_squad, "swarm_s13_squad", false, "")
     if sq == swarm_s14_squad:
-        return cw_30.gone(sq, "swarm_s14_squad", false)
+        return cw_30.gone(swarm_s14_squad, "swarm_s14_squad", false, "")
     if sq == swarm_s15_squad:
-        return cw_31.gone(sq, "swarm_s15_squad", false)
+        return cw_31.gone(swarm_s15_squad, "swarm_s15_squad", false, "")
     if sq == swarm_s16_squad:
-        return cw_32.gone(sq, "swarm_s16_squad", false)
+        return cw_32.gone(swarm_s16_squad, "swarm_s16_squad", false, "")
     if sq == swarm_s17_squad:
-        return cw_33.gone(sq, "swarm_s17_squad", false)
+        return cw_33.gone(swarm_s17_squad, "swarm_s17_squad", false, "")
     if sq == swarm_s18_squad:
-        return cw_34.gone(sq, "swarm_s18_squad", false)
+        return cw_34.gone(swarm_s18_squad, "swarm_s18_squad", false, "")
     if sq == swarm_s19_squad:
-        return cw_35.gone(sq, "swarm_s19_squad", false)
+        return cw_35.gone(swarm_s19_squad, "swarm_s19_squad", false, "")
     if sq == swarm_s20_squad:
-        return cw_36.gone(sq, "swarm_s20_squad", false)
+        return cw_36.gone(swarm_s20_squad, "swarm_s20_squad", false, "")
     if sq == kraken_add1_squad:
-        return cw_37.gone(sq, "kraken_add1_squad", false)
+        return cw_37.gone(kraken_add1_squad, "kraken_add1_squad", false, "")
     if sq == kraken_add2_squad:
-        return cw_38.gone(sq, "kraken_add2_squad", false)
+        return cw_38.gone(kraken_add2_squad, "kraken_add2_squad", false, "")
     if sq == kraken_add3_squad:
-        return cw_39.gone(sq, "kraken_add3_squad", false)
+        return cw_39.gone(kraken_add3_squad, "kraken_add3_squad", false, "")
     if sq == kraken_add4_squad:
-        return cw_40.gone(sq, "kraken_add4_squad", false)
+        return cw_40.gone(kraken_add4_squad, "kraken_add4_squad", false, "")
     if sq == kraken_add5_squad:
-        return cw_41.gone(sq, "kraken_add5_squad", false)
+        return cw_41.gone(kraken_add5_squad, "kraken_add5_squad", false, "")
     if sq == kraken_add6_squad:
-        return cw_42.gone(sq, "kraken_add6_squad", false)
+        return cw_42.gone(kraken_add6_squad, "kraken_add6_squad", false, "")
     if sq == kraken_add7_squad:
-        return cw_43.gone(sq, "kraken_add7_squad", false)
+        return cw_43.gone(kraken_add7_squad, "kraken_add7_squad", true, "in the last fight of this world, before its end")
     if sq == kraken_add8_squad:
-        return cw_44.gone(sq, "kraken_add8_squad", false)
+        return cw_44.gone(kraken_add8_squad, "kraken_add8_squad", true, "in the last fight of this world, before its end")
     if sq == kraken_squad:
-        return cw_45.gone(sq, "kraken_squad", false)
+        return cw_45.gone(kraken_squad, "kraken_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(summoner1_squad, "summoner1_squad", false)
-        cw_1.observe(summoner2_squad, "summoner2_squad", false)
-        cw_2.observe(summoner3_squad, "summoner3_squad", false)
-        cw_3.observe(mezzanine1_squad, "mezzanine1_squad", false)
-        cw_4.observe(mezzanine2_squad, "mezzanine2_squad", false)
-        cw_5.observe(shadow1_squad, "shadow1_squad", false)
-        cw_6.observe(shadow2_squad, "shadow2_squad", false)
-        cw_7.observe(shadow3_squad, "shadow3_squad", false)
-        cw_8.observe(sentry1_squad, "sentry1_squad", false)
-        cw_9.observe(sentry2_squad, "sentry2_squad", false)
-        cw_10.observe(hound3_squad, "hound3_squad", false)
-        cw_11.observe(hound4_squad, "hound4_squad", false)
-        cw_12.observe(hound5_squad, "hound5_squad", false)
-        cw_13.observe(hound6_squad, "hound6_squad", false)
-        cw_14.observe(sentry3_squad, "sentry3_squad", false)
-        cw_15.observe(sentry5_squad, "sentry5_squad", false)
-        cw_16.observe(sentry6_squad, "sentry6_squad", false)
-        cw_17.observe(swarm_s01_squad, "swarm_s01_squad", false)
-        cw_18.observe(swarm_s02_squad, "swarm_s02_squad", false)
-        cw_19.observe(swarm_s03_squad, "swarm_s03_squad", false)
-        cw_20.observe(swarm_s04_squad, "swarm_s04_squad", false)
-        cw_21.observe(swarm_s05_squad, "swarm_s05_squad", false)
-        cw_22.observe(swarm_s06_squad, "swarm_s06_squad", false)
-        cw_23.observe(swarm_s07_squad, "swarm_s07_squad", false)
-        cw_24.observe(swarm_s08_squad, "swarm_s08_squad", false)
-        cw_25.observe(swarm_s09_squad, "swarm_s09_squad", false)
-        cw_26.observe(swarm_s10_squad, "swarm_s10_squad", false)
-        cw_27.observe(swarm_s11_squad, "swarm_s11_squad", false)
-        cw_28.observe(swarm_s12_squad, "swarm_s12_squad", false)
-        cw_29.observe(swarm_s13_squad, "swarm_s13_squad", false)
-        cw_30.observe(swarm_s14_squad, "swarm_s14_squad", false)
-        cw_31.observe(swarm_s15_squad, "swarm_s15_squad", false)
-        cw_32.observe(swarm_s16_squad, "swarm_s16_squad", false)
-        cw_33.observe(swarm_s17_squad, "swarm_s17_squad", false)
-        cw_34.observe(swarm_s18_squad, "swarm_s18_squad", false)
-        cw_35.observe(swarm_s19_squad, "swarm_s19_squad", false)
-        cw_36.observe(swarm_s20_squad, "swarm_s20_squad", false)
-        cw_37.observe(kraken_add1_squad, "kraken_add1_squad", false)
-        cw_38.observe(kraken_add2_squad, "kraken_add2_squad", false)
-        cw_39.observe(kraken_add3_squad, "kraken_add3_squad", false)
-        cw_40.observe(kraken_add4_squad, "kraken_add4_squad", false)
-        cw_41.observe(kraken_add5_squad, "kraken_add5_squad", false)
-        cw_42.observe(kraken_add6_squad, "kraken_add6_squad", false)
-        cw_43.observe(kraken_add7_squad, "kraken_add7_squad", false)
-        cw_44.observe(kraken_add8_squad, "kraken_add8_squad", false)
-        cw_45.observe(kraken_squad, "kraken_squad", false)
+        held = false
+        held = cw_0.observe(summoner1_squad, "summoner1_squad", false, "") or held
+        held = cw_1.observe(summoner2_squad, "summoner2_squad", false, "") or held
+        held = cw_2.observe(summoner3_squad, "summoner3_squad", false, "") or held
+        held = cw_3.observe(mezzanine1_squad, "mezzanine1_squad", false, "") or held
+        held = cw_4.observe(mezzanine2_squad, "mezzanine2_squad", false, "") or held
+        held = cw_5.observe(shadow1_squad, "shadow1_squad", false, "") or held
+        held = cw_6.observe(shadow2_squad, "shadow2_squad", false, "") or held
+        held = cw_7.observe(shadow3_squad, "shadow3_squad", false, "") or held
+        held = cw_8.observe(sentry1_squad, "sentry1_squad", false, "") or held
+        held = cw_9.observe(sentry2_squad, "sentry2_squad", false, "") or held
+        held = cw_10.observe(hound3_squad, "hound3_squad", false, "") or held
+        held = cw_11.observe(hound4_squad, "hound4_squad", false, "") or held
+        held = cw_12.observe(hound5_squad, "hound5_squad", false, "") or held
+        held = cw_13.observe(hound6_squad, "hound6_squad", false, "") or held
+        held = cw_14.observe(sentry3_squad, "sentry3_squad", false, "") or held
+        held = cw_15.observe(sentry5_squad, "sentry5_squad", false, "") or held
+        held = cw_16.observe(sentry6_squad, "sentry6_squad", false, "") or held
+        held = cw_17.observe(swarm_s01_squad, "swarm_s01_squad", false, "") or held
+        held = cw_18.observe(swarm_s02_squad, "swarm_s02_squad", false, "") or held
+        held = cw_19.observe(swarm_s03_squad, "swarm_s03_squad", false, "") or held
+        held = cw_20.observe(swarm_s04_squad, "swarm_s04_squad", false, "") or held
+        held = cw_21.observe(swarm_s05_squad, "swarm_s05_squad", false, "") or held
+        held = cw_22.observe(swarm_s06_squad, "swarm_s06_squad", false, "") or held
+        held = cw_23.observe(swarm_s07_squad, "swarm_s07_squad", false, "") or held
+        held = cw_24.observe(swarm_s08_squad, "swarm_s08_squad", false, "") or held
+        held = cw_25.observe(swarm_s09_squad, "swarm_s09_squad", false, "") or held
+        held = cw_26.observe(swarm_s10_squad, "swarm_s10_squad", false, "") or held
+        held = cw_27.observe(swarm_s11_squad, "swarm_s11_squad", false, "") or held
+        held = cw_28.observe(swarm_s12_squad, "swarm_s12_squad", false, "") or held
+        held = cw_29.observe(swarm_s13_squad, "swarm_s13_squad", false, "") or held
+        held = cw_30.observe(swarm_s14_squad, "swarm_s14_squad", false, "") or held
+        held = cw_31.observe(swarm_s15_squad, "swarm_s15_squad", false, "") or held
+        held = cw_32.observe(swarm_s16_squad, "swarm_s16_squad", false, "") or held
+        held = cw_33.observe(swarm_s17_squad, "swarm_s17_squad", false, "") or held
+        held = cw_34.observe(swarm_s18_squad, "swarm_s18_squad", false, "") or held
+        held = cw_35.observe(swarm_s19_squad, "swarm_s19_squad", false, "") or held
+        held = cw_36.observe(swarm_s20_squad, "swarm_s20_squad", false, "") or held
+        held = cw_37.observe(kraken_add1_squad, "kraken_add1_squad", false, "") or held
+        held = cw_38.observe(kraken_add2_squad, "kraken_add2_squad", false, "") or held
+        held = cw_39.observe(kraken_add3_squad, "kraken_add3_squad", false, "") or held
+        held = cw_40.observe(kraken_add4_squad, "kraken_add4_squad", false, "") or held
+        held = cw_41.observe(kraken_add5_squad, "kraken_add5_squad", false, "") or held
+        held = cw_42.observe(kraken_add6_squad, "kraken_add6_squad", false, "") or held
+        held = cw_43.observe(kraken_add7_squad, "kraken_add7_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_44.observe(kraken_add8_squad, "kraken_add8_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_45.observe(kraken_squad, "kraken_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_destroyer: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

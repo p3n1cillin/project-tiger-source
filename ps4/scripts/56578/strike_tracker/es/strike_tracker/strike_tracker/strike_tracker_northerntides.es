@@ -155,113 +155,117 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_vex_mid:
-        return cw_0.gone(sq, "sq_vex_mid", false)
+        return cw_0.gone(sq_vex_mid, "sq_vex_mid", false, "")
     if sq == sq_vex_sniper:
-        return cw_1.gone(sq, "sq_vex_sniper", false)
+        return cw_1.gone(sq_vex_sniper, "sq_vex_sniper", false, "")
     if sq == sq_vex_near[0]:
-        return cw_2.gone(sq, "sq_vex_near[0]", false)
+        return cw_2.gone(sq_vex_near[0], "sq_vex_near[0]", false, "")
     if sq == sq_vex_near[1]:
-        return cw_3.gone(sq, "sq_vex_near[1]", false)
+        return cw_3.gone(sq_vex_near[1], "sq_vex_near[1]", false, "")
     if sq == sq_vex_far[0]:
-        return cw_4.gone(sq, "sq_vex_far[0]", false)
+        return cw_4.gone(sq_vex_far[0], "sq_vex_far[0]", false, "")
     if sq == sq_vex_far[1]:
-        return cw_5.gone(sq, "sq_vex_far[1]", false)
+        return cw_5.gone(sq_vex_far[1], "sq_vex_far[1]", false, "")
     if sq == sq_vex_far[2]:
-        return cw_6.gone(sq, "sq_vex_far[2]", false)
+        return cw_6.gone(sq_vex_far[2], "sq_vex_far[2]", false, "")
     if sq == sq_vex_hill[0]:
-        return cw_7.gone(sq, "sq_vex_hill[0]", false)
+        return cw_7.gone(sq_vex_hill[0], "sq_vex_hill[0]", false, "")
     if sq == sq_vex_hill[1]:
-        return cw_8.gone(sq, "sq_vex_hill[1]", false)
+        return cw_8.gone(sq_vex_hill[1], "sq_vex_hill[1]", false, "")
     if sq == sq_cyclops_crush:
-        return cw_9.gone(sq, "sq_cyclops_crush", false)
+        return cw_9.gone(sq_cyclops_crush, "sq_cyclops_crush", false, "")
     if sq == sq_cyclops[0]:
-        return cw_10.gone(sq, "sq_cyclops[0]", false)
+        return cw_10.gone(sq_cyclops[0], "sq_cyclops[0]", false, "")
     if sq == sq_cyclops[1]:
-        return cw_11.gone(sq, "sq_cyclops[1]", false)
+        return cw_11.gone(sq_cyclops[1], "sq_cyclops[1]", false, "")
     if sq == sq_skiff_trench:
-        return cw_12.gone(sq, "sq_skiff_trench", false)
+        return cw_12.skip("sq_skiff_trench")
     if sq == sq_skiff_steps:
-        return cw_13.gone(sq, "sq_skiff_steps", false)
+        return cw_13.skip("sq_skiff_steps")
     if sq == sq_skiff_tank:
-        return cw_14.gone(sq, "sq_skiff_tank", false)
+        return cw_14.skip("sq_skiff_tank")
     if sq == sq_taken[0]:
-        return cw_15.gone(sq, "sq_taken[0]", false)
+        return cw_15.gone(sq_taken[0], "sq_taken[0]", false, "")
     if sq == sq_taken[1]:
-        return cw_16.gone(sq, "sq_taken[1]", false)
+        return cw_16.gone(sq_taken[1], "sq_taken[1]", false, "")
     if sq == sq_taken[2]:
-        return cw_17.gone(sq, "sq_taken[2]", false)
+        return cw_17.gone(sq_taken[2], "sq_taken[2]", false, "")
     if sq == sq_taken[3]:
-        return cw_18.gone(sq, "sq_taken[3]", false)
+        return cw_18.gone(sq_taken[3], "sq_taken[3]", false, "")
     if sq == sq_taken[4]:
-        return cw_19.gone(sq, "sq_taken[4]", false)
+        return cw_19.gone(sq_taken[4], "sq_taken[4]", false, "")
     if sq == sq_taken[5]:
-        return cw_20.gone(sq, "sq_taken[5]", false)
+        return cw_20.gone(sq_taken[5], "sq_taken[5]", false, "")
     if sq == sq_taken[6]:
-        return cw_21.gone(sq, "sq_taken[6]", false)
+        return cw_21.gone(sq_taken[6], "sq_taken[6]", false, "")
     if sq == sq_taken[7]:
-        return cw_22.gone(sq, "sq_taken[7]", false)
+        return cw_22.gone(sq_taken[7], "sq_taken[7]", false, "")
     if sq == sq_taken[8]:
-        return cw_23.gone(sq, "sq_taken[8]", false)
+        return cw_23.gone(sq_taken[8], "sq_taken[8]", false, "")
     if sq == sq_taken[9]:
-        return cw_24.gone(sq, "sq_taken[9]", false)
+        return cw_24.gone(sq_taken[9], "sq_taken[9]", false, "")
     if sq == sq_steps_drop[0]:
-        return cw_25.gone(sq, "sq_steps_drop[0]", false)
+        return cw_25.gone(sq_steps_drop[0], "sq_steps_drop[0]", false, "")
     if sq == sq_steps_drop[1]:
-        return cw_26.gone(sq, "sq_steps_drop[1]", false)
+        return cw_26.gone(sq_steps_drop[1], "sq_steps_drop[1]", false, "")
     if sq == sq_steps_drop[2]:
-        return cw_27.gone(sq, "sq_steps_drop[2]", false)
+        return cw_27.gone(sq_steps_drop[2], "sq_steps_drop[2]", false, "")
     if sq == sq_steps_drop[3]:
-        return cw_28.gone(sq, "sq_steps_drop[3]", false)
+        return cw_28.gone(sq_steps_drop[3], "sq_steps_drop[3]", false, "")
     if sq == sq_spider:
-        return cw_29.gone(sq, "sq_spider", false)
+        return cw_29.gone(sq_spider, "sq_spider", false, "")
     if sq == sq_cave_captain:
-        return cw_30.gone(sq, "sq_cave_captain", false)
+        return cw_30.gone(sq_cave_captain, "sq_cave_captain", false, "")
     if sq == sq_cave_dreg0:
-        return cw_31.gone(sq, "sq_cave_dreg0", false)
+        return cw_31.gone(sq_cave_dreg0, "sq_cave_dreg0", false, "")
     if sq == sq_cave_dreg1:
-        return cw_32.gone(sq, "sq_cave_dreg1", false)
+        return cw_32.gone(sq_cave_dreg1, "sq_cave_dreg1", false, "")
     if sq == sq_cave_dreg2:
-        return cw_33.gone(sq, "sq_cave_dreg2", false)
+        return cw_33.gone(sq_cave_dreg2, "sq_cave_dreg2", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_vex_mid, "sq_vex_mid", false)
-        cw_1.observe(sq_vex_sniper, "sq_vex_sniper", false)
-        cw_2.observe(sq_vex_near[0], "sq_vex_near[0]", false)
-        cw_3.observe(sq_vex_near[1], "sq_vex_near[1]", false)
-        cw_4.observe(sq_vex_far[0], "sq_vex_far[0]", false)
-        cw_5.observe(sq_vex_far[1], "sq_vex_far[1]", false)
-        cw_6.observe(sq_vex_far[2], "sq_vex_far[2]", false)
-        cw_7.observe(sq_vex_hill[0], "sq_vex_hill[0]", false)
-        cw_8.observe(sq_vex_hill[1], "sq_vex_hill[1]", false)
-        cw_9.observe(sq_cyclops_crush, "sq_cyclops_crush", false)
-        cw_10.observe(sq_cyclops[0], "sq_cyclops[0]", false)
-        cw_11.observe(sq_cyclops[1], "sq_cyclops[1]", false)
-        cw_12.observe(sq_skiff_trench, "sq_skiff_trench", false)
-        cw_13.observe(sq_skiff_steps, "sq_skiff_steps", false)
-        cw_14.observe(sq_skiff_tank, "sq_skiff_tank", false)
-        cw_15.observe(sq_taken[0], "sq_taken[0]", false)
-        cw_16.observe(sq_taken[1], "sq_taken[1]", false)
-        cw_17.observe(sq_taken[2], "sq_taken[2]", false)
-        cw_18.observe(sq_taken[3], "sq_taken[3]", false)
-        cw_19.observe(sq_taken[4], "sq_taken[4]", false)
-        cw_20.observe(sq_taken[5], "sq_taken[5]", false)
-        cw_21.observe(sq_taken[6], "sq_taken[6]", false)
-        cw_22.observe(sq_taken[7], "sq_taken[7]", false)
-        cw_23.observe(sq_taken[8], "sq_taken[8]", false)
-        cw_24.observe(sq_taken[9], "sq_taken[9]", false)
-        cw_25.observe(sq_steps_drop[0], "sq_steps_drop[0]", false)
-        cw_26.observe(sq_steps_drop[1], "sq_steps_drop[1]", false)
-        cw_27.observe(sq_steps_drop[2], "sq_steps_drop[2]", false)
-        cw_28.observe(sq_steps_drop[3], "sq_steps_drop[3]", false)
-        cw_29.observe(sq_spider, "sq_spider", false)
-        cw_30.observe(sq_cave_captain, "sq_cave_captain", false)
-        cw_31.observe(sq_cave_dreg0, "sq_cave_dreg0", false)
-        cw_32.observe(sq_cave_dreg1, "sq_cave_dreg1", false)
-        cw_33.observe(sq_cave_dreg2, "sq_cave_dreg2", false)
+        held = false
+        held = cw_0.observe(sq_vex_mid, "sq_vex_mid", false, "") or held
+        held = cw_1.observe(sq_vex_sniper, "sq_vex_sniper", false, "") or held
+        held = cw_2.observe(sq_vex_near[0], "sq_vex_near[0]", false, "") or held
+        held = cw_3.observe(sq_vex_near[1], "sq_vex_near[1]", false, "") or held
+        held = cw_4.observe(sq_vex_far[0], "sq_vex_far[0]", false, "") or held
+        held = cw_5.observe(sq_vex_far[1], "sq_vex_far[1]", false, "") or held
+        held = cw_6.observe(sq_vex_far[2], "sq_vex_far[2]", false, "") or held
+        held = cw_7.observe(sq_vex_hill[0], "sq_vex_hill[0]", false, "") or held
+        held = cw_8.observe(sq_vex_hill[1], "sq_vex_hill[1]", false, "") or held
+        held = cw_9.observe(sq_cyclops_crush, "sq_cyclops_crush", false, "") or held
+        held = cw_10.observe(sq_cyclops[0], "sq_cyclops[0]", false, "") or held
+        held = cw_11.observe(sq_cyclops[1], "sq_cyclops[1]", false, "") or held
+        held = cw_15.observe(sq_taken[0], "sq_taken[0]", false, "") or held
+        held = cw_16.observe(sq_taken[1], "sq_taken[1]", false, "") or held
+        held = cw_17.observe(sq_taken[2], "sq_taken[2]", false, "") or held
+        held = cw_18.observe(sq_taken[3], "sq_taken[3]", false, "") or held
+        held = cw_19.observe(sq_taken[4], "sq_taken[4]", false, "") or held
+        held = cw_20.observe(sq_taken[5], "sq_taken[5]", false, "") or held
+        held = cw_21.observe(sq_taken[6], "sq_taken[6]", false, "") or held
+        held = cw_22.observe(sq_taken[7], "sq_taken[7]", false, "") or held
+        held = cw_23.observe(sq_taken[8], "sq_taken[8]", false, "") or held
+        held = cw_24.observe(sq_taken[9], "sq_taken[9]", false, "") or held
+        held = cw_25.observe(sq_steps_drop[0], "sq_steps_drop[0]", false, "") or held
+        held = cw_26.observe(sq_steps_drop[1], "sq_steps_drop[1]", false, "") or held
+        held = cw_27.observe(sq_steps_drop[2], "sq_steps_drop[2]", false, "") or held
+        held = cw_28.observe(sq_steps_drop[3], "sq_steps_drop[3]", false, "") or held
+        held = cw_29.observe(sq_spider, "sq_spider", false, "") or held
+        held = cw_30.observe(sq_cave_captain, "sq_cave_captain", false, "") or held
+        held = cw_31.observe(sq_cave_dreg0, "sq_cave_dreg0", false, "") or held
+        held = cw_32.observe(sq_cave_dreg1, "sq_cave_dreg1", false, "") or held
+        held = cw_33.observe(sq_cave_dreg2, "sq_cave_dreg2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_tracker: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -56,35 +56,42 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == _sq_front_room_floor_fodder:
-        return cw_0.gone(sq, "_sq_front_room_floor_fodder", false)
+        return cw_0.gone(_sq_front_room_floor_fodder, "_sq_front_room_floor_fodder", false, "")
     if sq == _sq_front_room_phalanx:
-        return cw_1.gone(sq, "_sq_front_room_phalanx", false)
+        return cw_1.gone(_sq_front_room_phalanx, "_sq_front_room_phalanx", false, "")
     if sq == _sq_mid_room_catwalk_legionary:
-        return cw_2.gone(sq, "_sq_mid_room_catwalk_legionary", false)
+        return cw_2.gone(_sq_mid_room_catwalk_legionary, "_sq_mid_room_catwalk_legionary", false, "")
     if sq == _sq_mid_room_under_catwalk_fodder:
-        return cw_3.gone(sq, "_sq_mid_room_under_catwalk_fodder", false)
+        return cw_3.gone(_sq_mid_room_under_catwalk_fodder, "_sq_mid_room_under_catwalk_fodder", false, "")
     if sq == _sq_final_room_lure_psions:
-        return cw_4.gone(sq, "_sq_final_room_lure_psions", false)
+        return cw_4.gone(_sq_final_room_lure_psions, "_sq_final_room_lure_psions", false, "")
     if sq == _sq_final_room_terminal_phalanx:
-        return cw_5.gone(sq, "_sq_final_room_terminal_phalanx", false)
+        return cw_5.gone(_sq_final_room_terminal_phalanx, "_sq_final_room_terminal_phalanx", false, "")
     if sq == _sq_final_room_terminal_core:
-        return cw_6.gone(sq, "_sq_final_room_terminal_core", false)
+        return cw_6.gone(_sq_final_room_terminal_core, "_sq_final_room_terminal_core", false, "")
     if sq == _sq_final_room_terminal_psions:
-        return cw_7.gone(sq, "_sq_final_room_terminal_psions", false)
+        return cw_7.gone(_sq_final_room_terminal_psions, "_sq_final_room_terminal_psions", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(_sq_front_room_floor_fodder, "_sq_front_room_floor_fodder", false)
-        cw_1.observe(_sq_front_room_phalanx, "_sq_front_room_phalanx", false)
-        cw_2.observe(_sq_mid_room_catwalk_legionary, "_sq_mid_room_catwalk_legionary", false)
-        cw_3.observe(_sq_mid_room_under_catwalk_fodder, "_sq_mid_room_under_catwalk_fodder", false)
-        cw_4.observe(_sq_final_room_lure_psions, "_sq_final_room_lure_psions", false)
-        cw_5.observe(_sq_final_room_terminal_phalanx, "_sq_final_room_terminal_phalanx", false)
-        cw_6.observe(_sq_final_room_terminal_core, "_sq_final_room_terminal_core", false)
-        cw_7.observe(_sq_final_room_terminal_psions, "_sq_final_room_terminal_psions", false)
+        held = false
+        held = cw_0.observe(_sq_front_room_floor_fodder, "_sq_front_room_floor_fodder", false, "") or held
+        held = cw_1.observe(_sq_front_room_phalanx, "_sq_front_room_phalanx", false, "") or held
+        held = cw_2.observe(_sq_mid_room_catwalk_legionary, "_sq_mid_room_catwalk_legionary", false, "") or held
+        held = cw_3.observe(_sq_mid_room_under_catwalk_fodder, "_sq_mid_room_under_catwalk_fodder", false, "") or held
+        held = cw_4.observe(_sq_final_room_lure_psions, "_sq_final_room_lure_psions", false, "") or held
+        held = cw_5.observe(_sq_final_room_terminal_phalanx, "_sq_final_room_terminal_phalanx", false, "") or held
+        held = cw_6.observe(_sq_final_room_terminal_core, "_sq_final_room_terminal_core", false, "") or held
+        held = cw_7.observe(_sq_final_room_terminal_psions, "_sq_final_room_terminal_psions", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_omen: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

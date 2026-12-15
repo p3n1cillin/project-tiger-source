@@ -54,29 +54,36 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_m5_thrall_a:
-        return cw_0.gone(sq, "sq_m5_thrall_a", false)
+        return cw_0.gone(sq_m5_thrall_a, "sq_m5_thrall_a", false, "")
     if sq == sq_m5_thrall_b:
-        return cw_1.gone(sq, "sq_m5_thrall_b", false)
+        return cw_1.gone(sq_m5_thrall_b, "sq_m5_thrall_b", false, "")
     if sq == sq_annex_troopers:
-        return cw_2.gone(sq, "sq_annex_troopers", false)
+        return cw_2.gone(sq_annex_troopers, "sq_annex_troopers", false, "")
     if sq == sq_cave_floor:
-        return cw_3.gone(sq, "sq_cave_floor", false)
+        return cw_3.gone(sq_cave_floor, "sq_cave_floor", false, "")
     if sq == sq_tower:
-        return cw_4.gone(sq, "sq_tower", false)
+        return cw_4.gone(sq_tower, "sq_tower", false, "")
     if sq == sq_bridge:
-        return cw_5.gone(sq, "sq_bridge", false)
+        return cw_5.gone(sq_bridge, "sq_bridge", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_m5_thrall_a, "sq_m5_thrall_a", false)
-        cw_1.observe(sq_m5_thrall_b, "sq_m5_thrall_b", false)
-        cw_2.observe(sq_annex_troopers, "sq_annex_troopers", false)
-        cw_3.observe(sq_cave_floor, "sq_cave_floor", false)
-        cw_4.observe(sq_tower, "sq_tower", false)
-        cw_5.observe(sq_bridge, "sq_bridge", false)
+        held = false
+        held = cw_0.observe(sq_m5_thrall_a, "sq_m5_thrall_a", false, "") or held
+        held = cw_1.observe(sq_m5_thrall_b, "sq_m5_thrall_b", false, "") or held
+        held = cw_2.observe(sq_annex_troopers, "sq_annex_troopers", false, "") or held
+        held = cw_3.observe(sq_cave_floor, "sq_cave_floor", false, "") or held
+        held = cw_4.observe(sq_tower, "sq_tower", false, "") or held
+        held = cw_5.observe(sq_bridge, "sq_bridge", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m5_strength: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

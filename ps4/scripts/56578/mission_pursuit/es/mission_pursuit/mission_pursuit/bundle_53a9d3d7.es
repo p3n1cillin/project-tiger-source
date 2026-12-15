@@ -38,19 +38,117 @@ object laserweb_nutblock_4_object
 object laserweb_nutblock_5_object
 object laserweb_nutblock_6_object
 objective main_objective
+mission_pursuit_squadwait cw_0
+mission_pursuit_squadwait cw_1
+mission_pursuit_squadwait cw_2
+mission_pursuit_squadwait cw_3
+mission_pursuit_squadwait cw_4
+mission_pursuit_squadwait cw_5
+mission_pursuit_squadwait cw_6
+mission_pursuit_squadwait cw_7
+mission_pursuit_squadwait cw_8
+mission_pursuit_squadwait cw_9
+mission_pursuit_squadwait cw_10
+mission_pursuit_squadwait cw_11
+mission_pursuit_squadwait cw_12
 
 def arm_squad(sq):
     sq.set_objective(main_objective)
 
+# The wait on a squad (ours, see mission_pursuit_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == flat_dreg_squads[0]:
+        cw_0.mark()
+    if sq == flat_dreg_squads[1]:
+        cw_1.mark()
+    if sq == flat_dreg_squads[2]:
+        cw_2.mark()
+    if sq == cliff_shank_exploder_squads[0]:
+        cw_3.mark()
+    if sq == cliff_shank_exploder_squads[1]:
+        cw_4.mark()
+    if sq == cliff_shank_exploder_squads[2]:
+        cw_5.mark()
+    if sq == cliff_shank_exploder_squads[3]:
+        cw_6.mark()
+    if sq == cliff_skiff_squad:
+        cw_7.mark()
+    if sq == cliff_dreg_squads[0]:
+        cw_8.mark()
+    if sq == cliff_servitor_squads[0]:
+        cw_9.mark()
+    if sq == cliff_servitor_squads[1]:
+        cw_10.mark()
+    if sq == cliff_dreg_squads[1]:
+        cw_11.mark()
+    if sq == cliff_dreg_squads[2]:
+        cw_12.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == flat_dreg_squads[0]:
+        return cw_0.gone(flat_dreg_squads[0], "flat_dreg_squads[0]", false, "")
+    if sq == flat_dreg_squads[1]:
+        return cw_1.gone(flat_dreg_squads[1], "flat_dreg_squads[1]", false, "")
+    if sq == flat_dreg_squads[2]:
+        return cw_2.gone(flat_dreg_squads[2], "flat_dreg_squads[2]", false, "")
+    if sq == cliff_shank_exploder_squads[0]:
+        return cw_3.gone(cliff_shank_exploder_squads[0], "cliff_shank_exploder_squads[0]", false, "")
+    if sq == cliff_shank_exploder_squads[1]:
+        return cw_4.gone(cliff_shank_exploder_squads[1], "cliff_shank_exploder_squads[1]", false, "")
+    if sq == cliff_shank_exploder_squads[2]:
+        return cw_5.gone(cliff_shank_exploder_squads[2], "cliff_shank_exploder_squads[2]", false, "")
+    if sq == cliff_shank_exploder_squads[3]:
+        return cw_6.gone(cliff_shank_exploder_squads[3], "cliff_shank_exploder_squads[3]", false, "")
+    if sq == cliff_skiff_squad:
+        return cw_7.skip("cliff_skiff_squad")
+    if sq == cliff_dreg_squads[0]:
+        return cw_8.gone(cliff_dreg_squads[0], "cliff_dreg_squads[0]", false, "")
+    if sq == cliff_servitor_squads[0]:
+        return cw_9.gone(cliff_servitor_squads[0], "cliff_servitor_squads[0]", false, "")
+    if sq == cliff_servitor_squads[1]:
+        return cw_10.gone(cliff_servitor_squads[1], "cliff_servitor_squads[1]", false, "")
+    if sq == cliff_dreg_squads[1]:
+        return cw_11.gone(cliff_dreg_squads[1], "cliff_dreg_squads[1]", false, "")
+    if sq == cliff_dreg_squads[2]:
+        return cw_12.gone(cliff_dreg_squads[2], "cliff_dreg_squads[2]", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(flat_dreg_squads[0], "flat_dreg_squads[0]", false, "") or held
+        held = cw_1.observe(flat_dreg_squads[1], "flat_dreg_squads[1]", false, "") or held
+        held = cw_2.observe(flat_dreg_squads[2], "flat_dreg_squads[2]", false, "") or held
+        held = cw_3.observe(cliff_shank_exploder_squads[0], "cliff_shank_exploder_squads[0]", false, "") or held
+        held = cw_4.observe(cliff_shank_exploder_squads[1], "cliff_shank_exploder_squads[1]", false, "") or held
+        held = cw_5.observe(cliff_shank_exploder_squads[2], "cliff_shank_exploder_squads[2]", false, "") or held
+        held = cw_6.observe(cliff_shank_exploder_squads[3], "cliff_shank_exploder_squads[3]", false, "") or held
+        held = cw_8.observe(cliff_dreg_squads[0], "cliff_dreg_squads[0]", false, "") or held
+        held = cw_9.observe(cliff_servitor_squads[0], "cliff_servitor_squads[0]", false, "") or held
+        held = cw_10.observe(cliff_servitor_squads[1], "cliff_servitor_squads[1]", false, "") or held
+        held = cw_11.observe(cliff_dreg_squads[1], "cliff_dreg_squads[1]", false, "") or held
+        held = cw_12.observe(cliff_dreg_squads[2], "cliff_dreg_squads[2]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_pursuit: no squad report from the game yet in this world: waits hold")
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -58,20 +156,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

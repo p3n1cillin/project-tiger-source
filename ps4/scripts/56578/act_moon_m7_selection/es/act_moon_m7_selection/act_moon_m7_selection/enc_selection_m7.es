@@ -103,65 +103,72 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_arena_a_wizard_a:
-        return cw_0.gone(sq, "sq_arena_a_wizard_a", false)
+        return cw_0.gone(sq_arena_a_wizard_a, "sq_arena_a_wizard_a", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_wizard_b:
-        return cw_1.gone(sq, "sq_arena_a_wizard_b", false)
+        return cw_1.gone(sq_arena_a_wizard_b, "sq_arena_a_wizard_b", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_wizard_c:
-        return cw_2.gone(sq, "sq_arena_a_wizard_c", false)
+        return cw_2.gone(sq_arena_a_wizard_c, "sq_arena_a_wizard_c", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_wizard_d:
-        return cw_3.gone(sq, "sq_arena_a_wizard_d", false)
+        return cw_3.gone(sq_arena_a_wizard_d, "sq_arena_a_wizard_d", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_knight_a:
-        return cw_4.gone(sq, "sq_arena_a_knight_a", false)
+        return cw_4.gone(sq_arena_a_knight_a, "sq_arena_a_knight_a", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_knight_b:
-        return cw_5.gone(sq, "sq_arena_a_knight_b", false)
+        return cw_5.gone(sq_arena_a_knight_b, "sq_arena_a_knight_b", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_knight_c:
-        return cw_6.gone(sq, "sq_arena_a_knight_c", false)
+        return cw_6.gone(sq_arena_a_knight_c, "sq_arena_a_knight_c", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_knight_d:
-        return cw_7.gone(sq, "sq_arena_a_knight_d", false)
+        return cw_7.gone(sq_arena_a_knight_d, "sq_arena_a_knight_d", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_thrall_a:
-        return cw_8.gone(sq, "sq_arena_a_thrall_a", false)
+        return cw_8.gone(sq_arena_a_thrall_a, "sq_arena_a_thrall_a", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_thrall_b:
-        return cw_9.gone(sq, "sq_arena_a_thrall_b", false)
+        return cw_9.gone(sq_arena_a_thrall_b, "sq_arena_a_thrall_b", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_thrall_c:
-        return cw_10.gone(sq, "sq_arena_a_thrall_c", false)
+        return cw_10.gone(sq_arena_a_thrall_c, "sq_arena_a_thrall_c", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_thrall_d:
-        return cw_11.gone(sq, "sq_arena_a_thrall_d", false)
+        return cw_11.gone(sq_arena_a_thrall_d, "sq_arena_a_thrall_d", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_trooper_a:
-        return cw_12.gone(sq, "sq_arena_a_trooper_a", false)
+        return cw_12.gone(sq_arena_a_trooper_a, "sq_arena_a_trooper_a", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_trooper_b:
-        return cw_13.gone(sq, "sq_arena_a_trooper_b", false)
+        return cw_13.gone(sq_arena_a_trooper_b, "sq_arena_a_trooper_b", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_trooper_c:
-        return cw_14.gone(sq, "sq_arena_a_trooper_c", false)
+        return cw_14.gone(sq_arena_a_trooper_c, "sq_arena_a_trooper_c", true, "in the last fight of this world, before its end")
     if sq == sq_arena_a_trooper_d:
-        return cw_15.gone(sq, "sq_arena_a_trooper_d", false)
+        return cw_15.gone(sq_arena_a_trooper_d, "sq_arena_a_trooper_d", true, "in the last fight of this world, before its end")
     if sq == sq_arena_minion_trooper_a:
-        return cw_16.gone(sq, "sq_arena_minion_trooper_a", false)
+        return cw_16.gone(sq_arena_minion_trooper_a, "sq_arena_minion_trooper_a", true, "in the last fight of this world, before its end")
     if sq == sq_arena_minion_trooper_b:
-        return cw_17.gone(sq, "sq_arena_minion_trooper_b", false)
+        return cw_17.gone(sq_arena_minion_trooper_b, "sq_arena_minion_trooper_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_arena_a_wizard_a, "sq_arena_a_wizard_a", false)
-        cw_1.observe(sq_arena_a_wizard_b, "sq_arena_a_wizard_b", false)
-        cw_2.observe(sq_arena_a_wizard_c, "sq_arena_a_wizard_c", false)
-        cw_3.observe(sq_arena_a_wizard_d, "sq_arena_a_wizard_d", false)
-        cw_4.observe(sq_arena_a_knight_a, "sq_arena_a_knight_a", false)
-        cw_5.observe(sq_arena_a_knight_b, "sq_arena_a_knight_b", false)
-        cw_6.observe(sq_arena_a_knight_c, "sq_arena_a_knight_c", false)
-        cw_7.observe(sq_arena_a_knight_d, "sq_arena_a_knight_d", false)
-        cw_8.observe(sq_arena_a_thrall_a, "sq_arena_a_thrall_a", false)
-        cw_9.observe(sq_arena_a_thrall_b, "sq_arena_a_thrall_b", false)
-        cw_10.observe(sq_arena_a_thrall_c, "sq_arena_a_thrall_c", false)
-        cw_11.observe(sq_arena_a_thrall_d, "sq_arena_a_thrall_d", false)
-        cw_12.observe(sq_arena_a_trooper_a, "sq_arena_a_trooper_a", false)
-        cw_13.observe(sq_arena_a_trooper_b, "sq_arena_a_trooper_b", false)
-        cw_14.observe(sq_arena_a_trooper_c, "sq_arena_a_trooper_c", false)
-        cw_15.observe(sq_arena_a_trooper_d, "sq_arena_a_trooper_d", false)
-        cw_16.observe(sq_arena_minion_trooper_a, "sq_arena_minion_trooper_a", false)
-        cw_17.observe(sq_arena_minion_trooper_b, "sq_arena_minion_trooper_b", false)
+        held = false
+        held = cw_0.observe(sq_arena_a_wizard_a, "sq_arena_a_wizard_a", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(sq_arena_a_wizard_b, "sq_arena_a_wizard_b", true, "in the last fight of this world, before its end") or held
+        held = cw_2.observe(sq_arena_a_wizard_c, "sq_arena_a_wizard_c", true, "in the last fight of this world, before its end") or held
+        held = cw_3.observe(sq_arena_a_wizard_d, "sq_arena_a_wizard_d", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_arena_a_knight_a, "sq_arena_a_knight_a", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(sq_arena_a_knight_b, "sq_arena_a_knight_b", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_arena_a_knight_c, "sq_arena_a_knight_c", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_arena_a_knight_d, "sq_arena_a_knight_d", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_arena_a_thrall_a, "sq_arena_a_thrall_a", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_arena_a_thrall_b, "sq_arena_a_thrall_b", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(sq_arena_a_thrall_c, "sq_arena_a_thrall_c", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_arena_a_thrall_d, "sq_arena_a_thrall_d", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_arena_a_trooper_a, "sq_arena_a_trooper_a", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_arena_a_trooper_b, "sq_arena_a_trooper_b", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_arena_a_trooper_c, "sq_arena_a_trooper_c", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_arena_a_trooper_d, "sq_arena_a_trooper_d", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_arena_minion_trooper_a, "sq_arena_minion_trooper_a", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_arena_minion_trooper_b, "sq_arena_minion_trooper_b", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m7_selection: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

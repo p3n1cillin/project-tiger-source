@@ -132,86 +132,91 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_hall_wizard:
-        return cw_0.gone(sq, "sq_hall_wizard", false)
+        return cw_0.gone(sq_hall_wizard, "sq_hall_wizard", false, "")
     if sq == sq_hall_fodder:
-        return cw_1.gone(sq, "sq_hall_fodder", false)
+        return cw_1.gone(sq_hall_fodder, "sq_hall_fodder", false, "")
     if sq == sq_hall_captain:
-        return cw_2.gone(sq, "sq_hall_captain", false)
+        return cw_2.gone(sq_hall_captain, "sq_hall_captain", false, "")
     if sq == sq_hall_fallen_fodder:
-        return cw_3.gone(sq, "sq_hall_fallen_fodder", false)
+        return cw_3.gone(sq_hall_fallen_fodder, "sq_hall_fallen_fodder", false, "")
     if sq == sq_hall_fallen:
-        return cw_4.gone(sq, "sq_hall_fallen", false)
+        return cw_4.gone(sq_hall_fallen, "sq_hall_fallen", false, "")
     if sq == sq_floor_boomer:
-        return cw_5.gone(sq, "sq_floor_boomer", false)
+        return cw_5.gone(sq_floor_boomer, "sq_floor_boomer", false, "")
     if sq == sq_floor_fodder:
-        return cw_6.gone(sq, "sq_floor_fodder", false)
+        return cw_6.gone(sq_floor_fodder, "sq_floor_fodder", false, "")
     if sq == sq_floor_sniper:
-        return cw_7.gone(sq, "sq_floor_sniper", false)
+        return cw_7.gone(sq_floor_sniper, "sq_floor_sniper", false, "")
     if sq == sq_floor_fallen_fodder:
-        return cw_8.gone(sq, "sq_floor_fallen_fodder", false)
+        return cw_8.gone(sq_floor_fallen_fodder, "sq_floor_fallen_fodder", false, "")
     if sq == sq_floor_reinf:
-        return cw_9.gone(sq, "sq_floor_reinf", false)
+        return cw_9.gone(sq_floor_reinf, "sq_floor_reinf", false, "")
     if sq == sq_floor_fallen_reinf:
-        return cw_10.gone(sq, "sq_floor_fallen_reinf", false)
+        return cw_10.gone(sq_floor_fallen_reinf, "sq_floor_fallen_reinf", false, "")
     if sq == sq_hall_reinf:
-        return cw_11.gone(sq, "sq_hall_reinf", false)
+        return cw_11.gone(sq_hall_reinf, "sq_hall_reinf", false, "")
     if sq == sq_hall_fallen_reinf:
-        return cw_12.gone(sq, "sq_hall_fallen_reinf", false)
+        return cw_12.gone(sq_hall_fallen_reinf, "sq_hall_fallen_reinf", false, "")
     if sq == sq_balcony_knight:
-        return cw_13.gone(sq, "sq_balcony_knight", false)
+        return cw_13.gone(sq_balcony_knight, "sq_balcony_knight", false, "")
     if sq == sq_balcony_fodder:
-        return cw_14.gone(sq, "sq_balcony_fodder", false)
+        return cw_14.gone(sq_balcony_fodder, "sq_balcony_fodder", false, "")
     if sq == sq_balcony_wizard:
-        return cw_15.gone(sq, "sq_balcony_wizard", false)
+        return cw_15.gone(sq_balcony_wizard, "sq_balcony_wizard", false, "")
     if sq == sq_balcony_hive_fodder:
-        return cw_16.gone(sq, "sq_balcony_hive_fodder", false)
+        return cw_16.gone(sq_balcony_hive_fodder, "sq_balcony_hive_fodder", false, "")
     if sq == sq_skiff_pilot:
-        return cw_17.gone(sq, "sq_skiff_pilot", false)
+        return cw_17.skip("sq_skiff_pilot")
     if sq == sq_skiff_fallen:
-        return cw_18.gone(sq, "sq_skiff_fallen", false)
+        return cw_18.gone(sq_skiff_fallen, "sq_skiff_fallen", false, "")
     if sq == sq_skiff_ambush_pilot:
-        return cw_19.gone(sq, "sq_skiff_ambush_pilot", false)
+        return cw_19.skip("sq_skiff_ambush_pilot")
     if sq == sq_ambush_shanks:
-        return cw_20.gone(sq, "sq_ambush_shanks", false)
+        return cw_20.gone(sq_ambush_shanks, "sq_ambush_shanks", false, "")
     if sq == sq_agitators_wizard:
-        return cw_21.gone(sq, "sq_agitators_wizard", false)
+        return cw_21.gone(sq_agitators_wizard, "sq_agitators_wizard", false, "")
     if sq == sq_tomb_wizard:
-        return cw_22.gone(sq, "sq_tomb_wizard", false)
+        return cw_22.gone(sq_tomb_wizard, "sq_tomb_wizard", false, "")
     if sq == sq_blocker_hive:
-        return cw_23.gone(sq, "sq_blocker_hive", false)
+        return cw_23.gone(sq_blocker_hive, "sq_blocker_hive", false, "")
     if sq == sq_blocker_fallen:
-        return cw_24.gone(sq, "sq_blocker_fallen", false)
+        return cw_24.gone(sq_blocker_fallen, "sq_blocker_fallen", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_hall_wizard, "sq_hall_wizard", false)
-        cw_1.observe(sq_hall_fodder, "sq_hall_fodder", false)
-        cw_2.observe(sq_hall_captain, "sq_hall_captain", false)
-        cw_3.observe(sq_hall_fallen_fodder, "sq_hall_fallen_fodder", false)
-        cw_4.observe(sq_hall_fallen, "sq_hall_fallen", false)
-        cw_5.observe(sq_floor_boomer, "sq_floor_boomer", false)
-        cw_6.observe(sq_floor_fodder, "sq_floor_fodder", false)
-        cw_7.observe(sq_floor_sniper, "sq_floor_sniper", false)
-        cw_8.observe(sq_floor_fallen_fodder, "sq_floor_fallen_fodder", false)
-        cw_9.observe(sq_floor_reinf, "sq_floor_reinf", false)
-        cw_10.observe(sq_floor_fallen_reinf, "sq_floor_fallen_reinf", false)
-        cw_11.observe(sq_hall_reinf, "sq_hall_reinf", false)
-        cw_12.observe(sq_hall_fallen_reinf, "sq_hall_fallen_reinf", false)
-        cw_13.observe(sq_balcony_knight, "sq_balcony_knight", false)
-        cw_14.observe(sq_balcony_fodder, "sq_balcony_fodder", false)
-        cw_15.observe(sq_balcony_wizard, "sq_balcony_wizard", false)
-        cw_16.observe(sq_balcony_hive_fodder, "sq_balcony_hive_fodder", false)
-        cw_17.observe(sq_skiff_pilot, "sq_skiff_pilot", false)
-        cw_18.observe(sq_skiff_fallen, "sq_skiff_fallen", false)
-        cw_19.observe(sq_skiff_ambush_pilot, "sq_skiff_ambush_pilot", false)
-        cw_20.observe(sq_ambush_shanks, "sq_ambush_shanks", false)
-        cw_21.observe(sq_agitators_wizard, "sq_agitators_wizard", false)
-        cw_22.observe(sq_tomb_wizard, "sq_tomb_wizard", false)
-        cw_23.observe(sq_blocker_hive, "sq_blocker_hive", false)
-        cw_24.observe(sq_blocker_fallen, "sq_blocker_fallen", false)
+        held = false
+        held = cw_0.observe(sq_hall_wizard, "sq_hall_wizard", false, "") or held
+        held = cw_1.observe(sq_hall_fodder, "sq_hall_fodder", false, "") or held
+        held = cw_2.observe(sq_hall_captain, "sq_hall_captain", false, "") or held
+        held = cw_3.observe(sq_hall_fallen_fodder, "sq_hall_fallen_fodder", false, "") or held
+        held = cw_4.observe(sq_hall_fallen, "sq_hall_fallen", false, "") or held
+        held = cw_5.observe(sq_floor_boomer, "sq_floor_boomer", false, "") or held
+        held = cw_6.observe(sq_floor_fodder, "sq_floor_fodder", false, "") or held
+        held = cw_7.observe(sq_floor_sniper, "sq_floor_sniper", false, "") or held
+        held = cw_8.observe(sq_floor_fallen_fodder, "sq_floor_fallen_fodder", false, "") or held
+        held = cw_9.observe(sq_floor_reinf, "sq_floor_reinf", false, "") or held
+        held = cw_10.observe(sq_floor_fallen_reinf, "sq_floor_fallen_reinf", false, "") or held
+        held = cw_11.observe(sq_hall_reinf, "sq_hall_reinf", false, "") or held
+        held = cw_12.observe(sq_hall_fallen_reinf, "sq_hall_fallen_reinf", false, "") or held
+        held = cw_13.observe(sq_balcony_knight, "sq_balcony_knight", false, "") or held
+        held = cw_14.observe(sq_balcony_fodder, "sq_balcony_fodder", false, "") or held
+        held = cw_15.observe(sq_balcony_wizard, "sq_balcony_wizard", false, "") or held
+        held = cw_16.observe(sq_balcony_hive_fodder, "sq_balcony_hive_fodder", false, "") or held
+        held = cw_18.observe(sq_skiff_fallen, "sq_skiff_fallen", false, "") or held
+        held = cw_20.observe(sq_ambush_shanks, "sq_ambush_shanks", false, "") or held
+        held = cw_21.observe(sq_agitators_wizard, "sq_agitators_wizard", false, "") or held
+        held = cw_22.observe(sq_tomb_wizard, "sq_tomb_wizard", false, "") or held
+        held = cw_23.observe(sq_blocker_hive, "sq_blocker_hive", false, "") or held
+        held = cw_24.observe(sq_blocker_fallen, "sq_blocker_fallen", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_turtle_dlc03: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

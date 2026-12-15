@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_overlord\strike_overlord\strike_overlord\enc_hold_overlord.es
+# es\strike_overlord\strike_overlord\enc_hold_overlord.es
 #
 # The hold: the encounter of hold_goto, hold_door and hold_tank, in the bundle whose group id is
 # 0xeff1b0c8 (slice set 96, region hold; its name was not found, so the file name is ours and
@@ -124,83 +124,90 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == engine_bay_squad1:
-        return cw_0.gone(sq, "engine_bay_squad1", false)
+        return cw_0.gone(engine_bay_squad1, "engine_bay_squad1", false, "")
     if sq == engine_bay_squad2:
-        return cw_1.gone(sq, "engine_bay_squad2", false)
+        return cw_1.gone(engine_bay_squad2, "engine_bay_squad2", false, "")
     if sq == engine_bay_squad3:
-        return cw_2.gone(sq, "engine_bay_squad3", false)
+        return cw_2.gone(engine_bay_squad3, "engine_bay_squad3", false, "")
     if sq == hall_high_squad1:
-        return cw_3.gone(sq, "hall_high_squad1", false)
+        return cw_3.gone(hall_high_squad1, "hall_high_squad1", false, "")
     if sq == hall_low_squad1:
-        return cw_4.gone(sq, "hall_low_squad1", false)
+        return cw_4.gone(hall_low_squad1, "hall_low_squad1", false, "")
     if sq == hall_low_squad2:
-        return cw_5.gone(sq, "hall_low_squad2", false)
+        return cw_5.gone(hall_low_squad2, "hall_low_squad2", false, "")
     if sq == sq_firing_line1:
-        return cw_6.gone(sq, "sq_firing_line1", false)
+        return cw_6.gone(sq_firing_line1, "sq_firing_line1", false, "")
     if sq == sq_firing_line2:
-        return cw_7.gone(sq, "sq_firing_line2", false)
+        return cw_7.gone(sq_firing_line2, "sq_firing_line2", false, "")
     if sq == sq_firing_line3:
-        return cw_8.gone(sq, "sq_firing_line3", false)
+        return cw_8.gone(sq_firing_line3, "sq_firing_line3", false, "")
     if sq == sq_firing_line4:
-        return cw_9.gone(sq, "sq_firing_line4", false)
+        return cw_9.gone(sq_firing_line4, "sq_firing_line4", false, "")
     if sq == sq_tank_sentries:
-        return cw_10.gone(sq, "sq_tank_sentries", false)
+        return cw_10.gone(sq_tank_sentries, "sq_tank_sentries", false, "")
     if sq == sq_tank_frontguard:
-        return cw_11.gone(sq, "sq_tank_frontguard", false)
+        return cw_11.gone(sq_tank_frontguard, "sq_tank_frontguard", false, "")
     if sq == sq_tank_backguard:
-        return cw_12.gone(sq, "sq_tank_backguard", false)
+        return cw_12.gone(sq_tank_backguard, "sq_tank_backguard", false, "")
     if sq == sq_named_gladiator:
-        return cw_13.gone(sq, "sq_named_gladiator", false)
+        return cw_13.gone(sq_named_gladiator, "sq_named_gladiator", false, "")
     if sq == sq_named_centurion:
-        return cw_14.gone(sq, "sq_named_centurion", false)
+        return cw_14.gone(sq_named_centurion, "sq_named_centurion", false, "")
     if sq == sq_tank_adds1a:
-        return cw_15.gone(sq, "sq_tank_adds1a", false)
+        return cw_15.gone(sq_tank_adds1a, "sq_tank_adds1a", false, "")
     if sq == sq_tank_adds1b:
-        return cw_16.gone(sq, "sq_tank_adds1b", false)
+        return cw_16.gone(sq_tank_adds1b, "sq_tank_adds1b", false, "")
     if sq == sq_tank_adds1c:
-        return cw_17.gone(sq, "sq_tank_adds1c", false)
+        return cw_17.gone(sq_tank_adds1c, "sq_tank_adds1c", false, "")
     if sq == sq_tank_adds2a:
-        return cw_18.gone(sq, "sq_tank_adds2a", false)
+        return cw_18.gone(sq_tank_adds2a, "sq_tank_adds2a", false, "")
     if sq == sq_tank_adds2b:
-        return cw_19.gone(sq, "sq_tank_adds2b", false)
+        return cw_19.gone(sq_tank_adds2b, "sq_tank_adds2b", false, "")
     if sq == sq_tank_adds2c:
-        return cw_20.gone(sq, "sq_tank_adds2c", false)
+        return cw_20.gone(sq_tank_adds2c, "sq_tank_adds2c", false, "")
     if sq == sq_tank_adds3a:
-        return cw_21.gone(sq, "sq_tank_adds3a", false)
+        return cw_21.gone(sq_tank_adds3a, "sq_tank_adds3a", false, "")
     if sq == sq_tank_adds3b:
-        return cw_22.gone(sq, "sq_tank_adds3b", false)
+        return cw_22.gone(sq_tank_adds3b, "sq_tank_adds3b", false, "")
     if sq == sq_tank_adds3c:
-        return cw_23.gone(sq, "sq_tank_adds3c", false)
+        return cw_23.gone(sq_tank_adds3c, "sq_tank_adds3c", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(engine_bay_squad1, "engine_bay_squad1", false)
-        cw_1.observe(engine_bay_squad2, "engine_bay_squad2", false)
-        cw_2.observe(engine_bay_squad3, "engine_bay_squad3", false)
-        cw_3.observe(hall_high_squad1, "hall_high_squad1", false)
-        cw_4.observe(hall_low_squad1, "hall_low_squad1", false)
-        cw_5.observe(hall_low_squad2, "hall_low_squad2", false)
-        cw_6.observe(sq_firing_line1, "sq_firing_line1", false)
-        cw_7.observe(sq_firing_line2, "sq_firing_line2", false)
-        cw_8.observe(sq_firing_line3, "sq_firing_line3", false)
-        cw_9.observe(sq_firing_line4, "sq_firing_line4", false)
-        cw_10.observe(sq_tank_sentries, "sq_tank_sentries", false)
-        cw_11.observe(sq_tank_frontguard, "sq_tank_frontguard", false)
-        cw_12.observe(sq_tank_backguard, "sq_tank_backguard", false)
-        cw_13.observe(sq_named_gladiator, "sq_named_gladiator", false)
-        cw_14.observe(sq_named_centurion, "sq_named_centurion", false)
-        cw_15.observe(sq_tank_adds1a, "sq_tank_adds1a", false)
-        cw_16.observe(sq_tank_adds1b, "sq_tank_adds1b", false)
-        cw_17.observe(sq_tank_adds1c, "sq_tank_adds1c", false)
-        cw_18.observe(sq_tank_adds2a, "sq_tank_adds2a", false)
-        cw_19.observe(sq_tank_adds2b, "sq_tank_adds2b", false)
-        cw_20.observe(sq_tank_adds2c, "sq_tank_adds2c", false)
-        cw_21.observe(sq_tank_adds3a, "sq_tank_adds3a", false)
-        cw_22.observe(sq_tank_adds3b, "sq_tank_adds3b", false)
-        cw_23.observe(sq_tank_adds3c, "sq_tank_adds3c", false)
+        held = false
+        held = cw_0.observe(engine_bay_squad1, "engine_bay_squad1", false, "") or held
+        held = cw_1.observe(engine_bay_squad2, "engine_bay_squad2", false, "") or held
+        held = cw_2.observe(engine_bay_squad3, "engine_bay_squad3", false, "") or held
+        held = cw_3.observe(hall_high_squad1, "hall_high_squad1", false, "") or held
+        held = cw_4.observe(hall_low_squad1, "hall_low_squad1", false, "") or held
+        held = cw_5.observe(hall_low_squad2, "hall_low_squad2", false, "") or held
+        held = cw_6.observe(sq_firing_line1, "sq_firing_line1", false, "") or held
+        held = cw_7.observe(sq_firing_line2, "sq_firing_line2", false, "") or held
+        held = cw_8.observe(sq_firing_line3, "sq_firing_line3", false, "") or held
+        held = cw_9.observe(sq_firing_line4, "sq_firing_line4", false, "") or held
+        held = cw_10.observe(sq_tank_sentries, "sq_tank_sentries", false, "") or held
+        held = cw_11.observe(sq_tank_frontguard, "sq_tank_frontguard", false, "") or held
+        held = cw_12.observe(sq_tank_backguard, "sq_tank_backguard", false, "") or held
+        held = cw_13.observe(sq_named_gladiator, "sq_named_gladiator", false, "") or held
+        held = cw_14.observe(sq_named_centurion, "sq_named_centurion", false, "") or held
+        held = cw_15.observe(sq_tank_adds1a, "sq_tank_adds1a", false, "") or held
+        held = cw_16.observe(sq_tank_adds1b, "sq_tank_adds1b", false, "") or held
+        held = cw_17.observe(sq_tank_adds1c, "sq_tank_adds1c", false, "") or held
+        held = cw_18.observe(sq_tank_adds2a, "sq_tank_adds2a", false, "") or held
+        held = cw_19.observe(sq_tank_adds2b, "sq_tank_adds2b", false, "") or held
+        held = cw_20.observe(sq_tank_adds2c, "sq_tank_adds2c", false, "") or held
+        held = cw_21.observe(sq_tank_adds3a, "sq_tank_adds3a", false, "") or held
+        held = cw_22.observe(sq_tank_adds3b, "sq_tank_adds3b", false, "") or held
+        held = cw_23.observe(sq_tank_adds3c, "sq_tank_adds3c", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_overlord: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -82,53 +82,59 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen_defense[0]:
-        return cw_0.gone(sq, "sq_fallen_defense[0]", false)
+        return cw_0.gone(sq_fallen_defense[0], "sq_fallen_defense[0]", false, "")
     if sq == sq_fallen_defense[1]:
-        return cw_1.gone(sq, "sq_fallen_defense[1]", false)
+        return cw_1.gone(sq_fallen_defense[1], "sq_fallen_defense[1]", false, "")
     if sq == sq_fallen_defense[2]:
-        return cw_2.gone(sq, "sq_fallen_defense[2]", false)
+        return cw_2.gone(sq_fallen_defense[2], "sq_fallen_defense[2]", false, "")
     if sq == sq_fallen_defense[3]:
-        return cw_3.gone(sq, "sq_fallen_defense[3]", false)
+        return cw_3.gone(sq_fallen_defense[3], "sq_fallen_defense[3]", false, "")
     if sq == sq_fallen_sniper[0]:
-        return cw_4.gone(sq, "sq_fallen_sniper[0]", false)
+        return cw_4.gone(sq_fallen_sniper[0], "sq_fallen_sniper[0]", false, "")
     if sq == sq_fallen_sniper[1]:
-        return cw_5.gone(sq, "sq_fallen_sniper[1]", false)
+        return cw_5.gone(sq_fallen_sniper[1], "sq_fallen_sniper[1]", false, "")
     if sq == sq_fallen_sniper[2]:
-        return cw_6.gone(sq, "sq_fallen_sniper[2]", false)
+        return cw_6.gone(sq_fallen_sniper[2], "sq_fallen_sniper[2]", false, "")
     if sq == sq_fallen_exploder[0]:
-        return cw_7.gone(sq, "sq_fallen_exploder[0]", false)
+        return cw_7.gone(sq_fallen_exploder[0], "sq_fallen_exploder[0]", false, "")
     if sq == sq_fallen_exploder[1]:
-        return cw_8.gone(sq, "sq_fallen_exploder[1]", false)
+        return cw_8.gone(sq_fallen_exploder[1], "sq_fallen_exploder[1]", false, "")
     if sq == sq_fallen_exploder[2]:
-        return cw_9.gone(sq, "sq_fallen_exploder[2]", false)
+        return cw_9.gone(sq_fallen_exploder[2], "sq_fallen_exploder[2]", false, "")
     if sq == sq_miniboss_posse:
-        return cw_10.gone(sq, "sq_miniboss_posse", false)
+        return cw_10.gone(sq_miniboss_posse, "sq_miniboss_posse", false, "")
     if sq == sq_miniboss:
-        return cw_11.gone(sq, "sq_miniboss", true)
+        return cw_11.gone(sq_miniboss, "sq_miniboss", true, "a boss")
     if sq == sq_dropship:
-        return cw_12.gone(sq, "sq_dropship", false)
+        return cw_12.skip("sq_dropship")
     if sq == sq_hive_surprise:
-        return cw_13.gone(sq, "sq_hive_surprise", false)
+        return cw_13.gone(sq_hive_surprise, "sq_hive_surprise", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen_defense[0], "sq_fallen_defense[0]", false)
-        cw_1.observe(sq_fallen_defense[1], "sq_fallen_defense[1]", false)
-        cw_2.observe(sq_fallen_defense[2], "sq_fallen_defense[2]", false)
-        cw_3.observe(sq_fallen_defense[3], "sq_fallen_defense[3]", false)
-        cw_4.observe(sq_fallen_sniper[0], "sq_fallen_sniper[0]", false)
-        cw_5.observe(sq_fallen_sniper[1], "sq_fallen_sniper[1]", false)
-        cw_6.observe(sq_fallen_sniper[2], "sq_fallen_sniper[2]", false)
-        cw_7.observe(sq_fallen_exploder[0], "sq_fallen_exploder[0]", false)
-        cw_8.observe(sq_fallen_exploder[1], "sq_fallen_exploder[1]", false)
-        cw_9.observe(sq_fallen_exploder[2], "sq_fallen_exploder[2]", false)
-        cw_10.observe(sq_miniboss_posse, "sq_miniboss_posse", false)
-        cw_11.observe(sq_miniboss, "sq_miniboss", true)
-        cw_12.observe(sq_dropship, "sq_dropship", false)
-        cw_13.observe(sq_hive_surprise, "sq_hive_surprise", false)
+        held = false
+        held = cw_0.observe(sq_fallen_defense[0], "sq_fallen_defense[0]", false, "") or held
+        held = cw_1.observe(sq_fallen_defense[1], "sq_fallen_defense[1]", false, "") or held
+        held = cw_2.observe(sq_fallen_defense[2], "sq_fallen_defense[2]", false, "") or held
+        held = cw_3.observe(sq_fallen_defense[3], "sq_fallen_defense[3]", false, "") or held
+        held = cw_4.observe(sq_fallen_sniper[0], "sq_fallen_sniper[0]", false, "") or held
+        held = cw_5.observe(sq_fallen_sniper[1], "sq_fallen_sniper[1]", false, "") or held
+        held = cw_6.observe(sq_fallen_sniper[2], "sq_fallen_sniper[2]", false, "") or held
+        held = cw_7.observe(sq_fallen_exploder[0], "sq_fallen_exploder[0]", false, "") or held
+        held = cw_8.observe(sq_fallen_exploder[1], "sq_fallen_exploder[1]", false, "") or held
+        held = cw_9.observe(sq_fallen_exploder[2], "sq_fallen_exploder[2]", false, "") or held
+        held = cw_10.observe(sq_miniboss_posse, "sq_miniboss_posse", false, "") or held
+        held = cw_11.observe(sq_miniboss, "sq_miniboss", true, "a boss") or held
+        held = cw_13.observe(sq_hive_surprise, "sq_hive_surprise", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_word: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

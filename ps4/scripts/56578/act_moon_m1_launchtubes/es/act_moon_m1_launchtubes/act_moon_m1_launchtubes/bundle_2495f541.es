@@ -82,53 +82,57 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_interior_back:
-        return cw_0.gone(sq, "sq_interior_back", false)
+        return cw_0.gone(sq_interior_back, "sq_interior_back", false, "")
     if sq == sq_interior_melee:
-        return cw_1.gone(sq, "sq_interior_melee", false)
+        return cw_1.gone(sq_interior_melee, "sq_interior_melee", false, "")
     if sq == sq_interior_front:
-        return cw_2.gone(sq, "sq_interior_front", false)
+        return cw_2.gone(sq_interior_front, "sq_interior_front", false, "")
     if sq == sq_drop_initial:
-        return cw_3.gone(sq, "sq_drop_initial", false)
+        return cw_3.gone(sq_drop_initial, "sq_drop_initial", false, "")
     if sq == sq_drop_a:
-        return cw_4.gone(sq, "sq_drop_a", false)
+        return cw_4.gone(sq_drop_a, "sq_drop_a", false, "")
     if sq == sq_drop_c:
-        return cw_5.gone(sq, "sq_drop_c", false)
+        return cw_5.gone(sq_drop_c, "sq_drop_c", false, "")
     if sq == sq_drop_d:
-        return cw_6.gone(sq, "sq_drop_d", false)
+        return cw_6.gone(sq_drop_d, "sq_drop_d", false, "")
     if sq == sq_north_dome:
-        return cw_7.gone(sq, "sq_north_dome", false)
+        return cw_7.gone(sq_north_dome, "sq_north_dome", false, "")
     if sq == sq_north_ridge:
-        return cw_8.gone(sq, "sq_north_ridge", false)
+        return cw_8.gone(sq_north_ridge, "sq_north_ridge", false, "")
     if sq == sq_east_left:
-        return cw_9.gone(sq, "sq_east_left", false)
+        return cw_9.gone(sq_east_left, "sq_east_left", false, "")
     if sq == sq_east_right:
-        return cw_10.gone(sq, "sq_east_right", false)
+        return cw_10.gone(sq_east_right, "sq_east_right", false, "")
     if sq == sq_pike:
-        return cw_11.gone(sq, "sq_pike", false)
+        return cw_11.skip("sq_pike")
     if sq == sq_pike_a:
-        return cw_12.gone(sq, "sq_pike_a", false)
+        return cw_12.skip("sq_pike_a")
     if sq == sq_pike_b:
-        return cw_13.gone(sq, "sq_pike_b", false)
+        return cw_13.skip("sq_pike_b")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_interior_back, "sq_interior_back", false)
-        cw_1.observe(sq_interior_melee, "sq_interior_melee", false)
-        cw_2.observe(sq_interior_front, "sq_interior_front", false)
-        cw_3.observe(sq_drop_initial, "sq_drop_initial", false)
-        cw_4.observe(sq_drop_a, "sq_drop_a", false)
-        cw_5.observe(sq_drop_c, "sq_drop_c", false)
-        cw_6.observe(sq_drop_d, "sq_drop_d", false)
-        cw_7.observe(sq_north_dome, "sq_north_dome", false)
-        cw_8.observe(sq_north_ridge, "sq_north_ridge", false)
-        cw_9.observe(sq_east_left, "sq_east_left", false)
-        cw_10.observe(sq_east_right, "sq_east_right", false)
-        cw_11.observe(sq_pike, "sq_pike", false)
-        cw_12.observe(sq_pike_a, "sq_pike_a", false)
-        cw_13.observe(sq_pike_b, "sq_pike_b", false)
+        held = false
+        held = cw_0.observe(sq_interior_back, "sq_interior_back", false, "") or held
+        held = cw_1.observe(sq_interior_melee, "sq_interior_melee", false, "") or held
+        held = cw_2.observe(sq_interior_front, "sq_interior_front", false, "") or held
+        held = cw_3.observe(sq_drop_initial, "sq_drop_initial", false, "") or held
+        held = cw_4.observe(sq_drop_a, "sq_drop_a", false, "") or held
+        held = cw_5.observe(sq_drop_c, "sq_drop_c", false, "") or held
+        held = cw_6.observe(sq_drop_d, "sq_drop_d", false, "") or held
+        held = cw_7.observe(sq_north_dome, "sq_north_dome", false, "") or held
+        held = cw_8.observe(sq_north_ridge, "sq_north_ridge", false, "") or held
+        held = cw_9.observe(sq_east_left, "sq_east_left", false, "") or held
+        held = cw_10.observe(sq_east_right, "sq_east_right", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m1_launchtubes: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -86,47 +86,52 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_base_legionary_a:
-        return cw_0.gone(sq, "sq_base_legionary_a", false)
+        return cw_0.gone(sq_base_legionary_a, "sq_base_legionary_a", false, "")
     if sq == sq_base_legionary_b:
-        return cw_1.gone(sq, "sq_base_legionary_b", false)
+        return cw_1.gone(sq_base_legionary_b, "sq_base_legionary_b", false, "")
     if sq == sq_base_legionary_c:
-        return cw_2.gone(sq, "sq_base_legionary_c", false)
+        return cw_2.gone(sq_base_legionary_c, "sq_base_legionary_c", false, "")
     if sq == sq_base_phalanx:
-        return cw_3.gone(sq, "sq_base_phalanx", false)
+        return cw_3.gone(sq_base_phalanx, "sq_base_phalanx", false, "")
     if sq == sq_backup_legionary_a:
-        return cw_4.gone(sq, "sq_backup_legionary_a", false)
+        return cw_4.gone(sq_backup_legionary_a, "sq_backup_legionary_a", false, "")
     if sq == sq_backup_legionary_b:
-        return cw_5.gone(sq, "sq_backup_legionary_b", false)
+        return cw_5.gone(sq_backup_legionary_b, "sq_backup_legionary_b", false, "")
     if sq == sq_dropship_sand:
-        return cw_6.gone(sq, "sq_dropship_sand", false)
+        return cw_6.skip("sq_dropship_sand")
     if sq == sq_anchor_centurion:
-        return cw_7.gone(sq, "sq_anchor_centurion", false)
+        return cw_7.gone(sq_anchor_centurion, "sq_anchor_centurion", false, "")
     if sq == sq_sand_legionary_a:
-        return cw_8.gone(sq, "sq_sand_legionary_a", false)
+        return cw_8.gone(sq_sand_legionary_a, "sq_sand_legionary_a", false, "")
     if sq == sq_sand_legionary_b:
-        return cw_9.gone(sq, "sq_sand_legionary_b", false)
+        return cw_9.gone(sq_sand_legionary_b, "sq_sand_legionary_b", false, "")
     if sq == sq_sand_legionary_c:
-        return cw_10.gone(sq, "sq_sand_legionary_c", false)
+        return cw_10.gone(sq_sand_legionary_c, "sq_sand_legionary_c", false, "")
     if sq == sq_dropship_base:
-        return cw_11.gone(sq, "sq_dropship_base", false)
+        return cw_11.skip("sq_dropship_base")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_base_legionary_a, "sq_base_legionary_a", false)
-        cw_1.observe(sq_base_legionary_b, "sq_base_legionary_b", false)
-        cw_2.observe(sq_base_legionary_c, "sq_base_legionary_c", false)
-        cw_3.observe(sq_base_phalanx, "sq_base_phalanx", false)
-        cw_4.observe(sq_backup_legionary_a, "sq_backup_legionary_a", false)
-        cw_5.observe(sq_backup_legionary_b, "sq_backup_legionary_b", false)
-        cw_6.observe(sq_dropship_sand, "sq_dropship_sand", false)
-        cw_7.observe(sq_anchor_centurion, "sq_anchor_centurion", false)
-        cw_8.observe(sq_sand_legionary_a, "sq_sand_legionary_a", false)
-        cw_9.observe(sq_sand_legionary_b, "sq_sand_legionary_b", false)
-        cw_10.observe(sq_sand_legionary_c, "sq_sand_legionary_c", false)
-        cw_11.observe(sq_dropship_base, "sq_dropship_base", false)
+        held = false
+        held = cw_0.observe(sq_base_legionary_a, "sq_base_legionary_a", false, "") or held
+        held = cw_1.observe(sq_base_legionary_b, "sq_base_legionary_b", false, "") or held
+        held = cw_2.observe(sq_base_legionary_c, "sq_base_legionary_c", false, "") or held
+        held = cw_3.observe(sq_base_phalanx, "sq_base_phalanx", false, "") or held
+        held = cw_4.observe(sq_backup_legionary_a, "sq_backup_legionary_a", false, "") or held
+        held = cw_5.observe(sq_backup_legionary_b, "sq_backup_legionary_b", false, "") or held
+        held = cw_7.observe(sq_anchor_centurion, "sq_anchor_centurion", false, "") or held
+        held = cw_8.observe(sq_sand_legionary_a, "sq_sand_legionary_a", false, "") or held
+        held = cw_9.observe(sq_sand_legionary_b, "sq_sand_legionary_b", false, "") or held
+        held = cw_10.observe(sq_sand_legionary_c, "sq_sand_legionary_c", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m01_valley: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

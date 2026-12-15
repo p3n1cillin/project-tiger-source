@@ -98,50 +98,57 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen_lockerroom01:
-        return cw_0.gone(sq, "sq_fallen_lockerroom01", false)
+        return cw_0.gone(sq_fallen_lockerroom01, "sq_fallen_lockerroom01", false, "")
     if sq == sq_fallen_lunchroom01:
-        return cw_1.gone(sq, "sq_fallen_lunchroom01", false)
+        return cw_1.gone(sq_fallen_lunchroom01, "sq_fallen_lunchroom01", false, "")
     if sq == sq_fallen_lunchroom02:
-        return cw_2.gone(sq, "sq_fallen_lunchroom02", false)
+        return cw_2.gone(sq_fallen_lunchroom02, "sq_fallen_lunchroom02", false, "")
     if sq == sq_fallen_lunchroom03:
-        return cw_3.gone(sq, "sq_fallen_lunchroom03", false)
+        return cw_3.gone(sq_fallen_lunchroom03, "sq_fallen_lunchroom03", false, "")
     if sq == sq_fallen_2levels_lower01:
-        return cw_4.gone(sq, "sq_fallen_2levels_lower01", false)
+        return cw_4.gone(sq_fallen_2levels_lower01, "sq_fallen_2levels_lower01", false, "")
     if sq == sq_fallen_2levels_upper01:
-        return cw_5.gone(sq, "sq_fallen_2levels_upper01", false)
+        return cw_5.gone(sq_fallen_2levels_upper01, "sq_fallen_2levels_upper01", false, "")
     if sq == sq_fallen_2levels_lower02:
-        return cw_6.gone(sq, "sq_fallen_2levels_lower02", false)
+        return cw_6.gone(sq_fallen_2levels_lower02, "sq_fallen_2levels_lower02", false, "")
     if sq == sq_fallen_2levels_upper02:
-        return cw_7.gone(sq, "sq_fallen_2levels_upper02", false)
+        return cw_7.gone(sq_fallen_2levels_upper02, "sq_fallen_2levels_upper02", false, "")
     if sq == sq_fallen_2levels_upper03:
-        return cw_8.gone(sq, "sq_fallen_2levels_upper03", false)
+        return cw_8.gone(sq_fallen_2levels_upper03, "sq_fallen_2levels_upper03", false, "")
     if sq == sq_fallen_servitor:
-        return cw_9.gone(sq, "sq_fallen_servitor", false)
+        return cw_9.gone(sq_fallen_servitor, "sq_fallen_servitor", false, "")
     if sq == sq_boss_devils:
-        return cw_10.gone(sq, "sq_boss_devils", false)
+        return cw_10.gone(sq_boss_devils, "sq_boss_devils", true, "in the last fight of this world, before its end")
     if sq == sq_boss_wolves:
-        return cw_11.gone(sq, "sq_boss_wolves", false)
+        return cw_11.gone(sq_boss_wolves, "sq_boss_wolves", true, "in the last fight of this world, before its end")
     if sq == sq_boss_kings:
-        return cw_12.gone(sq, "sq_boss_kings", false)
+        return cw_12.gone(sq_boss_kings, "sq_boss_kings", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen_lockerroom01, "sq_fallen_lockerroom01", false)
-        cw_1.observe(sq_fallen_lunchroom01, "sq_fallen_lunchroom01", false)
-        cw_2.observe(sq_fallen_lunchroom02, "sq_fallen_lunchroom02", false)
-        cw_3.observe(sq_fallen_lunchroom03, "sq_fallen_lunchroom03", false)
-        cw_4.observe(sq_fallen_2levels_lower01, "sq_fallen_2levels_lower01", false)
-        cw_5.observe(sq_fallen_2levels_upper01, "sq_fallen_2levels_upper01", false)
-        cw_6.observe(sq_fallen_2levels_lower02, "sq_fallen_2levels_lower02", false)
-        cw_7.observe(sq_fallen_2levels_upper02, "sq_fallen_2levels_upper02", false)
-        cw_8.observe(sq_fallen_2levels_upper03, "sq_fallen_2levels_upper03", false)
-        cw_9.observe(sq_fallen_servitor, "sq_fallen_servitor", false)
-        cw_10.observe(sq_boss_devils, "sq_boss_devils", false)
-        cw_11.observe(sq_boss_wolves, "sq_boss_wolves", false)
-        cw_12.observe(sq_boss_kings, "sq_boss_kings", false)
+        held = false
+        held = cw_0.observe(sq_fallen_lockerroom01, "sq_fallen_lockerroom01", false, "") or held
+        held = cw_1.observe(sq_fallen_lunchroom01, "sq_fallen_lunchroom01", false, "") or held
+        held = cw_2.observe(sq_fallen_lunchroom02, "sq_fallen_lunchroom02", false, "") or held
+        held = cw_3.observe(sq_fallen_lunchroom03, "sq_fallen_lunchroom03", false, "") or held
+        held = cw_4.observe(sq_fallen_2levels_lower01, "sq_fallen_2levels_lower01", false, "") or held
+        held = cw_5.observe(sq_fallen_2levels_upper01, "sq_fallen_2levels_upper01", false, "") or held
+        held = cw_6.observe(sq_fallen_2levels_lower02, "sq_fallen_2levels_lower02", false, "") or held
+        held = cw_7.observe(sq_fallen_2levels_upper02, "sq_fallen_2levels_upper02", false, "") or held
+        held = cw_8.observe(sq_fallen_2levels_upper03, "sq_fallen_2levels_upper03", false, "") or held
+        held = cw_9.observe(sq_fallen_servitor, "sq_fallen_servitor", false, "") or held
+        held = cw_10.observe(sq_boss_devils, "sq_boss_devils", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_boss_wolves, "sq_boss_wolves", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_boss_kings, "sq_boss_kings", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_pact: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

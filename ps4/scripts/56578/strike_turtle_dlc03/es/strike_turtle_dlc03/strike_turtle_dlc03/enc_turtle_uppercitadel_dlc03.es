@@ -129,80 +129,87 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_overlook_hive01a:
-        return cw_0.gone(sq, "sq_overlook_hive01a", false)
+        return cw_0.gone(sq_overlook_hive01a, "sq_overlook_hive01a", false, "")
     if sq == sq_overlook_hive01b:
-        return cw_1.gone(sq, "sq_overlook_hive01b", false)
+        return cw_1.gone(sq_overlook_hive01b, "sq_overlook_hive01b", false, "")
     if sq == sq_overlook_hive02:
-        return cw_2.gone(sq, "sq_overlook_hive02", false)
+        return cw_2.gone(sq_overlook_hive02, "sq_overlook_hive02", false, "")
     if sq == sq_lowerhall_bouncer01:
-        return cw_3.gone(sq, "sq_lowerhall_bouncer01", false)
+        return cw_3.gone(sq_lowerhall_bouncer01, "sq_lowerhall_bouncer01", false, "")
     if sq == sq_lowerhall_hive01:
-        return cw_4.gone(sq, "sq_lowerhall_hive01", false)
+        return cw_4.gone(sq_lowerhall_hive01, "sq_lowerhall_hive01", false, "")
     if sq == sq_lowerhall_hive03:
-        return cw_5.gone(sq, "sq_lowerhall_hive03", false)
+        return cw_5.gone(sq_lowerhall_hive03, "sq_lowerhall_hive03", false, "")
     if sq == sq_wave_left01:
-        return cw_6.gone(sq, "sq_wave_left01", false)
+        return cw_6.gone(sq_wave_left01, "sq_wave_left01", false, "")
     if sq == sq_wave_right01:
-        return cw_7.gone(sq, "sq_wave_right01", false)
+        return cw_7.gone(sq_wave_right01, "sq_wave_right01", false, "")
     if sq == sq_wave_rear01:
-        return cw_8.gone(sq, "sq_wave_rear01", false)
+        return cw_8.gone(sq_wave_rear01, "sq_wave_rear01", false, "")
     if sq == sq_wave_rear02:
-        return cw_9.gone(sq, "sq_wave_rear02", false)
+        return cw_9.gone(sq_wave_rear02, "sq_wave_rear02", false, "")
     if sq == sq_wave_left02:
-        return cw_10.gone(sq, "sq_wave_left02", false)
+        return cw_10.gone(sq_wave_left02, "sq_wave_left02", false, "")
     if sq == sq_wave_right02:
-        return cw_11.gone(sq, "sq_wave_right02", false)
+        return cw_11.gone(sq_wave_right02, "sq_wave_right02", false, "")
     if sq == sq_wave_left_sustain01:
-        return cw_12.gone(sq, "sq_wave_left_sustain01", false)
+        return cw_12.gone(sq_wave_left_sustain01, "sq_wave_left_sustain01", false, "")
     if sq == sq_wave_right_sustain01:
-        return cw_13.gone(sq, "sq_wave_right_sustain01", false)
+        return cw_13.gone(sq_wave_right_sustain01, "sq_wave_right_sustain01", false, "")
     if sq == sq_wave_rear03:
-        return cw_14.gone(sq, "sq_wave_rear03", false)
+        return cw_14.gone(sq_wave_rear03, "sq_wave_rear03", false, "")
     if sq == sq_wave_left03:
-        return cw_15.gone(sq, "sq_wave_left03", false)
+        return cw_15.gone(sq_wave_left03, "sq_wave_left03", false, "")
     if sq == sq_wave_right03:
-        return cw_16.gone(sq, "sq_wave_right03", false)
+        return cw_16.gone(sq_wave_right03, "sq_wave_right03", false, "")
     if sq == sq_wave_left_sustain02:
-        return cw_17.gone(sq, "sq_wave_left_sustain02", false)
+        return cw_17.gone(sq_wave_left_sustain02, "sq_wave_left_sustain02", false, "")
     if sq == sq_wave_right_sustain02:
-        return cw_18.gone(sq, "sq_wave_right_sustain02", false)
+        return cw_18.gone(sq_wave_right_sustain02, "sq_wave_right_sustain02", false, "")
     if sq == sq_wave_rear04:
-        return cw_19.gone(sq, "sq_wave_rear04", false)
+        return cw_19.gone(sq_wave_rear04, "sq_wave_rear04", false, "")
     if sq == sq_wave_boss:
-        return cw_20.gone(sq, "sq_wave_boss", true)
+        return cw_20.gone(sq_wave_boss, "sq_wave_boss", false, "")
     if sq == sq_wave_boss_ogre:
-        return cw_21.gone(sq, "sq_wave_boss_ogre", false)
+        return cw_21.gone(sq_wave_boss_ogre, "sq_wave_boss_ogre", false, "")
     if sq == sq_wave_boss_ogre_1:
-        return cw_22.gone(sq, "sq_wave_boss_ogre_1", false)
+        return cw_22.gone(sq_wave_boss_ogre_1, "sq_wave_boss_ogre_1", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_overlook_hive01a, "sq_overlook_hive01a", false)
-        cw_1.observe(sq_overlook_hive01b, "sq_overlook_hive01b", false)
-        cw_2.observe(sq_overlook_hive02, "sq_overlook_hive02", false)
-        cw_3.observe(sq_lowerhall_bouncer01, "sq_lowerhall_bouncer01", false)
-        cw_4.observe(sq_lowerhall_hive01, "sq_lowerhall_hive01", false)
-        cw_5.observe(sq_lowerhall_hive03, "sq_lowerhall_hive03", false)
-        cw_6.observe(sq_wave_left01, "sq_wave_left01", false)
-        cw_7.observe(sq_wave_right01, "sq_wave_right01", false)
-        cw_8.observe(sq_wave_rear01, "sq_wave_rear01", false)
-        cw_9.observe(sq_wave_rear02, "sq_wave_rear02", false)
-        cw_10.observe(sq_wave_left02, "sq_wave_left02", false)
-        cw_11.observe(sq_wave_right02, "sq_wave_right02", false)
-        cw_12.observe(sq_wave_left_sustain01, "sq_wave_left_sustain01", false)
-        cw_13.observe(sq_wave_right_sustain01, "sq_wave_right_sustain01", false)
-        cw_14.observe(sq_wave_rear03, "sq_wave_rear03", false)
-        cw_15.observe(sq_wave_left03, "sq_wave_left03", false)
-        cw_16.observe(sq_wave_right03, "sq_wave_right03", false)
-        cw_17.observe(sq_wave_left_sustain02, "sq_wave_left_sustain02", false)
-        cw_18.observe(sq_wave_right_sustain02, "sq_wave_right_sustain02", false)
-        cw_19.observe(sq_wave_rear04, "sq_wave_rear04", false)
-        cw_20.observe(sq_wave_boss, "sq_wave_boss", true)
-        cw_21.observe(sq_wave_boss_ogre, "sq_wave_boss_ogre", false)
-        cw_22.observe(sq_wave_boss_ogre_1, "sq_wave_boss_ogre_1", false)
+        held = false
+        held = cw_0.observe(sq_overlook_hive01a, "sq_overlook_hive01a", false, "") or held
+        held = cw_1.observe(sq_overlook_hive01b, "sq_overlook_hive01b", false, "") or held
+        held = cw_2.observe(sq_overlook_hive02, "sq_overlook_hive02", false, "") or held
+        held = cw_3.observe(sq_lowerhall_bouncer01, "sq_lowerhall_bouncer01", false, "") or held
+        held = cw_4.observe(sq_lowerhall_hive01, "sq_lowerhall_hive01", false, "") or held
+        held = cw_5.observe(sq_lowerhall_hive03, "sq_lowerhall_hive03", false, "") or held
+        held = cw_6.observe(sq_wave_left01, "sq_wave_left01", false, "") or held
+        held = cw_7.observe(sq_wave_right01, "sq_wave_right01", false, "") or held
+        held = cw_8.observe(sq_wave_rear01, "sq_wave_rear01", false, "") or held
+        held = cw_9.observe(sq_wave_rear02, "sq_wave_rear02", false, "") or held
+        held = cw_10.observe(sq_wave_left02, "sq_wave_left02", false, "") or held
+        held = cw_11.observe(sq_wave_right02, "sq_wave_right02", false, "") or held
+        held = cw_12.observe(sq_wave_left_sustain01, "sq_wave_left_sustain01", false, "") or held
+        held = cw_13.observe(sq_wave_right_sustain01, "sq_wave_right_sustain01", false, "") or held
+        held = cw_14.observe(sq_wave_rear03, "sq_wave_rear03", false, "") or held
+        held = cw_15.observe(sq_wave_left03, "sq_wave_left03", false, "") or held
+        held = cw_16.observe(sq_wave_right03, "sq_wave_right03", false, "") or held
+        held = cw_17.observe(sq_wave_left_sustain02, "sq_wave_left_sustain02", false, "") or held
+        held = cw_18.observe(sq_wave_right_sustain02, "sq_wave_right_sustain02", false, "") or held
+        held = cw_19.observe(sq_wave_rear04, "sq_wave_rear04", false, "") or held
+        held = cw_20.observe(sq_wave_boss, "sq_wave_boss", false, "") or held
+        held = cw_21.observe(sq_wave_boss_ogre, "sq_wave_boss_ogre", false, "") or held
+        held = cw_22.observe(sq_wave_boss_ogre_1, "sq_wave_boss_ogre_1", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_turtle_dlc03: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

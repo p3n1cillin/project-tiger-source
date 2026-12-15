@@ -189,125 +189,130 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen01:
-        return cw_0.gone(sq, "sq_fallen01", false)
+        return cw_0.gone(sq_fallen01, "sq_fallen01", false, "")
     if sq == sq_fallen02:
-        return cw_1.gone(sq, "sq_fallen02", false)
+        return cw_1.gone(sq_fallen02, "sq_fallen02", false, "")
     if sq == sq_fallen03:
-        return cw_2.gone(sq, "sq_fallen03", false)
+        return cw_2.gone(sq_fallen03, "sq_fallen03", false, "")
     if sq == sq_fallen04:
-        return cw_3.gone(sq, "sq_fallen04", false)
+        return cw_3.gone(sq_fallen04, "sq_fallen04", false, "")
     if sq == sq_fallen_dropship1:
-        return cw_4.gone(sq, "sq_fallen_dropship1", false)
+        return cw_4.skip("sq_fallen_dropship1")
     if sq == sq_fallen05:
-        return cw_5.gone(sq, "sq_fallen05", false)
+        return cw_5.gone(sq_fallen05, "sq_fallen05", false, "")
     if sq == sq_fallen06:
-        return cw_6.gone(sq, "sq_fallen06", false)
+        return cw_6.gone(sq_fallen06, "sq_fallen06", false, "")
     if sq == sq_fallen07:
-        return cw_7.gone(sq, "sq_fallen07", false)
+        return cw_7.gone(sq_fallen07, "sq_fallen07", false, "")
     if sq == sq_fallen08:
-        return cw_8.gone(sq, "sq_fallen08", false)
+        return cw_8.gone(sq_fallen08, "sq_fallen08", false, "")
     if sq == sq_fallen09:
-        return cw_9.gone(sq, "sq_fallen09", false)
+        return cw_9.gone(sq_fallen09, "sq_fallen09", false, "")
     if sq == sq_fallen_dropship2:
-        return cw_10.gone(sq, "sq_fallen_dropship2", false)
+        return cw_10.skip("sq_fallen_dropship2")
     if sq == sq_wave1_v1:
-        return cw_11.gone(sq, "sq_wave1_v1", false)
+        return cw_11.gone(sq_wave1_v1, "sq_wave1_v1", false, "")
     if sq == sq_wave1_v2:
-        return cw_12.gone(sq, "sq_wave1_v2", false)
+        return cw_12.gone(sq_wave1_v2, "sq_wave1_v2", false, "")
     if sq == sq_wave1_v3:
-        return cw_13.gone(sq, "sq_wave1_v3", false)
+        return cw_13.gone(sq_wave1_v3, "sq_wave1_v3", false, "")
     if sq == sq_wave1_v4:
-        return cw_14.gone(sq, "sq_wave1_v4", false)
+        return cw_14.gone(sq_wave1_v4, "sq_wave1_v4", false, "")
     if sq == sq_wave1_v5:
-        return cw_15.gone(sq, "sq_wave1_v5", false)
+        return cw_15.gone(sq_wave1_v5, "sq_wave1_v5", false, "")
     if sq == sq_wave2_v1:
-        return cw_16.gone(sq, "sq_wave2_v1", false)
+        return cw_16.gone(sq_wave2_v1, "sq_wave2_v1", false, "")
     if sq == sq_wave2_v2:
-        return cw_17.gone(sq, "sq_wave2_v2", false)
+        return cw_17.gone(sq_wave2_v2, "sq_wave2_v2", false, "")
     if sq == sq_wave2_v3:
-        return cw_18.gone(sq, "sq_wave2_v3", false)
+        return cw_18.gone(sq_wave2_v3, "sq_wave2_v3", false, "")
     if sq == sq_wave2_v4:
-        return cw_19.gone(sq, "sq_wave2_v4", false)
+        return cw_19.gone(sq_wave2_v4, "sq_wave2_v4", false, "")
     if sq == sq_wave2_v5:
-        return cw_20.gone(sq, "sq_wave2_v5", false)
+        return cw_20.gone(sq_wave2_v5, "sq_wave2_v5", false, "")
     if sq == sq_wave2_v6:
-        return cw_21.gone(sq, "sq_wave2_v6", false)
+        return cw_21.gone(sq_wave2_v6, "sq_wave2_v6", false, "")
     if sq == sq_wave2_v7:
-        return cw_22.gone(sq, "sq_wave2_v7", false)
+        return cw_22.gone(sq_wave2_v7, "sq_wave2_v7", false, "")
     if sq == sq_wave2_v8:
-        return cw_23.gone(sq, "sq_wave2_v8", false)
+        return cw_23.gone(sq_wave2_v8, "sq_wave2_v8", false, "")
     if sq == sq_wave3_v1:
-        return cw_24.gone(sq, "sq_wave3_v1", false)
+        return cw_24.gone(sq_wave3_v1, "sq_wave3_v1", false, "")
     if sq == sq_wave3_v2:
-        return cw_25.gone(sq, "sq_wave3_v2", false)
+        return cw_25.gone(sq_wave3_v2, "sq_wave3_v2", false, "")
     if sq == sq_wave3_v3:
-        return cw_26.gone(sq, "sq_wave3_v3", false)
+        return cw_26.gone(sq_wave3_v3, "sq_wave3_v3", false, "")
     if sq == sq_wave3_v4:
-        return cw_27.gone(sq, "sq_wave3_v4", false)
+        return cw_27.gone(sq_wave3_v4, "sq_wave3_v4", false, "")
     if sq == sq_wave3_v5:
-        return cw_28.gone(sq, "sq_wave3_v5", false)
+        return cw_28.gone(sq_wave3_v5, "sq_wave3_v5", false, "")
     if sq == sq_wave3_v6:
-        return cw_29.gone(sq, "sq_wave3_v6", false)
+        return cw_29.gone(sq_wave3_v6, "sq_wave3_v6", false, "")
     if sq == sq_wave3_v7:
-        return cw_30.gone(sq, "sq_wave3_v7", false)
+        return cw_30.gone(sq_wave3_v7, "sq_wave3_v7", false, "")
     if sq == sq_wave3_v8:
-        return cw_31.gone(sq, "sq_wave3_v8", false)
+        return cw_31.gone(sq_wave3_v8, "sq_wave3_v8", false, "")
     if sq == sq_wave4_v1:
-        return cw_32.gone(sq, "sq_wave4_v1", false)
+        return cw_32.gone(sq_wave4_v1, "sq_wave4_v1", false, "")
     if sq == sq_wave4_v2:
-        return cw_33.gone(sq, "sq_wave4_v2", false)
+        return cw_33.gone(sq_wave4_v2, "sq_wave4_v2", false, "")
     if sq == sq_wave4_v3:
-        return cw_34.gone(sq, "sq_wave4_v3", false)
+        return cw_34.gone(sq_wave4_v3, "sq_wave4_v3", false, "")
     if sq == sq_wave4_v4:
-        return cw_35.gone(sq, "sq_wave4_v4", false)
+        return cw_35.gone(sq_wave4_v4, "sq_wave4_v4", false, "")
     if sq == sq_wave4_v5:
-        return cw_36.gone(sq, "sq_wave4_v5", false)
+        return cw_36.gone(sq_wave4_v5, "sq_wave4_v5", false, "")
     if sq == sq_wave4_v6:
-        return cw_37.gone(sq, "sq_wave4_v6", false)
+        return cw_37.gone(sq_wave4_v6, "sq_wave4_v6", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen01, "sq_fallen01", false)
-        cw_1.observe(sq_fallen02, "sq_fallen02", false)
-        cw_2.observe(sq_fallen03, "sq_fallen03", false)
-        cw_3.observe(sq_fallen04, "sq_fallen04", false)
-        cw_4.observe(sq_fallen_dropship1, "sq_fallen_dropship1", false)
-        cw_5.observe(sq_fallen05, "sq_fallen05", false)
-        cw_6.observe(sq_fallen06, "sq_fallen06", false)
-        cw_7.observe(sq_fallen07, "sq_fallen07", false)
-        cw_8.observe(sq_fallen08, "sq_fallen08", false)
-        cw_9.observe(sq_fallen09, "sq_fallen09", false)
-        cw_10.observe(sq_fallen_dropship2, "sq_fallen_dropship2", false)
-        cw_11.observe(sq_wave1_v1, "sq_wave1_v1", false)
-        cw_12.observe(sq_wave1_v2, "sq_wave1_v2", false)
-        cw_13.observe(sq_wave1_v3, "sq_wave1_v3", false)
-        cw_14.observe(sq_wave1_v4, "sq_wave1_v4", false)
-        cw_15.observe(sq_wave1_v5, "sq_wave1_v5", false)
-        cw_16.observe(sq_wave2_v1, "sq_wave2_v1", false)
-        cw_17.observe(sq_wave2_v2, "sq_wave2_v2", false)
-        cw_18.observe(sq_wave2_v3, "sq_wave2_v3", false)
-        cw_19.observe(sq_wave2_v4, "sq_wave2_v4", false)
-        cw_20.observe(sq_wave2_v5, "sq_wave2_v5", false)
-        cw_21.observe(sq_wave2_v6, "sq_wave2_v6", false)
-        cw_22.observe(sq_wave2_v7, "sq_wave2_v7", false)
-        cw_23.observe(sq_wave2_v8, "sq_wave2_v8", false)
-        cw_24.observe(sq_wave3_v1, "sq_wave3_v1", false)
-        cw_25.observe(sq_wave3_v2, "sq_wave3_v2", false)
-        cw_26.observe(sq_wave3_v3, "sq_wave3_v3", false)
-        cw_27.observe(sq_wave3_v4, "sq_wave3_v4", false)
-        cw_28.observe(sq_wave3_v5, "sq_wave3_v5", false)
-        cw_29.observe(sq_wave3_v6, "sq_wave3_v6", false)
-        cw_30.observe(sq_wave3_v7, "sq_wave3_v7", false)
-        cw_31.observe(sq_wave3_v8, "sq_wave3_v8", false)
-        cw_32.observe(sq_wave4_v1, "sq_wave4_v1", false)
-        cw_33.observe(sq_wave4_v2, "sq_wave4_v2", false)
-        cw_34.observe(sq_wave4_v3, "sq_wave4_v3", false)
-        cw_35.observe(sq_wave4_v4, "sq_wave4_v4", false)
-        cw_36.observe(sq_wave4_v5, "sq_wave4_v5", false)
-        cw_37.observe(sq_wave4_v6, "sq_wave4_v6", false)
+        held = false
+        held = cw_0.observe(sq_fallen01, "sq_fallen01", false, "") or held
+        held = cw_1.observe(sq_fallen02, "sq_fallen02", false, "") or held
+        held = cw_2.observe(sq_fallen03, "sq_fallen03", false, "") or held
+        held = cw_3.observe(sq_fallen04, "sq_fallen04", false, "") or held
+        held = cw_5.observe(sq_fallen05, "sq_fallen05", false, "") or held
+        held = cw_6.observe(sq_fallen06, "sq_fallen06", false, "") or held
+        held = cw_7.observe(sq_fallen07, "sq_fallen07", false, "") or held
+        held = cw_8.observe(sq_fallen08, "sq_fallen08", false, "") or held
+        held = cw_9.observe(sq_fallen09, "sq_fallen09", false, "") or held
+        held = cw_11.observe(sq_wave1_v1, "sq_wave1_v1", false, "") or held
+        held = cw_12.observe(sq_wave1_v2, "sq_wave1_v2", false, "") or held
+        held = cw_13.observe(sq_wave1_v3, "sq_wave1_v3", false, "") or held
+        held = cw_14.observe(sq_wave1_v4, "sq_wave1_v4", false, "") or held
+        held = cw_15.observe(sq_wave1_v5, "sq_wave1_v5", false, "") or held
+        held = cw_16.observe(sq_wave2_v1, "sq_wave2_v1", false, "") or held
+        held = cw_17.observe(sq_wave2_v2, "sq_wave2_v2", false, "") or held
+        held = cw_18.observe(sq_wave2_v3, "sq_wave2_v3", false, "") or held
+        held = cw_19.observe(sq_wave2_v4, "sq_wave2_v4", false, "") or held
+        held = cw_20.observe(sq_wave2_v5, "sq_wave2_v5", false, "") or held
+        held = cw_21.observe(sq_wave2_v6, "sq_wave2_v6", false, "") or held
+        held = cw_22.observe(sq_wave2_v7, "sq_wave2_v7", false, "") or held
+        held = cw_23.observe(sq_wave2_v8, "sq_wave2_v8", false, "") or held
+        held = cw_24.observe(sq_wave3_v1, "sq_wave3_v1", false, "") or held
+        held = cw_25.observe(sq_wave3_v2, "sq_wave3_v2", false, "") or held
+        held = cw_26.observe(sq_wave3_v3, "sq_wave3_v3", false, "") or held
+        held = cw_27.observe(sq_wave3_v4, "sq_wave3_v4", false, "") or held
+        held = cw_28.observe(sq_wave3_v5, "sq_wave3_v5", false, "") or held
+        held = cw_29.observe(sq_wave3_v6, "sq_wave3_v6", false, "") or held
+        held = cw_30.observe(sq_wave3_v7, "sq_wave3_v7", false, "") or held
+        held = cw_31.observe(sq_wave3_v8, "sq_wave3_v8", false, "") or held
+        held = cw_32.observe(sq_wave4_v1, "sq_wave4_v1", false, "") or held
+        held = cw_33.observe(sq_wave4_v2, "sq_wave4_v2", false, "") or held
+        held = cw_34.observe(sq_wave4_v3, "sq_wave4_v3", false, "") or held
+        held = cw_35.observe(sq_wave4_v4, "sq_wave4_v4", false, "") or held
+        held = cw_36.observe(sq_wave4_v5, "sq_wave4_v5", false, "") or held
+        held = cw_37.observe(sq_wave4_v6, "sq_wave4_v6", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_venus_m02_southern_tides: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -114,71 +114,77 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_den_entrance:
-        return cw_0.gone(sq, "sq_den_entrance", false)
+        return cw_0.gone(sq_den_entrance, "sq_den_entrance", false, "")
     if sq == sq_dock01:
-        return cw_1.gone(sq, "sq_dock01", false)
+        return cw_1.gone(sq_dock01, "sq_dock01", false, "")
     if sq == sq_dock02:
-        return cw_2.gone(sq, "sq_dock02", false)
+        return cw_2.gone(sq_dock02, "sq_dock02", false, "")
     if sq == sq_dock_sniper01:
-        return cw_3.gone(sq, "sq_dock_sniper01", false)
+        return cw_3.gone(sq_dock_sniper01, "sq_dock_sniper01", false, "")
     if sq == sq_dock03:
-        return cw_4.gone(sq, "sq_dock03", false)
+        return cw_4.gone(sq_dock03, "sq_dock03", false, "")
     if sq == sq_dock04:
-        return cw_5.gone(sq, "sq_dock04", false)
+        return cw_5.gone(sq_dock04, "sq_dock04", false, "")
     if sq == sq_dock_anchor:
-        return cw_6.gone(sq, "sq_dock_anchor", false)
+        return cw_6.gone(sq_dock_anchor, "sq_dock_anchor", false, "")
     if sq == sq_dock_sniper02:
-        return cw_7.gone(sq, "sq_dock_sniper02", false)
+        return cw_7.gone(sq_dock_sniper02, "sq_dock_sniper02", false, "")
     if sq == sq_bridge01:
-        return cw_8.gone(sq, "sq_bridge01", false)
+        return cw_8.gone(sq_bridge01, "sq_bridge01", false, "")
     if sq == sq_bridge02:
-        return cw_9.gone(sq, "sq_bridge02", false)
+        return cw_9.gone(sq_bridge02, "sq_bridge02", false, "")
     if sq == sq_bridge03:
-        return cw_10.gone(sq, "sq_bridge03", false)
+        return cw_10.gone(sq_bridge03, "sq_bridge03", false, "")
     if sq == sq_bridge_sniper01:
-        return cw_11.gone(sq, "sq_bridge_sniper01", false)
+        return cw_11.gone(sq_bridge_sniper01, "sq_bridge_sniper01", false, "")
     if sq == sq_bridge_sniper02:
-        return cw_12.gone(sq, "sq_bridge_sniper02", false)
+        return cw_12.gone(sq_bridge_sniper02, "sq_bridge_sniper02", false, "")
     if sq == sq_bay01:
-        return cw_13.gone(sq, "sq_bay01", false)
+        return cw_13.gone(sq_bay01, "sq_bay01", false, "")
     if sq == sq_bay02:
-        return cw_14.gone(sq, "sq_bay02", false)
+        return cw_14.gone(sq_bay02, "sq_bay02", false, "")
     if sq == sq_bay_captain:
-        return cw_15.gone(sq, "sq_bay_captain", false)
+        return cw_15.gone(sq_bay_captain, "sq_bay_captain", false, "")
     if sq == sq_bay_vandals:
-        return cw_16.gone(sq, "sq_bay_vandals", false)
+        return cw_16.gone(sq_bay_vandals, "sq_bay_vandals", false, "")
     if sq == sq_bay_sniper01:
-        return cw_17.gone(sq, "sq_bay_sniper01", false)
+        return cw_17.gone(sq_bay_sniper01, "sq_bay_sniper01", false, "")
     if sq == sq_bay_sniper02:
-        return cw_18.gone(sq, "sq_bay_sniper02", false)
+        return cw_18.gone(sq_bay_sniper02, "sq_bay_sniper02", false, "")
     if sq == sq_skiff:
-        return cw_19.gone(sq, "sq_skiff", false)
+        return cw_19.skip("sq_skiff")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_den_entrance, "sq_den_entrance", false)
-        cw_1.observe(sq_dock01, "sq_dock01", false)
-        cw_2.observe(sq_dock02, "sq_dock02", false)
-        cw_3.observe(sq_dock_sniper01, "sq_dock_sniper01", false)
-        cw_4.observe(sq_dock03, "sq_dock03", false)
-        cw_5.observe(sq_dock04, "sq_dock04", false)
-        cw_6.observe(sq_dock_anchor, "sq_dock_anchor", false)
-        cw_7.observe(sq_dock_sniper02, "sq_dock_sniper02", false)
-        cw_8.observe(sq_bridge01, "sq_bridge01", false)
-        cw_9.observe(sq_bridge02, "sq_bridge02", false)
-        cw_10.observe(sq_bridge03, "sq_bridge03", false)
-        cw_11.observe(sq_bridge_sniper01, "sq_bridge_sniper01", false)
-        cw_12.observe(sq_bridge_sniper02, "sq_bridge_sniper02", false)
-        cw_13.observe(sq_bay01, "sq_bay01", false)
-        cw_14.observe(sq_bay02, "sq_bay02", false)
-        cw_15.observe(sq_bay_captain, "sq_bay_captain", false)
-        cw_16.observe(sq_bay_vandals, "sq_bay_vandals", false)
-        cw_17.observe(sq_bay_sniper01, "sq_bay_sniper01", false)
-        cw_18.observe(sq_bay_sniper02, "sq_bay_sniper02", false)
-        cw_19.observe(sq_skiff, "sq_skiff", false)
+        held = false
+        held = cw_0.observe(sq_den_entrance, "sq_den_entrance", false, "") or held
+        held = cw_1.observe(sq_dock01, "sq_dock01", false, "") or held
+        held = cw_2.observe(sq_dock02, "sq_dock02", false, "") or held
+        held = cw_3.observe(sq_dock_sniper01, "sq_dock_sniper01", false, "") or held
+        held = cw_4.observe(sq_dock03, "sq_dock03", false, "") or held
+        held = cw_5.observe(sq_dock04, "sq_dock04", false, "") or held
+        held = cw_6.observe(sq_dock_anchor, "sq_dock_anchor", false, "") or held
+        held = cw_7.observe(sq_dock_sniper02, "sq_dock_sniper02", false, "") or held
+        held = cw_8.observe(sq_bridge01, "sq_bridge01", false, "") or held
+        held = cw_9.observe(sq_bridge02, "sq_bridge02", false, "") or held
+        held = cw_10.observe(sq_bridge03, "sq_bridge03", false, "") or held
+        held = cw_11.observe(sq_bridge_sniper01, "sq_bridge_sniper01", false, "") or held
+        held = cw_12.observe(sq_bridge_sniper02, "sq_bridge_sniper02", false, "") or held
+        held = cw_13.observe(sq_bay01, "sq_bay01", false, "") or held
+        held = cw_14.observe(sq_bay02, "sq_bay02", false, "") or held
+        held = cw_15.observe(sq_bay_captain, "sq_bay_captain", false, "") or held
+        held = cw_16.observe(sq_bay_vandals, "sq_bay_vandals", false, "") or held
+        held = cw_17.observe(sq_bay_sniper01, "sq_bay_sniper01", false, "") or held
+        held = cw_18.observe(sq_bay_sniper02, "sq_bay_sniper02", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_venus_m06_ketch: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

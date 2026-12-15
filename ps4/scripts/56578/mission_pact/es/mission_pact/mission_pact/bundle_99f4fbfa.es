@@ -16,7 +16,6 @@
 
 @activity_bundle(0x99f4fbfa)
 bool cave_done = false
-bool cave04_done = false
 trigger_volume tv_hive_road_mid01_spawn
 player_trigger pt_hive_road_mid01_spawn bind(tv_hive_road_mid01_spawn)
 trigger_volume tv_entrance_activate
@@ -66,32 +65,39 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen_servitor:
-        return cw_0.gone(sq, "sq_fallen_servitor", false)
+        return cw_0.gone(sq_fallen_servitor, "sq_fallen_servitor", false, "")
     if sq == sq_fallen_cave02:
-        return cw_1.gone(sq, "sq_fallen_cave02", false)
+        return cw_1.gone(sq_fallen_cave02, "sq_fallen_cave02", false, "")
     if sq == sq_fallen_cave03:
-        return cw_2.gone(sq, "sq_fallen_cave03", false)
+        return cw_2.gone(sq_fallen_cave03, "sq_fallen_cave03", false, "")
     if sq == sq_hive_cave_left01:
-        return cw_3.gone(sq, "sq_hive_cave_left01", false)
+        return cw_3.gone(sq_hive_cave_left01, "sq_hive_cave_left01", false, "")
     if sq == sq_hive_cave_right01:
-        return cw_4.gone(sq, "sq_hive_cave_right01", false)
+        return cw_4.gone(sq_hive_cave_right01, "sq_hive_cave_right01", false, "")
     if sq == sq_fallen_cave04a:
-        return cw_5.gone(sq, "sq_fallen_cave04a", false)
+        return cw_5.gone(sq_fallen_cave04a, "sq_fallen_cave04a", false, "")
     if sq == sq_fallen_cave04b:
-        return cw_6.gone(sq, "sq_fallen_cave04b", false)
+        return cw_6.gone(sq_fallen_cave04b, "sq_fallen_cave04b", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen_servitor, "sq_fallen_servitor", false)
-        cw_1.observe(sq_fallen_cave02, "sq_fallen_cave02", false)
-        cw_2.observe(sq_fallen_cave03, "sq_fallen_cave03", false)
-        cw_3.observe(sq_hive_cave_left01, "sq_hive_cave_left01", false)
-        cw_4.observe(sq_hive_cave_right01, "sq_hive_cave_right01", false)
-        cw_5.observe(sq_fallen_cave04a, "sq_fallen_cave04a", false)
-        cw_6.observe(sq_fallen_cave04b, "sq_fallen_cave04b", false)
+        held = false
+        held = cw_0.observe(sq_fallen_servitor, "sq_fallen_servitor", false, "") or held
+        held = cw_1.observe(sq_fallen_cave02, "sq_fallen_cave02", false, "") or held
+        held = cw_2.observe(sq_fallen_cave03, "sq_fallen_cave03", false, "") or held
+        held = cw_3.observe(sq_hive_cave_left01, "sq_hive_cave_left01", false, "") or held
+        held = cw_4.observe(sq_hive_cave_right01, "sq_hive_cave_right01", false, "") or held
+        held = cw_5.observe(sq_fallen_cave04a, "sq_fallen_cave04a", false, "") or held
+        held = cw_6.observe(sq_fallen_cave04b, "sq_fallen_cave04b", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_pact: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
@@ -147,29 +153,21 @@ def place_entrance():
 
 def begin_cave():
     sc_cave.wake()
-    sc_cave04.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# OPEN: in the live capture (51539) the last two (04a, then 04b) change about 33 s after the first cave squads and 7 to 9 s BEFORE the client reports
+# pt_fallen_cave_04_spawn, so that trigger is not what places them (gating on it can strand a player). What does place them is not known; they are
+# placed with the others, as before, and no timer is guessed.
 script sc_cave():
     place_squads([sq_fallen_servitor], [])
     place_squads([sq_fallen_cave02], [])
     place_squads([sq_fallen_cave03], [])
     place_squads([sq_hive_cave_left01], [])
     place_squads([sq_hive_cave_right01], [])
-    sleep_until(squads_dead([sq_fallen_servitor, sq_fallen_cave02, sq_fallen_cave03, sq_hive_cave_left01, sq_hive_cave_right01], []))
-    sleep_until(cave04_done)
-    cave_done = true
-
-# The last two Fallen cave squads (04a, 04b) are placed when the bundle's pt_fallen_cave_04_spawn trigger has fired (ours, inferred: the trigger
-# and the squad group sqg_fallen_cave04 are named for them and the capture shows them change after the other cave squads; what places them in
-# the original is not in the rows). Until it fires they are not placed, so nothing waits on them. A thread of its own, so a party that crosses
-# the trigger while the first squads are still alive has them placed at once.
-script sc_cave04():
-    sleep_until(pt_fallen_cave_04_spawn.is_triggered())
     place_squads([sq_fallen_cave04a], [])
     place_squads([sq_fallen_cave04b], [])
-    sleep_until(squads_dead([sq_fallen_cave04a, sq_fallen_cave04b], []))
-    cave04_done = true
+    sleep_until(squads_dead([sq_fallen_servitor, sq_fallen_cave02, sq_fallen_cave03, sq_hive_cave_left01, sq_hive_cave_right01, sq_fallen_cave04a, sq_fallen_cave04b], []))
+    cave_done = true
 
 def cave_cleared():
     return cave_done

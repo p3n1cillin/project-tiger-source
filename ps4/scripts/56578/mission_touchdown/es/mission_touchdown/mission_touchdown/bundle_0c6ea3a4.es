@@ -61,41 +61,48 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == cabal_w1s1_squad:
-        return cw_0.gone(sq, "cabal_w1s1_squad", false)
+        return cw_0.gone(cabal_w1s1_squad, "cabal_w1s1_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w1s2_squad:
-        return cw_1.gone(sq, "cabal_w1s2_squad", false)
+        return cw_1.gone(cabal_w1s2_squad, "cabal_w1s2_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w1s3_squad:
-        return cw_2.gone(sq, "cabal_w1s3_squad", false)
+        return cw_2.gone(cabal_w1s3_squad, "cabal_w1s3_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w1s4_squad:
-        return cw_3.gone(sq, "cabal_w1s4_squad", false)
+        return cw_3.gone(cabal_w1s4_squad, "cabal_w1s4_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w1s5_squad:
-        return cw_4.gone(sq, "cabal_w1s5_squad", false)
+        return cw_4.gone(cabal_w1s5_squad, "cabal_w1s5_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w2s1_squad:
-        return cw_5.gone(sq, "cabal_w2s1_squad", false)
+        return cw_5.gone(cabal_w2s1_squad, "cabal_w2s1_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w2s2_squad:
-        return cw_6.gone(sq, "cabal_w2s2_squad", false)
+        return cw_6.gone(cabal_w2s2_squad, "cabal_w2s2_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w2s3_squad:
-        return cw_7.gone(sq, "cabal_w2s3_squad", false)
+        return cw_7.gone(cabal_w2s3_squad, "cabal_w2s3_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w2s4_squad:
-        return cw_8.gone(sq, "cabal_w2s4_squad", false)
+        return cw_8.gone(cabal_w2s4_squad, "cabal_w2s4_squad", true, "in the last fight of this world, before its end")
     if sq == cabal_w2s5_squad:
-        return cw_9.gone(sq, "cabal_w2s5_squad", false)
+        return cw_9.gone(cabal_w2s5_squad, "cabal_w2s5_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(cabal_w1s1_squad, "cabal_w1s1_squad", false)
-        cw_1.observe(cabal_w1s2_squad, "cabal_w1s2_squad", false)
-        cw_2.observe(cabal_w1s3_squad, "cabal_w1s3_squad", false)
-        cw_3.observe(cabal_w1s4_squad, "cabal_w1s4_squad", false)
-        cw_4.observe(cabal_w1s5_squad, "cabal_w1s5_squad", false)
-        cw_5.observe(cabal_w2s1_squad, "cabal_w2s1_squad", false)
-        cw_6.observe(cabal_w2s2_squad, "cabal_w2s2_squad", false)
-        cw_7.observe(cabal_w2s3_squad, "cabal_w2s3_squad", false)
-        cw_8.observe(cabal_w2s4_squad, "cabal_w2s4_squad", false)
-        cw_9.observe(cabal_w2s5_squad, "cabal_w2s5_squad", false)
+        held = false
+        held = cw_0.observe(cabal_w1s1_squad, "cabal_w1s1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(cabal_w1s2_squad, "cabal_w1s2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_2.observe(cabal_w1s3_squad, "cabal_w1s3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_3.observe(cabal_w1s4_squad, "cabal_w1s4_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(cabal_w1s5_squad, "cabal_w1s5_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(cabal_w2s1_squad, "cabal_w2s1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(cabal_w2s2_squad, "cabal_w2s2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(cabal_w2s3_squad, "cabal_w2s3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(cabal_w2s4_squad, "cabal_w2s4_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(cabal_w2s5_squad, "cabal_w2s5_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_touchdown: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

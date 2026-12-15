@@ -42,14 +42,21 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == boss_squad:
-        return cw_0.gone(sq, "boss_squad", true)
+        return cw_0.gone(boss_squad, "boss_squad", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(boss_squad, "boss_squad", true)
+        held = false
+        held = cw_0.observe(boss_squad, "boss_squad", true, "a boss") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_deja: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

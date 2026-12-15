@@ -75,29 +75,36 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_cap_left:
-        return cw_0.gone(sq, "sq_cap_left", false)
+        return cw_0.gone(sq_cap_left, "sq_cap_left", false, "")
     if sq == sq_cap_right:
-        return cw_1.gone(sq, "sq_cap_right", false)
+        return cw_1.gone(sq_cap_right, "sq_cap_right", false, "")
     if sq == sq_intro_cap:
-        return cw_2.gone(sq, "sq_intro_cap", false)
+        return cw_2.gone(sq_intro_cap, "sq_intro_cap", false, "")
     if sq == sq_intro_cap_a:
-        return cw_3.gone(sq, "sq_intro_cap_a", false)
+        return cw_3.gone(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end")
     if sq == sq_cap_left_a:
-        return cw_4.gone(sq, "sq_cap_left_a", false)
+        return cw_4.gone(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end")
     if sq == sq_cap_right_a:
-        return cw_5.gone(sq, "sq_cap_right_a", false)
+        return cw_5.gone(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_cap_left, "sq_cap_left", false)
-        cw_1.observe(sq_cap_right, "sq_cap_right", false)
-        cw_2.observe(sq_intro_cap, "sq_intro_cap", false)
-        cw_3.observe(sq_intro_cap_a, "sq_intro_cap_a", false)
-        cw_4.observe(sq_cap_left_a, "sq_cap_left_a", false)
-        cw_5.observe(sq_cap_right_a, "sq_cap_right_a", false)
+        held = false
+        held = cw_0.observe(sq_cap_left, "sq_cap_left", false, "") or held
+        held = cw_1.observe(sq_cap_right, "sq_cap_right", false, "") or held
+        held = cw_2.observe(sq_intro_cap, "sq_intro_cap", false, "") or held
+        held = cw_3.observe(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_safari: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

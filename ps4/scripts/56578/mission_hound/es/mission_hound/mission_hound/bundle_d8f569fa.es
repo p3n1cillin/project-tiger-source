@@ -40,26 +40,33 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == hound_bluff_ext_vandal_2_squad:
-        return cw_0.gone(sq, "hound_bluff_ext_vandal_2_squad", false)
+        return cw_0.gone(hound_bluff_ext_vandal_2_squad, "hound_bluff_ext_vandal_2_squad", false, "")
     if sq == hound_bluff_ext_shank_1_squad:
-        return cw_1.gone(sq, "hound_bluff_ext_shank_1_squad", false)
+        return cw_1.gone(hound_bluff_ext_shank_1_squad, "hound_bluff_ext_shank_1_squad", false, "")
     if sq == hound_bluff_ext_shank_3_squad:
-        return cw_2.gone(sq, "hound_bluff_ext_shank_3_squad", false)
+        return cw_2.gone(hound_bluff_ext_shank_3_squad, "hound_bluff_ext_shank_3_squad", false, "")
     if sq == hound_bluff_ext_shank_3_squad_2:
-        return cw_3.gone(sq, "hound_bluff_ext_shank_3_squad_2", false)
+        return cw_3.gone(hound_bluff_ext_shank_3_squad_2, "hound_bluff_ext_shank_3_squad_2", false, "")
     if sq == hound_bluff_ext_vandal_3_squad:
-        return cw_4.gone(sq, "hound_bluff_ext_vandal_3_squad", false)
+        return cw_4.gone(hound_bluff_ext_vandal_3_squad, "hound_bluff_ext_vandal_3_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(hound_bluff_ext_vandal_2_squad, "hound_bluff_ext_vandal_2_squad", false)
-        cw_1.observe(hound_bluff_ext_shank_1_squad, "hound_bluff_ext_shank_1_squad", false)
-        cw_2.observe(hound_bluff_ext_shank_3_squad, "hound_bluff_ext_shank_3_squad", false)
-        cw_3.observe(hound_bluff_ext_shank_3_squad_2, "hound_bluff_ext_shank_3_squad_2", false)
-        cw_4.observe(hound_bluff_ext_vandal_3_squad, "hound_bluff_ext_vandal_3_squad", false)
+        held = false
+        held = cw_0.observe(hound_bluff_ext_vandal_2_squad, "hound_bluff_ext_vandal_2_squad", false, "") or held
+        held = cw_1.observe(hound_bluff_ext_shank_1_squad, "hound_bluff_ext_shank_1_squad", false, "") or held
+        held = cw_2.observe(hound_bluff_ext_shank_3_squad, "hound_bluff_ext_shank_3_squad", false, "") or held
+        held = cw_3.observe(hound_bluff_ext_shank_3_squad_2, "hound_bluff_ext_shank_3_squad_2", false, "") or held
+        held = cw_4.observe(hound_bluff_ext_vandal_3_squad, "hound_bluff_ext_vandal_3_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_hound: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

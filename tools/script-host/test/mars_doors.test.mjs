@@ -73,9 +73,7 @@ describe("script text", () => {
 const skip = bundlesPathFor(M01, process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
-// reports: names of squads the replay's client reports, as a client would: a count of 1 once the squad has bodies, then 0 `fallAfter` s later.
-// A squad that is a boss for the shared squad wait (carry.mjs) is never carried on, so the replay has to say it fell.
-async function replay(world, seconds, { reports = [], fallAfter = 30 } = {}) {
+async function replay(world, seconds) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
@@ -90,33 +88,11 @@ async function replay(world, seconds, { reports = [], fallAfter = 30 } = {}) {
     scripts: synth.scripts,
   });
   const logs = []; // { t, text } in script seconds
-  const rowOf = new Map();
-  for (const { bundle, rows } of bundles.bundles) for (const r of rows) if (reports.includes(r.name)) rowOf.set(`${bundle >>> 0}:${r.typeIndex}`, r);
-  const reported = new Map(); // row key -> tick of the report of 1
   const record = (list, t) => {
-    for (const m of list) {
-      if (m.type === "log") logs.push({ t: t / session.tickHz, text: m.text });
-      if (m.type !== "rows") continue;
-      for (const c of m.changes) {
-        const key = `${c.item.bundle >>> 0}:${c.item.typeIndex}`;
-        if (c.kind === "squad" && rowOf.has(key) && c.state.bodies > 0 && !reported.has(key)) {
-          reported.set(key, t);
-          session.handle({ type: "squad_alive", bundle: c.item.bundle, type_index: c.item.typeIndex, count: 1 });
-        }
-      }
-    }
+    for (const m of list) if (m.type === "log") logs.push({ t: t / session.tickHz, text: m.text });
   };
   record([...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })], 0);
-  for (let tick = 1; tick <= seconds * session.tickHz; tick++) {
-    record(session.handle({ now: tick, type: "tick" }), tick);
-    for (const [key, at] of reported) {
-      if (at !== undefined && tick - at >= fallAfter * session.tickHz) {
-        const r = rowOf.get(key);
-        reported.set(key, undefined);
-        session.handle({ type: "squad_alive", bundle: Number(key.split(":")[0]), type_index: r.typeIndex, count: 0 });
-      }
-    }
-  }
+  for (let tick = 1; tick <= seconds * session.tickHz; tick++) record(session.handle({ now: tick, type: "tick" }), tick);
   return logs;
 }
 
@@ -183,7 +159,7 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
 
 describe("The Garden's Spire's doors on the content export", { skip }, () => {
   it("the side doors follow the waves and the ambush door opens before the way to the warbase", async () => {
-    const logs = await replay(M05, 6000, { reports: ["sq_miniboss", "sq_boss"] });
+    const logs = await replay(M05, 1500);
     const e = deviceEvents(logs);
     // all four at 0 as the gatehouse phase starts
     const starts = ["mc_door_left", "mc_door_right", "ambush_door", "o_device_invis_ambush"].map((n) => ev(e, n, "pos", 0)[0].t);
@@ -211,12 +187,12 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
 
 describe("The Black Garden's doors on the content export", { skip }, () => {
   it("the upper garden's door follows the boss, the glyph devices their timings, the heart's door the key", async () => {
-    const logs = await replay(M07, 6000, { reports: ["sq_boss", "sq_cloud_boss"] });
+    const logs = await replay(M07, 2500);
     const e = deviceEvents(logs);
     // the upper garden's door: created shut with the phase, 1 s after the boss is dead, before the lower garden's goto
-    const dead = logs.find((l) => /sq_boss fell \(reported alive, its count held at 0 for 3 s\)$/.test(l.text)).t;
+    const dead = logs.find((l) => /sc_pit_door:\d+ squads_dead\(\[sq_boss\]/.test(l.text)).t;
     const door = one(e, "o_door_lowergarden", "pos", 1);
-    assert.ok(door - dead >= 1 && door - dead < 2.5, `1 s after the boss, a poll later (${door - dead})`);
+    near(door, dead + 1, "1 s after the boss");
     assert.ok(one(e, "o_door_lowergarden", "make") < dead, "shut before the boss dies");
     assert.ok(door < complete(logs, "phase_uppergarden.sp_objective_kill"), "before the kill objective is done");
     assert.ok(door < incoming(logs, "phase_lowergarden.sp_objective_goto"), "before the way down");

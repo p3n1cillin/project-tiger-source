@@ -115,92 +115,97 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_dock_fallen[0]:
-        return cw_0.gone(sq, "sq_dock_fallen[0]", false)
+        return cw_0.gone(sq_dock_fallen[0], "sq_dock_fallen[0]", false, "")
     if sq == sq_dock_fallen[1]:
-        return cw_1.gone(sq, "sq_dock_fallen[1]", false)
+        return cw_1.gone(sq_dock_fallen[1], "sq_dock_fallen[1]", false, "")
     if sq == sq_dock_fallen[2]:
-        return cw_2.gone(sq, "sq_dock_fallen[2]", false)
+        return cw_2.gone(sq_dock_fallen[2], "sq_dock_fallen[2]", false, "")
     if sq == sq_dock_fallen[3]:
-        return cw_3.gone(sq, "sq_dock_fallen[3]", false)
+        return cw_3.gone(sq_dock_fallen[3], "sq_dock_fallen[3]", false, "")
     if sq == sq_dock_fallen[4]:
-        return cw_4.gone(sq, "sq_dock_fallen[4]", false)
+        return cw_4.gone(sq_dock_fallen[4], "sq_dock_fallen[4]", false, "")
     if sq == sq_dock_fallen[5]:
-        return cw_5.gone(sq, "sq_dock_fallen[5]", false)
+        return cw_5.gone(sq_dock_fallen[5], "sq_dock_fallen[5]", false, "")
     if sq == sq_dock_fallen[6]:
-        return cw_6.gone(sq, "sq_dock_fallen[6]", false)
+        return cw_6.gone(sq_dock_fallen[6], "sq_dock_fallen[6]", false, "")
     if sq == sq_dock_fallen[7]:
-        return cw_7.gone(sq, "sq_dock_fallen[7]", false)
+        return cw_7.gone(sq_dock_fallen[7], "sq_dock_fallen[7]", false, "")
     if sq == sq_dock_fallen[8]:
-        return cw_8.gone(sq, "sq_dock_fallen[8]", false)
+        return cw_8.gone(sq_dock_fallen[8], "sq_dock_fallen[8]", false, "")
     if sq == sq_dock_fallen[9]:
-        return cw_9.gone(sq, "sq_dock_fallen[9]", false)
+        return cw_9.gone(sq_dock_fallen[9], "sq_dock_fallen[9]", false, "")
     if sq == sq_dock_fallen[10]:
-        return cw_10.gone(sq, "sq_dock_fallen[10]", false)
+        return cw_10.gone(sq_dock_fallen[10], "sq_dock_fallen[10]", false, "")
     if sq == sq_dock_fallen[11]:
-        return cw_11.gone(sq, "sq_dock_fallen[11]", false)
+        return cw_11.gone(sq_dock_fallen[11], "sq_dock_fallen[11]", false, "")
     if sq == sq_dock_fallen[12]:
-        return cw_12.gone(sq, "sq_dock_fallen[12]", false)
+        return cw_12.gone(sq_dock_fallen[12], "sq_dock_fallen[12]", false, "")
     if sq == sq_dock_fallen[13]:
-        return cw_13.gone(sq, "sq_dock_fallen[13]", false)
+        return cw_13.gone(sq_dock_fallen[13], "sq_dock_fallen[13]", false, "")
     if sq == sq_dock_fallen[14]:
-        return cw_14.gone(sq, "sq_dock_fallen[14]", false)
+        return cw_14.gone(sq_dock_fallen[14], "sq_dock_fallen[14]", false, "")
     if sq == sq_dock_fallen[15]:
-        return cw_15.gone(sq, "sq_dock_fallen[15]", false)
+        return cw_15.gone(sq_dock_fallen[15], "sq_dock_fallen[15]", false, "")
     if sq == sq_dock_fallen[16]:
-        return cw_16.gone(sq, "sq_dock_fallen[16]", false)
+        return cw_16.gone(sq_dock_fallen[16], "sq_dock_fallen[16]", false, "")
     if sq == sq_dropship_front:
-        return cw_17.gone(sq, "sq_dropship_front", false)
+        return cw_17.skip("sq_dropship_front")
     if sq == sq_dock_snipers[0]:
-        return cw_18.gone(sq, "sq_dock_snipers[0]", false)
+        return cw_18.gone(sq_dock_snipers[0], "sq_dock_snipers[0]", false, "")
     if sq == sq_dock_snipers[1]:
-        return cw_19.gone(sq, "sq_dock_snipers[1]", false)
+        return cw_19.gone(sq_dock_snipers[1], "sq_dock_snipers[1]", false, "")
     if sq == sq_dock_snipers[2]:
-        return cw_20.gone(sq, "sq_dock_snipers[2]", false)
+        return cw_20.gone(sq_dock_snipers[2], "sq_dock_snipers[2]", false, "")
     if sq == sq_dock_snipers[3]:
-        return cw_21.gone(sq, "sq_dock_snipers[3]", false)
+        return cw_21.gone(sq_dock_snipers[3], "sq_dock_snipers[3]", false, "")
     if sq == sq_dock_snipers[4]:
-        return cw_22.gone(sq, "sq_dock_snipers[4]", false)
+        return cw_22.gone(sq_dock_snipers[4], "sq_dock_snipers[4]", false, "")
     if sq == sq_dock_snipers[5]:
-        return cw_23.gone(sq, "sq_dock_snipers[5]", false)
+        return cw_23.gone(sq_dock_snipers[5], "sq_dock_snipers[5]", false, "")
     if sq == sq_dock_snipers[6]:
-        return cw_24.gone(sq, "sq_dock_snipers[6]", false)
+        return cw_24.gone(sq_dock_snipers[6], "sq_dock_snipers[6]", false, "")
     if sq == sq_dock_snipers[7]:
-        return cw_25.gone(sq, "sq_dock_snipers[7]", false)
+        return cw_25.gone(sq_dock_snipers[7], "sq_dock_snipers[7]", false, "")
     if sq == sq_dropship_back:
-        return cw_26.gone(sq, "sq_dropship_back", false)
+        return cw_26.skip("sq_dropship_back")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_dock_fallen[0], "sq_dock_fallen[0]", false)
-        cw_1.observe(sq_dock_fallen[1], "sq_dock_fallen[1]", false)
-        cw_2.observe(sq_dock_fallen[2], "sq_dock_fallen[2]", false)
-        cw_3.observe(sq_dock_fallen[3], "sq_dock_fallen[3]", false)
-        cw_4.observe(sq_dock_fallen[4], "sq_dock_fallen[4]", false)
-        cw_5.observe(sq_dock_fallen[5], "sq_dock_fallen[5]", false)
-        cw_6.observe(sq_dock_fallen[6], "sq_dock_fallen[6]", false)
-        cw_7.observe(sq_dock_fallen[7], "sq_dock_fallen[7]", false)
-        cw_8.observe(sq_dock_fallen[8], "sq_dock_fallen[8]", false)
-        cw_9.observe(sq_dock_fallen[9], "sq_dock_fallen[9]", false)
-        cw_10.observe(sq_dock_fallen[10], "sq_dock_fallen[10]", false)
-        cw_11.observe(sq_dock_fallen[11], "sq_dock_fallen[11]", false)
-        cw_12.observe(sq_dock_fallen[12], "sq_dock_fallen[12]", false)
-        cw_13.observe(sq_dock_fallen[13], "sq_dock_fallen[13]", false)
-        cw_14.observe(sq_dock_fallen[14], "sq_dock_fallen[14]", false)
-        cw_15.observe(sq_dock_fallen[15], "sq_dock_fallen[15]", false)
-        cw_16.observe(sq_dock_fallen[16], "sq_dock_fallen[16]", false)
-        cw_17.observe(sq_dropship_front, "sq_dropship_front", false)
-        cw_18.observe(sq_dock_snipers[0], "sq_dock_snipers[0]", false)
-        cw_19.observe(sq_dock_snipers[1], "sq_dock_snipers[1]", false)
-        cw_20.observe(sq_dock_snipers[2], "sq_dock_snipers[2]", false)
-        cw_21.observe(sq_dock_snipers[3], "sq_dock_snipers[3]", false)
-        cw_22.observe(sq_dock_snipers[4], "sq_dock_snipers[4]", false)
-        cw_23.observe(sq_dock_snipers[5], "sq_dock_snipers[5]", false)
-        cw_24.observe(sq_dock_snipers[6], "sq_dock_snipers[6]", false)
-        cw_25.observe(sq_dock_snipers[7], "sq_dock_snipers[7]", false)
-        cw_26.observe(sq_dropship_back, "sq_dropship_back", false)
+        held = false
+        held = cw_0.observe(sq_dock_fallen[0], "sq_dock_fallen[0]", false, "") or held
+        held = cw_1.observe(sq_dock_fallen[1], "sq_dock_fallen[1]", false, "") or held
+        held = cw_2.observe(sq_dock_fallen[2], "sq_dock_fallen[2]", false, "") or held
+        held = cw_3.observe(sq_dock_fallen[3], "sq_dock_fallen[3]", false, "") or held
+        held = cw_4.observe(sq_dock_fallen[4], "sq_dock_fallen[4]", false, "") or held
+        held = cw_5.observe(sq_dock_fallen[5], "sq_dock_fallen[5]", false, "") or held
+        held = cw_6.observe(sq_dock_fallen[6], "sq_dock_fallen[6]", false, "") or held
+        held = cw_7.observe(sq_dock_fallen[7], "sq_dock_fallen[7]", false, "") or held
+        held = cw_8.observe(sq_dock_fallen[8], "sq_dock_fallen[8]", false, "") or held
+        held = cw_9.observe(sq_dock_fallen[9], "sq_dock_fallen[9]", false, "") or held
+        held = cw_10.observe(sq_dock_fallen[10], "sq_dock_fallen[10]", false, "") or held
+        held = cw_11.observe(sq_dock_fallen[11], "sq_dock_fallen[11]", false, "") or held
+        held = cw_12.observe(sq_dock_fallen[12], "sq_dock_fallen[12]", false, "") or held
+        held = cw_13.observe(sq_dock_fallen[13], "sq_dock_fallen[13]", false, "") or held
+        held = cw_14.observe(sq_dock_fallen[14], "sq_dock_fallen[14]", false, "") or held
+        held = cw_15.observe(sq_dock_fallen[15], "sq_dock_fallen[15]", false, "") or held
+        held = cw_16.observe(sq_dock_fallen[16], "sq_dock_fallen[16]", false, "") or held
+        held = cw_18.observe(sq_dock_snipers[0], "sq_dock_snipers[0]", false, "") or held
+        held = cw_19.observe(sq_dock_snipers[1], "sq_dock_snipers[1]", false, "") or held
+        held = cw_20.observe(sq_dock_snipers[2], "sq_dock_snipers[2]", false, "") or held
+        held = cw_21.observe(sq_dock_snipers[3], "sq_dock_snipers[3]", false, "") or held
+        held = cw_22.observe(sq_dock_snipers[4], "sq_dock_snipers[4]", false, "") or held
+        held = cw_23.observe(sq_dock_snipers[5], "sq_dock_snipers[5]", false, "") or held
+        held = cw_24.observe(sq_dock_snipers[6], "sq_dock_snipers[6]", false, "") or held
+        held = cw_25.observe(sq_dock_snipers[7], "sq_dock_snipers[7]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_word: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -94,56 +94,63 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_hub_dreg:
-        return cw_0.gone(sq, "sq_hub_dreg", false)
+        return cw_0.gone(sq_hub_dreg, "sq_hub_dreg", false, "")
     if sq == sq_ledge_dreg_a:
-        return cw_1.gone(sq, "sq_ledge_dreg_a", false)
+        return cw_1.gone(sq_ledge_dreg_a, "sq_ledge_dreg_a", false, "")
     if sq == sq_ledge_dreg_b:
-        return cw_2.gone(sq, "sq_ledge_dreg_b", false)
+        return cw_2.gone(sq_ledge_dreg_b, "sq_ledge_dreg_b", false, "")
     if sq == sq_bridge_anchor:
-        return cw_3.gone(sq, "sq_bridge_anchor", false)
+        return cw_3.gone(sq_bridge_anchor, "sq_bridge_anchor", false, "")
     if sq == sq_neck_trooper_a:
-        return cw_4.gone(sq, "sq_neck_trooper_a", false)
+        return cw_4.gone(sq_neck_trooper_a, "sq_neck_trooper_a", false, "")
     if sq == sq_neck_trooper_b:
-        return cw_5.gone(sq, "sq_neck_trooper_b", false)
+        return cw_5.gone(sq_neck_trooper_b, "sq_neck_trooper_b", false, "")
     if sq == sq_neck_knight:
-        return cw_6.gone(sq, "sq_neck_knight", false)
+        return cw_6.gone(sq_neck_knight, "sq_neck_knight", false, "")
     if sq == sq_slope_dreg_a:
-        return cw_7.gone(sq, "sq_slope_dreg_a", false)
+        return cw_7.gone(sq_slope_dreg_a, "sq_slope_dreg_a", false, "")
     if sq == sq_slope_dreg_b:
-        return cw_8.gone(sq, "sq_slope_dreg_b", false)
+        return cw_8.gone(sq_slope_dreg_b, "sq_slope_dreg_b", false, "")
     if sq == sq_slope_dreg_c:
-        return cw_9.gone(sq, "sq_slope_dreg_c", false)
+        return cw_9.gone(sq_slope_dreg_c, "sq_slope_dreg_c", false, "")
     if sq == sq_reactor_knight:
-        return cw_10.gone(sq, "sq_reactor_knight", false)
+        return cw_10.gone(sq_reactor_knight, "sq_reactor_knight", false, "")
     if sq == sq_reactor_trooper_a:
-        return cw_11.gone(sq, "sq_reactor_trooper_a", false)
+        return cw_11.gone(sq_reactor_trooper_a, "sq_reactor_trooper_a", false, "")
     if sq == sq_reactor_trooper_b:
-        return cw_12.gone(sq, "sq_reactor_trooper_b", false)
+        return cw_12.gone(sq_reactor_trooper_b, "sq_reactor_trooper_b", false, "")
     if sq == sq_reactor_trooper_c:
-        return cw_13.gone(sq, "sq_reactor_trooper_c", false)
+        return cw_13.gone(sq_reactor_trooper_c, "sq_reactor_trooper_c", false, "")
     if sq == sq_reactor_anchor:
-        return cw_14.gone(sq, "sq_reactor_anchor", false)
+        return cw_14.gone(sq_reactor_anchor, "sq_reactor_anchor", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_hub_dreg, "sq_hub_dreg", false)
-        cw_1.observe(sq_ledge_dreg_a, "sq_ledge_dreg_a", false)
-        cw_2.observe(sq_ledge_dreg_b, "sq_ledge_dreg_b", false)
-        cw_3.observe(sq_bridge_anchor, "sq_bridge_anchor", false)
-        cw_4.observe(sq_neck_trooper_a, "sq_neck_trooper_a", false)
-        cw_5.observe(sq_neck_trooper_b, "sq_neck_trooper_b", false)
-        cw_6.observe(sq_neck_knight, "sq_neck_knight", false)
-        cw_7.observe(sq_slope_dreg_a, "sq_slope_dreg_a", false)
-        cw_8.observe(sq_slope_dreg_b, "sq_slope_dreg_b", false)
-        cw_9.observe(sq_slope_dreg_c, "sq_slope_dreg_c", false)
-        cw_10.observe(sq_reactor_knight, "sq_reactor_knight", false)
-        cw_11.observe(sq_reactor_trooper_a, "sq_reactor_trooper_a", false)
-        cw_12.observe(sq_reactor_trooper_b, "sq_reactor_trooper_b", false)
-        cw_13.observe(sq_reactor_trooper_c, "sq_reactor_trooper_c", false)
-        cw_14.observe(sq_reactor_anchor, "sq_reactor_anchor", false)
+        held = false
+        held = cw_0.observe(sq_hub_dreg, "sq_hub_dreg", false, "") or held
+        held = cw_1.observe(sq_ledge_dreg_a, "sq_ledge_dreg_a", false, "") or held
+        held = cw_2.observe(sq_ledge_dreg_b, "sq_ledge_dreg_b", false, "") or held
+        held = cw_3.observe(sq_bridge_anchor, "sq_bridge_anchor", false, "") or held
+        held = cw_4.observe(sq_neck_trooper_a, "sq_neck_trooper_a", false, "") or held
+        held = cw_5.observe(sq_neck_trooper_b, "sq_neck_trooper_b", false, "") or held
+        held = cw_6.observe(sq_neck_knight, "sq_neck_knight", false, "") or held
+        held = cw_7.observe(sq_slope_dreg_a, "sq_slope_dreg_a", false, "") or held
+        held = cw_8.observe(sq_slope_dreg_b, "sq_slope_dreg_b", false, "") or held
+        held = cw_9.observe(sq_slope_dreg_c, "sq_slope_dreg_c", false, "") or held
+        held = cw_10.observe(sq_reactor_knight, "sq_reactor_knight", false, "") or held
+        held = cw_11.observe(sq_reactor_trooper_a, "sq_reactor_trooper_a", false, "") or held
+        held = cw_12.observe(sq_reactor_trooper_b, "sq_reactor_trooper_b", false, "") or held
+        held = cw_13.observe(sq_reactor_trooper_c, "sq_reactor_trooper_c", false, "") or held
+        held = cw_14.observe(sq_reactor_anchor, "sq_reactor_anchor", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m6_reactor: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

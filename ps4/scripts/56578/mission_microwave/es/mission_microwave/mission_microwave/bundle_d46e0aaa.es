@@ -62,38 +62,45 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == encounter_a_primary_squads[0]:
-        return cw_0.gone(sq, "encounter_a_primary_squads[0]", false)
+        return cw_0.gone(encounter_a_primary_squads[0], "encounter_a_primary_squads[0]", false, "")
     if sq == encounter_a_secondary_squads[0]:
-        return cw_1.gone(sq, "encounter_a_secondary_squads[0]", false)
+        return cw_1.gone(encounter_a_secondary_squads[0], "encounter_a_secondary_squads[0]", false, "")
     if sq == encounter_a_secondary_squads[1]:
-        return cw_2.gone(sq, "encounter_a_secondary_squads[1]", false)
+        return cw_2.gone(encounter_a_secondary_squads[1], "encounter_a_secondary_squads[1]", false, "")
     if sq == encounter_a_anchor_squads[0]:
-        return cw_3.gone(sq, "encounter_a_anchor_squads[0]", false)
+        return cw_3.gone(encounter_a_anchor_squads[0], "encounter_a_anchor_squads[0]", false, "")
     if sq == encounter_a_anchor_squads[1]:
-        return cw_4.gone(sq, "encounter_a_anchor_squads[1]", false)
+        return cw_4.gone(encounter_a_anchor_squads[1], "encounter_a_anchor_squads[1]", false, "")
     if sq == encounter_b_centurion_squad:
-        return cw_5.gone(sq, "encounter_b_centurion_squad", false)
+        return cw_5.gone(encounter_b_centurion_squad, "encounter_b_centurion_squad", false, "")
     if sq == encounter_b_knight_squads[0]:
-        return cw_6.gone(sq, "encounter_b_knight_squads[0]", false)
+        return cw_6.gone(encounter_b_knight_squads[0], "encounter_b_knight_squads[0]", false, "")
     if sq == encounter_b_knight_squads[1]:
-        return cw_7.gone(sq, "encounter_b_knight_squads[1]", false)
+        return cw_7.gone(encounter_b_knight_squads[1], "encounter_b_knight_squads[1]", false, "")
     if sq == encounter_b_phalanx_squad:
-        return cw_8.gone(sq, "encounter_b_phalanx_squad", false)
+        return cw_8.gone(encounter_b_phalanx_squad, "encounter_b_phalanx_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(encounter_a_primary_squads[0], "encounter_a_primary_squads[0]", false)
-        cw_1.observe(encounter_a_secondary_squads[0], "encounter_a_secondary_squads[0]", false)
-        cw_2.observe(encounter_a_secondary_squads[1], "encounter_a_secondary_squads[1]", false)
-        cw_3.observe(encounter_a_anchor_squads[0], "encounter_a_anchor_squads[0]", false)
-        cw_4.observe(encounter_a_anchor_squads[1], "encounter_a_anchor_squads[1]", false)
-        cw_5.observe(encounter_b_centurion_squad, "encounter_b_centurion_squad", false)
-        cw_6.observe(encounter_b_knight_squads[0], "encounter_b_knight_squads[0]", false)
-        cw_7.observe(encounter_b_knight_squads[1], "encounter_b_knight_squads[1]", false)
-        cw_8.observe(encounter_b_phalanx_squad, "encounter_b_phalanx_squad", false)
+        held = false
+        held = cw_0.observe(encounter_a_primary_squads[0], "encounter_a_primary_squads[0]", false, "") or held
+        held = cw_1.observe(encounter_a_secondary_squads[0], "encounter_a_secondary_squads[0]", false, "") or held
+        held = cw_2.observe(encounter_a_secondary_squads[1], "encounter_a_secondary_squads[1]", false, "") or held
+        held = cw_3.observe(encounter_a_anchor_squads[0], "encounter_a_anchor_squads[0]", false, "") or held
+        held = cw_4.observe(encounter_a_anchor_squads[1], "encounter_a_anchor_squads[1]", false, "") or held
+        held = cw_5.observe(encounter_b_centurion_squad, "encounter_b_centurion_squad", false, "") or held
+        held = cw_6.observe(encounter_b_knight_squads[0], "encounter_b_knight_squads[0]", false, "") or held
+        held = cw_7.observe(encounter_b_knight_squads[1], "encounter_b_knight_squads[1]", false, "") or held
+        held = cw_8.observe(encounter_b_phalanx_squad, "encounter_b_phalanx_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_microwave: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

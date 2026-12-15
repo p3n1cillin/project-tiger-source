@@ -70,38 +70,45 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_hallways01:
-        return cw_0.gone(sq, "sq_hallways01", false)
+        return cw_0.gone(sq_hallways01, "sq_hallways01", false, "")
     if sq == sq_staircase01:
-        return cw_1.gone(sq, "sq_staircase01", false)
+        return cw_1.gone(sq_staircase01, "sq_staircase01", false, "")
     if sq == sq_downstairs01:
-        return cw_2.gone(sq, "sq_downstairs01", false)
+        return cw_2.gone(sq_downstairs01, "sq_downstairs01", false, "")
     if sq == sq_balcony01:
-        return cw_3.gone(sq, "sq_balcony01", false)
+        return cw_3.gone(sq_balcony01, "sq_balcony01", false, "")
     if sq == sq_pit01:
-        return cw_4.gone(sq, "sq_pit01", false)
+        return cw_4.gone(sq_pit01, "sq_pit01", false, "")
     if sq == sq_pit_hydra:
-        return cw_5.gone(sq, "sq_pit_hydra", false)
+        return cw_5.gone(sq_pit_hydra, "sq_pit_hydra", false, "")
     if sq == sq_pit_ambush01a:
-        return cw_6.gone(sq, "sq_pit_ambush01a", false)
+        return cw_6.gone(sq_pit_ambush01a, "sq_pit_ambush01a", false, "")
     if sq == sq_pit_ambush01b:
-        return cw_7.gone(sq, "sq_pit_ambush01b", false)
+        return cw_7.gone(sq_pit_ambush01b, "sq_pit_ambush01b", false, "")
     if sq == sq_pit_ambush02:
-        return cw_8.gone(sq, "sq_pit_ambush02", false)
+        return cw_8.gone(sq_pit_ambush02, "sq_pit_ambush02", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_hallways01, "sq_hallways01", false)
-        cw_1.observe(sq_staircase01, "sq_staircase01", false)
-        cw_2.observe(sq_downstairs01, "sq_downstairs01", false)
-        cw_3.observe(sq_balcony01, "sq_balcony01", false)
-        cw_4.observe(sq_pit01, "sq_pit01", false)
-        cw_5.observe(sq_pit_hydra, "sq_pit_hydra", false)
-        cw_6.observe(sq_pit_ambush01a, "sq_pit_ambush01a", false)
-        cw_7.observe(sq_pit_ambush01b, "sq_pit_ambush01b", false)
-        cw_8.observe(sq_pit_ambush02, "sq_pit_ambush02", false)
+        held = false
+        held = cw_0.observe(sq_hallways01, "sq_hallways01", false, "") or held
+        held = cw_1.observe(sq_staircase01, "sq_staircase01", false, "") or held
+        held = cw_2.observe(sq_downstairs01, "sq_downstairs01", false, "") or held
+        held = cw_3.observe(sq_balcony01, "sq_balcony01", false, "") or held
+        held = cw_4.observe(sq_pit01, "sq_pit01", false, "") or held
+        held = cw_5.observe(sq_pit_hydra, "sq_pit_hydra", false, "") or held
+        held = cw_6.observe(sq_pit_ambush01a, "sq_pit_ambush01a", false, "") or held
+        held = cw_7.observe(sq_pit_ambush01b, "sq_pit_ambush01b", false, "") or held
+        held = cw_8.observe(sq_pit_ambush02, "sq_pit_ambush02", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_rock: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

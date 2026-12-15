@@ -171,110 +171,117 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == hvac_dropdown_inf01_squad:
-        return cw_0.gone(sq, "hvac_dropdown_inf01_squad", false)
+        return cw_0.gone(hvac_dropdown_inf01_squad, "hvac_dropdown_inf01_squad", false, "")
     if sq == hvac_midlevel_inf01_squad:
-        return cw_1.gone(sq, "hvac_midlevel_inf01_squad", false)
+        return cw_1.gone(hvac_midlevel_inf01_squad, "hvac_midlevel_inf01_squad", false, "")
     if sq == hvac_midlevel_inf02_squad:
-        return cw_2.gone(sq, "hvac_midlevel_inf02_squad", false)
+        return cw_2.gone(hvac_midlevel_inf02_squad, "hvac_midlevel_inf02_squad", false, "")
     if sq == hvac_defence_front01_squad:
-        return cw_3.gone(sq, "hvac_defence_front01_squad", false)
+        return cw_3.gone(hvac_defence_front01_squad, "hvac_defence_front01_squad", false, "")
     if sq == hvac_defence_front02_squad:
-        return cw_4.gone(sq, "hvac_defence_front02_squad", false)
+        return cw_4.gone(hvac_defence_front02_squad, "hvac_defence_front02_squad", false, "")
     if sq == hvac_defence_anchor01_squad:
-        return cw_5.gone(sq, "hvac_defence_anchor01_squad", false)
+        return cw_5.gone(hvac_defence_anchor01_squad, "hvac_defence_anchor01_squad", false, "")
     if sq == chamber_interior_mid01_squad:
-        return cw_6.gone(sq, "chamber_interior_mid01_squad", false)
+        return cw_6.gone(chamber_interior_mid01_squad, "chamber_interior_mid01_squad", false, "")
     if sq == chamber_interior_upper01_squad:
-        return cw_7.gone(sq, "chamber_interior_upper01_squad", false)
+        return cw_7.gone(chamber_interior_upper01_squad, "chamber_interior_upper01_squad", false, "")
     if sq == chamber_bridge_front01_squad:
-        return cw_8.gone(sq, "chamber_bridge_front01_squad", false)
+        return cw_8.gone(chamber_bridge_front01_squad, "chamber_bridge_front01_squad", false, "")
     if sq == chamber_bridge_back01_squad:
-        return cw_9.gone(sq, "chamber_bridge_back01_squad", false)
+        return cw_9.gone(chamber_bridge_back01_squad, "chamber_bridge_back01_squad", false, "")
     if sq == chamber_door_inf01_squad:
-        return cw_10.gone(sq, "chamber_door_inf01_squad", false)
+        return cw_10.gone(chamber_door_inf01_squad, "chamber_door_inf01_squad", false, "")
     if sq == chamber_door_anchor01_squad:
-        return cw_11.gone(sq, "chamber_door_anchor01_squad", false)
+        return cw_11.gone(chamber_door_anchor01_squad, "chamber_door_anchor01_squad", false, "")
     if sq == tomb_iron_lord1_squad:
-        return cw_12.gone(sq, "tomb_iron_lord1_squad", false)
+        return cw_12.gone(tomb_iron_lord1_squad, "tomb_iron_lord1_squad", false, "")
     if sq == tomb_iron_lord2_squad:
-        return cw_13.gone(sq, "tomb_iron_lord2_squad", false)
+        return cw_13.gone(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", false, "")
     if sq == tomb_iron_lord3_squad:
-        return cw_14.gone(sq, "tomb_iron_lord3_squad", false)
+        return cw_14.gone(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", false, "")
     if sq == tomb_wave1_infantry1_squad:
-        return cw_15.gone(sq, "tomb_wave1_infantry1_squad", false)
+        return cw_15.gone(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", false, "")
     if sq == tomb_wave1_infantry2_squad:
-        return cw_16.gone(sq, "tomb_wave1_infantry2_squad", false)
+        return cw_16.gone(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", false, "")
     if sq == tomb_wave1_infantry3_squad:
-        return cw_17.gone(sq, "tomb_wave1_infantry3_squad", false)
+        return cw_17.gone(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", false, "")
     if sq == tomb_wave2_infantry1_squad:
-        return cw_18.gone(sq, "tomb_wave2_infantry1_squad", false)
+        return cw_18.gone(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", false, "")
     if sq == tomb_wave2_infantry2_squad:
-        return cw_19.gone(sq, "tomb_wave2_infantry2_squad", false)
+        return cw_19.gone(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", false, "")
     if sq == tomb_wave2_infantry3_squad:
-        return cw_20.gone(sq, "tomb_wave2_infantry3_squad", false)
+        return cw_20.gone(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", false, "")
     if sq == tomb_wave3_infantry1_squad:
-        return cw_21.gone(sq, "tomb_wave3_infantry1_squad", false)
+        return cw_21.gone(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", false, "")
     if sq == tomb_wave3_infantry2_squad:
-        return cw_22.gone(sq, "tomb_wave3_infantry2_squad", false)
+        return cw_22.gone(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", false, "")
     if sq == tomb_wave3_infantry3_squad:
-        return cw_23.gone(sq, "tomb_wave3_infantry3_squad", false)
+        return cw_23.gone(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false, "")
     if sq == tomb_wave3_infantry4_squad:
-        return cw_24.gone(sq, "tomb_wave3_infantry4_squad", false)
+        return cw_24.gone(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false, "")
     if sq == tomb_wave3_infantry5_squad:
-        return cw_25.gone(sq, "tomb_wave3_infantry5_squad", false)
+        return cw_25.gone(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "")
     if sq == escape_initial01_squad:
-        return cw_26.gone(sq, "escape_initial01_squad", false)
+        return cw_26.gone(escape_initial01_squad, "escape_initial01_squad", false, "")
     if sq == escape_initial02_squad:
-        return cw_27.gone(sq, "escape_initial02_squad", false)
+        return cw_27.gone(escape_initial02_squad, "escape_initial02_squad", false, "")
     if sq == escape_inf_squad[0]:
-        return cw_28.gone(sq, "escape_inf_squad[0]", false)
+        return cw_28.gone(escape_inf_squad[0], "escape_inf_squad[0]", false, "")
     if sq == escape_inf_squad[1]:
-        return cw_29.gone(sq, "escape_inf_squad[1]", false)
+        return cw_29.gone(escape_inf_squad[1], "escape_inf_squad[1]", false, "")
     if sq == escape_inf_squad[2]:
-        return cw_30.gone(sq, "escape_inf_squad[2]", false)
+        return cw_30.gone(escape_inf_squad[2], "escape_inf_squad[2]", false, "")
     if sq == escape_inf_squad[3]:
-        return cw_31.gone(sq, "escape_inf_squad[3]", false)
+        return cw_31.gone(escape_inf_squad[3], "escape_inf_squad[3]", false, "")
     if sq == escape_inf_squad[4]:
-        return cw_32.gone(sq, "escape_inf_squad[4]", false)
+        return cw_32.gone(escape_inf_squad[4], "escape_inf_squad[4]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(hvac_dropdown_inf01_squad, "hvac_dropdown_inf01_squad", false)
-        cw_1.observe(hvac_midlevel_inf01_squad, "hvac_midlevel_inf01_squad", false)
-        cw_2.observe(hvac_midlevel_inf02_squad, "hvac_midlevel_inf02_squad", false)
-        cw_3.observe(hvac_defence_front01_squad, "hvac_defence_front01_squad", false)
-        cw_4.observe(hvac_defence_front02_squad, "hvac_defence_front02_squad", false)
-        cw_5.observe(hvac_defence_anchor01_squad, "hvac_defence_anchor01_squad", false)
-        cw_6.observe(chamber_interior_mid01_squad, "chamber_interior_mid01_squad", false)
-        cw_7.observe(chamber_interior_upper01_squad, "chamber_interior_upper01_squad", false)
-        cw_8.observe(chamber_bridge_front01_squad, "chamber_bridge_front01_squad", false)
-        cw_9.observe(chamber_bridge_back01_squad, "chamber_bridge_back01_squad", false)
-        cw_10.observe(chamber_door_inf01_squad, "chamber_door_inf01_squad", false)
-        cw_11.observe(chamber_door_anchor01_squad, "chamber_door_anchor01_squad", false)
-        cw_12.observe(tomb_iron_lord1_squad, "tomb_iron_lord1_squad", false)
-        cw_13.observe(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", false)
-        cw_14.observe(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", false)
-        cw_15.observe(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", false)
-        cw_16.observe(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", false)
-        cw_17.observe(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", false)
-        cw_18.observe(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", false)
-        cw_19.observe(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", false)
-        cw_20.observe(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", false)
-        cw_21.observe(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", false)
-        cw_22.observe(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", false)
-        cw_23.observe(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false)
-        cw_24.observe(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false)
-        cw_25.observe(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false)
-        cw_26.observe(escape_initial01_squad, "escape_initial01_squad", false)
-        cw_27.observe(escape_initial02_squad, "escape_initial02_squad", false)
-        cw_28.observe(escape_inf_squad[0], "escape_inf_squad[0]", false)
-        cw_29.observe(escape_inf_squad[1], "escape_inf_squad[1]", false)
-        cw_30.observe(escape_inf_squad[2], "escape_inf_squad[2]", false)
-        cw_31.observe(escape_inf_squad[3], "escape_inf_squad[3]", false)
-        cw_32.observe(escape_inf_squad[4], "escape_inf_squad[4]", false)
+        held = false
+        held = cw_0.observe(hvac_dropdown_inf01_squad, "hvac_dropdown_inf01_squad", false, "") or held
+        held = cw_1.observe(hvac_midlevel_inf01_squad, "hvac_midlevel_inf01_squad", false, "") or held
+        held = cw_2.observe(hvac_midlevel_inf02_squad, "hvac_midlevel_inf02_squad", false, "") or held
+        held = cw_3.observe(hvac_defence_front01_squad, "hvac_defence_front01_squad", false, "") or held
+        held = cw_4.observe(hvac_defence_front02_squad, "hvac_defence_front02_squad", false, "") or held
+        held = cw_5.observe(hvac_defence_anchor01_squad, "hvac_defence_anchor01_squad", false, "") or held
+        held = cw_6.observe(chamber_interior_mid01_squad, "chamber_interior_mid01_squad", false, "") or held
+        held = cw_7.observe(chamber_interior_upper01_squad, "chamber_interior_upper01_squad", false, "") or held
+        held = cw_8.observe(chamber_bridge_front01_squad, "chamber_bridge_front01_squad", false, "") or held
+        held = cw_9.observe(chamber_bridge_back01_squad, "chamber_bridge_back01_squad", false, "") or held
+        held = cw_10.observe(chamber_door_inf01_squad, "chamber_door_inf01_squad", false, "") or held
+        held = cw_11.observe(chamber_door_anchor01_squad, "chamber_door_anchor01_squad", false, "") or held
+        held = cw_12.observe(tomb_iron_lord1_squad, "tomb_iron_lord1_squad", false, "") or held
+        held = cw_13.observe(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", false, "") or held
+        held = cw_14.observe(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", false, "") or held
+        held = cw_15.observe(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", false, "") or held
+        held = cw_16.observe(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", false, "") or held
+        held = cw_17.observe(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", false, "") or held
+        held = cw_18.observe(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", false, "") or held
+        held = cw_19.observe(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", false, "") or held
+        held = cw_20.observe(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", false, "") or held
+        held = cw_21.observe(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", false, "") or held
+        held = cw_22.observe(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", false, "") or held
+        held = cw_23.observe(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false, "") or held
+        held = cw_24.observe(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false, "") or held
+        held = cw_25.observe(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "") or held
+        held = cw_26.observe(escape_initial01_squad, "escape_initial01_squad", false, "") or held
+        held = cw_27.observe(escape_initial02_squad, "escape_initial02_squad", false, "") or held
+        held = cw_28.observe(escape_inf_squad[0], "escape_inf_squad[0]", false, "") or held
+        held = cw_29.observe(escape_inf_squad[1], "escape_inf_squad[1]", false, "") or held
+        held = cw_30.observe(escape_inf_squad[2], "escape_inf_squad[2]", false, "") or held
+        held = cw_31.observe(escape_inf_squad[3], "escape_inf_squad[3]", false, "") or held
+        held = cw_32.observe(escape_inf_squad[4], "escape_inf_squad[4]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_mutt: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

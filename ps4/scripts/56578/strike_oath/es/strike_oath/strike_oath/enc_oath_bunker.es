@@ -121,77 +121,84 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_oath_outside:
-        return cw_0.gone(sq, "sq_oath_outside", false)
+        return cw_0.gone(sq_oath_outside, "sq_oath_outside", false, "")
     if sq == sq_oath_outside_1:
-        return cw_1.gone(sq, "sq_oath_outside_1", false)
+        return cw_1.gone(sq_oath_outside_1, "sq_oath_outside_1", false, "")
     if sq == sq_oath_outside_2:
-        return cw_2.gone(sq, "sq_oath_outside_2", false)
+        return cw_2.gone(sq_oath_outside_2, "sq_oath_outside_2", false, "")
     if sq == sq_oath_outside_3:
-        return cw_3.gone(sq, "sq_oath_outside_3", false)
+        return cw_3.gone(sq_oath_outside_3, "sq_oath_outside_3", false, "")
     if sq == sq_oath_outside_4:
-        return cw_4.gone(sq, "sq_oath_outside_4", false)
+        return cw_4.gone(sq_oath_outside_4, "sq_oath_outside_4", false, "")
     if sq == sq_oath_outside_5:
-        return cw_5.gone(sq, "sq_oath_outside_5", false)
+        return cw_5.gone(sq_oath_outside_5, "sq_oath_outside_5", false, "")
     if sq == sq_oath_inside:
-        return cw_6.gone(sq, "sq_oath_inside", false)
+        return cw_6.gone(sq_oath_inside, "sq_oath_inside", false, "")
     if sq == sq_oath_inside_1:
-        return cw_7.gone(sq, "sq_oath_inside_1", false)
+        return cw_7.gone(sq_oath_inside_1, "sq_oath_inside_1", false, "")
     if sq == sq_oath_inside_2:
-        return cw_8.gone(sq, "sq_oath_inside_2", false)
+        return cw_8.gone(sq_oath_inside_2, "sq_oath_inside_2", false, "")
     if sq == sq_oath_inleft:
-        return cw_9.gone(sq, "sq_oath_inleft", false)
+        return cw_9.gone(sq_oath_inleft, "sq_oath_inleft", false, "")
     if sq == sq_oath_inleft_1:
-        return cw_10.gone(sq, "sq_oath_inleft_1", false)
+        return cw_10.gone(sq_oath_inleft_1, "sq_oath_inleft_1", false, "")
     if sq == sq_oath_inleft_2:
-        return cw_11.gone(sq, "sq_oath_inleft_2", false)
+        return cw_11.gone(sq_oath_inleft_2, "sq_oath_inleft_2", false, "")
     if sq == sq_oath_inleft_3:
-        return cw_12.gone(sq, "sq_oath_inleft_3", false)
+        return cw_12.gone(sq_oath_inleft_3, "sq_oath_inleft_3", false, "")
     if sq == sq_oath_inleft_melee:
-        return cw_13.gone(sq, "sq_oath_inleft_melee", false)
+        return cw_13.gone(sq_oath_inleft_melee, "sq_oath_inleft_melee", false, "")
     if sq == sq_oath_inright:
-        return cw_14.gone(sq, "sq_oath_inright", false)
+        return cw_14.gone(sq_oath_inright, "sq_oath_inright", false, "")
     if sq == sq_oath_inright_1:
-        return cw_15.gone(sq, "sq_oath_inright_1", false)
+        return cw_15.gone(sq_oath_inright_1, "sq_oath_inright_1", false, "")
     if sq == sq_oath_inright_2:
-        return cw_16.gone(sq, "sq_oath_inright_2", false)
+        return cw_16.gone(sq_oath_inright_2, "sq_oath_inright_2", false, "")
     if sq == sq_oath_inright_sniper:
-        return cw_17.gone(sq, "sq_oath_inright_sniper", false)
+        return cw_17.gone(sq_oath_inright_sniper, "sq_oath_inright_sniper", false, "")
     if sq == sq_oath_inright_sniper_1:
-        return cw_18.gone(sq, "sq_oath_inright_sniper_1", false)
+        return cw_18.gone(sq_oath_inright_sniper_1, "sq_oath_inright_sniper_1", false, "")
     if sq == sq_oath_midadds:
-        return cw_19.gone(sq, "sq_oath_midadds", false)
+        return cw_19.gone(sq_oath_midadds, "sq_oath_midadds", false, "")
     if sq == sq_oath_midadds_1:
-        return cw_20.gone(sq, "sq_oath_midadds_1", false)
+        return cw_20.gone(sq_oath_midadds_1, "sq_oath_midadds_1", false, "")
     if sq == sq_oath_midadds_2:
-        return cw_21.gone(sq, "sq_oath_midadds_2", false)
+        return cw_21.gone(sq_oath_midadds_2, "sq_oath_midadds_2", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_oath_outside, "sq_oath_outside", false)
-        cw_1.observe(sq_oath_outside_1, "sq_oath_outside_1", false)
-        cw_2.observe(sq_oath_outside_2, "sq_oath_outside_2", false)
-        cw_3.observe(sq_oath_outside_3, "sq_oath_outside_3", false)
-        cw_4.observe(sq_oath_outside_4, "sq_oath_outside_4", false)
-        cw_5.observe(sq_oath_outside_5, "sq_oath_outside_5", false)
-        cw_6.observe(sq_oath_inside, "sq_oath_inside", false)
-        cw_7.observe(sq_oath_inside_1, "sq_oath_inside_1", false)
-        cw_8.observe(sq_oath_inside_2, "sq_oath_inside_2", false)
-        cw_9.observe(sq_oath_inleft, "sq_oath_inleft", false)
-        cw_10.observe(sq_oath_inleft_1, "sq_oath_inleft_1", false)
-        cw_11.observe(sq_oath_inleft_2, "sq_oath_inleft_2", false)
-        cw_12.observe(sq_oath_inleft_3, "sq_oath_inleft_3", false)
-        cw_13.observe(sq_oath_inleft_melee, "sq_oath_inleft_melee", false)
-        cw_14.observe(sq_oath_inright, "sq_oath_inright", false)
-        cw_15.observe(sq_oath_inright_1, "sq_oath_inright_1", false)
-        cw_16.observe(sq_oath_inright_2, "sq_oath_inright_2", false)
-        cw_17.observe(sq_oath_inright_sniper, "sq_oath_inright_sniper", false)
-        cw_18.observe(sq_oath_inright_sniper_1, "sq_oath_inright_sniper_1", false)
-        cw_19.observe(sq_oath_midadds, "sq_oath_midadds", false)
-        cw_20.observe(sq_oath_midadds_1, "sq_oath_midadds_1", false)
-        cw_21.observe(sq_oath_midadds_2, "sq_oath_midadds_2", false)
+        held = false
+        held = cw_0.observe(sq_oath_outside, "sq_oath_outside", false, "") or held
+        held = cw_1.observe(sq_oath_outside_1, "sq_oath_outside_1", false, "") or held
+        held = cw_2.observe(sq_oath_outside_2, "sq_oath_outside_2", false, "") or held
+        held = cw_3.observe(sq_oath_outside_3, "sq_oath_outside_3", false, "") or held
+        held = cw_4.observe(sq_oath_outside_4, "sq_oath_outside_4", false, "") or held
+        held = cw_5.observe(sq_oath_outside_5, "sq_oath_outside_5", false, "") or held
+        held = cw_6.observe(sq_oath_inside, "sq_oath_inside", false, "") or held
+        held = cw_7.observe(sq_oath_inside_1, "sq_oath_inside_1", false, "") or held
+        held = cw_8.observe(sq_oath_inside_2, "sq_oath_inside_2", false, "") or held
+        held = cw_9.observe(sq_oath_inleft, "sq_oath_inleft", false, "") or held
+        held = cw_10.observe(sq_oath_inleft_1, "sq_oath_inleft_1", false, "") or held
+        held = cw_11.observe(sq_oath_inleft_2, "sq_oath_inleft_2", false, "") or held
+        held = cw_12.observe(sq_oath_inleft_3, "sq_oath_inleft_3", false, "") or held
+        held = cw_13.observe(sq_oath_inleft_melee, "sq_oath_inleft_melee", false, "") or held
+        held = cw_14.observe(sq_oath_inright, "sq_oath_inright", false, "") or held
+        held = cw_15.observe(sq_oath_inright_1, "sq_oath_inright_1", false, "") or held
+        held = cw_16.observe(sq_oath_inright_2, "sq_oath_inright_2", false, "") or held
+        held = cw_17.observe(sq_oath_inright_sniper, "sq_oath_inright_sniper", false, "") or held
+        held = cw_18.observe(sq_oath_inright_sniper_1, "sq_oath_inright_sniper_1", false, "") or held
+        held = cw_19.observe(sq_oath_midadds, "sq_oath_midadds", false, "") or held
+        held = cw_20.observe(sq_oath_midadds_1, "sq_oath_midadds_1", false, "") or held
+        held = cw_21.observe(sq_oath_midadds_2, "sq_oath_midadds_2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_oath: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

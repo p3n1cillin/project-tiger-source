@@ -64,41 +64,48 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_spidertank_ruins:
-        return cw_0.gone(sq, "sq_spidertank_ruins", false)
+        return cw_0.gone(sq_spidertank_ruins, "sq_spidertank_ruins", false, "")
     if sq == sq_tank_ruins_1:
-        return cw_1.gone(sq, "sq_tank_ruins_1", false)
+        return cw_1.gone(sq_tank_ruins_1, "sq_tank_ruins_1", false, "")
     if sq == sq_tank_ruins_2:
-        return cw_2.gone(sq, "sq_tank_ruins_2", false)
+        return cw_2.gone(sq_tank_ruins_2, "sq_tank_ruins_2", false, "")
     if sq == sq_power_boxes:
-        return cw_3.gone(sq, "sq_power_boxes", false)
+        return cw_3.gone(sq_power_boxes, "sq_power_boxes", false, "")
     if sq == sq_garage:
-        return cw_4.gone(sq, "sq_garage", false)
+        return cw_4.gone(sq_garage, "sq_garage", false, "")
     if sq == sq_roof:
-        return cw_5.gone(sq, "sq_roof", false)
+        return cw_5.gone(sq_roof, "sq_roof", false, "")
     if sq == sq_rushers:
-        return cw_6.gone(sq, "sq_rushers", false)
+        return cw_6.gone(sq_rushers, "sq_rushers", false, "")
     if sq == sq_trucks:
-        return cw_7.gone(sq, "sq_trucks", false)
+        return cw_7.gone(sq_trucks, "sq_trucks", false, "")
     if sq == sq_trucks_roof:
-        return cw_8.gone(sq, "sq_trucks_roof", false)
+        return cw_8.gone(sq_trucks_roof, "sq_trucks_roof", false, "")
     if sq == sq_captain_boss:
-        return cw_9.gone(sq, "sq_captain_boss", true)
+        return cw_9.gone(sq_captain_boss, "sq_captain_boss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_spidertank_ruins, "sq_spidertank_ruins", false)
-        cw_1.observe(sq_tank_ruins_1, "sq_tank_ruins_1", false)
-        cw_2.observe(sq_tank_ruins_2, "sq_tank_ruins_2", false)
-        cw_3.observe(sq_power_boxes, "sq_power_boxes", false)
-        cw_4.observe(sq_garage, "sq_garage", false)
-        cw_5.observe(sq_roof, "sq_roof", false)
-        cw_6.observe(sq_rushers, "sq_rushers", false)
-        cw_7.observe(sq_trucks, "sq_trucks", false)
-        cw_8.observe(sq_trucks_roof, "sq_trucks_roof", false)
-        cw_9.observe(sq_captain_boss, "sq_captain_boss", true)
+        held = false
+        held = cw_0.observe(sq_spidertank_ruins, "sq_spidertank_ruins", false, "") or held
+        held = cw_1.observe(sq_tank_ruins_1, "sq_tank_ruins_1", false, "") or held
+        held = cw_2.observe(sq_tank_ruins_2, "sq_tank_ruins_2", false, "") or held
+        held = cw_3.observe(sq_power_boxes, "sq_power_boxes", false, "") or held
+        held = cw_4.observe(sq_garage, "sq_garage", false, "") or held
+        held = cw_5.observe(sq_roof, "sq_roof", false, "") or held
+        held = cw_6.observe(sq_rushers, "sq_rushers", false, "") or held
+        held = cw_7.observe(sq_trucks, "sq_trucks", false, "") or held
+        held = cw_8.observe(sq_trucks_roof, "sq_trucks_roof", false, "") or held
+        held = cw_9.observe(sq_captain_boss, "sq_captain_boss", true, "a boss") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_memory: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

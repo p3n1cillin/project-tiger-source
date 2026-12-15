@@ -40,17 +40,24 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_m0_fallen_1:
-        return cw_0.gone(sq, "sq_m0_fallen_1", false)
+        return cw_0.gone(sq_m0_fallen_1, "sq_m0_fallen_1", false, "")
     if sq == sq_m0_fallen_2:
-        return cw_1.gone(sq, "sq_m0_fallen_2", false)
+        return cw_1.gone(sq_m0_fallen_2, "sq_m0_fallen_2", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_m0_fallen_1, "sq_m0_fallen_1", false)
-        cw_1.observe(sq_m0_fallen_2, "sq_m0_fallen_2", false)
+        held = false
+        held = cw_0.observe(sq_m0_fallen_1, "sq_m0_fallen_1", false, "") or held
+        held = cw_1.observe(sq_m0_fallen_2, "sq_m0_fallen_2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_cosmo_m0_highway: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

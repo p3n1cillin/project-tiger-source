@@ -84,56 +84,63 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == hound_foundry_int_dreg_2_vandal_1_squad:
-        return cw_0.gone(sq, "hound_foundry_int_dreg_2_vandal_1_squad", false)
+        return cw_0.gone(hound_foundry_int_dreg_2_vandal_1_squad, "hound_foundry_int_dreg_2_vandal_1_squad", false, "")
     if sq == hound_foundry_int_vandal_1_squad:
-        return cw_1.gone(sq, "hound_foundry_int_vandal_1_squad", false)
+        return cw_1.gone(hound_foundry_int_vandal_1_squad, "hound_foundry_int_vandal_1_squad", false, "")
     if sq == hound_foundry_int_dreg_2_squad:
-        return cw_2.gone(sq, "hound_foundry_int_dreg_2_squad", false)
+        return cw_2.gone(hound_foundry_int_dreg_2_squad, "hound_foundry_int_dreg_2_squad", false, "")
     if sq == hound_foundry_int_vandal_sniper_squad:
-        return cw_3.gone(sq, "hound_foundry_int_vandal_sniper_squad", false)
+        return cw_3.gone(hound_foundry_int_vandal_sniper_squad, "hound_foundry_int_vandal_sniper_squad", false, "")
     if sq == hound_foundry_int_vandal_1_squad_1:
-        return cw_4.gone(sq, "hound_foundry_int_vandal_1_squad_1", false)
+        return cw_4.gone(hound_foundry_int_vandal_1_squad_1, "hound_foundry_int_vandal_1_squad_1", false, "")
     if sq == hound_foundry_int_vandal_2_squad:
-        return cw_5.gone(sq, "hound_foundry_int_vandal_2_squad", false)
+        return cw_5.gone(hound_foundry_int_vandal_2_squad, "hound_foundry_int_vandal_2_squad", false, "")
     if sq == hound_foundry_int_dreg_2_squad_1:
-        return cw_6.gone(sq, "hound_foundry_int_dreg_2_squad_1", false)
+        return cw_6.gone(hound_foundry_int_dreg_2_squad_1, "hound_foundry_int_dreg_2_squad_1", false, "")
     if sq == hound_foundry_int_dreg_2_squad_2:
-        return cw_7.gone(sq, "hound_foundry_int_dreg_2_squad_2", false)
+        return cw_7.gone(hound_foundry_int_dreg_2_squad_2, "hound_foundry_int_dreg_2_squad_2", false, "")
     if sq == hound_foundry_int_dreg_2_squad_3:
-        return cw_8.gone(sq, "hound_foundry_int_dreg_2_squad_3", false)
+        return cw_8.gone(hound_foundry_int_dreg_2_squad_3, "hound_foundry_int_dreg_2_squad_3", false, "")
     if sq == hound_foundry_int_shank_2_squad:
-        return cw_9.gone(sq, "hound_foundry_int_shank_2_squad", false)
+        return cw_9.gone(hound_foundry_int_shank_2_squad, "hound_foundry_int_shank_2_squad", false, "")
     if sq == hound_foundry_int_shank_3_squad:
-        return cw_10.gone(sq, "hound_foundry_int_shank_3_squad", false)
+        return cw_10.gone(hound_foundry_int_shank_3_squad, "hound_foundry_int_shank_3_squad", false, "")
     if sq == hound_foundry_int_vandal_1_dreg_2_squad:
-        return cw_11.gone(sq, "hound_foundry_int_vandal_1_dreg_2_squad", false)
+        return cw_11.gone(hound_foundry_int_vandal_1_dreg_2_squad, "hound_foundry_int_vandal_1_dreg_2_squad", false, "")
     if sq == hound_foundry_int_vandal_1_squad_2:
-        return cw_12.gone(sq, "hound_foundry_int_vandal_1_squad_2", false)
+        return cw_12.gone(hound_foundry_int_vandal_1_squad_2, "hound_foundry_int_vandal_1_squad_2", false, "")
     if sq == hound_foundry_int_vandal_1_squad_3:
-        return cw_13.gone(sq, "hound_foundry_int_vandal_1_squad_3", false)
+        return cw_13.gone(hound_foundry_int_vandal_1_squad_3, "hound_foundry_int_vandal_1_squad_3", false, "")
     if sq == hound_foundry_int_expl_shank_3_squad:
-        return cw_14.gone(sq, "hound_foundry_int_expl_shank_3_squad", false)
+        return cw_14.gone(hound_foundry_int_expl_shank_3_squad, "hound_foundry_int_expl_shank_3_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(hound_foundry_int_dreg_2_vandal_1_squad, "hound_foundry_int_dreg_2_vandal_1_squad", false)
-        cw_1.observe(hound_foundry_int_vandal_1_squad, "hound_foundry_int_vandal_1_squad", false)
-        cw_2.observe(hound_foundry_int_dreg_2_squad, "hound_foundry_int_dreg_2_squad", false)
-        cw_3.observe(hound_foundry_int_vandal_sniper_squad, "hound_foundry_int_vandal_sniper_squad", false)
-        cw_4.observe(hound_foundry_int_vandal_1_squad_1, "hound_foundry_int_vandal_1_squad_1", false)
-        cw_5.observe(hound_foundry_int_vandal_2_squad, "hound_foundry_int_vandal_2_squad", false)
-        cw_6.observe(hound_foundry_int_dreg_2_squad_1, "hound_foundry_int_dreg_2_squad_1", false)
-        cw_7.observe(hound_foundry_int_dreg_2_squad_2, "hound_foundry_int_dreg_2_squad_2", false)
-        cw_8.observe(hound_foundry_int_dreg_2_squad_3, "hound_foundry_int_dreg_2_squad_3", false)
-        cw_9.observe(hound_foundry_int_shank_2_squad, "hound_foundry_int_shank_2_squad", false)
-        cw_10.observe(hound_foundry_int_shank_3_squad, "hound_foundry_int_shank_3_squad", false)
-        cw_11.observe(hound_foundry_int_vandal_1_dreg_2_squad, "hound_foundry_int_vandal_1_dreg_2_squad", false)
-        cw_12.observe(hound_foundry_int_vandal_1_squad_2, "hound_foundry_int_vandal_1_squad_2", false)
-        cw_13.observe(hound_foundry_int_vandal_1_squad_3, "hound_foundry_int_vandal_1_squad_3", false)
-        cw_14.observe(hound_foundry_int_expl_shank_3_squad, "hound_foundry_int_expl_shank_3_squad", false)
+        held = false
+        held = cw_0.observe(hound_foundry_int_dreg_2_vandal_1_squad, "hound_foundry_int_dreg_2_vandal_1_squad", false, "") or held
+        held = cw_1.observe(hound_foundry_int_vandal_1_squad, "hound_foundry_int_vandal_1_squad", false, "") or held
+        held = cw_2.observe(hound_foundry_int_dreg_2_squad, "hound_foundry_int_dreg_2_squad", false, "") or held
+        held = cw_3.observe(hound_foundry_int_vandal_sniper_squad, "hound_foundry_int_vandal_sniper_squad", false, "") or held
+        held = cw_4.observe(hound_foundry_int_vandal_1_squad_1, "hound_foundry_int_vandal_1_squad_1", false, "") or held
+        held = cw_5.observe(hound_foundry_int_vandal_2_squad, "hound_foundry_int_vandal_2_squad", false, "") or held
+        held = cw_6.observe(hound_foundry_int_dreg_2_squad_1, "hound_foundry_int_dreg_2_squad_1", false, "") or held
+        held = cw_7.observe(hound_foundry_int_dreg_2_squad_2, "hound_foundry_int_dreg_2_squad_2", false, "") or held
+        held = cw_8.observe(hound_foundry_int_dreg_2_squad_3, "hound_foundry_int_dreg_2_squad_3", false, "") or held
+        held = cw_9.observe(hound_foundry_int_shank_2_squad, "hound_foundry_int_shank_2_squad", false, "") or held
+        held = cw_10.observe(hound_foundry_int_shank_3_squad, "hound_foundry_int_shank_3_squad", false, "") or held
+        held = cw_11.observe(hound_foundry_int_vandal_1_dreg_2_squad, "hound_foundry_int_vandal_1_dreg_2_squad", false, "") or held
+        held = cw_12.observe(hound_foundry_int_vandal_1_squad_2, "hound_foundry_int_vandal_1_squad_2", false, "") or held
+        held = cw_13.observe(hound_foundry_int_vandal_1_squad_3, "hound_foundry_int_vandal_1_squad_3", false, "") or held
+        held = cw_14.observe(hound_foundry_int_expl_shank_3_squad, "hound_foundry_int_expl_shank_3_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_hound: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

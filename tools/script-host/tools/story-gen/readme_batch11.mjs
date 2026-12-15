@@ -114,9 +114,9 @@ const FEAR = {
   spec: "microwave.mjs",
   classes: "the objective class and the polyp class",
   encCount: "two",
-  capture: "One complete run of the live capture (Xbox 360, build 51539) of this world exists (696.6 s). Its first slice is region 8 (slice set 8, `base`), and the first slice's key list matches this world's phase bundle 36 of 36.",
-  startNote: `**Known difference, left as it is:** our world table starts this world in slice set 0 (\`airfield\`; \`ps4/fixtures/56578/scripts/activities.txt\`, activities 250 to 252: \`start=0\`) and the script starts there too (\`@start_slice("airfield", "airfield_phase")\`). The live capture starts in slice set 8 (\`base\`). The world tables are not changed in this change; if the table is corrected, the root's \`@start_slice\` and the first phase's region follow it.`,
-  provenance: `**The start slice differs from the table:** the capture shows slice set 8; our table and this script use slice set 0 (see above).
+  capture: "Two runs of the live capture (build 51539) of this world exist. An earlier batch read its first slice as region 8 (slice set 8, `base`); a native run (755 s, the activity completes at about 696 s) is in slice set 0 (`airfield`) at about 19 s, reaches slice set 8 at about 225 s and crosses the triggers in this order: `encounter_a_trigger` (about 55 s), `encounter_b_trigger` (about 154 s), `base_trigger` (about 226 s, on entering slice set 8), `encounter_c_trigger` (about 228 s), `arena_trigger` (about 337 s), `lure_trigger` (about 434 s); encounter d's squads are placed at about 227 s, right after `base_trigger`, and encounter c's after its trigger. The first slice's key list matches this world's phase bundle 36 of 36.",
+  startNote: `**The start slice is slice set 0, as the native run starts:** the world table (\`ps4/fixtures/56578/worlds/activities.tsv\`, and \`ps4/fixtures/56578/scripts/activities.txt\`, activities 250 to 252: \`start=0\`) and the script (\`@start_slice("airfield", "airfield_phase")\`) start the party in slice set 0 (\`airfield\`), which serves the bundle with the airfield encounters and \`encounter_a_trigger\`. The table said slice set 8 (\`base\`) before: an earlier capture batch had been read that way. A client started in slice set 8 never crosses \`encounter_a_trigger\`, so the first phase held there.`,
+  provenance: `**The start slice is slice set 0** in the native run, the table and this script (see above).
 
 **The phases** are the three type-60 rows (\`airfield_phase\`, \`base_entrance_phase\`, \`base_boss_phase\`); the order is inferred from their names (airfield, then the base entrance, then the base boss). **The objectives** (\`track_shade_objective\`, \`kill_taken_objective\`, \`kill_shade_objective\`) are rows of the phase bundle that carry no phase prefix, so they belong to no phase by name: which phase announces which is ours (inferred from the names: tracking the shade first, killing the Taken at the base, killing the shade at the end).
 
@@ -131,7 +131,7 @@ const FEAR = {
   orderLabel: "the phase names",
   phases: [
     ["1", "`airfield_phase`", "`airfield` (0, the start)", "`track_shade_objective`", "`bundle_d46e0aaa`", "ready; encounters a then b; the phase's trigger bound to its location `base` (inferred)"],
-    ["2", "`base_entrance_phase`", "`base` (8)", "`kill_taken_objective`", "`bundle_6bb0c6e1`", "the arena trigger (inferred); encounter c and its polyps, then encounter d (ours)"],
+    ["2", "`base_entrance_phase`", "`base` (8)", "`kill_taken_objective`", "`bundle_6bb0c6e1`", "the arena trigger (inferred); encounter d as the phase begins, then encounter c and its polyps at its own trigger; the arena trigger; done once both are dead (ours: the order of d and c is the native run's)"],
     ["3", "`base_boss_phase`", "`base` (8)", "`kill_shade_objective`", "`bundle_6bb0c6e1`", "the lure object and trigger (inferred); the boss, its minions and the three waves (ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice set whose bundle holds its squads (inferred): the airfield's encounters are served in slice set 0 and the base's in slice set 8.",

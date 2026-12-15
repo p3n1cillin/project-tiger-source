@@ -590,419 +590,425 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_ground_hive01:
-        return cw_0.gone(sq, "sq_ground_hive01", false)
+        return cw_0.gone(sq_ground_hive01, "sq_ground_hive01", false, "")
     if sq == sq_ground_hive02:
-        return cw_1.gone(sq, "sq_ground_hive02", false)
+        return cw_1.gone(sq_ground_hive02, "sq_ground_hive02", false, "")
     if sq == sq_ground_hive03:
-        return cw_2.gone(sq, "sq_ground_hive03", false)
+        return cw_2.gone(sq_ground_hive03, "sq_ground_hive03", false, "")
     if sq == sq_ground_reinforce:
-        return cw_3.gone(sq, "sq_ground_reinforce", false)
+        return cw_3.gone(sq_ground_reinforce, "sq_ground_reinforce", false, "")
     if sq == sq_hill_fallen_ledge:
-        return cw_4.gone(sq, "sq_hill_fallen_ledge", false)
+        return cw_4.gone(sq_hill_fallen_ledge, "sq_hill_fallen_ledge", false, "")
     if sq == sq_hill_fallen_initial[0]:
-        return cw_5.gone(sq, "sq_hill_fallen_initial[0]", false)
+        return cw_5.gone(sq_hill_fallen_initial[0], "sq_hill_fallen_initial[0]", false, "")
     if sq == sq_hill_fallen_initial[1]:
-        return cw_6.gone(sq, "sq_hill_fallen_initial[1]", false)
+        return cw_6.gone(sq_hill_fallen_initial[1], "sq_hill_fallen_initial[1]", false, "")
     if sq == sq_hill_fallen_initial[2]:
-        return cw_7.gone(sq, "sq_hill_fallen_initial[2]", false)
+        return cw_7.gone(sq_hill_fallen_initial[2], "sq_hill_fallen_initial[2]", false, "")
     if sq == sq_hill_fallen_initial[3]:
-        return cw_8.gone(sq, "sq_hill_fallen_initial[3]", false)
+        return cw_8.gone(sq_hill_fallen_initial[3], "sq_hill_fallen_initial[3]", false, "")
     if sq == sq_hill_fallen_hall_ambush[0]:
-        return cw_9.gone(sq, "sq_hill_fallen_hall_ambush[0]", false)
+        return cw_9.gone(sq_hill_fallen_hall_ambush[0], "sq_hill_fallen_hall_ambush[0]", false, "")
     if sq == sq_hill_fallen_hall_ambush[1]:
-        return cw_10.gone(sq, "sq_hill_fallen_hall_ambush[1]", false)
+        return cw_10.gone(sq_hill_fallen_hall_ambush[1], "sq_hill_fallen_hall_ambush[1]", false, "")
     if sq == sq_hill_fallen_hall_ambush[2]:
-        return cw_11.gone(sq, "sq_hill_fallen_hall_ambush[2]", false)
+        return cw_11.gone(sq_hill_fallen_hall_ambush[2], "sq_hill_fallen_hall_ambush[2]", false, "")
     if sq == sq_hill_fallen_hall_ambush[3]:
-        return cw_12.gone(sq, "sq_hill_fallen_hall_ambush[3]", false)
+        return cw_12.gone(sq_hill_fallen_hall_ambush[3], "sq_hill_fallen_hall_ambush[3]", false, "")
     if sq == sq_hill_fallen_ogre:
-        return cw_13.gone(sq, "sq_hill_fallen_ogre", false)
+        return cw_13.gone(sq_hill_fallen_ogre, "sq_hill_fallen_ogre", false, "")
     if sq == sq_hill_fallen_ogre_1:
-        return cw_14.gone(sq, "sq_hill_fallen_ogre_1", false)
+        return cw_14.gone(sq_hill_fallen_ogre_1, "sq_hill_fallen_ogre_1", false, "")
     if sq == sq_hill_fallen_skirmish[0]:
-        return cw_15.gone(sq, "sq_hill_fallen_skirmish[0]", false)
+        return cw_15.gone(sq_hill_fallen_skirmish[0], "sq_hill_fallen_skirmish[0]", false, "")
     if sq == sq_hill_fallen_skirmish[1]:
-        return cw_16.gone(sq, "sq_hill_fallen_skirmish[1]", false)
+        return cw_16.gone(sq_hill_fallen_skirmish[1], "sq_hill_fallen_skirmish[1]", false, "")
     if sq == sq_hill_fallen_skirmish[2]:
-        return cw_17.gone(sq, "sq_hill_fallen_skirmish[2]", false)
+        return cw_17.gone(sq_hill_fallen_skirmish[2], "sq_hill_fallen_skirmish[2]", false, "")
     if sq == sq_hill_fallen_skirmish[3]:
-        return cw_18.gone(sq, "sq_hill_fallen_skirmish[3]", false)
+        return cw_18.gone(sq_hill_fallen_skirmish[3], "sq_hill_fallen_skirmish[3]", false, "")
     if sq == sq_hill_fallen_hive[0]:
-        return cw_19.gone(sq, "sq_hill_fallen_hive[0]", false)
+        return cw_19.gone(sq_hill_fallen_hive[0], "sq_hill_fallen_hive[0]", false, "")
     if sq == sq_hill_fallen_hive[1]:
-        return cw_20.gone(sq, "sq_hill_fallen_hive[1]", false)
+        return cw_20.gone(sq_hill_fallen_hive[1], "sq_hill_fallen_hive[1]", false, "")
     if sq == sq_hill_fallen_skiff:
-        return cw_21.gone(sq, "sq_hill_fallen_skiff", false)
+        return cw_21.skip("sq_hill_fallen_skiff")
     if sq == sq_hillside_hive01:
-        return cw_22.gone(sq, "sq_hillside_hive01", false)
+        return cw_22.gone(sq_hillside_hive01, "sq_hillside_hive01", false, "")
     if sq == sq_hillside_hive02:
-        return cw_23.gone(sq, "sq_hillside_hive02", false)
+        return cw_23.gone(sq_hillside_hive02, "sq_hillside_hive02", false, "")
     if sq == sq_hillside_hive03:
-        return cw_24.gone(sq, "sq_hillside_hive03", false)
+        return cw_24.gone(sq_hillside_hive03, "sq_hillside_hive03", false, "")
     if sq == sq_hillside_hive04:
-        return cw_25.gone(sq, "sq_hillside_hive04", false)
+        return cw_25.gone(sq_hillside_hive04, "sq_hillside_hive04", false, "")
     if sq == sq_hillside_thrall01:
-        return cw_26.gone(sq, "sq_hillside_thrall01", false)
+        return cw_26.gone(sq_hillside_thrall01, "sq_hillside_thrall01", false, "")
     if sq == sq_hillside_thrall02:
-        return cw_27.gone(sq, "sq_hillside_thrall02", false)
+        return cw_27.gone(sq_hillside_thrall02, "sq_hillside_thrall02", false, "")
     if sq == sq_hillside_thrall03:
-        return cw_28.gone(sq, "sq_hillside_thrall03", false)
+        return cw_28.gone(sq_hillside_thrall03, "sq_hillside_thrall03", false, "")
     if sq == sq_hillside_cleavers:
-        return cw_29.gone(sq, "sq_hillside_cleavers", false)
+        return cw_29.gone(sq_hillside_cleavers, "sq_hillside_cleavers", false, "")
     if sq == sq_hillside_wizards:
-        return cw_30.gone(sq, "sq_hillside_wizards", false)
+        return cw_30.gone(sq_hillside_wizards, "sq_hillside_wizards", false, "")
     if sq == sq_hillside_thrall04:
-        return cw_31.gone(sq, "sq_hillside_thrall04", false)
+        return cw_31.gone(sq_hillside_thrall04, "sq_hillside_thrall04", false, "")
     if sq == sq_hillside_thrall05:
-        return cw_32.gone(sq, "sq_hillside_thrall05", false)
+        return cw_32.gone(sq_hillside_thrall05, "sq_hillside_thrall05", false, "")
     if sq == sq_hillside_thrall06:
-        return cw_33.gone(sq, "sq_hillside_thrall06", false)
+        return cw_33.gone(sq_hillside_thrall06, "sq_hillside_thrall06", false, "")
     if sq == sq_hillside_boomer01:
-        return cw_34.gone(sq, "sq_hillside_boomer01", false)
+        return cw_34.gone(sq_hillside_boomer01, "sq_hillside_boomer01", false, "")
     if sq == sq_hillside_reinforce:
-        return cw_35.gone(sq, "sq_hillside_reinforce", false)
+        return cw_35.gone(sq_hillside_reinforce, "sq_hillside_reinforce", false, "")
     if sq == sq_bossbattle_knight01:
-        return cw_36.gone(sq, "sq_bossbattle_knight01", false)
+        return cw_36.gone(sq_bossbattle_knight01, "sq_bossbattle_knight01", false, "")
     if sq == sq_bossbattle_knight01x2:
-        return cw_37.gone(sq, "sq_bossbattle_knight01x2", false)
+        return cw_37.gone(sq_bossbattle_knight01x2, "sq_bossbattle_knight01x2", false, "")
     if sq == sq_bossbattle_hive01:
-        return cw_38.gone(sq, "sq_bossbattle_hive01", false)
+        return cw_38.gone(sq_bossbattle_hive01, "sq_bossbattle_hive01", false, "")
     if sq == sq_bossbattle_exploder1:
-        return cw_39.gone(sq, "sq_bossbattle_exploder1", false)
+        return cw_39.gone(sq_bossbattle_exploder1, "sq_bossbattle_exploder1", false, "")
     if sq == sq_bossbattle_melee1:
-        return cw_40.gone(sq, "sq_bossbattle_melee1", false)
+        return cw_40.gone(sq_bossbattle_melee1, "sq_bossbattle_melee1", false, "")
     if sq == sq_bossbattle_boomer1:
-        return cw_41.gone(sq, "sq_bossbattle_boomer1", false)
+        return cw_41.gone(sq_bossbattle_boomer1, "sq_bossbattle_boomer1", false, "")
     if sq == sq_bossbattle_boomer1_major:
-        return cw_42.gone(sq, "sq_bossbattle_boomer1_major", false)
+        return cw_42.gone(sq_bossbattle_boomer1_major, "sq_bossbattle_boomer1_major", false, "")
     if sq == sq_bossbattle_wizard1:
-        return cw_43.gone(sq, "sq_bossbattle_wizard1", false)
+        return cw_43.gone(sq_bossbattle_wizard1, "sq_bossbattle_wizard1", false, "")
     if sq == sq_boss_add_wave1:
-        return cw_44.gone(sq, "sq_boss_add_wave1", false)
+        return cw_44.gone(sq_boss_add_wave1, "sq_boss_add_wave1", false, "")
     if sq == sq_boss_add_wave1_1:
-        return cw_45.gone(sq, "sq_boss_add_wave1_1", false)
+        return cw_45.gone(sq_boss_add_wave1_1, "sq_boss_add_wave1_1", false, "")
     if sq == sq_boss_add_wave1_2:
-        return cw_46.gone(sq, "sq_boss_add_wave1_2", false)
+        return cw_46.gone(sq_boss_add_wave1_2, "sq_boss_add_wave1_2", false, "")
     if sq == sq_boss_add_wave1_3:
-        return cw_47.gone(sq, "sq_boss_add_wave1_3", false)
+        return cw_47.gone(sq_boss_add_wave1_3, "sq_boss_add_wave1_3", false, "")
     if sq == sq_boss_add_wave1_4:
-        return cw_48.gone(sq, "sq_boss_add_wave1_4", false)
+        return cw_48.gone(sq_boss_add_wave1_4, "sq_boss_add_wave1_4", false, "")
     if sq == sq_boss_add_wave1_5:
-        return cw_49.gone(sq, "sq_boss_add_wave1_5", false)
+        return cw_49.gone(sq_boss_add_wave1_5, "sq_boss_add_wave1_5", false, "")
     if sq == sq_boss_add_wave1_6:
-        return cw_50.gone(sq, "sq_boss_add_wave1_6", false)
+        return cw_50.gone(sq_boss_add_wave1_6, "sq_boss_add_wave1_6", false, "")
     if sq == sq_boss_add_wave1_7:
-        return cw_51.gone(sq, "sq_boss_add_wave1_7", false)
+        return cw_51.gone(sq_boss_add_wave1_7, "sq_boss_add_wave1_7", false, "")
     if sq == sq_boss_add_wave1_8:
-        return cw_52.gone(sq, "sq_boss_add_wave1_8", false)
+        return cw_52.gone(sq_boss_add_wave1_8, "sq_boss_add_wave1_8", false, "")
     if sq == sq_boss_add_wave1_9:
-        return cw_53.gone(sq, "sq_boss_add_wave1_9", false)
+        return cw_53.gone(sq_boss_add_wave1_9, "sq_boss_add_wave1_9", false, "")
     if sq == sq_boss_anchor_wave1:
-        return cw_54.gone(sq, "sq_boss_anchor_wave1", false)
+        return cw_54.gone(sq_boss_anchor_wave1, "sq_boss_anchor_wave1", false, "")
     if sq == sq_boss_anchor_wave1_1:
-        return cw_55.gone(sq, "sq_boss_anchor_wave1_1", false)
+        return cw_55.gone(sq_boss_anchor_wave1_1, "sq_boss_anchor_wave1_1", false, "")
     if sq == sq_boss_anchor_wave1_2:
-        return cw_56.gone(sq, "sq_boss_anchor_wave1_2", false)
+        return cw_56.gone(sq_boss_anchor_wave1_2, "sq_boss_anchor_wave1_2", false, "")
     if sq == sq_boss_anchor_wave1_3:
-        return cw_57.gone(sq, "sq_boss_anchor_wave1_3", false)
+        return cw_57.gone(sq_boss_anchor_wave1_3, "sq_boss_anchor_wave1_3", false, "")
     if sq == sq_boss_anchor_wave1_4:
-        return cw_58.gone(sq, "sq_boss_anchor_wave1_4", false)
+        return cw_58.gone(sq_boss_anchor_wave1_4, "sq_boss_anchor_wave1_4", false, "")
     if sq == sq_bossbattle_knight02:
-        return cw_59.gone(sq, "sq_bossbattle_knight02", false)
+        return cw_59.gone(sq_bossbattle_knight02, "sq_bossbattle_knight02", false, "")
     if sq == sq_bossbattle_knight02x2:
-        return cw_60.gone(sq, "sq_bossbattle_knight02x2", false)
+        return cw_60.gone(sq_bossbattle_knight02x2, "sq_bossbattle_knight02x2", false, "")
     if sq == sq_bossbattle_hive02:
-        return cw_61.gone(sq, "sq_bossbattle_hive02", false)
+        return cw_61.gone(sq_bossbattle_hive02, "sq_bossbattle_hive02", false, "")
     if sq == sq_bossbattle_exploder2:
-        return cw_62.gone(sq, "sq_bossbattle_exploder2", false)
+        return cw_62.gone(sq_bossbattle_exploder2, "sq_bossbattle_exploder2", false, "")
     if sq == sq_bossbattle_melee2:
-        return cw_63.gone(sq, "sq_bossbattle_melee2", false)
+        return cw_63.gone(sq_bossbattle_melee2, "sq_bossbattle_melee2", false, "")
     if sq == sq_bossbattle_boomer2:
-        return cw_64.gone(sq, "sq_bossbattle_boomer2", false)
+        return cw_64.gone(sq_bossbattle_boomer2, "sq_bossbattle_boomer2", false, "")
     if sq == sq_acolytes1:
-        return cw_65.gone(sq, "sq_acolytes1", false)
+        return cw_65.gone(sq_acolytes1, "sq_acolytes1", false, "")
     if sq == sq_bossbattle_knight03:
-        return cw_66.gone(sq, "sq_bossbattle_knight03", false)
+        return cw_66.gone(sq_bossbattle_knight03, "sq_bossbattle_knight03", false, "")
     if sq == sq_bossbattle_knight03x2:
-        return cw_67.gone(sq, "sq_bossbattle_knight03x2", false)
+        return cw_67.gone(sq_bossbattle_knight03x2, "sq_bossbattle_knight03x2", false, "")
     if sq == sq_bossbattle_hive03:
-        return cw_68.gone(sq, "sq_bossbattle_hive03", false)
+        return cw_68.gone(sq_bossbattle_hive03, "sq_bossbattle_hive03", false, "")
     if sq == sq_bossbattle_exploder3:
-        return cw_69.gone(sq, "sq_bossbattle_exploder3", false)
+        return cw_69.gone(sq_bossbattle_exploder3, "sq_bossbattle_exploder3", false, "")
     if sq == sq_bossbattle_melee3:
-        return cw_70.gone(sq, "sq_bossbattle_melee3", false)
+        return cw_70.gone(sq_bossbattle_melee3, "sq_bossbattle_melee3", false, "")
     if sq == sq_bossbattle_boomer3:
-        return cw_71.gone(sq, "sq_bossbattle_boomer3", false)
+        return cw_71.gone(sq_bossbattle_boomer3, "sq_bossbattle_boomer3", false, "")
     if sq == sq_bossbattle_boomer4:
-        return cw_72.gone(sq, "sq_bossbattle_boomer4", false)
+        return cw_72.gone(sq_bossbattle_boomer4, "sq_bossbattle_boomer4", false, "")
     if sq == sq_bossbattle_boomer4_major:
-        return cw_73.gone(sq, "sq_bossbattle_boomer4_major", false)
+        return cw_73.gone(sq_bossbattle_boomer4_major, "sq_bossbattle_boomer4_major", false, "")
     if sq == sq_bossbattle_wizard1_major:
-        return cw_74.gone(sq, "sq_bossbattle_wizard1_major", false)
+        return cw_74.gone(sq_bossbattle_wizard1_major, "sq_bossbattle_wizard1_major", false, "")
     if sq == sq_acolytes2:
-        return cw_75.gone(sq, "sq_acolytes2", false)
+        return cw_75.gone(sq_acolytes2, "sq_acolytes2", false, "")
     if sq == sq_boss_add_wave2:
-        return cw_76.gone(sq, "sq_boss_add_wave2", false)
+        return cw_76.gone(sq_boss_add_wave2, "sq_boss_add_wave2", false, "")
     if sq == sq_boss_add_wave2_1:
-        return cw_77.gone(sq, "sq_boss_add_wave2_1", false)
+        return cw_77.gone(sq_boss_add_wave2_1, "sq_boss_add_wave2_1", false, "")
     if sq == sq_boss_add_wave2_2:
-        return cw_78.gone(sq, "sq_boss_add_wave2_2", false)
+        return cw_78.gone(sq_boss_add_wave2_2, "sq_boss_add_wave2_2", false, "")
     if sq == sq_boss_add_wave2_3:
-        return cw_79.gone(sq, "sq_boss_add_wave2_3", false)
+        return cw_79.gone(sq_boss_add_wave2_3, "sq_boss_add_wave2_3", false, "")
     if sq == sq_boss_add_wave2_4:
-        return cw_80.gone(sq, "sq_boss_add_wave2_4", false)
+        return cw_80.gone(sq_boss_add_wave2_4, "sq_boss_add_wave2_4", false, "")
     if sq == sq_boss_add_wave2_5:
-        return cw_81.gone(sq, "sq_boss_add_wave2_5", false)
+        return cw_81.gone(sq_boss_add_wave2_5, "sq_boss_add_wave2_5", false, "")
     if sq == sq_boss_add_wave2_6:
-        return cw_82.gone(sq, "sq_boss_add_wave2_6", false)
+        return cw_82.gone(sq_boss_add_wave2_6, "sq_boss_add_wave2_6", false, "")
     if sq == sq_boss_add_wave2_7:
-        return cw_83.gone(sq, "sq_boss_add_wave2_7", false)
+        return cw_83.gone(sq_boss_add_wave2_7, "sq_boss_add_wave2_7", false, "")
     if sq == sq_boss_add_wave2_8:
-        return cw_84.gone(sq, "sq_boss_add_wave2_8", false)
+        return cw_84.gone(sq_boss_add_wave2_8, "sq_boss_add_wave2_8", false, "")
     if sq == sq_boss_add_wave2_9:
-        return cw_85.gone(sq, "sq_boss_add_wave2_9", false)
+        return cw_85.gone(sq_boss_add_wave2_9, "sq_boss_add_wave2_9", false, "")
     if sq == sq_boss_add_wave2_10:
-        return cw_86.gone(sq, "sq_boss_add_wave2_10", false)
+        return cw_86.gone(sq_boss_add_wave2_10, "sq_boss_add_wave2_10", false, "")
     if sq == sq_boss_add_wave2_11:
-        return cw_87.gone(sq, "sq_boss_add_wave2_11", false)
+        return cw_87.gone(sq_boss_add_wave2_11, "sq_boss_add_wave2_11", false, "")
     if sq == sq_boss_add_wave2_12:
-        return cw_88.gone(sq, "sq_boss_add_wave2_12", false)
+        return cw_88.gone(sq_boss_add_wave2_12, "sq_boss_add_wave2_12", false, "")
     if sq == sq_boss_add_wave2_13:
-        return cw_89.gone(sq, "sq_boss_add_wave2_13", false)
+        return cw_89.gone(sq_boss_add_wave2_13, "sq_boss_add_wave2_13", false, "")
     if sq == sq_boss_add_wave2_14:
-        return cw_90.gone(sq, "sq_boss_add_wave2_14", false)
+        return cw_90.gone(sq_boss_add_wave2_14, "sq_boss_add_wave2_14", false, "")
     if sq == sq_boss_anchor_wave2:
-        return cw_91.gone(sq, "sq_boss_anchor_wave2", false)
+        return cw_91.gone(sq_boss_anchor_wave2, "sq_boss_anchor_wave2", false, "")
     if sq == sq_boss_anchor_wave2_1:
-        return cw_92.gone(sq, "sq_boss_anchor_wave2_1", false)
+        return cw_92.gone(sq_boss_anchor_wave2_1, "sq_boss_anchor_wave2_1", false, "")
     if sq == sq_boss_anchor_wave2_2:
-        return cw_93.gone(sq, "sq_boss_anchor_wave2_2", false)
+        return cw_93.gone(sq_boss_anchor_wave2_2, "sq_boss_anchor_wave2_2", false, "")
     if sq == sq_bossbattle_knight04:
-        return cw_94.gone(sq, "sq_bossbattle_knight04", false)
+        return cw_94.gone(sq_bossbattle_knight04, "sq_bossbattle_knight04", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_knight04x2:
-        return cw_95.gone(sq, "sq_bossbattle_knight04x2", false)
+        return cw_95.gone(sq_bossbattle_knight04x2, "sq_bossbattle_knight04x2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_hive04:
-        return cw_96.gone(sq, "sq_bossbattle_hive04", false)
+        return cw_96.gone(sq_bossbattle_hive04, "sq_bossbattle_hive04", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_exploder4:
-        return cw_97.gone(sq, "sq_bossbattle_exploder4", false)
+        return cw_97.gone(sq_bossbattle_exploder4, "sq_bossbattle_exploder4", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer5:
-        return cw_98.gone(sq, "sq_bossbattle_boomer5", false)
+        return cw_98.gone(sq_bossbattle_boomer5, "sq_bossbattle_boomer5", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer5_major:
-        return cw_99.gone(sq, "sq_bossbattle_boomer5_major", false)
+        return cw_99.gone(sq_bossbattle_boomer5_major, "sq_bossbattle_boomer5_major", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_wizard2:
-        return cw_100.gone(sq, "sq_bossbattle_wizard2", false)
+        return cw_100.gone(sq_bossbattle_wizard2, "sq_bossbattle_wizard2", true, "in the last fight of this world, before its end")
     if sq == sq_acolytes3:
-        return cw_101.gone(sq, "sq_acolytes3", false)
+        return cw_101.gone(sq_acolytes3, "sq_acolytes3", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall:
-        return cw_102.gone(sq, "sq_boss_thrall", false)
+        return cw_102.gone(sq_boss_thrall, "sq_boss_thrall", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_1:
-        return cw_103.gone(sq, "sq_boss_thrall_1", false)
+        return cw_103.gone(sq_boss_thrall_1, "sq_boss_thrall_1", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_2:
-        return cw_104.gone(sq, "sq_boss_thrall_2", false)
+        return cw_104.gone(sq_boss_thrall_2, "sq_boss_thrall_2", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_3:
-        return cw_105.gone(sq, "sq_boss_thrall_3", false)
+        return cw_105.gone(sq_boss_thrall_3, "sq_boss_thrall_3", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_4:
-        return cw_106.gone(sq, "sq_boss_thrall_4", false)
+        return cw_106.gone(sq_boss_thrall_4, "sq_boss_thrall_4", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_5:
-        return cw_107.gone(sq, "sq_boss_thrall_5", false)
+        return cw_107.gone(sq_boss_thrall_5, "sq_boss_thrall_5", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_6:
-        return cw_108.gone(sq, "sq_boss_thrall_6", false)
+        return cw_108.gone(sq_boss_thrall_6, "sq_boss_thrall_6", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_7:
-        return cw_109.gone(sq, "sq_boss_thrall_7", false)
+        return cw_109.gone(sq_boss_thrall_7, "sq_boss_thrall_7", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_8:
-        return cw_110.gone(sq, "sq_boss_thrall_8", false)
+        return cw_110.gone(sq_boss_thrall_8, "sq_boss_thrall_8", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_9:
-        return cw_111.gone(sq, "sq_boss_thrall_9", false)
+        return cw_111.gone(sq_boss_thrall_9, "sq_boss_thrall_9", true, "in the last fight of this world, before its end")
     if sq == sq_boss_thrall_10:
-        return cw_112.gone(sq, "sq_boss_thrall_10", false)
+        return cw_112.gone(sq_boss_thrall_10, "sq_boss_thrall_10", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall:
-        return cw_113.gone(sq, "sq_boss_expl_thrall", false)
+        return cw_113.gone(sq_boss_expl_thrall, "sq_boss_expl_thrall", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_1:
-        return cw_114.gone(sq, "sq_boss_expl_thrall_1", false)
+        return cw_114.gone(sq_boss_expl_thrall_1, "sq_boss_expl_thrall_1", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_2:
-        return cw_115.gone(sq, "sq_boss_expl_thrall_2", false)
+        return cw_115.gone(sq_boss_expl_thrall_2, "sq_boss_expl_thrall_2", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_3:
-        return cw_116.gone(sq, "sq_boss_expl_thrall_3", false)
+        return cw_116.gone(sq_boss_expl_thrall_3, "sq_boss_expl_thrall_3", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_4:
-        return cw_117.gone(sq, "sq_boss_expl_thrall_4", false)
+        return cw_117.gone(sq_boss_expl_thrall_4, "sq_boss_expl_thrall_4", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_5:
-        return cw_118.gone(sq, "sq_boss_expl_thrall_5", false)
+        return cw_118.gone(sq_boss_expl_thrall_5, "sq_boss_expl_thrall_5", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_6:
-        return cw_119.gone(sq, "sq_boss_expl_thrall_6", false)
+        return cw_119.gone(sq_boss_expl_thrall_6, "sq_boss_expl_thrall_6", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_7:
-        return cw_120.gone(sq, "sq_boss_expl_thrall_7", false)
+        return cw_120.gone(sq_boss_expl_thrall_7, "sq_boss_expl_thrall_7", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_8:
-        return cw_121.gone(sq, "sq_boss_expl_thrall_8", false)
+        return cw_121.gone(sq_boss_expl_thrall_8, "sq_boss_expl_thrall_8", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_9:
-        return cw_122.gone(sq, "sq_boss_expl_thrall_9", false)
+        return cw_122.gone(sq_boss_expl_thrall_9, "sq_boss_expl_thrall_9", true, "in the last fight of this world, before its end")
     if sq == sq_boss_expl_thrall_10:
-        return cw_123.gone(sq, "sq_boss_expl_thrall_10", false)
+        return cw_123.gone(sq_boss_expl_thrall_10, "sq_boss_expl_thrall_10", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer6:
-        return cw_124.gone(sq, "sq_bossbattle_boomer6", false)
+        return cw_124.gone(sq_bossbattle_boomer6, "sq_bossbattle_boomer6", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer7:
-        return cw_125.gone(sq, "sq_bossbattle_boomer7", false)
+        return cw_125.gone(sq_bossbattle_boomer7, "sq_bossbattle_boomer7", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_wizard2_major:
-        return cw_126.gone(sq, "sq_bossbattle_wizard2_major", false)
+        return cw_126.gone(sq_bossbattle_wizard2_major, "sq_bossbattle_wizard2_major", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[0]:
-        return cw_127.gone(sq, "sq_boss_add_wave3[0]", false)
+        return cw_127.gone(sq_boss_add_wave3[0], "sq_boss_add_wave3[0]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[1]:
-        return cw_128.gone(sq, "sq_boss_add_wave3[1]", false)
+        return cw_128.gone(sq_boss_add_wave3[1], "sq_boss_add_wave3[1]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[2]:
-        return cw_129.gone(sq, "sq_boss_add_wave3[2]", false)
+        return cw_129.gone(sq_boss_add_wave3[2], "sq_boss_add_wave3[2]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[3]:
-        return cw_130.gone(sq, "sq_boss_add_wave3[3]", false)
+        return cw_130.gone(sq_boss_add_wave3[3], "sq_boss_add_wave3[3]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[4]:
-        return cw_131.gone(sq, "sq_boss_add_wave3[4]", false)
+        return cw_131.gone(sq_boss_add_wave3[4], "sq_boss_add_wave3[4]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_add_wave3[5]:
-        return cw_132.gone(sq, "sq_boss_add_wave3[5]", false)
+        return cw_132.gone(sq_boss_add_wave3[5], "sq_boss_add_wave3[5]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_anchor_wave3[0]:
-        return cw_133.gone(sq, "sq_boss_anchor_wave3[0]", false)
+        return cw_133.gone(sq_boss_anchor_wave3[0], "sq_boss_anchor_wave3[0]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_anchor_wave3[1]:
-        return cw_134.gone(sq, "sq_boss_anchor_wave3[1]", false)
+        return cw_134.gone(sq_boss_anchor_wave3[1], "sq_boss_anchor_wave3[1]", true, "in the last fight of this world, before its end")
     if sq == sq_boss_anchor_wave3[2]:
-        return cw_135.gone(sq, "sq_boss_anchor_wave3[2]", false)
+        return cw_135.gone(sq_boss_anchor_wave3[2], "sq_boss_anchor_wave3[2]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_ground_hive01, "sq_ground_hive01", false)
-        cw_1.observe(sq_ground_hive02, "sq_ground_hive02", false)
-        cw_2.observe(sq_ground_hive03, "sq_ground_hive03", false)
-        cw_3.observe(sq_ground_reinforce, "sq_ground_reinforce", false)
-        cw_4.observe(sq_hill_fallen_ledge, "sq_hill_fallen_ledge", false)
-        cw_5.observe(sq_hill_fallen_initial[0], "sq_hill_fallen_initial[0]", false)
-        cw_6.observe(sq_hill_fallen_initial[1], "sq_hill_fallen_initial[1]", false)
-        cw_7.observe(sq_hill_fallen_initial[2], "sq_hill_fallen_initial[2]", false)
-        cw_8.observe(sq_hill_fallen_initial[3], "sq_hill_fallen_initial[3]", false)
-        cw_9.observe(sq_hill_fallen_hall_ambush[0], "sq_hill_fallen_hall_ambush[0]", false)
-        cw_10.observe(sq_hill_fallen_hall_ambush[1], "sq_hill_fallen_hall_ambush[1]", false)
-        cw_11.observe(sq_hill_fallen_hall_ambush[2], "sq_hill_fallen_hall_ambush[2]", false)
-        cw_12.observe(sq_hill_fallen_hall_ambush[3], "sq_hill_fallen_hall_ambush[3]", false)
-        cw_13.observe(sq_hill_fallen_ogre, "sq_hill_fallen_ogre", false)
-        cw_14.observe(sq_hill_fallen_ogre_1, "sq_hill_fallen_ogre_1", false)
-        cw_15.observe(sq_hill_fallen_skirmish[0], "sq_hill_fallen_skirmish[0]", false)
-        cw_16.observe(sq_hill_fallen_skirmish[1], "sq_hill_fallen_skirmish[1]", false)
-        cw_17.observe(sq_hill_fallen_skirmish[2], "sq_hill_fallen_skirmish[2]", false)
-        cw_18.observe(sq_hill_fallen_skirmish[3], "sq_hill_fallen_skirmish[3]", false)
-        cw_19.observe(sq_hill_fallen_hive[0], "sq_hill_fallen_hive[0]", false)
-        cw_20.observe(sq_hill_fallen_hive[1], "sq_hill_fallen_hive[1]", false)
-        cw_21.observe(sq_hill_fallen_skiff, "sq_hill_fallen_skiff", false)
-        cw_22.observe(sq_hillside_hive01, "sq_hillside_hive01", false)
-        cw_23.observe(sq_hillside_hive02, "sq_hillside_hive02", false)
-        cw_24.observe(sq_hillside_hive03, "sq_hillside_hive03", false)
-        cw_25.observe(sq_hillside_hive04, "sq_hillside_hive04", false)
-        cw_26.observe(sq_hillside_thrall01, "sq_hillside_thrall01", false)
-        cw_27.observe(sq_hillside_thrall02, "sq_hillside_thrall02", false)
-        cw_28.observe(sq_hillside_thrall03, "sq_hillside_thrall03", false)
-        cw_29.observe(sq_hillside_cleavers, "sq_hillside_cleavers", false)
-        cw_30.observe(sq_hillside_wizards, "sq_hillside_wizards", false)
-        cw_31.observe(sq_hillside_thrall04, "sq_hillside_thrall04", false)
-        cw_32.observe(sq_hillside_thrall05, "sq_hillside_thrall05", false)
-        cw_33.observe(sq_hillside_thrall06, "sq_hillside_thrall06", false)
-        cw_34.observe(sq_hillside_boomer01, "sq_hillside_boomer01", false)
-        cw_35.observe(sq_hillside_reinforce, "sq_hillside_reinforce", false)
-        cw_36.observe(sq_bossbattle_knight01, "sq_bossbattle_knight01", false)
-        cw_37.observe(sq_bossbattle_knight01x2, "sq_bossbattle_knight01x2", false)
-        cw_38.observe(sq_bossbattle_hive01, "sq_bossbattle_hive01", false)
-        cw_39.observe(sq_bossbattle_exploder1, "sq_bossbattle_exploder1", false)
-        cw_40.observe(sq_bossbattle_melee1, "sq_bossbattle_melee1", false)
-        cw_41.observe(sq_bossbattle_boomer1, "sq_bossbattle_boomer1", false)
-        cw_42.observe(sq_bossbattle_boomer1_major, "sq_bossbattle_boomer1_major", false)
-        cw_43.observe(sq_bossbattle_wizard1, "sq_bossbattle_wizard1", false)
-        cw_44.observe(sq_boss_add_wave1, "sq_boss_add_wave1", false)
-        cw_45.observe(sq_boss_add_wave1_1, "sq_boss_add_wave1_1", false)
-        cw_46.observe(sq_boss_add_wave1_2, "sq_boss_add_wave1_2", false)
-        cw_47.observe(sq_boss_add_wave1_3, "sq_boss_add_wave1_3", false)
-        cw_48.observe(sq_boss_add_wave1_4, "sq_boss_add_wave1_4", false)
-        cw_49.observe(sq_boss_add_wave1_5, "sq_boss_add_wave1_5", false)
-        cw_50.observe(sq_boss_add_wave1_6, "sq_boss_add_wave1_6", false)
-        cw_51.observe(sq_boss_add_wave1_7, "sq_boss_add_wave1_7", false)
-        cw_52.observe(sq_boss_add_wave1_8, "sq_boss_add_wave1_8", false)
-        cw_53.observe(sq_boss_add_wave1_9, "sq_boss_add_wave1_9", false)
-        cw_54.observe(sq_boss_anchor_wave1, "sq_boss_anchor_wave1", false)
-        cw_55.observe(sq_boss_anchor_wave1_1, "sq_boss_anchor_wave1_1", false)
-        cw_56.observe(sq_boss_anchor_wave1_2, "sq_boss_anchor_wave1_2", false)
-        cw_57.observe(sq_boss_anchor_wave1_3, "sq_boss_anchor_wave1_3", false)
-        cw_58.observe(sq_boss_anchor_wave1_4, "sq_boss_anchor_wave1_4", false)
-        cw_59.observe(sq_bossbattle_knight02, "sq_bossbattle_knight02", false)
-        cw_60.observe(sq_bossbattle_knight02x2, "sq_bossbattle_knight02x2", false)
-        cw_61.observe(sq_bossbattle_hive02, "sq_bossbattle_hive02", false)
-        cw_62.observe(sq_bossbattle_exploder2, "sq_bossbattle_exploder2", false)
-        cw_63.observe(sq_bossbattle_melee2, "sq_bossbattle_melee2", false)
-        cw_64.observe(sq_bossbattle_boomer2, "sq_bossbattle_boomer2", false)
-        cw_65.observe(sq_acolytes1, "sq_acolytes1", false)
-        cw_66.observe(sq_bossbattle_knight03, "sq_bossbattle_knight03", false)
-        cw_67.observe(sq_bossbattle_knight03x2, "sq_bossbattle_knight03x2", false)
-        cw_68.observe(sq_bossbattle_hive03, "sq_bossbattle_hive03", false)
-        cw_69.observe(sq_bossbattle_exploder3, "sq_bossbattle_exploder3", false)
-        cw_70.observe(sq_bossbattle_melee3, "sq_bossbattle_melee3", false)
-        cw_71.observe(sq_bossbattle_boomer3, "sq_bossbattle_boomer3", false)
-        cw_72.observe(sq_bossbattle_boomer4, "sq_bossbattle_boomer4", false)
-        cw_73.observe(sq_bossbattle_boomer4_major, "sq_bossbattle_boomer4_major", false)
-        cw_74.observe(sq_bossbattle_wizard1_major, "sq_bossbattle_wizard1_major", false)
-        cw_75.observe(sq_acolytes2, "sq_acolytes2", false)
-        cw_76.observe(sq_boss_add_wave2, "sq_boss_add_wave2", false)
-        cw_77.observe(sq_boss_add_wave2_1, "sq_boss_add_wave2_1", false)
-        cw_78.observe(sq_boss_add_wave2_2, "sq_boss_add_wave2_2", false)
-        cw_79.observe(sq_boss_add_wave2_3, "sq_boss_add_wave2_3", false)
-        cw_80.observe(sq_boss_add_wave2_4, "sq_boss_add_wave2_4", false)
-        cw_81.observe(sq_boss_add_wave2_5, "sq_boss_add_wave2_5", false)
-        cw_82.observe(sq_boss_add_wave2_6, "sq_boss_add_wave2_6", false)
-        cw_83.observe(sq_boss_add_wave2_7, "sq_boss_add_wave2_7", false)
-        cw_84.observe(sq_boss_add_wave2_8, "sq_boss_add_wave2_8", false)
-        cw_85.observe(sq_boss_add_wave2_9, "sq_boss_add_wave2_9", false)
-        cw_86.observe(sq_boss_add_wave2_10, "sq_boss_add_wave2_10", false)
-        cw_87.observe(sq_boss_add_wave2_11, "sq_boss_add_wave2_11", false)
-        cw_88.observe(sq_boss_add_wave2_12, "sq_boss_add_wave2_12", false)
-        cw_89.observe(sq_boss_add_wave2_13, "sq_boss_add_wave2_13", false)
-        cw_90.observe(sq_boss_add_wave2_14, "sq_boss_add_wave2_14", false)
-        cw_91.observe(sq_boss_anchor_wave2, "sq_boss_anchor_wave2", false)
-        cw_92.observe(sq_boss_anchor_wave2_1, "sq_boss_anchor_wave2_1", false)
-        cw_93.observe(sq_boss_anchor_wave2_2, "sq_boss_anchor_wave2_2", false)
-        cw_94.observe(sq_bossbattle_knight04, "sq_bossbattle_knight04", false)
-        cw_95.observe(sq_bossbattle_knight04x2, "sq_bossbattle_knight04x2", false)
-        cw_96.observe(sq_bossbattle_hive04, "sq_bossbattle_hive04", false)
-        cw_97.observe(sq_bossbattle_exploder4, "sq_bossbattle_exploder4", false)
-        cw_98.observe(sq_bossbattle_boomer5, "sq_bossbattle_boomer5", false)
-        cw_99.observe(sq_bossbattle_boomer5_major, "sq_bossbattle_boomer5_major", false)
-        cw_100.observe(sq_bossbattle_wizard2, "sq_bossbattle_wizard2", false)
-        cw_101.observe(sq_acolytes3, "sq_acolytes3", false)
-        cw_102.observe(sq_boss_thrall, "sq_boss_thrall", false)
-        cw_103.observe(sq_boss_thrall_1, "sq_boss_thrall_1", false)
-        cw_104.observe(sq_boss_thrall_2, "sq_boss_thrall_2", false)
-        cw_105.observe(sq_boss_thrall_3, "sq_boss_thrall_3", false)
-        cw_106.observe(sq_boss_thrall_4, "sq_boss_thrall_4", false)
-        cw_107.observe(sq_boss_thrall_5, "sq_boss_thrall_5", false)
-        cw_108.observe(sq_boss_thrall_6, "sq_boss_thrall_6", false)
-        cw_109.observe(sq_boss_thrall_7, "sq_boss_thrall_7", false)
-        cw_110.observe(sq_boss_thrall_8, "sq_boss_thrall_8", false)
-        cw_111.observe(sq_boss_thrall_9, "sq_boss_thrall_9", false)
-        cw_112.observe(sq_boss_thrall_10, "sq_boss_thrall_10", false)
-        cw_113.observe(sq_boss_expl_thrall, "sq_boss_expl_thrall", false)
-        cw_114.observe(sq_boss_expl_thrall_1, "sq_boss_expl_thrall_1", false)
-        cw_115.observe(sq_boss_expl_thrall_2, "sq_boss_expl_thrall_2", false)
-        cw_116.observe(sq_boss_expl_thrall_3, "sq_boss_expl_thrall_3", false)
-        cw_117.observe(sq_boss_expl_thrall_4, "sq_boss_expl_thrall_4", false)
-        cw_118.observe(sq_boss_expl_thrall_5, "sq_boss_expl_thrall_5", false)
-        cw_119.observe(sq_boss_expl_thrall_6, "sq_boss_expl_thrall_6", false)
-        cw_120.observe(sq_boss_expl_thrall_7, "sq_boss_expl_thrall_7", false)
-        cw_121.observe(sq_boss_expl_thrall_8, "sq_boss_expl_thrall_8", false)
-        cw_122.observe(sq_boss_expl_thrall_9, "sq_boss_expl_thrall_9", false)
-        cw_123.observe(sq_boss_expl_thrall_10, "sq_boss_expl_thrall_10", false)
-        cw_124.observe(sq_bossbattle_boomer6, "sq_bossbattle_boomer6", false)
-        cw_125.observe(sq_bossbattle_boomer7, "sq_bossbattle_boomer7", false)
-        cw_126.observe(sq_bossbattle_wizard2_major, "sq_bossbattle_wizard2_major", false)
-        cw_127.observe(sq_boss_add_wave3[0], "sq_boss_add_wave3[0]", false)
-        cw_128.observe(sq_boss_add_wave3[1], "sq_boss_add_wave3[1]", false)
-        cw_129.observe(sq_boss_add_wave3[2], "sq_boss_add_wave3[2]", false)
-        cw_130.observe(sq_boss_add_wave3[3], "sq_boss_add_wave3[3]", false)
-        cw_131.observe(sq_boss_add_wave3[4], "sq_boss_add_wave3[4]", false)
-        cw_132.observe(sq_boss_add_wave3[5], "sq_boss_add_wave3[5]", false)
-        cw_133.observe(sq_boss_anchor_wave3[0], "sq_boss_anchor_wave3[0]", false)
-        cw_134.observe(sq_boss_anchor_wave3[1], "sq_boss_anchor_wave3[1]", false)
-        cw_135.observe(sq_boss_anchor_wave3[2], "sq_boss_anchor_wave3[2]", false)
+        held = false
+        held = cw_0.observe(sq_ground_hive01, "sq_ground_hive01", false, "") or held
+        held = cw_1.observe(sq_ground_hive02, "sq_ground_hive02", false, "") or held
+        held = cw_2.observe(sq_ground_hive03, "sq_ground_hive03", false, "") or held
+        held = cw_3.observe(sq_ground_reinforce, "sq_ground_reinforce", false, "") or held
+        held = cw_4.observe(sq_hill_fallen_ledge, "sq_hill_fallen_ledge", false, "") or held
+        held = cw_5.observe(sq_hill_fallen_initial[0], "sq_hill_fallen_initial[0]", false, "") or held
+        held = cw_6.observe(sq_hill_fallen_initial[1], "sq_hill_fallen_initial[1]", false, "") or held
+        held = cw_7.observe(sq_hill_fallen_initial[2], "sq_hill_fallen_initial[2]", false, "") or held
+        held = cw_8.observe(sq_hill_fallen_initial[3], "sq_hill_fallen_initial[3]", false, "") or held
+        held = cw_9.observe(sq_hill_fallen_hall_ambush[0], "sq_hill_fallen_hall_ambush[0]", false, "") or held
+        held = cw_10.observe(sq_hill_fallen_hall_ambush[1], "sq_hill_fallen_hall_ambush[1]", false, "") or held
+        held = cw_11.observe(sq_hill_fallen_hall_ambush[2], "sq_hill_fallen_hall_ambush[2]", false, "") or held
+        held = cw_12.observe(sq_hill_fallen_hall_ambush[3], "sq_hill_fallen_hall_ambush[3]", false, "") or held
+        held = cw_13.observe(sq_hill_fallen_ogre, "sq_hill_fallen_ogre", false, "") or held
+        held = cw_14.observe(sq_hill_fallen_ogre_1, "sq_hill_fallen_ogre_1", false, "") or held
+        held = cw_15.observe(sq_hill_fallen_skirmish[0], "sq_hill_fallen_skirmish[0]", false, "") or held
+        held = cw_16.observe(sq_hill_fallen_skirmish[1], "sq_hill_fallen_skirmish[1]", false, "") or held
+        held = cw_17.observe(sq_hill_fallen_skirmish[2], "sq_hill_fallen_skirmish[2]", false, "") or held
+        held = cw_18.observe(sq_hill_fallen_skirmish[3], "sq_hill_fallen_skirmish[3]", false, "") or held
+        held = cw_19.observe(sq_hill_fallen_hive[0], "sq_hill_fallen_hive[0]", false, "") or held
+        held = cw_20.observe(sq_hill_fallen_hive[1], "sq_hill_fallen_hive[1]", false, "") or held
+        held = cw_22.observe(sq_hillside_hive01, "sq_hillside_hive01", false, "") or held
+        held = cw_23.observe(sq_hillside_hive02, "sq_hillside_hive02", false, "") or held
+        held = cw_24.observe(sq_hillside_hive03, "sq_hillside_hive03", false, "") or held
+        held = cw_25.observe(sq_hillside_hive04, "sq_hillside_hive04", false, "") or held
+        held = cw_26.observe(sq_hillside_thrall01, "sq_hillside_thrall01", false, "") or held
+        held = cw_27.observe(sq_hillside_thrall02, "sq_hillside_thrall02", false, "") or held
+        held = cw_28.observe(sq_hillside_thrall03, "sq_hillside_thrall03", false, "") or held
+        held = cw_29.observe(sq_hillside_cleavers, "sq_hillside_cleavers", false, "") or held
+        held = cw_30.observe(sq_hillside_wizards, "sq_hillside_wizards", false, "") or held
+        held = cw_31.observe(sq_hillside_thrall04, "sq_hillside_thrall04", false, "") or held
+        held = cw_32.observe(sq_hillside_thrall05, "sq_hillside_thrall05", false, "") or held
+        held = cw_33.observe(sq_hillside_thrall06, "sq_hillside_thrall06", false, "") or held
+        held = cw_34.observe(sq_hillside_boomer01, "sq_hillside_boomer01", false, "") or held
+        held = cw_35.observe(sq_hillside_reinforce, "sq_hillside_reinforce", false, "") or held
+        held = cw_36.observe(sq_bossbattle_knight01, "sq_bossbattle_knight01", false, "") or held
+        held = cw_37.observe(sq_bossbattle_knight01x2, "sq_bossbattle_knight01x2", false, "") or held
+        held = cw_38.observe(sq_bossbattle_hive01, "sq_bossbattle_hive01", false, "") or held
+        held = cw_39.observe(sq_bossbattle_exploder1, "sq_bossbattle_exploder1", false, "") or held
+        held = cw_40.observe(sq_bossbattle_melee1, "sq_bossbattle_melee1", false, "") or held
+        held = cw_41.observe(sq_bossbattle_boomer1, "sq_bossbattle_boomer1", false, "") or held
+        held = cw_42.observe(sq_bossbattle_boomer1_major, "sq_bossbattle_boomer1_major", false, "") or held
+        held = cw_43.observe(sq_bossbattle_wizard1, "sq_bossbattle_wizard1", false, "") or held
+        held = cw_44.observe(sq_boss_add_wave1, "sq_boss_add_wave1", false, "") or held
+        held = cw_45.observe(sq_boss_add_wave1_1, "sq_boss_add_wave1_1", false, "") or held
+        held = cw_46.observe(sq_boss_add_wave1_2, "sq_boss_add_wave1_2", false, "") or held
+        held = cw_47.observe(sq_boss_add_wave1_3, "sq_boss_add_wave1_3", false, "") or held
+        held = cw_48.observe(sq_boss_add_wave1_4, "sq_boss_add_wave1_4", false, "") or held
+        held = cw_49.observe(sq_boss_add_wave1_5, "sq_boss_add_wave1_5", false, "") or held
+        held = cw_50.observe(sq_boss_add_wave1_6, "sq_boss_add_wave1_6", false, "") or held
+        held = cw_51.observe(sq_boss_add_wave1_7, "sq_boss_add_wave1_7", false, "") or held
+        held = cw_52.observe(sq_boss_add_wave1_8, "sq_boss_add_wave1_8", false, "") or held
+        held = cw_53.observe(sq_boss_add_wave1_9, "sq_boss_add_wave1_9", false, "") or held
+        held = cw_54.observe(sq_boss_anchor_wave1, "sq_boss_anchor_wave1", false, "") or held
+        held = cw_55.observe(sq_boss_anchor_wave1_1, "sq_boss_anchor_wave1_1", false, "") or held
+        held = cw_56.observe(sq_boss_anchor_wave1_2, "sq_boss_anchor_wave1_2", false, "") or held
+        held = cw_57.observe(sq_boss_anchor_wave1_3, "sq_boss_anchor_wave1_3", false, "") or held
+        held = cw_58.observe(sq_boss_anchor_wave1_4, "sq_boss_anchor_wave1_4", false, "") or held
+        held = cw_59.observe(sq_bossbattle_knight02, "sq_bossbattle_knight02", false, "") or held
+        held = cw_60.observe(sq_bossbattle_knight02x2, "sq_bossbattle_knight02x2", false, "") or held
+        held = cw_61.observe(sq_bossbattle_hive02, "sq_bossbattle_hive02", false, "") or held
+        held = cw_62.observe(sq_bossbattle_exploder2, "sq_bossbattle_exploder2", false, "") or held
+        held = cw_63.observe(sq_bossbattle_melee2, "sq_bossbattle_melee2", false, "") or held
+        held = cw_64.observe(sq_bossbattle_boomer2, "sq_bossbattle_boomer2", false, "") or held
+        held = cw_65.observe(sq_acolytes1, "sq_acolytes1", false, "") or held
+        held = cw_66.observe(sq_bossbattle_knight03, "sq_bossbattle_knight03", false, "") or held
+        held = cw_67.observe(sq_bossbattle_knight03x2, "sq_bossbattle_knight03x2", false, "") or held
+        held = cw_68.observe(sq_bossbattle_hive03, "sq_bossbattle_hive03", false, "") or held
+        held = cw_69.observe(sq_bossbattle_exploder3, "sq_bossbattle_exploder3", false, "") or held
+        held = cw_70.observe(sq_bossbattle_melee3, "sq_bossbattle_melee3", false, "") or held
+        held = cw_71.observe(sq_bossbattle_boomer3, "sq_bossbattle_boomer3", false, "") or held
+        held = cw_72.observe(sq_bossbattle_boomer4, "sq_bossbattle_boomer4", false, "") or held
+        held = cw_73.observe(sq_bossbattle_boomer4_major, "sq_bossbattle_boomer4_major", false, "") or held
+        held = cw_74.observe(sq_bossbattle_wizard1_major, "sq_bossbattle_wizard1_major", false, "") or held
+        held = cw_75.observe(sq_acolytes2, "sq_acolytes2", false, "") or held
+        held = cw_76.observe(sq_boss_add_wave2, "sq_boss_add_wave2", false, "") or held
+        held = cw_77.observe(sq_boss_add_wave2_1, "sq_boss_add_wave2_1", false, "") or held
+        held = cw_78.observe(sq_boss_add_wave2_2, "sq_boss_add_wave2_2", false, "") or held
+        held = cw_79.observe(sq_boss_add_wave2_3, "sq_boss_add_wave2_3", false, "") or held
+        held = cw_80.observe(sq_boss_add_wave2_4, "sq_boss_add_wave2_4", false, "") or held
+        held = cw_81.observe(sq_boss_add_wave2_5, "sq_boss_add_wave2_5", false, "") or held
+        held = cw_82.observe(sq_boss_add_wave2_6, "sq_boss_add_wave2_6", false, "") or held
+        held = cw_83.observe(sq_boss_add_wave2_7, "sq_boss_add_wave2_7", false, "") or held
+        held = cw_84.observe(sq_boss_add_wave2_8, "sq_boss_add_wave2_8", false, "") or held
+        held = cw_85.observe(sq_boss_add_wave2_9, "sq_boss_add_wave2_9", false, "") or held
+        held = cw_86.observe(sq_boss_add_wave2_10, "sq_boss_add_wave2_10", false, "") or held
+        held = cw_87.observe(sq_boss_add_wave2_11, "sq_boss_add_wave2_11", false, "") or held
+        held = cw_88.observe(sq_boss_add_wave2_12, "sq_boss_add_wave2_12", false, "") or held
+        held = cw_89.observe(sq_boss_add_wave2_13, "sq_boss_add_wave2_13", false, "") or held
+        held = cw_90.observe(sq_boss_add_wave2_14, "sq_boss_add_wave2_14", false, "") or held
+        held = cw_91.observe(sq_boss_anchor_wave2, "sq_boss_anchor_wave2", false, "") or held
+        held = cw_92.observe(sq_boss_anchor_wave2_1, "sq_boss_anchor_wave2_1", false, "") or held
+        held = cw_93.observe(sq_boss_anchor_wave2_2, "sq_boss_anchor_wave2_2", false, "") or held
+        held = cw_94.observe(sq_bossbattle_knight04, "sq_bossbattle_knight04", true, "in the last fight of this world, before its end") or held
+        held = cw_95.observe(sq_bossbattle_knight04x2, "sq_bossbattle_knight04x2", true, "in the last fight of this world, before its end") or held
+        held = cw_96.observe(sq_bossbattle_hive04, "sq_bossbattle_hive04", true, "in the last fight of this world, before its end") or held
+        held = cw_97.observe(sq_bossbattle_exploder4, "sq_bossbattle_exploder4", true, "in the last fight of this world, before its end") or held
+        held = cw_98.observe(sq_bossbattle_boomer5, "sq_bossbattle_boomer5", true, "in the last fight of this world, before its end") or held
+        held = cw_99.observe(sq_bossbattle_boomer5_major, "sq_bossbattle_boomer5_major", true, "in the last fight of this world, before its end") or held
+        held = cw_100.observe(sq_bossbattle_wizard2, "sq_bossbattle_wizard2", true, "in the last fight of this world, before its end") or held
+        held = cw_101.observe(sq_acolytes3, "sq_acolytes3", true, "in the last fight of this world, before its end") or held
+        held = cw_102.observe(sq_boss_thrall, "sq_boss_thrall", true, "in the last fight of this world, before its end") or held
+        held = cw_103.observe(sq_boss_thrall_1, "sq_boss_thrall_1", true, "in the last fight of this world, before its end") or held
+        held = cw_104.observe(sq_boss_thrall_2, "sq_boss_thrall_2", true, "in the last fight of this world, before its end") or held
+        held = cw_105.observe(sq_boss_thrall_3, "sq_boss_thrall_3", true, "in the last fight of this world, before its end") or held
+        held = cw_106.observe(sq_boss_thrall_4, "sq_boss_thrall_4", true, "in the last fight of this world, before its end") or held
+        held = cw_107.observe(sq_boss_thrall_5, "sq_boss_thrall_5", true, "in the last fight of this world, before its end") or held
+        held = cw_108.observe(sq_boss_thrall_6, "sq_boss_thrall_6", true, "in the last fight of this world, before its end") or held
+        held = cw_109.observe(sq_boss_thrall_7, "sq_boss_thrall_7", true, "in the last fight of this world, before its end") or held
+        held = cw_110.observe(sq_boss_thrall_8, "sq_boss_thrall_8", true, "in the last fight of this world, before its end") or held
+        held = cw_111.observe(sq_boss_thrall_9, "sq_boss_thrall_9", true, "in the last fight of this world, before its end") or held
+        held = cw_112.observe(sq_boss_thrall_10, "sq_boss_thrall_10", true, "in the last fight of this world, before its end") or held
+        held = cw_113.observe(sq_boss_expl_thrall, "sq_boss_expl_thrall", true, "in the last fight of this world, before its end") or held
+        held = cw_114.observe(sq_boss_expl_thrall_1, "sq_boss_expl_thrall_1", true, "in the last fight of this world, before its end") or held
+        held = cw_115.observe(sq_boss_expl_thrall_2, "sq_boss_expl_thrall_2", true, "in the last fight of this world, before its end") or held
+        held = cw_116.observe(sq_boss_expl_thrall_3, "sq_boss_expl_thrall_3", true, "in the last fight of this world, before its end") or held
+        held = cw_117.observe(sq_boss_expl_thrall_4, "sq_boss_expl_thrall_4", true, "in the last fight of this world, before its end") or held
+        held = cw_118.observe(sq_boss_expl_thrall_5, "sq_boss_expl_thrall_5", true, "in the last fight of this world, before its end") or held
+        held = cw_119.observe(sq_boss_expl_thrall_6, "sq_boss_expl_thrall_6", true, "in the last fight of this world, before its end") or held
+        held = cw_120.observe(sq_boss_expl_thrall_7, "sq_boss_expl_thrall_7", true, "in the last fight of this world, before its end") or held
+        held = cw_121.observe(sq_boss_expl_thrall_8, "sq_boss_expl_thrall_8", true, "in the last fight of this world, before its end") or held
+        held = cw_122.observe(sq_boss_expl_thrall_9, "sq_boss_expl_thrall_9", true, "in the last fight of this world, before its end") or held
+        held = cw_123.observe(sq_boss_expl_thrall_10, "sq_boss_expl_thrall_10", true, "in the last fight of this world, before its end") or held
+        held = cw_124.observe(sq_bossbattle_boomer6, "sq_bossbattle_boomer6", true, "in the last fight of this world, before its end") or held
+        held = cw_125.observe(sq_bossbattle_boomer7, "sq_bossbattle_boomer7", true, "in the last fight of this world, before its end") or held
+        held = cw_126.observe(sq_bossbattle_wizard2_major, "sq_bossbattle_wizard2_major", true, "in the last fight of this world, before its end") or held
+        held = cw_127.observe(sq_boss_add_wave3[0], "sq_boss_add_wave3[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_128.observe(sq_boss_add_wave3[1], "sq_boss_add_wave3[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_129.observe(sq_boss_add_wave3[2], "sq_boss_add_wave3[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_130.observe(sq_boss_add_wave3[3], "sq_boss_add_wave3[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_131.observe(sq_boss_add_wave3[4], "sq_boss_add_wave3[4]", true, "in the last fight of this world, before its end") or held
+        held = cw_132.observe(sq_boss_add_wave3[5], "sq_boss_add_wave3[5]", true, "in the last fight of this world, before its end") or held
+        held = cw_133.observe(sq_boss_anchor_wave3[0], "sq_boss_anchor_wave3[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_134.observe(sq_boss_anchor_wave3[1], "sq_boss_anchor_wave3[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_135.observe(sq_boss_anchor_wave3[2], "sq_boss_anchor_wave3[2]", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_dolphin_dlc03: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

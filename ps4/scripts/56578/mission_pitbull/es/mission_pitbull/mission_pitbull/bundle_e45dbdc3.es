@@ -74,44 +74,51 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == engineering_front_ffc1_squad:
-        return cw_0.gone(sq, "engineering_front_ffc1_squad", false)
+        return cw_0.gone(engineering_front_ffc1_squad, "engineering_front_ffc1_squad", false, "")
     if sq == engineering_front_heavy1_squad:
-        return cw_1.gone(sq, "engineering_front_heavy1_squad", false)
+        return cw_1.gone(engineering_front_heavy1_squad, "engineering_front_heavy1_squad", false, "")
     if sq == engineering_lower_inf1_squad:
-        return cw_2.gone(sq, "engineering_lower_inf1_squad", false)
+        return cw_2.gone(engineering_lower_inf1_squad, "engineering_lower_inf1_squad", false, "")
     if sq == engineering_lower_inf2_squad:
-        return cw_3.gone(sq, "engineering_lower_inf2_squad", false)
+        return cw_3.gone(engineering_lower_inf2_squad, "engineering_lower_inf2_squad", false, "")
     if sq == engineering_anchor_squad:
-        return cw_4.gone(sq, "engineering_anchor_squad", false)
+        return cw_4.gone(engineering_anchor_squad, "engineering_anchor_squad", false, "")
     if sq == engineering_wave1_inf1_squad:
-        return cw_5.gone(sq, "engineering_wave1_inf1_squad", false)
+        return cw_5.gone(engineering_wave1_inf1_squad, "engineering_wave1_inf1_squad", false, "")
     if sq == engineering_wave1_inf2_squad:
-        return cw_6.gone(sq, "engineering_wave1_inf2_squad", false)
+        return cw_6.gone(engineering_wave1_inf2_squad, "engineering_wave1_inf2_squad", false, "")
     if sq == engineering_wave1_inf3_squad:
-        return cw_7.gone(sq, "engineering_wave1_inf3_squad", false)
+        return cw_7.gone(engineering_wave1_inf3_squad, "engineering_wave1_inf3_squad", false, "")
     if sq == engineering_wave2_inf1_squad:
-        return cw_8.gone(sq, "engineering_wave2_inf1_squad", false)
+        return cw_8.gone(engineering_wave2_inf1_squad, "engineering_wave2_inf1_squad", true, "in the last fight of this world, before its end")
     if sq == engineering_wave3_inf1_squad:
-        return cw_9.gone(sq, "engineering_wave3_inf1_squad", false)
+        return cw_9.gone(engineering_wave3_inf1_squad, "engineering_wave3_inf1_squad", true, "in the last fight of this world, before its end")
     if sq == engineering_wave3_inf2_squad:
-        return cw_10.gone(sq, "engineering_wave3_inf2_squad", false)
+        return cw_10.gone(engineering_wave3_inf2_squad, "engineering_wave3_inf2_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(engineering_front_ffc1_squad, "engineering_front_ffc1_squad", false)
-        cw_1.observe(engineering_front_heavy1_squad, "engineering_front_heavy1_squad", false)
-        cw_2.observe(engineering_lower_inf1_squad, "engineering_lower_inf1_squad", false)
-        cw_3.observe(engineering_lower_inf2_squad, "engineering_lower_inf2_squad", false)
-        cw_4.observe(engineering_anchor_squad, "engineering_anchor_squad", false)
-        cw_5.observe(engineering_wave1_inf1_squad, "engineering_wave1_inf1_squad", false)
-        cw_6.observe(engineering_wave1_inf2_squad, "engineering_wave1_inf2_squad", false)
-        cw_7.observe(engineering_wave1_inf3_squad, "engineering_wave1_inf3_squad", false)
-        cw_8.observe(engineering_wave2_inf1_squad, "engineering_wave2_inf1_squad", false)
-        cw_9.observe(engineering_wave3_inf1_squad, "engineering_wave3_inf1_squad", false)
-        cw_10.observe(engineering_wave3_inf2_squad, "engineering_wave3_inf2_squad", false)
+        held = false
+        held = cw_0.observe(engineering_front_ffc1_squad, "engineering_front_ffc1_squad", false, "") or held
+        held = cw_1.observe(engineering_front_heavy1_squad, "engineering_front_heavy1_squad", false, "") or held
+        held = cw_2.observe(engineering_lower_inf1_squad, "engineering_lower_inf1_squad", false, "") or held
+        held = cw_3.observe(engineering_lower_inf2_squad, "engineering_lower_inf2_squad", false, "") or held
+        held = cw_4.observe(engineering_anchor_squad, "engineering_anchor_squad", false, "") or held
+        held = cw_5.observe(engineering_wave1_inf1_squad, "engineering_wave1_inf1_squad", false, "") or held
+        held = cw_6.observe(engineering_wave1_inf2_squad, "engineering_wave1_inf2_squad", false, "") or held
+        held = cw_7.observe(engineering_wave1_inf3_squad, "engineering_wave1_inf3_squad", false, "") or held
+        held = cw_8.observe(engineering_wave2_inf1_squad, "engineering_wave2_inf1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(engineering_wave3_inf1_squad, "engineering_wave3_inf1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(engineering_wave3_inf2_squad, "engineering_wave3_inf2_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_pitbull: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

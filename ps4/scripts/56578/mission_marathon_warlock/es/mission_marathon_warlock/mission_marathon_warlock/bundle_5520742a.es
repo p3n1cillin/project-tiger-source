@@ -88,35 +88,42 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == _sq_encounter_0_fodder_a:
-        return cw_0.gone(sq, "_sq_encounter_0_fodder_a", false)
+        return cw_0.gone(_sq_encounter_0_fodder_a, "_sq_encounter_0_fodder_a", false, "")
     if sq == _sq_encounter_0_fodder_b:
-        return cw_1.gone(sq, "_sq_encounter_0_fodder_b", false)
+        return cw_1.gone(_sq_encounter_0_fodder_b, "_sq_encounter_0_fodder_b", false, "")
     if sq == _sq_encounter_1_fodder_a:
-        return cw_2.gone(sq, "_sq_encounter_1_fodder_a", false)
+        return cw_2.gone(_sq_encounter_1_fodder_a, "_sq_encounter_1_fodder_a", false, "")
     if sq == _sq_encounter_1_fodder_b:
-        return cw_3.gone(sq, "_sq_encounter_1_fodder_b", false)
+        return cw_3.gone(_sq_encounter_1_fodder_b, "_sq_encounter_1_fodder_b", false, "")
     if sq == _sq_encounter_1_fodder_c:
-        return cw_4.gone(sq, "_sq_encounter_1_fodder_c", false)
+        return cw_4.gone(_sq_encounter_1_fodder_c, "_sq_encounter_1_fodder_c", false, "")
     if sq == _sq_encounter_2_fodder_a:
-        return cw_5.gone(sq, "_sq_encounter_2_fodder_a", false)
+        return cw_5.gone(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", false, "")
     if sq == _sq_encounter_2_fodder_b:
-        return cw_6.gone(sq, "_sq_encounter_2_fodder_b", false)
+        return cw_6.gone(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", false, "")
     if sq == _sq_encounter_2_fodder_c:
-        return cw_7.gone(sq, "_sq_encounter_2_fodder_c", false)
+        return cw_7.gone(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(_sq_encounter_0_fodder_a, "_sq_encounter_0_fodder_a", false)
-        cw_1.observe(_sq_encounter_0_fodder_b, "_sq_encounter_0_fodder_b", false)
-        cw_2.observe(_sq_encounter_1_fodder_a, "_sq_encounter_1_fodder_a", false)
-        cw_3.observe(_sq_encounter_1_fodder_b, "_sq_encounter_1_fodder_b", false)
-        cw_4.observe(_sq_encounter_1_fodder_c, "_sq_encounter_1_fodder_c", false)
-        cw_5.observe(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", false)
-        cw_6.observe(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", false)
-        cw_7.observe(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", false)
+        held = false
+        held = cw_0.observe(_sq_encounter_0_fodder_a, "_sq_encounter_0_fodder_a", false, "") or held
+        held = cw_1.observe(_sq_encounter_0_fodder_b, "_sq_encounter_0_fodder_b", false, "") or held
+        held = cw_2.observe(_sq_encounter_1_fodder_a, "_sq_encounter_1_fodder_a", false, "") or held
+        held = cw_3.observe(_sq_encounter_1_fodder_b, "_sq_encounter_1_fodder_b", false, "") or held
+        held = cw_4.observe(_sq_encounter_1_fodder_c, "_sq_encounter_1_fodder_c", false, "") or held
+        held = cw_5.observe(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", false, "") or held
+        held = cw_6.observe(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", false, "") or held
+        held = cw_7.observe(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_marathon_warlock: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

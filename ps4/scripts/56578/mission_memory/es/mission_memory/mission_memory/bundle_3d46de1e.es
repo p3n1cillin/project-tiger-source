@@ -97,62 +97,67 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_snowpit:
-        return cw_0.gone(sq, "sq_snowpit", false)
+        return cw_0.gone(sq_snowpit, "sq_snowpit", false, "")
     if sq == sq_busstop:
-        return cw_1.gone(sq, "sq_busstop", false)
+        return cw_1.gone(sq_busstop, "sq_busstop", false, "")
     if sq == sq_wallcliff:
-        return cw_2.gone(sq, "sq_wallcliff", false)
+        return cw_2.gone(sq_wallcliff, "sq_wallcliff", false, "")
     if sq == sq_carchannel:
-        return cw_3.gone(sq, "sq_carchannel", false)
+        return cw_3.gone(sq_carchannel, "sq_carchannel", false, "")
     if sq == sq_cliffrock:
-        return cw_4.gone(sq, "sq_cliffrock", false)
+        return cw_4.gone(sq_cliffrock, "sq_cliffrock", false, "")
     if sq == sq_ramp:
-        return cw_5.gone(sq, "sq_ramp", false)
+        return cw_5.gone(sq_ramp, "sq_ramp", false, "")
     if sq == sq_pedestal:
-        return cw_6.gone(sq, "sq_pedestal", false)
+        return cw_6.gone(sq_pedestal, "sq_pedestal", false, "")
     if sq == sq_pedestaldropship:
-        return cw_7.gone(sq, "sq_pedestaldropship", false)
+        return cw_7.skip("sq_pedestaldropship")
     if sq == sq_lake:
-        return cw_8.gone(sq, "sq_lake", false)
+        return cw_8.gone(sq_lake, "sq_lake", false, "")
     if sq == sq_reinforcementsdropship:
-        return cw_9.gone(sq, "sq_reinforcementsdropship", false)
+        return cw_9.skip("sq_reinforcementsdropship")
     if sq == sq_reinforcements:
-        return cw_10.gone(sq, "sq_reinforcements", false)
+        return cw_10.gone(sq_reinforcements, "sq_reinforcements", false, "")
     if sq == sq_gangplank_jumpers:
-        return cw_11.gone(sq, "sq_gangplank_jumpers", false)
+        return cw_11.gone(sq_gangplank_jumpers, "sq_gangplank_jumpers", true, "in the last fight of this world, before its end")
     if sq == sq_the_originals:
-        return cw_12.gone(sq, "sq_the_originals", false)
+        return cw_12.gone(sq_the_originals, "sq_the_originals", true, "in the last fight of this world, before its end")
     if sq == sq_ketch_sniper:
-        return cw_13.gone(sq, "sq_ketch_sniper", false)
+        return cw_13.gone(sq_ketch_sniper, "sq_ketch_sniper", true, "in the last fight of this world, before its end")
     if sq == sq_ketch_gang:
-        return cw_14.gone(sq, "sq_ketch_gang", false)
+        return cw_14.gone(sq_ketch_gang, "sq_ketch_gang", true, "in the last fight of this world, before its end")
     if sq == sq_ketch_cargo_snipers:
-        return cw_15.gone(sq, "sq_ketch_cargo_snipers", false)
+        return cw_15.gone(sq_ketch_cargo_snipers, "sq_ketch_cargo_snipers", true, "in the last fight of this world, before its end")
     if sq == sq_ketch_melee:
-        return cw_16.gone(sq, "sq_ketch_melee", false)
+        return cw_16.gone(sq_ketch_melee, "sq_ketch_melee", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_snowpit, "sq_snowpit", false)
-        cw_1.observe(sq_busstop, "sq_busstop", false)
-        cw_2.observe(sq_wallcliff, "sq_wallcliff", false)
-        cw_3.observe(sq_carchannel, "sq_carchannel", false)
-        cw_4.observe(sq_cliffrock, "sq_cliffrock", false)
-        cw_5.observe(sq_ramp, "sq_ramp", false)
-        cw_6.observe(sq_pedestal, "sq_pedestal", false)
-        cw_7.observe(sq_pedestaldropship, "sq_pedestaldropship", false)
-        cw_8.observe(sq_lake, "sq_lake", false)
-        cw_9.observe(sq_reinforcementsdropship, "sq_reinforcementsdropship", false)
-        cw_10.observe(sq_reinforcements, "sq_reinforcements", false)
-        cw_11.observe(sq_gangplank_jumpers, "sq_gangplank_jumpers", false)
-        cw_12.observe(sq_the_originals, "sq_the_originals", false)
-        cw_13.observe(sq_ketch_sniper, "sq_ketch_sniper", false)
-        cw_14.observe(sq_ketch_gang, "sq_ketch_gang", false)
-        cw_15.observe(sq_ketch_cargo_snipers, "sq_ketch_cargo_snipers", false)
-        cw_16.observe(sq_ketch_melee, "sq_ketch_melee", false)
+        held = false
+        held = cw_0.observe(sq_snowpit, "sq_snowpit", false, "") or held
+        held = cw_1.observe(sq_busstop, "sq_busstop", false, "") or held
+        held = cw_2.observe(sq_wallcliff, "sq_wallcliff", false, "") or held
+        held = cw_3.observe(sq_carchannel, "sq_carchannel", false, "") or held
+        held = cw_4.observe(sq_cliffrock, "sq_cliffrock", false, "") or held
+        held = cw_5.observe(sq_ramp, "sq_ramp", false, "") or held
+        held = cw_6.observe(sq_pedestal, "sq_pedestal", false, "") or held
+        held = cw_8.observe(sq_lake, "sq_lake", false, "") or held
+        held = cw_10.observe(sq_reinforcements, "sq_reinforcements", false, "") or held
+        held = cw_11.observe(sq_gangplank_jumpers, "sq_gangplank_jumpers", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_the_originals, "sq_the_originals", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_ketch_sniper, "sq_ketch_sniper", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_ketch_gang, "sq_ketch_gang", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_ketch_cargo_snipers, "sq_ketch_cargo_snipers", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_ketch_melee, "sq_ketch_melee", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_memory: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

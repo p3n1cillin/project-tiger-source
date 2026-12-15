@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { HDR, comment } from "../strike-gen/lib.mjs";
+import { HDR, Rows, World, comment } from "../strike-gen/lib.mjs";
+import { hasMembers } from "../strike-gen/carry.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { CAPTURE_IDENTITY, buildBatch11, plainObjective, sections } from "./batch11_common.mjs";
 
@@ -32,10 +33,16 @@ def raise():
     o_polyp.create()
     sq_taken.place()
 
+# The squad's wait is the shared rule's (tools/strike-gen/carry.mjs): a squad the export gives no member archetype is not tracked and keeps the
+# plain count, released at once (ours; the rows of all four polyps are like that, which the generator checks against the export).
 def dead():
     return sq_taken.alive_count() == 0
 `,
 ];
+// The rule's own test, on the export: if a polyp's Taken squad ever gets member archetypes, this class must use the wait instance like the others.
+const POLYP_SQUADS = ["polyps[0].sq_taken", "polyps[1].sq_taken", "polyps[2].sq_taken", "encounter_c_polyp.sq_taken"];
+const BASE_ROWS = new Rows(new World(W).bundle(0x6bb0c6e1));
+if (POLYP_SQUADS.some((n) => hasMembers(BASE_ROWS.byName.get(n)))) throw new Error(`${W}: a polyp's Taken squad has member archetypes now: give ${POLYP} the shared wait instance (strike-gen/carry.mjs)`);
 
 export const spec = {
   world: W,
@@ -46,8 +53,8 @@ export const spec = {
   extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text], POLYP_CLASS],
   encountersComment: `The encounters are the mission's own bundles (served in slice sets 0 and 8; the other slice sets serve the phase bundle only); no name was found for either, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The sequence rows of the phase bundle (dialogue and music) are not written.`,
   rootComment: `Fear's Embrace (world ${W}; activities 250, 251 and 252, which share the world). The root starts nothing of its own: it declares the three phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${CAPTURE_IDENTITY("the phase names say airfield, base entrance and base boss, the encounters are lettered a to d and then the boss, and the two bundles of squads are served in the airfield and base slice sets")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
-  regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: airfield is slice set 0, base slice set 8 and impactsite slice set 16; slice set 24's name was not found). The world's table starts in slice set 0, which is where the script starts; the live capture (Xbox 360, build 51539) shows the party start in slice set 8 (base), a known difference left as it is (the world table is not changed here, see the README).`,
-  sliceNote: "# slices: inferred from the row names; the live capture (Xbox 360, build 51539) shows slice set 8 as the start (see the README); test targets, not constants",
+  regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: airfield is slice set 0, base slice set 8 and impactsite slice set 16; slice set 24's name was not found). The world's table starts in slice set 0, which is where the script starts and where a native run of the live capture (build 51539) starts the party (slice set 0 at about 19 s, slice set 8 at about 225 s). An earlier capture batch had been read as starting in slice set 8; the table follows the native run (see the README).`,
+  sliceNote: "# slices: inferred from the row names; a native run of the live capture (build 51539) starts in slice set 0 and reaches slice set 8 at about 225 s (see the README); test targets, not constants",
   phases: [
     {
       name: "airfield_phase",
@@ -72,17 +79,17 @@ track_shade_objective.finish()`,
       name: "base_entrance_phase",
       region: "base",
       short: "kill the Taken at the base entrance",
-      comment: `the base entrance (inferred from the name). One objective, kill_taken_objective (no trigger of its own; its rows carry no phase prefix, so placing it in this phase is ours). The phase's arena trigger (arena_trigger, bound to arena_volume) is waited on, then the base bundle's (${BASE}) encounter c (the wizards, shadow, psions, centurion and the polyps) and encounter d are fought one after the other (ours); the objective is done once they are all dead. The arena door device and the dialogue sequences are not written.`,
+      comment: `the base entrance (inferred from the name). One objective, kill_taken_objective (no trigger of its own; its rows carry no phase prefix, so placing it in this phase is ours). The base bundle's (${BASE}) encounter d is placed as the phase begins and encounter c (the wizards, shadow, psions, centurion and the polyps) when its own trigger is crossed, in the order a native run of the live capture shows them (d right after the base trigger, then c; the capture has the arena trigger after both); the phase's arena trigger (arena_trigger, bound to arena_volume) is then waited on, and the objective is done once the arena trigger is crossed and both encounters are dead (ours). The arena door device and the dialogue sequences are not written.`,
       objectives: [],
       instances: [obj("kill_taken_objective")],
       decls: [["trigger_volume", "arena_volume"], ["player_trigger", "arena_trigger"]],
       encs: [BASE],
       body: `kill_taken_objective.announce()
-sleep_until(arena_trigger.is_triggered())
-${BASE}.begin_c()
-sleep_until(${BASE}.c_cleared())
 ${BASE}.begin_d()
+${BASE}.begin_c()
+sleep_until(arena_trigger.is_triggered())
 sleep_until(${BASE}.d_cleared())
+sleep_until(${BASE}.c_cleared())
 kill_taken_objective.finish()`,
     },
     {
@@ -120,7 +127,7 @@ set_activity_complete()`,
     {
       bundle: BASE,
       id: 0x6bb0c6e1,
-      header: `The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). Written: encounter c (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools and the shade spawner). The order of the encounters (c, d, then the boss), the waves one after the other and what is placed with the boss are ours (inferred from the names). Not written: the floor toggles and volumes, the boss's teleport points and performance, the hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows and the objectives: nothing says what places them.`,
+      header: `The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). Written: encounter c (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after the other and what is placed with the boss are ours (inferred from the names). Not written: the floor toggles and volumes, the boss's teleport points and performance, the hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows and the objectives: nothing says what places them.`,
       body(e) {
         e.trig("encounter_c_trigger:encounter_c_trigger_volume");
         e.obj("taken_fx_object", "thermal_vent_objects", "mine_objects", "darkness_pool_high_object", "darkness_pool_low_object", "shade_spawner_object");

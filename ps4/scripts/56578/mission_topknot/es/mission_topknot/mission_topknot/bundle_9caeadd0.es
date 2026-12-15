@@ -78,50 +78,57 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == door_minion1_squad:
-        return cw_0.gone(sq, "door_minion1_squad", false)
+        return cw_0.gone(door_minion1_squad, "door_minion1_squad", false, "")
     if sq == door_minion2_squad:
-        return cw_1.gone(sq, "door_minion2_squad", false)
+        return cw_1.gone(door_minion2_squad, "door_minion2_squad", false, "")
     if sq == door_minion3_squad:
-        return cw_2.gone(sq, "door_minion3_squad", false)
+        return cw_2.gone(door_minion3_squad, "door_minion3_squad", false, "")
     if sq == door_minion6_squad:
-        return cw_3.gone(sq, "door_minion6_squad", false)
+        return cw_3.gone(door_minion6_squad, "door_minion6_squad", false, "")
     if sq == door_minion7_squad:
-        return cw_4.gone(sq, "door_minion7_squad", false)
+        return cw_4.gone(door_minion7_squad, "door_minion7_squad", false, "")
     if sq == door_anchor1_squad:
-        return cw_5.gone(sq, "door_anchor1_squad", false)
+        return cw_5.gone(door_anchor1_squad, "door_anchor1_squad", false, "")
     if sq == door_minion4_squad:
-        return cw_6.gone(sq, "door_minion4_squad", false)
+        return cw_6.gone(door_minion4_squad, "door_minion4_squad", false, "")
     if sq == door_minion5_squad:
-        return cw_7.gone(sq, "door_minion5_squad", false)
+        return cw_7.gone(door_minion5_squad, "door_minion5_squad", false, "")
     if sq == gladiator_squad:
-        return cw_8.gone(sq, "gladiator_squad", false)
+        return cw_8.gone(gladiator_squad, "gladiator_squad", false, "")
     if sq == ogre_squad:
-        return cw_9.gone(sq, "ogre_squad", false)
+        return cw_9.gone(ogre_squad, "ogre_squad", false, "")
     if sq == arena_anchor1_squad:
-        return cw_10.gone(sq, "arena_anchor1_squad", false)
+        return cw_10.gone(arena_anchor1_squad, "arena_anchor1_squad", false, "")
     if sq == arena_minion1_squad:
-        return cw_11.gone(sq, "arena_minion1_squad", false)
+        return cw_11.gone(arena_minion1_squad, "arena_minion1_squad", false, "")
     if sq == arena_anchor4_squad:
-        return cw_12.gone(sq, "arena_anchor4_squad", false)
+        return cw_12.gone(arena_anchor4_squad, "arena_anchor4_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(door_minion1_squad, "door_minion1_squad", false)
-        cw_1.observe(door_minion2_squad, "door_minion2_squad", false)
-        cw_2.observe(door_minion3_squad, "door_minion3_squad", false)
-        cw_3.observe(door_minion6_squad, "door_minion6_squad", false)
-        cw_4.observe(door_minion7_squad, "door_minion7_squad", false)
-        cw_5.observe(door_anchor1_squad, "door_anchor1_squad", false)
-        cw_6.observe(door_minion4_squad, "door_minion4_squad", false)
-        cw_7.observe(door_minion5_squad, "door_minion5_squad", false)
-        cw_8.observe(gladiator_squad, "gladiator_squad", false)
-        cw_9.observe(ogre_squad, "ogre_squad", false)
-        cw_10.observe(arena_anchor1_squad, "arena_anchor1_squad", false)
-        cw_11.observe(arena_minion1_squad, "arena_minion1_squad", false)
-        cw_12.observe(arena_anchor4_squad, "arena_anchor4_squad", false)
+        held = false
+        held = cw_0.observe(door_minion1_squad, "door_minion1_squad", false, "") or held
+        held = cw_1.observe(door_minion2_squad, "door_minion2_squad", false, "") or held
+        held = cw_2.observe(door_minion3_squad, "door_minion3_squad", false, "") or held
+        held = cw_3.observe(door_minion6_squad, "door_minion6_squad", false, "") or held
+        held = cw_4.observe(door_minion7_squad, "door_minion7_squad", false, "") or held
+        held = cw_5.observe(door_anchor1_squad, "door_anchor1_squad", false, "") or held
+        held = cw_6.observe(door_minion4_squad, "door_minion4_squad", false, "") or held
+        held = cw_7.observe(door_minion5_squad, "door_minion5_squad", false, "") or held
+        held = cw_8.observe(gladiator_squad, "gladiator_squad", false, "") or held
+        held = cw_9.observe(ogre_squad, "ogre_squad", false, "") or held
+        held = cw_10.observe(arena_anchor1_squad, "arena_anchor1_squad", false, "") or held
+        held = cw_11.observe(arena_minion1_squad, "arena_minion1_squad", false, "") or held
+        held = cw_12.observe(arena_anchor4_squad, "arena_anchor4_squad", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_topknot: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

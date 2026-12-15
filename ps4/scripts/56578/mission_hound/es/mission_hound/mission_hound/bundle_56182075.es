@@ -144,101 +144,104 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == hound_trench_1_dreg_squad:
-        return cw_0.gone(sq, "hound_trench_1_dreg_squad", false)
+        return cw_0.gone(hound_trench_1_dreg_squad, "hound_trench_1_dreg_squad", false, "")
     if sq == hound_trench_2_dreg_squad:
-        return cw_1.gone(sq, "hound_trench_2_dreg_squad", false)
+        return cw_1.gone(hound_trench_2_dreg_squad, "hound_trench_2_dreg_squad", false, "")
     if sq == hound_trench_3_dreg_squad:
-        return cw_2.gone(sq, "hound_trench_3_dreg_squad", false)
+        return cw_2.gone(hound_trench_3_dreg_squad, "hound_trench_3_dreg_squad", false, "")
     if sq == hound_trenches_dreg_2_capt_1_squad:
-        return cw_3.gone(sq, "hound_trenches_dreg_2_capt_1_squad", false)
+        return cw_3.gone(hound_trenches_dreg_2_capt_1_squad, "hound_trenches_dreg_2_capt_1_squad", false, "")
     if sq == hound_trenches_vandal_2_shank_1_squad:
-        return cw_4.gone(sq, "hound_trenches_vandal_2_shank_1_squad", false)
+        return cw_4.gone(hound_trenches_vandal_2_shank_1_squad, "hound_trenches_vandal_2_shank_1_squad", false, "")
     if sq == hound_trenches_shank_2_capt_1_squad:
-        return cw_5.gone(sq, "hound_trenches_shank_2_capt_1_squad", false)
+        return cw_5.gone(hound_trenches_shank_2_capt_1_squad, "hound_trenches_shank_2_capt_1_squad", false, "")
     if sq == hound_trenches_capt_1_squad_1:
-        return cw_6.gone(sq, "hound_trenches_capt_1_squad_1", false)
+        return cw_6.gone(hound_trenches_capt_1_squad_1, "hound_trenches_capt_1_squad_1", false, "")
     if sq == hound_trenches_capt_1_squad_2:
-        return cw_7.gone(sq, "hound_trenches_capt_1_squad_2", false)
+        return cw_7.gone(hound_trenches_capt_1_squad_2, "hound_trenches_capt_1_squad_2", false, "")
     if sq == hound_trenches_capt_1_squad_3:
-        return cw_8.gone(sq, "hound_trenches_capt_1_squad_3", false)
+        return cw_8.gone(hound_trenches_capt_1_squad_3, "hound_trenches_capt_1_squad_3", false, "")
     if sq == hound_trenches_dreg_3_squad:
-        return cw_9.gone(sq, "hound_trenches_dreg_3_squad", false)
+        return cw_9.gone(hound_trenches_dreg_3_squad, "hound_trenches_dreg_3_squad", false, "")
     if sq == hound_trenches_vandal_1_squad:
-        return cw_10.gone(sq, "hound_trenches_vandal_1_squad", false)
+        return cw_10.gone(hound_trenches_vandal_1_squad, "hound_trenches_vandal_1_squad", false, "")
     if sq == hound_trenches_vandal_1_squad_1:
-        return cw_11.gone(sq, "hound_trenches_vandal_1_squad_1", false)
+        return cw_11.gone(hound_trenches_vandal_1_squad_1, "hound_trenches_vandal_1_squad_1", false, "")
     if sq == hound_trenches_serv_2_squad:
-        return cw_12.gone(sq, "hound_trenches_serv_2_squad", false)
+        return cw_12.gone(hound_trenches_serv_2_squad, "hound_trenches_serv_2_squad", false, "")
     if sq == hound_trenches_dreg_2_squad:
-        return cw_13.gone(sq, "hound_trenches_dreg_2_squad", false)
+        return cw_13.gone(hound_trenches_dreg_2_squad, "hound_trenches_dreg_2_squad", false, "")
     if sq == hound_trenches_vandal_1_dreg_2_squad:
-        return cw_14.gone(sq, "hound_trenches_vandal_1_dreg_2_squad", false)
+        return cw_14.gone(hound_trenches_vandal_1_dreg_2_squad, "hound_trenches_vandal_1_dreg_2_squad", false, "")
     if sq == hound_trenches_dreg_4_squad:
-        return cw_15.gone(sq, "hound_trenches_dreg_4_squad", false)
+        return cw_15.gone(hound_trenches_dreg_4_squad, "hound_trenches_dreg_4_squad", false, "")
     if sq == hound_trenches_vandal_1_shank_2_squad:
-        return cw_16.gone(sq, "hound_trenches_vandal_1_shank_2_squad", false)
+        return cw_16.gone(hound_trenches_vandal_1_shank_2_squad, "hound_trenches_vandal_1_shank_2_squad", false, "")
     if sq == hound_trenches_shank_2_squad:
-        return cw_17.gone(sq, "hound_trenches_shank_2_squad", false)
+        return cw_17.gone(hound_trenches_shank_2_squad, "hound_trenches_shank_2_squad", false, "")
     if sq == hound_trenches_siva_tank_squad:
-        return cw_18.gone(sq, "hound_trenches_siva_tank_squad", false)
+        return cw_18.gone(hound_trenches_siva_tank_squad, "hound_trenches_siva_tank_squad", false, "")
     if sq == hound_trenches_sivatank_skiff_squad:
-        return cw_19.gone(sq, "hound_trenches_sivatank_skiff_squad", false)
+        return cw_19.skip("hound_trenches_sivatank_skiff_squad")
     if sq == hound_trenches_skiff_1_squad:
-        return cw_20.gone(sq, "hound_trenches_skiff_1_squad", false)
+        return cw_20.skip("hound_trenches_skiff_1_squad")
     if sq == hound_trenches_skiff_2_squad:
-        return cw_21.gone(sq, "hound_trenches_skiff_2_squad", false)
+        return cw_21.skip("hound_trenches_skiff_2_squad")
     if sq == hound_trenches_skiff_3_squad:
-        return cw_22.gone(sq, "hound_trenches_skiff_3_squad", false)
+        return cw_22.skip("hound_trenches_skiff_3_squad")
     if sq == hound_trenches_reinforce_left_squad:
-        return cw_23.gone(sq, "hound_trenches_reinforce_left_squad", false)
+        return cw_23.gone(hound_trenches_reinforce_left_squad, "hound_trenches_reinforce_left_squad", false, "")
     if sq == hound_trenches_reinforce_left_squad_2:
-        return cw_24.gone(sq, "hound_trenches_reinforce_left_squad_2", false)
+        return cw_24.gone(hound_trenches_reinforce_left_squad_2, "hound_trenches_reinforce_left_squad_2", false, "")
     if sq == hound_trenches_reinforce_right_squad:
-        return cw_25.gone(sq, "hound_trenches_reinforce_right_squad", false)
+        return cw_25.gone(hound_trenches_reinforce_right_squad, "hound_trenches_reinforce_right_squad", false, "")
     if sq == hound_trenches_reinforce_right_squad_2:
-        return cw_26.gone(sq, "hound_trenches_reinforce_right_squad_2", false)
+        return cw_26.gone(hound_trenches_reinforce_right_squad_2, "hound_trenches_reinforce_right_squad_2", false, "")
     if sq == hound_trenches_melee_left_squad:
-        return cw_27.gone(sq, "hound_trenches_melee_left_squad", false)
+        return cw_27.gone(hound_trenches_melee_left_squad, "hound_trenches_melee_left_squad", false, "")
     if sq == hound_trenches_melee_right_squad:
-        return cw_28.gone(sq, "hound_trenches_melee_right_squad", false)
+        return cw_28.gone(hound_trenches_melee_right_squad, "hound_trenches_melee_right_squad", true, "in the last fight of this world, before its end")
     if sq == hound_trenches_reinforce_captain_squad:
-        return cw_29.gone(sq, "hound_trenches_reinforce_captain_squad", false)
+        return cw_29.gone(hound_trenches_reinforce_captain_squad, "hound_trenches_reinforce_captain_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(hound_trench_1_dreg_squad, "hound_trench_1_dreg_squad", false)
-        cw_1.observe(hound_trench_2_dreg_squad, "hound_trench_2_dreg_squad", false)
-        cw_2.observe(hound_trench_3_dreg_squad, "hound_trench_3_dreg_squad", false)
-        cw_3.observe(hound_trenches_dreg_2_capt_1_squad, "hound_trenches_dreg_2_capt_1_squad", false)
-        cw_4.observe(hound_trenches_vandal_2_shank_1_squad, "hound_trenches_vandal_2_shank_1_squad", false)
-        cw_5.observe(hound_trenches_shank_2_capt_1_squad, "hound_trenches_shank_2_capt_1_squad", false)
-        cw_6.observe(hound_trenches_capt_1_squad_1, "hound_trenches_capt_1_squad_1", false)
-        cw_7.observe(hound_trenches_capt_1_squad_2, "hound_trenches_capt_1_squad_2", false)
-        cw_8.observe(hound_trenches_capt_1_squad_3, "hound_trenches_capt_1_squad_3", false)
-        cw_9.observe(hound_trenches_dreg_3_squad, "hound_trenches_dreg_3_squad", false)
-        cw_10.observe(hound_trenches_vandal_1_squad, "hound_trenches_vandal_1_squad", false)
-        cw_11.observe(hound_trenches_vandal_1_squad_1, "hound_trenches_vandal_1_squad_1", false)
-        cw_12.observe(hound_trenches_serv_2_squad, "hound_trenches_serv_2_squad", false)
-        cw_13.observe(hound_trenches_dreg_2_squad, "hound_trenches_dreg_2_squad", false)
-        cw_14.observe(hound_trenches_vandal_1_dreg_2_squad, "hound_trenches_vandal_1_dreg_2_squad", false)
-        cw_15.observe(hound_trenches_dreg_4_squad, "hound_trenches_dreg_4_squad", false)
-        cw_16.observe(hound_trenches_vandal_1_shank_2_squad, "hound_trenches_vandal_1_shank_2_squad", false)
-        cw_17.observe(hound_trenches_shank_2_squad, "hound_trenches_shank_2_squad", false)
-        cw_18.observe(hound_trenches_siva_tank_squad, "hound_trenches_siva_tank_squad", false)
-        cw_19.observe(hound_trenches_sivatank_skiff_squad, "hound_trenches_sivatank_skiff_squad", false)
-        cw_20.observe(hound_trenches_skiff_1_squad, "hound_trenches_skiff_1_squad", false)
-        cw_21.observe(hound_trenches_skiff_2_squad, "hound_trenches_skiff_2_squad", false)
-        cw_22.observe(hound_trenches_skiff_3_squad, "hound_trenches_skiff_3_squad", false)
-        cw_23.observe(hound_trenches_reinforce_left_squad, "hound_trenches_reinforce_left_squad", false)
-        cw_24.observe(hound_trenches_reinforce_left_squad_2, "hound_trenches_reinforce_left_squad_2", false)
-        cw_25.observe(hound_trenches_reinforce_right_squad, "hound_trenches_reinforce_right_squad", false)
-        cw_26.observe(hound_trenches_reinforce_right_squad_2, "hound_trenches_reinforce_right_squad_2", false)
-        cw_27.observe(hound_trenches_melee_left_squad, "hound_trenches_melee_left_squad", false)
-        cw_28.observe(hound_trenches_melee_right_squad, "hound_trenches_melee_right_squad", false)
-        cw_29.observe(hound_trenches_reinforce_captain_squad, "hound_trenches_reinforce_captain_squad", false)
+        held = false
+        held = cw_0.observe(hound_trench_1_dreg_squad, "hound_trench_1_dreg_squad", false, "") or held
+        held = cw_1.observe(hound_trench_2_dreg_squad, "hound_trench_2_dreg_squad", false, "") or held
+        held = cw_2.observe(hound_trench_3_dreg_squad, "hound_trench_3_dreg_squad", false, "") or held
+        held = cw_3.observe(hound_trenches_dreg_2_capt_1_squad, "hound_trenches_dreg_2_capt_1_squad", false, "") or held
+        held = cw_4.observe(hound_trenches_vandal_2_shank_1_squad, "hound_trenches_vandal_2_shank_1_squad", false, "") or held
+        held = cw_5.observe(hound_trenches_shank_2_capt_1_squad, "hound_trenches_shank_2_capt_1_squad", false, "") or held
+        held = cw_6.observe(hound_trenches_capt_1_squad_1, "hound_trenches_capt_1_squad_1", false, "") or held
+        held = cw_7.observe(hound_trenches_capt_1_squad_2, "hound_trenches_capt_1_squad_2", false, "") or held
+        held = cw_8.observe(hound_trenches_capt_1_squad_3, "hound_trenches_capt_1_squad_3", false, "") or held
+        held = cw_9.observe(hound_trenches_dreg_3_squad, "hound_trenches_dreg_3_squad", false, "") or held
+        held = cw_10.observe(hound_trenches_vandal_1_squad, "hound_trenches_vandal_1_squad", false, "") or held
+        held = cw_11.observe(hound_trenches_vandal_1_squad_1, "hound_trenches_vandal_1_squad_1", false, "") or held
+        held = cw_12.observe(hound_trenches_serv_2_squad, "hound_trenches_serv_2_squad", false, "") or held
+        held = cw_13.observe(hound_trenches_dreg_2_squad, "hound_trenches_dreg_2_squad", false, "") or held
+        held = cw_14.observe(hound_trenches_vandal_1_dreg_2_squad, "hound_trenches_vandal_1_dreg_2_squad", false, "") or held
+        held = cw_15.observe(hound_trenches_dreg_4_squad, "hound_trenches_dreg_4_squad", false, "") or held
+        held = cw_16.observe(hound_trenches_vandal_1_shank_2_squad, "hound_trenches_vandal_1_shank_2_squad", false, "") or held
+        held = cw_17.observe(hound_trenches_shank_2_squad, "hound_trenches_shank_2_squad", false, "") or held
+        held = cw_18.observe(hound_trenches_siva_tank_squad, "hound_trenches_siva_tank_squad", false, "") or held
+        held = cw_23.observe(hound_trenches_reinforce_left_squad, "hound_trenches_reinforce_left_squad", false, "") or held
+        held = cw_24.observe(hound_trenches_reinforce_left_squad_2, "hound_trenches_reinforce_left_squad_2", false, "") or held
+        held = cw_25.observe(hound_trenches_reinforce_right_squad, "hound_trenches_reinforce_right_squad", false, "") or held
+        held = cw_26.observe(hound_trenches_reinforce_right_squad_2, "hound_trenches_reinforce_right_squad_2", false, "") or held
+        held = cw_27.observe(hound_trenches_melee_left_squad, "hound_trenches_melee_left_squad", false, "") or held
+        held = cw_28.observe(hound_trenches_melee_right_squad, "hound_trenches_melee_right_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(hound_trenches_reinforce_captain_squad, "hound_trenches_reinforce_captain_squad", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_hound: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

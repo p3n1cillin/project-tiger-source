@@ -55,29 +55,35 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_vex_btm02:
-        return cw_0.gone(sq, "sq_vex_btm02", false)
+        return cw_0.gone(sq_vex_btm02, "sq_vex_btm02", false, "")
     if sq == sq_fallen_sniper:
-        return cw_1.gone(sq, "sq_fallen_sniper", false)
+        return cw_1.gone(sq_fallen_sniper, "sq_fallen_sniper", false, "")
     if sq == sq_fallen_reinf_left:
-        return cw_2.gone(sq, "sq_fallen_reinf_left", false)
+        return cw_2.gone(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "")
     if sq == sq_fallen_reinf_right:
-        return cw_3.gone(sq, "sq_fallen_reinf_right", false)
+        return cw_3.gone(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "")
     if sq == sq_vex_btm03:
-        return cw_4.gone(sq, "sq_vex_btm03", false)
+        return cw_4.gone(sq_vex_btm03, "sq_vex_btm03", false, "")
     if sq == sq_cloud:
-        return cw_5.gone(sq, "sq_cloud", false)
+        return cw_5.skip("sq_cloud")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_vex_btm02, "sq_vex_btm02", false)
-        cw_1.observe(sq_fallen_sniper, "sq_fallen_sniper", false)
-        cw_2.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", false)
-        cw_3.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", false)
-        cw_4.observe(sq_vex_btm03, "sq_vex_btm03", false)
-        cw_5.observe(sq_cloud, "sq_cloud", false)
+        held = false
+        held = cw_0.observe(sq_vex_btm02, "sq_vex_btm02", false, "") or held
+        held = cw_1.observe(sq_fallen_sniper, "sq_fallen_sniper", false, "") or held
+        held = cw_2.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "") or held
+        held = cw_3.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "") or held
+        held = cw_4.observe(sq_vex_btm03, "sq_vex_btm03", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_traitor: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

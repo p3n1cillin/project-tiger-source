@@ -53,29 +53,36 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_drop_wisdom:
-        return cw_0.gone(sq, "sq_drop_wisdom", false)
+        return cw_0.gone(sq_drop_wisdom, "sq_drop_wisdom", false, "")
     if sq == sq_drop_strength:
-        return cw_1.gone(sq, "sq_drop_strength", false)
+        return cw_1.gone(sq_drop_strength, "sq_drop_strength", false, "")
     if sq == sq_arena:
-        return cw_2.gone(sq, "sq_arena", false)
+        return cw_2.gone(sq_arena, "sq_arena", false, "")
     if sq == sq_arena_minions:
-        return cw_3.gone(sq, "sq_arena_minions", false)
+        return cw_3.gone(sq_arena_minions, "sq_arena_minions", false, "")
     if sq == sq_arena_minions_2:
-        return cw_4.gone(sq, "sq_arena_minions_2", false)
+        return cw_4.gone(sq_arena_minions_2, "sq_arena_minions_2", false, "")
     if sq == sq_strength_wave2:
-        return cw_5.gone(sq, "sq_strength_wave2", false)
+        return cw_5.gone(sq_strength_wave2, "sq_strength_wave2", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_drop_wisdom, "sq_drop_wisdom", false)
-        cw_1.observe(sq_drop_strength, "sq_drop_strength", false)
-        cw_2.observe(sq_arena, "sq_arena", false)
-        cw_3.observe(sq_arena_minions, "sq_arena_minions", false)
-        cw_4.observe(sq_arena_minions_2, "sq_arena_minions_2", false)
-        cw_5.observe(sq_strength_wave2, "sq_strength_wave2", false)
+        held = false
+        held = cw_0.observe(sq_drop_wisdom, "sq_drop_wisdom", false, "") or held
+        held = cw_1.observe(sq_drop_strength, "sq_drop_strength", false, "") or held
+        held = cw_2.observe(sq_arena, "sq_arena", false, "") or held
+        held = cw_3.observe(sq_arena_minions, "sq_arena_minions", false, "") or held
+        held = cw_4.observe(sq_arena_minions_2, "sq_arena_minions_2", false, "") or held
+        held = cw_5.observe(sq_strength_wave2, "sq_strength_wave2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m3_lowercitadel: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

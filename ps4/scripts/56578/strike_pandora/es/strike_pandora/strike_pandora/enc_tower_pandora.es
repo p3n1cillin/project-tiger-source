@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_pandora\strike_pandora\strike_pandora\enc_tower_pandora.es
+# es\strike_pandora\strike_pandora\enc_tower_pandora.es
 #
 # The tower: the encounter of tower_defeat_taken and tower_open_cell, in the bundle whose group
 # id is 0x36befb56 (slice set 136, region tower; its name was not found, so the file name is
@@ -215,152 +215,155 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_right_shrieker:
-        return cw_0.gone(sq, "sq_right_shrieker", false)
+        return cw_0.gone(sq_right_shrieker, "sq_right_shrieker", false, "")
     if sq == sq_left_shrieker:
-        return cw_1.gone(sq, "sq_left_shrieker", false)
+        return cw_1.gone(sq_left_shrieker, "sq_left_shrieker", false, "")
     if sq == sq_initial_fodder:
-        return cw_2.gone(sq, "sq_initial_fodder", false)
+        return cw_2.gone(sq_initial_fodder, "sq_initial_fodder", false, "")
     if sq == sq_sentinel1:
-        return cw_3.gone(sq, "sq_sentinel1", false)
+        return cw_3.gone(sq_sentinel1, "sq_sentinel1", false, "")
     if sq == sq_sentinel2:
-        return cw_4.gone(sq, "sq_sentinel2", false)
+        return cw_4.gone(sq_sentinel2, "sq_sentinel2", false, "")
     if sq == sq_balcony1:
-        return cw_5.gone(sq, "sq_balcony1", false)
+        return cw_5.gone(sq_balcony1, "sq_balcony1", false, "")
     if sq == sq_balcony2:
-        return cw_6.gone(sq, "sq_balcony2", false)
+        return cw_6.gone(sq_balcony2, "sq_balcony2", false, "")
     if sq == sq_thrall1:
-        return cw_7.gone(sq, "sq_thrall1", false)
+        return cw_7.gone(sq_thrall1, "sq_thrall1", false, "")
     if sq == sq_thrall2:
-        return cw_8.gone(sq, "sq_thrall2", false)
+        return cw_8.gone(sq_thrall2, "sq_thrall2", false, "")
     if sq == sq_cutter:
-        return cw_9.gone(sq, "sq_cutter", false)
+        return cw_9.skip("sq_cutter")
     if sq == sq_cutter_1:
-        return cw_10.gone(sq, "sq_cutter_1", false)
+        return cw_10.skip("sq_cutter_1")
     if sq == sq_cutter_2:
-        return cw_11.gone(sq, "sq_cutter_2", false)
+        return cw_11.skip("sq_cutter_2")
     if sq == sq_cutter_3:
-        return cw_12.gone(sq, "sq_cutter_3", false)
+        return cw_12.skip("sq_cutter_3")
     if sq == sq_left:
-        return cw_13.gone(sq, "sq_left", false)
+        return cw_13.gone(sq_left, "sq_left", false, "")
     if sq == sq_right:
-        return cw_14.gone(sq, "sq_right", false)
+        return cw_14.gone(sq_right, "sq_right", false, "")
     if sq == sq_left_wizard:
-        return cw_15.gone(sq, "sq_left_wizard", false)
+        return cw_15.gone(sq_left_wizard, "sq_left_wizard", false, "")
     if sq == sq_right_wizard:
-        return cw_16.gone(sq, "sq_right_wizard", false)
+        return cw_16.gone(sq_right_wizard, "sq_right_wizard", false, "")
     if sq == sq_left_surge_wizard01:
-        return cw_17.gone(sq, "sq_left_surge_wizard01", false)
+        return cw_17.gone(sq_left_surge_wizard01, "sq_left_surge_wizard01", false, "")
     if sq == sq_left_surge_wizard02:
-        return cw_18.gone(sq, "sq_left_surge_wizard02", false)
+        return cw_18.gone(sq_left_surge_wizard02, "sq_left_surge_wizard02", false, "")
     if sq == sq_right_surge_wizard01:
-        return cw_19.gone(sq, "sq_right_surge_wizard01", false)
+        return cw_19.gone(sq_right_surge_wizard01, "sq_right_surge_wizard01", false, "")
     if sq == sq_right_surge_wizard02:
-        return cw_20.gone(sq, "sq_right_surge_wizard02", false)
+        return cw_20.gone(sq_right_surge_wizard02, "sq_right_surge_wizard02", false, "")
     if sq == sq_blight_left:
-        return cw_21.gone(sq, "sq_blight_left", false)
+        return cw_21.gone(sq_blight_left, "sq_blight_left", false, "")
     if sq == sq_blight_right:
-        return cw_22.gone(sq, "sq_blight_right", false)
+        return cw_22.gone(sq_blight_right, "sq_blight_right", false, "")
     if sq == sq_blight_left2:
-        return cw_23.gone(sq, "sq_blight_left2", false)
+        return cw_23.gone(sq_blight_left2, "sq_blight_left2", false, "")
     if sq == sq_blight_right2:
-        return cw_24.gone(sq, "sq_blight_right2", false)
+        return cw_24.gone(sq_blight_right2, "sq_blight_right2", false, "")
     if sq == sq_terrace_left:
-        return cw_25.gone(sq, "sq_terrace_left", false)
+        return cw_25.gone(sq_terrace_left, "sq_terrace_left", false, "")
     if sq == sq_terrace_right:
-        return cw_26.gone(sq, "sq_terrace_right", false)
+        return cw_26.gone(sq_terrace_right, "sq_terrace_right", false, "")
     if sq == sq_terrace_anchor:
-        return cw_27.gone(sq, "sq_terrace_anchor", false)
+        return cw_27.gone(sq_terrace_anchor, "sq_terrace_anchor", false, "")
     if sq == sq_lurkturret_left:
-        return cw_28.gone(sq, "sq_lurkturret_left", false)
+        return cw_28.gone(sq_lurkturret_left, "sq_lurkturret_left", false, "")
     if sq == sq_suppressturret_left:
-        return cw_29.gone(sq, "sq_suppressturret_left", false)
+        return cw_29.gone(sq_suppressturret_left, "sq_suppressturret_left", false, "")
     if sq == sq_lurkturret_right:
-        return cw_30.gone(sq, "sq_lurkturret_right", false)
+        return cw_30.gone(sq_lurkturret_right, "sq_lurkturret_right", false, "")
     if sq == sq_surpressturret_right:
-        return cw_31.gone(sq, "sq_surpressturret_right", false)
+        return cw_31.gone(sq_surpressturret_right, "sq_surpressturret_right", false, "")
     if sq == sq_suppress_left:
-        return cw_32.gone(sq, "sq_suppress_left", false)
+        return cw_32.gone(sq_suppress_left, "sq_suppress_left", false, "")
     if sq == sq_suppress_right:
-        return cw_33.gone(sq, "sq_suppress_right", false)
+        return cw_33.gone(sq_suppress_right, "sq_suppress_right", false, "")
     if sq == sq_door_guardian:
-        return cw_34.gone(sq, "sq_door_guardian", false)
+        return cw_34.gone(sq_door_guardian, "sq_door_guardian", false, "")
     if sq == sq_door_enforcer:
-        return cw_35.gone(sq, "sq_door_enforcer", false)
+        return cw_35.gone(sq_door_enforcer, "sq_door_enforcer", false, "")
     if sq == sq_door_bouncer:
-        return cw_36.gone(sq, "sq_door_bouncer", false)
+        return cw_36.gone(sq_door_bouncer, "sq_door_bouncer", false, "")
     if sq == sq_door_shadow:
-        return cw_37.gone(sq, "sq_door_shadow", false)
+        return cw_37.gone(sq_door_shadow, "sq_door_shadow", false, "")
     if sq == sq_stormers_weak:
-        return cw_38.gone(sq, "sq_stormers_weak", false)
+        return cw_38.gone(sq_stormers_weak, "sq_stormers_weak", false, "")
     if sq == sq_stormers_strong:
-        return cw_39.gone(sq, "sq_stormers_strong", false)
+        return cw_39.gone(sq_stormers_strong, "sq_stormers_strong", false, "")
     if sq == sq_after_door_fodder:
-        return cw_40.gone(sq, "sq_after_door_fodder", false)
+        return cw_40.gone(sq_after_door_fodder, "sq_after_door_fodder", false, "")
     if sq == sq_after_door_enforcer:
-        return cw_41.gone(sq, "sq_after_door_enforcer", false)
+        return cw_41.gone(sq_after_door_enforcer, "sq_after_door_enforcer", false, "")
     if sq == sq_after_door_anchor:
-        return cw_42.gone(sq, "sq_after_door_anchor", false)
+        return cw_42.gone(sq_after_door_anchor, "sq_after_door_anchor", false, "")
     if sq == sq_after_door_turret:
-        return cw_43.gone(sq, "sq_after_door_turret", false)
+        return cw_43.gone(sq_after_door_turret, "sq_after_door_turret", false, "")
     if sq == sq_sweeper1:
-        return cw_44.gone(sq, "sq_sweeper1", false)
+        return cw_44.gone(sq_sweeper1, "sq_sweeper1", false, "")
     if sq == sq_sweeper2:
-        return cw_45.gone(sq, "sq_sweeper2", false)
+        return cw_45.gone(sq_sweeper2, "sq_sweeper2", false, "")
     if sq == sq_sweeper3:
-        return cw_46.gone(sq, "sq_sweeper3", false)
+        return cw_46.gone(sq_sweeper3, "sq_sweeper3", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_right_shrieker, "sq_right_shrieker", false)
-        cw_1.observe(sq_left_shrieker, "sq_left_shrieker", false)
-        cw_2.observe(sq_initial_fodder, "sq_initial_fodder", false)
-        cw_3.observe(sq_sentinel1, "sq_sentinel1", false)
-        cw_4.observe(sq_sentinel2, "sq_sentinel2", false)
-        cw_5.observe(sq_balcony1, "sq_balcony1", false)
-        cw_6.observe(sq_balcony2, "sq_balcony2", false)
-        cw_7.observe(sq_thrall1, "sq_thrall1", false)
-        cw_8.observe(sq_thrall2, "sq_thrall2", false)
-        cw_9.observe(sq_cutter, "sq_cutter", false)
-        cw_10.observe(sq_cutter_1, "sq_cutter_1", false)
-        cw_11.observe(sq_cutter_2, "sq_cutter_2", false)
-        cw_12.observe(sq_cutter_3, "sq_cutter_3", false)
-        cw_13.observe(sq_left, "sq_left", false)
-        cw_14.observe(sq_right, "sq_right", false)
-        cw_15.observe(sq_left_wizard, "sq_left_wizard", false)
-        cw_16.observe(sq_right_wizard, "sq_right_wizard", false)
-        cw_17.observe(sq_left_surge_wizard01, "sq_left_surge_wizard01", false)
-        cw_18.observe(sq_left_surge_wizard02, "sq_left_surge_wizard02", false)
-        cw_19.observe(sq_right_surge_wizard01, "sq_right_surge_wizard01", false)
-        cw_20.observe(sq_right_surge_wizard02, "sq_right_surge_wizard02", false)
-        cw_21.observe(sq_blight_left, "sq_blight_left", false)
-        cw_22.observe(sq_blight_right, "sq_blight_right", false)
-        cw_23.observe(sq_blight_left2, "sq_blight_left2", false)
-        cw_24.observe(sq_blight_right2, "sq_blight_right2", false)
-        cw_25.observe(sq_terrace_left, "sq_terrace_left", false)
-        cw_26.observe(sq_terrace_right, "sq_terrace_right", false)
-        cw_27.observe(sq_terrace_anchor, "sq_terrace_anchor", false)
-        cw_28.observe(sq_lurkturret_left, "sq_lurkturret_left", false)
-        cw_29.observe(sq_suppressturret_left, "sq_suppressturret_left", false)
-        cw_30.observe(sq_lurkturret_right, "sq_lurkturret_right", false)
-        cw_31.observe(sq_surpressturret_right, "sq_surpressturret_right", false)
-        cw_32.observe(sq_suppress_left, "sq_suppress_left", false)
-        cw_33.observe(sq_suppress_right, "sq_suppress_right", false)
-        cw_34.observe(sq_door_guardian, "sq_door_guardian", false)
-        cw_35.observe(sq_door_enforcer, "sq_door_enforcer", false)
-        cw_36.observe(sq_door_bouncer, "sq_door_bouncer", false)
-        cw_37.observe(sq_door_shadow, "sq_door_shadow", false)
-        cw_38.observe(sq_stormers_weak, "sq_stormers_weak", false)
-        cw_39.observe(sq_stormers_strong, "sq_stormers_strong", false)
-        cw_40.observe(sq_after_door_fodder, "sq_after_door_fodder", false)
-        cw_41.observe(sq_after_door_enforcer, "sq_after_door_enforcer", false)
-        cw_42.observe(sq_after_door_anchor, "sq_after_door_anchor", false)
-        cw_43.observe(sq_after_door_turret, "sq_after_door_turret", false)
-        cw_44.observe(sq_sweeper1, "sq_sweeper1", false)
-        cw_45.observe(sq_sweeper2, "sq_sweeper2", false)
-        cw_46.observe(sq_sweeper3, "sq_sweeper3", false)
+        held = false
+        held = cw_0.observe(sq_right_shrieker, "sq_right_shrieker", false, "") or held
+        held = cw_1.observe(sq_left_shrieker, "sq_left_shrieker", false, "") or held
+        held = cw_2.observe(sq_initial_fodder, "sq_initial_fodder", false, "") or held
+        held = cw_3.observe(sq_sentinel1, "sq_sentinel1", false, "") or held
+        held = cw_4.observe(sq_sentinel2, "sq_sentinel2", false, "") or held
+        held = cw_5.observe(sq_balcony1, "sq_balcony1", false, "") or held
+        held = cw_6.observe(sq_balcony2, "sq_balcony2", false, "") or held
+        held = cw_7.observe(sq_thrall1, "sq_thrall1", false, "") or held
+        held = cw_8.observe(sq_thrall2, "sq_thrall2", false, "") or held
+        held = cw_13.observe(sq_left, "sq_left", false, "") or held
+        held = cw_14.observe(sq_right, "sq_right", false, "") or held
+        held = cw_15.observe(sq_left_wizard, "sq_left_wizard", false, "") or held
+        held = cw_16.observe(sq_right_wizard, "sq_right_wizard", false, "") or held
+        held = cw_17.observe(sq_left_surge_wizard01, "sq_left_surge_wizard01", false, "") or held
+        held = cw_18.observe(sq_left_surge_wizard02, "sq_left_surge_wizard02", false, "") or held
+        held = cw_19.observe(sq_right_surge_wizard01, "sq_right_surge_wizard01", false, "") or held
+        held = cw_20.observe(sq_right_surge_wizard02, "sq_right_surge_wizard02", false, "") or held
+        held = cw_21.observe(sq_blight_left, "sq_blight_left", false, "") or held
+        held = cw_22.observe(sq_blight_right, "sq_blight_right", false, "") or held
+        held = cw_23.observe(sq_blight_left2, "sq_blight_left2", false, "") or held
+        held = cw_24.observe(sq_blight_right2, "sq_blight_right2", false, "") or held
+        held = cw_25.observe(sq_terrace_left, "sq_terrace_left", false, "") or held
+        held = cw_26.observe(sq_terrace_right, "sq_terrace_right", false, "") or held
+        held = cw_27.observe(sq_terrace_anchor, "sq_terrace_anchor", false, "") or held
+        held = cw_28.observe(sq_lurkturret_left, "sq_lurkturret_left", false, "") or held
+        held = cw_29.observe(sq_suppressturret_left, "sq_suppressturret_left", false, "") or held
+        held = cw_30.observe(sq_lurkturret_right, "sq_lurkturret_right", false, "") or held
+        held = cw_31.observe(sq_surpressturret_right, "sq_surpressturret_right", false, "") or held
+        held = cw_32.observe(sq_suppress_left, "sq_suppress_left", false, "") or held
+        held = cw_33.observe(sq_suppress_right, "sq_suppress_right", false, "") or held
+        held = cw_34.observe(sq_door_guardian, "sq_door_guardian", false, "") or held
+        held = cw_35.observe(sq_door_enforcer, "sq_door_enforcer", false, "") or held
+        held = cw_36.observe(sq_door_bouncer, "sq_door_bouncer", false, "") or held
+        held = cw_37.observe(sq_door_shadow, "sq_door_shadow", false, "") or held
+        held = cw_38.observe(sq_stormers_weak, "sq_stormers_weak", false, "") or held
+        held = cw_39.observe(sq_stormers_strong, "sq_stormers_strong", false, "") or held
+        held = cw_40.observe(sq_after_door_fodder, "sq_after_door_fodder", false, "") or held
+        held = cw_41.observe(sq_after_door_enforcer, "sq_after_door_enforcer", false, "") or held
+        held = cw_42.observe(sq_after_door_anchor, "sq_after_door_anchor", false, "") or held
+        held = cw_43.observe(sq_after_door_turret, "sq_after_door_turret", false, "") or held
+        held = cw_44.observe(sq_sweeper1, "sq_sweeper1", false, "") or held
+        held = cw_45.observe(sq_sweeper2, "sq_sweeper2", false, "") or held
+        held = cw_46.observe(sq_sweeper3, "sq_sweeper3", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_pandora: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -13,7 +13,7 @@ export { buildBatch7 as buildBatch9, plainObjective, sections };
 // place_all() places every squad; dead() is true once none of them has a body left.
 export function prefabClass(world, count, ship) {
   const name = `${world}_prefab${count}${ship ? "_ship" : ""}`;
-  const slots = [...Array.from({ length: count }, (_, i) => ({ ref: `_squad[${i}]` })), ...(ship ? [{ ref: "_dropship_squad" }] : [])];
+  const slots = [...Array.from({ length: count }, (_, i) => ({ ref: `_squad[${i}]` })), ...(ship ? [{ ref: "_dropship_squad", transport: true }] : [])];
   const text = `${HDR.trim()}
 #
 # es\${world}\${name}.esu
@@ -24,8 +24,8 @@ static_array<squad, ${count}> _squad
 ${ship ? "squad _dropship_squad\n" : ""}${slots.map((_, k) => `${className(world)} cw_${k}`).join("\n")}
 
 # The wait on each squad is the world's shared one (${className(world)}.esu, ours: a squad the client reported alive is fallen once its count has held at 0
-# for ${OV.hold} s, and one it never reported alive is carried on ${OV.neverReported} s after its placement, with a script line; this class has no row for the prefab's instance
-# name, so the line names the squad as <class>.<member>).
+# for ${OV.hold} s, and one it never reported alive is carried on ${OV.neverReported} s after its placement (once the game has reported a squad), with a script line; this class has no row for the prefab's instance
+# name, so the line names the squad as <class>.<member>). The dropship squad is a transport: it is placed and never waited on.
 def place_all():
 ${slots.map((m, k) => `    cw_${k}.mark()\n    ${m.ref}.place()`).join("\n")}
 
@@ -33,11 +33,11 @@ ${slots.map((m, k) => `    cw_${k}.mark()\n    ${m.ref}.place()`).join("\n")}
 script carry_clock():
     while true:
         sleep(1)
-${slots.map((m, k) => `        cw_${k}.observe(${m.ref}, "${name}.${m.ref}", false)`).join("\n")}
+${slots.filter((m) => !m.transport).map((m) => `        cw_${slots.indexOf(m)}.observe(${m.ref}, "${name}.${m.ref}", false, "")`).join("\n")}
 
 def dead():
     ok = true
-${slots.map((m, k) => `    if not cw_${k}.gone(${m.ref}, "${name}.${m.ref}", false):\n        ok = false`).join("\n")}
+${slots.map((m, k) => (m.transport ? `    cw_${k}.skip("${name}.${m.ref}")` : `    if not cw_${k}.gone(${m.ref}, "${name}.${m.ref}", false, ""):\n        ok = false`)).join("\n")}
     return ok
 `;
   return [name, text];

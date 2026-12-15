@@ -167,137 +167,140 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_skiff_campus:
-        return cw_0.gone(sq, "sq_skiff_campus", false)
+        return cw_0.skip("sq_skiff_campus")
     if sq == sq_campus[0]:
-        return cw_1.gone(sq, "sq_campus[0]", false)
+        return cw_1.gone(sq_campus[0], "sq_campus[0]", false, "")
     if sq == sq_campus[1]:
-        return cw_2.gone(sq, "sq_campus[1]", false)
+        return cw_2.gone(sq_campus[1], "sq_campus[1]", false, "")
     if sq == sq_campus[2]:
-        return cw_3.gone(sq, "sq_campus[2]", false)
+        return cw_3.gone(sq_campus[2], "sq_campus[2]", false, "")
     if sq == sq_campus[3]:
-        return cw_4.gone(sq, "sq_campus[3]", false)
+        return cw_4.gone(sq_campus[3], "sq_campus[3]", false, "")
     if sq == sq_campus[4]:
-        return cw_5.gone(sq, "sq_campus[4]", false)
+        return cw_5.gone(sq_campus[4], "sq_campus[4]", false, "")
     if sq == sq_campus_drop[0]:
-        return cw_6.gone(sq, "sq_campus_drop[0]", false)
+        return cw_6.gone(sq_campus_drop[0], "sq_campus_drop[0]", false, "")
     if sq == sq_campus_drop[1]:
-        return cw_7.gone(sq, "sq_campus_drop[1]", false)
+        return cw_7.gone(sq_campus_drop[1], "sq_campus_drop[1]", false, "")
     if sq == sq_campus_drop[2]:
-        return cw_8.gone(sq, "sq_campus_drop[2]", false)
+        return cw_8.gone(sq_campus_drop[2], "sq_campus_drop[2]", false, "")
     if sq == sq_campus_drop[3]:
-        return cw_9.gone(sq, "sq_campus_drop[3]", false)
+        return cw_9.gone(sq_campus_drop[3], "sq_campus_drop[3]", false, "")
     if sq == sq_campus_drop[4]:
-        return cw_10.gone(sq, "sq_campus_drop[4]", false)
+        return cw_10.gone(sq_campus_drop[4], "sq_campus_drop[4]", false, "")
     if sq == sq_campus_sniper[0]:
-        return cw_11.gone(sq, "sq_campus_sniper[0]", false)
+        return cw_11.gone(sq_campus_sniper[0], "sq_campus_sniper[0]", false, "")
     if sq == sq_campus_sniper[1]:
-        return cw_12.gone(sq, "sq_campus_sniper[1]", false)
+        return cw_12.gone(sq_campus_sniper[1], "sq_campus_sniper[1]", false, "")
     if sq == sq_campus_sniper[2]:
-        return cw_13.gone(sq, "sq_campus_sniper[2]", false)
+        return cw_13.gone(sq_campus_sniper[2], "sq_campus_sniper[2]", false, "")
     if sq == sq_campus_sniper[3]:
-        return cw_14.gone(sq, "sq_campus_sniper[3]", false)
+        return cw_14.gone(sq_campus_sniper[3], "sq_campus_sniper[3]", false, "")
     if sq == sq_charge_guard[0]:
-        return cw_15.gone(sq, "sq_charge_guard[0]", false)
+        return cw_15.gone(sq_charge_guard[0], "sq_charge_guard[0]", false, "")
     if sq == sq_charge_guard[1]:
-        return cw_16.gone(sq, "sq_charge_guard[1]", false)
+        return cw_16.gone(sq_charge_guard[1], "sq_charge_guard[1]", false, "")
     if sq == sq_charge_guard[2]:
-        return cw_17.gone(sq, "sq_charge_guard[2]", false)
+        return cw_17.gone(sq_charge_guard[2], "sq_charge_guard[2]", false, "")
     if sq == sq_charge_guard[3]:
-        return cw_18.gone(sq, "sq_charge_guard[3]", false)
+        return cw_18.gone(sq_charge_guard[3], "sq_charge_guard[3]", false, "")
     if sq == sq_charge_guard[4]:
-        return cw_19.gone(sq, "sq_charge_guard[4]", false)
+        return cw_19.gone(sq_charge_guard[4], "sq_charge_guard[4]", false, "")
     if sq == sq_charge_zone_fallen[0]:
-        return cw_20.gone(sq, "sq_charge_zone_fallen[0]", false)
+        return cw_20.gone(sq_charge_zone_fallen[0], "sq_charge_zone_fallen[0]", false, "")
     if sq == sq_charge_zone_fallen[1]:
-        return cw_21.gone(sq, "sq_charge_zone_fallen[1]", false)
+        return cw_21.gone(sq_charge_zone_fallen[1], "sq_charge_zone_fallen[1]", false, "")
     if sq == sq_charge_zone_fallen[2]:
-        return cw_22.gone(sq, "sq_charge_zone_fallen[2]", false)
+        return cw_22.gone(sq_charge_zone_fallen[2], "sq_charge_zone_fallen[2]", false, "")
     if sq == sq_charge_zone_fallen[3]:
-        return cw_23.gone(sq, "sq_charge_zone_fallen[3]", false)
+        return cw_23.gone(sq_charge_zone_fallen[3], "sq_charge_zone_fallen[3]", false, "")
     if sq == sq_charge_zone_fallen[4]:
-        return cw_24.gone(sq, "sq_charge_zone_fallen[4]", false)
+        return cw_24.gone(sq_charge_zone_fallen[4], "sq_charge_zone_fallen[4]", false, "")
     if sq == sq_charge_zone_fallen[5]:
-        return cw_25.gone(sq, "sq_charge_zone_fallen[5]", false)
+        return cw_25.gone(sq_charge_zone_fallen[5], "sq_charge_zone_fallen[5]", false, "")
     if sq == sq_charge_zone_fallen[6]:
-        return cw_26.gone(sq, "sq_charge_zone_fallen[6]", false)
+        return cw_26.gone(sq_charge_zone_fallen[6], "sq_charge_zone_fallen[6]", false, "")
     if sq == sq_charge_zone_fallen[7]:
-        return cw_27.gone(sq, "sq_charge_zone_fallen[7]", false)
+        return cw_27.gone(sq_charge_zone_fallen[7], "sq_charge_zone_fallen[7]", false, "")
     if sq == sq_charge_zone_fallen[8]:
-        return cw_28.gone(sq, "sq_charge_zone_fallen[8]", false)
+        return cw_28.gone(sq_charge_zone_fallen[8], "sq_charge_zone_fallen[8]", false, "")
     if sq == sq_charge_zone_fallen[9]:
-        return cw_29.gone(sq, "sq_charge_zone_fallen[9]", false)
+        return cw_29.gone(sq_charge_zone_fallen[9], "sq_charge_zone_fallen[9]", false, "")
     if sq == sq_charge_zone_fallen[10]:
-        return cw_30.gone(sq, "sq_charge_zone_fallen[10]", false)
+        return cw_30.gone(sq_charge_zone_fallen[10], "sq_charge_zone_fallen[10]", false, "")
     if sq == sq_charge_zone_fallen[11]:
-        return cw_31.gone(sq, "sq_charge_zone_fallen[11]", false)
+        return cw_31.gone(sq_charge_zone_fallen[11], "sq_charge_zone_fallen[11]", false, "")
     if sq == sq_skiff_charge0:
-        return cw_32.gone(sq, "sq_skiff_charge0", false)
+        return cw_32.skip("sq_skiff_charge0")
     if sq == sq_skiff_charge1:
-        return cw_33.gone(sq, "sq_skiff_charge1", false)
+        return cw_33.skip("sq_skiff_charge1")
     if sq == sq_skiff_charge2:
-        return cw_34.gone(sq, "sq_skiff_charge2", false)
+        return cw_34.skip("sq_skiff_charge2")
     if sq == sq_extras_fallen[0]:
-        return cw_35.gone(sq, "sq_extras_fallen[0]", false)
+        return cw_35.gone(sq_extras_fallen[0], "sq_extras_fallen[0]", false, "")
     if sq == sq_extras_fallen[1]:
-        return cw_36.gone(sq, "sq_extras_fallen[1]", false)
+        return cw_36.gone(sq_extras_fallen[1], "sq_extras_fallen[1]", false, "")
     if sq == sq_extras_fallen[2]:
-        return cw_37.gone(sq, "sq_extras_fallen[2]", false)
+        return cw_37.gone(sq_extras_fallen[2], "sq_extras_fallen[2]", false, "")
     if sq == sq_wanderer:
-        return cw_38.gone(sq, "sq_wanderer", false)
+        return cw_38.gone(sq_wanderer, "sq_wanderer", false, "")
     if sq == sq_timotaur[0]:
-        return cw_39.gone(sq, "sq_timotaur[0]", false)
+        return cw_39.gone(sq_timotaur[0], "sq_timotaur[0]", false, "")
     if sq == sq_timotaur[1]:
-        return cw_40.gone(sq, "sq_timotaur[1]", false)
+        return cw_40.gone(sq_timotaur[1], "sq_timotaur[1]", false, "")
     if sq == sq_timotaur[2]:
-        return cw_41.gone(sq, "sq_timotaur[2]", false)
+        return cw_41.gone(sq_timotaur[2], "sq_timotaur[2]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_skiff_campus, "sq_skiff_campus", false)
-        cw_1.observe(sq_campus[0], "sq_campus[0]", false)
-        cw_2.observe(sq_campus[1], "sq_campus[1]", false)
-        cw_3.observe(sq_campus[2], "sq_campus[2]", false)
-        cw_4.observe(sq_campus[3], "sq_campus[3]", false)
-        cw_5.observe(sq_campus[4], "sq_campus[4]", false)
-        cw_6.observe(sq_campus_drop[0], "sq_campus_drop[0]", false)
-        cw_7.observe(sq_campus_drop[1], "sq_campus_drop[1]", false)
-        cw_8.observe(sq_campus_drop[2], "sq_campus_drop[2]", false)
-        cw_9.observe(sq_campus_drop[3], "sq_campus_drop[3]", false)
-        cw_10.observe(sq_campus_drop[4], "sq_campus_drop[4]", false)
-        cw_11.observe(sq_campus_sniper[0], "sq_campus_sniper[0]", false)
-        cw_12.observe(sq_campus_sniper[1], "sq_campus_sniper[1]", false)
-        cw_13.observe(sq_campus_sniper[2], "sq_campus_sniper[2]", false)
-        cw_14.observe(sq_campus_sniper[3], "sq_campus_sniper[3]", false)
-        cw_15.observe(sq_charge_guard[0], "sq_charge_guard[0]", false)
-        cw_16.observe(sq_charge_guard[1], "sq_charge_guard[1]", false)
-        cw_17.observe(sq_charge_guard[2], "sq_charge_guard[2]", false)
-        cw_18.observe(sq_charge_guard[3], "sq_charge_guard[3]", false)
-        cw_19.observe(sq_charge_guard[4], "sq_charge_guard[4]", false)
-        cw_20.observe(sq_charge_zone_fallen[0], "sq_charge_zone_fallen[0]", false)
-        cw_21.observe(sq_charge_zone_fallen[1], "sq_charge_zone_fallen[1]", false)
-        cw_22.observe(sq_charge_zone_fallen[2], "sq_charge_zone_fallen[2]", false)
-        cw_23.observe(sq_charge_zone_fallen[3], "sq_charge_zone_fallen[3]", false)
-        cw_24.observe(sq_charge_zone_fallen[4], "sq_charge_zone_fallen[4]", false)
-        cw_25.observe(sq_charge_zone_fallen[5], "sq_charge_zone_fallen[5]", false)
-        cw_26.observe(sq_charge_zone_fallen[6], "sq_charge_zone_fallen[6]", false)
-        cw_27.observe(sq_charge_zone_fallen[7], "sq_charge_zone_fallen[7]", false)
-        cw_28.observe(sq_charge_zone_fallen[8], "sq_charge_zone_fallen[8]", false)
-        cw_29.observe(sq_charge_zone_fallen[9], "sq_charge_zone_fallen[9]", false)
-        cw_30.observe(sq_charge_zone_fallen[10], "sq_charge_zone_fallen[10]", false)
-        cw_31.observe(sq_charge_zone_fallen[11], "sq_charge_zone_fallen[11]", false)
-        cw_32.observe(sq_skiff_charge0, "sq_skiff_charge0", false)
-        cw_33.observe(sq_skiff_charge1, "sq_skiff_charge1", false)
-        cw_34.observe(sq_skiff_charge2, "sq_skiff_charge2", false)
-        cw_35.observe(sq_extras_fallen[0], "sq_extras_fallen[0]", false)
-        cw_36.observe(sq_extras_fallen[1], "sq_extras_fallen[1]", false)
-        cw_37.observe(sq_extras_fallen[2], "sq_extras_fallen[2]", false)
-        cw_38.observe(sq_wanderer, "sq_wanderer", false)
-        cw_39.observe(sq_timotaur[0], "sq_timotaur[0]", false)
-        cw_40.observe(sq_timotaur[1], "sq_timotaur[1]", false)
-        cw_41.observe(sq_timotaur[2], "sq_timotaur[2]", false)
+        held = false
+        held = cw_1.observe(sq_campus[0], "sq_campus[0]", false, "") or held
+        held = cw_2.observe(sq_campus[1], "sq_campus[1]", false, "") or held
+        held = cw_3.observe(sq_campus[2], "sq_campus[2]", false, "") or held
+        held = cw_4.observe(sq_campus[3], "sq_campus[3]", false, "") or held
+        held = cw_5.observe(sq_campus[4], "sq_campus[4]", false, "") or held
+        held = cw_6.observe(sq_campus_drop[0], "sq_campus_drop[0]", false, "") or held
+        held = cw_7.observe(sq_campus_drop[1], "sq_campus_drop[1]", false, "") or held
+        held = cw_8.observe(sq_campus_drop[2], "sq_campus_drop[2]", false, "") or held
+        held = cw_9.observe(sq_campus_drop[3], "sq_campus_drop[3]", false, "") or held
+        held = cw_10.observe(sq_campus_drop[4], "sq_campus_drop[4]", false, "") or held
+        held = cw_11.observe(sq_campus_sniper[0], "sq_campus_sniper[0]", false, "") or held
+        held = cw_12.observe(sq_campus_sniper[1], "sq_campus_sniper[1]", false, "") or held
+        held = cw_13.observe(sq_campus_sniper[2], "sq_campus_sniper[2]", false, "") or held
+        held = cw_14.observe(sq_campus_sniper[3], "sq_campus_sniper[3]", false, "") or held
+        held = cw_15.observe(sq_charge_guard[0], "sq_charge_guard[0]", false, "") or held
+        held = cw_16.observe(sq_charge_guard[1], "sq_charge_guard[1]", false, "") or held
+        held = cw_17.observe(sq_charge_guard[2], "sq_charge_guard[2]", false, "") or held
+        held = cw_18.observe(sq_charge_guard[3], "sq_charge_guard[3]", false, "") or held
+        held = cw_19.observe(sq_charge_guard[4], "sq_charge_guard[4]", false, "") or held
+        held = cw_20.observe(sq_charge_zone_fallen[0], "sq_charge_zone_fallen[0]", false, "") or held
+        held = cw_21.observe(sq_charge_zone_fallen[1], "sq_charge_zone_fallen[1]", false, "") or held
+        held = cw_22.observe(sq_charge_zone_fallen[2], "sq_charge_zone_fallen[2]", false, "") or held
+        held = cw_23.observe(sq_charge_zone_fallen[3], "sq_charge_zone_fallen[3]", false, "") or held
+        held = cw_24.observe(sq_charge_zone_fallen[4], "sq_charge_zone_fallen[4]", false, "") or held
+        held = cw_25.observe(sq_charge_zone_fallen[5], "sq_charge_zone_fallen[5]", false, "") or held
+        held = cw_26.observe(sq_charge_zone_fallen[6], "sq_charge_zone_fallen[6]", false, "") or held
+        held = cw_27.observe(sq_charge_zone_fallen[7], "sq_charge_zone_fallen[7]", false, "") or held
+        held = cw_28.observe(sq_charge_zone_fallen[8], "sq_charge_zone_fallen[8]", false, "") or held
+        held = cw_29.observe(sq_charge_zone_fallen[9], "sq_charge_zone_fallen[9]", false, "") or held
+        held = cw_30.observe(sq_charge_zone_fallen[10], "sq_charge_zone_fallen[10]", false, "") or held
+        held = cw_31.observe(sq_charge_zone_fallen[11], "sq_charge_zone_fallen[11]", false, "") or held
+        held = cw_35.observe(sq_extras_fallen[0], "sq_extras_fallen[0]", false, "") or held
+        held = cw_36.observe(sq_extras_fallen[1], "sq_extras_fallen[1]", false, "") or held
+        held = cw_37.observe(sq_extras_fallen[2], "sq_extras_fallen[2]", false, "") or held
+        held = cw_38.observe(sq_wanderer, "sq_wanderer", false, "") or held
+        held = cw_39.observe(sq_timotaur[0], "sq_timotaur[0]", false, "") or held
+        held = cw_40.observe(sq_timotaur[1], "sq_timotaur[1]", false, "") or held
+        held = cw_41.observe(sq_timotaur[2], "sq_timotaur[2]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_tracker: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

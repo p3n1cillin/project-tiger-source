@@ -39,14 +39,21 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_knight_boss:
-        return cw_0.gone(sq, "sq_knight_boss", true)
+        return cw_0.gone(sq_knight_boss, "sq_knight_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_knight_boss, "sq_knight_boss", true)
+        held = false
+        held = cw_0.observe(sq_knight_boss, "sq_knight_boss", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("quest_bonzo_dlc01: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

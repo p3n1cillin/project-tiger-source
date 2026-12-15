@@ -161,110 +161,117 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_trash01_hive01:
-        return cw_0.gone(sq, "sq_trash01_hive01", false)
+        return cw_0.gone(sq_trash01_hive01, "sq_trash01_hive01", false, "")
     if sq == sq_trash01_hive02:
-        return cw_1.gone(sq, "sq_trash01_hive02", false)
+        return cw_1.gone(sq_trash01_hive02, "sq_trash01_hive02", false, "")
     if sq == sq_trash01_hive03:
-        return cw_2.gone(sq, "sq_trash01_hive03", false)
+        return cw_2.gone(sq_trash01_hive03, "sq_trash01_hive03", false, "")
     if sq == sq_trash01_fallen01:
-        return cw_3.gone(sq, "sq_trash01_fallen01", false)
+        return cw_3.gone(sq_trash01_fallen01, "sq_trash01_fallen01", false, "")
     if sq == sq_trash02_fallen01:
-        return cw_4.gone(sq, "sq_trash02_fallen01", false)
+        return cw_4.gone(sq_trash02_fallen01, "sq_trash02_fallen01", false, "")
     if sq == sq_trash02_fallen02:
-        return cw_5.gone(sq, "sq_trash02_fallen02", false)
+        return cw_5.gone(sq_trash02_fallen02, "sq_trash02_fallen02", false, "")
     if sq == sq_trash02_fallen03:
-        return cw_6.gone(sq, "sq_trash02_fallen03", false)
+        return cw_6.gone(sq_trash02_fallen03, "sq_trash02_fallen03", false, "")
     if sq == sq_playfight_fallen01:
-        return cw_7.gone(sq, "sq_playfight_fallen01", false)
+        return cw_7.gone(sq_playfight_fallen01, "sq_playfight_fallen01", false, "")
     if sq == sq_playfight_fallen02:
-        return cw_8.gone(sq, "sq_playfight_fallen02", false)
+        return cw_8.gone(sq_playfight_fallen02, "sq_playfight_fallen02", false, "")
     if sq == sq_playfight_hive01:
-        return cw_9.gone(sq, "sq_playfight_hive01", false)
+        return cw_9.gone(sq_playfight_hive01, "sq_playfight_hive01", false, "")
     if sq == sq_playfight_hive02:
-        return cw_10.gone(sq, "sq_playfight_hive02", false)
+        return cw_10.gone(sq_playfight_hive02, "sq_playfight_hive02", false, "")
     if sq == sq_objective_fallen01a:
-        return cw_11.gone(sq, "sq_objective_fallen01a", false)
+        return cw_11.gone(sq_objective_fallen01a, "sq_objective_fallen01a", false, "")
     if sq == sq_objective_fallen01b:
-        return cw_12.gone(sq, "sq_objective_fallen01b", false)
+        return cw_12.gone(sq_objective_fallen01b, "sq_objective_fallen01b", false, "")
     if sq == sq_objective_fallen01c:
-        return cw_13.gone(sq, "sq_objective_fallen01c", false)
+        return cw_13.gone(sq_objective_fallen01c, "sq_objective_fallen01c", false, "")
     if sq == sq_objective_fallen01d:
-        return cw_14.gone(sq, "sq_objective_fallen01d", false)
+        return cw_14.gone(sq_objective_fallen01d, "sq_objective_fallen01d", false, "")
     if sq == sq_objective_fallen01e:
-        return cw_15.gone(sq, "sq_objective_fallen01e", false)
+        return cw_15.gone(sq_objective_fallen01e, "sq_objective_fallen01e", false, "")
     if sq == sq_objective_fallen02a:
-        return cw_16.gone(sq, "sq_objective_fallen02a", false)
+        return cw_16.gone(sq_objective_fallen02a, "sq_objective_fallen02a", false, "")
     if sq == sq_objective_fallen02b:
-        return cw_17.gone(sq, "sq_objective_fallen02b", false)
+        return cw_17.gone(sq_objective_fallen02b, "sq_objective_fallen02b", false, "")
     if sq == sq_objective_fallen02c:
-        return cw_18.gone(sq, "sq_objective_fallen02c", false)
+        return cw_18.gone(sq_objective_fallen02c, "sq_objective_fallen02c", false, "")
     if sq == sq_objective_fallen02d:
-        return cw_19.gone(sq, "sq_objective_fallen02d", false)
+        return cw_19.gone(sq_objective_fallen02d, "sq_objective_fallen02d", false, "")
     if sq == sq_objective_fallen02e:
-        return cw_20.gone(sq, "sq_objective_fallen02e", false)
+        return cw_20.gone(sq_objective_fallen02e, "sq_objective_fallen02e", false, "")
     if sq == sq_objective_fallen03a:
-        return cw_21.gone(sq, "sq_objective_fallen03a", false)
+        return cw_21.gone(sq_objective_fallen03a, "sq_objective_fallen03a", false, "")
     if sq == sq_objective_fallen03b:
-        return cw_22.gone(sq, "sq_objective_fallen03b", false)
+        return cw_22.gone(sq_objective_fallen03b, "sq_objective_fallen03b", false, "")
     if sq == sq_objective_fallen03c:
-        return cw_23.gone(sq, "sq_objective_fallen03c", false)
+        return cw_23.gone(sq_objective_fallen03c, "sq_objective_fallen03c", false, "")
     if sq == sq_objective_hive01:
-        return cw_24.gone(sq, "sq_objective_hive01", false)
+        return cw_24.gone(sq_objective_hive01, "sq_objective_hive01", false, "")
     if sq == sq_objective_hive02:
-        return cw_25.gone(sq, "sq_objective_hive02", false)
+        return cw_25.gone(sq_objective_hive02, "sq_objective_hive02", false, "")
     if sq == sq_objective_hive03:
-        return cw_26.gone(sq, "sq_objective_hive03", false)
+        return cw_26.gone(sq_objective_hive03, "sq_objective_hive03", false, "")
     if sq == sq_objective_hive04:
-        return cw_27.gone(sq, "sq_objective_hive04", false)
+        return cw_27.gone(sq_objective_hive04, "sq_objective_hive04", false, "")
     if sq == sq_objective_suppressors01:
-        return cw_28.gone(sq, "sq_objective_suppressors01", false)
+        return cw_28.gone(sq_objective_suppressors01, "sq_objective_suppressors01", false, "")
     if sq == sq_objective_suppressors02:
-        return cw_29.gone(sq, "sq_objective_suppressors02", false)
+        return cw_29.gone(sq_objective_suppressors02, "sq_objective_suppressors02", false, "")
     if sq == sq_objective_suppressors03:
-        return cw_30.gone(sq, "sq_objective_suppressors03", false)
+        return cw_30.gone(sq_objective_suppressors03, "sq_objective_suppressors03", false, "")
     if sq == sq_objective_suppressors04:
-        return cw_31.gone(sq, "sq_objective_suppressors04", false)
+        return cw_31.gone(sq_objective_suppressors04, "sq_objective_suppressors04", false, "")
     if sq == sq_objective_suppressors05:
-        return cw_32.gone(sq, "sq_objective_suppressors05", false)
+        return cw_32.gone(sq_objective_suppressors05, "sq_objective_suppressors05", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_trash01_hive01, "sq_trash01_hive01", false)
-        cw_1.observe(sq_trash01_hive02, "sq_trash01_hive02", false)
-        cw_2.observe(sq_trash01_hive03, "sq_trash01_hive03", false)
-        cw_3.observe(sq_trash01_fallen01, "sq_trash01_fallen01", false)
-        cw_4.observe(sq_trash02_fallen01, "sq_trash02_fallen01", false)
-        cw_5.observe(sq_trash02_fallen02, "sq_trash02_fallen02", false)
-        cw_6.observe(sq_trash02_fallen03, "sq_trash02_fallen03", false)
-        cw_7.observe(sq_playfight_fallen01, "sq_playfight_fallen01", false)
-        cw_8.observe(sq_playfight_fallen02, "sq_playfight_fallen02", false)
-        cw_9.observe(sq_playfight_hive01, "sq_playfight_hive01", false)
-        cw_10.observe(sq_playfight_hive02, "sq_playfight_hive02", false)
-        cw_11.observe(sq_objective_fallen01a, "sq_objective_fallen01a", false)
-        cw_12.observe(sq_objective_fallen01b, "sq_objective_fallen01b", false)
-        cw_13.observe(sq_objective_fallen01c, "sq_objective_fallen01c", false)
-        cw_14.observe(sq_objective_fallen01d, "sq_objective_fallen01d", false)
-        cw_15.observe(sq_objective_fallen01e, "sq_objective_fallen01e", false)
-        cw_16.observe(sq_objective_fallen02a, "sq_objective_fallen02a", false)
-        cw_17.observe(sq_objective_fallen02b, "sq_objective_fallen02b", false)
-        cw_18.observe(sq_objective_fallen02c, "sq_objective_fallen02c", false)
-        cw_19.observe(sq_objective_fallen02d, "sq_objective_fallen02d", false)
-        cw_20.observe(sq_objective_fallen02e, "sq_objective_fallen02e", false)
-        cw_21.observe(sq_objective_fallen03a, "sq_objective_fallen03a", false)
-        cw_22.observe(sq_objective_fallen03b, "sq_objective_fallen03b", false)
-        cw_23.observe(sq_objective_fallen03c, "sq_objective_fallen03c", false)
-        cw_24.observe(sq_objective_hive01, "sq_objective_hive01", false)
-        cw_25.observe(sq_objective_hive02, "sq_objective_hive02", false)
-        cw_26.observe(sq_objective_hive03, "sq_objective_hive03", false)
-        cw_27.observe(sq_objective_hive04, "sq_objective_hive04", false)
-        cw_28.observe(sq_objective_suppressors01, "sq_objective_suppressors01", false)
-        cw_29.observe(sq_objective_suppressors02, "sq_objective_suppressors02", false)
-        cw_30.observe(sq_objective_suppressors03, "sq_objective_suppressors03", false)
-        cw_31.observe(sq_objective_suppressors04, "sq_objective_suppressors04", false)
-        cw_32.observe(sq_objective_suppressors05, "sq_objective_suppressors05", false)
+        held = false
+        held = cw_0.observe(sq_trash01_hive01, "sq_trash01_hive01", false, "") or held
+        held = cw_1.observe(sq_trash01_hive02, "sq_trash01_hive02", false, "") or held
+        held = cw_2.observe(sq_trash01_hive03, "sq_trash01_hive03", false, "") or held
+        held = cw_3.observe(sq_trash01_fallen01, "sq_trash01_fallen01", false, "") or held
+        held = cw_4.observe(sq_trash02_fallen01, "sq_trash02_fallen01", false, "") or held
+        held = cw_5.observe(sq_trash02_fallen02, "sq_trash02_fallen02", false, "") or held
+        held = cw_6.observe(sq_trash02_fallen03, "sq_trash02_fallen03", false, "") or held
+        held = cw_7.observe(sq_playfight_fallen01, "sq_playfight_fallen01", false, "") or held
+        held = cw_8.observe(sq_playfight_fallen02, "sq_playfight_fallen02", false, "") or held
+        held = cw_9.observe(sq_playfight_hive01, "sq_playfight_hive01", false, "") or held
+        held = cw_10.observe(sq_playfight_hive02, "sq_playfight_hive02", false, "") or held
+        held = cw_11.observe(sq_objective_fallen01a, "sq_objective_fallen01a", false, "") or held
+        held = cw_12.observe(sq_objective_fallen01b, "sq_objective_fallen01b", false, "") or held
+        held = cw_13.observe(sq_objective_fallen01c, "sq_objective_fallen01c", false, "") or held
+        held = cw_14.observe(sq_objective_fallen01d, "sq_objective_fallen01d", false, "") or held
+        held = cw_15.observe(sq_objective_fallen01e, "sq_objective_fallen01e", false, "") or held
+        held = cw_16.observe(sq_objective_fallen02a, "sq_objective_fallen02a", false, "") or held
+        held = cw_17.observe(sq_objective_fallen02b, "sq_objective_fallen02b", false, "") or held
+        held = cw_18.observe(sq_objective_fallen02c, "sq_objective_fallen02c", false, "") or held
+        held = cw_19.observe(sq_objective_fallen02d, "sq_objective_fallen02d", false, "") or held
+        held = cw_20.observe(sq_objective_fallen02e, "sq_objective_fallen02e", false, "") or held
+        held = cw_21.observe(sq_objective_fallen03a, "sq_objective_fallen03a", false, "") or held
+        held = cw_22.observe(sq_objective_fallen03b, "sq_objective_fallen03b", false, "") or held
+        held = cw_23.observe(sq_objective_fallen03c, "sq_objective_fallen03c", false, "") or held
+        held = cw_24.observe(sq_objective_hive01, "sq_objective_hive01", false, "") or held
+        held = cw_25.observe(sq_objective_hive02, "sq_objective_hive02", false, "") or held
+        held = cw_26.observe(sq_objective_hive03, "sq_objective_hive03", false, "") or held
+        held = cw_27.observe(sq_objective_hive04, "sq_objective_hive04", false, "") or held
+        held = cw_28.observe(sq_objective_suppressors01, "sq_objective_suppressors01", false, "") or held
+        held = cw_29.observe(sq_objective_suppressors02, "sq_objective_suppressors02", false, "") or held
+        held = cw_30.observe(sq_objective_suppressors03, "sq_objective_suppressors03", false, "") or held
+        held = cw_31.observe(sq_objective_suppressors04, "sq_objective_suppressors04", false, "") or held
+        held = cw_32.observe(sq_objective_suppressors05, "sq_objective_suppressors05", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_starfish: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

@@ -8,7 +8,7 @@
 # encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary
 # squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the
 # quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools
-# and the shade spawner). The order of the encounters (c, d, then the boss), the waves one after
+# and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after
 # the other and what is placed with the boss are ours (inferred from the names). Not written: the
 # floor toggles and volumes, the boss's teleport points and performance, the hop-on and its
 # filter, the firing areas and influencer sets, the squad groups, the utility rows and the
@@ -73,7 +73,6 @@ mission_microwave_squadwait cw_24
 mission_microwave_squadwait cw_25
 mission_microwave_squadwait cw_26
 mission_microwave_squadwait cw_27
-mission_microwave_squadwait cw_28
 
 def arm_squad(sq):
     pass
@@ -92,148 +91,150 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == encounter_c_psion_squads[1]:
         cw_5.mark()
-    if sq == encounter_d_spawn_owner_squad:
-        cw_6.mark()
     if sq == encounter_d_primary_squads[0]:
-        cw_7.mark()
+        cw_6.mark()
     if sq == encounter_d_primary_squads[1]:
-        cw_8.mark()
+        cw_7.mark()
     if sq == encounter_d_primary_squads[2]:
-        cw_9.mark()
+        cw_8.mark()
     if sq == encounter_d_primary_squads[3]:
-        cw_10.mark()
+        cw_9.mark()
     if sq == encounter_d_secondary_squads[0]:
-        cw_11.mark()
+        cw_10.mark()
     if sq == encounter_d_secondary_squads[1]:
-        cw_12.mark()
+        cw_11.mark()
     if sq == encounter_d_secondary_squads[2]:
-        cw_13.mark()
+        cw_12.mark()
     if sq == encounter_d_anchor_squads[0]:
-        cw_14.mark()
+        cw_13.mark()
     if sq == encounter_d_anchor_squads[1]:
-        cw_15.mark()
+        cw_14.mark()
     if sq == boss_wave_1_squads[0]:
-        cw_16.mark()
+        cw_15.mark()
     if sq == boss_wave_1_squads[1]:
-        cw_17.mark()
+        cw_16.mark()
     if sq == boss_wave_2_squads[0]:
-        cw_18.mark()
+        cw_17.mark()
     if sq == boss_wave_2_squads[1]:
-        cw_19.mark()
+        cw_18.mark()
     if sq == boss_wave_2_squads[2]:
-        cw_20.mark()
+        cw_19.mark()
     if sq == boss_quest_squad:
-        cw_21.mark()
+        cw_20.mark()
     if sq == boss_wave_3_squads[0]:
-        cw_22.mark()
+        cw_21.mark()
     if sq == boss_wave_3_squads[1]:
-        cw_23.mark()
+        cw_22.mark()
     if sq == boss_squad:
-        cw_24.mark()
+        cw_23.mark()
     if sq == boss_shadow_squad:
-        cw_25.mark()
+        cw_24.mark()
     if sq == boss_minion_squads[0]:
-        cw_26.mark()
+        cw_25.mark()
     if sq == boss_minion_squads[1]:
-        cw_27.mark()
+        cw_26.mark()
     if sq == boss_minion_squads[2]:
-        cw_28.mark()
+        cw_27.mark()
     pass
 
 def squad_gone(sq):
     if sq == encounter_c_shadow_squad:
-        return cw_0.gone(sq, "encounter_c_shadow_squad", false)
+        return cw_0.gone(encounter_c_shadow_squad, "encounter_c_shadow_squad", false, "")
     if sq == encounter_c_centurion_squad:
-        return cw_1.gone(sq, "encounter_c_centurion_squad", false)
+        return cw_1.gone(encounter_c_centurion_squad, "encounter_c_centurion_squad", false, "")
     if sq == encounter_c_wizard_squads[0]:
-        return cw_2.gone(sq, "encounter_c_wizard_squads[0]", false)
+        return cw_2.gone(encounter_c_wizard_squads[0], "encounter_c_wizard_squads[0]", false, "")
     if sq == encounter_c_wizard_squads[1]:
-        return cw_3.gone(sq, "encounter_c_wizard_squads[1]", false)
+        return cw_3.gone(encounter_c_wizard_squads[1], "encounter_c_wizard_squads[1]", false, "")
     if sq == encounter_c_psion_squads[0]:
-        return cw_4.gone(sq, "encounter_c_psion_squads[0]", false)
+        return cw_4.gone(encounter_c_psion_squads[0], "encounter_c_psion_squads[0]", false, "")
     if sq == encounter_c_psion_squads[1]:
-        return cw_5.gone(sq, "encounter_c_psion_squads[1]", false)
-    if sq == encounter_d_spawn_owner_squad:
-        return cw_6.gone(sq, "encounter_d_spawn_owner_squad", false)
+        return cw_5.gone(encounter_c_psion_squads[1], "encounter_c_psion_squads[1]", false, "")
     if sq == encounter_d_primary_squads[0]:
-        return cw_7.gone(sq, "encounter_d_primary_squads[0]", false)
+        return cw_6.gone(encounter_d_primary_squads[0], "encounter_d_primary_squads[0]", false, "")
     if sq == encounter_d_primary_squads[1]:
-        return cw_8.gone(sq, "encounter_d_primary_squads[1]", false)
+        return cw_7.gone(encounter_d_primary_squads[1], "encounter_d_primary_squads[1]", false, "")
     if sq == encounter_d_primary_squads[2]:
-        return cw_9.gone(sq, "encounter_d_primary_squads[2]", false)
+        return cw_8.gone(encounter_d_primary_squads[2], "encounter_d_primary_squads[2]", false, "")
     if sq == encounter_d_primary_squads[3]:
-        return cw_10.gone(sq, "encounter_d_primary_squads[3]", false)
+        return cw_9.gone(encounter_d_primary_squads[3], "encounter_d_primary_squads[3]", false, "")
     if sq == encounter_d_secondary_squads[0]:
-        return cw_11.gone(sq, "encounter_d_secondary_squads[0]", false)
+        return cw_10.gone(encounter_d_secondary_squads[0], "encounter_d_secondary_squads[0]", false, "")
     if sq == encounter_d_secondary_squads[1]:
-        return cw_12.gone(sq, "encounter_d_secondary_squads[1]", false)
+        return cw_11.gone(encounter_d_secondary_squads[1], "encounter_d_secondary_squads[1]", false, "")
     if sq == encounter_d_secondary_squads[2]:
-        return cw_13.gone(sq, "encounter_d_secondary_squads[2]", false)
+        return cw_12.gone(encounter_d_secondary_squads[2], "encounter_d_secondary_squads[2]", false, "")
     if sq == encounter_d_anchor_squads[0]:
-        return cw_14.gone(sq, "encounter_d_anchor_squads[0]", false)
+        return cw_13.gone(encounter_d_anchor_squads[0], "encounter_d_anchor_squads[0]", false, "")
     if sq == encounter_d_anchor_squads[1]:
-        return cw_15.gone(sq, "encounter_d_anchor_squads[1]", false)
+        return cw_14.gone(encounter_d_anchor_squads[1], "encounter_d_anchor_squads[1]", false, "")
     if sq == boss_wave_1_squads[0]:
-        return cw_16.gone(sq, "boss_wave_1_squads[0]", false)
+        return cw_15.gone(boss_wave_1_squads[0], "boss_wave_1_squads[0]", false, "")
     if sq == boss_wave_1_squads[1]:
-        return cw_17.gone(sq, "boss_wave_1_squads[1]", false)
+        return cw_16.gone(boss_wave_1_squads[1], "boss_wave_1_squads[1]", false, "")
     if sq == boss_wave_2_squads[0]:
-        return cw_18.gone(sq, "boss_wave_2_squads[0]", false)
+        return cw_17.gone(boss_wave_2_squads[0], "boss_wave_2_squads[0]", false, "")
     if sq == boss_wave_2_squads[1]:
-        return cw_19.gone(sq, "boss_wave_2_squads[1]", false)
+        return cw_18.gone(boss_wave_2_squads[1], "boss_wave_2_squads[1]", false, "")
     if sq == boss_wave_2_squads[2]:
-        return cw_20.gone(sq, "boss_wave_2_squads[2]", false)
+        return cw_19.gone(boss_wave_2_squads[2], "boss_wave_2_squads[2]", false, "")
     if sq == boss_quest_squad:
-        return cw_21.gone(sq, "boss_quest_squad", false)
+        return cw_20.gone(boss_quest_squad, "boss_quest_squad", true, "in the last fight of this world, before its end")
     if sq == boss_wave_3_squads[0]:
-        return cw_22.gone(sq, "boss_wave_3_squads[0]", false)
+        return cw_21.gone(boss_wave_3_squads[0], "boss_wave_3_squads[0]", true, "in the last fight of this world, before its end")
     if sq == boss_wave_3_squads[1]:
-        return cw_23.gone(sq, "boss_wave_3_squads[1]", false)
+        return cw_22.gone(boss_wave_3_squads[1], "boss_wave_3_squads[1]", true, "in the last fight of this world, before its end")
     if sq == boss_squad:
-        return cw_24.gone(sq, "boss_squad", true)
+        return cw_23.gone(boss_squad, "boss_squad", true, "in the last fight of this world, before its end")
     if sq == boss_shadow_squad:
-        return cw_25.gone(sq, "boss_shadow_squad", false)
+        return cw_24.gone(boss_shadow_squad, "boss_shadow_squad", true, "in the last fight of this world, before its end")
     if sq == boss_minion_squads[0]:
-        return cw_26.gone(sq, "boss_minion_squads[0]", false)
+        return cw_25.gone(boss_minion_squads[0], "boss_minion_squads[0]", true, "in the last fight of this world, before its end")
     if sq == boss_minion_squads[1]:
-        return cw_27.gone(sq, "boss_minion_squads[1]", false)
+        return cw_26.gone(boss_minion_squads[1], "boss_minion_squads[1]", true, "in the last fight of this world, before its end")
     if sq == boss_minion_squads[2]:
-        return cw_28.gone(sq, "boss_minion_squads[2]", false)
+        return cw_27.gone(boss_minion_squads[2], "boss_minion_squads[2]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(encounter_c_shadow_squad, "encounter_c_shadow_squad", false)
-        cw_1.observe(encounter_c_centurion_squad, "encounter_c_centurion_squad", false)
-        cw_2.observe(encounter_c_wizard_squads[0], "encounter_c_wizard_squads[0]", false)
-        cw_3.observe(encounter_c_wizard_squads[1], "encounter_c_wizard_squads[1]", false)
-        cw_4.observe(encounter_c_psion_squads[0], "encounter_c_psion_squads[0]", false)
-        cw_5.observe(encounter_c_psion_squads[1], "encounter_c_psion_squads[1]", false)
-        cw_6.observe(encounter_d_spawn_owner_squad, "encounter_d_spawn_owner_squad", false)
-        cw_7.observe(encounter_d_primary_squads[0], "encounter_d_primary_squads[0]", false)
-        cw_8.observe(encounter_d_primary_squads[1], "encounter_d_primary_squads[1]", false)
-        cw_9.observe(encounter_d_primary_squads[2], "encounter_d_primary_squads[2]", false)
-        cw_10.observe(encounter_d_primary_squads[3], "encounter_d_primary_squads[3]", false)
-        cw_11.observe(encounter_d_secondary_squads[0], "encounter_d_secondary_squads[0]", false)
-        cw_12.observe(encounter_d_secondary_squads[1], "encounter_d_secondary_squads[1]", false)
-        cw_13.observe(encounter_d_secondary_squads[2], "encounter_d_secondary_squads[2]", false)
-        cw_14.observe(encounter_d_anchor_squads[0], "encounter_d_anchor_squads[0]", false)
-        cw_15.observe(encounter_d_anchor_squads[1], "encounter_d_anchor_squads[1]", false)
-        cw_16.observe(boss_wave_1_squads[0], "boss_wave_1_squads[0]", false)
-        cw_17.observe(boss_wave_1_squads[1], "boss_wave_1_squads[1]", false)
-        cw_18.observe(boss_wave_2_squads[0], "boss_wave_2_squads[0]", false)
-        cw_19.observe(boss_wave_2_squads[1], "boss_wave_2_squads[1]", false)
-        cw_20.observe(boss_wave_2_squads[2], "boss_wave_2_squads[2]", false)
-        cw_21.observe(boss_quest_squad, "boss_quest_squad", false)
-        cw_22.observe(boss_wave_3_squads[0], "boss_wave_3_squads[0]", false)
-        cw_23.observe(boss_wave_3_squads[1], "boss_wave_3_squads[1]", false)
-        cw_24.observe(boss_squad, "boss_squad", true)
-        cw_25.observe(boss_shadow_squad, "boss_shadow_squad", false)
-        cw_26.observe(boss_minion_squads[0], "boss_minion_squads[0]", false)
-        cw_27.observe(boss_minion_squads[1], "boss_minion_squads[1]", false)
-        cw_28.observe(boss_minion_squads[2], "boss_minion_squads[2]", false)
+        held = false
+        held = cw_0.observe(encounter_c_shadow_squad, "encounter_c_shadow_squad", false, "") or held
+        held = cw_1.observe(encounter_c_centurion_squad, "encounter_c_centurion_squad", false, "") or held
+        held = cw_2.observe(encounter_c_wizard_squads[0], "encounter_c_wizard_squads[0]", false, "") or held
+        held = cw_3.observe(encounter_c_wizard_squads[1], "encounter_c_wizard_squads[1]", false, "") or held
+        held = cw_4.observe(encounter_c_psion_squads[0], "encounter_c_psion_squads[0]", false, "") or held
+        held = cw_5.observe(encounter_c_psion_squads[1], "encounter_c_psion_squads[1]", false, "") or held
+        held = cw_6.observe(encounter_d_primary_squads[0], "encounter_d_primary_squads[0]", false, "") or held
+        held = cw_7.observe(encounter_d_primary_squads[1], "encounter_d_primary_squads[1]", false, "") or held
+        held = cw_8.observe(encounter_d_primary_squads[2], "encounter_d_primary_squads[2]", false, "") or held
+        held = cw_9.observe(encounter_d_primary_squads[3], "encounter_d_primary_squads[3]", false, "") or held
+        held = cw_10.observe(encounter_d_secondary_squads[0], "encounter_d_secondary_squads[0]", false, "") or held
+        held = cw_11.observe(encounter_d_secondary_squads[1], "encounter_d_secondary_squads[1]", false, "") or held
+        held = cw_12.observe(encounter_d_secondary_squads[2], "encounter_d_secondary_squads[2]", false, "") or held
+        held = cw_13.observe(encounter_d_anchor_squads[0], "encounter_d_anchor_squads[0]", false, "") or held
+        held = cw_14.observe(encounter_d_anchor_squads[1], "encounter_d_anchor_squads[1]", false, "") or held
+        held = cw_15.observe(boss_wave_1_squads[0], "boss_wave_1_squads[0]", false, "") or held
+        held = cw_16.observe(boss_wave_1_squads[1], "boss_wave_1_squads[1]", false, "") or held
+        held = cw_17.observe(boss_wave_2_squads[0], "boss_wave_2_squads[0]", false, "") or held
+        held = cw_18.observe(boss_wave_2_squads[1], "boss_wave_2_squads[1]", false, "") or held
+        held = cw_19.observe(boss_wave_2_squads[2], "boss_wave_2_squads[2]", false, "") or held
+        held = cw_20.observe(boss_quest_squad, "boss_quest_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(boss_wave_3_squads[0], "boss_wave_3_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(boss_wave_3_squads[1], "boss_wave_3_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(boss_squad, "boss_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(boss_shadow_squad, "boss_shadow_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(boss_minion_squads[0], "boss_minion_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(boss_minion_squads[1], "boss_minion_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(boss_minion_squads[2], "boss_minion_squads[2]", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_microwave: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

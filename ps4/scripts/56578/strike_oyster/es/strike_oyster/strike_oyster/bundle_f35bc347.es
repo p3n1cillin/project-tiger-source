@@ -356,263 +356,269 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_eye_capt_bouncer:
-        return cw_0.gone(sq, "sq_eye_capt_bouncer", false)
+        return cw_0.gone(sq_eye_capt_bouncer, "sq_eye_capt_bouncer", false, "")
     if sq == sq_eye_snipers:
-        return cw_1.gone(sq, "sq_eye_snipers", false)
+        return cw_1.gone(sq_eye_snipers, "sq_eye_snipers", false, "")
     if sq == sq_eye_shock_vandals:
-        return cw_2.gone(sq, "sq_eye_shock_vandals", false)
+        return cw_2.gone(sq_eye_shock_vandals, "sq_eye_shock_vandals", false, "")
     if sq == sq_eye_shanks:
-        return cw_3.gone(sq, "sq_eye_shanks", false)
+        return cw_3.gone(sq_eye_shanks, "sq_eye_shanks", false, "")
     if sq == sq_eye_dagger_dregs:
-        return cw_4.gone(sq, "sq_eye_dagger_dregs", false)
+        return cw_4.gone(sq_eye_dagger_dregs, "sq_eye_dagger_dregs", false, "")
     if sq == sq_eye_shank_bait:
-        return cw_5.gone(sq, "sq_eye_shank_bait", false)
+        return cw_5.gone(sq_eye_shank_bait, "sq_eye_shank_bait", false, "")
     if sq == sq_eye_sword_vandal[0]:
-        return cw_6.gone(sq, "sq_eye_sword_vandal[0]", false)
+        return cw_6.gone(sq_eye_sword_vandal[0], "sq_eye_sword_vandal[0]", false, "")
     if sq == sq_eye_sword_vandal[1]:
-        return cw_7.gone(sq, "sq_eye_sword_vandal[1]", false)
+        return cw_7.gone(sq_eye_sword_vandal[1], "sq_eye_sword_vandal[1]", false, "")
     if sq == sq_eye_exit_dregs[0]:
-        return cw_8.gone(sq, "sq_eye_exit_dregs[0]", false)
+        return cw_8.gone(sq_eye_exit_dregs[0], "sq_eye_exit_dregs[0]", false, "")
     if sq == sq_eye_exit_dregs[1]:
-        return cw_9.gone(sq, "sq_eye_exit_dregs[1]", false)
+        return cw_9.gone(sq_eye_exit_dregs[1], "sq_eye_exit_dregs[1]", false, "")
     if sq == sq_eye_exit_dregs[2]:
-        return cw_10.gone(sq, "sq_eye_exit_dregs[2]", false)
+        return cw_10.gone(sq_eye_exit_dregs[2], "sq_eye_exit_dregs[2]", false, "")
     if sq == sq_eye_boss:
-        return cw_11.gone(sq, "sq_eye_boss", true)
+        return cw_11.gone(sq_eye_boss, "sq_eye_boss", true, "a boss")
     if sq == sq_front_left_dreg:
-        return cw_12.gone(sq, "sq_front_left_dreg", false)
+        return cw_12.gone(sq_front_left_dreg, "sq_front_left_dreg", false, "")
     if sq == sq_captain_left_flank:
-        return cw_13.gone(sq, "sq_captain_left_flank", false)
+        return cw_13.gone(sq_captain_left_flank, "sq_captain_left_flank", false, "")
     if sq == sq_mid_left_dreg:
-        return cw_14.gone(sq, "sq_mid_left_dreg", false)
+        return cw_14.gone(sq_mid_left_dreg, "sq_mid_left_dreg", false, "")
     if sq == sq_far_left_vandals:
-        return cw_15.gone(sq, "sq_far_left_vandals", false)
+        return cw_15.gone(sq_far_left_vandals, "sq_far_left_vandals", false, "")
     if sq == sq_maj_captain_left_flank:
-        return cw_16.gone(sq, "sq_maj_captain_left_flank", false)
+        return cw_16.gone(sq_maj_captain_left_flank, "sq_maj_captain_left_flank", false, "")
     if sq == sq_left_flank_vandals:
-        return cw_17.gone(sq, "sq_left_flank_vandals", false)
+        return cw_17.gone(sq_left_flank_vandals, "sq_left_flank_vandals", false, "")
     if sq == sq_front_left_captain:
-        return cw_18.gone(sq, "sq_front_left_captain", false)
+        return cw_18.gone(sq_front_left_captain, "sq_front_left_captain", false, "")
     if sq == sq_front_left_vandals:
-        return cw_19.gone(sq, "sq_front_left_vandals", false)
+        return cw_19.gone(sq_front_left_vandals, "sq_front_left_vandals", false, "")
     if sq == sq_far_balcony_sniper_left:
-        return cw_20.gone(sq, "sq_far_balcony_sniper_left", false)
+        return cw_20.gone(sq_far_balcony_sniper_left, "sq_far_balcony_sniper_left", false, "")
     if sq == sq_far_balcony_sniper_center:
-        return cw_21.gone(sq, "sq_far_balcony_sniper_center", false)
+        return cw_21.gone(sq_far_balcony_sniper_center, "sq_far_balcony_sniper_center", false, "")
     if sq == sq_far_balcony_sniper_right:
-        return cw_22.gone(sq, "sq_far_balcony_sniper_right", false)
+        return cw_22.gone(sq_far_balcony_sniper_right, "sq_far_balcony_sniper_right", false, "")
     if sq == sq_near_balcony_snipers:
-        return cw_23.gone(sq, "sq_near_balcony_snipers", false)
+        return cw_23.gone(sq_near_balcony_snipers, "sq_near_balcony_snipers", false, "")
     if sq == sq_front_right_vandals:
-        return cw_24.gone(sq, "sq_front_right_vandals", false)
+        return cw_24.gone(sq_front_right_vandals, "sq_front_right_vandals", false, "")
     if sq == sq_far_right_dregs:
-        return cw_25.gone(sq, "sq_far_right_dregs", false)
+        return cw_25.gone(sq_far_right_dregs, "sq_far_right_dregs", false, "")
     if sq == sq_mid_right_vandals:
-        return cw_26.gone(sq, "sq_mid_right_vandals", false)
+        return cw_26.gone(sq_mid_right_vandals, "sq_mid_right_vandals", false, "")
     if sq == sq_front_right_captain:
-        return cw_27.gone(sq, "sq_front_right_captain", false)
+        return cw_27.gone(sq_front_right_captain, "sq_front_right_captain", false, "")
     if sq == sq_mid_right_captain:
-        return cw_28.gone(sq, "sq_mid_right_captain", false)
+        return cw_28.gone(sq_mid_right_captain, "sq_mid_right_captain", false, "")
     if sq == sq_far_suicide_shanks:
-        return cw_29.gone(sq, "sq_far_suicide_shanks", false)
+        return cw_29.gone(sq_far_suicide_shanks, "sq_far_suicide_shanks", false, "")
     if sq == sq_near_suicide_shanks:
-        return cw_30.gone(sq, "sq_near_suicide_shanks", false)
+        return cw_30.gone(sq_near_suicide_shanks, "sq_near_suicide_shanks", false, "")
     if sq == sq_panic_vandal_front:
-        return cw_31.gone(sq, "sq_panic_vandal_front", false)
+        return cw_31.gone(sq_panic_vandal_front, "sq_panic_vandal_front", false, "")
     if sq == sq_panic_vandal_back:
-        return cw_32.gone(sq, "sq_panic_vandal_back", false)
+        return cw_32.gone(sq_panic_vandal_back, "sq_panic_vandal_back", false, "")
     if sq == sq_exit_dregs:
-        return cw_33.gone(sq, "sq_exit_dregs", false)
+        return cw_33.gone(sq_exit_dregs, "sq_exit_dregs", false, "")
     if sq == sq_exit_shanks:
-        return cw_34.gone(sq, "sq_exit_shanks", false)
+        return cw_34.gone(sq_exit_shanks, "sq_exit_shanks", false, "")
     if sq == sq_tank:
-        return cw_35.gone(sq, "sq_tank", false)
+        return cw_35.skip("sq_tank")
     if sq == sq_tank_drop:
-        return cw_36.gone(sq, "sq_tank_drop", false)
+        return cw_36.gone(sq_tank_drop, "sq_tank_drop", false, "")
     if sq == sq_chase_shanks:
-        return cw_37.gone(sq, "sq_chase_shanks", false)
+        return cw_37.gone(sq_chase_shanks, "sq_chase_shanks", false, "")
     if sq == sq_chase_dregs:
-        return cw_38.gone(sq, "sq_chase_dregs", false)
+        return cw_38.gone(sq_chase_dregs, "sq_chase_dregs", false, "")
     if sq == sq_chase_vandals:
-        return cw_39.gone(sq, "sq_chase_vandals", false)
+        return cw_39.gone(sq_chase_vandals, "sq_chase_vandals", false, "")
     if sq == sq_boss_left_capt:
-        return cw_40.gone(sq, "sq_boss_left_capt", false)
+        return cw_40.gone(sq_boss_left_capt, "sq_boss_left_capt", false, "")
     if sq == sq_shrieker_left:
-        return cw_41.gone(sq, "sq_shrieker_left", false)
+        return cw_41.gone(sq_shrieker_left, "sq_shrieker_left", false, "")
     if sq == sq_shrieker_center:
-        return cw_42.gone(sq, "sq_shrieker_center", false)
+        return cw_42.gone(sq_shrieker_center, "sq_shrieker_center", false, "")
     if sq == sq_shrieker_right:
-        return cw_43.gone(sq, "sq_shrieker_right", false)
+        return cw_43.gone(sq_shrieker_right, "sq_shrieker_right", false, "")
     if sq == sq_boss_tank:
-        return cw_44.gone(sq, "sq_boss_tank", false)
+        return cw_44.gone(sq_boss_tank, "sq_boss_tank", false, "")
     if sq == sq_boss_final:
-        return cw_45.gone(sq, "sq_boss_final", false)
+        return cw_45.gone(sq_boss_final, "sq_boss_final", false, "")
     if sq == sq_boss_right_vandal[0]:
-        return cw_46.gone(sq, "sq_boss_right_vandal[0]", false)
+        return cw_46.gone(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", false, "")
     if sq == sq_boss_right_vandal[1]:
-        return cw_47.gone(sq, "sq_boss_right_vandal[1]", false)
+        return cw_47.gone(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", false, "")
     if sq == sq_boss_right_shank[0]:
-        return cw_48.gone(sq, "sq_boss_right_shank[0]", false)
+        return cw_48.gone(sq_boss_right_shank[0], "sq_boss_right_shank[0]", false, "")
     if sq == sq_boss_right_shank[1]:
-        return cw_49.gone(sq, "sq_boss_right_shank[1]", false)
+        return cw_49.gone(sq_boss_right_shank[1], "sq_boss_right_shank[1]", false, "")
     if sq == sq_boss_right_shank[2]:
-        return cw_50.gone(sq, "sq_boss_right_shank[2]", false)
+        return cw_50.gone(sq_boss_right_shank[2], "sq_boss_right_shank[2]", false, "")
     if sq == sq_boss_right_shank[3]:
-        return cw_51.gone(sq, "sq_boss_right_shank[3]", false)
+        return cw_51.gone(sq_boss_right_shank[3], "sq_boss_right_shank[3]", false, "")
     if sq == sq_boss_right_shank[4]:
-        return cw_52.gone(sq, "sq_boss_right_shank[4]", false)
+        return cw_52.gone(sq_boss_right_shank[4], "sq_boss_right_shank[4]", false, "")
     if sq == sq_boss_right_capt[0]:
-        return cw_53.gone(sq, "sq_boss_right_capt[0]", false)
+        return cw_53.gone(sq_boss_right_capt[0], "sq_boss_right_capt[0]", false, "")
     if sq == sq_boss_right_capt[1]:
-        return cw_54.gone(sq, "sq_boss_right_capt[1]", false)
+        return cw_54.gone(sq_boss_right_capt[1], "sq_boss_right_capt[1]", false, "")
     if sq == sq_boss_left_dreg[0]:
-        return cw_55.gone(sq, "sq_boss_left_dreg[0]", false)
+        return cw_55.gone(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", false, "")
     if sq == sq_boss_left_dreg[1]:
-        return cw_56.gone(sq, "sq_boss_left_dreg[1]", false)
+        return cw_56.gone(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", false, "")
     if sq == sq_boss_left_dreg[2]:
-        return cw_57.gone(sq, "sq_boss_left_dreg[2]", false)
+        return cw_57.gone(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", false, "")
     if sq == sq_boss_left_dreg[3]:
-        return cw_58.gone(sq, "sq_boss_left_dreg[3]", false)
+        return cw_58.gone(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", false, "")
     if sq == sq_boss_left_sniper[0]:
-        return cw_59.gone(sq, "sq_boss_left_sniper[0]", false)
+        return cw_59.gone(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", false, "")
     if sq == sq_boss_left_sniper[1]:
-        return cw_60.gone(sq, "sq_boss_left_sniper[1]", false)
+        return cw_60.gone(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", false, "")
     if sq == sq_boss_left_sniper[2]:
-        return cw_61.gone(sq, "sq_boss_left_sniper[2]", false)
+        return cw_61.gone(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", false, "")
     if sq == sq_boss_left_sniper[3]:
-        return cw_62.gone(sq, "sq_boss_left_sniper[3]", false)
+        return cw_62.gone(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", false, "")
     if sq == sq_boss_left_sniper[4]:
-        return cw_63.gone(sq, "sq_boss_left_sniper[4]", false)
+        return cw_63.gone(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", false, "")
     if sq == sq_boss_left_sniper[5]:
-        return cw_64.gone(sq, "sq_boss_left_sniper[5]", false)
+        return cw_64.gone(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", false, "")
     if sq == sq_boss_left_sniper[6]:
-        return cw_65.gone(sq, "sq_boss_left_sniper[6]", false)
+        return cw_65.gone(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false, "")
     if sq == sq_boss_left_maj_shank[0]:
-        return cw_66.gone(sq, "sq_boss_left_maj_shank[0]", false)
+        return cw_66.gone(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false, "")
     if sq == sq_boss_left_maj_shank[1]:
-        return cw_67.gone(sq, "sq_boss_left_maj_shank[1]", false)
+        return cw_67.gone(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "")
     if sq == sq_boss_third_exp_shanks[0]:
-        return cw_68.gone(sq, "sq_boss_third_exp_shanks[0]", false)
+        return cw_68.gone(sq_boss_third_exp_shanks[0], "sq_boss_third_exp_shanks[0]", false, "")
     if sq == sq_boss_third_exp_shanks[1]:
-        return cw_69.gone(sq, "sq_boss_third_exp_shanks[1]", false)
+        return cw_69.gone(sq_boss_third_exp_shanks[1], "sq_boss_third_exp_shanks[1]", false, "")
     if sq == sq_boss_third_exp_shanks[2]:
-        return cw_70.gone(sq, "sq_boss_third_exp_shanks[2]", false)
+        return cw_70.gone(sq_boss_third_exp_shanks[2], "sq_boss_third_exp_shanks[2]", false, "")
     if sq == sq_boss_third_exp_shanks[3]:
-        return cw_71.gone(sq, "sq_boss_third_exp_shanks[3]", false)
+        return cw_71.gone(sq_boss_third_exp_shanks[3], "sq_boss_third_exp_shanks[3]", false, "")
     if sq == sq_boss_third_dreggs[0]:
-        return cw_72.gone(sq, "sq_boss_third_dreggs[0]", false)
+        return cw_72.gone(sq_boss_third_dreggs[0], "sq_boss_third_dreggs[0]", false, "")
     if sq == sq_boss_third_dreggs[1]:
-        return cw_73.gone(sq, "sq_boss_third_dreggs[1]", false)
+        return cw_73.gone(sq_boss_third_dreggs[1], "sq_boss_third_dreggs[1]", false, "")
     if sq == sq_boss_third_dreggs[2]:
-        return cw_74.gone(sq, "sq_boss_third_dreggs[2]", false)
+        return cw_74.gone(sq_boss_third_dreggs[2], "sq_boss_third_dreggs[2]", false, "")
     if sq == sq_boss_third_dreggs[3]:
-        return cw_75.gone(sq, "sq_boss_third_dreggs[3]", false)
+        return cw_75.gone(sq_boss_third_dreggs[3], "sq_boss_third_dreggs[3]", false, "")
     if sq == sq_boss_shanks_rain[0]:
-        return cw_76.gone(sq, "sq_boss_shanks_rain[0]", false)
+        return cw_76.gone(sq_boss_shanks_rain[0], "sq_boss_shanks_rain[0]", false, "")
     if sq == sq_boss_shanks_rain[1]:
-        return cw_77.gone(sq, "sq_boss_shanks_rain[1]", false)
+        return cw_77.gone(sq_boss_shanks_rain[1], "sq_boss_shanks_rain[1]", false, "")
     if sq == sq_boss_shanks_rain[2]:
-        return cw_78.gone(sq, "sq_boss_shanks_rain[2]", false)
+        return cw_78.gone(sq_boss_shanks_rain[2], "sq_boss_shanks_rain[2]", false, "")
     if sq == sq_boss_shanks_rain[3]:
-        return cw_79.gone(sq, "sq_boss_shanks_rain[3]", false)
+        return cw_79.gone(sq_boss_shanks_rain[3], "sq_boss_shanks_rain[3]", false, "")
     if sq == sq_end_dregs[0]:
-        return cw_80.gone(sq, "sq_end_dregs[0]", false)
+        return cw_80.gone(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[1]:
-        return cw_81.gone(sq, "sq_end_dregs[1]", false)
+        return cw_81.gone(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[2]:
-        return cw_82.gone(sq, "sq_end_dregs[2]", false)
+        return cw_82.gone(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[3]:
-        return cw_83.gone(sq, "sq_end_dregs[3]", false)
+        return cw_83.gone(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_eye_capt_bouncer, "sq_eye_capt_bouncer", false)
-        cw_1.observe(sq_eye_snipers, "sq_eye_snipers", false)
-        cw_2.observe(sq_eye_shock_vandals, "sq_eye_shock_vandals", false)
-        cw_3.observe(sq_eye_shanks, "sq_eye_shanks", false)
-        cw_4.observe(sq_eye_dagger_dregs, "sq_eye_dagger_dregs", false)
-        cw_5.observe(sq_eye_shank_bait, "sq_eye_shank_bait", false)
-        cw_6.observe(sq_eye_sword_vandal[0], "sq_eye_sword_vandal[0]", false)
-        cw_7.observe(sq_eye_sword_vandal[1], "sq_eye_sword_vandal[1]", false)
-        cw_8.observe(sq_eye_exit_dregs[0], "sq_eye_exit_dregs[0]", false)
-        cw_9.observe(sq_eye_exit_dregs[1], "sq_eye_exit_dregs[1]", false)
-        cw_10.observe(sq_eye_exit_dregs[2], "sq_eye_exit_dregs[2]", false)
-        cw_11.observe(sq_eye_boss, "sq_eye_boss", true)
-        cw_12.observe(sq_front_left_dreg, "sq_front_left_dreg", false)
-        cw_13.observe(sq_captain_left_flank, "sq_captain_left_flank", false)
-        cw_14.observe(sq_mid_left_dreg, "sq_mid_left_dreg", false)
-        cw_15.observe(sq_far_left_vandals, "sq_far_left_vandals", false)
-        cw_16.observe(sq_maj_captain_left_flank, "sq_maj_captain_left_flank", false)
-        cw_17.observe(sq_left_flank_vandals, "sq_left_flank_vandals", false)
-        cw_18.observe(sq_front_left_captain, "sq_front_left_captain", false)
-        cw_19.observe(sq_front_left_vandals, "sq_front_left_vandals", false)
-        cw_20.observe(sq_far_balcony_sniper_left, "sq_far_balcony_sniper_left", false)
-        cw_21.observe(sq_far_balcony_sniper_center, "sq_far_balcony_sniper_center", false)
-        cw_22.observe(sq_far_balcony_sniper_right, "sq_far_balcony_sniper_right", false)
-        cw_23.observe(sq_near_balcony_snipers, "sq_near_balcony_snipers", false)
-        cw_24.observe(sq_front_right_vandals, "sq_front_right_vandals", false)
-        cw_25.observe(sq_far_right_dregs, "sq_far_right_dregs", false)
-        cw_26.observe(sq_mid_right_vandals, "sq_mid_right_vandals", false)
-        cw_27.observe(sq_front_right_captain, "sq_front_right_captain", false)
-        cw_28.observe(sq_mid_right_captain, "sq_mid_right_captain", false)
-        cw_29.observe(sq_far_suicide_shanks, "sq_far_suicide_shanks", false)
-        cw_30.observe(sq_near_suicide_shanks, "sq_near_suicide_shanks", false)
-        cw_31.observe(sq_panic_vandal_front, "sq_panic_vandal_front", false)
-        cw_32.observe(sq_panic_vandal_back, "sq_panic_vandal_back", false)
-        cw_33.observe(sq_exit_dregs, "sq_exit_dregs", false)
-        cw_34.observe(sq_exit_shanks, "sq_exit_shanks", false)
-        cw_35.observe(sq_tank, "sq_tank", false)
-        cw_36.observe(sq_tank_drop, "sq_tank_drop", false)
-        cw_37.observe(sq_chase_shanks, "sq_chase_shanks", false)
-        cw_38.observe(sq_chase_dregs, "sq_chase_dregs", false)
-        cw_39.observe(sq_chase_vandals, "sq_chase_vandals", false)
-        cw_40.observe(sq_boss_left_capt, "sq_boss_left_capt", false)
-        cw_41.observe(sq_shrieker_left, "sq_shrieker_left", false)
-        cw_42.observe(sq_shrieker_center, "sq_shrieker_center", false)
-        cw_43.observe(sq_shrieker_right, "sq_shrieker_right", false)
-        cw_44.observe(sq_boss_tank, "sq_boss_tank", false)
-        cw_45.observe(sq_boss_final, "sq_boss_final", false)
-        cw_46.observe(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", false)
-        cw_47.observe(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", false)
-        cw_48.observe(sq_boss_right_shank[0], "sq_boss_right_shank[0]", false)
-        cw_49.observe(sq_boss_right_shank[1], "sq_boss_right_shank[1]", false)
-        cw_50.observe(sq_boss_right_shank[2], "sq_boss_right_shank[2]", false)
-        cw_51.observe(sq_boss_right_shank[3], "sq_boss_right_shank[3]", false)
-        cw_52.observe(sq_boss_right_shank[4], "sq_boss_right_shank[4]", false)
-        cw_53.observe(sq_boss_right_capt[0], "sq_boss_right_capt[0]", false)
-        cw_54.observe(sq_boss_right_capt[1], "sq_boss_right_capt[1]", false)
-        cw_55.observe(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", false)
-        cw_56.observe(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", false)
-        cw_57.observe(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", false)
-        cw_58.observe(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", false)
-        cw_59.observe(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", false)
-        cw_60.observe(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", false)
-        cw_61.observe(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", false)
-        cw_62.observe(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", false)
-        cw_63.observe(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", false)
-        cw_64.observe(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", false)
-        cw_65.observe(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false)
-        cw_66.observe(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false)
-        cw_67.observe(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false)
-        cw_68.observe(sq_boss_third_exp_shanks[0], "sq_boss_third_exp_shanks[0]", false)
-        cw_69.observe(sq_boss_third_exp_shanks[1], "sq_boss_third_exp_shanks[1]", false)
-        cw_70.observe(sq_boss_third_exp_shanks[2], "sq_boss_third_exp_shanks[2]", false)
-        cw_71.observe(sq_boss_third_exp_shanks[3], "sq_boss_third_exp_shanks[3]", false)
-        cw_72.observe(sq_boss_third_dreggs[0], "sq_boss_third_dreggs[0]", false)
-        cw_73.observe(sq_boss_third_dreggs[1], "sq_boss_third_dreggs[1]", false)
-        cw_74.observe(sq_boss_third_dreggs[2], "sq_boss_third_dreggs[2]", false)
-        cw_75.observe(sq_boss_third_dreggs[3], "sq_boss_third_dreggs[3]", false)
-        cw_76.observe(sq_boss_shanks_rain[0], "sq_boss_shanks_rain[0]", false)
-        cw_77.observe(sq_boss_shanks_rain[1], "sq_boss_shanks_rain[1]", false)
-        cw_78.observe(sq_boss_shanks_rain[2], "sq_boss_shanks_rain[2]", false)
-        cw_79.observe(sq_boss_shanks_rain[3], "sq_boss_shanks_rain[3]", false)
-        cw_80.observe(sq_end_dregs[0], "sq_end_dregs[0]", false)
-        cw_81.observe(sq_end_dregs[1], "sq_end_dregs[1]", false)
-        cw_82.observe(sq_end_dregs[2], "sq_end_dregs[2]", false)
-        cw_83.observe(sq_end_dregs[3], "sq_end_dregs[3]", false)
+        held = false
+        held = cw_0.observe(sq_eye_capt_bouncer, "sq_eye_capt_bouncer", false, "") or held
+        held = cw_1.observe(sq_eye_snipers, "sq_eye_snipers", false, "") or held
+        held = cw_2.observe(sq_eye_shock_vandals, "sq_eye_shock_vandals", false, "") or held
+        held = cw_3.observe(sq_eye_shanks, "sq_eye_shanks", false, "") or held
+        held = cw_4.observe(sq_eye_dagger_dregs, "sq_eye_dagger_dregs", false, "") or held
+        held = cw_5.observe(sq_eye_shank_bait, "sq_eye_shank_bait", false, "") or held
+        held = cw_6.observe(sq_eye_sword_vandal[0], "sq_eye_sword_vandal[0]", false, "") or held
+        held = cw_7.observe(sq_eye_sword_vandal[1], "sq_eye_sword_vandal[1]", false, "") or held
+        held = cw_8.observe(sq_eye_exit_dregs[0], "sq_eye_exit_dregs[0]", false, "") or held
+        held = cw_9.observe(sq_eye_exit_dregs[1], "sq_eye_exit_dregs[1]", false, "") or held
+        held = cw_10.observe(sq_eye_exit_dregs[2], "sq_eye_exit_dregs[2]", false, "") or held
+        held = cw_11.observe(sq_eye_boss, "sq_eye_boss", true, "a boss") or held
+        held = cw_12.observe(sq_front_left_dreg, "sq_front_left_dreg", false, "") or held
+        held = cw_13.observe(sq_captain_left_flank, "sq_captain_left_flank", false, "") or held
+        held = cw_14.observe(sq_mid_left_dreg, "sq_mid_left_dreg", false, "") or held
+        held = cw_15.observe(sq_far_left_vandals, "sq_far_left_vandals", false, "") or held
+        held = cw_16.observe(sq_maj_captain_left_flank, "sq_maj_captain_left_flank", false, "") or held
+        held = cw_17.observe(sq_left_flank_vandals, "sq_left_flank_vandals", false, "") or held
+        held = cw_18.observe(sq_front_left_captain, "sq_front_left_captain", false, "") or held
+        held = cw_19.observe(sq_front_left_vandals, "sq_front_left_vandals", false, "") or held
+        held = cw_20.observe(sq_far_balcony_sniper_left, "sq_far_balcony_sniper_left", false, "") or held
+        held = cw_21.observe(sq_far_balcony_sniper_center, "sq_far_balcony_sniper_center", false, "") or held
+        held = cw_22.observe(sq_far_balcony_sniper_right, "sq_far_balcony_sniper_right", false, "") or held
+        held = cw_23.observe(sq_near_balcony_snipers, "sq_near_balcony_snipers", false, "") or held
+        held = cw_24.observe(sq_front_right_vandals, "sq_front_right_vandals", false, "") or held
+        held = cw_25.observe(sq_far_right_dregs, "sq_far_right_dregs", false, "") or held
+        held = cw_26.observe(sq_mid_right_vandals, "sq_mid_right_vandals", false, "") or held
+        held = cw_27.observe(sq_front_right_captain, "sq_front_right_captain", false, "") or held
+        held = cw_28.observe(sq_mid_right_captain, "sq_mid_right_captain", false, "") or held
+        held = cw_29.observe(sq_far_suicide_shanks, "sq_far_suicide_shanks", false, "") or held
+        held = cw_30.observe(sq_near_suicide_shanks, "sq_near_suicide_shanks", false, "") or held
+        held = cw_31.observe(sq_panic_vandal_front, "sq_panic_vandal_front", false, "") or held
+        held = cw_32.observe(sq_panic_vandal_back, "sq_panic_vandal_back", false, "") or held
+        held = cw_33.observe(sq_exit_dregs, "sq_exit_dregs", false, "") or held
+        held = cw_34.observe(sq_exit_shanks, "sq_exit_shanks", false, "") or held
+        held = cw_36.observe(sq_tank_drop, "sq_tank_drop", false, "") or held
+        held = cw_37.observe(sq_chase_shanks, "sq_chase_shanks", false, "") or held
+        held = cw_38.observe(sq_chase_dregs, "sq_chase_dregs", false, "") or held
+        held = cw_39.observe(sq_chase_vandals, "sq_chase_vandals", false, "") or held
+        held = cw_40.observe(sq_boss_left_capt, "sq_boss_left_capt", false, "") or held
+        held = cw_41.observe(sq_shrieker_left, "sq_shrieker_left", false, "") or held
+        held = cw_42.observe(sq_shrieker_center, "sq_shrieker_center", false, "") or held
+        held = cw_43.observe(sq_shrieker_right, "sq_shrieker_right", false, "") or held
+        held = cw_44.observe(sq_boss_tank, "sq_boss_tank", false, "") or held
+        held = cw_45.observe(sq_boss_final, "sq_boss_final", false, "") or held
+        held = cw_46.observe(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", false, "") or held
+        held = cw_47.observe(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", false, "") or held
+        held = cw_48.observe(sq_boss_right_shank[0], "sq_boss_right_shank[0]", false, "") or held
+        held = cw_49.observe(sq_boss_right_shank[1], "sq_boss_right_shank[1]", false, "") or held
+        held = cw_50.observe(sq_boss_right_shank[2], "sq_boss_right_shank[2]", false, "") or held
+        held = cw_51.observe(sq_boss_right_shank[3], "sq_boss_right_shank[3]", false, "") or held
+        held = cw_52.observe(sq_boss_right_shank[4], "sq_boss_right_shank[4]", false, "") or held
+        held = cw_53.observe(sq_boss_right_capt[0], "sq_boss_right_capt[0]", false, "") or held
+        held = cw_54.observe(sq_boss_right_capt[1], "sq_boss_right_capt[1]", false, "") or held
+        held = cw_55.observe(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", false, "") or held
+        held = cw_56.observe(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", false, "") or held
+        held = cw_57.observe(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", false, "") or held
+        held = cw_58.observe(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", false, "") or held
+        held = cw_59.observe(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", false, "") or held
+        held = cw_60.observe(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", false, "") or held
+        held = cw_61.observe(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", false, "") or held
+        held = cw_62.observe(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", false, "") or held
+        held = cw_63.observe(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", false, "") or held
+        held = cw_64.observe(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", false, "") or held
+        held = cw_65.observe(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false, "") or held
+        held = cw_66.observe(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false, "") or held
+        held = cw_67.observe(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "") or held
+        held = cw_68.observe(sq_boss_third_exp_shanks[0], "sq_boss_third_exp_shanks[0]", false, "") or held
+        held = cw_69.observe(sq_boss_third_exp_shanks[1], "sq_boss_third_exp_shanks[1]", false, "") or held
+        held = cw_70.observe(sq_boss_third_exp_shanks[2], "sq_boss_third_exp_shanks[2]", false, "") or held
+        held = cw_71.observe(sq_boss_third_exp_shanks[3], "sq_boss_third_exp_shanks[3]", false, "") or held
+        held = cw_72.observe(sq_boss_third_dreggs[0], "sq_boss_third_dreggs[0]", false, "") or held
+        held = cw_73.observe(sq_boss_third_dreggs[1], "sq_boss_third_dreggs[1]", false, "") or held
+        held = cw_74.observe(sq_boss_third_dreggs[2], "sq_boss_third_dreggs[2]", false, "") or held
+        held = cw_75.observe(sq_boss_third_dreggs[3], "sq_boss_third_dreggs[3]", false, "") or held
+        held = cw_76.observe(sq_boss_shanks_rain[0], "sq_boss_shanks_rain[0]", false, "") or held
+        held = cw_77.observe(sq_boss_shanks_rain[1], "sq_boss_shanks_rain[1]", false, "") or held
+        held = cw_78.observe(sq_boss_shanks_rain[2], "sq_boss_shanks_rain[2]", false, "") or held
+        held = cw_79.observe(sq_boss_shanks_rain[3], "sq_boss_shanks_rain[3]", false, "") or held
+        held = cw_80.observe(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_81.observe(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_82.observe(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_83.observe(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_oyster: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

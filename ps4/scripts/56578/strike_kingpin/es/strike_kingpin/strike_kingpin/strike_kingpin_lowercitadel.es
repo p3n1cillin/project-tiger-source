@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_kingpin\strike_kingpin\strike_kingpin\strike_kingpin_lowercitadel.es
+# es\strike_kingpin\strike_kingpin\strike_kingpin_lowercitadel.es
 #
 # The lower citadel: the encounter of goto_lowercitadel, in the bundle
 # strike_kingpin_lowercitadel (group id 0x6795a4ee, slice set 40, region lowercitadel). The
@@ -19,23 +19,54 @@ squad sq_landing
 trigger_volume tv_lc_enter
 player_trigger pt_lc_enter bind(tv_lc_enter)
 strike_kingpin_squadwait cw_0
+strike_kingpin_squadwait cw_1
+strike_kingpin_squadwait cw_2
+strike_kingpin_squadwait cw_3
+strike_kingpin_squadwait cw_4
 
 # The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
     if sq == sq_landing:
         cw_0.mark()
+    if sq == sq_taken[0]:
+        cw_1.mark()
+    if sq == sq_taken[1]:
+        cw_2.mark()
+    if sq == sq_taken[2]:
+        cw_3.mark()
+    if sq == sq_taken[3]:
+        cw_4.mark()
     pass
 
 def squad_gone(sq):
     if sq == sq_landing:
-        return cw_0.gone(sq, "sq_landing", false)
+        return cw_0.gone(sq_landing, "sq_landing", false, "")
+    if sq == sq_taken[0]:
+        return cw_1.gone(sq_taken[0], "sq_taken[0]", false, "")
+    if sq == sq_taken[1]:
+        return cw_2.gone(sq_taken[1], "sq_taken[1]", false, "")
+    if sq == sq_taken[2]:
+        return cw_3.gone(sq_taken[2], "sq_taken[2]", false, "")
+    if sq == sq_taken[3]:
+        return cw_4.gone(sq_taken[3], "sq_taken[3]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_landing, "sq_landing", false)
+        held = false
+        held = cw_0.observe(sq_landing, "sq_landing", false, "") or held
+        held = cw_1.observe(sq_taken[0], "sq_taken[0]", false, "") or held
+        held = cw_2.observe(sq_taken[1], "sq_taken[1]", false, "") or held
+        held = cw_3.observe(sq_taken[2], "sq_taken[2]", false, "") or held
+        held = cw_4.observe(sq_taken[3], "sq_taken[3]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_kingpin: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

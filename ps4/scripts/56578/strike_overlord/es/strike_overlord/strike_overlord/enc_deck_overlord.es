@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_overlord\strike_overlord\strike_overlord\enc_deck_overlord.es
+# es\strike_overlord\strike_overlord\enc_deck_overlord.es
 #
 # The deck: the encounter of deck_goto, in the bundle whose group id is 0xce021118 (slice set
 # 88, region deck; its name was not found, so the file name is ours). The performance squads,
@@ -71,47 +71,54 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_performance01:
-        return cw_0.gone(sq, "sq_performance01", false)
+        return cw_0.gone(sq_performance01, "sq_performance01", false, "")
     if sq == sq_performance02:
-        return cw_1.gone(sq, "sq_performance02", false)
+        return cw_1.gone(sq_performance02, "sq_performance02", false, "")
     if sq == sq_performance03:
-        return cw_2.gone(sq, "sq_performance03", false)
+        return cw_2.gone(sq_performance03, "sq_performance03", false, "")
     if sq == sq_anchor:
-        return cw_3.gone(sq, "sq_anchor", false)
+        return cw_3.gone(sq_anchor, "sq_anchor", false, "")
     if sq == sq_named_centurion:
-        return cw_4.gone(sq, "sq_named_centurion", false)
+        return cw_4.gone(sq_named_centurion, "sq_named_centurion", false, "")
     if sq == sq_guard01:
-        return cw_5.gone(sq, "sq_guard01", false)
+        return cw_5.gone(sq_guard01, "sq_guard01", false, "")
     if sq == sq_guard02:
-        return cw_6.gone(sq, "sq_guard02", false)
+        return cw_6.gone(sq_guard02, "sq_guard02", false, "")
     if sq == sq_fodder01:
-        return cw_7.gone(sq, "sq_fodder01", false)
+        return cw_7.gone(sq_fodder01, "sq_fodder01", false, "")
     if sq == sq_fodder02:
-        return cw_8.gone(sq, "sq_fodder02", false)
+        return cw_8.gone(sq_fodder02, "sq_fodder02", false, "")
     if sq == sq_rabbit:
-        return cw_9.gone(sq, "sq_rabbit", false)
+        return cw_9.gone(sq_rabbit, "sq_rabbit", false, "")
     if sq == sq_named_wizard:
-        return cw_10.gone(sq, "sq_named_wizard", false)
+        return cw_10.gone(sq_named_wizard, "sq_named_wizard", false, "")
     if sq == sq_rush:
-        return cw_11.gone(sq, "sq_rush", false)
+        return cw_11.gone(sq_rush, "sq_rush", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_performance01, "sq_performance01", false)
-        cw_1.observe(sq_performance02, "sq_performance02", false)
-        cw_2.observe(sq_performance03, "sq_performance03", false)
-        cw_3.observe(sq_anchor, "sq_anchor", false)
-        cw_4.observe(sq_named_centurion, "sq_named_centurion", false)
-        cw_5.observe(sq_guard01, "sq_guard01", false)
-        cw_6.observe(sq_guard02, "sq_guard02", false)
-        cw_7.observe(sq_fodder01, "sq_fodder01", false)
-        cw_8.observe(sq_fodder02, "sq_fodder02", false)
-        cw_9.observe(sq_rabbit, "sq_rabbit", false)
-        cw_10.observe(sq_named_wizard, "sq_named_wizard", false)
-        cw_11.observe(sq_rush, "sq_rush", false)
+        held = false
+        held = cw_0.observe(sq_performance01, "sq_performance01", false, "") or held
+        held = cw_1.observe(sq_performance02, "sq_performance02", false, "") or held
+        held = cw_2.observe(sq_performance03, "sq_performance03", false, "") or held
+        held = cw_3.observe(sq_anchor, "sq_anchor", false, "") or held
+        held = cw_4.observe(sq_named_centurion, "sq_named_centurion", false, "") or held
+        held = cw_5.observe(sq_guard01, "sq_guard01", false, "") or held
+        held = cw_6.observe(sq_guard02, "sq_guard02", false, "") or held
+        held = cw_7.observe(sq_fodder01, "sq_fodder01", false, "") or held
+        held = cw_8.observe(sq_fodder02, "sq_fodder02", false, "") or held
+        held = cw_9.observe(sq_rabbit, "sq_rabbit", false, "") or held
+        held = cw_10.observe(sq_named_wizard, "sq_named_wizard", false, "") or held
+        held = cw_11.observe(sq_rush, "sq_rush", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_overlord: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

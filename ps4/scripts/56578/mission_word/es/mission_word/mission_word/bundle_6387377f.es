@@ -50,38 +50,45 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_dock_hive[0]:
-        return cw_0.gone(sq, "sq_dock_hive[0]", false)
+        return cw_0.gone(sq_dock_hive[0], "sq_dock_hive[0]", false, "")
     if sq == sq_dock_hive[1]:
-        return cw_1.gone(sq, "sq_dock_hive[1]", false)
+        return cw_1.gone(sq_dock_hive[1], "sq_dock_hive[1]", false, "")
     if sq == sq_dock_hive[2]:
-        return cw_2.gone(sq, "sq_dock_hive[2]", false)
+        return cw_2.gone(sq_dock_hive[2], "sq_dock_hive[2]", false, "")
     if sq == sq_dock_hive[3]:
-        return cw_3.gone(sq, "sq_dock_hive[3]", false)
+        return cw_3.gone(sq_dock_hive[3], "sq_dock_hive[3]", false, "")
     if sq == sq_dock_hive[4]:
-        return cw_4.gone(sq, "sq_dock_hive[4]", false)
+        return cw_4.gone(sq_dock_hive[4], "sq_dock_hive[4]", false, "")
     if sq == sq_dock_hive[5]:
-        return cw_5.gone(sq, "sq_dock_hive[5]", false)
+        return cw_5.gone(sq_dock_hive[5], "sq_dock_hive[5]", false, "")
     if sq == sq_dock_hive[6]:
-        return cw_6.gone(sq, "sq_dock_hive[6]", false)
+        return cw_6.gone(sq_dock_hive[6], "sq_dock_hive[6]", false, "")
     if sq == sq_dock_hive[7]:
-        return cw_7.gone(sq, "sq_dock_hive[7]", false)
+        return cw_7.gone(sq_dock_hive[7], "sq_dock_hive[7]", false, "")
     if sq == sq_dock_hive[8]:
-        return cw_8.gone(sq, "sq_dock_hive[8]", false)
+        return cw_8.gone(sq_dock_hive[8], "sq_dock_hive[8]", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_dock_hive[0], "sq_dock_hive[0]", false)
-        cw_1.observe(sq_dock_hive[1], "sq_dock_hive[1]", false)
-        cw_2.observe(sq_dock_hive[2], "sq_dock_hive[2]", false)
-        cw_3.observe(sq_dock_hive[3], "sq_dock_hive[3]", false)
-        cw_4.observe(sq_dock_hive[4], "sq_dock_hive[4]", false)
-        cw_5.observe(sq_dock_hive[5], "sq_dock_hive[5]", false)
-        cw_6.observe(sq_dock_hive[6], "sq_dock_hive[6]", false)
-        cw_7.observe(sq_dock_hive[7], "sq_dock_hive[7]", false)
-        cw_8.observe(sq_dock_hive[8], "sq_dock_hive[8]", false)
+        held = false
+        held = cw_0.observe(sq_dock_hive[0], "sq_dock_hive[0]", false, "") or held
+        held = cw_1.observe(sq_dock_hive[1], "sq_dock_hive[1]", false, "") or held
+        held = cw_2.observe(sq_dock_hive[2], "sq_dock_hive[2]", false, "") or held
+        held = cw_3.observe(sq_dock_hive[3], "sq_dock_hive[3]", false, "") or held
+        held = cw_4.observe(sq_dock_hive[4], "sq_dock_hive[4]", false, "") or held
+        held = cw_5.observe(sq_dock_hive[5], "sq_dock_hive[5]", false, "") or held
+        held = cw_6.observe(sq_dock_hive[6], "sq_dock_hive[6]", false, "") or held
+        held = cw_7.observe(sq_dock_hive[7], "sq_dock_hive[7]", false, "") or held
+        held = cw_8.observe(sq_dock_hive[8], "sq_dock_hive[8]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_word: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

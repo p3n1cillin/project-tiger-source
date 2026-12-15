@@ -121,77 +121,81 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_boss:
-        return cw_0.gone(sq, "sq_boss", true)
+        return cw_0.gone(sq_boss, "sq_boss", true, "a boss")
     if sq == sq_overlook_hobgoblin:
-        return cw_1.gone(sq, "sq_overlook_hobgoblin", false)
+        return cw_1.gone(sq_overlook_hobgoblin, "sq_overlook_hobgoblin", false, "")
     if sq == sq_gulch_cyclops:
-        return cw_2.gone(sq, "sq_gulch_cyclops", false)
+        return cw_2.gone(sq_gulch_cyclops, "sq_gulch_cyclops", false, "")
     if sq == sq_cloud_gulch_cyclops:
-        return cw_3.gone(sq, "sq_cloud_gulch_cyclops", false)
+        return cw_3.skip("sq_cloud_gulch_cyclops")
     if sq == sq_landing_harpy_a:
-        return cw_4.gone(sq, "sq_landing_harpy_a", false)
+        return cw_4.gone(sq_landing_harpy_a, "sq_landing_harpy_a", false, "")
     if sq == sq_landing_harpy_b:
-        return cw_5.gone(sq, "sq_landing_harpy_b", false)
+        return cw_5.gone(sq_landing_harpy_b, "sq_landing_harpy_b", false, "")
     if sq == sq_landing_harpy_c:
-        return cw_6.gone(sq, "sq_landing_harpy_c", false)
+        return cw_6.gone(sq_landing_harpy_c, "sq_landing_harpy_c", false, "")
     if sq == sq_gulch_goblin_a_a:
-        return cw_7.gone(sq, "sq_gulch_goblin_a_a", false)
+        return cw_7.gone(sq_gulch_goblin_a_a, "sq_gulch_goblin_a_a", false, "")
     if sq == sq_gulch_goblin_a_b:
-        return cw_8.gone(sq, "sq_gulch_goblin_a_b", false)
+        return cw_8.gone(sq_gulch_goblin_a_b, "sq_gulch_goblin_a_b", false, "")
     if sq == sq_cloud_gulch:
-        return cw_9.gone(sq, "sq_cloud_gulch", false)
+        return cw_9.skip("sq_cloud_gulch")
     if sq == sq_gulch_goblin_b_a:
-        return cw_10.gone(sq, "sq_gulch_goblin_b_a", false)
+        return cw_10.gone(sq_gulch_goblin_b_a, "sq_gulch_goblin_b_a", false, "")
     if sq == sq_overlook_goblin:
-        return cw_11.gone(sq, "sq_overlook_goblin", false)
+        return cw_11.gone(sq_overlook_goblin, "sq_overlook_goblin", false, "")
     if sq == sq_pit_goblin_a:
-        return cw_12.gone(sq, "sq_pit_goblin_a", false)
+        return cw_12.gone(sq_pit_goblin_a, "sq_pit_goblin_a", false, "")
     if sq == sq_pit_goblin_b:
-        return cw_13.gone(sq, "sq_pit_goblin_b", false)
+        return cw_13.gone(sq_pit_goblin_b, "sq_pit_goblin_b", false, "")
     if sq == sq_cloud_boss:
-        return cw_14.gone(sq, "sq_cloud_boss", true)
+        return cw_14.skip("sq_cloud_boss")
     if sq == sq_pit_goblin_c:
-        return cw_15.gone(sq, "sq_pit_goblin_c", false)
+        return cw_15.gone(sq_pit_goblin_c, "sq_pit_goblin_c", false, "")
     if sq == sq_stair_goblin:
-        return cw_16.gone(sq, "sq_stair_goblin", false)
+        return cw_16.gone(sq_stair_goblin, "sq_stair_goblin", false, "")
     if sq == sq_stair_hobgoblin_a:
-        return cw_17.gone(sq, "sq_stair_hobgoblin_a", false)
+        return cw_17.gone(sq_stair_hobgoblin_a, "sq_stair_hobgoblin_a", false, "")
     if sq == sq_stair_hobgoblin_b:
-        return cw_18.gone(sq, "sq_stair_hobgoblin_b", false)
+        return cw_18.gone(sq_stair_hobgoblin_b, "sq_stair_hobgoblin_b", false, "")
     if sq == sq_bottom_minotaur:
-        return cw_19.gone(sq, "sq_bottom_minotaur", false)
+        return cw_19.gone(sq_bottom_minotaur, "sq_bottom_minotaur", false, "")
     if sq == sq_bottom_harpy_a:
-        return cw_20.gone(sq, "sq_bottom_harpy_a", false)
+        return cw_20.gone(sq_bottom_harpy_a, "sq_bottom_harpy_a", false, "")
     if sq == sq_bottom_harpy_b:
-        return cw_21.gone(sq, "sq_bottom_harpy_b", false)
+        return cw_21.gone(sq_bottom_harpy_b, "sq_bottom_harpy_b", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_boss, "sq_boss", true)
-        cw_1.observe(sq_overlook_hobgoblin, "sq_overlook_hobgoblin", false)
-        cw_2.observe(sq_gulch_cyclops, "sq_gulch_cyclops", false)
-        cw_3.observe(sq_cloud_gulch_cyclops, "sq_cloud_gulch_cyclops", false)
-        cw_4.observe(sq_landing_harpy_a, "sq_landing_harpy_a", false)
-        cw_5.observe(sq_landing_harpy_b, "sq_landing_harpy_b", false)
-        cw_6.observe(sq_landing_harpy_c, "sq_landing_harpy_c", false)
-        cw_7.observe(sq_gulch_goblin_a_a, "sq_gulch_goblin_a_a", false)
-        cw_8.observe(sq_gulch_goblin_a_b, "sq_gulch_goblin_a_b", false)
-        cw_9.observe(sq_cloud_gulch, "sq_cloud_gulch", false)
-        cw_10.observe(sq_gulch_goblin_b_a, "sq_gulch_goblin_b_a", false)
-        cw_11.observe(sq_overlook_goblin, "sq_overlook_goblin", false)
-        cw_12.observe(sq_pit_goblin_a, "sq_pit_goblin_a", false)
-        cw_13.observe(sq_pit_goblin_b, "sq_pit_goblin_b", false)
-        cw_14.observe(sq_cloud_boss, "sq_cloud_boss", true)
-        cw_15.observe(sq_pit_goblin_c, "sq_pit_goblin_c", false)
-        cw_16.observe(sq_stair_goblin, "sq_stair_goblin", false)
-        cw_17.observe(sq_stair_hobgoblin_a, "sq_stair_hobgoblin_a", false)
-        cw_18.observe(sq_stair_hobgoblin_b, "sq_stair_hobgoblin_b", false)
-        cw_19.observe(sq_bottom_minotaur, "sq_bottom_minotaur", false)
-        cw_20.observe(sq_bottom_harpy_a, "sq_bottom_harpy_a", false)
-        cw_21.observe(sq_bottom_harpy_b, "sq_bottom_harpy_b", false)
+        held = false
+        held = cw_0.observe(sq_boss, "sq_boss", true, "a boss") or held
+        held = cw_1.observe(sq_overlook_hobgoblin, "sq_overlook_hobgoblin", false, "") or held
+        held = cw_2.observe(sq_gulch_cyclops, "sq_gulch_cyclops", false, "") or held
+        held = cw_4.observe(sq_landing_harpy_a, "sq_landing_harpy_a", false, "") or held
+        held = cw_5.observe(sq_landing_harpy_b, "sq_landing_harpy_b", false, "") or held
+        held = cw_6.observe(sq_landing_harpy_c, "sq_landing_harpy_c", false, "") or held
+        held = cw_7.observe(sq_gulch_goblin_a_a, "sq_gulch_goblin_a_a", false, "") or held
+        held = cw_8.observe(sq_gulch_goblin_a_b, "sq_gulch_goblin_a_b", false, "") or held
+        held = cw_10.observe(sq_gulch_goblin_b_a, "sq_gulch_goblin_b_a", false, "") or held
+        held = cw_11.observe(sq_overlook_goblin, "sq_overlook_goblin", false, "") or held
+        held = cw_12.observe(sq_pit_goblin_a, "sq_pit_goblin_a", false, "") or held
+        held = cw_13.observe(sq_pit_goblin_b, "sq_pit_goblin_b", false, "") or held
+        held = cw_15.observe(sq_pit_goblin_c, "sq_pit_goblin_c", false, "") or held
+        held = cw_16.observe(sq_stair_goblin, "sq_stair_goblin", false, "") or held
+        held = cw_17.observe(sq_stair_hobgoblin_a, "sq_stair_hobgoblin_a", false, "") or held
+        held = cw_18.observe(sq_stair_hobgoblin_b, "sq_stair_hobgoblin_b", false, "") or held
+        held = cw_19.observe(sq_bottom_minotaur, "sq_bottom_minotaur", false, "") or held
+        held = cw_20.observe(sq_bottom_harpy_a, "sq_bottom_harpy_a", false, "") or held
+        held = cw_21.observe(sq_bottom_harpy_b, "sq_bottom_harpy_b", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

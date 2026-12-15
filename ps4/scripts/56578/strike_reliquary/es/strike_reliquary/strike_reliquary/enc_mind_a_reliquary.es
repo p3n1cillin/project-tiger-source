@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_reliquary\strike_reliquary\strike_reliquary\enc_mind_a_reliquary.es
+# es\strike_reliquary\strike_reliquary\enc_mind_a_reliquary.es
 #
 # Mind A: the encounter of access_minda, in the bundle whose group id is 0x31978f1d (slice set
 # 128, region mind_a; its name was not found, so the file name is ours). The fodder squads at
@@ -205,146 +205,153 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_mind_a_fodder:
-        return cw_0.gone(sq, "sq_mind_a_fodder", false)
+        return cw_0.gone(sq_mind_a_fodder, "sq_mind_a_fodder", false, "")
     if sq == sq_mind_a_fodder_anchor:
-        return cw_1.gone(sq, "sq_mind_a_fodder_anchor", false)
+        return cw_1.gone(sq_mind_a_fodder_anchor, "sq_mind_a_fodder_anchor", false, "")
     if sq == sq_mind_a_fodder_1:
-        return cw_2.gone(sq, "sq_mind_a_fodder_1", false)
+        return cw_2.gone(sq_mind_a_fodder_1, "sq_mind_a_fodder_1", false, "")
     if sq == sq_mind_a_fodder_1a:
-        return cw_3.gone(sq, "sq_mind_a_fodder_1a", false)
+        return cw_3.gone(sq_mind_a_fodder_1a, "sq_mind_a_fodder_1a", false, "")
     if sq == sq_mind_a_fodder_1b:
-        return cw_4.gone(sq, "sq_mind_a_fodder_1b", false)
+        return cw_4.gone(sq_mind_a_fodder_1b, "sq_mind_a_fodder_1b", false, "")
     if sq == sq_mind_a_fodder_1_named:
-        return cw_5.gone(sq, "sq_mind_a_fodder_1_named", false)
+        return cw_5.gone(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", false, "")
     if sq == sq_mind_a_fodder_anchor_1:
-        return cw_6.gone(sq, "sq_mind_a_fodder_anchor_1", false)
+        return cw_6.gone(sq_mind_a_fodder_anchor_1, "sq_mind_a_fodder_anchor_1", false, "")
     if sq == sq_mind_a_fodder_2:
-        return cw_7.gone(sq, "sq_mind_a_fodder_2", false)
+        return cw_7.gone(sq_mind_a_fodder_2, "sq_mind_a_fodder_2", false, "")
     if sq == sq_mind_a_fodder_2a:
-        return cw_8.gone(sq, "sq_mind_a_fodder_2a", false)
+        return cw_8.gone(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "")
     if sq == sq_mind_a_fodder_anchor_2:
-        return cw_9.gone(sq, "sq_mind_a_fodder_anchor_2", false)
+        return cw_9.gone(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "")
     if sq == sq_mind_a_fodder_3:
-        return cw_10.gone(sq, "sq_mind_a_fodder_3", false)
+        return cw_10.gone(sq_mind_a_fodder_3, "sq_mind_a_fodder_3", false, "")
     if sq == sq_mind_a_fodder_anchor_3:
-        return cw_11.gone(sq, "sq_mind_a_fodder_anchor_3", false)
+        return cw_11.gone(sq_mind_a_fodder_anchor_3, "sq_mind_a_fodder_anchor_3", false, "")
     if sq == sq_mind_a_fodder_4:
-        return cw_12.gone(sq, "sq_mind_a_fodder_4", false)
+        return cw_12.gone(sq_mind_a_fodder_4, "sq_mind_a_fodder_4", false, "")
     if sq == sq_mind_a_fodder_anchor_4:
-        return cw_13.gone(sq, "sq_mind_a_fodder_anchor_4", false)
+        return cw_13.gone(sq_mind_a_fodder_anchor_4, "sq_mind_a_fodder_anchor_4", false, "")
     if sq == sq_mind_a_hallway_shanks:
-        return cw_14.gone(sq, "sq_mind_a_hallway_shanks", false)
+        return cw_14.gone(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "")
     if sq == sq_mind_a_vents:
-        return cw_15.gone(sq, "sq_mind_a_vents", false)
+        return cw_15.gone(sq_mind_a_vents, "sq_mind_a_vents", false, "")
     if sq == sq_mind_a_vents_1:
-        return cw_16.gone(sq, "sq_mind_a_vents_1", false)
+        return cw_16.gone(sq_mind_a_vents_1, "sq_mind_a_vents_1", false, "")
     if sq == sq_mind_a_blight:
-        return cw_17.gone(sq, "sq_mind_a_blight", false)
+        return cw_17.gone(sq_mind_a_blight, "sq_mind_a_blight", false, "")
     if sq == sq_mind_a_blight_1:
-        return cw_18.gone(sq, "sq_mind_a_blight_1", false)
+        return cw_18.gone(sq_mind_a_blight_1, "sq_mind_a_blight_1", false, "")
     if sq == sq_mind_a_blight_2:
-        return cw_19.gone(sq, "sq_mind_a_blight_2", false)
+        return cw_19.gone(sq_mind_a_blight_2, "sq_mind_a_blight_2", false, "")
     if sq == sq_mind_a_blight_2a:
-        return cw_20.gone(sq, "sq_mind_a_blight_2a", false)
+        return cw_20.gone(sq_mind_a_blight_2a, "sq_mind_a_blight_2a", false, "")
     if sq == sq_mind_a_blight_anchor:
-        return cw_21.gone(sq, "sq_mind_a_blight_anchor", false)
+        return cw_21.gone(sq_mind_a_blight_anchor, "sq_mind_a_blight_anchor", false, "")
     if sq == sq_mind_a_blight_1_anchor:
-        return cw_22.gone(sq, "sq_mind_a_blight_1_anchor", false)
+        return cw_22.gone(sq_mind_a_blight_1_anchor, "sq_mind_a_blight_1_anchor", false, "")
     if sq == sq_mind_a_blight_2_anchor:
-        return cw_23.gone(sq, "sq_mind_a_blight_2_anchor", false)
+        return cw_23.gone(sq_mind_a_blight_2_anchor, "sq_mind_a_blight_2_anchor", false, "")
     if sq == sq_mind_a_blight_2_anchor_named:
-        return cw_24.gone(sq, "sq_mind_a_blight_2_anchor_named", false)
+        return cw_24.gone(sq_mind_a_blight_2_anchor_named, "sq_mind_a_blight_2_anchor_named", false, "")
     if sq == sq_mind_a_blight_2_anchor_thrall:
-        return cw_25.gone(sq, "sq_mind_a_blight_2_anchor_thrall", false)
+        return cw_25.gone(sq_mind_a_blight_2_anchor_thrall, "sq_mind_a_blight_2_anchor_thrall", false, "")
     if sq == sq_mind_a_blight_2_anchor_named_thrall:
-        return cw_26.gone(sq, "sq_mind_a_blight_2_anchor_named_thrall", false)
+        return cw_26.gone(sq_mind_a_blight_2_anchor_named_thrall, "sq_mind_a_blight_2_anchor_named_thrall", false, "")
     if sq == sq_mind_a_blight_turrets:
-        return cw_27.gone(sq, "sq_mind_a_blight_turrets", false)
+        return cw_27.gone(sq_mind_a_blight_turrets, "sq_mind_a_blight_turrets", false, "")
     if sq == sq_mind_a_arc_hall:
-        return cw_28.gone(sq, "sq_mind_a_arc_hall", false)
+        return cw_28.gone(sq_mind_a_arc_hall, "sq_mind_a_arc_hall", false, "")
     if sq == sq_mind_a_arc_hall_1:
-        return cw_29.gone(sq, "sq_mind_a_arc_hall_1", false)
+        return cw_29.gone(sq_mind_a_arc_hall_1, "sq_mind_a_arc_hall_1", false, "")
     if sq == sq_mind_a_arc_hall_2:
-        return cw_30.gone(sq, "sq_mind_a_arc_hall_2", false)
+        return cw_30.gone(sq_mind_a_arc_hall_2, "sq_mind_a_arc_hall_2", false, "")
     if sq == sq_mind_a_arc_hall_3:
-        return cw_31.gone(sq, "sq_mind_a_arc_hall_3", false)
+        return cw_31.gone(sq_mind_a_arc_hall_3, "sq_mind_a_arc_hall_3", false, "")
     if sq == sq_mind_a_arc_hall_4:
-        return cw_32.gone(sq, "sq_mind_a_arc_hall_4", false)
+        return cw_32.gone(sq_mind_a_arc_hall_4, "sq_mind_a_arc_hall_4", false, "")
     if sq == sq_mind_a_arc_hall_5:
-        return cw_33.gone(sq, "sq_mind_a_arc_hall_5", false)
+        return cw_33.gone(sq_mind_a_arc_hall_5, "sq_mind_a_arc_hall_5", false, "")
     if sq == sq_mind_a_fallen:
-        return cw_34.gone(sq, "sq_mind_a_fallen", false)
+        return cw_34.gone(sq_mind_a_fallen, "sq_mind_a_fallen", false, "")
     if sq == sq_mind_a_fallen_anchor:
-        return cw_35.gone(sq, "sq_mind_a_fallen_anchor", false)
+        return cw_35.gone(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "")
     if sq == sq_mind_a_fallen_anchor_named:
-        return cw_36.gone(sq, "sq_mind_a_fallen_anchor_named", false)
+        return cw_36.gone(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "")
     if sq == sq_mind_a_fallen_1:
-        return cw_37.gone(sq, "sq_mind_a_fallen_1", false)
+        return cw_37.gone(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "")
     if sq == sq_mind_a_fallen_anchor_1:
-        return cw_38.gone(sq, "sq_mind_a_fallen_anchor_1", false)
+        return cw_38.gone(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "")
     if sq == sq_mind_a_fallen_2:
-        return cw_39.gone(sq, "sq_mind_a_fallen_2", false)
+        return cw_39.gone(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "")
     if sq == sq_mind_a_fallen_2a:
-        return cw_40.gone(sq, "sq_mind_a_fallen_2a", false)
+        return cw_40.gone(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "")
     if sq == sq_mind_a_fallen_3:
-        return cw_41.gone(sq, "sq_mind_a_fallen_3", false)
+        return cw_41.gone(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "")
     if sq == sq_mind_a_fallen_3a:
-        return cw_42.gone(sq, "sq_mind_a_fallen_3a", false)
+        return cw_42.gone(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "")
     if sq == sq_mind_a_fallen_3b:
-        return cw_43.gone(sq, "sq_mind_a_fallen_3b", false)
+        return cw_43.gone(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "")
     if sq == sq_mind_a_fallen_3c:
-        return cw_44.gone(sq, "sq_mind_a_fallen_3c", false)
+        return cw_44.gone(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_mind_a_fodder, "sq_mind_a_fodder", false)
-        cw_1.observe(sq_mind_a_fodder_anchor, "sq_mind_a_fodder_anchor", false)
-        cw_2.observe(sq_mind_a_fodder_1, "sq_mind_a_fodder_1", false)
-        cw_3.observe(sq_mind_a_fodder_1a, "sq_mind_a_fodder_1a", false)
-        cw_4.observe(sq_mind_a_fodder_1b, "sq_mind_a_fodder_1b", false)
-        cw_5.observe(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", false)
-        cw_6.observe(sq_mind_a_fodder_anchor_1, "sq_mind_a_fodder_anchor_1", false)
-        cw_7.observe(sq_mind_a_fodder_2, "sq_mind_a_fodder_2", false)
-        cw_8.observe(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false)
-        cw_9.observe(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false)
-        cw_10.observe(sq_mind_a_fodder_3, "sq_mind_a_fodder_3", false)
-        cw_11.observe(sq_mind_a_fodder_anchor_3, "sq_mind_a_fodder_anchor_3", false)
-        cw_12.observe(sq_mind_a_fodder_4, "sq_mind_a_fodder_4", false)
-        cw_13.observe(sq_mind_a_fodder_anchor_4, "sq_mind_a_fodder_anchor_4", false)
-        cw_14.observe(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false)
-        cw_15.observe(sq_mind_a_vents, "sq_mind_a_vents", false)
-        cw_16.observe(sq_mind_a_vents_1, "sq_mind_a_vents_1", false)
-        cw_17.observe(sq_mind_a_blight, "sq_mind_a_blight", false)
-        cw_18.observe(sq_mind_a_blight_1, "sq_mind_a_blight_1", false)
-        cw_19.observe(sq_mind_a_blight_2, "sq_mind_a_blight_2", false)
-        cw_20.observe(sq_mind_a_blight_2a, "sq_mind_a_blight_2a", false)
-        cw_21.observe(sq_mind_a_blight_anchor, "sq_mind_a_blight_anchor", false)
-        cw_22.observe(sq_mind_a_blight_1_anchor, "sq_mind_a_blight_1_anchor", false)
-        cw_23.observe(sq_mind_a_blight_2_anchor, "sq_mind_a_blight_2_anchor", false)
-        cw_24.observe(sq_mind_a_blight_2_anchor_named, "sq_mind_a_blight_2_anchor_named", false)
-        cw_25.observe(sq_mind_a_blight_2_anchor_thrall, "sq_mind_a_blight_2_anchor_thrall", false)
-        cw_26.observe(sq_mind_a_blight_2_anchor_named_thrall, "sq_mind_a_blight_2_anchor_named_thrall", false)
-        cw_27.observe(sq_mind_a_blight_turrets, "sq_mind_a_blight_turrets", false)
-        cw_28.observe(sq_mind_a_arc_hall, "sq_mind_a_arc_hall", false)
-        cw_29.observe(sq_mind_a_arc_hall_1, "sq_mind_a_arc_hall_1", false)
-        cw_30.observe(sq_mind_a_arc_hall_2, "sq_mind_a_arc_hall_2", false)
-        cw_31.observe(sq_mind_a_arc_hall_3, "sq_mind_a_arc_hall_3", false)
-        cw_32.observe(sq_mind_a_arc_hall_4, "sq_mind_a_arc_hall_4", false)
-        cw_33.observe(sq_mind_a_arc_hall_5, "sq_mind_a_arc_hall_5", false)
-        cw_34.observe(sq_mind_a_fallen, "sq_mind_a_fallen", false)
-        cw_35.observe(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false)
-        cw_36.observe(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false)
-        cw_37.observe(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false)
-        cw_38.observe(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false)
-        cw_39.observe(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false)
-        cw_40.observe(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false)
-        cw_41.observe(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false)
-        cw_42.observe(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false)
-        cw_43.observe(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false)
-        cw_44.observe(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false)
+        held = false
+        held = cw_0.observe(sq_mind_a_fodder, "sq_mind_a_fodder", false, "") or held
+        held = cw_1.observe(sq_mind_a_fodder_anchor, "sq_mind_a_fodder_anchor", false, "") or held
+        held = cw_2.observe(sq_mind_a_fodder_1, "sq_mind_a_fodder_1", false, "") or held
+        held = cw_3.observe(sq_mind_a_fodder_1a, "sq_mind_a_fodder_1a", false, "") or held
+        held = cw_4.observe(sq_mind_a_fodder_1b, "sq_mind_a_fodder_1b", false, "") or held
+        held = cw_5.observe(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", false, "") or held
+        held = cw_6.observe(sq_mind_a_fodder_anchor_1, "sq_mind_a_fodder_anchor_1", false, "") or held
+        held = cw_7.observe(sq_mind_a_fodder_2, "sq_mind_a_fodder_2", false, "") or held
+        held = cw_8.observe(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "") or held
+        held = cw_9.observe(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "") or held
+        held = cw_10.observe(sq_mind_a_fodder_3, "sq_mind_a_fodder_3", false, "") or held
+        held = cw_11.observe(sq_mind_a_fodder_anchor_3, "sq_mind_a_fodder_anchor_3", false, "") or held
+        held = cw_12.observe(sq_mind_a_fodder_4, "sq_mind_a_fodder_4", false, "") or held
+        held = cw_13.observe(sq_mind_a_fodder_anchor_4, "sq_mind_a_fodder_anchor_4", false, "") or held
+        held = cw_14.observe(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "") or held
+        held = cw_15.observe(sq_mind_a_vents, "sq_mind_a_vents", false, "") or held
+        held = cw_16.observe(sq_mind_a_vents_1, "sq_mind_a_vents_1", false, "") or held
+        held = cw_17.observe(sq_mind_a_blight, "sq_mind_a_blight", false, "") or held
+        held = cw_18.observe(sq_mind_a_blight_1, "sq_mind_a_blight_1", false, "") or held
+        held = cw_19.observe(sq_mind_a_blight_2, "sq_mind_a_blight_2", false, "") or held
+        held = cw_20.observe(sq_mind_a_blight_2a, "sq_mind_a_blight_2a", false, "") or held
+        held = cw_21.observe(sq_mind_a_blight_anchor, "sq_mind_a_blight_anchor", false, "") or held
+        held = cw_22.observe(sq_mind_a_blight_1_anchor, "sq_mind_a_blight_1_anchor", false, "") or held
+        held = cw_23.observe(sq_mind_a_blight_2_anchor, "sq_mind_a_blight_2_anchor", false, "") or held
+        held = cw_24.observe(sq_mind_a_blight_2_anchor_named, "sq_mind_a_blight_2_anchor_named", false, "") or held
+        held = cw_25.observe(sq_mind_a_blight_2_anchor_thrall, "sq_mind_a_blight_2_anchor_thrall", false, "") or held
+        held = cw_26.observe(sq_mind_a_blight_2_anchor_named_thrall, "sq_mind_a_blight_2_anchor_named_thrall", false, "") or held
+        held = cw_27.observe(sq_mind_a_blight_turrets, "sq_mind_a_blight_turrets", false, "") or held
+        held = cw_28.observe(sq_mind_a_arc_hall, "sq_mind_a_arc_hall", false, "") or held
+        held = cw_29.observe(sq_mind_a_arc_hall_1, "sq_mind_a_arc_hall_1", false, "") or held
+        held = cw_30.observe(sq_mind_a_arc_hall_2, "sq_mind_a_arc_hall_2", false, "") or held
+        held = cw_31.observe(sq_mind_a_arc_hall_3, "sq_mind_a_arc_hall_3", false, "") or held
+        held = cw_32.observe(sq_mind_a_arc_hall_4, "sq_mind_a_arc_hall_4", false, "") or held
+        held = cw_33.observe(sq_mind_a_arc_hall_5, "sq_mind_a_arc_hall_5", false, "") or held
+        held = cw_34.observe(sq_mind_a_fallen, "sq_mind_a_fallen", false, "") or held
+        held = cw_35.observe(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "") or held
+        held = cw_36.observe(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "") or held
+        held = cw_37.observe(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "") or held
+        held = cw_38.observe(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "") or held
+        held = cw_39.observe(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "") or held
+        held = cw_40.observe(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "") or held
+        held = cw_41.observe(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "") or held
+        held = cw_42.observe(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "") or held
+        held = cw_43.observe(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "") or held
+        held = cw_44.observe(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_reliquary: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

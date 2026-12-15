@@ -81,50 +81,57 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_caldera_ent01:
-        return cw_0.gone(sq, "sq_caldera_ent01", false)
+        return cw_0.gone(sq_caldera_ent01, "sq_caldera_ent01", false, "")
     if sq == sq_den_bottom01:
-        return cw_1.gone(sq, "sq_den_bottom01", false)
+        return cw_1.gone(sq_den_bottom01, "sq_den_bottom01", false, "")
     if sq == sq_den_bottom02:
-        return cw_2.gone(sq, "sq_den_bottom02", false)
+        return cw_2.gone(sq_den_bottom02, "sq_den_bottom02", false, "")
     if sq == sq_den_bottom03:
-        return cw_3.gone(sq, "sq_den_bottom03", false)
+        return cw_3.gone(sq_den_bottom03, "sq_den_bottom03", false, "")
     if sq == sq_den_ledge01:
-        return cw_4.gone(sq, "sq_den_ledge01", false)
+        return cw_4.gone(sq_den_ledge01, "sq_den_ledge01", false, "")
     if sq == sq_den_ledge02:
-        return cw_5.gone(sq, "sq_den_ledge02", false)
+        return cw_5.gone(sq_den_ledge02, "sq_den_ledge02", false, "")
     if sq == sq_den_ledge03:
-        return cw_6.gone(sq, "sq_den_ledge03", false)
+        return cw_6.gone(sq_den_ledge03, "sq_den_ledge03", false, "")
     if sq == sq_ledge_sniper01:
-        return cw_7.gone(sq, "sq_ledge_sniper01", false)
+        return cw_7.gone(sq_ledge_sniper01, "sq_ledge_sniper01", false, "")
     if sq == sq_ledge_sniper02:
-        return cw_8.gone(sq, "sq_ledge_sniper02", false)
+        return cw_8.gone(sq_ledge_sniper02, "sq_ledge_sniper02", false, "")
     if sq == sq_vandal_shank_support:
-        return cw_9.gone(sq, "sq_vandal_shank_support", false)
+        return cw_9.gone(sq_vandal_shank_support, "sq_vandal_shank_support", false, "")
     if sq == sq_major_vandals_rifle:
-        return cw_10.gone(sq, "sq_major_vandals_rifle", false)
+        return cw_10.gone(sq_major_vandals_rifle, "sq_major_vandals_rifle", false, "")
     if sq == sq_major_vandals_blade:
-        return cw_11.gone(sq, "sq_major_vandals_blade", false)
+        return cw_11.gone(sq_major_vandals_blade, "sq_major_vandals_blade", false, "")
     if sq == sq_den_top01:
-        return cw_12.gone(sq, "sq_den_top01", false)
+        return cw_12.gone(sq_den_top01, "sq_den_top01", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_caldera_ent01, "sq_caldera_ent01", false)
-        cw_1.observe(sq_den_bottom01, "sq_den_bottom01", false)
-        cw_2.observe(sq_den_bottom02, "sq_den_bottom02", false)
-        cw_3.observe(sq_den_bottom03, "sq_den_bottom03", false)
-        cw_4.observe(sq_den_ledge01, "sq_den_ledge01", false)
-        cw_5.observe(sq_den_ledge02, "sq_den_ledge02", false)
-        cw_6.observe(sq_den_ledge03, "sq_den_ledge03", false)
-        cw_7.observe(sq_ledge_sniper01, "sq_ledge_sniper01", false)
-        cw_8.observe(sq_ledge_sniper02, "sq_ledge_sniper02", false)
-        cw_9.observe(sq_vandal_shank_support, "sq_vandal_shank_support", false)
-        cw_10.observe(sq_major_vandals_rifle, "sq_major_vandals_rifle", false)
-        cw_11.observe(sq_major_vandals_blade, "sq_major_vandals_blade", false)
-        cw_12.observe(sq_den_top01, "sq_den_top01", false)
+        held = false
+        held = cw_0.observe(sq_caldera_ent01, "sq_caldera_ent01", false, "") or held
+        held = cw_1.observe(sq_den_bottom01, "sq_den_bottom01", false, "") or held
+        held = cw_2.observe(sq_den_bottom02, "sq_den_bottom02", false, "") or held
+        held = cw_3.observe(sq_den_bottom03, "sq_den_bottom03", false, "") or held
+        held = cw_4.observe(sq_den_ledge01, "sq_den_ledge01", false, "") or held
+        held = cw_5.observe(sq_den_ledge02, "sq_den_ledge02", false, "") or held
+        held = cw_6.observe(sq_den_ledge03, "sq_den_ledge03", false, "") or held
+        held = cw_7.observe(sq_ledge_sniper01, "sq_ledge_sniper01", false, "") or held
+        held = cw_8.observe(sq_ledge_sniper02, "sq_ledge_sniper02", false, "") or held
+        held = cw_9.observe(sq_vandal_shank_support, "sq_vandal_shank_support", false, "") or held
+        held = cw_10.observe(sq_major_vandals_rifle, "sq_major_vandals_rifle", false, "") or held
+        held = cw_11.observe(sq_major_vandals_blade, "sq_major_vandals_blade", false, "") or held
+        held = cw_12.observe(sq_den_top01, "sq_den_top01", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_venus_m06_ketch: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

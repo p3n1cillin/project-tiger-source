@@ -198,6 +198,9 @@ function patchTimeoutCalls(LuaHostObject) {
 
 // The squad calls the client answers from its own reports; the assist stands in for them.
 const REPORT_CALLS = new Set(["has_report", "was_reported_alive"]);
+// held_down(): the generated waits' "its reported count held at 0" (tools/strike-gen/carry.mjs), read from the client's reports. The assist
+// forces it like the count it comes from, whether or not the client reported the squad.
+const HELD_CALLS = new Set(["held_down"]);
 
 // How long a gate no override could release waits before the overrides are tried again.
 const RETRY_SECONDS = 30;
@@ -223,6 +226,14 @@ function patchBoundInstance(BoundInstance) {
           if (forcing.mode.bool !== false) forcing.reported.add(key);
           return [forcing.mode.bool];
         }
+      }
+    }
+    if (forcing && HELD_CALLS.has(invocation.method) && forcing.kinds.has("squad") && this.row?.typeId === this.types.Squad) {
+      if (!forcing.mode) {
+        if (forcing.probe) forcing.probe.read = true;
+      } else {
+        forcing.touched.add("squad");
+        return [forcing.mode.bool];
       }
     }
     if (forcing) {

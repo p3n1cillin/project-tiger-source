@@ -66,35 +66,42 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_wave_1_a:
-        return cw_0.gone(sq, "sq_wave_1_a", false)
+        return cw_0.gone(sq_wave_1_a, "sq_wave_1_a", false, "")
     if sq == sq_wave_1_b:
-        return cw_1.gone(sq, "sq_wave_1_b", false)
+        return cw_1.gone(sq_wave_1_b, "sq_wave_1_b", false, "")
     if sq == sq_wave_2_a:
-        return cw_2.gone(sq, "sq_wave_2_a", false)
+        return cw_2.gone(sq_wave_2_a, "sq_wave_2_a", false, "")
     if sq == sq_wave_2_b:
-        return cw_3.gone(sq, "sq_wave_2_b", false)
+        return cw_3.gone(sq_wave_2_b, "sq_wave_2_b", false, "")
     if sq == sq_wave_3_a:
-        return cw_4.gone(sq, "sq_wave_3_a", false)
+        return cw_4.gone(sq_wave_3_a, "sq_wave_3_a", false, "")
     if sq == sq_wave_3_b:
-        return cw_5.gone(sq, "sq_wave_3_b", false)
+        return cw_5.gone(sq_wave_3_b, "sq_wave_3_b", false, "")
     if sq == sq_miniboss:
-        return cw_6.gone(sq, "sq_miniboss", true)
+        return cw_6.gone(sq_miniboss, "sq_miniboss", true, "a boss")
     if sq == sq_miniboss_backup:
-        return cw_7.gone(sq, "sq_miniboss_backup", false)
+        return cw_7.gone(sq_miniboss_backup, "sq_miniboss_backup", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_wave_1_a, "sq_wave_1_a", false)
-        cw_1.observe(sq_wave_1_b, "sq_wave_1_b", false)
-        cw_2.observe(sq_wave_2_a, "sq_wave_2_a", false)
-        cw_3.observe(sq_wave_2_b, "sq_wave_2_b", false)
-        cw_4.observe(sq_wave_3_a, "sq_wave_3_a", false)
-        cw_5.observe(sq_wave_3_b, "sq_wave_3_b", false)
-        cw_6.observe(sq_miniboss, "sq_miniboss", true)
-        cw_7.observe(sq_miniboss_backup, "sq_miniboss_backup", false)
+        held = false
+        held = cw_0.observe(sq_wave_1_a, "sq_wave_1_a", false, "") or held
+        held = cw_1.observe(sq_wave_1_b, "sq_wave_1_b", false, "") or held
+        held = cw_2.observe(sq_wave_2_a, "sq_wave_2_a", false, "") or held
+        held = cw_3.observe(sq_wave_2_b, "sq_wave_2_b", false, "") or held
+        held = cw_4.observe(sq_wave_3_a, "sq_wave_3_a", false, "") or held
+        held = cw_5.observe(sq_wave_3_b, "sq_wave_3_b", false, "") or held
+        held = cw_6.observe(sq_miniboss, "sq_miniboss", true, "a boss") or held
+        held = cw_7.observe(sq_miniboss_backup, "sq_miniboss_backup", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m05_warbase: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

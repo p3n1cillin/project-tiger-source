@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_overlord\strike_overlord\strike_overlord\enc_crux_overlord.es
+# es\strike_overlord\strike_overlord\enc_crux_overlord.es
 #
 # The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set
 # 80, region crux; its name was not found, so the file name is ours). Three rounds of Cabal at
@@ -100,56 +100,63 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_psions01:
-        return cw_0.gone(sq, "sq_psions01", false)
+        return cw_0.gone(sq_psions01, "sq_psions01", true, "in the last fight of this world, before its end")
     if sq == sq_psions02:
-        return cw_1.gone(sq, "sq_psions02", false)
+        return cw_1.gone(sq_psions02, "sq_psions02", true, "in the last fight of this world, before its end")
     if sq == sq_phalanx01:
-        return cw_2.gone(sq, "sq_phalanx01", false)
+        return cw_2.gone(sq_phalanx01, "sq_phalanx01", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_lite01:
-        return cw_3.gone(sq, "sq_enforcers_lite01", false)
+        return cw_3.gone(sq_enforcers_lite01, "sq_enforcers_lite01", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_lite02:
-        return cw_4.gone(sq, "sq_enforcers_lite02", false)
+        return cw_4.gone(sq_enforcers_lite02, "sq_enforcers_lite02", true, "in the last fight of this world, before its end")
     if sq == sq_legionary01:
-        return cw_5.gone(sq, "sq_legionary01", false)
+        return cw_5.gone(sq_legionary01, "sq_legionary01", true, "in the last fight of this world, before its end")
     if sq == sq_legionary02:
-        return cw_6.gone(sq, "sq_legionary02", false)
+        return cw_6.gone(sq_legionary02, "sq_legionary02", true, "in the last fight of this world, before its end")
     if sq == sq_centurion01:
-        return cw_7.gone(sq, "sq_centurion01", false)
+        return cw_7.gone(sq_centurion01, "sq_centurion01", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_heavy01:
-        return cw_8.gone(sq, "sq_enforcers_heavy01", false)
+        return cw_8.gone(sq_enforcers_heavy01, "sq_enforcers_heavy01", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_heavy02:
-        return cw_9.gone(sq, "sq_enforcers_heavy02", false)
+        return cw_9.gone(sq_enforcers_heavy02, "sq_enforcers_heavy02", true, "in the last fight of this world, before its end")
     if sq == sq_mixed01:
-        return cw_10.gone(sq, "sq_mixed01", false)
+        return cw_10.gone(sq_mixed01, "sq_mixed01", true, "in the last fight of this world, before its end")
     if sq == sq_mixed02:
-        return cw_11.gone(sq, "sq_mixed02", false)
+        return cw_11.gone(sq_mixed02, "sq_mixed02", true, "in the last fight of this world, before its end")
     if sq == sq_mixed03:
-        return cw_12.gone(sq, "sq_mixed03", false)
+        return cw_12.gone(sq_mixed03, "sq_mixed03", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_anchor01:
-        return cw_13.gone(sq, "sq_enforcers_anchor01", false)
+        return cw_13.gone(sq_enforcers_anchor01, "sq_enforcers_anchor01", true, "in the last fight of this world, before its end")
     if sq == sq_enforcers_anchor02:
-        return cw_14.gone(sq, "sq_enforcers_anchor02", false)
+        return cw_14.gone(sq_enforcers_anchor02, "sq_enforcers_anchor02", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_psions01, "sq_psions01", false)
-        cw_1.observe(sq_psions02, "sq_psions02", false)
-        cw_2.observe(sq_phalanx01, "sq_phalanx01", false)
-        cw_3.observe(sq_enforcers_lite01, "sq_enforcers_lite01", false)
-        cw_4.observe(sq_enforcers_lite02, "sq_enforcers_lite02", false)
-        cw_5.observe(sq_legionary01, "sq_legionary01", false)
-        cw_6.observe(sq_legionary02, "sq_legionary02", false)
-        cw_7.observe(sq_centurion01, "sq_centurion01", false)
-        cw_8.observe(sq_enforcers_heavy01, "sq_enforcers_heavy01", false)
-        cw_9.observe(sq_enforcers_heavy02, "sq_enforcers_heavy02", false)
-        cw_10.observe(sq_mixed01, "sq_mixed01", false)
-        cw_11.observe(sq_mixed02, "sq_mixed02", false)
-        cw_12.observe(sq_mixed03, "sq_mixed03", false)
-        cw_13.observe(sq_enforcers_anchor01, "sq_enforcers_anchor01", false)
-        cw_14.observe(sq_enforcers_anchor02, "sq_enforcers_anchor02", false)
+        held = false
+        held = cw_0.observe(sq_psions01, "sq_psions01", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(sq_psions02, "sq_psions02", true, "in the last fight of this world, before its end") or held
+        held = cw_2.observe(sq_phalanx01, "sq_phalanx01", true, "in the last fight of this world, before its end") or held
+        held = cw_3.observe(sq_enforcers_lite01, "sq_enforcers_lite01", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_enforcers_lite02, "sq_enforcers_lite02", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(sq_legionary01, "sq_legionary01", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_legionary02, "sq_legionary02", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_centurion01, "sq_centurion01", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_enforcers_heavy01, "sq_enforcers_heavy01", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_enforcers_heavy02, "sq_enforcers_heavy02", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(sq_mixed01, "sq_mixed01", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_mixed02, "sq_mixed02", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_mixed03, "sq_mixed03", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_enforcers_anchor01, "sq_enforcers_anchor01", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_enforcers_anchor02, "sq_enforcers_anchor02", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_overlord: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

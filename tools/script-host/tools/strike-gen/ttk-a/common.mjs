@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { bossTest, bundleKit, className, registerWorld, waitClass } from "../carry.mjs";
+import { bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "../carry.mjs";
 import { fnv1 } from "../h.mjs";
 import { HDR, OUT, loadWorld, write, wrapComment, HELPERS, WAIT_FALL } from "./lib.mjs";
 const BS = String.fromCharCode(92);
@@ -169,6 +169,7 @@ script ss_${W}():
 }
 export function mission(W, n, total, row, comment, decls, body, extra = "", end = false) {
   decls = useClasses(W, row, decls);
+  phaseTexts.set(W, [...(phaseTexts.get(W) ?? []), { n, body }]);
   write(`${OUT}/${W}/es/${W}/${W}/${W}_mission${n}.esp`, HDR + `#
 # es${BS}${W}${BS}${W}${BS}${W}_mission${n}.esp
 #
@@ -183,30 +184,41 @@ ${extra}
 ${body.trim()}
 `);
 }
+const pending = []; // the encounters, written when the script ends (their last kill wait is known once every phase is)
+const phaseTexts = new Map(); // world -> [{ n, body }]
 export function encounter(W, file, bundleExpr, comment, decls, body, { waitFall = false } = {}) {
+  pending.push({ W, file, bundleExpr, comment, decls, body, waitFall });
+}
+process.on("exit", () => {
+  const byWorld = new Map();
+  for (const e of pending) byWorld.set(e.W, [...(byWorld.get(e.W) ?? []), e]);
+  for (const [W, list] of byWorld) {
+    const arraysOf = (decls) => new Map([...decls.matchAll(/^static_array<squad, (\d+)> (\w+)$/gm)].map((m) => [m[2], Number(m[1])]));
+    const phases = (phaseTexts.get(W) ?? []).sort((x, y) => x.n - y.n);
+    const finals = finalSquads(phases, new Map(list.map((e) => [e.file, { body: e.body, arrays: arraysOf(e.decls) }])));
+    for (const e of list) writeEncounter(e, finals.get(e.file));
+  }
+});
+function writeEncounter({ W, file, bundleExpr, comment, decls, body, waitFall }, finals) {
   // The shared wait on a squad (../carry.mjs): every squad a fight([...]) names has a wait instance, and its placement is marked.
   const id = bundleExpr.startsWith('"') ? fnv1(bundleExpr.slice(1, -1)) : Number(bundleExpr) >>> 0;
   const rows = new Map(loadWorld(W).by.get(id)?.rows.map((r) => [r.name, r]) ?? []);
   const declared = new Set([...decls.matchAll(/^(?:squad|static_array<squad, \d+>) (\w+)$/gm)].map((m) => m[1]));
-  const slots = [];
-  for (const m of body.matchAll(/\bfight\(\[([^\]]*)\]\)/g)) {
-    for (const ref of m[1].split(",").map((x) => x.trim()).filter(Boolean)) {
-      if (!slots.some((x) => x.ref === ref) && declared.has(ref.replace(/\[\d+\]$/, "")) && rows.has(ref)) slots.push({ ref, row: rows.get(ref) });
-    }
-  }
-  const kit = slots.length ? bundleKit(W, slots, bossTest()) : null;
+  const arrays = new Map([...decls.matchAll(/^static_array<squad, (\d+)> (\w+)$/gm)].map((m) => [m[2], Number(m[1])]));
+  const slots = waitedSquads(body, arrays).filter((ref) => declared.has(ref.replace(/\[\d+\]$/, "")) && rows.has(ref)).map((ref) => ({ ref, row: rows.get(ref) }))
+    .filter((x) => hasMembers(x.row)).map((x) => ({ ...x, ...slotMode(x, finals, NAMED_TARGETS[W]) }));
+  const kit = slots.length ? bundleKit(W, slots) : null;
   let helpers = HELPERS;
   if (kit) {
     registerWorld(W);
-    classes.set(`${OUT}/${W}/es/${W}/${className(W)}.esu`, waitClass(W));
-    used.add(`${OUT}/${W}/es/${W}/${className(W)}.esu`);
+    write(`${OUT}/${W}/es/${W}/${className(W)}.esu`, waitClass(W));
     helpers = `${kit.defs}\n\n${HELPERS}`
       .replace("        sq.place()", "        carry_mark(sq)\n        sq.place()")
       .replace(/def group_dead\(squads\):[\s\S]*?return true/, "def group_dead(squads):\n    ok = true\n    for sq in squads:\n        if not squad_gone(sq):\n            ok = false\n    return ok");
     decls = `${decls.trim()}\n${kit.decls}`;
   }
   write(`${OUT}/${W}/es/${W}/${W}/${file}.es`, HDR + `#
-# es${BS}${W}${BS}${W}${BS}${W}${BS}${file}.es
+# es${BS}${W}${BS}${W}${BS}${file}.es
 #
 ` + wrapComment(comment) + `
 @activity_bundle(${bundleExpr})

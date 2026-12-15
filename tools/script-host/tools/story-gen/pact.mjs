@@ -105,10 +105,9 @@ set_activity_complete()`,
       id: 0x99f4fbfa,
       header: `The hive shore: the bundle 0x99f4fbfa (slice set 120; no name found for it). Written: the squads one run of the live capture shows change, in that order: the Hive entrance thrall, then the Fallen servitor, the Fallen cave squads 02 and 03 and the Hive cave squads (left, right), then the Fallen cave squads 04a and 04b; and the five spawn triggers it crosses (pt_hive_road_mid01_spawn, pt_entrance_activate, pt_cave_spawn, pt_fallen_cave_04_spawn, pt_cave_spawn_fallback), declared (what each gates is not observed). Not written: the Fallen pike guards, dropship and entrance squads, the Hive road, entrance front and back squads, the shrieker and cave 01 squads, the despawn monitors, the control point sets, the kill volumes and the two objective rows: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        e.bools.push("cave_done = false", "cave04_done = false");
+        e.bools.push("cave_done = false");
         e.trig("pt_hive_road_mid01_spawn", "pt_entrance_activate", "pt_cave_spawn", "pt_cave_spawn_fallback", "pt_fallen_cave_04_spawn");
-        const cave = ["sq_fallen_servitor", "sq_fallen_cave02", "sq_fallen_cave03", "sq_hive_cave_left01", "sq_hive_cave_right01"];
-        const cave04 = ["sq_fallen_cave04a", "sq_fallen_cave04b"];
+        const cave = ["sq_fallen_servitor", "sq_fallen_cave02", "sq_fallen_cave03", "sq_hive_cave_left01", "sq_hive_cave_right01", "sq_fallen_cave04a", "sq_fallen_cave04b"];
         e.sq("sq_hive_entrance_thrall01");
         return `# place() on this one squad fails in the offline host (it reads "Attempt to call a table value" for the squad's own place); respawn() puts the same bodies down. Open: why (README).
 def place_entrance():
@@ -116,24 +115,15 @@ def place_entrance():
 
 def begin_cave():
     sc_cave.wake()
-    sc_cave04.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# OPEN: in the live capture (51539) the last two (04a, then 04b) change about 33 s after the first cave squads and 7 to 9 s BEFORE the client reports
+# pt_fallen_cave_04_spawn, so that trigger is not what places them (gating on it can strand a player). What does place them is not known; they are
+# placed with the others, as before, and no timer is guessed.
 script sc_cave():
 ${cave.map((n) => `    ${e.P(n)}`).join("\n")}
     sleep_until(${e.D(...cave)})
-    sleep_until(cave04_done)
     cave_done = true
-
-# The last two Fallen cave squads (04a, 04b) are placed when the bundle's pt_fallen_cave_04_spawn trigger has fired (ours, inferred: the trigger
-# and the squad group sqg_fallen_cave04 are named for them and the capture shows them change after the other cave squads; what places them in
-# the original is not in the rows). Until it fires they are not placed, so nothing waits on them. A thread of its own, so a party that crosses
-# the trigger while the first squads are still alive has them placed at once.
-script sc_cave04():
-    sleep_until(pt_fallen_cave_04_spawn.is_triggered())
-${cave04.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...cave04)})
-    cave04_done = true
 
 def cave_cleared():
     return cave_done`;

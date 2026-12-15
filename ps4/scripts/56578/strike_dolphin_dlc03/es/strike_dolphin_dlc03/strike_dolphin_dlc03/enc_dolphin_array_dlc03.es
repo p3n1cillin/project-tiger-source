@@ -43,26 +43,33 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_fallen_overwatch:
-        return cw_0.gone(sq, "sq_fallen_overwatch", false)
+        return cw_0.gone(sq_fallen_overwatch, "sq_fallen_overwatch", false, "")
     if sq == sq_fallen_overwatch_1:
-        return cw_1.gone(sq, "sq_fallen_overwatch_1", false)
+        return cw_1.gone(sq_fallen_overwatch_1, "sq_fallen_overwatch_1", false, "")
     if sq == sq_hive_brawl:
-        return cw_2.gone(sq, "sq_hive_brawl", false)
+        return cw_2.gone(sq_hive_brawl, "sq_hive_brawl", false, "")
     if sq == sq_hive_brawl_1:
-        return cw_3.gone(sq, "sq_hive_brawl_1", false)
+        return cw_3.gone(sq_hive_brawl_1, "sq_hive_brawl_1", false, "")
     if sq == sq_hive_interior:
-        return cw_4.gone(sq, "sq_hive_interior", false)
+        return cw_4.gone(sq_hive_interior, "sq_hive_interior", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_fallen_overwatch, "sq_fallen_overwatch", false)
-        cw_1.observe(sq_fallen_overwatch_1, "sq_fallen_overwatch_1", false)
-        cw_2.observe(sq_hive_brawl, "sq_hive_brawl", false)
-        cw_3.observe(sq_hive_brawl_1, "sq_hive_brawl_1", false)
-        cw_4.observe(sq_hive_interior, "sq_hive_interior", false)
+        held = false
+        held = cw_0.observe(sq_fallen_overwatch, "sq_fallen_overwatch", false, "") or held
+        held = cw_1.observe(sq_fallen_overwatch_1, "sq_fallen_overwatch_1", false, "") or held
+        held = cw_2.observe(sq_hive_brawl, "sq_hive_brawl", false, "") or held
+        held = cw_3.observe(sq_hive_brawl_1, "sq_hive_brawl_1", false, "") or held
+        held = cw_4.observe(sq_hive_interior, "sq_hive_interior", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("strike_dolphin_dlc03: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

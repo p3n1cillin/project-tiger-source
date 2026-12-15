@@ -103,62 +103,69 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_cave_thrall:
-        return cw_0.gone(sq, "sq_cave_thrall", false)
+        return cw_0.gone(sq_cave_thrall, "sq_cave_thrall", false, "")
     if sq == sq_cave_floor:
-        return cw_1.gone(sq, "sq_cave_floor", false)
+        return cw_1.gone(sq_cave_floor, "sq_cave_floor", false, "")
     if sq == sq_m3_guard_front:
-        return cw_2.gone(sq, "sq_m3_guard_front", false)
+        return cw_2.gone(sq_m3_guard_front, "sq_m3_guard_front", false, "")
     if sq == sq_m3_guard_rear:
-        return cw_3.gone(sq, "sq_m3_guard_rear", false)
+        return cw_3.gone(sq_m3_guard_rear, "sq_m3_guard_rear", false, "")
     if sq == sq_m3_thrall_intro:
-        return cw_4.gone(sq, "sq_m3_thrall_intro", false)
+        return cw_4.gone(sq_m3_thrall_intro, "sq_m3_thrall_intro", false, "")
     if sq == sq_m3_guard_entry:
-        return cw_5.gone(sq, "sq_m3_guard_entry", false)
+        return cw_5.gone(sq_m3_guard_entry, "sq_m3_guard_entry", false, "")
     if sq == sq_m3_thrall_stairs:
-        return cw_6.gone(sq, "sq_m3_thrall_stairs", false)
+        return cw_6.gone(sq_m3_thrall_stairs, "sq_m3_thrall_stairs", false, "")
     if sq == sq_m3_trooper_stairs:
-        return cw_7.gone(sq, "sq_m3_trooper_stairs", false)
+        return cw_7.gone(sq_m3_trooper_stairs, "sq_m3_trooper_stairs", false, "")
     if sq == sq_m3_thrall_a:
-        return cw_8.gone(sq, "sq_m3_thrall_a", false)
+        return cw_8.gone(sq_m3_thrall_a, "sq_m3_thrall_a", false, "")
     if sq == sq_m3_push_a_a:
-        return cw_9.gone(sq, "sq_m3_push_a_a", false)
+        return cw_9.gone(sq_m3_push_a_a, "sq_m3_push_a_a", false, "")
     if sq == sq_m3_push_a_b:
-        return cw_10.gone(sq, "sq_m3_push_a_b", false)
+        return cw_10.gone(sq_m3_push_a_b, "sq_m3_push_a_b", false, "")
     if sq == sq_m3_push_a_c:
-        return cw_11.gone(sq, "sq_m3_push_a_c", false)
+        return cw_11.gone(sq_m3_push_a_c, "sq_m3_push_a_c", false, "")
     if sq == sq_m3_exploder1:
-        return cw_12.gone(sq, "sq_m3_exploder1", false)
+        return cw_12.gone(sq_m3_exploder1, "sq_m3_exploder1", false, "")
     if sq == sq_m3_exploder2:
-        return cw_13.gone(sq, "sq_m3_exploder2", false)
+        return cw_13.gone(sq_m3_exploder2, "sq_m3_exploder2", false, "")
     if sq == sq_m3_push_b_a:
-        return cw_14.gone(sq, "sq_m3_push_b_a", false)
+        return cw_14.gone(sq_m3_push_b_a, "sq_m3_push_b_a", false, "")
     if sq == sq_m3_push_b_b:
-        return cw_15.gone(sq, "sq_m3_push_b_b", false)
+        return cw_15.gone(sq_m3_push_b_b, "sq_m3_push_b_b", false, "")
     if sq == sq_m3_rear:
-        return cw_16.gone(sq, "sq_m3_rear", false)
+        return cw_16.gone(sq_m3_rear, "sq_m3_rear", false, "")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_cave_thrall, "sq_cave_thrall", false)
-        cw_1.observe(sq_cave_floor, "sq_cave_floor", false)
-        cw_2.observe(sq_m3_guard_front, "sq_m3_guard_front", false)
-        cw_3.observe(sq_m3_guard_rear, "sq_m3_guard_rear", false)
-        cw_4.observe(sq_m3_thrall_intro, "sq_m3_thrall_intro", false)
-        cw_5.observe(sq_m3_guard_entry, "sq_m3_guard_entry", false)
-        cw_6.observe(sq_m3_thrall_stairs, "sq_m3_thrall_stairs", false)
-        cw_7.observe(sq_m3_trooper_stairs, "sq_m3_trooper_stairs", false)
-        cw_8.observe(sq_m3_thrall_a, "sq_m3_thrall_a", false)
-        cw_9.observe(sq_m3_push_a_a, "sq_m3_push_a_a", false)
-        cw_10.observe(sq_m3_push_a_b, "sq_m3_push_a_b", false)
-        cw_11.observe(sq_m3_push_a_c, "sq_m3_push_a_c", false)
-        cw_12.observe(sq_m3_exploder1, "sq_m3_exploder1", false)
-        cw_13.observe(sq_m3_exploder2, "sq_m3_exploder2", false)
-        cw_14.observe(sq_m3_push_b_a, "sq_m3_push_b_a", false)
-        cw_15.observe(sq_m3_push_b_b, "sq_m3_push_b_b", false)
-        cw_16.observe(sq_m3_rear, "sq_m3_rear", false)
+        held = false
+        held = cw_0.observe(sq_cave_thrall, "sq_cave_thrall", false, "") or held
+        held = cw_1.observe(sq_cave_floor, "sq_cave_floor", false, "") or held
+        held = cw_2.observe(sq_m3_guard_front, "sq_m3_guard_front", false, "") or held
+        held = cw_3.observe(sq_m3_guard_rear, "sq_m3_guard_rear", false, "") or held
+        held = cw_4.observe(sq_m3_thrall_intro, "sq_m3_thrall_intro", false, "") or held
+        held = cw_5.observe(sq_m3_guard_entry, "sq_m3_guard_entry", false, "") or held
+        held = cw_6.observe(sq_m3_thrall_stairs, "sq_m3_thrall_stairs", false, "") or held
+        held = cw_7.observe(sq_m3_trooper_stairs, "sq_m3_trooper_stairs", false, "") or held
+        held = cw_8.observe(sq_m3_thrall_a, "sq_m3_thrall_a", false, "") or held
+        held = cw_9.observe(sq_m3_push_a_a, "sq_m3_push_a_a", false, "") or held
+        held = cw_10.observe(sq_m3_push_a_b, "sq_m3_push_a_b", false, "") or held
+        held = cw_11.observe(sq_m3_push_a_c, "sq_m3_push_a_c", false, "") or held
+        held = cw_12.observe(sq_m3_exploder1, "sq_m3_exploder1", false, "") or held
+        held = cw_13.observe(sq_m3_exploder2, "sq_m3_exploder2", false, "") or held
+        held = cw_14.observe(sq_m3_push_b_a, "sq_m3_push_b_a", false, "") or held
+        held = cw_15.observe(sq_m3_push_b_b, "sq_m3_push_b_b", false, "") or held
+        held = cw_16.observe(sq_m3_rear, "sq_m3_rear", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m3_lowercitadel: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

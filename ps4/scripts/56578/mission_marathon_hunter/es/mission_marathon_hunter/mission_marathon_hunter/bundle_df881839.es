@@ -99,62 +99,63 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_final_tevis_ambush01a:
-        return cw_0.gone(sq, "sq_final_tevis_ambush01a", false)
+        return cw_0.gone(sq_final_tevis_ambush01a, "sq_final_tevis_ambush01a", false, "")
     if sq == sq_final_tevis_ambush01b:
-        return cw_1.gone(sq, "sq_final_tevis_ambush01b", false)
+        return cw_1.gone(sq_final_tevis_ambush01b, "sq_final_tevis_ambush01b", false, "")
     if sq == sq_final_cloud01a:
-        return cw_2.gone(sq, "sq_final_cloud01a", false)
+        return cw_2.skip("sq_final_cloud01a")
     if sq == sq_final_cloud01b:
-        return cw_3.gone(sq, "sq_final_cloud01b", false)
+        return cw_3.skip("sq_final_cloud01b")
     if sq == sq_final_anchors01:
-        return cw_4.gone(sq, "sq_final_anchors01", false)
+        return cw_4.gone(sq_final_anchors01, "sq_final_anchors01", false, "")
     if sq == sq_final_anchors02:
-        return cw_5.gone(sq, "sq_final_anchors02", false)
+        return cw_5.gone(sq_final_anchors02, "sq_final_anchors02", false, "")
     if sq == sq_final_anchor_cloud01:
-        return cw_6.gone(sq, "sq_final_anchor_cloud01", false)
+        return cw_6.skip("sq_final_anchor_cloud01")
     if sq == sq_final_tevis_ambush02a:
-        return cw_7.gone(sq, "sq_final_tevis_ambush02a", false)
+        return cw_7.gone(sq_final_tevis_ambush02a, "sq_final_tevis_ambush02a", false, "")
     if sq == sq_final_tevis_ambush02b:
-        return cw_8.gone(sq, "sq_final_tevis_ambush02b", false)
+        return cw_8.gone(sq_final_tevis_ambush02b, "sq_final_tevis_ambush02b", false, "")
     if sq == sq_final_cloud02a:
-        return cw_9.gone(sq, "sq_final_cloud02a", false)
+        return cw_9.skip("sq_final_cloud02a")
     if sq == sq_final_cloud02b:
-        return cw_10.gone(sq, "sq_final_cloud02b", false)
+        return cw_10.skip("sq_final_cloud02b")
     if sq == sq_final_tevis_ambush03:
-        return cw_11.gone(sq, "sq_final_tevis_ambush03", false)
+        return cw_11.gone(sq_final_tevis_ambush03, "sq_final_tevis_ambush03", true, "in the last fight of this world, before its end")
     if sq == sq_final_anchors03_right:
-        return cw_12.gone(sq, "sq_final_anchors03_right", false)
+        return cw_12.gone(sq_final_anchors03_right, "sq_final_anchors03_right", true, "in the last fight of this world, before its end")
     if sq == sq_final_anchors03_mid:
-        return cw_13.gone(sq, "sq_final_anchors03_mid", false)
+        return cw_13.gone(sq_final_anchors03_mid, "sq_final_anchors03_mid", true, "in the last fight of this world, before its end")
     if sq == sq_final_anchors03_left:
-        return cw_14.gone(sq, "sq_final_anchors03_left", false)
+        return cw_14.gone(sq_final_anchors03_left, "sq_final_anchors03_left", true, "in the last fight of this world, before its end")
     if sq == sq_final_anchors04:
-        return cw_15.gone(sq, "sq_final_anchors04", false)
+        return cw_15.gone(sq_final_anchors04, "sq_final_anchors04", true, "in the last fight of this world, before its end")
     if sq == sq_final_cloud03:
-        return cw_16.gone(sq, "sq_final_cloud03", false)
+        return cw_16.skip("sq_final_cloud03")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_final_tevis_ambush01a, "sq_final_tevis_ambush01a", false)
-        cw_1.observe(sq_final_tevis_ambush01b, "sq_final_tevis_ambush01b", false)
-        cw_2.observe(sq_final_cloud01a, "sq_final_cloud01a", false)
-        cw_3.observe(sq_final_cloud01b, "sq_final_cloud01b", false)
-        cw_4.observe(sq_final_anchors01, "sq_final_anchors01", false)
-        cw_5.observe(sq_final_anchors02, "sq_final_anchors02", false)
-        cw_6.observe(sq_final_anchor_cloud01, "sq_final_anchor_cloud01", false)
-        cw_7.observe(sq_final_tevis_ambush02a, "sq_final_tevis_ambush02a", false)
-        cw_8.observe(sq_final_tevis_ambush02b, "sq_final_tevis_ambush02b", false)
-        cw_9.observe(sq_final_cloud02a, "sq_final_cloud02a", false)
-        cw_10.observe(sq_final_cloud02b, "sq_final_cloud02b", false)
-        cw_11.observe(sq_final_tevis_ambush03, "sq_final_tevis_ambush03", false)
-        cw_12.observe(sq_final_anchors03_right, "sq_final_anchors03_right", false)
-        cw_13.observe(sq_final_anchors03_mid, "sq_final_anchors03_mid", false)
-        cw_14.observe(sq_final_anchors03_left, "sq_final_anchors03_left", false)
-        cw_15.observe(sq_final_anchors04, "sq_final_anchors04", false)
-        cw_16.observe(sq_final_cloud03, "sq_final_cloud03", false)
+        held = false
+        held = cw_0.observe(sq_final_tevis_ambush01a, "sq_final_tevis_ambush01a", false, "") or held
+        held = cw_1.observe(sq_final_tevis_ambush01b, "sq_final_tevis_ambush01b", false, "") or held
+        held = cw_4.observe(sq_final_anchors01, "sq_final_anchors01", false, "") or held
+        held = cw_5.observe(sq_final_anchors02, "sq_final_anchors02", false, "") or held
+        held = cw_7.observe(sq_final_tevis_ambush02a, "sq_final_tevis_ambush02a", false, "") or held
+        held = cw_8.observe(sq_final_tevis_ambush02b, "sq_final_tevis_ambush02b", false, "") or held
+        held = cw_11.observe(sq_final_tevis_ambush03, "sq_final_tevis_ambush03", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_final_anchors03_right, "sq_final_anchors03_right", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_final_anchors03_mid, "sq_final_anchors03_mid", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_final_anchors03_left, "sq_final_anchors03_left", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_final_anchors04, "sq_final_anchors04", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_marathon_hunter: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

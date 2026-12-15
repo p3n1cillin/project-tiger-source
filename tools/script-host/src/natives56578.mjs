@@ -20,10 +20,14 @@ const reportsByWriter = new WeakMap();
 // The lab assist's own answers, kept apart so the real history stays clean (see Assist).
 const assistByWriter = new WeakMap();
 const SQUAD_QUERIES = ["has_report", "was_reported_alive"];
+// What the generated squad waits (tools/strike-gen/carry.mjs) read besides the two queries: per writer, the squads' reported-at-0 times, the
+// world's "a squad has been reported alive" flag and the script clock.
+const waitStateByWriter = new WeakMap();
 
-export function bindSquadReports(runtime, reports, itemKey, assistReports) {
+export function bindSquadReports(runtime, reports, itemKey, assistReports, waitState) {
   const { writer } = runtime;
   reportsByWriter.set(writer, reports);
+  if (waitState) waitStateByWriter.set(writer, { ...waitState, now: () => runtime.now });
   if (assistReports) assistByWriter.set(writer, assistReports);
   // The emitted state only stamps placedAt when bodies increase. Observe this
   // writer's placement calls so a second place() of the same roster resets too.
@@ -34,6 +38,7 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports) {
     if (count > 0 && (!change?.carried || change.wave !== undefined)) {
       reports.delete(itemKey(row.bundle, row.typeIndex));
       assistReports?.delete(itemKey(row.bundle, row.typeIndex));
+      waitState?.down.delete(itemKey(row.bundle, row.typeIndex));
     }
     return bodies(row, count, change);
   };
@@ -75,6 +80,28 @@ export function installNatives56578(bs, log) {
         const answer = synthetic || (verb === "has_report" ? history !== undefined : history === true);
         self.writer.notePoll(`${key}:${verb}`, `squad ${key}:${verb}() -> ${answer}${synthetic ? " (assist)" : ""}`);
         return answer;
+      });
+    }
+    // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
+    // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.
+    if (!bs.nativeRegistry.lookup("held_down")) {
+      bs.nativeRegistry.verb("held_down", (self, args) => {
+        if (self.row?.typeId !== self.types.Squad) return false;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        const state = waitStateByWriter.get(self.writer);
+        const at = state?.down.get(key);
+        const need = Number(Array.isArray(args) ? args[0] : args) || 0;
+        const answer = at !== undefined && state.now() - at >= need;
+        self.writer.notePoll(`${key}:held_down`, `squad ${key}:held_down(${need}) -> ${answer}`);
+        return answer;
+      });
+    }
+    // reports_flowing(): some squad of this world has been reported alive by the client (a hard wipe starts the world again). Proof that
+    // the client's squad reports reach the host: a squad nobody ever reports is not then the same as a squad that is simply not reported.
+    if (!bs.nativeRegistry.lookup("reports_flowing")) {
+      bs.nativeRegistry.verb("reports_flowing", (self) => {
+        if (self.row?.typeId !== self.types.Squad) return false;
+        return waitStateByWriter.get(self.writer)?.flow.on === true;
       });
     }
     for (const [verb, { answer, why }] of Object.entries(STUB_VERBS)) {

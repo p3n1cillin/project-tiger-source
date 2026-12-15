@@ -34,17 +34,24 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_omnigul:
-        return cw_0.gone(sq, "sq_omnigul", false)
+        return cw_0.gone(sq_omnigul, "sq_omnigul", true, "in the last fight of this world, before its end")
     if sq == sq_omnigul_watch:
-        return cw_1.gone(sq, "sq_omnigul_watch", false)
+        return cw_1.gone(sq_omnigul_watch, "sq_omnigul_watch", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
 script carry_clock():
+    n = 0
     while true:
         sleep(1)
-        cw_0.observe(sq_omnigul, "sq_omnigul", false)
-        cw_1.observe(sq_omnigul_watch, "sq_omnigul_watch", false)
+        held = false
+        held = cw_0.observe(sq_omnigul, "sq_omnigul", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(sq_omnigul_watch, "sq_omnigul_watch", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_cosmo_m6_rasputin: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:

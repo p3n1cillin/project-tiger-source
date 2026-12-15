@@ -26,23 +26,28 @@ const OR = "act_moon_m6_reactor";
 const CN = "act_moon_m5_strength";
 
 // world, encounter file, its one objective (null: none or several)
+// The fourth column: the encounter's squads are tracked by the shared squad wait (carry.mjs), so each is marked for it before it is placed
+// (carry_mark). `false`: none of the encounter's squads has a member archetype in the export (a drop or a prefab ship), the wait on them
+// stays the plain count and nothing is marked.
 const CASES = [
-  [WK, "enc_launchtubes_m7.es", "obj_launchtubes_m7"],
-  [WK, "enc_strength_m7.es", "obj_strength_m7"],
+  [WK, "enc_launchtubes_m7.es", "obj_launchtubes_m7", false],
+  [WK, "enc_strength_m7.es", "obj_strength_m7", false],
   [WK, "enc_selection_m7.es", null], // obj_selection_m7 and obj_selection_m7_boss
   [OR, "enc_uppercitadel_m6.es", "obj_uppercitadel_m6"],
   [OR, "enc_wisdom_m6.es", "obj_wisdom_m6"],
   [OR, "enc_reactor_m6.es", "obj_reactor_m6"],
-  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1"],
+  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1", false],
   [CN, "enc_strength_m5.es", "obj_strength_m5"],
 ];
 
 describe("script text", () => {
-  for (const [world, file, obj] of CASES) {
+  for (const [world, file, obj, kit = true] of CASES) {
     it(`${file} ${obj ? `points squads at ${obj}` : "arms nothing (no single objective)"}`, () => {
       const t = read(world, file);
-      assert.match(t, /def place_group\(squads\):\n {4}for sq in squads:\n {8}arm_squad\(sq\)\n {8}(?:carry_mark\(sq\)\n {8})?sq\.place\(\)/);
-      assert.match(t, /def place_arrays\(groups\):\n {4}for group in groups:\n {8}for sq in group:\n {12}arm_squad\(sq\)\n {12}(?:carry_mark\(sq\)\n {12})?sq\.place\(\)/);
+      const mark = (n) => (kit ? `carry_mark\\(sq\\)\\n {${n}}` : "");
+      assert.match(t, new RegExp(`def place_group\\(squads\\):\\n {4}for sq in squads:\\n {8}arm_squad\\(sq\\)\\n {8}${mark(8)}sq\\.place\\(\\)`));
+      assert.match(t, new RegExp(`def place_arrays\\(groups\\):\\n {4}for group in groups:\\n {8}for sq in group:\\n {12}arm_squad\\(sq\\)\\n {12}${mark(12)}sq\\.place\\(\\)`));
+      assert.equal(/carry_mark\(sq\)/.test(t), kit, kit ? "carry_mark is emitted" : "nothing is marked");
       if (obj) {
         assert.match(t, new RegExp(`^objective ${obj}$`, "m"));
         assert.match(t, new RegExp(`def arm_squad\\(sq\\):\\n {4}sq\\.set_objective\\(${obj}\\)\\n`));
@@ -70,7 +75,7 @@ describe("script text", () => {
   });
   it("a task is set after the objective and before the place, labelled ours (name match)", () => {
     const t = read(OR, "enc_reactor_m6.es");
-    assert.match(t, /arm_squad\(sq_foyer_knight\)\n {4}sq_foyer_knight\.set_task\("0x[0-9A-F]{8}"\)  # ours \(name match\)\n {4}(?:carry_mark\(sq_foyer_knight\)\n {4})?sq_foyer_knight\.place\(\)/);
+    assert.match(t, /arm_squad\(sq_foyer_knight\)\n {4}sq_foyer_knight\.set_task\("0x[0-9A-F]{8}"\)  # ours \(name match\)\n {4}carry_mark\(sq_foyer_knight\)\n {4}sq_foyer_knight\.place\(\)/);
   });
 });
 
@@ -80,7 +85,7 @@ if (skip) console.log(`# skipped: ${skip}`);
 describe("tasks against the content export", { skip }, () => {
   it("every set_task literal is a task name of the encounter's objective, and is the FNV-1 of the squad's stem", () => {
     let checked = 0;
-    for (const [world, file, obj] of CASES) {
+    for (const [world, file, obj, kit = true] of CASES) {
       if (!obj) continue;
       const bundle = file.replace(/\.es$/, "");
       const w = new World(world);
