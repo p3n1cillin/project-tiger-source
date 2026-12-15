@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A Stranger's Call (act_venus_m01_engineering): the two sensor objectives wait 54 s and 40 s (the 56578 reference
-// timing) and the Vex block (the conflux) is done when a player uses its interactable, not when the marching squads die.
+// A Stranger's Call (act_venus_m01_engineering): each of the two sensor objectives waits for a player to use its terminal
+// (an object, a filter and an interactable, as the conflux's), then the Ghost's scan runs 54 s and 40 s (the 56578 reference
+// timing; that the scan follows the use is a stand-in), and the Vex block (the conflux) is done when a player uses its
+// interactable, not when the marching squads die.
 // Offline replay on the private content export (D1_BUNDLES_DIR); the replay skips without it, saying so. No emulator, no
 // client, no player: nothing here says the conflux can be used in game.
 
@@ -66,10 +68,15 @@ function nameIndex(bundles) {
 }
 
 describe("A Stranger's Call sensors and conflux follow the reference", () => {
-  it("waits 54 s and 40 s on the sensors and arms the conflux as a filter interaction", () => {
-    const sensors = text(`${WORLD}_mission2.esp`);
-    assert.match(sensors, /pf_sensor01\.announce\(\)\n\s+sleep\(54\)/);
-    assert.match(sensors, /pf_sensor02\.announce\(\)\n\s+sleep\(40\)/);
+  it("arms each sensor terminal, waits for its use, then scans 54 s and 40 s, and arms the conflux as a filter interaction", () => {
+    const sensors = text(`${WORLD}_mission2.esp`).replace(/\r/g, "");
+    const SENS = "bundle_22859cf8";
+    assert.match(sensors, new RegExp(`pf_sensor01\\.announce\\(\\)\\n\\s+${SENS}\\.arm_sensor01\\(\\)\\n\\s+sleep_until\\(${SENS}\\.sensor01_used\\(\\)\\)\\n\\s+${SENS}\\.sensor01_disarm\\(\\)\\n\\s+sleep\\(54\\)`));
+    assert.match(sensors, new RegExp(`pf_sensor02\\.announce\\(\\)\\n\\s+${SENS}\\.arm_sensor02\\(\\)\\n\\s+sleep_until\\(${SENS}\\.sensor02_used\\(\\)\\)\\n\\s+${SENS}\\.sensor02_disarm\\(\\)\\n\\s+sleep\\(40\\)`));
+    assert.match(sensors, /STAND-IN: that the scan length follows the use/, "the stand-in is labelled in the phase header");
+    const sensEnc = text(`${SENS}.es`);
+    assert.ok(sensEnc.split(/\r?\n/).includes("@activity_bundle(0x22859cf8)"), "the sensors' bundle is declared by its group id");
+    for (const n of ["pf_sensor01", "pf_sensor02"]) assert.ok(sensEnc.includes(`${WORLD}_interact ${n}`), `${n} is an interact member`);
     const block = text(`${WORLD}_mission4.esp`);
     assert.match(block, /sleep_until\(enc_entrance_m01\.block_used\(\)\)\n\s+enc_entrance_m01\.block_disarm\(\)\n\s+pf_vex_block\.finish\(\)/);
     assert.ok(!block.includes("march_cleared"), "the marching squads no longer end the block");
@@ -158,13 +165,46 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       for (const n of ["sq_march02", "sq_march03", "sq_mid_snipers", "sq_def_center01"]) assert.ok(!stuck.has(n), `${n} waits for the wave before it to be dead`);
     });
 
-    it("without it the mission stops at the Vex block", async () => {
+    it("without a use of the terminals the mission stops at the first sensor", async () => {
       const { completeAt, messages, phaseAt } = await replay(["squad", "trigger", "cinematic", "ready"], 1800);
       const names = phaseAt.map(([n]) => n);
-      assert.ok(names.includes("phase_entrance_vex_conflux"), "the block phase began");
-      assert.ok(!names.includes("phase_entrance_resist_vex"), "kill and resist never began");
+      assert.ok(names.includes("phase_shattered_coast_sensors"), "the sensors phase began");
+      assert.ok(!names.includes("phase_entrance_goto"), "the sensors do not complete on a timer");
       assert.equal(completeAt, undefined, "no activity_complete");
       assert.ok(!messages.some((m) => m.type === "ended"));
+    });
+
+    it("the sensors phase advances only with the player's use of the terminals, and the scan follows each use", async () => {
+      // 900 s is far past the old 54 s + 40 s timer: without the use nothing moves.
+      const held = await replay(["squad", "trigger", "cinematic", "ready"], 900);
+      assert.ok(held.phaseAt.some(([n]) => n === "phase_shattered_coast_sensors"));
+      assert.ok(!held.phaseAt.some(([n]) => n === "phase_entrance_goto"), "no use, no advance");
+      const used = await replay(["interactable", "trigger", "cinematic", "ready"], 900);
+      const at = Object.fromEntries(used.phaseAt);
+      assert.ok(at.phase_entrance_goto !== undefined, "with the use the phase advances");
+      // the assist's release is not instant (20 s), and each scan follows its use: both scans are served after it
+      assert.ok(at.phase_entrance_goto - at.phase_shattered_coast_sensors >= 54 + 40, "both scans are served after the uses");
+    });
+
+    it("both sensor terminals bind to rows of the sensors' bundle, the same pair of rows as the conflux's", async () => {
+      const bundles = readBundlesFile(bundlesFile);
+      const list = bundles.bundles ?? bundles;
+      const byGroup = (id) => list.find((b) => (b.bundle >>> 0) === id);
+      const sensors = byGroup(0x22859cf8);
+      const entrance = byGroup(0x288128f1);
+      assert.ok(sensors && entrance, "both bundles are in the export");
+      const row = (b, name) => b.rows.find((r) => r.name === name);
+      const block = { object: row(entrance, "pf_vex_block._object"), filter: row(entrance, "pf_vex_block._object_filter") };
+      assert.ok(block.object && block.filter, "the conflux pair exists");
+      for (const n of ["pf_sensor01", "pf_sensor02"]) {
+        const object = row(sensors, `${n}._object`);
+        const filter = row(sensors, `${n}._object_filter`);
+        assert.ok(object, `${n}._object is a row`);
+        assert.ok(filter, `${n}._object_filter is a row`);
+        assert.equal(object.typeId, block.object.typeId, "the object row has the conflux object's row type");
+        assert.equal(filter.typeId, block.filter.typeId, "the filter row has the conflux filter's row type");
+        assert.ok(object.importIdent, `${n}._object has the import identifier its flag binds to`);
+      }
     });
   });
 });

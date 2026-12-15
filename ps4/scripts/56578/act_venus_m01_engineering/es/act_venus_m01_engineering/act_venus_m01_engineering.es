@@ -22,10 +22,12 @@
 #   act_venus_m01_engineering_mission5.esp  phase_entrance_resist_vex        resist the Vex
 #   act_venus_m01_engineering_mission6.esp  phase_engineering_outro          the outro cinematic (inferred last)
 #
-# The encounter is the mission's own bundle, in the file named for its bundle (the FNV-1 of the
-# file name is the bundle's group id; the name was recovered by hashing candidates against the
-# export's group ids, see the README). Which phase and objective a squad belongs to is ours; that
-# one run of the live capture serves it, and in which order, is capture (see the README).
+# The encounters are the mission's own bundles: the entrance, in the file named for its bundle
+# (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing
+# candidates against the export's group ids, see the README), and the sensors' bundle, which has
+# no name found and is a file named for its group id. Which phase and objective a squad belongs to
+# is ours; that one run of the live capture serves it, and in which order, is capture (see the
+# README).
 
 @activity_bundle("act_venus_m01_engineering")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes:

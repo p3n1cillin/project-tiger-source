@@ -6,6 +6,7 @@ import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "act_venus_m01_engineering";
 const ENT = "enc_entrance_m01";
+const SENS = "bundle_22859cf8"; // slice set 160: pf_sensor01 and pf_sensor02 (an object and its filter each); no name found for it
 
 // The waves of the entrance in the order one run of the live capture shows them activate, grouped by the objective they line up with.
 // STAND-IN: the order the capture shows is data; that each wave waits for the one before to be dead is ours (the rows hold no wave trigger, gap or count: the squad groups list no children).
@@ -24,9 +25,9 @@ export const spec = {
   pad: 32,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex block (the conflux) of the entrance.", { disarm: true })],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex block (the conflux) of the entrance and by the two sensor terminals of the shattered coast.", { disarm: true })],
   ],
-  encountersComment: `The encounter is the mission's own bundle, in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
+  encountersComment: `The encounters are the mission's own bundles: the entrance, in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README), and the sensors' bundle, which has no name found and is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `A Stranger's Call (world ${W}; activity 184 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the intro phase (phase_shattered_coast_intro, the cinematic of the start slice) and the outro phase (phase_engineering_outro) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: shattered_coast is slice sets 160 and 161 (one hash for both) and entrance 64 and 65 (one hash for both); slice set 24 is written by its region hash). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 161 (the intro cinematic) and move 161, 24, 160, 64, 65 (the outro). A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
@@ -46,13 +47,20 @@ sleep_until(pf_112_vnr.done())`,
       name: "phase_shattered_coast_sensors",
       region: "0x8E80D8BE",
       short: "the two sensors",
-      comment: `the shattered coast. Two objectives in the order one run of the live capture shows them: the first sensor (active in slice 24) and the second (active in slice 160). Neither has a trigger of its own and each has an encounter binding row of its own (not written). Each sensor completes after a wait, 54 s for the first and 40 s for the second (the 56578 reference script's timing, one reference; nothing in it ends a scan earlier, and whether a player could is not observed); each wait starts once the objective's incoming line has finished (up to 15 s, so a little later than the reference, whose wait is not held by that line); each completion plays the objective's completion line and the phase waits for it, as the reference waits for its Ghost line. An optional reminder line before the second sensor and a closing line are not rows of this bundle and are not written.`,
+      comment: `the shattered coast. Two objectives in the order one run of the live capture shows them: the first sensor (active in slice 24) and the second (active in slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable (pf_sensor01 and pf_sensor02 of the bundle ${SENS}, the same object and filter pair as the conflux) are armed as its objective is announced, and the objective waits for a player to use the terminal (the interact prompt is shown); the use clears the flag again, then the Ghost's scan runs for 54 s (first) or 40 s (second), the 56578 reference script's timing, and the objective is done. STAND-IN: that the scan length follows the use, and whether the player must stay for the scan, are not observed (the reference's waits are the only source, one reference); each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little later than the reference, whose wait is not held by that line); each completion plays the objective's completion line and the phase waits for it, as the reference waits for its Ghost line. An optional reminder line before the second sensor and a closing line are not rows of this bundle and are not written.`,
       objectives: ["pf_sensor01", "pf_sensor02"],
+      encs: [SENS],
       body: `pf_sensor01.announce()
-sleep(54)  # the 56578 reference script's wait for the first scan
+${SENS}.arm_sensor01()
+sleep_until(${SENS}.sensor01_used())
+${SENS}.sensor01_disarm()
+sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
 pf_sensor01.finish()
 pf_sensor02.announce()
-sleep(40)  # the 56578 reference script's wait for the second scan
+${SENS}.arm_sensor02()
+sleep_until(${SENS}.sensor02_used())
+${SENS}.sensor02_disarm()
+sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
 pf_sensor02.finish()`,
     },
     {
@@ -111,6 +119,31 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    {
+      bundle: SENS,
+      id: 0x22859cf8,
+      header: `The shattered coast sensors: the bundle 0x22859cf8 (slice set 160; no name found for it). Written: the two sensor terminals (pf_sensor01 and pf_sensor02: an object and its filter each, the same pair as the conflux's pf_vex_block), armed as each sensor objective is announced and used by a player (ours: the activity-flag filter form the activity host can encode, bound as the conflux's is). Not written: the sensor cage objects, the patrol beacons, the simple_* and dropship_* rows and the rest: one run of the live capture does not show them change.`,
+      extraDecls: [`${W}_interact pf_sensor01`, `${W}_interact pf_sensor02`],
+      body() {
+        return `def arm_sensor01():
+    pf_sensor01.arm()
+
+def sensor01_used():
+    return pf_sensor01.used()
+
+def sensor01_disarm():
+    pf_sensor01.disarm()
+
+def arm_sensor02():
+    pf_sensor02.arm()
+
+def sensor02_used():
+    return pf_sensor02.used()
+
+def sensor02_disarm():
+    pf_sensor02.disarm()`;
+      },
+    },
     {
       bundle: ENT,
       header: `The entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is created when the block is armed (ours: read from the name, so the conflux's model shows with its prompt). Not written: the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,

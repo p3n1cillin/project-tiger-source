@@ -5,17 +5,22 @@
 #
 # Phase 2, phase_shattered_coast_sensors: the shattered coast. Two objectives in the order one run
 # of the live capture shows them: the first sensor (active in slice 24) and the second (active in
-# slice 160). Neither has a trigger of its own and each has an encounter binding row of its own
-# (not written). Each sensor completes after a wait, 54 s for the first and 40 s for the second
-# (the 56578 reference script's timing, one reference; nothing in it ends a scan earlier, and
-# whether a player could is not observed); each wait starts once the objective's incoming line has
-# finished (up to 15 s, so a little later than the reference, whose wait is not held by that
-# line); each completion plays the objective's completion line and the phase waits for it, as the
-# reference waits for its Ghost line. An optional reminder line before the second sensor and a
-# closing line are not rows of this bundle and are not written.
+# slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable
+# (pf_sensor01 and pf_sensor02 of the bundle bundle_22859cf8, the same object and filter pair as
+# the conflux) are armed as its objective is announced, and the objective waits for a player to
+# use the terminal (the interact prompt is shown); the use clears the flag again, then the Ghost's
+# scan runs for 54 s (first) or 40 s (second), the 56578 reference script's timing, and the
+# objective is done. STAND-IN: that the scan length follows the use, and whether the player must
+# stay for the scan, are not observed (the reference's waits are the only source, one reference);
+# each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little
+# later than the reference, whose wait is not held by that line); each completion plays the
+# objective's completion line and the phase waits for it, as the reference waits for its Ghost
+# line. An optional reminder line before the second sensor and a closing line are not rows of this
+# bundle and are not written.
 
 act_venus_m01_engineering_objective_nav pf_sensor01
 act_venus_m01_engineering_objective_nav pf_sensor02
+encounter_handle bundle_22859cf8
 
 script init(): pass
 
@@ -23,8 +28,14 @@ script complete(): pass
 
 script main():
     pf_sensor01.announce()
-    sleep(54)  # the 56578 reference script's wait for the first scan
+    bundle_22859cf8.arm_sensor01()
+    sleep_until(bundle_22859cf8.sensor01_used())
+    bundle_22859cf8.sensor01_disarm()
+    sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
     pf_sensor01.finish()
     pf_sensor02.announce()
-    sleep(40)  # the 56578 reference script's wait for the second scan
+    bundle_22859cf8.arm_sensor02()
+    sleep_until(bundle_22859cf8.sensor02_used())
+    bundle_22859cf8.sensor02_disarm()
+    sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
     pf_sensor02.finish()
