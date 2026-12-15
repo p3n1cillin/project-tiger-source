@@ -19,7 +19,9 @@ bool forbidden(unsigned c) {
            (c >= 0x2066 && c <= 0x2069);
 }
 
-bool hasForbidden(const std::string& s) {
+// True when `s` is not valid UTF-8 (a stray continuation byte, an overlong form, a surrogate, above U+10FFFF, a cut sequence) or holds a
+// forbidden character.
+bool badText(const std::string& s) {
     for (std::size_t i = 0; i < s.size();) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         if (c < 0x80) {
@@ -27,11 +29,20 @@ bool hasForbidden(const std::string& s) {
             ++i;
             continue;
         }
-        std::size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
-        unsigned cp = len == 1 ? c : (c & (0xFF >> (len + 1)));
-        for (std::size_t k = 1; k < len && i + k < s.size(); ++k) cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
-        if (len > 1 && forbidden(cp)) return true;
-        i += std::min(len, s.size() - i);
+        std::size_t len = 0;
+        unsigned cp = 0, least = 0;
+        if (c >= 0xC2 && c <= 0xDF) { len = 2; cp = c & 0x1F; least = 0x80; }
+        else if (c >= 0xE0 && c <= 0xEF) { len = 3; cp = c & 0x0F; least = 0x800; }
+        else if (c >= 0xF0 && c <= 0xF4) { len = 4; cp = c & 0x07; least = 0x10000; }
+        else return true;  // a continuation byte on its own, 0xC0/0xC1, or 0xF5 and up
+        if (i + len > s.size()) return true;
+        for (std::size_t k = 1; k < len; ++k) {
+            const unsigned char cc = static_cast<unsigned char>(s[i + k]);
+            if ((cc & 0xC0) != 0x80) return true;
+            cp = (cp << 6) | (cc & 0x3F);
+        }
+        if (cp < least || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) || forbidden(cp)) return true;
+        i += len;
     }
     return false;
 }
@@ -71,7 +82,7 @@ Notice parseNotice(std::string_view text) {
     if (const Json* s = doc.find("start")) {
         if (s->type() != Json::Type::Number) return none;
         const std::string& digits = s->asString();
-        if (digits.empty() || digits.size() > 15) return none;  // 15 digits: far beyond any real date, and it cannot overflow
+        if (digits.empty() || digits.size() > 11) return none;  // at most kNoticeStartMax (11 digits)
         for (char c : digits) {
             if (c < '0' || c > '9') return none;  // a sign, a fraction or an exponent
         }
@@ -82,7 +93,7 @@ Notice parseNotice(std::string_view text) {
     if (!message->isString()) return none;
     const std::string text8 = trimmed(message->asString());
     if (text8.empty()) return none;
-    if (text8.size() > kNoticeMessageMax || hasForbidden(text8)) return none;
+    if (text8.size() > kNoticeMessageMax || badText(text8)) return none;
     return Notice{true, start, text8};
 }
 
@@ -117,6 +128,12 @@ std::string noticeBannerText(const Notice& n, long long nowUnix, std::string_vie
 std::string noticeFileContent(const Notice& n, long long nowUnix) {
     if (!noticeActive(n, nowUnix)) return {};
     return "v1\n" + std::to_string(n.start) + "\n" + n.message + "\n";
+}
+
+std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile) {
+    return {{kNoticeFileEnv, noticeOff ? std::string() : std::string(noticeFile)},
+            {kMarkFileEnv, std::string(markFile)},
+            {kLauncherServersEnv, hosted ? "ours" : "this-pc"}};
 }
 
 std::string markFileName(int year, int month, int day, int hour, int minute, int second) {

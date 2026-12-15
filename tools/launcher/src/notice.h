@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d1l {
@@ -32,6 +33,7 @@ constexpr const char* kLauncherServersEnv = "D1_LAUNCHER_SERVERS";  // "ours" or
 constexpr const char* kMarkFileEnv = "D1_MARK_FILE";
 constexpr int kNoticeTimeoutMs = 3000;
 constexpr int kNoticePollSeconds = 60;
+constexpr long long kNoticeStartMax = 99999999999LL;  // 11 digits: far beyond any real date, and the local-time arithmetic cannot overflow
 constexpr std::size_t kNoticeMaxBytes = 4096;     // a larger answer is not ours
 constexpr std::size_t kNoticeMessageMax = 200;    // bytes of UTF-8
 constexpr long long kNoticeLingerSeconds = 300;   // the banner goes this long after the start time
@@ -71,6 +73,11 @@ std::string markFileName(int year, int month, int day, int hour, int minute, int
 bool isMarkFileName(std::string_view name);
 // The newest (by name) of the mark file names in `names`; "" when there is none.
 std::string newestMarkFile(const std::vector<std::string>& names);
+
+// What the launcher adds to the session environment for the emulator, as name/value pairs in order. An empty value means "remove the variable
+// from the block" (never set it empty): D1_NOTICE_FILE is dropped when the feature is off or `noticeFile` is unknown, D1_MARK_FILE when `markFile`
+// is unknown. D1_LAUNCHER_SERVERS ("ours" or "this-pc") is always there and last.
+std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile);
 
 // The notice fetched last, set from a worker thread and read by the UI thread.
 class NoticeBoard {

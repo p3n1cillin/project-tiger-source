@@ -71,7 +71,7 @@ void drawNoticeBanner(ImDrawList* dl, const std::string& text, float x, float y,
     drawTextMid(dl, fonts.inter500, ds::caption, x + padX + iconW, y + h * 0.5f, colour::warnText, shown.c_str());
 }
 
-void drawWorks(ImDrawList* dl,ImVec2 mn, ImVec2 mx, const std::vector<d1l::WorkSection>& sections, float& scroll) {
+void drawWorks(ImDrawList* dl, ImVec2 mn, ImVec2 mx, const std::vector<d1l::WorkSection>& sections, float& scroll) {
     const float pad = S(24);
     drawPanel(dl, mn, mx, S(ds::rPanel));
     drawSpaced(dl, fonts.inter600, 12, ImVec2(mn.x + pad, mn.y + S(22)), colour::gold, "WHAT WORKS NOW", 2.4f);

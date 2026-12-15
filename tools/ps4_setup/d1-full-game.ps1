@@ -515,7 +515,8 @@ foreach ($k in @($knobs.Keys)) {
 # Variables inherited from this shell that the profile does not set reach the servers and emulator.
 $pathVars = @('D1_GAME', 'D1_SERVER_BIN', 'D1_MANIFEST', 'D1_EBOOT', 'D1_ROOT', 'D1_TOOLS', 'D1_SHADPS4', 'D1_LIBORBISPKG', 'D1_WORKSPACE', 'D1_STAGING', 'D1_PKG_DIR', 'D1_FIXTURES', 'D1_PATHS_CONFIG')
 # D1_LAUNCHER_* are the session script's own (the hosted relay's address, the status file): never listed, never passed on.
-$inherited = @(Get-ChildItem env: | Where-Object { $_.Name -like 'D1_*' -and $_.Name -notlike 'D1_LAUNCHER_*' -and -not ($knobs.Values | Where-Object key -eq $_.Name) -and $pathVars -notcontains $_.Name } | ForEach-Object { "$($_.Name)=$($_.Value)" })
+# D1_NOTICE_FILE and D1_MARK_FILE are set by the launcher for the emulator (maintenance notice, marks): not listed either.
+$inherited = @(Get-ChildItem env: | Where-Object { $_.Name -like 'D1_*' -and $_.Name -notlike 'D1_LAUNCHER_*' -and @('D1_NOTICE_FILE', 'D1_MARK_FILE') -notcontains $_.Name -and -not ($knobs.Values | Where-Object key -eq $_.Name) -and $pathVars -notcontains $_.Name } | ForEach-Object { "$($_.Name)=$($_.Value)" })
 foreach ($i in $inherited) { Warn "inherited from this shell, not in the profile: $i" }
 
 # -- git ------------------------------------------------------------------------------------------

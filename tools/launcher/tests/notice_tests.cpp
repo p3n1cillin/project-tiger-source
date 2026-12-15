@@ -5,6 +5,8 @@
 // control characters, bad start), the banner and countdown, the 5-minute expiry, the bytes of the file for the emulator, the mark file names.
 #include <cstdio>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "notice.h"
 
@@ -83,6 +85,20 @@ void limits() {
     EXPECT(!d1l::parseNotice(doc("1", "\"5\"", "x")).present);
     EXPECT(!d1l::parseNotice(doc("1", "null", "x")).present);
     EXPECT(!d1l::parseNotice(doc("1", "99999999999999999999", "x")).present);
+    EXPECT(d1l::parseNotice(doc("1", "99999999999", "x")).present);   // 11 digits: the largest
+    EXPECT(!d1l::parseNotice(doc("1", "100000000000", "x")).present);  // 12 digits
+    // UTF-8 that is not valid (raw bytes in the document, as a server could send them)
+    const auto raw = [](const std::string& m) { return "{\"version\": 1, \"message\": \"" + m + "\"}"; };
+    EXPECT(d1l::parseNotice(raw("caf\xc3\xa9 \xf0\x9f\x98\x80")).present);  // valid 2- and 4-byte forms
+    EXPECT(!d1l::parseNotice(raw("a\x80z")).present);              // stray continuation byte
+    EXPECT(!d1l::parseNotice(raw("a\xc0\xafz")).present);          // overlong '/'
+    EXPECT(!d1l::parseNotice(raw("a\xe0\x80\xafz")).present);      // overlong 3-byte
+    EXPECT(!d1l::parseNotice(raw("a\xed\xa0\x80z")).present);      // a surrogate, encoded
+    EXPECT(!d1l::parseNotice(raw("a\xf4\x90\x80\x80z")).present);  // above U+10FFFF
+    EXPECT(!d1l::parseNotice(raw("a\xc3")).present);               // cut sequence
+    EXPECT(!d1l::parseNotice(raw("a\xffz")).present);
+    EXPECT(!d1l::parseNotice(doc("1", "0", "a\\ud800b")).present);  // a lone surrogate escape
+    EXPECT(!d1l::parseNotice(doc("1", "0", "a\\udc00b")).present);
 }
 
 void banner() {
@@ -133,6 +149,18 @@ void marks() {
     EXPECT(d1l::newestMarkFile({"a", "b"}).empty() && d1l::newestMarkFile({}).empty());
 }
 
+void envAdditions() {
+    using Pairs = std::vector<std::pair<std::string, std::string>>;
+    EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv") ==
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_LAUNCHER_SERVERS", "ours"}}));
+    EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv") ==
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
+    // the off switch and an unknown data folder: the variable is dropped (empty value), never set empty; the servers one is always last and set
+    EXPECT(d1l::sessionEnvAdditions(false, true, "N.txt", "M.tsv")[0].second.empty());
+    const Pairs none = d1l::sessionEnvAdditions(true, false, "", "");
+    EXPECT(none.size() == 3 && none[0].second.empty() && none[1].second.empty() && none[2].first == "D1_LAUNCHER_SERVERS" && !none[2].second.empty());
+}
+
 void board() {
     d1l::NoticeBoard b;
     EXPECT(!b.get().present);
@@ -152,6 +180,7 @@ int main() {
     expiry();
     fileContent();
     marks();
+    envAdditions();
     board();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

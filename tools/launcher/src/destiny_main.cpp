@@ -44,6 +44,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <chrono>
+#include <condition_variable>
 #include <cwchar>
 #include <cwctype>
 
@@ -537,6 +539,39 @@ std::string noticeBannerNow() {
     return d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
 }
 
+// The notice fetch held to 3 s in all (connect, send, every read together): the request runs on a thread of its own and is given up on at the
+// deadline (the thread then finishes by itself; it owns copies of everything it uses). False on a timeout or any failure.
+bool fetchNoticeBounded(const std::string& url, std::string& body) {
+    struct Box {
+        std::mutex m;
+        std::condition_variable cv;
+        bool done = false, ok = false;
+        std::string body;
+    };
+    const auto box = std::make_shared<Box>();
+    try {
+        std::thread([box, url] {
+            std::string b, e;
+            bool ok = false;
+            try {
+                ok = d1_update::fetchSmallText(url, d1l::kNoticeMaxBytes, d1l::kNoticeTimeoutMs, b, e, false);
+            } catch (...) {
+            }
+            std::lock_guard<std::mutex> g(box->m);
+            box->ok = ok;
+            box->body = std::move(b);
+            box->done = true;
+            box->cv.notify_all();
+        }).detach();
+    } catch (...) {
+        return false;
+    }
+    std::unique_lock<std::mutex> lk(box->m);
+    if (!box->cv.wait_for(lk, std::chrono::milliseconds(d1l::kNoticeTimeoutMs), [&] { return box->done; }) || !box->ok) return false;
+    body = box->body;
+    return true;
+}
+
 void startNoticePoll() {
     if (noticeOff()) return;
     std::string releaseUrl = d1l::kLatestReleaseUrl;
@@ -550,12 +585,10 @@ void startNoticePoll() {
             d1l::Notice logged;
             for (;;) {
                 try {
-                    std::string body, error;
-                    const ULONGLONG began = GetTickCount64();
+                    std::string body;
                     d1l::Notice n;
                     int now = 2;
-                    if (d1_update::fetchSmallText(url, d1l::kNoticeMaxBytes, d1l::kNoticeTimeoutMs, body, error, false) &&
-                        GetTickCount64() - began <= static_cast<ULONGLONG>(d1l::kNoticeTimeoutMs)) {
+                    if (fetchNoticeBounded(url, body)) {
                         n = d1l::parseNotice(body);
                         now = n.present ? 1 : 0;
                     }
@@ -590,36 +623,43 @@ std::wstring noticeFilePath() {
 
 std::optional<std::string> noticeFileLast;  // what the file holds ("" = none); empty optional: not looked at since this session began
 
-// Brings the file in line with the notice: written atomically (a temp file in the same folder, then a replace) only when the content changes,
-// removed when there is no notice.
+// Replaces `path` with `bytes` atomically (a temp file in the same folder, then a replace).
+bool replaceFileAtomically(const std::wstring& path, const std::string& bytes) {
+    d1lw::makeDirs(d1_report::launcherLogFolder());
+    const std::wstring tmp = path + L".tmp";
+    if (d1lw::writeFile(tmp, bytes) && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(tmp.c_str());
+    return false;
+}
+
+// Makes the notice file say "no notice": deleted, or (when the emulator has it open and it cannot be deleted) replaced by an empty file, which the
+// emulator reads as no notice. False when neither worked: the caller tries again later.
+bool clearNoticeFile(const std::wstring& path) {
+    if (DeleteFileW(path.c_str())) return true;
+    const DWORD error = GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return true;
+    return replaceFileAtomically(path, std::string());
+}
+
+// Brings the file in line with the notice: written atomically only when the content changes, removed when there is no notice.
 void syncNoticeFile() {
     if (noticeOff()) return;
     const std::wstring path = noticeFilePath();
     if (path.empty()) return;
     const std::string want = d1l::noticeFileContent(noticeBoard().get(), unixNow());
     if (noticeFileLast && *noticeFileLast == want) return;
-    if (want.empty()) {
-        DeleteFileW(path.c_str());
-    } else {
-        d1lw::makeDirs(d1_report::launcherLogFolder());
-        const std::wstring tmp = path + L".tmp";
-        if (!d1lw::writeFile(tmp, want) || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-            DeleteFileW(tmp.c_str());
-            return;  // tried again at the next tick
-        }
-    }
+    if (!(want.empty() ? clearNoticeFile(path) : replaceFileAtomically(path, want))) return;  // tried again at the next tick
     noticeFileLast = want;
 }
 
 void removeNoticeFile() {
     const std::wstring path = noticeFilePath();
-    if (!path.empty()) DeleteFileW(path.c_str());
-    noticeFileLast = std::string();
+    if (path.empty()) return;
+    if (clearNoticeFile(path)) noticeFileLast = std::string();
 }
 
-// The environment block for the start script: this process' environment with the notice file, the server mode and the mark file for the
-// emulator (D1_NOTICE_FILE, D1_LAUNCHER_SERVERS, D1_MARK_FILE), and when hosted the Guardian name and the relay address as before.
-// This process' own environment is not changed.
+// The environment block for the start script: this process' environment with the additions of d1l::sessionEnvAdditions (D1_NOTICE_FILE, D1_MARK_FILE,
+// D1_LAUNCHER_SERVERS; never set empty), and when hosted the Guardian name and the relay address as before. This process' own environment is not changed.
 std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const std::string& playerName) {
     std::vector<std::wstring> current;
     if (LPWCH block = GetEnvironmentStringsW()) {
@@ -633,16 +673,16 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
     SYSTEMTIME t;
     GetSystemTime(&t);
     const std::wstring folder = d1_report::launcherLogFolder();
-    d1lw::makeDirs(folder);
+    if (!folder.empty()) d1lw::makeDirs(folder);
     const std::wstring markFile = folder.empty() ? std::wstring() : folder + L"\\" + widen(d1l::markFileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond));
-    current = d1l::withEnvEntry(current, widen(d1l::kNoticeFileEnv), noticeOff() ? std::wstring() : noticeFilePath());
-    current = d1l::withEnvEntry(current, widen(d1l::kLauncherServersEnv), hosted ? L"ours" : L"this-pc");
+    const auto add = d1l::sessionEnvAdditions(hosted, noticeOff(), narrow(noticeFilePath()), narrow(markFile));
     if (hosted) {
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
-        current = d1l::withEnvEntry(current, widen(d1l::kMarkFileEnv), markFile);
-        return d1l::childEnvironmentBlock(current, d1l::kRelayUrlEnv, widen(relayUrl));
+        current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
     }
-    return d1l::childEnvironmentBlock(current, widen(d1l::kMarkFileEnv), markFile);  // This PC: no relay address, no Guardian name
+    for (std::size_t i = 0; i + 1 < add.size(); ++i) current = d1l::withEnvEntry(current, widen(add[i].first), widen(add[i].second));
+    // The last entry (D1_LAUNCHER_SERVERS) is never empty and goes through the block builder, which sorts the block.
+    return d1l::childEnvironmentBlock(current, widen(add.back().first), widen(add.back().second));
 }
 
 const wchar_t* phaseName(Phase p) {
@@ -1782,7 +1822,7 @@ void tick() {
     }
     if (!app.process) return;
     syncNoticeFile();  // the notice file follows the server's notice while a session runs
-    const bool scriptEnded =WaitForSingleObject(app.process, 0) == WAIT_OBJECT_0;
+    const bool scriptEnded = WaitForSingleObject(app.process, 0) == WAIT_OBJECT_0;
     const auto all = allProcesses();
     const auto inJob = jobProcessIds();
     trackSession();
