@@ -42,8 +42,8 @@ the last airlock, \`seq_victory\`, the chests, \`seq_treasure_room\`; it ends wh
 sets the activity complete.
 
 A hard wipe resets the phase with \`@hard_wipe()\` like the strikes; a counter in the sequences script (which the reset does not rebuild)
-makes the phase resume the round it was in, with the same faction, twist and freshly placed squads and no airlock. A wipe after the last round's
-own fight (during the last airlock) would replay that round.
+makes the phase resume the round it was in, with the same faction, twist and freshly placed squads and no airlock. A wipe while the party waits at any airlock (before round
+N+1, or the last airlock before the treasure room) replays round N in full, because the counter moves on only when the next round starts.
 
 ## Ours (stand-ins), all open values
 
