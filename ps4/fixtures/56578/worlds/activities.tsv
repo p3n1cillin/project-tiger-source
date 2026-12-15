@@ -250,7 +250,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 247	0xdcdb0713	A Ranger Found	QUEST_SOLO	mission_marathon_hunter	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 248	0x3a82b685	Bound by Fire	QUEST_SOLO	mission_marathon_titan	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 249	0x9eb5b770	Bottle the Arc	QUEST_SOLO	mission_marathon_warlock	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
-250	0x8b1a7813	Fear's Embrace	QUEST	mission_microwave	0	capture	0	0	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539); client's activity definition agrees
+250	0x8b1a7813	Fear's Embrace	QUEST	mission_microwave	0	capture	0	0	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539): the capturing client reports slice set 0 from the start and 8 only after about 225 s; client's activity definition agrees
 251	0x9bf38b3d	Fear's Embrace	QUEST	mission_microwave	0	capture of 250	0	0	0x4786c0e0	generated	client's activity definition names it
 252	0xf12e5790	Fear's Embrace	QUEST	mission_microwave	0	capture of 250	0	0	0x4786c0e0	generated	client's activity definition names it
 253	0x3fac5eaa	Blood in the Garden	QUEST	quest_nitrogen	200	capture	0	0	0x4786c0e0	cross-checked	live capture batch 2026-12a (51539); client's activity definition agrees
