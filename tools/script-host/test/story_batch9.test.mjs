@@ -308,9 +308,17 @@ for (const strike of STRIKES) {
 
       let completeAt;
       const phaseAt = [];
+      // Restoration's Ultra is a boss: its wait needs the client to have reported it alive (was_reported_alive(), which no assist override
+      // answers: assist reports are not the client's), so this replay sends that one report as the client would, once the Ultra is placed.
+      const ultraRow = world === "act_cosmo_m0_5_hangar" ? bundles.bundles.flatMap(({ bundle, rows }) => rows.filter((r) => r.name === "sq_amb_fallen_ultra").map((r) => ({ bundle, typeIndex: r.typeIndex })))[0] : undefined;
+      let ultraReported = ultraRow === undefined;
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
+        if (!ultraReported && out.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ultraRow.bundle >>> 0 && c.item.typeIndex === ultraRow.typeIndex && c.state.bodies > 0))) {
+          ultraReported = true;
+          take(session.handle({ type: "squad_alive", bundle: ultraRow.bundle, type_index: ultraRow.typeIndex, count: 1 }));
+        }
         for (const m of out) if (m.type === "phase") phaseAt.push(`${m.name} ${Math.round(session.runtime.now)}`);
         if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {
           completeAt = session.runtime.now;
@@ -413,7 +421,7 @@ for (const strike of STRIKES) {
           rows.map((row) => [row.name, { ...row, bundle }])));
         const messages = [];
         let now = 0;
-        const d = { messages, session };
+        const d = { messages, session, rows };
         const send = (event) => messages.push(...session.handle(event));
         d.tick = (seconds) => {
           for (let i = 0; i < seconds * session.tickHz; i++) send({ type: "tick", now: ++now });
@@ -447,6 +455,8 @@ for (const strike of STRIKES) {
         };
         d.complete = () => messages.filter((m) => m.type === "activity_complete").length;
         d.logged = (re) => messages.some((m) => m.type === "log" && re.test(m.text));
+        d.wipe = () => send({ type: "hard_wipe" });
+        d.logCount = (re) => messages.filter((m) => m.type === "log" && re.test(m.text)).length;
         // the two uses, then the hangar trigger
         d.toHangar = () => {
           d.start();
@@ -551,14 +561,158 @@ for (const strike of STRIKES) {
         assert.equal(d.complete(), 0, "reported Vandals are waited on without a cap");
       });
 
-      it("holds the mission for a squad the client never reports, and names it in the script log", async () => {
+      it("does not take a squad reported 0 and never above 0 as fallen: it is carried on only at 60 s, with the line", async () => {
         const d = await driver();
         d.toHangar();
+        d.hold([north, south], 0, 50);
+        assert.ok(!d.wasDriven(ultra, "squad"), "a 0 with no earlier count above 0 is not a kill");
+        assert.ok(!d.logged(/carrying on/), "nothing is carried on before 60 s");
+        d.hold([north, south], 0, 25);
+        for (const name of [north, south]) {
+          assert.ok(d.logged(new RegExp(`restoration: the client never reported ${name} alive within 60 s of placing it, carrying on$`)), name);
+        }
+        assert.ok(d.wasDriven(ultra, "squad"), "the carry-on lets the Ultra come");
+        assert.ok(!d.logged(/ fell \(/), "no squad fell");
+      });
+
+      // The 60 s are counted from THIS placement: a hard wipe does not stop the watcher threads, so a wipe and a new placement start them again.
+      const carryRe = (name) => new RegExp(`the client never reported ${name} alive within 60 s of placing it, carrying on`);
+      for (const [what, before] of [["never reported", false], ["reported alive before the wipe", true]]) {
+        it(`after a hard wipe 9 s into the placement (${what}) and a new placement, carries on 60 s after the new placement and not before, once`, async () => {
+          const d = await driver();
+          d.toHangar();
+          if (before) d.hold([north, south], 2, 4);
+          else d.tick(4);
+          d.tick(5);
+          d.wipe();
+          d.tick(5);
+          d.trigger();
+          d.tick(1);
+          assert.ok(d.wasDriven(north, "squad"), "placed again");
+          d.tick(52);
+          assert.equal(d.logCount(/carrying on/), 0, "nothing is carried on early: the 9 s before the wipe do not count");
+          d.tick(14);
+          for (const name of [north, south]) assert.equal(d.logCount(carryRe(name)), 1, name);
+          d.tick(60);
+          assert.equal(d.logCount(/carrying on/), 2, "once each");
+        });
+      }
+      it("after a hard wipe with no new placement, carries on nothing", async () => {
+        const d = await driver();
+        d.toHangar();
+        d.tick(9);
+        d.wipe();
+        d.tick(300);
+        assert.equal(d.logCount(/carrying on/), 0);
+        assert.ok(!d.wasDriven(ultra, "squad"));
+      });
+      it("after a hard wipe and a new placement the client reports the squads alive again: nothing is carried on", async () => {
+        const d = await driver();
+        d.toHangar();
+        d.hold([north, south], 2, 5);
+        d.wipe();
+        d.tick(5);
+        d.trigger();
+        d.tick(1);
+        d.hold([north, south], 2, 200);
+        assert.equal(d.logCount(/carrying on/), 0);
+        assert.ok(!d.wasDriven(ultra, "squad"), "reported squads are waited on");
+      });
+
+      // A wipe after the ambient squads fell: their watcher threads must serve the next placement too (a finished thread is not restarted by a wake).
+      for (const [what, reports] of [["the client reports the re-placed squads alive and then 0", true], ["the client stays silent", false]]) {
+        it(`after the ambient squads fell, a hard wipe and a new placement are served again (${what})`, async () => {
+          const d = await driver();
+          d.toHangar();
+          d.clearAmbient();
+          d.tick(10);
+          assert.ok(d.wasDriven(ultra, "squad"), "the first placement was cleared and the Ultra came");
+          d.wipe();
+          d.tick(5);
+          d.trigger();
+          d.tick(1);
+          if (reports) {
+            d.hold([north, south], 2, 3);
+            d.hold([north, south], 0, 6);
+            assert.equal(d.logCount(/carrying on/), 0);
+          } else {
+            d.tick(52);
+            assert.equal(d.logCount(/carrying on/), 0, "not before 60 s after the re-placement");
+            d.tick(14);
+            for (const name of [north, south]) assert.equal(d.logCount(carryRe(name)), 1, name);
+          }
+          d.tick(10);
+          const stamps = new Set(d.messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad" && c.item.typeIndex === d.rows.get(ultra).typeIndex && c.state.bodies > 0).map((c) => c.state.placedAt));
+          assert.ok(stamps.size >= 2, `the Ultra was placed again after the new ambient wave (${stamps.size} placements)`);
+          d.count(ultra, 1);
+          d.tick(2);
+          d.count(ultra, 0);
+          d.tick(10);
+          assert.deepEqual(d.phases().slice(-1), expectedPhases.slice(-1), "the Ultra's fall starts the Vandal phase");
+          for (const name of vandals) {
+            d.count(name, 1);
+          }
+          d.tick(1);
+          for (const name of vandals) d.count(name, 0);
+          d.tick(10);
+          assert.equal(d.complete(), 1, "the flow completes");
+        });
+      }
+      it("after a hard wipe in the Vandal phase, the Vandals the client reports alive and then 0 still complete the mission", async () => {
+        const d = await driver();
+        d.toHangar();
+        d.clearAmbient();
+        d.tick(10);
+        d.count(ultra, 1);
+        d.tick(2);
+        d.count(ultra, 0);
+        d.tick(10);
+        assert.deepEqual(d.phases(), expectedPhases);
+        d.hold(vandals, 2, 3);
+        d.wipe();
+        d.tick(3);
+        d.hold(vandals, 2, 3);
+        d.hold(vandals, 0, 6);
+        d.tick(10);
+        assert.equal(d.complete(), 1);
+      });
+
+      it("carries on a Vandal the client never reports alive 60 s after its placement, once the Ultra has fallen", async () => {
+        const d = await driver();
+        d.toHangar();
+        d.clearAmbient();
+        d.tick(10);
+        d.count(ultra, 1);
+        d.tick(2);
+        d.count(ultra, 0);
+        d.tick(10);
+        assert.deepEqual(d.phases(), expectedPhases);
+        d.hold(vandals.slice(1), 1, 1);
+        d.hold(vandals.slice(1), 0, 5);
+        d.hold([vandals[0]], 0, 15);
+        assert.equal(d.complete(), 0, "a Vandal never reported above 0 is not a kill, and 60 s have not passed");
+        d.hold([vandals[0]], 0, 50);
+        assert.ok(d.logged(new RegExp(`the client never reported ${vandals[0]} alive within 60 s of placing it, carrying on`)));
+        assert.ok(!d.logged(new RegExp(`the client never reported ${vandals[1]} alive`)), "a reported Vandal is not carried on");
+        assert.equal(d.complete(), 1);
+      });
+
+      it("never carries on the Ultra: a boss the client does not report holds the mission for 400 s and the script says so every 60 s", async () => {
+        const d = await driver();
+        d.toHangar();
+        d.clearAmbient();
+        d.tick(10);
+        assert.ok(d.wasDriven(ultra, "squad"));
         d.tick(400);
-        assert.ok(!d.wasDriven(ultra, "squad"), "no clock releases a squad nothing was reported for");
+        assert.deepEqual(d.phases(), expectedPhases.slice(0, 2), "the Ultra's death starts the Vandal phase");
         assert.equal(d.complete(), 0);
-        assert.ok(d.logged(new RegExp(`restoration: ${north} has not fallen yet`)));
-        assert.ok(!d.logged(/carrying on/));
+        assert.ok(d.logCount(new RegExp(`restoration: ${ultra} has not been reported alive yet`)) >= 6, "a line every 60 s");
+        assert.ok(!d.logged(new RegExp(`never reported ${ultra}`)), "the Ultra is never carried on");
+        d.count(ultra, 2);
+        d.tick(3);
+        d.count(ultra, 0);
+        d.tick(10);
+        assert.deepEqual(d.phases(), expectedPhases, "once reported alive, its fall releases the wait");
       });
 
       it("keeps an ambient squad waited on once the client reported it, however long it stands", async () => {

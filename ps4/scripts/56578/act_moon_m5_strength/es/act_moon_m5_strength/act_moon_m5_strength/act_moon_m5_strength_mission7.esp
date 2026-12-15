@@ -14,15 +14,18 @@
 # wave. The kill needs the client's kills, which the activity host does not send (see the script
 # host's README), and fewer than 3 credited kills never complete it: the phase also goes on once
 # the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers
-# are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap
-# (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not
-# complete without the ogre having been seen and fallen, and it counts as fallen once its count
-# has read 0 for 3 s after it was seen standing (ours), and its script lines name it every minute
-# while it waits. Each wait of the last fight writes a script line when it starts and when it
-# ends, naming what released it (kill objective, wizards down, count at 0, cap); the script API
-# gives no way to read a squad's sense state, so a squad whose count the client never reports is
-# released by its cap only. The wave pauses and the tasks of the waves' squads are open values
-# from one capture-timed run; the gates move as the chamber script says.
+# are retasked by the clock like the first's (ours), and the waits on the wave squads
+# (sq_troopers_a, sq_knights_b, sq_troopers_b) end only after the client reported the squad alive
+# (was_reported_alive()): when credited kills took its alive count to 0, or its raw count read 0
+# for 3 s (either held for that long). A squad reported alive has no cap; a squad the client has
+# not reported alive 60 s after its placement (neverReported: never reported, or reported only at
+# 0) is carried on with a script line. The ogre's wait has no cap and no carry-on, so the mission
+# does not complete without the ogre having been reported alive and fallen, and it counts as
+# fallen once its count has read 0 for 3 s after it was reported alive (ours), and its script
+# lines name it every minute while it waits. Each wait of the last fight writes a script line when
+# it starts and when it ends, naming what released it (kill objective, wizards down, count at 0,
+# credited kills, never reported). The wave pauses and the tasks of the waves' squads are open
+# values from one capture-timed run; the gates move as the chamber script says.
 
 @hard_wipe()
 act_moon_m5_strength_objective pf_gen_obj_jammer
@@ -40,6 +43,7 @@ def user_import():
     pf_objective_kill.bind_kill("0x27C686D5", 3)
 
 script main():
+    bundle_d53aaa20.reset_waves()
     bundle_d53aaa20.begin_ritual()
     pf_objective_kill.announce()
     tg_moon_m5_climax_so.activate()
@@ -55,7 +59,7 @@ script main():
     pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
     print("chamber: waiting for the first wave (sq_troopers_a) to fall")
     sleep_until(bundle_d53aaa20.first_wave_cleared())
-    print("chamber: the first wave wait released (see the line for sq_troopers_a: count at 0, cap or never seen)")
+    print("chamber: the first wave wait released (see the line for sq_troopers_a: count at 0, credited kills or never reported)")
     enc_strength_m5.begin_later()
     print("chamber: waiting for the second wave, the ogre and the last troopers")
     sleep_until(bundle_d53aaa20.all_waves_done())

@@ -16,58 +16,118 @@ const VANDALS = ["sq_amb_fallen_vandal_1", "sq_amb_fallen_vandal_2", "sq_amb_fal
 const ULTRA = "sq_amb_fallen_ultra";
 
 // Open values (ours, not from the game). The shared objective classes use a 15-second stand-in limit for dialogue only; here each squad is
-// tracked from its own placement so an early kill still counts if the next squad has yet to spawn. A squad's alive_count() is held up by the
-// kills the host credited (a count the client reports dropping does not lower it by itself, and a drop with no kill report is never
-// credited), so the client's own raw count (count_at_firing_area()) at 0 also counts, the way Chamber of Night's wizards do (moon_m5.mjs).
-// No wait ends on a clock. A script cannot tell a squad the client reported from one it never did: both alive_count() and
-// count_at_firing_area() answer the roster count a squad is seeded with at placement until a report replaces it (read in the activity host's
-// replay of both ambient squads, the Ultra and the Vandals), so a cap that applied only to an unreported squad cannot be written, and a cap
-// that applied to all would complete the mission on a timer for a squad the client does report. A squad the client never reports therefore
-// holds the mission, and the script says so every logEvery s (the log names the squad).
+// tracked from its own placement so an early kill still counts if the next squad has yet to spawn. A squad's alive_count() and its raw count
+// (count_at_firing_area()) both answer the roster a squad is seeded with at placement until a client report replaces it, so neither says the
+// client ever reported the squad. The script asks the host instead: was_reported_alive() is true once the client has sent a count above 0 for
+// this placement (and stays true when it falls to 0), has_report() once it has sent any count. A squad is fallen only after it was reported
+// alive: credited kills took alive_count() to 0, or the client's raw count reads 0 for holdZero s. A squad the client never reports alive
+// within neverReported s of its placement is carried on (a script line names it); once it has been reported alive there is no cap for good.
+// The Ultra is a boss and is never carried on: the script says what it waits on every logEvery s.
 const OV = {
   holdZero: 3, // s (open value, ours; the Sword of Crota ogre's pattern): a count at 0 must hold this long (a squad spawned in stages dips to 0)
+  neverReported: 60, // s (open value, ours): how long after its placement a squad the client has not reported alive is waited on before the wait carries on
+  watchStep: 5, // s (open value, ours): the step the never-reported watcher counts neverReported in (one-second steps drift by a tick each)
   logEvery: 60, // s (open value, ours): how often a wait on a squad writes a script line
 };
 
-const GONE = `# Stand-ins (ours; which actor/what completes this is not in our data). A squad is gone when credited kills took alive_count() to 0, or when the
-# client's own raw count reads 0, and either has held for ${OV.holdZero} s (a squad that spawns in stages dips to 0 on the way). The wait starts once alive_count() and the raw
-# count reads above 0, so a 0 the client reported before the squad spawned is not a kill. No wait has a cap: a squad the client reports is
-# waited on for as long as it stands, and a squad it never reports holds the mission (a script line names it every ${OV.logEvery} s).
+const GONE = `# Stand-ins (ours; which actor/what completes this is not in our data). A squad is gone only after the client reported it alive
+# (was_reported_alive(): a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill).
+# Then it is gone when credited kills took alive_count() to 0, or when the client's own raw count reads 0, and either has held for ${OV.holdZero} s (a squad that
+# spawns in stages dips to 0 on the way: a count above 0 in that time starts the hold again; the host's alive_count() also follows the client's report,
+# so a 0 alone cannot be told from a kill and both wait out the hold). A squad the client reported alive has no cap, for good.
+# A squad the client has not reported alive ${OV.neverReported} s after ITS placement is carried on: the wait ends with a script line naming it and returns 1;
+# a squad reported 0 only (never above 0) counts as not reported alive. The ${OV.neverReported} s are counted by a watcher thread per squad that is tied to the
+# placement (see below), so a hard wipe and a new placement start them again. A boss is never carried on: it holds the mission and the
+# log script names what it waits on every ${OV.logEvery} s. sleep_until_gone_<squad>() returns 0 when the squad fell, 1 when it was carried on.
 def squad_fell(sq):
-    return sq.alive_count() == 0 or sq.count_at_firing_area() == 0
+    return sq.was_reported_alive() and (sq.alive_count() == 0 or sq.count_at_firing_area() == 0)`;
 
-def sleep_until_gone(sq, name):
-    sleep_until(sq.alive_count() > 0 and sq.count_at_firing_area() > 0)
-    print("restoration: " + name + " is placed, waiting for it to fall (no cap)")
-    fell = false
-    while not fell:
-        sleep_until(squad_fell(sq))
-        sleep_until_timeout(not squad_fell(sq), ${OV.holdZero})
-        if squad_fell(sq):
-            fell = true
-    return 0`;
+// The watcher of a squad that may be carried on. It never ends and a hard wipe does not stop it: reset_<group>() marks the squad not placed and
+// moves its generation on, so the count stops (no carry-on for a squad that is not placed, and none for one placed again earlier than neverReported
+// s ago) and starts from 0 at the next placement, whether the thread is still alive (the wake of the new placement only cuts its step short) or not.
+const watcher = (squad) => `script watch_never_${squad}():
+    while true:
+        sleep_until(placed_${squad})
+        mine = gen_${squad}
+        waited = 0
+        while placed_${squad} and gen_${squad} == mine and waited < ${OV.neverReported} and not ${squad}.was_reported_alive():
+            sleep(${OV.watchStep})  # open value (ours): the step the ${OV.neverReported} s are counted in (a placement wakes the thread, so a step never delays a restart)
+            waited = waited + ${OV.watchStep}
+        if placed_${squad} and gen_${squad} == mine and waited >= ${OV.neverReported} and not ${squad}.was_reported_alive():
+            never_${squad} = true
+        sleep_until(gen_${squad} != mine)`;
 
-function trackClear(encounter, squads) {
+// The wait on a squad is tied to its placement too: a hard wipe does not stop it, and a wake (the next placement of the squad) cuts a wait short, so
+// every wait also ends when the generation moves on and then starts again from the top for the new placement (a squad reported alive before the
+// wipe is waited on afresh: its history is gone, and it is carried on 60 s after the new placement if the client stays silent).
+const waitFor = (squad, carry) => `def sleep_until_gone_${squad}():
+    while true:
+        mine = gen_${squad}
+${carry ? `        while not (${squad}.was_reported_alive() or never_${squad}) and gen_${squad} == mine:
+            sleep_until(${squad}.was_reported_alive() or never_${squad} or gen_${squad} != mine)` : `        while not ${squad}.was_reported_alive() and gen_${squad} == mine:
+            sleep_until(${squad}.was_reported_alive() or gen_${squad} != mine)`}
+        if gen_${squad} == mine:
+${carry ? `            if not ${squad}.was_reported_alive():
+                print("restoration: the client never reported ${squad} alive within ${OV.neverReported} s of placing it, carrying on")
+                return 1
+` : ""}            print("restoration: ${squad} was reported alive, waiting for it to fall")
+            while gen_${squad} == mine:
+                sleep_until(squad_fell(${squad}) or gen_${squad} != mine)
+                if gen_${squad} == mine:
+                    sleep_until_timeout(not squad_fell(${squad}) or gen_${squad} != mine, ${OV.holdZero})
+                    if gen_${squad} == mine and squad_fell(${squad}):
+                        if ${squad}.count_at_firing_area() > 0:
+                            print("restoration: ${squad} fell (credited kills held its alive count at 0 for ${OV.holdZero} s)")
+                        else:
+                            print("restoration: ${squad} fell (its count held at 0 for ${OV.holdZero} s)")
+                        return 0`;
+
+const resetFor = (name, squads) => `def ${name}():
+${squads.map((squad) => `    never_${squad} = false
+    gen_${squad} = gen_${squad} + 1
+    placed_${squad} = false`).join("\n")}`;
+
+function trackClear(encounter, squads, carry) {
   encounter.sq(...squads);
-  for (const squad of squads) encounter.bools.push(`${squad}_cleared = false`);
+  for (const squad of squads) {
+    encounter.bools.push(`${squad}_cleared = false`, `never_${squad} = false`, `placed_${squad} = false`);
+  }
+  // watch_<squad> never ends (a finished thread is not restarted by a wake): each placement is served in turn. It waits for the squad to be placed,
+  // waits for it to fall or be carried on, marks it cleared, then idles until the generation moves on (the squad was placed again or a wipe reset it).
   return squads.map((squad) => `script watch_${squad}():
     log_${squad}.wake()
-    rc = sleep_until_gone(${squad}, "${squad}")
-    ${squad}_cleared = true
+    while true:
+        while not placed_${squad}:
+            sleep_until(placed_${squad})
+        rc = sleep_until_gone_${squad}()
+        ${squad}_cleared = true
+        done = gen_${squad}
+        while gen_${squad} == done:
+            sleep_until(gen_${squad} != done)
+
+${waitFor(squad, carry)}${carry ? `\n\n${watcher(squad)}` : ""}
 
 script log_${squad}():
-    while not ${squad}_cleared:
+    while true:
         sleep(${OV.logEvery})
-        if not ${squad}_cleared:
-            print("restoration: ${squad} has not fallen yet (no credited kills and no raw client count of 0 for it)")`).join("\n\n");
+        if placed_${squad} and not ${squad}_cleared:
+            if ${squad}.was_reported_alive():
+                print("restoration: ${squad} was reported alive and has not fallen yet (no credited kills, no raw client count of 0 held for ${OV.holdZero} s)")
+            else:
+                print("restoration: ${squad} has not been reported alive yet${carry ? "" : " (a boss: no carry-on, the wait has no cap)"}")`).join("\n\n");
 }
 
-function placeTracked(squad, objective, task) {
+const gens = (squads) => squads.map((squad) => `int gen_${squad} = 0`);
+
+function placeTracked(squad, objective, task, carry) {
   const command = task ? `    ${squad}.set_task("${task}")\n` : "";
+  const mark = `    never_${squad} = false
+    gen_${squad} = gen_${squad} + 1
+    placed_${squad} = true\n`;
   return `    ${squad}_cleared = false
-    ${squad}.set_objective(${objective})
+${mark}    ${squad}.set_objective(${objective})
 ${command}    ${squad}.place()
-    watch_${squad}.wake()`;
+${carry ? `    watch_never_${squad}.wake()\n` : ""}    watch_${squad}.wake()`;
 }
 
 export const spec = {
@@ -111,12 +171,14 @@ ${LINES}.after_second_scan()`,
       name: "cosmo_m0_5_phase01_hangar",
       region: "hangar",
       short: "reach the hangar and kill the Ultra",
-      comment: "The hangar location trigger gates the opening encounter. Both placed ambient squads must be seen alive and then clear before the Ultra arrives. The travel objective clears as the Ultra appears. Stand-in: the loot objective waits for the Ultra's death because the activity host has no Restoration pickup event for the sidecar. The reference requires the loot pickup.",
+      comment: "The hangar location trigger gates the opening encounter. Both placed ambient squads must be reported alive by the client and then clear before the Ultra arrives (a squad never reported alive is carried on 60 s after its placement, with a script line). The travel objective clears as the Ultra appears. Stand-in: the loot objective waits for the Ultra's death because the activity host has no Restoration pickup event for the sidecar. The reference requires the loot pickup.",
       objectives: ["obj_m0_5_goto_hangar", "obj_m0_5_loot"],
       areas: { obj_m0_5_goto_hangar: "hangar" },
       decls: [["location", "hangar"]],
       encs: [AMB, FALLEN, LINES],
-      body: `${LINES}.start_hangar()
+      body: `${AMB}.reset_ambient_waits()
+${FALLEN}.reset_vandal_waits()
+${LINES}.start_hangar()
 obj_m0_5_goto_hangar.announce()
 sleep_until(obj_m0_5_goto_hangar.reached())
 ${LINES}.hangar_entered()
@@ -134,7 +196,7 @@ obj_m0_5_loot.finish()`,
       name: "cosmo_m0_5_phase02_hangar",
       region: "hangar",
       short: "clear the three Vandals",
-      comment: "The 56578 reference assigns the generic objective to the three Vandal squads. Each must have been seen alive and then reported at zero. The 2.1 s after the clear and the 1.6 s between the closing cues are the reference's pacing.",
+      comment: "The 56578 reference assigns the generic objective to the three Vandal squads. Each must have been reported alive and then fall (a Vandal never reported alive is carried on 60 s after its placement, with a script line). The 2.1 s after the clear and the 1.6 s between the closing cues are the reference's pacing.",
       objectives: ["obj_m0_5_generic"],
       encs: [FALLEN, LINES],
       body: `${LINES}.stop_hangar_music()
@@ -178,12 +240,16 @@ def disarm_second():
     {
       bundle: AMB,
       id: 0x7556a7bb,
+      extraDecls: gens(AMBIENT_SQUADS),
       header: "The two hangar ambient squads that change in the live capture. They use the bundle's own AI objective. The remaining ambient squads and fallback trigger are outside this encounter.",
       body(e) {
         const objective = e.decl("objective", "obj_hangar_amb_fallen");
-        const trackers = trackClear(e, AMBIENT_SQUADS);
+        const trackers = trackClear(e, AMBIENT_SQUADS, true);
         return `def place_ambient():
-${AMBIENT_SQUADS.map((squad) => placeTracked(squad, objective)).join("\n")}
+${AMBIENT_SQUADS.map((squad) => placeTracked(squad, objective, undefined, true)).join("\n")}
+
+# Called as the hangar phase starts (and again when a hard wipe starts it over): the squads are not placed any more, so no carry-on clock runs for them.
+${resetFor("reset_ambient_waits", AMBIENT_SQUADS)}
 
 def ambient_cleared():
     return ${AMBIENT_SQUADS.map((squad) => `${squad}_cleared`).join(" and ")}
@@ -196,16 +262,19 @@ ${trackers}`;
     {
       bundle: FALLEN,
       id: 0xb41e2f1d,
+      extraDecls: gens([ULTRA, ...VANDALS]),
       header: "The Ultra and the first three Vandal squads are the reinforcements seen in the live capture. The 56578 reference supplies the stagger and the task selections. The task hashes belong to this bundle's AI objective in the export.",
       body(e) {
         const objective = e.decl("objective", "obj_hangar_m0_5_fallen");
         e.obj("o_ultra_audio");
         e.bools.push("ultra_placed = false");
-        const trackers = [trackClear(e, [ULTRA]), trackClear(e, VANDALS)].join("\n\n");
+        const trackers = [trackClear(e, [ULTRA], false), trackClear(e, VANDALS, true)].join("\n\n");
         return `def begin_reinforcements():
     ultra_placed = false
     ${[ULTRA, ...VANDALS].map((squad) => `${squad}_cleared = false`).join("\n    ")}
     sc_reinforcements.wake()
+
+${resetFor("reset_vandal_waits", [ULTRA, ...VANDALS])}
 
 def ultra_seen():
     return ultra_placed and ${ULTRA}.alive_count() > 0
@@ -219,15 +288,15 @@ def vandals_cleared():
 script sc_reinforcements():
     o_ultra_audio.create()
     sleep(2.2)
-${placeTracked(ULTRA, objective, "0x56A597B9")}
+${placeTracked(ULTRA, objective, "0x56A597B9", false)}
     ultra_placed = true
     o_ultra_audio.delete_object()
     sleep(5)
-${placeTracked(VANDALS[0], objective, "0x1CFA66C9")}
+${placeTracked(VANDALS[0], objective, "0x1CFA66C9", true)}
     sleep(0.5)
-${placeTracked(VANDALS[1], objective, "0x1CFA66C9")}
+${placeTracked(VANDALS[1], objective, "0x1CFA66C9", true)}
     sleep(1.3)
-${placeTracked(VANDALS[2], objective, "0x1CFA66C9")}
+${placeTracked(VANDALS[2], objective, "0x1CFA66C9", true)}
     sleep(1.8)
     ${ULTRA}.set_task("0x56A597B8")
     sleep(0.1)

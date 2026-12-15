@@ -370,6 +370,10 @@ for (const strike of STRIKES) {
 
       let completeAt;
       const phaseAt = [];
+      // Chamber of Night's ogre is a boss: its wait needs the client to have reported it alive (was_reported_alive(), which no assist override
+      // answers: assist reports are not the client's), so this replay sends that one report as the client would, once the ogre is placed.
+      const ogre = world === "act_moon_m5_strength" ? bundles.bundles.flatMap(({ bundle, rows }) => rows.filter((r) => r.name === "sq_minibosses").map((r) => ({ bundle, typeIndex: r.typeIndex })))[0] : undefined;
+      let ogreReported = ogre === undefined;
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
@@ -380,6 +384,10 @@ for (const strike of STRIKES) {
             const { bundle, typeIndex: type_index } = c.item;
             for (const count of [1, 0]) take(session.handle({ type: "squad_alive", bundle, type_index, count }));
           }
+        }
+        if (!ogreReported && out.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ogre.bundle >>> 0 && c.item.typeIndex === ogre.typeIndex && c.state.bodies > 0))) {
+          ogreReported = true;
+          take(session.handle({ type: "squad_alive", bundle: ogre.bundle, type_index: ogre.typeIndex, count: 1 }));
         }
         for (const m of out) if (m.type === "phase") phaseAt.push(`${m.name} ${Math.round(session.runtime.now)}`);
         if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {

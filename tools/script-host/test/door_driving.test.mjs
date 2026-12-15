@@ -97,7 +97,18 @@ async function deviceWrites(world, seconds) {
     scripts: synth.scripts,
   });
   const out = [...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })];
-  for (let tick = 1; tick <= seconds * session.tickHz; tick++) out.push(...session.handle({ now: tick, type: "tick" }));
+  // Chamber of Night's ogre is a boss: its wait needs the client to have reported it alive (was_reported_alive(), which no assist override
+  // answers), so this replay sends that one report as the client would, once the ogre is placed.
+  const ogre = world === CN ? bundles.bundles.flatMap(({ bundle, rows }) => rows.filter((r) => r.name === "sq_minibosses").map((r) => ({ bundle, typeIndex: r.typeIndex })))[0] : undefined;
+  let ogreReported = ogre === undefined;
+  for (let tick = 1; tick <= seconds * session.tickHz; tick++) {
+    const got = session.handle({ now: tick, type: "tick" });
+    out.push(...got);
+    if (!ogreReported && got.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ogre.bundle >>> 0 && c.item.typeIndex === ogre.typeIndex && c.state.bodies > 0))) {
+      ogreReported = true;
+      out.push(...session.handle({ type: "squad_alive", bundle: ogre.bundle, type_index: ogre.typeIndex, count: 1 }));
+    }
+  }
   const keys = new Set();
   for (const m of out) {
     if (m.type !== "rows") continue;

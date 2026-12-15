@@ -19,6 +19,12 @@
 # here.
 
 @activity_bundle(0xd53aaa20)
+bool never_sq_troopers_a = false
+bool placed_sq_troopers_a = false
+bool never_sq_knights_b = false
+bool placed_sq_knights_b = false
+bool never_sq_troopers_b = false
+bool placed_sq_troopers_b = false
 bool first_wave_done = false
 bool waves_complete = false
 bool ritual_started = false
@@ -49,6 +55,9 @@ sequence seq_ogreroar_close
 hop_on ho_void_t01
 act_moon_m5_strength_anomaly specops_moon_anomaly
 encounter_handle bundle_f385d0ca
+int gen_sq_troopers_a = 0
+int gen_sq_knights_b = 0
+int gen_sq_troopers_b = 0
 
 def arm_squad(sq):
     sq.set_objective(obj_strength_ch1)
@@ -98,6 +107,18 @@ def wait_fall(boss):
 def begin_ritual():
     sc_ritual.wake()
 
+# Called as the strength phase starts (and again when a hard wipe starts it over): no wave squad is placed any more, so no carry-on clock runs for it.
+def reset_waves():
+    never_sq_troopers_a = false
+    gen_sq_troopers_a = gen_sq_troopers_a + 1
+    placed_sq_troopers_a = false
+    never_sq_knights_b = false
+    gen_sq_knights_b = gen_sq_knights_b + 1
+    placed_sq_knights_b = false
+    never_sq_troopers_b = false
+    gen_sq_troopers_b = gen_sq_troopers_b + 1
+    placed_sq_troopers_b = false
+
 def begin_waves():
     sc_waves.wake()
 
@@ -118,31 +139,97 @@ def place_on_task(sq, task):
     sq.set_task(task)
     sq.place()
 
-# A squad placed on its task is waited on until it has been seen standing and then fallen. Both waits are capped (open values, ours): a
-# squad the party killed before it was waited on is never seen standing again, and a squad's alive_count() is held up by the kill incidents
-# the host credited, so it may never read 0 for a squad the client reports gone; either would hold the waves for ever. A cap that ends the
-# wait writes a script line naming the squad.
-# Returns 0 when the squad fell (or was never seen standing), 1 when the wait for it to fall timed out, 2 when it was never seen standing;
+# A wave squad placed on its task is waited on until the client has reported it alive and it has fallen. A squad's alive_count() and its raw
+# count (count_at_firing_area()) both answer the roster it was seeded with until a client report replaces it, so neither says the client ever
+# reported it: was_reported_alive() does (a count above 0 for this placement; true for good once it was). A squad has fallen when credited kills
+# took its alive_count() to 0, or when the client's raw count reads 0, and either has held for 3 s (a squad that spawns in stages dips to 0;
+# the host's alive_count() also follows the client's report, so a 0 alone cannot be told from a kill and both wait out the hold). A squad the
+# client has not reported alive 60 s after its placement (never reported, or reported only at 0) is carried on, with a script line naming it;
+# once it was reported alive the wait has no cap. The watcher below is woken at the squad's placement and sets never_<squad>.
+# sleep_until_dead_<squad>() returns 0 when its count held at 0, 1 when credited kills held alive_count() at 0 while the raw count was above 0, 2 when it was never reported alive in time;
 # the caller writes the script line, so the line names the squad.
-def sleep_until_dead(sq, cap):
-    sleep_until_timeout(sq.alive_count() > 0, 20)
-    if sq.alive_count() == 0:
-        return 2
-    sleep_until_timeout(sq.alive_count() == 0, cap)
-    if sq.alive_count() > 0:
-        return 1
-    return 0
+def wave_fell(sq):
+    return sq.was_reported_alive() and (sq.alive_count() == 0 or sq.count_at_firing_area() == 0)
 
-# The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until it has been seen standing (no cap: a
-# boss that is never seen is a boss never placed, and the log names it every 60 s) and then until it has fallen (no cap either).
-# It counts as fallen only once its count has read 0 for 3 s without a break after it was seen standing (stand-in, ours: a one-tick
+script watch_never_sq_troopers_a():
+    while true:
+        sleep_until(placed_sq_troopers_a)
+        mine = gen_sq_troopers_a
+        waited = 0
+        while placed_sq_troopers_a and gen_sq_troopers_a == mine and waited < 60 and not sq_troopers_a.was_reported_alive():
+            sleep(5)  # open value (ours): the step the 60 s are counted in (a re-placement wakes the thread, so a step never delays a restart)
+            waited = waited + 5
+        if placed_sq_troopers_a and gen_sq_troopers_a == mine and waited >= 60 and not sq_troopers_a.was_reported_alive():
+            never_sq_troopers_a = true
+        sleep_until(gen_sq_troopers_a != mine)
+
+def sleep_until_dead_sq_troopers_a():
+    while true:
+        sleep_until(wave_fell(sq_troopers_a) or (never_sq_troopers_a and not sq_troopers_a.was_reported_alive()))
+        if not sq_troopers_a.was_reported_alive():
+            return 2
+        sleep_until_timeout(not wave_fell(sq_troopers_a), 3)
+        if wave_fell(sq_troopers_a):
+            if sq_troopers_a.count_at_firing_area() > 0:
+                return 1
+            return 0
+
+script watch_never_sq_knights_b():
+    while true:
+        sleep_until(placed_sq_knights_b)
+        mine = gen_sq_knights_b
+        waited = 0
+        while placed_sq_knights_b and gen_sq_knights_b == mine and waited < 60 and not sq_knights_b.was_reported_alive():
+            sleep(5)  # open value (ours): the step the 60 s are counted in (a re-placement wakes the thread, so a step never delays a restart)
+            waited = waited + 5
+        if placed_sq_knights_b and gen_sq_knights_b == mine and waited >= 60 and not sq_knights_b.was_reported_alive():
+            never_sq_knights_b = true
+        sleep_until(gen_sq_knights_b != mine)
+
+def sleep_until_dead_sq_knights_b():
+    while true:
+        sleep_until(wave_fell(sq_knights_b) or (never_sq_knights_b and not sq_knights_b.was_reported_alive()))
+        if not sq_knights_b.was_reported_alive():
+            return 2
+        sleep_until_timeout(not wave_fell(sq_knights_b), 3)
+        if wave_fell(sq_knights_b):
+            if sq_knights_b.count_at_firing_area() > 0:
+                return 1
+            return 0
+
+script watch_never_sq_troopers_b():
+    while true:
+        sleep_until(placed_sq_troopers_b)
+        mine = gen_sq_troopers_b
+        waited = 0
+        while placed_sq_troopers_b and gen_sq_troopers_b == mine and waited < 60 and not sq_troopers_b.was_reported_alive():
+            sleep(5)  # open value (ours): the step the 60 s are counted in (a re-placement wakes the thread, so a step never delays a restart)
+            waited = waited + 5
+        if placed_sq_troopers_b and gen_sq_troopers_b == mine and waited >= 60 and not sq_troopers_b.was_reported_alive():
+            never_sq_troopers_b = true
+        sleep_until(gen_sq_troopers_b != mine)
+
+def sleep_until_dead_sq_troopers_b():
+    while true:
+        sleep_until(wave_fell(sq_troopers_b) or (never_sq_troopers_b and not sq_troopers_b.was_reported_alive()))
+        if not sq_troopers_b.was_reported_alive():
+            return 2
+        sleep_until_timeout(not wave_fell(sq_troopers_b), 3)
+        if wave_fell(sq_troopers_b):
+            if sq_troopers_b.count_at_firing_area() > 0:
+                return 1
+            return 0
+
+# The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until the client has reported it alive
+# (was_reported_alive(); no cap: a boss that is never reported is waited on for ever, and the log names it every 60 s) and then until it has fallen (no cap either).
+# It counts as fallen only once its count has read 0 for 3 s without a break after it was reported alive (stand-in, ours: a one-tick
 # 0 between two readings above 0 is not a death, and no kill incident is waited on); a count above 0 in that time starts the wait again.
 def sleep_until_boss_dead(sq):
-    while sq.alive_count() == 0:
-        sleep_until_timeout(sq.alive_count() > 0, 60)
-        if sq.alive_count() == 0:
-            print("chamber: sq_minibosses (the ogre) is not seen standing yet")
-    print("chamber: sq_minibosses (the ogre) is seen standing, waiting for it to fall")
+    while not sq.was_reported_alive():
+        sleep_until_timeout(sq.was_reported_alive(), 60)
+        if not sq.was_reported_alive():
+            print("chamber: sq_minibosses (the ogre) has not been reported alive yet, waiting for it (no cap)")
+    print("chamber: sq_minibosses (the ogre) was reported alive, waiting for it to fall")
     while true:
         sleep_until(sq.alive_count() == 0)
         print("chamber: sq_minibosses (the ogre) count reads 0, checking it stays at 0 for 3 s")
@@ -215,17 +302,21 @@ script sc_waves():
     bundle_f385d0ca.strength_music_mask(15)
     sleep(8)  # open value: from one capture run
     place_on_task(sq_knights_a, "0xBB715615")
+    never_sq_troopers_a = false
+    gen_sq_troopers_a = gen_sq_troopers_a + 1
+    placed_sq_troopers_a = true
     place_on_task(sq_troopers_a, "0x7E57303C")
+    watch_never_sq_troopers_a.wake()
     sleep(9)  # open value: from one capture run
     sq_troopers_a.set_task("0x263BE300")
-    print("chamber: waiting for sq_troopers_a to be seen standing and then fall (its count at 0), cap 90 s once seen")
-    dead_sq_troopers_a = sleep_until_dead(sq_troopers_a, 90)
+    print("chamber: waiting for sq_troopers_a to be reported alive and then fall (credited kills, or its count at 0 for 3 s); no cap once it is reported alive, carried on if the client has not reported it alive 60 s after its placement")
+    dead_sq_troopers_a = sleep_until_dead_sq_troopers_a()
     if dead_sq_troopers_a == 0:
-        print("chamber: sq_troopers_a released by its count at 0")
+        print("chamber: sq_troopers_a released by its count at 0 (held for 3 s)")
     if dead_sq_troopers_a == 1:
-        print("chamber: sq_troopers_a did not fall within 90 s of being seen (the client never reported its count at 0), carrying on")
+        print("chamber: sq_troopers_a released by credited kills (its alive count held at 0 while the client's count was above 0)")
     if dead_sq_troopers_a == 2:
-        print("chamber: sq_troopers_a was never seen standing, carrying on")
+        print("chamber: the client never reported sq_troopers_a alive within 60 s of placing it, carrying on")
     first_wave_done = true
     sleep(1)  # open value: from one capture run
     place_on_task(sq_thrall_exploders_b1, "0x8FC74ADA")
@@ -235,26 +326,34 @@ script sc_waves():
     seq_wave_announce3.start()
     bundle_f385d0ca.strength_music_mask(31)
     sleep(5)  # open value: from one capture run
+    never_sq_knights_b = false
+    gen_sq_knights_b = gen_sq_knights_b + 1
+    placed_sq_knights_b = true
     place_on_task(sq_knights_b, "0x8FC74ADA")
+    watch_never_sq_knights_b.wake()
+    never_sq_troopers_b = false
+    gen_sq_troopers_b = gen_sq_troopers_b + 1
+    placed_sq_troopers_b = true
     place_on_task(sq_troopers_b, "0x6F64E317")
+    watch_never_sq_troopers_b.wake()
     sleep(9)  # open value: ours (wave a's pause)
     sq_troopers_b.set_task("0xEF8C8A0E")  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
-    print("chamber: waiting for sq_knights_b to be seen standing and then fall (its count at 0), cap 60 s once seen")
-    dead_sq_knights_b = sleep_until_dead(sq_knights_b, 60)
+    print("chamber: waiting for sq_knights_b to be reported alive and then fall (credited kills, or its count at 0 for 3 s); no cap once it is reported alive, carried on if the client has not reported it alive 60 s after its placement")
+    dead_sq_knights_b = sleep_until_dead_sq_knights_b()
     if dead_sq_knights_b == 0:
-        print("chamber: sq_knights_b released by its count at 0")
+        print("chamber: sq_knights_b released by its count at 0 (held for 3 s)")
     if dead_sq_knights_b == 1:
-        print("chamber: sq_knights_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
+        print("chamber: sq_knights_b released by credited kills (its alive count held at 0 while the client's count was above 0)")
     if dead_sq_knights_b == 2:
-        print("chamber: sq_knights_b was never seen standing, carrying on")
-    print("chamber: waiting for sq_troopers_b to be seen standing and then fall (its count at 0), cap 60 s once seen")
-    dead_sq_troopers_b = sleep_until_dead(sq_troopers_b, 60)
+        print("chamber: the client never reported sq_knights_b alive within 60 s of placing it, carrying on")
+    print("chamber: waiting for sq_troopers_b to be reported alive and then fall (credited kills, or its count at 0 for 3 s); no cap once it is reported alive, carried on if the client has not reported it alive 60 s after its placement")
+    dead_sq_troopers_b = sleep_until_dead_sq_troopers_b()
     if dead_sq_troopers_b == 0:
-        print("chamber: sq_troopers_b released by its count at 0")
+        print("chamber: sq_troopers_b released by its count at 0 (held for 3 s)")
     if dead_sq_troopers_b == 1:
-        print("chamber: sq_troopers_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
+        print("chamber: sq_troopers_b released by credited kills (its alive count held at 0 while the client's count was above 0)")
     if dead_sq_troopers_b == 2:
-        print("chamber: sq_troopers_b was never seen standing, carrying on")
+        print("chamber: the client never reported sq_troopers_b alive within 60 s of placing it, carrying on")
     sleep(9)  # open value: from one capture run
     seq_ogreroar_close.start()
     sleep(1)  # open value: from one capture run
