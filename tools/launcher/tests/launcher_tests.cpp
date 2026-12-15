@@ -7,6 +7,7 @@
 #include <string>
 
 #include "d1l/bindings.h"
+#include "d1l/hosted.h"
 #include "d1l/json.h"
 #include "d1l/pwsh_path.h"
 #include "d1l/session.h"
@@ -314,6 +315,32 @@ int main() {
         EXPECT(pathWithFirst(L"C:\\Windows;" + dir, dir) == dir + L";C:\\Windows;" + dir);   // elsewhere in PATH: still goes first
         EXPECT(pathWithFirst(dir + L"2;C:\\x", dir) == dir + L";" + dir + L"2;C:\\x");       // a longer folder name is not a match
         EXPECT(pathWithFirst(L"C:\\Windows", L"") == L"C:\\Windows");
+    }
+
+    {
+        using namespace d1l;
+        EXPECT(pathIsInside(L"C:\\x\\rel\\bin\\shadPS4\\shadPS4.exe", L"C:\\x\\rel\\bin\\shadPS4"));
+        EXPECT(pathIsInside(L"c:/X/Rel/bin/shadps4/ShadPS4.exe", L"C:\\x\\rel\\bin\\shadPS4\\"));  // slash style, case, trailing separator
+        EXPECT(pathIsInside(L"C:\\x\\rel\\bin\\servers\\d1-relay.exe", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"C:\\x\\rel2\\shadPS4.exe", L"C:\\x\\rel"));              // a sibling that shares the start of the name
+        EXPECT(!pathIsInside(L"C:\\x\\rel", L"C:\\x\\rel"));                             // the folder itself
+        EXPECT(!pathIsInside(L"C:\\x\\rel\\", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"D:\\Other\\shadPS4.exe", L"C:\\x\\rel"));
+        EXPECT(!pathIsInside(L"C:\\x\\rel\\a.exe", L""));
+        EXPECT(!pathIsInside(L"", L"C:\\x\\rel"));
+    }
+
+    {
+        using namespace d1l;
+        const std::string refusal = "Start-D1Session.ps1: This install's own game or servers are still running: shadPS4 (process id 7, C:\\x\\shadPS4.exe). Close the game window.";
+        EXPECT(installStillRunningRefusal(refusal));
+        EXPECT(installStillRunningRefusal("x\nThe install's emulator and server folders could not be read, so any program with these names counts as running: shadPS4 (process id 7)"));
+        EXPECT(!installStillRunningRefusal("Refusing to start: something else"));
+        EXPECT(!installStillRunningRefusal(""));
+        const std::string said = windowFailureText("", "", refusal, "log.txt", true, true, {});
+        EXPECT(said.find("still running") != std::string::npos && said.find("crash report") == std::string::npos);
+        EXPECT(said.find("C:") == std::string::npos && said.find("process id") == std::string::npos);  // no path, no id
+        EXPECT(windowFailureText("", "", "disk full", "log.txt", true, true, {}).find("crash report") != std::string::npos);
     }
 
     if (failures) {

@@ -9,8 +9,12 @@
 # two music triggers (pt_music_str_start, pt_music_str_alt) are declared; the music is not
 # written. The Strength bundle's squads (enc_strength_m3: the cave, the guards, the stairs, the
 # pushes and the exploders, placed in the order one run of the live capture lists them, served on
-# the entry to slice 88) are placed as the kill starts and it is done once they are dead (ours:
-# which squads it counts is not observed).
+# the entry to slice 88) are placed as the kill starts. The kill is done once they are dead OR a
+# player has entered the objective volume of the bundle (pt_obj with tv_obj), whichever comes
+# first. Stand-in (ours): the rows do not say what ends the kill or where the scan room is;
+# pt_obj, the objective trigger of the Strength bundle, is the nearest thing, and a tester found
+# that waiting for every squad of the load to die held the scan back until the whole load was
+# cleared.
 
 act_moon_m3_lowercitadel_goto_area_nav pf_objective_goto
 act_moon_m3_lowercitadel_objective_nav pf_objective_kill
@@ -35,5 +39,5 @@ script main():
     pf_objective_goto.finish()
     pf_objective_kill.announce()
     enc_strength_m3.begin_kill()
-    sleep_until(enc_strength_m3.kill_cleared())
+    sleep_until(enc_strength_m3.kill_gate_open())
     pf_objective_kill.finish()

@@ -77,6 +77,39 @@ void testUrlsAndReleaseJson() {
     EXPECT(!urlAllowed("https://git hub.com/a"));
     EXPECT(!urlAllowed("ftp://github.com/a"));
 
+    // Downloads come from the release hosts only.
+    EXPECT(assetUrlAllowed("https://github.com/p3n1cillin/d1reimagined-source/releases/download/v0.1.8/SHA256SUMS.txt"));
+    EXPECT(assetUrlAllowed("https://objects.githubusercontent.com/a/b.zip"));
+    EXPECT(assetUrlAllowed("https://release-assets.githubusercontent.com/a/b.zip"));
+    EXPECT(assetUrlAllowed("HTTPS://D1Reimagined.com/a.zip"));
+    EXPECT(assetUrlAllowed("https://github.com:443/a.zip"));
+    EXPECT(assetUrlAllowed("http://127.0.0.1:8080/a.zip"));
+    EXPECT(assetUrlAllowed("http://localhost/a.zip"));
+    EXPECT(assetUrlAllowed("https://git.d1reimagined.com/project-tiger/project-tiger-source/releases/download/v0.1.8/SHA256SUMS.txt"));
+    EXPECT(!assetUrlAllowed("https://evil.d1reimagined.com/a.zip"));  // no wildcard subdomains
+    EXPECT(!assetUrlAllowed("https://d1reimagined.com.evil.example/a.zip"));
+    EXPECT(!assetUrlAllowed("https://example.com/a.zip"));
+    EXPECT(!assetUrlAllowed("https://raw.githubusercontent.com/a/b.zip"));
+    EXPECT(!assetUrlAllowed("https://github.com.evil.example/a.zip"));
+    EXPECT(!assetUrlAllowed("https://evilgithub.com/a.zip"));
+    EXPECT(!assetUrlAllowed("https://github.com:8443/a.zip"));
+    EXPECT(!assetUrlAllowed("https://github.com@evil.example/a.zip"));
+    EXPECT(!assetUrlAllowed("http://github.com/a.zip"));
+    EXPECT(!assetUrlAllowed("http://example.com/a.zip"));
+    {
+        ReleaseInfo foreign;
+        std::string foreignWhy;
+        EXPECT(!parseLatestRelease(
+            "{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://example.com/ProjectTiger-tester-0.1.8.zip\"},"
+            "{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/SHA256SUMS.txt\"}]}",
+            foreign, foreignWhy));
+        EXPECT(foreignWhy.find("release hosts") != std::string::npos);
+        EXPECT(!parseLatestRelease(
+            "{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://github.com/a/ProjectTiger-tester-0.1.8.zip\"},"
+            "{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://example.com/SHA256SUMS.txt\"}]}",
+            foreign, foreignWhy));
+    }
+
     const std::string good =
         "{"
         "\"tag_name\":\"v0.1.8\","
@@ -122,13 +155,13 @@ void testUrlsAndReleaseJson() {
     EXPECT(!parseLatestRelease("{\"draft\":true,\"tag_name\":\"v0.1.8\"}", info, why) && has(why, "draft"));
     EXPECT(!parseLatestRelease("{\"prerelease\":true,\"tag_name\":\"v0.1.8\"}", info, why) && has(why, "pre-release"));
     EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8-rc1\"}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.7.zip\",\"browser_download_url\":\"https://x/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://x/z1\"},{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://x/z2\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://x/z\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://x/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s1\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s2\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"http://evil.invalid/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s\"}]}", info, why));
-    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"size\":999999999999,\"browser_download_url\":\"https://x/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/s\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.7.zip\",\"browser_download_url\":\"https://github.com/a/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://github.com/a/z1\"},{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://github.com/a/z2\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://github.com/a/z\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"https://github.com/a/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s1\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s2\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"http://evil.invalid/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
+    EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"size\":999999999999,\"browser_download_url\":\"https://github.com/a/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
 
     // A release that carries both names: the ProjectTiger- one wins. One that carries only the legacy name still updates.
     const std::string both =

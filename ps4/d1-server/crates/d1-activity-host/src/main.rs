@@ -58,7 +58,9 @@ enum Command {
     },
     /// Print the 49 `user_defined_type` ids with their direction.
     Ids,
-    /// Load one `content.lua` through the Lua content layer and print the plan (needs `D1_AH_LUA=1`).
+    /// Load one `content.lua` through the Lua content layer and print the plan (needs `D1_AH_LUA=1`
+    /// and a build with `--features lua`).
+    #[cfg(feature = "lua")]
     LuaCheck {
         /// The `content.lua` file.
         file: std::path::PathBuf,
@@ -128,6 +130,7 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
+        #[cfg(feature = "lua")]
         Command::LuaCheck { file } => {
             anyhow::ensure!(d1_activity_host::lua_content::enabled(), "set D1_AH_LUA=1 to use the Lua content layer");
             let started = std::time::Instant::now();

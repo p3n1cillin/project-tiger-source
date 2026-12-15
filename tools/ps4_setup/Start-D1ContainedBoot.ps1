@@ -582,19 +582,22 @@ function Get-D1UdpEndpoint([int[]]$Owners = $null) {
     Write-D1Degrade 'no Get-NetUDPEndpoint (Wine): UDP listeners are not checked'
     @()
 }
+# "127.0.0.1:8080 (held by steamwebhelper, pid 42)" for one listener: the owning process comes with Get-NetTCPConnection (Wine's
+# fallback has none, so only the address and port are named then).
+function Get-D1PortHolderText($Listener) {
+    $owner = if ($Listener.OwningProcess) {
+        $p = Get-Process -Id $Listener.OwningProcess -ErrorAction SilentlyContinue
+        if ($p) { " (held by $($p.ProcessName), pid $($Listener.OwningProcess))" } else { " (held by pid $($Listener.OwningProcess))" }
+    } else { '' }
+    "$($Listener.LocalAddress):$($Listener.LocalPort)$owner"
+}
 function Assert-D1ServerPortsFree {
     $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443,8080,8788,3075,31313,31315,32556 })
     if (-not $busy.Count) { return }
     # Name the program holding each port: a player's own proxy or dev server on 8080 is fixed by closing it, and the message
-    # has to say which program that is (the owning process comes with Get-NetTCPConnection; Wine's fallback has none).
-    $held = @($busy | ForEach-Object {
-        $owner = if ($_.OwningProcess) {
-            $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
-            if ($p) { " (held by $($p.ProcessName), pid $($_.OwningProcess))" } else { " (held by pid $($_.OwningProcess))" }
-        } else { '' }
-        "$($_.LocalAddress):$($_.LocalPort)$owner"
-    })
-    throw "Refusing: server ports already in use: $($held -join ' '). Close the program named, or restart the PC, then press Play again."
+    # has to say which program that is.
+    $held = @($busy | ForEach-Object { Get-D1PortHolderText $_ })
+    throw "Refusing: server ports already in use: $($held -join ' '). Close the program named, or restart the PC, then press Play again. If you can't close it, use Our servers instead (Settings): they need none of these ports."
 }
 function Get-D1ListenerScope([int[]]$ProcessIds, [string]$LabAddress, $Listen = $null) {
     # Whose socket is whose needs the NetTCPIP cmdlets; without them (Wine) the scope cannot be judged, so it is reported as not
@@ -719,7 +722,7 @@ if ($HostPorts) {
     # The relay listens on 127.0.0.1 then: another program on those ports would take the game's connections.
     $hp = @($HostPorts -split "," | ForEach-Object { [int]$_ })
     $taken = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in $hp -and $_.LocalAddress -in @('127.0.0.1', '0.0.0.0') })
-    if ($taken.Count) { throw "Refusing: server ports already in use on 127.0.0.1: $(@($taken | ForEach-Object { $_.LocalPort }) -join ' '). Close the program using them, or restart the PC, then press Play again." }
+    if ($taken.Count) { throw "Refusing: server ports already in use on 127.0.0.1: $(@($taken | ForEach-Object { Get-D1PortHolderText $_ }) -join ' '). Close the program named, or restart the PC, then press Play again. If you can't close it, use Our servers instead (Settings): they need none of these ports." }
 }
 # The hosted launcher passes the tester's Guardian name as D1_PLAYER_NAME; unset or not a valid name: the default (D1Guardian).
 # The emulator signs on with it (users.json) and the local responders are told it too (--npid): with D1_MP=1 only the

@@ -156,6 +156,21 @@ std::vector<TrackedProc> growSessionProcesses(std::vector<TrackedProc>& known, c
     return added;
 }
 
+bool pathIsInside(std::wstring_view path, std::wstring_view folder) {
+    const auto norm = [](std::wstring_view in) {
+        std::wstring out(in);
+        for (wchar_t& c : out) {
+            if (c == L'/') c = L'\\';
+            if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+        }
+        while (!out.empty() && out.back() == L'\\') out.pop_back();
+        return out;
+    };
+    const std::wstring f = norm(folder), p = norm(path);
+    if (f.empty() || p.size() <= f.size() + 1) return false;
+    return p.compare(0, f.size(), f) == 0 && p[f.size()] == L'\\';
+}
+
 bool isSessionEmulator(bool inJob, std::wstring_view imagePath, std::wstring_view emulatorExe, unsigned long long createdAt,
                        unsigned long long sessionStart) {
     if (inJob) return true;

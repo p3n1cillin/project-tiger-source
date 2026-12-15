@@ -218,7 +218,9 @@ async function replay({ rowCredit }) {
   const step = () => take(s.handle({ now: (tick += 1), type: "tick" }));
   take(s.handle({ type: "start" }));
   take(s.handle({ key: "0", type: "player_spawned" }));
-  for (let i = 0; i < 60 * s.tickHz; i += 1) step();
+  // the goto is released by the lab assist at 20 s and the fight is placed just after; the kill gate's own assist (a player reaching
+  // pt_obj) comes 20 s later, so the kills below are credited before it (the settle stays short)
+  for (let i = 0; i < 25 * s.tickHz; i += 1) step();
   const alive = (p, n) => take(s.handle({ bundle: p.item.bundle, count: n, type: "squad_alive", type_index: p.item.typeIndex }));
   for (const p of placed.values()) alive(p, p.n);
   for (const p of placed.values()) {
@@ -241,12 +243,13 @@ describe("a shared-ident wait on the content export (The World's Grave, Strength
   it("with the row credit the kill step ends and the next phase starts; on the old path it stalls", async () => {
     const fixed = await replay({ rowCredit: true });
     assert.ok(fixed.placed.size >= 16, `the fight placed its squads (${fixed.placed.size})`);
-    assert.deepEqual(fixed.phases, ["phase_strength", "phase_strength_b"], "kill_cleared() came true: phase_strength ended");
+    assert.deepEqual(fixed.phases.slice(0, 2), ["phase_strength", "phase_strength_b"], "kill_cleared() came true: phase_strength ended");
+    assert.ok(!fixed.logs.some((t) => /ASSIST.*kill_gate_open/.test(t)), "the kill ended on the deaths, not on the objective trigger's assist");
     const lines = fixed.logs.filter((t) => /credited to the row \(ident 0x[0-9a-f]+ shared by \d+ rows\)/.test(t));
     assert.ok(lines.length >= 2, "kills were credited to rows of a shared identifier");
 
     const old = await replay({ rowCredit: false });
-    assert.deepEqual(old.phases, ["phase_strength"], "without the row credit the shared squads stay 'alive' and the step never ends");
+    assert.ok(old.logs.some((t) => /ASSIST.*kill_gate_open/.test(t)), "without the row credit the shared squads stay 'alive': only the objective trigger (the lab assist here) ends the kill step");
     assert.equal(old.logs.filter((t) => /credited to the row/.test(t)).length, 0);
   });
 });

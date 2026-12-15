@@ -55,6 +55,11 @@ const std::vector<std::string>& relaySessionFiles();
 bool isSessionEmulator(bool inJob, std::wstring_view imagePath, std::wstring_view emulatorExe, unsigned long long createdAt,
                        unsigned long long sessionStart);
 
+// Whether `path` (a full image path) is inside `folder`: `folder` followed by a separator is a prefix of `path`. Slash style and case
+// are ignored; a trailing separator on `folder` does not matter; `folder` itself is not "inside" and a sibling that only shares the
+// start of the name (C:\\x\\rel2 against C:\\x\\rel) is not either. Both sides must already be normalised the same way by the caller.
+bool pathIsInside(std::wstring_view path, std::wstring_view folder);
+
 // The processes of a session that may sit outside its job (Windows lets a Microsoft Store PowerShell's children leave the job).
 // `known` are processes the launcher already holds (id and FILETIME creation time); `snapshot` is every process with its parent id.
 // A snapshot process joins `known` when its parent is a known entry with that id, it was created no earlier than that parent and no

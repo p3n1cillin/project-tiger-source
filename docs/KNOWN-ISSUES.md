@@ -1,5 +1,5 @@
-# Known issues: tester build 0.1.14
-<!-- Shown in Discord's #known-issues as it is: keep it under 1,900 characters, plain bullets, first line "# Known issues: tester build <version>". Update it with every tester release. -->
+# Known issues: current tester build
+<!-- Shown in Discord's #known-issues as it is: keep it under 1,900 characters, plain bullets, first line "# Known issues: current tester build". No version numbers (they go stale). -->
 
 **What runs**
 - **Orbit** (Reef, Strikes, Patrols) and **Mission 1**. Expect missing pieces and stops (#634).
@@ -21,7 +21,7 @@
 - In OneDrive: choose *Always keep on this device* or move it out (error -93, crashes on load).
 - 30 FPS by default; **Settings > Frame rate above 30** for 60 (experimental: the Breach to Divide load can crash, #662, and recoil rises).
 
-**Fixed in 0.1.14**
+**Fixed recently**
 - A new Guardian on our servers has its level data from creation (#741).
 - **This PC** no longer refuses some Windows PCs as "Wine/Proton" (#745).
 

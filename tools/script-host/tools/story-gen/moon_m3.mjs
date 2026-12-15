@@ -76,7 +76,7 @@ pf_objective_loot.finish()`,
       name: "phase_strength",
       region: "lowercitadel",
       short: "goto Strength, kill",
-      comment: `the way to Strength and the first fight. Two objectives in the order one run of the live capture shows them: goto (the trigger has no volume row and is bound to the phase's location row, strength; active in slice 40 and again in 88) and kill (active in 88). The two music triggers (pt_music_str_start, pt_music_str_alt) are declared; the music is not written. The Strength bundle's squads (${STR}: the cave, the guards, the stairs, the pushes and the exploders, placed in the order one run of the live capture lists them, served on the entry to slice 88) are placed as the kill starts and it is done once they are dead (ours: which squads it counts is not observed).`,
+      comment: `the way to Strength and the first fight. Two objectives in the order one run of the live capture shows them: goto (the trigger has no volume row and is bound to the phase's location row, strength; active in slice 40 and again in 88) and kill (active in 88). The two music triggers (pt_music_str_start, pt_music_str_alt) are declared; the music is not written. The Strength bundle's squads (${STR}: the cave, the guards, the stairs, the pushes and the exploders, placed in the order one run of the live capture lists them, served on the entry to slice 88) are placed as the kill starts. The kill is done once they are dead OR a player has entered the objective volume of the bundle (pt_obj with tv_obj), whichever comes first. Stand-in (ours): the rows do not say what ends the kill or where the scan room is; pt_obj, the objective trigger of the Strength bundle, is the nearest thing, and a tester found that waiting for every squad of the load to die held the scan back until the whole load was cleared.`,
       objectives: ["pf_objective_goto", "pf_objective_kill"],
       areas: { pf_objective_goto: "strength" },
       decls: [["location", "strength"]],
@@ -87,7 +87,7 @@ sleep_until(pf_objective_goto.reached())
 pf_objective_goto.finish()
 pf_objective_kill.announce()
 ${STR}.begin_kill()
-sleep_until(${STR}.kill_cleared())
+sleep_until(${STR}.kill_gate_open())
 pf_objective_kill.finish()`,
     },
     {
@@ -158,9 +158,10 @@ def citadel_cleared():
       // o_m3_doors is a route door by its row (the rows name no trigger for it): it is created and moved with the four gates by
       // the generic open_doors() the first phase that lists this bundle calls. Stand-in (ours): which door it is, and what opens it.
       doors: ["o_m3_doors"],
-      header: `Strength: the bundle ${STR} (slice set 88). Written: the squads one run of the live capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the pushes, the two first exploders and sq_m3_rear), and the objects it shows during the interaction and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is a route door, opened with the four gates). Not written: the squads that run does not list (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c, the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry, objective and rush triggers, the firing areas and squad groups: what places them is not in the rows.`,
+      header: `Strength: the bundle ${STR} (slice set 88). Written: the squads one run of the live capture lists on the entry to slice 88, in that order (the cave, the guards, the stairs, the pushes, the two first exploders and sq_m3_rear), and the objective trigger pt_obj (the stand-in that ends the kill when a player reaches its volume), and the objects it shows during the interaction and the defence (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops; o_m3_doors is a route door, opened with the four gates). Not written: the squads that run does not list (sq_cave_ledge, sq_hall, sq_annex_ogre, sq_annex_troopers, sq_tower, sq_bridge, sq_m3_push_b_c, the exploders 3 and 4 and the shrieker), the gate objects, the bubble, intro, guard-entry and rush triggers, the firing areas and squad groups: what places them is not in the rows.`,
       body(e) {
         e.bools.push("kill_done = false", "rear_done = false");
+        e.trig("pt_obj");
         e.obj("o_m3_console_scan", "o_m3_console_cage", "o_m3_spec_ops");
         const kill = KILL_SQUADS.map((n) => `    ${e.P(n)}`).join("\n");
         return `def begin_kill():
@@ -174,6 +175,11 @@ ${kill}
 
 def kill_cleared():
     return kill_done
+
+# Stand-in (ours): the kill is over when the load is dead or a player has reached the objective volume (pt_obj). The wait on the load
+# alone held the scan back until every squad of it was dead, and a squad the host never hears of would hold it for ever.
+def kill_gate_open():
+    return kill_done or pt_obj.is_triggered()
 
 # The scan console is a device: it is created and put at rest (position 0), the way the sibling Moon missions
 # raise their scan devices, so the object goes out with a device state and not as a bare row; the scan itself (position 1) is

@@ -39,12 +39,14 @@ export const spec = {
       name: "moon_m7_phase_launchtubes",
       region: "accelerator",
       short: "goto the launch tubes (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. One objective, goto (a volume with its own trigger): active from the start slice 8 and done after the party enters slice 24, the launch tubes (capture). The phase's monitor pm_launchtubes is declared.`,
+      comment: `the start, so once the party is ready the activity goes live here. One objective, goto (a volume with its own trigger): active from the start slice 8 and done once the party reaches its volume, in the launch tubes (slice 24; capture). The launch tubes' rooms are walked while this objective is the active one (a tester report; our data does not show where the goto's volume is, and the next objective, the way through Strength, only starts once the party has reached it), so their gates are opened and their squads armed here, as the objective starts, and not with the next phase (stand-in, ours: the original's trigger for the gates and rooms is not in the rows). The bowl, tube and floor squads of the bundle ${LT} are each placed once a player enters the room's volume, which is the stand-in for the trigger the rows do not give (see the encounter). The phase's monitor pm_launchtubes is declared.`,
       objectives: ["sp_objective_goto"],
       monitors: ["pm_launchtubes"],
       decls: [["location", "launchtubes"]],
+      encs: [LT],
       body: `${READY}
 sp_objective_goto.announce()
+${LT}.begin_tubes()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()`,
     },
@@ -52,13 +54,12 @@ sp_objective_goto.finish()`,
       name: "moon_m7_phase_selection",
       region: "selection",
       short: "goto the selection (through Strength)",
-      comment: `the way to the selection chamber. One objective, goto (a volume with its own trigger): active in slice 24 and then 88, strength (capture). The two exploders of the strength bundle (sq_m7_exploder1 and sq_m7_exploder2), the squads one run of the live capture serves on the load of slice 88, are placed as the objective starts (ours; whether they must die is not observed). The launch tubes squads of the bundle enc_launchtubes_m7 (the bowl, the tube and the floor) are placed as it starts too, each group when the party enters its volume (ours: that the capture does not serve them, and what places them is not in the rows). The route doors and gates of Strength open as the objective starts (stand-in, ours: the trigger is not in the rows). The phase's monitor pm_selection is declared; its dialogue trigger (pt_selection_phase_dialog_a) is not written.`,
+      comment: `the way to the selection chamber. One objective, goto (a volume with its own trigger): active in slice 24 and then 88, strength (capture). The two exploders of the strength bundle (sq_m7_exploder1 and sq_m7_exploder2), the squads one run of the live capture serves on the load of slice 88, are placed as the objective starts (ours; whether they must die is not observed). The route doors and gates of Strength open as the objective starts (stand-in, ours: the trigger is not in the rows). The launch tubes (the bundle ${LT}: their gates and their bowl, tube and floor squads) are not started here any more: the party walks those rooms during the first phase's objective, so that phase starts them. The phase's monitor pm_selection is declared; its dialogue trigger (pt_selection_phase_dialog_a) is not written.`,
       objectives: ["sp_objective_goto"],
       monitors: ["pm_selection"],
       decls: [["location", "selection"]],
-      encs: [LT, STR],
+      encs: [STR],
       body: `sp_objective_goto.announce()
-${LT}.begin_tubes()
 ${STR}.place_exploders()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()`,
@@ -104,7 +105,7 @@ set_activity_complete()`,
     {
       bundle: LT,
       id: 0x52f0f353,
-      header: `The launch tubes of the way to the selection: the bundle ${LT} (slice set 24; the FNV-1 of the name is the group id 0x52f0f353). Written, ours: the bowl, tube and floor squads (the sq_bowl_*, sq_tube_* and sq_floor_* rows, the members of the squad groups sqg_bowl, sqg_tube and sqg_floor), each group placed once a player enters its volume (pt_bowl with tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor); the capture does not serve them and the order and trigger are not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with its pilot) and its control point paths, the squad groups themselves (the rows list no children), the door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's objects and the tasks of the AI objective that no squad name matches.`,
+      header: `The launch tubes of the way to the selection: the bundle ${LT} (slice set 24; the FNV-1 of the name is the group id 0x52f0f353). Written, ours: the bowl, tube and floor squads (the sq_bowl_*, sq_tube_* and sq_floor_* rows, the members of the squad groups sqg_bowl, sqg_tube and sqg_floor), each group placed once a player enters its volume (pt_bowl with tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor), the watch started, and the gates opened, by the first phase (the goto to the launch tubes), because the party walks these rooms while that goto is the active objective. Stand-in (ours): the volume of each room is the nearest thing to the trigger of the original's room, which is not in the rows; the capture does not serve the squads and their order is not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with its pilot) and its control point paths, the squad groups themselves (the rows list no children), the door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's objects and the tasks of the AI objective that no squad name matches.`,
       body(e) {
         e.trig("pt_bowl", "pt_tube", "pt_floor");
         const group = (g) => e.rows.bases(1, new RegExp(`^sq_${g}_`)).filter((n) => n !== "sq_bowl_cutter");

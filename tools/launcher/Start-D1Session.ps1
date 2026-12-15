@@ -280,10 +280,73 @@ if ($Hosted) {
     }
 }
 
+# The processes of THIS install that are still running: those named in $Names whose program file is inside one of $Folders (the
+# install's own emulator and server folders). Another shadPS4 the player has open for something else is not ours and never blocks
+# Play. A process whose path cannot be read is reported too (it may well be ours). Each result: Id, Name, Path.
+# With no folders at all (the install's folders could not be read) it falls back to the old rule: every process with one of the names.
+# Paths are compared in one form, the same as Destiny.exe's check: the final path of the opened file or folder (kernel32
+# GetFinalPathNameByHandle: junctions, symbolic links and 8.3 short names resolved); failing that the long form (GetLongPathName);
+# failing that the plain full path.
+function ConvertTo-D1LongPath([string]$Path) {
+    $full = [IO.Path]::GetFullPath($Path)
+    if (-not $IsWindows -and $PSVersionTable.PSEdition -ne 'Desktop') { return $full }
+    try {
+        if (-not ('D1Win32Path' -as [type])) {
+            Add-Type -Namespace '' -Name D1Win32Path -ErrorAction Stop -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+public static extern System.IntPtr CreateFileW(string name, uint access, uint share, System.IntPtr security, uint disposition, uint flags, System.IntPtr template);
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern uint GetFinalPathNameByHandleW(System.IntPtr file, System.Text.StringBuilder path, uint size, uint flags);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern bool CloseHandle(System.IntPtr handle);
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern uint GetLongPathNameW(string shortPath, System.Text.StringBuilder longPath, uint size);
+'@
+        }
+        $sb = New-Object System.Text.StringBuilder 32768
+        # access 0, share read|write|delete, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS (a folder can be opened)
+        $h = [D1Win32Path]::CreateFileW($full, 0, 7, [IntPtr]::Zero, 3, 0x02000000, [IntPtr]::Zero)
+        if ($h -ne [IntPtr](-1)) {
+            try { $n = [D1Win32Path]::GetFinalPathNameByHandleW($h, $sb, 32768, 0) } finally { [void][D1Win32Path]::CloseHandle($h) }
+            if ($n -gt 0 -and $n -lt 32768) {
+                $text = $sb.ToString()
+                if ($text.StartsWith('\\?\UNC\')) { return '\\' + $text.Substring(8) }
+                if ($text.StartsWith('\\?\')) { return $text.Substring(4) }
+                return $text
+            }
+        }
+        $sb.Clear() | Out-Null
+        $n = [D1Win32Path]::GetLongPathNameW($full, $sb, 32768)
+        if ($n -gt 0 -and $n -lt 32768) { return $sb.ToString() }
+    } catch { }
+    $full
+}
+function Get-D1OwnRunningProcess([string[]]$Names, [string[]]$Folders) {
+    $roots = @($Folders | Where-Object { $_ } | ForEach-Object { (ConvertTo-D1LongPath $_).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar })
+    foreach ($proc in @(Get-Process -Name $Names -ErrorAction SilentlyContinue)) {
+        $path = $null
+        try { $path = $proc.Path } catch { $path = $null }
+        if (-not $roots.Count) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = $path }; continue }
+        if (-not $path) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = '' }; continue }
+        $full = ConvertTo-D1LongPath $path
+        foreach ($root in $roots) {
+            if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { [pscustomobject]@{ Id = $proc.Id; Name = $proc.ProcessName; Path = $full }; break }
+        }
+    }
+}
+function Get-D1OwnRunningText([object[]]$Found, [switch]$FoldersUnknown) {
+    $parts = @($Found | ForEach-Object { "$($_.Name) (process id $($_.Id)$(if ($_.Path) { ', ' + $_.Path } else { ', its location could not be read' }))" })
+    $lead = if ($FoldersUnknown) { "The install's emulator and server folders could not be read, so any program with these names counts as running" } else { "This install's own game or servers are still running" }
+    "${lead}: $($parts -join '; '). Close the game window and wait a few seconds, then press Play again. If it does not go away, end that process in Task Manager.$(if (-not $FoldersUnknown) { ' Other emulator windows you have open are fine and are not touched.' })"
+}
 if (-not $DryRun) {
-    $running = @(Get-Process shadPS4, d1-activity-host, d1-responder, shadnet-server -ErrorAction SilentlyContinue)
-    if ($Hosted) { $running += @(Get-Process d1-relay -ErrorAction SilentlyContinue) }
-    if ($running.Count) { throw "A lab run is active (process ids $($running.Id -join ', ')). Close the game window and wait a few seconds." }
+    $ownFolders = @()
+    try { $ownFolders += Get-D1Path ShadPS4 } catch { }
+    try { $sb = Get-D1ServerBin; if ($sb) { $ownFolders += $sb } else { $ownFolders += Get-D1Path Workspace 'd1-server\target\release' } } catch { }
+    $ownNames = @('shadPS4', 'd1-activity-host', 'd1-responder', 'shadnet-server')
+    if ($Hosted) { $ownNames += 'd1-relay' }
+    $running = @(Get-D1OwnRunningProcess $ownNames $ownFolders)
+    if ($running.Count) { throw (Get-D1OwnRunningText $running -FoldersUnknown:(-not $ownFolders.Count)) }
 }
 if ($Hosted -and -not $DryRun) {
     # The address and the status file travel in the environment to the boot (see above); nothing else carries them.

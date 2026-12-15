@@ -7,6 +7,7 @@
 live path calls it. `D1_AH_LUA` (default off, `1` = on) is the knob a later step will read through
 `lua_content::enabled()`. With it unset the host behaves exactly as before.
 
+- **Feature**: the module and its `mlua` dependency are built only with `--features lua` (off by default, so release builds need no C compiler).
 - **Engine**: `mlua` 0.11 (MIT) with the vendored Lua 5.4 (MIT; a test asserts `_VERSION`). Vendored means a C compiler at
   build time and no system Lua. Compatible with GPL-2.0-or-later.
 - **Sandbox**: only `table`, `string` and `math`; `io`, `os`, `package`, `debug`, `require`, `load`,
@@ -17,8 +18,8 @@ live path calls it. `D1_AH_LUA` (default off, `1` = on) is the knob a later step
 - **Worked example**: `ps4/content/act_cosmo_m1_dome_a/content.lua` (The Dark Within). The test
   `dome_a_lua_plan_equals_the_host_tables` checks it against `worlds::KNOWN_WORLDS` and
   `worlds::resolve`.
-- Run: `cargo test -p d1-activity-host lua_content -- --nocapture` (prints the load time).
+- Run: `cargo test -p d1-activity-host --features lua lua_content -- --nocapture` (prints the load time).
 - Not available to scripts (so a script cannot hang or loop past the budget): `pcall`, `xpcall`,
   `error`, `print`, `warn`, `table.sort`, and every `string` function except `format`, `rep`, `sub`,
   `upper`, `lower`, `len`, `byte`, `char` (pattern matching runs in C and skips the instruction hook).
-- `d1-activity-host lua-check <file>` (needs `D1_AH_LUA=1`) loads one file and prints the plan.
+- `d1-activity-host lua-check <file>` (needs `D1_AH_LUA=1` and a build with `--features lua`) loads one file and prints the plan.

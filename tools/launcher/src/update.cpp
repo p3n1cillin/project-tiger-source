@@ -122,6 +122,26 @@ bool urlAllowed(std::string_view url) {
     return h == "127.0.0.1" || h == "localhost";
 }
 
+bool assetUrlAllowed(std::string_view url) {
+    if (!urlAllowed(url)) return false;
+    const bool secure = lowerAscii(url.substr(0, 8)) == "https://";
+    if (!secure) return true;  // urlAllowed already limited plain http to 127.0.0.1 / localhost
+    const std::string_view rest = url.substr(8);
+    std::string_view host = rest.substr(0, rest.find_first_of("/?#"));
+    const std::size_t colon = host.find(':');
+    if (colon != std::string_view::npos) {
+        if (host.substr(colon) != ":443") return false;
+        host = host.substr(0, colon);
+    }
+    const std::string h = lowerAscii(host);
+    // Exact host names, no wildcard subdomains. Moving release hosting to any other host needs a launcher release first (installed
+    // launchers refuse it), so add the new host here and ship that release before the move.
+    for (const char* allowed : {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "d1reimagined.com", "git.d1reimagined.com"}) {
+        if (h == allowed) return true;
+    }
+    return false;
+}
+
 std::string zipNameFor(const Version& v) { return "ProjectTiger-tester-" + versionText(v) + ".zip"; }
 
 // The name launchers 0.1.14 and older look for; a release still publishes the same zip under it. Used here only when the
@@ -209,8 +229,8 @@ bool parseLatestRelease(std::string_view json, ReleaseInfo& out, std::string& wh
         why = std::string("the latest release has no ") + kSumsName;
         return false;
     }
-    if (!urlAllowed(info.zipUrl) || !urlAllowed(info.sumsUrl)) {
-        why = "a download address of the latest release is not allowed (https only)";
+    if (!assetUrlAllowed(info.zipUrl) || !assetUrlAllowed(info.sumsUrl)) {
+        why = "a download address of the latest release is not on the release hosts";
         return false;
     }
     out = std::move(info);
