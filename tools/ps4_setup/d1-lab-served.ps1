@@ -23,7 +23,9 @@ param(
     [string]$RelayRelease = '',
     [string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity (mission1 only).
-    [ValidateRange(0, 65535)][int]$RelayActivity = 0
+    [ValidateRange(0, 65535)][int]$RelayActivity = 0,
+    # A local port for the relay client's --items-port (the item manager of Our servers); 0 = off.
+    [ValidateRange(0, 65535)][int]$RelayItemsPort = 0
 )
 # The fully served 56578 lab session: geared Guardian, Director flags served (profile completions +
 # D1_UNLOCK_FLAGS gates), and the Activity Host following the launched activity. No memory writes.
@@ -57,11 +59,13 @@ $envs = @(
 $bootBin = @{}; $serverBin = Get-D1ServerBin
 if ($serverBin) { $bootBin = @{ ServerBin = $serverBin } }
 if ($RelayActivity -gt 0 -and (-not $Hosted -or $RelaySession -ne 'mission1')) { throw '-RelayActivity needs -Hosted and -RelaySession mission1' }
+if ($RelayItemsPort -gt 0 -and -not $Hosted) { throw '-RelayItemsPort needs -Hosted' }
 if ($Hosted) {
     # Hosted servers (Start-D1Session.ps1 mission1 with D1_SERVERS=hosted): the relay stands in for the servers.
     $relayBoot = @{ RelayKeyFile = $RelayKeyFile; RelayInstallId = $RelayInstallId; RelaySession = $RelaySession }
     if ($RelayRelease) { $relayBoot.RelayRelease = $RelayRelease }
     if ($RelayActivity -gt 0) { $relayBoot.RelayActivity = $RelayActivity }
+    if ($RelayItemsPort -gt 0) { $relayBoot.RelayItemsPort = $RelayItemsPort }
     & (Join-Path $PSScriptRoot 'Start-D1ContainedBoot.ps1') -Name $Name -LabIp 10.77.0.2 -Minutes $Minutes -OperatorInput -Hosted `
         -ClientPatch $ClientPatch @bootBin @relayBoot *> "$S\$Name.console"
 }

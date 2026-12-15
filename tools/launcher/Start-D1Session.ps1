@@ -65,6 +65,8 @@ param(
     [int]$Minutes = 240,
     # A story mission, strike or raid from tools/launcher/activities.tsv (its 56578 index); 0 = none. Mission 1 on hosted servers only.
     [int]$Activity = 0,
+    # The local port the launcher chose for the item manager on Our servers (the relay client's --items-port); 0 = none. Hosted only.
+    [int]$ItemsPort = 0,
     # Record a play trace (D1_PLAYTRACE) for the session: the launcher passes it while the tester terms are accepted.
     [switch]$PlayTrace,
     [switch]$DryRun
@@ -206,6 +208,7 @@ function Resolve-Profile([string]$Wanted) {
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
+if ($ItemsPort -ne 0 -and (-not $Hosted -or $ItemsPort -lt 1 -or $ItemsPort -gt 65535)) { throw "-ItemsPort $ItemsPort is not valid: the item manager's local port is 1-65535 and needs hosted servers (our servers)." }
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch
 # publishes the rewards screens and CONTINUE goes to the Tower (activity 165 on world-table-tower.txt). The lab's tower stays d1-full-game.ps1's.
 $missionTower = $Session -eq 'tower' -and (Test-D1TesterMode)
@@ -399,6 +402,7 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
     if ($Hosted) {
         $set += @('launch:HOSTED=1', "launch:RELAY_KEY_FILE=$($relay.KeyFile)",
             "launch:RELAY_INSTALL_ID=$($relay.InstallId)", "launch:RELAY_RELEASE=$($relay.Release)", "launch:RELAY_SESSION=$($relay.Session)")
+        if ($ItemsPort -gt 0) { $set += "launch:RELAY_ITEMS_PORT=$ItemsPort" }   # d1-full-game.ps1 -> the boot's -RelayItemsPort (the relay client's --items-port)
     }
     $planned = @()   # what a dry run says it would write
 
@@ -525,7 +529,7 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         $fullArgs += @('-Set', ($set -join ','))
         if ($DryRun) {
             $planned
-            if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session) (no local server starts; the tester key is not printed)" }
+            if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (no local server starts; the tester key is not printed)" }
             "would write: $gen, a profile of the settings' knobs (all optional) with '@include $includeName' (a relative name, so a repository path with blanks works)"
             if ($PlayTrace) { 'play trace: D1_PLAYTRACE=<run folder>\boot\playtrace.txt (the run folder the emulator log goes to; the lab launcher expands the run''s ${RUN})' }
             Show-Command $Session (@($pwsh) + $fullArgs + '-DryRun')
@@ -603,6 +607,7 @@ $agr = @($pwsh, '-NoProfile', '-File', (Join-Path $SetupRun 'd1-agr-run.ps1'), '
 if ($Hosted) {
     # d1-agr-run.ps1 quotes every argument with ConvertTo-D1ProcessArg; keep the 8.3 name when available.
     $agr += @('-Hosted', '-RelayKeyFile', (Get-ShortPath $relay.KeyFile), '-RelayInstallId', $relay.InstallId, '-RelaySession', $relay.Session)
+    if ($ItemsPort -gt 0) { $agr += @('-RelayItemsPort', "$ItemsPort") }   # the relay client's --items-port (Start-D1ContainedBoot.ps1)
     if ($Activity -gt 0) { $agr += @('-RelayActivity', "$Activity") }   # the relay client's --activity (Start-D1ContainedBoot.ps1)
     if ($relay.Release) { $agr += @('-RelayRelease', $relay.Release) }
 }
@@ -628,7 +633,7 @@ if ($DryRun) {
     elseif ($missionTower) { 'the Tower on This PC: Mission 1''s start; the post-game watch publishes the rewards screens and CONTINUE goes to the Tower' }
     'emulator environment (profile ' + (Split-Path $profilePath -Leaf) + ', then the settings; empty = unset):'
     $env_.GetEnumerator() | ForEach-Object { '  {0,-26} {1}' -f $_.Key, $(if ($_.Value -eq '') { '(unset)' } else { $_.Value }) }
-    if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($Activity -gt 0) { " --activity $Activity" }) (started by d1-lab-served.ps1 instead of the servers; the tester key is not printed)" }
+    if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($Activity -gt 0) { " --activity $Activity" })$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (started by d1-lab-served.ps1 instead of the servers; the tester key is not printed)" }
     "would remove before the start: $S\profile-push.bin, .item, .soid, $S\ah-control.txt, $S\account-push.bin"
     if ($Hosted) { 'post-game screens: not started (the hosted servers run their own copy)' } else { Show-Command 'background, hidden: the post-game screens' $watch }
     Show-Command 'waits for "in gameplay (112)"' $agr

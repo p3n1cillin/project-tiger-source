@@ -151,14 +151,21 @@ void marks() {
 
 void envAdditions() {
     using Pairs = std::vector<std::pair<std::string, std::string>>;
+    // our servers: D1_ITEMS_URL is there (empty = removed from the block) before the servers one
     EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv") ==
-           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_LAUNCHER_SERVERS", "ours"}}));
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "ours"}}));
+    EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv", "http://127.0.0.1:50123") ==
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_ITEMS_URL", "http://127.0.0.1:50123"}, {"D1_LAUNCHER_SERVERS", "ours"}}));
+    // This PC: the variable is not touched, whatever address is given
+    EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "http://127.0.0.1:50123") ==
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
     EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv") ==
            (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
     // the off switch and an unknown data folder: the variable is dropped (empty value), never set empty; the servers one is always last and set
     EXPECT(d1l::sessionEnvAdditions(false, true, "N.txt", "M.tsv")[0].second.empty());
     const Pairs none = d1l::sessionEnvAdditions(true, false, "", "");
-    EXPECT(none.size() == 3 && none[0].second.empty() && none[1].second.empty() && none[2].first == "D1_LAUNCHER_SERVERS" && !none[2].second.empty());
+    EXPECT(none.size() == 4 && none[0].second.empty() && none[1].second.empty() && none[2].first == "D1_ITEMS_URL" && none[2].second.empty() &&
+           none[3].first == "D1_LAUNCHER_SERVERS" && !none[3].second.empty());
 }
 
 void board() {

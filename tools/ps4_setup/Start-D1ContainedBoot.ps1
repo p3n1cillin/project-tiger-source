@@ -82,6 +82,9 @@ param(
     [ValidateSet('', 'orbit', 'mission1', 'tower')][string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity. Only with -RelaySession mission1.
     [ValidateRange(0, 65535)][int]$RelayActivity = 0,
+    # A local port (the launcher's choice) for the relay client's --items-port: the item manager of Our servers. 0 = off. Needs -Hosted.
+    # The result (the port, or 'none') is written to relay-items.txt in the run folder once the relay is ready.
+    [ValidateRange(0, 65535)][int]$RelayItemsPort = 0,
     # How long the emulator has to write its "D1 contained network: ..." line (hosted servers with a contained-network emulator). Tests shorten it.
     # Not 30: the emulator writes its log in 4 KiB blocks and flushes it only when a block fills, and the line is logged while
     # libSceNet registers, before any game code runs. A start with a warm pipeline cache can keep it in memory past 30 s (two
@@ -208,6 +211,7 @@ if ($NoEmulator -and $NoServers) { throw '-NoEmulator and -NoServers exclude eac
 if ($Hosted -and -not $LabIp) { throw '-Hosted needs -LabIp (the relay listens on the lab address)' }
 if ($Hosted -and -not $RelayUrl) { throw 'Hosted servers: no relay address set.' }
 if ($RelayActivity -gt 0 -and (-not $Hosted -or $RelaySession -ne 'mission1')) { throw '-RelayActivity needs -Hosted and -RelaySession mission1' }
+if ($RelayItemsPort -gt 0 -and -not $Hosted) { throw '-RelayItemsPort needs -Hosted' }
 if ($Hosted -and ($NoServers -or -not $RelayKeyFile -or -not $RelayInstallId -or -not $RelaySession)) { throw '-Hosted needs -RelayKeyFile, -RelayInstallId and -RelaySession, and excludes -NoServers' }
 if (($NoEmulator -or $NoServers -or $ServerBin) -and -not $LabIp) { throw '-NoEmulator, -NoServers and -ServerBin need -LabIp (the Windows servers)' }
 if ($ServerEnvFile) {
@@ -655,7 +659,26 @@ function Get-D1BlockedStartHint([string]$Name, [string]$Message) {
            else { 'a security program (or Windows Security''s Controlled folder access) blocked it' }
     "Refusing: Windows would not start $Name ($Message): $who. Allow the release folder in your security program (or restore $Name from its quarantine), then press Play again. Smart App Control can't allow single programs: if it is on, Windows Security > App & browser control > Smart App Control settings decides."
 }
-function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0) {
+# What the relay client said about the items stream (stdout, after `ready`): the port it listens on, or 'none' (not offered, or the port could
+# not be bound). $null while it has said nothing. The last such line wins: a reconnect to a server that stopped offering items says so.
+function Get-D1RelayItemsResult([string]$RunDir) {
+    $f = Join-Path $RunDir 'relay.log'
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    $last = @(Get-Content -LiteralPath $f -ErrorAction SilentlyContinue | Where-Object { $_ -match '^d1-relay: items (port=\d+|not offered|cannot bind)\s*$' }) | Select-Object -Last 1
+    if (-not $last) { return $null }
+    if ($last -match '^d1-relay: items port=(\d+)') { return $Matches[1] }
+    'none'
+}
+# relay-items.txt in the run folder: exactly the port number, or the word none (the launcher reads it). Written only when it changes.
+function Sync-D1RelayItems([string]$RunDir) {
+    $v = Get-D1RelayItemsResult $RunDir
+    if ($null -eq $v) { return $null }
+    $f = Join-Path $RunDir 'relay-items.txt'
+    $old = if (Test-Path -LiteralPath $f) { (Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue) } else { $null }
+    if ($null -eq $old -or $old.Trim() -ne $v) { [IO.File]::WriteAllText($f, $v + "`n") }
+    $v
+}
+function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0, [int]$ItemsPort = 0) {
     function Format-RelayArg([string]$v) { ConvertTo-D1ProcessArg $v }   # one quoting rule (D1Paths.ps1)
     # The address $Url is on this command line and nowhere else. $LabAddr (the contained network's host side) is given only when the emulator has one.
     $relayWords = @('client', '--url', $Url, '--key-file', $KeyFile, '--install-id', $InstallId, '--release', $Release, '--session', $Session)
@@ -665,6 +688,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
     }
     if ($LowPortOffset -gt 0) { $relayWords += @('--low-port-offset', [string]$LowPortOffset) }
     if ($Activity -gt 0) { $relayWords += @('--activity', [string]$Activity) }
+    if ($ItemsPort -gt 0) { $relayWords += @('--items-port', [string]$ItemsPort) }
     $relayArgs = $relayWords | ForEach-Object { Format-RelayArg $_ }
     $outLog = Join-Path $RunDir 'relay.log'; $errLog = Join-Path $RunDir 'relay.err.log'
     # Windows can refuse to run the release's programs: a security program or Smart App Control blocks d1-relay.exe while it
@@ -687,6 +711,12 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
             $null = $ready -match '^d1-relay: ready session=(\S+)'
             $relaySessionId = $Matches[1]
             [IO.File]::WriteAllText((Join-Path $RunDir 'relay-session.txt'), $relaySessionId + "`n")
+            if ($ItemsPort -gt 0) {
+                # The items line follows `ready` at once; no line within 5 s means none.
+                $itemsDeadline = (Get-Date).AddSeconds(5)
+                do { $items = Sync-D1RelayItems $RunDir; if ($null -ne $items) { break }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $itemsDeadline)
+                if ($null -eq $items) { [IO.File]::WriteAllText((Join-Path $RunDir 'relay-items.txt'), "none`n") }
+            }
             return [pscustomobject]@{ Process = $p; Session = $relaySessionId }
         }
         $bad = @($lines | Where-Object { $_ -match '^d1-relay: (refused: |cannot bind )' }) | Select-Object -First 1
@@ -752,7 +782,10 @@ if ($NoServers) {
     $receipt.serverBin = $bin
     # The relay's address is never written down (it is on d1-relay's own command line only).
     $receipt.hosted = [ordered]@{ relayUrl = '(hidden)'; release = $RelayRelease; session = $RelaySession }
-    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out 300 $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity
+    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out 300 $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity $RelayItemsPort
+    # The launcher told the game where the item manager will be (D1_ITEMS_URL); without items on this server that address goes away before the emulator starts.
+    if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
+    $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
     $winServers += $relayRun.Process
     $receipt.hosted.relaySession = $relayRun.Session
     # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
@@ -1137,8 +1170,11 @@ $end = $started.AddMinutes($Minutes)
 $stopFile = Join-Path $out 'stop'
 $noWindowSaid = $false; $noWindowLine = $null
 foreach ($note in $envNotes) { Add-Content -LiteralPath (Join-Path $out 'input.log') "$([DateTime]::UtcNow.ToString('o')) $note" }
+$itemsSyncAt = Get-Date
 while (-not $emu.HasExited -and (Get-Date) -lt $end -and -not (Test-Path -LiteralPath $stopFile)) {
     Start-Sleep -Milliseconds 500
+    # A reconnect to a server that stopped offering items turns relay-items.txt into none (the launcher reads it when its button is pressed).
+    if ($script:RelayItemsDir -and (Get-Date) -ge $itemsSyncAt) { $null = Sync-D1RelayItems $script:RelayItemsDir; $itemsSyncAt = (Get-Date).AddSeconds(5) }
     $emu.Refresh()
     $h = $emu.MainWindowHandle
     if ($h -eq [IntPtr]::Zero) {

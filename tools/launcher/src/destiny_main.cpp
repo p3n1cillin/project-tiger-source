@@ -164,6 +164,7 @@ struct App {
     bool openCrashReport = false;  // that button was pressed: open the dialog after the frame
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
+    int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
     std::string testerId;          // the tester id of this Play's relay answer ("" when none); not cleared with the address, a report after the session needs it
     bool localChecked = false;     // the checks that need no address are done (the hosted start asks for the address after them)
@@ -421,7 +422,7 @@ std::string nowName() {
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
     const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce());
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort);
 }
 
 struct ProcessEntry {
@@ -481,7 +482,12 @@ void setStatus(const std::wstring& line, const std::wstring& detail = L"") {
     app.detailLine = detail;
     invalidate();
 }
-void showChoice(bool) { invalidate(); }  // the phase picks the screen
+void showChoice(bool) {
+    // Back at the home screen: no session, so no item manager address and the Items button is idle again.
+    app.itemsPort = 0;
+    d1items::hostedEnd();
+    invalidate();
+}  // the phase picks the screen
 // `id` names the text in the timeline (never the text itself: it may hold log lines).
 void fail(const std::wstring& text, bool offerReport = false, const char* id = "start-failed", const char* title = "Destiny could not start") {
     d1_events::write(L"dialog shown: " + widen(title) + L", text id " + widen(id) + (offerReport ? L", offers a crash report" : L""));
@@ -675,7 +681,7 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
     const std::wstring folder = d1_report::launcherLogFolder();
     if (!folder.empty()) d1lw::makeDirs(folder);
     const std::wstring markFile = folder.empty() ? std::wstring() : folder + L"\\" + widen(d1l::markFileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond));
-    const auto add = d1l::sessionEnvAdditions(hosted, noticeOff(), narrow(noticeFilePath()), narrow(markFile));
+    const auto add = d1l::sessionEnvAdditions(hosted, noticeOff(), narrow(noticeFilePath()), narrow(markFile), d1items::hostedUrl());
     if (hosted) {
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
         current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
@@ -1263,6 +1269,9 @@ void launch() {
         fail(why, false, "launch-error");
     };
     prepareClientKnobs();  // a few seconds at most; never stops the start
+    // Our servers: a free local port for the item manager (the relay client listens on it once the server offers items; the game is told the same
+    // address). No port found: no item manager this session, nothing else changes.
+    app.itemsPort = app.hosted ? d1items::hostedBegin() : (d1items::hostedEnd(), 0);
     const d1l::Command cmd = commandFor(app.session, false);
     std::wstring wide = widen(cmd.line());
 
@@ -1847,7 +1856,10 @@ void tick() {
     }
     if (app.runFolderLogged.empty() && !app.gameSeen) {
         app.runFolderLogged = d1l::runFolderFromLog(readFile(app.logPath));
-        if (!app.runFolderLogged.empty()) logEvent(L"run folder: " + widen(app.runFolderLogged));
+        if (!app.runFolderLogged.empty()) {
+            logEvent(L"run folder: " + widen(app.runFolderLogged));
+            d1items::hostedRunFolder(widen(app.runFolderLogged));
+        }
     }
     HWND game = gameWindow(emulators);
     if (game) app.gameHwnd = game;

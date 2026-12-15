@@ -31,6 +31,7 @@ constexpr const char* kNoNoticeEnv = "D1_NO_NOTICE";    // "1": nothing is fetch
 constexpr const char* kNoticeFileEnv = "D1_NOTICE_FILE";
 constexpr const char* kLauncherServersEnv = "D1_LAUNCHER_SERVERS";  // "ours" or "this-pc"
 constexpr const char* kMarkFileEnv = "D1_MARK_FILE";
+constexpr const char* kItemsUrlEnv = "D1_ITEMS_URL";  // hosted sessions: http://127.0.0.1:<port> of the relay client's items listener
 constexpr int kNoticeTimeoutMs = 3000;
 constexpr int kNoticePollSeconds = 60;
 constexpr long long kNoticeStartMax = 99999999999LL;  // 11 digits: far beyond any real date, and the local-time arithmetic cannot overflow
@@ -76,8 +77,10 @@ std::string newestMarkFile(const std::vector<std::string>& names);
 
 // What the launcher adds to the session environment for the emulator, as name/value pairs in order. An empty value means "remove the variable
 // from the block" (never set it empty): D1_NOTICE_FILE is dropped when the feature is off or `noticeFile` is unknown, D1_MARK_FILE when `markFile`
-// is unknown. D1_LAUNCHER_SERVERS ("ours" or "this-pc") is always there and last.
-std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile);
+// is unknown. D1_ITEMS_URL is there only when `hosted` (This PC leaves any value of the shell alone): `itemsUrl` when given, else removed.
+// D1_LAUNCHER_SERVERS ("ours" or "this-pc") is always there and last.
+std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
+                                                                          std::string_view itemsUrl = {});
 
 // The notice fetched last, set from a worker thread and read by the UI thread.
 class NoticeBoard {

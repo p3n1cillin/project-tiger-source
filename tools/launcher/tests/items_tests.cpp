@@ -52,6 +52,20 @@ int main() {
     EXPECT(std::strstr(itemsButton(false, true, false).tip, "missing") != nullptr);
     EXPECT(itemsButton(true, false, false).enabled == false);  // our servers wins: the tooltip says why first
 
+    // Our servers: the url has exactly the shape the emulator accepts; relay-items.txt is a port number or "none".
+    EXPECT(hostedItemsUrl(50123) == "http://127.0.0.1:50123");
+    EXPECT(hostedItemsUrl(1) == "http://127.0.0.1:1" && hostedItemsUrl(65535) == "http://127.0.0.1:65535");
+    EXPECT(hostedItemsUrl(0).empty() && hostedItemsUrl(65536).empty() && hostedItemsUrl(-5).empty());
+    EXPECT(parseRelayItems("50123") == 50123 && parseRelayItems("50123\n") == 50123 && parseRelayItems(" 50123\r\n") == 50123);
+    EXPECT(parseRelayItems("none") == 0 && parseRelayItems("none\n") == 0 && parseRelayItems("") == 0);
+    EXPECT(parseRelayItems("0") == 0 && parseRelayItems("65536") == 0 && parseRelayItems("123456") == 0 && parseRelayItems("-5") == 0);
+    EXPECT(parseRelayItems("80a") == 0 && parseRelayItems("1 2") == 0 && parseRelayItems("http://127.0.0.1:80") == 0);
+    // Its button: on only when the server offers items; the not offered words are fixed; before a start it says how to begin.
+    EXPECT(hostedItemsButton(true, true).enabled);
+    EXPECT(!hostedItemsButton(true, false).enabled && std::strcmp(hostedItemsButton(true, false).tip, "Not available on this server yet.") == 0);
+    EXPECT(!hostedItemsButton(false, false).enabled && std::strstr(hostedItemsButton(false, false).tip, "Start the game") != nullptr);
+    EXPECT(std::strcmp(kRelayItemsFile, "relay-items.txt") == 0);
+
     // Start with the launcher: needs the setting and a working Items button (so never on our servers, never without Python or script).
     EXPECT(startItemsWithLauncher(true, itemsButton(false, true, true)));
     EXPECT(!startItemsWithLauncher(false, itemsButton(false, true, true)));

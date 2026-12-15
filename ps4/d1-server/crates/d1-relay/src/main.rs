@@ -182,15 +182,10 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 activity,
                 items_port,
             };
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {
                 while let Some(ev) = rx.recv().await {
-                    match ev {
-                        ClientEvent::Ready { session, slot } => {
-                            println!("d1-relay: ready session={session} slot={slot}")
-                        }
-                        ClientEvent::Reconnecting => println!("d1-relay: reconnecting"),
-                    }
+                    println!("{}", ev.line());
                 }
             });
             tokio::select! {

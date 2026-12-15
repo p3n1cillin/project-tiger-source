@@ -483,6 +483,20 @@ The session also gets `D1_LAUNCHER_SERVERS` (`ours` or `this-pc`) and `D1_MARK_F
 folder the bug report reads the launcher's logs from); a bug report includes the newest such file when it is under 256 KiB. To try it offline, serve a
 static file over https and set `D1_NOTICE_URL` to its address.
 
+## The item manager on our servers
+
+On our servers the Items button works when the server offers the items stream. At each start the launcher picks a free port on `127.0.0.1` (it
+binds port 0, reads the port, closes it again, and tries once more if that fails) and passes it to the start script as `-ItemsPort <n>`, which gives it
+to the relay client as `--items-port <n>` (`-RelayItemsPort` on the boot scripts, `launch:RELAY_ITEMS_PORT` for orbit and tower). The launcher also
+gives the start script `D1_ITEMS_URL=http://127.0.0.1:<n>` (`d1l::sessionEnvAdditions`, only on our servers), which the emulator's F10 "Open item
+manager" uses. The relay client prints one line after `ready`: `d1-relay: items port=<n>` (listening), `d1-relay: items not offered` or `d1-relay: items
+cannot bind`. The start script writes the answer to `relay-items.txt` in the run folder, exactly the port number or the word `none`, and rewrites it
+when a reconnect changes it; when it is `none` the boot removes `D1_ITEMS_URL` before the emulator starts. The launcher reads the file (every 1.5 s for
+the button, and again when the button is pressed) and believes it only when it names the port it chose. The button then opens exactly
+`http://127.0.0.1:<n>` in the browser; otherwise it is greyed out and says "Not available on this server yet.", and pressing it says the same. When the
+session ends the port, the address and the run folder are forgotten and the button is idle again. This PC is unchanged. The port and address are not in
+the launcher's own logs, and `relay-items.txt` is not part of a bug report.
+
 ## Settings file and paths
 
 - `launcher.env` is read tolerantly by both sides: a BOM and blanks around the key and the value are ignored, a line that is

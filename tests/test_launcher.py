@@ -346,7 +346,7 @@ class SessionScript(unittest.TestCase):
         cmd = (LAUNCHER / "src" / "session.cpp").read_text(encoding="utf-8")
         self.assertIn('"-PlayTrace"', cmd)
         main = (LAUNCHER / "src" / "destiny_main.cpp").read_text(encoding="utf-8")
-        self.assertEqual(main.count("app.activity, termsInForce())"), 2)   # the real start and the readiness check both ask the same question
+        self.assertEqual(main.count("app.activity, termsInForce()"), 2)   # the real start and the readiness check both ask the same question
         self.assertIn("playTraceOn(d1l_wizard::testerMode(), app.termsAccepted)", main)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")

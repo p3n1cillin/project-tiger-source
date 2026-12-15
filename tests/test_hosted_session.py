@@ -46,6 +46,9 @@ if ($env:D1_TEST_PATHS) { . $env:D1_TEST_PATHS }
 FAKE_RELAY = r'''@echo off
 echo %*> "%FAKE_ARGS%"
 if "%FAKE_MODE%"=="ready" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: reconnecting& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
+if "%FAKE_MODE%"=="items" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items port=%FAKE_ITEMS_PORT%& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
+if "%FAKE_MODE%"=="noitems" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items not offered& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
+if "%FAKE_MODE%"=="nobind" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items cannot bind& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="refused" (echo d1-relay: refused: tester key not accepted& exit /b 3)
 if "%FAKE_MODE%"=="bind" (echo d1-relay: cannot bind 10.77.0.2:443: address in use 1>&2& exit /b 2)
 if "%FAKE_MODE%"=="denied" (echo d1-relay: cannot bind 127.77.0.2:80: Access denied. ^(os error 10013^) 1>&2& exit /b 2)
@@ -145,9 +148,9 @@ class FakeRelay(unittest.TestCase):
             "$p = [int](Get-Content (Join-Path $env:RUN_DIR 'relay.pid')); \"ALIVE=$([bool](Get-Process -Id $p -ErrorAction SilentlyContinue))\"")
         drv = self.tmp / 'driver.ps1'
         drv.write_text(EXTRACT + body, encoding='utf-8')
-        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Test-D1Wine', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
+        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Test-D1Wine,Get-D1RelayItemsResult,Sync-D1RelayItems', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
                'KEY_FILE': str(self.key), 'REL': release, 'RUN_DIR': str(self.run_dir), 'FAKE_MODE': mode,
-               'FAKE_ARGS': str(self.args)}
+               'FAKE_ARGS': str(self.args), 'FAKE_ITEMS_PORT': '50123'}
         r = run_pwsh(['-File', str(drv)], env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout
@@ -191,6 +194,41 @@ class FakeRelay(unittest.TestCase):
             self.assertNotIn('--activity', self.args.read_text(), more)
         self.start('ready', release='0.1.4', more=" '127.77.0.2' 20000 12")
         self.assertTrue(self.args.read_text().strip().endswith('--low-port-offset 20000 --activity 12'))
+
+    def test_the_items_port_is_passed_to_the_relay_only_when_given(self):
+        self.start('items', release='0.1.4', more=" '' 0 0 50123")
+        line = self.args.read_text().strip()
+        self.assertTrue(line.endswith('--release 0.1.4 --session orbit --items-port 50123'), line)
+        (self.run_dir / 'relay-items.txt').unlink()
+        for more in ("", " '' 0 0 0", " '' 0 168"):
+            self.start('ready', release='0.1.4', more=more)
+            self.assertNotIn('--items-port', self.args.read_text(), more)
+            self.assertFalse((self.run_dir / 'relay-items.txt').exists(), more)
+        self.start('items', release='0.1.4', more=" '127.77.0.2' 20000 12 50123")
+        self.assertTrue(self.args.read_text().strip().endswith('--low-port-offset 20000 --activity 12 --items-port 50123'))
+
+    def test_the_items_result_is_the_port_or_none_in_relay_items_txt(self):
+        items = self.run_dir / 'relay-items.txt'
+        self.start('items', more=" '' 0 0 50123")
+        self.assertEqual(items.read_bytes(), b'50123\n')
+        for mode in ('noitems', 'nobind'):
+            items.unlink()
+            self.start(mode, more=" '' 0 0 50123")
+            self.assertEqual(items.read_bytes(), b'none\n', mode)
+        # a relay that says nothing about items (an older one): none, after the wait
+        items.unlink()
+        self.start('ready', more=" '' 0 0 50123")
+        self.assertEqual(items.read_bytes(), b'none\n')
+
+    def test_the_last_items_line_wins_after_a_reconnect(self):
+        self.run_dir.joinpath('relay.log').write_text('d1-relay: ready session=s-1 slot=2\nd1-relay: items port=50123\nd1-relay: reconnecting\n'
+                                                      'd1-relay: items not offered\n')
+        body = "\"$(Sync-D1RelayItems $env:RUN_DIR)\"; (Get-Content -Raw (Join-Path $env:RUN_DIR 'relay-items.txt')).Trim()"
+        drv = self.tmp / 'driver2.ps1'
+        drv.write_text(EXTRACT + body, encoding='utf-8')
+        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Get-D1RelayItemsResult,Sync-D1RelayItems', 'RUN_DIR': str(self.run_dir)}
+        r = run_pwsh(['-File', str(drv)], env)
+        self.assertEqual(r.stdout.split(), ['none', 'none'], r.stdout + r.stderr)
 
     def test_the_low_port_offset_is_20000_under_wine_and_0_on_windows_and_the_emulator_env_follows(self):
         body = (
@@ -288,6 +326,24 @@ class FakeRelay(unittest.TestCase):
 
 class Structure(unittest.TestCase):
     """What the scripts say, read as text."""
+
+    def test_the_items_port_is_forwarded_by_every_script(self):
+        boot = BOOT.read_text(encoding='utf-8')
+        self.assertRegex(boot, r'\[ValidateRange\(0, 65535\)\]\[int\]\$RelayItemsPort = 0')
+        self.assertIn("-RelayItemsPort needs -Hosted", boot)
+        self.assertIn("$relayWords += @('--items-port', [string]$ItemsPort)", boot)
+        self.assertRegex(boot, r'\$relayRun = Start-D1Relay [^\n]*\$RelayActivity \$RelayItemsPort')
+        self.assertIn("Remove-Item Env:D1_ITEMS_URL", boot)   # no items on this server: the game is not told an address
+        base = REPO / 'tools' / 'ps4_setup'
+        agr = (base / 'd1-agr-run.ps1').read_text(encoding='utf-8')
+        served = (base / 'd1-lab-served.ps1').read_text(encoding='utf-8')
+        self.assertIn("if ($RelayItemsPort -gt 0) { $served += @('-RelayItemsPort', \"$RelayItemsPort\") }", agr)
+        self.assertIn('if ($RelayItemsPort -gt 0) { $relayBoot.RelayItemsPort = $RelayItemsPort }', served)
+        self.assertIn("if ($ItemsPort -gt 0) { $agr += @('-RelayItemsPort', \"$ItemsPort\") }", SESSION.read_text(encoding='utf-8'))
+        self.assertIn('launch:RELAY_ITEMS_PORT=$ItemsPort', SESSION.read_text(encoding='utf-8'))   # orbit and tower go through d1-full-game.ps1
+        self.assertIn("(L 'RELAY_ITEMS_PORT')", FULL_GAME.read_text(encoding='utf-8'))
+        # the variable is the launcher's, not one a lab shell passes on: it stays out of the emulator.env listing
+        self.assertIn("'D1_ITEMS_URL'", FULL_GAME.read_text(encoding='utf-8'))
 
     def test_the_hosted_branch_starts_no_server(self):
         text = BOOT.read_text(encoding='utf-8')

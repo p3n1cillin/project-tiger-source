@@ -40,7 +40,9 @@ param(
     [string]$RelayRelease = '',
     [string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity (mission1 only).
-    [ValidateRange(0, 65535)][int]$RelayActivity = 0
+    [ValidateRange(0, 65535)][int]$RelayActivity = 0,
+    # A local port for the relay client's --items-port (the item manager of Our servers); 0 = off.
+    [ValidateRange(0, 65535)][int]$RelayItemsPort = 0
 )
 # A Guardian Rises tutorial lab boot: title (X), skip the opening Mars
 # cinematic in character:prologue (X, then O - left playing it can trip the BLOCK_DETECT watchdog),
@@ -100,6 +102,7 @@ if ($ClientPatch) { $served += '-ClientPatch', $ClientPatch }
 if ($Hosted) {
     $served += @('-Hosted', '-RelayKeyFile', $RelayKeyFile, '-RelayInstallId', $RelayInstallId, '-RelaySession', $RelaySession)
     if ($RelayActivity -gt 0) { $served += @('-RelayActivity', "$RelayActivity") }
+    if ($RelayItemsPort -gt 0) { $served += @('-RelayItemsPort', "$RelayItemsPort") }
     if ($RelayRelease) { $served += @('-RelayRelease', $RelayRelease) }
 }
 # Start-Process joins an argument list with blanks and adds no quotes: each argument (the script, the profile, the key file, the

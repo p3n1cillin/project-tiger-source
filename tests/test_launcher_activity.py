@@ -121,6 +121,32 @@ class SessionActivity(unittest.TestCase):
             self.assertNotIn('--activity', out)
             self.assertRegex(out, r'D1_DISCORD_STATE\s+A Guardian Rises')
 
+    def dry_items(self, port, settings=HOSTED, session='orbit'):
+        (self.tmp / 'launcher.env').write_text(settings, encoding='utf-8')
+        args = ['-File', str(SESSION), '-Session', session, '-Name', 't-items', '-Settings', str(self.tmp / 'launcher.env'), '-ItemsPort', str(port), '-DryRun']
+        return run_pwsh(args, {'D1_ROOT': str(self.lab), 'LOCALAPPDATA': str(self.appdata)}, timeout=300)
+
+    def test_the_items_port_reaches_the_relay_args_on_our_servers(self):
+        r = self.dry_items(50123)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertTrue('-RelayItemsPort 50123' in out or 'launch:RELAY_ITEMS_PORT=50123' in out, out)
+        self.assertIn('--session orbit --items-port 50123', out)
+        self.assertNotIn(SECRET, out)
+
+    def test_no_items_port_is_the_start_as_it_was(self):
+        r = self.dry('orbit', None)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn('ItemsPort', out)
+        self.assertNotIn('--items-port', out)
+
+    def test_an_items_port_needs_our_servers_and_a_valid_port(self):
+        for port, settings in ((50123, ''), (50123, 'D1_SERVERS=local\n'), (70000, HOSTED), (-5, HOSTED)):
+            r = self.dry_items(port, settings)
+            self.assertNotEqual(r.returncode, 0, (port, settings))
+            self.assertIn('-ItemsPort', r.stdout + r.stderr)
+
     def test_an_activity_needs_the_mission1_session(self):
         for session in ('orbit', 'tower'):
             r = self.dry(session, 168)

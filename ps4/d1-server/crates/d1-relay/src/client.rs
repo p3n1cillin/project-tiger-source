@@ -88,6 +88,32 @@ fn check_loop_ports(ports: &[u16], allow: &Allowlist) -> Result<(), String> {
 pub enum ClientEvent {
     Ready { session: String, slot: u32 },
     Reconnecting,
+    /// The items listener is up on 127.0.0.1 at this port (the real one, also when `--items-port 0` asked for any).
+    Items { port: u16 },
+    /// The server does not offer the items stream (said once, and again when it stops offering it after a reconnect).
+    ItemsNotOffered,
+    /// The server offers items but the local port could not be bound; the session goes on without them.
+    ItemsCannotBind,
+}
+
+impl ClientEvent {
+    /// The stdout line for this event (the launcher's scripts match these exactly).
+    pub fn line(&self) -> String {
+        match self {
+            ClientEvent::Ready { session, slot } => format!("d1-relay: ready session={session} slot={slot}"),
+            ClientEvent::Reconnecting => "d1-relay: reconnecting".to_string(),
+            ClientEvent::Items { port } => format!("d1-relay: items port={port}"),
+            ClientEvent::ItemsNotOffered => "d1-relay: items not offered".to_string(),
+            ClientEvent::ItemsCannotBind => "d1-relay: items cannot bind".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ItemsState {
+    Listening(u16),
+    NotOffered,
+    CannotBind,
 }
 
 #[derive(Debug)]
@@ -355,8 +381,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
         Ok(g) => g,
         Err(e) => return e,
     };
-    let mut items_listening = false;
-    let mut items_noted = false;
+    let mut items_bound: Option<u16> = None;
+    let mut items_bind_failed = false;
+    let mut items_state: Option<ItemsState> = None;
     let mut backoff = 1u64;
     let mut announced = false;
     let mut busy_since: Option<tokio::time::Instant> = None;
@@ -382,20 +409,40 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 // The listener opens only once the server has said it carries items, and stays up across
                 // reconnects; a session whose server no longer offers items drops its connections.
                 let advertised = cfg.items_port.is_some() && items;
+                // What the launcher is told about items, sent after Ready and only when it changed.
+                let mut item_event: Option<ClientEvent> = None;
                 if let Some(port) = cfg.items_port {
                     if !items {
-                        if !items_noted {
-                            items_noted = true;
+                        if items_state != Some(ItemsState::NotOffered) {
+                            items_state = Some(ItemsState::NotOffered);
+                            item_event = Some(ClientEvent::ItemsNotOffered);
                             tracing::info!("the server does not offer the items stream; not listening for it");
                         }
-                    } else if !items_listening {
-                        match bind_items(port) {
-                            Ok(l) => {
-                                items_listening = true;
-                                _guard.0.push(spawn_items_listener(l, cur_rx.clone()));
-                                tracing::info!(port, "items stream listening on 127.0.0.1");
+                    } else {
+                        if items_bound.is_none() && !items_bind_failed {
+                            match bind_items(port) {
+                                Ok(l) => {
+                                    let real = l.local_addr().map(|a| a.port()).unwrap_or(port);
+                                    items_bound = Some(real);
+                                    _guard.0.push(spawn_items_listener(l, cur_rx.clone()));
+                                    tracing::info!(port = real, "items stream listening on 127.0.0.1");
+                                }
+                                Err(e) => {
+                                    items_bind_failed = true;
+                                    tracing::warn!(port, "cannot listen for the items stream: {}", e.kind());
+                                }
                             }
-                            Err(e) => tracing::warn!(port, "cannot listen for the items stream: {}", e.kind()),
+                        }
+                        let now = match items_bound {
+                            Some(p) => ItemsState::Listening(p),
+                            None => ItemsState::CannotBind,
+                        };
+                        if items_state != Some(now) {
+                            items_state = Some(now);
+                            item_event = Some(match now {
+                                ItemsState::Listening(p) => ClientEvent::Items { port: p },
+                                _ => ClientEvent::ItemsCannotBind,
+                            });
                         }
                     }
                 }
@@ -412,6 +459,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 if !announced {
                     announced = true;
                     let _ = events.send(ClientEvent::Ready { session: session.clone(), slot });
+                }
+                if let Some(ev) = item_event {
+                    let _ = events.send(ev);
                 }
                 let end = pump(mux, stream, sink, out_rx, None).await;
                 let _ = cur_tx.send(None);
@@ -446,5 +496,21 @@ mod tests {
         let a = l.local_addr().unwrap();
         assert_eq!(a.ip(), IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
         assert!(!a.ip().is_unspecified());
+    }
+
+    #[tokio::test]
+    async fn port_zero_reports_the_real_port() {
+        let l = bind_items(0).unwrap();
+        let real = l.local_addr().unwrap().port();
+        assert_ne!(real, 0);
+        assert_eq!(ClientEvent::Items { port: real }.line(), format!("d1-relay: items port={real}"));
+    }
+
+    #[test]
+    fn event_lines_are_exact() {
+        assert_eq!(ClientEvent::ItemsNotOffered.line(), "d1-relay: items not offered");
+        assert_eq!(ClientEvent::ItemsCannotBind.line(), "d1-relay: items cannot bind");
+        assert_eq!(ClientEvent::Reconnecting.line(), "d1-relay: reconnecting");
+        assert_eq!(ClientEvent::Ready { session: "s-1".into(), slot: 2 }.line(), "d1-relay: ready session=s-1 slot=2");
     }
 }

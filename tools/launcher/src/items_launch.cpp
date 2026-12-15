@@ -12,6 +12,7 @@
 #include <shellapi.h>
 
 #include <cstdlib>
+#include <mutex>
 #include <string>
 
 #include "win_util.h"
@@ -71,9 +72,84 @@ void problem(const wchar_t* text) {
     MessageBoxW(GetActiveWindow(), text, L"Items (This PC)", MB_OK | MB_ICONINFORMATION);
 }
 
+// This session's items port on our servers (the launcher's choice), the run folder, and the last reading of relay-items.txt.
+struct Hosted {
+    int chosen = 0;
+    std::wstring runFolder;
+    bool offered = false;
+    ULONGLONG readAt = 0;  // GetTickCount64 of the last reading (0: never)
+} hosted;
+std::mutex hostedLock;
+
+// One probe: bind 127.0.0.1:0, read the port the system gave, close. 0 on any failure.
+int probePort() {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 0;
+    int port = 0;
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s != INVALID_SOCKET) {
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = 0;
+        InetPtonW(AF_INET, L"127.0.0.1", &addr.sin_addr);
+        int len = sizeof addr;
+        if (bind(s, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) == 0 &&
+            getsockname(s, reinterpret_cast<sockaddr*>(&addr), &len) == 0) {
+            port = ntohs(addr.sin_port);
+        }
+        closesocket(s);
+    }
+    WSACleanup();
+    return d1l::itemsPortValid(port) ? port : 0;
+}
+
+// What relay-items.txt says now (the run folder, or its boot\ folder); true only when it names the port the launcher chose. Read at most
+// every 1.5 s (the button is drawn every frame); `fresh` reads at once (the button was pressed).
+bool offeredNow(bool fresh) {
+    std::lock_guard<std::mutex> g(hostedLock);
+    if (hosted.chosen == 0 || hosted.runFolder.empty()) return false;
+    const ULONGLONG now = GetTickCount64();
+    if (!fresh && hosted.readAt != 0 && now - hosted.readAt < 1500) return hosted.offered;
+    hosted.readAt = now;
+    int port = 0;
+    for (const wchar_t* sub : {L"", L"\\boot"}) {
+        const std::string text = d1lw::readFile(hosted.runFolder + sub + L"\\" + d1lw::widen(d1l::kRelayItemsFile));
+        if (!text.empty()) { port = d1l::parseRelayItems(text); break; }
+    }
+    hosted.offered = port == hosted.chosen;
+    return hosted.offered;
+}
+
 }  // namespace
 
+int hostedBegin() {
+    std::lock_guard<std::mutex> g(hostedLock);
+    hosted = {};
+    for (int attempt = 0; attempt < 2 && hosted.chosen == 0; ++attempt) hosted.chosen = probePort();
+    return hosted.chosen;
+}
+
+void hostedRunFolder(const std::wstring& folder) {
+    std::lock_guard<std::mutex> g(hostedLock);
+    if (hosted.chosen != 0) hosted.runFolder = folder;
+}
+
+void hostedEnd() {
+    std::lock_guard<std::mutex> g(hostedLock);
+    hosted = {};
+}
+
+std::string hostedUrl() {
+    std::lock_guard<std::mutex> g(hostedLock);
+    return d1l::hostedItemsUrl(hosted.chosen);
+}
+
 d1l::ItemsButton button(bool ourServers) {
+    if (ourServers) {
+        bool started;
+        { std::lock_guard<std::mutex> g(hostedLock); started = hosted.chosen != 0; }
+        return d1l::hostedItemsButton(started, offeredNow(false));
+    }
     // Looked at once: the files do not appear or vanish while the launcher is open.
     static const bool havePython = d1lw::exists(pythonExe());
     static const bool haveScript = d1lw::exists(script());
@@ -131,7 +207,21 @@ static bool start(bool quiet) {  // true: running or answering afterwards
     return true;
 }
 
-void open() { start(false); }
+void open() {
+    bool started;
+    { std::lock_guard<std::mutex> g(hostedLock); started = hosted.chosen != 0; }
+    if (started) {  // our servers: read the answer again (a reconnect may have turned it into "none"), then open the relay client's address
+        std::string url;
+        if (offeredNow(true)) url = hostedUrl();
+        if (url.empty()) {
+            MessageBoxW(GetActiveWindow(), L"Not available on this server yet.", L"Items", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        ShellExecuteW(nullptr, L"open", d1lw::widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return;
+    }
+    start(false);
+}
 
 bool autoStart() { return start(true); }
 

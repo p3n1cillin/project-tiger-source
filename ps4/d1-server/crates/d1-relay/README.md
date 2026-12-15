@@ -39,6 +39,10 @@ Client stdout lines:
 - `d1-relay: ended: <text>` then exit 4: the server closed the session on purpose and the client does not
   reconnect (see "Close codes")
 - `d1-relay: reconnecting` before each retry (backoff 1, 2, 4 ... 30 s; local streams are closed)
+- With `--items-port`, after `ready` and only when the state changes: `d1-relay: items port=<n>` (the port
+  really bound, so `--items-port 0` reports the one the system chose), `d1-relay: items not offered` (also
+  again if a later session stops offering items), or `d1-relay: items cannot bind` (the server offers items
+  but the port is taken; the session goes on without them)
 
 `session busy` is treated as transient: the client prints `d1-relay: reconnecting` and retries with
 backoff for up to 60 s before refusing (exit 3).

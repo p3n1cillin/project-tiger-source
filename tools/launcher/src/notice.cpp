@@ -130,10 +130,13 @@ std::string noticeFileContent(const Notice& n, long long nowUnix) {
     return "v1\n" + std::to_string(n.start) + "\n" + n.message + "\n";
 }
 
-std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile) {
-    return {{kNoticeFileEnv, noticeOff ? std::string() : std::string(noticeFile)},
-            {kMarkFileEnv, std::string(markFile)},
-            {kLauncherServersEnv, hosted ? "ours" : "this-pc"}};
+std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
+                                                                     std::string_view itemsUrl) {
+    std::vector<std::pair<std::string, std::string>> out = {{kNoticeFileEnv, noticeOff ? std::string() : std::string(noticeFile)},
+                                                            {kMarkFileEnv, std::string(markFile)}};
+    if (hosted) out.emplace_back(kItemsUrlEnv, std::string(itemsUrl));
+    out.emplace_back(kLauncherServersEnv, hosted ? "ours" : "this-pc");
+    return out;
 }
 
 std::string markFileName(int year, int month, int day, int hour, int minute, int second) {

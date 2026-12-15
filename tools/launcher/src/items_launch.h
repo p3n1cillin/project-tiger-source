@@ -6,9 +6,22 @@
 // only asks `button()` for the look of the button and calls `open()` when it is pressed.
 #pragma once
 
+#include <string>
+
 #include "d1l/items_path.h"
 
 namespace d1items {
+
+// Our servers: the item manager is reached through the relay client's own listener on 127.0.0.1 (the launcher chooses the port; the start script
+// tells the relay client and writes relay-items.txt in the run folder once the server has said whether it offers items).
+// A free local port (bound on 127.0.0.1 and closed again; one retry), remembered as this session's items port. 0: none found. Clears any earlier state.
+int hostedBegin();
+// The run folder the start log named (the folder relay-items.txt is read from).
+void hostedRunFolder(const std::wstring& folder);
+// The session ended or never started: no port, no address, the button back to idle.
+void hostedEnd();
+// "http://127.0.0.1:<port>" for the session's port (what the game's D1_ITEMS_URL is), "" when there is none.
+std::string hostedUrl();
 
 // Whether the button is on and what its tooltip says (ourServers: the launcher's servers are "ours").
 d1l::ItemsButton button(bool ourServers);

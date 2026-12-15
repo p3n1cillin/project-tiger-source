@@ -107,9 +107,10 @@ struct Command {
 // `<pwsh> -NoProfile -ExecutionPolicy Bypass -File <script> -Session <id> -Name <name> [-Settings <file>] [-DryRun]`.
 // `script` is tools/launcher/Start-D1Session.ps1, which runs this repository's own lab scripts. A nonzero `activity` adds `-Activity <n>`
 // (the Missions & strikes list; only with the mission1 session on our servers). `playTrace` adds `-PlayTrace` (before -DryRun): the session sets
-// D1_PLAYTRACE for the emulator. The launcher passes it exactly while the tester terms are accepted (d1l/terms.h).
+// D1_PLAYTRACE for the emulator. The launcher passes it exactly while the tester terms are accepted (d1l/terms.h). A nonzero `itemsPort` adds
+// `-ItemsPort <n>` (after -PlayTrace): the local port the launcher chose for the item manager on our servers (the relay client's --items-port).
 Command sessionCommand(Session s, std::string_view pwsh, std::string_view script, std::string_view name,
-                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false);
+                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false, int itemsPort = 0);
 
 // A run name the lab scripts accept (letters, digits, '_' and '-'): "play-YYYYMMDD-HHMMSS".
 std::string runName(int year, int month, int day, int hour, int minute, int second);

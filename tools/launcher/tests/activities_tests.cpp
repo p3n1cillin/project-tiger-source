@@ -82,7 +82,12 @@ int main() {
         EXPECT(c.line() == "pwsh -NoProfile -ExecutionPolicy Bypass -File Start-D1Session.ps1 -Session mission1 -Name play-1 -Activity 168");
         const Command d = sessionCommand(Session::Mission1, "pwsh", "s.ps1", "n", "set.env", true, 168);
         EXPECT(d.words.size() >= 3 && d.words[d.words.size() - 3] == "-Activity" && d.words.back() == "-DryRun");
+        const Command items = sessionCommand(Session::Mission1, "pwsh", "s.ps1", "n", "", false, 0, false, 50123);
+        EXPECT(items.line() == "pwsh -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session mission1 -Name n -ItemsPort 50123");
+        const Command itemsDry = sessionCommand(Session::Mission1, "pwsh", "s.ps1", "n", "", true, 168, true, 50123);
+        EXPECT(itemsDry.words.size() >= 4 && itemsDry.words[itemsDry.words.size() - 4] == "-PlayTrace" && itemsDry.words[itemsDry.words.size() - 3] == "-ItemsPort" && itemsDry.words.back() == "-DryRun");
         const Command plain = sessionCommand(Session::Mission1, "pwsh", "s.ps1", "n", "", false);
+        EXPECT(plain.line().find("-ItemsPort") == std::string::npos);
         EXPECT(plain.line().find("-Activity") == std::string::npos);
     }
 
