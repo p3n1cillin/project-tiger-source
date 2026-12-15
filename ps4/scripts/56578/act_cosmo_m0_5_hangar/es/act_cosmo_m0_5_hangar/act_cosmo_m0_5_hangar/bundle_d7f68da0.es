@@ -3,31 +3,21 @@
 #
 # es\act_cosmo_m0_5_hangar\act_cosmo_m0_5_hangar\bundle_d7f68da0.es
 #
-# The placements: the bundle 0xd7f68da0 (slice set 56; no name found for it). Written: the
-# mission's own placements, obj_placement_m0_5_o1 and obj_placement_m0_5_o2 (one object each) and
-# the map marker o_m0_5_map_marker, which one run of the live capture shows served by the public
-# instance of slice 56 (labelled: not the mission host). Not written: everything else of the
-# bundle (the ambient encounters, the patrols, the dropships, the beacons and candy objects, the
-# cable placement, the hive spawner and the volumes): not mission content and not shown to change
-# on the mission host.
+# The crash and beacon interactions use the placements and filters served by the public Steppes
+# instance. The mission arms each in turn.
 
 @activity_bundle(0xd7f68da0)
 object o_m0_5_map_marker
-act_cosmo_m0_5_hangar_placement obj_placement_m0_5_o1
-act_cosmo_m0_5_hangar_placement obj_placement_m0_5_o2
-
-def arm_squad(sq):
-    pass
+act_cosmo_m0_5_hangar_interact obj_placement_m0_5_o1
+act_cosmo_m0_5_hangar_interact obj_placement_m0_5_o2
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -61,9 +51,21 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def place_o1():
-    obj_placement_m0_5_o1.place()
+def arm_first():
+    obj_placement_m0_5_o1.arm()
     o_m0_5_map_marker.create()
 
-def place_o2():
-    obj_placement_m0_5_o2.place()
+def first_used():
+    return obj_placement_m0_5_o1.used()
+
+def disarm_first():
+    obj_placement_m0_5_o1.disarm()
+
+def arm_second():
+    obj_placement_m0_5_o2.arm()
+
+def second_used():
+    return obj_placement_m0_5_o2.used()
+
+def disarm_second():
+    obj_placement_m0_5_o2.disarm()

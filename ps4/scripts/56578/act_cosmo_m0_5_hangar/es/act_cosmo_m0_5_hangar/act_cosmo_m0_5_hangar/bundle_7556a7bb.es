@@ -3,33 +3,23 @@
 #
 # es\act_cosmo_m0_5_hangar\act_cosmo_m0_5_hangar\bundle_7556a7bb.es
 #
-# The Fallen of the hangar: the bundle 0x7556a7bb (slice set 104; no name found for it). Written:
-# the north Fallen squad 2 and the south Fallen squad 1, the two squads of it that one run of the
-# live capture shows change on the mission host, and the final fallback trigger with its volume
-# (declared; what it gates is not observed). Not written: the other ambient squads, the Shank
-# squad, the ship's squads, the firing areas, the squad group and the bubble monitor: that run
-# does not show them change.
+# The two hangar ambient squads that change in the live capture. They use the bundle's own AI
+# objective. The remaining ambient squads and fallback trigger are outside this encounter.
 
 @activity_bundle(0x7556a7bb)
-bool ambush_done = false
-trigger_volume tv_final_fallback
-player_trigger pt_final_fallback bind(tv_final_fallback)
+bool sq_amb_fallen_north_2_cleared = false
+bool sq_amb_fallen_south_1_cleared = false
+objective obj_hangar_amb_fallen
 squad sq_amb_fallen_north_2
 squad sq_amb_fallen_south_1
-objective obj_hangar_amb_fallen
-
-def arm_squad(sq):
-    sq.set_objective(obj_hangar_amb_fallen)
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -63,12 +53,55 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_ambush():
-    sc_ambush.wake()
+def place_ambient():
+    sq_amb_fallen_north_2_cleared = false
+    sq_amb_fallen_north_2.set_objective(obj_hangar_amb_fallen)
+    sq_amb_fallen_north_2.place()
+    watch_sq_amb_fallen_north_2.wake()
+    sq_amb_fallen_south_1_cleared = false
+    sq_amb_fallen_south_1.set_objective(obj_hangar_amb_fallen)
+    sq_amb_fallen_south_1.place()
+    watch_sq_amb_fallen_south_1.wake()
 
-script sc_ambush():
-    place_squads([sq_amb_fallen_north_2, sq_amb_fallen_south_1], [])
-    ambush_done = true
+def ambient_cleared():
+    return sq_amb_fallen_north_2_cleared and sq_amb_fallen_south_1_cleared
 
-def ambush_cleared():
-    return ambush_done
+# Stand-ins (ours; which actor/what completes this is not in our data). A squad is gone when credited kills took alive_count() to 0, or when the
+# client's own raw count reads 0, and either has held for 3 s (a squad that spawns in stages dips to 0 on the way). The wait starts once alive_count() and the raw
+# count reads above 0, so a 0 the client reported before the squad spawned is not a kill. No wait has a cap: a squad the client reports is
+# waited on for as long as it stands, and a squad it never reports holds the mission (a script line names it every 60 s).
+def squad_fell(sq):
+    return sq.alive_count() == 0 or sq.count_at_firing_area() == 0
+
+def sleep_until_gone(sq, name):
+    sleep_until(sq.alive_count() > 0 and sq.count_at_firing_area() > 0)
+    print("restoration: " + name + " is placed, waiting for it to fall (no cap)")
+    fell = false
+    while not fell:
+        sleep_until(squad_fell(sq))
+        sleep_until_timeout(not squad_fell(sq), 3)
+        if squad_fell(sq):
+            fell = true
+    return 0
+
+script watch_sq_amb_fallen_north_2():
+    log_sq_amb_fallen_north_2.wake()
+    rc = sleep_until_gone(sq_amb_fallen_north_2, "sq_amb_fallen_north_2")
+    sq_amb_fallen_north_2_cleared = true
+
+script log_sq_amb_fallen_north_2():
+    while not sq_amb_fallen_north_2_cleared:
+        sleep(60)
+        if not sq_amb_fallen_north_2_cleared:
+            print("restoration: sq_amb_fallen_north_2 has not fallen yet (no credited kills and no raw client count of 0 for it)")
+
+script watch_sq_amb_fallen_south_1():
+    log_sq_amb_fallen_south_1.wake()
+    rc = sleep_until_gone(sq_amb_fallen_south_1, "sq_amb_fallen_south_1")
+    sq_amb_fallen_south_1_cleared = true
+
+script log_sq_amb_fallen_south_1():
+    while not sq_amb_fallen_south_1_cleared:
+        sleep(60)
+        if not sq_amb_fallen_south_1_cleared:
+            print("restoration: sq_amb_fallen_south_1 has not fallen yet (no credited kills and no raw client count of 0 for it)")
