@@ -2361,9 +2361,22 @@ impl PlayerRowTracker {
 impl ScriptBridge {
     /// A bridge whose sidecars are `config.sidecar` processes.
     pub fn new(config: Arc<ScriptConfig>) -> Self {
+        let launch = Self::process_launcher(&config);
+        Self::with_launcher(config, launch)
+    }
+
+    /// [`Self::new`] for a public instance's ambient run ([`Self::start_ambient_world`]): no
+    /// interaction, ready, incident or sense link under the instance's host id, no status file, no
+    /// hard wipe, scoreboard or interactable placements. Only the rows it routes leave it.
+    pub fn new_ambient(config: Arc<ScriptConfig>) -> Self {
+        let launch = Self::process_launcher(&config);
+        Self::ambient_with_launcher(config, launch)
+    }
+
+    fn process_launcher(config: &Arc<ScriptConfig>) -> Launcher {
         let command = config.sidecar.clone();
         let assist_env = config.assist.as_ref().map(AssistKnob::sidecar_env);
-        let launch: Launcher = Box::new(move |a: &ScriptedActivity| {
+        Box::new(move |a: &ScriptedActivity| {
             let mut env = vec![("D1_SCRIPT_ACTIVITY".to_string(), a.activity.clone())];
             // LAB ONLY: the assist knob, only when it is set.
             env.extend(assist_env.clone().unwrap_or_default());
@@ -2371,16 +2384,28 @@ impl ScriptBridge {
                 env.push(("D1_SCRIPT_BUNDLES".to_string(), p.clone()));
             }
             ProcessLink::spawn(&command, &env).map(|l| Box::new(l) as Box<dyn SidecarLink>)
-        });
-        Self::with_launcher(config, launch)
+        })
     }
 
     pub fn with_launcher(config: Arc<ScriptConfig>, launch: Launcher) -> Self {
+        Self::build(config, launch, false)
+    }
+
+    /// [`Self::new_ambient`] with the sidecar launcher given.
+    pub fn ambient_with_launcher(config: Arc<ScriptConfig>, launch: Launcher) -> Self {
+        Self::build(config, launch, true)
+    }
+
+    fn build(config: Arc<ScriptConfig>, launch: Launcher, ambient: bool) -> Self {
         let mut rows = RowTable::new(config.gen);
         rows.set_send_unlisted(config.send_unlisted);
         rows.set_delta_init(config.delta_init);
         let mut encoders = RowEncoders::new();
         encoders.set_scoreboard_columns(config.scoreboard_columns.clone());
+        if ambient {
+            encoders.set_interactable(false);
+        }
+        let on = |knob: bool| knob && !ambient;
         Self {
             config,
             start_phase: start_phase_table(),
@@ -2400,17 +2425,17 @@ impl ScriptBridge {
             world_bubbles: None,
             host_id: 0,
             interaction_link: None,
-            ready_on_sense: ready_on_sense_knob(),
-            start_on_sense: start_on_sense_knob(),
+            ready_on_sense: on(ready_on_sense_knob()),
+            start_on_sense: on(start_on_sense_knob()),
             ready_link: None,
-            public_incidents: public_incidents_knob(),
+            public_incidents: on(public_incidents_knob()),
             relist_private_slices: relist_private_slices_knob(),
             skip_stop: skip_stop_knob(),
             incident_link: None,
-            public_sense: public_sense_knob(),
+            public_sense: on(public_sense_knob()),
             sense_link: None,
             frames_sent: 0,
-            hard_wipe: hard_wipe_knob(),
+            hard_wipe: on(hard_wipe_knob()),
             wipe: None,
             wipe_armed: false,
             wipe_dead: 0,
@@ -2421,8 +2446,8 @@ impl ScriptBridge {
             wipe_row_warned: false,
             index_overflow_logged: false,
             framework_events: Vec::new(),
-            scoreboard: scoreboard_knob(),
-            status: crate::status_file::StatusFile::from_env(Instant::now()),
+            scoreboard: on(scoreboard_knob()),
+            status: if ambient { None } else { crate::status_file::StatusFile::from_env(Instant::now()) },
             ambient: None,
         }
     }
@@ -2490,6 +2515,12 @@ impl ScriptBridge {
             "⭐ public instance {public_host:#018x}: ambient scripts of {world} ({region}) start: {} bundles, rows routed under {route:#018x} (D1_AH_PUBLIC_AMBIENT)",
             bundles.len()
         );
+    }
+
+    /// Whether the ambient run is still worth polling: it was started, its scripts were not found
+    /// absent, and it has not halted.
+    pub fn ambient_alive(&self) -> bool {
+        self.ambient.is_some() && self.run.as_ref().is_some_and(|r| r.halted.is_none())
     }
 
     /// The ambient run's state, for the instance's log and tests: `None` when this bridge runs none.
@@ -4620,6 +4651,7 @@ impl ScriptBridge {
             return;
         }
         let group = run.activity.group_of(c.item.bundle);
+        let run_lifetime_group = run.activity.lifetime.group;
         let key = RowKey { group, kind: c.item.type_id, index: c.item.type_index };
         let groups = run.activity.bundle_groups.clone();
         let map = move |v: &Value| -> Option<MappedRef> {
@@ -4658,7 +4690,12 @@ impl ScriptBridge {
                 // D1_AH_SCRIPTS_INTERACTABLE: a row this bridge's list does not name goes on to the
                 // public instances beside it, which may list it (the live public host served it).
                 let route = (self.encoders.interactable() && !self.rows.is_listed(&key)).then(|| row.clone());
-                let to_ambient = self.ambient.as_ref().map(|a| (a.route, a.owner, row.clone()));
+                // Never a lifetime-group row: the run's own lifetime record stays in this bridge.
+                let to_ambient = self
+                    .ambient
+                    .as_ref()
+                    .filter(|_| key.group != run_lifetime_group && key.kind != crate::row_encoders::KIND_LIFETIME)
+                    .map(|a| (a.route, a.owner, row.clone()));
                 let changed = self.rows.set(key, row);
                 if let (Some(row), true, Some((mh, q))) = (route, changed, self.interaction_link.as_ref()) {
                     public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, key, &row);
@@ -5184,7 +5221,7 @@ pub(crate) mod ambient_test_support {
             assist: None,
         };
         let log = log.clone();
-        ScriptBridge::with_launcher(
+        ScriptBridge::ambient_with_launcher(
             Arc::new(config),
             Box::new(move |_| {
                 log.lock().unwrap().launches += 1;
@@ -5844,6 +5881,28 @@ mod tests {
         assert_eq!(b.ambient_started(), None, "no scripts: the run is gone");
         assert!(inbox.lock().unwrap().rows.is_empty());
         assert!(log.lock().unwrap().sent.contains(&HostMsg::End), "the sidecar is told to end");
+    }
+
+    #[test]
+    fn an_ambient_bridge_has_no_status_file_and_no_links() {
+        use ambient_test_support::{Log, AMBIENT_BUNDLE, AMBIENT_SQUAD_INDEX};
+        let path = std::env::temp_dir().join(format!("d1-ambient-status-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        std::env::set_var("D1_AH_STATUS_FILE", &path);
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let normal = bridge(&shared, false);
+        let log = Arc::new(Mutex::new(Log::default()));
+        let mut amb = ambient_test_support::bridge(&log, true);
+        std::env::remove_var("D1_AH_STATUS_FILE");
+        assert!(normal.status.is_some(), "the knob reaches an ordinary bridge");
+        assert!(amb.status.is_none(), "not an ambient one");
+        drop(normal);
+        let mut t = Instant::now();
+        amb.start_ambient_world("ambient_test_world", vec![squad_row(AMBIENT_SQUAD_INDEX)], &[AMBIENT_BUNDLE], 0xD1A0_0000_0000_0A03, "r", t);
+        run_for(&mut amb, &mut t, 5.0, &mut Vec::new());
+        assert_eq!(amb.ambient_started(), Some(true));
+        assert!(!path.exists(), "nothing written");
+        assert!(amb.interaction_link.is_none() && amb.ready_link.is_none() && amb.incident_link.is_none() && amb.sense_link.is_none());
     }
 
     #[test]

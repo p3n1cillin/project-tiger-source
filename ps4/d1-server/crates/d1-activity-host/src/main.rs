@@ -1259,7 +1259,7 @@ fn main() -> anyhow::Result<()> {
                         match script_config.clone() {
                             Some(c) => {
                                 tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - public instances run their region's ambient scripts");
-                                Some(std::sync::Arc::new(move || d1_activity_host::script_bridge::ScriptBridge::new(c.clone())))
+                                Some(std::sync::Arc::new(move || d1_activity_host::script_bridge::ScriptBridge::new_ambient(c.clone())))
                             }
                             None => {
                                 tracing::warn!("⚠ D1_AH_PUBLIC_AMBIENT=1 needs D1_AH_SCRIPTS=1; no ambient script runs");
