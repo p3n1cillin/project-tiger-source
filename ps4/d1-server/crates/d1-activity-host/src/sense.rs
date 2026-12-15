@@ -177,7 +177,7 @@ pub fn failure_report(error: &str, payload: &[u8]) -> String {
 /// invalidated no squad count reaches the scripts until the next world or connection, so a script
 /// that waits on a count never sees one (was_reported_alive() stays false).
 pub fn invalidation_warning(reason: &str) -> String {
-    format!("squad evidence invalidated: {reason}; squad counts stop until the next world or connection (scripts waiting on a squad see no report from now on)")
+    format!("squad evidence invalidated: {reason}; squad counts stop until the next world or connection (scripts waiting on a squad see no report from now on; a squad already reported alive keeps its last count, so a wait on it holds until the next world)")
 }
 
 /// Explicit opt-in for the native `d1-rsat` udt 6 sense decoder (`D1_AH_SENSE_NATIVE=1`).
@@ -528,6 +528,7 @@ mod tests {
         let w = invalidation_warning("no native-observed B tag for kind 0x16 (0x1/3)");
         assert!(w.starts_with("squad evidence invalidated: no native-observed B tag for kind 0x16"));
         assert!(w.contains("squad counts stop until the next world or connection"));
+        assert!(w.contains("keeps its last count, so a wait on it holds until the next world"));
     }
 
     #[test]
