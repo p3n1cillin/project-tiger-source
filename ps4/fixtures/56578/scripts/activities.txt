@@ -332,11 +332,11 @@
 # Bottle the Arc (QUEST_SOLO, world generated; no script: a start-only stub)
 249 mission_marathon_warlock 0x4786c0e0 @generated start=0 hash=0x9eb5b770 type=0xabbfb255 type2=0xabbfb255 place=0xa776c5b6
 # Fear's Embrace (QUEST, world cross-checked; no script: a start-only stub)
-250 mission_microwave 0x4786c0e0 @generated start=8 hash=0x8b1a7813 type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
+250 mission_microwave 0x4786c0e0 @generated start=0 hash=0x8b1a7813 type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
 # Fear's Embrace (QUEST, world generated; no script: a start-only stub)
-251 mission_microwave 0x4786c0e0 @generated start=8 hash=0x9bf38b3d type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
+251 mission_microwave 0x4786c0e0 @generated start=0 hash=0x9bf38b3d type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
 # Fear's Embrace (QUEST, world generated; no script: a start-only stub)
-252 mission_microwave 0x4786c0e0 @generated start=8 hash=0xf12e5790 type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
+252 mission_microwave 0x4786c0e0 @generated start=0 hash=0xf12e5790 type=0x6b5d0665 type2=0x6b5d0665 place=0xb9a03798
 # Blood in the Garden (QUEST, world cross-checked; no script: a start-only stub)
 253 quest_nitrogen 0x4786c0e0 @generated start=200 hash=0x3fac5eaa type=0x6b5d0665 type2=0x6b5d0665 place=0xa776c5b6
 # Enemy of My Enemy (ACTIVITY_TYPE_STORY, world cross-checked; no script: a start-only stub)
