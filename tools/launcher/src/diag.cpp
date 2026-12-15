@@ -144,6 +144,39 @@ std::string safeLaunchArgs(const std::vector<std::string>& args) {
     return out.empty() ? "(none)" : out;
 }
 
+// --- a mixed install ---------------------------------------------------------------------------------------------------------------
+
+namespace {
+// Lower case, "/" for a backslash, no trailing separator: for comparing two folders as Windows does.
+std::string folderKey(std::string_view p) {
+    std::string k = lowered(p);
+    for (char& c : k)
+        if (c == '\\') c = '/';
+    while (k.size() > 1 && k.back() == '/') k.pop_back();
+    return k;
+}
+}  // namespace
+
+std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts) {
+    std::vector<std::string> out;
+    const std::string root = folderKey(launcherRoot);
+    for (const ReleasePart& p : parts) {
+        if (p.path.empty() || root.empty()) continue;
+        const std::string key = folderKey(p.path);
+        const bool inside = key == root || startsWith(key, root + "/");
+        const std::string who = p.label == "relay" ? "The relay (the servers)" : "The emulator";
+        if (!inside) {
+            out.push_back(who + " is not from this launcher's release folder (" + p.path + "). A launcher and a " + p.label +
+                          " from different releases can crash the game. Start Destiny.exe from the release you want, or point the launcher back at that release's own folder.");
+        }
+        if (!p.version.empty() && !launcherVersion.empty() && p.version != launcherVersion) {
+            out.push_back(who + " comes from release " + p.version + ", but this launcher is release " + std::string(launcherVersion) +
+                          ". Mixed releases can crash the game: use the launcher and the " + p.label + " of the same release.");
+        }
+    }
+    return out;
+}
+
 // --- PC facts ----------------------------------------------------------------------------------------------------------------------
 
 std::string showVal(const Val& v) { return v.ok ? v.text : "not readable: " + v.text; }
@@ -337,6 +370,9 @@ std::string formatSystemText(const SystemFacts& f) {
             }
         }
     }
+    t += "\n[release folders]\n";
+    if (f.releaseWarnings.empty()) t += "emulator and relay: no mix of releases found\n";
+    for (const std::string& w : f.releaseWarnings) t += "WARNING: " + w + "\n";
     t += "\n[the launcher]\n";
     t += "mode: " + showVal(f.mode) + "\n";
     t += "session: " + showVal(f.session) + "\n";

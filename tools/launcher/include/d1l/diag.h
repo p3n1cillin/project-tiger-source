@@ -132,7 +132,19 @@ PackageScan scanPackageDirs(const std::vector<std::filesystem::path>& dirs, int 
 // How the scan reads in system.txt's "among ..." text: "2100 package files in 2 packages folders (stopped after the first 20000 entries)".
 std::string packageScanText(const PackageScan& scan, std::size_t folderCount);
 
+// --- a mixed install: the emulator or the relay from another release than the launcher ---------------------------------------------
+
+// One program folder the launcher starts (label "emulator" or "relay") as the launcher is configured: `path` as configured, and `version`
+// from the RELEASE.txt of the release folder it sits in ("" when none was found).
+struct ReleasePart {
+    std::string label, path, version;
+};
+// The plain warnings for a tester, empty when all is well: a part outside `launcherRoot` (the launcher's release folder), and a part whose
+// release version differs from `launcherVersion` (compared only when both are known). A part with no path is skipped. Never blocks Play.
+std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts);
+
 struct SystemFacts {
+    std::vector<std::string> releaseWarnings;  // releaseMixWarnings
     Val windows, elevated;
     Val cpuName, cpuCount, cpuFeatures;
     Val ramTotal, ramFree, commitLimit;

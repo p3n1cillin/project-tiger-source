@@ -23,11 +23,17 @@ struct Inputs {
     std::wstring data;         // the data folder ("" when unknown)
     std::wstring game;         // the game dump folder from paths.json ("" when unknown)
     std::wstring emulator;     // the folder of shadPS4.exe ("" until a start was checked)
+    std::wstring relay;        // the folder of the relay and the other server programs: D1_SERVER_BIN, else <release>\bin ("" when unknown)
     d1l::SessionFacts session; // mode, session, start time
 };
 
 // The facts. Never throws. Bounded work (folder scans stop at a fixed number of entries).
 d1l::SystemFacts gatherSystemFacts(const Inputs& in);
+// The mixed-release warnings (d1l::releaseMixWarnings) for the emulator and relay folders of `in`, the version of each read from the
+// RELEASE.txt of the release folder it sits in (the folder or one of its parents, up to 4 levels). Never throws.
+std::vector<std::string> releaseWarnings(const Inputs& in);
+// Where the launcher takes the relay and the other servers from: D1_SERVER_BIN when set, else <release>\bin.
+std::wstring serverBinFolder(const std::wstring& release);
 // How many package files of the game dump folder `game` are online-only (OneDrive files on demand). Reads attributes only, so nothing is
 // downloaded. 0 when the folder is empty/unknown or nothing is online-only. Never throws.
 int gameOnlineOnlyCount(const std::wstring& game);

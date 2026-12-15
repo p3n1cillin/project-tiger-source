@@ -1066,6 +1066,13 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     }
     app.emulatorDir = emulatorDir;
     d1_report::setEmulatorFolder(emulatorDir);  // the report adds the emulator's live log from here
+    {   // A mixed install (emulator or relay from another release): said in the timeline and the report; Play goes on.
+        d1_diag::Inputs mix;
+        mix.release = root;
+        mix.emulator = emulatorDir;
+        mix.relay = d1_diag::serverBinFolder(root);
+        for (const std::string& w : d1_diag::releaseWarnings(mix)) logEvent(L"release check: " + widen(w));
+    }
     // Tester mode: the setup's own checks too (the network block for this emulator, the pinned manifest...). The
     // dry run below cannot see them, and the contained boot refuses a start without them after the servers are up.
     if (tester) {
@@ -2752,6 +2759,15 @@ int dryRun(const std::vector<d1l::Session>& sessions) {
         out += ownBindings ? "emulator input:    would copy your key bindings (%APPDATA%\\d1reimagined\\input) into <emulator>\\user\\input_config for the "
                              "session only, and put the originals back at its end\n"
                            : "emulator input:    user\\input_config is not touched (no key bindings of your own)\n";
+    }
+    {   // A mixed install: the emulator or relay from another release than this launcher.
+        d1_diag::Inputs mix;
+        mix.release = app.root;
+        mix.emulator = app.emulatorDir;
+        mix.relay = d1_diag::serverBinFolder(app.root);
+        const std::vector<std::string> mixed = d1_diag::releaseWarnings(mix);
+        if (mixed.empty()) out += "release folders:   no mix of releases found\n";
+        for (const std::string& w : mixed) out += "release warning:   " + w + "\n";
     }
     for (const d1l::Session s : sessions) {
         const d1l::Command cmd = commandFor(s, false);

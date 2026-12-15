@@ -23,6 +23,7 @@
 
 #include "d1l/diag.h"
 #include "d1l/session.h"
+#include "update.h"
 #include "win_util.h"
 
 namespace d1_diag {
@@ -65,6 +66,20 @@ std::string hex4(unsigned v) {
 
 // A small file as bytes, but never an online-only one (opening it would make Windows download it): "" for those and for a missing file.
 std::string readLocalFile(const std::wstring& path) { return d1l::mayOpenForReport(GetFileAttributesW(path.c_str())) ? d1lw::readFile(path) : std::string(); }
+
+// The release version in the RELEASE.txt of `folder` or one of its parents (up to 4 levels): "" when none.
+std::string releaseVersionAround(const std::wstring& folder) {
+    if (folder.empty()) return {};
+    fs::path p(folder);
+    for (int i = 0; i < 5 && !p.empty(); ++i) {
+        const std::string v = d1l::releaseVersionText(readLocalFile((p / L"RELEASE.txt").wstring()));
+        if (!v.empty()) return v;
+        const fs::path up = p.parent_path();
+        if (up == p) break;
+        p = up;
+    }
+    return {};
+}
 
 // The file version "a.b.c.d" of a file, or false.
 bool fileVersion(const std::wstring& path, std::string& out) {
@@ -469,6 +484,8 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
         f.folders.push_back(std::move(game));
     }
 
+    f.releaseWarnings = releaseWarnings(in);
+
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
     if (!appdata.empty()) f.settings = d1l::knownKnobLines(d1l::parseKnobs(readLocalFile(appdata + L"\\d1reimagined\\launcher.env")));
 
@@ -477,6 +494,23 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
     f.session = !in.session.session.empty() ? d1l::Val::of(in.session.session) : d1l::Val::fail("no session was started since the launcher opened");
     f.sessionStarted = !in.session.startedUtc.empty() ? d1l::Val::of(in.session.startedUtc) : d1l::Val::fail("no session was started since the launcher opened");
     return f;
+}
+
+std::wstring serverBinFolder(const std::wstring& release) {
+    const std::wstring set = d1lw::envVar(L"D1_SERVER_BIN");
+    if (!set.empty()) return set;
+    return release.empty() ? std::wstring() : release + L"\\bin";
+}
+
+std::vector<std::string> releaseWarnings(const Inputs& in) {
+    try {
+        std::vector<d1l::ReleasePart> parts;
+        if (!in.emulator.empty()) parts.push_back({"emulator", narrow(in.emulator), releaseVersionAround(in.emulator)});
+        if (!in.relay.empty()) parts.push_back({"relay", narrow(in.relay), releaseVersionAround(in.relay)});
+        return d1l::releaseMixWarnings(narrow(in.release), d1l::releaseVersionText(readLocalFile(in.release + L"\\RELEASE.txt")), parts);
+    } catch (...) {
+        return {};
+    }
 }
 
 int gameOnlineOnlyCount(const std::wstring& game) {

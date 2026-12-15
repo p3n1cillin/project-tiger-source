@@ -914,6 +914,33 @@ int main() {
         EXPECT(onlineOnlyNote("previous-1/emulator.log") == "previous-1/emulator.log: online only (stored in the cloud, not on this PC), not read");
     }
 
+    // --- a mixed install: the emulator or the relay from another release than the launcher.
+    {
+        const std::string root = "C:\\Games\\D1-0.1.20";
+        // Everything inside the launcher's folder with the same version: no warning (case and slashes do not matter).
+        EXPECT(releaseMixWarnings(root, "0.1.20", {{"emulator", "c:/games/d1-0.1.20/bin/shadPS4", "0.1.20"}, {"relay", root + "\\bin", "0.1.20"}}).empty());
+        EXPECT(releaseMixWarnings(root, "0.1.20", {{"emulator", root + "\\", ""}}).empty());  // no RELEASE.txt found: no version claim
+        // Outside the folder: one named warning (a sibling folder with a longer name is not inside).
+        const auto outside = releaseMixWarnings(root, "0.1.20", {{"emulator", "C:\\Games\\D1-0.1.19\\bin\\shadPS4", ""}});
+        EXPECT(outside.size() == 1 && has(outside[0], "The emulator is not from this launcher's release folder") && has(outside[0], "D1-0.1.19"));
+        EXPECT(releaseMixWarnings(root, "0.1.20", {{"relay", root + "-old\\bin", ""}}).size() == 1);
+        // Another folder with another version: both warnings; the same version elsewhere: only the folder one.
+        const auto both = releaseMixWarnings(root, "0.1.20", {{"emulator", "D:\\old\\shadPS4", "0.1.19"}, {"relay", "D:\\old\\bin", "0.1.19"}});
+        EXPECT(both.size() == 4 && has(both[1], "release 0.1.19") && has(both[1], "this launcher is release 0.1.20") && has(both[2], "The relay"));
+        EXPECT(releaseMixWarnings(root, "0.1.20", {{"emulator", "D:\\copy\\shadPS4", "0.1.20"}}).size() == 1);
+        // Same folder but a different version in its RELEASE.txt: the version warning alone.
+        const auto ver = releaseMixWarnings(root, "0.1.20", {{"emulator", root + "\\bin\\shadPS4", "0.1.19"}});
+        EXPECT(ver.size() == 1 && has(ver[0], "release 0.1.19"));
+        // Unknown launcher version or no path configured: nothing to say.
+        EXPECT(releaseMixWarnings(root, "", {{"emulator", root + "\\bin", "0.1.19"}}).empty());
+        EXPECT(releaseMixWarnings(root, "0.1.20", {{"emulator", "", "0.1.19"}}).empty());
+        // The report's system.txt carries the warnings, and says so plainly when there are none.
+        SystemFacts facts;
+        EXPECT(has(formatSystemText(facts), "[release folders]\nemulator and relay: no mix of releases found\n"));
+        facts.releaseWarnings = outside;
+        EXPECT(has(formatSystemText(facts), "[release folders]\nWARNING: The emulator is not from this launcher's release folder"));
+    }
+
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
