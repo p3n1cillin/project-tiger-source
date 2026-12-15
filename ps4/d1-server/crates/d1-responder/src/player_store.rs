@@ -2876,6 +2876,16 @@ pub fn live_perk_rebuild_enabled() -> bool {
     std::env::var("D1_LIVE_PERK_REBUILD").is_ok_and(|v| v == "1")
 }
 
+/// The instance the stored peer card (`f0t1-`) names at equipped entry `index`; None when there is
+/// no card, it does not decode, or the index is out of range. Read-only: the sign-on loadout repair
+/// compares it with the profile's equipped entry.
+pub fn peer_equipped_instance(index: usize) -> Option<u64> {
+    let payload = view(|s| s.chr().roster.iter().find(|c| c.name.starts_with("f0t1-")).map(|c| c.payload.clone()))??;
+    let obj = decoded(&crate::vendor::oracle_path(), PEER_TAG, &payload).ok()?;
+    let at = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * index + PEER_ELEMENT_SOID;
+    Some(u64::from_le_bytes(obj.get(at..at + 8)?.try_into().ok()?))
+}
+
 /// An equip in the game: the in-world loadout follows. The character screen reads the profile (the
 /// vendor state pushes it), but the Guardian in the world is rebuilt from the peer card's and the
 /// character object's equipment lists, which only a loot grant changed: so the game showed the new

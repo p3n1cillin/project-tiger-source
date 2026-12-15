@@ -1441,15 +1441,10 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     let profile = st.profile.clone();
     drop(guard);
     // Outside the locks: which entries the stored peer card does not name yet.
-    let follow = loadout_to_follow(&profile, peer_equipped_instance);
+    let follow = loadout_to_follow(&profile, crate::player_store::peer_equipped_instance);
     Ok(if follow.is_empty() { Outcome::Nothing } else { Outcome::Done(follow) })
 }
 
-// STUB-BEGIN (the real one is player_store::peer_equipped_instance, not yet added)
-fn peer_equipped_instance(_index: usize) -> Option<u64> {
-    None
-}
-// STUB-END
 
 /// The activity index of A Guardian Rises (hash 0x6e0dae89) in the record's completions.
 const SIGNON_BACKFILL_ACTIVITY: u16 = 164;
