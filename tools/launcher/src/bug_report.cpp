@@ -24,6 +24,7 @@
 #include "diag_win.h"
 #include "event_log.h"
 #include "hosted_win.h"
+#include "notice.h"
 #include "win_util.h"
 
 namespace d1_report {
@@ -600,6 +601,21 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
         const fs::path p = fs::path(launcherLogFolder()) / name;
         std::error_code ec;
         if (!launcherLogFolder().empty() && fs::is_regular_file(p, ec)) sources.push_back({"launcher/" + narrow(name), p, kLogMax});
+    }
+    // The newest mark file the emulator wrote (marks-<UTC yyyymmdd-hhmmss>.tsv, D1_MARK_FILE), when it is a plain file under 256 KiB.
+    if (!launcherLogFolder().empty()) {
+        std::vector<std::string> names;
+        std::error_code ec;
+        for (fs::directory_iterator it(fs::path(launcherLogFolder()), ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string name = narrow(it->path().filename().wstring());
+            if (d1l::isMarkFileName(name)) names.push_back(name);
+        }
+        const std::string newest = d1l::newestMarkFile(names);
+        if (!newest.empty()) {
+            const fs::path p = fs::path(launcherLogFolder()) / widen(newest);
+            std::error_code sizeEc;
+            if (isPlainFile(p) && fs::file_size(p, sizeEc) <= d1l::kMarkFileMaxBytes && !sizeEc) sources.push_back({"launcher/" + newest, p, kSmallMax});
+        }
     }
     // The network setup's own logs (d1-lab-net.ps1): the newest of each, from the staging folder or the temp folder.
     {

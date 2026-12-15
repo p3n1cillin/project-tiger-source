@@ -59,7 +59,19 @@ float worksHeight(const std::vector<d1l::WorkSection>& sections, float textW) {
     return h;
 }
 
-void drawWorks(ImDrawList* dl, ImVec2 mn, ImVec2 mx, const std::vector<d1l::WorkSection>& sections, float& scroll) {
+// The maintenance notice: a warning strip (the server's message, the start time and a countdown). Play stays allowed.
+void drawNoticeBanner(ImDrawList* dl, const std::string& text, float x, float y, float width) {
+    if (text.empty() || width < S(160)) return;
+    const float h = S(26), padX = S(14), iconW = S(22);
+    const std::string shown = clipText(fonts.inter500, ds::caption, text.c_str(), width - 2 * padX - iconW);
+    const ImVec2 mn(x, y), mx(x + width, y + h);
+    dl->AddRectFilled(mn, mx, rgba(251, 146, 60, 0.12f), h * 0.5f);
+    dl->AddRect(mn, mx, rgba(251, 146, 60, 0.4f), h * 0.5f, 0, S(1));
+    drawIcon(dl, Icon::Bang, ImVec2(x + padX + S(6), y + h * 0.5f), S(13), colour::warnText, S(1.7f));
+    drawTextMid(dl, fonts.inter500, ds::caption, x + padX + iconW, y + h * 0.5f, colour::warnText, shown.c_str());
+}
+
+void drawWorks(ImDrawList* dl,ImVec2 mn, ImVec2 mx, const std::vector<d1l::WorkSection>& sections, float& scroll) {
     const float pad = S(24);
     drawPanel(dl, mn, mx, S(ds::rPanel));
     drawSpaced(dl, fonts.inter600, 12, ImVec2(mn.x + pad, mn.y + S(22)), colour::gold, "WHAT WORKS NOW", 2.4f);
@@ -177,6 +189,8 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
         if (ring(kPill)) drawFocusRing(dl, pmin, ImVec2(rx + w, pmin.y + h), h * 0.5f);
         if (clicked) act.kind = HomeKind::OpenSetup;
     }
+
+    drawNoticeBanner(dl, m.notice, side, S(68), size.x - 2 * side);
 
     // The one next step (tester release, once the checks ran): it replaces Play until it is done.
     const d1l::NextStep step = m.tester ? m.setup.next : d1l::NextStep::None;
@@ -345,7 +359,7 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
     return act;
 }
 
-bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport, const char* cancelLabel) {
+bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport, const char* cancelLabel, const std::string& notice) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float cx = size.x * 0.5f;
     const float wrap = std::min(S(640), size.x - S(96));
@@ -355,6 +369,7 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     const float titleH = S(34) * 1.2f;
     const float stack = markPx + S(32) + titleH + S(12) + detailH + S(32) + spinner + S(36) + btnH;
     float y = std::max(S(24), (size.y - stack) * 0.46f);
+    drawNoticeBanner(dl, notice, S(ds::margin), S(14), size.x - 2 * S(ds::margin));
     drawMark(dl, ImVec2(cx - markPx * 0.5f, y), markPx);
     y += markPx + S(32);
     drawTextCentre(dl, fonts.sg700, 34, ImVec2(cx, y + titleH * 0.5f), colour::text, title.c_str());

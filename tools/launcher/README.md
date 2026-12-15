@@ -451,6 +451,38 @@ knobs go after `launcher.env`'s lines in `%APPDATA%\d1reimagined\launcher.sessio
 `client-knobs.cache.json` beside `Destiny.exe`; when the server cannot be reached, or answers something unusable, the cached copy is used
 (checked again), else nothing. A failure never stops the start.
 
+## Maintenance notice from the server
+
+The launcher asks `GET <origin of the release address>/api/notice` once when it opens and then every 60 s for as long as it is open, including while
+a session runs (3 s each, on a thread of its own, nothing kept across restarts). `D1_NOTICE_URL` replaces the whole address (https, for a test server);
+`D1_NO_NOTICE=1` turns the feature off. The answer is a JSON object of at most 4 KiB:
+
+```json
+{"version": 1, "start": 1796000000, "message": "Servers restart for maintenance."}
+```
+
+`start` is whole seconds since 1970 (UTC), or 0 for no time; `{"version": 1}` or an empty message means no notice. Rules: `version` is 1; the
+message is at most 200 bytes of UTF-8 after trimming, on one line, with no control characters; `start` is an integer of 0 or more. A document that breaks
+one, a timeout, or an HTTP error counts as no notice: the tester never sees an error (a change of state is written once to the launcher's event log).
+
+A notice shows as a banner on the home screen and on the in-session screen: the message, then, when `start` is set, the local time and a countdown
+("in 12 min"; "now" once it has begun). The banner goes 5 minutes after `start`, or when the server stops sending the notice. Play stays allowed.
+
+For the emulator, a session's start script is given `D1_NOTICE_FILE`: a file in the launcher's data folder (`%LOCALAPPDATA%\d1reimagined\notice-<id of
+this install>.txt`, not in the emulator's user folder). The launcher keeps it current while the session runs, replacing it atomically only when the
+content changes, and removes it when there is no notice, when the session ends and when the launcher exits. Its content is exactly three lines, each ending
+with a line feed:
+
+```
+v1
+<start as decimal seconds, or 0>
+<message>
+```
+
+The session also gets `D1_LAUNCHER_SERVERS` (`ours` or `this-pc`) and `D1_MARK_FILE` (`marks-<UTC yyyymmdd-hhmmss>.tsv` in `%LOCALAPPDATA%\d1reimagined`, the
+folder the bug report reads the launcher's logs from); a bug report includes the newest such file when it is under 256 KiB. To try it offline, serve a
+static file over https and set `D1_NOTICE_URL` to its address.
+
 ## Settings file and paths
 
 - `launcher.env` is read tolerantly by both sides: a BOM and blanks around the key and the value are ignored, a line that is

@@ -43,6 +43,9 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <cwchar>
+#include <cwctype>
 
 #include "d1l/account.h"
 #include "d1l/activities.h"
@@ -59,6 +62,7 @@
 #include "account_ui.h"
 #include "activity_picker.h"
 #include "mission_status.h"
+#include "notice.h"
 #include "bug_report.h"
 #include "event_log.h"
 #include "d1l/first_playthrough.h"
@@ -492,6 +496,155 @@ void fail(const std::wstring& text, bool offerReport = false, const char* id = "
 // one line per event with UTC milliseconds, rotated at 1 MB (event_log.h). The tester key and the server address are hidden in it.
 void logEvent(const std::wstring& line) { d1_events::write(line); }
 
+// --- The maintenance notice (notice.h) -------------------------------------------------------------------------------------------------
+// Polled once when the launcher opens and then every 60 s on a thread of its own (3 s each, never cached on disk); shown as a banner on the home
+// and in-session screens; and kept current in a file for the emulator (D1_NOTICE_FILE) while a session runs. Any failure means "no notice".
+d1l::NoticeBoard& noticeBoard() {
+    static d1l::NoticeBoard* const board = new d1l::NoticeBoard;  // never destroyed: the poll thread may outlive main
+    return *board;
+}
+
+bool noticeOff() { return d1lw::envVar(widen(d1l::kNoNoticeEnv).c_str()) == L"1"; }
+
+long long unixNow() {
+    FILETIME ft{};
+    GetSystemTimeAsFileTime(&ft);
+    const ULONGLONG t = (static_cast<ULONGLONG>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+    return static_cast<long long>(t / 10000000ULL) - 11644473600LL;
+}
+
+// The start time in this PC's local time, "14:30" (with the date when it is not today).
+std::string localTimeText(long long unixSeconds) {
+    if (unixSeconds <= 0) return {};
+    const ULONGLONG t = static_cast<ULONGLONG>(unixSeconds + 11644473600LL) * 10000000ULL;
+    FILETIME ft{static_cast<DWORD>(t & 0xFFFFFFFFu), static_cast<DWORD>(t >> 32)};
+    SYSTEMTIME utc{}, local{}, nowLocal{};
+    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local)) return {};
+    GetLocalTime(&nowLocal);
+    char buf[48];
+    if (local.wYear == nowLocal.wYear && local.wMonth == nowLocal.wMonth && local.wDay == nowLocal.wDay) {
+        std::snprintf(buf, sizeof buf, "%02d:%02d", local.wHour, local.wMinute);
+    } else {
+        std::snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d", local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute);
+    }
+    return buf;
+}
+
+// The banner line for the screens ("" when there is no notice, or it has run its 5 minutes past the start).
+std::string noticeBannerNow() {
+    const d1l::Notice n = noticeBoard().get();
+    if (!n.present) return {};
+    return d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
+}
+
+void startNoticePoll() {
+    if (noticeOff()) return;
+    std::string releaseUrl = d1l::kLatestReleaseUrl;
+    if (const std::wstring over = d1lw::envVar(widen(d1l::kApiOverrideEnv).c_str()); !over.empty()) releaseUrl = narrow(over);
+    const std::string url = d1l::noticeUrl(releaseUrl, narrow(d1lw::envVar(widen(d1l::kNoticeUrlEnv).c_str())));
+    if (url.empty()) return;
+    const HWND window = app.window;
+    try {
+        std::thread([url, window] {
+            int state = -1;  // -1 nothing logged yet, 0 no notice, 1 a notice, 2 the fetch failed (logged once per change)
+            d1l::Notice logged;
+            for (;;) {
+                try {
+                    std::string body, error;
+                    const ULONGLONG began = GetTickCount64();
+                    d1l::Notice n;
+                    int now = 2;
+                    if (d1_update::fetchSmallText(url, d1l::kNoticeMaxBytes, d1l::kNoticeTimeoutMs, body, error, false) &&
+                        GetTickCount64() - began <= static_cast<ULONGLONG>(d1l::kNoticeTimeoutMs)) {
+                        n = d1l::parseNotice(body);
+                        now = n.present ? 1 : 0;
+                    }
+                    noticeBoard().set(n);
+                    if (now != state || (now == 1 && n != logged)) {
+                        d1_events::write(now == 1   ? L"notice: " + widen(n.message) + L" (start " + std::to_wstring(n.start) + L")"
+                                         : now == 0 ? std::wstring(L"notice: none")
+                                                    : std::wstring(L"notice: not available (treated as none)"));
+                        state = now;
+                        logged = n;
+                    }
+                } catch (...) {
+                }
+                if (window) InvalidateRect(window, nullptr, FALSE);
+                for (int i = 0; i < d1l::kNoticePollSeconds * 4; ++i) Sleep(250);
+            }
+        }).detach();
+    } catch (...) {
+    }
+}
+
+// The notice file of this install, in the launcher's own data folder (not the emulator's user folder): notice-<8 hex of the install folder>.txt.
+std::wstring noticeFilePath() {
+    const std::wstring folder = d1_report::launcherLogFolder();
+    if (folder.empty()) return {};
+    unsigned hash = 2166136261u;  // FNV-1a over the install folder, so two installs do not share a file
+    for (wchar_t c : app.root) hash = (hash ^ static_cast<unsigned>(std::towlower(c))) * 16777619u;
+    wchar_t name[40];
+    std::swprintf(name, 40, L"\\notice-%08x.txt", hash);
+    return folder + name;
+}
+
+std::optional<std::string> noticeFileLast;  // what the file holds ("" = none); empty optional: not looked at since this session began
+
+// Brings the file in line with the notice: written atomically (a temp file in the same folder, then a replace) only when the content changes,
+// removed when there is no notice.
+void syncNoticeFile() {
+    if (noticeOff()) return;
+    const std::wstring path = noticeFilePath();
+    if (path.empty()) return;
+    const std::string want = d1l::noticeFileContent(noticeBoard().get(), unixNow());
+    if (noticeFileLast && *noticeFileLast == want) return;
+    if (want.empty()) {
+        DeleteFileW(path.c_str());
+    } else {
+        d1lw::makeDirs(d1_report::launcherLogFolder());
+        const std::wstring tmp = path + L".tmp";
+        if (!d1lw::writeFile(tmp, want) || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            DeleteFileW(tmp.c_str());
+            return;  // tried again at the next tick
+        }
+    }
+    noticeFileLast = want;
+}
+
+void removeNoticeFile() {
+    const std::wstring path = noticeFilePath();
+    if (!path.empty()) DeleteFileW(path.c_str());
+    noticeFileLast = std::string();
+}
+
+// The environment block for the start script: this process' environment with the notice file, the server mode and the mark file for the
+// emulator (D1_NOTICE_FILE, D1_LAUNCHER_SERVERS, D1_MARK_FILE), and when hosted the Guardian name and the relay address as before.
+// This process' own environment is not changed.
+std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const std::string& playerName) {
+    std::vector<std::wstring> current;
+    if (LPWCH block = GetEnvironmentStringsW()) {
+        for (const wchar_t* p = block; *p;) {
+            const size_t n = wcslen(p);
+            current.emplace_back(p, n);
+            p += n + 1;
+        }
+        FreeEnvironmentStringsW(block);
+    }
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    const std::wstring folder = d1_report::launcherLogFolder();
+    d1lw::makeDirs(folder);
+    const std::wstring markFile = folder.empty() ? std::wstring() : folder + L"\\" + widen(d1l::markFileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond));
+    current = d1l::withEnvEntry(current, widen(d1l::kNoticeFileEnv), noticeOff() ? std::wstring() : noticeFilePath());
+    current = d1l::withEnvEntry(current, widen(d1l::kLauncherServersEnv), hosted ? L"ours" : L"this-pc");
+    if (hosted) {
+        current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
+        current = d1l::withEnvEntry(current, widen(d1l::kMarkFileEnv), markFile);
+        return d1l::childEnvironmentBlock(current, d1l::kRelayUrlEnv, widen(relayUrl));
+    }
+    return d1l::childEnvironmentBlock(current, widen(d1l::kMarkFileEnv), markFile);  // This PC: no relay address, no Guardian name
+}
+
 const wchar_t* phaseName(Phase p) {
     switch (p) {
     case Phase::Choose: return L"home";
@@ -711,6 +864,7 @@ void stopEverything() {
         CloseHandle(app.process);
         app.process = nullptr;
     }
+    removeNoticeFile();  // the session is over: the emulator reads no more
     restoreFiles();
 }
 
@@ -1101,11 +1255,13 @@ void launch() {
     si.hStdOutput = log;
     si.hStdError = log;
     PROCESS_INFORMATION pi{};
-    // Hosted: this child's environment block carries the address (D1_LAUNCHER_RELAY_URL); this process' own environment is not changed.
-    std::wstring childEnv = app.hosted ? d1_hosted::childEnvironment(app.relayUrl, app.account.name) : std::wstring();
-    const BOOL ok = CreateProcessW(nullptr, wide.data(), nullptr, nullptr, TRUE,
-                                   CREATE_NO_WINDOW | CREATE_SUSPENDED | (app.hosted ? CREATE_UNICODE_ENVIRONMENT : 0),
-                                   app.hosted ? childEnv.data() : nullptr, app.root.c_str(), &si, &pi);
+    // This child's environment block carries the notice file, the server mode and the mark file for the emulator (sessionEnvironment) and, hosted,
+    // the address (D1_LAUNCHER_RELAY_URL); this process' own environment is not changed.
+    noticeFileLast.reset();
+    syncNoticeFile();  // the file is there before the emulator starts (or a stale one is removed)
+    std::wstring childEnv = sessionEnvironment(app.hosted, app.relayUrl, app.account.name);
+    const BOOL ok = CreateProcessW(nullptr, wide.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
+                                   childEnv.data(), app.root.c_str(), &si, &pi);
     const DWORD error = GetLastError();
     if (!childEnv.empty()) SecureZeroMemory(childEnv.data(), childEnv.size() * sizeof(wchar_t));
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
@@ -1625,7 +1781,8 @@ void tick() {
         return;
     }
     if (!app.process) return;
-    const bool scriptEnded = WaitForSingleObject(app.process, 0) == WAIT_OBJECT_0;
+    syncNoticeFile();  // the notice file follows the server's notice while a session runs
+    const bool scriptEnded =WaitForSingleObject(app.process, 0) == WAIT_OBJECT_0;
     const auto all = allProcesses();
     const auto inJob = jobProcessIds();
     trackSession();
@@ -2079,13 +2236,15 @@ void renderFrame() {
             if (GetTickCount64() < app.reportNoteUntil) model.note = model.note.empty() ? narrow(app.reportNote) : model.note + ". " + narrow(app.reportNote);
             else app.reportNote.clear();
         }
+        model.notice = noticeBannerNow();
         app.pending = d1ui::drawHome(app.home, model, size, io.DeltaTime, animating);
     } else {
         // Tester mode, while a session runs: "Save bug report" next to Cancel. It only writes the zip (the session goes on).
         bool saveReport = false;
         const bool offerReport = d1l_wizard::testerMode() && app.phase == Phase::Starting;
         const bool endable = app.phase == Phase::Playing && missionRoute();
-        if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel")) {
+        if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel",
+                                noticeBannerNow())) {
             if (endable) {
                 app.endSessionAsked = true;  // done after the frame: it stops processes and changes the screen
             } else {
@@ -2424,6 +2583,7 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DESTROY:
+        removeNoticeFile();
         PostQuitMessage(0);
         return 0;
     default:
@@ -2670,6 +2830,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     loadActivities();
     startMissionStatusFetch();
+    startNoticePoll();
     loadWhatWorks();
     loadTerms();
     selectLastSessionTile();
