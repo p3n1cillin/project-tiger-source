@@ -13,6 +13,7 @@
 
 #include "d1l/setup.h"
 #include "imgui.h"
+#include "report_upload.h"
 
 namespace d1l_wizard {
 
@@ -85,6 +86,8 @@ void bugReport(HWND parent, const std::wstring& root);
 void onReportSaved();
 // "Send report": opens the dialog that sends the same report (see report_upload.h). `kind` is "bug" or "crash". Nothing is sent before Send.
 void sendReport(HWND parent, const std::wstring& root, const char* kind);
+// What a report is built from right now (the same inputs as the Send report dialog). UI thread.
+d1_upload::Inputs currentReportInputs(const std::wstring& root);
 // Sends a redacted crash/log report automatically in tester mode (see d1_upload::submitAuto).
 void autoSubmitReport(const std::wstring& root, const char* kind, const std::string& description, bool blocking = false);
 // The same report as "Save bug report", written to `file` (no window, no Explorer, nothing started or sent): `Destiny.exe --report <file>`.

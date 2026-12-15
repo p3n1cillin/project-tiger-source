@@ -27,7 +27,7 @@ if(MSVC)
 endif()
 
 # Portable core (unit tested): JSON, settings knobs, session commands, key bindings, first-run setup.
-add_library(d1l_core STATIC src/json.cpp src/session.cpp src/session_track.cpp src/bindings.cpp src/file_guard.cpp src/setup.cpp src/report.cpp src/upload.cpp src/hosted.cpp src/diag.cpp src/tester_id.cpp src/update.cpp src/remote_knobs.cpp src/account.cpp src/ui_bridge.cpp src/activities.cpp src/mission_status.cpp src/notice.cpp src/what_works.cpp src/first_playthrough.cpp src/deflate.cpp src/terms.cpp src/preflight.cpp)
+add_library(d1l_core STATIC src/json.cpp src/session.cpp src/session_track.cpp src/bindings.cpp src/file_guard.cpp src/setup.cpp src/report.cpp src/upload.cpp src/hosted.cpp src/diag.cpp src/tester_id.cpp src/update.cpp src/remote_knobs.cpp src/account.cpp src/ui_bridge.cpp src/activities.cpp src/mission_status.cpp src/notice.cpp src/ingame_report.cpp src/what_works.cpp src/first_playthrough.cpp src/deflate.cpp src/terms.cpp src/preflight.cpp)
 target_include_directories(d1l_core PUBLIC include)
 target_link_libraries(d1l_core PRIVATE d1l_options)
 
@@ -53,7 +53,7 @@ else()
 endif()
 
 # Destiny.exe: the one program to double-click. The fonts (Inter, Space Grotesk; SIL OFL 1.1) are embedded by destiny.rc.
-add_executable(destiny_launcher WIN32 src/destiny_main.cpp src/destiny_settings.cpp src/setup_wizard.cpp src/home_ui.cpp src/terms_ui.cpp src/activity_picker.cpp src/bug_report.cpp src/report_upload.cpp src/hosted_win.cpp src/account_ui.cpp src/diag_win.cpp src/event_log.cpp
+add_executable(destiny_launcher WIN32 src/destiny_main.cpp src/destiny_settings.cpp src/setup_wizard.cpp src/home_ui.cpp src/terms_ui.cpp src/activity_picker.cpp src/bug_report.cpp src/report_upload.cpp src/hosted_win.cpp src/account_ui.cpp src/diag_win.cpp src/event_log.cpp src/ingame_report_win.cpp
                src/ui_draw.cpp src/ui_controls.cpp src/ui_gfx.cpp src/snapshot.cpp src/update_win.cpp src/webview_host.cpp src/destiny.rc)
 set_target_properties(destiny_launcher PROPERTIES OUTPUT_NAME Destiny)
 target_link_libraries(destiny_launcher PRIVATE d1l_core d1l_options imgui user32 gdi32 shell32 advapi32 ole32 windowscodecs winhttp bcrypt wevtapi version dxgi)
@@ -114,6 +114,9 @@ if(D1L_BUILD_TESTS)
     add_executable(setup_tests tests/setup_tests.cpp)
     target_link_libraries(setup_tests PRIVATE d1l_core d1l_options)
     add_test(NAME setup_tests COMMAND setup_tests)
+    add_executable(ingame_report_tests tests/ingame_report_tests.cpp)
+    target_link_libraries(ingame_report_tests PRIVATE d1l_core d1l_options)
+    add_test(NAME ingame_report_tests COMMAND ingame_report_tests)
     add_executable(report_tests tests/report_tests.cpp)
     target_link_libraries(report_tests PRIVATE d1l_core d1l_options)
     add_test(NAME report_tests COMMAND report_tests)

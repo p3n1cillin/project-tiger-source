@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "d1l/diag.h"
 #include "d1l/setup.h"
 #include "imgui.h"
 
@@ -66,6 +67,14 @@ std::string takeNotice();
 // When `blocking` is true (normal exit or cancel closing the window), waits up to a bounded timeout for the upload to finish and
 // saves to pending-reports on retryable failure (up to d1l::kAutoPendingCap).
 void submitAuto(const Inputs& in, const char* kind, const std::string& description, bool blocking = false);
+// What an in-game report (see src/ingame_report_win.cpp) came to: `id` when sent, else `message` says why not.
+struct InGameOutcome {
+    bool ok = false;
+    std::string id, message;
+};
+// Builds and sends a "bug" report like the dialog's Send, with `description` and, when not empty, `screenshotPng` as screenshot.png. Blocks
+// (up to the send timeout): call it from a worker thread, with `session` a snapshot taken on the UI thread.
+InGameOutcome submitInGame(const Inputs& in, const d1l::SessionFacts& session, const std::string& description, const std::string& screenshotPng);
 // Waits briefly on launcher shutdown for any in-flight async auto-report to finish.
 void waitForAutoSubmit(int maxWaitMs = 5000);
 

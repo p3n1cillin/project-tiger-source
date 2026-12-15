@@ -939,6 +939,8 @@ d1_upload::Inputs reportInputs(const std::wstring& root) {
     return in;
 }
 
+d1_upload::Inputs currentReportInputs(const std::wstring& root) { return reportInputs(root); }
+
 void sendReport(HWND, const std::wstring& root, const char* kind) {
     d1_upload::open(reportInputs(root), kind);
 }

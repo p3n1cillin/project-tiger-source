@@ -23,6 +23,7 @@
 
 #include "bug_report.h"
 #include "d1l/file_guard.h"
+#include "d1l/ingame_report.h"
 #include "d1l/json.h"
 #include "d1l/report.h"
 #include "d1l/session.h"
@@ -155,6 +156,7 @@ std::string testerId;      // set by setTesterId (the UI thread)
 struct Result {
     d1l::SendOutcome outcome = d1l::SendOutcome::NetworkError;
     std::string id, serverError;
+    int status = 0;  // the HTTP status (0: no answer, or nothing was sent)
 };
 
 struct Handle {
@@ -247,6 +249,7 @@ Result sendOnce(const std::string& metaJson, const std::string& zipName, const s
     std::string response;
     const int status = httpPost(widen(d1l::kReportEndpoint), widen(d1l::multipartContentType(boundary)), body, response, timeoutMs);
     r.outcome = d1l::outcomeFromStatus(status);
+    r.status = status;
     if (r.outcome == d1l::SendOutcome::Created) {
         r.id = d1l::parseReportId(response);  // may be empty: a 201 is still a sent report
     } else if (r.outcome == d1l::SendOutcome::BadRequest) {
@@ -758,6 +761,54 @@ void submitAuto(const Inputs& in, const char* kind, const std::string& descripti
         }
     }).detach();
     if (blocking) waitForAutoSubmit(35000);
+}
+
+InGameOutcome submitInGame(const Inputs& in, const d1l::SessionFacts& sessionSnapshot, const std::string& description, const std::string& screenshotPng) {
+    // Called on a worker thread. The in-game press of Report is the confirmation the dialog's Send button would be.
+    InGameOutcome out;
+    d1l::ReportMeta meta = buildMetaBase(in, "bug", sessionSnapshot);
+    if (meta.installId.empty()) {
+        out.message = "no install id";
+        return out;
+    }
+    meta.description = description;
+    meta.uploadUid = newUploadUid();
+    const std::wstring releaseFile = in.root + L"\\RELEASE.txt";
+    const d1l::ReleaseFacts release =
+        d1l::parseReleaseText(d1l::mayOpenForReport(GetFileAttributesW(releaseFile.c_str())) ? d1lw::readFile(releaseFile) : std::string());
+    meta.release = release.version;
+    meta.emulatorRev = release.emulatorRev;
+    std::vector<d1l::ReportFile> files;
+    if (!narrow(d1_report::collect(in.root, in.releaseLabel, in.checks, in.launcherLog, in.runRoots, files, &sessionSnapshot)).empty()) {
+        out.message = "the report files could not be gathered";
+        return out;
+    }
+    // The picture is added after the trim (a PNG does not shrink, and must not be the "largest file" that gets dropped); the rest is trimmed to make room.
+    const std::size_t budget = d1l::kReportMaxBytes - d1l::kMetaReserve;
+    const std::size_t shotCost = screenshotPng.empty() ? 0 : screenshotPng.size() + 512;
+    d1l::StagedTrim t = d1l::trimReportFilesStaged(std::move(files), budget > shotCost ? budget - shotCost : 0);
+    if (!t.fits) {
+        out.message = "the report is too large";
+        return out;
+    }
+    if (!screenshotPng.empty()) t.files.push_back({d1l::kInGameScreenshotName, screenshotPng});
+    const std::string zipBytes = d1l::makeZip(t.files);
+    const std::string metaJson = d1l::buildMetaJson(d1l::redactMeta(std::move(meta), d1_report::thisPcRedaction()));
+    if (d1l::isLocalServersMeta(metaJson)) {  // as the dialog: kept on this PC, never sent
+        savePending(metaJson, zipBytes, 0);
+        out.message = d1l::inGameFailureMessage(d1l::SendOutcome::LocalOnly, 0);
+        return out;
+    }
+    const std::string zipName = "ProjectTiger-report-" + stampLocal() + ".zip";
+    const Result r = sendOnce(metaJson, zipName, zipBytes);
+    if (r.outcome == d1l::SendOutcome::Created) {
+        out.ok = true;
+        out.id = r.id;
+        return out;
+    }
+    if (r.outcome == d1l::SendOutcome::RateLimited) savePending(metaJson, zipBytes, 1);  // as the dialog: tried again at the next start
+    out.message = d1l::inGameFailureMessage(r.outcome, r.status);
+    return out;
 }
 
 void waitForAutoSubmit(int maxWaitMs) {
