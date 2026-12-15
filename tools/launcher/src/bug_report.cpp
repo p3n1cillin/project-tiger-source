@@ -523,6 +523,7 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     const ULONGLONG releaseDeadline = GetTickCount64() + kReleaseCheckSeconds * 1000ull;
     const d1_diag::Async releaseCheck([facts] { return d1_diag::releaseCheckSection(facts); });
     const std::vector<std::string> releaseRoots = {narrow(root), narrow(d1lw::ownExeDir())};
+    const std::wstring gameFolder = facts.game;
     const d1_diag::Async windowsEvents([releaseRoots] { return d1_diag::windowsEventsText(releaseRoots); });
 
     std::vector<Source> sources;
@@ -676,6 +677,8 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     std::vector<d1l::ReportFile> files;
     files.push_back({"system.txt", d1l::redactReportFacts(systemText, hide)});
     files.push_back({"windows-events.txt", d1l::redactUserPaths(eventsText, hide)});
+    // The package folders' names and sizes (directory entries only), so a package error can be compared with a good copy without asking.
+    files.push_back({"packages.txt", d1l::redactUserPaths(d1l::packageListingText(fs::path(gameFolder)), hide)});
     for (d1l::ReportFile& f : logs) files.push_back(std::move(f));
 
     std::vector<std::string> names;

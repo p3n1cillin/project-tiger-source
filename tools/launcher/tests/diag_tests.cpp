@@ -285,6 +285,30 @@ int main() {
         writeDump(tmp / "a" / "dumpB", "CUSA00568", "gp");
         writeFiles(tmp / "a" / "dumpA" / "packages", "b", 1);
         EXPECT(gamePackageDirs(tmp / "a").size() == 1);
+
+        // packages.txt: a synthetic split dump with fake .pkg files of known sizes (names out of order, one upper-case extension, one non-package).
+        const auto put = [](const fs::path& f, size_t n) { fs::create_directories(f.parent_path()); std::ofstream(f, std::ios::binary) << std::string(n, 'x'); };
+        writeDump(tmp / "L" / "CUSA00219", "CUSA00219", "gd");
+        writeDump(tmp / "L" / "CUSA00219-UPDATE", "CUSA00219", "gp");
+        put(tmp / "L" / "CUSA00219" / "packages" / "b.pkg", 1234);
+        put(tmp / "L" / "CUSA00219" / "packages" / "a.pkg", 7);
+        put(tmp / "L" / "CUSA00219" / "packages" / "readme.txt", 99);
+        put(tmp / "L" / "CUSA00219-UPDATE" / "packages" / "U.PKG", 55);
+        put(tmp / "L" / "CUSA00219-UPDATE" / "packages" / "sub" / "c.pkg", 0);
+        const std::string listed = packageListingText(tmp / "L");
+        EXPECT(has(listed, "base packages: 2 files, 1241 bytes\n") && has(listed, "update packages: 2 files, 55 bytes\n"));
+        EXPECT(has(listed, "\nbase a.pkg 7\nbase b.pkg 1234\nupdate U.PKG 55\nupdate sub/c.pkg 0\n") && !has(listed, "readme"));
+        EXPECT(has(listed, "base folder: ") && has(listed, "update folder: ") && has(listed, "CUSA00219-UPDATE"));
+        EXPECT(packageListingText(tmp / "L" / "CUSA00219") == listed && packageListingText(tmp / "L" / "CUSA00219-UPDATE") == listed);
+        // One folder only; a game folder that is not set or has no packages says so and does not throw.
+        EXPECT(has(packageListingText(tmp / "m" / "CUSA00219"), "update folder: none\n") && has(packageListingText(tmp / "m" / "CUSA00219"), "base packages: 2 files, 2 bytes\n"));
+        EXPECT(has(packageListingText({}), "no game folder is set") && has(packageListingText(tmp / "nothing"), "no packages folder was found"));
+        // 2,000 entries: names and sizes only, well under a second.
+        for (int i = 0; i < 2000; ++i) put(tmp / "big" / "packages" / ("p" + std::to_string(i) + ".pkg"), 3);
+        const auto t0 = std::chrono::steady_clock::now();
+        const std::string big = packageListingText(tmp / "big");
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        EXPECT(has(big, "base packages: 2000 files, 6000 bytes\n") && ms < 1000);
         fs::remove_all(tmp);
     }
 

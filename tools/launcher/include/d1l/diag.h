@@ -121,6 +121,15 @@ using AttributesFn = std::function<unsigned long(const std::filesystem::path&)>;
 // folder, a parent holding both). A folder that is not recognised as a dump is tried as it is (<game>/packages). Only those that
 // exist; empty when there is none.
 std::vector<std::filesystem::path> gamePackageDirs(const std::filesystem::path& game);
+// The same two folders by role: `base` and `update` (empty when that one is not there). gamePackageDirs is these two, base first.
+struct PackageFolders {
+    std::filesystem::path base, update;
+};
+PackageFolders gamePackageFolders(const std::filesystem::path& game);
+// packages.txt of a report: the folders (as given; the caller redacts the text), the count and total bytes of each, then one line per
+// .pkg file, `<base|update> <name> <bytes>`, sorted (base first, then by name). Reads directory entries and sizes only, never a file's
+// contents, and at most kPackageScanBudget entries. An empty `game` or one with no packages folder says so in one line. Never throws.
+std::string packageListingText(const std::filesystem::path& game);
 struct PackageScan {
     int checked = 0;                    // files looked at
     int onlineTotal = 0;                // of those, online-only

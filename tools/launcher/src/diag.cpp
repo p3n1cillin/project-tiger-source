@@ -282,21 +282,28 @@ std::string onlineGameWarningText(int count) {
            ". Right-click the game folder in File Explorer and choose \"Always keep on this device\", or move it out of OneDrive.";
 }
 
-std::vector<std::filesystem::path> gamePackageDirs(const std::filesystem::path& game) {
+PackageFolders gamePackageFolders(const std::filesystem::path& game) {
     namespace fs = std::filesystem;
-    std::vector<fs::path> candidates;
+    PackageFolders out;
+    fs::path base, update;
     const DumpPick pick = pickDumpFolder(game);
     if (pick.ok) {
-        candidates.push_back(pathFromUtf8(pick.folder) / "packages");
-        if (!pick.update.empty()) candidates.push_back(pathFromUtf8(pick.update) / "packages");
+        base = pathFromUtf8(pick.folder) / "packages";
+        if (!pick.update.empty()) update = pathFromUtf8(pick.update) / "packages";
     } else {
-        candidates.push_back(game / "packages");  // not recognised as a dump: the folder as given
+        base = game / "packages";  // not recognised as a dump: the folder as given
     }
-    std::vector<fs::path> found;
     std::error_code ec;
-    for (const fs::path& c : candidates) {
-        if (fs::is_directory(c, ec)) found.push_back(c);
-    }
+    if (fs::is_directory(base, ec)) out.base = base;
+    if (!update.empty() && fs::is_directory(update, ec)) out.update = update;
+    return out;
+}
+
+std::vector<std::filesystem::path> gamePackageDirs(const std::filesystem::path& game) {
+    const PackageFolders f = gamePackageFolders(game);
+    std::vector<std::filesystem::path> found;
+    if (!f.base.empty()) found.push_back(f.base);
+    if (!f.update.empty()) found.push_back(f.update);
     return found;
 }
 
@@ -339,6 +346,79 @@ std::string packageScanText(const PackageScan& scan, std::size_t folderCount) {
     std::string t = std::to_string(scan.checked) + " package files in " + std::to_string(folderCount) + (folderCount == 1 ? " packages folder" : " packages folders");
     if (scan.budgetHit) t += " (stopped after the first " + std::to_string(kPackageScanBudget) + " entries)";
     return t;
+}
+
+namespace {
+
+struct PkgEntry {
+    std::string name;
+    unsigned long long bytes = 0;
+};
+
+// The .pkg files under `dir` (subfolders to depth 2, links not followed), from directory entries only; `budget` counts entries as scanPackageDirs does.
+void listPackageDir(const std::filesystem::path& dir, const std::filesystem::path& root, int depth, int* budget, bool* budgetHit, std::vector<PkgEntry>& out) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+        if (--*budget < 0) {
+            *budgetHit = true;
+            return;
+        }
+        std::error_code e2;
+        const fs::file_status st = it->symlink_status(e2);
+        if (e2) continue;
+        if (fs::is_directory(st)) {
+            if (depth < 2) listPackageDir(it->path(), root, depth + 1, budget, budgetHit, out);
+            if (*budgetHit) return;
+            continue;
+        }
+        if (!fs::is_regular_file(st)) continue;
+        const std::u8string ext = it->path().extension().u8string();
+        if (lowered(std::string(ext.begin(), ext.end())) != ".pkg") continue;
+        const auto size = it->file_size(e2);
+        if (e2) continue;
+        const std::u8string rel = it->path().lexically_relative(root).generic_u8string();
+        out.push_back({std::string(rel.begin(), rel.end()), static_cast<unsigned long long>(size)});
+    }
+}
+
+std::string pkgFolderHeader(const char* role, const std::filesystem::path& dir, const std::vector<PkgEntry>& list) {
+    unsigned long long total = 0;
+    for (const PkgEntry& e : list) total += e.bytes;
+    const std::u8string shown = dir.u8string();
+    return std::string(role) + " folder: " + std::string(shown.begin(), shown.end()) + "\n" + role + " packages: " + std::to_string(list.size()) + " files, " + std::to_string(total) + " bytes\n";
+}
+
+}  // namespace
+
+std::string packageListingText(const std::filesystem::path& game) {
+    const std::string title = "packages.txt: the .pkg files in the game dump's packages folders (names and sizes in bytes only; no file was read)\n";
+    try {
+        if (game.empty()) return title + "no game folder is set (paths.json \"game\"), so no packages were listed\n";
+        const PackageFolders f = gamePackageFolders(game);
+        if (f.base.empty() && f.update.empty()) {
+            const std::u8string g = game.u8string();
+            return title + "no packages folder was found in the game folder " + std::string(g.begin(), g.end()) + "\n";
+        }
+        int budget = kPackageScanBudget;
+        bool budgetHit = false;
+        std::vector<PkgEntry> base, update;
+        if (!f.base.empty()) listPackageDir(f.base, f.base, 0, &budget, &budgetHit, base);
+        if (!f.update.empty() && !budgetHit) listPackageDir(f.update, f.update, 0, &budget, &budgetHit, update);
+        const auto byName = [](const PkgEntry& a, const PkgEntry& b) { return a.name < b.name; };
+        std::sort(base.begin(), base.end(), byName);
+        std::sort(update.begin(), update.end(), byName);
+        std::string t = title;
+        t += f.base.empty() ? "base folder: none\n" : pkgFolderHeader("base", f.base, base);
+        t += f.update.empty() ? "update folder: none\n" : pkgFolderHeader("update", f.update, update);
+        if (budgetHit) t += "stopped after the first " + std::to_string(kPackageScanBudget) + " entries: the lists below are incomplete\n";
+        t += "\n";
+        for (const PkgEntry& e : base) t += "base " + e.name + " " + std::to_string(e.bytes) + "\n";
+        for (const PkgEntry& e : update) t += "update " + e.name + " " + std::to_string(e.bytes) + "\n";
+        return t;
+    } catch (...) {
+        return "packages.txt: the package folders could not be listed\n";
+    }
 }
 
 std::string onlineOnlyNote(std::string_view name) { return std::string(name) + ": online only (stored in the cloud, not on this PC), not read"; }

@@ -119,6 +119,9 @@ of the game is in the zip.
      warning never blocks Play: a package OneDrive fetches while the game reads it can fail the game's own package check.
      Never the computer name, user name, e-mail, serial numbers, network addresses, the list of installed programs or window titles. A fact that
      cannot be read says so and why. It is read on its own thread with a 10 second limit;
+   - `packages.txt` (`d1l::packageListingText`): the `.pkg` files of the game dump's `packages` folders (the base's and, in a split dump, the update's,
+     found as `system.txt` finds them): the folders, count and total bytes of each, then one line per package, `<base|update> <name> <bytes>`, sorted. Directory
+     entries and sizes only; no file is opened or hashed. With no game folder it says so in one line;
    - `windows-events.txt`: from the Windows Application log of the last 14 days (at most 40 newest) the Application Error (1000), Windows Error
      Reporting (1001), Application Hang (1002) and .NET Runtime (1026) records that name our programs (`shadPS4.exe`, `Destiny.exe`, `d1-*.exe`,
      `shadnet-server.exe`, and `pwsh.exe` only from the release folder), with time (UTC), faulting module, exception code and offset; and from the
