@@ -166,7 +166,7 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
 
 **Items on Our servers and on your own local servers.** With the hosting kit's `items.on` flag (`up` sets it for your local kit), every set
 that has a saved Guardian also runs one item manager confined to that Guardian, and the launcher's Items button reaches it through
-the relay on the relay's own items port. It works while a session runs; items on a set without a saved Guardian are not offered.
+the relay on the relay's own items port. It works while a session runs; once the game window is up the launcher is minimised on the taskbar (Alt+Tab), and its Playing screen has an Items button next to End session; items on a set without a saved Guardian are not offered.
 
 **Items (This PC)** (a button in the home screen's row, tester release) opens the item manager in your browser: your
 Guardian's carried items with names and icons, and Give, Equip, Remove, currency, XP and clan edits. It is greyed out on

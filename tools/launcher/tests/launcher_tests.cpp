@@ -348,5 +348,15 @@ int main() {
         return 1;
     }
     std::puts("launcher_tests: all passed");
+    // The Playing screen text: every route says to Alt+Tab to End session; Items is named only on Our servers (not on the mission text).
+    for (const bool mission : {false, true}) {
+        for (const bool hostedStart : {false, true}) {
+            const std::string d = playingDetail(mission, hostedStart);
+            EXPECT(d.find("Alt+Tab") != std::string::npos && d.find("End session") != std::string::npos);
+            EXPECT((d.find("Items") != std::string::npos) == (hostedStart && !mission));
+        }
+    }
+    EXPECT(std::string(playingTitle(true)) == "Your mission is running" && std::string(playingTitle(false)) == "The game is running");
+
     return 0;
 }

@@ -266,8 +266,9 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   stops with a message. It passes `-RelayActivity <index>` down to `Start-D1ContainedBoot.ps1`, which gives the relay client
   `--activity <index>`; the Discord status is the activity's name; a bug report's session line reads `mission1 activity <index>`.
   With This PC servers it is refused (a tester release lacks the content export and scripts table).
-  A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it), so the launcher stays reachable while it runs:
-  it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button. That stops the session's
+  A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it). On every route the launcher stays reachable
+  while the game runs: it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button (plus **Items**
+  on Our servers). End session stops the session's
   processes like Cancel does (the job and the tracked process ids, the config files put back) and returns to the menu (#808).
   The label after each mission is its live status: at startup the launcher asks `GET <origin>/api/mission-status` (3 s, on a thread of its own,
   `D1_MISSION_STATUS_URL` overrides, `D1_NO_REMOTE_KNOBS=1` switches it off) and shows `(works)`, `(issues: note)`, `(broken: note)`,
@@ -289,7 +290,7 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
 
 Each start checks first (the lab's path resolver, then the session's own `-DryRun`) and shows a dialog naming what
 is missing: PowerShell, `D1_ROOT`, the emulator, an input file, a running lab. It then runs the session hidden in
-a job object with kill-on-close, shows a start window with the last line of the start log, and hides it when the
+a job object with kill-on-close, shows a start window with the last line of the start log, and minimises it (taskbar, Alt+Tab) when the
 game window appears. Closing the game window ends the job: every server, helper and the emulator it started. Closing
 the start window or pressing Cancel does the same, and so does the launcher being killed.
 The log is `%LOCALAPPDATA%\d1reimagined\destiny-launcher.log`; the lab's own run folders hold the rest.

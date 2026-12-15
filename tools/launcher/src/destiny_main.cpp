@@ -1926,17 +1926,11 @@ void tick() {
             d1_report::sessionFacts().windowSeen = 1;
             setOutcome(L"the game is running");
             app.phase = Phase::Playing;
-            if (missionRoute()) {
-                // A mission started from Missions & strikes has no way to Orbit: holding triangle on the Activity Rewards screen goes
-                // nowhere. The launcher stays reachable (minimised: the taskbar and Alt+Tab) with "End session", which ends this
-                // session's processes like Cancel and returns to the menu.
-                ShowWindow(app.window, SW_SHOWMINNOACTIVE);
-                setStatus(L"Your mission is running",
-                          L"Finished, or stuck on the Activity Rewards screen? Missions & strikes has no Orbit to hold triangle for. Press Alt+Tab to "
-                          L"this window and choose End session: the game stops and you are back at the menu.");
-            } else {
-                ShowWindow(app.window, SW_HIDE);
-            }
+            // Never hidden, on any route: minimised without activating (the taskbar and Alt+Tab), with "End session" (and Items on Our servers)
+            // here. A mission started from Missions & strikes has no way to Orbit: holding triangle on the Activity Rewards screen goes
+            // nowhere. End session ends this session's processes like Cancel and returns to the menu.
+            ShowWindow(app.window, SW_SHOWMINNOACTIVE);
+            setStatus(widen(d1l::playingTitle(missionRoute())), widen(d1l::playingDetail(missionRoute(), app.hosted)));
             SetForegroundWindow(game);
         }
         wchar_t title[64] = L"";
@@ -2348,9 +2342,9 @@ void renderFrame() {
         // Tester mode, while a session runs: "Save bug report" next to Cancel. It only writes the zip (the session goes on).
         bool saveReport = false;
         const bool offerReport = d1l_wizard::testerMode() && app.phase == Phase::Starting;
-        const bool endable = app.phase == Phase::Playing && missionRoute();
+        const bool endable = app.phase == Phase::Playing;  // every route: the launcher stays on the taskbar while the game runs
         if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel",
-                                noticeBannerNow())) {
+                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted)) {
             if (endable) {
                 app.endSessionAsked = true;  // done after the frame: it stops processes and changes the screen
             } else {
@@ -2405,8 +2399,8 @@ void runPending() {
     }
     if (app.endSessionAsked) {  // "End session": the mission session's own processes stop (by the job and the tracked ids), then the menu
         app.endSessionAsked = false;
-        logEvent(L"End session pressed (Missions & strikes, activity " + std::to_wstring(app.activity) + L")");
-        setOutcome(L"the player ended the mission session from the launcher");
+        logEvent(L"End session pressed (activity " + std::to_wstring(app.activity) + L")");
+        setOutcome(L"the player ended the session from the launcher");
         app.gameSeen = false;
         app.gameHwnd = nullptr;
         app.gameGoneWaitSince = 0;

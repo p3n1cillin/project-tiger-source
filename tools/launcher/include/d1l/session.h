@@ -98,6 +98,18 @@ std::string formatLastSession(Session s, int activity = 0, int lastPick = 0);
 bool parseLastActivity(std::string_view text, int& out);  // the activity of the last start; false when none
 bool parseLastPick(std::string_view text, int& out);
 
+// The Playing screen once the game window is seen. The launcher never hides on any route: it is minimised without being activated
+// (SW_SHOWMINNOACTIVE; the taskbar and Alt+Tab keep it reachable) and the game takes the foreground. Items works only while a session runs
+// on Our servers, so only a hosted start names it.
+inline const char* playingTitle(bool missionRoute) { return missionRoute ? "Your mission is running" : "The game is running"; }
+inline std::string playingDetail(bool missionRoute, bool hosted) {
+    if (missionRoute)
+        return "Finished, or stuck on the Activity Rewards screen? Missions & strikes has no Orbit to hold triangle for. Press Alt+Tab to "
+               "this window and choose End session: the game stops and you are back at the menu.";
+    return hosted ? "This window stays on the taskbar. Press Alt+Tab to it for Items or End session: the game stops and you are back at the menu."
+                  : "This window stays on the taskbar. Press Alt+Tab to it and choose End session: the game stops and you are back at the menu.";
+}
+
 // A command to run: the program and its arguments (not yet quoted).
 struct Command {
     std::vector<std::string> words;

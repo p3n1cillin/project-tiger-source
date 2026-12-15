@@ -359,7 +359,8 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
     return act;
 }
 
-bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport, const char* cancelLabel, const std::string& notice) {
+bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport, const char* cancelLabel, const std::string& notice,
+                  bool offerItems) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float cx = size.x * 0.5f;
     const float wrap = std::min(S(640), size.x - S(96));
@@ -378,11 +379,23 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     y += S(32);
     drawSpinner(dl, ImVec2(cx, y + spinner * 0.5f), S(13), colour::gold, S(2.4f));
     y += spinner + S(36);
-    const float bw = S(160);
-    if (!saveReport) return button("Cancel", ImVec2(cx - bw * 0.5f, y), ImVec2(bw, btnH), cancelLabel, ButtonKind::Outline, true).pressed;
-    const float rw = S(200), gap = S(12), x0 = cx - (bw + gap + rw) * 0.5f;
-    const bool cancel = button("Cancel", ImVec2(x0, y), ImVec2(bw, btnH), cancelLabel, ButtonKind::Outline, true).pressed;
-    if (button("Save bug report", ImVec2(x0 + bw + gap, y), ImVec2(rw, btnH), "Save bug report", ButtonKind::Outline, true).pressed) *saveReport = true;
+    // The row: Cancel (or End session), then Save bug report and Items when offered, centred together.
+    const float bw = S(160), rw = S(200), iw = S(140), gap = S(12);
+    const d1l::ItemsButton items = d1items::button(true);  // ITEMS-BUTTON: the home row's Items on Our servers, the same d1items::open()
+    float total = bw;
+    if (saveReport) total += gap + rw;
+    if (offerItems) total += gap + iw;
+    float x = cx - total * 0.5f;
+    const bool cancel = button("Cancel", ImVec2(x, y), ImVec2(bw, btnH), cancelLabel, ButtonKind::Outline, true).pressed;
+    x += bw + gap;
+    if (saveReport) {
+        if (button("Save bug report", ImVec2(x, y), ImVec2(rw, btnH), "Save bug report", ButtonKind::Outline, true).pressed) *saveReport = true;
+        x += rw + gap;
+    }
+    if (offerItems) {
+        if (button("Items", ImVec2(x, y), ImVec2(iw, btnH), "Items", ButtonKind::Outline, items.enabled).pressed) d1items::open();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
+    }
     return cancel;
 }
 
