@@ -8,6 +8,7 @@
 // Offline replay on the private content export (D1_BUNDLES_DIR); the replay skips without it, saying so. No emulator, no
 // client, no player: nothing here says the conflux can be used in game.
 
+
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -53,6 +54,13 @@ async function replay(kinds, limitSeconds) {
   for (let tick = 1; tick <= limitSeconds * session.tickHz; tick++) {
     const out = session.handle({ now: tick, type: "tick" });
     take(out);
+    if (kinds.includes("squad")) {
+      for (const m of out) for (const c of m.changes ?? []) {
+        if (c.kind !== "squad" || !c.state?.bodies || c.state.placedAt === undefined) continue;
+        const { bundle, typeIndex: type_index } = c.item;
+        for (const count of [1, 0]) take(session.handle({ type: "squad_alive", bundle, type_index, count }));
+      }
+    }
     for (const m of out) if (m.type === "phase") phaseAt.push([m.name, Math.round(session.runtime.now)]);
     if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) completeAt = session.runtime.now;
     if (messages.some((m) => m.type === "ended")) break;
@@ -77,8 +85,8 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
     const sensEnc = text(`${SENS}.es`);
     assert.ok(sensEnc.split(/\r?\n/).includes("@activity_bundle(0x22859cf8)"), "the sensors' bundle is declared by its group id");
     for (const n of ["pf_sensor01", "pf_sensor02"]) assert.ok(sensEnc.includes(`${WORLD}_interact ${n}`), `${n} is an interact member`);
-    const block = text(`${WORLD}_mission4.esp`);
-    assert.match(block, /sleep_until\(enc_entrance_m01\.block_used\(\)\)\n\s+enc_entrance_m01\.block_disarm\(\)\n\s+pf_vex_block\.finish\(\)/);
+    const block = text(`${WORLD}_mission4.esp`).replace(/\r/g, "");
+    assert.match(block, /sleep_until\(enc_entrance_m01\.block_used\(\)\)\n\s+enc_entrance_m01\.block_disarm\(\)\n(?:\s+print\(.*\)\n)+\s+pf_vex_block\.finish\(\)/);
     assert.ok(!block.includes("march_cleared"), "the marching squads no longer end the block");
     const enc = text("enc_entrance_m01.es");
     assert.match(enc, /act_venus_m01_engineering_interact pf_vex_block/);
@@ -98,7 +106,7 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       assert.ok(at.phase_entrance_goto - at.phase_shattered_coast_sensors >= 54 + 40, "both sensor waits are served");
     });
 
-    it("places no Vex squad during the scan of the conflux, and places them once resist the Vex begins", async () => {
+    it("places no Vex squad during the scan of the conflux, and places them after use, with defence starting alongside resist", async () => {
       const { bundles, messages } = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 3600);
       const names = nameIndex(bundles);
       const nameOf = (item) => names.get(`${item.bundle}:${item.typeIndex}`);
@@ -116,11 +124,14 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       }
       const at = (f) => events.findIndex(f);
       const scan = at((e) => e.n === "pf_vex_block");
+      const used = at((e) => e.n === "pf_vex_block" && e.state === 3);
       const resist = at((e) => e.n === "pf_resist_vex");
       assert.ok(scan >= 0 && resist > scan, "the scan objective is announced, then resist the Vex");
       const placed = events.map((e, i) => [e, i]).filter(([e]) => e.squad && VEX.test(e.squad));
       assert.ok(placed.length > 0, "the Vex squads are placed in the replay");
-      for (const [e, i] of placed) assert.ok(i > resist, `${e.squad} is placed after resist the Vex is announced (not during the scan)`);
+      assert.ok(used > scan);
+      for (const [e, i] of placed) assert.ok(i > used, `${e.squad} waits for the scan`);
+      assert.ok(at((e) => e.squad === "sq_march01") < resist);
       for (const want of ["sq_march01", "sq_mid_snipers", "sq_def_center01"]) assert.ok(placed.some(([e]) => e.squad === want), `${want} is placed`);
     });
 
@@ -152,17 +163,12 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
         }
         return first;
       };
-      // Squads killed by the assist: each wave is placed strictly after the one before.
+      // Synthetic client reports: each wave is placed strictly after the one before.
       const assisted = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 3600);
       const at = placedFirst(assisted.bundles, assisted.messages);
       const order = ["sq_march01", "sq_march02", "sq_march03", "sq_mid_snipers", "sq_def_center01", "sq_left_ledge_sniper", "sq_def_anchor01"];
       for (const n of order) assert.ok(at.has(n), `${n} is placed`);
       for (let i = 1; i < order.length; i++) assert.ok(at.get(order[i]) > at.get(order[i - 1]), `${order[i]} is placed after ${order[i - 1]}`);
-      // Nothing kills the squads: wave 1 stands, and wave 2 is never placed.
-      const held = await replay(["trigger", "interactable", "cinematic", "ready"], 1200);
-      const stuck = placedFirst(held.bundles, held.messages);
-      assert.ok(stuck.has("sq_march01"), "wave 1 is placed");
-      for (const n of ["sq_march02", "sq_march03", "sq_mid_snipers", "sq_def_center01"]) assert.ok(!stuck.has(n), `${n} waits for the wave before it to be dead`);
     });
 
     it("without a use of the terminals the mission stops at the first sensor", async () => {
@@ -206,5 +212,219 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
         assert.ok(object.importIdent, `${n}._object has the import identifier its flag binds to`);
       }
     });
+  });
+});
+
+// Direct client inputs from slice 64. No assist. Observe ticks at the message boundary,
+// so an early carry cannot hide behind a later phase transition.
+async function entrance(phaseIndex = 3) {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesFile);
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+  const s = await ActivitySession.create({
+    activity: WORLD, phaseIndex, bs, bundles, scripts, emit: () => undefined, incidents: IncidentTable.load(),
+  });
+  assert.deepEqual(s.loaded().compile_errors, []);
+  const names = nameIndex(bundles);
+  const rows = new Map();
+  for (const b of bundles.bundles) for (const r of b.rows) rows.set(r.name, { bundle: b.bundle, type_index: r.typeIndex, ident: r.importIdent });
+  const logs = [], placed = [], objectives = [], phases = [];
+  const hz = s.tickHz;
+  let tick = 0, complete = false;
+  function send(input) {
+    for (const m of s.handle(input)) {
+      if (m.type === "error") assert.fail(m.text);
+      if (m.type === "log") {
+        assert.doesNotMatch(m.text, /thread \S+ failed|is not a row/);
+        if (m.text.includes("venus:")) logs.push({ tick, text: m.text });
+      }
+      if (m.type === "phase") phases.push(m.name);
+      if (m.type === "activity_complete") complete = true;
+      if (m.type !== "rows") continue;
+      for (const { item, kind, state } of m.changes) {
+        const name = names.get(`${item?.bundle}:${item?.typeIndex}`);
+        if (kind === "squad" && state?.placedAt !== undefined && state.bodies > 0) placed.push({ tick, name });
+        if (kind === "playerObjective") objectives.push({ tick, name, state: state.state });
+      }
+    }
+  }
+  const step = () => send({ type: "tick", now: ++tick });
+  const run = (seconds) => { for (let i = 0; i < seconds * hz; i++) step(); };
+  const until = (predicate, seconds = 90) => {
+    const end = tick + seconds * hz;
+    while (!predicate() && tick < end) step();
+    assert.ok(predicate(), `${predicate} at ${tick}: ${JSON.stringify(logs.slice(-5))} ${JSON.stringify(placed.slice(-4))}`);
+  };
+  const lines = (str) => logs.filter((l) => l.text.includes(str));
+  const placedAt = (name) => placed.filter((p) => p.name === name).at(-1)?.tick;
+  const report = (name, count) => send({ type: "squad_alive", ...rows.get(name), count });
+  function use() {
+    until(() => lines("waiting for pf_vex_block interaction").length > lines("released pf_vex_block by interaction").length);
+    send({ type: "interaction", names: [rows.get("pf_vex_block._object").ident] });
+    const last = placedAt("sq_march01");
+    until(() => placedAt("sq_march01") !== last);
+  }
+  send({ type: "active_bundles", bundles: bundles.slices.find((b) => b.slice_set === 64).bundles });
+  send({ type: "start" });
+  send({ type: "player_spawned", key: "0" });
+  return { hz, lines, logs, placed, placedAt, phases, objectives, report, run, step, until, use,
+    wipe: () => send({ type: "hard_wipe" }),
+    finish() {
+      until(() => phases.includes("phase_engineering_outro"));
+      run(2);
+      send({ type: "cinematic_finished", ...rows.get("phase_engineering_outro.pf_113_str._cinematic") });
+      until(() => complete);
+    } };
+}
+
+const marches = ["sq_march01", "sq_march02", "sq_march03"];
+const middle = ["sq_mid_snipers", "sq_mid_goblins", "sq_anchor", "sq_center01"];
+const defence = [["sq_def_center01", "sq_def_center02", "sq_right_ledge_sniper"], ["sq_left_ledge_sniper"], ["sq_def_anchor01", "sq_def_anchor02"]];
+const carry = (n) => `the client never reported ${n} alive within 60 s of placing it, carrying on`;
+
+function fall(r, group) {
+  r.until(() => group.every((n) => r.placedAt(n) !== undefined));
+  for (const n of group) r.report(n, 1);
+  r.run(1);
+  for (const n of group) r.report(n, 0);
+}
+
+describe("Venus entrance without assist", { skip: skipReplay }, () => {
+  it("carries each silent marcher at its own 60 s, then advances through the middle", async () => {
+    const r = await entrance();
+    r.use();
+    for (const n of marches) {
+      r.until(() => r.lines(carry(n)).length > 0);
+      assert.deepEqual(r.lines(carry(n)).map((l) => l.tick - r.placedAt(n)), [60 * r.hz], n);
+    }
+    fall(r, middle);
+    r.until(() => r.phases.includes("phase_entrance_resist_vex"));
+  });
+
+  it("carries an initial zero only at 60 s, without counting a fall", async () => {
+    const r = await entrance();
+    r.use();
+    const n = marches[0];
+    r.report(n, 0);
+    r.run(60);
+    assert.deepEqual(r.lines(carry(n)).map((l) => l.tick - r.placedAt(n)), [60 * r.hz]);
+    assert.equal(r.lines("reported only zero").length, 1);
+    assert.equal(r.lines("released by count").length, 0);
+  });
+
+  it("holds a living squad for 400 s and restarts the full hold on a one-tick rise", async () => {
+    const r = await entrance();
+    r.use();
+    const n = marches[0];
+    r.report(n, 1);
+    r.run(400);
+    assert.equal(r.lines(carry(n)).length, 0);
+    assert.equal(r.placedAt(marches[1]), undefined);
+    r.report(n, 0);
+    r.run(3);
+    r.report(n, 1);
+    r.step();
+    r.report(n, 0);
+    r.run(3);
+    assert.equal(r.lines("released by count").length, 0);
+    r.step();
+    assert.equal(r.lines("sq_march01 released by count at 0 for 3 s").length, 1);
+    r.until(() => r.placedAt(marches[1]));
+  });
+
+  it("counts concurrent allowances independently, holds the standing squad and accepts late reports", async () => {
+    const r = await entrance(4);
+    const [a, b, c] = defence[0];
+    r.until(() => r.placedAt(a));
+    r.report(a, 1);
+    r.report(b, 0);
+    r.run(60);
+    for (const n of [b, c]) assert.deepEqual(r.lines(carry(n)).map((l) => l.tick - r.placedAt(n)), [60 * r.hz]);
+    r.report(c, 1);
+    r.report(a, 0);
+    r.run(10);
+    assert.equal(r.placedAt(defence[1][0]), undefined);
+    assert.equal(r.lines(carry(c)).length, 1);
+    r.report(c, 0);
+    r.until(() => r.placedAt(defence[1][0]));
+  });
+
+  it("does not complete either objective on silence alone, then accepts a late defence fall", async () => {
+    const r = await entrance();
+    r.use();
+    r.run(500);
+    assert.equal(r.lines("carrying on").length, 13);
+    assert.equal(r.lines("waiting for a confirmed defence fall").length, 1);
+    assert.ok(!r.objectives.some((o) => /pf_(kill|resist)_vex/.test(o.name) && o.state === 3));
+    assert.ok(!r.phases.includes("phase_engineering_outro"));
+    fall(r, [defence[0][0]]);
+    r.finish();
+    assert.equal(r.lines("carrying on").length, 13);
+  });
+
+  it("starts a fresh allowance after a hard wipe nine seconds from placement", async () => {
+    const r = await entrance();
+    r.use();
+    r.run(9);
+    r.wipe();
+    r.use();
+    const n = marches[0];
+    r.run(70);
+    assert.deepEqual(r.lines(carry(n)).map((l) => l.tick - r.placedAt(n)), [60 * r.hz]);
+  });
+
+  it("also restarts both silent and previously living defence waits on a wipe", async () => {
+    const r = await entrance(4);
+    const [n] = defence[0];
+    r.until(() => r.placedAt(n));
+    r.report(n, 1);
+    r.run(9);
+    r.wipe();
+    r.until(() => r.lines("waiting right").length === 2);
+    r.run(61);
+    for (const name of defence[0]) {
+      assert.deepEqual(r.lines(carry(name)).map((l) => l.tick - r.placedAt(name)), [60 * r.hz]);
+    }
+  });
+
+  it("cancels the old allowance on a hard wipe with no re-placement", async () => {
+    const r = await entrance();
+    r.use();
+    r.run(9);
+    r.wipe();
+    r.run(100);
+    assert.equal(r.lines("carrying on").length, 0);
+    assert.equal(r.lines("waiting march1").length, 1);
+    assert.equal(r.lines("waiting for pf_vex_block interaction").length, 2);
+  });
+
+  it("ignores a standing cloud, completes both objectives after defence and plays the closing line", async () => {
+    const r = await entrance();
+    r.use();
+    for (const n of marches) fall(r, [n]);
+    r.until(() => r.placedAt("sq_cloud02"));
+    r.report("sq_cloud02", 1);
+    fall(r, middle);
+    for (const group of defence) fall(r, group);
+    r.finish();
+    assert.equal(r.lines("middle released with sq_cloud02 still standing").length, 1);
+    assert.equal(r.lines("anchors released with sq_cloud02 still standing").length, 1);
+    assert.deepEqual(r.placed.filter((p) => p.name.includes("cloud")).map((p) => p.name).sort(),
+      ["sq_cloud01", "sq_cloud02", "sq_cloud03", "sq_cloud04", "sq_cloud05", "sq_left_ledge_cloud", "sq_right_ledge_cloud"]);
+    assert.equal(r.lines("released md_vn01_020_60 done").length, 1);
+    assert.equal(r.lines("released md_vn01_020_70 done").length, 1);
+    assert.equal(r.lines("carrying on").length, 0);
+    assert.equal(r.lines("released md_vn01_020_100 done").length, 1);
+    const right = r.placedAt(defence[0][0]);
+    const closing = r.lines("waiting md_vn01_020_100")[0].tick;
+    const cleared = r.lines("released entrance by confirmed defence fall")[0].tick;
+    assert.ok(r.objectives.some((o) => o.name.includes("pf_kill_vex") && o.state === 2 && o.tick < right));
+    assert.ok(r.objectives.some((o) => o.name.includes("pf_resist_vex") && o.state === 1 && o.tick === right));
+    for (const name of ["pf_kill_vex", "pf_resist_vex"]) {
+      const changes = r.objectives.filter((o) => o.name.includes(name));
+      assert.ok(changes.some((o) => o.state === 2 && o.tick < r.placedAt("sq_def_anchor01")), JSON.stringify(changes));
+      assert.deepEqual(changes.map((o) => o.state), [1, 2, 3, 0], "incoming, active, complete, clear");
+      assert.ok(changes[2].tick >= cleared && changes[2].tick < closing, JSON.stringify(changes));
+    }
   });
 });

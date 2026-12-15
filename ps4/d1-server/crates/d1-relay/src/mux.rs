@@ -17,6 +17,7 @@
 
 use crate::frame::{Frame, MAX_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
 use crate::ports::Allowlist;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -26,6 +27,33 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::{mpsc, Notify};
 use tokio::task::AbortHandle;
+
+/// How many of the program's first bytes an items stream keeps to tell HTTP from anything else.
+const SNIFF_LEN: usize = 16;
+
+const ITEMS_UNAVAILABLE_BODY: &str = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+<title>Items is not available</title></head><body>\
+<h1>Items is not available in this session</h1>\
+<p>Items is not available in this session. Missions and strikes picked from the list use a shared Guardian, \
+which has no saved inventory to manage. Items works in Orbit and Mission 1, where your Guardian is saved.</p>\
+</body></html>\n";
+
+/// What a client items connection is answered with when the stream closed before any byte came back.
+fn items_unavailable_response() -> Vec<u8> {
+    format!(
+        "HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n\
+Connection: close\r\nContent-Length: {}\r\n\r\n{}",
+        ITEMS_UNAVAILABLE_BODY.len(),
+        ITEMS_UNAVAILABLE_BODY
+    )
+    .into_bytes()
+}
+
+/// True when `b` starts with an ASCII method token and a space ("GET ", "POST ", ...).
+fn looks_like_http(b: &[u8]) -> bool {
+    let n = b.iter().take_while(|c| c.is_ascii_uppercase()).count();
+    (3..=16).contains(&n) && b.get(n) == Some(&b' ')
+}
 
 /// Stop reading local sockets above this many queued outgoing bytes ...
 pub const HIGH_WATER: usize = 1 << 20;
@@ -376,45 +404,82 @@ impl Mux {
 
     // ----- one stream: a connected local/target TCP socket -----
 
+    /// `answer`: a client items stream. If the peer closes it before one byte came back and the local
+    /// program sent an HTTP request, the program gets `items_unavailable_response` before the close.
     async fn stream_task(
         self: Arc<Self>,
         id: u32,
         sock: TcpStream,
         mut rx: mpsc::UnboundedReceiver<StreamIn>,
+        answer: bool,
     ) {
         let _ = sock.set_nodelay(true);
         let (mut r, mut w) = sock.into_split();
         let out = self.out.clone();
+        let from_up = AtomicUsize::new(0);
+        let sniff = Mutex::new(Vec::<u8>::new());
         let reader = async {
             let mut buf = vec![0u8; MAX_DATA];
             loop {
                 out.wait_room().await;
                 match r.read(&mut buf).await {
                     Ok(0) | Err(_) => return,
-                    Ok(n) => out.send_data(id, &buf[..n]),
+                    Ok(n) => {
+                        if answer {
+                            let mut sn = sniff.lock().unwrap();
+                            let take = n.min(SNIFF_LEN.saturating_sub(sn.len()));
+                            sn.extend_from_slice(&buf[..take]);
+                        }
+                        out.send_data(id, &buf[..n]);
+                    }
                 }
             }
         };
-        // Returns true when the write side failed (so the peer still has to be told).
+        // Returns (the write side failed so the peer still has to be told, the peer closed the stream).
         let writer = async {
             loop {
                 match rx.recv().await {
                     Some(StreamIn::Data(c)) => {
+                        from_up.fetch_add(c.data.len(), Ordering::Relaxed);
                         if w.write_all(&c.data).await.is_err() {
-                            return true;
+                            return (true, false);
                         }
                     }
-                    Some(StreamIn::Close) => {
-                        let _ = w.shutdown().await;
-                        return false;
-                    }
-                    None => return false,
+                    Some(StreamIn::Close) => return (false, true),
+                    None => return (false, false),
                 }
             }
         };
         tokio::select! {
             _ = reader => self.out.send(&Frame::Close { id }),
-            failed = writer => if failed { self.out.send(&Frame::Close { id }) },
+            (failed, closed) = writer => {
+                if failed {
+                    self.out.send(&Frame::Close { id });
+                } else if closed {
+                    let mut answered = false;
+                    if answer && from_up.load(Ordering::Relaxed) == 0 {
+                        if sniff.lock().unwrap().is_empty() {
+                            // closed before the request arrived: give it a moment
+                            let mut b = [0u8; SNIFF_LEN];
+                            if let Ok(Ok(n)) = tokio::time::timeout(Duration::from_secs(1), r.read(&mut b)).await {
+                                sniff.lock().unwrap().extend_from_slice(&b[..n]);
+                            }
+                        }
+                        if looks_like_http(&sniff.lock().unwrap()) {
+                            answered = w.write_all(&items_unavailable_response()).await.is_ok();
+                        }
+                    }
+                    let _ = w.shutdown().await;
+                    if answered {
+                        // let the program finish sending its request so closing does not reset the answer
+                        let mut b = [0u8; 4096];
+                        let _ = tokio::time::timeout(Duration::from_millis(500), async {
+                            while matches!(r.read(&mut b).await, Ok(n) if n > 0) {}
+                        })
+                        .await;
+                    }
+                }
+            }
         }
         self.finish(id);
     }
@@ -431,7 +496,7 @@ impl Mux {
         let (tx, rx) = mpsc::unbounded_channel();
         self.out.send(&Frame::OpenTcp { id, role, port });
         // the task's `finish` waits for this lock, so the entries below are in place first
-        let h = tokio::spawn(self.clone().stream_task(id, sock, rx));
+        let h = tokio::spawn(self.clone().stream_task(id, sock, rx, false));
         st.tasks.insert(id, h.abort_handle());
         st.streams.insert(id, StreamEntry { tx, queued: Arc::new(AtomicUsize::new(0)) });
     }
@@ -476,7 +541,7 @@ impl Mux {
                         tracing::info!(session = %me.short_id(), "items stream opened");
                     }
                     me.out.send(&Frame::OpenResult { id, status: ST_OK });
-                    me.clone().stream_task(id, s, rx).await;
+                    me.clone().stream_task(id, s, rx, false).await;
                 }
                 _ => {
                     me.out.send(&Frame::OpenResult { id, status: ST_FAILED });
@@ -503,7 +568,7 @@ impl Mux {
         st.next_id += 1;
         let (tx, rx) = mpsc::unbounded_channel();
         self.out.send(&Frame::OpenItems { id });
-        let h = tokio::spawn(self.clone().stream_task(id, sock, rx));
+        let h = tokio::spawn(self.clone().stream_task(id, sock, rx, true));
         st.tasks.insert(id, h.abort_handle());
         st.streams.insert(id, StreamEntry { tx, queued: Arc::new(AtomicUsize::new(0)) });
         st.items.insert(id);
@@ -719,7 +784,14 @@ impl Mux {
             (Side::Client, Frame::OpenResult { id, status }) => {
                 if status != ST_OK {
                     let mut st = self.state.lock().unwrap();
-                    Self::kill_stream(&mut st, id);
+                    if st.items.contains(&id) {
+                        // an items stream: end it like a CLOSE so the program is told why
+                        if let Some(e) = st.streams.remove(&id) {
+                            let _ = e.tx.send(StreamIn::Close);
+                        }
+                    } else {
+                        Self::kill_stream(&mut st, id);
+                    }
                 }
             }
             (_, Frame::Close { id }) => {
@@ -807,5 +879,106 @@ impl Mux {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn loopback_pair() -> (TcpStream, TcpStream) {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let (a, b) = tokio::join!(TcpStream::connect(addr), l.accept());
+        (a.unwrap(), b.unwrap().0)
+    }
+
+    /// A client mux that was told the server offers items, with one items stream (id 1) open to a fake program.
+    async fn items_stream() -> (Arc<Mux>, OutRx, TcpStream) {
+        let (out, rx) = out_queue();
+        let m = Mux::with_items(Side::Client, out, Arc::new(Allowlist::standard()), "t".into(), Limits::default(), Some(0));
+        let (app, app_far) = loopback_pair().await;
+        m.client_open_items(app_far);
+        (m, rx, app)
+    }
+
+    async fn read_all(s: &mut TcpStream) -> Vec<u8> {
+        let mut v = Vec::new();
+        tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut v)).await.unwrap().unwrap();
+        v
+    }
+
+    #[test]
+    fn unavailable_response_is_well_formed() {
+        let r = String::from_utf8(items_unavailable_response()).unwrap();
+        let (head, body) = r.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("HTTP/1.1 503 Service Unavailable\r\n"));
+        assert!(head.contains("\r\nContent-Type: text/html; charset=utf-8"));
+        assert!(head.contains("\r\nCache-Control: no-store"));
+        assert!(head.contains("\r\nConnection: close"));
+        assert!(head.contains(&format!("\r\nContent-Length: {}", body.len())));
+        assert!(body.contains("Items is not available in this session."));
+        assert!(body.contains("Items works in Orbit and Mission 1, where your Guardian is saved."));
+        assert!(!body.contains("<script") && !body.contains("http"));
+    }
+
+    #[test]
+    fn http_sniff() {
+        assert!(looks_like_http(b"GET / HTTP/1.1\r\n"));
+        assert!(looks_like_http(b"POST /x"));
+        assert!(!looks_like_http(b""));
+        assert!(!looks_like_http(b"GE"));
+        assert!(!looks_like_http(b"\x16\x03\x01\x02"));
+        assert!(!looks_like_http(b"get / HTTP/1.1"));
+        assert!(!looks_like_http(b"GET"));
+    }
+
+    #[tokio::test]
+    async fn closed_with_no_bytes_after_http_request_gets_503() {
+        let (m, _rx, mut app) = items_stream().await;
+        app.write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        m.handle(Frame::Close { id: 1 }).unwrap();
+        assert_eq!(read_all(&mut app).await, items_unavailable_response());
+    }
+
+    #[tokio::test]
+    async fn refused_open_gets_503_and_close_before_request_still_does() {
+        let (m, _rx, mut app) = items_stream().await;
+        m.handle(Frame::OpenResult { id: 1, status: ST_FAILED }).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        app.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+        assert_eq!(read_all(&mut app).await, items_unavailable_response());
+    }
+
+    #[tokio::test]
+    async fn closed_after_upstream_bytes_adds_nothing() {
+        let (m, _rx, mut app) = items_stream().await;
+        app.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        m.data_frame(1, b"HTTP/1.1 200 OK\r\n".to_vec()).await.unwrap();
+        m.handle(Frame::Close { id: 1 }).unwrap();
+        assert_eq!(read_all(&mut app).await, b"HTTP/1.1 200 OK\r\n");
+    }
+
+    #[tokio::test]
+    async fn closed_after_non_http_bytes_adds_nothing() {
+        let (m, _rx, mut app) = items_stream().await;
+        app.write_all(&[0x16, 0x03, 0x01, 0x02, 0x00]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        m.handle(Frame::Close { id: 1 }).unwrap();
+        assert!(read_all(&mut app).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn game_streams_are_never_answered() {
+        let (out, _rx) = out_queue();
+        let m = Mux::new(Side::Client, out, Arc::new(Allowlist::standard()), "t".into());
+        let (mut app, app_far) = loopback_pair().await;
+        m.client_open_tcp(0, 80, app_far);
+        app.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        m.handle(Frame::Close { id: 1 }).unwrap();
+        assert!(read_all(&mut app).await.is_empty());
     }
 }

@@ -3,6 +3,13 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\enc_entrance_m01.es
 #
+# Sequential gates are ours: the encounter's clearance rules are not in our data. We use the
+# captured order, with march and middle for conflux and three defence groups for entrance (ours).
+# Open value, ours: clouds still spawn but never gate. In one observation (session ending 0041),
+# sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive report to
+# filter brief dips. Allow 60 s per placement for the first positive, including zero-only reports.
+# Require a real defence fall to finish (ours, so silence alone cannot win). The 15 s limits
+# (ours) only bound objective lines.
 # The entrance: the bundle enc_entrance_m01 (slice set 64). Written: the Vex block prefab
 # (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live
 # capture shows activate, in that order (the first cloud and the three marching squads, the middle
@@ -16,25 +23,12 @@
 # run of the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle("enc_entrance_m01")
-bool march_done = false
-bool mid_done = false
-bool defence_done = false
 player_monitor pm_spawn02
 player_monitor pm_top_left
 player_monitor pm_top_right
 object o_vex_block_network_a
-squad sq_def_center01
-squad sq_def_center02
-squad sq_right_ledge_sniper
-squad sq_cloud03
-squad sq_right_ledge_cloud
-objective obj_entrance_m01
-squad sq_left_ledge_sniper
-squad sq_left_ledge_cloud
-squad sq_def_anchor01
-squad sq_def_anchor02
-squad sq_cloud04
 squad sq_dummies
+objective obj_entrance_m01
 squad sq_cloud01
 squad sq_march01
 squad sq_march02
@@ -45,6 +39,16 @@ squad sq_cloud05
 squad sq_anchor
 squad sq_center01
 squad sq_cloud02
+squad sq_def_center01
+squad sq_def_center02
+squad sq_right_ledge_sniper
+squad sq_cloud03
+squad sq_right_ledge_cloud
+squad sq_left_ledge_sniper
+squad sq_left_ledge_cloud
+squad sq_def_anchor01
+squad sq_def_anchor02
+squad sq_cloud04
 act_venus_m01_engineering_interact pf_vex_block
 
 def arm_squad(sq):
@@ -104,29 +108,18 @@ def block_disarm():
     pf_vex_block.disarm()
 
 def begin_dummies():
-    sc_dummies.wake()
-
-# The target dummies are placed with the scan and not waited on (ours); they are not Vex squads.
-script sc_dummies():
     place_squads([sq_dummies], [])
 
-def begin_march():
-    sc_march.wake()
+def place_march1():
+    place_squads([sq_cloud01, sq_march01], [])
 
-# The first cloud and the marchers are placed when resist the Vex begins (the scan is done by then).
-script sc_march():
-    fight([sq_cloud01, sq_march01], [])
-    fight([sq_march02], [])
-    fight([sq_march03], [])
-    march_done = true
+def place_march2():
+    place_squads([sq_march02], [])
 
-def march_cleared():
-    return march_done
+def place_march3():
+    place_squads([sq_march03], [])
 
-def begin_mid():
-    sc_mid.wake()
-
-script sc_mid():
+def place_middle():
     place_squads([sq_cloud05, sq_center01, sq_cloud02], [])
     arm_squad(sq_mid_snipers)
     sq_mid_snipers.set_task("0xE32043F4")  # ours (name match)
@@ -137,29 +130,18 @@ script sc_mid():
     arm_squad(sq_anchor)
     sq_anchor.set_task("0x92137622")  # ours (name match)
     sq_anchor.place()
-    sleep_until(squads_dead([sq_mid_snipers, sq_mid_goblins, sq_cloud05, sq_anchor, sq_center01, sq_cloud02], []))
-    mid_done = true
 
-def mid_cleared():
-    return mid_done
-
-def begin_defence():
-    sc_defence.wake()
-
-script sc_defence():
+def place_right():
     place_squads([sq_def_center01, sq_def_center02, sq_cloud03, sq_right_ledge_cloud], [])
     arm_squad(sq_right_ledge_sniper)
     sq_right_ledge_sniper.set_task("0x1C116117")  # ours (name match)
     sq_right_ledge_sniper.place()
-    sleep_until(squads_dead([sq_def_center01, sq_def_center02, sq_right_ledge_sniper, sq_cloud03, sq_right_ledge_cloud], []))
+
+def place_left():
     place_squads([sq_left_ledge_cloud], [])
     arm_squad(sq_left_ledge_sniper)
     sq_left_ledge_sniper.set_task("0xE150238E")  # ours (name match)
     sq_left_ledge_sniper.place()
-    sleep_until(squads_dead([sq_left_ledge_sniper, sq_left_ledge_cloud], []))
-    place_squads([sq_def_anchor01, sq_def_anchor02, sq_cloud04], [])
-    sleep_until(squads_dead([sq_def_anchor01, sq_def_anchor02, sq_cloud04], []))
-    defence_done = true
 
-def defence_cleared():
-    return defence_done
+def place_anchors():
+    place_squads([sq_def_anchor01, sq_def_anchor02, sq_cloud04], [])

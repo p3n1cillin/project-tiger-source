@@ -148,6 +148,8 @@ export class ActivitySession {
     // count was positive. Only incoming squad_alive messages populate this:
     // assist also calls reportSquadAlive directly with synthetic counts.
     this.squadReports = new Map();
+    // LAB ONLY: what the assist synthesised for a squad (item key -> true). Never the client's.
+    this.assistReports = new Map();
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -165,7 +167,10 @@ export class ActivitySession {
       },
       onItemsCleared: (items) => {
         for (const row of items) {
-          if (row.typeId === this.types.Squad) this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
+          if (row.typeId === this.types.Squad) {
+            this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
+            this.assistReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
+          }
         }
         this.kills?.onCleared(items);
         this.defaultTask?.reset();
@@ -186,7 +191,7 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey);
+    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports);
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
   }
@@ -543,6 +548,7 @@ export class ActivitySession {
       }
       case "hard_wipe":
         this.squadReports.clear();
+        this.assistReports.clear();
         r.resetCurrentPhase();
         this.kills?.reset();
         break;

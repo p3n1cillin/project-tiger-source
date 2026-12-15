@@ -100,9 +100,9 @@ const STRIKES = [
     ],
     objectives: [
       "phase_shattered_coast_sensors.pf_sensor01", "phase_shattered_coast_sensors.pf_sensor02", "phase_entrance_goto.pf_enter_academy",
-      "phase_entrance_vex_conflux.pf_vex_block", "phase_entrance_resist_vex.pf_resist_vex", // pf_kill_vex is not announced: resist the Vex carries the fight (stand-in)
+      "phase_entrance_vex_conflux.pf_vex_block", "phase_entrance_vex_conflux.pf_kill_vex", "phase_entrance_resist_vex.pf_resist_vex",
     ],
-    encounters: { enc_entrance_m01: 0x288128f1 },
+    encounters: { enc_entrance_m01: 0x288128f1, bundle_529d4bdc: 0x529d4bdc },
     regions: { shattered_coast: [160, 161], entrance: [64, 65], "0x8E80D8BE": [24] },
     minMembers: 10,
   },
@@ -381,6 +381,14 @@ for (const strike of STRIKES) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
         reporter.observe(out);
+        // Only client reports establish a Venus fall. The assist cannot supply one.
+        if (world === "act_venus_m01_engineering") {
+          for (const m of out) for (const c of m.changes ?? []) {
+            if (c.kind !== "squad" || !c.state?.bodies || c.state.placedAt === undefined) continue;
+            const { bundle, typeIndex: type_index } = c.item;
+            for (const count of [1, 0]) take(session.handle({ type: "squad_alive", bundle, type_index, count }));
+          }
+        }
         if (!ogreReported && out.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ogre.bundle >>> 0 && c.item.typeIndex === ogre.typeIndex && c.state.bodies > 0))) {
           ogreReported = true;
           take(session.handle({ type: "squad_alive", bundle: ogre.bundle, type_index: ogre.typeIndex, count: 1 }));
