@@ -251,9 +251,7 @@ impl StatCurve {
 /// equivalent rating level `x` for a displayed Light value `y`: piecewise-linear over `points`
 /// (`[0, 3], [1, 5], [20, 100], [40, 200], [45, 250], [50, 300], [60, 400], [70, 500], [80, 600]`).
 pub fn level_for_light(light: u32) -> Option<f32> {
-    let curve = stat_curves()
-        .iter()
-        .find(|c| c.index == 0 || c.hash == 2_391_494_160)?;
+    let curve = light_curve()?;
     let pts = &curve.points;
     let first = *pts.first()?;
     let last = *pts.last()?;
@@ -277,6 +275,11 @@ pub fn level_for_light(light: u32) -> Option<f32> {
     Some(last[0] as f32)
 }
 
+/// The exported 56578 Light curve: `stat-curves.json` index 0, hash `2_391_494_160`.
+fn light_curve() -> Option<&'static StatCurve> {
+    stat_curves().iter().find(|c| c.index == 0 || c.hash == 2_391_494_160)
+}
+
 /// `D1_DROP_LIGHT`: items Our servers create carry the Light they were given instead of the item
 /// template's fixed level. Unset, empty or `0`: off (the template's level, as before).
 pub fn drop_light_enabled() -> bool {
@@ -292,7 +295,7 @@ pub fn level_for_drop_light(light: u32) -> Option<i32> {
     if light == 0 {
         return None;
     }
-    let curve = stat_curves().iter().find(|c| c.index == 0 || c.hash == 2_391_494_160)?;
+    let curve = light_curve()?;
     let top = curve.points.last()?[0];
     let mut level = level_for_light(light)?.ceil() as i32;
     // The float inverse may land one step off; settle on the smallest level that reaches `light`.
