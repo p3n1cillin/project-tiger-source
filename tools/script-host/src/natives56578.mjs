@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Natives the 56578 scripts call that BullShcript's 01.29 host does not
-// answer. Each one here is a STUB: there is no 56578 evidence for what it
-// does yet. A stub never makes a script succeed on our guess: a command
+// Sidecar squad queries and stubs for natives the 56578 scripts call that
+// BullShcript's 01.29 host does not answer. Each stub stands in for a verb
+// whose 56578 behaviour is unknown. A stub command
 // does nothing and answers true (as BullShcript's own fallback does), a
 // predicate answers false so the script holds where it is. Every call logs
 // `stub56578 <path>:<verb>`, so a run says which stubs it leaned on.
@@ -14,6 +14,26 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
+// The verb table is shared. Each runtime has its own writer and report history.
+const reportsByWriter = new WeakMap();
+const SQUAD_QUERIES = ["has_report", "was_reported_alive"];
+
+export function bindSquadReports(runtime, reports, itemKey) {
+  const { writer } = runtime;
+  reportsByWriter.set(writer, reports);
+  // The emitted state only stamps placedAt when bodies increase. Observe this
+  // writer's placement calls so a second place() of the same roster resets too.
+  // A respawn with no missing members makes no write. A drop that keeps its
+  // survivors sets carried without starting a new wave.
+  const bodies = writer.bodies.bind(writer);
+  writer.bodies = (row, count, change) => {
+    if (count > 0 && (!change?.carried || change.wave !== undefined)) {
+      reports.delete(itemKey(row.bundle, row.typeIndex));
+    }
+    return bodies(row, count, change);
+  };
+}
 
 // The verbs, with what they answer and what is known. From the coverage
 // report (tools/coverage.mjs): each was called by a 56578 activity and
@@ -33,13 +53,24 @@ export const STUB_VERBS = Object.freeze({
 // too; the latest session's log receives the calls.
 const installs = new Map();
 
-// Registers the stubs once per verb table. Returns the names registered:
-// a verb the table already has is left to it.
+// Register queries and stubs once per verb table. Return only the stub names
+// for diagnostics. A verb the table already has is left to it.
 export function installNatives56578(bs, log) {
   let entry = installs.get(bs.nativeRegistry);
   if (!entry) {
     entry = { log, names: new Set() };
     installs.set(bs.nativeRegistry, entry);
+    for (const verb of SQUAD_QUERIES) {
+      if (bs.nativeRegistry.lookup(verb)) continue;
+      bs.nativeRegistry.verb(verb, (self) => {
+        if (self.row?.typeId !== self.types.Squad) return false;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        const history = reportsByWriter.get(self.writer)?.get(key);
+        const answer = verb === "has_report" ? history !== undefined : history === true;
+        self.writer.notePoll(`${key}:${verb}`, `squad ${key}:${verb}() -> ${answer}`);
+        return answer;
+      });
+    }
     for (const [verb, { answer, why }] of Object.entries(STUB_VERBS)) {
       if (bs.nativeRegistry.lookup(verb)) {
         continue;
@@ -131,7 +162,7 @@ export function staticMissingNatives(bs, scripts, paths) {
 let answeredCache;
 export function answeredNames(bs) {
   if (answeredCache?.dir === bs.dir) return answeredCache.names;
-  const names = new Set();
+  const names = new Set(SQUAD_QUERIES);
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);

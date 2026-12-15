@@ -115,6 +115,22 @@ before the first count reaches us (never credited), and kills that are not the p
 (`kills-from-alive: <squad> -N (a -> b) credited ...`). The scoreboard rules that listen to kills (unscoped, all players) also see the
 derived kill with no killer.
 
+### Has the client reported this squad?
+
+These two read-only calls work with kill credit on or off. They use only the client's `squad_alive` messages for this squad row.
+The placed roster, kill incidents, tallies and synthetic assist counts do not count as reports.
+
+- `sq.has_report()` becomes true on the first report, even if the count is zero.
+- `sq.was_reported_alive()` becomes true on the first count above zero and stays true when the count falls to zero.
+
+Both start false for a fresh placement, including a repeat `place()` of the same roster or a respawn that adds bodies.
+Clearing the row or resetting the phase on a hard wipe also clears its history.
+
+For a wait that needs a squad to appear and then disappear, first require `sq.was_reported_alive()`, then check that
+`sq.count_at_firing_area()` stays zero for three seconds. Only allow a labelled timeout while `sq.has_report()` is false.
+A first report of zero proves neither a spawn nor a kill. Before any report the existing count calls can still return the
+placed roster, and `alive_count()` can also reflect tallies and kill credits. Scripts own the wait and timeout.
+
 ## Lab assist (synthetic)
 
 `D1_AH_SCRIPTS_ASSIST=SECONDS` (empty = off; never in a profile) lets a mission's scripts run from
@@ -169,8 +185,9 @@ BullShcript notes every native call as a `lua ...` line, and those stay off the 
 line, so the host logs it as `sidecar: script-host: trace: ...`. It is never a protocol message. The subset: object create and destroy
 (`<row> t4#N object present gen G` / `object absent gen G`), interact arm and disarm (`add_players_with_activity_flag`,
 `interactable set_enabled_player_filter`, `activity flag 0x... set|cleared`, and the interactable's `_use:is_active() -> v`), squad place
-(`<squad> t1#N bodies=B`), the count `alive_count()` reads (`squad <bundle>:<index> alive N (reported)`; the key is the squad's
-bundle and type index) and the `sleep_until` a script is held on (`thread <t> has waited 20 ticks on "<condition>"`). A polled or counted
+(`<squad> t1#N bodies=B`), the raw count (`squad <bundle>:<index> alive N (reported)`), the two squad queries
+(`squad <bundle>:<index>:has_report() -> true` and `was_reported_alive()`), and the `sleep_until` a script is held on
+(`thread <t> has waited 20 ticks on "<condition>"`). A polled or counted
 value is passed only when it differs from the last one passed for that subject: no line per tick, and at most 4000 lines a session.
 `src/call_trace.mjs`, tests in `test/call_trace.test.mjs`.
 

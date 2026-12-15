@@ -11,7 +11,7 @@
 //   - interact arm / disarm:         the filter set-up, `interactable set_enabled_player_filter(...)`, `activity flag 0x... set|cleared`,
 //                                    and the interactable's `_use:is_active() -> v`
 //   - squad place:                   `<squad> t1#N bodies=B` (and a squad placed again)
-//   - alive_count() and waits:       `squad <bundle>:<index> alive N (reported)` (the value alive_count() answers) and
+//   - squad reports and waits:       `squad <bundle>:<index> alive N (reported)`, has_report() and was_reported_alive(), and
 //                                    `thread <t> has waited 20 ticks on "<condition>"` (the sleep_until a script is held on)
 // A value line (a poll or a count) is passed only when it differs from the last one passed for the same subject, so a poll
 // that repeats says nothing; the runtime's own notes are already one per change, this is the second guard. There is no line per
@@ -32,6 +32,7 @@ const PICKS = [
   { re: /^(\S+ t1#\d+ bodies=)\d+/, value: true },
   { re: /^\S+ placed again as incarnation / },
   { re: /^(squad \S+ alive) \d+ \(reported\)/, value: true },
+  { re: /^(squad \S+:(?:has_report|was_reported_alive)\(\)) -> (?:true|false)$/, value: true },
   { re: /^thread \S+ has waited \d+ ticks on "/ },
 ];
 

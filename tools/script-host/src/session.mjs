@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
 import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
-import { installNatives56578, missingNativeOf } from "./natives56578.mjs";
+import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -144,6 +144,10 @@ export class ActivitySession {
           types: this.types,
         })
       : undefined;
+    // Missing = no client count this placement. A value records whether any
+    // count was positive. Only incoming squad_alive messages populate this:
+    // assist also calls reportSquadAlive directly with synthetic counts.
+    this.squadReports = new Map();
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -160,6 +164,9 @@ export class ActivitySession {
         this.kills?.onChange(change, this.types.Squad);
       },
       onItemsCleared: (items) => {
+        for (const row of items) {
+          if (row.typeId === this.types.Squad) this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
+        }
         this.kills?.onCleared(items);
         this.defaultTask?.reset();
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
@@ -179,6 +186,7 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
+    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey);
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
   }
@@ -450,10 +458,15 @@ export class ActivitySession {
       case "incident":
         this.incident(msg);
         break;
-      case "squad_alive":
-        r.reportSquadAlive(item(msg), Number(msg.count));
-        this.kills?.onAlive(keyOf(item(msg)), Number(msg.count), this.now / this.tickHz);
+      case "squad_alive": {
+        const row = item(msg);
+        const count = Number(msg.count);
+        const key = this.api.itemKey(row.bundle, row.typeIndex);
+        this.squadReports.set(key, count > 0 || this.squadReports.get(key) === true);
+        r.reportSquadAlive(row, count);
+        this.kills?.onAlive(keyOf(row), count, this.now / this.tickHz);
         break;
+      }
       case "squad_combat":
         r.reportSquadCombatCount(item(msg), Number(msg.count));
         break;
@@ -529,6 +542,7 @@ export class ActivitySession {
         break;
       }
       case "hard_wipe":
+        this.squadReports.clear();
         r.resetCurrentPhase();
         this.kills?.reset();
         break;
