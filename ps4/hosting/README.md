@@ -60,6 +60,7 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-release` | assembles the release copy a set runs from |
 | `d1-tower-areas` | the Tower's all-areas world tables (from the repo's own fixtures) |
 | `d1-geared-profile` | orbit's geared profile (needs your eboot) |
+| `d1-store-unlock-sync` | brings a saved account's unlock flags to the session's list, through the store's control file (backup first) |
 | `d1-canary` | the headless check a staged release passes |
 | `d1-retention`, `systemd/`, `install-systemd` | the hosted server's units, retention timer and sudoers rule |
 | `sessions/*.env`, `activities.allow` | the session templates and the activity allowlist |
@@ -123,7 +124,7 @@ the right-hand column.
 
 | Input | What it is | How you get it | Setting | Without it |
 |---|---|---|---|---|
-| `D1_EBOOT` | the plain ELF of the build-56578 executable; the servers read it as their codec | `tools/ps4_setup/d1-tester-setup.ps1 -MakeManifest` writes it from your dump (PowerShell; written for Windows, not run on Linux by us), checked against the pinned hash. `ps4/BOOTSTRAP.md` section 1 describes the dump itself | `D1H_EBOOT` | `d1-release` cannot make orbit's geared profile (`up` goes on without it), so the orbit session is expected not to start; the knobs that need the codec (`d1-oracle`, character and account user data) are off. mission1 and tower use pre-encoded fixture profiles and should start |
+| `D1_EBOOT` | the plain ELF of the build-56578 executable; the servers read it as their codec | `tools/ps4_setup/d1-tester-setup.ps1 -MakeManifest` writes it from your dump (PowerShell; written for Windows, not run on Linux by us), checked against the pinned hash. `ps4/BOOTSTRAP.md` section 1 describes the dump itself | `D1H_EBOOT` | nothing starts: the activity host builds its message codec from it and stops without it, so `up` reports it as missing and stops before step 3. (Seen in a real run: without it every session ended with "activity host exited before listening".) |
 | `D1_MANIFEST` | the served content manifest `later-56578-full_en.bin` | the same `d1-tester-setup.ps1 -MakeManifest` runs `d1-pkg manifest` over your packages and checks the pin. `ps4/BOOTSTRAP.md` 3a has the Linux command | `D1H_MANIFEST` | sets start, but the responder serves a 2-byte manifest and the client cannot sign in (`RESPONDER-KNOBS.md`) |
 | `D1_NODE` | Node 22, for the mission-script sidecar | your package manager; `up` falls back to `node` on `PATH` | `D1H_NODE` | script overlays are skipped (below) |
 | `D1_TIGER_DIR` | a built checkout of Blam Network's tiger (MIT) with BullShcript built | `npm install`, then `npm run build -w @blamnetwork/bullshcript` (`tools/ps4_setup/README.md`, "for the script bridge") | `D1H_TIGER` | script overlays are skipped |
@@ -246,15 +247,16 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 
 ## Not yet verified
 
-- `up` has not been run end to end; nor has a set been started from these scripts, nor the process fallback in
-  `d1-slot`, `install-systemd`, `d1-release`, `d1-canary` or `d1-tower-areas` against a real release.
+- **Run once, on one machine** (Ubuntu under WSL 2, as an ordinary user with the sysctl above, process supervisor):
+  `up` built the servers, assembled a release copy with the geared profile, wrote the settings and the key and started
+  the relay; `d1-relay client` then reached `d1-relay: ready` for `mission1`, `orbit` and `tower` in turn, each set's
+  `set.log` showing the activity host listening and shadnet, the responder and its loopback copy started; `up
+  --stop-sets` left no server process. The first activity-host line matched the hosted server's. No game client was
+  connected: nothing here says what a player sees.
+- Not run: `install-systemd` and the systemd supervisor, `d1-canary`, `d1-retention`, a second set at the same time,
+  the script sidecar (no Node inputs were given), and any run as root.
 - The container route is unbuilt.
-- The ports below 1024 need root or the sysctl above; the check is in `up`, not exercised.
-- `d1-store-unlock-sync`, which `d1-set-run` calls when a saved account's unlock flags differ from the session's, is not in
-  this folder: the hosted server keeps its own copy (it was not available to port). `d1-set-run` logs that it is missing
-  and goes on, so a saved account's unlock flags are not synced locally.
-- `d1-set-run --dry-run` and the supervisor tests use a stand-in for the set runner (`D1H_SET_RUN_BIN`, honoured only with `D1H_TEST=1`); the
-  real servers have not been started from these scripts.
+- The supervisor tests use a stand-in for the set runner (`D1H_SET_RUN_BIN`, honoured only with `D1H_TEST=1`).
 - In-game behaviour of any of this: none claimed.
 
 ## Moving the hosted server to these scripts
@@ -274,7 +276,6 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 5. The deploy job (`d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
    `d1-canary <staged release>`. The tester-key feed puller (`d1-keys-pull` and its timer) also stays host-side: `up` writes one
    fixed key instead.
-6. Keep the host's own `d1-store-unlock-sync`; this folder does not have it.
 
 ## Left out on purpose
 

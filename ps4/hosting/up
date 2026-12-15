@@ -139,7 +139,7 @@ fi
 # ---- the inputs you bring (what each one switches on is in README.md)
 eboot=${D1_EBOOT:-}; manifest=${D1_MANIFEST:-}; node=${D1_NODE:-$(command -v node || true)}
 tiger=${D1_TIGER_DIR:-}; bundles=${D1_BUNDLES_DIR:-}
-[[ -n $eboot && -r $eboot ]] || { eboot=; warn "D1_EBOOT is not set: orbit has no geared profile (orbit will not start), and the codec-backed knobs are off"; }
+[[ -n $eboot && -r $eboot ]] || { eboot=; need "D1_EBOOT is not set or not readable: the activity host builds its message codec from the game's own executable and stops without it, so no session would start (README.md, 'Inputs you bring')"; }
 [[ -n $manifest && -r $manifest ]] || { manifest=; warn "D1_MANIFEST is not set: the client cannot boot against these servers (it is served the 2-byte manifest)"; }
 scripts_ok=1
 [[ -n $node && -x $node ]] || { node=; scripts_ok=0; }
@@ -192,15 +192,16 @@ if [[ $dry == 1 ]]; then
   say "would: publish a release copy of the build (d1-release) and run d1-tower-areas, when the build or fixtures are newer than <home>/root/current"
 else
   . "$envfile"
-  cur_rev=$D1H_CURRENT/REVISION
-  if [[ $release == 1 || ! -e $cur_rev ]] \
+  cur_rev=${D1H_CURRENT:-$D1H_ROOT/current}/REVISION
+  geared=${D1H_CURRENT:-$D1H_ROOT/current}/repo/ps4/generated/profile-geared-unlocked.bin
+  if [[ $release == 1 || ! -e $cur_rev || ! -e $geared ]] \
      || [[ -n $(find "${BINS[@]/#/$TARGET/}" "$REPO/ps4/fixtures" "$REPO/ps4/scripts" "$REPO/ps4/profiles" "$REPO/tools/script-host" \
                      "$REPO/tools/ps4_setup/d1-postgame-watch.py" "$REPO/tools/item_manager" -newer "$cur_rev" -print -quit 2>/dev/null) ]]; then
     say "assembling the release copy"
     D1H_RELEASE_REV=$rev D1H_RELEASE_FORCE=1 "$HERE/d1-release"
     "$HERE/d1-tower-areas"
   else
-    say "the release copy is current ($(basename "$(readlink "$D1H_CURRENT")"))"
+    say "the release copy is current ($(basename "$(readlink "${D1H_CURRENT:-$D1H_ROOT/current}")"))"
   fi
 fi
 step 5 "make the tester key and the relay's keys file"

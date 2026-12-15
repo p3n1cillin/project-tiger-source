@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""d1-store-unlock-sync STORE_DIR CONTROL_FILE TARGET_LIST: bring a saved account's unlock flags to TARGET_LIST (comma list).
+
+Run by d1-set-run at the start of a store-on set, before the responder starts. For each account-*.json whose unlock_flags
+differ from the target it backs the store folder up once (<store root>/.sync-backups/, where the store root is the
+folder holding STORE_DIR) and writes one line `unlock -a -b +c +d` to CONTROL_FILE, which the store takes at its first
+poll. No account file, or flags already equal: nothing. Prints one line for the set log.
+
+The control file goes to the service user (D1H_SRV_USER, set by d1h-common.sh's callers) when this runs as root.
+"""
+import glob, json, os, shutil, subprocess, sys, time
+
+
+def plan(have, target):
+    """The control line that turns `have` into `target`, or None when they already hold the same flags."""
+    drop = [x for x in have if x not in target]
+    add = [x for x in target if x not in have]
+    if not (drop or add):
+        return None
+    return ' '.join(['unlock'] + [f'-{x}' for x in drop] + [f'+{x}' for x in add])
+
+
+def main(argv):
+    store, control = argv[1].rstrip('/'), argv[2]
+    target = [int(x) for x in argv[3].split(',') if x.strip()]
+    lines = []
+    for f in sorted(glob.glob(store + '/account-*.json')):
+        try:
+            with open(f, encoding='utf-8') as fh:
+                have = (json.load(fh).get('account') or {}).get('unlock_flags') or []
+        except Exception as e:  # a half-written or foreign file: never guess, never block the set
+            print(f'unlock sync: unreadable {os.path.basename(f)} ({type(e).__name__}); left alone')
+            return 0
+        line = plan(have, target)
+        if line:
+            lines.append(line)
+    if not lines:
+        print('unlock sync: flags already match')
+        return 0
+    backups = os.path.join(os.path.dirname(store), '.sync-backups')
+    os.makedirs(backups, mode=0o700, exist_ok=True)
+    name = os.path.basename(store)
+    bak = os.path.join(backups, f'{name}-{time.strftime("%Y%m%dT%H%M%S", time.gmtime())}.tgz')
+    subprocess.run(['tar', '-C', os.path.dirname(store), '-czf', bak, name], check=True)
+    with open(control, 'w', encoding='utf-8') as c:  # a fresh set: never append to a file an earlier set left
+        c.write(''.join(l + '\n' for l in lines))
+    user = os.environ.get('D1H_SRV_USER', '')
+    if user and os.geteuid() == 0:
+        try:
+            shutil.chown(control, user=user)
+        except (LookupError, OSError):
+            pass
+    os.chmod(control, 0o640)
+    print(f'unlock sync: queued {"; ".join(lines)} (backup {os.path.basename(bak)})')
+    return 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 4:
+        print('usage: d1-store-unlock-sync STORE_DIR CONTROL_FILE TARGET_LIST', file=sys.stderr)
+        sys.exit(2)
+    sys.exit(main(sys.argv))

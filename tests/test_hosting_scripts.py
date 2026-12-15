@@ -10,6 +10,7 @@
 - No private strings in ps4/hosting.
 Tests that need bash skip with a printed reason when bash is missing or cannot see the checkout's paths.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -24,7 +25,8 @@ REPO = Path(__file__).resolve().parents[1]
 HOSTING = REPO / 'ps4' / 'hosting'
 SHELL = ['d1-slot', 'd1-set-run', 'd1-release', 'd1-retention', 'd1-tower-areas', 'd1-canary', 'install-systemd',
          'd1h-common.sh', 'up']
-PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py']
+PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py',
+          'd1-store-unlock-sync']
 
 
 def find_bash():
@@ -166,11 +168,71 @@ class UpDryRun(unittest.TestCase):
             self.assertFalse(os.path.exists(home), 'a dry run must create nothing')
             self.assertNotIn('d1t_', r.stdout + r.stderr, 'the key is never printed')
 
+    def test_up_names_a_missing_executable_as_a_blocker(self):
+        # Seen in a real run: without the executable every set ended with "activity host exited before listening".
+        with tempfile.TemporaryDirectory() as t:
+            r = sh('./up', '--dry-run', '--home', Path(t).as_posix() + '/home')
+            self.assertRegex(r.stdout + r.stderr, r'MISSING: D1_EBOOT is not set or not readable')
+            self.assertIn('no session would start', r.stdout + r.stderr)
+
     def test_up_refuses_bad_options(self):
         self.assertEqual(sh('./up', '--dry-run', '--tester', 'Bad Name').returncode, 2)
         self.assertEqual(sh('./up', '--dry-run', '--max-sets', '0').returncode, 2)
         self.assertEqual(sh('./up', '--dry-run', '--listen', 'nowhere').returncode, 2)
         self.assertEqual(sh('./up', '--nonsense').returncode, 2)
+
+
+class UnlockSync(unittest.TestCase):
+    """d1-store-unlock-sync: a saved account's unlock flags follow the session's list through the store's control file."""
+
+    def run_sync(self, flags, target, extra=None):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        root = Path(t.name)
+        store = root / 'store' / 'player1'
+        store.mkdir(parents=True)
+        if flags is not None:
+            (store / 'account-0000000000000001.json').write_text(json.dumps({'account': {'unlock_flags': flags}}),
+                                                                  encoding='utf-8')
+        for name, text in (extra or {}).items():
+            (store / name).write_text(text, encoding='utf-8')
+        control = root / 'store-control.txt'
+        env = {k: v for k, v in os.environ.items() if not k.startswith('D1H_')}
+        r = subprocess.run([sys.executable, str(HOSTING / 'd1-store-unlock-sync'), str(store), str(control), target],
+                           capture_output=True, text=True, env=env, timeout=60)
+        return r, control, root
+
+    def test_equal_flags_write_nothing(self):
+        r, control, root = self.run_sync([3, 1, 2], '1,2,3')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('flags already match', r.stdout)
+        self.assertFalse(control.exists())
+        self.assertFalse((root / 'store' / '.sync-backups').exists())
+
+    def test_no_account_file_writes_nothing(self):
+        r, control, _ = self.run_sync(None, '1,2')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(control.exists())
+
+    @unittest.skipUnless(shutil.which('tar'), 'tar is not installed')
+    def test_a_difference_is_queued_once_with_a_backup_beside_the_store(self):
+        r, control, root = self.run_sync([1, 9], '1,2,3')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(control.read_text(encoding='utf-8'), 'unlock -9 +2 +3\n')
+        backups = list((root / 'store' / '.sync-backups').glob('player1-*.tgz'))
+        self.assertEqual(len(backups), 1)
+        self.assertIn('queued unlock -9 +2 +3', r.stdout)
+        self.assertNotIn(str(root), r.stdout, 'the set log line names the backup file, not a path')
+
+    def test_an_unreadable_account_is_left_alone(self):
+        r, control, _ = self.run_sync(None, '1,2', extra={'account-0000000000000002.json': '{not json'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('left alone', r.stdout)
+        self.assertFalse(control.exists())
+
+    def test_wrong_arguments_are_a_usage_error(self):
+        r = subprocess.run([sys.executable, str(HOSTING / 'd1-store-unlock-sync')], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 2)
 
 
 class Units(unittest.TestCase):
