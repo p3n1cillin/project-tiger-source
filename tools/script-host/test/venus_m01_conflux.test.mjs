@@ -131,6 +131,33 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       assert.ok(prompt >= 0 && model < prompt, "the model is created before the interact object is armed");
     });
 
+    it("places the Vex waves one after the other, each once the one before is dead", async () => {
+      const placedFirst = (bundles, messages) => {
+        const names = nameIndex(bundles);
+        const first = new Map();
+        for (const m of messages) {
+          if (m.type !== "rows") continue;
+          for (const c of m.changes) {
+            if (c.kind !== "squad" || c.state?.placedAt === undefined || !(c.state.bodies > 0)) continue;
+            const n = names.get(`${c.item.bundle}:${c.item.typeIndex}`);
+            if (!first.has(n)) first.set(n, c.state.placedAt);
+          }
+        }
+        return first;
+      };
+      // Squads killed by the assist: each wave is placed strictly after the one before.
+      const assisted = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 3600);
+      const at = placedFirst(assisted.bundles, assisted.messages);
+      const order = ["sq_march01", "sq_march02", "sq_march03", "sq_mid_snipers", "sq_def_center01", "sq_left_ledge_sniper", "sq_def_anchor01"];
+      for (const n of order) assert.ok(at.has(n), `${n} is placed`);
+      for (let i = 1; i < order.length; i++) assert.ok(at.get(order[i]) > at.get(order[i - 1]), `${order[i]} is placed after ${order[i - 1]}`);
+      // Nothing kills the squads: wave 1 stands, and wave 2 is never placed.
+      const held = await replay(["trigger", "interactable", "cinematic", "ready"], 1200);
+      const stuck = placedFirst(held.bundles, held.messages);
+      assert.ok(stuck.has("sq_march01"), "wave 1 is placed");
+      for (const n of ["sq_march02", "sq_march03", "sq_mid_snipers", "sq_def_center01"]) assert.ok(!stuck.has(n), `${n} waits for the wave before it to be dead`);
+    });
+
     it("without it the mission stops at the Vex block", async () => {
       const { completeAt, messages, phaseAt } = await replay(["squad", "trigger", "cinematic", "ready"], 1800);
       const names = phaseAt.map(([n]) => n);

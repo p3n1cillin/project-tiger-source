@@ -115,7 +115,9 @@ def begin_march():
 
 # The first cloud and the marchers are placed when resist the Vex begins (the scan is done by then).
 script sc_march():
-    fight([sq_cloud01, sq_march01, sq_march02, sq_march03], [])
+    fight([sq_cloud01, sq_march01], [])
+    fight([sq_march02], [])
+    fight([sq_march03], [])
     march_done = true
 
 def march_cleared():
@@ -149,12 +151,14 @@ script sc_defence():
     arm_squad(sq_right_ledge_sniper)
     sq_right_ledge_sniper.set_task("0x1C116117")  # ours (name match)
     sq_right_ledge_sniper.place()
+    sleep_until(squads_dead([sq_def_center01, sq_def_center02, sq_right_ledge_sniper, sq_cloud03, sq_right_ledge_cloud], []))
     place_squads([sq_left_ledge_cloud], [])
     arm_squad(sq_left_ledge_sniper)
     sq_left_ledge_sniper.set_task("0xE150238E")  # ours (name match)
     sq_left_ledge_sniper.place()
+    sleep_until(squads_dead([sq_left_ledge_sniper, sq_left_ledge_cloud], []))
     place_squads([sq_def_anchor01, sq_def_anchor02, sq_cloud04], [])
-    sleep_until(squads_dead([sq_def_center01, sq_def_center02, sq_right_ledge_sniper, sq_cloud03, sq_right_ledge_cloud, sq_left_ledge_sniper, sq_left_ledge_cloud, sq_def_anchor01, sq_def_anchor02, sq_cloud04], []))
+    sleep_until(squads_dead([sq_def_anchor01, sq_def_anchor02, sq_cloud04], []))
     defence_done = true
 
 def defence_cleared():

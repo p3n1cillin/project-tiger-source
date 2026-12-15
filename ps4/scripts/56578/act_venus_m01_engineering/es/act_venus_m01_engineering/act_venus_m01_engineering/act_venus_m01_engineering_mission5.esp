@@ -9,12 +9,13 @@
 # live capture shows them activate: the first cloud and the marching squads, the middle snipers
 # and goblins, the fifth cloud, the anchor, the centre squad and the second cloud, then the
 # defensive waves (the centre and the right ledge, the left ledge and the anchors). It is done
-# once the middle and defensive waves are dead (ours). STAND-IN: the original trigger of the Vex
-# waves is not in our data; one run of the live capture shows kill the Vex and resist the Vex
-# overlapping and ending together, so the one objective resist the Vex carries the whole fight
-# here and pf_kill_vex (declared, with no trigger of its own) is not announced. The timing inside
-# the phase (the waves start together, the defence after the middle waves are dead) is ours. The
-# phase's volume and action point are not written.
+# once the last defensive group is dead (ours). STAND-IN: the original trigger of the Vex waves is
+# not in our data; one run of the live capture shows kill the Vex and resist the Vex overlapping
+# and ending together, so the one objective resist the Vex carries the whole fight here and
+# pf_kill_vex (declared, with no trigger of its own) is not announced. The timing inside the phase
+# (each wave is placed once the one before is dead: the three marching waves, then the middle
+# waves, then the three defensive groups, in the capture's order) is ours, a stand-in: the rows
+# hold no wave trigger, gap or count. The phase's volume and action point are not written.
 
 act_venus_m01_engineering_objective pf_resist_vex
 encounter_handle enc_entrance_m01
@@ -26,6 +27,7 @@ script complete(): pass
 script main():
     pf_resist_vex.announce()
     enc_entrance_m01.begin_march()
+    sleep_until(enc_entrance_m01.march_cleared())
     enc_entrance_m01.begin_mid()
     sleep_until(enc_entrance_m01.mid_cleared())
     enc_entrance_m01.begin_defence()

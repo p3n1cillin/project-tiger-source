@@ -8,7 +8,8 @@ export const W = "act_venus_m01_engineering";
 const ENT = "enc_entrance_m01";
 
 // The waves of the entrance in the order one run of the live capture shows them activate, grouped by the objective they line up with.
-const MARCH = ["sq_cloud01", "sq_march01", "sq_march02", "sq_march03"];
+// STAND-IN: the order the capture shows is data; that each wave waits for the one before to be dead is ours (the rows hold no wave trigger, gap or count: the squad groups list no children).
+const MARCH_WAVES = [["sq_cloud01", "sq_march01"], ["sq_march02"], ["sq_march03"]];
 const MID = ["sq_mid_snipers", "sq_mid_goblins", "sq_cloud05", "sq_anchor", "sq_center01", "sq_cloud02"];
 const DEFENCE = [
   ["sq_def_center01", "sq_def_center02", "sq_right_ledge_sniper", "sq_cloud03", "sq_right_ledge_cloud"],
@@ -83,11 +84,12 @@ pf_vex_block.finish()`,
       name: "phase_entrance_resist_vex",
       region: "entrance",
       short: "resist the Vex",
-      comment: `the defence of the entrance, and every Vex squad of the entrance. One objective is announced (it has no trigger of its own): when the scan of the conflux is done, resist the Vex begins and the Vex arrive with it, in the order one run of the live capture shows them activate: the first cloud and the marching squads, the middle snipers and goblins, the fifth cloud, the anchor, the centre squad and the second cloud, then the defensive waves (the centre and the right ledge, the left ledge and the anchors). It is done once the middle and defensive waves are dead (ours). STAND-IN: the original trigger of the Vex waves is not in our data; one run of the live capture shows kill the Vex and resist the Vex overlapping and ending together, so the one objective resist the Vex carries the whole fight here and pf_kill_vex (declared, with no trigger of its own) is not announced. The timing inside the phase (the waves start together, the defence after the middle waves are dead) is ours. The phase's volume and action point are not written.`,
+      comment: `the defence of the entrance, and every Vex squad of the entrance. One objective is announced (it has no trigger of its own): when the scan of the conflux is done, resist the Vex begins and the Vex arrive with it, in the order one run of the live capture shows them activate: the first cloud and the marching squads, the middle snipers and goblins, the fifth cloud, the anchor, the centre squad and the second cloud, then the defensive waves (the centre and the right ledge, the left ledge and the anchors). It is done once the last defensive group is dead (ours). STAND-IN: the original trigger of the Vex waves is not in our data; one run of the live capture shows kill the Vex and resist the Vex overlapping and ending together, so the one objective resist the Vex carries the whole fight here and pf_kill_vex (declared, with no trigger of its own) is not announced. The timing inside the phase (each wave is placed once the one before is dead: the three marching waves, then the middle waves, then the three defensive groups, in the capture's order) is ours, a stand-in: the rows hold no wave trigger, gap or count. The phase's volume and action point are not written.`,
       objectives: ["pf_resist_vex"],
       encs: [ENT],
       body: `pf_resist_vex.announce()
 ${ENT}.begin_march()
+sleep_until(${ENT}.march_cleared())
 ${ENT}.begin_mid()
 sleep_until(${ENT}.mid_cleared())
 ${ENT}.begin_defence()
@@ -117,7 +119,7 @@ set_activity_complete()`,
         e.bools.push("march_done = false", "mid_done = false", "defence_done = false");
         e.mon("pm_spawn02", "pm_top_left", "pm_top_right");
         e.obj("o_vex_block_network_a");
-        const defence = DEFENCE.map((g) => `    ${e.P(...g)}`).join("\n");
+        const defence = DEFENCE.map((g) => `    ${e.P(...g)}\n    sleep_until(${e.D(...g)})`).join("\n");
         return `# The block's model (the bundle's first row, o_vex_block_network_a: ours, read from the names) is created with the block, before the interaction is armed; a tester saw the interact prompt (pf_vex_block's own object) with no model, and nothing else creates it.
 def arm_block():
     o_vex_block_network_a.create()
@@ -141,7 +143,7 @@ def begin_march():
 
 # The first cloud and the marchers are placed when resist the Vex begins (the scan is done by then).
 script sc_march():
-    ${e.F(...MARCH)}
+    ${MARCH_WAVES.map((g) => e.F(...g)).join("\n    ")}
     march_done = true
 
 def march_cleared():
@@ -162,7 +164,6 @@ def begin_defence():
 
 script sc_defence():
 ${defence}
-    sleep_until(${e.D(...DEFENCE.flat())})
     defence_done = true
 
 def defence_cleared():
