@@ -137,40 +137,53 @@ class ItemManagerTests(unittest.TestCase):
             im.ITEMS.update(saved[0])
             im.read_store, im.require_signed_in, im.current_profile = saved[1:]
 
-    def test_give_guard_uses_the_class_byte_not_the_gear(self):
+    def _class_items(self):
+        return {21: {"cls": "Hunter"}, 22: {"cls": "Titan"}}
+
+    def test_give_guard_class_comes_from_the_gear_when_gear_is_worn(self):
         im = self.im
-        titan_helm = (43, 22, 1)
-        # A Hunter's subclass to a Titan: refused.
+        # An old store: the record byte is the fixture's 0, but the Guardian wears Hunter gear.
+        old = self._class_profile(0, [(43, 21, 1)])
         with self.assertRaises(im.Refused) as r:
-            self._give_with(self._class_profile(0, [titan_helm]), 20)
-        self.assertIn("your Guardian is a Titan", str(r.exception))
-        # The card says Titan, the gear says Hunter: the card wins, so a Hunter item is refused.
-        obj = self._class_profile(0, [(43, 21, 1)])
-        self.assertEqual(im.guardian_class(obj), "Titan")
+            self._give_with(old, 22)
+        self.assertIn("your Guardian is a Hunter", str(r.exception))
+        try:
+            self._give_with(old, 20)  # a Hunter subclass: past the class guard
+        except Exception as e:
+            self.assertNotIn("your Guardian is a", str(e))
+            self.assertNotIn("class is not known", str(e))
+        # Record Titan, gear Titan: a Hunter's subclass is refused.
         with self.assertRaises(im.Refused) as r:
-            self._give_with(obj, 21)
+            self._give_with(self._class_profile(0, [(43, 22, 1)]), 20)
         self.assertIn("your Guardian is a Titan", str(r.exception))
 
     def test_give_of_class_gear_is_refused_when_the_class_is_unknown(self):
         im = self.im
-        obj = self._class_profile(0xFF)  # no class in the record, nothing class-locked worn
-        self.assertIsNone(im.guardian_class(obj))
-        for content in (20, 21, 22):
-            with self.assertRaises(im.Refused) as r:
-                self._give_with(obj, content)
-            self.assertIn("class is not known", str(r.exception))
+        for obj in (self._class_profile(0xFF), self._class_profile(0)):  # no class, or a byte nothing says was written
+            self.assertIsNone(self._guardian_class(obj))
+            for content in (20, 21, 22):
+                with self.assertRaises(im.Refused) as r:
+                    self._give_with(obj, content)
+                self.assertIn("class is not known", str(r.exception))
 
-    def test_gear_is_only_a_fallback_when_the_record_has_no_class(self):
+    def _guardian_class(self, obj):
         im = self.im
         saved = dict(im.ITEMS)
         im.ITEMS.clear()
-        im.ITEMS.update({21: {"cls": "Hunter"}})
+        im.ITEMS.update(self._class_items())
         try:
-            self.assertEqual(im.guardian_class(self._class_profile(0xFF, [(43, 21, 1)])), "Hunter")
-            self.assertEqual(im.guardian_class(self._class_profile(2, [(43, 21, 1)])), "Warlock")
+            return im.guardian_class(obj)
         finally:
             im.ITEMS.clear()
             im.ITEMS.update(saved)
+
+    def test_record_byte_counts_only_when_provably_written_and_nothing_is_worn(self):
+        im = self.im
+        self.assertEqual(self._guardian_class(self._class_profile(2)), "Warlock")
+        titan = self._class_profile(0)
+        titan[im.LOOK_CLASS_AT + 6] = 3  # a customization was written
+        self.assertEqual(self._guardian_class(titan), "Titan")
+        self.assertEqual(self._guardian_class(self._class_profile(2, [(43, 21, 1)])), "Hunter")
 
     def test_audit_line_for_every_give_equip_delete(self):
         import contextlib

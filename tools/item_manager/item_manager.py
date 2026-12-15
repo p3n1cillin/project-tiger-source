@@ -1410,16 +1410,12 @@ def instance_slot(obj, inst):
 
 CLASS_NAMES = ("Titan", "Hunter", "Warlock")
 # The class byte of the character record (the profile's identity {race, gender, class} at +0x08, the
-# same look the roster cards carry): what the Guardian IS, whatever it wears.
+# same look the roster cards carry).
 LOOK_CLASS_AT = 0x0A
 
 
-def guardian_class(obj):
-    """The Guardian's class: the class byte of its character record; only when the record has none
-    (too short, or not one of the three classes) from an equipped class-locked piece (subclass first,
-    then armour). None when neither says."""
-    if len(obj) > LOOK_CLASS_AT and obj[LOOK_CLASS_AT] < len(CLASS_NAMES):
-        return CLASS_NAMES[obj[LOOK_CLASS_AT]]
+def _gear_class(obj):
+    """The class of the first equipped class-locked piece (subclass first, then armour), or None."""
     for inst in equipped(obj)[:6]:
         if not inst:
             continue
@@ -1429,6 +1425,22 @@ def guardian_class(obj):
         cls = ITEMS.get(entry(obj, s)[0], {}).get("cls")
         if cls in CLASS_NAMES:
             return cls
+    return None
+
+
+def guardian_class(obj):
+    """The Guardian's class. What it wears decides when it wears any class-locked piece (subclass
+    first, then armour): the record's class byte is only written by a created look, so on an older or
+    seeded store it can be the fixture's, and a legitimate Hunter must not be refused Hunter items.
+    With nothing class-locked worn, the record's byte counts only when it was provably written (a
+    class other than 0, or a customization that is not all zero); otherwise None: unknown."""
+    gear = _gear_class(obj)
+    if gear:
+        return gear
+    if len(obj) > LOOK_CLASS_AT and obj[LOOK_CLASS_AT] < len(CLASS_NAMES):
+        written = obj[LOOK_CLASS_AT] != 0 or any(obj[LOOK_CLASS_AT + 2:LOOK_CLASS_AT + 0x1E])
+        if written:
+            return CLASS_NAMES[obj[LOOK_CLASS_AT]]
     return None
 
 

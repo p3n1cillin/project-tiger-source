@@ -4094,9 +4094,114 @@ pub fn drop_other_class_subclasses(profile: &mut [u8], class: u8) -> Vec<Dropped
 }
 
 /// [`drop_other_class_items`] on the helmet, gauntlets, chest, legs and class item buckets by the
-/// item table's class.
-pub fn drop_other_class_armour(profile: &mut [u8], class: u8) -> Vec<DroppedItem> {
-    drop_other_class_items(profile, class, &[0x07, 0x08, 0x09, 0x0A, 0x0B], |_, c| gear_class(c))
+/// item table's class. A bucket whose equipped piece is another class's and which holds no piece of
+/// the class (or of any class) to put in its place is left as it is, so no equipped slot is emptied;
+/// those buckets are returned for the caller to log.
+pub fn drop_other_class_armour(profile: &mut [u8], class: u8) -> (Vec<DroppedItem>, Vec<u8>) {
+    let mut keep = Vec::new();
+    let mut take = Vec::new();
+    for b in [0x07u8, 0x08, 0x09, 0x0A, 0x0B] {
+        let Some(info) = crate::store::bucket(b).filter(|i| i.scope == 0) else { continue };
+        let at = crate::vendor::equipped_index(b).map(|i| layout::EQUIPPED + 8 * i);
+        let worn = at.and_then(|a| profile.get(a..a + 8)).map(|x| u64::from_le_bytes(x.try_into().unwrap())).unwrap_or(0);
+        let (mut worn_foreign, mut replacement) = (false, false);
+        for slot in info.first..info.first + info.count {
+            let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
+            let Some(x) = profile.get(e..e + 16) else { break };
+            let content = u16::from_le_bytes([x[0], x[1]]);
+            if content == 0xFFFF {
+                continue;
+            }
+            let foreign = gear_class(content).is_some_and(|c| c != class);
+            if foreign && worn != 0 && u64::from_le_bytes(x[8..16].try_into().unwrap()) == worn {
+                worn_foreign = true;
+            } else if !foreign && u64::from_le_bytes(x[8..16].try_into().unwrap()) != 0 {
+                replacement = true;
+            }
+        }
+        if worn_foreign && !replacement {
+            keep.push(b);
+        } else {
+            take.push(b);
+        }
+    }
+    (drop_other_class_items(profile, class, &take, |_, c| gear_class(c)), keep)
+}
+
+/// What the sign-on repair decided about a profile's subclass bucket.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SubclassRepair {
+    /// Nothing of another class is held.
+    Clean,
+    /// Another class's subclass is held but the class is not certain: nothing was changed. The line
+    /// is for the log.
+    Uncertain(String),
+    /// The class's unequipped other-class subclasses were removed.
+    Dropped(u8, Vec<DroppedItem>),
+}
+
+fn class_name(class: Option<u8>) -> &'static str {
+    match class {
+        Some(0) => "Titan",
+        Some(1) => "Hunter",
+        Some(2) => "Warlock",
+        _ => "unknown",
+    }
+}
+
+/// The sign-on repair of bucket 0x06. It acts only when the class is corroborated: the record's class
+/// byte is 0-2, the EQUIPPED subclass is that class's, and no equipped class-locked armour piece
+/// (buckets 0x07-0x0B) is another class's. Then, and only then, the held subclasses of another class
+/// are removed (they are never equipped: the equipped one is the class's). In every other case the
+/// profile is left exactly as it is: the record's class byte is only written by a created look, so on
+/// an older or seeded store it can be the fixture's.
+pub fn repair_foreign_subclasses(profile: &mut [u8]) -> SubclassRepair {
+    let Some(info) = crate::store::bucket(SUBCLASS_BUCKET).filter(|i| i.scope == 0) else { return SubclassRepair::Clean };
+    let content_at = |profile: &[u8], instance: u64| -> Option<u16> {
+        (instance != 0).then_some(())?;
+        (0..340usize).find_map(|s| {
+            let e = crate::store::PROFILE_SLOTS + 32 * s;
+            let x = profile.get(e..e + 16)?;
+            (u64::from_le_bytes(x[8..16].try_into().ok()?) == instance).then(|| u16::from_le_bytes([x[0], x[1]]))
+        })
+    };
+    let worn = |profile: &[u8], index: usize| -> u64 {
+        let at = layout::EQUIPPED + 8 * index;
+        profile.get(at..at + 8).map(|x| u64::from_le_bytes(x.try_into().unwrap())).unwrap_or(0)
+    };
+    let record = profile_class(profile);
+    let held: Vec<u8> = (info.first..info.first + info.count).filter_map(|s| {
+        let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
+        let x = profile.get(e..e + 2)?;
+        subclass_class(u16::from_le_bytes([x[0], x[1]]))
+    }).collect();
+    if held.iter().all(|c| Some(*c) == record) || (record.is_none() && held.windows(2).all(|w| w[0] == w[1])) {
+        return SubclassRepair::Clean;
+    }
+    let equipped_class = content_at(profile, worn(profile, 0)).and_then(subclass_class);
+    let uncertain = |why: String| SubclassRepair::Uncertain(format!("sign-on repair: class not certain ({why}): left alone"));
+    let Some(class) = record else {
+        return uncertain(format!("record says {}, equipped subclass is {}'s", class_name(record), class_name(equipped_class)));
+    };
+    if equipped_class != Some(class) {
+        return uncertain(format!("record says {}, equipped subclass is {}'s", class_name(record), class_name(equipped_class)));
+    }
+    for index in 1..=5usize {
+        if let Some(g) = content_at(profile, worn(profile, index)).and_then(gear_class).filter(|g| *g != class) {
+            return uncertain(format!("record says {}, equipped armour in entry {index} is {}'s", class_name(record), class_name(Some(g))));
+        }
+    }
+    SubclassRepair::Dropped(class, drop_other_class_subclasses(profile, class))
+}
+
+/// Remove stored item elements by instance (what a drop leaves behind).
+pub fn remove_stored_items(instances: &[u64]) {
+    with("class repair", |s| {
+        for i in instances {
+            s.remove_item(*i);
+        }
+        Ok(vec![format!("{} stored item element(s) of removed instances dropped", instances.len())])
+    });
 }
 
 /// After items were dropped from `bucket`: if equipped entry `index` is empty and the bucket holds
@@ -4125,10 +4230,6 @@ pub fn profile_class(profile: &[u8]) -> Option<u8> {
     profile.get(d1_bap::character_lifecycle::LOOK_AT + 2).copied().filter(|c| *c < 3)
 }
 
-/// The class's starting subclass (content index).
-pub fn starting_subclass(class: u8) -> Option<u16> {
-    STARTING_SUBCLASS.get(class as usize).copied()
-}
 const SUBCLASS_BUCKET: u8 = 0x06;
 /// An item element's content index (`0x80801732` `+0x24`, as vendor.rs writes it).
 const ITEM_CONTENT: usize = 0x24;
@@ -4606,7 +4707,12 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             // subclasses, armour and class item are kept and only the earlier class's go.
             if !wants.is_empty() {
                 let mut dropped = drop_other_class_subclasses(&mut obj, look[2]);
-                dropped.extend(drop_other_class_armour(&mut obj, look[2]));
+                let (armour, kept) = drop_other_class_armour(&mut obj, look[2]);
+                dropped.extend(armour);
+                for b in kept {
+                    tracing::warn!("      ⚠ class kit: bucket {b:#x}'s equipped piece is another class's and the bucket holds nothing else to equip: kept");
+                    events.push(format!("⚠ class kit: bucket {b:#x} keeps its other-class piece (nothing to equip instead)"));
+                }
                 for d in &dropped {
                     events.push(format!("class kit: content {} (instance {:#x}, bucket {:#x}) is class {}'s, the Guardian's class is {}: removed", d.content, d.instance, d.bucket, d.item_class, look[2]));
                     if d.instance != 0 {
@@ -9386,7 +9492,7 @@ content_index	stats
             p[d1_bap::character_lifecycle::LOOK_AT + 2] = class as u8;
             let before = p.clone();
             assert!(drop_other_class_subclasses(&mut p, class as u8).is_empty());
-            assert!(drop_other_class_armour(&mut p, class as u8).is_empty());
+            assert!(drop_other_class_armour(&mut p, class as u8).0.is_empty());
             assert_eq!(p, before);
             assert_eq!(profile_class(&p), Some(class as u8));
         }
@@ -9402,10 +9508,36 @@ content_index	stats
         put_slot(&mut p, 43, titan, 0xD100_0000_0000_0401);
         put_slot(&mut p, 44, hunter, 0xD100_0000_0000_0402);
         set_equipped(&mut p, 1, 0xD100_0000_0000_0402);
-        let dropped = drop_other_class_armour(&mut p, 0);
+        put_slot(&mut p, 45, titan, 0xD100_0000_0000_0403);
+        let (dropped, kept) = drop_other_class_armour(&mut p, 0);
+        assert!(kept.is_empty());
         assert_eq!(dropped.iter().map(|d| d.content).collect::<Vec<_>>(), vec![hunter]);
         assert_eq!(&p[layout::EQUIPPED + 8..layout::EQUIPPED + 16], &[0u8; 8]);
         assert_eq!(reequip_bucket(&mut p, 0x07, 1, None).map(|x| x.1), Some(titan));
+    }
+
+    /// The class kit supplies a same-class (or any-class) piece for every armour and class item
+    /// bucket, so a swap leaves each occupied bucket a piece to wear; and a bucket whose only
+    /// piece is another class's is kept, not emptied.
+    #[test]
+    fn the_class_kit_supplies_every_armour_bucket_and_a_lone_foreign_piece_is_kept() {
+        let kit = crate::character_create::parse_kit(include_str!("../../../../fixtures/56578/characters/starting-kit-retail.tsv"));
+        for class in 0u8..3 {
+            for b in [0x07u8, 0x08, 0x09, 0x0A, 0x0B] {
+                let content = kit[&class].iter().find(|(kb, _)| *kb == b).unwrap_or_else(|| panic!("class {class}: the kit has no piece for bucket {b:#x}")).1;
+                assert!(gear_class(content).is_none_or(|c| c == class), "class {class}: bucket {b:#x} piece {content} is another class's");
+            }
+        }
+        let t = crate::tables::tables();
+        let helm = *t.items.iter().filter(|(_, r)| r.bucket == 0x07 && r.class == 1 && r.instanced()).map(|(c, _)| c).min().unwrap();
+        let mut p = blank_profile();
+        put_slot(&mut p, 43, helm, 0xD100_0000_0000_0402);
+        set_equipped(&mut p, 1, 0xD100_0000_0000_0402);
+        let before = p.clone();
+        let (dropped, kept) = drop_other_class_armour(&mut p, 0);
+        assert!(dropped.is_empty());
+        assert_eq!(kept, vec![0x07]);
+        assert_eq!(p, before);
     }
 
     /// An ornament points the equipped entry at the plug's art: beside the item's own (extra) or in

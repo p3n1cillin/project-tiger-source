@@ -1231,17 +1231,6 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
-/// The instance of `content` that character bucket `ordinal` holds, if any.
-fn first_held_content(profile: &[u8], ordinal: u8, content: u16) -> Option<u64> {
-    let (first, count, _) = bucket(ordinal)?;
-    (first..first + count).find_map(|s| {
-        let e = PROFILE_SLOTS + 32 * s as usize;
-        let entry = profile.get(e..e + 16)?;
-        let instance = u64::from_le_bytes(entry[8..16].try_into().ok()?);
-        (u16::from_le_bytes([entry[0], entry[1]]) == content && instance != 0).then_some(instance)
-    })
-}
-
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
     let (first, count, _) = bucket(ordinal)?;
@@ -1283,6 +1272,8 @@ fn equip_held_unequipped(profile: &mut [u8]) -> Vec<(u64, u16, usize)> {
 struct Repair {
     what: String,
     sidecar: Option<(u64, Vec<u8>)>,
+    /// Instances the repair took out of the profile: their stored elements go too.
+    dropped: Vec<u64>,
 }
 
 /// What the player store holds that the repair decides on, read under the state lock right before
@@ -1304,7 +1295,7 @@ fn repair_state(
     st: &mut State,
     backfill: bool,
     record: &Record,
-    enc: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+    enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
 ) -> anyhow::Result<Option<Repair>> {
     let before = Snapshot::of(st);
     let built = (|| -> anyhow::Result<Option<Repair>> {
@@ -1314,43 +1305,32 @@ fn repair_state(
             let hash = crate::rewards::ARCADIA_CLASS_JUMPSHIP;
             let ci = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("Arcadia ({hash}) has no content index"))?;
             if !crate::rewards::arcadia_already_held(ci, [], record.stored.iter().map(|(soid, e)| (*soid, e.as_slice()))) {
-                let (what, sc) = build_give(st, hash, 1, &enc)?;
+                let (what, sc) = build_give(st, hash, 1, enc)?;
                 parts.push(format!("Arcadia given ({what})"));
                 sidecar = sc;
             }
         }
-        // A subclass locked to another class (a Guardian re-created as another class kept the earlier
-        // one's second subclass): taken out; if the equipped one went, the class's starting one is
-        // equipped (given first when the profile lacks it). The class is the look's, not the gear's.
-        if let Some(class) = crate::player_store::profile_class(&st.profile) {
-            let dropped = crate::player_store::drop_other_class_subclasses(&mut st.profile, class);
-            for d in &dropped {
-                tracing::warn!("      ⭐⭐ SIGN-ON REPAIR SUBCLASS: content {} is class {}'s, the Guardian is class {}: removed", d.content, d.item_class, class);
-                parts.push(format!("subclass {} (class {}) removed from a class {} Guardian", d.content, d.item_class, class));
-            }
-            if !dropped.is_empty() {
-                let start = crate::player_store::starting_subclass(class);
-                let held = |p: &[u8]| start.and_then(|c| first_held_content(p, 0x06, c));
-                if held(&st.profile).is_none() && sidecar.is_none() {
-                    if let Some(hash) = start.and_then(crate::content::item_hash) {
-                        match build_give(st, hash, 1, &enc) {
-                            Ok((what, sc)) => {
-                                parts.push(format!("starting subclass given ({what})"));
-                                sidecar = sc;
-                            }
-                            Err(e) => parts.push(format!("starting subclass not given ({e:#}); the next sign-in tries again")),
-                        }
+        // A subclass of another class (a Guardian re-created as another class kept the earlier one's
+        // second subclass) is removed only when the class is corroborated by the equipped gear;
+        // otherwise nothing changes. Nothing is equipped or given here.
+        let mut dropped_instances = Vec::new();
+        match crate::player_store::repair_foreign_subclasses(&mut st.profile) {
+            crate::player_store::SubclassRepair::Clean => {}
+            crate::player_store::SubclassRepair::Uncertain(line) => tracing::warn!("      {line}"),
+            crate::player_store::SubclassRepair::Dropped(class, items) => {
+                for d in &items {
+                    tracing::warn!("      ⭐⭐ SIGN-ON REPAIR SUBCLASS: content {} is class {}'s, the Guardian is class {}: removed", d.content, d.item_class, class);
+                    parts.push(format!("subclass {} (class {}) removed from a class {} Guardian", d.content, d.item_class, class));
+                    if d.instance != 0 {
+                        dropped_instances.push(d.instance);
                     }
-                }
-                if let Some((instance, content)) = crate::player_store::reequip_bucket(&mut st.profile, 0x06, 0, start) {
-                    parts.push(format!("subclass {instance:#x} (content {content}) equipped"));
                 }
             }
         }
         for (instance, content, index) in equip_held_unequipped(&mut st.profile) {
             parts.push(format!("{instance:#x} (content {content}) equipped at index {index}"));
         }
-        Ok((!parts.is_empty()).then(|| Repair { what: parts.join("; "), sidecar }))
+        Ok((!parts.is_empty()).then(|| Repair { what: parts.join("; "), sidecar, dropped: dropped_instances }))
     })();
     if !matches!(built, Ok(Some(_))) {
         before.restore(st);
@@ -1474,6 +1454,9 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
         if let Err(e) = publish(st, r.sidecar, &what, None) {
             before.restore(st);
             return Err(e);
+        }
+        if !r.dropped.is_empty() {
+            crate::player_store::remove_stored_items(&r.dropped);
         }
         tracing::warn!("      ⭐⭐ {what}; profile push written");
     }
@@ -1919,43 +1902,81 @@ mod tests {
         profile_entry(&s.profile, slot as u16).0
     }
 
-    /// C2: a Titan whose subclass bucket holds a Hunter's Bladedancer loses it at sign-on, with
-    /// the Titan's own two (equipped Striker) untouched; the second pass changes nothing.
-    #[test]
-    fn the_repair_removes_another_classes_subclass() {
-        let mut s = st(0);
-        for (slot, content, instance) in [(40usize, 710u16, 0xD100_0000_0000_0301u64), (41, 708, 0xD100_0000_0000_0603), (42, 711, 0xD100_0000_0000_0606)] {
-            let e = PROFILE_SLOTS + 32 * slot;
-            s.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
-            s.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
-        }
-        s.profile[EQUIPPED..EQUIPPED + 8].copy_from_slice(&0xD100_0000_0000_0301u64.to_le_bytes());
-        s.profile[(d1_bap::character_lifecycle::LOOK_AT + 2)] = 0;
-        let r = repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("a repair");
-        assert!(r.what.contains("subclass 708 (class 1) removed from a class 0 Guardian"), "{}", r.what);
-        assert_eq!((slot_content(&s, 40), slot_content(&s, 41), slot_content(&s, 42)), (710, 0xFFFF, 711));
-        assert_eq!(entry(&s.profile, 0), 0xD100_0000_0000_0301, "Striker stays equipped");
-        let after = (s.profile.clone(), s.next_soid);
-        assert!(repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().is_none());
-        assert_eq!((s.profile, s.next_soid), after);
+    fn put(s: &mut State, slot: usize, content: u16, instance: u64) {
+        let e = PROFILE_SLOTS + 32 * slot;
+        s.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
+        s.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
     }
 
-    /// The repair when the equipped subclass is the wrong class and the class's start is held:
-    /// it is removed and the start is equipped. A profile with only the right class changes nothing.
-    #[test]
-    fn the_repair_equips_the_classes_start_when_the_equipped_one_was_wrong() {
+    fn wear(s: &mut State, index: usize, instance: u64) {
+        s.profile[EQUIPPED + 8 * index..EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
+    }
+
+    /// A store: subclasses (content, equipped?) in bucket 0x06, and the class's helmet worn (armour
+    /// content from the item table by class), with the record's class byte `record`.
+    fn class_store(record: u8, subclasses: &[u16], worn_sub: u16, helm_class: u8) -> State {
+        let t = crate::tables::tables();
+        let helm = *t.items.iter().filter(|(_, r)| r.bucket == 0x07 && r.class == helm_class && r.instanced()).map(|(c, _)| c).min().unwrap();
         let mut s = st(0);
-        for (slot, content, instance) in [(40usize, 710u16, 0xD100_0000_0000_0301u64), (41, 709, 0xD100_0000_0000_0603)] {
-            let e = PROFILE_SLOTS + 32 * slot;
-            s.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
-            s.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
+        for (n, c) in subclasses.iter().enumerate() {
+            put(&mut s, 40 + n, *c, 0xD100_0000_0000_0300 + n as u64);
+            if *c == worn_sub {
+                wear(&mut s, 0, 0xD100_0000_0000_0300 + n as u64);
+            }
         }
-        s.profile[EQUIPPED..EQUIPPED + 8].copy_from_slice(&0xD100_0000_0000_0301u64.to_le_bytes());
-        s.profile[(d1_bap::character_lifecycle::LOOK_AT + 2)] = 1; // a Hunter whose Striker is still equipped
-        let r = repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("a repair");
-        assert!(r.what.contains("subclass 710 (class 0) removed from a class 1 Guardian"), "{}", r.what);
-        assert_eq!(slot_content(&s, 40), 0xFFFF);
-        assert_eq!(entry(&s.profile, 0), 0xD100_0000_0000_0603, "Gunslinger is equipped");
+        put(&mut s, 43, helm, 0xD100_0000_0000_0400);
+        wear(&mut s, 1, 0xD100_0000_0000_0400);
+        s.profile[d1_bap::character_lifecycle::LOOK_AT + 2] = record;
+        s
+    }
+
+    fn repaired(s: &mut State) -> Option<Repair> {
+        repair_state(s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap()
+    }
+
+    /// The reported store (Titan byte, Striker equipped, Titan armour, a held Bladedancer) loses it
+    /// and only it, names the instance for its element to be dropped, and a second run changes nothing.
+    #[test]
+    fn the_repair_removes_another_classes_subclass_when_the_gear_agrees() {
+        let mut s = class_store(0, &[710, 708, 711], 710, 0);
+        let r = repaired(&mut s).expect("a repair");
+        assert!(r.what.contains("subclass 708 (class 1) removed from a class 0 Guardian"), "{}", r.what);
+        assert_eq!(r.dropped, vec![0xD100_0000_0000_0301]);
+        assert_eq!((slot_content(&s, 40), slot_content(&s, 41), slot_content(&s, 42)), (710, 0xFFFF, 711));
+        assert_eq!(entry(&s.profile, 0), 0xD100_0000_0000_0300, "Striker stays equipped");
+        let after = (s.profile.clone(), s.next_soid);
+        assert!(repaired(&mut s).is_none());
+        assert_eq!((s.profile, s.next_soid), after, "the second run is byte-identical");
+    }
+
+    /// An older store whose record byte is the fixture's 0 but whose Guardian is a correct Hunter or
+    /// Warlock (its own two subclasses, its armour) is not touched at all.
+    #[test]
+    fn the_repair_leaves_a_correct_hunter_or_warlock_with_a_stale_class_byte_alone() {
+        for (own, worn, class) in [([709u16, 708], 709u16, 1u8), ([713, 712], 713, 2)] {
+            let mut s = class_store(0, &own, worn, class);
+            let before = s.profile.clone();
+            assert!(repaired(&mut s).is_none());
+            assert_eq!(s.profile, before);
+        }
+    }
+
+    /// The byte says Titan but the equipped subclass is a Hunter's: not certain, nothing changes.
+    /// The same when the subclass agrees but a worn armour piece is another class's.
+    #[test]
+    fn the_repair_does_nothing_when_the_class_is_not_certain() {
+        let mut s = class_store(0, &[709, 708, 711], 709, 1);
+        let before = s.profile.clone();
+        assert!(repaired(&mut s).is_none());
+        assert_eq!(s.profile, before);
+        let mut mixed = class_store(0, &[710, 708, 711], 710, 1); // Striker worn, Hunter helmet worn
+        let before = mixed.profile.clone();
+        assert!(repaired(&mut mixed).is_none());
+        assert_eq!(mixed.profile, before);
+        let mut out_of_range = class_store(9, &[710, 708, 711], 710, 0);
+        let before = out_of_range.profile.clone();
+        assert!(repaired(&mut out_of_range).is_none());
+        assert_eq!(out_of_range.profile, before);
     }
 
     /// No backfill when the knob or the completion is missing, when any ship is held, when the store
