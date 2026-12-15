@@ -155,6 +155,9 @@ export class ActivitySession {
     // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
     this.squadDown = new Map();
     this.reportFlow = { on: false };
+    // Squads the client never gave a live count but whose record state it reported (squad_state): key -> "up" after a state 2 or 3,
+    // "down" after a later state 1. Only for squads with no squad_alive at all; a squad with counts is decided by its counts.
+    this.stateOnly = new Map();
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -176,6 +179,7 @@ export class ActivitySession {
             this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.assistReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.squadDown.delete(this.api.itemKey(row.bundle, row.typeIndex));
+            this.stateOnly.delete(this.api.itemKey(row.bundle, row.typeIndex));
           }
         }
         this.kills?.onCleared(items);
@@ -487,6 +491,30 @@ export class ActivitySession {
         this.kills?.onAlive(keyOf(row), count, this.now / this.tickHz);
         break;
       }
+      case "squad_state": {
+        // A squad's record state (host: script_bridge.rs SquadState). In one tester run on Our servers (15 Dec) eight squads that
+        // also reported counts showed state 1 only at or just after their last count fell to 0, never while a member stood, and a
+        // boss squad that never reported a count went 2, 3, then 1 as it was killed. So, for a squad with NO count from the client:
+        // a state 1 after a state 2 or 3 is taken as "reported alive, then reported at 0", and held_down() then measures it as usual.
+        // A state 2 or 3 after that stands it back up. Squads with counts ignore this message.
+        const row = item(msg);
+        const key = this.api.itemKey(row.bundle, row.typeIndex);
+        const state = Number(msg.state);
+        if (this.squadReports.has(key) && !this.stateOnly.has(key)) break;
+        if (state === 2 || state === 3) {
+          if (this.stateOnly.get(key) === "down") this.log(`squad ${key}: state ${state} again after state 1 (no count from the client): standing`);
+          this.stateOnly.set(key, "up");
+          this.squadDown.delete(key);
+        } else if (state === 1 && this.stateOnly.get(key) === "up") {
+          this.stateOnly.set(key, "down");
+          r.reportSquadAlive(row, 0);
+          this.squadReports.set(key, true);
+          this.reportFlow.on = true;
+          if (!this.squadDown.has(key)) this.squadDown.set(key, this.runtime.now);
+          this.log(`squad ${key}: no live count from the client; its state went to 1 after 2 or 3: taken as down (squad_state)`);
+        }
+        break;
+      }
       case "squad_combat":
         r.reportSquadCombatCount(item(msg), Number(msg.count));
         break;
@@ -565,6 +593,7 @@ export class ActivitySession {
         this.squadReports.clear();
         this.assistReports.clear();
         this.squadDown.clear();
+        this.stateOnly.clear();
         this.reportFlow.on = false;
         r.resetCurrentPhase();
         this.kills?.reset();

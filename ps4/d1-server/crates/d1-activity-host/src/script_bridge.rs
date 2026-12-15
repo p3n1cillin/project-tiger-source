@@ -191,6 +191,9 @@ pub enum HostMsg {
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the client used interactable objects, by identifier hash.
     Interaction { names: Vec<u32> },
     SquadAlive { bundle: u32, type_index: i16, count: i32 },
+    /// A squad record's state byte (squad B image `+0x19`, [`SquadSense`]) on a decoded change. Some squads (one Taken knight
+    /// boss seen on Our servers, 15 Dec) never change their live count but do change this byte; the sidecar reads it only for those.
+    SquadState { bundle: u32, type_index: i16, state: u8 },
     /// `D1_AH_SCRIPTS_PLAYER_MONITOR`: a player monitor's count of players inside, as the client
     /// reports it (udt 6 kind 0x1C).
     PlayerMonitor { bundle: u32, type_index: i16, count: u32 },
@@ -2980,6 +2983,9 @@ impl ScriptBridge {
             .filter(|c| c.kind == 1 && c.live >= 0)
             .map(|c| HostMsg::SquadAlive { bundle: run.activity.bundle_of(c.group), type_index: c.index, count: c.live })
             .collect();
+        // What the states mean in play is not established (notes/ps4-sensor-sense.md): they are logged below, and sent on as
+        // `squad_state`; the sidecar uses them only for a squad that never reports a live count.
+        out.extend(squads.iter().map(|s| HostMsg::SquadState { bundle: run.activity.bundle_of(s.group), type_index: s.index, state: s.state }));
         if player_monitor {
             let run = self.run.as_mut().expect("checked above");
             for c in counts.iter().filter(|c| c.kind == crate::sense::PLAYER_MONITOR_KIND) {
@@ -2998,7 +3004,6 @@ impl ScriptBridge {
                 out.push(HostMsg::PlayerMonitor { bundle: run.activity.bundle_of(c.group), type_index: c.index, count: new });
             }
         }
-        // Protocol 1 has no message for these, and what they mean in play is open: logged only.
         for s in squads {
             tracing::info!("squad {:#010x}/0x1/{} sense state {} flag {}", s.group, s.index, s.state, s.flag);
         }
@@ -7440,8 +7445,11 @@ mod tests {
         b.on_sense(&counts, &squads);
         assert_eq!(
             shared.lock().unwrap().sent,
-            vec![HostMsg::SquadAlive { bundle: 0x9243_DFFB, type_index: 17, count: 0 }],
-            "squad state bytes are logged, not sent (protocol 1 has no message for them)"
+            vec![
+                HostMsg::SquadAlive { bundle: 0x9243_DFFB, type_index: 17, count: 0 },
+                HostMsg::SquadState { bundle: 0x9243_DFFB, type_index: 17, state: 2 },
+            ],
+            "the count goes out, then the squad's state byte"
         );
     }
 

@@ -67,6 +67,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `cinematic_skipped` | `bundle, type_index, key` | incident 1726 | counted per player; the cinematic finishes once every listed player asked (one player: at once). The host may instead decide and send `cinematic_finished` |
 | `incident` | `id` or `name_hash` or `name`; `bundle`/`type_index`/`key` where the name needs them | any other client incident | translated through the 56578 catalogue (below); `player_spawned`, `cinematic_finished` and `cinematic_skip` with a row go where the messages above go, and anything else goes to the scripts' incident listeners by name hash |
 | `squad_alive` | `bundle, type_index, count` | udt 6, squad live count (`sense.rs`) | `alive_count()` |
+| `squad_state` | `bundle, type_index, state` | udt 6, the squad record's state byte (B image `+0x19`) on a decoded change | only for a squad that never sent `squad_alive`: a `1` after a `2` or `3` counts as reported alive then at 0 (`held_down()`); a `2`/`3` after that stands it back up. Meaning of the states not established: one tester run (15 Dec) |
 | `squad_combat` | `…, count` | udt 6 | in-combat count |
 | `squad_tally` | `…, tally[]` | udt 6 | failed placements per cell |
 | `squad_kill` | `ident, at?` | kill incidents | a kill credited to the squads with that identifier |
