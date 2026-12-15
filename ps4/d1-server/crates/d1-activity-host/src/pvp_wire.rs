@@ -1319,6 +1319,82 @@ mod tests {
         assert_eq!(left(6_192 + 100), 18_000 - 300);
     }
 
+    const TIMER_LIST: &str = "@authority 13
+@phase 0
+0x5a5a0001 0xf 0 1 0
+0x5a5a0001 0x6 0 1 0
+0x5a5a0001 0x11 0 1 0
+";
+
+    /// A Control bench whose map list also has the frame group's timer row (kind 17), the epoch
+    /// `epoch_ago` before now, and one connection driven into play at driver times near zero.
+    fn clock_bench(epoch_ago: Duration) -> (Bench, CrucibleConn, RowKey) {
+        let mut b = Bench::new("control", None, DriverConfig::default());
+        b.epoch = Instant::now().checked_sub(epoch_ago).unwrap_or_else(Instant::now);
+        b.line = CrucibleActivity::parse(&format!("470 crucible_map {GROUP:#x} list.txt hash={:#x} playlist={:#x}", b.map, b.line.playlist.unwrap()), &base(), &|_| Ok(TIMER_LIST.to_string()), None).unwrap();
+        let key = RowKey { group: GROUP, kind: crate::row_encoders::KIND_TIMER, index: 0 };
+        assert!(b.line.world.rows.iter().any(|(k, _)| *k == key), "the list has its timer row");
+        let mut c = b.conn(0);
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(1), fireteams: vec![11] });
+        c.on_client_message(&join_request(&identity(1, 11), 11), HOST, 470, Some(0), true, b.at(0));
+        assert!(c.active());
+        (b, c, key)
+    }
+
+    fn timer_fields(c: &CrucibleConn, key: RowKey) -> Option<(i32, i32, u32, f32)> {
+        let (_, img) = c.rows.get(&key)?.a.clone()?;
+        let i = |o: usize| i32::from_le_bytes(img[o..o + 4].try_into().unwrap());
+        Some((i(timer::MAX), i(timer::BASE), u32::from_le_bytes(img[timer::START..timer::START + 4].try_into().unwrap()), f32::from_le_bytes(img[timer::RATE..timer::RATE + 4].try_into().unwrap())))
+    }
+
+    #[test]
+    fn the_match_clock_counts_down_the_time_left_at_the_worlds_tick_rate() {
+        let (b, mut c, key) = clock_bench(Duration::ZERO);
+        c.session_stamp = Some((5_000, Instant::now()));
+        run(&b, std::slice::from_mut(&mut c), 0, 10_500);
+        let ends = match b.registry.lock().unwrap().get(HOST).unwrap().phase() {
+            crate::pvp::MatchPhase::Playing { ends_at: Some(e), .. } => *e,
+            p => panic!("the match is not playing with a time limit: {p:?}"),
+        };
+        let before = c.config.ms(Instant::now());
+        c.match_clock_row();
+        let after = c.config.ms(Instant::now());
+        let per_s = world_ticks_per_second();
+        let (max, base, start, rate) = timer_fields(&c, key).expect("the timer row is valued");
+        assert_eq!(max, base, "the countdown starts full: max and base are the ticks left");
+        // ticks left = (ends - now) seconds at the world rate; now is between the two reads
+        let hi = (ends - before) as f64 / 1000.0 * per_s;
+        let lo = (ends - after) as f64 / 1000.0 * per_s;
+        assert!(f64::from(max) <= hi + 1.0 && f64::from(max) >= lo - 1.0, "{lo} <= {max} <= {hi}");
+        assert!(max > 0);
+        // The row's stamp is the session stamp plus the time since it was taken (100 ms units).
+        assert!((5_000..5_100).contains(&start), "start {start}");
+        assert_eq!(rate, (per_s / STAMPS_PER_SECOND) as f32, "the rate turns 10 Hz stamps into world ticks");
+    }
+
+    #[test]
+    fn an_expired_match_clock_reads_zero_ticks_left() {
+        // The driver's clock is near zero but the real clock is an hour on: the limit has passed.
+        let (b, mut c, key) = clock_bench(Duration::from_secs(3_600));
+        run(&b, std::slice::from_mut(&mut c), 0, 10_500);
+        c.match_clock_row();
+        let (max, base, _, _) = timer_fields(&c, key).expect("the timer row is valued");
+        assert_eq!((max, base), (0, 0), "no time left saturates at zero, not negative");
+    }
+
+    #[test]
+    fn the_match_clock_leaves_a_list_without_a_timer_row_alone() {
+        let b = Bench::new("control", None, DriverConfig::default());
+        let mut c = b.conn(0);
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(1), fireteams: vec![11] });
+        c.on_client_message(&join_request(&identity(1, 11), 11), HOST, 470, Some(0), true, b.at(0));
+        run(&b, std::slice::from_mut(&mut c), 0, 10_500);
+        let rows = c.rows.rows().count();
+        c.match_clock_row();
+        assert_eq!(c.rows.rows().count(), rows, "no timer row is invented");
+        assert!(c.rows.rows().all(|(k, _)| k.kind != crate::row_encoders::KIND_TIMER));
+    }
+
     fn bundle_rows(group: u32, valued: bool) -> Vec<(RowKey, Row)> {
         use crate::row_encoders as re;
         let row = |a: Option<(u32, Vec<u8>)>| Row { has_a: a.is_some(), has_b: false, a, b: None };

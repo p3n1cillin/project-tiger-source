@@ -1285,20 +1285,18 @@ impl ActivityInstance {
         self.drive_framework(msg);
         // ── stream R hook ── a Crucible match (pvp_wire.rs): the join and the client's incidents.
         if self.crucible.is_some() {
-            // The index matters only at the join (reading the follow file on every message would not).
-            let index = match msg {
-                ClientMessage::JoinRequest { .. } => self.followed_activity_index().map_or(self.activity_index, |(_, i)| i),
-                _ => self.activity_index,
-            };
+            // The follow file is read only at the join, the one message it can matter for.
+            let joining = matches!(msg, ClientMessage::JoinRequest { .. });
+            let followed = if joining { self.followed_activity_index() } else { None };
+            let index = followed.map_or(self.activity_index, |(_, i)| i);
             let (slot, physics) = self.group.as_ref().map_or((None, true), |g| (g.slot(), g.is_physics_host()));
             let host = self.ah_id;
-            let world_served = self.activity_name.clone();
-            let launched_hash = self.followed_activity_index().map(|(h, _)| h);
+            let world_served = if joining { Some(self.activity_name.clone()) } else { None };
             if let Some(c) = self.crucible.as_mut() {
-                if matches!(msg, ClientMessage::JoinRequest { .. }) {
+                if let Some(world) = world_served {
                     // the served world and the launched activity, for a Private Match mode
-                    c.joined_world = Some(world_served.clone());
-                    c.launched_hash = launched_hash;
+                    c.joined_world = Some(world);
+                    c.launched_hash = followed.map(|(h, _)| h);
                 }
                 c.on_client_message(msg, host, index, slot, physics, now);
             }
