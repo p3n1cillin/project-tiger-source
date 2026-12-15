@@ -47,6 +47,7 @@ STRIKES = {'Strike', 'ACTIVITY_TYPE_STRIKE', 'STRIKE_WEEKLY', 'ACTIVITY_TYPE_NIG
 RAIDS = {'ACTIVITY_TYPE_RAID', 'RAID_MOON1'}
 ARENAS = {'ARENA', 'ARENA_CHALLENGE'}
 KINDS = {STORY, 'QUEST', 'QUEST_SOLO'} | CINEMATIC_ONLY | STRIKES | RAIDS | ARENAS
+OWN_SCRIPTS = REPO / 'ps4/scripts/56578'
 ACTIVITY_DECORATOR = re.compile(r'@activity\(([^)]*)\)')
 LIFETIME = 0x10
 
@@ -164,7 +165,9 @@ def generate(worlds_dir, manifest_dir, table_2014, scripts_dir=None):
         if world in nexts and a['type'] in CINEMATIC_ONLY | {STORY}:
             ni, nh = nexts[world]
             fields.append(f'next={ni}:{nh:#010x}')
-        script = None if scripted is None else world in scripted
+        # A world counts as scripted when a restored script starts it OR the repository generates its own scripts for it
+        # (ps4/scripts/56578/<world>/, the authored strikes, raids and missions).
+        script = None if scripted is None else (world in scripted or (OWN_SCRIPTS / world).is_dir())
         lines.append((index, a['name'], a['type'], a['status'], ' '.join(fields), m is not None, script))
     return lines, skipped
 
@@ -179,7 +182,7 @@ def render(lines, skipped):
     ]
     if any(l[6] is not None for l in lines):
         stubs = sum(1 for l in lines if l[6] is False)
-        out.append(f'# {stubs} of them name a world no restored script starts: the sidecar serves those as')
+        out.append(f'# {stubs} of them name a world that neither a restored script nor ps4/scripts/56578 starts: the sidecar serves those as')
         out.append('# start-only stubs on their content bundles ("no script" below).')
     for index, name, kind, status, line, has_manifest, script in lines:
         note = '' if has_manifest else '   # no manifest definition: no completion body'

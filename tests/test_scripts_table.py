@@ -100,7 +100,10 @@ class Rules(unittest.TestCase):
         self.assertEqual([l[6] for l in lines], [True, False])
         rendered = M.render(lines, skipped)
         self.assertIn('# Somewhere (ACTIVITY_TYPE_STORY, world generated; no script: a start-only stub)', rendered)
-        self.assertIn('# 1 of them name a world no restored script starts', rendered)
+        self.assertIn('# 1 of them name a world that neither a restored script nor ps4/scripts/56578 starts', rendered)
+        # a world the repository scripts itself (ps4/scripts/56578/<world>/) is not a stub
+        for w in ('mission_darksnow', 'strike_reliquary'):
+            self.assertTrue((M.OWN_SCRIPTS / w).is_dir(), w)
         self.assertNotIn('start-only', M.render(self.lines, self.skipped), 'no marks without the scripts')
 
     def test_the_rendered_table_lists_what_has_no_world(self):
