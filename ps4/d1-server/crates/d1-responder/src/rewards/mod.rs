@@ -62,6 +62,51 @@ pub fn mission1_ship_grant_enabled() -> bool {
     std::env::var("D1_MISSION1_SHIP_GRANT").is_ok_and(|v| v == "1")
 }
 
+/// Arcadia Class Jumpship (hash 2390487995 / 0x8e7bf3bb, bucket 284967655), the first-mission ship.
+pub(crate) const ARCADIA_CLASS_JUMPSHIP: u32 = 2390487995;
+/// The post-game watch fixture's Arcadia instance (`0xd1000000000003f1`): when present, the ship is
+/// already delivered another way.
+const POSTGAME_WATCH_ARCADIA_SOID: u64 = 0xD100_0000_0000_03F1;
+
+/// The content index (`+0x24`) of a stored item element: a raw element is read in place, anything
+/// else through the client's codec.
+fn element_content(element: &[u8]) -> anyhow::Result<u16> {
+    if element.len() == item_instance::ELEMENT_BYTES {
+        return Ok(u16::from_le_bytes([element[0x24], element[0x25]]));
+    }
+    let dec = d1_rsat::decode(0x8080_1732, element)?;
+    anyhow::ensure!(dec.object.len() >= 0x26, "decoded element too short ({} B)", dec.object.len());
+    Ok(u16::from_le_bytes([dec.object[0x24], dec.object[0x25]]))
+}
+
+/// Whether the Arcadia (content index `ship_ci`) must NOT be granted: an overlay instance already has
+/// the hash, the post-game fixture SOID is stored, a stored element names `ship_ci`, or any stored
+/// element cannot be decoded (fail closed: an unreadable element never causes a duplicate grant).
+/// The one rule the live first-mission award and the sign-on backfill share.
+pub(crate) fn arcadia_already_held<'a>(
+    ship_ci: u16,
+    overlay_hashes: impl IntoIterator<Item = u32>,
+    stored: impl IntoIterator<Item = (u64, &'a [u8])>,
+) -> bool {
+    if overlay_hashes.into_iter().any(|h| h == ARCADIA_CLASS_JUMPSHIP) {
+        return true;
+    }
+    for (soid, element) in stored {
+        if soid == POSTGAME_WATCH_ARCADIA_SOID {
+            return true;
+        }
+        match element_content(element) {
+            Ok(c) if c == ship_ci => return true,
+            Ok(_) => {}
+            Err(err) => {
+                tracing::warn!("mission1 ship grant: cannot decode existing item {soid:#x} ({err:#}); skipping grant to avoid duplicates");
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// The knobs this module reads, in the responder's `KNOBS` format.
 pub const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_REWARDS", "0", "1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md)"),
