@@ -5888,14 +5888,14 @@ mod tests {
         use ambient_test_support::{Log, AMBIENT_BUNDLE, AMBIENT_SQUAD_INDEX};
         let path = std::env::temp_dir().join(format!("d1-ambient-status-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        std::env::set_var("D1_AH_STATUS_FILE", &path);
+        // No process env is touched: an ordinary bridge is given the status file through its setter.
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let normal = bridge(&shared, false);
+        let mut normal = bridge(&shared, false);
+        normal.set_status_file(Some(path.clone()));
         let log = Arc::new(Mutex::new(Log::default()));
         let mut amb = ambient_test_support::bridge(&log, true);
-        std::env::remove_var("D1_AH_STATUS_FILE");
-        assert!(normal.status.is_some(), "the knob reaches an ordinary bridge");
-        assert!(amb.status.is_none(), "not an ambient one");
+        assert!(normal.status.is_some(), "an ordinary bridge takes a status file");
+        assert!(amb.status.is_none(), "an ambient one has none");
         drop(normal);
         let mut t = Instant::now();
         amb.start_ambient_world("ambient_test_world", vec![squad_row(AMBIENT_SQUAD_INDEX)], &[AMBIENT_BUNDLE], 0xD1A0_0000_0000_0A03, "r", t);

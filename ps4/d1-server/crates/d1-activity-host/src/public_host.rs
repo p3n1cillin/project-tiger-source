@@ -1151,12 +1151,18 @@ impl PublicHost {
         if self.ambient.is_some() {
             let run = self.ambient_runs.lock().ok().and_then(|r| r.runs.get(&host).cloned());
             if let Some(run) = run {
-                let alive = run.lock().map(|mut b| {
-                    let _ = b.sensor_due(now);
-                    b.ambient_alive()
-                });
-                if alive.is_ok_and(|a| !a) {
-                    // No script (or a halted sidecar): the run is gone; not started again until the instance empties.
+                let alive = match run.lock() {
+                    Ok(mut b) => {
+                        let _ = b.sensor_due(now);
+                        b.ambient_alive()
+                    }
+                    Err(_) => {
+                        tracing::warn!("⚠ public instance {host:#018x}: the ambient run's lock is poisoned; the run is dropped (D1_AH_PUBLIC_AMBIENT)");
+                        false
+                    }
+                };
+                if !alive {
+                    // No script, a halted sidecar or a poisoned run: it is gone; not started again until the instance empties.
                     if let Ok(mut runs) = self.ambient_runs.lock() {
                         if runs.runs.get(&host).is_some_and(|r| Arc::ptr_eq(r, &run)) {
                             runs.runs.remove(&host);
@@ -1535,6 +1541,38 @@ impl PublicHost {
         None
     }
 
+    /// This connection leaves the registry. With `D1_AH_PUBLIC_AMBIENT` on, the instance's ambient run
+    /// stops in the same registry critical section if no one is left, so a join cannot slip in
+    /// between the count and the stop (lock order: registry, then the ambient map).
+    fn leave_registry(&mut self, now: Instant) {
+        if let Ok(mut r) = self.registry.lock() {
+            r.leave(self.identity.clone(), now);
+            crate::public_registry::sync_with_responder(&mut r);
+            if self.ambient.is_some() {
+                self.stop_ambient_if_empty(&r, self.host_id);
+            }
+        }
+        if self.ambient.is_some() {
+            self.routed.ambient_registered = false;
+            self.routed.mission_keys.clear();
+        }
+    }
+
+    /// `D1_AH_PUBLIC_AMBIENT`: stop `host_id`'s ambient run when `registry` holds no player there.
+    /// The caller holds the registry lock, so the count cannot change under it.
+    fn stop_ambient_if_empty(&self, registry: &PublicRegistry, host_id: u64) {
+        if registry.get(host_id).is_none_or(|i| i.player_count() == 0) {
+            self.stop_ambient(host_id);
+        }
+    }
+
+    /// `D1_AH_PUBLIC_AMBIENT`: the connection's lease lapsed (it spoke no more): as a leave.
+    pub fn on_lease_expired(&mut self, now: Instant) {
+        if self.ambient.is_some() {
+            self.on_leave(now);
+        }
+    }
+
     /// The client left this instance (peer leave or lost connection).
     pub fn on_leave(&mut self, now: Instant) {
         if self.selected.take().is_some() {
@@ -1542,19 +1580,7 @@ impl PublicHost {
             self.last_current = None;
             self.routed.unlisted.clear();
             self.release_record();
-            let mut emptied = false;
-            if let Ok(mut r) = self.registry.lock() {
-                r.leave(self.identity.clone(), now);
-                crate::public_registry::sync_with_responder(&mut r);
-                emptied = r.get(self.host_id).is_none_or(|i| i.player_count() == 0);
-            }
-            if self.ambient.is_some() {
-                self.routed.ambient_registered = false;
-                self.routed.mission_keys.clear();
-                if emptied {
-                    self.stop_ambient(self.host_id);
-                }
-            }
+            self.leave_registry(now);
             // The character's patrol ends with its visit; the instance's world runs on.
             let character = self.character;
             let _ = self.world_mut(|world, _| {
@@ -1570,6 +1596,10 @@ impl PublicHost {
 impl Drop for PublicHost {
     fn drop(&mut self) {
         self.release_record();
+        // D1_AH_PUBLIC_AMBIENT: a connection that ends without a leave still empties its instance.
+        if self.ambient.is_some() && self.selected.take().is_some() {
+            self.leave_registry(Instant::now());
+        }
     }
 }
 
@@ -2025,6 +2055,74 @@ mod tests {
         c.tick(Instant::now());
         assert_eq!(sidecar.lock().unwrap().launches, 2, "started again");
         assert_eq!(c.ambient_started(), Some(false));
+    }
+
+    #[test]
+    fn a_join_between_the_leave_and_the_stop_keeps_the_ambient_run() {
+        let (template, log, _bridge, sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0B51;
+        let key = InstanceKey::Bubble { destination: Destination::Earth, region: 56 };
+        let mut a = template.clone();
+        enter(&mut a, &log, 0xD1A0_0000_0000_0B52, 1, host, 0);
+        a.tick(Instant::now());
+        let now = Instant::now();
+        let reg = a.registry();
+        {
+            // A's leave is in the registry, then B attaches, then A's stop decides: B is counted.
+            let mut r = reg.lock().unwrap();
+            r.leave(a.identity.clone(), now);
+            r.attach(host, key, crate::rewards::CharacterRef { identity: vec![0xB0; 40] }, now);
+            a.stop_ambient_if_empty(&r, host);
+        }
+        assert!(a.ambient_runs.lock().unwrap().runs.contains_key(&host), "B's session keeps its run");
+        {
+            let mut r = reg.lock().unwrap();
+            r.leave(crate::rewards::CharacterRef { identity: vec![0xB0; 40] }, now);
+            a.stop_ambient_if_empty(&r, host);
+        }
+        assert!(a.ambient_runs.lock().unwrap().runs.is_empty(), "empty: stopped");
+        assert_eq!(sidecar.lock().unwrap().launches, 1);
+    }
+
+    #[test]
+    fn a_connection_that_ends_without_a_leave_stops_the_run_when_it_was_the_last() {
+        let (template, log, _bridge, sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0B61;
+        let (mut a, mut b) = (template.clone(), template.clone());
+        enter(&mut a, &log, 0xD1A0_0000_0000_0B62, 1, host, 0);
+        enter(&mut b, &log, 0xD1A0_0000_0000_0B63, 2, host, 1);
+        a.tick(Instant::now());
+        drop(a);
+        assert!(template.ambient_runs.lock().unwrap().runs.contains_key(&host), "one connection is left");
+        // The last one's lease lapses (no leave message): the run stops.
+        b.on_lease_expired(Instant::now());
+        assert!(template.ambient_runs.lock().unwrap().runs.is_empty());
+        // Another that is dropped with no leave at all.
+        let mut c = template.clone();
+        enter(&mut c, &log, 0xD1A0_0000_0000_0B64, 3, host, 0);
+        c.tick(Instant::now());
+        assert_eq!(sidecar.lock().unwrap().launches, 2);
+        drop(c);
+        assert!(template.ambient_runs.lock().unwrap().runs.is_empty(), "dropped: the run stops");
+    }
+
+    #[test]
+    fn a_poisoned_ambient_run_is_dropped_not_polled_forever() {
+        let (template, log, _bridge, _sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0B71;
+        let mut a = template.clone();
+        enter(&mut a, &log, 0xD1A0_0000_0000_0B72, 1, host, 0);
+        let run = a.ambient_runs.lock().unwrap().runs.get(&host).unwrap().clone();
+        let r2 = run.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = r2.lock().unwrap();
+            panic!("poison the run");
+        })
+        .join();
+        drop(run);
+        a.tick(Instant::now());
+        let runs = a.ambient_runs.lock().unwrap();
+        assert!(runs.runs.is_empty() && runs.none.contains(&host));
     }
 
     #[test]

@@ -2229,6 +2229,7 @@ impl ActivityInstance {
         }
         if now.saturating_duration_since(self.last_heard) >= self.lease {
             self.state = InstanceState::Evicted { reason: EvictionReason::InactivityTimeout };
+            if let Some(p) = self.public.as_mut() { p.on_lease_expired(now); }
             return Some(EvictionReason::InactivityTimeout);
         }
         None
