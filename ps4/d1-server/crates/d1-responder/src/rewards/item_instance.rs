@@ -82,6 +82,11 @@ pub trait ClientIndex {
     fn level_for_primary(&self, item_hash: u32, primary: u32) -> Option<i32>;
     /// The position of `stat_hash` in the item definition's stat list (`def+0x68`), 0..8.
     fn stat_position(&self, item_hash: u32, stat_hash: u32) -> Option<usize>;
+    /// Whether a level from [`level_for_primary`](Self::level_for_primary) is a curve-0 level with
+    /// no quality offset, so the element's curve offset (`+0x20`) is written 0 with it.
+    fn zero_curve_offset(&self) -> bool {
+        false
+    }
 }
 
 /// The committed 56578 item, progression and talent-grid indices. Item-specific curve offsets
@@ -117,7 +122,12 @@ pub fn write_element(template: &[u8], inst: &ItemInstance, index: &dyn ClientInd
     e[0x00..0x08].copy_from_slice(&inst.id.to_le_bytes());
     e[0x24..0x26].copy_from_slice(&content.to_le_bytes());
     match index.level_for_primary(inst.item_hash, inst.primary) {
-        Some(level) => e[0x18..0x1C].copy_from_slice(&level.to_le_bytes()),
+        Some(level) => {
+            e[0x18..0x1C].copy_from_slice(&level.to_le_bytes());
+            if index.zero_curve_offset() {
+                e[0x20..0x22].copy_from_slice(&0i16.to_le_bytes());
+            }
+        }
         None if inst.primary > 0 => open.push("level (+0x18)"),
         None => {}
     }

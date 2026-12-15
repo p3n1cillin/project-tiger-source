@@ -57,6 +57,7 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
     }
     let seed = held.instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot as u64;
     let content = candidates[super::pick(seed, candidates.len(), 1)[0]];
+    // Our stand-in Light (the 1:1 decode rules are a later change); the element carries it under D1_DROP_LIGHT.
     let light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
     let item = Item::instanced(content, work.mint_soid(), light);
     let slot = store::give(&mut work, Owner::Character(chr), bucket, item.clone(), 1)
@@ -89,6 +90,24 @@ mod tests {
         assert_eq!((r.bucket, r.tier), (0x08, 6));
         assert!(r.class == 0 || r.class == 3, "a Titan's or any class's");
         assert_ne!(p.item.content, 4690, "the sold stand-in is replaced");
+    }
+
+    #[test]
+    fn a_decode_carries_the_basis_light_into_its_element() {
+        let m = market();
+        let mut s = rich();
+        give(&mut s, Owner::Character(CHR), 0x08, Item::instanced(4870, 0xE1, 0), 1).unwrap();
+        give(&mut s, Owner::Character(CHR), 0x08, Item::instanced(4690, 0xE2, 330), 1).unwrap();
+        let p = buy(&mut s, &m, CHR, 17, 52, Clock { unix: WEDNESDAY, stamp: 1 }, BuyOptions::default()).unwrap();
+        assert_eq!(p.item.light, 330, "the best Light held in the bucket");
+        let mut tpl = vec![0u8; 0xB8];
+        tpl[0x18..0x1C].copy_from_slice(&40i32.to_le_bytes());
+        let id = |i: &[u8]| Ok(i.to_vec());
+        let level = |v: &[u8]| i32::from_le_bytes(v[0x18..0x1C].try_into().unwrap());
+        let (_, on) = crate::vendor::item_sidecar_lit(&tpl, p.item.instance, p.item.content, p.item.light, true, id).unwrap();
+        assert_eq!(level(&on), crate::content::level_for_drop_light(330).unwrap());
+        let (_, off) = crate::vendor::item_sidecar_lit(&tpl, p.item.instance, p.item.content, p.item.light, false, id).unwrap();
+        assert_eq!(level(&off), 40);
     }
 
     #[test]

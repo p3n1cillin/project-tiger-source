@@ -1133,7 +1133,7 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())
     })?;
     let sidecar = if p.item.instance != 0 {
-        Some(item_sidecar(&st.template, p.item.instance, p.item.content, |item| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0))?)
+        Some(item_sidecar_lit(&st.template, p.item.instance, p.item.content, p.item.light, crate::content::drop_light_enabled(), |item| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0))?)
     } else {
         None
     };
@@ -1183,10 +1183,24 @@ impl Snapshot {
 /// The item element a new instance is pushed with: the item template with its SOID and content
 /// index, through `enc` (the client's codec). `enc` is injected so a failure can be tested.
 pub(crate) fn item_sidecar(template: &[u8], soid: u64, content: u16, enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> anyhow::Result<(u64, Vec<u8>)> {
+    item_sidecar_lit(template, soid, content, 0, false, enc)
+}
+
+/// [`item_sidecar`] for an item created at `light` (`D1_DROP_LIGHT`, passed as `drop_light`): when
+/// on and the Light is known (non-zero), the element's level (`+0x18`) is the smallest level whose
+/// curve-0 value reaches it ([`crate::content::level_for_drop_light`]) and its curve offset (`+0x20`)
+/// is 0. Off, or Light 0: byte-identical to [`item_sidecar`].
+pub(crate) fn item_sidecar_lit(template: &[u8], soid: u64, content: u16, light: u32, drop_light: bool, enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> anyhow::Result<(u64, Vec<u8>)> {
     let mut item = template.to_vec();
     anyhow::ensure!(item.len() >= 0x26, "the item template is {} bytes", item.len());
     item[0..8].copy_from_slice(&soid.to_le_bytes());
     item[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+    if drop_light {
+        if let Some(level) = crate::content::level_for_drop_light(light) {
+            item[0x18..0x1C].copy_from_slice(&level.to_le_bytes());
+            item[0x20..0x22].copy_from_slice(&0i16.to_le_bytes());
+        }
+    }
     Ok((soid, enc(&item)?))
 }
 
@@ -1500,6 +1514,25 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_created_item_carries_its_light_only_with_the_knob() {
+        let mut tpl = vec![0u8; 0xB8];
+        tpl[0x18..0x1C].copy_from_slice(&40i32.to_le_bytes());
+        tpl[0x20..0x22].copy_from_slice(&7i16.to_le_bytes());
+        let id = |i: &[u8]| Ok(i.to_vec());
+        let level = |v: &[u8]| i32::from_le_bytes(v[0x18..0x1C].try_into().unwrap());
+        let (_, off) = item_sidecar_lit(&tpl, 9, 5, 330, false, id).unwrap();
+        assert_eq!(off, item_sidecar(&tpl, 9, 5, id).unwrap().1, "knob off: as today");
+        assert_eq!(level(&off), 40);
+        let (_, zero) = item_sidecar_lit(&tpl, 9, 5, 0, true, id).unwrap();
+        assert_eq!(zero, off, "Light unknown: as today");
+        let (_, on) = item_sidecar_lit(&tpl, 9, 5, 330, true, id).unwrap();
+        assert_eq!(level(&on), crate::content::level_for_drop_light(330).unwrap());
+        assert!(level(&on) > 40);
+        assert_eq!(&on[0x20..0x22], &[0, 0]);
+        assert_eq!(&on[0x24..0x26], &5u16.to_le_bytes());
+    }
+
     use super::*;
 
     #[test]

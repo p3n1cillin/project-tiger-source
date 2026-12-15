@@ -319,6 +319,8 @@ pub fn resolve_target(t: &GrantTarget, own: &crate::player_store::Identity, stri
 /// (869). Grid indices, curve levels and stat positions are still open (`ExportedIndex`).
 pub struct ResponderIndex {
     pub glimmer: Option<u16>,
+    /// `D1_DROP_LIGHT`: a created item's level is the one whose curve-0 value is its Light.
+    pub drop_light: bool,
 }
 
 /// The account slot that holds Glimmer (the client's bucket table, slot 308, scope 1).
@@ -326,7 +328,7 @@ pub const GLIMMER_SLOT: u16 = 308;
 
 impl ResponderIndex {
     pub fn from_slots(slots: &std::collections::BTreeMap<u16, (u16, u32)>) -> Self {
-        Self { glimmer: slots.get(&GLIMMER_SLOT).map(|(c, _)| *c) }
+        Self { glimmer: slots.get(&GLIMMER_SLOT).map(|(c, _)| *c), drop_light: crate::content::drop_light_enabled() }
     }
 }
 
@@ -344,8 +346,13 @@ impl ClientIndex for ResponderIndex {
     fn grid_index(&self, _: u32) -> Option<u16> {
         None
     }
-    fn level_for_primary(&self, _: u32, _: u32) -> Option<i32> {
-        None
+    /// With `D1_DROP_LIGHT`, the smallest level whose curve-0 value reaches `primary` (the Light
+    /// the grant chose; the item's own base and quality offset are not modelled). Off: open.
+    fn level_for_primary(&self, _: u32, primary: u32) -> Option<i32> {
+        if self.drop_light { crate::content::level_for_drop_light(primary) } else { None }
+    }
+    fn zero_curve_offset(&self) -> bool {
+        self.drop_light
     }
     fn stat_position(&self, _: u32, _: u32) -> Option<usize> {
         None
@@ -688,6 +695,29 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_grant_with_a_light_writes_its_level_under_the_knob() {
+        use crate::rewards::item_instance::{write_element, ItemInstance, ELEMENT_BYTES};
+        let hash = 0xC941_04A0;
+        let mut inst = ItemInstance { id: 1, item_hash: hash, primary: 330, quantity: 1, grid: None, stats: Vec::new() };
+        let mut tpl = vec![0u8; ELEMENT_BYTES];
+        tpl[0x18..0x1C].copy_from_slice(&40i32.to_le_bytes());
+        tpl[0x20..0x22].copy_from_slice(&7i16.to_le_bytes());
+        let level = |e: &[u8]| i32::from_le_bytes(e[0x18..0x1C].try_into().unwrap());
+        let on = ResponderIndex { glimmer: None, drop_light: true };
+        let (e, _) = write_element(&tpl, &inst, &on).unwrap();
+        let want = crate::content::level_for_drop_light(330).unwrap();
+        assert_eq!(level(&e), want);
+        let curve = crate::content::stat_curves().iter().find(|c| c.index == 0).unwrap();
+        assert!(curve.primary(want, 0).unwrap() >= 330);
+        assert_eq!(&e[0x20..0x22], &[0, 0], "curve offset 0");
+        let off = ResponderIndex { glimmer: None, drop_light: false };
+        let (e, _) = write_element(&tpl, &inst, &off).unwrap();
+        assert_eq!((level(&e), &e[0x20..0x22]), (40, &7i16.to_le_bytes()[..]), "knob off: the template's");
+        inst.primary = 280;
+        assert_eq!(on.level_for_primary(hash, 280), crate::content::level_for_drop_light(280));
+    }
+
     #[test]
     fn an_item_grant_line_round_trips() {
         let c = parse(&["0xd100000000000101", "0", "completed", "item=tutorial-special", "source=chest"]).unwrap();

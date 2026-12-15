@@ -277,6 +277,34 @@ pub fn level_for_light(light: u32) -> Option<f32> {
     Some(last[0] as f32)
 }
 
+/// `D1_DROP_LIGHT`: items Our servers create carry the Light they were given instead of the item
+/// template's fixed level. Unset, empty or `0`: off (the template's level, as before).
+pub fn drop_light_enabled() -> bool {
+    std::env::var("D1_DROP_LIGHT").map(|v| !matches!(v.trim(), "" | "0")).unwrap_or(false)
+}
+
+/// The element level (`+0x18`, with curve offset `+0x20` = 0) for an item created at `light`: the
+/// smallest whole level whose Light-curve (index 0) value is at least `light`. This is the exact
+/// inverse of the curve's integer sampling ([`StatCurve::primary`]); [`level_for_light`] is the
+/// fractional rating level and is not what an element stores. A Light above the curve's last point
+/// gives that point's level (the highest the curve reaches); 0 (Light not known) gives `None`.
+pub fn level_for_drop_light(light: u32) -> Option<i32> {
+    if light == 0 {
+        return None;
+    }
+    let curve = stat_curves().iter().find(|c| c.index == 0 || c.hash == 2_391_494_160)?;
+    let top = curve.points.last()?[0];
+    let mut level = level_for_light(light)?.ceil() as i32;
+    // The float inverse may land one step off; settle on the smallest level that reaches `light`.
+    while level > 0 && curve.primary(level - 1, 0).is_some_and(|v| v >= light) {
+        level -= 1;
+    }
+    while level < top && curve.primary(level, 0).is_none_or(|v| v < light) {
+        level += 1;
+    }
+    Some(level.min(top))
+}
+
 /// Infusion in the client's pre-display primary-stat coordinates, not displayed Attack/Defense.
 /// Its floor is a sample of the Attack quality curve, not the literal table index.
 pub fn infusion_gain(tier_hash: u32, diff: f32) -> Option<f32> {
@@ -351,6 +379,22 @@ mod tests {
         let attack = stat_curves().iter().find(|c| c.hash == 368428387).unwrap();
         assert_eq!(attack.primary(40, 0), Some(200));
         assert_eq!(attack.primary(40, 10), Some(210));
+    }
+
+    #[test]
+    fn drop_light_level_round_trips_within_one_curve_step() {
+        let curve = stat_curves().iter().find(|c| c.index == 0).unwrap();
+        for light in [200u32, 280, 300, 330, 385, 400] {
+            let level = level_for_drop_light(light).expect("curve 0 present");
+            let got = curve.primary(level, 0).unwrap();
+            assert!(got >= light, "light={light}: level {level} gives {got}");
+            let below = curve.primary(level - 1, 0).unwrap();
+            assert!(below < light, "light={light}: level {} already gives {below}", level - 1);
+            assert!(got - light < 10, "light={light}: level {level} gives {got}");
+        }
+        assert_eq!(level_for_drop_light(200), Some(40));
+        assert_eq!(level_for_drop_light(0), None);
+        assert_eq!(level_for_drop_light(9999), Some(80), "above the curve: its top level");
     }
 
     #[test]

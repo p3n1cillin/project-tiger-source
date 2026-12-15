@@ -280,7 +280,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | Dismantle (402) | partial | capture: per-tier yields (#328); placeholder: basic and exotic | `D1_DISMANTLE_PLACEHOLDER=1` | earlier, #309, #328 | baseline native: the item is removed (sense125); yields unit | Three yield tables disagree (review 27). |
 | Item lock (406) | partial | verified (bit 0 is the lock; the word is the slot entry's `+0x18`) | `D1_SOCIAL=1`, `D1_STORE=1` | #318, stream P | unit | Served for character buckets; a vault item is refused (the store's account slots keep no flags). |
 | Buckets beyond weapons, armour, subclass, vehicle and Ghost | partial | verified (39 buckets, 29 named) | lab-base | earlier, #309 | baseline native (partial) | Emotes, emblems, shaders, horns, artifacts and consumables are not exercised. |
-| New item instances (element writer) | partial | verified (offsets); placeholder (node states, level for a Light) | `D1_REWARDS=1` | #311, #327 | unit | Level, grid, node states and stat positions are the template's. |
+| New item instances (element writer) | partial | verified (offsets); placeholder (node states, level for a Light) | `D1_REWARDS=1` | #311, #327 | unit | Level, grid, node states and stat positions are the template's. With `D1_DROP_LIGHT=1` (#1068) a created item's level is the smallest whose curve-0 value reaches the Light it was given (vendor purchases and decodes, `D1_REWARDS` grants); the sign-on rebuild from the template still resets it. |
 
 ## 13. Loot, engrams and Light
 
