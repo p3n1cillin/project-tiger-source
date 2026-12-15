@@ -11,6 +11,7 @@
 //! | 804 | infusion | `D1_REWARDS=1` | [`infusion`] |
 //! | 904 | packages, turn-ins and other vendor Rewards sales | `D1_SOCIAL=1` | [`packages`] |
 //! | 1801, 1802, 1803 | Record Book rewards and unsealing | `D1_REWARDS=1` | [`record_books`] |
+//! | (sign-on, A Guardian Rises) | the starter quest's step 0 and its swap for step 1 | `D1_QUEST_STARTER=1` | [`starter_quest`] |
 //!
 //! Every one also needs the player store (`D1_STORE=1`) and a family-4 baseline the client
 //! accepted. Without them [`serve`] returns `None` and the responder answers as it did before
@@ -34,6 +35,7 @@ pub mod item_lock;
 pub mod packages;
 pub mod record_books;
 pub mod snapshot;
+pub mod starter_quest;
 pub mod store_io;
 pub mod talents;
 

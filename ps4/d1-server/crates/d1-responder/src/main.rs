@@ -1067,6 +1067,29 @@ async fn deliver_pushes(
     family4_version: &mut Option<u32>,
 ) {
     use tokio::io::AsyncWriteExt;
+    // `D1_QUEST_STARTER`: the starter quest's grant or swap (the deletion, the new item, the
+    // profile) as one family-4 delta, ahead of the completion's own profile push.
+    if let (Some(base), Some(c)) = (*family4_version, investment::starter_quest::due()) {
+        let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+        if let Some((version, b)) = d1_bap::investment_ops::exchange(acct, base, 0, &c.changes).push {
+            match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
+                Ok(push) => {
+                    let sn = nonces.peek(d1_bap::Direction::ServerToClient);
+                    if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
+                        nonces.advance(d1_bap::Direction::ServerToClient);
+                        if sock.write_all(&f).await.is_ok() {
+                            warn!("      ⭐⭐ STARTER QUEST PUSH: family-4 delta version {version} ({} objects), seq {server_seq}",
+                                  d1_bap::queuez_span_object_count(&b).unwrap_or(0));
+                            *family4_version = Some(version);
+                            *server_seq += 1;
+                            investment::store_io::delivered(&c);
+                        }
+                    }
+                }
+                Err(e) => warn!("      [conv] ⛔ starter quest push REFUSED by the push accept-set: {e}"),
+            }
+        }
+    }
     if let Some(path) = player_store::profile_push_file() { // stream O3: this player's own file
         if let Ok(payload) = std::fs::read(&path) {
             let _ = std::fs::rename(&path, path.with_extension("sent"));
@@ -2901,6 +2924,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ACCOUNT_RSAT", "<unset>", "account payload override - profile NOT sent"),
     ("D1_ACCOUNT_FILE", "<unset>", "oracle-encoded account object, served with D1_PROFILE_FILE (e.g. currencies in field [6])"),
     ("D1_PUSH_ON_IDLE", "1", "Deliver profile/account/loadout pushes as soon as the connection is idle (0 = wait for the 5 s echo)"),
+    ("D1_QUEST_STARTER", "<unset>", "1 = a new Guardian holds their class's starter quest at step 0 (Escape the Cosmodrome) from the first sign-on (our stand-in for the original's grant), and A Guardian Rises' completion swaps it for step 1; needs D1_STORE=1"),
     ("D1_ITEM_LOCK", "1", "Keep an item lock (406) in the store; 0 = accept it without keeping it (the lock is lost)"),
     ("D1_ORACLE_SERVE", "1", "Run one d1-oracle process for every codec call instead of one per call (0 = one per call)"),
     ("D1_ORACLE_WORKDIR", "<unset>", "Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats)"),

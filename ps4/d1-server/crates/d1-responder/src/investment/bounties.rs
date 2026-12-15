@@ -32,7 +32,7 @@ pub fn is_bounty(content: u16) -> bool {
 }
 
 /// The order of the live turn-in push: the deletion, the item updates, then the account and the profile.
-fn live_order(log: &mut [Touch]) {
+pub(super) fn live_order(log: &mut [Touch]) {
     log.sort_by_key(|t| match t {
         Touch::Deleted(_) => 0,
         Touch::Item(_) => 1,

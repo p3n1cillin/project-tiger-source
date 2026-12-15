@@ -2837,6 +2837,7 @@ pub fn push_waiting() -> bool {
     profile_push_file().is_some_and(|p| p.exists())
         || account_push_file().is_some_and(|p| p.exists())
         || loadout_pushes().lock().is_ok_and(|p| p.contains_key(&pk))
+        || crate::investment::starter_quest::waiting()
 }
 
 /// The loadout an equip changed for the current player, taken once for the connection to push.
@@ -5497,6 +5498,18 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     }
 }
 
+/// A profile the responder edited and keeps as the current one before its own push: the encoded
+/// payload and its decoded object (`D1_QUEST_STARTER`'s swap, which the completion's profile edit
+/// that follows must start from).
+pub fn adopt_profile(payload: &[u8], object: Vec<u8>) {
+    with("profile adopted", |s| {
+        s.set_profile(payload, "control");
+        let events = s.adopt_object(payload, object)?;
+        s.save("profile adopted")?;
+        Ok(events)
+    });
+}
+
 /// An account push the client received (`D1_ACCOUNT_PUSH_FILE`).
 pub fn note_account_delivered(payload: &[u8]) {
     with("account push", |s| {
@@ -6029,6 +6042,13 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             return Ok(w);
         }
         _ => {}
+    }
+    // `D1_QUEST_STARTER`: A Guardian Rises' completion swaps the starter quest's step first, so the
+    // profile edited below already holds it and its push goes ahead of the completion's.
+    if let Command::Complete(a) = &cmd {
+        if let Some(w) = crate::investment::starter_quest::on_completed(*a) {
+            tracing::warn!("      ⭐ {w}");
+        }
     }
     let oracle = crate::vendor::oracle_path();
     let (object, payload) = {

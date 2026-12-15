@@ -166,6 +166,22 @@ pub fn write_element(template: &[u8], inst: &ItemInstance, index: &dyn ClientInd
     Ok((e, open))
 }
 
+/// A quest-step item's element (family 4/3 `0x80801732`): `template` with the SOID (`+0x00`), the
+/// content index (`+0x24`) and "no talent grid" (`+0x58` = `0xFFFF`). The Level (`+0x18`), the
+/// equip minimum (`+0x1C`) and the progression ordinal (`+0x44`) stay as the template has them
+/// (⚠ whether a quest item needs a real ordinal at `+0x44` is open). Only quest steps use it:
+/// [`write_element`] stays the one writer of every other item kind.
+pub fn quest_step_element(template: &[u8], soid: u64, content: u16) -> Result<Vec<u8>> {
+    if template.len() != ELEMENT_BYTES {
+        bail!("item element template is {} bytes, expected {ELEMENT_BYTES}", template.len());
+    }
+    let mut e = template.to_vec();
+    e[0x00..0x08].copy_from_slice(&soid.to_le_bytes());
+    e[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+    e[0x58..0x5A].copy_from_slice(&NONE16.to_le_bytes());
+    Ok(e)
+}
+
 /// Fill the talent grid of an element that says "no grid" (`+0x58` = `0xFFFF`) when the item's
 /// definition has one: the fields [`write_element`] writes for a granted item (grid index,
 /// progression ordinal, XP 0), plus the node states of a new instance at XP 0 (every `autoUnlocks`
@@ -564,5 +580,43 @@ mod tests {
         }
         // Idempotent: a filled item is served as it is.
         assert!(fill_wire(&filled).unwrap().is_none());
+    }
+
+    /// The quest-step element writes its four fields and nothing else; a weapon's or armour's
+    /// element is still `write_element`'s own (the template with its fixed set of fields written),
+    /// byte for byte.
+    #[test]
+    fn a_quest_step_element_differs_from_the_template_in_three_fields_and_gear_is_unchanged() {
+        let mut template = vec![0x5Au8; ELEMENT_BYTES];
+        template[0x44..0x46].copy_from_slice(&7u16.to_le_bytes());
+        let q = quest_step_element(&template, 0xD100_0000_0000_0901, 7855).unwrap();
+        for at in 0..ELEMENT_BYTES {
+            let written = matches!(at, 0x00..=0x07 | 0x24..=0x25 | 0x58..=0x59);
+            assert!(written || q[at] == template[at], "byte {at:#x} changed");
+        }
+        assert_eq!(u64::from_le_bytes(q[0..8].try_into().unwrap()), 0xD100_0000_0000_0901);
+        assert_eq!(u16::from_le_bytes([q[0x24], q[0x25]]), 7855);
+        assert_eq!(u16::from_le_bytes([q[0x58], q[0x59]]), 0xFFFF, "no talent grid");
+        assert_eq!(u16::from_le_bytes([q[0x44], q[0x45]]), 7, "+0x44 is the template's");
+        assert!(quest_step_element(&template[..10], 1, 1).is_err());
+        // A weapon and an armour piece through write_element: the template with exactly the fields
+        // write_element has always written (SOID, content, level, XP, ordinal, grid index), nothing more.
+        let t = tables();
+        for hash in [legendary_armour(), 0x1CBA_8A98] {
+            let def = &t.items[&hash];
+            if !def.instanced {
+                continue;
+            }
+            let inst = ItemInstance { id: 0x4242, item_hash: hash, primary: 0, quantity: 1, grid: None, stats: Vec::new() };
+            let (e, _) = write_element(&template, &inst, &Known).unwrap();
+            let mut want = template.clone();
+            want[0..8].copy_from_slice(&0x4242u64.to_le_bytes());
+            want[0x24..0x26].copy_from_slice(&3598u16.to_le_bytes());
+            want[0x18..0x1C].copy_from_slice(&40i32.to_le_bytes());
+            want[0x38..0x3C].fill(0);
+            want[0x44..0x46].copy_from_slice(&NONE16.to_le_bytes());
+            want[0x58..0x5A].copy_from_slice(&NONE16.to_le_bytes());
+            assert_eq!(e, want, "item {hash:#x}");
+        }
     }
 }

@@ -1,0 +1,395 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The starter quest: "A Hunter/Titan/Warlock Rises", held from the first sign-on at step 0
+//! ("Escape the Cosmodrome") and advanced to step 1 by A Guardian Rises' completion
+//! (`D1_QUEST_STARTER=1`, default off; off in both profiles until a lab run checks it).
+//!
+//! In the original a quest is one instanced quest-step item in a Quests slot (bucket `0x25`, profile
+//! slots 290-321, character scope; measured on 01.29, not re-measured on 56578). The step is
+//! identified only by the item's content index; the client finds the questline and the step's
+//! position itself. Advancing is a server push: the old step is deleted (a deleted item, the slot
+//! cleared), then the next step's instance is given. Here both ride the one `Snapshot` the other
+//! investment services use (`give_instance`, `remove_instance`), so the push is the deletion, the
+//! new item, then the profile.
+//!
+//! Which item is a step comes from the manifest (`rewards/tables/quests.tsv`: questline hash,
+//! position) and the content index from `item-content-index.tsv`; no step is assumed to follow its
+//! predecessor in the index. A step that cannot be resolved gives nothing and says why.
+//!
+//! ⚠ The **first sign-on grant is a stand-in of ours**: the original's grant moment is in no capture.
+//! ⚠ Two models exist for quests; this uses the Snapshot (instances in the profile), never the legacy
+//! `store::PlayerStore` objective counters: the original sends step swaps, not counters.
+//!
+//! What this does not do (next work): steps 1-6 end with Tower actions (vendor turn-in 904, equip);
+//! only step 0's end (A Guardian Rises' completion) has evidence and is in [`STEP_ENDS`].
+
+use std::sync::Mutex;
+
+use serde_json::Value;
+
+use super::snapshot::{Snapshot, Touch};
+use super::store_io::{self, Committed};
+use crate::player_store::Identity;
+
+/// The responder knob: unset, empty or anything but `1` is off.
+pub const KNOB: &str = "D1_QUEST_STARTER";
+
+pub fn enabled() -> bool {
+    std::env::var(KNOB).is_ok_and(|v| v.trim() == "1") && crate::player_store::enabled()
+}
+
+/// The character attribute that records the grant (no second grant).
+const ATTR: &str = "investment.starter_quest";
+
+/// A Guardian Rises, the activity index (the table's `164`, as `vendor::SIGNON_BACKFILL_ACTIVITY`).
+pub const A_GUARDIAN_RISES: u16 = 164;
+
+/// `(class, the questline's root item)`: the root's content index (`item-content-index.tsv`:
+/// 7862 / 7854 / 7870). `class_type`: 0 Titan, 1 Hunter, 2 Warlock.
+pub const ROOTS: [(u32, u16); 3] = [(0, 7862), (1, 7854), (2, 7870)];
+
+/// One step's end: `(class, step, the activity whose completion ends it)`. Only rows with
+/// evidence: step 0's text, "Find a ship and use it to escape to the City", is A Guardian Rises'
+/// FIND THE SHIP.
+pub const STEP_ENDS: [(u32, u32, u16); 3] =
+    [(0, 0, A_GUARDIAN_RISES), (1, 0, A_GUARDIAN_RISES), (2, 0, A_GUARDIAN_RISES)];
+
+/// The content index of step `step` (0-based) of `class`'s starter questline, by the manifest's
+/// own position, never by index arithmetic.
+pub fn step_content(class: u32, step: u32) -> Result<u16, String> {
+    let root = ROOTS.iter().find(|r| r.0 == class).ok_or_else(|| format!("class {class} has no starter questline"))?.1;
+    let line = crate::content::item_hash(root).ok_or_else(|| format!("questline root {root} has no item hash"))?;
+    let def = crate::rewards::tables::tables().quests.values()
+        .find(|q| q.questline == line && q.position == step as i32)
+        .ok_or_else(|| format!("questline {line} lists no step at position {step}"))?;
+    crate::content::item_index(def.hash).ok_or_else(|| format!("step {} (hash {}) has no content index", step, def.hash))
+}
+
+/// Every step of the questline that exists, by position, with its content index when it has one.
+fn questline(class: u32) -> Vec<u16> {
+    (0..16).map_while(|n| step_content(class, n).ok()).collect()
+}
+
+/// An item of `class`'s starter questline the character holds: `(instance, step)`.
+pub fn held(s: &Snapshot, class: u32) -> Option<(u64, u32)> {
+    let steps = questline(class);
+    let (first, count, _) = crate::vendor::bucket(0x25)?;
+    (first..first + count).filter_map(|slot| {
+        let (content, instance, ..) = s.profile_slot(slot);
+        let step = steps.iter().position(|c| *c == content)?;
+        (instance != 0).then_some((instance, step as u32))
+    }).next()
+}
+
+fn new_step(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<u64, String> {
+    let soid = s.minted.first().copied().unwrap_or(0);
+    let element = crate::rewards::item_instance::quest_step_element(template, soid, content).map_err(|e| format!("{e:#}"))?;
+    s.give_instance(content, element)
+}
+
+/// The first sign-on grant (our stand-in): step 0 of the character's class into the first free
+/// Quests slot, once. `agr_done`: the record shows A Guardian Rises completed, which is past the
+/// step. Nothing happens when the grant was made before, when the character already holds an item
+/// of the questline (that is recorded as the grant), or when step 0 cannot be resolved (`Err`).
+pub fn grant_first(s: &mut Snapshot, template: &[u8], agr_done: bool) -> Result<String, String> {
+    if s.attribute(ATTR).is_some() {
+        return Ok("starter quest: already granted".into());
+    }
+    let class = s.class_type;
+    let step0 = step_content(class, 0).map_err(|e| format!("starter quest: class {class}: {e}; nothing granted"))?;
+    if agr_done {
+        return Ok("starter quest: A Guardian Rises is completed; nothing granted".into());
+    }
+    if let Some((instance, step)) = held(s, class) {
+        s.set_attribute(ATTR, Value::String("held".into()));
+        return Ok(format!("starter quest: step {step} is held as {instance:#x}; recorded"));
+    }
+    let soid = new_step(s, step0, template).map_err(|e| format!("starter quest: step 0 ({step0}) not given: {e}"))?;
+    super::bounties::live_order(&mut s.log);
+    s.set_attribute(ATTR, Value::String("granted".into()));
+    Ok(format!("starter quest: step 0 ({step0}) given as {soid:#x}"))
+}
+
+/// The swap: `activity` completed. If the character holds a step that [`STEP_ENDS`] ends with it,
+/// that item is deleted and the next step given (the freed slot is the first free one, so it is
+/// reused). `Ok(None)`: nothing to advance.
+pub fn advance(s: &mut Snapshot, activity: u16, template: &[u8]) -> Result<Option<String>, String> {
+    let class = s.class_type;
+    let Some((instance, step)) = held(s, class) else { return Ok(None) };
+    if !STEP_ENDS.iter().any(|e| *e == (class, step, activity)) {
+        return Ok(None);
+    }
+    let next = step_content(class, step + 1).map_err(|e| format!("starter quest: step {step} is held, step {} is unresolved ({e}); not advanced", step + 1))?;
+    s.remove_instance(instance)?;
+    let soid = new_step(s, next, template)?;
+    super::bounties::live_order(&mut s.log);
+    Ok(Some(format!("starter quest: step {step} {instance:#x} deleted, step {} ({next}) given as {soid:#x}", step + 1)))
+}
+
+// ── the runtime ─────────────────────────────────────────────────────────────────────────────────
+
+/// Pushes committed to the store and waiting for the player's connection, by player.
+static PENDING: Mutex<Vec<(Option<Identity>, Committed)>> = Mutex::new(Vec::new());
+/// Players whose sign-on grant is settled (granted, refused with a reason, or given up), with the
+/// attempts the others have used.
+static SETTLED: Mutex<Vec<Option<Identity>>> = Mutex::new(Vec::new());
+static ATTEMPTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The store's profile is decoded a second or two after sign-on: how many tries wait for it.
+const MAX_ATTEMPTS: u32 = 240;
+
+fn settled(who: Option<Identity>) -> bool {
+    SETTLED.lock().is_ok_and(|s| s.contains(&who))
+}
+
+/// Whether a push is waiting, or the sign-on grant still has to run (the connection's idle push).
+pub fn waiting() -> bool {
+    if !enabled() {
+        return false;
+    }
+    let who = crate::players::current();
+    !settled(who) || PENDING.lock().is_ok_and(|p| p.iter().any(|(w, _)| *w == who))
+}
+
+fn queue(who: Option<Identity>, c: Committed) {
+    if let Ok(mut p) = PENDING.lock() {
+        p.push((who, c));
+    }
+}
+
+/// The sign-on grant for the current player. `Ok(true)`: settled; `Ok(false)`: try again.
+fn run_signon() -> Result<bool, String> {
+    let agr = crate::player_store::view(|s| s.chr().completions.contains_key(&A_GUARDIAN_RISES)).unwrap_or(false);
+    let before = match store_io::load(&[], 1) {
+        Ok(b) => b,
+        Err(e) => {
+            if ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 >= MAX_ATTEMPTS {
+                return Err(format!("starter quest: given up, no store state ({e:#})"));
+            }
+            return Ok(false);
+        }
+    };
+    let mut after = before.clone();
+    let note = grant_first(&mut after, &store_io::template(), agr);
+    let note = match note {
+        Ok(n) => n,
+        Err(e) => return Err(e),
+    };
+    if after.log.is_empty() && after.attributes == before.attributes {
+        tracing::warn!("      ⭐ {note}");
+        return Ok(true);
+    }
+    let c = store_io::commit(&before, &after, &note).map_err(|e| format!("starter quest: not committed: {e:#}"))?;
+    tracing::warn!("      ⭐⭐ {note}");
+    queue(crate::players::current(), c);
+    Ok(true)
+}
+
+/// The push due for the current player's connection (the connection calls this with the family-4
+/// baseline in): the sign-on grant if it has not run, then what is queued. Delivered by the caller
+/// as one family-4 delta, then [`store_io::delivered`].
+pub fn due() -> Option<Committed> {
+    if !enabled() {
+        return None;
+    }
+    let who = crate::players::current();
+    if !settled(who) {
+        match tokio::task::block_in_place(run_signon) {
+            Ok(false) => {}
+            Ok(true) => mark_settled(who),
+            Err(e) => {
+                tracing::warn!("      ⛔ {e}");
+                mark_settled(who);
+            }
+        }
+    }
+    let mut p = PENDING.lock().ok()?;
+    let at = p.iter().position(|(w, _)| *w == who)?;
+    Some(p.remove(at).1)
+}
+
+fn mark_settled(who: Option<Identity>) {
+    if let Ok(mut s) = SETTLED.lock() {
+        s.push(who);
+    }
+}
+
+/// The store's completion of `activity` (`Command::Complete`), for the current player: the step it
+/// ends is swapped, and the profile the completion then edits already holds the swap. The push
+/// (deletion, new item, profile) is queued for the connection ahead of the completion's own. The
+/// profile is adopted by the store at once and left out of the queued delivery, or the later
+/// delivery would put the older profile back.
+pub fn on_completed(activity: u16) -> Option<String> {
+    if !enabled() || !STEP_ENDS.iter().any(|e| e.2 == activity) {
+        return None;
+    }
+    let run = || -> Result<Option<String>, String> {
+        let before = store_io::load(&[], 1).map_err(|e| format!("{e:#}"))?;
+        let mut after = before.clone();
+        let Some(note) = advance(&mut after, activity, &store_io::template())? else { return Ok(None) };
+        let mut c = store_io::commit(&before, &after, &note).map_err(|e| format!("not committed: {e:#}"))?;
+        if let Some(p) = c.profile.take() {
+            crate::vendor::note_profile_pushed(p.clone());
+            crate::player_store::adopt_profile(&p, after.profile.clone());
+        }
+        queue(crate::players::current(), c);
+        Ok(Some(note))
+    };
+    match run() {
+        Ok(n) => n,
+        Err(e) => {
+            tracing::warn!("      ⛔ starter quest: the swap for activity {activity} failed: {e}");
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::investment::snapshot::{element as el, tests::snapshot, Place};
+
+    const T: [u8; el::BYTES] = [0; el::BYTES];
+
+    fn as_class(class: u32) -> Snapshot {
+        let mut s = snapshot();
+        s.class_type = class;
+        s.minted = (0..4).map(|i| 0xD100_0000_0000_0901 + i).collect();
+        s
+    }
+
+    #[test]
+    fn a_quest_step_lives_in_the_quests_bucket() {
+        assert_eq!(crate::content::bucket_of(7855), Some(0x25));
+        assert_eq!(crate::vendor::bucket(0x25), Some((290, 32, 0)));
+    }
+
+    #[test]
+    fn each_class_resolves_its_steps_from_the_manifest_and_agrees_with_the_turn_in_table() {
+        let t = crate::tables::tables();
+        for (class, root) in ROOTS {
+            let steps = questline(class);
+            assert_eq!(steps.len(), 7, "class {class}");
+            for pair in steps.windows(2) {
+                assert_eq!(t.bounties[&pair[0]].next, Some(pair[1]), "class {class}: the 402 turn-in's next step");
+                assert_eq!(t.bounties[&pair[0]].questline, Some(root));
+            }
+        }
+        assert_eq!(step_content(1, 0), Ok(7855));
+        assert_eq!(step_content(1, 1), Ok(7856));
+        assert_eq!(step_content(2, 0), Ok(7871));
+        assert_eq!(crate::content::item_hash(step_content(0, 0).unwrap()), Some(2_425_003_314));
+        assert!(step_content(3, 0).is_err());
+        assert!(step_content(1, 9).is_err());
+    }
+
+    #[test]
+    fn a_new_guardian_is_given_step_0_of_its_class_once() {
+        for class in 0..3 {
+            let mut s = as_class(class);
+            let step0 = step_content(class, 0).unwrap();
+            let what = grant_first(&mut s, &T, false).unwrap();
+            assert!(what.contains("given as"), "{what}");
+            let (instance, step) = held(&s, class).expect("the step is in a Quests slot");
+            assert_eq!(step, 0);
+            assert!(matches!(s.locate(instance), Some(Place::Profile { slot: 290, bucket: 0x25 })));
+            assert_eq!(s.content_of(instance), Some(step0));
+            let e = &s.elements[&instance];
+            assert_eq!(el::u16_at(e, el::CONTENT), step0);
+            assert_eq!(el::u16_at(e, el::GRID), 0xFFFF, "no talent grid");
+            assert_eq!(u64::from_le_bytes(e[0..8].try_into().unwrap()), instance);
+            assert_eq!(s.log, vec![Touch::Item(instance), Touch::Profile], "the item, then the profile");
+            assert_eq!(s.attribute(ATTR), Some(&Value::String("granted".into())));
+            // No second grant: not even after the step is gone.
+            let after_first = s.clone();
+            assert!(grant_first(&mut s, &T, false).unwrap().contains("already granted"));
+            assert_eq!(s, after_first);
+        }
+    }
+
+    #[test]
+    fn the_item_level_fields_come_from_the_template_and_are_not_hashes() {
+        let mut template = [0u8; el::BYTES];
+        template[el::LEVEL..el::LEVEL + 4].copy_from_slice(&1i32.to_le_bytes());
+        let mut s = as_class(1);
+        grant_first(&mut s, &template, false).unwrap();
+        let (instance, _) = held(&s, 1).unwrap();
+        let e = &s.elements[&instance];
+        let hash = crate::content::item_hash(7855).unwrap();
+        for at in [0x18, 0x1C] {
+            let v = el::u32_at(e, at);
+            assert_eq!(v, el::u32_at(&template, at), "+{at:#x} is the template's");
+            assert_ne!(v, hash, "+{at:#x} is not the item hash");
+            assert!(v < 0x1_0000, "+{at:#x} = {v:#x} is a level or a minimum, not a hash");
+        }
+    }
+
+    #[test]
+    fn a_class_whose_step_cannot_be_resolved_gets_nothing_and_a_reason() {
+        let mut s = as_class(7);
+        let before = s.clone();
+        let why = grant_first(&mut s, &T, false).unwrap_err();
+        assert!(why.contains("class 7") && why.contains("nothing granted"), "{why}");
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn nothing_is_granted_past_the_step_or_when_a_step_is_already_held() {
+        let mut s = as_class(1);
+        let before = s.clone();
+        assert!(grant_first(&mut s, &T, true).unwrap().contains("nothing granted"));
+        assert_eq!(s, before);
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, 7857, 0x777, vec![0; el::BYTES]);
+        assert!(grant_first(&mut s, &T, false).unwrap().contains("step 2 is held"));
+        assert!(s.log.is_empty(), "nothing is pushed");
+        assert_eq!(held(&s, 1), Some((0x777, 2)));
+        assert_eq!(s.minted.len(), 4, "no instance was minted for it");
+    }
+
+    #[test]
+    fn a_guardian_rises_swaps_step_0_for_step_1_in_the_same_slot_deletion_first() {
+        for class in 0..3 {
+            let mut s = as_class(class);
+            grant_first(&mut s, &T, false).unwrap();
+            let (old, _) = held(&s, class).unwrap();
+            s.log.clear();
+            // Another activity changes nothing.
+            assert_eq!(advance(&mut s, 165, &T), Ok(None));
+            assert!(s.log.is_empty());
+            let what = advance(&mut s, A_GUARDIAN_RISES, &T).unwrap().unwrap();
+            assert!(what.contains("step 0") && what.contains("step 1"), "{what}");
+            let (new, step) = held(&s, class).unwrap();
+            assert_eq!(step, 1);
+            assert_ne!(new, old);
+            assert_eq!(s.locate(old), None);
+            assert!(matches!(s.locate(new), Some(Place::Profile { slot: 290, bucket: 0x25 })), "the slot is reused");
+            assert_eq!(s.content_of(new), Some(step_content(class, 1).unwrap()));
+            assert_eq!(s.log[0], Touch::Deleted(old), "the deletion leads the push");
+            assert_eq!(s.log[1], Touch::Item(new));
+            assert!(!s.elements.contains_key(&old));
+            // Step 1 does not end with it: a second completion changes nothing.
+            let done = s.clone();
+            assert_eq!(advance(&mut s, A_GUARDIAN_RISES, &T), Ok(None));
+            assert_eq!(s, done);
+        }
+    }
+
+    #[test]
+    fn the_last_step_is_ended_by_no_completion_and_stays() {
+        // Step 6 (7861): no row in STEP_ENDS ends it (the Tower actions are next work).
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, 7861, 0x778, vec![0; el::BYTES]);
+        let before = s.clone();
+        assert_eq!(advance(&mut s, A_GUARDIAN_RISES, &T), Ok(None));
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn the_knob_is_off_unless_set_to_1() {
+        // The test environment does not set it; nothing is due, nothing waits.
+        assert!(!enabled());
+        assert!(due().is_none());
+        assert!(!waiting());
+        assert_eq!(on_completed(A_GUARDIAN_RISES), None);
+    }
+}

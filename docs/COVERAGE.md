@@ -309,7 +309,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Grimoire (cards, score 5,610) | partial | verified (cards, points, ranks); placeholder (what unlocks a card) | `D1_REWARDS=1` | #311, #327 | unit | No wire structure is decoded and the client has no request for it. |
 | Record Books (1801, 1802, 1803) | partial | verified (books, records, rewards); placeholder (1,000 points a record) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #318, stream P | unit | Answered and remembered once each; the ordinals' tables are not exported, so nothing is granted or pushed. |
-| Quests | partial | verified (steps and questline order); community (advancing) | `D1_REWARDS=1`, `D1_SOCIAL=1` | #309, #311 | unit | Quest objectives' wire state is unknown. |
+| Quests | partial | verified (steps and questline order); community (advancing) | `D1_REWARDS=1`, `D1_SOCIAL=1`, `D1_QUEST_STARTER=1` | #309, #311 | unit | Quest objectives' wire state is unknown. `D1_QUEST_STARTER=1` (off in both profiles): a new Guardian is given the class's starter quest at step 0 (our stand-in for the first sign-on) and A Guardian Rises' completion swaps it for step 1; unit only, not run in game. |
 | Bounties | partial | see §11 | `D1_SOCIAL=1` | #309 | unit | See §11. |
 
 ## 16. Currencies
