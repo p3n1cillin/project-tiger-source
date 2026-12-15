@@ -47,6 +47,10 @@ struct DumpPick {
     // `note` says how to rename an update folder named otherwise (nothing is renamed for the tester; "" when fine).
     std::string update;
     std::string note;
+    // A message the tester must see whatever else the checks print (shown with the checks, not only once): where an update was found
+    // that is not beside the base (and the move to make), that several were found, or that this is the 1.00 base and no update
+    // was found; "" when there is nothing to say. Nothing is moved or renamed for the tester.
+    std::string warning;
 };
 // Also accepted (split dumps, category read from sce_sys/param.sfo: gd base, gp update): a base folder with its update beside it,
 // the update folder itself (its base is found beside it), and a parent holding exactly one base and one update of one known title.

@@ -34,8 +34,9 @@ void makeDump(const fs::path& dir) {
     touch(dir / "sce_sys" / "param.sfo");
 }
 // A synthetic param.sfo with the three text entries the pick reads (the public SFO layout), no game bytes.
-void writeSfo(const fs::path& dir, const std::string& titleId, const std::string& category) {
-    const std::pair<std::string, std::string> rows[] = {{"CATEGORY", category}, {"TITLE_ID", titleId}};
+void writeSfo(const fs::path& dir, const std::string& titleId, const std::string& category, const std::string& version = std::string()) {
+    std::vector<std::pair<std::string, std::string>> rows = {{"CATEGORY", category}, {"TITLE_ID", titleId}};
+    if (!version.empty()) rows.push_back({"VERSION", version});
     std::string keys, data, ents;
     const auto le = [](std::string& o, unsigned v, int n) { for (int i = 0; i < n; ++i) o += static_cast<char>((v >> (8 * i)) & 0xFF); };
     for (const auto& [k, v] : rows) {
@@ -51,7 +52,7 @@ void writeSfo(const fs::path& dir, const std::string& titleId, const std::string
     le(head, 0x101, 4);
     le(head, static_cast<unsigned>(20 + ents.size()), 4);
     le(head, static_cast<unsigned>(20 + ents.size() + keys.size()), 4);
-    le(head, 2, 4);
+    le(head, static_cast<unsigned>(rows.size()), 4);
     fs::create_directories(dir / "sce_sys");
     std::ofstream(dir / "sce_sys" / "param.sfo", std::ios::binary) << head << ents << keys << data;
     touch(dir / "eboot.bin");
@@ -140,6 +141,62 @@ int main() {
     EXPECT(fs::exists(tmp / "any" / "dumpA") && fs::exists(tmp / "any" / "dumpB") && !fs::exists(tmp / "any" / "dumpA-UPDATE"));
     p = pickDumpFolder(tmp / "any" / "dumpB");  // the update given: its only same-title base
     EXPECT(p.ok && p.folder == (tmp / "any" / "dumpA").generic_string());
+    // Where the update may be, beside a base named otherwise than <base>-UPDATE (a tester's two folders each in a parent of their own).
+    {
+        const std::string T = "CUSA00219";
+        const std::string kNone = "This is the 1.00 base game. The 1.33 update was not found next to it.";
+        // 1. one parent, the name rule
+        writeSfo(tmp / "lay1" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay1" / "CUSA00219-app-UPDATE", T, "gp");
+        p = pickDumpFolder(tmp / "lay1" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay1" / "CUSA00219-app-UPDATE").generic_string() && p.note.empty() && p.warning.empty());
+        // 2. one parent, other names (sibling fallback by title and category)
+        writeSfo(tmp / "lay2" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay2" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolder(tmp / "lay2" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay2" / "CUSA00219-patch").generic_string() && p.warning.empty());
+        // 3. each in its own parent under one grandparent: found, with the exact move to ask for; nothing moved
+        writeSfo(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolder(tmp / "lay3" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.folder == (tmp / "lay3" / "parentA" / "CUSA00219-app").generic_string());
+        EXPECT(p.update == (tmp / "lay3" / "parentB" / "CUSA00219-patch").generic_string());
+        EXPECT(p.note.empty() && p.warning.find("is not next to") != std::string::npos);
+        EXPECT(p.warning.find("CUSA00219-app-UPDATE") != std::string::npos && p.warning.find("nothing was moved") != std::string::npos);
+        EXPECT(fs::exists(tmp / "lay3" / "parentB" / "CUSA00219-patch") && !fs::exists(tmp / "lay3" / "parentA" / "CUSA00219-app-UPDATE"));
+        // 3b. the update is a direct child of the grandparent's other branch's folder
+        writeSfo(tmp / "lay3b" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3b" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolder(tmp / "lay3b" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay3b" / "CUSA00219-patch").generic_string() && !p.warning.empty());
+        // 3c. another title, or a base (gd), nearby is not an update: the "not found" message
+        writeSfo(tmp / "lay3c" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3c" / "parentB" / "other-patch", "CUSA00568", "gp");
+        writeSfo(tmp / "lay3c" / "parentC" / "other-base", T, "gd");
+        p = pickDumpFolder(tmp / "lay3c" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find(kNone) == 0);
+        // 4. two candidates: none is offered, the count is said
+        writeSfo(tmp / "lay4" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay4" / "parentB" / "x", T, "gp");
+        writeSfo(tmp / "lay4" / "y", T, "gp");
+        p = pickDumpFolder(tmp / "lay4" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find("2 update folders") != std::string::npos);
+        // 5. nothing anywhere: a 1.00 base says so, a merged 1.33 base (or an unknown version) does not
+        writeSfo(tmp / "lay5" / "g" / "base", T, "gd", "01.00");
+        p = pickDumpFolder(tmp / "lay5" / "g" / "base");
+        EXPECT(p.ok && p.update.empty() && p.warning.find(kNone) == 0 && p.warning.find("nothing was moved") != std::string::npos);
+        writeSfo(tmp / "lay5b" / "g" / "base", T, "gd", "01.33");
+        p = pickDumpFolder(tmp / "lay5b" / "g" / "base");
+        EXPECT(p.ok && p.update.empty() && p.warning.empty());
+        writeSfo(tmp / "lay5c" / "g" / "base", T, "gd");
+        EXPECT(pickDumpFolder(tmp / "lay5c" / "g" / "base").warning.empty());
+        // 6. the bound: a grandparent of 230 folders is not read past 200 (the update sits among the last), and the pick still works
+        writeSfo(tmp / "lay6" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 230; ++i) fs::create_directories(tmp / "lay6" / ("d" + std::to_string(1000 + i)));
+        writeSfo(tmp / "lay6" / "d9999", T, "gp");
+        p = pickDumpFolder(tmp / "lay6" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find(kNone) == 0);
+    }
     // An update with no base beside it, two updates, and different titles are not a pair.
     writeSfo(tmp / "lone" / "CUSA00568-UPDATE", "CUSA00568", "gp");
     p = pickDumpFolder(tmp / "lone" / "CUSA00568-UPDATE");

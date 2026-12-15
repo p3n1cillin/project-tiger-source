@@ -34,6 +34,16 @@ before you start.
   If the update folder has another name, the Game info check fails and names the exact rename; the **Rename update folder**
   button (or `d1-tester-setup.ps1 -RenameUpdate`) renames it to `<base folder name>-UPDATE` beside the base. Nothing is
   renamed unless you press it (or run Set up everything, which presses it once).
+  Where Setup looks for the update of the base you picked (it reads each folder's `sce_sys\param.sfo`: the same TITLE_ID,
+  category patch for the update): (1) beside the base, named `<base folder name>-UPDATE` or `-patch`; (2) beside the
+  base under any other name, when it is the only update of that title there (`CUSA00219-app` and `CUSA00219-patch` in one
+  folder work); (3) one level out: the other folders in the base's parent folder's parent, and the folders directly inside
+  them (so a base and an update each in a folder of their own, under one common folder, are found). Nothing deeper is
+  searched, never a whole drive, and at most 200 folders are read. An update found in (3) is shown with the exact move to
+  make (into the base's folder, named `<base folder name>-UPDATE`); Setup never moves it for you, and the emulator only
+  uses it once you have. If several updates are found there, Setup says how many and uses none. If your base is the 1.00
+  game and no update is found anywhere, Setup says so in the message above the check results ("This is the 1.00 base game.
+  The 1.33 update was not found next to it.") instead of carrying on as if it were fine.
 - A tester key from our Discord: type `/tester-key` there. You paste it into the launcher once. Only needed when playing on our hosted servers (not needed for **This PC**).
 - Only for "This PC" (the section after this one): plenty of free disk space for the prepared game data, and administrator
   rights, once, for the network setup. Windows asks you with its own permission prompt (UAC); the launcher never asks a

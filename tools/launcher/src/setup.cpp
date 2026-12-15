@@ -139,6 +139,58 @@ bool findUpdateOf(const fs::path& base, fs::path& update) {
     return true;
 }
 
+// How many folders findNearbyUpdates reads at most (the grandparent's children and theirs), so a pick under a drive root cannot turn into a scan.
+constexpr int kNearbyFolderCap = 200;
+
+// The update folders (same TITLE_ID, category gp) one level out from `base`: the other children of the base's parent's parent, and their
+// own direct children. Bounded (kNearbyFolderCap folders read, no deeper level, nothing recursive); a folder that cannot be listed or read is
+// skipped. The base's own parent is not searched here (siblingDumps did that).
+std::vector<fs::path> findNearbyUpdates(const fs::path& base) {
+    std::vector<fs::path> found;
+    const fs::path parent = base.parent_path(), grand = parent.parent_path();
+    const std::string title = sfoText(base, "TITLE_ID");
+    if (title.empty() || parent.empty() || grand.empty() || grand == parent) return found;
+    int examined = 0;
+    const auto consider = [&](const fs::path& dir) {
+        ++examined;
+        if (isDumpDir(dir) && sfoText(dir, "CATEGORY") == "gp" && sfoText(dir, "TITLE_ID") == title) found.push_back(dir);
+    };
+    std::error_code ec;
+    for (fs::directory_iterator it(grand, ec), end; !ec && it != end && examined < kNearbyFolderCap; it.increment(ec)) {
+        std::error_code e2;
+        if (!it->is_directory(e2) || it->path() == parent) continue;
+        consider(it->path());
+        std::error_code e3;
+        for (fs::directory_iterator sub(it->path(), e3), subEnd; !e3 && sub != subEnd && examined < kNearbyFolderCap; sub.increment(e3)) {
+            std::error_code e4;
+            if (sub->is_directory(e4)) consider(sub->path());
+        }
+    }
+    return found;
+}
+
+// What Setup must say about a base folder that has no update beside it (set in DumpPick::warning); fills `update` when exactly one is nearby.
+std::string nearbyUpdateWarning(const fs::path& base, fs::path& update) {
+    const std::string bn = forward(base.filename());
+    const std::vector<fs::path> near = findNearbyUpdates(base);
+    if (near.size() == 1) {
+        update = near.front();
+        return "The update folder '" + forward(update.filename()) + "' (" + forward(update) + ") is not next to the base folder '" + bn +
+               "'. The emulator only uses an update that is in the same folder as the base and named '" + bn + "-UPDATE'. Move it into " +
+               forward(base.parent_path()) + " and name it '" + bn + "-UPDATE'; nothing was moved for you.";
+    }
+    if (near.size() > 1) {
+        return std::to_string(near.size()) + " update folders for " + sfoText(base, "TITLE_ID") + " were found near the base folder '" + bn +
+               "', so none was chosen. Keep only the update you want, put it in the same folder as '" + bn + "' and name it '" + bn +
+               "-UPDATE'; nothing was moved for you.";
+    }
+    if (sfoText(base, "VERSION") == "01.00") {
+        return "This is the 1.00 base game. The 1.33 update was not found next to it. Put the 1.33 update folder (the same CUSA number, category patch) in the same folder as '" +
+               bn + "' and name it '" + bn + "-UPDATE', or choose the folder that holds both; nothing was moved for you.";
+    }
+    return {};
+}
+
 }  // namespace
 
 const char* knownTitleRegion(std::string_view titleId) {
@@ -283,14 +335,14 @@ DumpPick pickDumpFolder(const fs::path& chosen) {
         pairUpdate = dump;
         dump = base;
     } else if (pairUpdate.empty() && sfoText(dump, "CATEGORY") == "gd") {
-        findUpdateOf(dump, pairUpdate);  // the base with its update beside it
+        if (!findUpdateOf(dump, pairUpdate)) r.warning = nearbyUpdateWarning(dump, pairUpdate);  // beside it, else one folder level out
     }
     r.ok = true;
     r.folder = forward(dump);
     if (!pairUpdate.empty()) {
         r.update = forward(pairUpdate);
         const std::string bn = forward(dump.filename()), un = forward(pairUpdate.filename());
-        if (!isUpdateNameFor(un, bn)) {
+        if (r.warning.empty() && !isUpdateNameFor(un, bn)) {  // an update elsewhere is moved first (the warning says so), a rename alone would not do
             r.note = "The update folder '" + un + "' is not named for the emulator to overlay it. Rename it to '" + bn + "-UPDATE' (next to '" + bn + "'); nothing was renamed for you.";
         }
     }
