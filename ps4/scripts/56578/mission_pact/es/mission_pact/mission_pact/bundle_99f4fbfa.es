@@ -16,6 +16,7 @@
 
 @activity_bundle(0x99f4fbfa)
 bool cave_done = false
+bool cave04_done = false
 trigger_volume tv_hive_road_mid01_spawn
 player_trigger pt_hive_road_mid01_spawn bind(tv_hive_road_mid01_spawn)
 trigger_volume tv_entrance_activate
@@ -146,6 +147,7 @@ def place_entrance():
 
 def begin_cave():
     sc_cave.wake()
+    sc_cave04.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
 script sc_cave():
@@ -154,10 +156,20 @@ script sc_cave():
     place_squads([sq_fallen_cave03], [])
     place_squads([sq_hive_cave_left01], [])
     place_squads([sq_hive_cave_right01], [])
+    sleep_until(squads_dead([sq_fallen_servitor, sq_fallen_cave02, sq_fallen_cave03, sq_hive_cave_left01, sq_hive_cave_right01], []))
+    sleep_until(cave04_done)
+    cave_done = true
+
+# The last two Fallen cave squads (04a, 04b) are placed when the bundle's pt_fallen_cave_04_spawn trigger has fired (ours, inferred: the trigger
+# and the squad group sqg_fallen_cave04 are named for them and the capture shows them change after the other cave squads; what places them in
+# the original is not in the rows). Until it fires they are not placed, so nothing waits on them. A thread of its own, so a party that crosses
+# the trigger while the first squads are still alive has them placed at once.
+script sc_cave04():
+    sleep_until(pt_fallen_cave_04_spawn.is_triggered())
     place_squads([sq_fallen_cave04a], [])
     place_squads([sq_fallen_cave04b], [])
-    sleep_until(squads_dead([sq_fallen_servitor, sq_fallen_cave02, sq_fallen_cave03, sq_hive_cave_left01, sq_hive_cave_right01, sq_fallen_cave04a, sq_fallen_cave04b], []))
-    cave_done = true
+    sleep_until(squads_dead([sq_fallen_cave04a, sq_fallen_cave04b], []))
+    cave04_done = true
 
 def cave_cleared():
     return cave_done
