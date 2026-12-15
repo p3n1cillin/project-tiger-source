@@ -59,6 +59,7 @@ async function replay(knightStates) {
   assert.ok(knightBundle !== undefined, "the export names taken_knight_squad");
   // every non-knight squad is reported alive as it is placed and falls 10 s later; the knight gets only states
   let knightDone = false;
+  const standingDown = [];
   for (let sec = 0; sec < 1800 && !phases().some((p) => phases().indexOf(REVEAL) >= 0 && p !== REVEAL && phases().indexOf(p) > phases().indexOf(REVEAL)); sec += 1) {
     for (const p of placed.values()) {
       const k = `${p.item.bundle}:${p.item.typeIndex}`;
@@ -71,7 +72,12 @@ async function replay(knightStates) {
       }
       if (!reported.has(k)) {
         reported.add(k);
+        // every counting squad also gets record states, the first one BEFORE its count, and a state 1 while it still stands:
+        // its counts alone must decide it
+        send({ bundle: p.item.bundle, state: 2, type: "squad_state", type_index: p.item.typeIndex });
         send({ bundle: p.item.bundle, count: p.n, type: "squad_alive", type_index: p.item.typeIndex });
+        send({ bundle: p.item.bundle, state: 1, type: "squad_state", type_index: p.item.typeIndex });
+        if (s.squadDown.has(s.api.itemKey(p.item.bundle, p.item.typeIndex))) standingDown.push(k);
         p.fallAt = sec + 10;
       } else if (p.fallAt === sec) {
         send({ bundle: p.item.bundle, count: 0, type: "squad_alive", type_index: p.item.typeIndex });
@@ -79,7 +85,7 @@ async function replay(knightStates) {
     }
     for (let i = 0; i < s.tickHz; i += 1) step();
   }
-  return { phases: phases(), logs: messages.filter((m) => m.type === "log").map((m) => m.text), knightPlaced: [...placed.values()].some(isKnight) };
+  return { standingDown, phases: phases(), logs: messages.filter((m) => m.type === "log").map((m) => m.text), knightPlaced: [...placed.values()].some(isKnight) };
 }
 
 const after = (r) => r.phases.slice(r.phases.indexOf(REVEAL) + 1);
@@ -89,6 +95,7 @@ describe("a squad reported only by its record state (The Coming War, the Taken r
     const r = await replay([2, 3, 1]);
     assert.ok(r.phases.includes(REVEAL), `the reveal phase ran (${r.phases.join(", ")})`);
     assert.ok(r.knightPlaced, "the knight squad was placed");
+    assert.deepEqual(r.standingDown, [], "a squad with a count is never taken down by its state");
     assert.ok(after(r).length > 0, `a phase after the reveal started (${r.phases.join(", ")})`);
     assert.ok(r.logs.some((t) => /no live count from the client; its state went to 1 after 2 or 3: taken as down/.test(t)), "the state rule logged itself");
   });

@@ -478,6 +478,8 @@ export class ActivitySession {
         const count = Number(msg.count);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
         const wasAlive = this.squadReports.get(key) === true;
+        // A squad with a live count is decided by its counts from now on, even if its state came first (squad_state below).
+        this.stateOnly.delete(key);
         // The report is written first: a count that rises from 0 reads as a new placement to the squad's body bookkeeping (natives56578.mjs
         // drops the history then), and the client's own report must stay in it.
         r.reportSquadAlive(row, count);
@@ -500,6 +502,7 @@ export class ActivitySession {
         const row = item(msg);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
         const state = Number(msg.state);
+        // squad_alive drops the stateOnly entry, so this leaves every squad that has a count (in any message order) to its counts.
         if (this.squadReports.has(key) && !this.stateOnly.has(key)) break;
         if (state === 2 || state === 3) {
           if (this.stateOnly.get(key) === "down") this.log(`squad ${key}: state ${state} again after state 1 (no count from the client): standing`);
