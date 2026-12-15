@@ -2950,7 +2950,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_RSAT_NATIVE", "1", "the client's codec in process (d1-rsat) for profile and item objects; 0 = a d1-oracle start per call (2.2 s each)"),
     ("D1_LOOT_GRANT", "<unset>", "NONCE=SOID:FILE[|PROFILE][;…] - the item a claimed world drop delivers"),
     ("D1_ITEMS_MATCH_PROFILE", "on", "0 = off - at sign-on, each profile-slot instance's item element names the slot's item (else the client won't equip it); missing ones are built from D1_VENDOR_ITEM_TEMPLATE"),
-    ("D1_SIGNON_LOADOUT_REPAIR", "on", "0 = off - at sign-on, a held-but-unequipped ship and primary weapon are equipped (profile and in-world loadout), and a character that finished A Guardian Rises with no ship gets the Arcadia once (with D1_MISSION1_SHIP_GRANT=1); needs D1_VENDOR_SALES"),
+    ("D1_SIGNON_LOADOUT_REPAIR", "on", "0 = off - when the store opens (once per responder start; every sign-in on the hosted server), a held-but-unequipped ship and primary weapon are equipped (profile and in-world loadout), the in-world loadout is made to follow the profile's ship and primary, and a character that finished A Guardian Rises with no ship gets the Arcadia once (with D1_MISSION1_SHIP_GRANT=1); needs D1_VENDOR_SALES. On by design: it repairs saved records"),
     ("D1_LOOT_GRANT_AT_SIGNIN", "<unset>", "🧪 NONCE - that D1_LOOT_GRANT entry's item is in the inventory from sign-in (lab, F53)"),
     ("D1_LOOT_GRANT_ROSTER", "<unset>", "roster fixtures served after a loot grant"),
     ("D1_PROFILE_PUSH_FILE", "<unset>", "on-demand family-4 profile delta: write this file (plus optional .item/.soid) to push it"),

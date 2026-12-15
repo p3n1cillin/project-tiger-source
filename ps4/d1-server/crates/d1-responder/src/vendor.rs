@@ -1267,13 +1267,22 @@ fn equip_held_unequipped(profile: &mut [u8]) -> Vec<(u64, u16, usize)> {
     done
 }
 
-/// What [`repair_state`] changed, to publish: the summary, the new item's sidecar (the ship backfill)
-/// and the entries equipped.
+/// What [`repair_state`] changed, to publish: the summary and the new item's sidecar (the ship backfill).
 #[derive(Debug)]
 struct Repair {
     what: String,
     sidecar: Option<(u64, Vec<u8>)>,
-    equipped: Vec<(u64, u16, usize)>,
+}
+
+/// What the player store holds that the repair decides on, read under the state lock right before
+/// [`repair_state`] (never before the wait for a pending push: a live award or a grant during that wait
+/// must be seen, or the Arcadia could be given twice).
+#[derive(Debug, Default, Clone)]
+struct Record {
+    /// The record shows A Guardian Rises (activity 164) completed.
+    completed: bool,
+    /// The stored items, `(instance, element)`.
+    stored: Vec<(u64, Vec<u8>)>,
 }
 
 /// The sign-on repair on the purchase state, all or nothing: the Arcadia backfill (when `backfill`:
@@ -1283,27 +1292,26 @@ struct Repair {
 fn repair_state(
     st: &mut State,
     backfill: bool,
-    stored: &[(u64, Vec<u8>)],
+    record: &Record,
     enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
 ) -> anyhow::Result<Option<Repair>> {
     let before = Snapshot::of(st);
     let built = (|| -> anyhow::Result<Option<Repair>> {
         let mut parts: Vec<String> = Vec::new();
         let mut sidecar = None;
-        if backfill && !holds_ship(&st.profile) {
+        if backfill && record.completed && !holds_ship(&st.profile) {
             let hash = crate::rewards::ARCADIA_CLASS_JUMPSHIP;
             let ci = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("Arcadia ({hash}) has no content index"))?;
-            if !crate::rewards::arcadia_already_held(ci, [], stored.iter().map(|(soid, e)| (*soid, e.as_slice()))) {
+            if !crate::rewards::arcadia_already_held(ci, [], record.stored.iter().map(|(soid, e)| (*soid, e.as_slice()))) {
                 let (what, sc) = build_give(st, hash, 1, enc)?;
                 parts.push(format!("Arcadia given ({what})"));
                 sidecar = sc;
             }
         }
-        let equipped = equip_held_unequipped(&mut st.profile);
-        for (instance, content, index) in &equipped {
+        for (instance, content, index) in equip_held_unequipped(&mut st.profile) {
             parts.push(format!("{instance:#x} (content {content}) equipped at index {index}"));
         }
-        Ok((!parts.is_empty()).then(|| Repair { what: parts.join("; "), sidecar, equipped }))
+        Ok((!parts.is_empty()).then(|| Repair { what: parts.join("; "), sidecar }))
     })();
     if !matches!(built, Ok(Some(_))) {
         before.restore(st);
@@ -1311,67 +1319,137 @@ fn repair_state(
     built
 }
 
-/// Sign-on (`D1_SIGNON_LOADOUT_REPAIR`, on unless "0"): a saved Guardian that finished A Guardian Rises
-/// before the first-ship award existed has no ship, and one whose primary was never equipped shows
-/// no ship in orbit and the Ghost in hand in the world. Returns at once; a background thread (as the
-/// player, like every vendor op) waits for the store and the purchase state (`D1_VENDOR_SALES`), then
-/// under the same locks and publish a `give` and a live equip use: backfills the Arcadia once
-/// (`D1_MISSION1_SHIP_GRANT`, activity 164 completed, no ship held), equips a held-but-unequipped
-/// ship and primary in the profile, publishes once, and has the in-world loadout follow
-/// ([`crate::player_store::follow_equip`]). Called from the store's initialisation, which cannot use
-/// the store itself: the thread's first store read waits for that initialisation to return.
+/// The entries the in-world loadout must follow: for the ship and primary buckets, an equipped entry
+/// that names an instance while the stored peer card's entry at that index is empty, unreadable or
+/// names another instance. `peer(index)` reads the peer card's instance at that equipped index. A
+/// profile equip whose follow failed earlier (no peer card yet, a codec failure) is found again here,
+/// so the repair is idempotent on the loadout too. Returns `(instance, content, index)`.
+fn loadout_to_follow(profile: &[u8], peer: impl Fn(usize) -> Option<u64>) -> Vec<(u64, u16, usize)> {
+    REPAIR_BUCKETS
+        .iter()
+        .filter_map(|&ordinal| {
+            let index = equipped_index(ordinal)?;
+            let at = EQUIPPED + 8 * index;
+            let instance = u64::from_le_bytes(profile.get(at..at + 8)?.try_into().ok()?);
+            if instance == 0 {
+                return None;
+            }
+            let (content, _) = equipped_entry(profile, instance)?;
+            (peer(index) != Some(instance)).then_some((instance, content, index))
+        })
+        .collect()
+}
+
+/// The result of one attempt of the repair.
+#[derive(Debug)]
+enum Outcome {
+    /// Nothing needed repair, or the store is off.
+    Nothing,
+    /// The store has no profile yet or the purchase state is not up: try again shortly.
+    NotReady(String),
+    /// What the in-world loadout must now follow, `(instance, content, index)`.
+    Done(Vec<(u64, u16, usize)>),
+}
+
+/// How often and how many times the repair waits for the store's profile and the purchase state.
+const REPAIR_RETRY: std::time::Duration = std::time::Duration::from_secs(5);
+const REPAIR_ATTEMPTS: u32 = 24;
+
+/// `D1_SIGNON_LOADOUT_REPAIR` (on unless "0"; on by design, it repairs saved records): a saved Guardian
+/// that finished A Guardian Rises before the first-ship award existed has no ship, and one whose primary
+/// was never equipped shows no ship in orbit and the Ghost in hand in the world. Called from the store's
+/// initialisation, so it runs once per store open: on the hosted server every session starts a fresh
+/// responder, so that is every sign-in there; elsewhere it is once per responder start, not per
+/// sign-on. Returns at once; a background thread, as the store's own player (the knobs' one, not
+/// whoever's connection opened the store), waits for the store (its first read waits for that
+/// initialisation to return) and retries every 5 s up to 2 min until the store holds a profile and
+/// the purchase state (`D1_VENDOR_SALES`) is up, then, under the locks and publish a `give` and a live
+/// equip use: backfills the Arcadia once (`D1_MISSION1_SHIP_GRANT`, activity 164 completed, no ship
+/// held), equips a held-but-unequipped ship and primary in the profile and publishes once. Whatever the
+/// profile then equips for them is followed into the in-world loadout
+/// ([`crate::player_store::follow_equip`]) when the stored peer card does not already name it, so a
+/// follow that failed earlier is retried by the next run.
 pub fn repair_loadout_after_signon() {
     if !signon_loadout_repair_enabled() {
         return;
     }
-    spawn_as_player(|| match repair_loadout() {
-        Ok(None) => {}
-        Ok(Some(equipped)) => {
-            for (instance, content, index) in equipped {
-                match crate::player_store::follow_equip(instance, content, index) {
-                    Ok(w) => tracing::warn!("      ⭐⭐ SIGN-ON REPAIR LOADOUT: {w}"),
-                    Err(e) => tracing::warn!("      ⛔ sign-on repair: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
+    std::thread::spawn(|| {
+        crate::players::run_as(None, || {
+            let mut why = String::new();
+            for attempt in 0..REPAIR_ATTEMPTS {
+                if attempt > 0 {
+                    std::thread::sleep(REPAIR_RETRY);
+                }
+                match repair_loadout() {
+                    Ok(Outcome::Nothing) => return,
+                    Ok(Outcome::NotReady(w)) => why = w,
+                    Ok(Outcome::Done(follow)) => {
+                        for (instance, content, index) in follow {
+                            match crate::player_store::follow_equip(instance, content, index) {
+                                Ok(w) => tracing::warn!("      ⭐⭐ SIGN-ON REPAIR LOADOUT: {w}"),
+                                Err(e) => tracing::warn!("      ⛔ sign-on repair: the in-world loadout did not follow ({e:#}); the next store open tries again"),
+                            }
+                        }
+                        return;
+                    }
+                    Err(e) => {
+                        tracing::warn!("      ⛔ sign-on loadout repair failed: {e:#}");
+                        return;
+                    }
                 }
             }
-        }
-        Err(e) => tracing::warn!("      sign-on loadout repair not run: {e:#}"),
+            tracing::warn!("      sign-on loadout repair not run: {why}");
+        })
     });
 }
 
-/// The locked part of [`repair_loadout_after_signon`]: the entries equipped, for the caller to follow
-/// once the locks are released.
-fn repair_loadout() -> anyhow::Result<Option<Vec<(u64, u16, usize)>>> {
-    // The first store read waits for the store's initialisation (on this process's other thread) and
-    // is None when the store is off; nothing to repair then.
-    let (completed, stored, has_profile) = crate::player_store::view(|s| {
-        let c = s.chr();
-        (
-            c.completions.contains_key(&SIGNON_BACKFILL_ACTIVITY),
-            c.items.iter().map(|i| (i.soid, i.element.clone())).collect::<Vec<_>>(),
-            c.profile_object.is_some() || c.profile.is_some(),
-        )
-    })
-    .ok_or_else(|| anyhow::anyhow!("the player store is off (D1_STORE)"))?;
-    anyhow::ensure!(has_profile, "the store holds no profile yet");
-    let backfill = completed && crate::rewards::mission1_ship_grant_enabled();
+/// One attempt of [`repair_loadout_after_signon`], under the state lock.
+fn repair_loadout() -> anyhow::Result<Outcome> {
+    // The first store read waits for the store's initialisation and is None when the store is off.
+    let Some(has_profile) = crate::player_store::view(|s| s.chr().profile_object.is_some() || s.chr().profile.is_some()) else {
+        tracing::warn!("      sign-on loadout repair not run: the player store is off (D1_STORE)");
+        return Ok(Outcome::Nothing);
+    };
+    if !has_profile {
+        return Ok(Outcome::NotReady("the store holds no profile yet".into()));
+    }
     // A profile push already waiting for the client goes first, as for an equip.
     crate::player_store::wait_for_push_taken();
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-    let st = guard.as_mut().ok_or_else(|| anyhow::anyhow!("the purchase state is off (D1_VENDOR_SALES)"))?;
+    let Some(st) = guard.as_mut() else {
+        return Ok(Outcome::NotReady("the purchase state is off (D1_VENDOR_SALES)".into()));
+    };
     sync_from_store(st)?;
+    // Read the record only now, with the state lock held and the push taken: a live award or a grant
+    // that landed during the wait is seen, so the Arcadia is never given twice.
+    let record = crate::player_store::view(|s| Record {
+        completed: s.chr().completions.contains_key(&SIGNON_BACKFILL_ACTIVITY),
+        stored: s.chr().items.iter().map(|i| (i.soid, i.element.clone())).collect(),
+    })
+    .ok_or_else(|| anyhow::anyhow!("the player store went away"))?;
+    let backfill = crate::rewards::mission1_ship_grant_enabled();
     let oracle = st.oracle.clone();
     let before = Snapshot::of(st);
-    let Some(r) = repair_state(st, backfill, &stored, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))? else {
-        return Ok(None);
-    };
-    let what = format!("sign-on repair: {}", r.what);
-    if let Err(e) = publish(st, r.sidecar, &what, None) {
-        before.restore(st);
-        return Err(e);
+    if let Some(r) = repair_state(st, backfill, &record, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))? {
+        let what = format!("sign-on repair: {}", r.what);
+        if let Err(e) = publish(st, r.sidecar, &what, None) {
+            before.restore(st);
+            return Err(e);
+        }
+        tracing::warn!("      ⭐⭐ {what}; profile push written");
     }
-    tracing::warn!("      ⭐⭐ {what}; profile push written");
-    Ok(Some(r.equipped))
+    let profile = st.profile.clone();
+    drop(guard);
+    // Outside the locks: which entries the stored peer card does not name yet.
+    let follow = loadout_to_follow(&profile, peer_equipped_instance);
+    Ok(if follow.is_empty() { Outcome::Nothing } else { Outcome::Done(follow) })
 }
+
+// STUB-BEGIN (the real one is player_store::peer_equipped_instance, not yet added)
+fn peer_equipped_instance(_index: usize) -> Option<u64> {
+    None
+}
+// STUB-END
 
 /// The activity index of A Guardian Rises (hash 0x6e0dae89) in the record's completions.
 const SIGNON_BACKFILL_ACTIVITY: u16 = 164;
@@ -1792,14 +1870,14 @@ mod tests {
     fn the_repair_backfills_the_arcadia_and_equips_it() {
         let (hash, ci) = arcadia();
         let mut s = st(0);
-        let r = repair_state(&mut s, true, &[], |i| Ok(i.to_vec())).unwrap().expect("a repair");
+        let r = repair_state(&mut s, true, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("a repair");
         let (soid, _) = r.sidecar.clone().expect("the Arcadia's element");
         assert_eq!(soid, 0x601);
-        assert_eq!(r.equipped, vec![(0x601, ci, 9)], "the new ship is equipped (hash {hash})");
+        let _ = (ci, hash);
         assert_eq!(entry(&s.profile, 9), 0x601);
         assert!(r.what.contains("Arcadia given") && r.what.contains("equipped at index 9"), "{}", r.what);
         let after = (s.profile.clone(), s.next_soid);
-        assert!(repair_state(&mut s, true, &[], |i| Ok(i.to_vec())).unwrap().is_none(), "a second sign-on changes nothing");
+        assert!(repair_state(&mut s, true, &done(&[]), |i| Ok(i.to_vec())).unwrap().is_none(), "a second pass changes nothing");
         assert_eq!((s.profile, s.next_soid), after);
     }
 
@@ -1809,26 +1887,79 @@ mod tests {
     fn the_repair_does_not_give_when_it_should_not() {
         let (_, ci) = arcadia();
         let mut s = st(0);
-        assert!(repair_state(&mut s, false, &[], |i| Ok(i.to_vec())).unwrap().is_none(), "not completed, or the knob is off");
+        assert!(repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().is_none(), "the backfill knob is off");
+        let not_done = Record { completed: false, stored: Vec::new() };
+        assert!(repair_state(&mut s, true, &not_done, |i| Ok(i.to_vec())).unwrap().is_none(), "A Guardian Rises is not completed");
         assert_eq!(s.next_soid, 0x601);
         let stored = vec![(0xD100_0000_0000_0B01u64, raw_element(ci, 0xD100_0000_0000_0B01))];
-        assert!(repair_state(&mut s, true, &stored, |i| Ok(i.to_vec())).unwrap().is_none(), "the store holds the Arcadia");
+        assert!(repair_state(&mut s, true, &done(&stored), |i| Ok(i.to_vec())).unwrap().is_none(), "the store holds the Arcadia");
         let junk = vec![(0xD100_0000_0000_0B02u64, vec![9u8; 5])];
-        assert!(repair_state(&mut s, true, &junk, |i| Ok(i.to_vec())).unwrap().is_none(), "undecodable: do not grant");
+        assert!(repair_state(&mut s, true, &done(&junk), |i| Ok(i.to_vec())).unwrap().is_none(), "undecodable: do not grant");
         let before = (s.profile.clone(), s.next_soid);
-        let e = repair_state(&mut s, true, &[], |_| anyhow::bail!("codec refused")).unwrap_err();
+        let e = repair_state(&mut s, true, &done(&[]), |_| anyhow::bail!("codec refused")).unwrap_err();
         assert!(e.to_string().contains("codec refused"));
         assert_eq!((s.profile.clone(), s.next_soid), before, "a failed repair changes nothing");
         // Any held ship: no Arcadia, and an unequipped one is just equipped.
         put_item(&mut s.profile, 123, 111, 0xD100_0000_0000_0C01);
-        let r = repair_state(&mut s, true, &[], |i| Ok(i.to_vec())).unwrap().expect("equip only");
+        let r = repair_state(&mut s, true, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("equip only");
         assert!(r.sidecar.is_none() && s.next_soid == 0x601);
-        assert_eq!(r.equipped, vec![(0xD100_0000_0000_0C01, 111, 9)]);
+        assert_eq!(entry(&s.profile, 9), 0xD100_0000_0000_0C01);
+    }
+
+    fn done(stored: &[(u64, Vec<u8>)]) -> Record {
+        Record { completed: true, stored: stored.to_vec() }
+    }
+
+    /// The record is read late (after the wait for a pending push): an Arcadia a live award stored in
+    /// the meantime is seen, and nothing is given a second time.
+    #[test]
+    fn a_record_read_after_the_wait_stops_a_second_arcadia() {
+        let (_, ci) = arcadia();
+        let early = done(&[]);
+        let late = done(&[(0xD100_0000_0000_0D01, raw_element(ci, 0xD100_0000_0000_0D01))]);
+        let mut s = st(0);
+        assert!(repair_state(&mut s, true, &late, |i| Ok(i.to_vec())).unwrap().is_none(), "the late record holds the Arcadia");
+        assert_eq!((s.next_soid, holds_ship(&s.profile)), (0x601, false));
+        assert!(repair_state(&mut s, true, &early, |i| Ok(i.to_vec())).unwrap().is_some(), "the early record would have given one");
+    }
+
+    /// The in-world loadout follows when the profile names an instance the peer card does not (empty,
+    /// unreadable or another one), for the ship and primary only; equal entries ask for nothing.
+    #[test]
+    fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
+        let mut p = st(0).profile;
+        put_item(&mut p, 123, 111, 0xD100_0000_0000_0E01);
+        put_item(&mut p, 93, 3598, 0xD100_0000_0000_0E02);
+        put_item(&mut p, 103, 3598, 0xD100_0000_0000_0E03);
+        for (i, inst) in [(9, 0xD100_0000_0000_0E01u64), (6, 0xD100_0000_0000_0E02), (7, 0xD100_0000_0000_0E03)] {
+            p[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].copy_from_slice(&inst.to_le_bytes());
+        }
+        let both = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E01, 111, 9)];
+        let mut got = loadout_to_follow(&p, |_| Some(0));
+        got.sort_by_key(|g| g.2);
+        assert_eq!(got, both, "empty peer entries (special at 7 is never followed)");
+        assert_eq!(loadout_to_follow(&p, |_| None).len(), 2, "an unreadable card asks for a follow");
+        let only_ship = loadout_to_follow(&p, |i| Some(if i == 6 { 0xD100_0000_0000_0E02 } else { 0xD100_0000_0000_0999 }));
+        assert_eq!(only_ship, vec![(0xD100_0000_0000_0E01, 111, 9)], "a different instance follows, an equal one does not");
+        assert!(loadout_to_follow(&p, |i| Some(entry(&p, i))).is_empty(), "equal entries: nothing");
+        assert!(loadout_to_follow(&st(0).profile, |_| Some(0)).is_empty(), "nothing equipped, nothing to follow");
+    }
+
+    /// Restores `D1_SIGNON_LOADOUT_REPAIR` however the test ends.
+    struct KnobGuard(Option<std::ffi::OsString>);
+    impl Drop for KnobGuard {
+        fn drop(&mut self) {
+            match self.0.take() {
+                Some(v) => std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", v),
+                None => std::env::remove_var("D1_SIGNON_LOADOUT_REPAIR"),
+            }
+        }
     }
 
     #[test]
     fn the_knob_off_does_nothing() {
         // Default on; "0" off. (Process-wide env: this is the only test that sets it.)
+        let _guard = KnobGuard(std::env::var_os("D1_SIGNON_LOADOUT_REPAIR"));
         std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", "0");
         assert!(!signon_loadout_repair_enabled());
         repair_loadout_after_signon(); // returns without spawning: no store is needed
