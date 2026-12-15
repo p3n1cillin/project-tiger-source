@@ -1,4 +1,4 @@
-# Contributor checkpoint — 14 December 2026
+# Contributor checkpoint — 15 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -17,7 +17,7 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (14 December 2026)
+## What works today (15 December 2026)
 
 For testers, in plain words:
 
@@ -28,6 +28,12 @@ For testers, in plain words:
 - On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty, Sparrows cannot be summoned, and the special and heavy weapon slots are locked.
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - The rewards screen of a mission started from Missions & strikes cannot be left (#808). End session in the launcher is the way out.
+- A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.
+- Setup finds a misplaced 1.33 update and checks the game's `modules` (#1042), and stops when the game copy lacks `libc.prx` or `libSceFios2.prx` in `sce_module` (#1047). Check run against a real working game copy: ok. Two tester crash reports were this cause.
+- You can run the same server set as Our servers on your own machine: the local servers kit in `ps4/hosting/` (#1043, #1044, #1046) and the launcher's `D1_LOCAL_RELAY_URL` loopback setting (#1045). The kit was run for real under Linux: the relay came up and sessions for Mission 1, orbit and the Tower reached ready; no game client connected. The launcher side has unit tests only and has not been seen in the launcher window.
+- The item manager on Our servers (hosted mode #1035, the launcher's Items button #1040, one item manager per session through the relay #1044): offline end to end under Linux through the relay client, with the page served and the guards working. Not switched on at Our servers; not seen in game.
+- Tester sessions of 14 and 15 December found more problems, kept in [KNOWN-ISSUES.md](KNOWN-ISSUES.md): a Moon mission (world `act_moon_m3_lowercitadel`) can complete when one rear squad falls, before its last fight is done (fix in progress); a mission wait on a squad the game client never reports holds or is released by a cap, because the script host cannot yet tell "never reported" from "reported"; after "every player dead" nothing restarts the encounter (wipe handling is not wired for 56578; `D1_AH_HARD_WIPE` is off and its contract is from another build, untested); several story missions were left in early phases with no logged reason (`act_moon_m7_selection` waits on an objective trigger the client did not send in two sessions; `act_venus_m01_engineering` stops in its entrance phases). The rolling release of 15 December did not publish because its CI gate could not start CI (#1050, in review).
+- Reported by testers and not confirmed by us: Chamber of Night's final room, doors not opening in some missions, padlocked slots, Sparrows, "it's invisible".
 
 **Status words.** These are the only words used for a mission's state, here and in the other status pages.
 
@@ -49,13 +55,13 @@ For testers, in plain words:
 | --- | --- | --- |
 | Fist of Crota (207) | completes (played by a tester) | Finishable with bugs: wrong spawn, no dialogue after the opening, the Blade of Crota is there from the start, Sardok appears as soon as the last objective starts, the "A Dark Burden" debuff and the darkness zone in the last area are missing. |
 | The Wakening (211) | completes (played by a tester) | Doors in the Temple of Crota and The World's Grave stay shut; the tester teleported through them. Few enemies before the boss; some in the final room spawn out of bounds. |
-| Restoration (166) | plays partly: its own route does not run | The player starts in A Guardian Rises' boss area, whose enemies and boss work. "Mission Complete" shows after about two to three minutes whatever the player does. |
+| Restoration (166) | plays partly: its own route does not run | The player starts in A Guardian Rises' boss area, whose enemies and boss work. "Mission Complete" shows after about two to three minutes whatever the player does. A change so its objectives wait for the player instead of timers (#1049) is in review: offline replays only. |
 | The Dark Within (168) | completes (played by a tester) | Ends after the final-room Wizard dies (tester, Our servers, 0.1.19, 14 December) since kills are passed on to the mission's steps (#891, #894). The tester's note on enemies spawning at wrong times or places stands. |
 | The Warmind (170) | plays partly: stalls at find the vehicle grid | The sync prompt now appears, but the Ghost never finishes syncing. |
 | The Last Array (172) | plays partly: stalls at the first kill objective | No enemies in public loads. |
 | The Dark Beyond (174) | plays partly: stalls at track the guardian | The first objective never advances. |
 | The World's Grave (176) | plays partly: reaches the last area | Moves past "Conquer the Knight" once every enemy in the area is dead (testers, Our servers, 0.1.19, 14 December, #891/#894). Doors on the way stay shut (the testers went through them) and the object to scan at the end is missing. Kill credit for enemy groups that share one counter (#897) is live and not yet seen in game. |
-| The Sword of Crota (178) | plays partly: stalls at the first objective | The ritual site never updates it. |
+| The Sword of Crota (178) | plays partly: stalls at the first objective | The ritual site never updates it. The last fight's ogre wait now ignores a count flicker and logs what released each wait (#1048): offline replays only. |
 | Chamber of Night (180) | plays partly: stalls after the boss Ogre (tester, before #898) | A rebuilt mission flow is live since 14 December (#898): in five lab runs with no player input it loaded, ran its steps in order, played the cutscene and completed; the fights were not played, so the tester's findings (enemies short of the room, the Ogre's door late, no objective after it) are not yet seen fixed. |
 | Shrine of Oryx (182) | plays partly: stalls at assassinate the baron | The baron does not spawn. |
 | A Stranger's Call (184) | plays partly: stalls at scan the conflux | The first two objectives complete on their own; the conflux does not spawn. |
@@ -98,7 +104,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; the
 | --- | --- | --- |
 | Doors open and enemies get their orders (#862, 51 worlds) | Live | Not yet seen in game. |
 | Squad tracking for The Dark Within and The Warmind (#868) | Live | A lab run with assist only. Last Rites and Lost to Light are not covered by #868. |
-| Kills passed on to mission steps (#891, #894, #897) | Live on Our servers | Seen in game by testers on 14 December: The Dark Within ends after the Wizard, The World's Grave moves past the Knight. Groups sharing one counter (#897): offline replay only. Not active on This PC until the script bridge runs there. |
+| Kills passed on to mission steps (#891, #894, #897) | Live on Our servers | Seen in game by testers on 14 December: The Dark Within ends after the Wizard, The World's Grave moves past the Knight. Groups sharing one counter (#897): offline replay only. Not active on This PC (a local copy of Our servers) until the script bridge runs there. |
 | Enemies leaving their spawn (default task, #896) | Off | Cause seen in the lab on 14 December (build 56578, release 0.1.19, Our servers, lab key): a group whose row names no task stood still (0 to 7 m in seven minutes); with a default task the same eight groups moved 10 to 110 m. The choice of task is ours, not the original's. Most placed groups in strikes, patrols and many missions name no encounter at all and are not covered. |
 | Restoration start position (#876) | Live | Not yet seen in game. |
 | A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |

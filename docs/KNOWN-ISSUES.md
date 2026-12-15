@@ -2,28 +2,23 @@
 <!-- Shown in Discord's #known-issues as it is: keep it under 1,900 characters, plain bullets, first line "# Known issues: current tester build". No version numbers (they go stale). -->
 
 **What runs**
-- **Orbit** (Reef, Strikes, Patrols) and **Mission 1**. Expect missing pieces and stops (#634).
-- **Tower**: after Mission 1, hold **CONTINUE** on Activity Rewards.
-- **Missions & strikes** (Our servers, experimental): public areas often miss enemies and objects; some doors stay shut.
-- **Vault of Glass**: plates appear but don't activate. Reef vendors are empty.
-- A to B and straight back to A can still hang some public loads (#669).
+- **Orbit** and **Mission 1** (#634). **Tower**: hold **CONTINUE** on Activity Rewards.
+- **Missions & strikes** (experimental): public areas often miss enemies and objects; doors can stay shut. Many missions stop early with no logged reason (Moon M7, Venus M01). One Moon mission can end after one rear squad falls. After "every player dead" nothing restarts the fight.
+- **Vault of Glass**: plates don't activate. Reef vendors are empty.
+- A to B and back to A can hang public loads (#669).
+- Reported, not confirmed by us: Chamber of Night last room, doors not opening, padlocked slots, sparrows, "it's invisible".
 
 **Our servers**
-- No network setup or game data needed. Orbit ~2 min, Mission 1 ~5 min.
-- Key required (`/tester-key` in Discord); 30 players max. Error **weasel**: connection lost.
-- Your Guardian is **saved** in Orbit and Mission 1 (new the first time), **shared** in the Tower and Missions & strikes.
-- **Linux**: use the **Linux zip** (native). The Windows zip under Proton can close ~5 s after start (`sku_manager`); not fixed yet.
-- **This PC** servers need network setup once per folder.
+- No network setup or game data needed. Key required (`/tester-key`); 30 players. Error **weasel**: connection lost.
+- Guardian **saved** in Orbit and Mission 1, **shared** in Tower and Missions & strikes. Saved Guardians get ship and primary weapon back at sign-in (#1041).
+- **Linux**: use the **Linux zip**. The Windows zip under Proton can close ~5 s after start; not fixed.
+- **This PC** is a local copy of Our servers (experimental); network setup once per folder.
 - Updates install when `Destiny.exe` starts.
+- The 15 Dec rolling release did not publish (#1050).
 
 **Your dump**
-- Closes right after start every time: re-copy `sku_config.txt` in FTP **Binary** mode.
-- In OneDrive: choose *Always keep on this device* or move it out (error -93, crashes on load).
-- 30 FPS by default; **Settings > Frame rate above 30** for 60 (experimental: the Breach to Divide load can crash, #662, and recoil rises).
+- Closes ~2 s after start: Setup now stops if `sce_module` lacks `libc.prx` or `libSceFios2.prx`. Else re-copy `sku_config.txt` in FTP **Binary** mode.
+- OneDrive: *Always keep on this device* (error -93).
+- 30 FPS default; 60 is experimental (#662).
 
-**Fixed recently**
-- A new Guardian on our servers has its level data from creation (#741).
-- **This PC** no longer refuses some Windows PCs as "Wine/Proton" (#745).
-
-**Reporting**
-Redacted logs submit automatically on crashes and failed starts. Use **Send report...** to add notes.
+**Reporting**: use **Send report...**; crash logs submit automatically.
