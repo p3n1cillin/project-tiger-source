@@ -25,7 +25,7 @@
 //! | cinematic (6) | `0x8080254D` | start (+0), change counter (+4), playing (+8) | `0x403140` setter; live start = stamp − 1 |
 //! | player trigger (29) | `0x80800463` | enabled (+0), arming (+4, 16 bits) | our armed images; live +4 changes |
 //! | squad (1) | `0x8080071E` | objective ref (+0), count (+0x2C/+0x30), generation (+0x44) | d1-squad-states.py layout; live objective ref |
-//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..), machine (+0x4C) | sensor_objective.rs (native divide16) |
+//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`) | sensor_objective.rs (native divide16) |
 //! | object (4) | `0x808007D9` | incarnation (+0), created (+8); with `D1_AH_SCRIPTS_INTERACTABLE` also the placement's interactable command (slot 0) and device command (slot 1) | blockers-2026-10-15 layout |
 //! | scoreboard (15) | `0x808008D0` | player row 0 stats, f32 at +0x20 + 4·column | the post-game scoreboard (kills 0, precision 18, deaths 22) |
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
@@ -569,6 +569,13 @@ pub struct RowEncoders {
     /// `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES=184,187,193`: the same, only for these activities (`for_activity`).
     no_nav_all: bool,
     no_nav_activities: Vec<u32>,
+    /// `D1_AH_OBJECTIVE_NO_PATH_HINT=1` (#1073): the waypoint entry's `+0x4C` (row `+0x4C` for entry 0) goes out as
+    /// 0xFFFFFFFF instead of our machine id. 56578's nav path query (FUN_0010d950, the caller of the #805 fault at
+    /// 0x3458d3) reads that field as a slice-set bubble index: below 0x80 it fetches registry slot `(v & 0x3f) * 8`
+    /// and dereferences its handle unchecked, so a bubble whose state-0 slice set is not loaded faults; 0x80 or more
+    /// skips the registry read (the path gets no bubble hint). The marker's target still comes from the nav ref at
+    /// `+0x60`. Read from the 56578 code (Ghidra, private notes); what the live host sent there is not known.
+    objective_no_path_hint: bool,
     /// The flag hashes each object filter row last held, and the filter each placement reads.
     filter_flags: HashMap<RowKey, Vec<u32>>,
     placements: HashMap<RowKey, RowKey>,
@@ -597,6 +604,7 @@ impl RowEncoders {
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_activities: activity_list(std::env::var("D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES").ok().as_deref()),
+            objective_no_path_hint: std::env::var("D1_AH_OBJECTIVE_NO_PATH_HINT").is_ok_and(|v| v.trim() == "1"),
             filter_flags: HashMap::new(),
             placements: HashMap::new(),
             placements_logged: HashSet::new(),
@@ -617,6 +625,11 @@ impl RowEncoders {
     /// `D1_AH_OBJECTIVE_NO_NAV`: the env knob is read once in `new`; this replaces it.
     pub fn set_objective_no_nav(&mut self, on: bool) {
         self.objective_no_nav = on;
+    }
+
+    /// `D1_AH_OBJECTIVE_NO_PATH_HINT`: the env knob is read once in `new`; this replaces it.
+    pub fn set_objective_no_path_hint(&mut self, on: bool) {
+        self.objective_no_path_hint = on;
     }
 
     /// A run of `activity` starts: objectives go out without their nav point if `D1_AH_OBJECTIVE_NO_NAV=1`
@@ -884,6 +897,10 @@ impl RowEncoders {
                         image
                     }
                 };
+                let mut image = image;
+                if self.objective_no_path_hint {
+                    put_u32(&mut image, 0x4C, u32::MAX);
+                }
                 with_a(TAG_PLAYER_OBJECTIVE, image)
             }
             "object" => {
@@ -1459,6 +1476,29 @@ mod tests {
         assert_eq!(sent_on[0], 3, "on: Active is still mode 3");
         let done = json!({"state": 3, "navPoints": []});
         assert_eq!(image(&on.encode(k, "playerObjective", &done, None, CTX, &map)), d1_oracle::sensor_objective::cleared());
+    }
+
+    #[test]
+    fn the_no_path_hint_knob_sends_no_bubble_and_keeps_the_nav_point() {
+        // #1073: the waypoint entry's +0x4C is the client's path bubble index; 0xFFFFFFFF skips its registry read.
+        let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
+        let with_nav = json!({"state": 2, "navPoints": [{"ref": {"bundle": 0x992B, "typeId": 0x2C, "typeIndex": 52}, "x": 0, "y": 0, "z": 0}]});
+        let without = json!({"state": 2, "navPoints": []});
+        let mut off = RowEncoders::new();
+        off.set_objective_no_path_hint(false);
+        let mut on = RowEncoders::new();
+        on.set_objective_no_path_hint(true);
+        let a = image(&off.encode(k, "playerObjective", &with_nav, None, CTX, &map)).to_vec();
+        let b = image(&on.encode(k, "playerObjective", &with_nav, None, CTX, &map)).to_vec();
+        assert_eq!(&a[0x4C..0x50], &u32::from(CTX.machine).to_le_bytes(), "off: the machine id, as before");
+        assert_eq!(&b[0x4C..0x50], &u32::MAX.to_le_bytes(), "on: no bubble hint");
+        let mut rest = a.clone();
+        rest[0x4C..0x50].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(b, rest, "on: only +0x4C differs; the nav ref at +0x60 and the mode stay");
+        let p = image(&on.encode(k, "playerObjective", &without, None, CTX, &map)).to_vec();
+        assert_eq!(&p[0x4C..0x50], &u32::MAX.to_le_bytes(), "an objective with no nav point gets no hint either");
+        let done = json!({"state": 3, "navPoints": []});
+        assert_eq!(image(&on.encode(k, "playerObjective", &done, None, CTX, &map)), d1_oracle::sensor_objective::cleared(), "finished stages still clear");
     }
 
     #[test]
