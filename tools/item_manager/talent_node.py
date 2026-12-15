@@ -206,6 +206,18 @@ def main(argv=None):
             shutil.rmtree(scratch, ignore_errors=True)
 
 
+def fail(e):
+    """Print the one JSON error line the caller reads ({"ok": false, "error"}) for an exception or a sys.exit(...)
+    the tools this calls end with (a missing content entry, a codec failure). The serve loop's error text after
+    END is not read by the responder, so without this line a failure arrived as "the talent tool printed nothing"."""
+    if isinstance(e, SystemExit):
+        text = e.code if isinstance(e.code, str) else f"a tool exited with code {e.code}"
+    else:
+        text = f"{type(e).__name__}: {e}"
+    print(json.dumps({"ok": False, "error": text[-600:]}))
+    return 1
+
+
 def _run(a):
     with open(a.element, "rb") as f:
         el = decode(m.ITEM_TAG, f.read(), "talent-el")
@@ -292,10 +304,14 @@ def serve():
                 os.chdir(req["cwd"])
             with contextlib.redirect_stdout(buf):
                 code = main(req["args"]) or 0
-        except SystemExit as e:
+        except SystemExit as e:  # a tool's sys.exit("message") or argparse's exit on bad arguments
             code = e.code if isinstance(e.code, int) else 1
+            with contextlib.redirect_stdout(buf):
+                fail(e)
         except Exception as e:  # one bad request must not end the server
             err = str(e).replace("\n", " ")
+            with contextlib.redirect_stdout(buf):
+                fail(e)
         sys.stdout.write(buf.getvalue())
         sys.stdout.write(f"{END} {code} {err}\n")
         sys.stdout.flush()
