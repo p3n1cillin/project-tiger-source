@@ -23,7 +23,7 @@ def user_import():
 
 script main():
     interactable_objective_hive_shore.announce()
-    sleep_until(enc_hive_shore_reliquary.at_door())
+    enc_hive_shore_reliquary.wait_door()
     enc_hive_shore_reliquary.arm_door()
     sleep_until(enc_hive_shore_reliquary.door_used())
     interactable_objective_hive_shore.finish()

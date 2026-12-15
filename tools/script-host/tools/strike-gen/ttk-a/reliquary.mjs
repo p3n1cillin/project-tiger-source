@@ -33,8 +33,10 @@ script sc_warsat():
 def warsat_cleared():
     return warsat_done
 
-def at_door():
-    return pt_door_entry.is_triggered()
+# The wait on the door's volume is a blocking def, not a polled one: the shared pass (arm.mjs) arms a trigger only in front
+# of a sleep_until it can see, and a trigger nobody armed never fires, so the door was never placed. Ours.
+def wait_door():
+    sleep_until(pt_door_entry.is_triggered())
 
 def arm_door():
     o_pod_door.create()
@@ -181,7 +183,7 @@ location mind_a
 encounter_handle enc_hive_shore_reliquary`, `
 script main():
     interactable_objective_hive_shore.announce()
-    sleep_until(enc_hive_shore_reliquary.at_door())
+    enc_hive_shore_reliquary.wait_door()
     enc_hive_shore_reliquary.arm_door()
     sleep_until(enc_hive_shore_reliquary.door_used())
     interactable_objective_hive_shore.finish()
