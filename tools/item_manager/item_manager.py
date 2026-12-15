@@ -1408,8 +1408,18 @@ def instance_slot(obj, inst):
     return None
 
 
+CLASS_NAMES = ("Titan", "Hunter", "Warlock")
+# The class byte of the character record (the profile's identity {race, gender, class} at +0x08, the
+# same look the roster cards carry): what the Guardian IS, whatever it wears.
+LOOK_CLASS_AT = 0x0A
+
+
 def guardian_class(obj):
-    """The Guardian's class from an equipped class-locked piece (subclass first, then armour)."""
+    """The Guardian's class: the class byte of its character record; only when the record has none
+    (too short, or not one of the three classes) from an equipped class-locked piece (subclass first,
+    then armour). None when neither says."""
+    if len(obj) > LOOK_CLASS_AT and obj[LOOK_CLASS_AT] < len(CLASS_NAMES):
+        return CLASS_NAMES[obj[LOOK_CLASS_AT]]
     for inst in equipped(obj)[:6]:
         if not inst:
             continue
@@ -1417,7 +1427,7 @@ def guardian_class(obj):
         if s is None:
             continue
         cls = ITEMS.get(entry(obj, s)[0], {}).get("cls")
-        if cls in ("Titan", "Hunter", "Warlock"):
+        if cls in CLASS_NAMES:
             return cls
     return None
 
@@ -1951,8 +1961,10 @@ def give(content, quantity, level):
     cls = d.get("cls")
     if cls in ("Titan", "Hunter", "Warlock"):
         mine = guardian_class(obj)
-        if mine and mine != cls:
-            what = "subclass" if d["slot"] == "Subclass" else "gear"
+        what = "subclass" if d["slot"] == "Subclass" else "gear"
+        if mine is None:
+            raise Refused(f"{label} is {cls} {what}, and your Guardian's class is not known yet: nothing class-locked is given until it is")
+        if mine != cls:
             raise Refused(f"{label} is {cls} {what}; your Guardian is a {mine}")
     if d["instanced"]:
         slot = next((s for s in slots if entry(obj, s)[0] == 0xFFFF), None)
@@ -2055,6 +2067,51 @@ def select_key(key):
     if key.lower() not in {k.lower() for k in read_store().get("characters", {})}:
         raise Refused("no such character")
     return key
+
+
+# ── audit log ───────────────────────────────────────────────────────────────────────────────
+def audit(action, key, item, result, now=None):
+    """One line on stdout for a give / equip / delete request: UTC time, action, character key, item,
+    result. The session's stdout is kept per session on the server. No names, no account ids."""
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    line = " ".join(f"ITEM-AUDIT {stamp} action={action} character={key or '-'} item={item or '-'} result={result}".split())
+    print(line[:300], flush=True)
+    return line
+
+
+def _audit_key():
+    try:
+        return character(read_store())[0]
+    except Exception:
+        return None
+
+
+def _audit_slot_item(slot):
+    """`content:N hash:H` of what a slot holds, or `slot:N` when it cannot be read."""
+    try:
+        content = entry(current_profile(read_store()), int(slot))[0]
+        h = ITEMS.get(content, {}).get("hash")
+        return f"content:{content}" + (f" hash:{h}" if h else "")
+    except Exception:
+        return f"slot:{slot}"
+
+
+def audited(action, item, fn, *args):
+    """Run `fn(*args)` and log the request with its result: ok, or refused with the reason."""
+    key = _audit_key()
+    try:
+        out = fn(*args)
+    except (Refused, BadRequest, Busy) as e:
+        audit(action, key, item, f"refused: {e}")
+        raise
+    except Exception as e:
+        audit(action, key, item, f"error: {type(e).__name__}")
+        raise
+    if isinstance(out, dict) and out.get("ok") is False:
+        audit(action, key, item, f"refused: {out.get('error', '')}")
+    else:
+        audit(action, key, item, "ok")
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -2201,13 +2258,15 @@ class Handler(BaseHTTPRequestHandler):
         """The answer for one POST, or None for a path that is not a route. Runs under LOCK; the caller sends it."""
         if self.path == "/api/give":
             level = max(1, min(MAX_LIGHT_LEVEL, int(body.get("level", 60))))
-            return give(int(body["content"]), int(body.get("quantity", 1)), level)
+            content = int(body["content"])
+            h = ITEMS.get(content, {}).get("hash")
+            return audited("give", f"content:{content}" + (f" hash:{h}" if h else ""), give, content, int(body.get("quantity", 1)), level)
         if self.path == "/api/remove":
-            return remove(int(body["slot"]))
+            return audited("delete", _audit_slot_item(body["slot"]), remove, int(body["slot"]))
         if self.path == "/api/talent":
             return choose_talent(int(body["slot"]), int(body["node"]))
         if self.path == "/api/equip":
-            return equip(int(body["slot"]))
+            return audited("equip", _audit_slot_item(body["slot"]), equip, int(body["slot"]))
         if self.path == "/api/keep":
             return keep()
         if self.path == "/api/guardians/restore":

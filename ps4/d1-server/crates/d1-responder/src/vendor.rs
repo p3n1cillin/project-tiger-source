@@ -1231,6 +1231,17 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
+/// The instance of `content` that character bucket `ordinal` holds, if any.
+fn first_held_content(profile: &[u8], ordinal: u8, content: u16) -> Option<u64> {
+    let (first, count, _) = bucket(ordinal)?;
+    (first..first + count).find_map(|s| {
+        let e = PROFILE_SLOTS + 32 * s as usize;
+        let entry = profile.get(e..e + 16)?;
+        let instance = u64::from_le_bytes(entry[8..16].try_into().ok()?);
+        (u16::from_le_bytes([entry[0], entry[1]]) == content && instance != 0).then_some(instance)
+    })
+}
+
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
     let (first, count, _) = bucket(ordinal)?;
@@ -1293,7 +1304,7 @@ fn repair_state(
     st: &mut State,
     backfill: bool,
     record: &Record,
-    enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+    enc: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
 ) -> anyhow::Result<Option<Repair>> {
     let before = Snapshot::of(st);
     let built = (|| -> anyhow::Result<Option<Repair>> {
@@ -1303,9 +1314,37 @@ fn repair_state(
             let hash = crate::rewards::ARCADIA_CLASS_JUMPSHIP;
             let ci = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("Arcadia ({hash}) has no content index"))?;
             if !crate::rewards::arcadia_already_held(ci, [], record.stored.iter().map(|(soid, e)| (*soid, e.as_slice()))) {
-                let (what, sc) = build_give(st, hash, 1, enc)?;
+                let (what, sc) = build_give(st, hash, 1, &enc)?;
                 parts.push(format!("Arcadia given ({what})"));
                 sidecar = sc;
+            }
+        }
+        // A subclass locked to another class (a Guardian re-created as another class kept the earlier
+        // one's second subclass): taken out; if the equipped one went, the class's starting one is
+        // equipped (given first when the profile lacks it). The class is the look's, not the gear's.
+        if let Some(class) = crate::player_store::profile_class(&st.profile) {
+            let dropped = crate::player_store::drop_other_class_subclasses(&mut st.profile, class);
+            for d in &dropped {
+                tracing::warn!("      ⭐⭐ SIGN-ON REPAIR SUBCLASS: content {} is class {}'s, the Guardian is class {}: removed", d.content, d.item_class, class);
+                parts.push(format!("subclass {} (class {}) removed from a class {} Guardian", d.content, d.item_class, class));
+            }
+            if !dropped.is_empty() {
+                let start = crate::player_store::starting_subclass(class);
+                let held = |p: &[u8]| start.and_then(|c| first_held_content(p, 0x06, c));
+                if held(&st.profile).is_none() && sidecar.is_none() {
+                    if let Some(hash) = start.and_then(crate::content::item_hash) {
+                        match build_give(st, hash, 1, &enc) {
+                            Ok((what, sc)) => {
+                                parts.push(format!("starting subclass given ({what})"));
+                                sidecar = sc;
+                            }
+                            Err(e) => parts.push(format!("starting subclass not given ({e:#}); the next sign-in tries again")),
+                        }
+                    }
+                }
+                if let Some((instance, content)) = crate::player_store::reequip_bucket(&mut st.profile, 0x06, 0, start) {
+                    parts.push(format!("subclass {instance:#x} (content {content}) equipped"));
+                }
             }
         }
         for (instance, content, index) in equip_held_unequipped(&mut st.profile) {
@@ -1874,6 +1913,49 @@ mod tests {
         let after = (s.profile.clone(), s.next_soid);
         assert!(repair_state(&mut s, true, &done(&[]), |i| Ok(i.to_vec())).unwrap().is_none(), "a second pass changes nothing");
         assert_eq!((s.profile, s.next_soid), after);
+    }
+
+    fn slot_content(s: &State, slot: usize) -> u16 {
+        profile_entry(&s.profile, slot as u16).0
+    }
+
+    /// C2: a Titan whose subclass bucket holds a Hunter's Bladedancer loses it at sign-on, with
+    /// the Titan's own two (equipped Striker) untouched; the second pass changes nothing.
+    #[test]
+    fn the_repair_removes_another_classes_subclass() {
+        let mut s = st(0);
+        for (slot, content, instance) in [(40usize, 710u16, 0xD100_0000_0000_0301u64), (41, 708, 0xD100_0000_0000_0603), (42, 711, 0xD100_0000_0000_0606)] {
+            let e = PROFILE_SLOTS + 32 * slot;
+            s.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
+            s.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
+        }
+        s.profile[EQUIPPED..EQUIPPED + 8].copy_from_slice(&0xD100_0000_0000_0301u64.to_le_bytes());
+        s.profile[(d1_bap::character_lifecycle::LOOK_AT + 2)] = 0;
+        let r = repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("a repair");
+        assert!(r.what.contains("subclass 708 (class 1) removed from a class 0 Guardian"), "{}", r.what);
+        assert_eq!((slot_content(&s, 40), slot_content(&s, 41), slot_content(&s, 42)), (710, 0xFFFF, 711));
+        assert_eq!(entry(&s.profile, 0), 0xD100_0000_0000_0301, "Striker stays equipped");
+        let after = (s.profile.clone(), s.next_soid);
+        assert!(repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().is_none());
+        assert_eq!((s.profile, s.next_soid), after);
+    }
+
+    /// The repair when the equipped subclass is the wrong class and the class's start is held:
+    /// it is removed and the start is equipped. A profile with only the right class changes nothing.
+    #[test]
+    fn the_repair_equips_the_classes_start_when_the_equipped_one_was_wrong() {
+        let mut s = st(0);
+        for (slot, content, instance) in [(40usize, 710u16, 0xD100_0000_0000_0301u64), (41, 709, 0xD100_0000_0000_0603)] {
+            let e = PROFILE_SLOTS + 32 * slot;
+            s.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
+            s.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
+        }
+        s.profile[EQUIPPED..EQUIPPED + 8].copy_from_slice(&0xD100_0000_0000_0301u64.to_le_bytes());
+        s.profile[(d1_bap::character_lifecycle::LOOK_AT + 2)] = 1; // a Hunter whose Striker is still equipped
+        let r = repair_state(&mut s, false, &done(&[]), |i| Ok(i.to_vec())).unwrap().expect("a repair");
+        assert!(r.what.contains("subclass 710 (class 0) removed from a class 1 Guardian"), "{}", r.what);
+        assert_eq!(slot_content(&s, 40), 0xFFFF);
+        assert_eq!(entry(&s.profile, 0), 0xD100_0000_0000_0603, "Gunslinger is equipped");
     }
 
     /// No backfill when the knob or the completion is missing, when any ship is held, when the store

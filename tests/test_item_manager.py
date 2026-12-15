@@ -103,6 +103,107 @@ class ItemManagerTests(unittest.TestCase):
             im.ITEMS.clear()
             im.ITEMS.update(old_items)
 
+    def _class_profile(self, class_byte, worn=()):
+        """A synthetic profile whose character record says `class_byte` (0xFF: none) and which wears
+        `worn`, a list of (slot, content, equipped index)."""
+        im = self.im
+        obj = bytearray(im.PROFILE_BYTES)
+        for s in range(340):
+            struct.pack_into("<H", obj, im.SLOTS + 32 * s, 0xFFFF)
+        obj[im.LOOK_CLASS_AT] = class_byte
+        for n, (slot, content, index) in enumerate(worn):
+            struct.pack_into("<H", obj, im.SLOTS + 32 * slot, content)
+            struct.pack_into("<Q", obj, im.SLOTS + 32 * slot + 8, 0x200 + n)
+            struct.pack_into("<Q", obj, im.EQUIPPED + 8 * index, 0x200 + n)
+        return obj
+
+    def _give_with(self, obj, content):
+        im = self.im
+        items = {
+            20: {"content": 20, "name": "Bladedancer", "slot": "Subclass", "cls": "Hunter", "bucket": 6, "givable": True, "instanced": True},
+            21: {"content": 21, "name": "Hunter Cloak", "slot": "Helmet", "equippable": True, "cls": "Hunter", "bucket": 7, "givable": True, "instanced": True, "tier": 5},
+            22: {"content": 22, "name": "Titan Helm", "slot": "Helmet", "equippable": True, "cls": "Titan", "bucket": 7, "givable": True, "instanced": True, "tier": 5},
+        }
+        saved = (dict(im.ITEMS), im.read_store, im.require_signed_in, im.current_profile)
+        im.ITEMS.clear()
+        im.ITEMS.update(items)
+        im.read_store = lambda: {"characters": {}}
+        im.require_signed_in = lambda rec: "k"
+        im.current_profile = lambda rec: obj
+        try:
+            return im.give(content, 1, 40)
+        finally:
+            im.ITEMS.clear()
+            im.ITEMS.update(saved[0])
+            im.read_store, im.require_signed_in, im.current_profile = saved[1:]
+
+    def test_give_guard_uses_the_class_byte_not_the_gear(self):
+        im = self.im
+        titan_helm = (43, 22, 1)
+        # A Hunter's subclass to a Titan: refused.
+        with self.assertRaises(im.Refused) as r:
+            self._give_with(self._class_profile(0, [titan_helm]), 20)
+        self.assertIn("your Guardian is a Titan", str(r.exception))
+        # The card says Titan, the gear says Hunter: the card wins, so a Hunter item is refused.
+        obj = self._class_profile(0, [(43, 21, 1)])
+        self.assertEqual(im.guardian_class(obj), "Titan")
+        with self.assertRaises(im.Refused) as r:
+            self._give_with(obj, 21)
+        self.assertIn("your Guardian is a Titan", str(r.exception))
+
+    def test_give_of_class_gear_is_refused_when_the_class_is_unknown(self):
+        im = self.im
+        obj = self._class_profile(0xFF)  # no class in the record, nothing class-locked worn
+        self.assertIsNone(im.guardian_class(obj))
+        for content in (20, 21, 22):
+            with self.assertRaises(im.Refused) as r:
+                self._give_with(obj, content)
+            self.assertIn("class is not known", str(r.exception))
+
+    def test_gear_is_only_a_fallback_when_the_record_has_no_class(self):
+        im = self.im
+        saved = dict(im.ITEMS)
+        im.ITEMS.clear()
+        im.ITEMS.update({21: {"cls": "Hunter"}})
+        try:
+            self.assertEqual(im.guardian_class(self._class_profile(0xFF, [(43, 21, 1)])), "Hunter")
+            self.assertEqual(im.guardian_class(self._class_profile(2, [(43, 21, 1)])), "Warlock")
+        finally:
+            im.ITEMS.clear()
+            im.ITEMS.update(saved)
+
+    def test_audit_line_for_every_give_equip_delete(self):
+        import contextlib
+        import io
+        im = self.im
+        line = im.audit("give", "kd", "content:20 hash:0x1", "refused: x\ny", now=0)
+        self.assertEqual(line, "ITEM-AUDIT 1970-01-01T00:00:00Z action=give character=kd item=content:20 hash:0x1 result=refused: x y")
+
+        def run(action, fn):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                try:
+                    im.audited(action, "content:5", fn)
+                except Exception:
+                    pass
+            return out.getvalue().splitlines()
+
+        saved = im._audit_key
+        im._audit_key = lambda: "key1"
+        try:
+            for action in ("give", "equip", "delete"):
+                ok = run(action, lambda: {"ok": True})
+                self.assertEqual(len(ok), 1)
+                self.assertRegex(ok[0], rf"^ITEM-AUDIT \d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ action={action} character=key1 item=content:5 result=ok$")
+
+            def refuse():
+                raise im.Refused("not yours")
+            self.assertTrue(run("equip", refuse)[0].endswith("result=refused: not yours"))
+            self.assertTrue(run("delete", lambda: {"ok": False, "error": "gone"})[0].endswith("result=refused: gone"))
+            self.assertTrue(run("give", lambda: 1 / 0)[0].endswith("result=error: ZeroDivisionError"))
+        finally:
+            im._audit_key = saved
+
     def test_host_header_local_guard(self):
         class FakeHandler(self.im.Handler):
             def __init__(self, host):
