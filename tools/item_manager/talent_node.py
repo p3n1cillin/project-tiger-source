@@ -15,8 +15,11 @@ import argparse
 import json
 import os
 import struct
+import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,6 +31,39 @@ FIXUP = os.path.join(m.REPO, "tools", "ps4_setup", "d1-character-fixup.py")
 SERVER_DIR = os.path.join(m.REPO, "ps4", "d1-server")
 SETS_CACHE = os.path.join(m.WORK, "grid-sets.json")
 PEER_TAG = "0x808017FD"
+SUBCLASS_TABLE = os.path.join(m.REPO, "ps4", "fixtures", "56578", "items", "subclass-grid.tsv")
+_SUBCLASS_GRIDS = None
+_RUN_LOCK = threading.Lock()
+
+
+def subclass_grids():
+    """{content index: grid index} from the committed subclass table (tools/item_manager/subclass_grids.py), read once.
+    Empty when the table is missing. It stands in for the manifest's bucket test, which a host without the manifest
+    cannot make (only content 710 and 711 are known as subclasses then)."""
+    global _SUBCLASS_GRIDS
+    if _SUBCLASS_GRIDS is not None:
+        return _SUBCLASS_GRIDS
+    table = {}
+    try:
+        with open(SUBCLASS_TABLE, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("#") or line.startswith("content_index") or not line.strip():
+                    continue
+                cols = line.rstrip("\n").split("\t")
+                try:
+                    table[int(cols[0])] = int(cols[4])
+                except (ValueError, IndexError):
+                    continue
+    except OSError:
+        pass
+    _SUBCLASS_GRIDS = table
+    return table
+
+
+def scratch_dir():
+    """A directory only this call uses, under the item manager's work folder (the caller removes it)."""
+    os.makedirs(m.WORK, exist_ok=True)
+    return tempfile.mkdtemp(prefix="talent-", dir=m.WORK)
 
 
 def fixup():
@@ -111,18 +147,37 @@ def ornament_of(grid, active):
 
 
 def sets_of(grid):
+    cache = {}
     try:
         with open(SETS_CACHE, encoding="utf-8") as f:
-            cache = json.load(f)
-    except (OSError, ValueError):
-        cache = {}
-    if str(grid) not in cache:
-        r = subprocess.run([sys.executable, "-I", grids.TOOL, str(grid), "--sets"], env=grids._env(),
-                           capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        cache[str(grid)] = json.loads(r.stdout)
-        with open(SETS_CACHE, "w", encoding="utf-8") as f:
-            json.dump(cache, f)
-    return cache[str(grid)]
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            cache = loaded
+    except (OSError, ValueError):  # missing, truncated or corrupt: rebuilt below, never fatal
+        pass
+    s = cache.get(str(grid))
+    if isinstance(s, dict) and "sets" in s and "no_set" in s:
+        return s
+    r = subprocess.run([sys.executable, "-I", grids.TOOL, str(grid), "--sets"], env=grids._env(),
+                       capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    s = json.loads(r.stdout)
+    cache[str(grid)] = s
+    try:  # atomic: a reader never sees a half-written file
+        os.makedirs(os.path.dirname(SETS_CACHE), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix="grid-sets-", suffix=".tmp", dir=os.path.dirname(SETS_CACHE))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(cache, f)
+            os.replace(tmp, SETS_CACHE)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+    except OSError:  # the cache is an optimisation; the answer is already in hand
+        pass
+    return s
 
 
 def main(argv=None):
@@ -139,7 +194,19 @@ def main(argv=None):
                     help="also record the chosen ornament in the item element's first extra content index (+0x26; "
                          "observed in game on one setup, layout not confirmed from the client), only where that slot is empty or already holds one of this grid's own ornaments")
     a = ap.parse_args(argv)
-    os.makedirs(m.WORK, exist_ok=True)
+    # item_manager's decode and encode write fixed names under m.WORK, so each call points m.WORK at a folder of
+    # its own (removed at the end); the lock keeps threads of one process from swapping it under each other.
+    with _RUN_LOCK:
+        root, scratch = m.WORK, scratch_dir()
+        m.WORK = scratch
+        try:
+            return _run(a)
+        finally:
+            m.WORK = root
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _run(a):
     with open(a.element, "rb") as f:
         el = decode(m.ITEM_TAG, f.read(), "talent-el")
     if a.grid is not None:
@@ -184,12 +251,15 @@ def main(argv=None):
     # item alone (14 Nov: a weapon's grid 1358 node rebuilt the subclass rows from the weapon's grid).
     content = struct.unpack_from("<H", el, 0x24)[0]
     m.ITEMS.update(m.ITEMS or m.load_items())
-    is_subclass = m.ITEMS.get(content, {}).get("bucket") == m.SUBCLASS
+    # Without the manifest the bucket is unknown for most subclasses; the committed table lists every one.
+    table_grid = subclass_grids().get(content)
+    is_subclass = m.ITEMS.get(content, {}).get("bucket") == m.SUBCLASS or table_grid is not None
+    mismatch = {"table_grid": table_grid} if table_grid is not None and a.grid is not None and a.grid != table_grid else {}
     if not is_subclass:
         with open(a.peer, "rb") as f, open(a.out_peer, "wb") as g:
             g.write(f.read())
         print(json.dumps({"ok": True, "grid": grid, "active": active, "changed": active != before, "subclass": False,
-                          **({"ornament": ornament} if ornament is not None else {})}))
+                          **({"ornament": ornament} if ornament is not None else {}), **mismatch}))
         return 0
     # The peer view is rebuilt in this process (the fixup tool's own fix(), through the long-running
     # codec) rather than by a second Python and two codec processes: a node change took seconds.
@@ -199,7 +269,7 @@ def main(argv=None):
     fixed = fixup().fix("peer", bytes(peer), grid, False, active=active)
     with open(a.out_peer, "wb") as f:
         f.write(m.encode(PEER_TAG, fixed, "talent-peer"))
-    print(json.dumps({"ok": True, "grid": grid, "active": active, "changed": active != before, "subclass": True}))
+    print(json.dumps({"ok": True, "grid": grid, "active": active, "changed": active != before, "subclass": True, **mismatch}))
     return 0
 
 
