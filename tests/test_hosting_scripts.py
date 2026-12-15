@@ -230,6 +230,32 @@ class UnlockSync(unittest.TestCase):
         self.assertIn('left alone', r.stdout)
         self.assertFalse(control.exists())
 
+    def test_only_the_owners_account_is_compared(self):
+        # A store also holds the accounts of players who joined; the control line is taken by the owner's account alone.
+        other = json.dumps({'account': {'unlock_flags': [7, 8]}})
+        ids = json.dumps({'players': {'player1': {'account': '0x0000000000000001'}}})
+        r, control, root = self.run_sync([1, 2, 3], '1,2,3', extra={'account-0000000000000009.json': other,
+                                                                    'identities.json': ids})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('flags already match', r.stdout)
+        self.assertFalse(control.exists())
+        self.assertFalse((root / 'store' / '.sync-backups').exists())
+
+    def test_several_accounts_without_an_owner_entry_are_left_alone(self):
+        other = json.dumps({'account': {'unlock_flags': [7, 8]}})
+        r, control, _ = self.run_sync([1], '1,2', extra={'account-0000000000000009.json': other})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('2 accounts and no owner entry', r.stdout)
+        self.assertFalse(control.exists())
+
+    @unittest.skipUnless(shutil.which('tar'), 'tar is not installed')
+    def test_the_owners_difference_is_queued_even_beside_other_accounts(self):
+        other = json.dumps({'account': {'unlock_flags': [1, 2, 3]}})
+        ids = json.dumps({'players': {'player1': {'account': '0x0000000000000001'}}})
+        r, control, _ = self.run_sync([1, 9], '1,2,3', extra={'account-0000000000000009.json': other,
+                                                              'identities.json': ids})
+        self.assertEqual(control.read_text(encoding='utf-8'), 'unlock -9 +2 +3\n')
+
     def test_wrong_arguments_are_a_usage_error(self):
         r = subprocess.run([sys.executable, str(HOSTING / 'd1-store-unlock-sync')], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2)
