@@ -1069,9 +1069,9 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     {   // A mixed install (emulator or relay from another release): said in the timeline and the report; Play goes on.
         d1_diag::Inputs mix;
         mix.release = root;
-        mix.emulator = emulatorDir;
-        mix.relay = d1_diag::serverBinFolder(root);
-        for (const std::string& w : d1_diag::releaseWarnings(mix)) logEvent(L"release check: " + widen(w));
+        mix.checkEmulator = emulatorDir;
+        mix.pwsh = pwsh;
+        for (const std::string& w : d1_diag::releaseCheckWarnings(d1_diag::releaseCheck(mix))) logEvent(L"release check: " + widen(w));
     }
     // Tester mode: the setup's own checks too (the network block for this emulator, the pinned manifest...). The
     // dry run below cannot see them, and the contained boot refuses a start without them after the servers are up.
@@ -2760,14 +2760,14 @@ int dryRun(const std::vector<d1l::Session>& sessions) {
                              "session only, and put the originals back at its end\n"
                            : "emulator input:    user\\input_config is not touched (no key bindings of your own)\n";
     }
-    {   // A mixed install: the emulator or relay from another release than this launcher.
+    {   // A mixed install: the emulator or relay from another release than this launcher (resolved as a start resolves them).
         d1_diag::Inputs mix;
         mix.release = app.root;
-        mix.emulator = app.emulatorDir;
-        mix.relay = d1_diag::serverBinFolder(app.root);
-        const std::vector<std::string> mixed = d1_diag::releaseWarnings(mix);
-        if (mixed.empty()) out += "release folders:   no mix of releases found\n";
-        for (const std::string& w : mixed) out += "release warning:   " + w + "\n";
+        mix.checkEmulator = app.emulatorDir;
+        mix.pwsh = app.pwsh;
+        const std::vector<std::string> lines = d1_diag::releaseCheck(mix);
+        if (lines.empty()) out += "release folders:   not checked (this is not a tester release)\n";
+        for (const std::string& l : lines) out += (l.rfind("WARNING: ", 0) == 0 ? "release warning:   " + l.substr(9) : "release folders:   " + l) + "\n";
     }
     for (const d1l::Session s : sessions) {
         const d1l::Command cmd = commandFor(s, false);

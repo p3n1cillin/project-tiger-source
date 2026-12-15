@@ -23,17 +23,21 @@ struct Inputs {
     std::wstring data;         // the data folder ("" when unknown)
     std::wstring game;         // the game dump folder from paths.json ("" when unknown)
     std::wstring emulator;     // the folder of shadPS4.exe ("" until a start was checked)
-    std::wstring relay;        // the folder of the relay and the other server programs: D1_SERVER_BIN, else <release>\bin ("" when unknown)
+    std::wstring checkEmulator; // the emulator folder a start check resolved ("" : the release check resolves it itself)
+    std::wstring pwsh;          // pwsh.exe, to run the lab's path resolver (tools\ps4_setup\D1Paths.ps1) for the release check ("" : not checked)
     d1l::SessionFacts session; // mode, session, start time
 };
 
 // The facts. Never throws. Bounded work (folder scans stop at a fixed number of entries).
 d1l::SystemFacts gatherSystemFacts(const Inputs& in);
-// The mixed-release warnings (d1l::releaseMixWarnings) for the emulator and relay folders of `in`, the version of each read from the
-// RELEASE.txt of the release folder it sits in (the folder or one of its parents, up to 4 levels). Never throws.
-std::vector<std::string> releaseWarnings(const Inputs& in);
-// Where the launcher takes the relay and the other servers from: D1_SERVER_BIN when set, else <release>\bin.
-std::wstring serverBinFolder(const std::wstring& release);
+// The release check (d1l::releaseCheckLines) for the emulator and the relay (the server programs) the launcher is configured to start, as
+// the start path resolves them: tools\ps4_setup\D1Paths.ps1 (ShadPS4, ServerBin), so D1_SHADPS4, D1_SERVER_BIN, a release's own bin and
+// paths.json all count. Links, "..", short names and \\?\ are resolved when the folder exists. The version of a part is the RELEASE.txt at the
+// root of its release (the folder above its "bin"). Empty (not checked) unless RELEASE.txt sits beside the launcher: a tester release.
+// Starts pwsh for each folder that is not given: call it off the UI thread. Never throws.
+std::vector<std::string> releaseCheck(const Inputs& in);
+// The "WARNING: " lines of a releaseCheck, without the prefix.
+std::vector<std::string> releaseCheckWarnings(const std::vector<std::string>& lines);
 // How many package files of the game dump folder `game` are online-only (OneDrive files on demand). Reads attributes only, so nothing is
 // downloaded. 0 when the folder is empty/unknown or nothing is online-only. Never throws.
 int gameOnlineOnlyCount(const std::wstring& game);

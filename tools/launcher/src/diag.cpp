@@ -147,13 +147,35 @@ std::string safeLaunchArgs(const std::vector<std::string>& args) {
 // --- a mixed install ---------------------------------------------------------------------------------------------------------------
 
 namespace {
-// Lower case, "/" for a backslash, no trailing separator: for comparing two folders as Windows does.
+// A folder as text for comparing two of them as Windows does: lower case, "/" for a backslash, a "\\?\" prefix dropped, repeated and
+// trailing separators and "." segments removed, ".." resolved against the segment before it. Text only: links and 8.3 names are the
+// caller's business (diag_win.cpp resolves them from the file system first).
 std::string folderKey(std::string_view p) {
     std::string k = lowered(p);
     for (char& c : k)
         if (c == '\\') c = '/';
-    while (k.size() > 1 && k.back() == '/') k.pop_back();
-    return k;
+    if (startsWith(k, "//?/unc/")) k = "//" + k.substr(8);
+    else if (startsWith(k, "//?/") || startsWith(k, "//./")) k = k.substr(4);
+    std::string lead;
+    if (startsWith(k, "//")) lead = "//";
+    std::vector<std::string> segs;
+    std::size_t i = 0;
+    while (i <= k.size()) {
+        std::size_t j = k.find('/', i);
+        if (j == std::string::npos) j = k.size();
+        const std::string seg = k.substr(i, j - i);
+        i = j + 1;
+        if (seg.empty() || seg == ".") continue;
+        if (seg == "..") {
+            if (!segs.empty() && segs.back() != "..") segs.pop_back();
+            continue;
+        }
+        segs.push_back(seg);
+    }
+    std::string out = lead;
+    if (lead.empty() && !k.empty() && k[0] == '/') out = "/";
+    for (std::size_t n = 0; n < segs.size(); ++n) out += (n ? "/" : "") + segs[n];
+    return out;
 }
 }  // namespace
 
@@ -162,7 +184,7 @@ std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::
     const std::string root = folderKey(launcherRoot);
     for (const ReleasePart& p : parts) {
         if (p.path.empty() || root.empty()) continue;
-        const std::string key = folderKey(p.path);
+        const std::string key = folderKey(p.resolved.empty() ? p.path : p.resolved);
         const bool inside = key == root || startsWith(key, root + "/");
         const std::string who = p.label == "relay" ? "The relay (the servers)" : "The emulator";
         if (!inside) {
@@ -174,6 +196,20 @@ std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::
                           ". Mixed releases can crash the game: use the launcher and the " + p.label + " of the same release.");
         }
     }
+    return out;
+}
+
+std::vector<std::string> releaseCheckLines(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts) {
+    std::vector<std::string> out;
+    bool allKnown = true;
+    for (const ReleasePart& p : parts) {
+        if (p.path.empty()) {
+            allKnown = false;
+            out.push_back(p.label + " not checked yet: its folder is not known until a start has been checked");
+        }
+    }
+    for (const std::string& w : releaseMixWarnings(launcherRoot, launcherVersion, parts)) out.push_back("WARNING: " + w);
+    if (allKnown && out.empty()) out.push_back("emulator and relay: no mix of releases found");
     return out;
 }
 
@@ -371,8 +407,8 @@ std::string formatSystemText(const SystemFacts& f) {
         }
     }
     t += "\n[release folders]\n";
-    if (f.releaseWarnings.empty()) t += "emulator and relay: no mix of releases found\n";
-    for (const std::string& w : f.releaseWarnings) t += "WARNING: " + w + "\n";
+    if (f.releaseCheck.empty()) t += "not checked: this is not a tester release\n";
+    for (const std::string& l : f.releaseCheck) t += l + "\n";
     t += "\n[the launcher]\n";
     t += "mode: " + showVal(f.mode) + "\n";
     t += "session: " + showVal(f.session) + "\n";

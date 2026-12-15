@@ -67,18 +67,50 @@ std::string hex4(unsigned v) {
 // A small file as bytes, but never an online-only one (opening it would make Windows download it): "" for those and for a missing file.
 std::string readLocalFile(const std::wstring& path) { return d1l::mayOpenForReport(GetFileAttributesW(path.c_str())) ? d1lw::readFile(path) : std::string(); }
 
-// The release version in the RELEASE.txt of `folder` or one of its parents (up to 4 levels): "" when none.
-std::string releaseVersionAround(const std::wstring& folder) {
-    if (folder.empty()) return {};
+// The release root of a program folder: the folder above its "bin" folder (<release>\bin\shadPS4, <release>\bin\servers), "" when it has
+// no "bin" above it (within 6 levels). Only a RELEASE.txt there says which release the folder belongs to.
+fs::path releaseRootOf(const std::wstring& folder) {
     fs::path p(folder);
-    for (int i = 0; i < 5 && !p.empty(); ++i) {
-        const std::string v = d1l::releaseVersionText(readLocalFile((p / L"RELEASE.txt").wstring()));
-        if (!v.empty()) return v;
+    for (int i = 0; i < 6 && !p.empty(); ++i) {
         const fs::path up = p.parent_path();
         if (up == p) break;
+        std::wstring name = p.filename().wstring();
+        for (wchar_t& c : name) c = static_cast<wchar_t>(std::towlower(c));
+        if (name == L"bin") return up;
         p = up;
     }
     return {};
+}
+
+// The folder with "..", links, subst drives, short names and a \\?\ prefix resolved, when it exists; else the full path as text; "" for "".
+std::wstring canonicalFolder(const std::wstring& folder) {
+    if (folder.empty()) return {};
+    std::wstring full(folder);
+    wchar_t buf[32768];
+    const DWORD n = GetFullPathNameW(folder.c_str(), static_cast<DWORD>(std::size(buf)), buf, nullptr);
+    if (n > 0 && n < std::size(buf)) full.assign(buf, n);
+    HANDLE h = CreateFileW(full.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return full;
+    const DWORD m = GetFinalPathNameByHandleW(h, buf, static_cast<DWORD>(std::size(buf)), FILE_NAME_NORMALIZED);
+    CloseHandle(h);
+    if (m == 0 || m >= std::size(buf)) return full;
+    std::wstring out(buf, m);
+    if (out.rfind(L"\\\\?\\UNC\\", 0) == 0) out = L"\\\\" + out.substr(8);
+    else if (out.rfind(L"\\\\?\\", 0) == 0) out = out.substr(4);
+    return out;
+}
+
+// What the start path uses: the last line the lab's resolver prints for `name` (ShadPS4, ServerBin); "" when it fails or the location is not set.
+std::wstring resolvedFolder(const std::wstring& pwsh, const std::wstring& release, const wchar_t* name) {
+    if (pwsh.empty() || release.empty()) return {};
+    const std::wstring cmd = L"\"" + pwsh + L"\" -NoProfile -ExecutionPolicy Bypass -File \"" + release + L"\\tools\\ps4_setup\\D1Paths.ps1\" " + name;
+    std::string out;
+    DWORD code = 0;
+    if (!d1lw::runCapture(cmd, release, 30000, out, code) || code != 0) return {};
+    std::wstring line = d1lw::widen(d1l::lastLines(out, 1));
+    while (!line.empty() && (line.back() == L'\r' || line.back() == L'\n' || line.back() == L' ' || line.back() == L'"')) line.pop_back();
+    while (!line.empty() && (line.front() == L' ' || line.front() == L'"')) line.erase(line.begin());
+    return line;
 }
 
 // The file version "a.b.c.d" of a file, or false.
@@ -484,7 +516,7 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
         f.folders.push_back(std::move(game));
     }
 
-    f.releaseWarnings = releaseWarnings(in);
+    f.releaseCheck = releaseCheck(in);
 
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
     if (!appdata.empty()) f.settings = d1l::knownKnobLines(d1l::parseKnobs(readLocalFile(appdata + L"\\d1reimagined\\launcher.env")));
@@ -496,21 +528,34 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
     return f;
 }
 
-std::wstring serverBinFolder(const std::wstring& release) {
-    const std::wstring set = d1lw::envVar(L"D1_SERVER_BIN");
-    if (!set.empty()) return set;
-    return release.empty() ? std::wstring() : release + L"\\bin";
-}
-
-std::vector<std::string> releaseWarnings(const Inputs& in) {
+std::vector<std::string> releaseCheck(const Inputs& in) {
     try {
-        std::vector<d1l::ReleasePart> parts;
-        if (!in.emulator.empty()) parts.push_back({"emulator", narrow(in.emulator), releaseVersionAround(in.emulator)});
-        if (!in.relay.empty()) parts.push_back({"relay", narrow(in.relay), releaseVersionAround(in.relay)});
-        return d1l::releaseMixWarnings(narrow(in.release), d1l::releaseVersionText(readLocalFile(in.release + L"\\RELEASE.txt")), parts);
+        if (in.release.empty()) return {};
+        if (d1l::releaseVersionText(readLocalFile(in.release + L"\\RELEASE.txt")).empty() && readLocalFile(in.release + L"\\RELEASE.txt").empty()) return {};  // not a tester release
+        const std::string launcherVersion = d1l::releaseVersionText(readLocalFile(in.release + L"\\RELEASE.txt"));
+        const auto part = [&](const char* label, const std::wstring& folder) {
+            d1l::ReleasePart p;
+            p.label = label;
+            if (folder.empty()) return p;
+            p.path = narrow(folder);
+            p.resolved = narrow(canonicalFolder(folder));
+            const fs::path root = releaseRootOf(canonicalFolder(folder));
+            if (!root.empty()) p.version = d1l::releaseVersionText(readLocalFile((root / L"RELEASE.txt").wstring()));
+            return p;
+        };
+        const std::wstring emulator = !in.checkEmulator.empty() ? in.checkEmulator : resolvedFolder(in.pwsh, in.release, L"ShadPS4");
+        const std::wstring relay = resolvedFolder(in.pwsh, in.release, L"ServerBin");
+        return d1l::releaseCheckLines(narrow(canonicalFolder(in.release)), launcherVersion, {part("emulator", emulator), part("relay", relay)});
     } catch (...) {
         return {};
     }
+}
+
+std::vector<std::string> releaseCheckWarnings(const std::vector<std::string>& lines) {
+    std::vector<std::string> out;
+    for (const std::string& l : lines)
+        if (l.rfind("WARNING: ", 0) == 0) out.push_back(l.substr(9));
+    return out;
 }
 
 int gameOnlineOnlyCount(const std::wstring& game) {

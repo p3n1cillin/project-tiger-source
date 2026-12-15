@@ -135,16 +135,20 @@ std::string packageScanText(const PackageScan& scan, std::size_t folderCount);
 // --- a mixed install: the emulator or the relay from another release than the launcher ---------------------------------------------
 
 // One program folder the launcher starts (label "emulator" or "relay") as the launcher is configured: `path` as configured, and `version`
-// from the RELEASE.txt of the release folder it sits in ("" when none was found).
+// from the RELEASE.txt at the root of the release it sits in ("" when none was found). `resolved` is the same folder with links, ".." and
+// short names resolved by the caller, when it could ("" : `path` is compared as text).
 struct ReleasePart {
-    std::string label, path, version;
+    std::string label, path, version, resolved;
 };
 // The plain warnings for a tester, empty when all is well: a part outside `launcherRoot` (the launcher's release folder), and a part whose
 // release version differs from `launcherVersion` (compared only when both are known). A part with no path is skipped. Never blocks Play.
 std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts);
+// What the check says, line by line: "WARNING: <warning>" for each mix, "<label> not checked yet: ..." for a part whose folder is not known
+// (never "no mix" for it), and "no mix of releases found" only when every part was known and none mixed.
+std::vector<std::string> releaseCheckLines(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts);
 
 struct SystemFacts {
-    std::vector<std::string> releaseWarnings;  // releaseMixWarnings
+    std::vector<std::string> releaseCheck;  // releaseCheckLines; empty: not checked (not a tester release)
     Val windows, elevated;
     Val cpuName, cpuCount, cpuFeatures;
     Val ramTotal, ramFree, commitLimit;

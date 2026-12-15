@@ -513,7 +513,8 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     facts.game = gameFolderFromPathsJson();
     const std::wstring emulatorDir = knownEmulatorFolder(root);
     facts.emulator = emulatorDir;
-    facts.relay = d1_diag::serverBinFolder(root);
+    facts.checkEmulator = emulatorFolder();  // what a start check resolved; else the release check asks the lab resolver, as a start does
+    facts.pwsh = d1lw::findPwsh();
     facts.session = sf;
     const ULONGLONG deadline = GetTickCount64() + kFactsSeconds * 1000ull;
     const d1_diag::Async systemFacts([facts] { return d1_diag::systemText(facts); });
