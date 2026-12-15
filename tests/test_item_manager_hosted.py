@@ -167,7 +167,7 @@ class ServerCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(os.path.realpath(self.tmp.name))  # the long name: Windows temp folders have a short one too
         env = clean_env()
         if self.hosted:
             env.update(hosted_env(self.root))
