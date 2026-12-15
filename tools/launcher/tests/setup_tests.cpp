@@ -34,8 +34,9 @@ void makeDump(const fs::path& dir) {
     touch(dir / "sce_sys" / "param.sfo");
 }
 // A synthetic param.sfo with the three text entries the pick reads (the public SFO layout), no game bytes.
-void writeSfo(const fs::path& dir, const std::string& titleId, const std::string& category) {
-    const std::pair<std::string, std::string> rows[] = {{"CATEGORY", category}, {"TITLE_ID", titleId}};
+void writeSfo(const fs::path& dir, const std::string& titleId, const std::string& category, const std::string& version = std::string()) {
+    std::vector<std::pair<std::string, std::string>> rows = {{"CATEGORY", category}, {"TITLE_ID", titleId}};
+    if (!version.empty()) rows.push_back({"VERSION", version});
     std::string keys, data, ents;
     const auto le = [](std::string& o, unsigned v, int n) { for (int i = 0; i < n; ++i) o += static_cast<char>((v >> (8 * i)) & 0xFF); };
     for (const auto& [k, v] : rows) {
@@ -51,7 +52,7 @@ void writeSfo(const fs::path& dir, const std::string& titleId, const std::string
     le(head, 0x101, 4);
     le(head, static_cast<unsigned>(20 + ents.size()), 4);
     le(head, static_cast<unsigned>(20 + ents.size() + keys.size()), 4);
-    le(head, 2, 4);
+    le(head, static_cast<unsigned>(rows.size()), 4);
     fs::create_directories(dir / "sce_sys");
     std::ofstream(dir / "sce_sys" / "param.sfo", std::ios::binary) << head << ents << keys << data;
     touch(dir / "eboot.bin");
@@ -140,6 +141,133 @@ int main() {
     EXPECT(fs::exists(tmp / "any" / "dumpA") && fs::exists(tmp / "any" / "dumpB") && !fs::exists(tmp / "any" / "dumpA-UPDATE"));
     p = pickDumpFolder(tmp / "any" / "dumpB");  // the update given: its only same-title base
     EXPECT(p.ok && p.folder == (tmp / "any" / "dumpA").generic_string());
+    // Where the update may be, beside a base named otherwise than <base>-UPDATE (a tester's two folders each in a parent of their own).
+    {
+        const std::string T = "CUSA00219";
+        const std::string kNone = "This is the 1.00 base game. The 1.33 update was not found next to it.";
+        // 1. one parent, the name rule
+        writeSfo(tmp / "lay1" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay1" / "CUSA00219-app-UPDATE", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay1" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay1" / "CUSA00219-app-UPDATE").generic_string() && p.note.empty() && p.warning.empty());
+        // 2. one parent, other names (sibling fallback by title and category)
+        writeSfo(tmp / "lay2" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay2" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay2" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay2" / "CUSA00219-patch").generic_string() && p.warning.empty());
+        // 3. each in its own parent under one grandparent: found, with the exact move to ask for; nothing moved
+        writeSfo(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay3" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.folder == (tmp / "lay3" / "parentA" / "CUSA00219-app").generic_string());
+        EXPECT(p.update.empty());  // not beside the base: the emulator would not use it
+        EXPECT(p.warning.find((tmp / "lay3" / "parentB" / "CUSA00219-patch").generic_string()) != std::string::npos);
+        // the cheap pick (what the draw code calls every frame) does not search: no update, no warning
+        p = pickDumpFolder(tmp / "lay3" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.empty());
+        p = pickDumpFolderText(tmp.generic_string() + "/lay3/parentA/CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.empty());
+        p = pickDumpFolderTextNearby("\"" + tmp.generic_string() + "/lay3/parentA/CUSA00219-app\"");
+        EXPECT(p.ok && p.update.empty() && !p.warning.empty());
+        p = pickDumpFolderNearby(tmp / "lay3" / "parentA" / "CUSA00219-app");
+        EXPECT(p.note.empty() && p.warning.find("is not next to") != std::string::npos);
+        EXPECT(p.warning.find("CUSA00219-app-UPDATE") != std::string::npos && p.warning.find("nothing was moved") != std::string::npos);
+        EXPECT(fs::exists(tmp / "lay3" / "parentB" / "CUSA00219-patch") && !fs::exists(tmp / "lay3" / "parentA" / "CUSA00219-app-UPDATE"));
+        // 3b. the update is a direct child of the grandparent's other branch's folder
+        writeSfo(tmp / "lay3b" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3b" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay3b" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find("lay3b/CUSA00219-patch") != std::string::npos);
+        // 3c. another title, or a base (gd), nearby is not an update: the "not found" message
+        writeSfo(tmp / "lay3c" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay3c" / "parentB" / "other-patch", "CUSA00568", "gp");
+        writeSfo(tmp / "lay3c" / "parentC" / "other-base", T, "gd");
+        p = pickDumpFolderNearby(tmp / "lay3c" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find(kNone) == 0);
+        // 4. two candidates: none is offered, the count is said
+        writeSfo(tmp / "lay4" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay4" / "parentB" / "x", T, "gp");
+        writeSfo(tmp / "lay4" / "y", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay4" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find("2 update folders") != std::string::npos);
+        // 5. nothing anywhere: a 1.00 base says so, a merged 1.33 base (or an unknown version) does not
+        writeSfo(tmp / "lay5" / "g" / "base", T, "gd", "01.00");
+        p = pickDumpFolderNearby(tmp / "lay5" / "g" / "base");
+        EXPECT(p.ok && p.update.empty() && p.warning.find(kNone) == 0 && p.warning.find("nothing was moved") != std::string::npos);
+        writeSfo(tmp / "lay5b" / "g" / "base", T, "gd", "01.33");
+        p = pickDumpFolderNearby(tmp / "lay5b" / "g" / "base");
+        EXPECT(p.ok && p.update.empty() && p.warning.empty());
+        writeSfo(tmp / "lay5c" / "g" / "base", T, "gd");
+        EXPECT(pickDumpFolderNearby(tmp / "lay5c" / "g" / "base").warning.empty());
+        // 6. the bound: a grandparent of 230 folders is not read past 200 (the update sits among the last), and the pick still works
+        writeSfo(tmp / "lay6" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 230; ++i) fs::create_directories(tmp / "lay6" / ("d" + std::to_string(1000 + i)));
+        p = pickDumpFolderNearby(tmp / "lay6" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find("only partly searched") != std::string::npos);
+        EXPECT(p.warning.find("This is the 1.00 base game. The 1.33 update was not found next to it, and the folders around it were only partly searched (too many to check). Put the 1.33 update folder in the same folder as 'CUSA00219-app' and name it 'CUSA00219-app-UPDATE'.") == 0);
+        NearbyStats st6;
+        nearbyDumps(tmp / "lay6" / "parentA" / "CUSA00219-app", T, "gp", &st6);
+        EXPECT(st6.capped && st6.folders <= 200);
+            // 7. a base that is already 01.33 (merged) with a stray update nearby: nothing to say
+        writeSfo(tmp / "lay7" / "parentA" / "base", T, "gd", "01.33");
+        writeSfo(tmp / "lay7" / "parentB" / "stray", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay7" / "parentA" / "base");
+        EXPECT(p.ok && p.update.empty() && p.warning.empty());
+        // 8. a base with no distinct grandparent (a drive root) searches nothing
+        NearbyStats st;
+        EXPECT(nearbyDumps(fs::path("C:/CUSA00219-app"), T, "gp", &st).empty() && st.entries == 0 && st.folders == 0 && !st.capped);
+        // 9. one crowded neighbour does not starve the others, whatever order the folders come in
+        writeSfo(tmp / "lay9" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 100; ++i) fs::create_directories(tmp / "lay9" / "a-crowd" / ("s" + std::to_string(1000 + i)));
+        for (int i = 0; i < 100; ++i) fs::create_directories(tmp / "lay9" / "z-crowd" / ("s" + std::to_string(1000 + i)));
+        writeSfo(tmp / "lay9" / "m-quiet" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay9" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.warning.find("lay9/m-quiet/CUSA00219-patch") != std::string::npos);
+        // 10. the entry cap counts files too (a neighbour full of files is not read to the end)
+        writeSfo(tmp / "lay10" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 2100; ++i) touch(tmp / "lay10" / ("f" + std::to_string(i) + ".bin"));
+        p = pickDumpFolderNearby(tmp / "lay10" / "parentA" / "CUSA00219-app");
+        EXPECT(p.ok && p.update.empty() && p.warning.find("only partly searched") != std::string::npos);
+        EXPECT(nearbyDumps(tmp / "lay10" / "parentA" / "CUSA00219-app", T, "gp", &st).empty() && st.capped && st.entries <= 2000);
+        // 13. a neighbour with many plain files is not "too many folders to check"; one with more than 32 folders is
+        writeSfo(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 100; ++i) touch(tmp / "lay13" / "files" / ("f" + std::to_string(i) + ".bin"));
+        EXPECT(nearbyDumps(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gp", &st).empty() && !st.capped);
+        p = pickDumpFolderNearby(tmp / "lay13" / "parentA" / "CUSA00219-app");
+        EXPECT(p.warning.find(kNone) == 0 && p.warning.find("partly") == std::string::npos);
+        for (int i = 0; i < 40; ++i) fs::create_directories(tmp / "lay13" / "many" / ("s" + std::to_string(1000 + i)));
+        nearbyDumps(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gp", &st);
+        EXPECT(st.capped);
+        // 14. the wall-clock budget: no time, no search (capped), whatever is there
+        EXPECT(!nearbyDumps(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gp", &st, 2000).empty());
+        EXPECT(nearbyDumps(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gp", &st, 0).empty() && st.capped && st.entries == 0);
+        // 15. a param.sfo over 1 MiB is not read
+        writeSfo(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay15" / "parentB" / "big", T, "gp");
+        EXPECT(nearbyDumps(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gp").size() == 1);
+        { std::ofstream(tmp / "lay15" / "parentB" / "big" / "sce_sys" / "param.sfo", std::ios::binary | std::ios::app) << std::string((1u << 20) + 16, 'x'); }
+        EXPECT(nearbyDumps(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gp").empty());
+        // 16. the mirror's base must have its files (eboot.bin and param.sfo), like a base picked by hand
+        writeSfo(tmp / "lay16" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        fs::remove(tmp / "lay16" / "parentA" / "CUSA00219-app" / "eboot.bin");
+        writeSfo(tmp / "lay16" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay16" / "parentB" / "CUSA00219-patch");
+        EXPECT(!p.ok && p.error.find("base folder was not found") != std::string::npos);
+        // 11. the mirror: the update picked, its base in another parent
+        writeSfo(tmp / "lay11" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay11" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolder(tmp / "lay11" / "parentB" / "CUSA00219-patch");
+        EXPECT(!p.ok && p.error.find("base folder was not found") != std::string::npos);  // the cheap pick: as before
+        p = pickDumpFolderNearby(tmp / "lay11" / "parentB" / "CUSA00219-patch");
+        EXPECT(p.ok && p.folder == (tmp / "lay11" / "parentA" / "CUSA00219-app").generic_string() && p.update.empty());
+        EXPECT(p.warning.find("CUSA00219-app-UPDATE") != std::string::npos && p.warning.find("nothing was moved") != std::string::npos);
+        writeSfo(tmp / "lay11" / "parentC" / "other-app", T, "gd", "01.00");
+        p = pickDumpFolderNearby(tmp / "lay11" / "parentB" / "CUSA00219-patch");
+        EXPECT(!p.ok && p.error.find("2 base folders") != std::string::npos);
+        writeSfo(tmp / "lay12" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay12" / "parentB" / "CUSA00219-patch");
+        EXPECT(!p.ok && p.error.find("base folder was not found") != std::string::npos);
+    }
     // An update with no base beside it, two updates, and different titles are not a pair.
     writeSfo(tmp / "lone" / "CUSA00568-UPDATE", "CUSA00568", "gp");
     p = pickDumpFolder(tmp / "lone" / "CUSA00568-UPDATE");
@@ -605,6 +733,13 @@ int main() {
         EXPECT(isWarningCheckId("old_network") && hasWarning(old) && blockingChecksText(old).empty());
         EXPECT(nextStepFor(old, true) == NextStep::Play && allChecksPassed(old, 0));
         EXPECT(fixActionFor("old_network") == FixAction::RemoveOldNetwork && fixActionLabel(FixAction::RemoveOldNetwork) == "Remove it");
+        // modules: a failed row sends the tester back to the dump; a missing sce_module folder is only a warning
+        EXPECT(fixActionFor("modules") == FixAction::ChooseFolder && plainProblem("modules").find("sce_module") != std::string::npos);
+        EXPECT(nextStepFor({{"game", true, "d", ""}, {"modules", false, "x", "y"}}, true) == NextStep::FindGame);
+        for (const char* id : {"modules_missing", "modules_other", "modules_unread"}) {
+            const std::vector<CheckResult> mm = {{"game", true, "d", ""}, {id, false, "n", "f"}};
+            EXPECT(isWarningCheckId(id) && hasWarning(mm) && blockingChecksText(mm).empty() && nextStepFor(mm, true) == NextStep::Play && allChecksPassed(mm, 0));
+        }
         EXPECT(plainCheckLabel("old_network") == "Old network setup" && plainProblem("old_network").find("no longer needs it") != std::string::npos);
     }
     fs::remove_all(tmp);

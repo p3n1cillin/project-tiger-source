@@ -35,7 +35,7 @@ TESTER_SETUP = SETUP / 'd1-tester-setup.ps1'
 BOOT = SETUP / 'Start-D1ContainedBoot.ps1'
 SESSION_PROFILE = REPO / 'tools' / 'launcher' / 'session-base.env'
 SERVERS = ('d1-responder', 'd1-activity-host', 'shadnet-server', 'd1-oracle', 'd1-pkg')
-IDS = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+IDS = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
 EXE = '.exe' if os.name == 'nt' else ''
 
 
@@ -144,6 +144,22 @@ def make_sfo(title_id='CUSA00219', version='01.33', app_ver='01.00', category='g
     return head + ents + keys + data
 
 
+def synthetic_elf(e_type=0xFE18, machine=0x3E, phentsize=56, shentsize=0, osabi=9):
+    """The 64-byte header of a 64-bit little-endian PS4 module, made up here (no game bytes); the rest is zeros."""
+    ident = b'\x7fELF' + bytes([2, 1, 1, osabi, 0]) + bytes(7)
+    head = ident + e_type.to_bytes(2, 'little') + machine.to_bytes(2, 'little') + (1).to_bytes(4, 'little') + bytes(8 * 3)
+    head += bytes(4) + (64).to_bytes(2, 'little') + phentsize.to_bytes(2, 'little') + (0).to_bytes(2, 'little') + shentsize.to_bytes(2, 'little') + bytes(4)
+    return head + bytes(64)
+
+
+def synthetic_self(segments=2, **elf):
+    """A SELF wrapper header of the form the emulator accepts, with `segments` empty segment entries, then the ELF header."""
+    head = (0x1D3D154F).to_bytes(4, 'little') + bytes([0, 1, 1, 0x12, 1, 1]) + bytes(2) + bytes(2) + bytes(2) + bytes(4) + bytes(4)
+    head += segments.to_bytes(2, 'little') + (0x22).to_bytes(2, 'little') + bytes(4)
+    assert len(head) == 32
+    return head + bytes(32 * segments) + synthetic_elf(**elf)
+
+
 class Layout:
     """A fake tester install under a temp dir; .env() is a clean environment pointing at it."""
 
@@ -155,6 +171,8 @@ class Layout:
         (self.game / 'eboot.bin').write_bytes(eboot)
         (self.game / 'sce_sys' / 'param.sfo').write_bytes(make_sfo() if sfo is None else sfo)
         (self.game / 'packages' / 'x.pkg').write_bytes(b'pkg')
+        (self.game / 'sce_module').mkdir()
+        (self.game / 'sce_module' / 'libSceFios2.prx').write_bytes(synthetic_elf())   # a made-up module header: the modules row passes
         self.bin = self.tmp / 'servers'
         self.bin.mkdir()
         if with_servers:
@@ -1159,6 +1177,138 @@ class SkuConfigTextModeCopy(unittest.TestCase):
             (upd / 'sku_config.txt').unlink()                      # no file in the update: the base's is used
             (lay.game / 'sku_config.txt').write_bytes(self.TEXT_MODE)
             self.assertNotIn('-UPDATE', self.row(lay)['detail'])
+
+
+@unittest.skipUnless(PWSH, 'pwsh is not installed')
+class ModulesCheck(unittest.TestCase):
+    """The modules row: every *.prx / *.sprx in sce_module must pass the emulator loader's header tests. Made-up bytes only."""
+
+    def rows(self, lay):
+        r = pwsh(['-File', str(TESTER_SETUP), '-Json'], lay.env())
+        found = [json.loads(l) for l in r.stdout.splitlines() if l.startswith('{')]
+        return {c['check']: c for c in found if 'check' in c}
+
+    def layout(self, files, where=None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        lay = Layout(tmp.name)
+        mod = (where or lay.game) / 'sce_module'
+        shutil.rmtree(mod, ignore_errors=True)   # the layout's own module out of the way
+        mod.mkdir(parents=True)
+        for name, data in files.items():
+            (mod / name).write_bytes(data)
+        return lay
+
+    def test_plain_elf_and_self_wrapped_modules_pass(self):
+        rows = self.rows(self.layout({'libSceFios2.prx': synthetic_elf(), 'libB.sprx': synthetic_self(), 'libC.prx': synthetic_elf(e_type=0xFE10, shentsize=64),
+                                      'notes.txt': b'not a module'}))
+        self.assertTrue(rows['modules']['ok'], rows['modules'])
+        self.assertIn('3 file(s)', rows['modules']['detail'])
+        for extra in ('modules_missing', 'modules_other', 'modules_unread'):
+            self.assertNotIn(extra, rows)
+
+    def test_garbage_empty_short_and_wrong_header_fields_fail_in_a_library_the_game_loads(self):
+        rows = self.rows(self.layout({'libSceFios2.prx': bytes(range(256)) * 4, 'libSceFace.prx': b'', 'libSceSmart.prx': b'\x7fELF' + bytes(20),
+                                      'libSceHand.prx': synthetic_elf(machine=0x28), 'libc.prx': synthetic_elf(phentsize=32), 'libGood.prx': synthetic_elf(),
+                                      'libSceJobManager.prx': synthetic_self()[:40]}))
+        c = rows['modules']
+        self.assertFalse(c['ok'])
+        self.assertTrue(c['detail'].startswith('6 of 7 files in sce_module are not in a form the emulator can load (first: libc.prx).'), c['detail'])
+        self.assertIn('would close a few seconds after starting', c['detail'])
+        self.assertIn('including the sce_module folder', c['fix'])
+        self.assertNotIn('modules_other', rows)
+
+    def test_a_bad_header_in_any_other_module_is_only_a_warning_row(self):
+        rows = self.rows(self.layout({'libSceFios2.prx': synthetic_elf(), 'libSceUnused.prx': b'junk', 'libSceOther.sprx': b'', 'libSceFios2Extra.prx': synthetic_elf()}))
+        self.assertTrue(rows['modules']['ok'], rows['modules'])
+        self.assertIn('2 file(s)', rows['modules']['detail'])   # only the files that passed are counted
+        o = rows['modules_other']
+        self.assertFalse(o['ok'])
+        self.assertTrue(o['detail'].startswith('2 other file(s) in sce_module are not in a form the emulator can load (first: libSceOther.sprx). The game may still start;'), o['detail'])
+        self.assertIn('make a full decrypted copy again', o['detail'])
+
+    def test_a_hidden_bad_game_library_is_still_found(self):
+        lay = self.layout({'libSceFios2.prx': b'junk'})
+        subprocess.run(['attrib', '+h', str(lay.game / 'sce_module' / 'libSceFios2.prx')], check=True, capture_output=True)
+        self.assertFalse(self.rows(lay)['modules']['ok'])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'holds a file open without sharing (Windows only)')
+    def test_a_file_that_cannot_be_read_is_a_warning_row_and_never_fails_the_row(self):
+        import ctypes
+        lay = self.layout({'libSceFios2.prx': synthetic_elf(), 'libSceFace.prx': synthetic_elf(), 'libSceOther.prx': b'junk'})
+        locked = str(lay.game / 'sce_module' / 'libSceFace.prx')
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        h = k32.CreateFileW(locked, 0x80000000, 0, None, 3, 0x80, None)   # GENERIC_READ, no sharing, OPEN_EXISTING
+        self.assertNotEqual(h, ctypes.c_void_p(-1).value)
+        self.addCleanup(k32.CloseHandle, ctypes.c_void_p(h))
+        rows = self.rows(lay)
+        self.assertTrue(rows['modules']['ok'], rows['modules'])
+        self.assertIn('1 file(s)', rows['modules']['detail'])
+        u = rows['modules_unread']
+        self.assertFalse(u['ok'])
+        self.assertEqual(u['detail'], '1 file(s) in sce_module could not be read just now (first: libSceFace.prx); they were not checked.')
+        self.assertIn('modules_other', rows)
+
+    def test_a_locked_game_library_alone_never_fails_the_run(self):
+        import ctypes
+        lay = self.layout({'libSceFios2.prx': synthetic_elf()})
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        h = k32.CreateFileW(str(lay.game / 'sce_module' / 'libSceFios2.prx'), 0x80000000, 0, None, 3, 0x80, None)
+        self.addCleanup(k32.CloseHandle, ctypes.c_void_p(h))
+        rows = self.rows(lay)
+        self.assertTrue(rows['modules']['ok'])
+        self.assertIn('0 file(s)', rows['modules']['detail'])
+        self.assertFalse(rows['modules_unread']['ok'])
+
+    def test_a_self_header_with_a_wrong_field_is_read_as_a_plain_elf_and_fails(self):
+        bad = bytearray(synthetic_self())
+        bad[7] = 0x11                                              # attributes: not the accepted 0x12
+        self.assertFalse(self.rows(self.layout({'libSceFios2.prx': bytes(bad)}))['modules']['ok'])
+
+    def test_a_missing_sce_module_folder_is_only_a_warning_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            shutil.rmtree(lay.game / 'sce_module')
+            r = pwsh(['-File', str(TESTER_SETUP)], lay.env())
+            rows = self.rows(lay)
+            self.assertNotIn('modules', rows)
+            self.assertFalse(rows['modules_missing']['ok'])
+            self.assertRegex(r.stdout, r'WARN\s+modules_missing')
+
+    def test_a_bad_module_fails_the_run_and_a_warning_alone_does_not_change_the_exit_code(self):
+        bad = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'libSceFios2.prx': b'junk'}).env())
+        good = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'libSceFios2.prx': synthetic_elf()}).env())
+        self.assertEqual(bad.returncode, 1)
+        self.assertRegex(pwsh(['-File', str(TESTER_SETUP)], self.layout({'libSceFios2.prx': b'junk'}).env()).stdout, r'FAIL\s+modules')
+        nofolder = tempfile.TemporaryDirectory()
+        self.addCleanup(nofolder.cleanup)
+        bare = Layout(nofolder.name)
+        shutil.rmtree(bare.game / 'sce_module')
+        self.assertEqual(good.returncode, pwsh(['-File', str(TESTER_SETUP), '-Json'], bare.env()).returncode)   # the warning row alone changes nothing
+
+    def test_the_update_folders_file_wins_over_a_bad_base_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp, eboot=b'an older build', sfo=make_sfo(**SplitDump.BASE))
+            upd = lay.game.parent / (lay.game.name + '-UPDATE')
+            (upd / 'sce_sys').mkdir(parents=True)
+            (upd / 'eboot.bin').write_bytes(EBOOT)
+            (upd / 'sce_sys' / 'param.sfo').write_bytes(make_sfo(**SplitDump.UPDATE))
+            (lay.game / 'sce_module' / 'libSceFios2.prx').write_bytes(b'damaged')
+            (lay.game / 'sce_module' / 'libOther.prx').write_bytes(synthetic_elf())
+            self.assertFalse(self.rows(lay)['modules']['ok'])      # only the base has it: the damaged file is what the game gets
+            (upd / 'sce_module').mkdir()
+            (upd / 'sce_module' / 'LIBSCEFIOS2.PRX').write_bytes(synthetic_self())
+            c = self.rows(lay)['modules']
+            self.assertTrue(c['ok'], c)                            # the update's copy replaces it (names compared without case)
+            self.assertIn('2 file(s)', c['detail'])
+            (upd / 'sce_module' / 'LIBSCEFIOS2.PRX').write_bytes(b'damaged too')
+            self.assertFalse(self.rows(lay)['modules']['ok'])      # and a bad update file fails even if the base's is good
+            (lay.game / 'sce_module' / 'libSceFios2.prx').write_bytes(synthetic_elf())
+            self.assertFalse(self.rows(lay)['modules']['ok'])
 
 
 @unittest.skipUnless(PWSH, 'pwsh is not installed')

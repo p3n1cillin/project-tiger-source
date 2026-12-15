@@ -816,8 +816,8 @@ class Structure(unittest.TestCase):
 
 @unittest.skipUnless(PWSH and WINDOWS, 'pwsh on Windows')
 class TesterSetupLists(unittest.TestCase):
-    HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'emulator', 'emulator_config', 'relay']
-    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+    HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'emulator', 'emulator_config', 'relay']
+    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
 
     def run_setup(self, lay, settings, capable, with_relay=True, hosts_text=''):
         exe = lay.emu / 'shadPS4.exe'

@@ -143,6 +143,8 @@ messages have every path removed; `/api/xp` takes only 0 to 2^32-1 (400 otherwis
 `server busy`; talent slots outside 0-339 are refused; every codec call and child process is stopped after 30 s; child Python
 runs with `-B`; the lock is not held while a response is sent.
 
+The hosting kit (`ps4/hosting/README.md`, "The item manager of a set") starts one per session with the `items.on` flag.
+
 Operator must (the item manager confines its own writes, not the process):
 - run each session under its own uid, or block the loopback port to every other uid with a firewall rule on the owner uid;
 - run it in a systemd sandbox: `ProtectHome=yes`, `ProtectSystem=strict`, `ReadWritePaths=` the store folder, the data folder and the

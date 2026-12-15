@@ -1,0 +1,167 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# d1-slot start|stop [--dry-run] - the relay's --launch-cmd / --stop-cmd.
+# Reads the relay's D1R_* environment, checks every value, writes <D1H_ENV_DIR>/<slot>.env and starts or stops that
+# slot's set (d1-set-run). Returns at once: the relay itself waits for D1R_LAB_ADDR:443 (ready) up to its --ready-timeout.
+#
+# Two ways to supervise a set (D1H_SUPERVISOR, see d1h-common.sh):
+#   systemd  d1set@<slot>.service (the hosted server: own cgroup, memory and CPU limits, servers as D1H_SRV_USER).
+#            The relay runs this script through sudo (sudoers.d1-relay.in).
+#   process  a background process group (setsid) with <D1H_ENV_DIR>/<slot>.pid, no root, no limits. The fallback
+#            when systemd or its unit is missing (a laptop, WSL2, a container).
+# --dry-run (or D1H_DRY_RUN=1) checks the inputs and says what it would do; it writes and starts nothing.
+set -euo pipefail
+umask 022
+# D1H_* names the caller set before the settings file is read (process mode needs the file to carry them on).
+d1h_caller_names=$(compgen -e | grep -E '^D1H_' | grep -vxE 'D1H_ENV_FILE|D1H_DRY_RUN|D1H_TEST|D1H_SET_RUN_BIN|D1H_LOCK_MODE|D1H_LOCK_WAIT|D1H_HERE' | tr '\n' ' ' || true)
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/d1h-common.sh"
+die(){ echo "d1-slot: $*" >&2; exit 2; }
+
+action=${1:-}
+[[ $action == start || $action == stop ]] || die "usage: d1-slot start|stop [--dry-run]"
+dry=${D1H_DRY_RUN:-0}; [[ ${2:-} == --dry-run ]] && dry=1
+[[ ${D1R_SLOT:-} =~ ^[0-9]{1,2}$ ]] || die "D1R_SLOT missing or not a number"
+slot=$((10#$D1R_SLOT))
+(( slot >= 1 && slot <= D1H_MAX_SLOTS )) || die "D1R_SLOT $slot outside 1..$D1H_MAX_SLOTS"
+sup=$(d1h_supervisor) || exit 2
+# An untrusted D1H_ENV_FILE already stopped us in d1h-common.sh. Process mode starts the set from `env -i`: D1H_*
+# names given only in this environment would be lost, so a settings file has to carry them.
+if lost=$(d1h_lost_settings "$sup" "${D1H_ENV_FILE:-}" $d1h_caller_names); then
+  die "D1H_ENV_FILE is not set but these D1H_ settings are in your environment: $lost. A process-mode set starts from a clean environment and would not see them. Put them in a settings file and set D1H_ENV_FILE to it (README.md, Settings)"
+fi
+SESSIONS_DIR=$D1H_SLOTS_DIR/sessions
+STORE_ROOT=$D1H_STORE_ROOT
+LOG_ROOT=$D1H_LOG_ROOT
+ENV_DIR=$D1H_ENV_DIR
+
+slot_active() {   # slot_active N: is that slot's set running?
+  if [[ $sup == systemd ]]; then systemctl is-active -q "d1set@$1.service"
+  else
+    # The pid file holds "pid starttime": a reused pid or a dead set is "not active" and the file is cleaned.
+    d1h_pidfile_live "$ENV_DIR/$1.pid" "$1" >/dev/null
+  fi
+}
+
+if [[ $action == stop ]]; then
+  if [[ $dry == 1 ]]; then echo "d1-slot: dry run: would stop slot $slot ($sup)"; exit 0; fi
+  mkdir -p "$ENV_DIR"
+  d1h_lock "$ENV_DIR/$slot" || exit 2
+  # The set's peak memory into its own log (sizing the activity sets' limit).
+  if [[ -r $ENV_DIR/$slot.env ]] && slot_active "$slot"; then
+    # The env file is written with %q quoting (a path with a space survives): read it by sourcing it.
+    ld=$(. "$ENV_DIR/$slot.env"; printf '%s' "${D1R_LOG_DIR:-}"); act=$(. "$ENV_DIR/$slot.env"; printf '%s' "${D1R_ACTIVITY:-}")
+    peak=?
+    [[ $sup == systemd ]] && peak=$(systemctl show -p MemoryPeak --value "d1set@$slot.service" 2>/dev/null || echo '?')
+    [[ $ld == "$LOG_ROOT"/* && -d $ld ]] && printf '%s stop slot=%s activity=%s memory_peak=%s\n' "$(date -u +%FT%TZ)" "$slot" "${act:--}" "${peak:-?}" >> "$ld/set.log"
+  fi
+  if [[ $sup == systemd ]]; then
+    systemctl stop "d1set@$slot.service" || true
+  elif p=$(d1h_pidfile_live "$ENV_DIR/$slot.pid" "$slot"); then
+    # Only a pid whose start time and command line match the pid file is signalled (a stale file is just removed).
+    # The set leads its own process group: TERM reaches d1-set-run (which stops its servers) and everything under it.
+    st=$(d1h_proc_start "$p")
+    kill -TERM -- "-$p" 2>/dev/null || true
+    for _ in $(seq 1 15); do [[ $(d1h_proc_start "$p" 2>/dev/null) == "$st" ]] || break; sleep 1; done
+    [[ $(d1h_proc_start "$p" 2>/dev/null) == "$st" ]] && kill -KILL -- "-$p" 2>/dev/null || true
+    rm -f "$ENV_DIR/$slot.pid"
+  fi
+  rm -f "$ENV_DIR/$slot.env"
+  exit 0
+fi
+
+[[ ${D1R_TESTER:-} =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]] || die "D1R_TESTER missing or invalid"
+[[ ${D1R_SESSION:-} =~ ^[a-z0-9]{1,16}$ ]] || die "D1R_SESSION missing or invalid"
+[[ $D1R_SESSION != base && -f $SESSIONS_DIR/$D1R_SESSION.env ]] || die "session '$D1R_SESSION' is not offered on this host"   # base.env is the shared template, not a session
+# A session still in its check carries a <name>.lab-only marker: only dev keys (D1H_DEV_TESTERS) may start it (exit 3,
+# the relay reports "launch command exited with exit status: 3"). Removing the marker opens it to every tester.
+if [[ -e $SESSIONS_DIR/$D1R_SESSION.lab-only ]] && ! d1h_is_dev "$D1R_TESTER"; then
+  echo "d1-slot: The $D1R_SESSION isn't open yet on our servers (dev keys only); refused tester $D1R_TESTER" >&2
+  exit 3
+fi
+[[ ${D1R_LAB_ADDR:-} == "127.77.$slot.2" ]] || die "D1R_LAB_ADDR must be 127.77.$slot.2"
+[[ ${D1R_LOOP_ADDR:-} == "127.77.$slot.1" ]] || die "D1R_LOOP_ADDR must be 127.77.$slot.1"
+# A key with an account (the keys feed) brings D1R_ACCOUNT, D1R_NPID and D1R_START, all three or none, and the relay
+# keys the player store by account (sets.rs); without one, by tester.
+D1R_ACCOUNT=${D1R_ACCOUNT:-}; D1R_NPID=${D1R_NPID:-}; D1R_START=${D1R_START:-}
+if [[ -n $D1R_ACCOUNT || -n $D1R_NPID ]]; then
+  [[ $D1R_ACCOUNT =~ ^a[0-9a-f]{12}$ ]] || die "D1R_ACCOUNT must be a + 12 lowercase hex"
+  [[ $D1R_NPID =~ ^[A-Za-z0-9_-]{3,16}$ ]] || die "D1R_NPID must be 3 to 16 of A-Z a-z 0-9 _ -"
+  [[ -z $D1R_START || $D1R_START == fresh || $D1R_START == geared ]] || die "D1R_START must be fresh, geared or empty"
+  [[ ${D1R_STORE_DIR:-} == "$STORE_ROOT/$D1R_ACCOUNT" ]] || die "D1R_STORE_DIR must be $STORE_ROOT/<account>"
+else
+  [[ -z $D1R_START ]] || die "D1R_START without an account"
+  [[ ${D1R_STORE_DIR:-} == "$STORE_ROOT/$D1R_TESTER" ]] || die "D1R_STORE_DIR must be $STORE_ROOT/<tester>"
+fi
+# A chosen activity (relay Hello activity): only on mission1, only an index of the allowlist the relay also reads
+# (D1H_ACTIVITIES: one per line, first field the decimal index, '#' comments). Empty = the session's own mission.
+D1R_ACTIVITY=${D1R_ACTIVITY:-}
+if [[ -n $D1R_ACTIVITY ]]; then
+  [[ $D1R_SESSION == mission1 ]] || die "D1R_ACTIVITY is only for mission1"
+  [[ $D1R_ACTIVITY =~ ^[0-9]{1,5}$ ]] || die "D1R_ACTIVITY must be a decimal index"
+  sed 's/#.*//' "$D1H_ACTIVITIES" 2>/dev/null | awk '{print $1}' | grep -qx "$D1R_ACTIVITY" || die "activity $D1R_ACTIVITY is not offered on this host"
+fi
+rest=${D1R_LOG_DIR:-}; rest=${rest#"$LOG_ROOT/$D1R_TESTER/"}
+[[ ${D1R_LOG_DIR:-} == "$LOG_ROOT/$D1R_TESTER/"* && $rest =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "D1R_LOG_DIR must be $LOG_ROOT/<tester>/<session id>"
+
+# One start or stop of a slot at a time: the busy checks and the start below run under the slot's lock.
+if [[ $dry != 1 ]]; then mkdir -p "$ENV_DIR"; chmod 755 "$ENV_DIR"; d1h_lock "$ENV_DIR/$slot" || exit 2; fi
+# One set per tester: refuse if another running slot already serves this tester.
+for f in "$ENV_DIR"/*.env; do
+  [[ -e $f ]] || continue
+  other=$(basename "$f" .env)
+  [[ $other == "$slot" ]] && continue
+  if grep -qx "D1R_TESTER=$D1R_TESTER" "$f" && slot_active "$other"; then
+    die "tester already has a running set in slot $other"
+  fi
+done
+slot_active "$slot" && die "slot $slot is busy"
+
+# Process mode starts the set from a clean environment, like the systemd unit: only these names are passed on, so
+# nothing from your shell (D1_STORE, D1_RELAY_KEY, ...) reaches the servers. The set reads everything else from
+# its env file and the settings file.
+childenv=(PATH="$PATH" HOME="${HOME:-/}" LANG="${LANG:-C.UTF-8}")
+[[ -n ${D1H_ENV_FILE:-} ]] && childenv+=(D1H_ENV_FILE="$D1H_ENV_FILE")
+if [[ $dry == 1 ]]; then
+  names=(); for kv in "${childenv[@]}"; do names+=("${kv%%=*}"); done
+  echo "d1-slot: dry run: child environment (process mode): ${names[*]}"
+  echo "d1-slot: dry run: would start slot $slot tester=$D1R_TESTER session=$D1R_SESSION activity=${D1R_ACTIVITY:--} supervisor=$sup"
+  echo "d1-slot: dry run: store $D1R_STORE_DIR, logs $D1R_LOG_DIR, addresses $D1R_LAB_ADDR $D1R_LOOP_ADDR; nothing written or started"
+  exit 0
+fi
+
+d1h_mkdir 700 "$D1H_SRV_GROUP" "$D1R_STORE_DIR"
+d1h_mkdir 2750 "${D1H_REPORT_GROUP:-$D1H_SRV_GROUP}" "$LOG_ROOT/$D1R_TESTER"
+d1h_mkdir 2750 "${D1H_REPORT_GROUP:-$D1H_SRV_GROUP}" "$D1R_LOG_DIR"
+touch "$D1R_STORE_DIR/.last-play"
+[[ $EUID -eq 0 && -n $D1H_SRV_USER ]] && chown "$D1H_SRV_USER:$D1H_SRV_GROUP" "$D1R_STORE_DIR/.last-play"
+{
+  for k in D1R_SLOT D1R_TESTER D1R_SESSION D1R_LAB_ADDR D1R_LOOP_ADDR D1R_STORE_DIR D1R_LOG_DIR D1R_ACTIVITY D1R_ACCOUNT D1R_NPID D1R_START; do printf '%s=%q\n' "$k" "${!k}"; done
+} > "$ENV_DIR/$slot.env.tmp"
+mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
+
+if [[ $sup == systemd ]]; then
+  # Activity sets (strikes, raids: a script sidecar beside the activity host) get 3.5G; the rest keep the unit's 2G/2.5G.
+  # --runtime: set on every start, gone at reboot, so a slot never keeps the last set's limit.
+  if [[ -n $D1R_ACTIVITY ]]; then
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=3G MemoryMax=3584M
+  else
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=2G MemoryMax=2560M
+  fi
+  systemctl reset-failed "d1set@$slot.service" 2>/dev/null || true
+  systemctl start --no-block "d1set@$slot.service"
+else
+  rm -f "$ENV_DIR/$slot.pid"
+  # A new session: the wrapper is its own process group leader, so stop can reach every process the set started.
+  # It records "pid starttime" (field 22 of /proc/<pid>/stat) and removes the file when the set ends by itself.
+  # The pid file is written under a temporary name and renamed, so a reader never sees half of it.
+  # The runner is d1-set-run (D1H_SET_RUN_BIN replaces it only with D1H_TEST=1, for the tests). 9>&- keeps the
+  # slot's lock from being inherited by the set.
+  setsid env -i "${childenv[@]}" bash -c '
+    pf=$1; shift
+    st=$(sed "s/.*) //" /proc/$$/stat | cut -d" " -f20)
+    echo "$$ $st" > "$pf.$$" && mv -f "$pf.$$" "$pf"
+    trap "rm -f \"$pf\"" EXIT
+    trap "exit 143" TERM INT
+    "$@"' _ "$ENV_DIR/$slot.pid" "$(d1h_set_runner)" "$slot" </dev/null >/dev/null 2>&1 9>&- &
+  for _ in $(seq 1 20); do [[ -s $ENV_DIR/$slot.pid ]] && break; sleep 0.1; done
+fi

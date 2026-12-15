@@ -47,6 +47,10 @@ struct DumpPick {
     // `note` says how to rename an update folder named otherwise (nothing is renamed for the tester; "" when fine).
     std::string update;
     std::string note;
+    // A message the tester must see whatever else the checks print (shown with the checks, not only once): where an update was found
+    // that is not beside the base (and the move to make), that several were found, or that this is the 1.00 base and no update
+    // was found; "" when there is nothing to say. Nothing is moved or renamed for the tester.
+    std::string warning;
 };
 // Also accepted (split dumps, category read from sce_sys/param.sfo: gd base, gp update): a base folder with its update beside it,
 // the update folder itself (its base is found beside it), and a parent holding exactly one base and one update of one known title.
@@ -54,6 +58,24 @@ struct DumpPick {
 DumpPick pickDumpFolder(const std::filesystem::path& chosen);
 // The same for text typed or pasted into a box (UTF-8): blanks and surrounding double quotes ("Copy as path") are removed first.
 DumpPick pickDumpFolderText(std::string_view text);
+// Both pick functions above are cheap (the chosen folder and its siblings) and are safe to call while drawing. These two do the same pick and
+// then, only when the base has no update beside it (or the update no base), look one level out (nearbyDumps) and fill `warning`. They list folders and
+// read files: call them once, when the tester saves the folder, never per frame. An update found elsewhere is never put in `update` (the emulator
+// would not use it); a base found for a picked update becomes `folder` with the move said in `warning`. A base that is already 01.33 gets no warning.
+DumpPick pickDumpFolderNearby(const std::filesystem::path& chosen);
+DumpPick pickDumpFolderTextNearby(std::string_view text);
+// What a nearbyDumps call looked at: directory entries visited (files included), folders whose param.sfo was read, and whether a limit stopped it.
+struct NearbyStats {
+    int entries = 0;
+    int folders = 0;
+    bool capped = false;
+};
+// The dump folders (param.sfo with this TITLE_ID and CATEGORY, "gp" update or "gd" base) one level out from `dir`: the other direct folders of dir's
+// parent's parent, then those folders' own direct folders. Never recursive, never a drive scan: at most 2000 entries and 200 folders in all, 64 entries
+// and 32 folders inside any one neighbour, and 2 seconds of wall-clock time (budgetMs); `capped` is set when the folder, total-entry or time limit stopped it
+// (a neighbour with many plain files is not "too many to check"), nothing when the parent has no distinct parent (a drive root). Unreadable folders are skipped.
+std::vector<std::filesystem::path> nearbyDumps(const std::filesystem::path& dir, std::string_view title, std::string_view category, NearbyStats* stats = nullptr,
+                                                int budgetMs = 2000);
 // Blanks and surrounding double quotes removed (repeatedly).
 std::string cleanPathInput(std::string_view text);
 std::filesystem::path pathFromUtf8(std::string_view utf8);

@@ -308,15 +308,33 @@ void loadBoxes() {
 
 // The rename fix of the last picked split dump whose update folder is not named for the emulator (empty otherwise); shown as the message.
 std::string g_pickNote;
+// What the last save found about the update folder (d1l::DumpPick::warning: one found elsewhere, several, or none for a 1.00 base). Unlike the note
+// it is added again after every job, so it stays on screen next to the check results.
+std::string g_pickWarning;
+
+// The text of the game box when they were set; once the box says something else (or a save fails) they are void and never shown again.
+std::wstring g_pickBoxText;
+
+void forgetPick() {
+    g_pickNote.clear();
+    g_pickWarning.clear();
+    g_pickBoxText.clear();
+}
+
+// The message the checks start with: the rename fix and the update warning.
+std::string pickMessage() { return g_pickWarning.empty() ? g_pickNote : g_pickNote.empty() ? g_pickWarning : g_pickNote + "\n" + g_pickWarning; }
 
 // Validates the boxes and writes paths.json. Returns "" on success, else what is wrong.
 std::wstring savePaths() {
+    forgetPick();  // before any early return: a note about an earlier folder never outlives this save
     const std::wstring dataRoot = widen(d1l::cleanPathInput(narrow(boxText(w.data))));
     if (dataRoot.empty()) return L"Choose a data folder.";
     if (!std::filesystem::path(dataRoot).is_absolute()) return L"Give the full path of the data folder (for example D:/ProjectTiger), not a relative one.";
-    const d1l::DumpPick pick = d1l::pickDumpFolderText(narrow(boxText(w.game)));
+    // The one place that looks one folder level out for an update (it lists folders and reads files): here, when the tester saves, never while drawing.
+    const d1l::DumpPick pick = d1l::pickDumpFolderTextNearby(narrow(boxText(w.game)));
     if (!pick.ok) return widen(pick.error);
     g_pickNote = pick.note;
+    g_pickWarning = pick.warning;
     const std::wstring file = pathsJsonFile();
     if (file.empty()) return L"%APPDATA% is not set, so paths.json cannot be written.";
     std::string existing;
@@ -341,6 +359,7 @@ std::wstring savePaths() {
     }
     setBox(w.data, toBackslashes(dataRoot));
     setBox(w.game, toBackslashes(widen(pick.folder)));  // the CUSA00219 folder itself
+    g_pickBoxText = boxText(w.game);
     return {};
 }
 
@@ -646,7 +665,7 @@ void checkNow() {
         setStatus(L"Fix the folder, then press Check again.");
         return;
     }
-    w.message = g_pickNote;
+    w.message = pickMessage();
     run(Job::Check, L"Checking\x2026");
 }
 
@@ -663,7 +682,7 @@ void startPrepare(const wchar_t* status) {
         setStatus(L"Fix the folder, then try again.");
         return;
     }
-    w.message = g_pickNote;
+    w.message = pickMessage();
     run(Job::Prepare, status);
 }
 
@@ -1065,6 +1084,8 @@ void onWorkerDone() {
     }
     w.view = View::Checks;
     if (!j.warning.empty()) w.message += std::string(w.message.empty() ? "" : "\n") + narrow(j.warning);
+    if (g_pickBoxText != boxText(w.game)) forgetPick();  // the game folder was changed since: the old text is about another folder
+    if (!g_pickWarning.empty() && w.message.find(g_pickWarning) == std::string::npos) w.message += std::string(w.message.empty() ? "" : "\n") + g_pickWarning;
     if (j.networkLeftRunning) w.networkLeftRunning = true;
     if (j.job == Job::Network) w.networkFailed = j.networkFailed;
     if (w.guided && !j.note.empty()) w.prog.failed = true;  // timeout, no results, declined UAC, script error: the guided run stops and shows the note
