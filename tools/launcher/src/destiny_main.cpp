@@ -3063,11 +3063,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     stopEverything();  // the session job and the emulator's files first: never dependent on graphics teardown
     d1_upload::waitForAutoSubmit(5000);
-    d1_ingame::shutdown(5000);  // an in-game report still sending was queued first: a cut-off one is retried at the next start
+    // An in-game report still sending was queued first: a cut-off one is retried at the next start.
+    const bool inGameStillSending = d1_ingame::shutdown(5000);
 #ifdef D1L_WEBVIEW_UI
     app.webUi.reset();
 #endif
     d1ui::gfxShutdown();
     if (once) CloseHandle(once);
+    // A detached report worker would otherwise run on while static objects it uses are destroyed after return.
+    if (inGameStillSending) TerminateProcess(GetCurrentProcess(), static_cast<UINT>(app.exitCode));
     return app.exitCode;
 }

@@ -209,7 +209,7 @@ void end() {
     removeFiles(p);
 }
 
-void shutdown(int maxWaitMs) {
+bool shutdown(int maxWaitMs) {
     Registry& r = registry();
     std::vector<std::shared_ptr<Ctx>> all;
     {
@@ -223,13 +223,18 @@ void shutdown(int maxWaitMs) {
         r.retired.clear();
     }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(maxWaitMs);
+    bool stillSending = false;
     for (auto& c : all) {
         std::unique_lock<std::mutex> g(c->lock);
         const bool done = c->cv.wait_until(g, deadline, [&] { return c->done; });
         g.unlock();
         if (done && c->worker.joinable()) c->worker.join();
-        else if (c->worker.joinable()) c->worker.detach();  // still sending: its Ctx lives as long as it does
+        else if (c->worker.joinable()) {
+            c->worker.detach();  // still sending: its Ctx lives as long as it does
+            stillSending = true;
+        }
     }
+    return stillSending;
 }
 
 }  // namespace d1_ingame

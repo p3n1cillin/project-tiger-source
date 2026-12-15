@@ -26,6 +26,8 @@ void publish(const d1_upload::Inputs& in, const d1l::SessionFacts& facts);
 // The session ended: the worker stops (a send in flight finishes, its report was queued first, but no result is left behind), both files are deleted.
 void end();
 // At exit: waits up to `maxWaitMs` for the workers to finish and joins them; one still sending is let go (its state is its own, so that is safe).
-void shutdown(int maxWaitMs);
+// True when a worker was still sending after maxWaitMs: the caller then ends the process without running static
+// destructors (the report was queued first and is retried at the next start).
+bool shutdown(int maxWaitMs);
 
 }  // namespace d1_ingame
