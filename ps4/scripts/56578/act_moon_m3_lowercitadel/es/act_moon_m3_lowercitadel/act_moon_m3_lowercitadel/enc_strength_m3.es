@@ -15,7 +15,6 @@
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
-bool rear_done = false
 trigger_volume tv_obj
 player_trigger pt_obj bind(tv_obj)
 object o_m3_console_scan
@@ -136,7 +135,7 @@ def kill_gate_open():
 
 # The scan console is a device: it is created and put at rest (position 0), the way the sibling Moon missions
 # raise their scan devices, so the object goes out with a device state and not as a bare row; the scan itself (position 1) is
-# console_scanned(), called once a player has used the placement object. Stand-in (ours): which actor of the original is the
+# sc_scan, woken by begin_defend() once a player has used the placement object (it moves the console over 90 s, ours). Stand-in (ours): which actor of the original is the
 # object the Ghost scans is not in our data; o_m3_console_scan is the row named for it, and the position values are the sibling
 # missions' (0 at rest, 1 once done).
 def begin_interact():
@@ -146,12 +145,55 @@ def begin_interact():
     o_m3_spec_ops.create()
     sc_rear.wake()
 
+# Placed only: nothing waits on it.
 script sc_rear():
     fight([sq_m3_rear], [])
-    rear_done = true
 
-def console_scanned():
+def begin_defend():
+    sc_scan.wake()
+
+# Ours: the scan's length (90 s) is not in our data; the original defence is a timed scan and this clock stands in for it.
+script sc_scan():
+    print("grave: scan started (90 s, ours)")
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.056)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.111)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.167)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.222)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.278)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.333)
+    print("grave: scan at position 0.333 (30 s of 90 s)")
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.389)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.444)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.5)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.556)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.611)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.667)
+    print("grave: scan at position 0.667 (60 s of 90 s)")
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.722)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.778)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.833)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.889)
+    sleep(5)
+    o_m3_console_scan.set_device_position(0.944)
+    sleep(5)
     o_m3_console_scan.set_device_position(1)
+    print("grave: scan complete (position 1) after 90 s")
 
-def rear_cleared():
-    return rear_done
+def scan_done():
+    return o_m3_console_scan.get_device_position() >= 1

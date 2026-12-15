@@ -32,15 +32,16 @@ describe("script text", () => {
     const interact = t.slice(t.indexOf("def begin_interact():"), t.indexOf("script sc_rear():"));
     assert.ok(!interact.includes("o_m3_doors"), "the interaction leaves the door alone");
   });
-  it("the scan console is created at rest and moved once the placement object is used", () => {
+  it("the scan console is created at rest and driven to 1 by the scan script, begun once the placement object is used", () => {
     const t = read(`${ENC}.es`);
     const i = t.indexOf("def begin_interact():");
     const body = t.slice(i, t.indexOf("script sc_rear():"));
     assert.ok(body.indexOf("o_m3_console_scan.set_device_position(0)") > body.indexOf("o_m3_console_scan.create()"));
-    assert.match(t, /def console_scanned\(\):\n    o_m3_console_scan\.set_device_position\(1\)/);
+    assert.match(t, /def begin_defend\(\):\n    sc_scan\.wake\(\)/);
+    assert.match(t, /script sc_scan\(\):[\s\S]*\n    o_m3_console_scan\.set_device_position\(1\)\n    print\("grave: scan complete/);
     const p = read(`${W}_mission4.esp`);
-    assert.ok(p.indexOf(`${ENC}.console_scanned()`) > p.indexOf("pf_obj_strength_interact_place.used()"), "after the use");
-    assert.ok(p.indexOf(`${ENC}.console_scanned()`) < p.indexOf("pf_obj_strength_interact.finish()"));
+    assert.ok(p.indexOf(`${ENC}.begin_defend()`) > p.indexOf("pf_obj_strength_interact_place.used()"), "after the use");
+    assert.ok(p.indexOf(`${ENC}.begin_defend()`) > p.indexOf("pf_obj_strength_interact.finish()"));
   });
   it("the first phase that lists the encounter still calls open_doors() once", () => {
     const p = read(`${W}_mission3.esp`);
@@ -86,7 +87,10 @@ describe("The World's Grave on the content export", { skip }, () => {
       }
     }
     assert.deepEqual(positions.get("o_m3_doors"), [1], "the door object is moved");
-    assert.deepEqual(positions.get("o_m3_console_scan"), [0, 1], "the scan console is placed at rest, then scanned");
+    const scan = positions.get("o_m3_console_scan");
+    assert.equal(scan[0], 0, "the scan console is placed at rest");
+    assert.equal(scan.at(-1), 1, "and ends scanned");
+    assert.deepEqual(scan, [...scan].sort((x, y) => x - y), "its position only rises");
     for (const g of ["rush", "intro", "selection", "selection_b"]) assert.deepEqual(positions.get(`o_gate_${g}`), [1], `gate ${g}`);
     assert.ok(out.some((m) => m.type === "activity_complete"), "activity_complete");
   });
