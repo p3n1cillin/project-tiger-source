@@ -1,0 +1,275 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""ps4/hosting offline: the shell side. Nothing is started and nothing is written outside a temporary folder.
+
+- Every shell script parses (`bash -n`) and has LF endings (a CRLF script fails on Linux).
+- d1-slot's dry run checks every input the relay hands it and starts nothing: a bad slot, tester, session, address,
+  store or log folder, activity or account is refused.
+- `up --dry-run` says what it would do and creates nothing.
+- install-systemd renders the unit files; with the hosted server's layout they equal what runs there.
+- The relay flags the unit and `up` use exist in the relay's README; the launcher's own words match the README.
+- No private strings in ps4/hosting.
+Tests that need bash skip with a printed reason when bash is missing or cannot see the checkout's paths.
+"""
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+HOSTING = REPO / 'ps4' / 'hosting'
+SHELL = ['d1-slot', 'd1-set-run', 'd1-release', 'd1-retention', 'd1-tower-areas', 'd1-canary', 'install-systemd',
+         'd1h-common.sh', 'up']
+PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py']
+
+
+def find_bash():
+    exe = shutil.which('bash')
+    if not exe:
+        return None, 'bash is not installed'
+    try:
+        r = subprocess.run([exe, '-c', 'echo "$D1H_PROBE"'], capture_output=True, text=True, timeout=60,
+                           env={**os.environ, 'D1H_PROBE': 'yes'}, cwd=HOSTING)
+    except OSError as e:
+        return None, f'bash does not run ({e})'
+    if r.stdout.strip() != 'yes':
+        return None, 'this bash does not pass the environment through (WSL launcher?)'
+    return exe, ''
+
+
+BASH, WHY = find_bash()
+needs_bash = unittest.skipUnless(BASH, f'bash unavailable: {WHY}')
+_SETTINGS = tempfile.TemporaryDirectory()
+EMPTY_SETTINGS = Path(_SETTINGS.name, 'hosting.env').as_posix()   # a trusted (own, mode 0600) settings file
+Path(EMPTY_SETTINGS).write_text('', encoding='utf-8')
+os.chmod(EMPTY_SETTINGS, 0o600)
+
+
+def sh(*args, env=None, cwd=HOSTING):
+    e = {k: v for k, v in os.environ.items() if not k.startswith(('D1H_', 'D1R_', 'D1_'))}
+    e.update(env or {})
+    return subprocess.run([BASH, *args], capture_output=True, text=True, env=e, cwd=cwd, timeout=120)
+
+
+class Syntax(unittest.TestCase):
+    def test_files_use_lf_endings_and_carry_a_licence_line(self):
+        for name in SHELL + PYTHON + ['activities.allow', 'Containerfile', 'compose.yaml', 'hosting.env.example'] + \
+                [str(p.relative_to(HOSTING)) for p in (HOSTING / 'sessions').glob('*.env')] + \
+                [str(p.relative_to(HOSTING)).replace('\\', '/') for p in (HOSTING / 'systemd').rglob('*') if p.is_file()]:
+            with self.subTest(name):
+                data = (HOSTING / name).read_bytes()
+                self.assertNotIn(b'\r', data)
+                self.assertIn(b'SPDX-License-Identifier: GPL-2.0-or-later', data[:400])
+
+    def test_python_scripts_parse(self):
+        import ast
+        for name in PYTHON:
+            with self.subTest(name):
+                ast.parse((HOSTING / name).read_text(encoding='utf-8'))
+
+    @needs_bash
+    def test_shell_scripts_pass_bash_n(self):
+        for name in SHELL:
+            with self.subTest(name):
+                r = sh('-n', name)
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+
+@needs_bash
+class SlotDryRun(unittest.TestCase):
+    GOOD = {'D1R_SLOT': '3', 'D1R_TESTER': 'talice', 'D1R_SESSION': 'orbit', 'D1R_LAB_ADDR': '127.77.3.2',
+            'D1R_LOOP_ADDR': '127.77.3.1', 'D1R_STORE_DIR': '/nowhere/store/talice', 'D1R_LOG_DIR': '/nowhere/logs/talice/s1',
+            'D1H_STORE_ROOT': '/nowhere/store', 'D1H_LOG_ROOT': '/nowhere/logs', 'D1H_ENV_DIR': '/nowhere/set-env',
+            'D1H_ENV_FILE': EMPTY_SETTINGS, 'D1H_SUPERVISOR': 'process'}
+
+    def start(self, **change):
+        env = {**self.GOOD, **change}
+        env = {k: v for k, v in env.items() if v is not None}
+        return sh('./d1-slot', 'start', '--dry-run', env=env)
+
+    def test_a_good_request_is_accepted_and_starts_nothing(self):
+        r = self.start()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('dry run: would start slot 3 tester=talice session=orbit', r.stdout)
+        self.assertIn('nothing written or started', r.stdout)
+
+    def test_every_session_is_offered_and_others_are_not(self):
+        for s in ('orbit', 'mission1', 'tower'):
+            with self.subTest(s):
+                self.assertEqual(self.start(D1R_SESSION=s).returncode, 0)
+        for s in ('base', 'nosuch', 'Orbit', '', 'a/b'):
+            with self.subTest(s):
+                r = self.start(D1R_SESSION=s)
+                self.assertEqual(r.returncode, 2, r.stdout)
+
+    def test_bad_inputs_are_refused(self):
+        bad = {
+            'slot 0': dict(D1R_SLOT='0'), 'slot above the maximum': dict(D1R_SLOT='33'), 'slot not a number': dict(D1R_SLOT='x'),
+            'slot missing': dict(D1R_SLOT=None), 'tester upper case': dict(D1R_TESTER='Talice'),
+            'tester with a slash': dict(D1R_TESTER='a/b'), 'tester empty': dict(D1R_TESTER=''),
+            'tester too long': dict(D1R_TESTER='t' * 33),
+            'lab address of another slot': dict(D1R_LAB_ADDR='127.77.4.2'), 'loop address wrong': dict(D1R_LOOP_ADDR='127.0.0.1'),
+            'store folder of another tester': dict(D1R_STORE_DIR='/nowhere/store/tbob'),
+            'store folder outside the root': dict(D1R_STORE_DIR='/elsewhere/talice'),
+            'log folder outside the root': dict(D1R_LOG_DIR='/elsewhere/talice/s1'),
+            'log folder of another tester': dict(D1R_LOG_DIR='/nowhere/logs/tbob/s1'),
+            'log folder too deep': dict(D1R_LOG_DIR='/nowhere/logs/talice/s1/x'),
+            'activity on orbit': dict(D1R_ACTIVITY='168'),
+            'activity not a number': dict(D1R_SESSION='mission1', D1R_ACTIVITY='x1'),
+            'activity not offered': dict(D1R_SESSION='mission1', D1R_ACTIVITY='99999'),
+            'account without a name': dict(D1R_ACCOUNT='a0123456789ab', D1R_STORE_DIR='/nowhere/store/a0123456789ab'),
+            'account malformed': dict(D1R_ACCOUNT='A0123456789AB', D1R_NPID='abc', D1R_STORE_DIR='/nowhere/store/A0123456789AB'),
+            'start without an account': dict(D1R_START='fresh'),
+            'account store folder missing': dict(D1R_ACCOUNT='a0123456789ab', D1R_NPID='abc'),
+        }
+        for what, change in bad.items():
+            with self.subTest(what):
+                r = self.start(**change)
+                self.assertEqual(r.returncode, 2, f'{what}: {r.stdout}{r.stderr}')
+                self.assertIn('d1-slot:', r.stderr)
+                self.assertNotIn('would start', r.stdout)
+
+    def test_an_offered_activity_and_an_account_are_accepted(self):
+        self.assertEqual(self.start(D1R_SESSION='mission1', D1R_ACTIVITY='168').returncode, 0)
+        r = self.start(D1R_ACCOUNT='a0123456789ab', D1R_NPID='Guardian-1', D1R_START='geared',
+                       D1R_STORE_DIR='/nowhere/store/a0123456789ab')
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_usage_errors(self):
+        self.assertEqual(sh('./d1-slot', env=self.GOOD).returncode, 2)
+        self.assertEqual(sh('./d1-slot', 'restart', env=self.GOOD).returncode, 2)
+        r = sh('./d1-slot', 'stop', '--dry-run', env=self.GOOD)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('would stop slot 3', r.stdout)
+        self.assertEqual(sh('./d1-slot', 'start', '--dry-run', env={**self.GOOD, 'D1H_SUPERVISOR': 'nonsense'}).returncode, 2)
+
+    def test_the_activity_list_matches_what_the_relay_reads(self):
+        entries = [l.split('#')[0].split() for l in (HOSTING / 'activities.allow').read_text(encoding='utf-8').splitlines()]
+        idx = [e[0] for e in entries if e]
+        self.assertTrue(all(re.fullmatch(r'[0-9]{1,5}', i) for i in idx), 'a first field that is not a decimal index')
+        self.assertEqual(len(idx), len(set(idx)), 'a duplicate index')
+        self.assertIn('164', idx)
+
+
+@needs_bash
+class UpDryRun(unittest.TestCase):
+    def test_up_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as t:
+            home = Path(t).as_posix() + '/home'
+            r = sh('./up', '--dry-run', '--home', home)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn('dry run', r.stdout)
+            self.assertFalse(os.path.exists(home), 'a dry run must create nothing')
+            self.assertNotIn('d1t_', r.stdout + r.stderr, 'the key is never printed')
+
+    def test_up_refuses_bad_options(self):
+        self.assertEqual(sh('./up', '--dry-run', '--tester', 'Bad Name').returncode, 2)
+        self.assertEqual(sh('./up', '--dry-run', '--max-sets', '0').returncode, 2)
+        self.assertEqual(sh('./up', '--dry-run', '--listen', 'nowhere').returncode, 2)
+        self.assertEqual(sh('./up', '--nonsense').returncode, 2)
+
+
+class Units(unittest.TestCase):
+    @needs_bash
+    def test_the_hosted_layout_renders_to_the_hosted_units(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t).as_posix() + '/out'
+            r = sh('./install-systemd', '--out', out, env={'D1H_ENV_FILE': EMPTY_SETTINGS, 'D1H_SLOTS_DIR': '/srv/d1/slots'})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            if not Path(out).exists():
+                self.skipTest('this bash writes to paths the test cannot see')
+            sysd = Path(out) / 'etc' / 'systemd' / 'system'
+            relay = (sysd / 'd1-relay.service').read_text(encoding='utf-8')
+            self.assertNotRegex(relay, r'@[A-Z_]+@')
+            self.assertIn('--launch-cmd "sudo /srv/d1/slots/d1-slot start" --stop-cmd "sudo /srv/d1/slots/d1-slot stop"', relay)
+            self.assertIn('--keys /srv/d1-relay/keys.json', relay)
+            self.assertIn('--store-root /srv/d1-relay/store --log-root /srv/d1-relay/logs', relay)
+            self.assertIn('ReadWritePaths=/srv/d1-relay /run/d1set', relay)
+            unit = (sysd / 'd1set@.service').read_text(encoding='utf-8')
+            self.assertIn('ExecStart=/srv/d1/slots/d1-set-run %i', unit)
+            self.assertIn('ReadWritePaths=/srv/d1/run /srv/d1/cache /srv/d1-relay/store /srv/d1-relay/logs', unit)
+            tmpfiles = (Path(out) / 'etc' / 'tmpfiles.d' / 'd1set.conf').read_text(encoding='utf-8')
+            self.assertIn('d /run/d1set 0755 root root -', tmpfiles)
+            self.assertIn('d /srv/d1/cache/item-manager 0755 - - -', tmpfiles)   # no service user configured here
+            sudo = (Path(out) / 'etc' / 'sudoers.d' / 'd1-relay').read_text(encoding='utf-8')
+            self.assertIn('d1relay ALL=(root) NOPASSWD: /srv/d1/slots/d1-slot start, /srv/d1/slots/d1-slot stop', sudo)
+            for f in sysd.rglob('*'):
+                if f.is_file():
+                    self.assertNotRegex(f.read_text(encoding='utf-8'), r'@[A-Z_]+@', f.name)
+
+    def test_relay_flags_exist_in_the_relay_readme(self):
+        readme = (REPO / 'ps4' / 'd1-server' / 'crates' / 'd1-relay' / 'README.md').read_text(encoding='utf-8')
+        used = (HOSTING / 'up').read_text(encoding='utf-8').split('exec "$TARGET/d1-relay"', 1)[1]
+        used += (HOSTING / 'systemd' / 'd1-relay.service.in').read_text(encoding='utf-8')
+        flags = set(re.findall(r'(?<![\w-])(--[a-z][a-z-]+)', used))
+        self.assertIn('--launch-cmd', flags)
+        for flag in sorted(flags):
+            self.assertIn(flag, readme, f'{flag} is not a flag of d1-relay server')
+
+    def test_launcher_words_in_the_readme_exist_in_the_launcher(self):
+        text = (HOSTING / 'README.md').read_text(encoding='utf-8')
+        launcher = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
+        for word in ('D1_LAUNCHER_RELAY_URL', 'D1_RELAY_URL', 'D1_SERVERS'):
+            self.assertIn(word, text)
+            self.assertIn(word, launcher)
+        self.assertIn('Not yet', text)
+        self.assertIn('tester-key.txt', text)
+
+
+class Hygiene(unittest.TestCase):
+    """The same checks as .github/scripts/check_pr.py, over every file in ps4/hosting, plus this area's own words."""
+
+    # Generic shapes only: this file must not itself hold anything private. The three words the area must not use are
+    # assembled from halves, so the test does not contain them either.
+    WORDS = [a + b for a, b in (('home', 'lab'), ('tail', 'scale'), ('fun', 'nel'))]
+    # A tester id as the website makes them (a "t", then eight lowercase letters and digits with a digit among them);
+    # ids the repository's own fixtures use may be listed here.
+    TESTER_ID = re.compile(r'\bt(?=[a-z]*\d)[a-z0-9]{8}\b')
+    ALLOWED_IDS = set()
+    DATED = re.compile(r'\b[0-3]?\d (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* 20\d\d\b|\b[0-3]?\d (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b', re.I)
+    ADDRESS = re.compile(r'(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.])')
+
+    def files(self):
+        return [p for p in HOSTING.rglob('*') if p.is_file() and '__pycache__' not in p.parts]
+
+    def test_no_private_strings(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('check_pr', REPO / '.github' / 'scripts' / 'check_pr.py')
+        check_pr = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check_pr)
+        self.assertGreater(len(self.files()), 25)
+        found = []
+        for p in self.files():
+            text = p.read_text(encoding='utf-8')
+            rel = p.relative_to(HOSTING).as_posix()
+            for w in self.WORDS:
+                if w in text.lower():
+                    found.append(f'{rel}: a word this area must not use')
+            for m in self.TESTER_ID.finditer(text):
+                if m.group(0) not in self.ALLOWED_IDS:
+                    found.append(f'{rel}: a tester id shape {m.group(0)!r}')
+            m = self.DATED.search(text)
+            if m:
+                found.append(f'{rel}: a dated comment {m.group(0)!r}')
+            for pat, what in check_pr.SECRETS:
+                if pat.search(text):
+                    found.append(f'{rel}: {what}')
+            for pat in (check_pr.PERSONAL, check_pr.LAB_PATH):
+                m = pat.search(text)
+                if m:
+                    found.append(f'{rel}: {m.group(0)!r}')
+            for m in self.ADDRESS.finditer(text):
+                a = m.group(0)
+                if not (a.startswith(('127.', '10.77.0.')) or a == '0.0.0.0'):
+                    found.append(f'{rel}: address {a}')
+            if re.search(r'https?://(?!127\.0\.0\.1|localhost|sh\.rustup\.rs|github\.com/Blam)', text):
+                found.append(f'{rel}: a URL')
+        self.assertEqual(found, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

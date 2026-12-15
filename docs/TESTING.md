@@ -45,6 +45,11 @@ By default the game connects to our servers over the internet. There is no netwo
 PowerShell to install and no settings file to edit. (Playing on your own PC's servers is the separate section "Playing on
 This PC" below.)
 
+To try a server change the way our hosted servers would run it, [`ps4/hosting`](../ps4/hosting/README.md) is the hosted
+server's own session machinery (relay, slot launcher, per-session set runner, rendered session environments), which you can
+run on your own machine with one command. It is for people who change the servers; testers play on **Our servers** or
+**This PC** as described here.
+
 1. Download `ProjectTiger-tester-<version>.zip` from the GitHub release and unzip it to a folder with a short path, on a
    normal drive (not a network or WSL path). `RELEASE.txt` inside lists the exact source and emulator commits and a SHA-256
    for every program. The `SHA256SUMS.txt` release asset checks the ZIP itself. The copy inside the ZIP checks
