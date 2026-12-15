@@ -1522,6 +1522,12 @@ impl ActivityInstance {
             }
         }
         let (mut payload, phase) = self.current_sensor_payload()?;
+        // A repeat of a public instance's own list carries the mission's rows and the player
+        // row's flags as they stand, so the client's copy is not reset between full lists.
+        let rows_kept = self.sensor_sent && phase.is_none() && {
+            let rebuilt = self.public.as_mut().filter(|p| p.is_public_instance()).and_then(|p| p.repeat_frame(&payload));
+            rebuilt.map(|f| payload = f).is_some()
+        };
         if let Some(s) = self.sensor_stamp.as_mut() {
             match s.stamp(
                 &mut payload,
@@ -1553,7 +1559,8 @@ impl ActivityInstance {
         }
         // The full list put the client's copy of the mission's rows back to the list's defaults:
         // they go out again as the routed delta on the next poll (run rst24).
-        if let Some(public) = self.public.as_mut().filter(|p| p.is_public_instance()) {
+        // A repeat built from the routed rows (above) needs no such re-send.
+        if let Some(public) = self.public.as_mut().filter(|p| p.is_public_instance() && !rows_kept) {
             let n = public.mark_routed_resend();
             if n > 0 {
                 if std::mem::replace(&mut self.routed_resend_logged, true) {
@@ -4992,8 +4999,8 @@ mod tests {
     }
 
     /// ⭐ D1_AH_SENSOR_REPEAT_S on a public instance (run rst24): the full list re-sent every
-    /// period puts the client's rows back to the defaults, so the mission's rows and the flag go
-    /// out again as a delta on the poll after each full list. Needs the eboot. Synthetic ids.
+    /// period would put the client's rows back to the defaults, so the mission's rows and the flag
+    /// are already in each full list (no delta follows it). Needs the eboot. Synthetic ids.
     #[test]
     fn a_public_instance_re_sends_the_missions_rows_after_each_full_list() {
         if !crate::eboot_or_skip("a_public_instance_re_sends_the_missions_rows_after_each_full_list") {
@@ -5053,15 +5060,12 @@ mod tests {
         let delta = next(&mut i, t2).expect("the routed delta");
         assert_eq!(init_of(&delta), 0);
         assert!(next(&mut i, t2 + Duration::from_millis(300)).is_none(), "nothing more is due");
-        // The repeat: a full list, then the same rows again as a delta on the next poll, each time.
+        // The repeat: a full list that already carries the rows (public_host tests), so no delta follows it.
         for round in 1..=2u64 {
             let t = t1 + Duration::from_secs(10 * round);
             let full = next(&mut i, t).expect("the repeated full list");
             assert_eq!(init_of(&full), 1);
-            let again = next(&mut i, t + Duration::from_millis(300)).expect("the rows again");
-            assert_eq!(init_of(&again), 0);
-            assert_eq!(again.len(), delta.len(), "the same rows ({} bytes)", delta.len());
-            assert!(next(&mut i, t + Duration::from_millis(600)).is_none(), "once");
+            assert!(next(&mut i, t + Duration::from_millis(300)).is_none(), "no re-send follows it");
         }
     }
 

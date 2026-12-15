@@ -724,6 +724,14 @@ impl PublicRows {
     }
 }
 
+/// A personal frame as served, with its authority table and entries (routed rows already laid).
+#[derive(Clone)]
+struct LastBuilt {
+    authority: Option<d1_oracle::sensor::SensorAuthority>,
+    clients: Vec<SensorClientRef>,
+    frame: Vec<u8>,
+}
+
 /// The public-host state one activity-host connection carries.
 #[derive(Clone)]
 pub struct PublicHost {
@@ -753,6 +761,9 @@ pub struct PublicHost {
     /// them the prebuilt entry-only frame is served.
     lists: Arc<HashMap<InstanceKey, Vec<SensorClientRef>>>,
     personal: Option<PersonalEncoder>,
+    /// The last personal frame this connection built, with what it was built from: a repeat of
+    /// that same frame is built again from it with the routed rows as they stand now.
+    last_built: Option<LastBuilt>,
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the mission bridge's rows and flags served here.
     routed: PublicRows,
     /// Every shared instance's player records, shared by every connection.
@@ -807,6 +818,7 @@ impl PublicHost {
             completions_seen: 0,
             lists: Arc::new(HashMap::new()),
             personal: None,
+            last_built: None,
             routed: PublicRows { on: crate::script_bridge::interactable_knob(), ..PublicRows::default() },
             records: Arc::new(Mutex::new(PublicRecords::default())),
             peer_slot: None,
@@ -910,6 +922,29 @@ impl PublicHost {
             return 0;
         }
         self.routed.mark_resend()
+    }
+
+    /// A repeat of the full list `served` (the bytes this connection last built): the same list
+    /// and authority table with the mission's routed rows and the player row's flags as they stand
+    /// now, so the client's copy is not put back to the list's defaults. `None` when `served` is
+    /// not this connection's own frame (the shared one, a phase file's) or nothing is routed to
+    /// it; the caller then keeps the plain repeat and [`Self::mark_routed_resend`].
+    pub fn repeat_frame(&mut self, served: &[u8]) -> Option<Vec<u8>> {
+        if !self.routed.registered() {
+            return None;
+        }
+        let encode = self.personal.clone()?;
+        let built = self.last_built.as_ref().filter(|b| b.frame == served)?;
+        let (authority, mut clients) = (built.authority.clone(), built.clients.clone());
+        self.routed.overlay(self.host_id, &mut clients);
+        match encode(authority, &clients) {
+            Ok(frame) => Some(frame),
+            Err(e) => {
+                tracing::warn!("⚠ public instance {:#018x}: the repeat list was not rebuilt ({e}); the rows go out as a delta", self.host_id);
+                self.routed.mark_resend();
+                None
+            }
+        }
     }
 
     /// A delta's entries that could not be built or sent: due again.
@@ -1161,6 +1196,7 @@ impl PublicHost {
     /// back to the shared one).
     fn personal_frame(&mut self, list: &[SensorClientRef], host_id: u64, bubbles: Option<usize>) -> Option<Vec<u8>> {
         let encode = self.personal.clone()?;
+        self.last_built = None;
         let identity = self.identity.identity.clone();
         let authority = crate::row_encoders::machine_of_identity(&identity)
             .zip(bubbles)
@@ -1193,6 +1229,9 @@ impl PublicHost {
         }
         match encode(authority.clone(), &clients) {
             Ok(frame) => {
+                if self.routed.registered() {
+                    self.last_built = Some(LastBuilt { authority: authority.clone(), clients: clients.clone(), frame: frame.clone() });
+                }
                 tracing::info!(
                     "⭐ public instance {host_id:#018x}: the client's own frame: {}, and its player record (F32)",
                     if authority.is_some() { "the join grant" } else { "no grant (no bubble count)" }
@@ -1870,6 +1909,56 @@ mod tests {
         enter(&mut b, &log, 0xD1A0_0000_0000_7E51, 2, 0xD1A0_0000_0000_0A51, 0);
         assert_eq!(b.mark_routed_resend(), 0, "knob off");
         assert!(b.take_routed_delta().is_empty());
+    }
+
+    /// The 10 s repeat of a public instance's own list carries the routed row and the player row's
+    /// flags as they stand, so no re-send follows it; a frame that is not this connection's own, and
+    /// a connection with nothing routed, get no rebuilt list (the plain repeat, as before).
+    #[test]
+    fn a_repeat_full_list_carries_the_routed_rows_and_flags() {
+        let (mut p, log, _) = grow_host(true, true);
+        let (host, now, mission) = (0xD1A0_0000_0000_0B60, Instant::now(), 0xD1A0_0000_0000_7E60);
+        join_public(&mut p, mission, host);
+        p.on_slice_report(VENUS, &udt21(Some(80), Some(224)), host, None, now).unwrap().unwrap();
+        p.on_current_entered(&udt21(Some(224), None), now).unwrap().unwrap();
+        let served = vec![0x56];
+        // Nothing routed yet: the repeat is the list as built (the entries are the first's).
+        let first = last(&log);
+        let n = log.lock().unwrap().len();
+        assert!(p.repeat_frame(&served).is_some());
+        assert_eq!(log.lock().unwrap().len(), n + 1);
+        assert_eq!(last(&log), first, "nothing routed: the same entries");
+        let altar = RowKey { group: 0x726e_51de, kind: 0x4, index: 24 };
+        let row = Row { has_a: true, has_b: true, a: Some((0x1234, vec![1, 2, 3])), b: None };
+        crate::script_bridge::public_row_links().route_row(mission, 11, altar, &row);
+        crate::script_bridge::public_row_links().route_flags(mission, 11, &[0x1234_0001]);
+        assert!(p.repeat_frame(&[0x11]).is_none(), "not this connection's own frame");
+        assert!(p.repeat_frame(&served).is_some());
+        let entries = last(&log);
+        let c = entries.iter().find(|c| key_of(c) == altar).expect("listed");
+        assert_eq!(c.a_value, row.a, "the routed value is in the list");
+        let image = &record(&entries, 0).a_value.as_ref().unwrap().1;
+        let flags = (u32::from_le_bytes(image[0x4C..0x50].try_into().unwrap()), u32::from_le_bytes(image[0x50..0x54].try_into().unwrap()));
+        assert_eq!(flags, (1, 0x1234_0001), "the player row's flag is in the list");
+        assert!(p.take_routed_delta().is_empty(), "no follow-up resend is due for them");
+        // Every repeat is the same, and only the routed rows differ from the first list.
+        assert!(p.repeat_frame(&served).is_some());
+        assert_eq!(last(&log), entries);
+        let differing: Vec<_> = entries.iter().zip(&first).filter(|(a, b)| a != b).map(|(a, _)| key_of(a)).collect();
+        assert_eq!(differing.len(), 2, "the altar row and the player row: {differing:?}");
+        crate::script_bridge::public_row_links().forget_if(mission, 11);
+    }
+
+    /// With the knob off nothing is routed to the connection, so its repeat is the plain one.
+    #[test]
+    fn a_repeat_for_a_connection_with_no_routed_rows_is_not_rebuilt() {
+        let (mut p, log, _) = grow_host(true, false);
+        let (host, now) = (0xD1A0_0000_0000_0B61, Instant::now());
+        join_public(&mut p, 0xD1A0_0000_0000_7E61, host);
+        p.on_slice_report(VENUS, &udt21(Some(80), Some(224)), host, None, now).unwrap().unwrap();
+        let n = log.lock().unwrap().len();
+        assert!(p.repeat_frame(&[0x56]).is_none());
+        assert_eq!(log.lock().unwrap().len(), n, "nothing encoded");
     }
 
     // ---- D1_AH_PUBLIC_GROW: the grown full list when CURRENT becomes the region (offline) ----
