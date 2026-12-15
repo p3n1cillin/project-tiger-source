@@ -33,19 +33,81 @@ squad sq_eng_leaving01
 squad sq_eng_leaving02
 objective obj_engineering_main
 quest_rock_interact pf_placement_find_antenna
+quest_rock_squadwait cw_0
+quest_rock_squadwait cw_1
+quest_rock_squadwait cw_2
+quest_rock_squadwait cw_3
+quest_rock_squadwait cw_4
+quest_rock_squadwait cw_5
+quest_rock_squadwait cw_6
+quest_rock_squadwait cw_7
 
 def arm_squad(sq):
     sq.set_objective(obj_engineering_main)
 
+# The wait on a squad (ours, see quest_rock_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_eng_antenna_anchor01:
+        cw_0.mark()
+    if sq == sq_eng_antenna_back01:
+        cw_1.mark()
+    if sq == sq_eng_antenna_left01:
+        cw_2.mark()
+    if sq == sq_eng_upstairs_main:
+        cw_3.mark()
+    if sq == sq_eng_upstairs_balcony:
+        cw_4.mark()
+    if sq == sq_eng_upstairs_flank:
+        cw_5.mark()
+    if sq == sq_eng_leaving01:
+        cw_6.mark()
+    if sq == sq_eng_leaving02:
+        cw_7.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_eng_antenna_anchor01:
+        return cw_0.gone(sq, "sq_eng_antenna_anchor01", false)
+    if sq == sq_eng_antenna_back01:
+        return cw_1.gone(sq, "sq_eng_antenna_back01", false)
+    if sq == sq_eng_antenna_left01:
+        return cw_2.gone(sq, "sq_eng_antenna_left01", false)
+    if sq == sq_eng_upstairs_main:
+        return cw_3.gone(sq, "sq_eng_upstairs_main", false)
+    if sq == sq_eng_upstairs_balcony:
+        return cw_4.gone(sq, "sq_eng_upstairs_balcony", false)
+    if sq == sq_eng_upstairs_flank:
+        return cw_5.gone(sq, "sq_eng_upstairs_flank", false)
+    if sq == sq_eng_leaving01:
+        return cw_6.gone(sq, "sq_eng_leaving01", false)
+    if sq == sq_eng_leaving02:
+        return cw_7.gone(sq, "sq_eng_leaving02", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_eng_antenna_anchor01, "sq_eng_antenna_anchor01", false)
+        cw_1.observe(sq_eng_antenna_back01, "sq_eng_antenna_back01", false)
+        cw_2.observe(sq_eng_antenna_left01, "sq_eng_antenna_left01", false)
+        cw_3.observe(sq_eng_upstairs_main, "sq_eng_upstairs_main", false)
+        cw_4.observe(sq_eng_upstairs_balcony, "sq_eng_upstairs_balcony", false)
+        cw_5.observe(sq_eng_upstairs_flank, "sq_eng_upstairs_flank", false)
+        cw_6.observe(sq_eng_leaving01, "sq_eng_leaving01", false)
+        cw_7.observe(sq_eng_leaving02, "sq_eng_leaving02", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -53,20 +115,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

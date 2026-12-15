@@ -41,8 +41,8 @@ describe("script text", () => {
   for (const [world, file, obj] of CASES) {
     it(`${file} ${obj ? `points squads at ${obj}` : "arms nothing (no single objective)"}`, () => {
       const t = read(world, file);
-      assert.match(t, /def place_group\(squads\):\n {4}for sq in squads:\n {8}arm_squad\(sq\)\n {8}sq\.place\(\)/);
-      assert.match(t, /def place_arrays\(groups\):\n {4}for group in groups:\n {8}for sq in group:\n {12}arm_squad\(sq\)\n {12}sq\.place\(\)/);
+      assert.match(t, /def place_group\(squads\):\n {4}for sq in squads:\n {8}arm_squad\(sq\)\n {8}(?:carry_mark\(sq\)\n {8})?sq\.place\(\)/);
+      assert.match(t, /def place_arrays\(groups\):\n {4}for group in groups:\n {8}for sq in group:\n {12}arm_squad\(sq\)\n {12}(?:carry_mark\(sq\)\n {12})?sq\.place\(\)/);
       if (obj) {
         assert.match(t, new RegExp(`^objective ${obj}$`, "m"));
         assert.match(t, new RegExp(`def arm_squad\\(sq\\):\\n {4}sq\\.set_objective\\(${obj}\\)\\n`));
@@ -70,7 +70,7 @@ describe("script text", () => {
   });
   it("a task is set after the objective and before the place, labelled ours (name match)", () => {
     const t = read(OR, "enc_reactor_m6.es");
-    assert.match(t, /arm_squad\(sq_foyer_knight\)\n {4}sq_foyer_knight\.set_task\("0x[0-9A-F]{8}"\)  # ours \(name match\)\n {4}sq_foyer_knight\.place\(\)/);
+    assert.match(t, /arm_squad\(sq_foyer_knight\)\n {4}sq_foyer_knight\.set_task\("0x[0-9A-F]{8}"\)  # ours \(name match\)\n {4}(?:carry_mark\(sq_foyer_knight\)\n {4})?sq_foyer_knight\.place\(\)/);
   });
 });
 

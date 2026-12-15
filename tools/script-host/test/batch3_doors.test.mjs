@@ -142,7 +142,7 @@ describe("The Last Array's doors on the content export", { skip }, () => {
 
 describe("The Warmind's doors on the content export", { skip }, () => {
   it("the basement door goes to 1, then the console goes to 1 13.3 s after the waves", async () => {
-    const { logs, writes, messages } = await replay(WM, 900);
+    const { logs, writes, messages } = await replay(WM, 2400);
     const door = logged(messages, /o_basement_door01 .*device position/);
     const console_ = logged(messages, /obj_placement_m2_o3a\._object .*device position/);
     assert.equal(door.length, 1, "the basement door is written once");
@@ -152,9 +152,12 @@ describe("The Warmind's doors on the content export", { skip }, () => {
     assert.ok(!writes[0].interactable, "the first write is the plain door object");
     assert.ok(writes[0].t < writes[1].t, "the door opens before the console");
     assert.ok(writes[1].interactable, "the second write is the console (an object with an interactable)");
-    const pair = when(logs, /sc_pipe_room:\d+ squads_dead.*sq_fallen_piperoom01a, sq_fallen_piperoom01b reported dead/);
-    assert.ok(Math.abs(writes[0].t - pair - 1.3) < 0.5, `the door opens 1.3 s after the pair (${writes[0].t - pair})`);
-    const waves = when(logs, /sc_fallen_waves_run:\d+ squads_dead.*sq_fallen_wave03a, sq_fallen_wave03b reported dead/);
-    assert.ok(Math.abs(writes[1].t - waves - 13.3) < 0.5, `the console opens 13.3 s after the waves (${writes[1].t - waves})`);
+    // The waits end on the shared squad wait (carry.mjs): no client reports here, so each squad is carried on 60 s after its placement, with a
+    // script line naming it. The wait ends on the later of the group's lines, a poll later (the poll is 1 s).
+    const released = (...names) => Math.max(...names.map((n) => when(logs, new RegExp(`the client never reported ${n} alive within 60 s of placing it, carrying on$`))));
+    const pair = released("sq_fallen_piperoom01a", "sq_fallen_piperoom01b");
+    assert.ok(Math.abs(writes[0].t - pair - 1.3) < 1.5, `the door opens 1.3 s after the pair (${writes[0].t - pair})`);
+    const waves = released("sq_fallen_wave03a", "sq_fallen_wave03b");
+    assert.ok(Math.abs(writes[1].t - waves - 13.3) < 1.5, `the console opens 13.3 s after the waves (${writes[1].t - waves})`);
   });
 });

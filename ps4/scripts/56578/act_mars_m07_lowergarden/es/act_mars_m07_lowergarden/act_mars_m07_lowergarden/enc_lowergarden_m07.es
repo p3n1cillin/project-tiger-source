@@ -85,6 +85,252 @@ squad sq_nexus_b
 act_mars_m07_lowergarden_interact sp_placement_kiosk
 act_mars_m07_lowergarden_heart sp_specops_heart
 act_mars_m07_lowergarden_door sp_specops_door
+act_mars_m07_lowergarden_squadwait cw_0
+act_mars_m07_lowergarden_squadwait cw_1
+act_mars_m07_lowergarden_squadwait cw_2
+act_mars_m07_lowergarden_squadwait cw_3
+act_mars_m07_lowergarden_squadwait cw_4
+act_mars_m07_lowergarden_squadwait cw_5
+act_mars_m07_lowergarden_squadwait cw_6
+act_mars_m07_lowergarden_squadwait cw_7
+act_mars_m07_lowergarden_squadwait cw_8
+act_mars_m07_lowergarden_squadwait cw_9
+act_mars_m07_lowergarden_squadwait cw_10
+act_mars_m07_lowergarden_squadwait cw_11
+act_mars_m07_lowergarden_squadwait cw_12
+act_mars_m07_lowergarden_squadwait cw_13
+act_mars_m07_lowergarden_squadwait cw_14
+act_mars_m07_lowergarden_squadwait cw_15
+act_mars_m07_lowergarden_squadwait cw_16
+act_mars_m07_lowergarden_squadwait cw_17
+act_mars_m07_lowergarden_squadwait cw_18
+act_mars_m07_lowergarden_squadwait cw_19
+act_mars_m07_lowergarden_squadwait cw_20
+act_mars_m07_lowergarden_squadwait cw_21
+act_mars_m07_lowergarden_squadwait cw_22
+act_mars_m07_lowergarden_squadwait cw_23
+act_mars_m07_lowergarden_squadwait cw_24
+act_mars_m07_lowergarden_squadwait cw_25
+act_mars_m07_lowergarden_squadwait cw_26
+act_mars_m07_lowergarden_squadwait cw_27
+act_mars_m07_lowergarden_squadwait cw_28
+act_mars_m07_lowergarden_squadwait cw_29
+act_mars_m07_lowergarden_squadwait cw_30
+act_mars_m07_lowergarden_squadwait cw_31
+act_mars_m07_lowergarden_squadwait cw_32
+act_mars_m07_lowergarden_squadwait cw_33
+act_mars_m07_lowergarden_squadwait cw_34
+act_mars_m07_lowergarden_squadwait cw_35
+act_mars_m07_lowergarden_squadwait cw_36
+act_mars_m07_lowergarden_squadwait cw_37
+act_mars_m07_lowergarden_squadwait cw_38
+
+# The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_center_hydra:
+        cw_0.mark()
+    if sq == sq_glyph_a_hobgoblin:
+        cw_1.mark()
+    if sq == sq_glyph_a_goblin_a:
+        cw_2.mark()
+    if sq == sq_glyph_a_goblin_b:
+        cw_3.mark()
+    if sq == sq_glyph_b_harpy_a:
+        cw_4.mark()
+    if sq == sq_glyph_b_harpy_b:
+        cw_5.mark()
+    if sq == sq_glyph_b_harpy_c:
+        cw_6.mark()
+    if sq == sq_glyph_b_harpy_d:
+        cw_7.mark()
+    if sq == sq_glyph_a_anchor:
+        cw_8.mark()
+    if sq == sq_glyph_b_anchor:
+        cw_9.mark()
+    if sq == sq_nexus_a:
+        cw_10.mark()
+    if sq == sq_nexus_b:
+        cw_11.mark()
+    if sq == sq_minions_init_goblin_a:
+        cw_12.mark()
+    if sq == sq_minions_init_goblin_b:
+        cw_13.mark()
+    if sq == sq_minions_init_goblin_c:
+        cw_14.mark()
+    if sq == sq_minions_init_goblin_d:
+        cw_15.mark()
+    if sq == sq_minions_init_goblin_e:
+        cw_16.mark()
+    if sq == sq_minions_init_goblin_f:
+        cw_17.mark()
+    if sq == sq_minions_init_goblin_g:
+        cw_18.mark()
+    if sq == sq_minions_init_goblin_h:
+        cw_19.mark()
+    if sq == sq_minions_init_goblin_i:
+        cw_20.mark()
+    if sq == sq_minions_init_hobgoblin_a:
+        cw_21.mark()
+    if sq == sq_minions_init_hobgoblin_b:
+        cw_22.mark()
+    if sq == sq_minions_init_hobgoblin_c:
+        cw_23.mark()
+    if sq == sq_cloud_minions:
+        cw_24.mark()
+    if sq == sq_minions_a_harpy_a:
+        cw_25.mark()
+    if sq == sq_minions_a_harpy_b:
+        cw_26.mark()
+    if sq == sq_minions_a_harpy_c:
+        cw_27.mark()
+    if sq == sq_minions_a_harpy_d:
+        cw_28.mark()
+    if sq == sq_minions_a_harpy_e:
+        cw_29.mark()
+    if sq == sq_minions_a_harpy_f:
+        cw_30.mark()
+    if sq == sq_minions_b_hobgoblin_a:
+        cw_31.mark()
+    if sq == sq_minions_b_hobgoblin_b:
+        cw_32.mark()
+    if sq == sq_minions_b_goblin_a:
+        cw_33.mark()
+    if sq == sq_minions_b_goblin_b:
+        cw_34.mark()
+    if sq == sq_minions_c_minotaur_a:
+        cw_35.mark()
+    if sq == sq_minions_c_minotaur_b:
+        cw_36.mark()
+    if sq == sq_minions_c_goblin_b:
+        cw_37.mark()
+    if sq == sq_minions_c_goblin_a:
+        cw_38.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_center_hydra:
+        return cw_0.gone(sq, "sq_center_hydra", false)
+    if sq == sq_glyph_a_hobgoblin:
+        return cw_1.gone(sq, "sq_glyph_a_hobgoblin", false)
+    if sq == sq_glyph_a_goblin_a:
+        return cw_2.gone(sq, "sq_glyph_a_goblin_a", false)
+    if sq == sq_glyph_a_goblin_b:
+        return cw_3.gone(sq, "sq_glyph_a_goblin_b", false)
+    if sq == sq_glyph_b_harpy_a:
+        return cw_4.gone(sq, "sq_glyph_b_harpy_a", false)
+    if sq == sq_glyph_b_harpy_b:
+        return cw_5.gone(sq, "sq_glyph_b_harpy_b", false)
+    if sq == sq_glyph_b_harpy_c:
+        return cw_6.gone(sq, "sq_glyph_b_harpy_c", false)
+    if sq == sq_glyph_b_harpy_d:
+        return cw_7.gone(sq, "sq_glyph_b_harpy_d", false)
+    if sq == sq_glyph_a_anchor:
+        return cw_8.gone(sq, "sq_glyph_a_anchor", false)
+    if sq == sq_glyph_b_anchor:
+        return cw_9.gone(sq, "sq_glyph_b_anchor", false)
+    if sq == sq_nexus_a:
+        return cw_10.gone(sq, "sq_nexus_a", false)
+    if sq == sq_nexus_b:
+        return cw_11.gone(sq, "sq_nexus_b", false)
+    if sq == sq_minions_init_goblin_a:
+        return cw_12.gone(sq, "sq_minions_init_goblin_a", false)
+    if sq == sq_minions_init_goblin_b:
+        return cw_13.gone(sq, "sq_minions_init_goblin_b", false)
+    if sq == sq_minions_init_goblin_c:
+        return cw_14.gone(sq, "sq_minions_init_goblin_c", false)
+    if sq == sq_minions_init_goblin_d:
+        return cw_15.gone(sq, "sq_minions_init_goblin_d", false)
+    if sq == sq_minions_init_goblin_e:
+        return cw_16.gone(sq, "sq_minions_init_goblin_e", false)
+    if sq == sq_minions_init_goblin_f:
+        return cw_17.gone(sq, "sq_minions_init_goblin_f", false)
+    if sq == sq_minions_init_goblin_g:
+        return cw_18.gone(sq, "sq_minions_init_goblin_g", false)
+    if sq == sq_minions_init_goblin_h:
+        return cw_19.gone(sq, "sq_minions_init_goblin_h", false)
+    if sq == sq_minions_init_goblin_i:
+        return cw_20.gone(sq, "sq_minions_init_goblin_i", false)
+    if sq == sq_minions_init_hobgoblin_a:
+        return cw_21.gone(sq, "sq_minions_init_hobgoblin_a", false)
+    if sq == sq_minions_init_hobgoblin_b:
+        return cw_22.gone(sq, "sq_minions_init_hobgoblin_b", false)
+    if sq == sq_minions_init_hobgoblin_c:
+        return cw_23.gone(sq, "sq_minions_init_hobgoblin_c", false)
+    if sq == sq_cloud_minions:
+        return cw_24.gone(sq, "sq_cloud_minions", false)
+    if sq == sq_minions_a_harpy_a:
+        return cw_25.gone(sq, "sq_minions_a_harpy_a", false)
+    if sq == sq_minions_a_harpy_b:
+        return cw_26.gone(sq, "sq_minions_a_harpy_b", false)
+    if sq == sq_minions_a_harpy_c:
+        return cw_27.gone(sq, "sq_minions_a_harpy_c", false)
+    if sq == sq_minions_a_harpy_d:
+        return cw_28.gone(sq, "sq_minions_a_harpy_d", false)
+    if sq == sq_minions_a_harpy_e:
+        return cw_29.gone(sq, "sq_minions_a_harpy_e", false)
+    if sq == sq_minions_a_harpy_f:
+        return cw_30.gone(sq, "sq_minions_a_harpy_f", false)
+    if sq == sq_minions_b_hobgoblin_a:
+        return cw_31.gone(sq, "sq_minions_b_hobgoblin_a", false)
+    if sq == sq_minions_b_hobgoblin_b:
+        return cw_32.gone(sq, "sq_minions_b_hobgoblin_b", false)
+    if sq == sq_minions_b_goblin_a:
+        return cw_33.gone(sq, "sq_minions_b_goblin_a", false)
+    if sq == sq_minions_b_goblin_b:
+        return cw_34.gone(sq, "sq_minions_b_goblin_b", false)
+    if sq == sq_minions_c_minotaur_a:
+        return cw_35.gone(sq, "sq_minions_c_minotaur_a", false)
+    if sq == sq_minions_c_minotaur_b:
+        return cw_36.gone(sq, "sq_minions_c_minotaur_b", false)
+    if sq == sq_minions_c_goblin_b:
+        return cw_37.gone(sq, "sq_minions_c_goblin_b", false)
+    if sq == sq_minions_c_goblin_a:
+        return cw_38.gone(sq, "sq_minions_c_goblin_a", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_center_hydra, "sq_center_hydra", false)
+        cw_1.observe(sq_glyph_a_hobgoblin, "sq_glyph_a_hobgoblin", false)
+        cw_2.observe(sq_glyph_a_goblin_a, "sq_glyph_a_goblin_a", false)
+        cw_3.observe(sq_glyph_a_goblin_b, "sq_glyph_a_goblin_b", false)
+        cw_4.observe(sq_glyph_b_harpy_a, "sq_glyph_b_harpy_a", false)
+        cw_5.observe(sq_glyph_b_harpy_b, "sq_glyph_b_harpy_b", false)
+        cw_6.observe(sq_glyph_b_harpy_c, "sq_glyph_b_harpy_c", false)
+        cw_7.observe(sq_glyph_b_harpy_d, "sq_glyph_b_harpy_d", false)
+        cw_8.observe(sq_glyph_a_anchor, "sq_glyph_a_anchor", false)
+        cw_9.observe(sq_glyph_b_anchor, "sq_glyph_b_anchor", false)
+        cw_10.observe(sq_nexus_a, "sq_nexus_a", false)
+        cw_11.observe(sq_nexus_b, "sq_nexus_b", false)
+        cw_12.observe(sq_minions_init_goblin_a, "sq_minions_init_goblin_a", false)
+        cw_13.observe(sq_minions_init_goblin_b, "sq_minions_init_goblin_b", false)
+        cw_14.observe(sq_minions_init_goblin_c, "sq_minions_init_goblin_c", false)
+        cw_15.observe(sq_minions_init_goblin_d, "sq_minions_init_goblin_d", false)
+        cw_16.observe(sq_minions_init_goblin_e, "sq_minions_init_goblin_e", false)
+        cw_17.observe(sq_minions_init_goblin_f, "sq_minions_init_goblin_f", false)
+        cw_18.observe(sq_minions_init_goblin_g, "sq_minions_init_goblin_g", false)
+        cw_19.observe(sq_minions_init_goblin_h, "sq_minions_init_goblin_h", false)
+        cw_20.observe(sq_minions_init_goblin_i, "sq_minions_init_goblin_i", false)
+        cw_21.observe(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", false)
+        cw_22.observe(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", false)
+        cw_23.observe(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", false)
+        cw_24.observe(sq_cloud_minions, "sq_cloud_minions", false)
+        cw_25.observe(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", false)
+        cw_26.observe(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", false)
+        cw_27.observe(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", false)
+        cw_28.observe(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", false)
+        cw_29.observe(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", false)
+        cw_30.observe(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", false)
+        cw_31.observe(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", false)
+        cw_32.observe(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", false)
+        cw_33.observe(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", false)
+        cw_34.observe(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", false)
+        cw_35.observe(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", false)
+        cw_36.observe(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", false)
+        cw_37.observe(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", false)
+        cw_38.observe(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", false)
 
 def place_group(squads):
     for sq in squads:
@@ -100,20 +346,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

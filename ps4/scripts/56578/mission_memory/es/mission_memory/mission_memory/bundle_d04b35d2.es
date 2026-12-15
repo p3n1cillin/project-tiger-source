@@ -40,19 +40,183 @@ squad sq_dropship_bomber_reverse
 squad sq_servitor_catwalk
 squad sq_servitor_final
 squad sq_captain_boss
+mission_memory_squadwait cw_0
+mission_memory_squadwait cw_1
+mission_memory_squadwait cw_2
+mission_memory_squadwait cw_3
+mission_memory_squadwait cw_4
+mission_memory_squadwait cw_5
+mission_memory_squadwait cw_6
+mission_memory_squadwait cw_7
+mission_memory_squadwait cw_8
+mission_memory_squadwait cw_9
+mission_memory_squadwait cw_10
+mission_memory_squadwait cw_11
+mission_memory_squadwait cw_12
+mission_memory_squadwait cw_13
+mission_memory_squadwait cw_14
+mission_memory_squadwait cw_15
+mission_memory_squadwait cw_16
+mission_memory_squadwait cw_17
+mission_memory_squadwait cw_18
+mission_memory_squadwait cw_19
+mission_memory_squadwait cw_20
+mission_memory_squadwait cw_21
+mission_memory_squadwait cw_22
+mission_memory_squadwait cw_23
+mission_memory_squadwait cw_24
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_memory_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_captain_boss_fake:
+        cw_0.mark()
+    if sq == sq_servitors:
+        cw_1.mark()
+    if sq == sq_sniper_near1:
+        cw_2.mark()
+    if sq == sq_sniper_near2:
+        cw_3.mark()
+    if sq == sq_sniper_far1:
+        cw_4.mark()
+    if sq == sq_sniper_far2:
+        cw_5.mark()
+    if sq == sq_fodder_near1:
+        cw_6.mark()
+    if sq == sq_fodder_near2:
+        cw_7.mark()
+    if sq == sq_fodder_far1:
+        cw_8.mark()
+    if sq == sq_fodder_far2:
+        cw_9.mark()
+    if sq == sq_bouncer_near:
+        cw_10.mark()
+    if sq == sq_bouncer_far:
+        cw_11.mark()
+    if sq == sq_pipe_hoppers:
+        cw_12.mark()
+    if sq == sq_dropship_near:
+        cw_13.mark()
+    if sq == sq_dropship_far:
+        cw_14.mark()
+    if sq == sq_fodder_near3:
+        cw_15.mark()
+    if sq == sq_fodder_far3:
+        cw_16.mark()
+    if sq == sq_fodder_far4:
+        cw_17.mark()
+    if sq == sq_fodder_far5:
+        cw_18.mark()
+    if sq == sq_pipe_shanks:
+        cw_19.mark()
+    if sq == sq_dropship_bomber:
+        cw_20.mark()
+    if sq == sq_dropship_bomber_reverse:
+        cw_21.mark()
+    if sq == sq_servitor_catwalk:
+        cw_22.mark()
+    if sq == sq_servitor_final:
+        cw_23.mark()
+    if sq == sq_captain_boss:
+        cw_24.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_captain_boss_fake:
+        return cw_0.gone(sq, "sq_captain_boss_fake", false)
+    if sq == sq_servitors:
+        return cw_1.gone(sq, "sq_servitors", false)
+    if sq == sq_sniper_near1:
+        return cw_2.gone(sq, "sq_sniper_near1", false)
+    if sq == sq_sniper_near2:
+        return cw_3.gone(sq, "sq_sniper_near2", false)
+    if sq == sq_sniper_far1:
+        return cw_4.gone(sq, "sq_sniper_far1", false)
+    if sq == sq_sniper_far2:
+        return cw_5.gone(sq, "sq_sniper_far2", false)
+    if sq == sq_fodder_near1:
+        return cw_6.gone(sq, "sq_fodder_near1", false)
+    if sq == sq_fodder_near2:
+        return cw_7.gone(sq, "sq_fodder_near2", false)
+    if sq == sq_fodder_far1:
+        return cw_8.gone(sq, "sq_fodder_far1", false)
+    if sq == sq_fodder_far2:
+        return cw_9.gone(sq, "sq_fodder_far2", false)
+    if sq == sq_bouncer_near:
+        return cw_10.gone(sq, "sq_bouncer_near", false)
+    if sq == sq_bouncer_far:
+        return cw_11.gone(sq, "sq_bouncer_far", false)
+    if sq == sq_pipe_hoppers:
+        return cw_12.gone(sq, "sq_pipe_hoppers", false)
+    if sq == sq_dropship_near:
+        return cw_13.gone(sq, "sq_dropship_near", false)
+    if sq == sq_dropship_far:
+        return cw_14.gone(sq, "sq_dropship_far", false)
+    if sq == sq_fodder_near3:
+        return cw_15.gone(sq, "sq_fodder_near3", false)
+    if sq == sq_fodder_far3:
+        return cw_16.gone(sq, "sq_fodder_far3", false)
+    if sq == sq_fodder_far4:
+        return cw_17.gone(sq, "sq_fodder_far4", false)
+    if sq == sq_fodder_far5:
+        return cw_18.gone(sq, "sq_fodder_far5", false)
+    if sq == sq_pipe_shanks:
+        return cw_19.gone(sq, "sq_pipe_shanks", false)
+    if sq == sq_dropship_bomber:
+        return cw_20.gone(sq, "sq_dropship_bomber", false)
+    if sq == sq_dropship_bomber_reverse:
+        return cw_21.gone(sq, "sq_dropship_bomber_reverse", false)
+    if sq == sq_servitor_catwalk:
+        return cw_22.gone(sq, "sq_servitor_catwalk", false)
+    if sq == sq_servitor_final:
+        return cw_23.gone(sq, "sq_servitor_final", false)
+    if sq == sq_captain_boss:
+        return cw_24.gone(sq, "sq_captain_boss", true)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_captain_boss_fake, "sq_captain_boss_fake", false)
+        cw_1.observe(sq_servitors, "sq_servitors", false)
+        cw_2.observe(sq_sniper_near1, "sq_sniper_near1", false)
+        cw_3.observe(sq_sniper_near2, "sq_sniper_near2", false)
+        cw_4.observe(sq_sniper_far1, "sq_sniper_far1", false)
+        cw_5.observe(sq_sniper_far2, "sq_sniper_far2", false)
+        cw_6.observe(sq_fodder_near1, "sq_fodder_near1", false)
+        cw_7.observe(sq_fodder_near2, "sq_fodder_near2", false)
+        cw_8.observe(sq_fodder_far1, "sq_fodder_far1", false)
+        cw_9.observe(sq_fodder_far2, "sq_fodder_far2", false)
+        cw_10.observe(sq_bouncer_near, "sq_bouncer_near", false)
+        cw_11.observe(sq_bouncer_far, "sq_bouncer_far", false)
+        cw_12.observe(sq_pipe_hoppers, "sq_pipe_hoppers", false)
+        cw_13.observe(sq_dropship_near, "sq_dropship_near", false)
+        cw_14.observe(sq_dropship_far, "sq_dropship_far", false)
+        cw_15.observe(sq_fodder_near3, "sq_fodder_near3", false)
+        cw_16.observe(sq_fodder_far3, "sq_fodder_far3", false)
+        cw_17.observe(sq_fodder_far4, "sq_fodder_far4", false)
+        cw_18.observe(sq_fodder_far5, "sq_fodder_far5", false)
+        cw_19.observe(sq_pipe_shanks, "sq_pipe_shanks", false)
+        cw_20.observe(sq_dropship_bomber, "sq_dropship_bomber", false)
+        cw_21.observe(sq_dropship_bomber_reverse, "sq_dropship_bomber_reverse", false)
+        cw_22.observe(sq_servitor_catwalk, "sq_servitor_catwalk", false)
+        cw_23.observe(sq_servitor_final, "sq_servitor_final", false)
+        cw_24.observe(sq_captain_boss, "sq_captain_boss", true)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -60,20 +224,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

@@ -29,19 +29,111 @@ squad ogre_squad
 squad arena_anchor1_squad
 squad arena_minion1_squad
 squad arena_anchor4_squad
+mission_topknot_squadwait cw_0
+mission_topknot_squadwait cw_1
+mission_topknot_squadwait cw_2
+mission_topknot_squadwait cw_3
+mission_topknot_squadwait cw_4
+mission_topknot_squadwait cw_5
+mission_topknot_squadwait cw_6
+mission_topknot_squadwait cw_7
+mission_topknot_squadwait cw_8
+mission_topknot_squadwait cw_9
+mission_topknot_squadwait cw_10
+mission_topknot_squadwait cw_11
+mission_topknot_squadwait cw_12
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_topknot_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == door_minion1_squad:
+        cw_0.mark()
+    if sq == door_minion2_squad:
+        cw_1.mark()
+    if sq == door_minion3_squad:
+        cw_2.mark()
+    if sq == door_minion6_squad:
+        cw_3.mark()
+    if sq == door_minion7_squad:
+        cw_4.mark()
+    if sq == door_anchor1_squad:
+        cw_5.mark()
+    if sq == door_minion4_squad:
+        cw_6.mark()
+    if sq == door_minion5_squad:
+        cw_7.mark()
+    if sq == gladiator_squad:
+        cw_8.mark()
+    if sq == ogre_squad:
+        cw_9.mark()
+    if sq == arena_anchor1_squad:
+        cw_10.mark()
+    if sq == arena_minion1_squad:
+        cw_11.mark()
+    if sq == arena_anchor4_squad:
+        cw_12.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == door_minion1_squad:
+        return cw_0.gone(sq, "door_minion1_squad", false)
+    if sq == door_minion2_squad:
+        return cw_1.gone(sq, "door_minion2_squad", false)
+    if sq == door_minion3_squad:
+        return cw_2.gone(sq, "door_minion3_squad", false)
+    if sq == door_minion6_squad:
+        return cw_3.gone(sq, "door_minion6_squad", false)
+    if sq == door_minion7_squad:
+        return cw_4.gone(sq, "door_minion7_squad", false)
+    if sq == door_anchor1_squad:
+        return cw_5.gone(sq, "door_anchor1_squad", false)
+    if sq == door_minion4_squad:
+        return cw_6.gone(sq, "door_minion4_squad", false)
+    if sq == door_minion5_squad:
+        return cw_7.gone(sq, "door_minion5_squad", false)
+    if sq == gladiator_squad:
+        return cw_8.gone(sq, "gladiator_squad", false)
+    if sq == ogre_squad:
+        return cw_9.gone(sq, "ogre_squad", false)
+    if sq == arena_anchor1_squad:
+        return cw_10.gone(sq, "arena_anchor1_squad", false)
+    if sq == arena_minion1_squad:
+        return cw_11.gone(sq, "arena_minion1_squad", false)
+    if sq == arena_anchor4_squad:
+        return cw_12.gone(sq, "arena_anchor4_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(door_minion1_squad, "door_minion1_squad", false)
+        cw_1.observe(door_minion2_squad, "door_minion2_squad", false)
+        cw_2.observe(door_minion3_squad, "door_minion3_squad", false)
+        cw_3.observe(door_minion6_squad, "door_minion6_squad", false)
+        cw_4.observe(door_minion7_squad, "door_minion7_squad", false)
+        cw_5.observe(door_anchor1_squad, "door_anchor1_squad", false)
+        cw_6.observe(door_minion4_squad, "door_minion4_squad", false)
+        cw_7.observe(door_minion5_squad, "door_minion5_squad", false)
+        cw_8.observe(gladiator_squad, "gladiator_squad", false)
+        cw_9.observe(ogre_squad, "ogre_squad", false)
+        cw_10.observe(arena_anchor1_squad, "arena_anchor1_squad", false)
+        cw_11.observe(arena_minion1_squad, "arena_minion1_squad", false)
+        cw_12.observe(arena_anchor4_squad, "arena_anchor4_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -49,20 +141,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_reliquary\strike_reliquary\enc_hive_shore_reliquary.es
+# es\strike_reliquary\strike_reliquary\strike_reliquary\enc_hive_shore_reliquary.es
 #
 # The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose
 # group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file
@@ -42,16 +42,162 @@ squad sq_warsat_skiff
 trigger_volume tv_door_entry
 player_trigger pt_door_entry bind(tv_door_entry)
 interactable _pod_use
+strike_reliquary_squadwait cw_0
+strike_reliquary_squadwait cw_1
+strike_reliquary_squadwait cw_2
+strike_reliquary_squadwait cw_3
+strike_reliquary_squadwait cw_4
+strike_reliquary_squadwait cw_5
+strike_reliquary_squadwait cw_6
+strike_reliquary_squadwait cw_7
+strike_reliquary_squadwait cw_8
+strike_reliquary_squadwait cw_9
+strike_reliquary_squadwait cw_10
+strike_reliquary_squadwait cw_11
+strike_reliquary_squadwait cw_12
+strike_reliquary_squadwait cw_13
+strike_reliquary_squadwait cw_14
+strike_reliquary_squadwait cw_15
+strike_reliquary_squadwait cw_16
+strike_reliquary_squadwait cw_17
+strike_reliquary_squadwait cw_18
+strike_reliquary_squadwait cw_19
+strike_reliquary_squadwait cw_20
+strike_reliquary_squadwait cw_21
+
+# The wait on a squad (ours, see strike_reliquary_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_warsat_wave1:
+        cw_0.mark()
+    if sq == sq_warsat_wave1_anchor:
+        cw_1.mark()
+    if sq == sq_warsat_wave1_1:
+        cw_2.mark()
+    if sq == sq_warsat_wave1_anchor_1:
+        cw_3.mark()
+    if sq == sq_warsat_wave1_2:
+        cw_4.mark()
+    if sq == sq_warsat_wave1_anchor_2:
+        cw_5.mark()
+    if sq == sq_warsat_wave2:
+        cw_6.mark()
+    if sq == sq_warsat_wave2_anchor:
+        cw_7.mark()
+    if sq == sq_warsat_wave2_1:
+        cw_8.mark()
+    if sq == sq_warsat_wave2_anchor_1:
+        cw_9.mark()
+    if sq == sq_warsat_wave2_2:
+        cw_10.mark()
+    if sq == sq_warsat_wave2_anchor_2:
+        cw_11.mark()
+    if sq == sq_warsat_cutter:
+        cw_12.mark()
+    if sq == sq_warsat_cutter_1:
+        cw_13.mark()
+    if sq == sq_warsat_wave3:
+        cw_14.mark()
+    if sq == sq_warsat_wave3_anchor:
+        cw_15.mark()
+    if sq == sq_warsat_wave3_1:
+        cw_16.mark()
+    if sq == sq_warsat_wave3_anchor_1:
+        cw_17.mark()
+    if sq == sq_warsat_wave3_anchor_1_named:
+        cw_18.mark()
+    if sq == sq_warsat_wave3_2:
+        cw_19.mark()
+    if sq == sq_warsat_wave3_anchor_2:
+        cw_20.mark()
+    if sq == sq_warsat_skiff:
+        cw_21.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_warsat_wave1:
+        return cw_0.gone(sq, "sq_warsat_wave1", false)
+    if sq == sq_warsat_wave1_anchor:
+        return cw_1.gone(sq, "sq_warsat_wave1_anchor", false)
+    if sq == sq_warsat_wave1_1:
+        return cw_2.gone(sq, "sq_warsat_wave1_1", false)
+    if sq == sq_warsat_wave1_anchor_1:
+        return cw_3.gone(sq, "sq_warsat_wave1_anchor_1", false)
+    if sq == sq_warsat_wave1_2:
+        return cw_4.gone(sq, "sq_warsat_wave1_2", false)
+    if sq == sq_warsat_wave1_anchor_2:
+        return cw_5.gone(sq, "sq_warsat_wave1_anchor_2", false)
+    if sq == sq_warsat_wave2:
+        return cw_6.gone(sq, "sq_warsat_wave2", false)
+    if sq == sq_warsat_wave2_anchor:
+        return cw_7.gone(sq, "sq_warsat_wave2_anchor", false)
+    if sq == sq_warsat_wave2_1:
+        return cw_8.gone(sq, "sq_warsat_wave2_1", false)
+    if sq == sq_warsat_wave2_anchor_1:
+        return cw_9.gone(sq, "sq_warsat_wave2_anchor_1", false)
+    if sq == sq_warsat_wave2_2:
+        return cw_10.gone(sq, "sq_warsat_wave2_2", false)
+    if sq == sq_warsat_wave2_anchor_2:
+        return cw_11.gone(sq, "sq_warsat_wave2_anchor_2", false)
+    if sq == sq_warsat_cutter:
+        return cw_12.gone(sq, "sq_warsat_cutter", false)
+    if sq == sq_warsat_cutter_1:
+        return cw_13.gone(sq, "sq_warsat_cutter_1", false)
+    if sq == sq_warsat_wave3:
+        return cw_14.gone(sq, "sq_warsat_wave3", false)
+    if sq == sq_warsat_wave3_anchor:
+        return cw_15.gone(sq, "sq_warsat_wave3_anchor", false)
+    if sq == sq_warsat_wave3_1:
+        return cw_16.gone(sq, "sq_warsat_wave3_1", false)
+    if sq == sq_warsat_wave3_anchor_1:
+        return cw_17.gone(sq, "sq_warsat_wave3_anchor_1", false)
+    if sq == sq_warsat_wave3_anchor_1_named:
+        return cw_18.gone(sq, "sq_warsat_wave3_anchor_1_named", false)
+    if sq == sq_warsat_wave3_2:
+        return cw_19.gone(sq, "sq_warsat_wave3_2", false)
+    if sq == sq_warsat_wave3_anchor_2:
+        return cw_20.gone(sq, "sq_warsat_wave3_anchor_2", false)
+    if sq == sq_warsat_skiff:
+        return cw_21.gone(sq, "sq_warsat_skiff", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_warsat_wave1, "sq_warsat_wave1", false)
+        cw_1.observe(sq_warsat_wave1_anchor, "sq_warsat_wave1_anchor", false)
+        cw_2.observe(sq_warsat_wave1_1, "sq_warsat_wave1_1", false)
+        cw_3.observe(sq_warsat_wave1_anchor_1, "sq_warsat_wave1_anchor_1", false)
+        cw_4.observe(sq_warsat_wave1_2, "sq_warsat_wave1_2", false)
+        cw_5.observe(sq_warsat_wave1_anchor_2, "sq_warsat_wave1_anchor_2", false)
+        cw_6.observe(sq_warsat_wave2, "sq_warsat_wave2", false)
+        cw_7.observe(sq_warsat_wave2_anchor, "sq_warsat_wave2_anchor", false)
+        cw_8.observe(sq_warsat_wave2_1, "sq_warsat_wave2_1", false)
+        cw_9.observe(sq_warsat_wave2_anchor_1, "sq_warsat_wave2_anchor_1", false)
+        cw_10.observe(sq_warsat_wave2_2, "sq_warsat_wave2_2", false)
+        cw_11.observe(sq_warsat_wave2_anchor_2, "sq_warsat_wave2_anchor_2", false)
+        cw_12.observe(sq_warsat_cutter, "sq_warsat_cutter", false)
+        cw_13.observe(sq_warsat_cutter_1, "sq_warsat_cutter_1", false)
+        cw_14.observe(sq_warsat_wave3, "sq_warsat_wave3", false)
+        cw_15.observe(sq_warsat_wave3_anchor, "sq_warsat_wave3_anchor", false)
+        cw_16.observe(sq_warsat_wave3_1, "sq_warsat_wave3_1", false)
+        cw_17.observe(sq_warsat_wave3_anchor_1, "sq_warsat_wave3_anchor_1", false)
+        cw_18.observe(sq_warsat_wave3_anchor_1_named, "sq_warsat_wave3_anchor_1_named", false)
+        cw_19.observe(sq_warsat_wave3_2, "sq_warsat_wave3_2", false)
+        cw_20.observe(sq_warsat_wave3_anchor_2, "sq_warsat_wave3_anchor_2", false)
+        cw_21.observe(sq_warsat_skiff, "sq_warsat_skiff", false)
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

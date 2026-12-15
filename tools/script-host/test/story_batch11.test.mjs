@@ -23,6 +23,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
+import { bossReporter } from "./boss_reports.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
@@ -285,9 +286,11 @@ for (const strike of STRIKES) {
 
       let completeAt;
       const phaseAt = [];
+      const reporter = bossReporter(session, bundles);
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
+        reporter.observe(out);
         for (const m of out) if (m.type === "phase") phaseAt.push(`${m.name} ${Math.round(session.runtime.now)}`);
         if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {
           completeAt = session.runtime.now;
@@ -362,7 +365,7 @@ for (const strike of STRIKES) {
         for (const line of head.split(/\r?\n/)) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
-          const prefab = new RegExp(`^${world}_(\\w+) (\\S+)$`).exec(line);
+          const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           const prefabs = new RegExp(`^static_array<${world}_(\\w+), (\\d+)> (\\S+)$`).exec(line);
           if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member)

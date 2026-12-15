@@ -240,7 +240,7 @@ async function replay({ rowCredit }) {
 }
 
 describe("a shared-ident wait on the content export (The World's Grave, Strength)", { skip: skipReplay }, () => {
-  it("with the row credit the kill step ends and the next phase starts; on the old path it stalls", async () => {
+  it("with the row credit the kill step ends and the next phase starts; without it the squads' own reports end the wait", async () => {
     const fixed = await replay({ rowCredit: true });
     assert.ok(fixed.placed.size >= 16, `the fight placed its squads (${fixed.placed.size})`);
     assert.deepEqual(fixed.phases.slice(0, 2), ["phase_strength", "phase_strength_b"], "kill_cleared() came true: phase_strength ended");
@@ -249,7 +249,11 @@ describe("a shared-ident wait on the content export (The World's Grave, Strength
     assert.ok(lines.length >= 2, "kills were credited to rows of a shared identifier");
 
     const old = await replay({ rowCredit: false });
-    assert.ok(old.logs.some((t) => /ASSIST.*kill_gate_open/.test(t)), "without the row credit the shared squads stay 'alive': only the objective trigger (the lab assist here) ends the kill step");
+    // The shared squad wait (carry.mjs) counts a squad the client reported alive as fallen once its own count has read 0 for 3 s, whether or
+    // not kills were credited to its row: the replay's client reports every squad down to 0, so the kill step now ends on those counts and
+    // not on the objective trigger's assist. What the row credit still decides is the kill objective's own count (the credited lines).
+    assert.ok(!old.logs.some((t) => /ASSIST.*kill_gate_open/.test(t)), "the kill step ends on the client's own counts, not on the assist");
+    assert.deepEqual(old.phases.slice(0, 2), ["phase_strength", "phase_strength_b"], "the kill step ended without the row credit");
     assert.equal(old.logs.filter((t) => /credited to the row/.test(t)).length, 0);
   });
 });

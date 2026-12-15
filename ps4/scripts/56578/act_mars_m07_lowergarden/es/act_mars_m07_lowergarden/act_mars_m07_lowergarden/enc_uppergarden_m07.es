@@ -48,6 +48,150 @@ squad sq_stair_hobgoblin_b
 squad sq_bottom_minotaur
 squad sq_bottom_harpy_a
 squad sq_bottom_harpy_b
+act_mars_m07_lowergarden_squadwait cw_0
+act_mars_m07_lowergarden_squadwait cw_1
+act_mars_m07_lowergarden_squadwait cw_2
+act_mars_m07_lowergarden_squadwait cw_3
+act_mars_m07_lowergarden_squadwait cw_4
+act_mars_m07_lowergarden_squadwait cw_5
+act_mars_m07_lowergarden_squadwait cw_6
+act_mars_m07_lowergarden_squadwait cw_7
+act_mars_m07_lowergarden_squadwait cw_8
+act_mars_m07_lowergarden_squadwait cw_9
+act_mars_m07_lowergarden_squadwait cw_10
+act_mars_m07_lowergarden_squadwait cw_11
+act_mars_m07_lowergarden_squadwait cw_12
+act_mars_m07_lowergarden_squadwait cw_13
+act_mars_m07_lowergarden_squadwait cw_14
+act_mars_m07_lowergarden_squadwait cw_15
+act_mars_m07_lowergarden_squadwait cw_16
+act_mars_m07_lowergarden_squadwait cw_17
+act_mars_m07_lowergarden_squadwait cw_18
+act_mars_m07_lowergarden_squadwait cw_19
+act_mars_m07_lowergarden_squadwait cw_20
+act_mars_m07_lowergarden_squadwait cw_21
+
+# The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_boss:
+        cw_0.mark()
+    if sq == sq_overlook_hobgoblin:
+        cw_1.mark()
+    if sq == sq_gulch_cyclops:
+        cw_2.mark()
+    if sq == sq_cloud_gulch_cyclops:
+        cw_3.mark()
+    if sq == sq_landing_harpy_a:
+        cw_4.mark()
+    if sq == sq_landing_harpy_b:
+        cw_5.mark()
+    if sq == sq_landing_harpy_c:
+        cw_6.mark()
+    if sq == sq_gulch_goblin_a_a:
+        cw_7.mark()
+    if sq == sq_gulch_goblin_a_b:
+        cw_8.mark()
+    if sq == sq_cloud_gulch:
+        cw_9.mark()
+    if sq == sq_gulch_goblin_b_a:
+        cw_10.mark()
+    if sq == sq_overlook_goblin:
+        cw_11.mark()
+    if sq == sq_pit_goblin_a:
+        cw_12.mark()
+    if sq == sq_pit_goblin_b:
+        cw_13.mark()
+    if sq == sq_cloud_boss:
+        cw_14.mark()
+    if sq == sq_pit_goblin_c:
+        cw_15.mark()
+    if sq == sq_stair_goblin:
+        cw_16.mark()
+    if sq == sq_stair_hobgoblin_a:
+        cw_17.mark()
+    if sq == sq_stair_hobgoblin_b:
+        cw_18.mark()
+    if sq == sq_bottom_minotaur:
+        cw_19.mark()
+    if sq == sq_bottom_harpy_a:
+        cw_20.mark()
+    if sq == sq_bottom_harpy_b:
+        cw_21.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_boss:
+        return cw_0.gone(sq, "sq_boss", true)
+    if sq == sq_overlook_hobgoblin:
+        return cw_1.gone(sq, "sq_overlook_hobgoblin", false)
+    if sq == sq_gulch_cyclops:
+        return cw_2.gone(sq, "sq_gulch_cyclops", false)
+    if sq == sq_cloud_gulch_cyclops:
+        return cw_3.gone(sq, "sq_cloud_gulch_cyclops", false)
+    if sq == sq_landing_harpy_a:
+        return cw_4.gone(sq, "sq_landing_harpy_a", false)
+    if sq == sq_landing_harpy_b:
+        return cw_5.gone(sq, "sq_landing_harpy_b", false)
+    if sq == sq_landing_harpy_c:
+        return cw_6.gone(sq, "sq_landing_harpy_c", false)
+    if sq == sq_gulch_goblin_a_a:
+        return cw_7.gone(sq, "sq_gulch_goblin_a_a", false)
+    if sq == sq_gulch_goblin_a_b:
+        return cw_8.gone(sq, "sq_gulch_goblin_a_b", false)
+    if sq == sq_cloud_gulch:
+        return cw_9.gone(sq, "sq_cloud_gulch", false)
+    if sq == sq_gulch_goblin_b_a:
+        return cw_10.gone(sq, "sq_gulch_goblin_b_a", false)
+    if sq == sq_overlook_goblin:
+        return cw_11.gone(sq, "sq_overlook_goblin", false)
+    if sq == sq_pit_goblin_a:
+        return cw_12.gone(sq, "sq_pit_goblin_a", false)
+    if sq == sq_pit_goblin_b:
+        return cw_13.gone(sq, "sq_pit_goblin_b", false)
+    if sq == sq_cloud_boss:
+        return cw_14.gone(sq, "sq_cloud_boss", true)
+    if sq == sq_pit_goblin_c:
+        return cw_15.gone(sq, "sq_pit_goblin_c", false)
+    if sq == sq_stair_goblin:
+        return cw_16.gone(sq, "sq_stair_goblin", false)
+    if sq == sq_stair_hobgoblin_a:
+        return cw_17.gone(sq, "sq_stair_hobgoblin_a", false)
+    if sq == sq_stair_hobgoblin_b:
+        return cw_18.gone(sq, "sq_stair_hobgoblin_b", false)
+    if sq == sq_bottom_minotaur:
+        return cw_19.gone(sq, "sq_bottom_minotaur", false)
+    if sq == sq_bottom_harpy_a:
+        return cw_20.gone(sq, "sq_bottom_harpy_a", false)
+    if sq == sq_bottom_harpy_b:
+        return cw_21.gone(sq, "sq_bottom_harpy_b", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_boss, "sq_boss", true)
+        cw_1.observe(sq_overlook_hobgoblin, "sq_overlook_hobgoblin", false)
+        cw_2.observe(sq_gulch_cyclops, "sq_gulch_cyclops", false)
+        cw_3.observe(sq_cloud_gulch_cyclops, "sq_cloud_gulch_cyclops", false)
+        cw_4.observe(sq_landing_harpy_a, "sq_landing_harpy_a", false)
+        cw_5.observe(sq_landing_harpy_b, "sq_landing_harpy_b", false)
+        cw_6.observe(sq_landing_harpy_c, "sq_landing_harpy_c", false)
+        cw_7.observe(sq_gulch_goblin_a_a, "sq_gulch_goblin_a_a", false)
+        cw_8.observe(sq_gulch_goblin_a_b, "sq_gulch_goblin_a_b", false)
+        cw_9.observe(sq_cloud_gulch, "sq_cloud_gulch", false)
+        cw_10.observe(sq_gulch_goblin_b_a, "sq_gulch_goblin_b_a", false)
+        cw_11.observe(sq_overlook_goblin, "sq_overlook_goblin", false)
+        cw_12.observe(sq_pit_goblin_a, "sq_pit_goblin_a", false)
+        cw_13.observe(sq_pit_goblin_b, "sq_pit_goblin_b", false)
+        cw_14.observe(sq_cloud_boss, "sq_cloud_boss", true)
+        cw_15.observe(sq_pit_goblin_c, "sq_pit_goblin_c", false)
+        cw_16.observe(sq_stair_goblin, "sq_stair_goblin", false)
+        cw_17.observe(sq_stair_hobgoblin_a, "sq_stair_hobgoblin_a", false)
+        cw_18.observe(sq_stair_hobgoblin_b, "sq_stair_hobgoblin_b", false)
+        cw_19.observe(sq_bottom_minotaur, "sq_bottom_minotaur", false)
+        cw_20.observe(sq_bottom_harpy_a, "sq_bottom_harpy_a", false)
+        cw_21.observe(sq_bottom_harpy_b, "sq_bottom_harpy_b", false)
 
 def place_group(squads):
     for sq in squads:
@@ -63,20 +207,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

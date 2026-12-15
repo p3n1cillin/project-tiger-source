@@ -68,6 +68,7 @@ export class Rows {
 // an encounter bundle's script
 export class Enc {
   constructor(world, bundle, file) {
+    this.world = world;
     this.bundle = bundle;
     this.rows = new Rows(world.bundle(bundle));
     this.file = file;
@@ -219,10 +220,21 @@ def wait_fall(boss):
 
 // HELPERS with the arming of a placed squad: place_group and place_arrays call arm_squad(sq) before sq.place(). arm_squad points the
 // squad at the bundle's one AI objective, or does nothing (objective null: none, or several).
-export function armedHelpers(objective, noTasks = false) {
+export function armedHelpers(objective, noTasks = false, kit = null) {
   const body = objective ? `    sq.set_objective(${objective.name})${noTasks ? "  # the export holds no task data: no task is set" : ""}` : "    pass";
   const armed = HELPERS.replace("        sq.place()", "        arm_squad(sq)\n        sq.place()").replace("            sq.place()", "            arm_squad(sq)\n            sq.place()");
-  return `def arm_squad(sq):\n${body}\n\n${armed}`;
+  return `def arm_squad(sq):\n${body}\n\n${kit ? withKit(armed, kit) : armed}`;
+}
+
+// HELPERS with the shared wait on a squad (carry.mjs): the dead checks ask squad_gone() for every squad (every wait starts, none is
+// skipped by an earlier one), and a placement is marked (carry_mark) so the never-reported clock counts from it.
+export function withKit(text, kit) {
+  const dead = (group) => `        if not squad_gone(sq):\n            ${group}ok = false`;
+  return `${kit.defs}\n\n${text
+    .replace(/(\s+)arm_squad\(sq\)\n(\s+)sq\.place\(\)/g, "$1arm_squad(sq)\n$2carry_mark(sq)\n$2sq.place()")
+    .replace(/def group_dead\(squads\):[\s\S]*?\n\ndef arrays_dead/, `def group_dead(squads):\n    ok = true\n    for sq in squads:\n        if not squad_gone(sq):\n            ok = false\n    return ok\n\ndef arrays_dead`)
+    .replace(/def arrays_dead\(groups\):[\s\S]*?\n\ndef squads_dead/, `def arrays_dead(groups):\n    ok = true\n    for group in groups:\n        for sq in group:\n            if not squad_gone(sq):\n                ok = false\n    return ok\n\ndef squads_dead`)
+    .replace("def squads_dead(squads, groups):\n    return group_dead(squads) and arrays_dead(groups)", "def squads_dead(squads, groups):\n    a = group_dead(squads)\n    b = arrays_dead(groups)\n    return a and b")}`;
 }
 
 // ---- phase side -------------------------------------------------------------

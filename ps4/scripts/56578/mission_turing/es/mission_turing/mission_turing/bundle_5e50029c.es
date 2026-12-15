@@ -14,19 +14,45 @@
 @activity_bundle(0x5e50029c)
 squad entry_upper_sniper_squad
 squad entry_lower_sniper_squad
+mission_turing_squadwait cw_0
+mission_turing_squadwait cw_1
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_turing_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == entry_upper_sniper_squad:
+        cw_0.mark()
+    if sq == entry_lower_sniper_squad:
+        cw_1.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == entry_upper_sniper_squad:
+        return cw_0.gone(sq, "entry_upper_sniper_squad", false)
+    if sq == entry_lower_sniper_squad:
+        return cw_1.gone(sq, "entry_lower_sniper_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(entry_upper_sniper_squad, "entry_upper_sniper_squad", false)
+        cw_1.observe(entry_lower_sniper_squad, "entry_lower_sniper_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -34,20 +60,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

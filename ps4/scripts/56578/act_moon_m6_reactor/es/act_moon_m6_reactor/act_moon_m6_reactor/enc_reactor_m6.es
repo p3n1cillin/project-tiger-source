@@ -64,19 +64,207 @@ squad sq_boss
 object o_door
 act_moon_m6_reactor_interact sp_placement_button
 act_moon_m6_reactor_specops sp_specops_reactor
+act_moon_m6_reactor_squadwait cw_0
+act_moon_m6_reactor_squadwait cw_1
+act_moon_m6_reactor_squadwait cw_2
+act_moon_m6_reactor_squadwait cw_3
+act_moon_m6_reactor_squadwait cw_4
+act_moon_m6_reactor_squadwait cw_5
+act_moon_m6_reactor_squadwait cw_6
+act_moon_m6_reactor_squadwait cw_7
+act_moon_m6_reactor_squadwait cw_8
+act_moon_m6_reactor_squadwait cw_9
+act_moon_m6_reactor_squadwait cw_10
+act_moon_m6_reactor_squadwait cw_11
+act_moon_m6_reactor_squadwait cw_12
+act_moon_m6_reactor_squadwait cw_13
+act_moon_m6_reactor_squadwait cw_14
+act_moon_m6_reactor_squadwait cw_15
+act_moon_m6_reactor_squadwait cw_16
+act_moon_m6_reactor_squadwait cw_17
+act_moon_m6_reactor_squadwait cw_18
+act_moon_m6_reactor_squadwait cw_19
+act_moon_m6_reactor_squadwait cw_20
+act_moon_m6_reactor_squadwait cw_21
+act_moon_m6_reactor_squadwait cw_22
+act_moon_m6_reactor_squadwait cw_23
+act_moon_m6_reactor_squadwait cw_24
+act_moon_m6_reactor_squadwait cw_25
+act_moon_m6_reactor_squadwait cw_26
+act_moon_m6_reactor_squadwait cw_27
+act_moon_m6_reactor_squadwait cw_28
 
 def arm_squad(sq):
     sq.set_objective(obj_reactor_m6)
 
+# The wait on a squad (ours, see act_moon_m6_reactor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_entry_trooper_a:
+        cw_0.mark()
+    if sq == sq_entry_trooper_b:
+        cw_1.mark()
+    if sq == sq_entry_trooper_c:
+        cw_2.mark()
+    if sq == sq_entry_trooper_d:
+        cw_3.mark()
+    if sq == sq_ledge_dreg_a:
+        cw_4.mark()
+    if sq == sq_ledge_dreg_b:
+        cw_5.mark()
+    if sq == sq_foyer_thrall_a:
+        cw_6.mark()
+    if sq == sq_foyer_thrall_b:
+        cw_7.mark()
+    if sq == sq_foyer_thrall_c:
+        cw_8.mark()
+    if sq == sq_foyer_knight:
+        cw_9.mark()
+    if sq == sq_storage_trooper_a:
+        cw_10.mark()
+    if sq == sq_storage_trooper_b:
+        cw_11.mark()
+    if sq == sq_storage_trooper_c:
+        cw_12.mark()
+    if sq == sq_storage_thrall_a:
+        cw_13.mark()
+    if sq == sq_storage_thrall_b:
+        cw_14.mark()
+    if sq == sq_storage_ogre:
+        cw_15.mark()
+    if sq == sq_chamber_trooper_a:
+        cw_16.mark()
+    if sq == sq_chamber_trooper_b:
+        cw_17.mark()
+    if sq == sq_minions_a_trooper_a:
+        cw_18.mark()
+    if sq == sq_minions_a_trooper_b:
+        cw_19.mark()
+    if sq == sq_minions_a_thrall_a:
+        cw_20.mark()
+    if sq == sq_minions_a_thrall_b:
+        cw_21.mark()
+    if sq == sq_minions_b_trooper_a:
+        cw_22.mark()
+    if sq == sq_minions_b_trooper_b:
+        cw_23.mark()
+    if sq == sq_minions_b_wizard_a:
+        cw_24.mark()
+    if sq == sq_minions_c_trooper_a:
+        cw_25.mark()
+    if sq == sq_minions_c_trooper_b:
+        cw_26.mark()
+    if sq == sq_minions_c_knight_a:
+        cw_27.mark()
+    if sq == sq_minions_c_knight_b:
+        cw_28.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_entry_trooper_a:
+        return cw_0.gone(sq, "sq_entry_trooper_a", false)
+    if sq == sq_entry_trooper_b:
+        return cw_1.gone(sq, "sq_entry_trooper_b", false)
+    if sq == sq_entry_trooper_c:
+        return cw_2.gone(sq, "sq_entry_trooper_c", false)
+    if sq == sq_entry_trooper_d:
+        return cw_3.gone(sq, "sq_entry_trooper_d", false)
+    if sq == sq_ledge_dreg_a:
+        return cw_4.gone(sq, "sq_ledge_dreg_a", false)
+    if sq == sq_ledge_dreg_b:
+        return cw_5.gone(sq, "sq_ledge_dreg_b", false)
+    if sq == sq_foyer_thrall_a:
+        return cw_6.gone(sq, "sq_foyer_thrall_a", false)
+    if sq == sq_foyer_thrall_b:
+        return cw_7.gone(sq, "sq_foyer_thrall_b", false)
+    if sq == sq_foyer_thrall_c:
+        return cw_8.gone(sq, "sq_foyer_thrall_c", false)
+    if sq == sq_foyer_knight:
+        return cw_9.gone(sq, "sq_foyer_knight", false)
+    if sq == sq_storage_trooper_a:
+        return cw_10.gone(sq, "sq_storage_trooper_a", false)
+    if sq == sq_storage_trooper_b:
+        return cw_11.gone(sq, "sq_storage_trooper_b", false)
+    if sq == sq_storage_trooper_c:
+        return cw_12.gone(sq, "sq_storage_trooper_c", false)
+    if sq == sq_storage_thrall_a:
+        return cw_13.gone(sq, "sq_storage_thrall_a", false)
+    if sq == sq_storage_thrall_b:
+        return cw_14.gone(sq, "sq_storage_thrall_b", false)
+    if sq == sq_storage_ogre:
+        return cw_15.gone(sq, "sq_storage_ogre", false)
+    if sq == sq_chamber_trooper_a:
+        return cw_16.gone(sq, "sq_chamber_trooper_a", false)
+    if sq == sq_chamber_trooper_b:
+        return cw_17.gone(sq, "sq_chamber_trooper_b", false)
+    if sq == sq_minions_a_trooper_a:
+        return cw_18.gone(sq, "sq_minions_a_trooper_a", false)
+    if sq == sq_minions_a_trooper_b:
+        return cw_19.gone(sq, "sq_minions_a_trooper_b", false)
+    if sq == sq_minions_a_thrall_a:
+        return cw_20.gone(sq, "sq_minions_a_thrall_a", false)
+    if sq == sq_minions_a_thrall_b:
+        return cw_21.gone(sq, "sq_minions_a_thrall_b", false)
+    if sq == sq_minions_b_trooper_a:
+        return cw_22.gone(sq, "sq_minions_b_trooper_a", false)
+    if sq == sq_minions_b_trooper_b:
+        return cw_23.gone(sq, "sq_minions_b_trooper_b", false)
+    if sq == sq_minions_b_wizard_a:
+        return cw_24.gone(sq, "sq_minions_b_wizard_a", false)
+    if sq == sq_minions_c_trooper_a:
+        return cw_25.gone(sq, "sq_minions_c_trooper_a", false)
+    if sq == sq_minions_c_trooper_b:
+        return cw_26.gone(sq, "sq_minions_c_trooper_b", false)
+    if sq == sq_minions_c_knight_a:
+        return cw_27.gone(sq, "sq_minions_c_knight_a", false)
+    if sq == sq_minions_c_knight_b:
+        return cw_28.gone(sq, "sq_minions_c_knight_b", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_entry_trooper_a, "sq_entry_trooper_a", false)
+        cw_1.observe(sq_entry_trooper_b, "sq_entry_trooper_b", false)
+        cw_2.observe(sq_entry_trooper_c, "sq_entry_trooper_c", false)
+        cw_3.observe(sq_entry_trooper_d, "sq_entry_trooper_d", false)
+        cw_4.observe(sq_ledge_dreg_a, "sq_ledge_dreg_a", false)
+        cw_5.observe(sq_ledge_dreg_b, "sq_ledge_dreg_b", false)
+        cw_6.observe(sq_foyer_thrall_a, "sq_foyer_thrall_a", false)
+        cw_7.observe(sq_foyer_thrall_b, "sq_foyer_thrall_b", false)
+        cw_8.observe(sq_foyer_thrall_c, "sq_foyer_thrall_c", false)
+        cw_9.observe(sq_foyer_knight, "sq_foyer_knight", false)
+        cw_10.observe(sq_storage_trooper_a, "sq_storage_trooper_a", false)
+        cw_11.observe(sq_storage_trooper_b, "sq_storage_trooper_b", false)
+        cw_12.observe(sq_storage_trooper_c, "sq_storage_trooper_c", false)
+        cw_13.observe(sq_storage_thrall_a, "sq_storage_thrall_a", false)
+        cw_14.observe(sq_storage_thrall_b, "sq_storage_thrall_b", false)
+        cw_15.observe(sq_storage_ogre, "sq_storage_ogre", false)
+        cw_16.observe(sq_chamber_trooper_a, "sq_chamber_trooper_a", false)
+        cw_17.observe(sq_chamber_trooper_b, "sq_chamber_trooper_b", false)
+        cw_18.observe(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", false)
+        cw_19.observe(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", false)
+        cw_20.observe(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", false)
+        cw_21.observe(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", false)
+        cw_22.observe(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", false)
+        cw_23.observe(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", false)
+        cw_24.observe(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", false)
+        cw_25.observe(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", false)
+        cw_26.observe(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", false)
+        cw_27.observe(sq_minions_c_knight_a, "sq_minions_c_knight_a", false)
+        cw_28.observe(sq_minions_c_knight_b, "sq_minions_c_knight_b", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -84,20 +272,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -125,12 +317,14 @@ script sc_kill():
     place_squads([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c], [])
     arm_squad(sq_foyer_knight)
     sq_foyer_knight.set_task("0xDF88D6F0")  # ours (name match)
+    carry_mark(sq_foyer_knight)
     sq_foyer_knight.place()
     sleep_until(squads_dead([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], []))
     sleep_until(pt_storage.is_triggered())
     place_squads([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b], [])
     arm_squad(sq_storage_ogre)
     sq_storage_ogre.set_task("0x4593F72A")  # ours (name match)
+    carry_mark(sq_storage_ogre)
     sq_storage_ogre.place()
     sleep_until(squads_dead([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b, sq_storage_ogre], []))
     kill_done = true

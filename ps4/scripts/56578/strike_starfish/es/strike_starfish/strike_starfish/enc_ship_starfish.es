@@ -46,14 +46,207 @@ squad sq_bossbattle_cannon_support_s1
 squad sq_bossbattle_cannon_support_s2
 squad sq_bossbattle_cannon_support_v1
 squad sq_bossbattle_cannon_support_v2
+strike_starfish_squadwait cw_0
+strike_starfish_squadwait cw_1
+strike_starfish_squadwait cw_2
+strike_starfish_squadwait cw_3
+strike_starfish_squadwait cw_4
+strike_starfish_squadwait cw_5
+strike_starfish_squadwait cw_6
+strike_starfish_squadwait cw_7
+strike_starfish_squadwait cw_8
+strike_starfish_squadwait cw_9
+strike_starfish_squadwait cw_10
+strike_starfish_squadwait cw_11
+strike_starfish_squadwait cw_12
+strike_starfish_squadwait cw_13
+strike_starfish_squadwait cw_14
+strike_starfish_squadwait cw_15
+strike_starfish_squadwait cw_16
+strike_starfish_squadwait cw_17
+strike_starfish_squadwait cw_18
+strike_starfish_squadwait cw_19
+strike_starfish_squadwait cw_20
+strike_starfish_squadwait cw_21
+strike_starfish_squadwait cw_22
+strike_starfish_squadwait cw_23
+strike_starfish_squadwait cw_24
+strike_starfish_squadwait cw_25
+strike_starfish_squadwait cw_26
+strike_starfish_squadwait cw_27
+strike_starfish_squadwait cw_28
+
+def arm_squad(sq):
+    pass
+
+# The wait on a squad (ours, see strike_starfish_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_bossbattle_fallen01:
+        cw_0.mark()
+    if sq == sq_bossbattle_fallen02:
+        cw_1.mark()
+    if sq == sq_bossbattle_fallen03:
+        cw_2.mark()
+    if sq == sq_bossbattle_fallen04:
+        cw_3.mark()
+    if sq == sq_bossbattle_sweeper01:
+        cw_4.mark()
+    if sq == sq_bossbattle_anticheese01:
+        cw_5.mark()
+    if sq == sq_bossbattle_anticheese02:
+        cw_6.mark()
+    if sq == sq_dropship_fallen01:
+        cw_7.mark()
+    if sq == sq_bossbattle_dropsquad01:
+        cw_8.mark()
+    if sq == sq_bossbattle_dropsquad02:
+        cw_9.mark()
+    if sq == sq_arc_cannon:
+        cw_10.mark()
+    if sq == sq_solar_cannon:
+        cw_11.mark()
+    if sq == sq_void_cannon:
+        cw_12.mark()
+    if sq == sq_arc_cannon_1:
+        cw_13.mark()
+    if sq == sq_solar_cannon_1:
+        cw_14.mark()
+    if sq == sq_void_cannon_1:
+        cw_15.mark()
+    if sq == sq_bossbattle_cannon_support_a1:
+        cw_16.mark()
+    if sq == sq_bossbattle_cannon_support_a2:
+        cw_17.mark()
+    if sq == sq_bossbattle_cannon_support_s1:
+        cw_18.mark()
+    if sq == sq_bossbattle_cannon_support_s2:
+        cw_19.mark()
+    if sq == sq_bossbattle_cannon_support_v1:
+        cw_20.mark()
+    if sq == sq_bossbattle_cannon_support_v2:
+        cw_21.mark()
+    if sq == sq_bossbattle_boss01:
+        cw_22.mark()
+    if sq == sq_bossbattle_shanks01:
+        cw_23.mark()
+    if sq == sq_bossbattle_shanks02:
+        cw_24.mark()
+    if sq == sq_bossbattle_shanks03:
+        cw_25.mark()
+    if sq == sq_bossbattle_shanks04:
+        cw_26.mark()
+    if sq == sq_bossbattle_reinf01:
+        cw_27.mark()
+    if sq == sq_bossbattle_reinf02:
+        cw_28.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_bossbattle_fallen01:
+        return cw_0.gone(sq, "sq_bossbattle_fallen01", false)
+    if sq == sq_bossbattle_fallen02:
+        return cw_1.gone(sq, "sq_bossbattle_fallen02", false)
+    if sq == sq_bossbattle_fallen03:
+        return cw_2.gone(sq, "sq_bossbattle_fallen03", false)
+    if sq == sq_bossbattle_fallen04:
+        return cw_3.gone(sq, "sq_bossbattle_fallen04", false)
+    if sq == sq_bossbattle_sweeper01:
+        return cw_4.gone(sq, "sq_bossbattle_sweeper01", false)
+    if sq == sq_bossbattle_anticheese01:
+        return cw_5.gone(sq, "sq_bossbattle_anticheese01", false)
+    if sq == sq_bossbattle_anticheese02:
+        return cw_6.gone(sq, "sq_bossbattle_anticheese02", false)
+    if sq == sq_dropship_fallen01:
+        return cw_7.gone(sq, "sq_dropship_fallen01", false)
+    if sq == sq_bossbattle_dropsquad01:
+        return cw_8.gone(sq, "sq_bossbattle_dropsquad01", false)
+    if sq == sq_bossbattle_dropsquad02:
+        return cw_9.gone(sq, "sq_bossbattle_dropsquad02", false)
+    if sq == sq_arc_cannon:
+        return cw_10.gone(sq, "sq_arc_cannon", false)
+    if sq == sq_solar_cannon:
+        return cw_11.gone(sq, "sq_solar_cannon", false)
+    if sq == sq_void_cannon:
+        return cw_12.gone(sq, "sq_void_cannon", false)
+    if sq == sq_arc_cannon_1:
+        return cw_13.gone(sq, "sq_arc_cannon_1", false)
+    if sq == sq_solar_cannon_1:
+        return cw_14.gone(sq, "sq_solar_cannon_1", false)
+    if sq == sq_void_cannon_1:
+        return cw_15.gone(sq, "sq_void_cannon_1", false)
+    if sq == sq_bossbattle_cannon_support_a1:
+        return cw_16.gone(sq, "sq_bossbattle_cannon_support_a1", false)
+    if sq == sq_bossbattle_cannon_support_a2:
+        return cw_17.gone(sq, "sq_bossbattle_cannon_support_a2", false)
+    if sq == sq_bossbattle_cannon_support_s1:
+        return cw_18.gone(sq, "sq_bossbattle_cannon_support_s1", false)
+    if sq == sq_bossbattle_cannon_support_s2:
+        return cw_19.gone(sq, "sq_bossbattle_cannon_support_s2", false)
+    if sq == sq_bossbattle_cannon_support_v1:
+        return cw_20.gone(sq, "sq_bossbattle_cannon_support_v1", false)
+    if sq == sq_bossbattle_cannon_support_v2:
+        return cw_21.gone(sq, "sq_bossbattle_cannon_support_v2", false)
+    if sq == sq_bossbattle_boss01:
+        return cw_22.gone(sq, "sq_bossbattle_boss01", true)
+    if sq == sq_bossbattle_shanks01:
+        return cw_23.gone(sq, "sq_bossbattle_shanks01", false)
+    if sq == sq_bossbattle_shanks02:
+        return cw_24.gone(sq, "sq_bossbattle_shanks02", false)
+    if sq == sq_bossbattle_shanks03:
+        return cw_25.gone(sq, "sq_bossbattle_shanks03", false)
+    if sq == sq_bossbattle_shanks04:
+        return cw_26.gone(sq, "sq_bossbattle_shanks04", false)
+    if sq == sq_bossbattle_reinf01:
+        return cw_27.gone(sq, "sq_bossbattle_reinf01", false)
+    if sq == sq_bossbattle_reinf02:
+        return cw_28.gone(sq, "sq_bossbattle_reinf02", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_bossbattle_fallen01, "sq_bossbattle_fallen01", false)
+        cw_1.observe(sq_bossbattle_fallen02, "sq_bossbattle_fallen02", false)
+        cw_2.observe(sq_bossbattle_fallen03, "sq_bossbattle_fallen03", false)
+        cw_3.observe(sq_bossbattle_fallen04, "sq_bossbattle_fallen04", false)
+        cw_4.observe(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false)
+        cw_5.observe(sq_bossbattle_anticheese01, "sq_bossbattle_anticheese01", false)
+        cw_6.observe(sq_bossbattle_anticheese02, "sq_bossbattle_anticheese02", false)
+        cw_7.observe(sq_dropship_fallen01, "sq_dropship_fallen01", false)
+        cw_8.observe(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", false)
+        cw_9.observe(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", false)
+        cw_10.observe(sq_arc_cannon, "sq_arc_cannon", false)
+        cw_11.observe(sq_solar_cannon, "sq_solar_cannon", false)
+        cw_12.observe(sq_void_cannon, "sq_void_cannon", false)
+        cw_13.observe(sq_arc_cannon_1, "sq_arc_cannon_1", false)
+        cw_14.observe(sq_solar_cannon_1, "sq_solar_cannon_1", false)
+        cw_15.observe(sq_void_cannon_1, "sq_void_cannon_1", false)
+        cw_16.observe(sq_bossbattle_cannon_support_a1, "sq_bossbattle_cannon_support_a1", false)
+        cw_17.observe(sq_bossbattle_cannon_support_a2, "sq_bossbattle_cannon_support_a2", false)
+        cw_18.observe(sq_bossbattle_cannon_support_s1, "sq_bossbattle_cannon_support_s1", false)
+        cw_19.observe(sq_bossbattle_cannon_support_s2, "sq_bossbattle_cannon_support_s2", false)
+        cw_20.observe(sq_bossbattle_cannon_support_v1, "sq_bossbattle_cannon_support_v1", false)
+        cw_21.observe(sq_bossbattle_cannon_support_v2, "sq_bossbattle_cannon_support_v2", false)
+        cw_22.observe(sq_bossbattle_boss01, "sq_bossbattle_boss01", true)
+        cw_23.observe(sq_bossbattle_shanks01, "sq_bossbattle_shanks01", false)
+        cw_24.observe(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", false)
+        cw_25.observe(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", false)
+        cw_26.observe(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", false)
+        cw_27.observe(sq_bossbattle_reinf01, "sq_bossbattle_reinf01", false)
+        cw_28.observe(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", false)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -61,20 +254,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

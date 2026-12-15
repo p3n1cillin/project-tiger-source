@@ -25,19 +25,87 @@ static_array<squad, 2> encounter_a_anchor_squads
 squad encounter_b_centurion_squad
 static_array<squad, 2> encounter_b_knight_squads
 squad encounter_b_phalanx_squad
+mission_microwave_squadwait cw_0
+mission_microwave_squadwait cw_1
+mission_microwave_squadwait cw_2
+mission_microwave_squadwait cw_3
+mission_microwave_squadwait cw_4
+mission_microwave_squadwait cw_5
+mission_microwave_squadwait cw_6
+mission_microwave_squadwait cw_7
+mission_microwave_squadwait cw_8
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_microwave_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == encounter_a_primary_squads[0]:
+        cw_0.mark()
+    if sq == encounter_a_secondary_squads[0]:
+        cw_1.mark()
+    if sq == encounter_a_secondary_squads[1]:
+        cw_2.mark()
+    if sq == encounter_a_anchor_squads[0]:
+        cw_3.mark()
+    if sq == encounter_a_anchor_squads[1]:
+        cw_4.mark()
+    if sq == encounter_b_centurion_squad:
+        cw_5.mark()
+    if sq == encounter_b_knight_squads[0]:
+        cw_6.mark()
+    if sq == encounter_b_knight_squads[1]:
+        cw_7.mark()
+    if sq == encounter_b_phalanx_squad:
+        cw_8.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == encounter_a_primary_squads[0]:
+        return cw_0.gone(sq, "encounter_a_primary_squads[0]", false)
+    if sq == encounter_a_secondary_squads[0]:
+        return cw_1.gone(sq, "encounter_a_secondary_squads[0]", false)
+    if sq == encounter_a_secondary_squads[1]:
+        return cw_2.gone(sq, "encounter_a_secondary_squads[1]", false)
+    if sq == encounter_a_anchor_squads[0]:
+        return cw_3.gone(sq, "encounter_a_anchor_squads[0]", false)
+    if sq == encounter_a_anchor_squads[1]:
+        return cw_4.gone(sq, "encounter_a_anchor_squads[1]", false)
+    if sq == encounter_b_centurion_squad:
+        return cw_5.gone(sq, "encounter_b_centurion_squad", false)
+    if sq == encounter_b_knight_squads[0]:
+        return cw_6.gone(sq, "encounter_b_knight_squads[0]", false)
+    if sq == encounter_b_knight_squads[1]:
+        return cw_7.gone(sq, "encounter_b_knight_squads[1]", false)
+    if sq == encounter_b_phalanx_squad:
+        return cw_8.gone(sq, "encounter_b_phalanx_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(encounter_a_primary_squads[0], "encounter_a_primary_squads[0]", false)
+        cw_1.observe(encounter_a_secondary_squads[0], "encounter_a_secondary_squads[0]", false)
+        cw_2.observe(encounter_a_secondary_squads[1], "encounter_a_secondary_squads[1]", false)
+        cw_3.observe(encounter_a_anchor_squads[0], "encounter_a_anchor_squads[0]", false)
+        cw_4.observe(encounter_a_anchor_squads[1], "encounter_a_anchor_squads[1]", false)
+        cw_5.observe(encounter_b_centurion_squad, "encounter_b_centurion_squad", false)
+        cw_6.observe(encounter_b_knight_squads[0], "encounter_b_knight_squads[0]", false)
+        cw_7.observe(encounter_b_knight_squads[1], "encounter_b_knight_squads[1]", false)
+        cw_8.observe(encounter_b_phalanx_squad, "encounter_b_phalanx_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -45,20 +113,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

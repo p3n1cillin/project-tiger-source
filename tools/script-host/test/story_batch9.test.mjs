@@ -23,6 +23,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
+import { bossReporter } from "./boss_reports.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
@@ -312,9 +313,11 @@ for (const strike of STRIKES) {
       // answers: assist reports are not the client's), so this replay sends that one report as the client would, once the Ultra is placed.
       const ultraRow = world === "act_cosmo_m0_5_hangar" ? bundles.bundles.flatMap(({ bundle, rows }) => rows.filter((r) => r.name === "sq_amb_fallen_ultra").map((r) => ({ bundle, typeIndex: r.typeIndex })))[0] : undefined;
       let ultraReported = ultraRow === undefined;
+      const reporter = bossReporter(session, bundles);
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
+        reporter.observe(out);
         if (!ultraReported && out.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ultraRow.bundle >>> 0 && c.item.typeIndex === ultraRow.typeIndex && c.state.bodies > 0))) {
           ultraReported = true;
           take(session.handle({ type: "squad_alive", bundle: ultraRow.bundle, type_index: ultraRow.typeIndex, count: 1 }));
@@ -364,7 +367,7 @@ for (const strike of STRIKES) {
         for (const line of head.split(/\r?\n/)) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
-          const prefab = new RegExp(`^${world}_(\\w+) (\\S+)$`).exec(line);
+          const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a prefab instance is checked by any of its rows: the patrol prefabs
           // hold rows the script does not place on purpose)

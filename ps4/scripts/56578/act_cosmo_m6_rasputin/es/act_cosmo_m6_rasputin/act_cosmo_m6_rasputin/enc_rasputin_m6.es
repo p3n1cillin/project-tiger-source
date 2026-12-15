@@ -18,19 +18,45 @@ squad sq_omnigul
 squad sq_omnigul_watch
 object o_door_minions02
 object o_door_minions01
+act_cosmo_m6_rasputin_squadwait cw_0
+act_cosmo_m6_rasputin_squadwait cw_1
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see act_cosmo_m6_rasputin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_omnigul:
+        cw_0.mark()
+    if sq == sq_omnigul_watch:
+        cw_1.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_omnigul:
+        return cw_0.gone(sq, "sq_omnigul", false)
+    if sq == sq_omnigul_watch:
+        return cw_1.gone(sq, "sq_omnigul_watch", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_omnigul, "sq_omnigul", false)
+        cw_1.observe(sq_omnigul_watch, "sq_omnigul_watch", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -38,20 +64,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

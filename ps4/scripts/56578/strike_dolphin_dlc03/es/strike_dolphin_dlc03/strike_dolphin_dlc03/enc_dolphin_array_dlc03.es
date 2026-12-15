@@ -17,14 +17,64 @@ squad sq_fallen_overwatch_1
 squad sq_hive_brawl
 squad sq_hive_brawl_1
 squad sq_hive_interior
+objective obj_all
+strike_dolphin_dlc03_squadwait cw_0
+strike_dolphin_dlc03_squadwait cw_1
+strike_dolphin_dlc03_squadwait cw_2
+strike_dolphin_dlc03_squadwait cw_3
+strike_dolphin_dlc03_squadwait cw_4
+
+def arm_squad(sq):
+    sq.set_objective(obj_all)
+
+# The wait on a squad (ours, see strike_dolphin_dlc03_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_fallen_overwatch:
+        cw_0.mark()
+    if sq == sq_fallen_overwatch_1:
+        cw_1.mark()
+    if sq == sq_hive_brawl:
+        cw_2.mark()
+    if sq == sq_hive_brawl_1:
+        cw_3.mark()
+    if sq == sq_hive_interior:
+        cw_4.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_fallen_overwatch:
+        return cw_0.gone(sq, "sq_fallen_overwatch", false)
+    if sq == sq_fallen_overwatch_1:
+        return cw_1.gone(sq, "sq_fallen_overwatch_1", false)
+    if sq == sq_hive_brawl:
+        return cw_2.gone(sq, "sq_hive_brawl", false)
+    if sq == sq_hive_brawl_1:
+        return cw_3.gone(sq, "sq_hive_brawl_1", false)
+    if sq == sq_hive_interior:
+        return cw_4.gone(sq, "sq_hive_interior", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_fallen_overwatch, "sq_fallen_overwatch", false)
+        cw_1.observe(sq_fallen_overwatch_1, "sq_fallen_overwatch_1", false)
+        cw_2.observe(sq_hive_brawl, "sq_hive_brawl", false)
+        cw_3.observe(sq_hive_brawl_1, "sq_hive_brawl_1", false)
+        cw_4.observe(sq_hive_interior, "sq_hive_interior", false)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -32,20 +82,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

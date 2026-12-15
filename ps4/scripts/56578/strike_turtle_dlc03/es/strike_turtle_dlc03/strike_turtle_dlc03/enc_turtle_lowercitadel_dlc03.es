@@ -47,14 +47,183 @@ squad sq_agitators_wizard
 squad sq_tomb_wizard
 squad sq_blocker_hive
 squad sq_blocker_fallen
+strike_turtle_dlc03_squadwait cw_0
+strike_turtle_dlc03_squadwait cw_1
+strike_turtle_dlc03_squadwait cw_2
+strike_turtle_dlc03_squadwait cw_3
+strike_turtle_dlc03_squadwait cw_4
+strike_turtle_dlc03_squadwait cw_5
+strike_turtle_dlc03_squadwait cw_6
+strike_turtle_dlc03_squadwait cw_7
+strike_turtle_dlc03_squadwait cw_8
+strike_turtle_dlc03_squadwait cw_9
+strike_turtle_dlc03_squadwait cw_10
+strike_turtle_dlc03_squadwait cw_11
+strike_turtle_dlc03_squadwait cw_12
+strike_turtle_dlc03_squadwait cw_13
+strike_turtle_dlc03_squadwait cw_14
+strike_turtle_dlc03_squadwait cw_15
+strike_turtle_dlc03_squadwait cw_16
+strike_turtle_dlc03_squadwait cw_17
+strike_turtle_dlc03_squadwait cw_18
+strike_turtle_dlc03_squadwait cw_19
+strike_turtle_dlc03_squadwait cw_20
+strike_turtle_dlc03_squadwait cw_21
+strike_turtle_dlc03_squadwait cw_22
+strike_turtle_dlc03_squadwait cw_23
+strike_turtle_dlc03_squadwait cw_24
+
+def arm_squad(sq):
+    pass
+
+# The wait on a squad (ours, see strike_turtle_dlc03_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_hall_wizard:
+        cw_0.mark()
+    if sq == sq_hall_fodder:
+        cw_1.mark()
+    if sq == sq_hall_captain:
+        cw_2.mark()
+    if sq == sq_hall_fallen_fodder:
+        cw_3.mark()
+    if sq == sq_hall_fallen:
+        cw_4.mark()
+    if sq == sq_floor_boomer:
+        cw_5.mark()
+    if sq == sq_floor_fodder:
+        cw_6.mark()
+    if sq == sq_floor_sniper:
+        cw_7.mark()
+    if sq == sq_floor_fallen_fodder:
+        cw_8.mark()
+    if sq == sq_floor_reinf:
+        cw_9.mark()
+    if sq == sq_floor_fallen_reinf:
+        cw_10.mark()
+    if sq == sq_hall_reinf:
+        cw_11.mark()
+    if sq == sq_hall_fallen_reinf:
+        cw_12.mark()
+    if sq == sq_balcony_knight:
+        cw_13.mark()
+    if sq == sq_balcony_fodder:
+        cw_14.mark()
+    if sq == sq_balcony_wizard:
+        cw_15.mark()
+    if sq == sq_balcony_hive_fodder:
+        cw_16.mark()
+    if sq == sq_skiff_pilot:
+        cw_17.mark()
+    if sq == sq_skiff_fallen:
+        cw_18.mark()
+    if sq == sq_skiff_ambush_pilot:
+        cw_19.mark()
+    if sq == sq_ambush_shanks:
+        cw_20.mark()
+    if sq == sq_agitators_wizard:
+        cw_21.mark()
+    if sq == sq_tomb_wizard:
+        cw_22.mark()
+    if sq == sq_blocker_hive:
+        cw_23.mark()
+    if sq == sq_blocker_fallen:
+        cw_24.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_hall_wizard:
+        return cw_0.gone(sq, "sq_hall_wizard", false)
+    if sq == sq_hall_fodder:
+        return cw_1.gone(sq, "sq_hall_fodder", false)
+    if sq == sq_hall_captain:
+        return cw_2.gone(sq, "sq_hall_captain", false)
+    if sq == sq_hall_fallen_fodder:
+        return cw_3.gone(sq, "sq_hall_fallen_fodder", false)
+    if sq == sq_hall_fallen:
+        return cw_4.gone(sq, "sq_hall_fallen", false)
+    if sq == sq_floor_boomer:
+        return cw_5.gone(sq, "sq_floor_boomer", false)
+    if sq == sq_floor_fodder:
+        return cw_6.gone(sq, "sq_floor_fodder", false)
+    if sq == sq_floor_sniper:
+        return cw_7.gone(sq, "sq_floor_sniper", false)
+    if sq == sq_floor_fallen_fodder:
+        return cw_8.gone(sq, "sq_floor_fallen_fodder", false)
+    if sq == sq_floor_reinf:
+        return cw_9.gone(sq, "sq_floor_reinf", false)
+    if sq == sq_floor_fallen_reinf:
+        return cw_10.gone(sq, "sq_floor_fallen_reinf", false)
+    if sq == sq_hall_reinf:
+        return cw_11.gone(sq, "sq_hall_reinf", false)
+    if sq == sq_hall_fallen_reinf:
+        return cw_12.gone(sq, "sq_hall_fallen_reinf", false)
+    if sq == sq_balcony_knight:
+        return cw_13.gone(sq, "sq_balcony_knight", false)
+    if sq == sq_balcony_fodder:
+        return cw_14.gone(sq, "sq_balcony_fodder", false)
+    if sq == sq_balcony_wizard:
+        return cw_15.gone(sq, "sq_balcony_wizard", false)
+    if sq == sq_balcony_hive_fodder:
+        return cw_16.gone(sq, "sq_balcony_hive_fodder", false)
+    if sq == sq_skiff_pilot:
+        return cw_17.gone(sq, "sq_skiff_pilot", false)
+    if sq == sq_skiff_fallen:
+        return cw_18.gone(sq, "sq_skiff_fallen", false)
+    if sq == sq_skiff_ambush_pilot:
+        return cw_19.gone(sq, "sq_skiff_ambush_pilot", false)
+    if sq == sq_ambush_shanks:
+        return cw_20.gone(sq, "sq_ambush_shanks", false)
+    if sq == sq_agitators_wizard:
+        return cw_21.gone(sq, "sq_agitators_wizard", false)
+    if sq == sq_tomb_wizard:
+        return cw_22.gone(sq, "sq_tomb_wizard", false)
+    if sq == sq_blocker_hive:
+        return cw_23.gone(sq, "sq_blocker_hive", false)
+    if sq == sq_blocker_fallen:
+        return cw_24.gone(sq, "sq_blocker_fallen", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_hall_wizard, "sq_hall_wizard", false)
+        cw_1.observe(sq_hall_fodder, "sq_hall_fodder", false)
+        cw_2.observe(sq_hall_captain, "sq_hall_captain", false)
+        cw_3.observe(sq_hall_fallen_fodder, "sq_hall_fallen_fodder", false)
+        cw_4.observe(sq_hall_fallen, "sq_hall_fallen", false)
+        cw_5.observe(sq_floor_boomer, "sq_floor_boomer", false)
+        cw_6.observe(sq_floor_fodder, "sq_floor_fodder", false)
+        cw_7.observe(sq_floor_sniper, "sq_floor_sniper", false)
+        cw_8.observe(sq_floor_fallen_fodder, "sq_floor_fallen_fodder", false)
+        cw_9.observe(sq_floor_reinf, "sq_floor_reinf", false)
+        cw_10.observe(sq_floor_fallen_reinf, "sq_floor_fallen_reinf", false)
+        cw_11.observe(sq_hall_reinf, "sq_hall_reinf", false)
+        cw_12.observe(sq_hall_fallen_reinf, "sq_hall_fallen_reinf", false)
+        cw_13.observe(sq_balcony_knight, "sq_balcony_knight", false)
+        cw_14.observe(sq_balcony_fodder, "sq_balcony_fodder", false)
+        cw_15.observe(sq_balcony_wizard, "sq_balcony_wizard", false)
+        cw_16.observe(sq_balcony_hive_fodder, "sq_balcony_hive_fodder", false)
+        cw_17.observe(sq_skiff_pilot, "sq_skiff_pilot", false)
+        cw_18.observe(sq_skiff_fallen, "sq_skiff_fallen", false)
+        cw_19.observe(sq_skiff_ambush_pilot, "sq_skiff_ambush_pilot", false)
+        cw_20.observe(sq_ambush_shanks, "sq_ambush_shanks", false)
+        cw_21.observe(sq_agitators_wizard, "sq_agitators_wizard", false)
+        cw_22.observe(sq_tomb_wizard, "sq_tomb_wizard", false)
+        cw_23.observe(sq_blocker_hive, "sq_blocker_hive", false)
+        cw_24.observe(sq_blocker_fallen, "sq_blocker_fallen", false)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -62,20 +231,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

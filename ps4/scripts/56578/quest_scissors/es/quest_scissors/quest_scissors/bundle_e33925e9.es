@@ -36,19 +36,129 @@ squad sq_ambush_cloud06
 quest_scissors_interact pf_placement_gate_ghost
 trigger_volume tv_ambush06_spawn
 player_monitor pm_ambush06_spawn bind(tv_ambush06_spawn)
+quest_scissors_squadwait cw_0
+quest_scissors_squadwait cw_1
+quest_scissors_squadwait cw_2
+quest_scissors_squadwait cw_3
+quest_scissors_squadwait cw_4
+quest_scissors_squadwait cw_5
+quest_scissors_squadwait cw_6
+quest_scissors_squadwait cw_7
+quest_scissors_squadwait cw_8
+quest_scissors_squadwait cw_9
+quest_scissors_squadwait cw_10
+quest_scissors_squadwait cw_11
+quest_scissors_squadwait cw_12
+quest_scissors_squadwait cw_13
+quest_scissors_squadwait cw_14
+quest_scissors_squadwait cw_15
 
 def arm_squad(sq):
     sq.set_objective(obj_main)
 
+# The wait on a squad (ours, see quest_scissors_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_steps_alt01:
+        cw_0.mark()
+    if sq == sq_steps_alt02:
+        cw_1.mark()
+    if sq == sq_steps_fork01:
+        cw_2.mark()
+    if sq == sq_steps_choke01:
+        cw_3.mark()
+    if sq == sq_ambush01:
+        cw_4.mark()
+    if sq == sq_ambush02:
+        cw_5.mark()
+    if sq == sq_ambush03:
+        cw_6.mark()
+    if sq == sq_ambush04:
+        cw_7.mark()
+    if sq == sq_ambush_cloud01:
+        cw_8.mark()
+    if sq == sq_ambush_cloud02:
+        cw_9.mark()
+    if sq == sq_ambush_cloud03:
+        cw_10.mark()
+    if sq == sq_ambush_cloud04:
+        cw_11.mark()
+    if sq == sq_ambush05:
+        cw_12.mark()
+    if sq == sq_ambush_cloud05:
+        cw_13.mark()
+    if sq == sq_ambush06:
+        cw_14.mark()
+    if sq == sq_ambush_cloud06:
+        cw_15.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_steps_alt01:
+        return cw_0.gone(sq, "sq_steps_alt01", false)
+    if sq == sq_steps_alt02:
+        return cw_1.gone(sq, "sq_steps_alt02", false)
+    if sq == sq_steps_fork01:
+        return cw_2.gone(sq, "sq_steps_fork01", false)
+    if sq == sq_steps_choke01:
+        return cw_3.gone(sq, "sq_steps_choke01", false)
+    if sq == sq_ambush01:
+        return cw_4.gone(sq, "sq_ambush01", false)
+    if sq == sq_ambush02:
+        return cw_5.gone(sq, "sq_ambush02", false)
+    if sq == sq_ambush03:
+        return cw_6.gone(sq, "sq_ambush03", false)
+    if sq == sq_ambush04:
+        return cw_7.gone(sq, "sq_ambush04", false)
+    if sq == sq_ambush_cloud01:
+        return cw_8.gone(sq, "sq_ambush_cloud01", false)
+    if sq == sq_ambush_cloud02:
+        return cw_9.gone(sq, "sq_ambush_cloud02", false)
+    if sq == sq_ambush_cloud03:
+        return cw_10.gone(sq, "sq_ambush_cloud03", false)
+    if sq == sq_ambush_cloud04:
+        return cw_11.gone(sq, "sq_ambush_cloud04", false)
+    if sq == sq_ambush05:
+        return cw_12.gone(sq, "sq_ambush05", false)
+    if sq == sq_ambush_cloud05:
+        return cw_13.gone(sq, "sq_ambush_cloud05", false)
+    if sq == sq_ambush06:
+        return cw_14.gone(sq, "sq_ambush06", false)
+    if sq == sq_ambush_cloud06:
+        return cw_15.gone(sq, "sq_ambush_cloud06", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_steps_alt01, "sq_steps_alt01", false)
+        cw_1.observe(sq_steps_alt02, "sq_steps_alt02", false)
+        cw_2.observe(sq_steps_fork01, "sq_steps_fork01", false)
+        cw_3.observe(sq_steps_choke01, "sq_steps_choke01", false)
+        cw_4.observe(sq_ambush01, "sq_ambush01", false)
+        cw_5.observe(sq_ambush02, "sq_ambush02", false)
+        cw_6.observe(sq_ambush03, "sq_ambush03", false)
+        cw_7.observe(sq_ambush04, "sq_ambush04", false)
+        cw_8.observe(sq_ambush_cloud01, "sq_ambush_cloud01", false)
+        cw_9.observe(sq_ambush_cloud02, "sq_ambush_cloud02", false)
+        cw_10.observe(sq_ambush_cloud03, "sq_ambush_cloud03", false)
+        cw_11.observe(sq_ambush_cloud04, "sq_ambush_cloud04", false)
+        cw_12.observe(sq_ambush05, "sq_ambush05", false)
+        cw_13.observe(sq_ambush_cloud05, "sq_ambush_cloud05", false)
+        cw_14.observe(sq_ambush06, "sq_ambush06", false)
+        cw_15.observe(sq_ambush_cloud06, "sq_ambush_cloud06", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -56,20 +166,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

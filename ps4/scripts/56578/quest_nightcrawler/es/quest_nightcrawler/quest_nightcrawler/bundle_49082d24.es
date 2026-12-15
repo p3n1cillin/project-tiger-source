@@ -35,19 +35,129 @@ quest_nightcrawler_prefab1_ship sp_drop_a
 quest_nightcrawler_prefab1_ship sp_drop_b
 trigger_volume tv_skiff
 player_monitor pm_skiff bind(tv_skiff)
+quest_nightcrawler_squadwait cw_0
+quest_nightcrawler_squadwait cw_1
+quest_nightcrawler_squadwait cw_2
+quest_nightcrawler_squadwait cw_3
+quest_nightcrawler_squadwait cw_4
+quest_nightcrawler_squadwait cw_5
+quest_nightcrawler_squadwait cw_6
+quest_nightcrawler_squadwait cw_7
+quest_nightcrawler_squadwait cw_8
+quest_nightcrawler_squadwait cw_9
+quest_nightcrawler_squadwait cw_10
+quest_nightcrawler_squadwait cw_11
+quest_nightcrawler_squadwait cw_12
+quest_nightcrawler_squadwait cw_13
+quest_nightcrawler_squadwait cw_14
+quest_nightcrawler_squadwait cw_15
 
 def arm_squad(sq):
     sq.set_objective(main_objective)
 
+# The wait on a squad (ours, see quest_nightcrawler_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_left:
+        cw_0.mark()
+    if sq == sq_right:
+        cw_1.mark()
+    if sq == dreg_squads[0]:
+        cw_2.mark()
+    if sq == dreg_squads[1]:
+        cw_3.mark()
+    if sq == sq_hi_left:
+        cw_4.mark()
+    if sq == sq_hi_right:
+        cw_5.mark()
+    if sq == sq_hi_mid:
+        cw_6.mark()
+    if sq == sq_mid:
+        cw_7.mark()
+    if sq == sq_skiff_a:
+        cw_8.mark()
+    if sq == sq_chamber_int_a:
+        cw_9.mark()
+    if sq == sq_cap_a:
+        cw_10.mark()
+    if sq == sq_cap_b:
+        cw_11.mark()
+    if sq == sq_cap_c:
+        cw_12.mark()
+    if sq == sq_ultra:
+        cw_13.mark()
+    if sq == sq_ultra_add:
+        cw_14.mark()
+    if sq == captain_squad:
+        cw_15.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_left:
+        return cw_0.gone(sq, "sq_left", false)
+    if sq == sq_right:
+        return cw_1.gone(sq, "sq_right", false)
+    if sq == dreg_squads[0]:
+        return cw_2.gone(sq, "dreg_squads[0]", false)
+    if sq == dreg_squads[1]:
+        return cw_3.gone(sq, "dreg_squads[1]", false)
+    if sq == sq_hi_left:
+        return cw_4.gone(sq, "sq_hi_left", false)
+    if sq == sq_hi_right:
+        return cw_5.gone(sq, "sq_hi_right", false)
+    if sq == sq_hi_mid:
+        return cw_6.gone(sq, "sq_hi_mid", false)
+    if sq == sq_mid:
+        return cw_7.gone(sq, "sq_mid", false)
+    if sq == sq_skiff_a:
+        return cw_8.gone(sq, "sq_skiff_a", false)
+    if sq == sq_chamber_int_a:
+        return cw_9.gone(sq, "sq_chamber_int_a", false)
+    if sq == sq_cap_a:
+        return cw_10.gone(sq, "sq_cap_a", false)
+    if sq == sq_cap_b:
+        return cw_11.gone(sq, "sq_cap_b", false)
+    if sq == sq_cap_c:
+        return cw_12.gone(sq, "sq_cap_c", false)
+    if sq == sq_ultra:
+        return cw_13.gone(sq, "sq_ultra", false)
+    if sq == sq_ultra_add:
+        return cw_14.gone(sq, "sq_ultra_add", false)
+    if sq == captain_squad:
+        return cw_15.gone(sq, "captain_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_left, "sq_left", false)
+        cw_1.observe(sq_right, "sq_right", false)
+        cw_2.observe(dreg_squads[0], "dreg_squads[0]", false)
+        cw_3.observe(dreg_squads[1], "dreg_squads[1]", false)
+        cw_4.observe(sq_hi_left, "sq_hi_left", false)
+        cw_5.observe(sq_hi_right, "sq_hi_right", false)
+        cw_6.observe(sq_hi_mid, "sq_hi_mid", false)
+        cw_7.observe(sq_mid, "sq_mid", false)
+        cw_8.observe(sq_skiff_a, "sq_skiff_a", false)
+        cw_9.observe(sq_chamber_int_a, "sq_chamber_int_a", false)
+        cw_10.observe(sq_cap_a, "sq_cap_a", false)
+        cw_11.observe(sq_cap_b, "sq_cap_b", false)
+        cw_12.observe(sq_cap_c, "sq_cap_c", false)
+        cw_13.observe(sq_ultra, "sq_ultra", false)
+        cw_14.observe(sq_ultra_add, "sq_ultra_add", false)
+        cw_15.observe(captain_squad, "captain_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -55,20 +165,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

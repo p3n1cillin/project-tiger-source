@@ -36,19 +36,135 @@ squad sq_ketch_sniper
 squad sq_ketch_gang
 squad sq_ketch_cargo_snipers
 squad sq_ketch_melee
+mission_memory_squadwait cw_0
+mission_memory_squadwait cw_1
+mission_memory_squadwait cw_2
+mission_memory_squadwait cw_3
+mission_memory_squadwait cw_4
+mission_memory_squadwait cw_5
+mission_memory_squadwait cw_6
+mission_memory_squadwait cw_7
+mission_memory_squadwait cw_8
+mission_memory_squadwait cw_9
+mission_memory_squadwait cw_10
+mission_memory_squadwait cw_11
+mission_memory_squadwait cw_12
+mission_memory_squadwait cw_13
+mission_memory_squadwait cw_14
+mission_memory_squadwait cw_15
+mission_memory_squadwait cw_16
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_memory_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_snowpit:
+        cw_0.mark()
+    if sq == sq_busstop:
+        cw_1.mark()
+    if sq == sq_wallcliff:
+        cw_2.mark()
+    if sq == sq_carchannel:
+        cw_3.mark()
+    if sq == sq_cliffrock:
+        cw_4.mark()
+    if sq == sq_ramp:
+        cw_5.mark()
+    if sq == sq_pedestal:
+        cw_6.mark()
+    if sq == sq_pedestaldropship:
+        cw_7.mark()
+    if sq == sq_lake:
+        cw_8.mark()
+    if sq == sq_reinforcementsdropship:
+        cw_9.mark()
+    if sq == sq_reinforcements:
+        cw_10.mark()
+    if sq == sq_gangplank_jumpers:
+        cw_11.mark()
+    if sq == sq_the_originals:
+        cw_12.mark()
+    if sq == sq_ketch_sniper:
+        cw_13.mark()
+    if sq == sq_ketch_gang:
+        cw_14.mark()
+    if sq == sq_ketch_cargo_snipers:
+        cw_15.mark()
+    if sq == sq_ketch_melee:
+        cw_16.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_snowpit:
+        return cw_0.gone(sq, "sq_snowpit", false)
+    if sq == sq_busstop:
+        return cw_1.gone(sq, "sq_busstop", false)
+    if sq == sq_wallcliff:
+        return cw_2.gone(sq, "sq_wallcliff", false)
+    if sq == sq_carchannel:
+        return cw_3.gone(sq, "sq_carchannel", false)
+    if sq == sq_cliffrock:
+        return cw_4.gone(sq, "sq_cliffrock", false)
+    if sq == sq_ramp:
+        return cw_5.gone(sq, "sq_ramp", false)
+    if sq == sq_pedestal:
+        return cw_6.gone(sq, "sq_pedestal", false)
+    if sq == sq_pedestaldropship:
+        return cw_7.gone(sq, "sq_pedestaldropship", false)
+    if sq == sq_lake:
+        return cw_8.gone(sq, "sq_lake", false)
+    if sq == sq_reinforcementsdropship:
+        return cw_9.gone(sq, "sq_reinforcementsdropship", false)
+    if sq == sq_reinforcements:
+        return cw_10.gone(sq, "sq_reinforcements", false)
+    if sq == sq_gangplank_jumpers:
+        return cw_11.gone(sq, "sq_gangplank_jumpers", false)
+    if sq == sq_the_originals:
+        return cw_12.gone(sq, "sq_the_originals", false)
+    if sq == sq_ketch_sniper:
+        return cw_13.gone(sq, "sq_ketch_sniper", false)
+    if sq == sq_ketch_gang:
+        return cw_14.gone(sq, "sq_ketch_gang", false)
+    if sq == sq_ketch_cargo_snipers:
+        return cw_15.gone(sq, "sq_ketch_cargo_snipers", false)
+    if sq == sq_ketch_melee:
+        return cw_16.gone(sq, "sq_ketch_melee", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_snowpit, "sq_snowpit", false)
+        cw_1.observe(sq_busstop, "sq_busstop", false)
+        cw_2.observe(sq_wallcliff, "sq_wallcliff", false)
+        cw_3.observe(sq_carchannel, "sq_carchannel", false)
+        cw_4.observe(sq_cliffrock, "sq_cliffrock", false)
+        cw_5.observe(sq_ramp, "sq_ramp", false)
+        cw_6.observe(sq_pedestal, "sq_pedestal", false)
+        cw_7.observe(sq_pedestaldropship, "sq_pedestaldropship", false)
+        cw_8.observe(sq_lake, "sq_lake", false)
+        cw_9.observe(sq_reinforcementsdropship, "sq_reinforcementsdropship", false)
+        cw_10.observe(sq_reinforcements, "sq_reinforcements", false)
+        cw_11.observe(sq_gangplank_jumpers, "sq_gangplank_jumpers", false)
+        cw_12.observe(sq_the_originals, "sq_the_originals", false)
+        cw_13.observe(sq_ketch_sniper, "sq_ketch_sniper", false)
+        cw_14.observe(sq_ketch_gang, "sq_ketch_gang", false)
+        cw_15.observe(sq_ketch_cargo_snipers, "sq_ketch_cargo_snipers", false)
+        cw_16.observe(sq_ketch_melee, "sq_ketch_melee", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -56,20 +172,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

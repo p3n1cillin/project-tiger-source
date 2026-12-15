@@ -57,19 +57,147 @@ squad sq_push_back05
 squad sq_push_tevis01
 squad sq_push_tevis02
 mission_marathon_hunter_interact pf_placement_tevis_interact
+mission_marathon_hunter_squadwait cw_0
+mission_marathon_hunter_squadwait cw_1
+mission_marathon_hunter_squadwait cw_2
+mission_marathon_hunter_squadwait cw_3
+mission_marathon_hunter_squadwait cw_4
+mission_marathon_hunter_squadwait cw_5
+mission_marathon_hunter_squadwait cw_6
+mission_marathon_hunter_squadwait cw_7
+mission_marathon_hunter_squadwait cw_8
+mission_marathon_hunter_squadwait cw_9
+mission_marathon_hunter_squadwait cw_10
+mission_marathon_hunter_squadwait cw_11
+mission_marathon_hunter_squadwait cw_12
+mission_marathon_hunter_squadwait cw_13
+mission_marathon_hunter_squadwait cw_14
+mission_marathon_hunter_squadwait cw_15
+mission_marathon_hunter_squadwait cw_16
+mission_marathon_hunter_squadwait cw_17
+mission_marathon_hunter_squadwait cw_18
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_marathon_hunter_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_push_gate_a01:
+        cw_0.mark()
+    if sq == sq_push_ledge01:
+        cw_1.mark()
+    if sq == sq_push_ledge02:
+        cw_2.mark()
+    if sq == sq_push_ledge03:
+        cw_3.mark()
+    if sq == sq_push_snipers01:
+        cw_4.mark()
+    if sq == sq_push_snipers_cloud01:
+        cw_5.mark()
+    if sq == sq_push_mid01:
+        cw_6.mark()
+    if sq == sq_push_mid_cloud01:
+        cw_7.mark()
+    if sq == sq_push_ledge04:
+        cw_8.mark()
+    if sq == sq_push_ledge05:
+        cw_9.mark()
+    if sq == sq_push_gate_b_front01:
+        cw_10.mark()
+    if sq == sq_push_gate_b_back01:
+        cw_11.mark()
+    if sq == sq_push_back01:
+        cw_12.mark()
+    if sq == sq_push_back02:
+        cw_13.mark()
+    if sq == sq_push_back03:
+        cw_14.mark()
+    if sq == sq_push_back04:
+        cw_15.mark()
+    if sq == sq_push_back05:
+        cw_16.mark()
+    if sq == sq_push_tevis01:
+        cw_17.mark()
+    if sq == sq_push_tevis02:
+        cw_18.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_push_gate_a01:
+        return cw_0.gone(sq, "sq_push_gate_a01", false)
+    if sq == sq_push_ledge01:
+        return cw_1.gone(sq, "sq_push_ledge01", false)
+    if sq == sq_push_ledge02:
+        return cw_2.gone(sq, "sq_push_ledge02", false)
+    if sq == sq_push_ledge03:
+        return cw_3.gone(sq, "sq_push_ledge03", false)
+    if sq == sq_push_snipers01:
+        return cw_4.gone(sq, "sq_push_snipers01", false)
+    if sq == sq_push_snipers_cloud01:
+        return cw_5.gone(sq, "sq_push_snipers_cloud01", false)
+    if sq == sq_push_mid01:
+        return cw_6.gone(sq, "sq_push_mid01", false)
+    if sq == sq_push_mid_cloud01:
+        return cw_7.gone(sq, "sq_push_mid_cloud01", false)
+    if sq == sq_push_ledge04:
+        return cw_8.gone(sq, "sq_push_ledge04", false)
+    if sq == sq_push_ledge05:
+        return cw_9.gone(sq, "sq_push_ledge05", false)
+    if sq == sq_push_gate_b_front01:
+        return cw_10.gone(sq, "sq_push_gate_b_front01", false)
+    if sq == sq_push_gate_b_back01:
+        return cw_11.gone(sq, "sq_push_gate_b_back01", false)
+    if sq == sq_push_back01:
+        return cw_12.gone(sq, "sq_push_back01", false)
+    if sq == sq_push_back02:
+        return cw_13.gone(sq, "sq_push_back02", false)
+    if sq == sq_push_back03:
+        return cw_14.gone(sq, "sq_push_back03", false)
+    if sq == sq_push_back04:
+        return cw_15.gone(sq, "sq_push_back04", false)
+    if sq == sq_push_back05:
+        return cw_16.gone(sq, "sq_push_back05", false)
+    if sq == sq_push_tevis01:
+        return cw_17.gone(sq, "sq_push_tevis01", false)
+    if sq == sq_push_tevis02:
+        return cw_18.gone(sq, "sq_push_tevis02", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_push_gate_a01, "sq_push_gate_a01", false)
+        cw_1.observe(sq_push_ledge01, "sq_push_ledge01", false)
+        cw_2.observe(sq_push_ledge02, "sq_push_ledge02", false)
+        cw_3.observe(sq_push_ledge03, "sq_push_ledge03", false)
+        cw_4.observe(sq_push_snipers01, "sq_push_snipers01", false)
+        cw_5.observe(sq_push_snipers_cloud01, "sq_push_snipers_cloud01", false)
+        cw_6.observe(sq_push_mid01, "sq_push_mid01", false)
+        cw_7.observe(sq_push_mid_cloud01, "sq_push_mid_cloud01", false)
+        cw_8.observe(sq_push_ledge04, "sq_push_ledge04", false)
+        cw_9.observe(sq_push_ledge05, "sq_push_ledge05", false)
+        cw_10.observe(sq_push_gate_b_front01, "sq_push_gate_b_front01", false)
+        cw_11.observe(sq_push_gate_b_back01, "sq_push_gate_b_back01", false)
+        cw_12.observe(sq_push_back01, "sq_push_back01", false)
+        cw_13.observe(sq_push_back02, "sq_push_back02", false)
+        cw_14.observe(sq_push_back03, "sq_push_back03", false)
+        cw_15.observe(sq_push_back04, "sq_push_back04", false)
+        cw_16.observe(sq_push_back05, "sq_push_back05", false)
+        cw_17.observe(sq_push_tevis01, "sq_push_tevis01", false)
+        cw_18.observe(sq_push_tevis02, "sq_push_tevis02", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -77,20 +205,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

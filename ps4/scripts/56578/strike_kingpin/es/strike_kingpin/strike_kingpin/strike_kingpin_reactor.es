@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_kingpin\strike_kingpin\strike_kingpin_reactor.es
+# es\strike_kingpin\strike_kingpin\strike_kingpin\strike_kingpin_reactor.es
 #
 # The reactor: the encounter of outer_reactor and boss_reactor, in the bundle
 # strike_kingpin_reactor (group id 0x41a5545b, slice set 72, region reactor). The outer beasts
@@ -27,16 +27,42 @@ static_array<squad, 6> sq_outer_troll
 squad sq_worshipers
 trigger_volume tv_enter_bubble
 player_trigger pt_enter_bubble bind(tv_enter_bubble)
+strike_kingpin_squadwait cw_0
+strike_kingpin_squadwait cw_1
+
+# The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_worshipers:
+        cw_0.mark()
+    if sq == sq_boss_skivers:
+        cw_1.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_worshipers:
+        return cw_0.gone(sq, "sq_worshipers", false)
+    if sq == sq_boss_skivers:
+        return cw_1.gone(sq, "sq_boss_skivers", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_worshipers, "sq_worshipers", false)
+        cw_1.observe(sq_boss_skivers, "sq_boss_skivers", false)
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

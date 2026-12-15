@@ -48,14 +48,135 @@ squad sq_tube_obj_hive02
 squad sq_tube_obj_hive03
 squad sq_tube_obj_fallen01
 squad sq_tube_obj_fallen02
+strike_oyster_squadwait cw_0
+strike_oyster_squadwait cw_1
+strike_oyster_squadwait cw_2
+strike_oyster_squadwait cw_3
+strike_oyster_squadwait cw_4
+strike_oyster_squadwait cw_5
+strike_oyster_squadwait cw_6
+strike_oyster_squadwait cw_7
+strike_oyster_squadwait cw_8
+strike_oyster_squadwait cw_9
+strike_oyster_squadwait cw_10
+strike_oyster_squadwait cw_11
+strike_oyster_squadwait cw_12
+strike_oyster_squadwait cw_13
+strike_oyster_squadwait cw_14
+strike_oyster_squadwait cw_15
+strike_oyster_squadwait cw_16
+
+def arm_squad(sq):
+    pass
+
+# The wait on a squad (ours, see strike_oyster_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_gateway_hive_drop:
+        cw_0.mark()
+    if sq == sq_gateway_turret:
+        cw_1.mark()
+    if sq == sq_gateway_ranged01:
+        cw_2.mark()
+    if sq == sq_gateway_thrall01:
+        cw_3.mark()
+    if sq == sq_gateway_thrall02:
+        cw_4.mark()
+    if sq == sq_gateway_hive_melee:
+        cw_5.mark()
+    if sq == sq_court_hive01:
+        cw_6.mark()
+    if sq == sq_pod_boomer_acolytes:
+        cw_7.mark()
+    if sq == sq_pod_knights:
+        cw_8.mark()
+    if sq == sq_pod_wizard:
+        cw_9.mark()
+    if sq == sq_tube_fallen01:
+        cw_10.mark()
+    if sq == sq_tube_hive01:
+        cw_11.mark()
+    if sq == sq_tube_obj_hive01:
+        cw_12.mark()
+    if sq == sq_tube_obj_hive02:
+        cw_13.mark()
+    if sq == sq_tube_obj_hive03:
+        cw_14.mark()
+    if sq == sq_tube_obj_fallen01:
+        cw_15.mark()
+    if sq == sq_tube_obj_fallen02:
+        cw_16.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_gateway_hive_drop:
+        return cw_0.gone(sq, "sq_gateway_hive_drop", false)
+    if sq == sq_gateway_turret:
+        return cw_1.gone(sq, "sq_gateway_turret", false)
+    if sq == sq_gateway_ranged01:
+        return cw_2.gone(sq, "sq_gateway_ranged01", false)
+    if sq == sq_gateway_thrall01:
+        return cw_3.gone(sq, "sq_gateway_thrall01", false)
+    if sq == sq_gateway_thrall02:
+        return cw_4.gone(sq, "sq_gateway_thrall02", false)
+    if sq == sq_gateway_hive_melee:
+        return cw_5.gone(sq, "sq_gateway_hive_melee", false)
+    if sq == sq_court_hive01:
+        return cw_6.gone(sq, "sq_court_hive01", false)
+    if sq == sq_pod_boomer_acolytes:
+        return cw_7.gone(sq, "sq_pod_boomer_acolytes", false)
+    if sq == sq_pod_knights:
+        return cw_8.gone(sq, "sq_pod_knights", false)
+    if sq == sq_pod_wizard:
+        return cw_9.gone(sq, "sq_pod_wizard", false)
+    if sq == sq_tube_fallen01:
+        return cw_10.gone(sq, "sq_tube_fallen01", false)
+    if sq == sq_tube_hive01:
+        return cw_11.gone(sq, "sq_tube_hive01", false)
+    if sq == sq_tube_obj_hive01:
+        return cw_12.gone(sq, "sq_tube_obj_hive01", false)
+    if sq == sq_tube_obj_hive02:
+        return cw_13.gone(sq, "sq_tube_obj_hive02", false)
+    if sq == sq_tube_obj_hive03:
+        return cw_14.gone(sq, "sq_tube_obj_hive03", false)
+    if sq == sq_tube_obj_fallen01:
+        return cw_15.gone(sq, "sq_tube_obj_fallen01", false)
+    if sq == sq_tube_obj_fallen02:
+        return cw_16.gone(sq, "sq_tube_obj_fallen02", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_gateway_hive_drop, "sq_gateway_hive_drop", false)
+        cw_1.observe(sq_gateway_turret, "sq_gateway_turret", false)
+        cw_2.observe(sq_gateway_ranged01, "sq_gateway_ranged01", false)
+        cw_3.observe(sq_gateway_thrall01, "sq_gateway_thrall01", false)
+        cw_4.observe(sq_gateway_thrall02, "sq_gateway_thrall02", false)
+        cw_5.observe(sq_gateway_hive_melee, "sq_gateway_hive_melee", false)
+        cw_6.observe(sq_court_hive01, "sq_court_hive01", false)
+        cw_7.observe(sq_pod_boomer_acolytes, "sq_pod_boomer_acolytes", false)
+        cw_8.observe(sq_pod_knights, "sq_pod_knights", false)
+        cw_9.observe(sq_pod_wizard, "sq_pod_wizard", false)
+        cw_10.observe(sq_tube_fallen01, "sq_tube_fallen01", false)
+        cw_11.observe(sq_tube_hive01, "sq_tube_hive01", false)
+        cw_12.observe(sq_tube_obj_hive01, "sq_tube_obj_hive01", false)
+        cw_13.observe(sq_tube_obj_hive02, "sq_tube_obj_hive02", false)
+        cw_14.observe(sq_tube_obj_hive03, "sq_tube_obj_hive03", false)
+        cw_15.observe(sq_tube_obj_fallen01, "sq_tube_obj_fallen01", false)
+        cw_16.observe(sq_tube_obj_fallen02, "sq_tube_obj_fallen02", false)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -63,20 +184,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

@@ -42,14 +42,141 @@ squad sq_ship_left_captain
 squad sq_ship_left_melee
 squad sq_ship_left_snipers
 squad sq_boss
+strike_oyster_squadwait cw_0
+strike_oyster_squadwait cw_1
+strike_oyster_squadwait cw_2
+strike_oyster_squadwait cw_3
+strike_oyster_squadwait cw_4
+strike_oyster_squadwait cw_5
+strike_oyster_squadwait cw_6
+strike_oyster_squadwait cw_7
+strike_oyster_squadwait cw_8
+strike_oyster_squadwait cw_9
+strike_oyster_squadwait cw_10
+strike_oyster_squadwait cw_11
+strike_oyster_squadwait cw_12
+strike_oyster_squadwait cw_13
+strike_oyster_squadwait cw_14
+strike_oyster_squadwait cw_15
+strike_oyster_squadwait cw_16
+strike_oyster_squadwait cw_17
+
+def arm_squad(sq):
+    pass
+
+# The wait on a squad (ours, see strike_oyster_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_captain:
+        cw_0.mark()
+    if sq == sq_vandals_right:
+        cw_1.mark()
+    if sq == sq_sniper_rock:
+        cw_2.mark()
+    if sq == sq_sniper_back_left:
+        cw_3.mark()
+    if sq == sq_sniper_back_right:
+        cw_4.mark()
+    if sq == sq_sniper_teleporter_left:
+        cw_5.mark()
+    if sq == sq_sniper_teleporter_right:
+        cw_6.mark()
+    if sq == sq_sniper_far_right:
+        cw_7.mark()
+    if sq == sq_vandal_sword_left:
+        cw_8.mark()
+    if sq == sq_vandal_sword_right:
+        cw_9.mark()
+    if sq == sq_dreg_major_left:
+        cw_10.mark()
+    if sq == sq_dreg_major_right:
+        cw_11.mark()
+    if sq == sq_ship_right_melee:
+        cw_12.mark()
+    if sq == sq_ship_right_captain:
+        cw_13.mark()
+    if sq == sq_ship_left_captain:
+        cw_14.mark()
+    if sq == sq_ship_left_melee:
+        cw_15.mark()
+    if sq == sq_ship_left_snipers:
+        cw_16.mark()
+    if sq == sq_boss:
+        cw_17.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_captain:
+        return cw_0.gone(sq, "sq_captain", false)
+    if sq == sq_vandals_right:
+        return cw_1.gone(sq, "sq_vandals_right", false)
+    if sq == sq_sniper_rock:
+        return cw_2.gone(sq, "sq_sniper_rock", false)
+    if sq == sq_sniper_back_left:
+        return cw_3.gone(sq, "sq_sniper_back_left", false)
+    if sq == sq_sniper_back_right:
+        return cw_4.gone(sq, "sq_sniper_back_right", false)
+    if sq == sq_sniper_teleporter_left:
+        return cw_5.gone(sq, "sq_sniper_teleporter_left", false)
+    if sq == sq_sniper_teleporter_right:
+        return cw_6.gone(sq, "sq_sniper_teleporter_right", false)
+    if sq == sq_sniper_far_right:
+        return cw_7.gone(sq, "sq_sniper_far_right", false)
+    if sq == sq_vandal_sword_left:
+        return cw_8.gone(sq, "sq_vandal_sword_left", false)
+    if sq == sq_vandal_sword_right:
+        return cw_9.gone(sq, "sq_vandal_sword_right", false)
+    if sq == sq_dreg_major_left:
+        return cw_10.gone(sq, "sq_dreg_major_left", false)
+    if sq == sq_dreg_major_right:
+        return cw_11.gone(sq, "sq_dreg_major_right", false)
+    if sq == sq_ship_right_melee:
+        return cw_12.gone(sq, "sq_ship_right_melee", false)
+    if sq == sq_ship_right_captain:
+        return cw_13.gone(sq, "sq_ship_right_captain", false)
+    if sq == sq_ship_left_captain:
+        return cw_14.gone(sq, "sq_ship_left_captain", false)
+    if sq == sq_ship_left_melee:
+        return cw_15.gone(sq, "sq_ship_left_melee", false)
+    if sq == sq_ship_left_snipers:
+        return cw_16.gone(sq, "sq_ship_left_snipers", false)
+    if sq == sq_boss:
+        return cw_17.gone(sq, "sq_boss", true)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_captain, "sq_captain", false)
+        cw_1.observe(sq_vandals_right, "sq_vandals_right", false)
+        cw_2.observe(sq_sniper_rock, "sq_sniper_rock", false)
+        cw_3.observe(sq_sniper_back_left, "sq_sniper_back_left", false)
+        cw_4.observe(sq_sniper_back_right, "sq_sniper_back_right", false)
+        cw_5.observe(sq_sniper_teleporter_left, "sq_sniper_teleporter_left", false)
+        cw_6.observe(sq_sniper_teleporter_right, "sq_sniper_teleporter_right", false)
+        cw_7.observe(sq_sniper_far_right, "sq_sniper_far_right", false)
+        cw_8.observe(sq_vandal_sword_left, "sq_vandal_sword_left", false)
+        cw_9.observe(sq_vandal_sword_right, "sq_vandal_sword_right", false)
+        cw_10.observe(sq_dreg_major_left, "sq_dreg_major_left", false)
+        cw_11.observe(sq_dreg_major_right, "sq_dreg_major_right", false)
+        cw_12.observe(sq_ship_right_melee, "sq_ship_right_melee", false)
+        cw_13.observe(sq_ship_right_captain, "sq_ship_right_captain", false)
+        cw_14.observe(sq_ship_left_captain, "sq_ship_left_captain", false)
+        cw_15.observe(sq_ship_left_melee, "sq_ship_left_melee", false)
+        cw_16.observe(sq_ship_left_snipers, "sq_ship_left_snipers", false)
+        cw_17.observe(sq_boss, "sq_boss", true)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -57,20 +184,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

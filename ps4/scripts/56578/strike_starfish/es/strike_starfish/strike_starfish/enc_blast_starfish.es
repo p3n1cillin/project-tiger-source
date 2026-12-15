@@ -32,14 +32,135 @@ squad sq_fallen_anticheese01
 squad sq_dropship_turret
 squad sq_dropship_tank
 squad sq_tank
+strike_starfish_squadwait cw_0
+strike_starfish_squadwait cw_1
+strike_starfish_squadwait cw_2
+strike_starfish_squadwait cw_3
+strike_starfish_squadwait cw_4
+strike_starfish_squadwait cw_5
+strike_starfish_squadwait cw_6
+strike_starfish_squadwait cw_7
+strike_starfish_squadwait cw_8
+strike_starfish_squadwait cw_9
+strike_starfish_squadwait cw_10
+strike_starfish_squadwait cw_11
+strike_starfish_squadwait cw_12
+strike_starfish_squadwait cw_13
+strike_starfish_squadwait cw_14
+strike_starfish_squadwait cw_15
+strike_starfish_squadwait cw_16
+
+def arm_squad(sq):
+    pass
+
+# The wait on a squad (ours, see strike_starfish_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_fallen_left01:
+        cw_0.mark()
+    if sq == sq_fallen_left02:
+        cw_1.mark()
+    if sq == sq_fallen_right01:
+        cw_2.mark()
+    if sq == sq_fallen_right02:
+        cw_3.mark()
+    if sq == sq_fallen_mid01:
+        cw_4.mark()
+    if sq == sq_fallen_mid02:
+        cw_5.mark()
+    if sq == sq_fallen_mid03:
+        cw_6.mark()
+    if sq == sq_fallen_mid04:
+        cw_7.mark()
+    if sq == sq_fallen_mid05:
+        cw_8.mark()
+    if sq == sq_fallen_rear01:
+        cw_9.mark()
+    if sq == sq_fallen_door01:
+        cw_10.mark()
+    if sq == sq_fallen_shanks01:
+        cw_11.mark()
+    if sq == sq_fallen_shanks02:
+        cw_12.mark()
+    if sq == sq_fallen_anticheese01:
+        cw_13.mark()
+    if sq == sq_dropship_turret:
+        cw_14.mark()
+    if sq == sq_dropship_tank:
+        cw_15.mark()
+    if sq == sq_tank:
+        cw_16.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_fallen_left01:
+        return cw_0.gone(sq, "sq_fallen_left01", false)
+    if sq == sq_fallen_left02:
+        return cw_1.gone(sq, "sq_fallen_left02", false)
+    if sq == sq_fallen_right01:
+        return cw_2.gone(sq, "sq_fallen_right01", false)
+    if sq == sq_fallen_right02:
+        return cw_3.gone(sq, "sq_fallen_right02", false)
+    if sq == sq_fallen_mid01:
+        return cw_4.gone(sq, "sq_fallen_mid01", false)
+    if sq == sq_fallen_mid02:
+        return cw_5.gone(sq, "sq_fallen_mid02", false)
+    if sq == sq_fallen_mid03:
+        return cw_6.gone(sq, "sq_fallen_mid03", false)
+    if sq == sq_fallen_mid04:
+        return cw_7.gone(sq, "sq_fallen_mid04", false)
+    if sq == sq_fallen_mid05:
+        return cw_8.gone(sq, "sq_fallen_mid05", false)
+    if sq == sq_fallen_rear01:
+        return cw_9.gone(sq, "sq_fallen_rear01", false)
+    if sq == sq_fallen_door01:
+        return cw_10.gone(sq, "sq_fallen_door01", false)
+    if sq == sq_fallen_shanks01:
+        return cw_11.gone(sq, "sq_fallen_shanks01", false)
+    if sq == sq_fallen_shanks02:
+        return cw_12.gone(sq, "sq_fallen_shanks02", false)
+    if sq == sq_fallen_anticheese01:
+        return cw_13.gone(sq, "sq_fallen_anticheese01", false)
+    if sq == sq_dropship_turret:
+        return cw_14.gone(sq, "sq_dropship_turret", false)
+    if sq == sq_dropship_tank:
+        return cw_15.gone(sq, "sq_dropship_tank", false)
+    if sq == sq_tank:
+        return cw_16.gone(sq, "sq_tank", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_fallen_left01, "sq_fallen_left01", false)
+        cw_1.observe(sq_fallen_left02, "sq_fallen_left02", false)
+        cw_2.observe(sq_fallen_right01, "sq_fallen_right01", false)
+        cw_3.observe(sq_fallen_right02, "sq_fallen_right02", false)
+        cw_4.observe(sq_fallen_mid01, "sq_fallen_mid01", false)
+        cw_5.observe(sq_fallen_mid02, "sq_fallen_mid02", false)
+        cw_6.observe(sq_fallen_mid03, "sq_fallen_mid03", false)
+        cw_7.observe(sq_fallen_mid04, "sq_fallen_mid04", false)
+        cw_8.observe(sq_fallen_mid05, "sq_fallen_mid05", false)
+        cw_9.observe(sq_fallen_rear01, "sq_fallen_rear01", false)
+        cw_10.observe(sq_fallen_door01, "sq_fallen_door01", false)
+        cw_11.observe(sq_fallen_shanks01, "sq_fallen_shanks01", false)
+        cw_12.observe(sq_fallen_shanks02, "sq_fallen_shanks02", false)
+        cw_13.observe(sq_fallen_anticheese01, "sq_fallen_anticheese01", false)
+        cw_14.observe(sq_dropship_turret, "sq_dropship_turret", false)
+        cw_15.observe(sq_dropship_tank, "sq_dropship_tank", false)
+        cw_16.observe(sq_tank, "sq_tank", false)
 
 def place_group(squads):
     for sq in squads:
+        arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -47,20 +168,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

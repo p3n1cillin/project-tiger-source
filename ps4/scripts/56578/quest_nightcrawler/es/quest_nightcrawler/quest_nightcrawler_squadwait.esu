@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\quest_nightcrawler\quest_nightcrawler_squadwait.esu
+#
+# The wait on one squad, as the generated scripts of this world share it (ours: a stand-in, the
+# original script's wait on a squad the client never senses is not in our data). A squad counts as
+# fallen only after the client reported it alive (was_reported_alive(): a count above 0 for this
+# placement; the placed roster, which alive_count() and count_at_firing_area() answer until a
+# report replaces it, does not count, and a 0 reported before the squad spawned is not a kill). It
+# has then fallen when its count (alive_count() or count_at_firing_area()) has read 0 for 3 s; a
+# count above 0 in that time starts the 3 s again. A squad reported alive has no cap. A squad the
+# client has not reported alive 60 s after ITS placement (never reported, or reported only at 0)
+# is carried on: the wait ends and the script writes one line naming it. A squad that is not
+# placed is never carried on, and a new placement (after a hard wipe) starts the 60 s again. A
+# boss is never carried on: the script says what it waits for every 60 s. Every wait writes a line
+# when it starts and when it ends. The 3 s, the 60 s and the 60 s are open values of ours. One
+# instance per squad; the bundle's carry_clock thread calls observe() once a sleep(1), and the
+# squad's age counts those steps, so it is carried on at the first step that makes more than 60 of
+# them (a step is at least a second, and the host stretches a sleep by up to a tick: never earlier
+# than 60 s after the placement).
+
+bool placed = false
+bool done = false
+bool waited = false
+int age = 0
+int hold = 0
+int quiet = 0
+
+def mark():
+    placed = true
+    done = false
+    waited = false
+    age = 0
+    hold = 0
+    quiet = 0
+
+def observe(sq, label, boss):
+    if not placed:
+        if sq.was_reported_alive() or sq.alive_count() > 0:
+            placed = true
+            age = 0
+            hold = 0
+            quiet = 0
+        return
+    if done:
+        return
+    if sq.was_reported_alive():
+        age = 0
+        if sq.alive_count() == 0 or sq.count_at_firing_area() == 0:
+            hold = hold + 1
+        else:
+            hold = 0
+        if hold >= 3:
+            done = true
+            print("quest_nightcrawler: " + label + " fell (reported alive, its count held at 0 for 3 s)")
+            return
+    else:
+        hold = 0
+        age = age + 1
+        if age >= 61 and not boss:
+            done = true
+            print("quest_nightcrawler: the client never reported " + label + " alive within 60 s of placing it, carrying on")
+            return
+    if waited:
+        quiet = quiet + 1
+        if quiet >= 60:
+            quiet = 0
+            if sq.was_reported_alive():
+                print("quest_nightcrawler: " + label + " was reported alive and has not fallen yet (no cap)")
+            else:
+                print("quest_nightcrawler: " + label + " has not been reported alive yet (a boss: no carry-on, the wait has no cap)")
+
+def gone(sq, label, boss):
+    if not waited:
+        waited = true
+        quiet = 0
+        if boss:
+            print("quest_nightcrawler: waiting for " + label + " to be reported alive and then fall (a boss: no carry-on)")
+        else:
+            print("quest_nightcrawler: waiting for " + label + " to be reported alive and then fall (carried on if the client has not reported it alive 60 s after its placement)")
+    return done

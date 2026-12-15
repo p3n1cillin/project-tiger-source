@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_kingpin\strike_kingpin\strike_kingpin_wormway.es
+# es\strike_kingpin\strike_kingpin\strike_kingpin\strike_kingpin_wormway.es
 #
 # The wormway: the encounter of scan_wormway and locked_wormway, in the bundle
 # strike_kingpin_wormway (group id 0xa773c623, slice set 112, region wormway). The thrall waves
@@ -47,16 +47,78 @@ squad sq_boss
 squad_member sq_boss__knight
 trigger_volume tv_boss_intro
 player_trigger pt_boss_intro bind(tv_boss_intro)
+strike_kingpin_squadwait cw_0
+strike_kingpin_squadwait cw_1
+strike_kingpin_squadwait cw_2
+strike_kingpin_squadwait cw_3
+strike_kingpin_squadwait cw_4
+strike_kingpin_squadwait cw_5
+strike_kingpin_squadwait cw_6
+strike_kingpin_squadwait cw_7
+
+# The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_shrieker0:
+        cw_0.mark()
+    if sq == sq_shrieker1:
+        cw_1.mark()
+    if sq == sq_shrieker2:
+        cw_2.mark()
+    if sq == sq_shrieker3:
+        cw_3.mark()
+    if sq == sq_cabal_init_drop:
+        cw_4.mark()
+    if sq == sq_cabal_phalanx_drop:
+        cw_5.mark()
+    if sq == sq_cabal_phalanx:
+        cw_6.mark()
+    if sq == sq_cabal_gladiators:
+        cw_7.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_shrieker0:
+        return cw_0.gone(sq, "sq_shrieker0", false)
+    if sq == sq_shrieker1:
+        return cw_1.gone(sq, "sq_shrieker1", false)
+    if sq == sq_shrieker2:
+        return cw_2.gone(sq, "sq_shrieker2", false)
+    if sq == sq_shrieker3:
+        return cw_3.gone(sq, "sq_shrieker3", false)
+    if sq == sq_cabal_init_drop:
+        return cw_4.gone(sq, "sq_cabal_init_drop", false)
+    if sq == sq_cabal_phalanx_drop:
+        return cw_5.gone(sq, "sq_cabal_phalanx_drop", false)
+    if sq == sq_cabal_phalanx:
+        return cw_6.gone(sq, "sq_cabal_phalanx", false)
+    if sq == sq_cabal_gladiators:
+        return cw_7.gone(sq, "sq_cabal_gladiators", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_shrieker0, "sq_shrieker0", false)
+        cw_1.observe(sq_shrieker1, "sq_shrieker1", false)
+        cw_2.observe(sq_shrieker2, "sq_shrieker2", false)
+        cw_3.observe(sq_shrieker3, "sq_shrieker3", false)
+        cw_4.observe(sq_cabal_init_drop, "sq_cabal_init_drop", false)
+        cw_5.observe(sq_cabal_phalanx_drop, "sq_cabal_phalanx_drop", false)
+        cw_6.observe(sq_cabal_phalanx, "sq_cabal_phalanx", false)
+        cw_7.observe(sq_cabal_gladiators, "sq_cabal_gladiators", false)
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

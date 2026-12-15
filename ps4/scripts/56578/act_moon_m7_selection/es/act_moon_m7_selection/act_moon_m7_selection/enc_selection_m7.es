@@ -39,19 +39,141 @@ squad sq_arena_a_trooper_d
 squad sq_arena_minion_trooper_a
 squad sq_arena_minion_trooper_b
 act_moon_m7_selection_oversoul sp_specops_oversoul
+act_moon_m7_selection_squadwait cw_0
+act_moon_m7_selection_squadwait cw_1
+act_moon_m7_selection_squadwait cw_2
+act_moon_m7_selection_squadwait cw_3
+act_moon_m7_selection_squadwait cw_4
+act_moon_m7_selection_squadwait cw_5
+act_moon_m7_selection_squadwait cw_6
+act_moon_m7_selection_squadwait cw_7
+act_moon_m7_selection_squadwait cw_8
+act_moon_m7_selection_squadwait cw_9
+act_moon_m7_selection_squadwait cw_10
+act_moon_m7_selection_squadwait cw_11
+act_moon_m7_selection_squadwait cw_12
+act_moon_m7_selection_squadwait cw_13
+act_moon_m7_selection_squadwait cw_14
+act_moon_m7_selection_squadwait cw_15
+act_moon_m7_selection_squadwait cw_16
+act_moon_m7_selection_squadwait cw_17
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see act_moon_m7_selection_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_arena_a_wizard_a:
+        cw_0.mark()
+    if sq == sq_arena_a_wizard_b:
+        cw_1.mark()
+    if sq == sq_arena_a_wizard_c:
+        cw_2.mark()
+    if sq == sq_arena_a_wizard_d:
+        cw_3.mark()
+    if sq == sq_arena_a_knight_a:
+        cw_4.mark()
+    if sq == sq_arena_a_knight_b:
+        cw_5.mark()
+    if sq == sq_arena_a_knight_c:
+        cw_6.mark()
+    if sq == sq_arena_a_knight_d:
+        cw_7.mark()
+    if sq == sq_arena_a_thrall_a:
+        cw_8.mark()
+    if sq == sq_arena_a_thrall_b:
+        cw_9.mark()
+    if sq == sq_arena_a_thrall_c:
+        cw_10.mark()
+    if sq == sq_arena_a_thrall_d:
+        cw_11.mark()
+    if sq == sq_arena_a_trooper_a:
+        cw_12.mark()
+    if sq == sq_arena_a_trooper_b:
+        cw_13.mark()
+    if sq == sq_arena_a_trooper_c:
+        cw_14.mark()
+    if sq == sq_arena_a_trooper_d:
+        cw_15.mark()
+    if sq == sq_arena_minion_trooper_a:
+        cw_16.mark()
+    if sq == sq_arena_minion_trooper_b:
+        cw_17.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_arena_a_wizard_a:
+        return cw_0.gone(sq, "sq_arena_a_wizard_a", false)
+    if sq == sq_arena_a_wizard_b:
+        return cw_1.gone(sq, "sq_arena_a_wizard_b", false)
+    if sq == sq_arena_a_wizard_c:
+        return cw_2.gone(sq, "sq_arena_a_wizard_c", false)
+    if sq == sq_arena_a_wizard_d:
+        return cw_3.gone(sq, "sq_arena_a_wizard_d", false)
+    if sq == sq_arena_a_knight_a:
+        return cw_4.gone(sq, "sq_arena_a_knight_a", false)
+    if sq == sq_arena_a_knight_b:
+        return cw_5.gone(sq, "sq_arena_a_knight_b", false)
+    if sq == sq_arena_a_knight_c:
+        return cw_6.gone(sq, "sq_arena_a_knight_c", false)
+    if sq == sq_arena_a_knight_d:
+        return cw_7.gone(sq, "sq_arena_a_knight_d", false)
+    if sq == sq_arena_a_thrall_a:
+        return cw_8.gone(sq, "sq_arena_a_thrall_a", false)
+    if sq == sq_arena_a_thrall_b:
+        return cw_9.gone(sq, "sq_arena_a_thrall_b", false)
+    if sq == sq_arena_a_thrall_c:
+        return cw_10.gone(sq, "sq_arena_a_thrall_c", false)
+    if sq == sq_arena_a_thrall_d:
+        return cw_11.gone(sq, "sq_arena_a_thrall_d", false)
+    if sq == sq_arena_a_trooper_a:
+        return cw_12.gone(sq, "sq_arena_a_trooper_a", false)
+    if sq == sq_arena_a_trooper_b:
+        return cw_13.gone(sq, "sq_arena_a_trooper_b", false)
+    if sq == sq_arena_a_trooper_c:
+        return cw_14.gone(sq, "sq_arena_a_trooper_c", false)
+    if sq == sq_arena_a_trooper_d:
+        return cw_15.gone(sq, "sq_arena_a_trooper_d", false)
+    if sq == sq_arena_minion_trooper_a:
+        return cw_16.gone(sq, "sq_arena_minion_trooper_a", false)
+    if sq == sq_arena_minion_trooper_b:
+        return cw_17.gone(sq, "sq_arena_minion_trooper_b", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_arena_a_wizard_a, "sq_arena_a_wizard_a", false)
+        cw_1.observe(sq_arena_a_wizard_b, "sq_arena_a_wizard_b", false)
+        cw_2.observe(sq_arena_a_wizard_c, "sq_arena_a_wizard_c", false)
+        cw_3.observe(sq_arena_a_wizard_d, "sq_arena_a_wizard_d", false)
+        cw_4.observe(sq_arena_a_knight_a, "sq_arena_a_knight_a", false)
+        cw_5.observe(sq_arena_a_knight_b, "sq_arena_a_knight_b", false)
+        cw_6.observe(sq_arena_a_knight_c, "sq_arena_a_knight_c", false)
+        cw_7.observe(sq_arena_a_knight_d, "sq_arena_a_knight_d", false)
+        cw_8.observe(sq_arena_a_thrall_a, "sq_arena_a_thrall_a", false)
+        cw_9.observe(sq_arena_a_thrall_b, "sq_arena_a_thrall_b", false)
+        cw_10.observe(sq_arena_a_thrall_c, "sq_arena_a_thrall_c", false)
+        cw_11.observe(sq_arena_a_thrall_d, "sq_arena_a_thrall_d", false)
+        cw_12.observe(sq_arena_a_trooper_a, "sq_arena_a_trooper_a", false)
+        cw_13.observe(sq_arena_a_trooper_b, "sq_arena_a_trooper_b", false)
+        cw_14.observe(sq_arena_a_trooper_c, "sq_arena_a_trooper_c", false)
+        cw_15.observe(sq_arena_a_trooper_d, "sq_arena_a_trooper_d", false)
+        cw_16.observe(sq_arena_minion_trooper_a, "sq_arena_minion_trooper_a", false)
+        cw_17.observe(sq_arena_minion_trooper_b, "sq_arena_minion_trooper_b", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -59,20 +181,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

@@ -22,19 +22,81 @@ squad _sq_final_room_lure_psions
 squad _sq_final_room_terminal_phalanx
 squad _sq_final_room_terminal_core
 squad _sq_final_room_terminal_psions
+mission_omen_squadwait cw_0
+mission_omen_squadwait cw_1
+mission_omen_squadwait cw_2
+mission_omen_squadwait cw_3
+mission_omen_squadwait cw_4
+mission_omen_squadwait cw_5
+mission_omen_squadwait cw_6
+mission_omen_squadwait cw_7
 
 def arm_squad(sq):
     sq.set_objective(_obj_cabal)
 
+# The wait on a squad (ours, see mission_omen_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == _sq_front_room_floor_fodder:
+        cw_0.mark()
+    if sq == _sq_front_room_phalanx:
+        cw_1.mark()
+    if sq == _sq_mid_room_catwalk_legionary:
+        cw_2.mark()
+    if sq == _sq_mid_room_under_catwalk_fodder:
+        cw_3.mark()
+    if sq == _sq_final_room_lure_psions:
+        cw_4.mark()
+    if sq == _sq_final_room_terminal_phalanx:
+        cw_5.mark()
+    if sq == _sq_final_room_terminal_core:
+        cw_6.mark()
+    if sq == _sq_final_room_terminal_psions:
+        cw_7.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == _sq_front_room_floor_fodder:
+        return cw_0.gone(sq, "_sq_front_room_floor_fodder", false)
+    if sq == _sq_front_room_phalanx:
+        return cw_1.gone(sq, "_sq_front_room_phalanx", false)
+    if sq == _sq_mid_room_catwalk_legionary:
+        return cw_2.gone(sq, "_sq_mid_room_catwalk_legionary", false)
+    if sq == _sq_mid_room_under_catwalk_fodder:
+        return cw_3.gone(sq, "_sq_mid_room_under_catwalk_fodder", false)
+    if sq == _sq_final_room_lure_psions:
+        return cw_4.gone(sq, "_sq_final_room_lure_psions", false)
+    if sq == _sq_final_room_terminal_phalanx:
+        return cw_5.gone(sq, "_sq_final_room_terminal_phalanx", false)
+    if sq == _sq_final_room_terminal_core:
+        return cw_6.gone(sq, "_sq_final_room_terminal_core", false)
+    if sq == _sq_final_room_terminal_psions:
+        return cw_7.gone(sq, "_sq_final_room_terminal_psions", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(_sq_front_room_floor_fodder, "_sq_front_room_floor_fodder", false)
+        cw_1.observe(_sq_front_room_phalanx, "_sq_front_room_phalanx", false)
+        cw_2.observe(_sq_mid_room_catwalk_legionary, "_sq_mid_room_catwalk_legionary", false)
+        cw_3.observe(_sq_mid_room_under_catwalk_fodder, "_sq_mid_room_under_catwalk_fodder", false)
+        cw_4.observe(_sq_final_room_lure_psions, "_sq_final_room_lure_psions", false)
+        cw_5.observe(_sq_final_room_terminal_phalanx, "_sq_final_room_terminal_phalanx", false)
+        cw_6.observe(_sq_final_room_terminal_core, "_sq_final_room_terminal_core", false)
+        cw_7.observe(_sq_final_room_terminal_psions, "_sq_final_room_terminal_psions", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -42,20 +104,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

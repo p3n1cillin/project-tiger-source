@@ -59,19 +59,237 @@ squad sq_end_exit_b
 squad sq_end_exit_thrall
 object o_gate_exit_ketch
 object o_gate_exit
+act_moon_m1_launchtubes_squadwait cw_0
+act_moon_m1_launchtubes_squadwait cw_1
+act_moon_m1_launchtubes_squadwait cw_2
+act_moon_m1_launchtubes_squadwait cw_3
+act_moon_m1_launchtubes_squadwait cw_4
+act_moon_m1_launchtubes_squadwait cw_5
+act_moon_m1_launchtubes_squadwait cw_6
+act_moon_m1_launchtubes_squadwait cw_7
+act_moon_m1_launchtubes_squadwait cw_8
+act_moon_m1_launchtubes_squadwait cw_9
+act_moon_m1_launchtubes_squadwait cw_10
+act_moon_m1_launchtubes_squadwait cw_11
+act_moon_m1_launchtubes_squadwait cw_12
+act_moon_m1_launchtubes_squadwait cw_13
+act_moon_m1_launchtubes_squadwait cw_14
+act_moon_m1_launchtubes_squadwait cw_15
+act_moon_m1_launchtubes_squadwait cw_16
+act_moon_m1_launchtubes_squadwait cw_17
+act_moon_m1_launchtubes_squadwait cw_18
+act_moon_m1_launchtubes_squadwait cw_19
+act_moon_m1_launchtubes_squadwait cw_20
+act_moon_m1_launchtubes_squadwait cw_21
+act_moon_m1_launchtubes_squadwait cw_22
+act_moon_m1_launchtubes_squadwait cw_23
+act_moon_m1_launchtubes_squadwait cw_24
+act_moon_m1_launchtubes_squadwait cw_25
+act_moon_m1_launchtubes_squadwait cw_26
+act_moon_m1_launchtubes_squadwait cw_27
+act_moon_m1_launchtubes_squadwait cw_28
+act_moon_m1_launchtubes_squadwait cw_29
+act_moon_m1_launchtubes_squadwait cw_30
+act_moon_m1_launchtubes_squadwait cw_31
+act_moon_m1_launchtubes_squadwait cw_32
+act_moon_m1_launchtubes_squadwait cw_33
 
 def arm_squad(sq):
     sq.set_objective(obj_launchtubes_ch01_m03_friendly)
 
+# The wait on a squad (ours, see act_moon_m1_launchtubes_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_hp_1_troopers_l:
+        cw_0.mark()
+    if sq == sq_hp_1_troopers_r:
+        cw_1.mark()
+    if sq == sq_hp_2_thrall:
+        cw_2.mark()
+    if sq == sq_hp_3_thrall:
+        cw_3.mark()
+    if sq == sq_hp_2_troopers:
+        cw_4.mark()
+    if sq == sq_hp_2_troopers_tower:
+        cw_5.mark()
+    if sq == sq_gate_knights:
+        cw_6.mark()
+    if sq == sq_gate_thrall_intro:
+        cw_7.mark()
+    if sq == sq_gate_thrall_a:
+        cw_8.mark()
+    if sq == sq_gate_thrall_b:
+        cw_9.mark()
+    if sq == sq_gate_thrall_c:
+        cw_10.mark()
+    if sq == sq_gate_thrall_d:
+        cw_11.mark()
+    if sq == sq_court_low_a:
+        cw_12.mark()
+    if sq == sq_court_low_b:
+        cw_13.mark()
+    if sq == sq_court_high_a:
+        cw_14.mark()
+    if sq == sq_court_high_a_b:
+        cw_15.mark()
+    if sq == sq_court_high_b:
+        cw_16.mark()
+    if sq == sq_court_high_b_melee:
+        cw_17.mark()
+    if sq == sq_tube_front:
+        cw_18.mark()
+    if sq == sq_tube_shuttle:
+        cw_19.mark()
+    if sq == sq_tube_rear:
+        cw_20.mark()
+    if sq == sq_tube_rear_upper:
+        cw_21.mark()
+    if sq == sq_tube_thrall_a:
+        cw_22.mark()
+    if sq == sq_tube_thrall_b:
+        cw_23.mark()
+    if sq == sq_tube_thrall_c:
+        cw_24.mark()
+    if sq == sq_end_right_a:
+        cw_25.mark()
+    if sq == sq_end_right_b:
+        cw_26.mark()
+    if sq == sq_end_right_thrall:
+        cw_27.mark()
+    if sq == sq_end_center_a:
+        cw_28.mark()
+    if sq == sq_end_center_b:
+        cw_29.mark()
+    if sq == sq_end_center_thrall:
+        cw_30.mark()
+    if sq == sq_end_exit_a:
+        cw_31.mark()
+    if sq == sq_end_exit_b:
+        cw_32.mark()
+    if sq == sq_end_exit_thrall:
+        cw_33.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_hp_1_troopers_l:
+        return cw_0.gone(sq, "sq_hp_1_troopers_l", false)
+    if sq == sq_hp_1_troopers_r:
+        return cw_1.gone(sq, "sq_hp_1_troopers_r", false)
+    if sq == sq_hp_2_thrall:
+        return cw_2.gone(sq, "sq_hp_2_thrall", false)
+    if sq == sq_hp_3_thrall:
+        return cw_3.gone(sq, "sq_hp_3_thrall", false)
+    if sq == sq_hp_2_troopers:
+        return cw_4.gone(sq, "sq_hp_2_troopers", false)
+    if sq == sq_hp_2_troopers_tower:
+        return cw_5.gone(sq, "sq_hp_2_troopers_tower", false)
+    if sq == sq_gate_knights:
+        return cw_6.gone(sq, "sq_gate_knights", false)
+    if sq == sq_gate_thrall_intro:
+        return cw_7.gone(sq, "sq_gate_thrall_intro", false)
+    if sq == sq_gate_thrall_a:
+        return cw_8.gone(sq, "sq_gate_thrall_a", false)
+    if sq == sq_gate_thrall_b:
+        return cw_9.gone(sq, "sq_gate_thrall_b", false)
+    if sq == sq_gate_thrall_c:
+        return cw_10.gone(sq, "sq_gate_thrall_c", false)
+    if sq == sq_gate_thrall_d:
+        return cw_11.gone(sq, "sq_gate_thrall_d", false)
+    if sq == sq_court_low_a:
+        return cw_12.gone(sq, "sq_court_low_a", false)
+    if sq == sq_court_low_b:
+        return cw_13.gone(sq, "sq_court_low_b", false)
+    if sq == sq_court_high_a:
+        return cw_14.gone(sq, "sq_court_high_a", false)
+    if sq == sq_court_high_a_b:
+        return cw_15.gone(sq, "sq_court_high_a_b", false)
+    if sq == sq_court_high_b:
+        return cw_16.gone(sq, "sq_court_high_b", false)
+    if sq == sq_court_high_b_melee:
+        return cw_17.gone(sq, "sq_court_high_b_melee", false)
+    if sq == sq_tube_front:
+        return cw_18.gone(sq, "sq_tube_front", false)
+    if sq == sq_tube_shuttle:
+        return cw_19.gone(sq, "sq_tube_shuttle", false)
+    if sq == sq_tube_rear:
+        return cw_20.gone(sq, "sq_tube_rear", false)
+    if sq == sq_tube_rear_upper:
+        return cw_21.gone(sq, "sq_tube_rear_upper", false)
+    if sq == sq_tube_thrall_a:
+        return cw_22.gone(sq, "sq_tube_thrall_a", false)
+    if sq == sq_tube_thrall_b:
+        return cw_23.gone(sq, "sq_tube_thrall_b", false)
+    if sq == sq_tube_thrall_c:
+        return cw_24.gone(sq, "sq_tube_thrall_c", false)
+    if sq == sq_end_right_a:
+        return cw_25.gone(sq, "sq_end_right_a", false)
+    if sq == sq_end_right_b:
+        return cw_26.gone(sq, "sq_end_right_b", false)
+    if sq == sq_end_right_thrall:
+        return cw_27.gone(sq, "sq_end_right_thrall", false)
+    if sq == sq_end_center_a:
+        return cw_28.gone(sq, "sq_end_center_a", false)
+    if sq == sq_end_center_b:
+        return cw_29.gone(sq, "sq_end_center_b", false)
+    if sq == sq_end_center_thrall:
+        return cw_30.gone(sq, "sq_end_center_thrall", false)
+    if sq == sq_end_exit_a:
+        return cw_31.gone(sq, "sq_end_exit_a", false)
+    if sq == sq_end_exit_b:
+        return cw_32.gone(sq, "sq_end_exit_b", false)
+    if sq == sq_end_exit_thrall:
+        return cw_33.gone(sq, "sq_end_exit_thrall", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_hp_1_troopers_l, "sq_hp_1_troopers_l", false)
+        cw_1.observe(sq_hp_1_troopers_r, "sq_hp_1_troopers_r", false)
+        cw_2.observe(sq_hp_2_thrall, "sq_hp_2_thrall", false)
+        cw_3.observe(sq_hp_3_thrall, "sq_hp_3_thrall", false)
+        cw_4.observe(sq_hp_2_troopers, "sq_hp_2_troopers", false)
+        cw_5.observe(sq_hp_2_troopers_tower, "sq_hp_2_troopers_tower", false)
+        cw_6.observe(sq_gate_knights, "sq_gate_knights", false)
+        cw_7.observe(sq_gate_thrall_intro, "sq_gate_thrall_intro", false)
+        cw_8.observe(sq_gate_thrall_a, "sq_gate_thrall_a", false)
+        cw_9.observe(sq_gate_thrall_b, "sq_gate_thrall_b", false)
+        cw_10.observe(sq_gate_thrall_c, "sq_gate_thrall_c", false)
+        cw_11.observe(sq_gate_thrall_d, "sq_gate_thrall_d", false)
+        cw_12.observe(sq_court_low_a, "sq_court_low_a", false)
+        cw_13.observe(sq_court_low_b, "sq_court_low_b", false)
+        cw_14.observe(sq_court_high_a, "sq_court_high_a", false)
+        cw_15.observe(sq_court_high_a_b, "sq_court_high_a_b", false)
+        cw_16.observe(sq_court_high_b, "sq_court_high_b", false)
+        cw_17.observe(sq_court_high_b_melee, "sq_court_high_b_melee", false)
+        cw_18.observe(sq_tube_front, "sq_tube_front", false)
+        cw_19.observe(sq_tube_shuttle, "sq_tube_shuttle", false)
+        cw_20.observe(sq_tube_rear, "sq_tube_rear", false)
+        cw_21.observe(sq_tube_rear_upper, "sq_tube_rear_upper", false)
+        cw_22.observe(sq_tube_thrall_a, "sq_tube_thrall_a", false)
+        cw_23.observe(sq_tube_thrall_b, "sq_tube_thrall_b", false)
+        cw_24.observe(sq_tube_thrall_c, "sq_tube_thrall_c", false)
+        cw_25.observe(sq_end_right_a, "sq_end_right_a", false)
+        cw_26.observe(sq_end_right_b, "sq_end_right_b", false)
+        cw_27.observe(sq_end_right_thrall, "sq_end_right_thrall", false)
+        cw_28.observe(sq_end_center_a, "sq_end_center_a", false)
+        cw_29.observe(sq_end_center_b, "sq_end_center_b", false)
+        cw_30.observe(sq_end_center_thrall, "sq_end_center_thrall", false)
+        cw_31.observe(sq_end_exit_a, "sq_end_exit_a", false)
+        cw_32.observe(sq_end_exit_b, "sq_end_exit_b", false)
+        cw_33.observe(sq_end_exit_thrall, "sq_end_exit_thrall", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -79,20 +297,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -119,6 +341,7 @@ script sc_helipad():
     place_squads([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers_tower], [])
     arm_squad(sq_hp_2_troopers)
     sq_hp_2_troopers.set_task("0xFD01CE49")  # ours (name match)
+    carry_mark(sq_hp_2_troopers)
     sq_hp_2_troopers.place()
     sleep_until(squads_dead([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower], []))
     helipad_done = true
@@ -135,6 +358,7 @@ script sc_gate():
     place_squads([sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], [])
     arm_squad(sq_gate_knights)
     sq_gate_knights.set_task("0x6DE6506F")  # ours (name match)
+    carry_mark(sq_gate_knights)
     sq_gate_knights.place()
     sleep_until(squads_dead([sq_gate_knights, sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], []))
     gate_done = true

@@ -13,19 +13,87 @@
 bool clues_done = false
 static_array<squad, 9> sq_dock_hive
 objective obj_containers_clues
+mission_word_squadwait cw_0
+mission_word_squadwait cw_1
+mission_word_squadwait cw_2
+mission_word_squadwait cw_3
+mission_word_squadwait cw_4
+mission_word_squadwait cw_5
+mission_word_squadwait cw_6
+mission_word_squadwait cw_7
+mission_word_squadwait cw_8
 
 def arm_squad(sq):
     sq.set_objective(obj_containers_clues)
 
+# The wait on a squad (ours, see mission_word_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_dock_hive[0]:
+        cw_0.mark()
+    if sq == sq_dock_hive[1]:
+        cw_1.mark()
+    if sq == sq_dock_hive[2]:
+        cw_2.mark()
+    if sq == sq_dock_hive[3]:
+        cw_3.mark()
+    if sq == sq_dock_hive[4]:
+        cw_4.mark()
+    if sq == sq_dock_hive[5]:
+        cw_5.mark()
+    if sq == sq_dock_hive[6]:
+        cw_6.mark()
+    if sq == sq_dock_hive[7]:
+        cw_7.mark()
+    if sq == sq_dock_hive[8]:
+        cw_8.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_dock_hive[0]:
+        return cw_0.gone(sq, "sq_dock_hive[0]", false)
+    if sq == sq_dock_hive[1]:
+        return cw_1.gone(sq, "sq_dock_hive[1]", false)
+    if sq == sq_dock_hive[2]:
+        return cw_2.gone(sq, "sq_dock_hive[2]", false)
+    if sq == sq_dock_hive[3]:
+        return cw_3.gone(sq, "sq_dock_hive[3]", false)
+    if sq == sq_dock_hive[4]:
+        return cw_4.gone(sq, "sq_dock_hive[4]", false)
+    if sq == sq_dock_hive[5]:
+        return cw_5.gone(sq, "sq_dock_hive[5]", false)
+    if sq == sq_dock_hive[6]:
+        return cw_6.gone(sq, "sq_dock_hive[6]", false)
+    if sq == sq_dock_hive[7]:
+        return cw_7.gone(sq, "sq_dock_hive[7]", false)
+    if sq == sq_dock_hive[8]:
+        return cw_8.gone(sq, "sq_dock_hive[8]", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_dock_hive[0], "sq_dock_hive[0]", false)
+        cw_1.observe(sq_dock_hive[1], "sq_dock_hive[1]", false)
+        cw_2.observe(sq_dock_hive[2], "sq_dock_hive[2]", false)
+        cw_3.observe(sq_dock_hive[3], "sq_dock_hive[3]", false)
+        cw_4.observe(sq_dock_hive[4], "sq_dock_hive[4]", false)
+        cw_5.observe(sq_dock_hive[5], "sq_dock_hive[5]", false)
+        cw_6.observe(sq_dock_hive[6], "sq_dock_hive[6]", false)
+        cw_7.observe(sq_dock_hive[7], "sq_dock_hive[7]", false)
+        cw_8.observe(sq_dock_hive[8], "sq_dock_hive[8]", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -33,20 +101,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

@@ -22,19 +22,75 @@ squad sq_upper_sniper
 squad sq_anchor_vault01
 squad sq_anchor_vault02
 squad sq_back_mc
+act_venus_m05_vault_squadwait cw_0
+act_venus_m05_vault_squadwait cw_1
+act_venus_m05_vault_squadwait cw_2
+act_venus_m05_vault_squadwait cw_3
+act_venus_m05_vault_squadwait cw_4
+act_venus_m05_vault_squadwait cw_5
+act_venus_m05_vault_squadwait cw_6
 
 def arm_squad(sq):
     sq.set_objective(obj_archive_amb1)
 
+# The wait on a squad (ours, see act_venus_m05_vault_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_downstairs_shanks:
+        cw_0.mark()
+    if sq == sq_downstairs01:
+        cw_1.mark()
+    if sq == sq_downstairs02:
+        cw_2.mark()
+    if sq == sq_upper_sniper:
+        cw_3.mark()
+    if sq == sq_anchor_vault01:
+        cw_4.mark()
+    if sq == sq_anchor_vault02:
+        cw_5.mark()
+    if sq == sq_back_mc:
+        cw_6.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_downstairs_shanks:
+        return cw_0.gone(sq, "sq_downstairs_shanks", false)
+    if sq == sq_downstairs01:
+        return cw_1.gone(sq, "sq_downstairs01", false)
+    if sq == sq_downstairs02:
+        return cw_2.gone(sq, "sq_downstairs02", false)
+    if sq == sq_upper_sniper:
+        return cw_3.gone(sq, "sq_upper_sniper", false)
+    if sq == sq_anchor_vault01:
+        return cw_4.gone(sq, "sq_anchor_vault01", false)
+    if sq == sq_anchor_vault02:
+        return cw_5.gone(sq, "sq_anchor_vault02", false)
+    if sq == sq_back_mc:
+        return cw_6.gone(sq, "sq_back_mc", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_downstairs_shanks, "sq_downstairs_shanks", false)
+        cw_1.observe(sq_downstairs01, "sq_downstairs01", false)
+        cw_2.observe(sq_downstairs02, "sq_downstairs02", false)
+        cw_3.observe(sq_upper_sniper, "sq_upper_sniper", false)
+        cw_4.observe(sq_anchor_vault01, "sq_anchor_vault01", false)
+        cw_5.observe(sq_anchor_vault02, "sq_anchor_vault02", false)
+        cw_6.observe(sq_back_mc, "sq_back_mc", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -42,20 +98,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -78,6 +138,7 @@ script sc_fight():
     place_squads([sq_downstairs01, sq_downstairs02], [])
     arm_squad(sq_downstairs_shanks)
     sq_downstairs_shanks.set_task("0xDD2300F0")  # ours (name match)
+    carry_mark(sq_downstairs_shanks)
     sq_downstairs_shanks.place()
     sleep_until(squads_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], []))
     fight([sq_upper_sniper], [])

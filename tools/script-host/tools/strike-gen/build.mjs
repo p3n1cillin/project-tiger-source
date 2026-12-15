@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import fs from "node:fs";
 import path from "node:path";
-import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
+import { EXEMPT_WORLDS, bundleKit, bossTest, className, registerWorld, waitClass, waitedSquads } from "./carry.mjs";
+import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
 const ind = (text, n = 4) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 
@@ -15,6 +16,7 @@ export function build(spec) {
   const root = path.join(base, spec.world);
   const sub = path.join(root, spec.world);
   const classes = new Map(); // suffix -> text
+  let bossOf;
   const stats = { phases: spec.phases.length, bundles: spec.encounters.length, rows: {} };
 
   // A world whose own scripts already drive doors or point squads at an objective is left as it is (hand-tuned): the generic
@@ -37,6 +39,15 @@ export function build(spec) {
       if (!l.startsWith("\u0001")) { indent = /^\s*/.exec(l)[0]; return l; }
       return indent + l.slice(1);
     }).join("\n");
+    // The shared wait on a squad (carry.mjs): every squad the bundle's script waits on gets a wait instance, and a placement of it is marked.
+    const slots = waitedSquads(body, enc.rows.arrays).filter((n) => enc.rows.has(n)).map((ref) => ({ ref, row: enc.rows.byName.get(ref) }));
+    const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots, bossTest()) : null;
+    if (kit) {
+      const marked = new Set(slots.map((x) => x.ref));
+      body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
+      classes.set(className(spec.world), waitClass(spec.world));
+      registerWorld(spec.world);
+    }
     const obj = enc.objective();
     const noTasks = !!obj && !Array.isArray(obj.tasks);
     let doorText = "";
@@ -51,8 +62,8 @@ export function build(spec) {
       }
     }
     const header = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${e.bundle}.es\n#\n${comment(e.header)}\n`;
-    const helpers = handTuned ? HELPERS : armedHelpers(obj, noTasks);
-    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls(e.extraDecls ?? [])}\n\n${helpers}${doorText}\n\n${body.trim()}\n`;
+    const helpers = handTuned ? (kit ? withKit(HELPERS, kit) : HELPERS) : armedHelpers(obj, noTasks, kit);
+    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls([...(e.extraDecls ?? []), ...(kit ? [kit.decls] : [])])}\n\n${helpers}${doorText}\n\n${body.trim()}\n`;
     write(path.join(sub, `${e.bundle}.es`), text);
     stats.rows[e.bundle] = enc.rows.rows.length;
     stats.decls ??= {};
@@ -122,6 +133,11 @@ export function build(spec) {
 
   for (const [cls, text] of classes) write(path.join(root, `${cls}.esu`), text);
   for (const [cls, text] of spec.extraClasses ?? []) write(path.join(root, `${cls}.esu`), text);
+  // a class of the spec that holds wait instances (a prefab class, story-gen/batch9_common.mjs) needs the world's wait class and README note
+  if ((spec.extraClasses ?? []).some(([, text]) => text.includes(`${className(spec.world)} cw_`))) {
+    write(path.join(root, `${className(spec.world)}.esu`), waitClass(spec.world));
+    registerWorld(spec.world);
+  }
   if (spec.carry) write(path.join(root, `${spec.world}_carry.esu`), CARRY_CLASS(spec.world, spec.carry));
 
   // root

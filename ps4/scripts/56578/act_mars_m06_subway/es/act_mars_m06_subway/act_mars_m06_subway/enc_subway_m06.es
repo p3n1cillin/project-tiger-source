@@ -53,19 +53,165 @@ squad sq_warpgate3_support2
 squad sq_warpgate5_support2
 squad sq_warpgate4_support2
 squad sq_warpgate5_support_infinite
+act_mars_m06_subway_squadwait cw_0
+act_mars_m06_subway_squadwait cw_1
+act_mars_m06_subway_squadwait cw_2
+act_mars_m06_subway_squadwait cw_3
+act_mars_m06_subway_squadwait cw_4
+act_mars_m06_subway_squadwait cw_5
+act_mars_m06_subway_squadwait cw_6
+act_mars_m06_subway_squadwait cw_7
+act_mars_m06_subway_squadwait cw_8
+act_mars_m06_subway_squadwait cw_9
+act_mars_m06_subway_squadwait cw_10
+act_mars_m06_subway_squadwait cw_11
+act_mars_m06_subway_squadwait cw_12
+act_mars_m06_subway_squadwait cw_13
+act_mars_m06_subway_squadwait cw_14
+act_mars_m06_subway_squadwait cw_15
+act_mars_m06_subway_squadwait cw_16
+act_mars_m06_subway_squadwait cw_17
+act_mars_m06_subway_squadwait cw_18
+act_mars_m06_subway_squadwait cw_19
+act_mars_m06_subway_squadwait cw_20
+act_mars_m06_subway_squadwait cw_21
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see act_mars_m06_subway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_plat_wide_support1:
+        cw_0.mark()
+    if sq == sq_plat_wide_support2:
+        cw_1.mark()
+    if sq == sq_plat_wide_support3:
+        cw_2.mark()
+    if sq == sq_plat_wide_support4:
+        cw_3.mark()
+    if sq == sq_plat_wide_cloud:
+        cw_4.mark()
+    if sq == sq_plat_thin_support1:
+        cw_5.mark()
+    if sq == sq_plat_thin_support2:
+        cw_6.mark()
+    if sq == sq_warpgate1_support1:
+        cw_7.mark()
+    if sq == sq_warpgate1_support3:
+        cw_8.mark()
+    if sq == sq_warpgate1_support4:
+        cw_9.mark()
+    if sq == sq_warpgate2_support1:
+        cw_10.mark()
+    if sq == sq_warpgate2_support4:
+        cw_11.mark()
+    if sq == sq_warpgate2_support2:
+        cw_12.mark()
+    if sq == sq_warpgate2_support3:
+        cw_13.mark()
+    if sq == sq_warpgate3_support1:
+        cw_14.mark()
+    if sq == sq_warpgate4_major_anchor1:
+        cw_15.mark()
+    if sq == sq_warpgate4_support1:
+        cw_16.mark()
+    if sq == sq_warpgate5_support1:
+        cw_17.mark()
+    if sq == sq_warpgate3_support2:
+        cw_18.mark()
+    if sq == sq_warpgate5_support2:
+        cw_19.mark()
+    if sq == sq_warpgate4_support2:
+        cw_20.mark()
+    if sq == sq_warpgate5_support_infinite:
+        cw_21.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_plat_wide_support1:
+        return cw_0.gone(sq, "sq_plat_wide_support1", false)
+    if sq == sq_plat_wide_support2:
+        return cw_1.gone(sq, "sq_plat_wide_support2", false)
+    if sq == sq_plat_wide_support3:
+        return cw_2.gone(sq, "sq_plat_wide_support3", false)
+    if sq == sq_plat_wide_support4:
+        return cw_3.gone(sq, "sq_plat_wide_support4", false)
+    if sq == sq_plat_wide_cloud:
+        return cw_4.gone(sq, "sq_plat_wide_cloud", false)
+    if sq == sq_plat_thin_support1:
+        return cw_5.gone(sq, "sq_plat_thin_support1", false)
+    if sq == sq_plat_thin_support2:
+        return cw_6.gone(sq, "sq_plat_thin_support2", false)
+    if sq == sq_warpgate1_support1:
+        return cw_7.gone(sq, "sq_warpgate1_support1", false)
+    if sq == sq_warpgate1_support3:
+        return cw_8.gone(sq, "sq_warpgate1_support3", false)
+    if sq == sq_warpgate1_support4:
+        return cw_9.gone(sq, "sq_warpgate1_support4", false)
+    if sq == sq_warpgate2_support1:
+        return cw_10.gone(sq, "sq_warpgate2_support1", false)
+    if sq == sq_warpgate2_support4:
+        return cw_11.gone(sq, "sq_warpgate2_support4", false)
+    if sq == sq_warpgate2_support2:
+        return cw_12.gone(sq, "sq_warpgate2_support2", false)
+    if sq == sq_warpgate2_support3:
+        return cw_13.gone(sq, "sq_warpgate2_support3", false)
+    if sq == sq_warpgate3_support1:
+        return cw_14.gone(sq, "sq_warpgate3_support1", false)
+    if sq == sq_warpgate4_major_anchor1:
+        return cw_15.gone(sq, "sq_warpgate4_major_anchor1", false)
+    if sq == sq_warpgate4_support1:
+        return cw_16.gone(sq, "sq_warpgate4_support1", false)
+    if sq == sq_warpgate5_support1:
+        return cw_17.gone(sq, "sq_warpgate5_support1", false)
+    if sq == sq_warpgate3_support2:
+        return cw_18.gone(sq, "sq_warpgate3_support2", false)
+    if sq == sq_warpgate5_support2:
+        return cw_19.gone(sq, "sq_warpgate5_support2", false)
+    if sq == sq_warpgate4_support2:
+        return cw_20.gone(sq, "sq_warpgate4_support2", false)
+    if sq == sq_warpgate5_support_infinite:
+        return cw_21.gone(sq, "sq_warpgate5_support_infinite", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false)
+        cw_1.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false)
+        cw_2.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false)
+        cw_3.observe(sq_plat_wide_support4, "sq_plat_wide_support4", false)
+        cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false)
+        cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false)
+        cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false)
+        cw_7.observe(sq_warpgate1_support1, "sq_warpgate1_support1", false)
+        cw_8.observe(sq_warpgate1_support3, "sq_warpgate1_support3", false)
+        cw_9.observe(sq_warpgate1_support4, "sq_warpgate1_support4", false)
+        cw_10.observe(sq_warpgate2_support1, "sq_warpgate2_support1", false)
+        cw_11.observe(sq_warpgate2_support4, "sq_warpgate2_support4", false)
+        cw_12.observe(sq_warpgate2_support2, "sq_warpgate2_support2", false)
+        cw_13.observe(sq_warpgate2_support3, "sq_warpgate2_support3", false)
+        cw_14.observe(sq_warpgate3_support1, "sq_warpgate3_support1", false)
+        cw_15.observe(sq_warpgate4_major_anchor1, "sq_warpgate4_major_anchor1", false)
+        cw_16.observe(sq_warpgate4_support1, "sq_warpgate4_support1", false)
+        cw_17.observe(sq_warpgate5_support1, "sq_warpgate5_support1", false)
+        cw_18.observe(sq_warpgate3_support2, "sq_warpgate3_support2", false)
+        cw_19.observe(sq_warpgate5_support2, "sq_warpgate5_support2", false)
+        cw_20.observe(sq_warpgate4_support2, "sq_warpgate4_support2", false)
+        cw_21.observe(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -73,20 +219,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

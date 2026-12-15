@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_kingpin\strike_kingpin\strike_kingpin_wisdom.es
+# es\strike_kingpin\strike_kingpin\strike_kingpin\strike_kingpin_wisdom.es
 #
 # The Hall of Wisdom: the encounter of goto_wisdom, in the bundle strike_kingpin_wisdom (group
 # id 0xfd4a8ee2, slice set 104, region wisdom). The entrance squads at the entrance volume

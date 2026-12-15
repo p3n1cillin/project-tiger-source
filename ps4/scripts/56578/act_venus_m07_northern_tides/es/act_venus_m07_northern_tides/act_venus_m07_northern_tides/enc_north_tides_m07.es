@@ -46,19 +46,39 @@ squad sq_cloud_left_hobgoblin
 squad sq_cloud_right_hobgoblin01
 squad sq_cloud_right_hobgoblin02
 act_venus_m07_northern_tides_warpgate vex_mega_warpgate
+act_venus_m07_northern_tides_squadwait cw_0
 
 def arm_squad(sq):
     sq.set_objective(obj_north_tides_m07)
 
+# The wait on a squad (ours, see act_venus_m07_northern_tides_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_boss:
+        cw_0.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_boss:
+        return cw_0.gone(sq, "sq_boss", true)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_boss, "sq_boss", true)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -66,20 +86,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -111,6 +135,7 @@ def begin_boss():
 script sc_boss():
     arm_squad(sq_boss)
     sq_boss.set_task("0x5CFE4C22")  # ours (name match)
+    carry_mark(sq_boss)
     sq_boss.place()
     place_squads([sq_cloud_adds, sq_boss_goblins01, sq_boss_goblins02, sq_boss_goblins03], [])
     place_squads([sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])

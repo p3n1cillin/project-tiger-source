@@ -15,6 +15,30 @@ trigger_volume tv_bunker
 player_trigger pt_bunker bind(tv_bunker)
 squad sq_bunker_psion_a
 squad sq_bunker_psion_b
+act_mars_m07_lowergarden_squadwait cw_0
+act_mars_m07_lowergarden_squadwait cw_1
+
+# The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_bunker_psion_a:
+        cw_0.mark()
+    if sq == sq_bunker_psion_b:
+        cw_1.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_bunker_psion_a:
+        return cw_0.gone(sq, "sq_bunker_psion_a", false)
+    if sq == sq_bunker_psion_b:
+        return cw_1.gone(sq, "sq_bunker_psion_b", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_bunker_psion_a, "sq_bunker_psion_a", false)
+        cw_1.observe(sq_bunker_psion_b, "sq_bunker_psion_b", false)
 
 def place_group(squads):
     for sq in squads:
@@ -30,20 +54,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

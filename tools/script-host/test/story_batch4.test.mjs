@@ -23,6 +23,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
+import { bossReporter } from "./boss_reports.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
@@ -318,7 +319,8 @@ for (const strike of STRIKES) {
           advance(30);
           return phases();
         };
-        assert.deepEqual(await phasesWith(false), ["phase_lowercitadel"]);
+        // the client's own counts end the kill step on the shared rule (a reported squad is fallen once its count has held at 0 for 3 s), credit or not
+        assert.deepEqual(await phasesWith(false), ["phase_lowercitadel", "phase_strength"]);
         assert.deepEqual(await phasesWith(true), ["phase_lowercitadel", "phase_strength"]);
       });
     }
@@ -374,9 +376,11 @@ for (const strike of STRIKES) {
       // answers: assist reports are not the client's), so this replay sends that one report as the client would, once the ogre is placed.
       const ogre = world === "act_moon_m5_strength" ? bundles.bundles.flatMap(({ bundle, rows }) => rows.filter((r) => r.name === "sq_minibosses").map((r) => ({ bundle, typeIndex: r.typeIndex })))[0] : undefined;
       let ogreReported = ogre === undefined;
+      const reporter = bossReporter(session, bundles);
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
+        reporter.observe(out);
         if (!ogreReported && out.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.item.bundle >>> 0 === ogre.bundle >>> 0 && c.item.typeIndex === ogre.typeIndex && c.state.bodies > 0))) {
           ogreReported = true;
           take(session.handle({ type: "squad_alive", bundle: ogre.bundle, type_index: ogre.typeIndex, count: 1 }));

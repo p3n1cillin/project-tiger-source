@@ -30,19 +30,51 @@ static_array<squad, 2> wave_3_rear_squads
 static_array<squad, 2> wave_4_hobgoblin_squads
 static_array<squad, 2> wave_4_minotaur_squads
 objective ai_objective
+mission_paradox_squadwait cw_0
+mission_paradox_squadwait cw_1
+mission_paradox_squadwait cw_2
 
 def arm_squad(sq):
     sq.set_objective(ai_objective)
 
+# The wait on a squad (ours, see mission_paradox_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == wave_2_forward_assault_squad:
+        cw_0.mark()
+    if sq == wave_2_forward_sniper_squad:
+        cw_1.mark()
+    if sq == boss_squad:
+        cw_2.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == wave_2_forward_assault_squad:
+        return cw_0.gone(sq, "wave_2_forward_assault_squad", false)
+    if sq == wave_2_forward_sniper_squad:
+        return cw_1.gone(sq, "wave_2_forward_sniper_squad", false)
+    if sq == boss_squad:
+        return cw_2.gone(sq, "boss_squad", true)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(wave_2_forward_assault_squad, "wave_2_forward_assault_squad", false)
+        cw_1.observe(wave_2_forward_sniper_squad, "wave_2_forward_sniper_squad", false)
+        cw_2.observe(boss_squad, "boss_squad", true)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -50,20 +82,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -82,13 +118,16 @@ def begin_waves():
 # The squads in the order one run of the live capture shows them change; the placement and the wait between waves are ours, the order is capture.
 script sc_waves():
     sniper_squad.place()
+    carry_mark(boss_squad)
     boss_squad.place()
     wave_1_forward_squads[0].place()
     wave_1_forward_squads[1].place()
     wave_1_rear_squads[0].place()
     wave_1_rear_squads[1].place()
     sleep_until(squads_dead([sniper_squad, wave_1_forward_squads[0], wave_1_forward_squads[1], wave_1_rear_squads[0], wave_1_rear_squads[1]], []))
+    carry_mark(wave_2_forward_assault_squad)
     wave_2_forward_assault_squad.place()
+    carry_mark(wave_2_forward_sniper_squad)
     wave_2_forward_sniper_squad.place()
     sleep_until(squads_dead([wave_2_forward_assault_squad, wave_2_forward_sniper_squad], []))
     wave_2_rear_squads[0].place()

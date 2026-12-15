@@ -24,19 +24,93 @@ squad sq_rushers
 squad sq_trucks
 squad sq_trucks_roof
 squad sq_captain_boss
+mission_memory_squadwait cw_0
+mission_memory_squadwait cw_1
+mission_memory_squadwait cw_2
+mission_memory_squadwait cw_3
+mission_memory_squadwait cw_4
+mission_memory_squadwait cw_5
+mission_memory_squadwait cw_6
+mission_memory_squadwait cw_7
+mission_memory_squadwait cw_8
+mission_memory_squadwait cw_9
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_memory_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_spidertank_ruins:
+        cw_0.mark()
+    if sq == sq_tank_ruins_1:
+        cw_1.mark()
+    if sq == sq_tank_ruins_2:
+        cw_2.mark()
+    if sq == sq_power_boxes:
+        cw_3.mark()
+    if sq == sq_garage:
+        cw_4.mark()
+    if sq == sq_roof:
+        cw_5.mark()
+    if sq == sq_rushers:
+        cw_6.mark()
+    if sq == sq_trucks:
+        cw_7.mark()
+    if sq == sq_trucks_roof:
+        cw_8.mark()
+    if sq == sq_captain_boss:
+        cw_9.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_spidertank_ruins:
+        return cw_0.gone(sq, "sq_spidertank_ruins", false)
+    if sq == sq_tank_ruins_1:
+        return cw_1.gone(sq, "sq_tank_ruins_1", false)
+    if sq == sq_tank_ruins_2:
+        return cw_2.gone(sq, "sq_tank_ruins_2", false)
+    if sq == sq_power_boxes:
+        return cw_3.gone(sq, "sq_power_boxes", false)
+    if sq == sq_garage:
+        return cw_4.gone(sq, "sq_garage", false)
+    if sq == sq_roof:
+        return cw_5.gone(sq, "sq_roof", false)
+    if sq == sq_rushers:
+        return cw_6.gone(sq, "sq_rushers", false)
+    if sq == sq_trucks:
+        return cw_7.gone(sq, "sq_trucks", false)
+    if sq == sq_trucks_roof:
+        return cw_8.gone(sq, "sq_trucks_roof", false)
+    if sq == sq_captain_boss:
+        return cw_9.gone(sq, "sq_captain_boss", true)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_spidertank_ruins, "sq_spidertank_ruins", false)
+        cw_1.observe(sq_tank_ruins_1, "sq_tank_ruins_1", false)
+        cw_2.observe(sq_tank_ruins_2, "sq_tank_ruins_2", false)
+        cw_3.observe(sq_power_boxes, "sq_power_boxes", false)
+        cw_4.observe(sq_garage, "sq_garage", false)
+        cw_5.observe(sq_roof, "sq_roof", false)
+        cw_6.observe(sq_rushers, "sq_rushers", false)
+        cw_7.observe(sq_trucks, "sq_trucks", false)
+        cw_8.observe(sq_trucks_roof, "sq_trucks_roof", false)
+        cw_9.observe(sq_captain_boss, "sq_captain_boss", true)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -44,20 +118,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

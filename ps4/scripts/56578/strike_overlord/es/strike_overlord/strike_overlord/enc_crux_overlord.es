@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_overlord\strike_overlord\enc_crux_overlord.es
+# es\strike_overlord\strike_overlord\strike_overlord\enc_crux_overlord.es
 #
 # The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set
 # 80, region crux; its name was not found, so the file name is ours). Three rounds of Cabal at
@@ -48,16 +48,120 @@ interactable _control3
 interactable _control4
 interactable _control5
 interactable _control6
+strike_overlord_squadwait cw_0
+strike_overlord_squadwait cw_1
+strike_overlord_squadwait cw_2
+strike_overlord_squadwait cw_3
+strike_overlord_squadwait cw_4
+strike_overlord_squadwait cw_5
+strike_overlord_squadwait cw_6
+strike_overlord_squadwait cw_7
+strike_overlord_squadwait cw_8
+strike_overlord_squadwait cw_9
+strike_overlord_squadwait cw_10
+strike_overlord_squadwait cw_11
+strike_overlord_squadwait cw_12
+strike_overlord_squadwait cw_13
+strike_overlord_squadwait cw_14
+
+# The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_psions01:
+        cw_0.mark()
+    if sq == sq_psions02:
+        cw_1.mark()
+    if sq == sq_phalanx01:
+        cw_2.mark()
+    if sq == sq_enforcers_lite01:
+        cw_3.mark()
+    if sq == sq_enforcers_lite02:
+        cw_4.mark()
+    if sq == sq_legionary01:
+        cw_5.mark()
+    if sq == sq_legionary02:
+        cw_6.mark()
+    if sq == sq_centurion01:
+        cw_7.mark()
+    if sq == sq_enforcers_heavy01:
+        cw_8.mark()
+    if sq == sq_enforcers_heavy02:
+        cw_9.mark()
+    if sq == sq_mixed01:
+        cw_10.mark()
+    if sq == sq_mixed02:
+        cw_11.mark()
+    if sq == sq_mixed03:
+        cw_12.mark()
+    if sq == sq_enforcers_anchor01:
+        cw_13.mark()
+    if sq == sq_enforcers_anchor02:
+        cw_14.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_psions01:
+        return cw_0.gone(sq, "sq_psions01", false)
+    if sq == sq_psions02:
+        return cw_1.gone(sq, "sq_psions02", false)
+    if sq == sq_phalanx01:
+        return cw_2.gone(sq, "sq_phalanx01", false)
+    if sq == sq_enforcers_lite01:
+        return cw_3.gone(sq, "sq_enforcers_lite01", false)
+    if sq == sq_enforcers_lite02:
+        return cw_4.gone(sq, "sq_enforcers_lite02", false)
+    if sq == sq_legionary01:
+        return cw_5.gone(sq, "sq_legionary01", false)
+    if sq == sq_legionary02:
+        return cw_6.gone(sq, "sq_legionary02", false)
+    if sq == sq_centurion01:
+        return cw_7.gone(sq, "sq_centurion01", false)
+    if sq == sq_enforcers_heavy01:
+        return cw_8.gone(sq, "sq_enforcers_heavy01", false)
+    if sq == sq_enforcers_heavy02:
+        return cw_9.gone(sq, "sq_enforcers_heavy02", false)
+    if sq == sq_mixed01:
+        return cw_10.gone(sq, "sq_mixed01", false)
+    if sq == sq_mixed02:
+        return cw_11.gone(sq, "sq_mixed02", false)
+    if sq == sq_mixed03:
+        return cw_12.gone(sq, "sq_mixed03", false)
+    if sq == sq_enforcers_anchor01:
+        return cw_13.gone(sq, "sq_enforcers_anchor01", false)
+    if sq == sq_enforcers_anchor02:
+        return cw_14.gone(sq, "sq_enforcers_anchor02", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_psions01, "sq_psions01", false)
+        cw_1.observe(sq_psions02, "sq_psions02", false)
+        cw_2.observe(sq_phalanx01, "sq_phalanx01", false)
+        cw_3.observe(sq_enforcers_lite01, "sq_enforcers_lite01", false)
+        cw_4.observe(sq_enforcers_lite02, "sq_enforcers_lite02", false)
+        cw_5.observe(sq_legionary01, "sq_legionary01", false)
+        cw_6.observe(sq_legionary02, "sq_legionary02", false)
+        cw_7.observe(sq_centurion01, "sq_centurion01", false)
+        cw_8.observe(sq_enforcers_heavy01, "sq_enforcers_heavy01", false)
+        cw_9.observe(sq_enforcers_heavy02, "sq_enforcers_heavy02", false)
+        cw_10.observe(sq_mixed01, "sq_mixed01", false)
+        cw_11.observe(sq_mixed02, "sq_mixed02", false)
+        cw_12.observe(sq_mixed03, "sq_mixed03", false)
+        cw_13.observe(sq_enforcers_anchor01, "sq_enforcers_anchor01", false)
+        cw_14.observe(sq_enforcers_anchor02, "sq_enforcers_anchor02", false)
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

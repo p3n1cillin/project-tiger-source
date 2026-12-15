@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\strike_pandora\strike_pandora\enc_cell_pandora.es
+# es\strike_pandora\strike_pandora\strike_pandora\enc_cell_pandora.es
 #
 # The cell: the encounter of cell_intro and cell_boss, in the bundle whose group id is
 # 0xc6b5b997 (slice set 24, region cell; its name was not found, so the file name is ours). The
@@ -68,16 +68,270 @@ trigger_volume tv_bridge_center
 player_trigger pt_bridge_center bind(tv_bridge_center)
 trigger_volume tv_far_platform
 player_trigger pt_far_platform bind(tv_far_platform)
+strike_pandora_squadwait cw_0
+strike_pandora_squadwait cw_1
+strike_pandora_squadwait cw_2
+strike_pandora_squadwait cw_3
+strike_pandora_squadwait cw_4
+strike_pandora_squadwait cw_5
+strike_pandora_squadwait cw_6
+strike_pandora_squadwait cw_7
+strike_pandora_squadwait cw_8
+strike_pandora_squadwait cw_9
+strike_pandora_squadwait cw_10
+strike_pandora_squadwait cw_11
+strike_pandora_squadwait cw_12
+strike_pandora_squadwait cw_13
+strike_pandora_squadwait cw_14
+strike_pandora_squadwait cw_15
+strike_pandora_squadwait cw_16
+strike_pandora_squadwait cw_17
+strike_pandora_squadwait cw_18
+strike_pandora_squadwait cw_19
+strike_pandora_squadwait cw_20
+strike_pandora_squadwait cw_21
+strike_pandora_squadwait cw_22
+strike_pandora_squadwait cw_23
+strike_pandora_squadwait cw_24
+strike_pandora_squadwait cw_25
+strike_pandora_squadwait cw_26
+strike_pandora_squadwait cw_27
+strike_pandora_squadwait cw_28
+strike_pandora_squadwait cw_29
+strike_pandora_squadwait cw_30
+strike_pandora_squadwait cw_31
+strike_pandora_squadwait cw_32
+strike_pandora_squadwait cw_33
+strike_pandora_squadwait cw_34
+strike_pandora_squadwait cw_35
+strike_pandora_squadwait cw_36
+strike_pandora_squadwait cw_37
+strike_pandora_squadwait cw_38
+strike_pandora_squadwait cw_39
+
+# The wait on a squad (ours, see strike_pandora_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_fodder_left1:
+        cw_0.mark()
+    if sq == sq_fodder_left2:
+        cw_1.mark()
+    if sq == sq_fodder_left3:
+        cw_2.mark()
+    if sq == sq_fodder_right1:
+        cw_3.mark()
+    if sq == sq_fodder_right2:
+        cw_4.mark()
+    if sq == sq_fodder_right3:
+        cw_5.mark()
+    if sq == sq_enforcers:
+        cw_6.mark()
+    if sq == sq_shrieker_always1:
+        cw_7.mark()
+    if sq == sq_shrieker_always2:
+        cw_8.mark()
+    if sq == sq_shrieker_always3:
+        cw_9.mark()
+    if sq == sq_anchor_left:
+        cw_10.mark()
+    if sq == sq_anchor_right:
+        cw_11.mark()
+    if sq == sq_goalie_left:
+        cw_12.mark()
+    if sq == sq_goalie_right:
+        cw_13.mark()
+    if sq == sq_turret_left:
+        cw_14.mark()
+    if sq == sq_turret_right:
+        cw_15.mark()
+    if sq == sq_shrieker_left1:
+        cw_16.mark()
+    if sq == sq_shrieker_left2:
+        cw_17.mark()
+    if sq == sq_shrieker_left3:
+        cw_18.mark()
+    if sq == sq_shrieker_left4:
+        cw_19.mark()
+    if sq == sq_shrieker_right1:
+        cw_20.mark()
+    if sq == sq_shrieker_right2:
+        cw_21.mark()
+    if sq == sq_shrieker_right3:
+        cw_22.mark()
+    if sq == sq_shrieker_right4:
+        cw_23.mark()
+    if sq == sq_named_knight:
+        cw_24.mark()
+    if sq == sq_named_wizard:
+        cw_25.mark()
+    if sq == sq_bridge01:
+        cw_26.mark()
+    if sq == sq_bridge03:
+        cw_27.mark()
+    if sq == sq_bridge02:
+        cw_28.mark()
+    if sq == sq_bridge04:
+        cw_29.mark()
+    if sq == sq_blademaster0:
+        cw_30.mark()
+    if sq == sq_blademaster1:
+        cw_31.mark()
+    if sq == sq_blademaster2:
+        cw_32.mark()
+    if sq == sq_adds1:
+        cw_33.mark()
+    if sq == sq_inconcievable:
+        cw_34.mark()
+    if sq == sq_adds2:
+        cw_35.mark()
+    if sq == sq_adds3:
+        cw_36.mark()
+    if sq == sq_adds4:
+        cw_37.mark()
+    if sq == sq_adds5:
+        cw_38.mark()
+    if sq == sq_adds6:
+        cw_39.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_fodder_left1:
+        return cw_0.gone(sq, "sq_fodder_left1", false)
+    if sq == sq_fodder_left2:
+        return cw_1.gone(sq, "sq_fodder_left2", false)
+    if sq == sq_fodder_left3:
+        return cw_2.gone(sq, "sq_fodder_left3", false)
+    if sq == sq_fodder_right1:
+        return cw_3.gone(sq, "sq_fodder_right1", false)
+    if sq == sq_fodder_right2:
+        return cw_4.gone(sq, "sq_fodder_right2", false)
+    if sq == sq_fodder_right3:
+        return cw_5.gone(sq, "sq_fodder_right3", false)
+    if sq == sq_enforcers:
+        return cw_6.gone(sq, "sq_enforcers", false)
+    if sq == sq_shrieker_always1:
+        return cw_7.gone(sq, "sq_shrieker_always1", false)
+    if sq == sq_shrieker_always2:
+        return cw_8.gone(sq, "sq_shrieker_always2", false)
+    if sq == sq_shrieker_always3:
+        return cw_9.gone(sq, "sq_shrieker_always3", false)
+    if sq == sq_anchor_left:
+        return cw_10.gone(sq, "sq_anchor_left", false)
+    if sq == sq_anchor_right:
+        return cw_11.gone(sq, "sq_anchor_right", false)
+    if sq == sq_goalie_left:
+        return cw_12.gone(sq, "sq_goalie_left", false)
+    if sq == sq_goalie_right:
+        return cw_13.gone(sq, "sq_goalie_right", false)
+    if sq == sq_turret_left:
+        return cw_14.gone(sq, "sq_turret_left", false)
+    if sq == sq_turret_right:
+        return cw_15.gone(sq, "sq_turret_right", false)
+    if sq == sq_shrieker_left1:
+        return cw_16.gone(sq, "sq_shrieker_left1", false)
+    if sq == sq_shrieker_left2:
+        return cw_17.gone(sq, "sq_shrieker_left2", false)
+    if sq == sq_shrieker_left3:
+        return cw_18.gone(sq, "sq_shrieker_left3", false)
+    if sq == sq_shrieker_left4:
+        return cw_19.gone(sq, "sq_shrieker_left4", false)
+    if sq == sq_shrieker_right1:
+        return cw_20.gone(sq, "sq_shrieker_right1", false)
+    if sq == sq_shrieker_right2:
+        return cw_21.gone(sq, "sq_shrieker_right2", false)
+    if sq == sq_shrieker_right3:
+        return cw_22.gone(sq, "sq_shrieker_right3", false)
+    if sq == sq_shrieker_right4:
+        return cw_23.gone(sq, "sq_shrieker_right4", false)
+    if sq == sq_named_knight:
+        return cw_24.gone(sq, "sq_named_knight", false)
+    if sq == sq_named_wizard:
+        return cw_25.gone(sq, "sq_named_wizard", false)
+    if sq == sq_bridge01:
+        return cw_26.gone(sq, "sq_bridge01", false)
+    if sq == sq_bridge03:
+        return cw_27.gone(sq, "sq_bridge03", false)
+    if sq == sq_bridge02:
+        return cw_28.gone(sq, "sq_bridge02", false)
+    if sq == sq_bridge04:
+        return cw_29.gone(sq, "sq_bridge04", false)
+    if sq == sq_blademaster0:
+        return cw_30.gone(sq, "sq_blademaster0", false)
+    if sq == sq_blademaster1:
+        return cw_31.gone(sq, "sq_blademaster1", false)
+    if sq == sq_blademaster2:
+        return cw_32.gone(sq, "sq_blademaster2", false)
+    if sq == sq_adds1:
+        return cw_33.gone(sq, "sq_adds1", false)
+    if sq == sq_inconcievable:
+        return cw_34.gone(sq, "sq_inconcievable", false)
+    if sq == sq_adds2:
+        return cw_35.gone(sq, "sq_adds2", false)
+    if sq == sq_adds3:
+        return cw_36.gone(sq, "sq_adds3", false)
+    if sq == sq_adds4:
+        return cw_37.gone(sq, "sq_adds4", false)
+    if sq == sq_adds5:
+        return cw_38.gone(sq, "sq_adds5", false)
+    if sq == sq_adds6:
+        return cw_39.gone(sq, "sq_adds6", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_fodder_left1, "sq_fodder_left1", false)
+        cw_1.observe(sq_fodder_left2, "sq_fodder_left2", false)
+        cw_2.observe(sq_fodder_left3, "sq_fodder_left3", false)
+        cw_3.observe(sq_fodder_right1, "sq_fodder_right1", false)
+        cw_4.observe(sq_fodder_right2, "sq_fodder_right2", false)
+        cw_5.observe(sq_fodder_right3, "sq_fodder_right3", false)
+        cw_6.observe(sq_enforcers, "sq_enforcers", false)
+        cw_7.observe(sq_shrieker_always1, "sq_shrieker_always1", false)
+        cw_8.observe(sq_shrieker_always2, "sq_shrieker_always2", false)
+        cw_9.observe(sq_shrieker_always3, "sq_shrieker_always3", false)
+        cw_10.observe(sq_anchor_left, "sq_anchor_left", false)
+        cw_11.observe(sq_anchor_right, "sq_anchor_right", false)
+        cw_12.observe(sq_goalie_left, "sq_goalie_left", false)
+        cw_13.observe(sq_goalie_right, "sq_goalie_right", false)
+        cw_14.observe(sq_turret_left, "sq_turret_left", false)
+        cw_15.observe(sq_turret_right, "sq_turret_right", false)
+        cw_16.observe(sq_shrieker_left1, "sq_shrieker_left1", false)
+        cw_17.observe(sq_shrieker_left2, "sq_shrieker_left2", false)
+        cw_18.observe(sq_shrieker_left3, "sq_shrieker_left3", false)
+        cw_19.observe(sq_shrieker_left4, "sq_shrieker_left4", false)
+        cw_20.observe(sq_shrieker_right1, "sq_shrieker_right1", false)
+        cw_21.observe(sq_shrieker_right2, "sq_shrieker_right2", false)
+        cw_22.observe(sq_shrieker_right3, "sq_shrieker_right3", false)
+        cw_23.observe(sq_shrieker_right4, "sq_shrieker_right4", false)
+        cw_24.observe(sq_named_knight, "sq_named_knight", false)
+        cw_25.observe(sq_named_wizard, "sq_named_wizard", false)
+        cw_26.observe(sq_bridge01, "sq_bridge01", false)
+        cw_27.observe(sq_bridge03, "sq_bridge03", false)
+        cw_28.observe(sq_bridge02, "sq_bridge02", false)
+        cw_29.observe(sq_bridge04, "sq_bridge04", false)
+        cw_30.observe(sq_blademaster0, "sq_blademaster0", false)
+        cw_31.observe(sq_blademaster1, "sq_blademaster1", false)
+        cw_32.observe(sq_blademaster2, "sq_blademaster2", false)
+        cw_33.observe(sq_adds1, "sq_adds1", false)
+        cw_34.observe(sq_inconcievable, "sq_inconcievable", false)
+        cw_35.observe(sq_adds2, "sq_adds2", false)
+        cw_36.observe(sq_adds3, "sq_adds3", false)
+        cw_37.observe(sq_adds4, "sq_adds4", false)
+        cw_38.observe(sq_adds5, "sq_adds5", false)
+        cw_39.observe(sq_adds6, "sq_adds6", false)
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

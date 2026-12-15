@@ -32,6 +32,7 @@ def done(o):
 
 script main():
     pf_countdown_survive.announce()
+    enc_turtle_uppercitadel_dlc03.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_turtle_uppercitadel_dlc03.begin_hall()
     sleep_until(enc_turtle_uppercitadel_dlc03.hall_cleared())
     moon_portal2_wave_announce1.start()

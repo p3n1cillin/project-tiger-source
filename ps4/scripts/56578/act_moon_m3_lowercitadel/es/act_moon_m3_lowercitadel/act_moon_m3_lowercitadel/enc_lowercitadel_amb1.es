@@ -25,19 +25,69 @@ squad sq_arena_minions
 squad sq_wisdom_trans
 squad sq_arena_minions_2
 squad sq_strength_wave2
+act_moon_m3_lowercitadel_squadwait cw_0
+act_moon_m3_lowercitadel_squadwait cw_1
+act_moon_m3_lowercitadel_squadwait cw_2
+act_moon_m3_lowercitadel_squadwait cw_3
+act_moon_m3_lowercitadel_squadwait cw_4
+act_moon_m3_lowercitadel_squadwait cw_5
 
 def arm_squad(sq):
     sq.set_objective(obj_lowercitadel_amb1)
 
+# The wait on a squad (ours, see act_moon_m3_lowercitadel_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_drop_wisdom:
+        cw_0.mark()
+    if sq == sq_drop_strength:
+        cw_1.mark()
+    if sq == sq_arena:
+        cw_2.mark()
+    if sq == sq_arena_minions:
+        cw_3.mark()
+    if sq == sq_arena_minions_2:
+        cw_4.mark()
+    if sq == sq_strength_wave2:
+        cw_5.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_drop_wisdom:
+        return cw_0.gone(sq, "sq_drop_wisdom", false)
+    if sq == sq_drop_strength:
+        return cw_1.gone(sq, "sq_drop_strength", false)
+    if sq == sq_arena:
+        return cw_2.gone(sq, "sq_arena", false)
+    if sq == sq_arena_minions:
+        return cw_3.gone(sq, "sq_arena_minions", false)
+    if sq == sq_arena_minions_2:
+        return cw_4.gone(sq, "sq_arena_minions_2", false)
+    if sq == sq_strength_wave2:
+        return cw_5.gone(sq, "sq_strength_wave2", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(sq_drop_wisdom, "sq_drop_wisdom", false)
+        cw_1.observe(sq_drop_strength, "sq_drop_strength", false)
+        cw_2.observe(sq_arena, "sq_arena", false)
+        cw_3.observe(sq_arena_minions, "sq_arena_minions", false)
+        cw_4.observe(sq_arena_minions_2, "sq_arena_minions_2", false)
+        cw_5.observe(sq_strength_wave2, "sq_strength_wave2", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -45,20 +95,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -84,9 +138,11 @@ script sc_citadel():
     place_squads([sq_drop_strength], [])
     arm_squad(sq_arena)
     sq_arena.set_task("0x288BE48A")  # ours (name match)
+    carry_mark(sq_arena)
     sq_arena.place()
     arm_squad(sq_arena_minions)
     sq_arena_minions.set_task("0x91D0E73E")  # ours (name match)
+    carry_mark(sq_arena_minions)
     sq_arena_minions.place()
     arm_squad(sq_wisdom_trans)
     sq_wisdom_trans.set_task("0xDE76F79F")  # ours (name match)

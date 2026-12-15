@@ -39,19 +39,141 @@ squad hound_bunker_top_shank_3_squad
 squad hound_bunker_top_vandal_2_squad
 squad hound_bunker_top_vandal_3_squad
 squad hound_bunker_int2_leftfront_squad
+mission_hound_squadwait cw_0
+mission_hound_squadwait cw_1
+mission_hound_squadwait cw_2
+mission_hound_squadwait cw_3
+mission_hound_squadwait cw_4
+mission_hound_squadwait cw_5
+mission_hound_squadwait cw_6
+mission_hound_squadwait cw_7
+mission_hound_squadwait cw_8
+mission_hound_squadwait cw_9
+mission_hound_squadwait cw_10
+mission_hound_squadwait cw_11
+mission_hound_squadwait cw_12
+mission_hound_squadwait cw_13
+mission_hound_squadwait cw_14
+mission_hound_squadwait cw_15
+mission_hound_squadwait cw_16
+mission_hound_squadwait cw_17
 
 def arm_squad(sq):
     pass
 
+# The wait on a squad (ours, see mission_hound_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == hound_bunker_int_dreg_2_squad:
+        cw_0.mark()
+    if sq == hound_bunker_int_vandal_1_dreg_2_squad:
+        cw_1.mark()
+    if sq == hound_bunker_int_capt_1_squad:
+        cw_2.mark()
+    if sq == hound_bunker_int_vandal_1_squad:
+        cw_3.mark()
+    if sq == hound_bunker_int_shank_1_dreg_1_squad:
+        cw_4.mark()
+    if sq == hound_bunker_int_vandal_2_squad_2:
+        cw_5.mark()
+    if sq == hound_bunker_int_vandal_2_squad:
+        cw_6.mark()
+    if sq == hound_bunker_int_shank_5_squad:
+        cw_7.mark()
+    if sq == hound_bunker_int_shank_3_squad:
+        cw_8.mark()
+    if sq == hound_bunker_int_dreg_2_shank_1_squad:
+        cw_9.mark()
+    if sq == hound_bunker_int_dreg_3_squad:
+        cw_10.mark()
+    if sq == hound_bunker_int_vandal_1_squad_2:
+        cw_11.mark()
+    if sq == hound_bunker_int_dreg_2_squad_2:
+        cw_12.mark()
+    if sq == hound_bunker_top_serv_1_squad:
+        cw_13.mark()
+    if sq == hound_bunker_top_shank_3_squad:
+        cw_14.mark()
+    if sq == hound_bunker_top_vandal_2_squad:
+        cw_15.mark()
+    if sq == hound_bunker_top_vandal_3_squad:
+        cw_16.mark()
+    if sq == hound_bunker_int2_leftfront_squad:
+        cw_17.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == hound_bunker_int_dreg_2_squad:
+        return cw_0.gone(sq, "hound_bunker_int_dreg_2_squad", false)
+    if sq == hound_bunker_int_vandal_1_dreg_2_squad:
+        return cw_1.gone(sq, "hound_bunker_int_vandal_1_dreg_2_squad", false)
+    if sq == hound_bunker_int_capt_1_squad:
+        return cw_2.gone(sq, "hound_bunker_int_capt_1_squad", false)
+    if sq == hound_bunker_int_vandal_1_squad:
+        return cw_3.gone(sq, "hound_bunker_int_vandal_1_squad", false)
+    if sq == hound_bunker_int_shank_1_dreg_1_squad:
+        return cw_4.gone(sq, "hound_bunker_int_shank_1_dreg_1_squad", false)
+    if sq == hound_bunker_int_vandal_2_squad_2:
+        return cw_5.gone(sq, "hound_bunker_int_vandal_2_squad_2", false)
+    if sq == hound_bunker_int_vandal_2_squad:
+        return cw_6.gone(sq, "hound_bunker_int_vandal_2_squad", false)
+    if sq == hound_bunker_int_shank_5_squad:
+        return cw_7.gone(sq, "hound_bunker_int_shank_5_squad", false)
+    if sq == hound_bunker_int_shank_3_squad:
+        return cw_8.gone(sq, "hound_bunker_int_shank_3_squad", false)
+    if sq == hound_bunker_int_dreg_2_shank_1_squad:
+        return cw_9.gone(sq, "hound_bunker_int_dreg_2_shank_1_squad", false)
+    if sq == hound_bunker_int_dreg_3_squad:
+        return cw_10.gone(sq, "hound_bunker_int_dreg_3_squad", false)
+    if sq == hound_bunker_int_vandal_1_squad_2:
+        return cw_11.gone(sq, "hound_bunker_int_vandal_1_squad_2", false)
+    if sq == hound_bunker_int_dreg_2_squad_2:
+        return cw_12.gone(sq, "hound_bunker_int_dreg_2_squad_2", false)
+    if sq == hound_bunker_top_serv_1_squad:
+        return cw_13.gone(sq, "hound_bunker_top_serv_1_squad", false)
+    if sq == hound_bunker_top_shank_3_squad:
+        return cw_14.gone(sq, "hound_bunker_top_shank_3_squad", false)
+    if sq == hound_bunker_top_vandal_2_squad:
+        return cw_15.gone(sq, "hound_bunker_top_vandal_2_squad", false)
+    if sq == hound_bunker_top_vandal_3_squad:
+        return cw_16.gone(sq, "hound_bunker_top_vandal_3_squad", false)
+    if sq == hound_bunker_int2_leftfront_squad:
+        return cw_17.gone(sq, "hound_bunker_int2_leftfront_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(hound_bunker_int_dreg_2_squad, "hound_bunker_int_dreg_2_squad", false)
+        cw_1.observe(hound_bunker_int_vandal_1_dreg_2_squad, "hound_bunker_int_vandal_1_dreg_2_squad", false)
+        cw_2.observe(hound_bunker_int_capt_1_squad, "hound_bunker_int_capt_1_squad", false)
+        cw_3.observe(hound_bunker_int_vandal_1_squad, "hound_bunker_int_vandal_1_squad", false)
+        cw_4.observe(hound_bunker_int_shank_1_dreg_1_squad, "hound_bunker_int_shank_1_dreg_1_squad", false)
+        cw_5.observe(hound_bunker_int_vandal_2_squad_2, "hound_bunker_int_vandal_2_squad_2", false)
+        cw_6.observe(hound_bunker_int_vandal_2_squad, "hound_bunker_int_vandal_2_squad", false)
+        cw_7.observe(hound_bunker_int_shank_5_squad, "hound_bunker_int_shank_5_squad", false)
+        cw_8.observe(hound_bunker_int_shank_3_squad, "hound_bunker_int_shank_3_squad", false)
+        cw_9.observe(hound_bunker_int_dreg_2_shank_1_squad, "hound_bunker_int_dreg_2_shank_1_squad", false)
+        cw_10.observe(hound_bunker_int_dreg_3_squad, "hound_bunker_int_dreg_3_squad", false)
+        cw_11.observe(hound_bunker_int_vandal_1_squad_2, "hound_bunker_int_vandal_1_squad_2", false)
+        cw_12.observe(hound_bunker_int_dreg_2_squad_2, "hound_bunker_int_dreg_2_squad_2", false)
+        cw_13.observe(hound_bunker_top_serv_1_squad, "hound_bunker_top_serv_1_squad", false)
+        cw_14.observe(hound_bunker_top_shank_3_squad, "hound_bunker_top_shank_3_squad", false)
+        cw_15.observe(hound_bunker_top_vandal_2_squad, "hound_bunker_top_vandal_2_squad", false)
+        cw_16.observe(hound_bunker_top_vandal_3_squad, "hound_bunker_top_vandal_3_squad", false)
+        cw_17.observe(hound_bunker_int2_leftfront_squad, "hound_bunker_int2_leftfront_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -59,20 +181,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

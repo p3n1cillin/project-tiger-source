@@ -21,19 +21,93 @@ squad cabal_w2s3_squad
 squad cabal_w2s4_squad
 squad cabal_w2s5_squad
 objective assault_objective
+mission_touchdown_squadwait cw_0
+mission_touchdown_squadwait cw_1
+mission_touchdown_squadwait cw_2
+mission_touchdown_squadwait cw_3
+mission_touchdown_squadwait cw_4
+mission_touchdown_squadwait cw_5
+mission_touchdown_squadwait cw_6
+mission_touchdown_squadwait cw_7
+mission_touchdown_squadwait cw_8
+mission_touchdown_squadwait cw_9
 
 def arm_squad(sq):
     sq.set_objective(assault_objective)
 
+# The wait on a squad (ours, see mission_touchdown_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == cabal_w1s1_squad:
+        cw_0.mark()
+    if sq == cabal_w1s2_squad:
+        cw_1.mark()
+    if sq == cabal_w1s3_squad:
+        cw_2.mark()
+    if sq == cabal_w1s4_squad:
+        cw_3.mark()
+    if sq == cabal_w1s5_squad:
+        cw_4.mark()
+    if sq == cabal_w2s1_squad:
+        cw_5.mark()
+    if sq == cabal_w2s2_squad:
+        cw_6.mark()
+    if sq == cabal_w2s3_squad:
+        cw_7.mark()
+    if sq == cabal_w2s4_squad:
+        cw_8.mark()
+    if sq == cabal_w2s5_squad:
+        cw_9.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == cabal_w1s1_squad:
+        return cw_0.gone(sq, "cabal_w1s1_squad", false)
+    if sq == cabal_w1s2_squad:
+        return cw_1.gone(sq, "cabal_w1s2_squad", false)
+    if sq == cabal_w1s3_squad:
+        return cw_2.gone(sq, "cabal_w1s3_squad", false)
+    if sq == cabal_w1s4_squad:
+        return cw_3.gone(sq, "cabal_w1s4_squad", false)
+    if sq == cabal_w1s5_squad:
+        return cw_4.gone(sq, "cabal_w1s5_squad", false)
+    if sq == cabal_w2s1_squad:
+        return cw_5.gone(sq, "cabal_w2s1_squad", false)
+    if sq == cabal_w2s2_squad:
+        return cw_6.gone(sq, "cabal_w2s2_squad", false)
+    if sq == cabal_w2s3_squad:
+        return cw_7.gone(sq, "cabal_w2s3_squad", false)
+    if sq == cabal_w2s4_squad:
+        return cw_8.gone(sq, "cabal_w2s4_squad", false)
+    if sq == cabal_w2s5_squad:
+        return cw_9.gone(sq, "cabal_w2s5_squad", false)
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(cabal_w1s1_squad, "cabal_w1s1_squad", false)
+        cw_1.observe(cabal_w1s2_squad, "cabal_w1s2_squad", false)
+        cw_2.observe(cabal_w1s3_squad, "cabal_w1s3_squad", false)
+        cw_3.observe(cabal_w1s4_squad, "cabal_w1s4_squad", false)
+        cw_4.observe(cabal_w1s5_squad, "cabal_w1s5_squad", false)
+        cw_5.observe(cabal_w2s1_squad, "cabal_w2s1_squad", false)
+        cw_6.observe(cabal_w2s2_squad, "cabal_w2s2_squad", false)
+        cw_7.observe(cabal_w2s3_squad, "cabal_w2s3_squad", false)
+        cw_8.observe(cabal_w2s4_squad, "cabal_w2s4_squad", false)
+        cw_9.observe(cabal_w2s5_squad, "cabal_w2s5_squad", false)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -41,20 +115,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):

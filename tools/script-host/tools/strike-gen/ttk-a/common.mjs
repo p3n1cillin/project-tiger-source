@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { bossTest, bundleKit, className, registerWorld, waitClass } from "../carry.mjs";
+import { fnv1 } from "../h.mjs";
 import { HDR, OUT, loadWorld, write, wrapComment, HELPERS, WAIT_FALL } from "./lib.mjs";
 const BS = String.fromCharCode(92);
 
@@ -182,14 +184,35 @@ ${body.trim()}
 `);
 }
 export function encounter(W, file, bundleExpr, comment, decls, body, { waitFall = false } = {}) {
+  // The shared wait on a squad (../carry.mjs): every squad a fight([...]) names has a wait instance, and its placement is marked.
+  const id = bundleExpr.startsWith('"') ? fnv1(bundleExpr.slice(1, -1)) : Number(bundleExpr) >>> 0;
+  const rows = new Map(loadWorld(W).by.get(id)?.rows.map((r) => [r.name, r]) ?? []);
+  const declared = new Set([...decls.matchAll(/^(?:squad|static_array<squad, \d+>) (\w+)$/gm)].map((m) => m[1]));
+  const slots = [];
+  for (const m of body.matchAll(/\bfight\(\[([^\]]*)\]\)/g)) {
+    for (const ref of m[1].split(",").map((x) => x.trim()).filter(Boolean)) {
+      if (!slots.some((x) => x.ref === ref) && declared.has(ref.replace(/\[\d+\]$/, "")) && rows.has(ref)) slots.push({ ref, row: rows.get(ref) });
+    }
+  }
+  const kit = slots.length ? bundleKit(W, slots, bossTest()) : null;
+  let helpers = HELPERS;
+  if (kit) {
+    registerWorld(W);
+    classes.set(`${OUT}/${W}/es/${W}/${className(W)}.esu`, waitClass(W));
+    used.add(`${OUT}/${W}/es/${W}/${className(W)}.esu`);
+    helpers = `${kit.defs}\n\n${HELPERS}`
+      .replace("        sq.place()", "        carry_mark(sq)\n        sq.place()")
+      .replace(/def group_dead\(squads\):[\s\S]*?return true/, "def group_dead(squads):\n    ok = true\n    for sq in squads:\n        if not squad_gone(sq):\n            ok = false\n    return ok");
+    decls = `${decls.trim()}\n${kit.decls}`;
+  }
   write(`${OUT}/${W}/es/${W}/${W}/${file}.es`, HDR + `#
-# es${BS}${W}${BS}${W}${BS}${file}.es
+# es${BS}${W}${BS}${W}${BS}${W}${BS}${file}.es
 #
 ` + wrapComment(comment) + `
 @activity_bundle(${bundleExpr})
 ${decls.trim()}
 
-${HELPERS}${waitFall ? WAIT_FALL : ""}
+${helpers}${waitFall ? WAIT_FALL : ""}
 ${body.trim()}
 `);
 }
