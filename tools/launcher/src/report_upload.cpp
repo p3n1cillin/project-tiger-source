@@ -213,9 +213,20 @@ int httpPost(const std::wstring& url, const std::wstring& contentType, const std
     return static_cast<int>(status);
 }
 
+// Whether the player is on their own local servers right now (the probe is set once at start): a report made now is local.
+std::atomic<bool (*)()> localServersProbe{nullptr};
+bool onLocalServers() {
+    const auto probe = localServersProbe.load();
+    return probe && probe();
+}
+
 // One attempt: builds the request and sends it.
 Result sendOnce(const std::string& metaJson, const std::string& zipName, const std::string& zipBytes, int timeoutMs = 60000) {
     Result r;
+    if (onLocalServers() || d1l::isLocalServersMeta(metaJson)) {  // a local report never reaches the hosted report endpoint (the callers save it instead)
+        r.outcome = d1l::SendOutcome::LocalOnly;
+        return r;
+    }
     std::string boundary, body;
     bool unique = false;
     for (int i = 0; i < 16 && !unique; ++i) {  // a boundary that occurs nowhere in the body
@@ -320,6 +331,7 @@ d1l::ReportMeta buildMetaBase(const Inputs& in, const std::string& kind, const d
     if (const std::string model = d1l::gpuFromEmulatorLog(d1_report::emulatorLogForFailure(run, in.root, 24ull * 3600)); !model.empty()) m.gpu = model;
     if (relay.empty()) relay = relaySession;
     if (!relay.empty()) m.relaySession = d1l::truncateChars(relay, 200);
+    m.localServers = sessionSnapshot.mode == "local servers" || onLocalServers();  // the last start, or right now, was on the player's own servers
     // tester: the id of the latest hosted start (a This PC start clears it). Not sent for a run folder that is the previous start's.
     if (!fromPrevious && d1l::testerIdOk(testerId)) m.tester = testerId;
     return m;
@@ -330,6 +342,7 @@ std::atomic<bool> autoReportsSwitch{true};  // Settings > Automatic reports
 
 // Each saved report once; a report that was sent, rejected or given up on is removed.
 void retryPending(HWND notify) {
+    if (onLocalServers()) return;  // nothing at all is sent while playing on local servers; the saved reports wait, their attempts are not spent
     const fs::path dir = pendingDir();
     std::error_code ec;
     std::vector<fs::path> stems;
@@ -348,6 +361,7 @@ void retryPending(HWND notify) {
             ++rejected;
             continue;
         }
+        if (d1l::isLocalServersMeta(meta)) continue;  // from the player's own local servers: stays as files for them to hand over, never uploaded, never counted
         if (!d1l::pendingMaySend(meta, zip, termsInForce, autoReportsSwitch)) continue;  // automatic, or holding a play trace, while the tester terms are not accepted: stays unsent
         // The count goes to disk before the send: a crash or a full disk cannot make a report retry for ever.
         if (before >= d1l::kPendingMaxAttempts || !d1lw::writeFile(base.wstring() + L".state", d1l::writePendingState(before + 1))) {
@@ -457,6 +471,7 @@ std::string sizeText(size_t n) {
 // The meta for what is typed now, every text in it redacted like the logs.
 std::string currentMetaJson() {
     d1l::ReportMeta m = s.meta;
+    m.localServers = m.localServers || onLocalServers();
     m.description = s.description;
     const std::string c = trimmed(s.contact);
     if (!c.empty()) m.contact = c;
@@ -466,6 +481,19 @@ std::string currentMetaJson() {
 void beginSend() {
     d1_events::write(L"Send pressed in the report dialog");
     s.metaJson = currentMetaJson();
+    if (d1l::isLocalServersMeta(s.metaJson)) {  // a local report is saved on this PC (attempts 0: nothing will try it) and never sent
+        if (!savePending(s.metaJson, s.zipBytes, 0).empty()) {
+            d1_events::write(L"report saved on this PC (own local servers); not sent");
+            s.phase = Phase::Queued;
+        } else {
+            d1_events::write(L"report could not be saved (own local servers); not sent");
+            s.retryable = false;
+            s.savedForLater = false;
+            s.message = "The report could not be saved on this PC, so it was not kept. Nothing was sent.";
+            s.phase = Phase::Failed;
+        }
+        return;
+    }
     s.phase = Phase::Sending;
     s.async = std::make_shared<Async>();
     std::thread([a = s.async, meta = s.metaJson, name = s.zipName, zip = s.zipBytes] {
@@ -485,6 +513,7 @@ const wchar_t* outcomeWord(d1l::SendOutcome o) {
     case d1l::SendOutcome::RateLimited: return L"rate limited (429)";
     case d1l::SendOutcome::Unavailable: return L"server unavailable (5xx)";
     case d1l::SendOutcome::NetworkError: return L"no answer (network error)";
+    case d1l::SendOutcome::LocalOnly: return L"not sent (own local servers)";
     case d1l::SendOutcome::Other: break;
     }
     return L"an answer that is not known";
@@ -563,6 +592,8 @@ int purgePendingForDecline() {
     }
     return removed;
 }
+
+void setLocalServersProbe(bool (*probe)()) { localServersProbe.store(probe); }
 
 void startQuietRetry(HWND notify) {
     if (retryRunning.exchange(true)) return;
@@ -681,6 +712,21 @@ void submitAuto(const Inputs& in, const char* kind, const std::string& descripti
         }
         const std::string zipBytes = d1l::makeZip(t.files);
         const std::string metaJson = d1l::buildMetaJson(d1l::redactMeta(std::move(meta), d1_report::thisPcRedaction()));
+        if (d1l::isLocalServersMeta(metaJson)) {  // own local servers: saved on this PC with no attempt spent, never sent
+            fs::path saved;
+            if (pendingCount() < static_cast<size_t>(d1l::kAutoPendingCap)) saved = savePending(metaJson, zipBytes, 0);
+            d1_events::write(saved.empty() ? L"auto-report (" + widen(k) + L") could not be saved (own local servers); not sent"
+                                           : L"auto-report (" + widen(k) + L") saved on this PC (own local servers); not sent");
+            HWND notify = nullptr;
+            {
+                std::lock_guard<std::mutex> g(noticeLock);
+                autoSentText = saved.empty() ? "The report could not be saved (it is not sent while you play on your own local servers)"
+                                             : "Report saved on this PC; not sent while you play on your own local servers";
+                notify = noticeWindow;
+            }
+            if (notify) PostMessageW(notify, kMsgAutoSent, 0, 0);
+            return;
+        }
         // Queue first: the entry is on disk (attempts 0) before the send starts, so a launcher that exits mid-send loses nothing; the
         // next start's retry sends it (same upload_uid). Over the cap, or when it cannot be written: sent once, not kept.
         fs::path queued;
@@ -839,10 +885,13 @@ bool draw(ImVec2 size) {
             }
         } else if (s.phase == Phase::Queued) {
             drawBadge(dl, ImVec2(cx, cy), S(22), Badge::Ok);
-            drawTextCentre(dl, fonts.sg700, ds::heading, ImVec2(cx, cy + S(56)), colour::text, "The report is saved.");
+            const bool local = d1l::isLocalServersMeta(s.metaJson);
+            drawTextCentre(dl, fonts.sg700, ds::heading, ImVec2(cx, cy + S(56)), colour::text, local ? "The report is saved on this PC." : "The report is saved.");
             drawParagraph(dl, fonts.inter400, ds::body, ImVec2(cx, cy + S(86)), colour::secondary,
-                          "Destiny tries to send it again the next time it starts (3 tries in all, counting this one), and then deletes it. Nothing is sent before that.", wrap,
-                          Align::Centre, 1.5f);
+                          local ? "It is not sent while you play on your own local servers, and Destiny never sends it later. It stays in "
+                                  "%LOCALAPPDATA%/d1reimagined/pending-reports/ for you to hand over yourself."
+                                : "Destiny tries to send it again the next time it starts (3 tries in all, counting this one), and then deletes it. Nothing is sent before that.",
+                          wrap, Align::Centre, 1.5f);
         } else {  // Failed
             drawBadge(dl, ImVec2(cx, cy), S(22), Badge::Warn);
             drawTextCentre(dl, fonts.sg700, ds::heading, ImVec2(cx, cy + S(56)), colour::text, "The report was not sent.");

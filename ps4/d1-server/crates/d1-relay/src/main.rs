@@ -22,7 +22,7 @@ struct Cli {
 enum Mode {
     /// Listen on the game's local ports and relay them to a relay server.
     Client {
-        /// ws:// or wss:// URL of the relay, e.g. wss://host/relay/v1
+        /// wss:// URL of the relay, e.g. wss://host/relay/v1 (ws:// only for 127.0.0.1, localhost or [::1])
         #[arg(long)]
         url: String,
         /// File holding the tester key (or set D1_RELAY_KEY).
@@ -159,6 +159,9 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
         Mode::Client {
             url, key_file, install_id, release, session, launcher_version, lab_addr, loop_addr, ports, port_offset, low_port_offset, loop_ports, activity, items_port,
         } => {
+            if !client::url_allowed(&url) {
+                anyhow::bail!("--url: plain ws:// is only for this PC's own address (127.0.0.1, localhost or [::1]); use wss://");
+            }
             let allow = load_ports(&ports)?;
             let key = match (key_file, std::env::var("D1_RELAY_KEY")) {
                 (Some(p), _) => std::fs::read_to_string(p)?,

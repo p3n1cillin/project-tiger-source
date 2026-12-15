@@ -20,6 +20,7 @@
 #endif
 
 namespace d1_hosted {
+bool localServersChosen();
 namespace {
 
 using d1lw::narrow;
@@ -153,6 +154,32 @@ d1l::Servers servers(bool testerMode) {
     return d1l::serversFor(value, testerMode);
 }
 
+d1l::LocalRelay localRelay() {
+    const std::wstring appdata = d1lw::envVar(L"APPDATA");
+    if (appdata.empty()) return {};
+    const std::wstring file = appdata + L"\\d1reimagined\\launcher.env";
+    const DWORD attrs = GetFileAttributesW(file.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        const DWORD e = GetLastError();
+        // Not there is "not set"; a file that is there and cannot be looked at is not.
+        return d1l::localRelayFromEnvFile({}, e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? d1l::EnvFile::Absent : d1l::EnvFile::Unreadable);
+    }
+    HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE || (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        return d1l::localRelayFromEnvFile({}, d1l::EnvFile::Unreadable);
+    }
+    std::string text;
+    char buf[65536];
+    DWORD got = 0;
+    BOOL ok = TRUE;
+    while ((ok = ReadFile(f, buf, sizeof buf, &got, nullptr)) && got) text.append(buf, got);
+    CloseHandle(f);
+    return d1l::localRelayFromEnvFile(text, ok ? d1l::EnvFile::Read : d1l::EnvFile::Unreadable);
+}
+
+bool localServersChosen() { return servers(true) == d1l::Servers::Hosted && localRelay().state != d1l::LocalRelay::State::Off; }
+
 bool saveServers(d1l::Servers mode, std::string& error) {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
     if (appdata.empty()) {
@@ -179,6 +206,7 @@ struct HttpAnswer {
 };
 HttpAnswer siteRequest(const wchar_t* method, const char* endpoint, const std::string& key, const std::string& sendBody) {
     HttpAnswer fail;  // status 0
+    if (localServersChosen()) return fail;  // D1_LOCAL_RELAY_URL is set: no request to the website with the key, whatever the caller
     URL_COMPONENTSW u{};
     u.dwStructSize = sizeof u;
     u.dwSchemeLength = u.dwHostNameLength = u.dwUrlPathLength = u.dwExtraInfoLength = static_cast<DWORD>(-1);

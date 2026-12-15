@@ -38,6 +38,11 @@ bool underWine();
 
 // The servers a start uses: launcher.env D1_SERVERS when set, else the mode's default (d1l::serversFor).
 d1l::Servers servers(bool testerMode);
+// launcher.env D1_LOCAL_RELAY_URL (d1l::parseLocalRelay): Off when the line is missing or empty. Read at each call.
+d1l::LocalRelay localRelay();
+// True when the hosted servers are chosen and D1_LOCAL_RELAY_URL is set (valid or not): every request to the website that carries the tester key
+// (the relay address, the account) is then not made at all (siteRequest answers "no connection").
+bool localServersChosen();
 // Saves D1_SERVERS in %APPDATA%\d1reimagined\launcher.env, preserving all other settings.
 bool saveServers(d1l::Servers mode, std::string& error);
 

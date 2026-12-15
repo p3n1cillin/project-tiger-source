@@ -465,6 +465,79 @@ int main() {
         EXPECT(!shouldTakeClipboardKey(false, false, 8, 7, kKey));                 // the key box is not showing
     }
 
+    // --- your own local servers (D1_LOCAL_RELAY_URL): no value changes nothing; a loopback address is used as it is; anything else is refused.
+    {
+        using S = LocalRelay::State;
+        EXPECT(std::string(kKnobLocalRelay) == "D1_LOCAL_RELAY_URL");
+        EXPECT(parseLocalRelay("").state == S::Off);  // Off: the website is asked, as before
+
+        // The vectors shared with client.rs (url_allowed) and tests/test_hosted_contained.py (both scripts): the same list, the same results.
+        const std::string longest = "ws://127.0.0.1/" + std::string(497, 'a');
+        const char* const accept[] = {"ws://127.0.0.1:8475/relay/v1", "ws://127.0.0.1:8475", "ws://localhost/relay/v1", "ws://[::1]:8475/relay/v1",
+                                      "WS://LOCALHOST/x", "ws://[::1]:80/x", "ws://127.0.0.1:00080/x", "ws://127.0.0.1:65535/x"};
+        for (const char* v : accept) EXPECT(parseLocalRelay(v).state == S::Active);
+        EXPECT(parseLocalRelay(longest).state == S::Active);
+        const std::string tooLong = "ws://127.0.0.1/" + std::string(498, 'a');
+        const char* const reject[] = {"ws://localhost?x@evil", "ws://127.0.0.1:0/x", "ws://127.0.0.1:65536/x", "ws://127.0.0.1:99999/x",
+                                      "ws://127.0.0.1:+80/x", "ws://127.0.0.1:/x", "ws://127.0.0.1/a b", " ws://127.0.0.1/x", "ws://127.0.0.1@evil.example/",
+                                      "ws://127.0.0.1.evil.example/x", "ws://[::ffff:127.0.0.1]/x", "ws://2130706433/x", "ws://127.0.0.2/x",
+                                      "ws://10.11.12.5:8475/relay/v1", "ws://relay.example/relay/v1", "ws://0.0.0.0:8475/relay/v1", "ws://127.0.0.1/a\\b",
+                                      "ws://[::1/x", "http://127.0.0.1/x", "   ", "\t"};
+        for (const char* v : reject) {
+            const LocalRelay r = parseLocalRelay(v);
+            EXPECT(r.state == S::Rejected && r.url.empty() && !r.reason.empty());
+            EXPECT(r.reason.find("evil") == std::string::npos && r.reason.find("10.11") == std::string::npos && r.reason.find("relay.example") == std::string::npos &&
+                   r.reason.find("2130706433") == std::string::npos);
+        }
+        EXPECT(parseLocalRelay(tooLong).state == S::Rejected && parseLocalRelay(tooLong).reason == "the address is too long");
+
+        // What the label and the address look like.
+        const LocalRelay a = parseLocalRelay("ws://127.0.0.1:8475/relay/v1");
+        EXPECT(a.url == "ws://127.0.0.1:8475/relay/v1" && a.hostPort == "127.0.0.1:8475" && a.reason.empty());
+        const LocalRelay b = parseLocalRelay("ws://LocalHost/relay/v1");
+        EXPECT(b.url == "ws://localhost/relay/v1" && b.hostPort == "localhost:80");
+        EXPECT(parseLocalRelay("ws://[::1]:9000/relay/v1").hostPort == "[::1]:9000");
+        EXPECT(parseLocalRelay("wss://127.0.0.1/relay/v1").hostPort == "127.0.0.1:443");
+        EXPECT(parseLocalRelay("ws://127.0.0.1:00080/x").hostPort == "127.0.0.1:80");
+        EXPECT(parseLocalRelay("wss://relay.example.test/relay/v1").state == S::Rejected);  // wss to a non-loopback host is the hosted way, not this setting
+        EXPECT(parseLocalRelay("ws://10.11.12.20/x").reason == "the host must be 127.0.0.1, localhost or [::1]");
+
+        EXPECT(localServersLabel("127.0.0.1:8475") == "Servers: your own local servers (127.0.0.1:8475)");
+        EXPECT(localRelayRejectedText("the host must be 127.0.0.1, localhost or [::1]") ==
+               "D1_LOCAL_RELAY_URL in launcher.env is not a local address: the host must be 127.0.0.1, localhost or [::1]");
+        EXPECT(localServersRejectedBanner("the port is not valid") ==
+               "Servers: D1_LOCAL_RELAY_URL in launcher.env is not a local address (the port is not valid). Play will not start until it is fixed or removed.");
+
+        // The whole file: a setting that is there is never taken for "not set".
+        const auto env = [](const std::string& text) { return localRelayFromEnvFile(text, EnvFile::Read); };
+        EXPECT(localRelayFromEnvFile({}, EnvFile::Absent).state == S::Off);
+        EXPECT(env("").state == S::Off && env("D1_FPS=60\n# D1_LOCAL_RELAY_URL=ws://10.11.12.2/x\n").state == S::Off);
+        EXPECT(env("D1_LOCAL_RELAY_URL=\n").state == S::Off);  // an empty value unsets
+        EXPECT(env("D1_FPS=60\r\nD1_LOCAL_RELAY_URL = ws://127.0.0.1:8475/relay/v1 \r\n").url == "ws://127.0.0.1:8475/relay/v1");
+        EXPECT(env("\xEF\xBB\xBF" "D1_LOCAL_RELAY_URL=ws://localhost/x\n").state == S::Active);
+        EXPECT(env("D1_LOCAL_RELAY_URL=ws://10.11.12.2/x\nD1_LOCAL_RELAY_URL=ws://127.0.0.1/x\n").state == S::Active);  // the last line wins
+        for (const char* t : {"d1_local_relay_url=ws://127.0.0.1/x\n", "D1_Local_Relay_Url=ws://127.0.0.1/x\n", "  d1_local_relay_url = \n",
+                              "D1_LOCAL_RELAY_URL=ws://127.0.0.1/x\nd1_local_relay_url=ws://127.0.0.1/y\n"}) {
+            const LocalRelay r = env(t);
+            EXPECT(r.state == S::Rejected && r.reason == "the key must be written D1_LOCAL_RELAY_URL in capitals");
+        }
+        for (const std::string t : {std::string("\xFF\xFE" "D\0" "1\0", 6), std::string("\xFE\xFF\0D", 4), std::string("D\0" "1\0_\0", 6)}) {
+            const LocalRelay r = env(t);
+            EXPECT(r.state == S::Rejected && r.reason == "launcher.env is not saved as UTF-8");
+        }
+        const LocalRelay unreadable = localRelayFromEnvFile({}, EnvFile::Unreadable);
+        EXPECT(unreadable.state == S::Rejected && unreadable.reason == "launcher.env could not be read");
+        EXPECT(env("D1_LOCAL_RELAY_URL=ws://10.11.12.2/x\n").state == S::Rejected);
+
+        // The hosted check is unchanged: wss only.
+        EXPECT(!relayUrlOk(a.url) && relayUrlOk(kUrl));
+        // The address goes down the same way as the website's: the child environment block under D1_LAUNCHER_RELAY_URL.
+        const std::vector<std::wstring> cur = {L"PATH=x", L"D1_LAUNCHER_RELAY_URL=old"};
+        const std::wstring wa = L"ws://127.0.0.1:8475/relay/v1";
+        EXPECT(childEnvironmentBlock(cur, kRelayUrlEnv, wa).find(L"D1_LAUNCHER_RELAY_URL=" + wa) != std::wstring::npos);
+        EXPECT(childEnvironmentBlock(cur, kRelayUrlEnv, wa).find(L"=old") == std::wstring::npos);
+    }
+
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

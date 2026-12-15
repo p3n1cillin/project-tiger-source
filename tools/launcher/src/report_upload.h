@@ -49,6 +49,9 @@ void setAutoReportsSwitch(bool on);
 // Returns how many were deleted.
 int purgePendingForDecline();
 
+// `probe` says whether the player is on their own local servers (D1_LOCAL_RELAY_URL). While it does, no report is sent to the project
+// (every send ends as LocalOnly: the dialog offers Send later, automatic reports are queued) and the quiet retry waits. Set once at start.
+void setLocalServersProbe(bool (*probe)());
 // At start: tries the reports saved by "Send later" once each, in the background, at most 3 attempts per report over the starts.
 // Posts kMsgNotice to `notify` when a report was dropped.
 void startQuietRetry(HWND notify);

@@ -210,6 +210,15 @@ trap {
 if ($NoEmulator -and $NoServers) { throw '-NoEmulator and -NoServers exclude each other' }
 if ($Hosted -and -not $LabIp) { throw '-Hosted needs -LabIp (the relay listens on the lab address)' }
 if ($Hosted -and -not $RelayUrl) { throw 'Hosted servers: no relay address set.' }
+# A plain ws:// relay address is for this PC's own loopback address only; wss:// is as before. The grammar is the launcher's (d1l::parseLocalRelay),
+# d1-relay's url_allowed and Start-D1Session.ps1's: host exactly 127.0.0.1, localhost or [::1]; an optional :port of 1 to 5 digits, 1 to 65535;
+# then nothing or a path starting with /; printable ASCII, no blanks, quotes or backslash; at most 512 bytes. The address is never echoed.
+function Test-D1PlainWsAllowed([string]$Url) {
+    if ($Url.Length -gt 512 -or $Url -cmatch '[^\x21-\x7E]' -or $Url -match '["''`\\]') { return $false }
+    if ($Url -notmatch '^(?i)ws://(127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?(/.*)?$') { return $false }
+    -not ($Matches[2] -and ([int]$Matches[2] -lt 1 -or [int]$Matches[2] -gt 65535))
+}
+if ($Hosted -and $RelayUrl -match '^(?i)ws://' -and -not (Test-D1PlainWsAllowed $RelayUrl)) { throw 'Hosted servers: a plain ws:// relay address must be 127.0.0.1, localhost or [::1].' }
 if ($RelayActivity -gt 0 -and (-not $Hosted -or $RelaySession -ne 'mission1')) { throw '-RelayActivity needs -Hosted and -RelaySession mission1' }
 if ($RelayItemsPort -gt 0 -and -not $Hosted) { throw '-RelayItemsPort needs -Hosted' }
 if ($Hosted -and ($NoServers -or -not $RelayKeyFile -or -not $RelayInstallId -or -not $RelaySession)) { throw '-Hosted needs -RelayKeyFile, -RelayInstallId and -RelaySession, and excludes -NoServers' }

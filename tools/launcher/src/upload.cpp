@@ -140,7 +140,16 @@ std::string buildMetaJson(const ReportMeta& m) {
     j["relay_session"] = maybe(m.relaySession);
     if (testerIdOk(m.tester)) j["tester"] = Json::string(m.tester);  // never null or empty: the site rejects the whole report
     if (kSendUploadUid && isUuid4(m.uploadUid)) j["upload_uid"] = Json::string(m.uploadUid);  // optional; left out when empty
+    if (m.localServers) j["servers"] = Json::string("local");  // last; only on a report that is never uploaded
     return j.dump(0);
+}
+
+bool isLocalServersMeta(std::string_view metaJson) {
+    Json j;
+    std::string err;
+    if (!Json::parse(metaJson, j, err)) return false;
+    const Json* s = j.find("servers");
+    return s && s->isString() && s->asString() == "local";
 }
 
 std::string formatIsoUtc(int year, int month, int day, int hour, int minute, int second) {
@@ -280,6 +289,8 @@ std::string outcomeText(SendOutcome o, std::string_view serverError) {
     case SendOutcome::RateLimited: return "Too many reports were sent just now. Try again later.";
     case SendOutcome::Unavailable: return "The report server is not available right now.";
     case SendOutcome::NetworkError: return "Destiny could not reach the report server. Check the internet connection.";
+    case SendOutcome::LocalOnly:
+        return "This report comes from your own local servers, so it is not sent to the project.";
     case SendOutcome::Other: break;
     }
     return "The report server gave an answer Destiny does not know. The report was not sent.";

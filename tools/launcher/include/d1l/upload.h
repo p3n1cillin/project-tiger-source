@@ -55,6 +55,7 @@ struct ReportMeta {
     std::optional<std::string> contact;   // null when the player gave none
     std::optional<std::string> relaySession;  // null (a hosted-server mode comes later)
     std::string tester;                       // the tester id (d1l/tester_id.h); sent as a key only when valid, else left out
+    bool localServers = false;                // made during or after a session on the player's own local servers: meta says "servers":"local"; never uploaded
     std::string uploadUid;                    // a UUIDv4 made once per report (when first queued) and kept for every retry; "" = left out
 };
 // `text` cut to `maxChars` code points, never inside a UTF-8 sequence.
@@ -63,6 +64,8 @@ std::string truncateChars(std::string_view text, std::size_t maxChars);
 std::string gpuFromEmulatorLog(std::string_view log);
 // The meta JSON, compact, keys in the contract's order, "schema":1; "tester" (only when it is a valid id) and then "upload_uid" (only when kSendUploadUid and it is a UUIDv4) come last. An unknown kind is sent as "bug".
 std::string buildMetaJson(const ReportMeta& meta);
+// True when a queued or built meta says "servers":"local" (a report from the player's own local servers: it is kept on this PC and never uploaded).
+bool isLocalServersMeta(std::string_view metaJson);
 // `meta` with every free-text field (version, release, emulator rev, os, cpu, gpu, activity, description, contact, relay session) passed
 // through redactUserPaths, so what is sent hides user folders and the PC name as the dialog says.
 ReportMeta redactMeta(ReportMeta meta, const Redaction& what);
@@ -105,9 +108,10 @@ struct TrimResult {
 TrimResult trimReportFiles(std::vector<ReportFile> files, std::size_t maxZipBytes);
 
 // --- what a send came to, and the pending queue ------------------------------------------------------------------------------
-enum class SendOutcome { Created, BadRequest, TooLarge, RateLimited, Unavailable, NetworkError, Other };
+enum class SendOutcome { Created, BadRequest, TooLarge, RateLimited, Unavailable, NetworkError, LocalOnly, Other };
 // 0 = no response (a network failure). 201 created, 400, 413, 429, 503 and any other 5xx unavailable, else Other.
 SendOutcome outcomeFromStatus(int httpStatus);
+// LocalOnly: the report belongs to the player's own local servers: it is never sent to the project (not retryable).
 // A network failure, 503 and 429 are worth another try; 400, 413 and an unexpected answer are not.
 bool outcomeRetryable(SendOutcome o);
 // The line shown to the player. `serverError` is the "error" text of a 400 response ("" when none).

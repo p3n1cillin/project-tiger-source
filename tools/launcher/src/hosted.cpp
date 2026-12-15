@@ -266,15 +266,160 @@ bool shouldTakeClipboardKey(bool keyBoxShowing, bool keySaved, unsigned long seq
 
 // --- the answer ------------------------------------------------------------------------------------------------------------
 
-bool relayUrlOk(std::string_view url) {
-    constexpr std::string_view scheme = "wss://";
-    if (url.size() <= scheme.size() || url.size() > kRelayUrlMax || !startsWith(url, scheme)) return false;
-    if (url[scheme.size()] == '/') return false;  // no host
+namespace {
+// The length and character rules every relay address answers to (the hosted address and the local one alike).
+bool relayCharsOk(std::string_view url) {
+    if (url.size() > kRelayUrlMax) return false;
     for (const char ch : url) {
         const unsigned char c = static_cast<unsigned char>(ch);
         if (c <= 0x20 || c >= 0x7F || c == '"' || c == '\'' || c == '`') return false;
     }
     return true;
+}
+}  // namespace
+
+bool relayUrlOk(std::string_view url) {
+    constexpr std::string_view scheme = "wss://";
+    if (url.size() <= scheme.size() || !startsWith(url, scheme)) return false;
+    if (url[scheme.size()] == '/') return false;  // no host
+    return relayCharsOk(url);
+}
+
+LocalRelay parseLocalRelay(std::string_view v) {
+    LocalRelay r;
+    if (v.empty()) return r;  // launcher.env values are trimmed by the reader; a blank or a leading blank here is a bad character
+    r.state = LocalRelay::State::Rejected;
+    if (!relayCharsOk(v) || v.find('\\') != std::string_view::npos) {
+        r.reason = v.size() > kRelayUrlMax ? "the address is too long" : "the address has a character that is not allowed";
+        return r;
+    }
+    std::string lowerHead;  // the part before the path, lower case
+    std::string_view rest;
+    std::string scheme;
+    {
+        std::string low;
+        for (const char c : v.substr(0, std::min<std::size_t>(v.size(), 6))) low += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (low.compare(0, 6, "wss://") == 0) scheme = "wss";
+        else if (low.compare(0, 5, "ws://") == 0) scheme = "ws";
+        else {
+            r.reason = "it must start with ws:// or wss://";
+            return r;
+        }
+        rest = v.substr(scheme.size() + 3);
+    }
+    // The authority ends at the first '/' (or the end): a '?', '#' or '@' before it makes the host wrong. The path is optional.
+    const std::size_t slash = rest.find('/');
+    const std::string_view authority = slash == std::string_view::npos ? rest : rest.substr(0, slash);
+    const std::string_view path = slash == std::string_view::npos ? std::string_view() : rest.substr(slash);
+    std::string_view host = authority, port;
+    if (!authority.empty() && authority.front() == '[') {
+        const std::size_t close = authority.find(']');
+        if (close == std::string_view::npos) {
+            r.reason = "the host is not valid";
+            return r;
+        }
+        host = authority.substr(0, close + 1);
+        const std::string_view tail = authority.substr(close + 1);
+        if (!tail.empty()) {
+            if (tail.front() != ':') {
+                r.reason = "the host is not valid";
+                return r;
+            }
+            port = tail.substr(1);
+            if (port.empty()) {
+                r.reason = "the port is not valid";
+                return r;
+            }
+        }
+    } else if (const std::size_t colon = authority.rfind(':'); colon != std::string_view::npos) {
+        host = authority.substr(0, colon);
+        port = authority.substr(colon + 1);
+        if (port.empty()) {
+            r.reason = "the port is not valid";
+            return r;
+        }
+    }
+    std::string lowHost;
+    for (const char c : host) lowHost += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (lowHost != "127.0.0.1" && lowHost != "localhost" && lowHost != "[::1]") {
+        r.reason = "the host must be 127.0.0.1, localhost or [::1]";
+        return r;
+    }
+    std::string portText = scheme == "wss" ? "443" : "80";
+    if (!port.empty()) {
+        long n = 0;
+        for (const char c : port) {
+            if (c < '0' || c > '9' || port.size() > 5) {
+                n = -1;
+                break;
+            }
+            n = n * 10 + (c - '0');
+        }
+        if (n < 1 || n > 65535) {
+            r.reason = "the port is not valid";
+            return r;
+        }
+        portText = std::to_string(n);
+    }
+    r.state = LocalRelay::State::Active;
+    r.url = scheme + "://" + lowHost + (port.empty() ? std::string() : ":" + std::string(port)) + std::string(path);
+    r.hostPort = lowHost + ":" + portText;
+    return r;
+}
+
+LocalRelay localRelayFromEnvFile(std::string_view text, EnvFile file) {
+    LocalRelay r;
+    const auto reject = [&](const char* why) {
+        r.state = LocalRelay::State::Rejected;
+        r.reason = why;
+        return r;
+    };
+    if (file == EnvFile::Absent) return r;
+    if (file == EnvFile::Unreadable) return reject("launcher.env could not be read");
+    if ((text.size() >= 2 && ((text[0] == '\xFF' && text[1] == '\xFE') || (text[0] == '\xFE' && text[1] == '\xFF'))) ||
+        text.find('\0') != std::string_view::npos) {
+        return reject("launcher.env is not saved as UTF-8");
+    }
+    if (text.size() >= 3 && text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
+    const auto trimmed = [](std::string_view s) {
+        while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r')) s.remove_prefix(1);
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.remove_suffix(1);
+        return s;
+    };
+    std::string value;
+    bool wrongCase = false;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        std::size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) end = text.size();
+        const std::string_view line = trimmed(text.substr(pos, end - pos));
+        pos = end + 1;
+        if (!line.empty() && line.front() != '#') {
+            if (const std::size_t eq = line.find('='); eq != std::string_view::npos) {
+                const std::string_view key = trimmed(line.substr(0, eq));
+                std::string low;
+                for (const char c : key) low += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (low == "d1_local_relay_url") {
+                    if (key != kKnobLocalRelay) wrongCase = true;
+                    else value = std::string(trimmed(line.substr(eq + 1)));  // the last line wins, as for every launcher.env key
+                }
+            }
+        }
+        if (end == text.size()) break;
+    }
+    if (wrongCase) return reject("the key must be written D1_LOCAL_RELAY_URL in capitals");
+    return parseLocalRelay(value);
+}
+
+std::string localServersRejectedBanner(std::string_view reason) {
+    return "Servers: D1_LOCAL_RELAY_URL in launcher.env is not a local address (" + std::string(reason) +
+           "). Play will not start until it is fixed or removed.";
+}
+
+std::string localServersLabel(std::string_view hostPort) { return "Servers: your own local servers (" + std::string(hostPort) + ")"; }
+
+std::string localRelayRejectedText(std::string_view reason) {
+    return "D1_LOCAL_RELAY_URL in launcher.env is not a local address: " + std::string(reason);
 }
 
 std::string cleanServerMessage(std::string_view raw) {

@@ -70,6 +70,34 @@ bool relayUrlOk(std::string_view url);
 // kServerMessageMax characters (with "..." when it was longer).
 std::string cleanServerMessage(std::string_view raw);
 
+// --- your own local servers (D1_LOCAL_RELAY_URL) ------------------------------------------------------------------------------
+// launcher.env D1_LOCAL_RELAY_URL=<address> points Play at a relay the tester runs on this PC (the local servers kit) instead of the
+// hosted one: the launcher then does not ask the website for an address, and uses this one exactly as it uses the website's. Accepted:
+// ws:// or wss:// (any letter case), a host that is exactly 127.0.0.1, localhost or [::1], an optional :port of 1 to 5 digits with a value of
+// 1 to 65535 (leading zeros allowed; the default is 80 for ws and 443 for wss), then nothing or a path starting with /; no user info, '?' or
+// '#' before the path. Printable ASCII only, no blanks, quotes or backslash, at most 512 bytes. A plain ws:// to any other host is never
+// accepted (the tester key would cross the network in clear). d1-relay's url_allowed and the session scripts hold the same rule for ws://.
+constexpr const char* kKnobLocalRelay = "D1_LOCAL_RELAY_URL";
+struct LocalRelay {
+    enum class State { Off, Active, Rejected };
+    State state = State::Off;  // Off: no value (missing, empty or blanks)
+    std::string url;           // Active: the address, scheme and host in lower case, the rest as given
+    std::string hostPort;      // Active: "host:port" for the Home label ("[::1]:8475"; the default port filled in)
+    std::string reason;        // Rejected: plain words, never the address
+};
+LocalRelay parseLocalRelay(std::string_view knobValue);
+// The whole launcher.env: Absent (no file) is Off; Unreadable (the file exists and cannot be read) and a file that is UTF-16 (a byte order
+// mark, or NUL bytes) are Rejected, as is a line whose key is D1_LOCAL_RELAY_URL in any other letter case (also with blanks around the =):
+// a setting that is there but would be missed is never taken for "not set". Otherwise the last D1_LOCAL_RELAY_URL line goes to parseLocalRelay.
+enum class EnvFile { Absent, Unreadable, Read };
+LocalRelay localRelayFromEnvFile(std::string_view text, EnvFile file);
+// The Home line for a rejected value.
+std::string localServersRejectedBanner(std::string_view reason);
+// "Servers: your own local servers (<host:port>)": shown on Home whenever a local address is active.
+std::string localServersLabel(std::string_view hostPort);
+// The Play error for a rejected value: "D1_LOCAL_RELAY_URL in launcher.env is not a local address: <reason>".
+std::string localRelayRejectedText(std::string_view reason);
+
 // A Retry-After header (seconds) as whole minutes, rounded up, at least 1; 0 for no number (a date, empty, too long).
 int retryAfterMinutesOf(std::string_view header);
 

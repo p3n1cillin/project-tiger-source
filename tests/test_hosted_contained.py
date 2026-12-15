@@ -32,6 +32,15 @@ PWSH = shutil.which('pwsh')
 WINDOWS = sys.platform == 'win32'
 CSC = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'Microsoft.NET' / 'Framework64' / 'v4.0.30319' / 'csc.exe'
 SENTINEL = 'wss://sentinel-relay.example/ws-9f3a1c'
+
+# The plain ws:// grammar (loopback only), the same list and results as hosted_tests.cpp (parseLocalRelay) and client.rs (url_allowed).
+WS_ACCEPT = ['ws://127.0.0.1:8475/relay/v1', 'ws://127.0.0.1:8475', 'ws://localhost/relay/v1', 'ws://[::1]:8475/relay/v1', 'WS://LOCALHOST/x',
+             'ws://[::1]:80/x', 'ws://127.0.0.1:00080/x', 'ws://127.0.0.1:65535/x']
+WS_REJECT = ['ws://localhost?x@evil', 'ws://127.0.0.1:0/x', 'ws://127.0.0.1:65536/x', 'ws://127.0.0.1:99999/x', 'ws://127.0.0.1:+80/x',
+             'ws://127.0.0.1:/x', 'ws://127.0.0.1/a b', ' ws://127.0.0.1/x', 'ws://127.0.0.1@evil.example/', 'ws://127.0.0.1.evil.example/x',
+             'ws://[::ffff:127.0.0.1]/x', 'ws://2130706433/x', 'ws://127.0.0.2/x', 'ws://10.11.12.5:8475/relay/v1', 'ws://relay.example/relay/v1',
+             'ws://0.0.0.0:8475/relay/v1', 'ws://127.0.0.1/a\\b', 'ws://[::1/x', 'http://127.0.0.1/x', '', 'ws://127.0.0.1/' + 'a' * 498]
+WS_LONGEST_OK = 'ws://127.0.0.1/' + 'a' * 497
 KEY = 'd1t_0123456789ABCDEFGHJKMNPQRSTV'   # placeholder shape only; the tests write it to a throwaway file
 NEEDLE = b'D1_NET_CONTAINED'
 EMU_REFS = ('System.Windows.Forms.dll', 'System.Drawing.dll')
@@ -296,6 +305,67 @@ class ModeRule(unittest.TestCase):
         r = self.dry('D1_SERVERS=hosted\n', True, env={'D1_LAUNCHER_RELAY_URL': ''})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('Hosted servers: no relay address set.', r.stdout + r.stderr)
+
+    def test_own_local_relay_address_is_used_hidden_and_checked(self):
+        # launcher.env D1_LOCAL_RELAY_URL: a loopback address is the relay's address (hidden like any other), whatever the launcher passed.
+        for good in ('ws://127.0.0.1:8475/relay/v1', 'ws://localhost/relay/v1', 'ws://[::1]:8475/relay/v1', 'wss://127.0.0.1:8443/relay/v1'):
+            r = self.dry('D1_SERVERS=hosted\nD1_LOCAL_RELAY_URL=' + good + '\n', True)
+            out = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, (good, out))
+            self.assertIn('d1-relay.exe client --url (hidden) --key-file', out)
+            self.assertNotIn(good, out)
+            self.assertNotIn(SENTINEL, out)
+        # Anything that is not a loopback address stops the start with the one sentence; it never falls back to another relay.
+        for bad in ('ws://10.11.12.20:8475/relay/v1', 'ws://relay.example.test/relay/v1', 'wss://relay.example.test/relay/v1',
+                    'ws://127.0.0.1@relay.example.test/relay/v1', 'ws://127.0.0.1:99999/relay/v1', 'http://127.0.0.1/relay/v1'):
+            r = self.dry('D1_SERVERS=hosted\nD1_LOCAL_RELAY_URL=' + bad + '\n', True)
+            out = r.stdout + r.stderr
+            self.assertNotEqual(r.returncode, 0, bad)
+            self.assertIn('D1_LOCAL_RELAY_URL in launcher.env is not a local address:', out)
+            self.assertNotIn('relay.example.test', out)
+            self.assertNotIn('10.11.12.20', out)
+        # It is the hosted path's setting: a This PC session ignores it.
+        r = self.dry('D1_SERVERS=local\nD1_LOCAL_RELAY_URL=ws://10.11.12.20/x\n', True, env={'D1_LAUNCHER_RELAY_URL': ''})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def _function_text(self, path, name):
+        m = re.search(r'(?ms)^function ' + re.escape(name) + r'\b.*?^}\r?$', path.read_text(encoding='utf-8'))
+        self.assertTrue(m, name)
+        return m.group(0)
+
+    def _run_vectors(self, path, name, urls):
+        script = self._function_text(path, name) + (
+            "\n$urls = ConvertFrom-Json $env:D1_TEST_URLS\n"
+            "$out = foreach ($u in $urls) { $r = & '" + name + "' $u; if ($r -is [bool]) { [string]$r } else { [string]$r } }\n"
+            "ConvertTo-Json -InputObject @($out) -Compress")
+        e = {k: v for k, v in os.environ.items() if not k.startswith('D1_')}
+        e['D1_TEST_URLS'] = json.dumps(urls)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'vectors.ps1'
+            f.write_text(script, encoding='utf-8')
+            r = run_pwsh(['-File', str(f)], e, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return json.loads(r.stdout)
+
+    def test_the_plain_ws_grammar_is_the_same_in_both_scripts(self):
+        urls = WS_ACCEPT + [WS_LONGEST_OK] + WS_REJECT
+        good = len(WS_ACCEPT) + 1
+        got = self._run_vectors(BOOT, 'Test-D1PlainWsAllowed', urls)
+        self.assertEqual(got[:good], ['True'] * good, got)
+        self.assertEqual(got[good:], ['False'] * len(WS_REJECT), got)
+        got = self._run_vectors(SESSION, 'Get-D1LocalRelayProblem', urls)  # '' = fine, else the reason
+        self.assertEqual(got[:good], [''] * good, got)
+        self.assertTrue(all(g for g in got[good:]), got)
+
+    def test_plain_ws_from_the_older_ways_is_loopback_only(self):
+        r = self.dry('D1_SERVERS=hosted\nD1_RELAY_URL=ws://10.11.12.20:8475/relay/v1\n', True, env={'D1_LAUNCHER_RELAY_URL': ''})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('a plain ws:// relay address must be 127.0.0.1, localhost or [::1]', r.stdout + r.stderr)
+        self.assertNotIn('10.11.12.20', r.stdout + r.stderr)
+        r = self.dry('D1_SERVERS=hosted\n', True, env={'D1_LAUNCHER_RELAY_URL': 'ws://relay.example.test/x'})
+        self.assertNotEqual(r.returncode, 0)
+        r = self.dry('D1_SERVERS=hosted\nD1_RELAY_URL=ws://127.0.0.1:8475/relay/v1\n', True, env={'D1_LAUNCHER_RELAY_URL': ''})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_local_dry_run_does_not_see_the_address(self):
         a = self.dry('D1_SERVERS=local\n', True, env={'D1_LAUNCHER_RELAY_URL': ''})
@@ -746,8 +816,8 @@ class Structure(unittest.TestCase):
 
 @unittest.skipUnless(PWSH and WINDOWS, 'pwsh on Windows')
 class TesterSetupLists(unittest.TestCase):
-    HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'emulator', 'emulator_config', 'relay']
-    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+    HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'emulator', 'emulator_config', 'relay']
+    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
 
     def run_setup(self, lay, settings, capable, with_relay=True, hosts_text=''):
         exe = lay.emu / 'shadPS4.exe'

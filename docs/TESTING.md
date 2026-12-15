@@ -34,21 +34,6 @@ before you start.
   If the update folder has another name, the Game info check fails and names the exact rename; the **Rename update folder**
   button (or `d1-tester-setup.ps1 -RenameUpdate`) renames it to `<base folder name>-UPDATE` beside the base. Nothing is
   renamed unless you press it (or run Set up everything, which presses it once).
-  Setup pairs a base with the update beside it (same folder: named `<base folder name>-UPDATE` or `-patch`, or under any
-  other name when it is the only update of that title there; it reads each folder's `sce_sys\param.sfo`: same TITLE_ID,
-  category patch for the update). When it finds none beside the base, it also looks one level out, once, when you press
-  Check or Set up (not while the window is open): the other folders in the base's parent folder's parent, and the folders
-  directly inside them, so a base and an update each in a folder of their own under one common folder are found. The
-  search is limited: nothing deeper, never a whole drive, at most 2000 entries and 200 folders in all, at most 64
-  entries and 32 folders inside any one neighbour, two seconds of time, and a `param.sfo` over 1 MiB is not read. An update found this way is named in the message above the checks with the
-  exact move to make (into the base's folder, named `<base folder name>-UPDATE`); Setup never moves it for you, and the
-  emulator only uses it once you have. If you pick the update folder and its base is in another folder, the same search
-  finds the base and says the same. If several are found, Setup says how many and uses none. If the limit (folders, total entries or time; a neighbour that merely holds many plain files does not count) was reached
-  before anything was found, it says the folders around the base were only partly searched (too many to check) and
-  how to place the update; for a 1.00 base the same message also says "This is the 1.00 base game. The 1.33 update was not found next to it".
-  If your base is the 1.00 game and no update is found, it says "This is the 1.00 base game.
-  The 1.33 update was not found next to it." instead of carrying on as if it were fine. A base that is already 01.33
-  gets no message.
 - A tester key from our Discord: type `/tester-key` there. You paste it into the launcher once. Only needed when playing on our hosted servers (not needed for **This PC**).
 - Only for "This PC" (the section after this one): plenty of free disk space for the prepared game data, and administrator
   rights, once, for the network setup. Windows asks you with its own permission prompt (UAC); the launcher never asks a
@@ -59,11 +44,6 @@ before you start.
 By default the game connects to our servers over the internet. There is no network setup, no game-data preparation, no
 PowerShell to install and no settings file to edit. (Playing on your own PC's servers is the separate section "Playing on
 This PC" below.)
-
-To try a server change the way our hosted servers would run it, [`ps4/hosting`](../ps4/hosting/README.md) is the hosted
-server's own session machinery (relay, slot launcher, per-session set runner, rendered session environments), which you can
-run on your own machine with one command. It is for people who change the servers; testers play on **Our servers** or
-**This PC** as described here.
 
 1. Download `ProjectTiger-tester-<version>.zip` from the GitHub release and unzip it to a folder with a short path, on a
    normal drive (not a network or WSL path). `RELEASE.txt` inside lists the exact source and emulator commits and a SHA-256
@@ -126,8 +106,8 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
       folder's drive has less than 1 GB free.
    3. **Set up the network.** Windows asks for permission once (UAC). Setup waits up to ten minutes for it to
       finish, then checks again. It adds the virtual network adapter itself; see below for what it changes.
-   4. **Check everything.** It runs the twelve checks and shows one row each: `pwsh`, `game`,
-      `eboot_pin`, `param_sfo`, `packages`, `modules`, `manifest`, `eboot_elf`, `emulator`, `emulator_config`,
+   4. **Check everything.** It runs the eleven checks and shows one row each: `pwsh`, `game`,
+      `eboot_pin`, `param_sfo`, `packages`, `manifest`, `eboot_elf`, `emulator`, `emulator_config`,
       `servers` and `network`. (`emulator_config` passes when the emulator has no settings file yet: it is created
       the first time you press Play. If it fails, press **Play** once; see "What the launcher changes in the
       emulator's settings" below.)
@@ -180,6 +160,24 @@ is still open) and show from the next launch. `python tools/item_manager/item_ma
 
 **Settings** (the gear at the top right, or **Options**) is a screen inside the launcher; besides Servers it has three tabs: Display,
 Controls and Keys. **Save** keeps your changes and **Cancel** leaves without saving.
+
+## Playing on your own local servers
+
+If you run the project's local servers kit (see `ps4/hosting/README.md`), Play can use your relay instead of Our
+servers. Copy the kit's tester key to the place the launcher reads it from (the same file as for Our servers), then add one line to
+`%APPDATA%\d1reimagined\launcher.env`, with the address the kit prints (the kit's relay is `ws://127.0.0.1:8475/relay/v1`):
+
+```
+D1_LOCAL_RELAY_URL=ws://127.0.0.1:8475/relay/v1
+```
+
+The address must be `ws://` or `wss://` to `127.0.0.1`, `localhost` or `[::1]` (a port and a path are as the kit prints them); a plain
+`ws://` to any other computer is refused, so your key never crosses a network in clear. While it is active, Home says "Servers: your own
+local servers (host:port)", Destiny asks the website for no address, notice or account (Settings > Change name is switched off), and a bug
+report is saved in `%LOCALAPPDATA%/d1reimagined/pending-reports/` instead of being sent: it is never uploaded, now or later, so hand it over
+yourself (the update check is unchanged). A wrong address, a key spelled in another letter case, or a `launcher.env` that is not saved as
+UTF-8 or cannot be read is shown on Home, and Play stops with "D1_LOCAL_RELAY_URL in launcher.env is not a local address: ...".
+Delete the line to go back to Our servers.
 
 ## What the network setup changes
 
@@ -351,15 +349,6 @@ or of another update, are listed with the reason ([docs/REGIONS.md](REGIONS.md) 
 files in text mode, which adds a byte to each line break. `sku_config.txt` is a small signed binary file despite its name, and
 with one extra byte the game ends itself right after it starts. Other text-like files can be changed the same way. Setup
 shows a `sku_config` warning (it never stops **Play**) when that file looks changed; copy it again in Binary mode.
-
-A copy that is not fully decrypted, or is damaged, can close the game a few seconds after it starts (the emulator reports a library
-in `sce_module` as "not valid ELF file"). The `modules` check opens every `.prx` and `.sprx` file in the dump's `sce_module` folder
-(hidden ones too), reads only its first bytes and applies the same header tests the emulator does; with a base and an update folder, the update's file is used where it has
-one, else the base's. Only the libraries the emulator certainly loads from the game folder (the `IsGame` entries of its sysmodule table: libSceFios2, libc,
-libSceFace, libSceSmart, libSceHand and the other game-folder libraries) can fail the row: Setup then says how many of how many (and the first name) and asks you to
-make a full decrypted copy of your own game again, including the `sce_module` folder. A bad header in any other module file is the warning `modules_other`
-(the game may still start), a file that could not be read just now (in use, a cloud placeholder) is the warning `modules_unread` and is not held against the dump,
-and a dump with no `sce_module` folder at all is the warning `modules_missing` (we do not yet know whether a dump can start without it). None of the warnings stops **Play**.
 
 ## Reporting a problem
 

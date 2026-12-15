@@ -272,7 +272,45 @@ fn tls_config() -> Arc<rustls::ClientConfig> {
     Arc::new(cfg)
 }
 
+/// Whether the relay address may be used: `wss://` (any letter case) as before, or plain `ws://` only to this PC's own loopback
+/// address, so the tester key never crosses a network in clear. The `ws://` grammar (the launcher and the session scripts hold the same):
+/// host exactly `127.0.0.1`, `localhost` (any case) or `[::1]`; an optional `:port` of 1 to 5 digits with a value of 1 to 65535; then
+/// nothing or a path starting with `/` (no user info, `?` or `#` before it); printable ASCII, no blanks, quotes or backslash; at most 512
+/// bytes. Anything that is not `wss://` or `ws://` is refused.
+pub fn url_allowed(url: &str) -> bool {
+    let b = url.as_bytes();
+    if b.len() >= 6 && b[..6].eq_ignore_ascii_case(b"wss://") {
+        return true;
+    }
+    if b.len() < 5 || !b[..5].eq_ignore_ascii_case(b"ws://") {
+        return false;
+    }
+    if b.len() > 512 || b.iter().any(|&c| c <= 0x20 || c >= 0x7F || matches!(c, b'"' | b'\'' | b'`' | b'\\')) {
+        return false;
+    }
+    let rest = &url[5..];
+    let authority = rest.split('/').next().unwrap_or("");
+    let (host, tail) = if authority.len() >= 5 && authority[..5].eq_ignore_ascii_case("[::1]") {
+        ("[::1]", &authority[5..])
+    } else {
+        match authority.find(':') {
+            Some(i) => (&authority[..i], &authority[i..]),
+            None => (authority, ""),
+        }
+    };
+    if !(host == "127.0.0.1" || host.eq_ignore_ascii_case("localhost") || host == "[::1]") {
+        return false;
+    }
+    match tail.strip_prefix(':') {
+        None => tail.is_empty(),
+        Some(p) => p.len() <= 5 && !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()) && matches!(p.parse::<u32>(), Ok(1..=65535)),
+    }
+}
+
 async fn connect(url: &str) -> Result<(BoxSink, BoxStream), String> {
+    if !url_allowed(url) {
+        return Err("plain ws:// is only for this PC's own address".to_string());
+    }
     let mut req = url.into_client_request().map_err(|_| "bad url".to_string())?;
     req.headers_mut().insert(
         "Sec-WebSocket-Protocol",
@@ -489,6 +527,54 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_ws_is_loopback_only() {
+        // The same vectors, with the same results, are in the launcher's hosted_tests.cpp and tests/test_hosted_contained.py.
+        let long = format!("ws://127.0.0.1/{}", "a".repeat(498));
+        assert_eq!(long.len(), 513);
+        let ok = [
+            "ws://127.0.0.1:8475/relay/v1",
+            "ws://127.0.0.1:8475",
+            "ws://localhost/relay/v1",
+            "ws://[::1]:8475/relay/v1",
+            "WS://LOCALHOST/x",
+            "ws://[::1]:80/x",
+            "ws://127.0.0.1:00080/x",
+            "ws://127.0.0.1:65535/x",
+            "wss://relay.example/relay/v1",
+        ];
+        for u in ok {
+            assert!(url_allowed(u), "{u}");
+        }
+        let bad = [
+            "ws://localhost?x@evil",
+            "ws://127.0.0.1:0/x",
+            "ws://127.0.0.1:65536/x",
+            "ws://127.0.0.1:99999/x",
+            "ws://127.0.0.1:+80/x",
+            "ws://127.0.0.1:/x",
+            "ws://127.0.0.1/a b",
+            " ws://127.0.0.1/x",
+            "ws://127.0.0.1@evil.example/",
+            "ws://127.0.0.1.evil.example/x",
+            "ws://[::ffff:127.0.0.1]/x",
+            "ws://2130706433/x",
+            "ws://127.0.0.2/x",
+            "ws://10.11.12.5:8475/relay/v1",
+            "ws://relay.example/relay/v1",
+            "ws://0.0.0.0:8475/relay/v1",
+            "ws://127.0.0.1/a\\b",
+            "ws://[::1/x",
+            "http://127.0.0.1/x",
+            "",
+        ];
+        for u in bad {
+            assert!(!url_allowed(u), "{u}");
+        }
+        assert!(!url_allowed(&long));
+        assert!(url_allowed(&long[..512]));
+    }
 
     #[tokio::test]
     async fn items_listener_binds_127_0_0_1_only() {

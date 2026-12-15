@@ -186,6 +186,14 @@ int main() {
         EXPECT(outcomeRetryable(SendOutcome::NetworkError) && outcomeRetryable(SendOutcome::Unavailable) && outcomeRetryable(SendOutcome::RateLimited));
         EXPECT(!outcomeRetryable(SendOutcome::BadRequest) && !outcomeRetryable(SendOutcome::TooLarge) && !outcomeRetryable(SendOutcome::Other) &&
                !outcomeRetryable(SendOutcome::Created));
+        EXPECT(!outcomeRetryable(SendOutcome::LocalOnly) && has(outcomeText(SendOutcome::LocalOnly, ""), "local servers"));
+        {   // a local report says so in its meta (last key), and a hosted one never does
+            ReportMeta m;
+            m.localServers = true;
+            EXPECT(isLocalServersMeta(buildMetaJson(m)) && has(buildMetaJson(m), "\"servers\":\"local\""));
+            EXPECT(!isLocalServersMeta(buildMetaJson(ReportMeta{})) && !has(buildMetaJson(ReportMeta{}), "servers"));
+            EXPECT(!isLocalServersMeta("not json") && !isLocalServersMeta("{\"servers\":\"hosted\"}"));
+        }
         EXPECT(has(outcomeText(SendOutcome::BadRequest, "description missing"), "description missing"));
         EXPECT(has(outcomeText(SendOutcome::RateLimited, ""), "later"));
         EXPECT(parseReportId("{\"id\":\"R-ab12cd34\"}") == "R-ab12cd34");

@@ -164,6 +164,7 @@ struct App {
     bool openCrashReport = false;  // that button was pressed: open the dialog after the frame
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
+    bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
     std::string testerId;          // the tester id of this Play's relay answer ("" when none); not cleared with the address, a report after the session needs it
@@ -514,6 +515,33 @@ d1l::NoticeBoard& noticeBoard() {
 
 bool noticeOff() { return d1lw::envVar(widen(d1l::kNoNoticeEnv).c_str()) == L"1"; }
 
+// What D1_LOCAL_RELAY_URL in launcher.env says for the hosted-servers path (tester mode, hosted chosen; else Off). Read from launcher.env at most once
+// a second (the Home screen asks every frame; the report threads ask too), or at once when `fresh`. Active: Play goes to the tester's own relay.
+// Rejected: Play will not start and Home says why. Off: nothing changes.
+struct LocalView {
+    d1l::LocalRelay::State state = d1l::LocalRelay::State::Off;
+    std::string hostPort, reason;
+};
+LocalView localView(bool fresh = false) {
+    static std::mutex lock;
+    static ULONGLONG lastRead = 0;
+    static LocalView view;
+    std::lock_guard<std::mutex> g(lock);
+    const ULONGLONG now = GetTickCount64();
+    if (fresh || now - lastRead > 1000 || lastRead == 0) {
+        lastRead = now;
+        view = {};
+        if (d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted) {
+            const d1l::LocalRelay lr = d1_hosted::localRelay();
+            view.state = lr.state;
+            view.hostPort = lr.hostPort;
+            view.reason = lr.reason;
+        }
+    }
+    return view;
+}
+bool localServersActive() { return localView().state == d1l::LocalRelay::State::Active; }
+
 long long unixNow() {
     FILETIME ft{};
     GetSystemTimeAsFileTime(&ft);
@@ -540,6 +568,9 @@ std::string localTimeText(long long unixSeconds) {
 
 // The banner line for the screens ("" when there is no notice, or it has run its 5 minutes past the start).
 std::string noticeBannerNow() {
+    if (const LocalView v = localView(); v.state != d1l::LocalRelay::State::Off) {  // the hosted maintenance notice does not apply; the line says where Play goes
+        return v.state == d1l::LocalRelay::State::Active ? d1l::localServersLabel(v.hostPort) : d1l::localServersRejectedBanner(v.reason);
+    }
     const d1l::Notice n = noticeBoard().get();
     if (!n.present) return {};
     return d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
@@ -594,7 +625,10 @@ void startNoticePoll() {
                     std::string body;
                     d1l::Notice n;
                     int now = 2;
-                    if (fetchNoticeBounded(url, body)) {
+                    if (localView().state != d1l::LocalRelay::State::Off) {  // a local session is not held up by the hosted notice: no request while D1_LOCAL_RELAY_URL is set
+                        noticeBoard().set(n);
+                        now = 0;
+                    } else if (fetchNoticeBounded(url, body)) {
                         n = d1l::parseNotice(body);
                         now = n.present ? 1 : 0;
                     }
@@ -652,7 +686,8 @@ void syncNoticeFile() {
     if (noticeOff()) return;
     const std::wstring path = noticeFilePath();
     if (path.empty()) return;
-    const std::string want = d1l::noticeFileContent(noticeBoard().get(), unixNow());
+    // Own local servers: the emulator is never given a hosted notice, whatever the board holds.
+    const std::string want = localView().state == d1l::LocalRelay::State::Active ? std::string() : d1l::noticeFileContent(noticeBoard().get(), unixNow());
     if (noticeFileLast && *noticeFileLast == want) return;
     if (!(want.empty() ? clearNoticeFile(path) : replaceFileAtomically(path, want))) return;  // tried again at the next tick
     noticeFileLast = want;
@@ -1307,6 +1342,7 @@ void launch() {
     // This child's environment block carries the notice file, the server mode and the mark file for the emulator (sessionEnvironment) and, hosted,
     // the address (D1_LAUNCHER_RELAY_URL); this process' own environment is not changed.
     noticeFileLast.reset();
+    localView(true);   // read launcher.env again now: the notice file of this session must follow what it says at this start
     syncNoticeFile();  // the file is there before the emulator starts (or a stale one is removed)
     std::wstring childEnv = sessionEnvironment(app.hosted, app.relayUrl, app.account.name);
     const BOOL ok = CreateProcessW(nullptr, wide.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
@@ -1331,7 +1367,7 @@ void launch() {
     app.runFolderLogged.clear();
     {
         d1l::SessionFacts& facts = d1_report::sessionFacts();
-        facts.mode = app.hosted ? "our servers" : "This PC";
+        facts.mode = app.localPlay ? "local servers" : app.hosted ? "our servers" : "This PC";
         facts.lastOutcome = "the start is under way";
         d1_upload::setTesterId(app.hosted ? app.testerId : std::string());  // This PC: no tester id in a report
     }
@@ -1373,6 +1409,7 @@ void start(d1l::Session s, int activity = 0) {
         return;
     }
     app.hosted = d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted;
+    app.localPlay = false;
     if (const std::string problem = d1l::activityProblem(app.activities, s, app.hosted, activity); !problem.empty()) {
         logEvent(L"Play pressed: not started, activity " + std::to_wstring(activity) + L": " + widen(problem));
         d1ui::modalShow("This activity cannot start", problem + ".", {{"OK", 1, true}});
@@ -1404,6 +1441,17 @@ void start(d1l::Session s, int activity = 0) {
     app.autoReportSent = false;
     d1_upload::setTesterId(std::string());  // nor into a report about this Play when it fails before launch (This PC, or a refused hosted start)
     logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.hosted ? L", our servers" : L", This PC"));
+    d1l::LocalRelay local;  // D1_LOCAL_RELAY_URL: Play goes to the tester's own relay, no request to the website for an address
+    if (app.hosted) {
+        local = d1_hosted::localRelay();
+        if (local.state == d1l::LocalRelay::State::Rejected) {  // never a silent fall back to the hosted relay
+            app.hosted = false;
+            logEvent(L"Play pressed: not started, D1_LOCAL_RELAY_URL is not a local address: " + widen(local.reason));
+            d1ui::modalShow("Your local servers address is not valid", d1l::localRelayRejectedText(local.reason), {{"OK", 1, true}});
+            invalidate();
+            return;
+        }
+    }
     if (app.hosted) {
         // The tester key first: with none, the key box opens instead of a request.
         std::string key = d1_hosted::loadKey();
@@ -1418,6 +1466,12 @@ void start(d1l::Session s, int activity = 0) {
         app.retriesFull = app.retriesKey = 0;
         app.retryKind = d1l::RetryKind::None;
         app.relayUrl.clear();
+        if (local.state == d1l::LocalRelay::State::Active) {
+            app.localPlay = true;
+            d1_report::sessionFacts().mode = "local servers";
+            app.relayUrl = local.url;  // used exactly as the website's address is (checked() asks for none when it is set)
+            logEvent(L"Play pressed: your own local servers (" + widen(local.hostPort) + L"); the website is not asked for an address");
+        }
     }
     // The checks that need no address run first (a broken game folder must not spend a request); the address follows (checked()).
     app.localChecked = false;
@@ -2398,11 +2452,16 @@ void runPending() {
         d1ui::modalShow("Withdraw from the tester terms?", std::string(d1l::kTermsWithdrawEffect) + ".", {{"Cancel", 1, true}, {"Withdraw", 3, false}});
         invalidate();
     }
-    if (d1l_settings::takeRenameRequest() && !d1l_account::isOpen()) {  // "Change name..." on Settings' Servers tab
-        app.accountForPlay = false;
-        d1l_account::open(d1l_account::Mode::Rename, d1l_settings::guardianName());
-        logEvent(L"dialog shown: Change your Guardian name");
-        invalidate();
+    if (d1l_settings::takeRenameRequest()) {  // "Change name..." on Settings' Servers tab
+        if (localServersActive()) {  // no account request of any kind while D1_LOCAL_RELAY_URL is in use
+            d1ui::modalShow("Change name", "Not available while you play on your own local servers.", {{"OK", 1, true}});
+            invalidate();
+        } else if (!d1l_account::isOpen()) {
+            app.accountForPlay = false;
+            d1l_account::open(d1l_account::Mode::Rename, d1l_settings::guardianName());
+            logEvent(L"dialog shown: Change your Guardian name");
+            invalidate();
+        }
     }
     if (d1l_account::Submit sub; d1l_account::takeSubmit(sub)) {  // Create / Save name was pressed: the request is made off the UI thread
         accountRequest(true, sub.name, sub.start);
@@ -2889,6 +2948,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     loadDiscordState();
     d1l_wizard::reloadServers();  // launcher.env D1_SERVERS and the key file, once
     ShowWindow(app.window, SW_SHOW);
+    d1_upload::setLocalServersProbe(&localServersActive);
     d1_upload::startQuietRetry(app.window);  // reports the player chose to "Send later", tried again once per start
 
     d1l::Version installedVer;

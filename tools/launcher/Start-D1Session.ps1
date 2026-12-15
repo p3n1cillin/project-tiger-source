@@ -93,7 +93,8 @@ function Show-Command([string]$Why, [string[]]$Words) {
 # -- the settings -----------------------------------------------------------------------------------
 $knobs = [ordered]@{}
 $own = [ordered]@{}
-# Where the servers run (D1_SERVERS: local or hosted) and the relay's address (D1_RELAY_URL, the older way to give it):
+# Where the servers run (D1_SERVERS: local or hosted), the relay's address (D1_RELAY_URL, the older way to give it) and D1_LOCAL_RELAY_URL
+# (a relay on this PC's own loopback address: the launcher uses it instead of asking the website for one):
 # the session's own choice, never an emulator knob.
 $hosting = [ordered]@{}
 # Why a numeric knob's value cannot be used ('' = fine); the same ranges as the launcher's own check (session.cpp).
@@ -152,7 +153,7 @@ if ($Settings -and (Test-Path -LiteralPath $Settings -PathType Leaf)) {
         $key = $Matches[1]; $value = $Matches[2]
         # An empty D1_FPS is "Default" (older Settings saves wrote it): the profile's own value stays, it is not unset.
         if ($key -eq 'D1_FPS' -and $value -eq '') { continue }
-        if ($key -in 'D1_SERVERS', 'D1_RELAY_URL') { $hosting[$key] = $value; continue }
+        if ($key -in 'D1_SERVERS', 'D1_RELAY_URL', 'D1_LOCAL_RELAY_URL') { $hosting[$key] = $value; continue }
         # D1: the player's own name for a This PC session (the item manager writes it); checked as the boot checks it.
         if ($key -eq 'D1_PLAYER_NAME') { $localPlayerName = $value; continue }
         $problem = Get-KnobProblem $key $value
@@ -245,6 +246,35 @@ if (-not $Hosted) {
 # environment before the emulator starts. Everywhere else it is shown as (hidden).
 $relayUrl = if ($env:D1_LAUNCHER_RELAY_URL) { $env:D1_LAUNCHER_RELAY_URL } elseif ($hosting['D1_RELAY_URL']) { $hosting['D1_RELAY_URL'] } else { '' }
 Remove-Item -Path env:D1_LAUNCHER_RELAY_URL -ErrorAction SilentlyContinue
+# D1_LOCAL_RELAY_URL (launcher.env; hosted mode only): the tester's own relay. The grammar (the same in d1l::parseLocalRelay of the launcher, in
+# d1-relay's url_allowed and in Start-D1ContainedBoot.ps1): ws or wss in any letter case, a host that is exactly 127.0.0.1, localhost or [::1],
+# an optional :port of 1 to 5 digits with a value of 1 to 65535, then nothing or a path starting with /; printable ASCII, no blanks, quotes or
+# backslash, at most 512 bytes. A plain ws:// to any other host is refused (the tester key would cross the network in clear). When the setting
+# is set it is the address, and a bad value stops the start: it never falls back to another relay. (A launcher.env that cannot be read stops
+# this script at the read above: ReadAllText throws, so a setting is never missed silently.) Returns the reason, '' when the address is fine.
+function Get-D1LocalRelayProblem([string]$Url) {
+    if ($Url.Length -gt 512) { return 'the address is too long' }
+    if ($Url -cmatch '[^\x21-\x7E]' -or $Url -match '["''`\\]') { return 'the address has a character that is not allowed' }
+    if ($Url -notmatch '^(?i)wss?://') { return 'it must start with ws:// or wss://' }
+    $rest = $Url -replace '^(?i)wss?://', ''
+    $slash = $rest.IndexOf('/')
+    $authority = if ($slash -lt 0) { $rest } else { $rest.Substring(0, $slash) }
+    if ($authority -notmatch '^(?i)(127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?$') {
+        if ($authority -match '^(?i)(127\.0\.0\.1|localhost|\[::1\]):') { return 'the port is not valid' }
+        return 'the host must be 127.0.0.1, localhost or [::1]'
+    }
+    if ($Matches[2] -and ([int]$Matches[2] -lt 1 -or [int]$Matches[2] -gt 65535)) { return 'the port is not valid' }
+    ''
+}
+if ($Hosted -and $hosting['D1_LOCAL_RELAY_URL']) {
+    $relayUrl = $hosting['D1_LOCAL_RELAY_URL']
+    $why = Get-D1LocalRelayProblem $relayUrl
+    if ($why) { throw "D1_LOCAL_RELAY_URL in launcher.env is not a local address: $why" }
+}
+# A plain ws:// address (from any of the three ways to give one) is for this PC's own loopback address only; wss:// is as before.
+if ($Hosted -and $relayUrl -match '^(?i)ws://' -and (Get-D1LocalRelayProblem $relayUrl)) {
+    throw 'Hosted servers: a plain ws:// relay address must be 127.0.0.1, localhost or [::1].'
+}
 # The boot reports the outcome of a hosted start here (ready, server-full, unknown-key or failed); this script reads it after the start
 # (Wait-HostedOutcome), so that the relay's exact refusals end this script with their own code (Exit-Session's table), whatever session it is.
 $statusFile = ''
