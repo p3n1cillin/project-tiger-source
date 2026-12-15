@@ -1200,26 +1200,74 @@ class ModulesCheck(unittest.TestCase):
         return lay
 
     def test_plain_elf_and_self_wrapped_modules_pass(self):
-        rows = self.rows(self.layout({'libA.prx': synthetic_elf(), 'libB.sprx': synthetic_self(), 'libC.prx': synthetic_elf(e_type=0xFE10, shentsize=64),
+        rows = self.rows(self.layout({'libSceFios2.prx': synthetic_elf(), 'libB.sprx': synthetic_self(), 'libC.prx': synthetic_elf(e_type=0xFE10, shentsize=64),
                                       'notes.txt': b'not a module'}))
         self.assertTrue(rows['modules']['ok'], rows['modules'])
         self.assertIn('3 file(s)', rows['modules']['detail'])
-        self.assertNotIn('modules_missing', rows)
+        for extra in ('modules_missing', 'modules_other', 'modules_unread'):
+            self.assertNotIn(extra, rows)
 
-    def test_garbage_empty_short_and_wrong_header_fields_fail_with_the_count_and_first_name(self):
-        rows = self.rows(self.layout({'libFios2.prx': bytes(range(256)) * 4, 'libGood.prx': synthetic_elf(), 'libEmpty.prx': b'', 'libShort.prx': b'\x7fELF' + bytes(20),
-                                      'libMachine.prx': synthetic_elf(machine=0x28), 'libPh.sprx': synthetic_elf(phentsize=32),
-                                      'libSelfBad.prx': synthetic_self()[:40]}))
+    def test_garbage_empty_short_and_wrong_header_fields_fail_in_a_library_the_game_loads(self):
+        rows = self.rows(self.layout({'libSceFios2.prx': bytes(range(256)) * 4, 'libSceFace.prx': b'', 'libSceSmart.prx': b'\x7fELF' + bytes(20),
+                                      'libSceHand.prx': synthetic_elf(machine=0x28), 'libc.prx': synthetic_elf(phentsize=32), 'libGood.prx': synthetic_elf(),
+                                      'libSceJobManager.prx': synthetic_self()[:40]}))
         c = rows['modules']
         self.assertFalse(c['ok'])
-        self.assertTrue(c['detail'].startswith('6 of 7 files in sce_module are not in a form the emulator can load (first: libEmpty.prx).'), c['detail'])
+        self.assertTrue(c['detail'].startswith('6 of 7 files in sce_module are not in a form the emulator can load (first: libc.prx).'), c['detail'])
         self.assertIn('would close a few seconds after starting', c['detail'])
         self.assertIn('including the sce_module folder', c['fix'])
+        self.assertNotIn('modules_other', rows)
+
+    def test_a_bad_header_in_any_other_module_is_only_a_warning_row(self):
+        rows = self.rows(self.layout({'libSceFios2.prx': synthetic_elf(), 'libSceUnused.prx': b'junk', 'libSceOther.sprx': b'', 'libSceFios2Extra.prx': synthetic_elf()}))
+        self.assertTrue(rows['modules']['ok'], rows['modules'])
+        self.assertIn('2 file(s)', rows['modules']['detail'])   # only the files that passed are counted
+        o = rows['modules_other']
+        self.assertFalse(o['ok'])
+        self.assertTrue(o['detail'].startswith('2 other file(s) in sce_module are not in a form the emulator can load (first: libSceOther.sprx). The game may still start;'), o['detail'])
+        self.assertIn('make a full decrypted copy again', o['detail'])
+
+    def test_a_hidden_bad_game_library_is_still_found(self):
+        lay = self.layout({'libSceFios2.prx': b'junk'})
+        subprocess.run(['attrib', '+h', str(lay.game / 'sce_module' / 'libSceFios2.prx')], check=True, capture_output=True)
+        self.assertFalse(self.rows(lay)['modules']['ok'])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'holds a file open without sharing (Windows only)')
+    def test_a_file_that_cannot_be_read_is_a_warning_row_and_never_fails_the_row(self):
+        import ctypes
+        lay = self.layout({'libSceFios2.prx': synthetic_elf(), 'libSceFace.prx': synthetic_elf(), 'libSceOther.prx': b'junk'})
+        locked = str(lay.game / 'sce_module' / 'libSceFace.prx')
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        h = k32.CreateFileW(locked, 0x80000000, 0, None, 3, 0x80, None)   # GENERIC_READ, no sharing, OPEN_EXISTING
+        self.assertNotEqual(h, ctypes.c_void_p(-1).value)
+        self.addCleanup(k32.CloseHandle, ctypes.c_void_p(h))
+        rows = self.rows(lay)
+        self.assertTrue(rows['modules']['ok'], rows['modules'])
+        self.assertIn('1 file(s)', rows['modules']['detail'])
+        u = rows['modules_unread']
+        self.assertFalse(u['ok'])
+        self.assertEqual(u['detail'], '1 file(s) in sce_module could not be read just now (first: libSceFace.prx); they were not checked.')
+        self.assertIn('modules_other', rows)
+
+    def test_a_locked_game_library_alone_never_fails_the_run(self):
+        import ctypes
+        lay = self.layout({'libSceFios2.prx': synthetic_elf()})
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        h = k32.CreateFileW(str(lay.game / 'sce_module' / 'libSceFios2.prx'), 0x80000000, 0, None, 3, 0x80, None)
+        self.addCleanup(k32.CloseHandle, ctypes.c_void_p(h))
+        rows = self.rows(lay)
+        self.assertTrue(rows['modules']['ok'])
+        self.assertIn('0 file(s)', rows['modules']['detail'])
+        self.assertFalse(rows['modules_unread']['ok'])
 
     def test_a_self_header_with_a_wrong_field_is_read_as_a_plain_elf_and_fails(self):
         bad = bytearray(synthetic_self())
         bad[7] = 0x11                                              # attributes: not the accepted 0x12
-        self.assertFalse(self.rows(self.layout({'a.prx': bytes(bad)}))['modules']['ok'])
+        self.assertFalse(self.rows(self.layout({'libSceFios2.prx': bytes(bad)}))['modules']['ok'])
 
     def test_a_missing_sce_module_folder_is_only_a_warning_row(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1232,10 +1280,10 @@ class ModulesCheck(unittest.TestCase):
             self.assertRegex(r.stdout, r'WARN\s+modules_missing')
 
     def test_a_bad_module_fails_the_run_and_a_warning_alone_does_not_change_the_exit_code(self):
-        bad = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'a.prx': b'junk'}).env())
-        good = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'a.prx': synthetic_elf()}).env())
+        bad = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'libSceFios2.prx': b'junk'}).env())
+        good = pwsh(['-File', str(TESTER_SETUP), '-Json'], self.layout({'libSceFios2.prx': synthetic_elf()}).env())
         self.assertEqual(bad.returncode, 1)
-        self.assertRegex(pwsh(['-File', str(TESTER_SETUP)], self.layout({'a.prx': b'junk'}).env()).stdout, r'FAIL\s+modules')
+        self.assertRegex(pwsh(['-File', str(TESTER_SETUP)], self.layout({'libSceFios2.prx': b'junk'}).env()).stdout, r'FAIL\s+modules')
         nofolder = tempfile.TemporaryDirectory()
         self.addCleanup(nofolder.cleanup)
         bare = Layout(nofolder.name)

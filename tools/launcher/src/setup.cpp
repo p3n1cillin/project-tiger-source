@@ -5,6 +5,7 @@
 #include "d1l/setup.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstring>
 #include <fstream>
@@ -62,7 +63,11 @@ const KnownTitle* knownTitle(const std::string& name) {
 // A text value of sce_sys/param.sfo ("" when the file or key is missing or malformed): the public SFO layout, as in
 // tools/ps4_setup/D1Sfo.ps1 (header 20 bytes: "\0PSF", version, key table, data table, count; entries of 16 bytes
 // { key offset u16, format u16, length u32, max length u32, data offset u32 }). Only text formats 0x0004 and 0x0204.
+constexpr std::uintmax_t kMaxSfoBytes = 1u << 20;
 std::string sfoText(const fs::path& dir, std::string_view key) {
+    std::error_code sizeEc;
+    const auto size = fs::file_size(dir / "sce_sys" / "param.sfo", sizeEc);
+    if (sizeEc || size > kMaxSfoBytes) return {};  // a real param.sfo is a few KB: anything big is not one, and is not read
     std::ifstream in(dir / "sce_sys" / "param.sfo", std::ios::binary);
     if (!in) return {};
     const std::string b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -172,6 +177,10 @@ std::string nearbyBaseWarning(const fs::path& base) {
             return std::to_string(near.size()) + " update folders for " + sfoText(base, "TITLE_ID") + " were found near the base folder '" + bn +
                    "', so none was chosen. Keep only the update you want, put it in the same folder as '" + bn + "' and name it '" + bn +
                    "-UPDATE'; nothing was moved for you.";
+        }
+        if (version == "01.00" && st.capped) {
+            return "This is the 1.00 base game. The 1.33 update was not found next to it, and the folders around it were only partly searched (too many to check). Put the 1.33 update folder in the same folder as '" +
+                   bn + "' and name it '" + bn + "-UPDATE'.";
         }
         if (st.capped) return nearbyPartly(base);
         if (version == "01.00") {
@@ -355,8 +364,10 @@ DumpPick pickImpl(const fs::path& chosen, fs::path* orphanUpdate) {
 
 DumpPick pickDumpFolder(const fs::path& chosen) { return pickImpl(chosen, nullptr); }
 
-std::vector<fs::path> nearbyDumps(const fs::path& dir, std::string_view title, std::string_view category, NearbyStats* statsOut) {
+std::vector<fs::path> nearbyDumps(const fs::path& dir, std::string_view title, std::string_view category, NearbyStats* statsOut, int budgetMs) {
     NearbyStats st;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(budgetMs);
+    const auto outOfTime = [&] { return std::chrono::steady_clock::now() >= deadline; };
     std::vector<fs::path> found;
     const fs::path parent = dir.parent_path(), grand = parent.parent_path();
     if (!title.empty() && !parent.empty() && !grand.empty() && grand != parent) {
@@ -368,7 +379,7 @@ std::vector<fs::path> nearbyDumps(const fs::path& dir, std::string_view title, s
         std::error_code ec;
         fs::directory_iterator it(grand, ec), end;
         for (; !ec && it != end; it.increment(ec)) {
-            if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap) {
+            if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap || outOfTime()) {
                 st.capped = true;
                 break;
             }
@@ -382,15 +393,19 @@ std::vector<fs::path> nearbyDumps(const fs::path& dir, std::string_view title, s
             }
         }
         for (const fs::path& n : neighbours) {
-            if (st.capped && (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap)) break;
+            if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap || outOfTime()) {  // no budget left for any neighbour
+                st.capped = true;
+                break;
+            }
             int entries = 0, folders = 0;
             std::error_code e3;
             fs::directory_iterator sub(n, e3), subEnd;
             for (; !e3 && sub != subEnd; sub.increment(e3)) {
-                if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap || entries >= kNearbyChildEntryCap || folders >= kNearbyChildFolderCap) {
-                    st.capped = true;
+                if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap || folders >= kNearbyChildFolderCap || outOfTime()) {
+                    st.capped = true;  // more folders may be left that could hold a game folder
                     break;
                 }
+                if (entries >= kNearbyChildEntryCap) break;  // a neighbour full of files: its first entries were enough, and that is not "too many folders to check"
                 ++st.entries;
                 ++entries;
                 try {
@@ -418,7 +433,10 @@ DumpPick pickDumpFolderNearby(const fs::path& chosen) {
             NearbyStats st;
             const std::vector<fs::path> bases = nearbyDumps(orphan, sfoText(orphan, "TITLE_ID"), "gd", &st);
             const std::string un = forward(orphan.filename());
-            if (bases.size() == 1) {
+            std::string missingFile;
+            if (bases.size() == 1 && !hasDumpFiles(bases.front(), missingFile)) {  // the same file tests as a base picked by hand
+                r.error += " A base folder near it, '" + forward(bases.front().filename()) + "', is incomplete: " + missingFile + " was not found.";
+            } else if (bases.size() == 1) {
                 const std::string bn = forward(bases.front().filename());
                 r.ok = true;
                 r.error.clear();
@@ -570,7 +588,7 @@ std::string describeCheck(const CheckResult& c) {
     return s;
 }
 
-bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == "modules_missing" || id == kSkuSizeCheckId; }
+bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == "modules_missing" || id == "modules_other" || id == "modules_unread" || id == kSkuSizeCheckId; }
 
 bool skuConfigHeaderGood(std::string_view firstBytes) {
     static const char kHead[8] = {1, 0, 0, 0, 0, 0, 0, 0};
@@ -613,6 +631,8 @@ std::string plainCheckLabel(std::string_view id) {
                    {"packages", "Game packages"},
                    {"modules", "Game libraries (sce_module)"},
                    {"modules_missing", "Game libraries (sce_module)"},
+                   {"modules_other", "Game libraries (sce_module)"},
+                   {"modules_unread", "Game libraries (sce_module)"},
                    {"sku_config", "Game file sku_config.txt"},
                    {kSkuFileCheckId, "Game file sku_config.txt (present, header)"},
                    {kSkuSizeCheckId, "Game file sku_config.txt (size)"},

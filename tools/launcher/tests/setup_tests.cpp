@@ -204,6 +204,7 @@ int main() {
         for (int i = 0; i < 230; ++i) fs::create_directories(tmp / "lay6" / ("d" + std::to_string(1000 + i)));
         p = pickDumpFolderNearby(tmp / "lay6" / "parentA" / "CUSA00219-app");
         EXPECT(p.ok && p.update.empty() && p.warning.find("only partly searched") != std::string::npos);
+        EXPECT(p.warning.find("This is the 1.00 base game. The 1.33 update was not found next to it, and the folders around it were only partly searched (too many to check). Put the 1.33 update folder in the same folder as 'CUSA00219-app' and name it 'CUSA00219-app-UPDATE'.") == 0);
         NearbyStats st6;
         nearbyDumps(tmp / "lay6" / "parentA" / "CUSA00219-app", T, "gp", &st6);
         EXPECT(st6.capped && st6.folders <= 200);
@@ -228,6 +229,30 @@ int main() {
         p = pickDumpFolderNearby(tmp / "lay10" / "parentA" / "CUSA00219-app");
         EXPECT(p.ok && p.update.empty() && p.warning.find("only partly searched") != std::string::npos);
         EXPECT(nearbyDumps(tmp / "lay10" / "parentA" / "CUSA00219-app", T, "gp", &st).empty() && st.capped && st.entries <= 2000);
+        // 13. a neighbour with many plain files is not "too many folders to check"; one with more than 32 folders is
+        writeSfo(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        for (int i = 0; i < 100; ++i) touch(tmp / "lay13" / "files" / ("f" + std::to_string(i) + ".bin"));
+        EXPECT(nearbyDumps(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gp", &st).empty() && !st.capped);
+        p = pickDumpFolderNearby(tmp / "lay13" / "parentA" / "CUSA00219-app");
+        EXPECT(p.warning.find(kNone) == 0 && p.warning.find("partly") == std::string::npos);
+        for (int i = 0; i < 40; ++i) fs::create_directories(tmp / "lay13" / "many" / ("s" + std::to_string(1000 + i)));
+        nearbyDumps(tmp / "lay13" / "parentA" / "CUSA00219-app", T, "gp", &st);
+        EXPECT(st.capped);
+        // 14. the wall-clock budget: no time, no search (capped), whatever is there
+        EXPECT(!nearbyDumps(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gp", &st, 2000).empty());
+        EXPECT(nearbyDumps(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gp", &st, 0).empty() && st.capped && st.entries == 0);
+        // 15. a param.sfo over 1 MiB is not read
+        writeSfo(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay15" / "parentB" / "big", T, "gp");
+        EXPECT(nearbyDumps(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gp").size() == 1);
+        { std::ofstream(tmp / "lay15" / "parentB" / "big" / "sce_sys" / "param.sfo", std::ios::binary | std::ios::app) << std::string((1u << 20) + 16, 'x'); }
+        EXPECT(nearbyDumps(tmp / "lay15" / "parentA" / "CUSA00219-app", T, "gp").empty());
+        // 16. the mirror's base must have its files (eboot.bin and param.sfo), like a base picked by hand
+        writeSfo(tmp / "lay16" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
+        fs::remove(tmp / "lay16" / "parentA" / "CUSA00219-app" / "eboot.bin");
+        writeSfo(tmp / "lay16" / "parentB" / "CUSA00219-patch", T, "gp");
+        p = pickDumpFolderNearby(tmp / "lay16" / "parentB" / "CUSA00219-patch");
+        EXPECT(!p.ok && p.error.find("base folder was not found") != std::string::npos);
         // 11. the mirror: the update picked, its base in another parent
         writeSfo(tmp / "lay11" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
         writeSfo(tmp / "lay11" / "parentB" / "CUSA00219-patch", T, "gp");
@@ -711,8 +736,10 @@ int main() {
         // modules: a failed row sends the tester back to the dump; a missing sce_module folder is only a warning
         EXPECT(fixActionFor("modules") == FixAction::ChooseFolder && plainProblem("modules").find("sce_module") != std::string::npos);
         EXPECT(nextStepFor({{"game", true, "d", ""}, {"modules", false, "x", "y"}}, true) == NextStep::FindGame);
-        const std::vector<CheckResult> mm = {{"game", true, "d", ""}, {"modules_missing", false, "n", "f"}};
-        EXPECT(isWarningCheckId("modules_missing") && hasWarning(mm) && blockingChecksText(mm).empty() && nextStepFor(mm, true) == NextStep::Play);
+        for (const char* id : {"modules_missing", "modules_other", "modules_unread"}) {
+            const std::vector<CheckResult> mm = {{"game", true, "d", ""}, {id, false, "n", "f"}};
+            EXPECT(isWarningCheckId(id) && hasWarning(mm) && blockingChecksText(mm).empty() && nextStepFor(mm, true) == NextStep::Play && allChecksPassed(mm, 0));
+        }
         EXPECT(plainCheckLabel("old_network") == "Old network setup" && plainProblem("old_network").find("no longer needs it") != std::string::npos);
     }
     fs::remove_all(tmp);

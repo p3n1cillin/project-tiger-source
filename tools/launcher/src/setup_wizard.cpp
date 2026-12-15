@@ -326,10 +326,10 @@ std::string pickMessage() { return g_pickWarning.empty() ? g_pickNote : g_pickNo
 
 // Validates the boxes and writes paths.json. Returns "" on success, else what is wrong.
 std::wstring savePaths() {
+    forgetPick();  // before any early return: a note about an earlier folder never outlives this save
     const std::wstring dataRoot = widen(d1l::cleanPathInput(narrow(boxText(w.data))));
     if (dataRoot.empty()) return L"Choose a data folder.";
     if (!std::filesystem::path(dataRoot).is_absolute()) return L"Give the full path of the data folder (for example D:/ProjectTiger), not a relative one.";
-    forgetPick();
     // The one place that looks one folder level out for an update (it lists folders and reads files): here, when the tester saves, never while drawing.
     const d1l::DumpPick pick = d1l::pickDumpFolderTextNearby(narrow(boxText(w.game)));
     if (!pick.ok) return widen(pick.error);

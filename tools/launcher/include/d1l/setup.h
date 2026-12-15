@@ -72,8 +72,10 @@ struct NearbyStats {
 };
 // The dump folders (param.sfo with this TITLE_ID and CATEGORY, "gp" update or "gd" base) one level out from `dir`: the other direct folders of dir's
 // parent's parent, then those folders' own direct folders. Never recursive, never a drive scan: at most 2000 entries and 200 folders in all, 64 entries
-// and 32 folders inside any one neighbour, nothing when the parent has no distinct parent (a drive root). Unreadable folders are skipped.
-std::vector<std::filesystem::path> nearbyDumps(const std::filesystem::path& dir, std::string_view title, std::string_view category, NearbyStats* stats = nullptr);
+// and 32 folders inside any one neighbour, and 2 seconds of wall-clock time (budgetMs); `capped` is set when the folder, total-entry or time limit stopped it
+// (a neighbour with many plain files is not "too many to check"), nothing when the parent has no distinct parent (a drive root). Unreadable folders are skipped.
+std::vector<std::filesystem::path> nearbyDumps(const std::filesystem::path& dir, std::string_view title, std::string_view category, NearbyStats* stats = nullptr,
+                                                int budgetMs = 2000);
 // Blanks and surrounding double quotes removed (repeatedly).
 std::string cleanPathInput(std::string_view text);
 std::filesystem::path pathFromUtf8(std::string_view utf8);

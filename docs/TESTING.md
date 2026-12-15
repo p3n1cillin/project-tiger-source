@@ -39,13 +39,14 @@ before you start.
   category patch for the update). When it finds none beside the base, it also looks one level out, once, when you press
   Check or Set up (not while the window is open): the other folders in the base's parent folder's parent, and the folders
   directly inside them, so a base and an update each in a folder of their own under one common folder are found. The
-  search is limited: nothing deeper, never a whole drive, at most 2000 entries and 200 folders in all, and at most 64
-  entries and 32 folders inside any one neighbour. An update found this way is named in the message above the checks with the
+  search is limited: nothing deeper, never a whole drive, at most 2000 entries and 200 folders in all, at most 64
+  entries and 32 folders inside any one neighbour, two seconds of time, and a `param.sfo` over 1 MiB is not read. An update found this way is named in the message above the checks with the
   exact move to make (into the base's folder, named `<base folder name>-UPDATE`); Setup never moves it for you, and the
   emulator only uses it once you have. If you pick the update folder and its base is in another folder, the same search
-  finds the base and says the same. If several are found, Setup says how many and uses none. If the limit was reached
-  before anything was found, it says "The folders around '<base>' were only partly searched (too many to check)" and
-  how to place the update. If your base is the 1.00 game and no update is found, it says "This is the 1.00 base game.
+  finds the base and says the same. If several are found, Setup says how many and uses none. If the limit (folders, total entries or time; a neighbour that merely holds many plain files does not count) was reached
+  before anything was found, it says the folders around the base were only partly searched (too many to check) and
+  how to place the update; for a 1.00 base the same message also says "This is the 1.00 base game. The 1.33 update was not found next to it".
+  If your base is the 1.00 game and no update is found, it says "This is the 1.00 base game.
   The 1.33 update was not found next to it." instead of carrying on as if it were fine. A base that is already 01.33
   gets no message.
 - A tester key from our Discord: type `/tester-key` there. You paste it into the launcher once. Only needed when playing on our hosted servers (not needed for **This PC**).
@@ -347,11 +348,13 @@ with one extra byte the game ends itself right after it starts. Other text-like 
 shows a `sku_config` warning (it never stops **Play**) when that file looks changed; copy it again in Binary mode.
 
 A copy that is not fully decrypted, or is damaged, can close the game a few seconds after it starts (the emulator reports a library
-in `sce_module` as "not valid ELF file"). The `modules` check opens every `.prx` and `.sprx` file in the dump's `sce_module` folder,
-reads only its first bytes and applies the same header tests the emulator does; with a base and an update folder, the update's file is used where it has
-one, else the base's. If any fails, Setup says how many of how many (and the first name) and asks you to make a full decrypted copy of your own
-game again, including the `sce_module` folder. A dump with no `sce_module` folder at all only shows the `modules_missing` warning (it never
-stops **Play**; we do not yet know whether a dump can start without it).
+in `sce_module` as "not valid ELF file"). The `modules` check opens every `.prx` and `.sprx` file in the dump's `sce_module` folder
+(hidden ones too), reads only its first bytes and applies the same header tests the emulator does; with a base and an update folder, the update's file is used where it has
+one, else the base's. Only the libraries the emulator certainly loads from the game folder (the `IsGame` entries of its sysmodule table: libSceFios2, libc,
+libSceFace, libSceSmart, libSceHand and the other game-folder libraries) can fail the row: Setup then says how many of how many (and the first name) and asks you to
+make a full decrypted copy of your own game again, including the `sce_module` folder. A bad header in any other module file is the warning `modules_other`
+(the game may still start), a file that could not be read just now (in use, a cloud placeholder) is the warning `modules_unread` and is not held against the dump,
+and a dump with no `sce_module` folder at all is the warning `modules_missing` (we do not yet know whether a dump can start without it). None of the warnings stops **Play**.
 
 ## Reporting a problem
 
