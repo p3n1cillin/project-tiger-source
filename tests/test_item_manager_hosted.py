@@ -193,6 +193,8 @@ class ServerCase(unittest.TestCase):
 
     def call(self, method, path, body=None, headers=None, raw=None):
         h = {"Host": f"127.0.0.1:{self.port}"}
+        if method == "POST":
+            h["Content-Type"] = "application/json"
         h.update(headers or {})
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         try:
@@ -253,6 +255,15 @@ class HostedServerTests(ServerCase):
                      "[::1]:8777", "::1", "127.0.0.2:8777", "0.0.0.0:8777", "LOCALHOST:8777", "user@127.0.0.1:8777", ""):
             self.assertEqual(self.call("GET", "/api/status", headers={"Host": host})[0], 403, repr(host))
             self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host})[0], 403, repr(host))
+
+    def test_a_post_must_be_json_in_hosted_mode(self):
+        for ctype in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "", "application/jsonx", "text/json"):
+            h = {"Content-Type": ctype} if ctype else {"Content-Type": ""}
+            self.assertEqual(self.call("POST", "/api/select", raw=b"{}", headers=h)[0], 415, ctype)
+        for ctype in ("application/json", "Application/JSON", "application/json; charset=utf-8", " application/json ;charset=UTF-8"):
+            self.assertEqual(self.call("POST", "/api/select", {}, headers={"Content-Type": ctype})[0], 200, ctype)
+        # Host and Origin are checked first
+        self.assertEqual(self.call("POST", "/api/select", raw=b"{}", headers={"Content-Type": "text/plain", "Origin": "http://evil.example"})[0], 403)
 
     def test_a_missing_host_header_is_refused(self):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
@@ -330,6 +341,7 @@ class HostedServerTests(ServerCase):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.putrequest("POST", "/api/select", skip_host=True)
         c.putheader("Host", f"127.0.0.1:{self.port}")
+        c.putheader("Content-Type", "application/json")
         c.putheader("Content-Length", "-5")
         c.endheaders()
         self.assertEqual(c.getresponse().status, 400)
@@ -674,6 +686,10 @@ class HostedServerTests(ServerCase):
 
 class DefaultModeTests(ServerCase):
     hosted = False
+
+    def test_a_post_needs_no_content_type_outside_hosted_mode(self):
+        for ctype in ("text/plain", "application/x-www-form-urlencoded", ""):
+            self.assertEqual(self.call("POST", "/api/select", raw=b"{}", headers={"Content-Type": ctype})[0], 200, ctype)
 
     def test_default_mode_is_what_it_was(self):
         im = self.im

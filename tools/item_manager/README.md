@@ -125,6 +125,7 @@ existing folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (absolute paths 
 `D1_ITEM_MANAGER_DATA` (created if missing), `D1_ITEM_MANAGER_BIND`, `D1_ITEM_MANAGER_PORT`, and `D1_ORACLE` and
 `D1_EBOOT` (existing files; nothing is looked for). The control and push files may have no link in any part of their path.
 `d1paths` is pointed at a file that is not there, so no user config is read.
+In hosted mode every POST must be `Content-Type: application/json` (parameters such as `; charset=utf-8` are fine), else 415 and nothing is read.
 In hosted mode the Host check accepts `127.0.0.1:<any port>` and `localhost:<any port>` (those names only) and an Origin must carry the port of the
 request's own Host, because the tester's browser reaches the page through the relay client's local port, which is not the port this one listens on.
 
