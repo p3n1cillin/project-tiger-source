@@ -11,5 +11,6 @@ variants/
 backups/
 *.png
 *.pkl
+*.pickle
 *.npy
 *.npz
