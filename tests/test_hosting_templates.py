@@ -190,6 +190,7 @@ class Templates(unittest.TestCase):
                     self.fail(f'{session}.env overrides {m.group(1)}')
         release = (HOSTING / 'd1-release').read_text(encoding='utf-8')
         for rel in ('tools/item_manager/talent_node.py', 'tools/item_manager/grids.py', 'tools/item_manager/item_manager.py',
+                    'tools/item_manager/index.html',
                     'tools/ps4_setup/d1paths.py', 'tools/ps4_setup/d1-talent-grid.py', 'tools/ps4_setup/d1-character-fixup.py',
                     'ps4/d1-server/crates/d1-responder/data/social/items.tsv'):
             self.assertTrue((REPO / rel).is_file(), rel)

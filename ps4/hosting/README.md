@@ -199,7 +199,7 @@ normal key behaves exactly as a hosted tester does. Set them in `<home>/hosting.
 ### Rollout flags
 
 Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/flags` for `up`, which creates
-`store-lab.on`):
+`store-lab.on` and `items.on`):
 
 | Flag | Effect |
 |---|---|
@@ -207,6 +207,27 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-saved-orbit.on`, `store-saved-tower.on` | orbit or tower sets of a tester whose store shows A Guardian Rises completed keep the saved Guardian (no creation there) |
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
+| `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
+
+### The item manager of a set (`items.on`)
+
+With the flag, `d1-set-run` starts `tools/item_manager/item_manager.py` of the release copy for every set that has a store (not
+for a store-off set, a pick set included), as `env -i` with only `PATH`, `HOME=<run folder>` and: `D1_ITEMS_HOSTED=1`, `D1_STORE_DIR`
+(the set's store folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (the two files the set's responder is given),
+`D1_ITEM_MANAGER_DATA` (`<cache root>/item-manager/<store folder name>`, mode 700: one tester's backups are never visible to another),
+`D1_ITEM_MANAGER_BIND` (the set's loopback address, the one the relay's items stream connects to), `D1_ITEM_MANAGER_PORT`
+(`D1H_ITEMS_PORT`, default 8777, the same number as the relay's `--items-port`), `D1_ORACLE`, `D1_EBOOT`, `D1_FIXTURES`,
+`D1_ITEM_MANAGER_NO_FETCH=1` and `D1_RESPONDER_ALIVE_FILE` (`<run folder>/responder.alive`, which exists while the set runs). Logs: `item-manager.log`
+and `item-manager.err.log` beside `set.log`, which says `started item-manager pid=...`, or `item manager: not started (<reason>)` (no eboot, a bad
+path ...). Like the post-game watcher, it is not part of the set's lifetime: its exit never stops the servers. The set unit's sandbox
+already writes `<cache root>` (the data folder is below it), so it needs no new path.
+
+What the item manager's README lists as the operator's part (`tools/item_manager/README.md`, "Operator must"), and what the kit does:
+`ProtectHome`, `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `MemoryMax` and `TasksMax` are in the set unit; the release copy is
+read-only for the service user only if you make it so (`d1-release` as root does: `root:<group>`, no write). NOT done by the kit:
+a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
+those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
+only where you accept that.
 
 ## Settings
 
@@ -273,7 +294,13 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
    watcher): publish a new release with `d1-release`.
 4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas`; the templates now name `${PRIVATE}/tower-areas` and
    `${CACHE}/sensor-cache`.
-5. The deploy job (`d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
+5. The Items button (flag `items.on`): publish a release (it now carries `tools/item_manager/index.html`), add `D1H_ITEMS_PORT=8777`
+   to `/etc/d1-hosting.env` (optional, that is the default), create the flag file `items.on` in `D1H_FLAGS_DIR`, re-render
+   with `install-systemd --out DIR` and check that the only change to `d1-relay.service` is ` --items-port 8777` at the end of
+   `ExecStart`, install it, and restart the relay in a quiet moment: restarting it ends every running set (the set units are
+   bound to it). Sets started before the restart have no item manager; a launcher whose relay does not offer items keeps its
+   Items button greyed. To turn it off again: remove `items.on`, re-render, restart the relay.
+6. The deploy job (`d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
    `d1-canary <staged release>`. The tester-key feed puller (`d1-keys-pull` and its timer) also stays host-side: `up` writes one
    fixed key instead.
 

@@ -7,6 +7,7 @@ reason elsewhere. d1-set-run's dry run renders the environment and prints the co
 """
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import stat
@@ -522,7 +523,7 @@ class SetRunDryRun(unittest.TestCase):
         chars = {'0xd100000000000101': {'completions': {'164': 1} if yes else {}}}
         (self.store / 'account-1.json').write_text(json.dumps({'characters': chars}), encoding='utf-8')
 
-    def run_set(self, session, activity='', flags=(), tester='talice'):
+    def run_set(self, session, activity='', flags=(), tester='talice', settings_text=''):
         t = self.t
         logs = t / 'logs' / tester / 's1'
         shutil.rmtree(logs, ignore_errors=True)
@@ -536,7 +537,7 @@ class SetRunDryRun(unittest.TestCase):
                 'D1R_LOOP_ADDR': '127.77.1.1', 'D1R_STORE_DIR': self.store.as_posix(), 'D1R_LOG_DIR': logs.as_posix(),
                 'D1R_ACTIVITY': activity, 'D1R_ACCOUNT': '', 'D1R_NPID': '', 'D1R_START': ''}.items()), encoding='utf-8')
         settings = t / 'settings.env'
-        settings.write_text('', encoding='utf-8')
+        settings.write_text(settings_text, encoding='utf-8')
         os.chmod(settings, 0o600)
         env = {'D1H_ENV_FILE': settings.as_posix(), 'D1H_ENV_DIR': (t / 'set-env').as_posix(), 'D1H_CURRENT': (t / 'current').as_posix(),
                'D1H_RUN_ROOT': (t / 'run').as_posix(), 'D1H_FLAGS_DIR': (t / 'flags').as_posix(),
@@ -603,6 +604,71 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('D1_AH_ACTIVITY_REMAP', env)
         self.assertIn('playing A Guardian Rises (plain mission1)', log)
         self.assertTrue((self.t / 'logs' / 'talice' / 's1' / 'no-reuse').exists())
+
+
+    ITEM_ENV = ['D1_ITEMS_HOSTED', 'D1_STORE_DIR', 'D1_STORE_CONTROL', 'D1_PROFILE_PUSH_FILE', 'D1_ITEM_MANAGER_DATA',
+                'D1_ITEM_MANAGER_BIND', 'D1_ITEM_MANAGER_PORT', 'D1_ORACLE', 'D1_EBOOT', 'D1_RESPONDER_ALIVE_FILE',
+                'D1_ITEM_MANAGER_NO_FETCH', 'D1_FIXTURES']
+
+    def item_line(self, out):
+        lines = [l for l in out.splitlines() if l.startswith('would start: item-manager: ')]
+        return lines[0].split(': ', 2)[2] if lines else None
+
+    def test_without_the_items_flag_there_is_no_item_manager_anywhere(self):
+        _, log, out = self.run_set('mission1', flags=['store-lab.on'])
+        self.assertNotIn('item-manager', out)
+        self.assertNotIn('item manager', log)
+        self.assertNotIn('items-port', log)
+
+    def test_the_items_flag_gives_a_store_set_one_confined_item_manager(self):
+        env, log, out = self.run_set('mission1', flags=['store-lab.on', 'items.on'])
+        line = self.item_line(out)
+        self.assertIsNotNone(line, out)
+        words = shlex.split(line)
+        self.assertEqual(words[:2], ['env', '-i'])
+        given = dict(w.split('=', 1) for w in words[2:] if '=' in w and not w.startswith('/'))
+        self.assertEqual(sorted(k for k in given if k.startswith('D1_')), sorted(self.ITEM_ENV))
+        self.assertEqual(sorted(k for k in given if not k.startswith('D1_')), ['HOME', 'PATH'])
+        self.assertEqual(given['D1_ITEMS_HOSTED'], '1')
+        self.assertEqual(given['D1_ITEM_MANAGER_NO_FETCH'], '1')
+        self.assertEqual(given['D1_STORE_DIR'], self.store.as_posix())
+        # the same two files the set's responder is given
+        self.assertEqual(given['D1_STORE_CONTROL'], env['D1_STORE_CONTROL'])
+        self.assertEqual(given['D1_PROFILE_PUSH_FILE'], env['D1_PROFILE_PUSH_FILE'])
+        self.assertEqual(given['D1_ORACLE'], env['D1_ORACLE'])
+        self.assertEqual(given['D1_EBOOT'], env['D1_EBOOT'])
+        self.assertEqual(given['D1_FIXTURES'], env['D1_FIXTURES'])
+        self.assertEqual(given['HOME'], (self.t / 'run' / 'slot1').as_posix())
+        # the set's own loopback address, the default port, and a data folder of this tester alone
+        self.assertEqual(given['D1_ITEM_MANAGER_BIND'], '127.77.1.1')
+        self.assertEqual(given['D1_ITEM_MANAGER_PORT'], '8777')
+        self.assertEqual(given['D1_ITEM_MANAGER_DATA'], (self.t / 'cache' / 'item-manager' / 'talice').as_posix())
+        self.assertTrue(given['D1_RESPONDER_ALIVE_FILE'].startswith((self.t / 'run' / 'slot1').as_posix()))
+        self.assertEqual(words[-4:], ['python3', '-I', '-B', (self.t / 'current' / 'repo' / 'tools' / 'item_manager' / 'item_manager.py').as_posix()])
+        self.assertFalse((self.t / 'cache' / 'item-manager' / 'talice').exists(), 'a dry run creates no data folder')
+
+    def test_the_item_manager_follows_the_port_setting_and_each_tester_gets_its_own_folder(self):
+        (self.t / 'store' / 'tbob').mkdir()
+        store = self.store
+        self.store = self.t / 'store' / 'tbob'
+        _, _, out = self.run_set('mission1', flags=['store-lab.on', 'items.on'], tester='tbob', settings_text='D1H_ITEMS_PORT=9123\n')
+        self.store = store
+        given = dict(w.split('=', 1) for w in shlex.split(self.item_line(out)) if w.startswith('D1_'))
+        self.assertEqual(given['D1_ITEM_MANAGER_PORT'], '9123')
+        self.assertTrue(given['D1_ITEM_MANAGER_DATA'].endswith('/cache/item-manager/tbob'))
+
+    def test_a_set_without_a_store_gets_no_item_manager(self):
+        self.completed(True)
+        _, log, out = self.run_set('mission1', flags=['items.on'])           # no store-lab.on: no store
+        self.assertIsNone(self.item_line(out))
+        self.assertIn('item manager: not started (this set has no store)', log)
+        _, _, out = self.run_set('mission1', activity='168', flags=['store-lab.on', 'items.on'])   # a pick runs store-off
+        self.assertIsNone(self.item_line(out))
+
+    def test_a_bad_port_setting_starts_no_item_manager_and_says_why(self):
+        _, log, out = self.run_set('mission1', flags=['store-lab.on', 'items.on'], settings_text='D1H_ITEMS_PORT=abc\n')
+        self.assertIsNone(self.item_line(out))
+        self.assertIn('item manager: not started (D1H_ITEMS_PORT is not a port number)', log)
 
 
 if __name__ == '__main__':

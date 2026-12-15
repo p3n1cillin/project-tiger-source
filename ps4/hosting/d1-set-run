@@ -113,6 +113,8 @@ fi
 #                           (d1-pick-gate) keep it, WITHOUT D1_CREATE_IF_NEW (creation stays mission1-only); dev keys
 #                           always take this path when the gate applies, and keep the full store when it holds
 #   store-pick.on           the store stays on in pick sets (see below)
+#   items.on                every set with a store also runs ONE hosted item manager (tools/item_manager, D1_ITEMS_HOSTED=1) on
+#                           the set's loopback address, confined to that tester's own store; the relay reaches it with --items-port
 #   pick-arm.off            see "armed from sign-in" below
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
@@ -220,12 +222,33 @@ if [[ $dev == 1 ]]; then
 fi
 AH_DUMP=(); [[ ${#AH_ENV[@]} -gt 0 ]] && AH_DUMP=(env "${AH_ENV[@]}")
 
+# The hosted item manager (items.on): only for a set whose store is on, started from a clean environment (env -i) with
+# exactly these names, from the release copy. It binds the set's loopback address, the one the relay's OPEN_ITEMS stream
+# connects to, at D1H_ITEMS_PORT. Its data folder is per tester (one tester's backups are never visible to another).
+ITEMS_CMD=(); ITEMS_DATA=
+if d1h_flag items.on; then
+  if [[ -z $storemode || -z ${D1R_STORE_DIR:-} ]]; then
+    log "item manager: not started (this set has no store)"
+  elif [[ ! $D1H_ITEMS_PORT =~ ^[0-9]{1,5}$ ]]; then
+    log "item manager: not started (D1H_ITEMS_PORT is not a port number)"
+  else
+    ITEMS_DATA=$D1H_CACHE_ROOT/item-manager/$(basename "$D1R_STORE_DIR")
+    ITEMS_CMD=(env -i "PATH=$PATH" "HOME=$RUN" D1_ITEMS_HOSTED=1 "D1_STORE_DIR=$D1R_STORE_DIR"
+      "D1_STORE_CONTROL=${D1_STORE_CONTROL:-}" "D1_PROFILE_PUSH_FILE=${D1_PROFILE_PUSH_FILE:-}"
+      "D1_ITEM_MANAGER_DATA=$ITEMS_DATA" "D1_ITEM_MANAGER_BIND=$D1R_LOOP_ADDR" "D1_ITEM_MANAGER_PORT=$D1H_ITEMS_PORT"
+      "D1_ORACLE=${D1_ORACLE:-}" "D1_EBOOT=${D1_EBOOT:-}" "D1_RESPONDER_ALIVE_FILE=$RUN/responder.alive"
+      D1_ITEM_MANAGER_NO_FETCH=1 "D1_FIXTURES=${D1_FIXTURES:-$CUR/repo/ps4/fixtures/56578}"
+      python3 -I -B "$CUR/repo/tools/item_manager/item_manager.py")
+  fi
+fi
+
 if [[ $DRY == 1 ]]; then
   echo "d1-set-run: dry run: slot $slot tester=$D1R_TESTER session=$D1R_SESSION activity=${D1R_ACTIVITY:--}; environment in $LOGS/server-environment.txt, decisions in $LOGS/set.log"
   [[ ${D1_ACTIVITY_HOST:-0} == 1 ]] && echo "would start: ${AH_DUMP[*]} $AH_BIN serve --bind $D1R_LAB_ADDR:4110 ${AH_ARGS[*]}"
   echo "would start: $CUR/bin/shadnet-server --bind $D1R_LOOP_ADDR:31313"
   echo "would start: $RESP_BIN --bind $D1R_LAB_ADDR --cert $RUN/tls.crt --key $RUN/tls.key"
   echo "would start: $RESP_BIN --bind $D1R_LOOP_ADDR (without the primary-only knobs)"
+  [[ ${#ITEMS_CMD[@]} -gt 0 ]] && echo "would start: item-manager: $(printf '%q ' "${ITEMS_CMD[@]}")"
   [[ $POSTGAME == 1 && ${D1_ACTIVITY_HOST:-0} == 1 ]] && echo "would start: python3 $CUR/repo/tools/ps4_setup/d1-postgame-watch.py $RUN $LOGS"
   echo "d1-set-run: dry run: nothing started"
   exit 0
@@ -270,9 +293,27 @@ if [[ $POSTGAME == 1 && -n ${ah_pid:-} ]]; then
   watch_pid=$!; log "started postgame-watch pid=$watch_pid"
 fi
 
-trap 'log "stop requested"; kill "${pids[@]}" $watch_pid 2>/dev/null; wait; log "stopped"; exit 0' TERM INT
+# The hosted item manager (items.on, a set with a store): like the post-game watcher it is not part of the set's lifetime,
+# so its exit (or a refusal to start: no eboot, a bad path) never stops the servers. The responder.alive file exists
+# while the set's servers run (an exit of any of them ends the set); it is what the item manager reads as "responder running".
+items_pid=
+if [[ ${#ITEMS_CMD[@]} -gt 0 ]]; then
+  mkdir -p "$ITEMS_DATA" && chmod 700 "$ITEMS_DATA" || log "item manager: cannot make its data folder"
+  : > "$RUN/responder.alive"
+  "${ITEMS_CMD[@]}" > "$LOGS/item-manager.log" 2> "$LOGS/item-manager.err.log" &
+  items_pid=$!
+  for ((i = 0; i < 15; i++)); do sleep 0.2; kill -0 "$items_pid" 2>/dev/null || break; done
+  if kill -0 "$items_pid" 2>/dev/null; then
+    log "started item-manager pid=$items_pid python3 item_manager.py bind=$D1R_LOOP_ADDR:$D1H_ITEMS_PORT"
+  else
+    log "item manager: not started ($(head -c 300 "$LOGS/item-manager.err.log" 2>/dev/null | head -n1 | sed 's/^D1 item manager: //'))"
+    items_pid=; rm -f "$RUN/responder.alive"
+  fi
+fi
+
+trap 'log "stop requested"; rm -f "$RUN/responder.alive"; kill "${pids[@]}" $watch_pid $items_pid 2>/dev/null; wait; log "stopped"; exit 0' TERM INT
 set +e
 wait -n "${pids[@]}"; rc=$?
 log "a server exited (rc=$rc); stopping the set"
-kill "${pids[@]}" $watch_pid 2>/dev/null; wait
+rm -f "$RUN/responder.alive"; kill "${pids[@]}" $watch_pid $items_pid 2>/dev/null; wait
 exit 1

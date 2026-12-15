@@ -263,6 +263,33 @@ class Units(unittest.TestCase):
                 if f.is_file():
                     self.assertNotRegex(f.read_text(encoding='utf-8'), r'@[A-Z_]+@', f.name)
 
+    @needs_bash
+    def test_the_relay_unit_carries_items_port_only_with_the_items_flag(self):
+        with tempfile.TemporaryDirectory() as t:
+            flags = Path(t).as_posix() + '/flags'
+            os.makedirs(flags)
+            def relay_unit(port=None):
+                out = tempfile.mkdtemp(dir=t).replace('\\', '/') + '/out'
+                env = {'D1H_ENV_FILE': EMPTY_SETTINGS, 'D1H_SLOTS_DIR': '/srv/d1/slots', 'D1H_FLAGS_DIR': flags}
+                if port:
+                    env['D1H_ITEMS_PORT'] = port
+                r = sh('./install-systemd', '--out', out, env=env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                p = Path(out) / 'etc' / 'systemd' / 'system' / 'd1-relay.service'
+                if not p.exists():
+                    self.skipTest('this bash writes to paths the test cannot see')
+                return p.read_text(encoding='utf-8')
+            self.assertNotIn('items', relay_unit(), 'flag off: the unit is the one that runs today')
+            Path(flags, 'items.on').write_text('', encoding='utf-8')
+            self.assertIn('--activities /srv/d1/slots/activities.allow --items-port 8777\n', relay_unit())
+            self.assertIn('--items-port 9123\n', relay_unit('9123'))
+
+    def test_up_turns_the_items_flag_on_and_gives_the_relay_the_port(self):
+        up = (HOSTING / 'up').read_text(encoding='utf-8')
+        self.assertIn('touch "$flags/items.on"', up)
+        self.assertIn('[[ -e $flags/items.on ]] && items_args=(--items-port "$items_port")', up)
+        self.assertIn('"D1H_ITEMS_PORT=$items_port"', up)
+
     def test_relay_flags_exist_in_the_relay_readme(self):
         readme = (REPO / 'ps4' / 'd1-server' / 'crates' / 'd1-relay' / 'README.md').read_text(encoding='utf-8')
         used = (HOSTING / 'up').read_text(encoding='utf-8').split('exec "$TARGET/d1-relay"', 1)[1]

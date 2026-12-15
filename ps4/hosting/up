@@ -51,6 +51,8 @@ done
 [[ $tester =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]] || { echo "up: --tester must match [a-z0-9][a-z0-9_-]{0,31}" >&2; exit 2; }
 [[ $max_sets =~ ^[0-9]{1,2}$ && $max_sets -ge 1 ]] || { echo "up: --max-sets must be 1 to 32" >&2; exit 2; }
 port=${listen##*:}
+items_port=${D1H_ITEMS_PORT:-8777}
+[[ $items_port =~ ^[0-9]{1,5}$ && $items_port -ge 1 && $items_port -le 65535 ]] || { echo "up: D1H_ITEMS_PORT must be a port number" >&2; exit 2; }
 [[ $port =~ ^[0-9]{1,5}$ ]] || { echo "up: --listen must be ADDR:PORT" >&2; exit 2; }
 # abspath PATH: an absolute path with . and .. folded away, without needing the folder to exist (GNU readlink's
 # -m is not portable). Symlinks inside are left as they are.
@@ -97,6 +99,7 @@ write_settings() {
     for kv in "D1H_ROOT=$root" "D1H_SLOTS_DIR=$HERE" "D1H_FLAGS_DIR=$flags" "D1H_STORE_ROOT=$relaydir/store" \
               "D1H_LOG_ROOT=$relaydir/logs" "D1H_SESSION_MAP=$relaydir/sessions" "D1H_ENV_DIR=$relaydir/set-env" \
               "D1H_SUPERVISOR=process" "D1H_SCRIPTS_OPTIONAL=1" "D1H_SRC=$REPO" "D1H_TARGET_DIR=$TARGET" \
+              "D1H_ITEMS_PORT=$items_port" \
               "D1H_DEV_TESTERS=$([[ $dev == 1 ]] && echo "$tester")" "D1H_MAX_SLOTS=$max_sets"; do
       printf '%s=%q\n' "${kv%%=*}" "${kv#*=}"
     done
@@ -185,6 +188,8 @@ if act "create $home (root/ with cache/item-manager/, relay/{store,logs,sessions
   write_settings
   # Rollout flags (d1-set-run explains them): the player store for mission1 sets, as the hosted server offers it.
   touch "$flags/store-lab.on"
+  # The item manager of every set that has a store (the launcher's Items button reaches it through the relay).
+  touch "$flags/items.on"
 fi
 export D1H_ENV_FILE=$envfile
 step 4 "assemble the release copy and the Tower tables"
@@ -236,6 +241,7 @@ if [[ $dry == 1 ]]; then say "would: exec the relay on $listen with d1-slot as i
 printf -v launch '%q start' "$HERE/d1-slot"; printf -v stop '%q stop' "$HERE/d1-slot"
 say "starting the relay (Ctrl-C stops it and every set)"
 export RUST_LOG=${RUST_LOG:-info}
+items_args=(); [[ -e $flags/items.on ]] && items_args=(--items-port "$items_port")
 exec "$TARGET/d1-relay" server --listen "$listen" --keys "$keys" --launch-cmd "$launch" --stop-cmd "$stop" \
   --max-sets "$max_sets" --ready-timeout 300 --idle-stop 120 --store-root "$relaydir/store" --log-root "$relaydir/logs" \
-  --session-map "$relaydir/sessions" --activities "$HERE/activities.allow"
+  --session-map "$relaydir/sessions" --activities "$HERE/activities.allow" "${items_args[@]}"

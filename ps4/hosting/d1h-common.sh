@@ -113,11 +113,12 @@ d1h_load_env || exit $?
 : "${D1H_ACTIVITY_HOST_BIN:=}"                 # alternate d1-activity-host (dev keys)
 : "${D1H_ACTIVITY_HOST_ENV_FILE:=}"            # extra D1_* lines for the activity host only (dev keys)
 : "${D1H_SCRIPTS_OVERRIDE_DIR:=}"              # <world>/ script folders that replace the release's (dev keys, or <world>/.testers)
+: "${D1H_ITEMS_PORT:=8777}"                    # the port of a set's item manager (the relay's --items-port); used only with the items.on flag
 : "${D1H_SCRIPTS_OPTIONAL:=0}"                 # 1 = a set starts without the script overlays when node/tiger/bundles are missing
 export D1H_ROOT D1H_SLOTS_DIR D1H_FLAGS_DIR D1H_ACTIVITIES D1H_STORE_ROOT D1H_LOG_ROOT D1H_SESSION_MAP D1H_ENV_DIR \
   D1H_RUN_ROOT D1H_RELEASES D1H_CURRENT D1H_PRIVATE D1H_CACHE_ROOT D1H_EBOOT D1H_MANIFEST D1H_NODE D1H_TIGER D1H_BUNDLES \
   D1H_MAX_SLOTS D1H_SUPERVISOR D1H_SRV_USER D1H_SRV_GROUP D1H_REPORT_GROUP D1H_DEV_TESTERS D1H_DEV_ENV_FILE \
-  D1H_RESPONDER_BIN D1H_ACTIVITY_HOST_BIN D1H_ACTIVITY_HOST_ENV_FILE D1H_SCRIPTS_OVERRIDE_DIR D1H_SCRIPTS_OPTIONAL
+  D1H_RESPONDER_BIN D1H_ACTIVITY_HOST_BIN D1H_ACTIVITY_HOST_ENV_FILE D1H_SCRIPTS_OVERRIDE_DIR D1H_SCRIPTS_OPTIONAL D1H_ITEMS_PORT
 
 # d1h_is_dev TESTER: is this tester id one of D1H_DEV_TESTERS?
 d1h_is_dev() {

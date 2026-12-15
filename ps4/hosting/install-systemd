@@ -12,11 +12,14 @@ set -euo pipefail
 out=
 [[ ${1:-} == --out ]] && { out=${2:?--out DIR}; }
 state=$(dirname "$D1H_STORE_ROOT")
+# The relay unit carries --items-port only when the rollout flag items.on exists in D1H_FLAGS_DIR at render time.
+items_args=; d1h_flag items.on && items_args=" --items-port $D1H_ITEMS_PORT"
 render() {   # render SRC DST
   sed -e "s|@SLOTS_DIR@|$D1H_SLOTS_DIR|g" -e "s|@ENV_DIR@|$D1H_ENV_DIR|g" -e "s|@RUN_ROOT@|$D1H_RUN_ROOT|g" \
       -e "s|@CACHE_ROOT@|$D1H_CACHE_ROOT|g" -e "s|@STORE_ROOT@|$D1H_STORE_ROOT|g" -e "s|@LOG_ROOT@|$D1H_LOG_ROOT|g" \
       -e "s|@SRV_USER@|${D1H_SRV_USER:--}|g" -e "s|@SRV_GROUP@|${D1H_SRV_GROUP:--}|g" -e "s|@SESSION_MAP@|$D1H_SESSION_MAP|g" -e "s|@RELAY_STATE_DIR@|$state|g" \
       -e "s|@RELAY_BIN@|${D1H_RELAY_BIN:-$D1H_ROOT/relay/d1-relay}|g" -e "s|@KEYS_FILE@|${D1H_KEYS_FILE:-$state/keys.json}|g" \
+      -e "s|@ITEMS_ARGS@|$items_args|g" \
       -e "s|@ADMIN_TOKEN_FILE@|${D1H_ADMIN_TOKEN_FILE:-/etc/d1-relay/admin.token}|g" "$1" > "$2"
 }
 if [[ -n $out ]]; then
