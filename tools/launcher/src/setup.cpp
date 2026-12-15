@@ -134,11 +134,15 @@ bool findUpdateOf(const fs::path& base, fs::path& update) {
     const std::string bn = forward(base.filename());
     const std::string title = sfoText(base, "TITLE_ID");
     std::vector<fs::path> same;
+    fs::path patchNamed;  // a <base>-patch folder: used only when no <base>-UPDATE exists (as Resolve-D1Dump: the emulator probes -UPDATE first)
     for (const fs::path& s : siblingDumps(base)) {
         if (sfoText(s, "CATEGORY") != "gp") continue;
-        if (isUpdateNameFor(forward(s.filename()), bn)) { update = s; return true; }
+        const std::string sn = forward(s.filename());
+        if (equalsNoCase(sn, bn + "-UPDATE")) { update = s; return true; }
+        if (isUpdateNameFor(sn, bn)) { patchNamed = s; continue; }
         if (!title.empty() && sfoText(s, "TITLE_ID") == title) same.push_back(s);
     }
+    if (!patchNamed.empty()) { update = patchNamed; return true; }
     if (same.size() != 1) return false;
     update = same.front();
     return true;

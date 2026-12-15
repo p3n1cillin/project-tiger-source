@@ -155,6 +155,16 @@ int main() {
         writeSfo(tmp / "lay2" / "CUSA00219-patch", T, "gp");
         p = pickDumpFolderNearby(tmp / "lay2" / "CUSA00219-app");
         EXPECT(p.ok && p.update == (tmp / "lay2" / "CUSA00219-patch").generic_string() && p.warning.empty());
+        // 2b. a <base>-patch alone is the update; with both <base>-patch and <base>-UPDATE, -UPDATE wins (the emulator probes it first), whatever the listing order
+        writeSfo(tmp / "lay2b" / "CUSA00219-app", T, "gd", "01.00");
+        writeSfo(tmp / "lay2b" / "CUSA00219-app-patch", T, "gp");
+        p = pickDumpFolder(tmp / "lay2b" / "CUSA00219-app");
+        EXPECT(p.ok && p.update == (tmp / "lay2b" / "CUSA00219-app-patch").generic_string());
+        writeSfo(tmp / "lay2b" / "CUSA00219-app-UPDATE", T, "gp");
+        for (const fs::path& given : {tmp / "lay2b" / "CUSA00219-app"}) {
+            p = pickDumpFolder(given);
+            EXPECT(p.ok && p.update == (tmp / "lay2b" / "CUSA00219-app-UPDATE").generic_string());
+        }
         // 3. each in its own parent under one grandparent: found, with the exact move to ask for; nothing moved
         writeSfo(tmp / "lay3" / "parentA" / "CUSA00219-app", T, "gd", "01.00");
         writeSfo(tmp / "lay3" / "parentB" / "CUSA00219-patch", T, "gp");

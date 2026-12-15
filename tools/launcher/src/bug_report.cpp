@@ -293,6 +293,7 @@ std::wstring knownFolder(const KNOWNFOLDERID& id) {
 }
 
 // The same file tools/ps4_setup/D1Paths.ps1 reads. Only its "game" folder is used (as a place to ask about, never its text).
+// packages.txt follows this "game" value, like system.txt, and not the D1_GAME environment variable.
 std::wstring gameFolderFromPathsJson() {
     std::wstring file = d1lw::envVar(L"D1_PATHS_CONFIG");
     if (file.empty()) {
@@ -524,6 +525,7 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     const d1_diag::Async releaseCheck([facts] { return d1_diag::releaseCheckSection(facts); });
     const std::vector<std::string> releaseRoots = {narrow(root), narrow(d1lw::ownExeDir())};
     const std::wstring gameFolder = facts.game;
+    const d1_diag::Async packageListing([gameFolder] { return d1l::packageListingText(fs::path(gameFolder)); });
     const d1_diag::Async windowsEvents([releaseRoots] { return d1_diag::windowsEventsText(releaseRoots); });
 
     std::vector<Source> sources;
@@ -678,7 +680,9 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     files.push_back({"system.txt", d1l::redactReportFacts(systemText, hide)});
     files.push_back({"windows-events.txt", d1l::redactUserPaths(eventsText, hide)});
     // The package folders' names and sizes (directory entries only), so a package error can be compared with a good copy without asking.
-    files.push_back({"packages.txt", d1l::redactUserPaths(d1l::packageListingText(fs::path(gameFolder)), hide)});
+    std::string packagesText;
+    if (!packageListing.wait(deadline, packagesText)) packagesText = "packages.txt: the package folders could not be listed within " + std::to_string(kFactsSeconds) + " s\n";
+    files.push_back({"packages.txt", d1l::redactUserPaths(packagesText, hide)});
     for (d1l::ReportFile& f : logs) files.push_back(std::move(f));
 
     std::vector<std::string> names;
