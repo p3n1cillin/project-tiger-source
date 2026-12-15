@@ -426,11 +426,75 @@ mod tests {
         assert!(m.contains("0x80800357"), "{m}");
         assert!(m.contains("memset with length 0xffffffffffffff5c"), "{m}");
     }
-    /// The kind -> B tag map of `D1_AH_SENSE_SCHEMAS` in lab-base.env.
-    const LAB_SCHEMAS: [u32; 8] = [
-        0x8080_0357, 0x8080_05D9, 0x8080_0830, 0x8080_0387, 0x8080_2C30, 0x8080_048A, 0x8080_05C3,
-        0x8080_2B18,
+    /// The kind -> B tag map of `D1_AH_SENSE_SCHEMAS` in lab-base.env (every kind the content gives a
+    /// tag; tests/test_sense_schemas.py keeps the profiles and the content equal to it).
+    const LAB_KINDS: [(u8, u32); 17] = [
+        (0x01, 0x8080_0357),
+        (0x02, 0x8080_05D9),
+        (0x03, 0x8080_0830),
+        (0x04, 0x8080_0387),
+        (0x08, 0x8080_2068),
+        (0x0C, 0x8080_2C30),
+        (0x0E, 0x8080_2884),
+        (0x13, 0x8080_0F32),
+        (0x16, 0x8080_3167),
+        (0x18, 0x8080_048A),
+        (0x19, 0x8080_10CB),
+        (0x1A, 0x8080_29A9),
+        (0x1B, 0x8080_077E),
+        (0x1C, 0x8080_05C3),
+        (0x25, 0x8080_228D),
+        (0x27, 0x8080_2B18),
+        (0x3F, 0x8080_315E),
     ];
+    /// (all_types, tag) pairs `size` refuses on this executable: only that tag's own frames fail.
+    /// Kind 0x1A's tag 0x808029A9: the registry object cannot be recovered from the executable
+    /// ("not uniquely recoverable"), in the narrow and the all-types registry alike. The lazy codec
+    /// fails only that kind's frames; the decoder itself still constructs.
+    const UNSUPPORTED: [(bool, u32); 2] = [(false, 0x8080_29A9), (true, 0x8080_29A9)];
+    const LAB_SCHEMAS: [u32; 17] = {
+        let mut tags = [0; 17];
+        let mut i = 0;
+        while i < 17 {
+            tags[i] = LAB_KINDS[i].1;
+            i += 1;
+        }
+        tags
+    };
+
+    /// The decoder is built from the whole map, and the codec places every tag's descriptor in both
+    /// the narrow registry and the all-types one (`D1_AH_SENSE_ALL_TYPES`). Needs the owned 56578
+    /// executable (D1_EBOOT); skips without it.
+    #[test]
+    fn native_decoder_constructs_and_sizes_every_kind_in_both_registries() {
+        if !crate::test_inputs::selected_eboot() || d1_build::selected().id != "later-56578" {
+            return;
+        }
+        let schemas: HashMap<u8, u32> = LAB_KINDS.into_iter().collect();
+        assert_eq!(schemas.len(), LAB_KINDS.len(), "a kind twice");
+        assert!(SenseDecoder::new(schemas).is_ok());
+        let mut failed = Vec::new();
+        for all_types in [false, true] {
+            let mut codec = NativeCodec {
+                name: ObjectOracle::new(crate::sensor::TAG_NAME_REF).unwrap(),
+                bodies: HashMap::new(),
+                all_types,
+            };
+            for (kind, tag) in LAB_KINDS {
+                match codec.size(tag) {
+                    Ok(size) => {
+                        assert!(size > 0, "all_types={all_types}: kind {kind:#x}: size 0");
+                        eprintln!("all_types={all_types} kind {kind:#04x} tag {tag:#010x}: size {size}");
+                    }
+                    Err(e) => {
+                        eprintln!("all_types={all_types} kind {kind:#04x} tag {tag:#010x}: {e}");
+                        failed.push((all_types, tag));
+                    }
+                }
+            }
+        }
+        assert_eq!(failed, UNSUPPORTED, "the tags the codec cannot place changed");
+    }
 
     /// #804: the all-types registry places (nearly) every descriptor, and a body decodes exactly
     /// as with the narrow registry when no unregistered type is involved. Needs the owned 56578
@@ -451,7 +515,7 @@ mod tests {
             .map(|i| (0..8 + i * 3).map(|_| next()).collect())
             .chain([vec![0; 32]])
             .collect();
-        for tag in LAB_SCHEMAS {
+        for tag in LAB_SCHEMAS.into_iter().filter(|t| !UNSUPPORTED.iter().any(|(_, u)| u == t)) {
             let mut narrow =
                 ObjectOracle::with_types(tag, crate::sensor::TYPED_VALUE_TYPES).unwrap();
             let mut wide = ObjectOracle::with_all_types(tag).unwrap();
