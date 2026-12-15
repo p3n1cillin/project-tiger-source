@@ -224,18 +224,24 @@ class Misc(unittest.TestCase):
         self.assertIsNone(L.parse_version("\u0661.2.3"))           # an Arabic-Indic digit
 
     def test_the_knobs_fetch_is_held_to_three_seconds(self):
+        import threading as _th
         import time as _t
         saved = (L._fetch_client_knobs_text, L.KNOBS_TIMEOUT)
         L.KNOBS_TIMEOUT = 0.3
-        L._fetch_client_knobs_text = lambda url: (_t.sleep(2), "late")[1]
+        # The slow fetch answers only once the test lets it, after the timeout has been checked: a fixed sleep could
+        # end first on a stalled CI runner and make the late answer look on time.
+        release = _th.Event()
+        L._fetch_client_knobs_text = lambda url: (release.wait(30), "late")[1]
         try:
             began = _t.monotonic()
             self.assertEqual(L.fetch_client_knobs_text("https://example.invalid/k"), "")
             self.assertLess(_t.monotonic() - began, 1.5)
+            release.set()
             L._fetch_client_knobs_text = lambda url: "quick"
             self.assertEqual(L.fetch_client_knobs_text("https://example.invalid/k"), "quick")
             self.assertEqual(L.fetch_client_knobs_text(""), "")
         finally:
+            release.set()
             L._fetch_client_knobs_text, L.KNOBS_TIMEOUT = saved
 
 
