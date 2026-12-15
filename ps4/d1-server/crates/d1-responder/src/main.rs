@@ -3585,7 +3585,12 @@ async fn main() -> Result<()> {
     // second one was broken. Nothing failed to compile.
     //
     // Installing a provider by name makes the binary independent of feature unification.
-    if rustls::crypto::ring::default_provider().install_default().is_err() {
+    // rustls 0.23.48 deprecated the ring provider ("no support for post-quantum algorithms"). Kept on
+    // purpose: switching to aws-lc-rs would change the TLS handshake (adds X25519MLKEM768). Move when we
+    // choose to take that change.
+    #[allow(deprecated)]
+    let ring_provider = rustls::crypto::ring::default_provider();
+    if ring_provider.install_default().is_err() {
         // Already installed by something else - fine, and not worth failing over.
         tracing::debug!("rustls CryptoProvider was already installed");
     }

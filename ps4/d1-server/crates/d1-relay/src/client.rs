@@ -233,7 +233,12 @@ fn spawn_items_listener(l: TcpListener, cur: Current) -> AbortHandle {
 
 fn tls_config() -> Arc<rustls::ClientConfig> {
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    // rustls 0.23.48 deprecated the ring provider ("no support for post-quantum algorithms"). We keep it
+    // on purpose: the workspace pins one provider (ring), and aws-lc-rs would add the X25519MLKEM768 key
+    // share to every handshake, a TLS behaviour change. Move when we choose to take that.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
         .with_safe_default_protocol_versions()
         .expect("rustls protocol versions")
         .with_root_certificates(roots)
