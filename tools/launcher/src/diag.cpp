@@ -213,6 +213,35 @@ std::vector<std::string> releaseCheckLines(std::string_view launcherRoot, std::s
     return out;
 }
 
+std::string releaseSectionText(const std::vector<std::string>& lines, bool timedOut) {
+    std::string t = "\n[release folders]\n";
+    if (timedOut) return t + "not checked (timed out)\n";
+    if (lines.empty()) return t + "not checked: this is not a tester release\n";
+    for (const std::string& l : lines) t += l + "\n";
+    return t;
+}
+
+std::string singleAbsolutePath(std::string_view out) {
+    std::string found;
+    std::size_t i = 0;
+    while (i <= out.size()) {
+        std::size_t j = out.find('\n', i);
+        if (j == std::string_view::npos) j = out.size();
+        std::string line(out.substr(i, j - i));
+        i = j + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '"')) line.pop_back();
+        while (!line.empty() && (line.front() == ' ' || line.front() == '"')) line.erase(line.begin());
+        if (line.empty()) continue;
+        if (!found.empty()) return {};  // more than one line: not a plain answer
+        found = line;
+    }
+    for (const char c : found)
+        if (static_cast<unsigned char>(c) < 0x20) return {};
+    const bool drive = found.size() >= 3 && std::isalpha(static_cast<unsigned char>(found[0])) && found[1] == ':' && (found[2] == '\\' || found[2] == '/');
+    const bool unc = found.size() >= 3 && found[0] == '\\' && found[1] == '\\' && found[2] != '\\' && found[2] != '/';
+    return drive || unc ? found : std::string();
+}
+
 // --- PC facts ----------------------------------------------------------------------------------------------------------------------
 
 std::string showVal(const Val& v) { return v.ok ? v.text : "not readable: " + v.text; }
@@ -406,9 +435,6 @@ std::string formatSystemText(const SystemFacts& f) {
             }
         }
     }
-    t += "\n[release folders]\n";
-    if (f.releaseCheck.empty()) t += "not checked: this is not a tester release\n";
-    for (const std::string& l : f.releaseCheck) t += l + "\n";
     t += "\n[the launcher]\n";
     t += "mode: " + showVal(f.mode) + "\n";
     t += "session: " + showVal(f.session) + "\n";

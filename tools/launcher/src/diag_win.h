@@ -36,6 +36,9 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in);
 // root of its release (the folder above its "bin"). Empty (not checked) unless RELEASE.txt sits beside the launcher: a tester release.
 // Starts pwsh for each folder that is not given: call it off the UI thread. Never throws.
 std::vector<std::string> releaseCheck(const Inputs& in);
+// The report's "[release folders]" section for `in` (d1l::releaseSectionText); for an Async of its own, so that a slow resolver costs
+// only this section.
+std::string releaseCheckSection(const Inputs& in);
 // The "WARNING: " lines of a releaseCheck, without the prefix.
 std::vector<std::string> releaseCheckWarnings(const std::vector<std::string>& lines);
 // How many package files of the game dump folder `game` are online-only (OneDrive files on demand). Reads attributes only, so nothing is

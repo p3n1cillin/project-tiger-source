@@ -1066,12 +1066,15 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     }
     app.emulatorDir = emulatorDir;
     d1_report::setEmulatorFolder(emulatorDir);  // the report adds the emulator's live log from here
-    {   // A mixed install (emulator or relay from another release): said in the timeline and the report; Play goes on.
+    {   // A mixed install (emulator or relay from another release): said in the timeline when the check is done. The start does not wait
+        // for it: it runs on its own thread with the emulator folder resolved above; only the relay folder needs its own (short) resolver run.
         d1_diag::Inputs mix;
         mix.release = root;
         mix.checkEmulator = emulatorDir;
         mix.pwsh = pwsh;
-        for (const std::string& w : d1_diag::releaseCheckWarnings(d1_diag::releaseCheck(mix))) logEvent(L"release check: " + widen(w));
+        std::thread([mix] {
+            for (const std::string& w : d1_diag::releaseCheckWarnings(d1_diag::releaseCheck(mix))) logEvent(L"release check: " + widen(w));
+        }).detach();
     }
     // Tester mode: the setup's own checks too (the network block for this emulator, the pinned manifest...). The
     // dry run below cannot see them, and the contained boot refuses a start without them after the servers are up.

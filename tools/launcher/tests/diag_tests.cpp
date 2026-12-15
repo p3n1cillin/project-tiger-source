@@ -950,13 +950,21 @@ int main() {
         EXPECT(fine.size() == 1 && has(fine[0], "no mix of releases found"));
         const auto warned = releaseCheckLines(root, "0.1.20", {{"emulator", "fixture\\rel-b", ""}, {"relay", "", ""}});
         EXPECT(warned.size() == 2 && has(warned[0], "relay not checked yet") && has(warned[1], "WARNING: The emulator is not from"));
-        // The report's system.txt carries the lines, and says plainly when nothing was checked.
-        SystemFacts facts;
-        EXPECT(has(formatSystemText(facts), "[release folders]\nnot checked: this is not a tester release\n"));
-        facts.releaseCheck = fine;
-        EXPECT(has(formatSystemText(facts), "[release folders]\nemulator and relay: no mix of releases found\n"));
-        facts.releaseCheck = warned;
-        EXPECT(has(formatSystemText(facts), "WARNING: The emulator is not from this launcher's release folder"));
+        // The report's section: the lines, "not checked" for a non-tester layout, "timed out" when the check ran out of time. It is no part of
+        // the PC facts, so a slow check cannot take them away.
+        EXPECT(releaseSectionText(fine, false) == "\n[release folders]\nemulator and relay: no mix of releases found\n");
+        EXPECT(has(releaseSectionText(warned, false), "WARNING: The emulator is not from this launcher's release folder"));
+        EXPECT(releaseSectionText({}, false) == "\n[release folders]\nnot checked: this is not a tester release\n");
+        EXPECT(releaseSectionText(fine, true) == "\n[release folders]\nnot checked (timed out)\n");
+        EXPECT(!has(formatSystemText(SystemFacts{}), "[release folders]"));
+        // What a path resolver may print: one absolute path only (a drive path or a share), else nothing.
+        EXPECT(singleAbsolutePath("X:\\fixture\\rel-a\\bin\\shadPS4\r\n") == "X:\\fixture\\rel-a\\bin\\shadPS4");
+        EXPECT(singleAbsolutePath("\n  \"X:/fixture/bin\"  \n\n") == "X:/fixture/bin");
+        EXPECT(singleAbsolutePath("\\\\fixture-host\\share\\bin") == "\\\\fixture-host\\share\\bin");
+        EXPECT(singleAbsolutePath("").empty() && singleAbsolutePath("\r\n").empty());
+        EXPECT(singleAbsolutePath("fixture\\rel-a\\bin").empty() && singleAbsolutePath(".\\bin").empty());  // not absolute
+        EXPECT(singleAbsolutePath("warning: something\nX:\\fixture\\bin").empty());                        // two lines
+        EXPECT(singleAbsolutePath("D1Paths: ShadPS4 is not set").empty() && singleAbsolutePath("\\\\").empty() && singleAbsolutePath("X:").empty());
     }
 
     if (failures) {

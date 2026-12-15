@@ -147,8 +147,14 @@ std::vector<std::string> releaseMixWarnings(std::string_view launcherRoot, std::
 // (never "no mix" for it), and "no mix of releases found" only when every part was known and none mixed.
 std::vector<std::string> releaseCheckLines(std::string_view launcherRoot, std::string_view launcherVersion, const std::vector<ReleasePart>& parts);
 
+// The "[release folders]" section of system.txt (starts with a blank line): the lines of releaseCheckLines, "not checked (timed out)" when
+// the check did not finish in time, "not checked: this is not a tester release" when there are no lines.
+std::string releaseSectionText(const std::vector<std::string>& lines, bool timedOut);
+// The folder a path resolver printed, or "": only when the output holds exactly one non-empty line and that is an absolute path (a drive
+// letter and a separator, or a \\server share), with surrounding blanks and quotes removed. Anything else (errors, several lines) gives "".
+std::string singleAbsolutePath(std::string_view resolverOutput);
+
 struct SystemFacts {
-    std::vector<std::string> releaseCheck;  // releaseCheckLines; empty: not checked (not a tester release)
     Val windows, elevated;
     Val cpuName, cpuCount, cpuFeatures;
     Val ramTotal, ramFree, commitLimit;

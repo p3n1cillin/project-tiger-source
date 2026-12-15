@@ -42,6 +42,7 @@ constexpr size_t kPreviousEmulatorTail = 256 * 1024;  // the previous runs' emul
 constexpr size_t kTotal = 48 * 1024 * 1024;           // everything read; the zip is then cut to the upload limit (d1l::trimReportFilesStaged)
 constexpr size_t kMaxFiles = 120;
 constexpr size_t kMaxVisited = 20000;                 // directory entries looked at in one run folder
+constexpr DWORD kReleaseCheckSeconds = 5;              // how long the release-folders section of system.txt may take
 constexpr DWORD kFactsSeconds = 10;                   // how long system.txt and windows-events.txt may take
 
 // Whether a report may hold the play trace: only while the tester terms are accepted (setIncludePlayTrace). A trace left by an earlier
@@ -518,6 +519,9 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     facts.session = sf;
     const ULONGLONG deadline = GetTickCount64() + kFactsSeconds * 1000ull;
     const d1_diag::Async systemFacts([facts] { return d1_diag::systemText(facts); });
+    // The release check starts pwsh, so it has its own thread and a short limit: a slow one costs only its own section.
+    const ULONGLONG releaseDeadline = GetTickCount64() + kReleaseCheckSeconds * 1000ull;
+    const d1_diag::Async releaseCheck([facts] { return d1_diag::releaseCheckSection(facts); });
     const std::vector<std::string> releaseRoots = {narrow(root), narrow(d1lw::ownExeDir())};
     const d1_diag::Async windowsEvents([releaseRoots] { return d1_diag::windowsEventsText(releaseRoots); });
 
@@ -663,6 +667,9 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
     // The two fact files; a reader that ran out of time says so instead of being left out silently.
     std::string systemText, eventsText;
     if (!systemFacts.wait(deadline, systemText)) systemText = "system.txt: the PC's facts could not be read in " + std::to_string(kFactsSeconds) + " seconds, so they were left out.\n";
+    std::string releaseText;
+    if (!releaseCheck.wait(releaseDeadline, releaseText)) releaseText = d1l::releaseSectionText({}, true);
+    systemText += releaseText;
     if (!windowsEvents.wait(deadline, eventsText)) {
         eventsText = "windows-events.txt: Windows' event log could not be read in " + std::to_string(kFactsSeconds) + " seconds, so its records were left out.\n";
     }

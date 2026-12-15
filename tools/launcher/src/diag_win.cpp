@@ -106,11 +106,9 @@ std::wstring resolvedFolder(const std::wstring& pwsh, const std::wstring& releas
     const std::wstring cmd = L"\"" + pwsh + L"\" -NoProfile -ExecutionPolicy Bypass -File \"" + release + L"\\tools\\ps4_setup\\D1Paths.ps1\" " + name;
     std::string out;
     DWORD code = 0;
-    if (!d1lw::runCapture(cmd, release, 30000, out, code) || code != 0) return {};
-    std::wstring line = d1lw::widen(d1l::lastLines(out, 1));
-    while (!line.empty() && (line.back() == L'\r' || line.back() == L'\n' || line.back() == L' ' || line.back() == L'"')) line.pop_back();
-    while (!line.empty() && (line.front() == L' ' || line.front() == L'"')) line.erase(line.begin());
-    return line;
+    // Stdout only, a short bound (a start check must not wait on this), and only a single absolute path counts.
+    if (!d1lw::runCapture(cmd, release, 3000, out, code, nullptr, nullptr, true) || code != 0) return {};
+    return d1lw::widen(d1l::singleAbsolutePath(out));
 }
 
 // The file version "a.b.c.d" of a file, or false.
@@ -516,8 +514,6 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
         f.folders.push_back(std::move(game));
     }
 
-    f.releaseCheck = releaseCheck(in);
-
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
     if (!appdata.empty()) f.settings = d1l::knownKnobLines(d1l::parseKnobs(readLocalFile(appdata + L"\\d1reimagined\\launcher.env")));
 
@@ -550,6 +546,8 @@ std::vector<std::string> releaseCheck(const Inputs& in) {
         return {};
     }
 }
+
+std::string releaseCheckSection(const Inputs& in) { return d1l::releaseSectionText(releaseCheck(in), false); }
 
 std::vector<std::string> releaseCheckWarnings(const std::vector<std::string>& lines) {
     std::vector<std::string> out;
