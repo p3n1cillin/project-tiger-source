@@ -18,13 +18,16 @@ One check per line; -Json prints each as {"check","ok","detail","fix"}, after on
 all checks pass, else 1.
 Where the servers run (rule A, the same as the launcher's): launcher.env's D1_SERVERS (-Settings; default
 %APPDATA%\d1reimagined\launcher.env) if it says local or hosted, otherwise hosted in tester mode and local in the lab.
-Local: the eleven checks pwsh, game, eboot_pin, param_sfo, packages, manifest, eboot_elf, emulator, emulator_config, servers, network.
+Local: the twelve checks pwsh, game, eboot_pin, param_sfo, packages, modules, manifest, eboot_elf, emulator, emulator_config, servers, network.
 Hosted servers need no prepared game data, no local servers and (with an emulator that carries its own contained network: the exe holds
-the string D1_NET_CONTAINED) no network setup. Their checks are pwsh, game, eboot_pin, param_sfo, packages, emulator, emulator_config
+the string D1_NET_CONTAINED) no network setup. Their checks are pwsh, game, eboot_pin, param_sfo, packages, modules, emulator, emulator_config
 and relay (d1-relay.exe in the server folder); with an older emulator, network as well.
 One more row, old_network (ok false, a warning that never blocks a start), appears only on the hosted servers with an emulator that carries its own
 contained network, and only when the Windows hosts file still holds the redirect block the old network setup (d1-lab-net.ps1) wrote: it says
 the setup is no longer needed and how to remove it.
+One more row, modules, fails when a *.prx or *.sprx file in the game's sce_module folder is not in a form the emulator can load (its loader's own
+header tests: a SELF wrapper it accepts, or a plain 64-bit PS4 ELF); the folder the emulator mounts is read, with the update's file winning where it
+has one. No sce_module folder at all is the warning row modules_missing (never blocks; not known whether a dump can start without it).
 One more row, sku_config, appears (ok false, a warning that never blocks a start) only when the dump's sku_config.txt looks changed by a
 text-mode FTP copy: at most 64 KB, at least one LF byte, every LF byte directly after a CR byte.
 Nothing on the system is changed, except by -MakeManifest, which writes the manifest file and the ELF, and by
@@ -298,6 +301,62 @@ $updPkgs = @(if ($updPkgDir -and (Test-Path -LiteralPath $updPkgDir -PathType Co
 Add-Check 'packages' (($pkgs.Count + $updPkgs.Count) -gt 0) $(if ($updPkgDir -and ($pkgs.Count -or $updPkgs.Count)) { "$($pkgs.Count) in base + $($updPkgs.Count) in update (split dump; $pkgDir$(if ($updPkgs.Count) { " and $updPkgDir" }))" } elseif ($pkgs.Count) { "$($pkgs.Count) package file(s) in $pkgDir" } elseif ($pkgDir) { "no .pkg files in $pkgDir" } else { 'no D1_GAME folder' }) `
     'The dump must include its packages folder (the game''s .pkg content files) beside eboot.bin.'
 
+# -- modules ------------------------------------------------------------------------------------------
+# The game loads its libraries (sce_module\*.prx) from /app0. A copy that is not fully decrypted, or is damaged, makes the emulator stop a few seconds
+# after the start ("... is not valid ELF file. This usually indicated a corrupted dump."), which the other checks do not see. Each file's first bytes are
+# tested the way the emulator's loader tests them (shadPS4 fork src/core/loader/elf.cpp, Elf::Open / IsSelfFile / IsElfFile; only its constants are
+# reproduced here): a 32-byte SELF header with version 0, mode 1, endian 1, attributes 0x12, category 1, program type 1 puts the ELF header after
+# 32 + 32 * segment count bytes, else the ELF header is at offset 0; the ELF header must be 7F 'ELF', class 2, little endian, version 1, OS/ABI 9, ABI
+# version 0, type 0xFE10 / 0xFE18 / 0xFE00, machine 0x3E, version 1, program header size 56, section header size 0 or 64. Only those bytes are read.
+function Read-D1At([IO.FileStream]$Fs, [long]$Offset, [int]$Count) {
+    if ($Offset + $Count -gt $Fs.Length) { return $null }
+    $null = $Fs.Seek($Offset, [IO.SeekOrigin]::Begin)
+    $buf = New-Object byte[] $Count
+    $got = 0
+    while ($got -lt $Count) { $n = $Fs.Read($buf, $got, $Count - $got); if ($n -le 0) { return $null }; $got += $n }
+    , $buf
+}
+function Test-D1ModuleFile([string]$Path) {
+    try {
+        $fs = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $self = Read-D1At $fs 0 32
+            if (-not $self) { return $false }
+            $offset = 0
+            if ([BitConverter]::ToUInt32($self, 0) -eq 0x1D3D154F -and $self[4] -eq 0 -and $self[5] -eq 1 -and $self[6] -eq 1 -and $self[7] -eq 0x12 -and $self[8] -eq 1 -and $self[9] -eq 1) {
+                $offset = 32 + 32 * [BitConverter]::ToUInt16($self, 24)
+            }
+            $h = Read-D1At $fs $offset 64
+            if (-not $h) { return $false }
+            return ($h[0] -eq 0x7F -and $h[1] -eq 0x45 -and $h[2] -eq 0x4C -and $h[3] -eq 0x46 -and $h[4] -eq 2 -and $h[5] -eq 1 -and $h[6] -eq 1 -and $h[7] -eq 9 -and $h[8] -eq 0 -and
+                @(0xFE10, 0xFE18, 0xFE00) -contains [int][BitConverter]::ToUInt16($h, 16) -and [BitConverter]::ToUInt16($h, 18) -eq 0x3E -and [BitConverter]::ToUInt32($h, 20) -eq 1 -and
+                [BitConverter]::ToUInt16($h, 54) -eq 56 -and ([BitConverter]::ToUInt16($h, 58) -eq 0 -or [BitConverter]::ToUInt16($h, 58) -eq 64))
+        } finally { $fs.Dispose() }
+    } catch { return $false }
+}
+if ($haveGame) {
+    # The files the emulator sees under /app0/sce_module: the base's, with the update's file in their place where it has one (by name).
+    $modDirs = @($baseDir) + @($(if ($dump -and $dump.Kind -eq 'split' -and $dump.Update) { $dump.Update }))
+    $modFiles = @{}
+    $anyModDir = $false
+    foreach ($d in $modDirs) {
+        $md = if ($d) { Join-Path $d 'sce_module' } else { $null }
+        if ($md -and (Test-Path -LiteralPath $md -PathType Container)) {
+            $anyModDir = $true
+            foreach ($f in @(Get-ChildItem -LiteralPath $md -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ieq '.prx' -or $_.Extension -ieq '.sprx' })) { $modFiles[$f.Name.ToLowerInvariant()] = $f }
+        }
+    }
+    if (-not $anyModDir) {
+        Add-Check 'modules_missing' $false "no sce_module folder in $baseDir; the game's libraries were not checked" 'If the game closes a few seconds after starting, make a full decrypted copy of your own game again, including the sce_module folder.'
+    } else {
+        $badMods = @($modFiles.Keys | Sort-Object | Where-Object { -not (Test-D1ModuleFile $modFiles[$_].FullName) })
+        if ($badMods.Count) {
+            Add-Check 'modules' $false "$($badMods.Count) of $($modFiles.Count) files in sce_module are not in a form the emulator can load (first: $($modFiles[$badMods[0]].Name)). The game copy is not fully decrypted or is damaged; the game would close a few seconds after starting." `
+                'Make a full decrypted copy of your own game again, including the sce_module folder.'
+        } else { Add-Check 'modules' $true "$($modFiles.Count) file(s) in sce_module can be loaded by the emulator" }
+    }
+} else { Add-Check 'modules' $false 'no D1_GAME folder to read sce_module from' $setGame }
+
 # sku_config.txt is a small signed binary file despite its name. A text-mode (ASCII) FTP copy turns every LF byte into CR LF,
 # one extra byte per LF, and the game then ends itself at its signature check. A warning only: a valid file can match by chance
 # (about 1 in 256 with a single LF), so this row never blocks a start. No row when the file is absent, unreadable, over 64 KB, or fine.
@@ -461,12 +520,12 @@ elseif ($Hosted) { 'servers: hosted (the checks of the hosted servers)' }
 foreach ($r in $results) {
     if ($Json) { $r | ConvertTo-Json -Compress }
     else {
-        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config' -or $r.check -eq 'old_network') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
+        '{0,-4} {1,-10} {2}' -f $(if ($r.ok) { 'ok' } elseif ($r.check -eq 'sku_config' -or $r.check -eq 'old_network' -or $r.check -eq 'modules_missing') { 'WARN' } else { 'FAIL' }), $r.check, $r.detail
         if ($r.fix) { '     fix: ' + $r.fix }
     }
 }
 # -MakeManifest's exit code is its own job's (it only reaches here with the ELF and manifest written and
 # pinned; refusals exit 2 and missing prerequisites exit 1 above): the summary may still show other failing
 # checks (the network, say), which the Prepare step is not about.
-# sku_config and old_network are warnings (a damaged-looking file can be valid by chance; the old redirects are only in the way), so they alone never make the exit code 1.
-exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' -and $_.check -ne 'old_network' }).Count) { 1 } else { 0 })
+# sku_config, old_network and modules_missing are warnings (a damaged-looking file can be valid by chance; the old redirects are only in the way), so they alone never make the exit code 1.
+exit $(if ($MakeManifest) { 0 } elseif (@($results | Where-Object { -not $_.ok -and $_.check -ne 'sku_config' -and $_.check -ne 'old_network' -and $_.check -ne 'modules_missing' }).Count) { 1 } else { 0 })

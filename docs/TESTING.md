@@ -120,8 +120,8 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
       folder's drive has less than 1 GB free.
    3. **Set up the network.** Windows asks for permission once (UAC). Setup waits up to ten minutes for it to
       finish, then checks again. It adds the virtual network adapter itself; see below for what it changes.
-   4. **Check everything.** It runs the eleven checks and shows one row each: `pwsh`, `game`,
-      `eboot_pin`, `param_sfo`, `packages`, `manifest`, `eboot_elf`, `emulator`, `emulator_config`,
+   4. **Check everything.** It runs the twelve checks and shows one row each: `pwsh`, `game`,
+      `eboot_pin`, `param_sfo`, `packages`, `modules`, `manifest`, `eboot_elf`, `emulator`, `emulator_config`,
       `servers` and `network`. (`emulator_config` passes when the emulator has no settings file yet: it is created
       the first time you press Play. If it fails, press **Play** once; see "What the launcher changes in the
       emulator's settings" below.)
@@ -345,6 +345,13 @@ or of another update, are listed with the reason ([docs/REGIONS.md](REGIONS.md) 
 files in text mode, which adds a byte to each line break. `sku_config.txt` is a small signed binary file despite its name, and
 with one extra byte the game ends itself right after it starts. Other text-like files can be changed the same way. Setup
 shows a `sku_config` warning (it never stops **Play**) when that file looks changed; copy it again in Binary mode.
+
+A copy that is not fully decrypted, or is damaged, can close the game a few seconds after it starts (the emulator reports a library
+in `sce_module` as "not valid ELF file"). The `modules` check opens every `.prx` and `.sprx` file in the dump's `sce_module` folder,
+reads only its first bytes and applies the same header tests the emulator does; with a base and an update folder, the update's file is used where it has
+one, else the base's. If any fails, Setup says how many of how many (and the first name) and asks you to make a full decrypted copy of your own
+game again, including the `sce_module` folder. A dump with no `sce_module` folder at all only shows the `modules_missing` warning (it never
+stops **Play**; we do not yet know whether a dump can start without it).
 
 ## Reporting a problem
 

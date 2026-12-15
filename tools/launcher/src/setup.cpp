@@ -570,7 +570,7 @@ std::string describeCheck(const CheckResult& c) {
     return s;
 }
 
-bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == kSkuSizeCheckId; }
+bool isWarningCheckId(std::string_view id) { return id == "sku_config" || id == "old_network" || id == "modules_missing" || id == kSkuSizeCheckId; }
 
 bool skuConfigHeaderGood(std::string_view firstBytes) {
     static const char kHead[8] = {1, 0, 0, 0, 0, 0, 0, 0};
@@ -611,6 +611,8 @@ std::string plainCheckLabel(std::string_view id) {
                    {"eboot_pin", "Game executable"},
                    {"param_sfo", "Game info (param.sfo)"},
                    {"packages", "Game packages"},
+                   {"modules", "Game libraries (sce_module)"},
+                   {"modules_missing", "Game libraries (sce_module)"},
                    {"sku_config", "Game file sku_config.txt"},
                    {kSkuFileCheckId, "Game file sku_config.txt (present, header)"},
                    {kSkuSizeCheckId, "Game file sku_config.txt (size)"},
@@ -740,7 +742,7 @@ std::vector<GameCandidate> supportedCandidates(const FindResult& r) {
 NextStep nextStepFor(const std::vector<CheckResult>& checks, bool pwshFound) {
     if (!pwshFound || checkFailed(checks, "pwsh")) return NextStep::InstallPowerShell;
     if (checks.empty()) return NextStep::Unknown;
-    for (const char* id : {"game", "eboot_pin", "param_sfo", "packages", kSkuFileCheckId}) {
+    for (const char* id : {"game", "eboot_pin", "param_sfo", "packages", "modules", kSkuFileCheckId}) {
         if (checkFailed(checks, id)) return NextStep::FindGame;
     }
     if (checkFailed(checks, "manifest") || checkFailed(checks, "eboot_elf")) return NextStep::PrepareData;
@@ -804,7 +806,7 @@ std::string nextStepHint(NextStep s) {
 FixAction fixActionFor(std::string_view id) {
     if (id == "pwsh") return FixAction::InstallPowerShell;
     if (id == "game") return FixAction::FindGame;
-    if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
+    if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == "modules" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
     if (id == "manifest" || id == "eboot_elf") return FixAction::PrepareData;
     if (id == "network") return FixAction::SetupNetwork;
     if (id == "old_network") return FixAction::RemoveOldNetwork;
@@ -836,6 +838,7 @@ std::string plainProblem(std::string_view id) {
         {"packages", "The dump has no packages folder with the game files."},
         {kSkuFileCheckId, kSkuConfigDamagedText},
         {kSkuSizeCheckId, kSkuConfigSizeText},
+        {"modules", "Some of the game's library files (the sce_module folder) are not decrypted or are damaged, so the game would close a few seconds after starting. Make a full decrypted copy of your own game again, including the sce_module folder."},
         {"sku_config", "sku_config.txt looks changed by a text-mode copy (FTP programs do this to .txt files). If the game closes right after it starts, copy sku_config.txt again with the transfer type set to Binary."},
         {"manifest", "The game data has not been prepared yet."},
         {"eboot_elf", "The game's executable has not been prepared yet."},

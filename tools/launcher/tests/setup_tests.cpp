@@ -708,6 +708,11 @@ int main() {
         EXPECT(isWarningCheckId("old_network") && hasWarning(old) && blockingChecksText(old).empty());
         EXPECT(nextStepFor(old, true) == NextStep::Play && allChecksPassed(old, 0));
         EXPECT(fixActionFor("old_network") == FixAction::RemoveOldNetwork && fixActionLabel(FixAction::RemoveOldNetwork) == "Remove it");
+        // modules: a failed row sends the tester back to the dump; a missing sce_module folder is only a warning
+        EXPECT(fixActionFor("modules") == FixAction::ChooseFolder && plainProblem("modules").find("sce_module") != std::string::npos);
+        EXPECT(nextStepFor({{"game", true, "d", ""}, {"modules", false, "x", "y"}}, true) == NextStep::FindGame);
+        const std::vector<CheckResult> mm = {{"game", true, "d", ""}, {"modules_missing", false, "n", "f"}};
+        EXPECT(isWarningCheckId("modules_missing") && hasWarning(mm) && blockingChecksText(mm).empty() && nextStepFor(mm, true) == NextStep::Play);
         EXPECT(plainCheckLabel("old_network") == "Old network setup" && plainProblem("old_network").find("no longer needs it") != std::string::npos);
     }
     fs::remove_all(tmp);
