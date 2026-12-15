@@ -96,7 +96,7 @@ For testers, in plain words:
 | Fallen S.A.B.E.R. (288) | plays partly: stalls at decrypt access codes | The interact object does not spawn. |
 | Shield Brothers (294) | plays partly: stalls at a closed door | Wrong waypoint; doors closed. |
 
-Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; the notes record only a black screen for a second new Guardian, not a finish), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
+Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a tester's Guardian made through the launcher played it to the Tower on 15 Dec, and each Guardian the same tester made from the in-game character screen got a black screen: in that kind of session the mission runs from its script, which has not worked in game for a new Guardian), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
 
 **Server-side changes of 13 December (late), and what is seen in game:**
 
