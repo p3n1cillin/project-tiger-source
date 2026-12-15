@@ -86,6 +86,12 @@ class RollingGate(unittest.TestCase):
         self.assertIn("actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA", gate)
         self.assertIn("actions: write", gate)
         self.assertIn("gh workflow run ci.yml --ref", gate)
+
+    def test_gh_has_a_repository_in_jobs_without_a_checkout(self):
+        # The gate and publish jobs have no checkout; "gh workflow run" there needs GH_REPO, or it ends
+        # with "not a git repository" and no release is made (the 15 Dec scheduled run).
+        head = self.text.split("\njobs:", 1)[0]
+        self.assertIn("GH_REPO: ${{ github.repository }}", head)
         self.assertIn("sleep", gate)   # bounded wait for a run that is still going
         self.assertIn("exit 1", gate)
 
