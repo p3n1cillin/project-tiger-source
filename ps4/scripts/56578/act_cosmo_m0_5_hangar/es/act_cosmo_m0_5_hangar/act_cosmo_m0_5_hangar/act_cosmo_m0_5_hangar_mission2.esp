@@ -4,10 +4,11 @@
 # es\act_cosmo_m0_5_hangar\act_cosmo_m0_5_hangar\act_cosmo_m0_5_hangar_mission2.esp
 #
 # Phase 2, cosmo_m0_5_phase01_hangar: The hangar location trigger gates the opening encounter.
-# Both placed ambient squads must be seen alive and then clear before the Ultra arrives. The
-# travel objective clears as the Ultra appears. Stand-in: the loot objective waits for the Ultra's
-# death because the activity host has no Restoration pickup event for the sidecar. The reference
-# requires the loot pickup.
+# Both placed ambient squads must be reported alive by the client and then clear before the Ultra
+# arrives (a squad never reported alive is carried on 60 s after its placement, with a script
+# line). The travel objective clears as the Ultra appears. Stand-in: the loot objective waits for
+# the Ultra's death because the activity host has no Restoration pickup event for the sidecar. The
+# reference requires the loot pickup.
 
 act_cosmo_m0_5_hangar_goto_area_nav obj_m0_5_goto_hangar
 act_cosmo_m0_5_hangar_objective_nav obj_m0_5_loot
@@ -24,6 +25,8 @@ def user_import():
     obj_m0_5_goto_hangar.bind_area(hangar)
 
 script main():
+    bundle_7556a7bb.reset_ambient_waits()
+    bundle_b41e2f1d.reset_vandal_waits()
     bundle_0de80b0d.start_hangar()
     obj_m0_5_goto_hangar.announce()
     sleep_until(obj_m0_5_goto_hangar.reached())

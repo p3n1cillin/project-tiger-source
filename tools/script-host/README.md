@@ -166,6 +166,8 @@ tally loss, 0 alive; a member's spent edge), for the squads the condition read: 
 again drops that report. A count above 0 stays a read override for the waiting condition only.
 `src/assist.mjs`, tests in `test/assist.test.mjs` and `test/assist_listeners.test.mjs`.
 
+The assist does not answer `sq.has_report()` or `sq.was_reported_alive()` (the client's own reports, which assist's synthetic counts are not). A wait that needs `was_reported_alive()` and has no carry-on, such as a boss squad in a generated mission (Restoration's Ultra, the ogre of Chamber of Night), therefore holds for ever with the assist on and no real client reports; the offline replays of those worlds send one `squad_alive` report for the boss as a client would.
+
 A wait that reads only script variables (`sleep_until(summit_clear)`) is released by the thread that
 sets them, so the "reads nothing assistable" line also names the scripts that assign each variable
 and what their threads are doing (`waits on <condition>`, `no live thread`, or `held back, bundle X
