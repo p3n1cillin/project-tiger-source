@@ -139,54 +139,46 @@ bool findUpdateOf(const fs::path& base, fs::path& update) {
     return true;
 }
 
-// How many folders findNearbyUpdates reads at most (the grandparent's children and theirs), so a pick under a drive root cannot turn into a scan.
-constexpr int kNearbyFolderCap = 200;
+// The limits of the one-level-out search (nearbyDumps): no drive scan, however the folders around the pick are laid out.
+constexpr int kNearbyFolderCap = 200;      // folders whose param.sfo is looked at, in all
+constexpr int kNearbyEntryCap = 2000;      // directory entries visited, in all (files count too)
+constexpr int kNearbyChildFolderCap = 32;  // folders read inside any one neighbour, so one crowded folder cannot starve the others
+constexpr int kNearbyChildEntryCap = 64;   // entries visited inside any one neighbour
 
-// The update folders (same TITLE_ID, category gp) one level out from `base`: the other children of the base's parent's parent, and their
-// own direct children. Bounded (kNearbyFolderCap folders read, no deeper level, nothing recursive); a folder that cannot be listed or read is
-// skipped. The base's own parent is not searched here (siblingDumps did that).
-std::vector<fs::path> findNearbyUpdates(const fs::path& base) {
-    std::vector<fs::path> found;
-    const fs::path parent = base.parent_path(), grand = parent.parent_path();
-    const std::string title = sfoText(base, "TITLE_ID");
-    if (title.empty() || parent.empty() || grand.empty() || grand == parent) return found;
-    int examined = 0;
-    const auto consider = [&](const fs::path& dir) {
-        ++examined;
-        if (isDumpDir(dir) && sfoText(dir, "CATEGORY") == "gp" && sfoText(dir, "TITLE_ID") == title) found.push_back(dir);
-    };
-    std::error_code ec;
-    for (fs::directory_iterator it(grand, ec), end; !ec && it != end && examined < kNearbyFolderCap; it.increment(ec)) {
-        std::error_code e2;
-        if (!it->is_directory(e2) || it->path() == parent) continue;
-        consider(it->path());
-        std::error_code e3;
-        for (fs::directory_iterator sub(it->path(), e3), subEnd; !e3 && sub != subEnd && examined < kNearbyFolderCap; sub.increment(e3)) {
-            std::error_code e4;
-            if (sub->is_directory(e4)) consider(sub->path());
-        }
-    }
-    return found;
+std::string nearbyMoveBase(const fs::path& base, const fs::path& update) {
+    const std::string bn = forward(base.filename());
+    return "The update folder '" + forward(update.filename()) + "' (" + forward(update) + ") is not next to the base folder '" + bn +
+           "'. The emulator only uses an update that is in the same folder as the base and named '" + bn + "-UPDATE'. Move it into " +
+           forward(base.parent_path()) + " and name it '" + bn + "-UPDATE'; nothing was moved for you.";
 }
 
-// What Setup must say about a base folder that has no update beside it (set in DumpPick::warning); fills `update` when exactly one is nearby.
-std::string nearbyUpdateWarning(const fs::path& base, fs::path& update) {
+std::string nearbyPartly(const fs::path& base) {
     const std::string bn = forward(base.filename());
-    const std::vector<fs::path> near = findNearbyUpdates(base);
-    if (near.size() == 1) {
-        update = near.front();
-        return "The update folder '" + forward(update.filename()) + "' (" + forward(update) + ") is not next to the base folder '" + bn +
-               "'. The emulator only uses an update that is in the same folder as the base and named '" + bn + "-UPDATE'. Move it into " +
-               forward(base.parent_path()) + " and name it '" + bn + "-UPDATE'; nothing was moved for you.";
-    }
-    if (near.size() > 1) {
-        return std::to_string(near.size()) + " update folders for " + sfoText(base, "TITLE_ID") + " were found near the base folder '" + bn +
-               "', so none was chosen. Keep only the update you want, put it in the same folder as '" + bn + "' and name it '" + bn +
-               "-UPDATE'; nothing was moved for you.";
-    }
-    if (sfoText(base, "VERSION") == "01.00") {
-        return "This is the 1.00 base game. The 1.33 update was not found next to it. Put the 1.33 update folder (the same CUSA number, category patch) in the same folder as '" +
-               bn + "' and name it '" + bn + "-UPDATE', or choose the folder that holds both; nothing was moved for you.";
+    return "The folders around '" + bn + "' were only partly searched (too many to check). If you have the 1.33 update, put it in the same folder as '" +
+           bn + "' and name it '" + bn + "-UPDATE'.";
+}
+
+// What Setup says about a base folder with no update beside it (DumpPick::warning); "" when there is nothing to say. Only the choice made
+// at save time runs this (pickDumpFolderNearby): it lists folders and reads files, so it never runs per frame. A merged 1.33 base needs none.
+std::string nearbyBaseWarning(const fs::path& base) {
+    try {
+        const std::string version = sfoText(base, "VERSION");
+        if (version == "01.33") return {};
+        const std::string bn = forward(base.filename());
+        NearbyStats st;
+        const std::vector<fs::path> near = nearbyDumps(base, sfoText(base, "TITLE_ID"), "gp", &st);
+        if (near.size() == 1) return nearbyMoveBase(base, near.front());
+        if (near.size() > 1) {
+            return std::to_string(near.size()) + " update folders for " + sfoText(base, "TITLE_ID") + " were found near the base folder '" + bn +
+                   "', so none was chosen. Keep only the update you want, put it in the same folder as '" + bn + "' and name it '" + bn +
+                   "-UPDATE'; nothing was moved for you.";
+        }
+        if (st.capped) return nearbyPartly(base);
+        if (version == "01.00") {
+            return "This is the 1.00 base game. The 1.33 update was not found next to it. Put the 1.33 update folder (the same CUSA number, category patch) in the same folder as '" +
+                   bn + "' and name it '" + bn + "-UPDATE', or choose the folder that holds both; nothing was moved for you.";
+        }
+    } catch (...) {  // a folder name that cannot be turned into text: say nothing rather than fail the pick
     }
     return {};
 }
@@ -276,7 +268,16 @@ DumpPick pickDumpFolderText(std::string_view text) {
     return pickDumpFolder(pathFromUtf8(cleaned));
 }
 
-DumpPick pickDumpFolder(const fs::path& chosen) {
+DumpPick pickDumpFolderTextNearby(std::string_view text) {
+    const std::string cleaned = cleanPathInput(text);
+    if (cleaned.empty()) return pickDumpFolderText(text);
+    return pickDumpFolderNearby(pathFromUtf8(cleaned));
+}
+
+namespace {
+// The pick itself (cheap: only the chosen folder and its siblings are read). `orphanUpdate` gets the update folder when the pick was an update
+// whose base is not beside it (pickDumpFolderNearby then looks one level out).
+DumpPick pickImpl(const fs::path& chosen, fs::path* orphanUpdate) {
     DumpPick r;
     std::error_code ec;
     if (chosen.empty() || !chosen.is_absolute()) {
@@ -329,22 +330,110 @@ DumpPick pickDumpFolder(const fs::path& chosen) {
     if (pairUpdate.empty() && sfoText(dump, "CATEGORY") == "gp") {
         fs::path base;
         if (!findBaseOf(dump, base)) {
+            if (orphanUpdate) *orphanUpdate = dump;
             r.error = "The " + forward(dump.filename()) + " folder is a game update (category gp) and its base folder was not found next to it. Keep the base and the update dump folders side by side and pick the base.";
             return r;
         }
         pairUpdate = dump;
         dump = base;
     } else if (pairUpdate.empty() && sfoText(dump, "CATEGORY") == "gd") {
-        if (!findUpdateOf(dump, pairUpdate)) r.warning = nearbyUpdateWarning(dump, pairUpdate);  // beside it, else one folder level out
+        findUpdateOf(dump, pairUpdate);  // the base with its update beside it
     }
     r.ok = true;
     r.folder = forward(dump);
     if (!pairUpdate.empty()) {
         r.update = forward(pairUpdate);
         const std::string bn = forward(dump.filename()), un = forward(pairUpdate.filename());
-        if (r.warning.empty() && !isUpdateNameFor(un, bn)) {  // an update elsewhere is moved first (the warning says so), a rename alone would not do
+        if (!isUpdateNameFor(un, bn)) {
             r.note = "The update folder '" + un + "' is not named for the emulator to overlay it. Rename it to '" + bn + "-UPDATE' (next to '" + bn + "'); nothing was renamed for you.";
         }
+    }
+    return r;
+}
+
+}  // namespace
+
+DumpPick pickDumpFolder(const fs::path& chosen) { return pickImpl(chosen, nullptr); }
+
+std::vector<fs::path> nearbyDumps(const fs::path& dir, std::string_view title, std::string_view category, NearbyStats* statsOut) {
+    NearbyStats st;
+    std::vector<fs::path> found;
+    const fs::path parent = dir.parent_path(), grand = parent.parent_path();
+    if (!title.empty() && !parent.empty() && !grand.empty() && grand != parent) {
+        const auto consider = [&](const fs::path& d) {
+            ++st.folders;
+            if (isDumpDir(d) && sfoText(d, "CATEGORY") == category && sfoText(d, "TITLE_ID") == title) found.push_back(d);
+        };
+        std::vector<fs::path> neighbours;  // the grandparent's direct folders are all looked at first, then each one's children
+        std::error_code ec;
+        fs::directory_iterator it(grand, ec), end;
+        for (; !ec && it != end; it.increment(ec)) {
+            if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap) {
+                st.capped = true;
+                break;
+            }
+            ++st.entries;
+            try {
+                std::error_code e2;
+                if (!it->is_directory(e2) || it->path() == parent) continue;
+                neighbours.push_back(it->path());
+                consider(it->path());
+            } catch (...) {  // a name that cannot be handled: skipped
+            }
+        }
+        for (const fs::path& n : neighbours) {
+            if (st.capped && (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap)) break;
+            int entries = 0, folders = 0;
+            std::error_code e3;
+            fs::directory_iterator sub(n, e3), subEnd;
+            for (; !e3 && sub != subEnd; sub.increment(e3)) {
+                if (st.entries >= kNearbyEntryCap || st.folders >= kNearbyFolderCap || entries >= kNearbyChildEntryCap || folders >= kNearbyChildFolderCap) {
+                    st.capped = true;
+                    break;
+                }
+                ++st.entries;
+                ++entries;
+                try {
+                    std::error_code e4;
+                    if (!sub->is_directory(e4)) continue;
+                    ++folders;
+                    consider(sub->path());
+                } catch (...) {
+                }
+            }
+        }
+    }
+    if (statsOut) *statsOut = st;
+    return found;
+}
+
+DumpPick pickDumpFolderNearby(const fs::path& chosen) {
+    fs::path orphan;
+    DumpPick r = pickImpl(chosen, &orphan);
+    try {
+        if (r.ok && r.update.empty() && !r.folder.empty()) {
+            const fs::path base = pathFromUtf8(r.folder);
+            if (sfoText(base, "CATEGORY") == "gd") r.warning = nearbyBaseWarning(base);
+        } else if (!r.ok && !orphan.empty()) {  // an update picked whose base is not beside it
+            NearbyStats st;
+            const std::vector<fs::path> bases = nearbyDumps(orphan, sfoText(orphan, "TITLE_ID"), "gd", &st);
+            const std::string un = forward(orphan.filename());
+            if (bases.size() == 1) {
+                const std::string bn = forward(bases.front().filename());
+                r.ok = true;
+                r.error.clear();
+                r.folder = forward(bases.front());
+                r.warning = "The base folder '" + bn + "' (" + r.folder + ") is not next to the update folder '" + un +
+                            "'. The emulator only uses an update that is in the same folder as the base and named '" + bn + "-UPDATE'. Move '" + un +
+                            "' (" + forward(orphan) + ") into " + forward(bases.front().parent_path()) + " and name it '" + bn + "-UPDATE'; nothing was moved for you.";
+            } else if (bases.size() > 1) {
+                r.error = std::to_string(bases.size()) + " base folders for " + sfoText(orphan, "TITLE_ID") + " were found near the update folder '" + un +
+                          "', so none was chosen. Pick the base folder you want directly.";
+            } else if (st.capped) {
+                r.error += " The folders around it were only partly searched (too many to check).";
+            }
+        }
+    } catch (...) {  // a folder name that cannot be turned into text: the plain pick stands
     }
     return r;
 }

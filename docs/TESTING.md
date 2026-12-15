@@ -34,16 +34,20 @@ before you start.
   If the update folder has another name, the Game info check fails and names the exact rename; the **Rename update folder**
   button (or `d1-tester-setup.ps1 -RenameUpdate`) renames it to `<base folder name>-UPDATE` beside the base. Nothing is
   renamed unless you press it (or run Set up everything, which presses it once).
-  Where Setup looks for the update of the base you picked (it reads each folder's `sce_sys\param.sfo`: the same TITLE_ID,
-  category patch for the update): (1) beside the base, named `<base folder name>-UPDATE` or `-patch`; (2) beside the
-  base under any other name, when it is the only update of that title there (`CUSA00219-app` and `CUSA00219-patch` in one
-  folder work); (3) one level out: the other folders in the base's parent folder's parent, and the folders directly inside
-  them (so a base and an update each in a folder of their own, under one common folder, are found). Nothing deeper is
-  searched, never a whole drive, and at most 200 folders are read. An update found in (3) is shown with the exact move to
-  make (into the base's folder, named `<base folder name>-UPDATE`); Setup never moves it for you, and the emulator only
-  uses it once you have. If several updates are found there, Setup says how many and uses none. If your base is the 1.00
-  game and no update is found anywhere, Setup says so in the message above the check results ("This is the 1.00 base game.
-  The 1.33 update was not found next to it.") instead of carrying on as if it were fine.
+  Setup pairs a base with the update beside it (same folder: named `<base folder name>-UPDATE` or `-patch`, or under any
+  other name when it is the only update of that title there; it reads each folder's `sce_sys\param.sfo`: same TITLE_ID,
+  category patch for the update). When it finds none beside the base, it also looks one level out, once, when you press
+  Check or Set up (not while the window is open): the other folders in the base's parent folder's parent, and the folders
+  directly inside them, so a base and an update each in a folder of their own under one common folder are found. The
+  search is limited: nothing deeper, never a whole drive, at most 2000 entries and 200 folders in all, and at most 64
+  entries and 32 folders inside any one neighbour. An update found this way is named in the message above the checks with the
+  exact move to make (into the base's folder, named `<base folder name>-UPDATE`); Setup never moves it for you, and the
+  emulator only uses it once you have. If you pick the update folder and its base is in another folder, the same search
+  finds the base and says the same. If several are found, Setup says how many and uses none. If the limit was reached
+  before anything was found, it says "The folders around '<base>' were only partly searched (too many to check)" and
+  how to place the update. If your base is the 1.00 game and no update is found, it says "This is the 1.00 base game.
+  The 1.33 update was not found next to it." instead of carrying on as if it were fine. A base that is already 01.33
+  gets no message.
 - A tester key from our Discord: type `/tester-key` there. You paste it into the launcher once. Only needed when playing on our hosted servers (not needed for **This PC**).
 - Only for "This PC" (the section after this one): plenty of free disk space for the prepared game data, and administrator
   rights, once, for the network setup. Windows asks you with its own permission prompt (UAC); the launcher never asks a

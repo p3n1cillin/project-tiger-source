@@ -312,6 +312,15 @@ std::string g_pickNote;
 // it is added again after every job, so it stays on screen next to the check results.
 std::string g_pickWarning;
 
+// The text of the game box when they were set; once the box says something else (or a save fails) they are void and never shown again.
+std::wstring g_pickBoxText;
+
+void forgetPick() {
+    g_pickNote.clear();
+    g_pickWarning.clear();
+    g_pickBoxText.clear();
+}
+
 // The message the checks start with: the rename fix and the update warning.
 std::string pickMessage() { return g_pickWarning.empty() ? g_pickNote : g_pickNote.empty() ? g_pickWarning : g_pickNote + "\n" + g_pickWarning; }
 
@@ -320,7 +329,9 @@ std::wstring savePaths() {
     const std::wstring dataRoot = widen(d1l::cleanPathInput(narrow(boxText(w.data))));
     if (dataRoot.empty()) return L"Choose a data folder.";
     if (!std::filesystem::path(dataRoot).is_absolute()) return L"Give the full path of the data folder (for example D:/ProjectTiger), not a relative one.";
-    const d1l::DumpPick pick = d1l::pickDumpFolderText(narrow(boxText(w.game)));
+    forgetPick();
+    // The one place that looks one folder level out for an update (it lists folders and reads files): here, when the tester saves, never while drawing.
+    const d1l::DumpPick pick = d1l::pickDumpFolderTextNearby(narrow(boxText(w.game)));
     if (!pick.ok) return widen(pick.error);
     g_pickNote = pick.note;
     g_pickWarning = pick.warning;
@@ -348,6 +359,7 @@ std::wstring savePaths() {
     }
     setBox(w.data, toBackslashes(dataRoot));
     setBox(w.game, toBackslashes(widen(pick.folder)));  // the CUSA00219 folder itself
+    g_pickBoxText = boxText(w.game);
     return {};
 }
 
@@ -1072,6 +1084,7 @@ void onWorkerDone() {
     }
     w.view = View::Checks;
     if (!j.warning.empty()) w.message += std::string(w.message.empty() ? "" : "\n") + narrow(j.warning);
+    if (g_pickBoxText != boxText(w.game)) forgetPick();  // the game folder was changed since: the old text is about another folder
     if (!g_pickWarning.empty() && w.message.find(g_pickWarning) == std::string::npos) w.message += std::string(w.message.empty() ? "" : "\n") + g_pickWarning;
     if (j.networkLeftRunning) w.networkLeftRunning = true;
     if (j.job == Job::Network) w.networkFailed = j.networkFailed;
