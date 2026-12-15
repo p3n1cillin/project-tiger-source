@@ -99,7 +99,7 @@ const STRIKES = [
     ],
     objectives: [
       "phase_shattered_coast_sensors.pf_sensor01", "phase_shattered_coast_sensors.pf_sensor02", "phase_entrance_goto.pf_enter_academy",
-      "phase_entrance_vex_conflux.pf_vex_block", "phase_entrance_vex_conflux.pf_kill_vex", "phase_entrance_resist_vex.pf_resist_vex",
+      "phase_entrance_vex_conflux.pf_vex_block", "phase_entrance_resist_vex.pf_resist_vex", // pf_kill_vex is not announced: resist the Vex carries the fight (stand-in)
     ],
     encounters: { enc_entrance_m01: 0x288128f1 },
     regions: { shattered_coast: [160, 161], entrance: [64, 65], "0x8E80D8BE": [24] },

@@ -99,12 +99,18 @@ def block_used():
 def block_disarm():
     pf_vex_block.disarm()
 
+def begin_dummies():
+    sc_dummies.wake()
+
+# The target dummies are placed with the scan and not waited on (ours); they are not Vex squads.
+script sc_dummies():
+    place_squads([sq_dummies], [])
+
 def begin_march():
     sc_march.wake()
 
-# The target dummies are placed and not waited on (ours); the cloud and the marchers are the squads the Vex block waits on.
+# The first cloud and the marchers are placed when resist the Vex begins (the scan is done by then).
 script sc_march():
-    place_squads([sq_dummies], [])
     fight([sq_cloud01, sq_march01, sq_march02, sq_march03], [])
     march_done = true
 

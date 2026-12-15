@@ -39,7 +39,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The first and last phases are inferred.** `phase_shattered_coast_intro` (the intro cinematic row, `pf_112_vnr`) is placed first because that run starts in the intro cinematic's slice, and `phase_engineering_outro` (the outro cinematic row, `pf_113_str`) last because it is the slice the run ends in. The type-60 order of the others is `capture`. The root-level trigger `pt_in_baby_shat` and its location `baby_shat` belong to no phase and are not written.
 
-**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The entrance bundle's waves in the order that run shows (the target dummies; the first cloud with the three marching squads, with the Vex block; the middle snipers and goblins and the fifth cloud; the anchor, the centre squad and the second cloud; the defensive centre squads, right ledge, left ledge and defensive anchors with their clouds) and its three monitors. Which waves belong to which objective is ours: the first group to the Vex block, the next two to kill the Vex, the rest to resist the Vex.
+**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The entrance bundle's waves in the order that run shows (the target dummies; the first cloud with the three marching squads; the middle snipers and goblins and the fifth cloud; the anchor, the centre squad and the second cloud; the defensive centre squads, right ledge, left ledge and defensive anchors with their clouds) and its three monitors. Which objective the waves belong to is ours, from a tester's report (0.1.19) that the Vex arrived during the scan of the conflux and belong to resist the Vex: the dummies are placed with the Vex block (the scan) and every Vex squad when resist the Vex begins. Stand-in: the original trigger of the waves is not in our data.
 
 **One community source:** the sensor waits and the conflux interaction (54 s and 40 s, and the conflux completing its objective when used) follow Blam Network's restored 56578 mission scripts (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md), as values and order in our own words. Every other flow below is read from row names and is labelled ours or inferred.
 
@@ -63,8 +63,8 @@ Order is `capture` except the first and last phases, which are inferred (above).
 | 1 | `phase_shattered_coast_intro` | `shattered_coast` (161, the start) | none | none | ready, then the intro cinematic until it is done (inferred first) |
 | 2 | `phase_shattered_coast_sensors` | `0x8E80D8BE` (24) | sensor 1, sensor 2 | none | a wait each, 54 s and 40 s (the 56578 reference timing), each followed by the objective's completion line |
 | 3 | `phase_entrance_goto` | `shattered_coast` (160) | enter the academy | none | the phase's trigger (`pt_entrance`) |
-| 4 | `phase_entrance_vex_conflux` | `entrance` (64) | Vex block, kill the Vex | `enc_entrance_m01` | the block is done when a player uses the conflux (interaction, as in the reference; the activity-flag filter form is ours); the dummies and the marchers are placed with it; the middle and centre waves (ours) |
-| 5 | `phase_entrance_resist_vex` | `entrance` (64) | resist the Vex | `enc_entrance_m01` | the defensive waves, done once they are dead (ours) |
+| 4 | `phase_entrance_vex_conflux` | `entrance` (64) | Vex block (scan the conflux) | `enc_entrance_m01` | the block is done when a player uses the conflux (interaction, as in the reference; the activity-flag filter form is ours); only the target dummies are placed during the scan, no Vex squad (a tester's report); `pf_kill_vex` is declared and not announced (stand-in, see below) |
+| 5 | `phase_entrance_resist_vex` | `entrance` (64) | resist the Vex | `enc_entrance_m01` | every Vex squad is placed when it begins (the marchers and the middle waves together, the defensive waves once the middle ones are dead; ours); done once they are dead (ours) |
 | 6 | `phase_engineering_outro` | `entrance` (65) | none (inferred) | none | the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run (the intro and outro: the slices of their cinematics).
@@ -81,12 +81,12 @@ The test also checks that every declared member (48 of them) is a row of its bun
 - 54 s and 40 s: how long the first and the second sensor objective wait: the 56578 reference script's timing (one reference; whether a player can shorten a scan is not observed); each wait starts after the objective's incoming line has finished (up to 15 s), so completion is a little later than in the reference. An optional reminder line before the second sensor and a closing line are not rows of this bundle and are not written.
 - The Vex block is done by a player using the conflux (the reference completes it on the block's interactable); the marching squads no longer end it. Ours: the interaction is the activity-flag filter form (an object, a filter and an interactable).
 - 3 s: the wait before the activity completes. Open value, ours.
-- That the Vex block and the waves belong to the objectives above, and that kill and resist end separately, are ours (that run shows kill and resist overlapping and ending together).
+- That the Vex block and the waves belong to the objectives above, are ours. Stand-in: that run shows kill the Vex and resist the Vex overlapping and ending together, so resist the Vex carries the whole fight and `pf_kill_vex` is not announced.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Here kill the Vex (phase 4) and resist the Vex (phase 5) run one after the other, not overlapping as in that run. Open: what a sensor needs beyond the wait; what using the conflux does in the world; the objectives' own overlap; the squads that run does not show change.
+Here `pf_kill_vex` is not announced (see above). Open: what the original trigger of the Vex waves is; what a sensor needs beyond the wait; what using the conflux does in the world; the objectives' own overlap; the squads that run does not show change.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written

@@ -18,7 +18,7 @@
 #   act_venus_m01_engineering_mission1.esp  phase_shattered_coast_intro      the intro cinematic (inferred first)
 #   act_venus_m01_engineering_mission2.esp  phase_shattered_coast_sensors    the two sensors
 #   act_venus_m01_engineering_mission3.esp  phase_entrance_goto              enter the academy
-#   act_venus_m01_engineering_mission4.esp  phase_entrance_vex_conflux       the Vex block, kill the Vex
+#   act_venus_m01_engineering_mission4.esp  phase_entrance_vex_conflux       the Vex block (scan the conflux)
 #   act_venus_m01_engineering_mission5.esp  phase_entrance_resist_vex        resist the Vex
 #   act_venus_m01_engineering_mission6.esp  phase_engineering_outro          the outro cinematic (inferred last)
 #

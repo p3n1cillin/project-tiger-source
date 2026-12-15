@@ -68,29 +68,28 @@ pf_enter_academy.finish()`,
     {
       name: "phase_entrance_vex_conflux",
       region: "entrance",
-      short: "the Vex block, kill the Vex",
-      comment: `the academy entrance, slice 64. Two objectives in the order one run of the live capture shows them: the Vex block and kill the Vex. The block's object, filter and interactable (pf_vex_block of ${ENT}; one run of the live capture shows its object change with the objective) are armed as the objective starts, and the objective is done when a player uses the conflux, as the 56578 reference completes it on the block's interactable; the activity-flag filter form is ours (the form the activity host can encode). The target dummies, the first cloud and the three marching squads (the order one run of the live capture shows them activate, with the block) are placed with it and march on (ours: that the dummies need not die, and what the squads do, are not observed). Kill the Vex places the middle snipers and goblins, the fifth cloud, the anchor, the centre squad and the second cloud (the same order) and is done once they are dead (ours). The phase's kill volume and action point are not written.`,
+      short: "the Vex block (scan the conflux)",
+      comment: `the academy entrance, slice 64. The Vex block objective, the scan of the conflux (the bundle also has pf_kill_vex, see the resist phase). The block's object, filter and interactable (pf_vex_block of ${ENT}; one run of the live capture shows its object change with the objective) are armed as the objective starts, and the objective is done when a player uses the conflux, as the 56578 reference completes it on the block's interactable; the activity-flag filter form is ours (the form the activity host can encode). Only the target dummies are placed during the scan (ours: not Vex squads, and they need not die). No Vex squad is placed while the scan is active: a tester reported the Vex arriving during the scan, and that they belong to resist the Vex (the next phase). The phase's kill volume and action point are not written.`,
       objectives: ["pf_vex_block", "pf_kill_vex"],
       encs: [ENT],
       body: `pf_vex_block.announce()
 ${ENT}.arm_block()
-${ENT}.begin_march()
+${ENT}.begin_dummies()
 sleep_until(${ENT}.block_used())
 ${ENT}.block_disarm()
-pf_vex_block.finish()
-pf_kill_vex.announce()
-${ENT}.begin_mid()
-sleep_until(${ENT}.mid_cleared())
-pf_kill_vex.finish()`,
+pf_vex_block.finish()`,
     },
     {
       name: "phase_entrance_resist_vex",
       region: "entrance",
       short: "resist the Vex",
-      comment: `the defence of the entrance. One objective (it has no trigger of its own): one run of the live capture shows it turn on as kill the Vex winds down, the two overlapping and ending together; here it starts when the previous phase ends and is done once the defensive waves are dead, the centre and the right ledge, the left ledge and the anchors, in the order that run shows them activate (ours). The phase's volume and action point are not written.`,
+      comment: `the defence of the entrance, and every Vex squad of the entrance. One objective is announced (it has no trigger of its own): when the scan of the conflux is done, resist the Vex begins and the Vex arrive with it, in the order one run of the live capture shows them activate: the first cloud and the marching squads, the middle snipers and goblins, the fifth cloud, the anchor, the centre squad and the second cloud, then the defensive waves (the centre and the right ledge, the left ledge and the anchors). It is done once the middle and defensive waves are dead (ours). STAND-IN: the original trigger of the Vex waves is not in our data; one run of the live capture shows kill the Vex and resist the Vex overlapping and ending together, so the one objective resist the Vex carries the whole fight here and pf_kill_vex (declared, with no trigger of its own) is not announced. The timing inside the phase (the waves start together, the defence after the middle waves are dead) is ours. The phase's volume and action point are not written.`,
       objectives: ["pf_resist_vex"],
       encs: [ENT],
       body: `pf_resist_vex.announce()
+${ENT}.begin_march()
+${ENT}.begin_mid()
+sleep_until(${ENT}.mid_cleared())
 ${ENT}.begin_defence()
 sleep_until(${ENT}.defence_cleared())
 pf_resist_vex.finish()`,
@@ -127,12 +126,18 @@ def block_used():
 def block_disarm():
     pf_vex_block.disarm()
 
+def begin_dummies():
+    sc_dummies.wake()
+
+# The target dummies are placed with the scan and not waited on (ours); they are not Vex squads.
+script sc_dummies():
+    ${e.P("sq_dummies")}
+
 def begin_march():
     sc_march.wake()
 
-# The target dummies are placed and not waited on (ours); the cloud and the marchers are the squads the Vex block waits on.
+# The first cloud and the marchers are placed when resist the Vex begins (the scan is done by then).
 script sc_march():
-    ${e.P("sq_dummies")}
     ${e.F(...MARCH)}
     march_done = true
 
