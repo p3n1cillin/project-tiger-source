@@ -35,7 +35,10 @@ install -m 644 "$SRC/tools/ps4_setup/d1-postgame-watch.py" "$tmp/repo/tools/ps4_
 # The item and talent tools the responder runs (D1_TALENT_NODE_TOOL: a talent node chosen in game is applied and
 # pushed) and what they read, at the same relative paths as in the repo.
 mkdir -p "$tmp/repo/tools/item_manager" "$tmp/repo/ps4/d1-server/crates/d1-responder/data/social"
-for f in tools/item_manager/talent_node.py tools/item_manager/grids.py tools/item_manager/item_manager.py tools/item_manager/index.html \
+# The item manager imports its neighbours at start (seen in a real run: without manifest_fetch.py it stops at once),
+# so every module of the folder goes in, not a hand-kept list.
+for f in "$SRC"/tools/item_manager/*.py; do install -m 644 "$f" "$tmp/repo/tools/item_manager/$(basename "$f")"; done
+for f in tools/item_manager/index.html \
          tools/ps4_setup/d1paths.py tools/ps4_setup/d1-talent-grid.py tools/ps4_setup/d1-character-fixup.py \
          ps4/d1-server/crates/d1-responder/data/social/items.tsv; do
   install -m 644 "$SRC/$f" "$tmp/repo/$f"

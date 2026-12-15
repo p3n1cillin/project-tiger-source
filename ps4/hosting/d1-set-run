@@ -306,7 +306,7 @@ if [[ ${#ITEMS_CMD[@]} -gt 0 ]]; then
   if kill -0 "$items_pid" 2>/dev/null; then
     log "started item-manager pid=$items_pid python3 item_manager.py bind=$D1R_LOOP_ADDR:$D1H_ITEMS_PORT"
   else
-    log "item manager: not started ($(head -c 300 "$LOGS/item-manager.err.log" 2>/dev/null | head -n1 | sed 's/^D1 item manager: //'))"
+    log "item manager: not started ($(grep -v '^[[:space:]]*$' "$LOGS/item-manager.err.log" 2>/dev/null | tail -n1 | cut -c1-300 | sed 's/^D1 item manager: //'))"
     items_pid=; rm -f "$RUN/responder.alive"
   fi
 fi

@@ -274,6 +274,10 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
   `set.log` showing the activity host listening and shadnet, the responder and its loopback copy started; `up
   --stop-sets` left no server process. The first activity-host line matched the hosted server's. No game client was
   connected: nothing here says what a player sees.
+- **The item manager of a set, run once the same way**: with `items.on`, a `mission1` set logged `started item-manager`,
+  and through `d1-relay client --items-port` its page loaded, `/api/status` answered `"hosted": true`, a POST that was
+  not JSON got 415 and a foreign Host got 403; the data folder was the tester's own, mode 700; `up --stop-sets` left no
+  item manager. No Guardian was edited and no game client was connected.
 - Not run: `install-systemd` and the systemd supervisor, `d1-canary`, `d1-retention`, a second set at the same time,
   the script sidecar (no Node inputs were given), and any run as root.
 - The container route is unbuilt.
