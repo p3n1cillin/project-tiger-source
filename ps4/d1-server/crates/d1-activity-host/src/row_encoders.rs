@@ -570,8 +570,8 @@ pub struct RowEncoders {
     no_nav_all: bool,
     no_nav_activities: Vec<u32>,
     /// `D1_AH_OBJECTIVE_NO_PATH_HINT=1` (#1073): the waypoint entry's `+0x4C` (row `+0x4C` for entry 0) goes out as
-    /// 0xFFFFFFFF instead of our machine id. 56578's nav path query (FUN_0010d950, the caller of the #805 fault at
-    /// 0x3458d3) reads that field as a slice-set bubble index: below 0x80 it fetches registry slot `(v & 0x3f) * 8`
+    /// 0xFFFFFFFF instead of our machine id. 56578's nav path query (FUN_0010d950, the caller of the #805 fault at 56578
+    /// eboot+0x3458d3) reads that field as a slice-set bubble index: below 0x80 it fetches registry slot `(v & 0x3f) * 8`
     /// and dereferences its handle unchecked, so a bubble whose state-0 slice set is not loaded faults; 0x80 or more
     /// skips the registry read (the path gets no bubble hint). The marker's target still comes from the nav ref at
     /// `+0x60`. Read from the 56578 code (Ghidra, private notes); what the live host sent there is not known.
