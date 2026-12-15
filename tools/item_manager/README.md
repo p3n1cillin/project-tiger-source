@@ -122,13 +122,28 @@ and `localhost:<port>`. A request body is at most 256 KiB (413 beyond).
 `D1_ITEMS_HOSTED=1` runs one item manager per tester session on a shared Linux host, reached only through the relay's items
 stream. It refuses to start (one line on stderr, exit status 1) unless all of these are set and valid: `D1_STORE_DIR` (an
 existing folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (absolute paths of two different files in existing folders),
-`D1_ITEM_MANAGER_DATA` (created if missing), `D1_ITEM_MANAGER_BIND` and `D1_ITEM_MANAGER_PORT`.
+`D1_ITEM_MANAGER_DATA` (created if missing), `D1_ITEM_MANAGER_BIND`, `D1_ITEM_MANAGER_PORT`, and `D1_ORACLE` and
+`D1_EBOOT` (existing files; nothing is looked for). The control and push files may have no link in any part of their path.
+`d1paths` is pointed at a file that is not there, so no user config is read.
 
 In hosted mode it never looks for a run folder and never scans `/proc`: the responder counts as running while the file named
 by `D1_RESPONDER_ALIVE_FILE` exists (unset: running as long as the item manager is). It makes no outbound connection:
-`/api/names/fetch`, `/icon/` and `/api/player-name` answer 403 with `{"ok":false,"error":"not available on Our servers"}`,
+`/api/names/fetch`, `/icon/`, `/api/player-name` and `/api/name` (the clan: it would rewrite the responder's store file) answer 403 with `{"ok":false,"error":"not available on Our servers"}`,
 and `/api/status` lists them as `disabled` (`"hosted": true`) so the page shows one line and hides those controls. Every
 write is checked to lie in `D1_STORE_DIR`, `D1_ITEM_MANAGER_DATA` (links resolved) or to be the control file, the push file
-or the three names the push writes beside it (`.tmp`, `.item`, `.soid`); at most three store backups are kept. Read-only
+or the three names the push writes beside it (`.tmp`, `.item`, `.soid`); at most three store backups of each kind are kept (by the time in the folder's name). Read-only
 inputs it still uses: the repository's fixtures, `D1_DIM_MANIFEST_DIR`, the oracle (`D1_ORACLE`) and the game files it reads
 (`D1_EBOOT`, `D1_PKGDIR`).
+
+Also in hosted mode: an unexpected error answers `{"ok":false,"error":"internal error"}` and the detail goes to stderr only; other
+messages have every path removed; `/api/xp` takes only 0 to 2^32-1 (400 otherwise); a control file over 64 KiB answers 503
+`server busy`; talent slots outside 0-339 are refused; every codec call and child process is stopped after 30 s; child Python
+runs with `-B`; the lock is not held while a response is sent.
+
+Operator must (the item manager confines its own writes, not the process):
+- run each session under its own uid, or block the loopback port to every other uid with a firewall rule on the owner uid;
+- run it in a systemd sandbox: `ProtectHome=yes`, `ProtectSystem=strict`, `ReadWritePaths=` the store folder, the data folder and the
+  folder of the control and push files, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `MemoryMax=`, `TasksMax=`, and
+  `IPAddressDeny=any` with `IPAddressAllow=localhost`;
+- keep the repository read-only for that uid;
+- start it with a clean environment (only the settings above, `D1_RESPONDER_ALIVE_FILE`, and `D1_PKGDIR` or `D1_DIM_MANIFEST_DIR` if used).

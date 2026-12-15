@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "item_manager" / "item_manager.py"
 DISABLED = {"ok": False, "error": "not available on Our servers"}
 HOSTED_NAMES = ("D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_ITEM_MANAGER_DATA",
-                "D1_ITEM_MANAGER_BIND", "D1_ITEM_MANAGER_PORT")
+                "D1_ITEM_MANAGER_BIND", "D1_ITEM_MANAGER_PORT", "D1_ORACLE", "D1_EBOOT")
 
 
 def load_item_manager():
@@ -35,10 +35,13 @@ def load_item_manager():
 
 def hosted_env(tmp, port="8777", bind="127.0.0.1"):
     """The six settings a host gives, in folders under `tmp`; the control and push files sit outside the store and data folders."""
-    tmp = Path(tmp)
-    for d in ("store", "run"):
+    tmp = Path(tmp).resolve()  # the control and push files may have no link in their path
+    for d in ("store", "run", "game"):
         (tmp / d).mkdir(exist_ok=True)
-    return {"D1_ITEMS_HOSTED": "1", "D1_STORE_DIR": str(tmp / "store"), "D1_STORE_CONTROL": str(tmp / "run" / "store-control.txt"),
+    for f in ("oracle", "eboot.elf"):
+        (tmp / "game" / f).write_bytes(b"x")
+    return {"D1_ORACLE": str(tmp / "game" / "oracle"), "D1_EBOOT": str(tmp / "game" / "eboot.elf"),
+            "D1_ITEMS_HOSTED": "1", "D1_STORE_DIR": str(tmp / "store"), "D1_STORE_CONTROL": str(tmp / "run" / "store-control.txt"),
             "D1_PROFILE_PUSH_FILE": str(tmp / "run" / "profile-push.bin"), "D1_ITEM_MANAGER_DATA": str(tmp / "data"),
             "D1_ITEM_MANAGER_BIND": bind, "D1_ITEM_MANAGER_PORT": port}
 
@@ -90,6 +93,8 @@ class StartTests(unittest.TestCase):
                 "D1_PROFILE_PUSH_FILE": base["D1_STORE_CONTROL"],
                 "D1_ITEM_MANAGER_PORT": "70000",
                 "D1_ITEM_MANAGER_DATA": "relative-data",
+                "D1_ORACLE": str(Path(tmp) / "game" / "missing"),
+                "D1_EBOOT": "relative-eboot",
             }
             for name, value in cases.items():
                 with self.subTest(name=name):
@@ -143,7 +148,7 @@ class StartTests(unittest.TestCase):
                         time.sleep(0.3)
                 self.assertIsNotNone(status, "did not start: " + (p.stderr.read().decode() if p.poll() is not None else ""))
                 self.assertIs(status["hosted"], True)
-                self.assertEqual(set(status["disabled"]), {"names-download", "icons", "player-name"})
+                self.assertEqual(set(status["disabled"]), {"names-download", "icons", "player-name", "clan"})
                 # the bind address is not an allowed Host
                 c = http.client.HTTPConnection("127.0.0.2", port, timeout=5)
                 c.request("GET", "/api/status", headers={"Host": f"127.0.0.2:{port}"})
@@ -229,14 +234,21 @@ class HostedServerTests(ServerCase):
     def test_status_lists_what_is_off(self):
         status = self.call("GET", "/api/status")[1]
         self.assertIs(status["hosted"], True)
-        self.assertEqual(sorted(status["disabled"]), ["icons", "names-download", "player-name"])
+        self.assertEqual(sorted(status["disabled"]), ["clan", "icons", "names-download", "player-name"])
 
     def test_disabled_routes_answer_403_json(self):
         for path in ("/icon/abc.png", "/icon/", "/icon/..%2f..%2fsecret.png", "/icon/../../x"):
             self.assertEqual(self.call("GET", path), (403, DISABLED), path)
-        for path in ("/api/names/fetch", "/api/player-name"):
-            self.assertEqual(self.call("POST", path, {"name": "Someone"}), (403, DISABLED), path)
+        self.account()
+        before = (self.store / "account-d100000000000001.json").read_bytes()
+        for path in ("/api/names/fetch", "/api/player-name", "/api/name"):
+            self.assertEqual(self.call("POST", path, {"name": "Someone", "clan": "X"}), (403, DISABLED), path)
             self.assertEqual(self.call("POST", path, raw=b"not json"), (403, DISABLED), path)
+        self.assertEqual((self.store / "account-d100000000000001.json").read_bytes(), before, "the store file is the responder's")
+        self.assertFalse((self.store / "guardian-name.json").exists())
+        self.assertEqual(self.im.apply_clan(), (False, "not available on Our servers"))
+        with self.assertRaises(self.im.Refused):
+            self.im.set_name("Clan", "CL")
         self.assertEqual(self.im.get_player_name(), "")
         with self.assertRaises(self.im.Refused):
             self.im.set_player_name("Someone")
@@ -433,7 +445,6 @@ class HostedServerTests(ServerCase):
                 mock.patch.object(builtins, "open", rec_open), mock.patch.object(os, "replace", rec_replace), \
                 mock.patch.object(im.shutil, "copy2", rec_copy2), mock.patch.object(os, "makedirs", rec_makedirs), \
                 mock.patch.object(os, "remove", rec_remove), mock.patch.object(im.shutil, "copytree", rec_copytree):
-            im.set_name("Clan", "CL")
             im.control("set-xp 1")
             im.encode(im.PROFILE_TAG, bytes(im.PROFILE_BYTES), "profile")
             im.next_soid({"characters": {"c1": {"items": []}}}, obj)
@@ -444,7 +455,6 @@ class HostedServerTests(ServerCase):
                 im.keep()
                 im.keep()
             self.assertTrue(im.push(obj, (0x123, bytes(im.ELEMENT_BYTES)), "x")["ok"])
-            self.assertEqual(im.set_name("", "")["ok"], True)
         self.assertGreater(len(wrote), 10)
         roots = [os.path.realpath(self.store), os.path.realpath(self.root / "data")]
         named = {os.path.realpath(self.root / "run" / n) for n in
@@ -453,10 +463,10 @@ class HostedServerTests(ServerCase):
             real = os.path.realpath(path)
             self.assertTrue(real in named or any(real == r or real.startswith(r + os.sep) for r in roots), path)
         self.assertTrue(any(p.endswith("profile-push.item") for p in wrote))
-        self.assertTrue((self.store / "guardian-name.json").is_file())
-        self.assertLessEqual(len(list((self.root / "data" / "saved-guardian-backups").iterdir())), 3)
+        self.assertTrue(any(p.endswith("state.json") for p in wrote))
+        self.assertLessEqual(len(list((self.root / "data" / "saved-guardian-backups").iterdir())), 3 * 5)
 
-    def test_at_most_three_backups_and_links_in_the_store_are_not_followed(self):
+    def test_at_most_three_backups_of_a_kind_the_newest_by_name_and_links_not_followed(self):
         im = self.im
         self.account()
         secret = self.root / "secret.json"
@@ -466,23 +476,168 @@ class HostedServerTests(ServerCase):
             os.symlink(secret, self.store / "link.json")
         except (OSError, NotImplementedError):
             linked = False
-        for i, tag in enumerate(("pre-equip", "pre-clan", "pre-talent", "pre-x", "pre-y")):
-            dest = im.backup_store(tag)
-            os.utime(dest, (time.time() - 100 + i, time.time() - 100 + i))
-        kept = sorted(p.name for p in (self.root / "data" / "saved-guardian-backups").iterdir())
-        self.assertEqual(len(kept), 3, kept)
-        self.assertTrue(all(n.startswith(("pre-talent", "pre-x", "pre-y")) for n in kept), kept)
-        for d in (self.root / "data" / "saved-guardian-backups").iterdir():
-            self.assertTrue((d / "account-d100000000000001.json").is_file())
-            if linked:
+        root = self.root / "data" / "saved-guardian-backups"
+        # the folder's own modified time says nothing: make the newest by name the oldest by mtime
+        for n in range(1, 7):
+            for tag in ("pre-equip", "pre-clan"):
+                (root / f"{tag}-2026010{n}-000000").mkdir(parents=True)
+                os.utime(root / f"{tag}-2026010{n}-000000", (1_000_000 - n, 1_000_000 - n))
+        im.backup_store("pre-equip")
+        for tag in ("pre-equip", "pre-clan"):
+            names = sorted(p.name for p in root.iterdir() if p.name.startswith(tag + "-"))
+            self.assertEqual(names[-1][-15:], "20260106-000000" if tag == "pre-clan" else names[-1][-15:])
+            self.assertEqual(len(names), 3, names)
+        self.assertTrue(any(p.name.startswith("pre-equip-2026") and p.name > "pre-equip-20260106" for p in root.iterdir()))
+        for d in root.iterdir():
+            if (d / "account-d100000000000001.json").is_file() and linked:
                 self.assertFalse((d / "link.json").exists())
-        with mock.patch.object(im.time, "strftime", distinct_stamps()):  # one backup folder per second otherwise
+        # keep(): a backup of the saved copy has the old files' modified times; the one just made must survive
+        saved = self.root / "data" / "saved-guardian"
+        saved.mkdir(parents=True)
+        (saved / "account.json").write_text("{}", encoding="utf-8")
+        os.utime(saved / "account.json", (1000, 1000))
+        for n in range(1, 6):
+            (root / f"2026010{n}-000000").mkdir()
+            os.utime(root / f"2026010{n}-000000", (2_000_000_000, 2_000_000_000))
+        with mock.patch.object(im.time, "strftime", lambda fmt: "20991231-235959"):
             im.keep()
-            im.keep()
-            im.keep()
-        self.assertLessEqual(len(list((self.root / "data" / "saved-guardian-backups").iterdir())), 3)
+        plain = sorted(p.name for p in root.iterdir() if p.name[:1].isdigit())
+        self.assertEqual(plain, ["20260104-000000", "20260105-000000", "20991231-235959"])
+        self.assertEqual((root / "20991231-235959" / "account.json").read_text(encoding="utf-8"), "{}")
         if linked:
-            self.assertFalse((self.root / "data" / "saved-guardian" / "link.json").exists())
+            self.assertFalse((saved / "link.json").exists())
+
+    def test_xp_is_a_32_bit_number_and_a_full_control_file_is_busy(self):
+        self.account()
+        for value in (-1, 2 ** 32, "x", "1e3", 5.5, None, True, [1], {"v": 1}, "9" * 400):
+            code, r = self.call("POST", "/api/xp", {"kind": "guardian", "value": value})
+            self.assertEqual((code, r["ok"]), (400, False), value)
+        for value in (0, 2 ** 32 - 1, "7"):
+            code, r = self.call("POST", "/api/xp", {"kind": "guardian", "value": value})
+            self.assertEqual(code, 200, (value, r))
+        ctrl = self.root / "run" / "store-control.txt"
+        ctrl.write_bytes(b"x" * (64 * 1024 + 1))
+        with mock.patch.object(self.im, "responder_running", lambda: True):
+            with self.assertRaises(self.im.Busy):
+                self.im.control("set-xp 1")
+        with mock.patch.object(self.im, "require_signed_in", lambda rec: "c1"):
+            self.assertEqual(self.call("POST", "/api/xp", {"kind": "guardian", "value": 5}), (503, {"ok": False, "error": "server busy"}))
+        self.assertEqual(ctrl.stat().st_size, 64 * 1024 + 1, "nothing appended")
+
+    def test_unexpected_errors_and_messages_carry_no_paths(self):
+        import contextlib
+        import io
+        im = self.im
+        secret = str(self.root / "secret-place" / "x")
+        err = io.StringIO()
+        with mock.patch.object(im, "guardian", side_effect=RuntimeError(f"broke at {secret} " + os.environ["D1_STORE_DIR"])), \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(self.call("GET", "/api/guardian"), (500, {"ok": False, "error": "internal error"}))
+        with mock.patch.object(im, "keep", side_effect=KeyError(secret)), contextlib.redirect_stderr(err):
+            self.assertEqual(self.call("POST", "/api/keep", {}), (500, {"ok": False, "error": "internal error"}))
+        self.assertIn("RuntimeError", err.getvalue())  # the detail is on stderr
+        self.assertEqual(self.call("POST", "/api/keep", raw=b"{not json"), (400, {"ok": False, "error": "bad request"}))
+        # a message the program wrote on purpose, with a location in it
+        code, r = self.call("GET", "/api/guardian")  # no Guardian saved yet
+        self.assertNotIn(str(self.root), json.dumps(r))
+        with mock.patch.object(im, "read_store", side_effect=im.Refused(f"cannot read {self.store}/account-x.json or C:\\work\\a\\b")):
+            code, r = self.call("GET", "/api/guardian")
+        text = json.dumps(r)
+        self.assertNotIn(str(self.store), text)
+        self.assertNotIn("work", text)
+        self.assertIn("<path>", text)
+        self.assertEqual(im._say("plain words, and/or more"), "plain words, and/or more")
+
+    def test_talent_slots_are_bounded(self):
+        for slot in (-1, 340, 10 ** 9):
+            self.assertIn("no such slot", self.call("GET", f"/api/talents?slot={slot}")[1]["error"])
+            self.assertEqual(self.call("POST", "/api/talent", {"slot": slot, "node": 0})[1], {"ok": False, "error": "no such slot"})
+        self.assertIn("no such slot", self.call("GET", "/api/talents?slot=abc")[1]["error"])
+
+    def test_the_lock_is_not_held_while_a_response_is_sent(self):
+        im = self.im
+        seen = []
+        real = im.Handler._send
+
+        def watch(handler, code, body, kind="application/json"):
+            seen.append(im.LOCK.locked())
+            return real(handler, code, body, kind)
+        with mock.patch.object(im.Handler, "_send", watch):
+            self.call("POST", "/api/select", {})
+            self.call("POST", "/api/keep", {})
+            self.call("GET", "/api/guardian")
+            self.call("GET", "/api/characters")
+        self.assertEqual(seen, [False] * 4)
+
+    def test_a_stuck_codec_is_stopped(self):
+        im = self.im
+
+        class Stuck:
+            def __init__(self):
+                self.release = threading.Event()
+                self.stdin = mock.Mock()
+                self.stdout = mock.Mock(readline=lambda: (self.release.wait(10), "")[1])
+
+            def poll(self):
+                return 0 if self.release.is_set() else None
+
+            def kill(self):
+                self.release.set()
+        stuck = Stuck()
+        started = time.time()
+        with mock.patch.object(im, "ORACLE_TIMEOUT", 0.3), mock.patch.object(im, "_plain_eboot", lambda: "x"), \
+                mock.patch.dict(im._SERVE, {"proc": None, "eboot": None}), mock.patch.object(im.subprocess, "Popen", lambda *a, **k: stuck):
+            with self.assertRaises(im.Refused) as ctx:
+                im._served(["object"])
+        self.assertLess(time.time() - started, 5)
+        self.assertIn("too long", str(ctx.exception))
+        with mock.patch.object(im, "ORACLE_TIMEOUT", 7), mock.patch.object(im, "_served", lambda argv: None), \
+                mock.patch.object(im, "_plain_eboot", lambda: "x"), mock.patch.object(im.subprocess, "run") as run:
+            im._oracle(["a"])
+        self.assertEqual(run.call_args.kwargs["timeout"], 7)
+
+    def test_children_never_write_bytecode_and_have_a_timeout(self):
+        im = self.im
+        with mock.patch.object(im.subprocess, "run") as fake, mock.patch.dict(os.environ):
+            im._harden_children()
+            im.subprocess.run([sys.executable, "-I", "tool.py", "1"])
+            im.subprocess.run(["oracle", "serve"], timeout=5)
+            self.assertEqual(os.environ["PYTHONDONTWRITEBYTECODE"], "1")
+        first, second = fake.call_args_list
+        self.assertEqual(first.args[0][:3], [sys.executable, "-B", "-I"])
+        self.assertEqual(first.kwargs["timeout"], 30)
+        self.assertEqual((second.args[0], second.kwargs["timeout"]), (["oracle", "serve"], 5))
+
+    def test_paths_config_is_not_the_users_and_links_in_control_path_refuse(self):
+        im = self.im
+        self.assertTrue(os.environ["D1_PATHS_CONFIG"].startswith(os.environ["D1_ITEM_MANAGER_DATA"]))
+        self.assertFalse(os.path.exists(os.environ["D1_PATHS_CONFIG"]))
+        with mock.patch.dict(os.environ, {"D1_ITEM_MANAGER_PORT": "8777"}), mock.patch.object(im, "PORT", 8777):
+            self.assertIsNone(im.hosted_problem())
+            try:
+                os.symlink(self.root / "run", self.root / "runlink", target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symbolic links cannot be made here")
+            for name, file in (("D1_STORE_CONTROL", "store-control.txt"), ("D1_PROFILE_PUSH_FILE", "profile-push.bin")):
+                with mock.patch.dict(os.environ, {name: str(self.root / "runlink" / file)}):
+                    self.assertIn("link", im.hosted_problem())
+
+    def test_writes_are_atomic_through_one_temporary_name(self):
+        im = self.im
+        obj = bytearray(im.PROFILE_BYTES)
+        for s in range(340):
+            obj[im.SLOTS + 32 * s:im.SLOTS + 32 * s + 2] = b"\xff\xff"
+        stub = mock.Mock(ensure_progressions_present=lambda o: None)
+        replaced = []
+        real = os.replace
+        with mock.patch.dict(sys.modules, {"dress_guardian": stub}), mock.patch.object(im.time, "sleep"), \
+                mock.patch.object(im, "encode", lambda tag, o, name: b"E" + name.encode()), \
+                mock.patch.object(os, "replace", lambda a, b: (replaced.append((os.path.basename(a), os.path.basename(b))), real(a, b))[1]):
+            im.push(obj, (0x77, bytes(im.ELEMENT_BYTES)), "x")
+        self.assertEqual(replaced, [("profile-push.bin.tmp", "profile-push.item"), ("profile-push.bin.tmp", "profile-push.soid"),
+                                    ("profile-push.bin.tmp", "profile-push.bin")])
+        self.assertEqual((self.root / "run" / "profile-push.soid").read_text(encoding="utf-8"), "0x77")
+        self.assertFalse((self.root / "run" / "profile-push.bin.tmp").exists())
 
 
 class DefaultModeTests(ServerCase):
