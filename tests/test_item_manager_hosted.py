@@ -217,19 +217,51 @@ class HostedServerTests(ServerCase):
         port = self.port
         self.assertEqual(self.call("GET", "/api/status")[0], 200)
         self.assertEqual(self.call("GET", "/api/status", headers={"Host": f"localhost:{port}"})[0], 200)
-        for host in ("evil.example:%d" % port, f"127.0.0.2:{port}", "127.0.0.1", f"127.0.0.1:{port + 1}", ""):
+        for host in ("evil.example:%d" % port, f"127.0.0.2:{port}", "127.0.0.1", ""):
             self.assertEqual(self.call("GET", "/api/status", headers={"Host": host})[0], 403, host)
             self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host})[0], 403, host)
         self.assertEqual(self.call("POST", "/api/select", {})[0], 200)
         self.assertEqual(self.call("POST", "/api/select", {}, headers={"Origin": f"http://127.0.0.1:{port}"})[0], 200)
         self.assertEqual(self.call("POST", "/api/select", {}, headers={"Origin": f"http://localhost:{port}"})[0], 200)
-        for origin in ("http://evil.example", f"http://127.0.0.2:{port}", f"https://127.0.0.1:{port}", "null"):
+        for origin in ("http://evil.example", f"http://127.0.0.2:{port}", f"https://127.0.0.1:{port}", "null", f"http://127.0.0.1:{port + 1}"):
             self.assertEqual(self.call("POST", "/api/select", {}, headers={"Origin": origin})[0], 403, origin)
         # every other state-changing method: the same checks, and nothing done
         for method in ("PUT", "PATCH", "DELETE"):
             self.assertEqual(self.call(method, "/api/keep", {}, headers={"Origin": "http://evil.example"})[0], 403)
             self.assertEqual(self.call(method, "/api/keep", {}, headers={"Origin": f"http://127.0.0.1:{port}"})[0], 405)
         self.assertFalse((self.root / "data" / "saved-guardian").exists())
+
+    def test_host_may_carry_the_relay_clients_local_port(self):
+        """The browser's Host is 127.0.0.1:<the relay client's port>, not the port this server listens on."""
+        other = self.port + 1 if self.port < 65535 else self.port - 1
+        for host in (f"127.0.0.1:{other}", f"localhost:{other}", "127.0.0.1:1", "localhost:65535"):
+            self.assertEqual(self.call("GET", "/api/status", headers={"Host": host})[0], 200, host)
+            self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host})[0], 200, host)
+        # an Origin must carry the port of the request's own Host
+        host = f"127.0.0.1:{other}"
+        for origin in (f"http://127.0.0.1:{other}", f"http://localhost:{other}"):
+            self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host, "Origin": origin})[0], 200, origin)
+        for origin in (f"http://127.0.0.1:{self.port}", f"http://127.0.0.1:{other + 1}", f"https://127.0.0.1:{other}", "http://evil.example",
+                       f"http://127.0.0.1.evil.example:{other}", "null"):
+            self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host, "Origin": origin})[0], 403, origin)
+            self.assertEqual(self.call("PUT", "/api/keep", {}, headers={"Host": host, "Origin": origin})[0], 403, origin)
+        self.assertEqual(self.call("PUT", "/api/keep", {}, headers={"Host": host, "Origin": f"http://127.0.0.1:{other}"})[0], 405)
+
+    def test_host_names_that_are_not_exactly_the_two_are_refused(self):
+        for host in ("127.0.0.1.evil.example:8777", "localhost.evil.example:8777", "evil.example:8777", "127.0.0.1", "localhost", "127.0.0.1:",
+                     "127.0.0.1:0", "127.0.0.1:65536", "127.0.0.1:099", "127.0.0.1:123456", "127.0.0.1:80a", "127.0.0.1.:8777", "localhost.:8777",
+                     "[::1]:8777", "::1", "127.0.0.2:8777", "0.0.0.0:8777", "LOCALHOST:8777", "user@127.0.0.1:8777", ""):
+            self.assertEqual(self.call("GET", "/api/status", headers={"Host": host})[0], 403, repr(host))
+            self.assertEqual(self.call("POST", "/api/select", {}, headers={"Host": host})[0], 403, repr(host))
+
+    def test_a_missing_host_header_is_refused(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        try:
+            c.putrequest("GET", "/api/status", skip_host=True)
+            c.endheaders()
+            self.assertEqual(c.getresponse().status, 403)
+        finally:
+            c.close()
 
     def test_status_lists_what_is_off(self):
         status = self.call("GET", "/api/status")[1]

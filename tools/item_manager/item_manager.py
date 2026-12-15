@@ -353,6 +353,19 @@ HOSTED_ENV = ("D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_IT
               "D1_ITEM_MANAGER_BIND", "D1_ITEM_MANAGER_PORT", "D1_ORACLE", "D1_EBOOT")
 
 
+_LOCAL_HOST = re.compile(r"(?:127\.0\.0\.1|localhost):([1-9][0-9]{0,4})")
+
+
+def _local_host_port(host):
+    """The port of a Host value that is exactly 127.0.0.1:<port> or localhost:<port> (port 1-65535, no leading zero), else None.
+    Nothing else passes: no other name, no bare host, no IPv6, no trailing dot."""
+    m = _LOCAL_HOST.fullmatch(host)
+    if not m:
+        return None
+    port = int(m.group(1))
+    return port if port <= 65535 else None
+
+
 def hosted_problem():
     """One line saying what a hosted start lacks, or None when every required setting is there and valid."""
     for name in HOSTED_ENV:
@@ -2060,10 +2073,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _local(self):
+        if HOSTED:  # the browser reaches this through the relay client's own local port, which is not the port this one listens on
+            return _local_host_port(self.headers.get("Host", "")) is not None
         return self.headers.get("Host", "") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
 
     def _origin_ok(self):
         origin = self.headers.get("Origin", "")
+        if HOSTED:  # a page on any other local port than the one this request came to cannot drive it
+            port = _local_host_port(self.headers.get("Host", ""))
+            return not origin or (port is not None and origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}"))
         return not origin or origin in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
 
     def _refuse_method(self):
