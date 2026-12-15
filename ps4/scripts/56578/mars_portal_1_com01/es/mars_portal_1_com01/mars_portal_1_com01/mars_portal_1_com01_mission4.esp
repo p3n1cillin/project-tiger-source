@@ -18,6 +18,7 @@ script complete(): pass
 trigger_volume tv_mars_portal1_dialogue07
 player_trigger pt_mars_portal1_dialogue07 bind(tv_mars_portal1_dialogue07)
 script main():
+    pt_mars_portal1_dialogue07.reset()
     sleep_until(pt_mars_portal1_dialogue07.is_triggered())
     pf_killsquads_atrium2.announce()
     enc_atrium_portal1_com01.begin_second()

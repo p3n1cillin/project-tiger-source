@@ -62,10 +62,12 @@ def begin_den():
 script sc_den():
     fight([sq_entrance_fallen, sq_entrance_taken])
     fight([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
+    pt_big_bottom.reset()
     sleep_until(pt_big_bottom.is_triggered())
     fight([sq_bottom_taken_big])
     place_group([sq_bottom_cloud])
     wait_fall(sq_bottom_cloud__cloud)
+    pt_spawn_hall.reset()
     sleep_until(pt_spawn_hall.is_triggered())
     fight([sq_taken_hall])
     fight([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers])

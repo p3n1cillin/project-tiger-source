@@ -58,6 +58,7 @@ def begin_den():
 script sc_den():
     fight([sq_entrance_fallen, sq_entrance_vex])
     fight([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers])
+    pt_bottom_hydra.reset()
     sleep_until(pt_bottom_hydra.is_triggered())
     fight([sq_bottom_hydra, sq_bottom_anchor02])
     wait_fall(sq_bottom_cloud__cloud)

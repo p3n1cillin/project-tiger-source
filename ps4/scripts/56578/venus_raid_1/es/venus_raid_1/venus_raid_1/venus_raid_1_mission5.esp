@@ -27,5 +27,6 @@ script main():
     venus_raid_relic_1.raise()
     enc_raid_bridge_boss.begin()
     sleep_until(enc_raid_bridge_boss.cleared())
+    pt_phase03_end.reset()
     sleep_until(pt_phase03_end.is_triggered())
     raid_phase03_objective.finish()

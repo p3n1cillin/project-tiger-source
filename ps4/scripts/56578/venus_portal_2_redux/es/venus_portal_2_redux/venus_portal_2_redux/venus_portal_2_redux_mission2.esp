@@ -20,5 +20,6 @@ script main():
     pf_goto_dock.announce()
     enc_thieves_den_portal2_redux.begin_den()
     sleep_until(enc_thieves_den_portal2_redux.den_cleared())
+    pt_dock_obj.reset()
     sleep_until(pt_dock_obj.is_triggered())
     pf_goto_dock.finish()

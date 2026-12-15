@@ -166,6 +166,7 @@ def one_side(side, wave_a, wave_b, hydra, hydra_member, gate, relic, objective_r
     sleep_until(group_dead(side_present(side)))
 
 script sc_gatekeepers():
+    pt_present_start.reset()
     sleep_until(pt_present_start.is_triggered())
     # The first Gatekeeper, outside, with the first waves.
     place_group(present_init(), obj_throne_present)

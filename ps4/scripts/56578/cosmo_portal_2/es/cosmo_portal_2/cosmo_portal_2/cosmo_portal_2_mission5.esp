@@ -21,11 +21,13 @@ player_trigger pt_dialog_30 bind(tv_dialog_30)
 trigger_volume tv_strike2_phase04
 player_trigger pt_strike2_phase04 bind(tv_strike2_phase04)
 script main():
+    pt_dialog_30.reset()
     sleep_until(pt_dialog_30.is_triggered())
     obj_r1_s2_strike2_phase04_m1.announce()
     enc_dome_c_portal2.begin_end()
     sleep_until(enc_dome_c_portal2.end_cleared())
     obj_r1_s2_strike2_phase04_m1.finish()
     obj_r1_s2_strike2_phase04_m2.announce()
+    pt_strike2_phase04.reset()
     sleep_until(pt_strike2_phase04.is_triggered())
     obj_r1_s2_strike2_phase04_m2.finish()

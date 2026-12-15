@@ -103,6 +103,7 @@ def begin_lower():
     sc_lower.wake()
 
 script sc_lower():
+    pt_lower_approach.reset()
     sleep_until(pt_lower_approach.is_triggered())
     fight([sq_initial_vex_left_1, sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper])
     fight([sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left])
@@ -119,8 +120,10 @@ def begin_taken_kill():
     sc_taken_kill.wake()
 
 script sc_taken_kill():
+    pt_lower_entrance_1.reset()
     sleep_until(pt_lower_entrance_1.is_triggered())
     fight([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
+    pt_lower_entrance_2.reset()
     sleep_until(pt_lower_entrance_2.is_triggered())
     fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])
     taken_kill_done = true
@@ -132,6 +135,7 @@ def begin_taken_polyps():
     sc_taken_polyps.wake()
 
 script sc_taken_polyps():
+    pt_lower_center.reset()
     sleep_until(pt_lower_center.is_triggered())
     fight([sq_taken_polyp_a_1])
     fight([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3])
@@ -145,9 +149,11 @@ def begin_taken_boss():
     sc_taken_boss.wake()
 
 script sc_taken_boss():
+    pt_lower_exit_1.reset()
     sleep_until(pt_lower_exit_1.is_triggered())
     fight([sq_taken_blight_boss_1, sq_taken_blight_boss_2])
     fight([sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3])
+    pt_lower_exit_2.reset()
     sleep_until(pt_lower_exit_2.is_triggered())
     fight([sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2])
     fight([sq_taken_blight_named_1, sq_taken_blight_named_2])

@@ -194,15 +194,18 @@ describe("squad waits on the content export, no counts from the client (offline,
     const early = await replay("mission_darksnow", 120, { kinds: ["interactable", "cinematic", "ready"], fire: [[1, trig], [40, trig]] });
     const start = early.phaseAt("kill_cabal_stronghold_phase");
     const next = early.phaseAt("enter_base_phase");
-    assert.ok(start !== undefined && next !== undefined && next - start < 25, `the fire after the arm ends the phase (${start} -> ${next})`);
+    // the fire is at 40 s and the phase starts at about 21 s: the step ends at the fire (about 19 s on), 25 s leaves a margin
+    assert.ok(start !== undefined && next !== undefined && next > 40 && next - start < 25, `the fire after the arm ends the phase (${start} -> ${next})`);
   });
 
   it("The Coming War (mission_darksnow): the live capture crosses the exfil phase's fly-in trigger before the goto trigger: either order ends the mission, with no squad waited on at the end", async () => {
     const fly = "exfil_airfield_phase.ship_fly_in_trigger";
-    // the order of the live capture (the next phase's fly-in trigger first, at 1 s, long before its phase) and the other order (the assist crosses the
-    // goto trigger first, the fly-in trigger never comes)
-    const first = await replay("mission_darksnow", 1700, { flowAny: [], finalsDown: true, report: { taken_knight_squad: [1, [30, 0]] }, fire: [[1, fly]], untilComplete: true });
+    // the order of the live capture (the next phase's fly-in trigger first, about 6 s before its phase: inside the arm grace of 10 s, so it still
+    // counts when the phase arms it) and the other order (the assist crosses the goto trigger first, the fly-in trigger never comes)
     const last = await replay("mission_darksnow", 1700, { flowAny: [], finalsDown: true, report: { taken_knight_squad: [1, [30, 0]] }, untilComplete: true });
+    const exfilAt = last.phaseAt("exfil_airfield_phase");
+    assert.ok(exfilAt > 6, "the exfil phase starts");
+    const first = await replay("mission_darksnow", 1700, { flowAny: [], finalsDown: true, report: { taken_knight_squad: [1, [30, 0]] }, fire: [[exfilAt - 6, fly]], untilComplete: true });
     assert.ok(first.phaseNames.includes("exfil_airfield_phase") && last.phaseNames.includes("exfil_airfield_phase"));
     assert.ok(first.complete !== undefined && last.complete !== undefined, "the mission ends in both orders");
     assert.ok(!lines(first, /not been reported alive yet \(never carried on/).length, "no squad holds the end of the mission");

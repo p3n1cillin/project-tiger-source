@@ -131,6 +131,7 @@ script sc_deathsquad_right():
     place_group([sq_deathsquad_right])
 
 script sc_defense():
+    pt_defense_start.reset()
     sleep_until(pt_defense_start.is_triggered())
     # Stage 1: the front Conflux.
     venus_raid_defense_center.raise()

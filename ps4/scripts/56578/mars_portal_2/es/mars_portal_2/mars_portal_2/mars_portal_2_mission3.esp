@@ -23,6 +23,7 @@ player_trigger pt_phalanx_objective bind(tv_phalanx_objective)
 trigger_volume tv_cabal_outpost
 player_trigger pt_cabal_outpost bind(tv_cabal_outpost)
 script main():
+    pt_phalanx_objective.reset()
     sleep_until(pt_phalanx_objective.is_triggered())
     pf_obj_gatehouse_outer_outpost_interact.announce()
     enc_gatehouse_outer_portal2.begin_outpost()
@@ -30,6 +31,7 @@ script main():
     enc_gatehouse_outer_portal2.arm_placement()
     sleep_until(enc_gatehouse_outer_portal2.placement_used())
     pf_obj_gatehouse_outer_outpost_interact.finish()
+    pt_cabal_outpost.reset()
     sleep_until(pt_cabal_outpost.is_triggered())
     pf_obj_gatehouse_outer_loot.announce()
     enc_gatehouse_outer_portal2.begin_drop()

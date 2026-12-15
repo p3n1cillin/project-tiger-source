@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { OUT } from "../strike-gen/lib.mjs";
+import { armScript } from "../strike-gen/arm.mjs";
 import { buildBatch10 } from "./batch10_common.mjs";
 
 export { CUTSCENE_CLASS, plainObjective, sections } from "./batch10_common.mjs";
@@ -27,7 +28,7 @@ export function buildBatch11(spec) {
       if (!line.test(text)) throw new Error(`${file}: no player_monitor ${pm}`);
       text = text.replace(line, `player_monitor ${pm} bind(${tv})`);
     }
-    fs.writeFileSync(file, text);
+    fs.writeFileSync(file, armScript(text));
   }
   return stats;
 }

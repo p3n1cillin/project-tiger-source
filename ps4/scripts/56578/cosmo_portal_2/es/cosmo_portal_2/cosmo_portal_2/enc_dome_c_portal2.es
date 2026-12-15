@@ -178,9 +178,11 @@ def begin_end():
 script sc_end():
     place_group([sq_objective_endsquad])
     sleep_until(group_dead([sq_objective_endsquad]))
+    pt_hivetrash01.reset()
     sleep_until(pt_hivetrash01.is_triggered())
     place_group([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02])
     sleep_until(group_dead([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02]))
+    pt_hivetrash02.reset()
     sleep_until(pt_hivetrash02.is_triggered())
     place_group([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02])
     sleep_until(group_dead([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02]))

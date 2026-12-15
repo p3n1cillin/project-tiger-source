@@ -19,7 +19,9 @@ player_trigger pt_courtyard_entrance01 bind(tv_courtyard_entrance01)
 trigger_volume tv_courtyard_objectives
 player_trigger pt_courtyard_objectives bind(tv_courtyard_objectives)
 script main():
+    pt_courtyard_entrance01.reset()
     sleep_until(pt_courtyard_entrance01.is_triggered())
+    pt_courtyard_objectives.reset()
     sleep_until(pt_courtyard_objectives.is_triggered())
     pf_killsquads_preboss.announce()
     enc_courtyard_portal1_com01.begin_preboss()

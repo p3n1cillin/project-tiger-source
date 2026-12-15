@@ -23,6 +23,7 @@ script complete(): pass
 
 script main():
     raid_phase02_objective.announce()
+    pt_bridge02_encounter.reset()
     sleep_until(pt_bridge02_encounter.is_triggered())
     enc_raid_bridge_oracle.begin()
     sleep_until(enc_raid_bridge_oracle.cleared())

@@ -187,10 +187,13 @@ def begin_scan():
     sc_scan.wake()
 
 script sc_scan():
+    pt_lure_gatehouse_arena_1.reset()
     sleep_until(pt_lure_gatehouse_arena_1.is_triggered())
     fight([sq_taken_gatehouse_arena_stage1[0], sq_taken_gatehouse_arena_stage1[1], sq_taken_gatehouse_arena_stage1[2], sq_taken_gatehouse_arena_stage1[3]])
+    pt_lure_gatehouse_arena_2.reset()
     sleep_until(pt_lure_gatehouse_arena_2.is_triggered())
     fight([sq_taken_gatehouse_arena_stage2[0], sq_taken_gatehouse_arena_stage2[1], sq_taken_gatehouse_arena_stage2[2], sq_taken_gatehouse_arena_stage2[3]])
+    pt_lure_gatehouse_arena_3.reset()
     sleep_until(pt_lure_gatehouse_arena_3.is_triggered())
     fight([sq_taken_gatehouse_arena_stage3[0], sq_taken_gatehouse_arena_stage3[1], sq_taken_gatehouse_arena_stage3[2], sq_taken_gatehouse_arena_stage3[3]])
     fight([sq_taken_arena_cliff_center, sq_taken_arena_cliff_left, sq_taken_arena_cliff_right])

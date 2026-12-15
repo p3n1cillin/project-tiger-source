@@ -24,6 +24,7 @@ def announce():
     sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see strike_reliquary_objective.esu)
     _player_objective.nav_point_activate(_nav_point)
     _player_objective.set_active()
+    _player_trigger.reset()
 
 def reached():
     return _player_trigger.is_triggered()

@@ -95,11 +95,14 @@ script sc_abyss():
         o_chest[i].create()
     # The grid: three levels, thrall squads placed as the party reaches the
     # level (four squads over three levels: the first level has two).
+    pt_grid_level_1.reset()
     sleep_until(pt_grid_level_1.is_triggered())
     sq_thrall[0].place()
     sq_thrall[1].place()
+    pt_grid_level_2.reset()
     sleep_until(pt_grid_level_2.is_triggered())
     sq_thrall[2].place()
+    pt_grid_level_3.reset()
     sleep_until(pt_grid_level_3.is_triggered())
     sq_thrall[3].place()
     for sq in sq_shrieker:
@@ -130,6 +133,7 @@ script sc_abyss():
     finale_sigil.specops_abyss_bridge.build()
     sleep_until(sq_shrieker_finale.alive_count() == 0 and sq_knights_finale.alive_count() == 0 and sq_ogres.alive_count() == 0)
     o_door_device_controller.create()
+    pt_finale_finished.reset()
     sleep_until(pt_finale_finished.is_triggered())
     abyss_done = true
 

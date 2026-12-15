@@ -29,6 +29,7 @@ script complete(): pass
 
 script main():
     raid_phase01_objective.announce()
+    pt_start.reset()
     sleep_until(pt_start.is_triggered())
     enc_raid_bridge_defense.begin()
     phase02_1_pillar_objective.announce()

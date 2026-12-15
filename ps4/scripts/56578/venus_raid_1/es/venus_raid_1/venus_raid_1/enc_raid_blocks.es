@@ -32,6 +32,7 @@ def begin():
     sc_alt.wake()
 
 script sc_jump():
+    pt_chasm.reset()
     sleep_until(pt_chasm.is_triggered())
     for i in range(0, 8):
         venus_raid_timed_block[i].raise()
@@ -39,6 +40,7 @@ script sc_jump():
     jump_done = true
 
 script sc_alt():
+    pt_chasm_alt.reset()
     sleep_until(pt_chasm_alt.is_triggered())
     venus_raid_timed_block_fake0.raise()
     venus_raid_timed_block_fake1.raise()

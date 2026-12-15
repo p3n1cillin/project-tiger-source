@@ -29,9 +29,12 @@ script complete(): pass
 
 script main():
     raid_phase05_objective.announce()
+    pt_entrance_door.reset()
     sleep_until(pt_entrance_door.is_triggered())
     enc_raid_throne_relic.begin()
+    pt_future_relic.reset()
     sleep_until(pt_future_relic.is_triggered())
+    pt_past_relic.reset()
     sleep_until(pt_past_relic.is_triggered())
     sleep_until(enc_raid_throne_relic.cleared())
     raid_phase05_objective.finish()
