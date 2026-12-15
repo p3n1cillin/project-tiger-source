@@ -117,6 +117,20 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       for (const want of ["sq_march01", "sq_mid_snipers", "sq_def_center01"]) assert.ok(placed.some(([e]) => e.squad === want), `${want} is placed`);
     });
 
+    it("creates the conflux's model before the scan is armed", async () => {
+      const { bundles, messages } = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 3600);
+      const names = nameIndex(bundles);
+      const objects = [];
+      for (const m of messages) {
+        if (m.type !== "rows") continue;
+        for (const c of m.changes) if (c.kind === "object" && c.state?.present) objects.push(names.get(`${c.item.bundle}:${c.item.typeIndex}`));
+      }
+      const model = objects.indexOf("o_vex_block_network_a");
+      const prompt = objects.indexOf("pf_vex_block._object");
+      assert.ok(model >= 0, "the conflux's model object is created");
+      assert.ok(prompt >= 0 && model < prompt, "the model is created before the interact object is armed");
+    });
+
     it("without it the mission stops at the Vex block", async () => {
       const { completeAt, messages, phaseAt } = await replay(["squad", "trigger", "cinematic", "ready"], 1800);
       const names = phaseAt.map(([n]) => n);

@@ -111,13 +111,16 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: ENT,
-      header: `The entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. Not written: the Vex block network object (o_vex_block_network_a), the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is created when the block is armed (ours: read from the name, so the conflux's model shows with its prompt). Not written: the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_interact pf_vex_block`],
       body(e) {
         e.bools.push("march_done = false", "mid_done = false", "defence_done = false");
         e.mon("pm_spawn02", "pm_top_left", "pm_top_right");
+        e.obj("o_vex_block_network_a");
         const defence = DEFENCE.map((g) => `    ${e.P(...g)}`).join("\n");
-        return `def arm_block():
+        return `# The block's model (the bundle's first row, o_vex_block_network_a: ours, read from the names) is created with the block, before the interaction is armed; a tester saw the interact prompt (pf_vex_block's own object) with no model, and nothing else creates it.
+def arm_block():
+    o_vex_block_network_a.create()
     pf_vex_block.arm()
 
 def block_used():

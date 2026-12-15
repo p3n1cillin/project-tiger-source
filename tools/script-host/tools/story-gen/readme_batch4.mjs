@@ -213,7 +213,7 @@ const STRANGER = {
     ["1", "`phase_shattered_coast_intro`", "`shattered_coast` (161, the start)", "none", "none", "ready, then the intro cinematic until it is done (inferred first)"],
     ["2", "`phase_shattered_coast_sensors`", "`0x8E80D8BE` (24)", "sensor 1, sensor 2", "none", "a wait each, 54 s and 40 s (the 56578 reference timing), each followed by the objective's completion line"],
     ["3", "`phase_entrance_goto`", "`shattered_coast` (160)", "enter the academy", "none", "the phase's trigger (`pt_entrance`)"],
-    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block (scan the conflux)", "`enc_entrance_m01`", "the block is done when a player uses the conflux (interaction, as in the reference; the activity-flag filter form is ours); only the target dummies are placed during the scan, no Vex squad (a tester's report); `pf_kill_vex` is declared and not announced (stand-in, see below)"],
+    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block (scan the conflux)", "`enc_entrance_m01`", "the conflux model (`o_vex_block_network_a`) is created when the block is armed (ours: read from the name); the block is done when a player uses the conflux (interaction, as in the reference; the activity-flag filter form is ours); only the target dummies are placed during the scan, no Vex squad (a tester's report); `pf_kill_vex` is declared and not announced (stand-in, see below)"],
     ["5", "`phase_entrance_resist_vex`", "`entrance` (64)", "resist the Vex", "`enc_entrance_m01`", "every Vex squad is placed when it begins (the marchers and the middle waves together, the defensive waves once the middle ones are dead; ours); done once they are dead (ours)"],
     ["6", "`phase_engineering_outro`", "`entrance` (65)", "none (inferred)", "none", "the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
@@ -225,7 +225,7 @@ const STRANGER = {
   notWritten: [
     "The mission's dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
     "The sensors' encounter binding rows, the phase's globals, the nav points and action points, the kill and resist volumes, `pt_in_baby_shat` and its location `baby_shat`.",
-    "The Vex block network object (`o_vex_block_network_a`), the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and action point, the candy objects and the dig-site bundle.",
+    "The door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and action point, the candy objects and the dig-site bundle.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],
