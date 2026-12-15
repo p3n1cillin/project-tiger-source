@@ -72,6 +72,17 @@ describe("Chamber of Night script text", () => {
     assert.ok(!/sleep_until_timeout\(sq\.alive_count\(\) == 0/.test(boss), "the boss's fall is not capped");
     assert.match(read(`${W}_mission7.esp`), /sleep_until\(pf_objective_kill\.is_complete\(\) or bundle_d53aaa20\.wizards_down\(\)\)/);
   });
+  it("takes the ogre as fallen only after its count held at 0, and logs what released each wait of the last fight", () => {
+    const t = read("bundle_d53aaa20.es");
+    const boss = t.slice(t.indexOf("def sleep_until_boss_dead"), t.indexOf("# The four gates"));
+    assert.match(boss, /sleep_until_timeout\(sq\.alive_count\(\) > 0, 3\)/);
+    assert.match(boss, /if sq\.alive_count\(\) == 0:\s+break/);
+    assert.match(t, /\(count at 0 for 3 s\)/);
+    const m = read(`${W}_mission7.esp`);
+    for (const l of ["released by the kill objective", "released by the wizards down", "waiting for the first wave", "the last fight wait released"]) assert.ok(m.includes(l), l);
+    assert.match(t, /sq_knights_b released by its count at 0/);
+    assert.match(t, /sq_troopers_b released by its count at 0/);
+  });
   it("opens each gate the waves use at a step of the chamber script", () => {
     const t = read("bundle_d53aaa20.es");
     for (const g of ["rush", "intro", "selection", "swords"]) assert.match(t, new RegExp(`o_gate_${g}\\.set_device_position\\(1\\)`));
@@ -87,7 +98,8 @@ const skip = bundlesPath ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
 // Runs the mission with only the messages the activity host sends. Returns { done, phase, phases, waiting }.
-async function play({ kills, maxSeconds, silent = [], holdOgre = false }) {
+async function play({ kills, maxSeconds, silent = [], holdOgre = false, flickerOgre = false }) {
+  let flickerEnd = 0;
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPath);
   const list = bundles.bundles ?? bundles;
@@ -148,12 +160,18 @@ async function play({ kills, maxSeconds, silent = [], holdOgre = false }) {
       else if (p.stage === 1 && t - p.at > 14 && !p.killedByScript) {
         const key = `${p.bundle}:${p.type_index}`;
         if (silentKeys.has(key) || (holdOgre && key === ogreKey)) continue;
+        if (flickerOgre && key === ogreKey) {
+          // the count reads 0, then above 0 one second later, then 0 for good: the first 0 is not a death
+          p.stage = 3; p.flickerAt = t; send({ type: "squad_alive", bundle: p.bundle, count: 0, type_index: p.type_index }); continue;
+        }
         p.stage = 2; send({ type: "squad_alive", bundle: p.bundle, count: 0, type_index: p.type_index }); }
+      else if (p.stage === 3 && t - p.flickerAt >= 1) { p.stage = 4; send({ type: "squad_alive", bundle: p.bundle, count: p.n, type_index: p.type_index }); }
+      else if (p.stage === 4 && t - p.flickerAt >= 2) { p.stage = 2; flickerEnd = t; send({ type: "squad_alive", bundle: p.bundle, count: 0, type_index: p.type_index }); }
     }
     if (phase === "phase_strength_complete" && phaseAge() > 5 && !once.has("button")) { once.add("button"); send({ type: "interaction", names: [buttonIdent] }); }
   }
   const waiting = session.runtime.debugSnapshot().threads.filter((x) => x.state !== "dead").map((x) => String(x.waitingOn));
-  return { done, phase, phases: [...phases.keys()], waiting, logs, placed, key: (n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; } };
+  return { done, phase, flickerEnd, phases: [...phases.keys()], waiting, logs, placed, key: (n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; } };
 }
 
 describe("Chamber of Night, played with only the messages the activity host sends", { skip }, () => {
@@ -176,6 +194,21 @@ describe("Chamber of Night, played with only the messages the activity host send
     const all = r.logs.join("\n");
     assert.match(all, /sq_knights_b did not fall/);
     assert.match(all, /sq_troopers_b did not fall/);
+  });
+  it("does not release the ogre wait on a one-tick count flicker, and says so in the log", async () => {
+    const r = await play({ kills: true, maxSeconds: 3000, flickerOgre: true });
+    assert.ok(r.done, `stopped in ${r.phase}; waiting on ${r.waiting.join(" | ")}`);
+    const all = r.logs.join("\n");
+    assert.match(all, /count read above 0 again, still waiting/);
+    const fell = r.logs.find((l) => /\(the ogre\) has fallen/.test(l));
+    assert.ok(fell, all);
+    assert.ok(parseFloat(fell) >= r.flickerEnd + 3 - 0.01, `released at ${fell}, flicker ended ${r.flickerEnd}`);
+  });
+  it("names what released each wait of the last fight in the script log", async () => {
+    const r = await play({ kills: true, maxSeconds: 3000, silent: ["sq_knights_b"] });
+    assert.ok(r.done);
+    const all = r.logs.join("\n");
+    for (const re of [/waiting for the wizards/, /released by the (kill objective|wizards down)/, /waiting for sq_troopers_a to be seen/, /sq_troopers_a released by its count at 0/, /sq_knights_b did not fall/, /the last fight wait released/]) assert.match(all, re);
   });
   it("completes only after the ogre squad is reported dead", async () => {
     const held = await play({ kills: true, maxSeconds: 3000, holdOgre: true });

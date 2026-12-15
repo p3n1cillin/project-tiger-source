@@ -16,9 +16,13 @@
 # the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers
 # are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap
 # (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not
-# complete without the ogre having been seen and fallen, and its script lines name it every minute
-# while it waits. The wave pauses and the tasks of the waves' squads are open values from one
-# capture-timed run; the gates move as the chamber script says.
+# complete without the ogre having been seen and fallen, and it counts as fallen once its count
+# has read 0 for 3 s after it was seen standing (ours), and its script lines name it every minute
+# while it waits. Each wait of the last fight writes a script line when it starts and when it
+# ends, naming what released it (kill objective, wizards down, count at 0, cap); the script API
+# gives no way to read a squad's sense state, so a squad whose count the client never reports is
+# released by its cap only. The wave pauses and the tasks of the waves' squads are open values
+# from one capture-timed run; the gates move as the chamber script says.
 
 @hard_wipe()
 act_moon_m5_strength_objective pf_gen_obj_jammer
@@ -39,14 +43,23 @@ script main():
     bundle_d53aaa20.begin_ritual()
     pf_objective_kill.announce()
     tg_moon_m5_climax_so.activate()
+    print("chamber: waiting for the wizards: the kill objective complete or the wizards down")
     sleep_until(pf_objective_kill.is_complete() or bundle_d53aaa20.wizards_down())
+    if pf_objective_kill.is_complete():
+        print("chamber: the ritual wait released by the kill objective")
+    else:
+        print("chamber: the ritual wait released by the wizards down (seen standing, count at 0)")
     pf_objective_kill.finish()
     bundle_d53aaa20.begin_waves()
     pf_gen_obj_jammer.announce()
     pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
+    print("chamber: waiting for the first wave (sq_troopers_a) to fall")
     sleep_until(bundle_d53aaa20.first_wave_cleared())
+    print("chamber: the first wave wait released (see the line for sq_troopers_a: count at 0, cap or never seen)")
     enc_strength_m5.begin_later()
+    print("chamber: waiting for the second wave, the ogre and the last troopers")
     sleep_until(bundle_d53aaa20.all_waves_done())
+    print("chamber: the last fight wait released, the ogre has fallen")
     sleep(1)  # open value: from one capture run
     pf_gen_obj_jammer._player_objective.nav_point_clear()
     pf_gen_obj_jammer.finish()

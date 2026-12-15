@@ -51,6 +51,7 @@ const OV = {
   deadCapA: 90, // s (open value, ours): the longest the first wave's troopers are waited on to fall once seen; the client may never report their count reaching 0
   deadCapB: 60, // s (open value, ours): the same for each of the second wave's knights and troopers (the squads the 14 Dec sessions stalled on)
   retaskB: 9, // s (open value, ours: the first wave's pause, retaskA, reused) from wave b's knights and troopers placed to its troopers being retasked
+  ogreGone: 3, // s (open value, ours): how long the ogre's count must read 0 without a break, after it was seen standing, before it is taken as fallen
   bossLog: 60, // s (open value, ours): how often the ogre's wait writes a script line while the ogre is not yet seen or not yet dead
   ascentPause: 0.5, // s from the last Ghost line ending to the ascent music
 };
@@ -94,8 +95,13 @@ function exportFacts() {
   return facts;
 }
 
-// A capped wait on a squad and the script line it writes when the cap or the seen-wait ended it (the line names the squad).
-const DEAD = (sq, cap) => `dead_${sq} = sleep_until_dead(${sq}, ${cap})
+// A capped wait on a squad and the script lines it writes when it starts and when it ends (the lines name the squad and what released it:
+// its count at 0, the cap, or never having been seen). The script API gives a script no way to read the client's sense state of a squad
+// (the host hears it, no script call returns it), so a squad whose count is never reported is released by the cap only (stand-in, ours).
+const DEAD = (sq, cap) => `print("chamber: waiting for ${sq} to be seen standing and then fall (its count at 0), cap ${cap} s once seen")
+    dead_${sq} = sleep_until_dead(${sq}, ${cap})
+    if dead_${sq} == 0:
+        print("chamber: ${sq} released by its count at 0")
     if dead_${sq} == 1:
         print("chamber: ${sq} did not fall within ${cap} s of being seen (the client never reported its count at 0), carrying on")
     if dead_${sq} == 2:
@@ -379,14 +385,22 @@ def sleep_until_dead(sq, cap):
 
 # The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until it has been seen standing (no cap: a
 # boss that is never seen is a boss never placed, and the log names it every ${OV.bossLog} s) and then until it has fallen (no cap either).
+# It counts as fallen only once its count has read 0 for ${OV.ogreGone} s without a break after it was seen standing (stand-in, ours: a one-tick
+# 0 between two readings above 0 is not a death, and no kill incident is waited on); a count above 0 in that time starts the wait again.
 def sleep_until_boss_dead(sq):
     while sq.alive_count() == 0:
         sleep_until_timeout(sq.alive_count() > 0, ${OV.bossLog})
         if sq.alive_count() == 0:
             print("chamber: sq_minibosses (the ogre) is not seen standing yet")
     print("chamber: sq_minibosses (the ogre) is seen standing, waiting for it to fall")
-    sleep_until(sq.alive_count() == 0)
-    print("chamber: sq_minibosses (the ogre) has fallen")
+    while true:
+        sleep_until(sq.alive_count() == 0)
+        print("chamber: sq_minibosses (the ogre) count reads 0, checking it stays at 0 for ${OV.ogreGone} s")
+        sleep_until_timeout(sq.alive_count() > 0, ${OV.ogreGone})
+        if sq.alive_count() == 0:
+            break
+        print("chamber: sq_minibosses (the ogre) count read above 0 again, still waiting for it to fall")
+    print("chamber: sq_minibosses (the ogre) has fallen (count at 0 for ${OV.ogreGone} s)")
 
 # The four gates exist from the start. The rush gate moves when its trigger fires, a pause later: the position value 1 is the one the
 # other missions' gates are sent (read from a different mission's device, not from these rows). Stand-in (ours): if the trigger is never
@@ -586,7 +600,7 @@ pf_obj_ritual_trigger.finish()`,
       region: "strength",
       short: "kill, the jammer",
       hardWipe: true,
-      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills, which the activity host does not send (see the script host's README), and fewer than ${f.wizardCount} credited kills never complete it: the phase also goes on once the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not complete without the ogre having been seen and fallen, and its script lines name it every minute while it waits. The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
+      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills, which the activity host does not send (see the script host's README), and fewer than ${f.wizardCount} credited kills never complete it: the phase also goes on once the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers are retasked by the clock like the first's (ours), and each wait on a wave's squads has a cap (open values, ours: deadCapA, deadCapB); the ogre's wait has none, so the mission does not complete without the ogre having been seen and fallen, and it counts as fallen once its count has read 0 for ${OV.ogreGone} s after it was seen standing (ours), and its script lines name it every minute while it waits. Each wait of the last fight writes a script line when it starts and when it ends, naming what released it (kill objective, wizards down, count at 0, cap); the script API gives no way to read a squad's sense state, so a squad whose count the client never reports is released by its cap only. The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
       objectives: ["pf_gen_obj_jammer"],
       decls: [["trigger_group", "tg_moon_m5_climax_so"], ["nav_point", "ap_obj_4_damage"]],
       instances: [[`${W}_kill_nav`, "pf_objective_kill"]],
@@ -595,14 +609,23 @@ pf_obj_ritual_trigger.finish()`,
       body: `${RITUAL}.begin_ritual()
 pf_objective_kill.announce()
 tg_moon_m5_climax_so.activate()
+print("chamber: waiting for the wizards: the kill objective complete or the wizards down")
 sleep_until(pf_objective_kill.is_complete() or ${RITUAL}.wizards_down())
+if pf_objective_kill.is_complete():
+    print("chamber: the ritual wait released by the kill objective")
+else:
+    print("chamber: the ritual wait released by the wizards down (seen standing, count at 0)")
 pf_objective_kill.finish()
 ${RITUAL}.begin_waves()
 pf_gen_obj_jammer.announce()
 pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
+print("chamber: waiting for the first wave (sq_troopers_a) to fall")
 sleep_until(${RITUAL}.first_wave_cleared())
+print("chamber: the first wave wait released (see the line for sq_troopers_a: count at 0, cap or never seen)")
 ${STR}.begin_later()
+print("chamber: waiting for the second wave, the ogre and the last troopers")
 sleep_until(${RITUAL}.all_waves_done())
+print("chamber: the last fight wait released, the ogre has fallen")
 sleep(1)  # open value: from one capture run
 pf_gen_obj_jammer._player_objective.nav_point_clear()
 pf_gen_obj_jammer.finish()

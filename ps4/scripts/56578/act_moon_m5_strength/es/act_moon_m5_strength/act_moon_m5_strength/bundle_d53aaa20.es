@@ -135,14 +135,22 @@ def sleep_until_dead(sq, cap):
 
 # The ogre squad is the wave's boss: the mission must not go on without it. It is waited on until it has been seen standing (no cap: a
 # boss that is never seen is a boss never placed, and the log names it every 60 s) and then until it has fallen (no cap either).
+# It counts as fallen only once its count has read 0 for 3 s without a break after it was seen standing (stand-in, ours: a one-tick
+# 0 between two readings above 0 is not a death, and no kill incident is waited on); a count above 0 in that time starts the wait again.
 def sleep_until_boss_dead(sq):
     while sq.alive_count() == 0:
         sleep_until_timeout(sq.alive_count() > 0, 60)
         if sq.alive_count() == 0:
             print("chamber: sq_minibosses (the ogre) is not seen standing yet")
     print("chamber: sq_minibosses (the ogre) is seen standing, waiting for it to fall")
-    sleep_until(sq.alive_count() == 0)
-    print("chamber: sq_minibosses (the ogre) has fallen")
+    while true:
+        sleep_until(sq.alive_count() == 0)
+        print("chamber: sq_minibosses (the ogre) count reads 0, checking it stays at 0 for 3 s")
+        sleep_until_timeout(sq.alive_count() > 0, 3)
+        if sq.alive_count() == 0:
+            break
+        print("chamber: sq_minibosses (the ogre) count read above 0 again, still waiting for it to fall")
+    print("chamber: sq_minibosses (the ogre) has fallen (count at 0 for 3 s)")
 
 # The four gates exist from the start. The rush gate moves when its trigger fires, a pause later: the position value 1 is the one the
 # other missions' gates are sent (read from a different mission's device, not from these rows). Stand-in (ours): if the trigger is never
@@ -210,7 +218,10 @@ script sc_waves():
     place_on_task(sq_troopers_a, "0x7E57303C")
     sleep(9)  # open value: from one capture run
     sq_troopers_a.set_task("0x263BE300")
+    print("chamber: waiting for sq_troopers_a to be seen standing and then fall (its count at 0), cap 90 s once seen")
     dead_sq_troopers_a = sleep_until_dead(sq_troopers_a, 90)
+    if dead_sq_troopers_a == 0:
+        print("chamber: sq_troopers_a released by its count at 0")
     if dead_sq_troopers_a == 1:
         print("chamber: sq_troopers_a did not fall within 90 s of being seen (the client never reported its count at 0), carrying on")
     if dead_sq_troopers_a == 2:
@@ -228,12 +239,18 @@ script sc_waves():
     place_on_task(sq_troopers_b, "0x6F64E317")
     sleep(9)  # open value: ours (wave a's pause)
     sq_troopers_b.set_task("0xEF8C8A0E")  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
+    print("chamber: waiting for sq_knights_b to be seen standing and then fall (its count at 0), cap 60 s once seen")
     dead_sq_knights_b = sleep_until_dead(sq_knights_b, 60)
+    if dead_sq_knights_b == 0:
+        print("chamber: sq_knights_b released by its count at 0")
     if dead_sq_knights_b == 1:
         print("chamber: sq_knights_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
     if dead_sq_knights_b == 2:
         print("chamber: sq_knights_b was never seen standing, carrying on")
+    print("chamber: waiting for sq_troopers_b to be seen standing and then fall (its count at 0), cap 60 s once seen")
     dead_sq_troopers_b = sleep_until_dead(sq_troopers_b, 60)
+    if dead_sq_troopers_b == 0:
+        print("chamber: sq_troopers_b released by its count at 0")
     if dead_sq_troopers_b == 1:
         print("chamber: sq_troopers_b did not fall within 60 s of being seen (the client never reported its count at 0), carrying on")
     if dead_sq_troopers_b == 2:
