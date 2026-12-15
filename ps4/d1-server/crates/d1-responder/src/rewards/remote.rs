@@ -626,8 +626,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         // (`0x6e0dae89`) completion. Fails closed if any existing store item cannot be decoded so
         // an unreadable element never causes a duplicate grant, and skips if the post-game watch
         // fixture SOID (`0xd1000000000003f1`) is already present.
-        const ARCADIA_CLASS_JUMPSHIP: u32 = 2390487995;
-        const POSTGAME_WATCH_ARCADIA_SOID: u64 = 0xD100_0000_0000_03F1;
+        use super::{ARCADIA_CLASS_JUMPSHIP, arcadia_already_held};
         if super::mission1_ship_grant_enabled()
             && cmd.item.is_none()
             && cmd.activity_hash == 0x6e0dae89
@@ -638,47 +637,11 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                     tracing::warn!("mission1 ship grant: Arcadia ({ARCADIA_CLASS_JUMPSHIP}) has no content index; skipping");
                 }
                 Some(ship_ci) => {
-                    let mut skip = a
-                        .overlay
-                        .instances
-                        .values()
-                        .any(|inst| inst.item_hash == ARCADIA_CLASS_JUMPSHIP);
-                    if !skip {
-                        for it in a.store.items() {
-                            if it.soid == POSTGAME_WATCH_ARCADIA_SOID {
-                                skip = true;
-                                break;
-                            }
-                            let ci = if it.element.len() == super::item_instance::ELEMENT_BYTES {
-                                Ok(u16::from_le_bytes([it.element[0x24], it.element[0x25]]))
-                            } else {
-                                d1_rsat::decode(0x8080_1732, &it.element)
-                                    .map_err(anyhow::Error::from)
-                                    .and_then(|dec| {
-                                    if dec.object.len() >= 0x26 {
-                                        Ok(u16::from_le_bytes([dec.object[0x24], dec.object[0x25]]))
-                                    } else {
-                                        Err(anyhow::anyhow!("decoded element too short ({} B)", dec.object.len()))
-                                    }
-                                })
-                            };
-                            match ci {
-                                Ok(c) if c == ship_ci => {
-                                    skip = true;
-                                    break;
-                                }
-                                Ok(_) => {}
-                                Err(err) => {
-                                    tracing::warn!(
-                                        "mission1 ship grant: cannot decode existing item {:#x} ({err:#}); skipping grant to avoid duplicates",
-                                        it.soid
-                                    );
-                                    skip = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    let skip = arcadia_already_held(
+                        ship_ci,
+                        a.overlay.instances.values().map(|inst| inst.item_hash),
+                        a.store.items().iter().map(|it| (it.soid, it.element.as_slice())),
+                    );
                     if !skip {
                         match super::loot::grant_item(&mut a, own, ARCADIA_CLASS_JUMPSHIP, cmd.seed) {
                             Ok(ship) => {

@@ -1927,6 +1927,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     start_control(path);
                 }
                 start_periodic_save(cfg.save_every);
+                crate::vendor::repair_loadout_after_signon();
                 Some(Mutex::new(s))
             }
             Err(e) => {
