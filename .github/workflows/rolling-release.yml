@@ -29,6 +29,9 @@ concurrency:
   cancel-in-progress: false
 env:
   EMULATOR_REPO: p3n1cillin/project-tiger-shadps4
+  # gh needs a repository where a job has no checkout (the CI gate starts ci.yml, publish starts the Linux and macOS zips):
+  # without it "gh workflow run" fails with "not a git repository". An explicit --repo still wins.
+  GH_REPO: ${{ github.repository }}
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
 jobs:
   plan:
