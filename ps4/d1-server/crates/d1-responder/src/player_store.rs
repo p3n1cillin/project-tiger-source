@@ -5871,8 +5871,14 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
         Command::ClearActivity => progression::clear_activity(obj),
         Command::Uncomplete(a) => progression::uncomplete(obj, *a, store.rewards.0.get(a)),
         Command::Recomplete(a) => {
-            let row = store.rewards.0.get(a).ok_or_else(|| anyhow::anyhow!("no rewards-table row for activity {a}: no completion subs to set"))?;
-            let no_xp = progression::Reward { xp: None, ..row.clone() };
+            let no_xp = match store.rewards.0.get(a) {
+                Some(row) => progression::Reward { xp: None, ..row.clone() },
+                // Without a row, the activity table's own byte is all there is to restore.
+                None if progression::completion_from_table() && progression::own_completion_sub(*a, None).is_some() => {
+                    progression::Reward { activity: *a, ..Default::default() }
+                }
+                None => anyhow::bail!("no rewards-table row for activity {a}: no completion subs to set"),
+            };
             progression::complete_aside(obj, &store.curves, *a, Some(&no_xp)).map(|r| format!("{} (no XP: restored)", r.0))
         }
         _ => anyhow::bail!("{cmd:?} does not edit the profile"),

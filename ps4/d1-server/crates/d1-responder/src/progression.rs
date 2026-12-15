@@ -413,9 +413,13 @@ pub fn clear_activity(obj: &mut [u8]) -> anyhow::Result<String> {
 /// [`complete_activity`] for an activity that is not the current one (the lab's remap stand-in,
 /// `D1_STORE_SEED_COMPLETED`): its completion subs and XP, with field [6] left as it was.
 pub fn complete_aside(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>) -> anyhow::Result<(String, Option<XpGrant>)> {
+    complete_aside_with(obj, curves, activity, reward, completion_from_table())
+}
+
+fn complete_aside_with(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>, from_table: bool) -> anyhow::Result<(String, Option<XpGrant>)> {
     check(obj)?;
     let keep = obj[layout::ACTIVITY..layout::ACTIVITY + layout::ACTIVITY_RECORD_BYTES].to_vec();
-    let r = complete_activity(obj, curves, activity, reward, None)?;
+    let r = complete_activity_with(obj, curves, activity, reward, None, from_table)?;
     obj[layout::ACTIVITY..layout::ACTIVITY + layout::ACTIVITY_RECORD_BYTES].copy_from_slice(&keep);
     Ok((format!("{} (aside: field [6] kept)", r.0), r.1))
 }
@@ -425,10 +429,18 @@ pub fn complete_aside(obj: &mut [u8], curves: &Curves, activity: u16, reward: Op
 /// is left as it is. The launch scripts use it to choose the sign-in: with A Guardian Rises
 /// completed the client lands in orbit, without it the sign-in launches the mission (3 Dec 2026).
 pub fn uncomplete(obj: &mut [u8], activity: u16, reward: Option<&Reward>) -> anyhow::Result<String> {
+    uncomplete_with(obj, activity, reward, completion_from_table())
+}
+
+fn uncomplete_with(obj: &mut [u8], activity: u16, reward: Option<&Reward>, from_table: bool) -> anyhow::Result<String> {
     check(obj)?;
-    let r = reward.ok_or_else(|| anyhow::anyhow!("no rewards-table row for activity {activity}: no completion subs to clear"))?;
+    let own = if from_table { own_completion_sub(activity, reward) } else { None };
+    if reward.is_none() && own.is_none() {
+        anyhow::bail!("no rewards-table row for activity {activity}: no completion subs to clear");
+    }
     let mut cleared = Vec::new();
-    for &(sub, _) in &r.subs {
+    let listed = reward.into_iter().flat_map(|r| r.subs.iter().map(|&(sub, _)| sub)).chain(own);
+    for sub in listed {
         anyhow::ensure!((sub as usize) < layout::COMPLETION_BYTES, "completion sub {sub} out of range");
         let at = layout::COMPLETIONS + sub as usize;
         if obj[at] != 0 {
@@ -492,6 +504,30 @@ pub fn add_xp(obj: &mut [u8], curves: &Curves, amount: u32) -> anyhow::Result<Xp
 /// not given twice. Returns what changed, and the XP grant if any.
 pub fn complete_activity(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>,
                          xp_at_start: Option<u64>) -> anyhow::Result<(String, Option<XpGrant>)> {
+    complete_activity_with(obj, curves, activity, reward, xp_at_start, completion_from_table())
+}
+
+/// `D1_COMPLETION_FROM_TABLE=1` (#1067): a completed activity also writes its own completion byte.
+pub fn completion_from_table() -> bool {
+    std::env::var("D1_COMPLETION_FROM_TABLE").is_ok_and(|v| v == "1")
+}
+
+/// The completion sub the activity table gives `activity` (kind 3), when the rewards row does not
+/// list it: the byte [`complete_activity`] writes as 2 under `D1_COMPLETION_FROM_TABLE`. Sub 673 is
+/// never taken from the table (the rewards table owns it, as 1).
+pub fn own_completion_sub(activity: u16, reward: Option<&Reward>) -> Option<u16> {
+    let (_, kind, sub) = crate::tables::tables().activities.get(&activity)?.completion?;
+    if kind != 3 || sub as usize >= layout::COMPLETION_BYTES || sub == 673 {
+        return None;
+    }
+    if reward.is_some_and(|r| r.subs.iter().any(|&(s, _)| s == sub)) {
+        return None;
+    }
+    Some(sub)
+}
+
+fn complete_activity_with(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>,
+                          xp_at_start: Option<u64>, from_table: bool) -> anyhow::Result<(String, Option<XpGrant>)> {
     check(obj)?;
     if activity_record(obj).map(|r| r.0) != Some(activity) {
         start_activity(obj, activity)?;
@@ -500,6 +536,12 @@ pub fn complete_activity(obj: &mut [u8], curves: &Curves, activity: u16, reward:
     obj[layout::ACTIVITY_COMPLETED] = 1;
     let mut what = vec![format!("activity {activity} completed")];
     let mut grant = None;
+    if let Some(own) = from_table.then(|| own_completion_sub(activity, reward)).flatten() {
+        obj[layout::COMPLETIONS + own as usize] = 2;
+        let line = format!("activity {activity} completed: own completion sub {own} = 2 (from the activity table)");
+        tracing::info!("      💾 {line}");
+        what.push(line);
+    }
     if let Some(r) = reward {
         for &(sub, value) in &r.subs {
             anyhow::ensure!((sub as usize) < layout::COMPLETION_BYTES, "completion sub {sub} out of range");
@@ -537,6 +579,71 @@ mod tests {
 
     fn obj() -> Vec<u8> {
         vec![0u8; layout::OBJECT_BYTES]
+    }
+
+    fn sub_at(o: &[u8], sub: usize) -> u8 {
+        o[layout::COMPLETIONS + sub]
+    }
+
+    #[test]
+    fn a_completion_without_a_rewards_row_writes_its_own_byte_from_the_table() {
+        let curves = Curves::load();
+        for (a, sub) in [(275u16, 936usize), (548, 936), (391, 1281)] {
+            let mut o = obj();
+            let (what, _) = complete_activity_with(&mut o, &curves, a, None, None, true).unwrap();
+            assert_eq!(sub_at(&o, sub), 2, "activity {a}");
+            assert_eq!(activity_record(&o), Some((a, true)));
+            assert!(what.contains(&format!("own completion sub {sub} = 2 (from the activity table)")), "{what}");
+        }
+    }
+
+    #[test]
+    fn the_rewards_row_keeps_its_value_and_a_kind_minus_one_activity_writes_nothing() {
+        let curves = Curves::load();
+        let row = Reward { activity: 164, subs: vec![(40, 2), (673, 1)], ..Reward::default() };
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, 164, Some(&row), None, true).unwrap();
+        assert_eq!(sub_at(&o, 673), 1);
+        assert_eq!(sub_at(&o, 40), 2);
+        assert_eq!(own_completion_sub(164, Some(&row)), None, "the row lists 164's own sub (40)");
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, 0, None, None, true).unwrap();
+        assert!(completion_subs(&o).is_empty());
+    }
+
+    #[test]
+    fn a_row_that_lists_another_sub_still_gets_the_own_byte_and_one_that_lists_it_wins() {
+        let curves = Curves::load();
+        let other = Reward { activity: 275, subs: vec![(40, 1)], ..Reward::default() };
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, 275, Some(&other), None, true).unwrap();
+        assert_eq!((sub_at(&o, 40), sub_at(&o, 936)), (1, 2));
+        let same = Reward { activity: 275, subs: vec![(936, 1)], ..Reward::default() };
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, 275, Some(&same), None, true).unwrap();
+        assert_eq!(sub_at(&o, 936), 1);
+    }
+
+    #[test]
+    fn the_knob_off_writes_nothing_for_an_activity_with_no_row() {
+        let curves = Curves::load();
+        let mut o = obj();
+        complete_activity_with(&mut o, &curves, 275, None, None, false).unwrap();
+        assert!(completion_subs(&o).is_empty());
+        assert_eq!(activity_record(&o), Some((275, true)));
+        assert!(uncomplete_with(&mut o, 275, None, false).is_err());
+    }
+
+    #[test]
+    fn an_uncomplete_clears_what_the_fallback_wrote_and_an_aside_keeps_field_6() {
+        let curves = Curves::load();
+        let mut o = obj();
+        start_activity(&mut o, 165).unwrap();
+        complete_aside_with(&mut o, &curves, 275, None, true).unwrap();
+        assert_eq!(sub_at(&o, 936), 2);
+        assert_eq!(activity_record(&o), Some((165, false)));
+        uncomplete_with(&mut o, 275, None, true).unwrap();
+        assert_eq!(sub_at(&o, 936), 0);
     }
 
     #[test]
