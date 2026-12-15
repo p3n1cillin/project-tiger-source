@@ -42,12 +42,23 @@ export const className = (world) => `${world}_squadwait`;
 
 // The members of a transport squad, by archetype: the export names a member by the FNV-1 hash of its archetype's name, and the hash of these
 // four plain words is what the dropship squads (sq_*_dropship*, <prefab>._dropship_squad), their pilots (sq_*_pilot), skiffs and clouds carry.
-// Ours: the live captures (51539) show these squads never reach a terminal state in the original and some were never placed there.
+// Ours: the live captures (51539) show these squads never reach a terminal state in the original (Queen's Ransom's cloud squads and
+// sq_boss_skiff01/02 cycle their members and never end; Enemy of My Enemy's sq_cabal_dropship; Ishtar Collective's vex clouds) and some were
+// never placed there (Ishtar Collective sq_fallen_dropship1/2, The Coming War's dropship_squad, Fear of the Pact's sq_ds_fallen_entrance01).
 export const TRANSPORT_ARCHETYPES = Object.freeze(["dropship", "pilot", "skiff", "cloud"]);
 const TRANSPORT_HASHES = new Set(TRANSPORT_ARCHETYPES.map((n) => fnv1(n)));
+const TRANSPORT_VEHICLES = new Set(["dropship", "skiff", "cloud"].map((n) => fnv1(n)));
 
-// A transport squad: it has members and every one is a transport archetype.
-export const transportTest = () => (row) => !!row && (row.memberNames ?? []).length > 0 && row.memberNames.every((h) => TRANSPORT_HASHES.has(h >>> 0));
+// A transport squad: it has members, every one is a transport archetype, and the squad is a vehicle: its archetypes include a dropship, a skiff
+// or a cloud, or its name holds dropship, drop, skiff, cutter, hawk or cloud. `pilot` alone is not enough (a pike rider is an enemy that is
+// killed). Whatever the archetype, a name with pike, tank, cyclops, boss, minion or anchor is never a transport (no evidence that those are
+// not waited on in the original); the one exception is a boss squad that is a skiff (sq_boss_skiff01/02, shown cycling in the capture).
+export const transportTest = () => (row) => {
+  if (!row || (row.memberNames ?? []).length === 0 || !row.memberNames.every((h) => TRANSPORT_HASHES.has(h >>> 0))) return false;
+  const name = row.name.split(".").pop();
+  if (/pike|tank|cyclops|minion|anchor/i.test(name) || (/boss/i.test(name) && !/skiff/i.test(name))) return false; // sq_boss_skiff01/02: the capture shows their members cycling
+  return row.memberNames.some((h) => TRANSPORT_VEHICLES.has(h >>> 0)) || /dropship|drop|skiff|cutter|hawk|cloud/i.test(name);
+};
 
 // A squad the rules track at all: it has at least one member archetype in the export. A squad without any (a spawn owner, an empty set) keeps the
 // plain count and is released at once, as before.
@@ -88,13 +99,14 @@ export function waitClass(world) {
 #
 # es\\${world}\\${className(world)}.esu
 #
-${comment(`The wait on one squad, as the generated scripts of this world share it (ours: a stand-in, the original script's wait on a squad the client never senses is not in our data). A squad counts as fallen only after the client reported it alive (was_reported_alive(): a count above 0 for this placement; the placed roster, which alive_count() answers until a report replaces it, does not count, and a 0 reported before the squad spawned is not a kill). It has then fallen when its reported count (alive_count()) has held at 0 for ${OV.hold} s (alive_count(), or count_at_firing_area() when a named member keeps the roster up; held_down(): the host measures it from the client's own reports, and a count above 0 in that time starts the ${OV.hold} s again). A squad reported alive has no cap. A squad the client has not reported alive ${OV.neverReported} s after ITS placement (never reported, or reported only at 0) is carried on: the wait ends and the script writes one line naming it, but only once the client has reported at least one squad alive in this world (reports_flowing()); until then every wait holds and a line says so every ${OV.logEvery} s. A squad that is not placed is never carried on, and a new placement (after a hard wipe) starts the ${OV.neverReported} s again. A boss, and a squad in the last kill wait before the world's end, is never carried on: the script says what it waits for every ${OV.logEvery} s. A transport squad (dropship, pilot, skiff, cloud) is not waited on. Every wait writes a line when it starts and when it ends. The ${OV.hold} s, the ${OV.neverReported} s and the ${OV.logEvery} s are open values of ours. One instance per squad; the bundle's carry_clock thread calls observe() once a sleep(1), and the squad's age counts those steps, so it is carried on at the first step that makes more than ${OV.neverReported} of them (a step is at least a second, and the host stretches a sleep by up to a tick: never earlier than ${OV.neverReported} s after the placement).`)}
+${comment(`The wait on one squad, as the generated scripts of this world share it (ours: a stand-in, the original script's wait on a squad the client never senses is not in our data). A squad counts as fallen only after the client reported it alive (was_reported_alive(): a count above 0 for this placement; the placed roster, which alive_count() answers until a report replaces it, does not count, and a 0 reported before the squad spawned is not a kill). It has then fallen when its reported count (alive_count()) has held at 0 for ${OV.hold} s (alive_count(), or count_at_firing_area() when a named member keeps the roster up; held_down(): the host measures it from the client's own reports, and a count above 0 in that time starts the ${OV.hold} s again). A squad reported alive has no cap. A squad the client has not reported alive ${OV.neverReported} s after ITS placement (never reported, or reported only at 0) is carried on: the wait ends and the script writes one line naming it, but only once the client has reported at least one squad alive in this world (reports_flowing()); until then every wait holds and a line says so every ${OV.logEvery} s. A squad that is not placed is never carried on, and a new placement (after a hard wipe) starts the ${OV.neverReported} s again. A boss, and a squad in the last kill wait before the world's end, is never carried on: the script says what it waits for every ${OV.logEvery} s. A transport squad (every member a dropship, pilot, skiff or cloud archetype, and a vehicle by archetype or name; transportTest()) is not waited on. Every wait writes a line when it starts and when it ends. The ${OV.hold} s, the ${OV.neverReported} s and the ${OV.logEvery} s are open values of ours. One instance per squad; the bundle's carry_clock thread calls observe() once a sleep(1), and the squad's age counts those steps, so it is carried on at the first step that makes more than ${OV.neverReported} of them (a step is at least a second, and the host stretches a sleep by up to a tick: never earlier than ${OV.neverReported} s after the placement).`)}
 
 bool placed = false
 bool done = false
 bool waited = false
 bool blocked = false
 bool fell = false
+bool told = false
 int age = 0
 int quiet = 0
 
@@ -107,10 +119,10 @@ def mark():
     age = 0
     quiet = 0
 
-# A transport squad: never part of a wait (ours); the line is written once.
+# A transport squad: never part of a wait (ours); the line is written once per run (a new placement does not write it again).
 def skip(label):
-    if not waited:
-        waited = true
+    if not told:
+        told = true
         print("${world}: " + label + " not waited on (transport)")
     return true
 
@@ -217,10 +229,7 @@ export function waitedSquads(text, arrays) {
 }
 
 // ---- the last kill wait of a world ------------------------------------------------------------------------------------------------------
-// D1(a): the squads a world's last kill wait names. Structural, from the generator's own texts: walk the phases from the last; the first (from the
-// end) phase whose main() has a sleep_until(...) decides, by its last wait: if that wait calls a method of an encounter, the squads that method
-// waits on (through the encounter's own defs, and the thread that sets the flag the method returns) are the final ones; a phase whose
-// last wait is something else (a trigger, a cinematic, a position) has no final squads, because the world does not end on a kill.
+// D1(a): the squads a world's last kill wait names. Structural, from the generator's own texts (see finalSquads).
 // a wait on squads: a squads_dead() / fight() list, a prefab or class .dead(), a group_dead() or a method named for the dead or the cleared
 const KILL_WAIT = /\b(?:squads_dead|fight|group_dead|arrays_dead)\(|\.dead\(\)|_dead\(|_cleared\(/;
 const HELPER_NAMES = new Set(["arm_squad", "carry_mark", "squad_gone", "place_group", "place_arrays", "place_squads", "group_dead", "arrays_dead", "squads_dead", "fight", "carry_clock"]);
@@ -236,59 +245,63 @@ function blocksOf(text) {
   return out;
 }
 
-// phases: [{ body }] in order; encounters: Map name -> { body, arrays } (the encounter script text). Returns Map name -> Set of refs.
-export function finalSquads(phases, encounters) {
+// What one wait of a phase body names: Map encounter -> Set of squad refs, through the encounter's own defs and the thread that sets the flag
+// the method returns (the last two kill waits of that thread's closing stretch).
+function waitSquads(wt, encounters) {
   const out = new Map();
-  for (let i = phases.length - 1; i >= 0; i--) {
-    const all = [...(phases[i].body ?? "").matchAll(/sleep_until\(([^\n]*)\)\s*$/gm)].map((m) => m[1]);
-    if (!all.length) continue;
-    const waits = [all.at(-1)]; // the phase's last wait
-    // A phase that ends on an interaction (a terminal, a console; footage of the original: The Archive/Vault's last wave comes before the final terminal)
-    // closes on the last fight before it: the last wait that calls an encounter. A trigger at the end names no fight (the exfil of The Coming War).
-    if (/\.used\(\)/.test(waits[0])) {
-      const fight = all.findLast((w) => [...w.matchAll(/\b(\w+)\.\w+\(/g)].some((m) => encounters.has(m[1])));
-      if (fight) waits.push(fight);
-    }
-    for (const wt of waits) {
-      for (const m of wt.matchAll(/\b(\w+)\.(\w+)\(/g)) {
-        const enc = encounters.get(m[1]);
-        if (!enc) continue;
-        const blocks = blocksOf(enc.body);
-        let text = "";
-        const seen = new Set();
-        const todo = [m[2]];
-        while (todo.length) {
-          const n = todo.pop();
-          if (seen.has(n) || HELPER_NAMES.has(n)) continue;
-          seen.add(n);
-          const blk = blocks.get(n);
-          if (!blk) continue;
-          text += blk.text;
-          for (const mm of blk.text.matchAll(/\b([A-Za-z_]\w*)\b/g)) if (blocks.has(mm[1])) todo.push(mm[1]);
-          // a flag the method returns: the last wait of each block that assigns it, before the assignment
-          for (const mm of blk.text.matchAll(/^\s*return\s+(?:not\s+)?([A-Za-z_]\w*)\s*$/gm)) {
-            for (const w of blocks.values()) {
-              if (seen.has(w.name) || HELPER_NAMES.has(w.name)) continue;
-              const ls = w.text.split("\n");
-              const at = ls.findIndex((l) => new RegExp(`^\\s*${mm[1]}\\s*=\\s*true\\b`).test(l));
-              if (at < 0) continue;
-              // the thread's closing fight: what follows its last wait that is not a kill wait (a trigger, a cinematic, a position), up to the flag
-              let from = 0;
-              ls.slice(0, at).forEach((l, i) => { if (/\bsleep_until(?:_timeout)?\(/.test(l) && !KILL_WAIT.test(l)) from = i + 1; });
-              // the last two kill waits of that stretch (the final fight is a pair of waits: the ultra and its adds, then the captain)
-              const kills = [];
-              ls.slice(from, at).forEach((l, i) => { if (/\bsleep_until\(/.test(l) && KILL_WAIT.test(l)) kills.push(from + i); });
-              text += `${ls.slice(kills.length > 1 ? kills.at(-2) : from, at).join("\n")}\n`;
-            }
-          }
+  for (const m of wt.matchAll(/\b(\w+)\.(\w+)\(/g)) {
+    const enc = encounters.get(m[1]);
+    if (!enc) continue;
+    const blocks = blocksOf(enc.body);
+    let text = "";
+    const seen = new Set();
+    const todo = [m[2]];
+    while (todo.length) {
+      const n = todo.pop();
+      if (seen.has(n) || HELPER_NAMES.has(n)) continue;
+      seen.add(n);
+      const blk = blocks.get(n);
+      if (!blk) continue;
+      text += blk.text;
+      for (const mm of blk.text.matchAll(/\b([A-Za-z_]\w*)\b/g)) if (blocks.has(mm[1])) todo.push(mm[1]);
+      // a flag the method returns: the last wait of each block that assigns it, before the assignment
+      for (const mm of blk.text.matchAll(/^\s*return\s+(?:not\s+)?([A-Za-z_]\w*)\s*$/gm)) {
+        for (const w of blocks.values()) {
+          if (seen.has(w.name) || HELPER_NAMES.has(w.name)) continue;
+          const ls = w.text.split("\n");
+          const at = ls.findIndex((l) => new RegExp(`^\\s*${mm[1]}\\s*=\\s*true\\b`).test(l));
+          if (at < 0) continue;
+          // the thread's closing fight: what follows its last wait that is not a kill wait (a trigger, a cinematic, a position), up to the flag
+          let from = 0;
+          ls.slice(0, at).forEach((l, i) => { if (/\bsleep_until(?:_timeout)?\(/.test(l) && !KILL_WAIT.test(l)) from = i + 1; });
+          // the last two kill waits of that stretch (the final fight is a pair of waits: the ultra and its adds, then the captain)
+          const kills = [];
+          ls.slice(from, at).forEach((l, i) => { if (/\bsleep_until\(/.test(l) && KILL_WAIT.test(l)) kills.push(from + i); });
+          text += `${ls.slice(kills.length > 1 ? kills.at(-2) : from, at).join("\n")}\n`;
         }
-        if (!out.has(m[1])) out.set(m[1], new Set());
-        for (const n of waitedSquads(text, enc.arrays)) out.get(m[1]).add(n);
       }
     }
-    break;
+    const names = waitedSquads(text, enc.arrays);
+    if (!names.length) continue;
+    if (!out.has(m[1])) out.set(m[1], new Set());
+    for (const n of names) out.get(m[1]).add(n);
   }
   return out;
+}
+
+// phases: [{ body }] in order; encounters: Map name -> { body, arrays } (the encounter script text). Returns Map name -> Set of refs: the squads of
+// the world's LAST KILL WAIT, found by walking back from the end of the world over every wait of every phase, whatever kind of wait ends the later
+// phases (a trigger, a cinematic, reached(), an interaction, a timeout). The first wait (from the end) that names squads decides. An empty Map means
+// the world has no kill wait at all.
+export function finalSquads(phases, encounters) {
+  for (let i = phases.length - 1; i >= 0; i--) {
+    const all = [...(phases[i].body ?? "").matchAll(/sleep_until\(([^\n]*)\)\s*$/gm)].map((m) => m[1]);
+    for (const wt of all.reverse()) {
+      const got = waitSquads(wt, encounters);
+      if (got.size) return got;
+    }
+  }
+  return new Map();
 }
 
 // The bundle's side: declarations, the helpers (squad_gone, carry_mark) and the clock thread, for the given slots [{ref, row, mode, why}].
@@ -336,7 +349,8 @@ export const readmeNote = (world) => `${MARK}
 - A squad counts as fallen only after the client reported it alive (\`was_reported_alive()\`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (\`alive_count()\`, or \`count_at_firing_area()\` when a named member keeps the roster up) has then held at 0 for ${OV.hold} s (\`held_down()\`, measured by the host from the client's own reports; a count above 0 in that time starts the ${OV.hold} s again). A squad reported alive has no cap.
 - A squad the client has not reported alive (never reported, or reported only at 0) more than ${OV.neverReported} s after ITS OWN placement is carried on: the wait ends and the script writes one line, \`${world}: the client never reported <squad> alive within ${OV.neverReported} s of placing it, carrying on\`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the ${OV.neverReported} s again. No squad is carried on until the client has reported at least one squad alive in this world (\`reports_flowing()\`); until then every wait holds and one line per ${OV.logEvery} s says "no squad report from the game yet in this world: waits hold".
 - Never carried on: a boss (a one-member squad whose row name ends in \`boss\`, \`boss_squad\`, \`miniboss\` or \`ultra\`, with none of cloud, trash, add, minion or wave in it; ours, the export has no boss flag) and the squads of the world's last kill wait before its end (computed by the generator from the phase scripts). They log what they wait for every ${OV.logEvery} s. Also never carried on: the squads of the world's last kill wait(s) before its end (and, for a phase that ends on an interaction, the fight before it), and the named bosses of the footage of the original (carry.mjs NAMED_TARGETS; The Coming War's Taken knight, Syrok).
-- Not waited on: a squad whose members are all transport archetypes (dropship, pilot, skiff, cloud). It is placed as before; the script says "not waited on (transport)" once. A squad with no member archetype in the export is not tracked: it keeps the plain count, released at once.
+- Not waited on: a squad whose members are all transport archetypes (dropship, pilot, skiff, cloud) AND that is a vehicle (its archetypes include a dropship, skiff or cloud, or its name holds dropship, drop, skiff, cutter, hawk or cloud; a name with pike, tank, cyclops, minion or anchor never is, nor is a boss that is not a skiff). It is placed as before; the script says "not waited on (transport)" once per run. A squad with no member archetype in the export is not tracked: it keeps the plain count, released at once.
+- Open, not seen: a squad re-placed after a hard wipe at the same count may not be re-reported by the client; a never-carried squad would then hold.
 - Open, not changed: footage of the original shows a mission-end countdown of about 30 s after the complete banner (one observation); ours waits 3 s before set_activity_complete().
 - Every wait writes a line when it starts and one naming what released it. The ${OV.hold} s, ${OV.neverReported} s and ${OV.logEvery} s, the boss and transport rules and the carry-on itself are open values of ours. No clock completes a mission or an objective. A squad of this world that the scripts wait on in another way (a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
 `;

@@ -171,7 +171,7 @@ def squad_gone(sq):
     if sq == sq_warpgate4_support2:
         return cw_20.gone(sq_warpgate4_support2, "sq_warpgate4_support2", false, "")
     if sq == sq_warpgate5_support_infinite:
-        return cw_21.gone(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false, "")
+        return cw_21.gone(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -201,7 +201,7 @@ script carry_clock():
         held = cw_18.observe(sq_warpgate3_support2, "sq_warpgate3_support2", false, "") or held
         held = cw_19.observe(sq_warpgate5_support2, "sq_warpgate5_support2", false, "") or held
         held = cw_20.observe(sq_warpgate4_support2, "sq_warpgate4_support2", false, "") or held
-        held = cw_21.observe(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", false, "") or held
+        held = cw_21.observe(sq_warpgate5_support_infinite, "sq_warpgate5_support_infinite", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

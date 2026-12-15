@@ -175,29 +175,29 @@ def squad_gone(sq):
     if sq == sq_fallen_ctrlambush03:
         return cw_14.gone(sq_fallen_ctrlambush03, "sq_fallen_ctrlambush03", false, "")
     if sq == sq_hive_assault_thrall_first1:
-        return cw_15.gone(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", false, "")
+        return cw_15.gone(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_thrall_first2:
-        return cw_16.gone(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", false, "")
+        return cw_16.gone(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_heavy01a:
-        return cw_17.gone(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", false, "")
+        return cw_17.gone(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_thrall[0]:
-        return cw_18.gone(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", false, "")
+        return cw_18.gone(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper02a:
-        return cw_19.gone(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", false, "")
+        return cw_19.gone(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper02b:
-        return cw_20.gone(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", false, "")
+        return cw_20.gone(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_heavy02a:
-        return cw_21.gone(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", false, "")
+        return cw_21.gone(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_thrall[1]:
-        return cw_22.gone(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", false, "")
+        return cw_22.gone(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper03a:
-        return cw_23.gone(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", false, "")
+        return cw_23.gone(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper03b:
-        return cw_24.gone(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", false, "")
+        return cw_24.gone(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper03c:
-        return cw_25.gone(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", false, "")
+        return cw_25.gone(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_heavy03a:
-        return cw_26.gone(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", false, "")
+        return cw_26.gone(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -221,18 +221,18 @@ script carry_clock():
         held = cw_12.observe(sq_fallen_ctrlambush01, "sq_fallen_ctrlambush01", false, "") or held
         held = cw_13.observe(sq_fallen_ctrlambush02, "sq_fallen_ctrlambush02", false, "") or held
         held = cw_14.observe(sq_fallen_ctrlambush03, "sq_fallen_ctrlambush03", false, "") or held
-        held = cw_15.observe(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", false, "") or held
-        held = cw_16.observe(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", false, "") or held
-        held = cw_17.observe(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", false, "") or held
-        held = cw_18.observe(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", false, "") or held
-        held = cw_19.observe(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", false, "") or held
-        held = cw_20.observe(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", false, "") or held
-        held = cw_21.observe(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", false, "") or held
-        held = cw_22.observe(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", false, "") or held
-        held = cw_23.observe(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", false, "") or held
-        held = cw_24.observe(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", false, "") or held
-        held = cw_25.observe(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", false, "") or held
-        held = cw_26.observe(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", false, "") or held
+        held = cw_15.observe(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

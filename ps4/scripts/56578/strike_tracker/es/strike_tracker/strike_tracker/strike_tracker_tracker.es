@@ -185,39 +185,39 @@ def squad_gone(sq):
     if sq == sq_pickup_adds[11]:
         return cw_17.gone(sq_pickup_adds[11], "sq_pickup_adds[11]", false, "")
     if sq == sq_deliver_adds[0]:
-        return cw_18.gone(sq_deliver_adds[0], "sq_deliver_adds[0]", false, "")
+        return cw_18.gone(sq_deliver_adds[0], "sq_deliver_adds[0]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[1]:
-        return cw_19.gone(sq_deliver_adds[1], "sq_deliver_adds[1]", false, "")
+        return cw_19.gone(sq_deliver_adds[1], "sq_deliver_adds[1]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[2]:
-        return cw_20.gone(sq_deliver_adds[2], "sq_deliver_adds[2]", false, "")
+        return cw_20.gone(sq_deliver_adds[2], "sq_deliver_adds[2]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[3]:
-        return cw_21.gone(sq_deliver_adds[3], "sq_deliver_adds[3]", false, "")
+        return cw_21.gone(sq_deliver_adds[3], "sq_deliver_adds[3]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[4]:
-        return cw_22.gone(sq_deliver_adds[4], "sq_deliver_adds[4]", false, "")
+        return cw_22.gone(sq_deliver_adds[4], "sq_deliver_adds[4]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[5]:
-        return cw_23.gone(sq_deliver_adds[5], "sq_deliver_adds[5]", false, "")
+        return cw_23.gone(sq_deliver_adds[5], "sq_deliver_adds[5]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[6]:
-        return cw_24.gone(sq_deliver_adds[6], "sq_deliver_adds[6]", false, "")
+        return cw_24.gone(sq_deliver_adds[6], "sq_deliver_adds[6]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[7]:
-        return cw_25.gone(sq_deliver_adds[7], "sq_deliver_adds[7]", false, "")
+        return cw_25.gone(sq_deliver_adds[7], "sq_deliver_adds[7]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[8]:
-        return cw_26.gone(sq_deliver_adds[8], "sq_deliver_adds[8]", false, "")
+        return cw_26.gone(sq_deliver_adds[8], "sq_deliver_adds[8]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[9]:
-        return cw_27.gone(sq_deliver_adds[9], "sq_deliver_adds[9]", false, "")
+        return cw_27.gone(sq_deliver_adds[9], "sq_deliver_adds[9]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[10]:
-        return cw_28.gone(sq_deliver_adds[10], "sq_deliver_adds[10]", false, "")
+        return cw_28.gone(sq_deliver_adds[10], "sq_deliver_adds[10]", true, "in the last fight of this world, before its end")
     if sq == sq_deliver_adds[11]:
-        return cw_29.gone(sq_deliver_adds[11], "sq_deliver_adds[11]", false, "")
+        return cw_29.gone(sq_deliver_adds[11], "sq_deliver_adds[11]", true, "in the last fight of this world, before its end")
     if sq == sq_third_stage_adds[0]:
-        return cw_30.gone(sq_third_stage_adds[0], "sq_third_stage_adds[0]", false, "")
+        return cw_30.gone(sq_third_stage_adds[0], "sq_third_stage_adds[0]", true, "in the last fight of this world, before its end")
     if sq == sq_third_stage_adds[1]:
-        return cw_31.gone(sq_third_stage_adds[1], "sq_third_stage_adds[1]", false, "")
+        return cw_31.gone(sq_third_stage_adds[1], "sq_third_stage_adds[1]", true, "in the last fight of this world, before its end")
     if sq == sq_third_stage_adds[2]:
-        return cw_32.gone(sq_third_stage_adds[2], "sq_third_stage_adds[2]", false, "")
+        return cw_32.gone(sq_third_stage_adds[2], "sq_third_stage_adds[2]", true, "in the last fight of this world, before its end")
     if sq == sq_third_stage_adds[3]:
-        return cw_33.gone(sq_third_stage_adds[3], "sq_third_stage_adds[3]", false, "")
+        return cw_33.gone(sq_third_stage_adds[3], "sq_third_stage_adds[3]", true, "in the last fight of this world, before its end")
     if sq == sq_third_stage_adds[4]:
-        return cw_34.gone(sq_third_stage_adds[4], "sq_third_stage_adds[4]", false, "")
+        return cw_34.gone(sq_third_stage_adds[4], "sq_third_stage_adds[4]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -244,23 +244,23 @@ script carry_clock():
         held = cw_15.observe(sq_pickup_adds[9], "sq_pickup_adds[9]", false, "") or held
         held = cw_16.observe(sq_pickup_adds[10], "sq_pickup_adds[10]", false, "") or held
         held = cw_17.observe(sq_pickup_adds[11], "sq_pickup_adds[11]", false, "") or held
-        held = cw_18.observe(sq_deliver_adds[0], "sq_deliver_adds[0]", false, "") or held
-        held = cw_19.observe(sq_deliver_adds[1], "sq_deliver_adds[1]", false, "") or held
-        held = cw_20.observe(sq_deliver_adds[2], "sq_deliver_adds[2]", false, "") or held
-        held = cw_21.observe(sq_deliver_adds[3], "sq_deliver_adds[3]", false, "") or held
-        held = cw_22.observe(sq_deliver_adds[4], "sq_deliver_adds[4]", false, "") or held
-        held = cw_23.observe(sq_deliver_adds[5], "sq_deliver_adds[5]", false, "") or held
-        held = cw_24.observe(sq_deliver_adds[6], "sq_deliver_adds[6]", false, "") or held
-        held = cw_25.observe(sq_deliver_adds[7], "sq_deliver_adds[7]", false, "") or held
-        held = cw_26.observe(sq_deliver_adds[8], "sq_deliver_adds[8]", false, "") or held
-        held = cw_27.observe(sq_deliver_adds[9], "sq_deliver_adds[9]", false, "") or held
-        held = cw_28.observe(sq_deliver_adds[10], "sq_deliver_adds[10]", false, "") or held
-        held = cw_29.observe(sq_deliver_adds[11], "sq_deliver_adds[11]", false, "") or held
-        held = cw_30.observe(sq_third_stage_adds[0], "sq_third_stage_adds[0]", false, "") or held
-        held = cw_31.observe(sq_third_stage_adds[1], "sq_third_stage_adds[1]", false, "") or held
-        held = cw_32.observe(sq_third_stage_adds[2], "sq_third_stage_adds[2]", false, "") or held
-        held = cw_33.observe(sq_third_stage_adds[3], "sq_third_stage_adds[3]", false, "") or held
-        held = cw_34.observe(sq_third_stage_adds[4], "sq_third_stage_adds[4]", false, "") or held
+        held = cw_18.observe(sq_deliver_adds[0], "sq_deliver_adds[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_deliver_adds[1], "sq_deliver_adds[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_deliver_adds[2], "sq_deliver_adds[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_deliver_adds[3], "sq_deliver_adds[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_deliver_adds[4], "sq_deliver_adds[4]", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_deliver_adds[5], "sq_deliver_adds[5]", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_deliver_adds[6], "sq_deliver_adds[6]", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_deliver_adds[7], "sq_deliver_adds[7]", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_deliver_adds[8], "sq_deliver_adds[8]", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_deliver_adds[9], "sq_deliver_adds[9]", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(sq_deliver_adds[10], "sq_deliver_adds[10]", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(sq_deliver_adds[11], "sq_deliver_adds[11]", true, "in the last fight of this world, before its end") or held
+        held = cw_30.observe(sq_third_stage_adds[0], "sq_third_stage_adds[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(sq_third_stage_adds[1], "sq_third_stage_adds[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(sq_third_stage_adds[2], "sq_third_stage_adds[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_third_stage_adds[3], "sq_third_stage_adds[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_34.observe(sq_third_stage_adds[4], "sq_third_stage_adds[4]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { join, resolve, dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
@@ -19,6 +20,18 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 import { transportTest } from "../tools/strike-gen/carry.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
+// the squads of a world's last kill wait (never carried on): the labels in its generated scripts. opts.finalsDown reports each of them alive and, 30 s later, 0
+function finalNames(world) {
+  const out = new Set();
+  const dir = join(SCRIPTS, world, "es", world);
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir, { recursive: true })) {
+    if (!/\.es$/.test(String(f))) continue;
+    for (const m of readFileSync(join(dir, String(f)), "utf8").matchAll(/\.gone\([^,]+, "([^"]+)", true, "in the last fight/g)) out.add(m[1]);
+  }
+  return out;
+}
+
 const skip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesPathFor("mission_traitor", process.env) ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# squad_wait_worlds skipped: ${skip}`);
 
@@ -40,6 +53,7 @@ async function replay(world, seconds, opts = {}) {
   const logs = [];
   const phases = [];
   const placedAt = new Map();
+  const finals = finalNames(world);
   const plans = new Map(); // squad key -> [{ at, count }] still to send
   let flowKey;
   let complete;
@@ -56,6 +70,7 @@ async function replay(world, seconds, opts = {}) {
         const row = byKey.get(key);
         if (!placedAt.has(row.name)) placedAt.set(row.name, t());
         let plan = opts.report?.[row.name];
+        if (!plan && opts.finalsDown && finals.has(row.name)) plan = [1, [30, 0]];
         if (!plan && opts.flowAny && flowKey === undefined && !opts.flowAny.includes(row.name) && !isTransport(row) && (row.memberNames ?? []).length > 0) {
           flowKey = key;
           plan = [1, [30, 0]];
@@ -124,7 +139,7 @@ describe("squad waits on the content export, no counts from the client (offline,
   });
 
   it("Ishtar Collective (act_venus_m02_southern_tides): the dropships are not waited on, the unreported squads are carried on, then the mission completes; a reported squad holds it", async () => {
-    const r = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], untilComplete: true });
+    const r = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], finalsDown: true, untilComplete: true });
     assert.ok(lines(r, /sq_fallen_dropship1 not waited on \(transport\)/).length >= 1, "a dropship is not waited on");
     assert.ok(lines(r, /sq_fallen_dropship2 not waited on \(transport\)/).length >= 1);
     assert.equal(r.carried("sq_fallen_dropship1").length, 0, "a dropship is never carried on (it is not waited on at all)");
@@ -136,7 +151,7 @@ describe("squad waits on the content export, no counts from the client (offline,
     assert.equal(held.complete, undefined, "400 s and more of a standing squad does not release it");
     assert.ok(held.phaseNames.every((n) => n !== "phase_southern_tides_outro"));
     // reported alive, then 0 and held 3 s: it has fallen and the mission goes on
-    const fell = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], report: { sq_fallen01: [2, [60, 0]] }, untilComplete: true });
+    const fell = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], finalsDown: true, report: { sq_fallen01: [2, [60, 0]] }, untilComplete: true });
     assert.ok(fell.logs.some((l) => /sq_fallen01 fell \(reported alive, its count held at 0 for 3 s\)/.test(l.text)));
     assert.ok(fell.complete !== undefined);
   });
@@ -165,7 +180,7 @@ describe("squad waits on the content export, no counts from the client (offline,
     // not reported (or reported alive and left standing), it holds the step for ever and says so every 60 s
     const silentKnight = await replay("mission_darksnow", 900, { flowAny: ["taken_knight_squad"] });
     assert.equal(silentKnight.carried("taken_knight_squad").length, 0);
-    assert.ok(lines(silentKnight, /taken_knight_squad has not been reported alive yet \(never carried on: a named boss/).length >= 2);
+    assert.ok(lines(silentKnight, /taken_knight_squad has not been reported alive yet \(never carried on: /).length >= 2);
     assert.ok(!silentKnight.phaseNames.includes("goto_airfield_phase"));
     const held = await replay("mission_darksnow", 900, { report: { taken_knight_squad: [1] } });
     assert.equal(held.carried("taken_knight_squad").length, 0);
@@ -182,8 +197,8 @@ describe("squad waits on the content export, no counts from the client (offline,
     const fly = "exfil_airfield_phase.ship_fly_in_trigger";
     // the order of the live capture (the next phase's fly-in trigger first, at 1 s, long before its phase) and the other order (the assist crosses the
     // goto trigger first, the fly-in trigger never comes)
-    const first = await replay("mission_darksnow", 1700, { flowAny: [], report: { taken_knight_squad: [1, [30, 0]] }, fire: [[1, fly]], untilComplete: true });
-    const last = await replay("mission_darksnow", 1700, { flowAny: [], report: { taken_knight_squad: [1, [30, 0]] }, untilComplete: true });
+    const first = await replay("mission_darksnow", 1700, { flowAny: [], finalsDown: true, report: { taken_knight_squad: [1, [30, 0]] }, fire: [[1, fly]], untilComplete: true });
+    const last = await replay("mission_darksnow", 1700, { flowAny: [], finalsDown: true, report: { taken_knight_squad: [1, [30, 0]] }, untilComplete: true });
     assert.ok(first.phaseNames.includes("exfil_airfield_phase") && last.phaseNames.includes("exfil_airfield_phase"));
     assert.ok(first.complete !== undefined && last.complete !== undefined, "the mission ends in both orders");
     assert.ok(!lines(first, /not been reported alive yet \(never carried on/).length, "no squad holds the end of the mission");
@@ -208,7 +223,8 @@ describe("squad waits on the content export, no counts from the client (offline,
   it("The Silent Fang (quest_infidel): the first drop's squads fall as the client reports and the dropship is not waited on", async () => {
     const drop = (i) => `enc_fa_drop_a._squad[${i}]`;
     const report = Object.fromEntries([0, 1, 2, 3].map((i) => [drop(i), [2, [8, 0]]]));
-    const r = await replay("quest_infidel", 1500, { flowAny: [], report });
+    const last = Object.fromEntries([...[0, 1, 2, 3, 4].map((i) => `enc_fa_drop_b._squad[${i}]`), ...[0, 1, 2].map((i) => `enc_fa_drop_c._squad[${i}]`)].map((n) => [n, [1, [30, 0]]]));
+    const r = await replay("quest_infidel", 1500, { flowAny: [], report: { ...report, ...last } });
     assert.ok(lines(r, /prefab\d_ship\._dropship_squad not waited on \(transport\)/).length >= 1, "a dropship is not waited on");
     assert.ok(!lines(r, /_dropship_squad alive within 60 s/).length, "and so never carried on");
     assert.ok(lines(r, /prefab4_ship\._squad\[0\] fell \(reported alive, its count held at 0 for 3 s\)/).length >= 1, "the reported squads fell by their counts");

@@ -182,7 +182,7 @@ def squad_gone(sq):
     if sq == hound_trenches_siva_tank_squad:
         return cw_18.gone(hound_trenches_siva_tank_squad, "hound_trenches_siva_tank_squad", false, "")
     if sq == hound_trenches_sivatank_skiff_squad:
-        return cw_19.skip("hound_trenches_sivatank_skiff_squad")
+        return cw_19.gone(hound_trenches_sivatank_skiff_squad, "hound_trenches_sivatank_skiff_squad", false, "")
     if sq == hound_trenches_skiff_1_squad:
         return cw_20.skip("hound_trenches_skiff_1_squad")
     if sq == hound_trenches_skiff_2_squad:
@@ -230,6 +230,7 @@ script carry_clock():
         held = cw_16.observe(hound_trenches_vandal_1_shank_2_squad, "hound_trenches_vandal_1_shank_2_squad", false, "") or held
         held = cw_17.observe(hound_trenches_shank_2_squad, "hound_trenches_shank_2_squad", false, "") or held
         held = cw_18.observe(hound_trenches_siva_tank_squad, "hound_trenches_siva_tank_squad", false, "") or held
+        held = cw_19.observe(hound_trenches_sivatank_skiff_squad, "hound_trenches_sivatank_skiff_squad", false, "") or held
         held = cw_23.observe(hound_trenches_reinforce_left_squad, "hound_trenches_reinforce_left_squad", false, "") or held
         held = cw_24.observe(hound_trenches_reinforce_left_squad_2, "hound_trenches_reinforce_left_squad_2", false, "") or held
         held = cw_25.observe(hound_trenches_reinforce_right_squad, "hound_trenches_reinforce_right_squad", false, "") or held

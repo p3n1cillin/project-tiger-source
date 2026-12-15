@@ -455,9 +455,9 @@ def squad_gone(sq):
     if sq == sq_pike_4:
         return cw_66.gone(sq_pike_4, "sq_pike_4", true, "in the last fight of this world, before its end")
     if sq == sq_skiff_tank_dropper_1:
-        return cw_67.skip("sq_skiff_tank_dropper_1")
+        return cw_67.gone(sq_skiff_tank_dropper_1, "sq_skiff_tank_dropper_1", true, "in the last fight of this world, before its end")
     if sq == sq_skiff_tank_dropper_2:
-        return cw_68.skip("sq_skiff_tank_dropper_2")
+        return cw_68.gone(sq_skiff_tank_dropper_2, "sq_skiff_tank_dropper_2", true, "in the last fight of this world, before its end")
     if sq == sq_tower_exploders_1:
         return cw_69.gone(sq_tower_exploders_1, "sq_tower_exploders_1", true, "in the last fight of this world, before its end")
     if sq == sq_tower_exploders_2:
@@ -538,6 +538,8 @@ script carry_clock():
         held = cw_64.observe(sq_pike_2, "sq_pike_2", true, "in the last fight of this world, before its end") or held
         held = cw_65.observe(sq_pike_3, "sq_pike_3", true, "in the last fight of this world, before its end") or held
         held = cw_66.observe(sq_pike_4, "sq_pike_4", true, "in the last fight of this world, before its end") or held
+        held = cw_67.observe(sq_skiff_tank_dropper_1, "sq_skiff_tank_dropper_1", true, "in the last fight of this world, before its end") or held
+        held = cw_68.observe(sq_skiff_tank_dropper_2, "sq_skiff_tank_dropper_2", true, "in the last fight of this world, before its end") or held
         held = cw_69.observe(sq_tower_exploders_1, "sq_tower_exploders_1", true, "in the last fight of this world, before its end") or held
         held = cw_70.observe(sq_tower_exploders_2, "sq_tower_exploders_2", true, "in the last fight of this world, before its end") or held
         held = cw_71.observe(sq_tower_fodder_1, "sq_tower_fodder_1", true, "in the last fight of this world, before its end") or held

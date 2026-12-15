@@ -90,6 +90,8 @@ def begin_final():
     sc_final.wake()
 
 script sc_final():
+    enc_fa_drop_b.set_final()
+    enc_fa_drop_c.set_final()
     enc_fa_drop_b.place_all()
     sleep_until(enc_fa_drop_b.dead())
     enc_fa_drop_c.place_all()

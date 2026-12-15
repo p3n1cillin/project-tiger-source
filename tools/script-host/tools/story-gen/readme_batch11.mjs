@@ -131,7 +131,7 @@ const FEAR = {
   orderLabel: "the phase names",
   phases: [
     ["1", "`airfield_phase`", "`airfield` (0, the start)", "`track_shade_objective`", "`bundle_d46e0aaa`", "ready; encounters a then b; the phase's trigger bound to its location `base` (inferred)"],
-    ["2", "`base_entrance_phase`", "`base` (8)", "`kill_taken_objective`", "`bundle_6bb0c6e1`", "the arena trigger (inferred); encounter d as the phase begins, then encounter c and its polyps at its own trigger; the arena trigger; done once both are dead (ours: the order of d and c is the native run's)"],
+    ["2", "`base_entrance_phase`", "`base` (8)", "`kill_taken_objective`", "`bundle_6bb0c6e1`", "the arena trigger (inferred); encounter d as the phase begins, then encounter c and its polyps at its own trigger; the arena trigger; done once both are dead (ours; the order of d and c, d placed as the phase begins and c when the client reports encounter_c_trigger, is from one live capture (51539))"],
     ["3", "`base_boss_phase`", "`base` (8)", "`kill_shade_objective`", "`bundle_6bb0c6e1`", "the lure object and trigger (inferred); the boss, its minions and the three waves (ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice set whose bundle holds its squads (inferred): the airfield's encounters are served in slice set 0 and the base's in slice set 8.",

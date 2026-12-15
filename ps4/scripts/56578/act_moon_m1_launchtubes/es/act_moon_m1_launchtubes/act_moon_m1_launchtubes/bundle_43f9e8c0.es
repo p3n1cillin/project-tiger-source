@@ -195,49 +195,49 @@ def squad_gone(sq):
     if sq == sq_gate_thrall_d:
         return cw_11.gone(sq_gate_thrall_d, "sq_gate_thrall_d", false, "")
     if sq == sq_court_low_a:
-        return cw_12.gone(sq_court_low_a, "sq_court_low_a", false, "")
+        return cw_12.gone(sq_court_low_a, "sq_court_low_a", true, "in the last fight of this world, before its end")
     if sq == sq_court_low_b:
-        return cw_13.gone(sq_court_low_b, "sq_court_low_b", false, "")
+        return cw_13.gone(sq_court_low_b, "sq_court_low_b", true, "in the last fight of this world, before its end")
     if sq == sq_court_high_a:
-        return cw_14.gone(sq_court_high_a, "sq_court_high_a", false, "")
+        return cw_14.gone(sq_court_high_a, "sq_court_high_a", true, "in the last fight of this world, before its end")
     if sq == sq_court_high_a_b:
-        return cw_15.gone(sq_court_high_a_b, "sq_court_high_a_b", false, "")
+        return cw_15.gone(sq_court_high_a_b, "sq_court_high_a_b", true, "in the last fight of this world, before its end")
     if sq == sq_court_high_b:
-        return cw_16.gone(sq_court_high_b, "sq_court_high_b", false, "")
+        return cw_16.gone(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end")
     if sq == sq_court_high_b_melee:
-        return cw_17.gone(sq_court_high_b_melee, "sq_court_high_b_melee", false, "")
+        return cw_17.gone(sq_court_high_b_melee, "sq_court_high_b_melee", true, "in the last fight of this world, before its end")
     if sq == sq_tube_front:
-        return cw_18.gone(sq_tube_front, "sq_tube_front", false, "")
+        return cw_18.gone(sq_tube_front, "sq_tube_front", true, "in the last fight of this world, before its end")
     if sq == sq_tube_shuttle:
-        return cw_19.gone(sq_tube_shuttle, "sq_tube_shuttle", false, "")
+        return cw_19.gone(sq_tube_shuttle, "sq_tube_shuttle", true, "in the last fight of this world, before its end")
     if sq == sq_tube_rear:
-        return cw_20.gone(sq_tube_rear, "sq_tube_rear", false, "")
+        return cw_20.gone(sq_tube_rear, "sq_tube_rear", true, "in the last fight of this world, before its end")
     if sq == sq_tube_rear_upper:
-        return cw_21.gone(sq_tube_rear_upper, "sq_tube_rear_upper", false, "")
+        return cw_21.gone(sq_tube_rear_upper, "sq_tube_rear_upper", true, "in the last fight of this world, before its end")
     if sq == sq_tube_thrall_a:
-        return cw_22.gone(sq_tube_thrall_a, "sq_tube_thrall_a", false, "")
+        return cw_22.gone(sq_tube_thrall_a, "sq_tube_thrall_a", true, "in the last fight of this world, before its end")
     if sq == sq_tube_thrall_b:
-        return cw_23.gone(sq_tube_thrall_b, "sq_tube_thrall_b", false, "")
+        return cw_23.gone(sq_tube_thrall_b, "sq_tube_thrall_b", true, "in the last fight of this world, before its end")
     if sq == sq_tube_thrall_c:
-        return cw_24.gone(sq_tube_thrall_c, "sq_tube_thrall_c", false, "")
+        return cw_24.gone(sq_tube_thrall_c, "sq_tube_thrall_c", true, "in the last fight of this world, before its end")
     if sq == sq_end_right_a:
-        return cw_25.gone(sq_end_right_a, "sq_end_right_a", false, "")
+        return cw_25.gone(sq_end_right_a, "sq_end_right_a", true, "in the last fight of this world, before its end")
     if sq == sq_end_right_b:
-        return cw_26.gone(sq_end_right_b, "sq_end_right_b", false, "")
+        return cw_26.gone(sq_end_right_b, "sq_end_right_b", true, "in the last fight of this world, before its end")
     if sq == sq_end_right_thrall:
-        return cw_27.gone(sq_end_right_thrall, "sq_end_right_thrall", false, "")
+        return cw_27.gone(sq_end_right_thrall, "sq_end_right_thrall", true, "in the last fight of this world, before its end")
     if sq == sq_end_center_a:
-        return cw_28.gone(sq_end_center_a, "sq_end_center_a", false, "")
+        return cw_28.gone(sq_end_center_a, "sq_end_center_a", true, "in the last fight of this world, before its end")
     if sq == sq_end_center_b:
-        return cw_29.gone(sq_end_center_b, "sq_end_center_b", false, "")
+        return cw_29.gone(sq_end_center_b, "sq_end_center_b", true, "in the last fight of this world, before its end")
     if sq == sq_end_center_thrall:
-        return cw_30.gone(sq_end_center_thrall, "sq_end_center_thrall", false, "")
+        return cw_30.gone(sq_end_center_thrall, "sq_end_center_thrall", true, "in the last fight of this world, before its end")
     if sq == sq_end_exit_a:
-        return cw_31.gone(sq_end_exit_a, "sq_end_exit_a", false, "")
+        return cw_31.gone(sq_end_exit_a, "sq_end_exit_a", true, "in the last fight of this world, before its end")
     if sq == sq_end_exit_b:
-        return cw_32.gone(sq_end_exit_b, "sq_end_exit_b", false, "")
+        return cw_32.gone(sq_end_exit_b, "sq_end_exit_b", true, "in the last fight of this world, before its end")
     if sq == sq_end_exit_thrall:
-        return cw_33.gone(sq_end_exit_thrall, "sq_end_exit_thrall", false, "")
+        return cw_33.gone(sq_end_exit_thrall, "sq_end_exit_thrall", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -258,28 +258,28 @@ script carry_clock():
         held = cw_9.observe(sq_gate_thrall_b, "sq_gate_thrall_b", false, "") or held
         held = cw_10.observe(sq_gate_thrall_c, "sq_gate_thrall_c", false, "") or held
         held = cw_11.observe(sq_gate_thrall_d, "sq_gate_thrall_d", false, "") or held
-        held = cw_12.observe(sq_court_low_a, "sq_court_low_a", false, "") or held
-        held = cw_13.observe(sq_court_low_b, "sq_court_low_b", false, "") or held
-        held = cw_14.observe(sq_court_high_a, "sq_court_high_a", false, "") or held
-        held = cw_15.observe(sq_court_high_a_b, "sq_court_high_a_b", false, "") or held
-        held = cw_16.observe(sq_court_high_b, "sq_court_high_b", false, "") or held
-        held = cw_17.observe(sq_court_high_b_melee, "sq_court_high_b_melee", false, "") or held
-        held = cw_18.observe(sq_tube_front, "sq_tube_front", false, "") or held
-        held = cw_19.observe(sq_tube_shuttle, "sq_tube_shuttle", false, "") or held
-        held = cw_20.observe(sq_tube_rear, "sq_tube_rear", false, "") or held
-        held = cw_21.observe(sq_tube_rear_upper, "sq_tube_rear_upper", false, "") or held
-        held = cw_22.observe(sq_tube_thrall_a, "sq_tube_thrall_a", false, "") or held
-        held = cw_23.observe(sq_tube_thrall_b, "sq_tube_thrall_b", false, "") or held
-        held = cw_24.observe(sq_tube_thrall_c, "sq_tube_thrall_c", false, "") or held
-        held = cw_25.observe(sq_end_right_a, "sq_end_right_a", false, "") or held
-        held = cw_26.observe(sq_end_right_b, "sq_end_right_b", false, "") or held
-        held = cw_27.observe(sq_end_right_thrall, "sq_end_right_thrall", false, "") or held
-        held = cw_28.observe(sq_end_center_a, "sq_end_center_a", false, "") or held
-        held = cw_29.observe(sq_end_center_b, "sq_end_center_b", false, "") or held
-        held = cw_30.observe(sq_end_center_thrall, "sq_end_center_thrall", false, "") or held
-        held = cw_31.observe(sq_end_exit_a, "sq_end_exit_a", false, "") or held
-        held = cw_32.observe(sq_end_exit_b, "sq_end_exit_b", false, "") or held
-        held = cw_33.observe(sq_end_exit_thrall, "sq_end_exit_thrall", false, "") or held
+        held = cw_12.observe(sq_court_low_a, "sq_court_low_a", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_court_low_b, "sq_court_low_b", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_court_high_a, "sq_court_high_a", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_court_high_a_b, "sq_court_high_a_b", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_court_high_b_melee, "sq_court_high_b_melee", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_tube_front, "sq_tube_front", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_tube_shuttle, "sq_tube_shuttle", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_tube_rear, "sq_tube_rear", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_tube_rear_upper, "sq_tube_rear_upper", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_tube_thrall_a, "sq_tube_thrall_a", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_tube_thrall_b, "sq_tube_thrall_b", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_tube_thrall_c, "sq_tube_thrall_c", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_end_right_a, "sq_end_right_a", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_end_right_b, "sq_end_right_b", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_end_right_thrall, "sq_end_right_thrall", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(sq_end_center_a, "sq_end_center_a", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(sq_end_center_b, "sq_end_center_b", true, "in the last fight of this world, before its end") or held
+        held = cw_30.observe(sq_end_center_thrall, "sq_end_center_thrall", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(sq_end_exit_a, "sq_end_exit_a", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(sq_end_exit_b, "sq_end_exit_b", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_end_exit_thrall, "sq_end_exit_thrall", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

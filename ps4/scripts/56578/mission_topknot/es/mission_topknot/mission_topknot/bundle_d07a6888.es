@@ -106,9 +106,9 @@ def squad_gone(sq):
     if sq == stage4_minion1_node3_squad:
         return cw_11.gone(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "")
     if sq == stage4_minion1_node2_squad:
-        return cw_12.gone(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", false, "")
+        return cw_12.gone(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", true, "in the last fight of this world, before its end")
     if sq == deadking_squad:
-        return cw_13.gone(deadking_squad, "deadking_squad", false, "")
+        return cw_13.gone(deadking_squad, "deadking_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -129,8 +129,8 @@ script carry_clock():
         held = cw_9.observe(stage3_anchor1_squad, "stage3_anchor1_squad", false, "") or held
         held = cw_10.observe(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false, "") or held
         held = cw_11.observe(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "") or held
-        held = cw_12.observe(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", false, "") or held
-        held = cw_13.observe(deadking_squad, "deadking_squad", false, "") or held
+        held = cw_12.observe(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(deadking_squad, "deadking_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

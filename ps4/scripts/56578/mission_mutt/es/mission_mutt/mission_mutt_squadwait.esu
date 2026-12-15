@@ -17,18 +17,20 @@
 # until then every wait holds and a line says so every 60 s. A squad that is not placed is never
 # carried on, and a new placement (after a hard wipe) starts the 60 s again. A boss, and a squad
 # in the last kill wait before the world's end, is never carried on: the script says what it waits
-# for every 60 s. A transport squad (dropship, pilot, skiff, cloud) is not waited on. Every wait
-# writes a line when it starts and when it ends. The 3 s, the 60 s and the 60 s are open values of
-# ours. One instance per squad; the bundle's carry_clock thread calls observe() once a sleep(1),
-# and the squad's age counts those steps, so it is carried on at the first step that makes more
-# than 60 of them (a step is at least a second, and the host stretches a sleep by up to a tick:
-# never earlier than 60 s after the placement).
+# for every 60 s. A transport squad (every member a dropship, pilot, skiff or cloud archetype, and
+# a vehicle by archetype or name; transportTest()) is not waited on. Every wait writes a line when
+# it starts and when it ends. The 3 s, the 60 s and the 60 s are open values of ours. One instance
+# per squad; the bundle's carry_clock thread calls observe() once a sleep(1), and the squad's age
+# counts those steps, so it is carried on at the first step that makes more than 60 of them (a
+# step is at least a second, and the host stretches a sleep by up to a tick: never earlier than 60
+# s after the placement).
 
 bool placed = false
 bool done = false
 bool waited = false
 bool blocked = false
 bool fell = false
+bool told = false
 int age = 0
 int quiet = 0
 
@@ -41,10 +43,10 @@ def mark():
     age = 0
     quiet = 0
 
-# A transport squad: never part of a wait (ours); the line is written once.
+# A transport squad: never part of a wait (ours); the line is written once per run (a new placement does not write it again).
 def skip(label):
-    if not waited:
-        waited = true
+    if not told:
+        told = true
         print("mission_mutt: " + label + " not waited on (transport)")
     return true
 

@@ -110,6 +110,15 @@ describe("what the rules make of a squad's row", () => {
     assert.ok(t(row("sq_skiff", "skiff", "pilot")));
     assert.ok(t(row("sq_ambush_cloud05", "cloud")));
     assert.ok(!t(row("sq_mixed", "pilot", "dreg")), "one other archetype makes it a fight");
+    // pilot alone is not enough: a pike rider is an enemy that is killed; a vehicle by archetype or by name is
+    assert.ok(!t(row("sq_rider", "pilot")), "pilot alone, no vehicle name");
+    assert.ok(!t(row("sq_pike", "pilot")));
+    assert.ok(!t(row("sq_pike_a", "skiff")), "pike in the name is never a transport");
+    assert.ok(!t(row("sq_tank", "skiff")) && !t(row("sq_skiff_tank", "skiff")), "tank");
+    assert.ok(!t(row("sq_cloud_gulch_cyclops", "cloud")) && !t(row("sq_cloud_minions", "cloud")) && !t(row("sq_final_anchor_cloud01", "cloud")));
+    assert.ok(!t(row("sq_cloud_boss", "cloud")), "a boss is not a transport");
+    assert.ok(t(row("sq_boss_skiff01", "skiff", "pilot")), "except a boss skiff, shown cycling in the capture");
+    assert.ok(t(row("sq_drop_strength_cutter", "pilot")) && t(row("sq_hawk_1", "pilot")), "a vehicle by its name");
     assert.ok(!t(row("sq_empty")), "no archetype is not a transport");
   });
   it("a squad with no member archetype is not tracked", () => {
@@ -130,8 +139,10 @@ describe("what the rules make of a squad's row", () => {
     const enc = new Map([["bundle_a", { arrays: new Map(), body: "def kill_cleared():\n    return kill_done\n\nscript sc_kill():\n    place_squads([sq_1], [])\n    sleep_until(squads_dead([sq_1], []))\n    place_squads([sq_2], [])\n    sleep_until(squads_dead([sq_2], []))\n    place_squads([sq_3], [])\n    sleep_until(squads_dead([sq_3], []))\n    kill_done = true\n" }]]);
     const finals = finalSquads([{ body: "x.announce()" }, { body: "bundle_a.begin()\nsleep_until(bundle_a.kill_cleared())" }, { body: "sleep(3)\nset_activity_complete()" }], enc);
     assert.deepEqual([...finals.get("bundle_a")].sort(), ["sq_2", "sq_3"], "the last two kill waits of the thread that sets the flag");
-    const none = finalSquads([{ body: "sleep_until(bundle_a.kill_cleared())\nsleep_until(pt_exfil.is_triggered())" }], enc);
-    assert.equal(none.size, 0, "the world ends on a trigger: nothing is final");
+    // a world that ends on a trigger, a cinematic or an interaction closes on the last kill wait before it
+    const back = finalSquads([{ body: "sleep_until(bundle_a.kill_cleared())\nsleep_until(pt_exfil.is_triggered())" }, { body: "sleep_until(cine.finished())\nsleep_until(console.used())" }], enc);
+    assert.deepEqual([...back.get("bundle_a")].sort(), ["sq_2", "sq_3"], "the last kill wait, whatever ends the later phases");
+    assert.equal(finalSquads([{ body: "sleep_until(pt_exfil.is_triggered())" }], enc).size, 0, "no kill wait at all: nothing is final");
     assert.equal(slotMode({ ref: "sq_2", row: row("sq_2", "dreg") }, new Set(["sq_2"])).mode, "never");
     assert.equal(slotMode({ ref: "sq_9", row: row("sq_9", "dreg") }, new Set(["sq_2"])).mode, "plain");
   });
@@ -251,6 +262,13 @@ describe("the shared wait on a squad (synthetic)", { skip }, () => {
     t.report("sq_boss", 0);
     t.advance(5);
     assert.equal(released(t), 1);
+  });
+
+  it("says a transport is not waited on once per run, not once per placement", async () => {
+    const t = await start(`sq_ship.place()\ncarry_mark(sq_ship)\nsleep_until(squads_dead([sq_ship], []))\nsleep(5)\ncarry_mark(sq_ship)\nsq_ship.place()\nsleep_until(squads_dead([sq_ship], []))\nprint("${done}")`);
+    t.advance(30);
+    assert.equal(released(t), 1);
+    assert.equal(t.lines(/sq_ship not waited on \(transport\)/).length, 1);
   });
 
   it("does not wait on a transport squad: it is placed, the wait ends at once and says so once", async () => {

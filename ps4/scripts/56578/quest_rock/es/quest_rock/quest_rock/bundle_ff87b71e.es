@@ -82,11 +82,11 @@ def squad_gone(sq):
     if sq == sq_pit_hydra:
         return cw_5.gone(sq_pit_hydra, "sq_pit_hydra", false, "")
     if sq == sq_pit_ambush01a:
-        return cw_6.gone(sq_pit_ambush01a, "sq_pit_ambush01a", false, "")
+        return cw_6.gone(sq_pit_ambush01a, "sq_pit_ambush01a", true, "in the last fight of this world, before its end")
     if sq == sq_pit_ambush01b:
-        return cw_7.gone(sq_pit_ambush01b, "sq_pit_ambush01b", false, "")
+        return cw_7.gone(sq_pit_ambush01b, "sq_pit_ambush01b", true, "in the last fight of this world, before its end")
     if sq == sq_pit_ambush02:
-        return cw_8.gone(sq_pit_ambush02, "sq_pit_ambush02", false, "")
+        return cw_8.gone(sq_pit_ambush02, "sq_pit_ambush02", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -101,9 +101,9 @@ script carry_clock():
         held = cw_3.observe(sq_balcony01, "sq_balcony01", false, "") or held
         held = cw_4.observe(sq_pit01, "sq_pit01", false, "") or held
         held = cw_5.observe(sq_pit_hydra, "sq_pit_hydra", false, "") or held
-        held = cw_6.observe(sq_pit_ambush01a, "sq_pit_ambush01a", false, "") or held
-        held = cw_7.observe(sq_pit_ambush01b, "sq_pit_ambush01b", false, "") or held
-        held = cw_8.observe(sq_pit_ambush02, "sq_pit_ambush02", false, "") or held
+        held = cw_6.observe(sq_pit_ambush01a, "sq_pit_ambush01a", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_pit_ambush01b, "sq_pit_ambush01b", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_pit_ambush02, "sq_pit_ambush02", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

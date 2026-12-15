@@ -183,7 +183,7 @@ def squad_gone(sq):
     if sq == sq_skiff_steps:
         return cw_13.skip("sq_skiff_steps")
     if sq == sq_skiff_tank:
-        return cw_14.skip("sq_skiff_tank")
+        return cw_14.gone(sq_skiff_tank, "sq_skiff_tank", false, "")
     if sq == sq_taken[0]:
         return cw_15.gone(sq_taken[0], "sq_taken[0]", false, "")
     if sq == sq_taken[1]:
@@ -242,6 +242,7 @@ script carry_clock():
         held = cw_9.observe(sq_cyclops_crush, "sq_cyclops_crush", false, "") or held
         held = cw_10.observe(sq_cyclops[0], "sq_cyclops[0]", false, "") or held
         held = cw_11.observe(sq_cyclops[1], "sq_cyclops[1]", false, "") or held
+        held = cw_14.observe(sq_skiff_tank, "sq_skiff_tank", false, "") or held
         held = cw_15.observe(sq_taken[0], "sq_taken[0]", false, "") or held
         held = cw_16.observe(sq_taken[1], "sq_taken[1]", false, "") or held
         held = cw_17.observe(sq_taken[2], "sq_taken[2]", false, "") or held

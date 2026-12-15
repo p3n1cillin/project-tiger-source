@@ -122,7 +122,7 @@ def squad_gone(sq):
     if sq == sq_ambush_cloud05:
         return cw_13.skip("sq_ambush_cloud05")
     if sq == sq_ambush06:
-        return cw_14.gone(sq_ambush06, "sq_ambush06", false, "")
+        return cw_14.gone(sq_ambush06, "sq_ambush06", true, "in the last fight of this world, before its end")
     if sq == sq_ambush_cloud06:
         return cw_15.skip("sq_ambush_cloud06")
     return sq.alive_count() == 0
@@ -142,7 +142,7 @@ script carry_clock():
         held = cw_6.observe(sq_ambush03, "sq_ambush03", false, "") or held
         held = cw_7.observe(sq_ambush04, "sq_ambush04", false, "") or held
         held = cw_12.observe(sq_ambush05, "sq_ambush05", false, "") or held
-        held = cw_14.observe(sq_ambush06, "sq_ambush06", false, "") or held
+        held = cw_14.observe(sq_ambush06, "sq_ambush06", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

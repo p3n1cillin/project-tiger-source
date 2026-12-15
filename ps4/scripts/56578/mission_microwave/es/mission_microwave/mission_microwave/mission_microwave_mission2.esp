@@ -7,11 +7,12 @@
 # kill_taken_objective (no trigger of its own; its rows carry no phase prefix, so placing it in
 # this phase is ours). The base bundle's (bundle_6bb0c6e1) encounter d is placed as the phase
 # begins and encounter c (the wizards, shadow, psions, centurion and the polyps) when its own
-# trigger is crossed, in the order a native run of the live capture shows them (d right after the
-# base trigger, then c; the capture has the arena trigger after both); the phase's arena trigger
-# (arena_trigger, bound to arena_volume) is then waited on, and the objective is done once the
-# arena trigger is crossed and both encounters are dead (ours). The arena door device and the
-# dialogue sequences are not written.
+# trigger is crossed, in the order from one live capture (51539): d right after the base trigger,
+# then c (placed when the client reports encounter_c_trigger, a row of this bundle); the capture
+# has the arena trigger after both); the phase's arena trigger (arena_trigger, bound to
+# arena_volume) is then waited on, and the objective is done once the arena trigger is crossed and
+# both encounters are dead (ours). The arena door device and the dialogue sequences are not
+# written.
 
 trigger_volume arena_volume
 player_trigger arena_trigger bind(arena_volume)

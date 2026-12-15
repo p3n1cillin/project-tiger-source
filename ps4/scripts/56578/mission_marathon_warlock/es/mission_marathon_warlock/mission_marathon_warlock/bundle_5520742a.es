@@ -98,11 +98,11 @@ def squad_gone(sq):
     if sq == _sq_encounter_1_fodder_c:
         return cw_4.gone(_sq_encounter_1_fodder_c, "_sq_encounter_1_fodder_c", false, "")
     if sq == _sq_encounter_2_fodder_a:
-        return cw_5.gone(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", false, "")
+        return cw_5.gone(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", true, "in the last fight of this world, before its end")
     if sq == _sq_encounter_2_fodder_b:
-        return cw_6.gone(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", false, "")
+        return cw_6.gone(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", true, "in the last fight of this world, before its end")
     if sq == _sq_encounter_2_fodder_c:
-        return cw_7.gone(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", false, "")
+        return cw_7.gone(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -116,9 +116,9 @@ script carry_clock():
         held = cw_2.observe(_sq_encounter_1_fodder_a, "_sq_encounter_1_fodder_a", false, "") or held
         held = cw_3.observe(_sq_encounter_1_fodder_b, "_sq_encounter_1_fodder_b", false, "") or held
         held = cw_4.observe(_sq_encounter_1_fodder_c, "_sq_encounter_1_fodder_c", false, "") or held
-        held = cw_5.observe(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", false, "") or held
-        held = cw_6.observe(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", false, "") or held
-        held = cw_7.observe(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", false, "") or held
+        held = cw_5.observe(_sq_encounter_2_fodder_a, "_sq_encounter_2_fodder_a", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(_sq_encounter_2_fodder_b, "_sq_encounter_2_fodder_b", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(_sq_encounter_2_fodder_c, "_sq_encounter_2_fodder_c", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

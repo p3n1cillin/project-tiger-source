@@ -535,7 +535,7 @@ def squad_gone(sq):
     if sq == sq_array_hive_dropsquad_final_fodder_1:
         return cw_60.gone(sq_array_hive_dropsquad_final_fodder_1, "sq_array_hive_dropsquad_final_fodder_1", false, "")
     if sq == sq_array_hive_ship:
-        return cw_61.skip("sq_array_hive_ship")
+        return cw_61.gone(sq_array_hive_ship, "sq_array_hive_ship", false, "")
     if sq == sq_objective_endsquad:
         return cw_62.gone(sq_objective_endsquad, "sq_objective_endsquad", false, "")
     if sq == sq_hive_trash00:
@@ -666,6 +666,7 @@ script carry_clock():
         held = cw_58.observe(sq_array_hive_dropsquad_final_2, "sq_array_hive_dropsquad_final_2", false, "") or held
         held = cw_59.observe(sq_array_hive_dropsquad_final_fodder, "sq_array_hive_dropsquad_final_fodder", false, "") or held
         held = cw_60.observe(sq_array_hive_dropsquad_final_fodder_1, "sq_array_hive_dropsquad_final_fodder_1", false, "") or held
+        held = cw_61.observe(sq_array_hive_ship, "sq_array_hive_ship", false, "") or held
         held = cw_62.observe(sq_objective_endsquad, "sq_objective_endsquad", false, "") or held
         held = cw_63.observe(sq_hive_trash00, "sq_hive_trash00", false, "") or held
         held = cw_64.observe(sq_hive_trash01, "sq_hive_trash01", false, "") or held

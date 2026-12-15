@@ -3,16 +3,17 @@
 #
 # es\mission_microwave\mission_microwave\bundle_6bb0c6e1.es
 #
-# The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). Written: encounter c (two
-# wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the
-# encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary
-# squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the
-# quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools
-# and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after
-# the other and what is placed with the boss are ours (inferred from the names). Not written: the
-# floor toggles and volumes, the boss's teleport points and performance, the hop-on and its
-# filter, the firing areas and influencer sets, the squad groups, the utility rows and the
-# objectives: nothing says what places them.
+# The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). The order of its encounters
+# in the script (d, then c, then the boss) is from one live capture (51539). Written: encounter c
+# (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and
+# the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and
+# secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three
+# waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the
+# darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the
+# waves one after the other and what is placed with the boss are ours (inferred from the names).
+# Not written: the floor toggles and volumes, the boss's teleport points and performance, the
+# hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows
+# and the objectives: nothing says what places them.
 
 @activity_bundle(0x6bb0c6e1)
 bool c_done = false

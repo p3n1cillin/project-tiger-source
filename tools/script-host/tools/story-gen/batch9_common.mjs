@@ -22,10 +22,15 @@ ${comment(`A prefab as the bundle keeps it (rows <name>._squad[0..${count - 1}]$
 
 static_array<squad, ${count}> _squad
 ${ship ? "squad _dropship_squad\n" : ""}${slots.map((_, k) => `${className(world)} cw_${k}`).join("\n")}
+bool last_fight = false
 
 # The wait on each squad is the world's shared one (${className(world)}.esu, ours: a squad the client reported alive is fallen once its count has held at 0
 # for ${OV.hold} s, and one it never reported alive is carried on ${OV.neverReported} s after its placement (once the game has reported a squad), with a script line; this class has no row for the prefab's instance
 # name, so the line names the squad as <class>.<member>). The dropship squad is a transport: it is placed and never waited on.
+# The world's last fight: the script calls set_final() on the instances it closes on, and their squads are never carried on (carry.mjs).
+def set_final():
+    last_fight = true
+
 def place_all():
 ${slots.map((m, k) => `    cw_${k}.mark()\n    ${m.ref}.place()`).join("\n")}
 
@@ -33,11 +38,11 @@ ${slots.map((m, k) => `    cw_${k}.mark()\n    ${m.ref}.place()`).join("\n")}
 script carry_clock():
     while true:
         sleep(1)
-${slots.filter((m) => !m.transport).map((m) => `        cw_${slots.indexOf(m)}.observe(${m.ref}, "${name}.${m.ref}", false, "")`).join("\n")}
+${slots.filter((m) => !m.transport).map((m) => `        cw_${slots.indexOf(m)}.observe(${m.ref}, "${name}.${m.ref}", last_fight, "in the last fight of this world, before its end")`).join("\n")}
 
 def dead():
     ok = true
-${slots.map((m, k) => (m.transport ? `    cw_${k}.skip("${name}.${m.ref}")` : `    if not cw_${k}.gone(${m.ref}, "${name}.${m.ref}", false, ""):\n        ok = false`)).join("\n")}
+${slots.map((m, k) => (m.transport ? `    cw_${k}.skip("${name}.${m.ref}")` : `    if not cw_${k}.gone(${m.ref}, "${name}.${m.ref}", last_fight, "in the last fight of this world, before its end"):\n        ok = false`)).join("\n")}
     return ok
 `;
   return [name, text];

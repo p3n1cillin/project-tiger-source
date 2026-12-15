@@ -233,59 +233,59 @@ def squad_gone(sq):
     if sq == sq_nexus_b:
         return cw_11.gone(sq_nexus_b, "sq_nexus_b", false, "")
     if sq == sq_minions_init_goblin_a:
-        return cw_12.gone(sq_minions_init_goblin_a, "sq_minions_init_goblin_a", false, "")
+        return cw_12.gone(sq_minions_init_goblin_a, "sq_minions_init_goblin_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_b:
-        return cw_13.gone(sq_minions_init_goblin_b, "sq_minions_init_goblin_b", false, "")
+        return cw_13.gone(sq_minions_init_goblin_b, "sq_minions_init_goblin_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_c:
-        return cw_14.gone(sq_minions_init_goblin_c, "sq_minions_init_goblin_c", false, "")
+        return cw_14.gone(sq_minions_init_goblin_c, "sq_minions_init_goblin_c", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_d:
-        return cw_15.gone(sq_minions_init_goblin_d, "sq_minions_init_goblin_d", false, "")
+        return cw_15.gone(sq_minions_init_goblin_d, "sq_minions_init_goblin_d", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_e:
-        return cw_16.gone(sq_minions_init_goblin_e, "sq_minions_init_goblin_e", false, "")
+        return cw_16.gone(sq_minions_init_goblin_e, "sq_minions_init_goblin_e", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_f:
-        return cw_17.gone(sq_minions_init_goblin_f, "sq_minions_init_goblin_f", false, "")
+        return cw_17.gone(sq_minions_init_goblin_f, "sq_minions_init_goblin_f", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_g:
-        return cw_18.gone(sq_minions_init_goblin_g, "sq_minions_init_goblin_g", false, "")
+        return cw_18.gone(sq_minions_init_goblin_g, "sq_minions_init_goblin_g", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_h:
-        return cw_19.gone(sq_minions_init_goblin_h, "sq_minions_init_goblin_h", false, "")
+        return cw_19.gone(sq_minions_init_goblin_h, "sq_minions_init_goblin_h", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_goblin_i:
-        return cw_20.gone(sq_minions_init_goblin_i, "sq_minions_init_goblin_i", false, "")
+        return cw_20.gone(sq_minions_init_goblin_i, "sq_minions_init_goblin_i", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_hobgoblin_a:
-        return cw_21.gone(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", false, "")
+        return cw_21.gone(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_hobgoblin_b:
-        return cw_22.gone(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", false, "")
+        return cw_22.gone(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_init_hobgoblin_c:
-        return cw_23.gone(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", false, "")
+        return cw_23.gone(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", true, "in the last fight of this world, before its end")
     if sq == sq_cloud_minions:
-        return cw_24.skip("sq_cloud_minions")
+        return cw_24.gone(sq_cloud_minions, "sq_cloud_minions", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_a:
-        return cw_25.gone(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", false, "")
+        return cw_25.gone(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_b:
-        return cw_26.gone(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", false, "")
+        return cw_26.gone(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_c:
-        return cw_27.gone(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", false, "")
+        return cw_27.gone(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_d:
-        return cw_28.gone(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", false, "")
+        return cw_28.gone(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_e:
-        return cw_29.gone(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", false, "")
+        return cw_29.gone(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_harpy_f:
-        return cw_30.gone(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", false, "")
+        return cw_30.gone(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_hobgoblin_a:
-        return cw_31.gone(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", false, "")
+        return cw_31.gone(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_hobgoblin_b:
-        return cw_32.gone(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", false, "")
+        return cw_32.gone(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_goblin_a:
-        return cw_33.gone(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", false, "")
+        return cw_33.gone(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_goblin_b:
-        return cw_34.gone(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", false, "")
+        return cw_34.gone(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_minotaur_a:
-        return cw_35.gone(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", false, "")
+        return cw_35.gone(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_minotaur_b:
-        return cw_36.gone(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", false, "")
+        return cw_36.gone(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_goblin_b:
-        return cw_37.gone(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", false, "")
+        return cw_37.gone(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_goblin_a:
-        return cw_38.gone(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", false, "")
+        return cw_38.gone(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -306,32 +306,33 @@ script carry_clock():
         held = cw_9.observe(sq_glyph_b_anchor, "sq_glyph_b_anchor", false, "") or held
         held = cw_10.observe(sq_nexus_a, "sq_nexus_a", false, "") or held
         held = cw_11.observe(sq_nexus_b, "sq_nexus_b", false, "") or held
-        held = cw_12.observe(sq_minions_init_goblin_a, "sq_minions_init_goblin_a", false, "") or held
-        held = cw_13.observe(sq_minions_init_goblin_b, "sq_minions_init_goblin_b", false, "") or held
-        held = cw_14.observe(sq_minions_init_goblin_c, "sq_minions_init_goblin_c", false, "") or held
-        held = cw_15.observe(sq_minions_init_goblin_d, "sq_minions_init_goblin_d", false, "") or held
-        held = cw_16.observe(sq_minions_init_goblin_e, "sq_minions_init_goblin_e", false, "") or held
-        held = cw_17.observe(sq_minions_init_goblin_f, "sq_minions_init_goblin_f", false, "") or held
-        held = cw_18.observe(sq_minions_init_goblin_g, "sq_minions_init_goblin_g", false, "") or held
-        held = cw_19.observe(sq_minions_init_goblin_h, "sq_minions_init_goblin_h", false, "") or held
-        held = cw_20.observe(sq_minions_init_goblin_i, "sq_minions_init_goblin_i", false, "") or held
-        held = cw_21.observe(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", false, "") or held
-        held = cw_22.observe(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", false, "") or held
-        held = cw_23.observe(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", false, "") or held
-        held = cw_25.observe(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", false, "") or held
-        held = cw_26.observe(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", false, "") or held
-        held = cw_27.observe(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", false, "") or held
-        held = cw_28.observe(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", false, "") or held
-        held = cw_29.observe(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", false, "") or held
-        held = cw_30.observe(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", false, "") or held
-        held = cw_31.observe(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", false, "") or held
-        held = cw_32.observe(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", false, "") or held
-        held = cw_33.observe(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", false, "") or held
-        held = cw_34.observe(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", false, "") or held
-        held = cw_35.observe(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", false, "") or held
-        held = cw_36.observe(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", false, "") or held
-        held = cw_37.observe(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", false, "") or held
-        held = cw_38.observe(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", false, "") or held
+        held = cw_12.observe(sq_minions_init_goblin_a, "sq_minions_init_goblin_a", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_minions_init_goblin_b, "sq_minions_init_goblin_b", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_minions_init_goblin_c, "sq_minions_init_goblin_c", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_minions_init_goblin_d, "sq_minions_init_goblin_d", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_minions_init_goblin_e, "sq_minions_init_goblin_e", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_minions_init_goblin_f, "sq_minions_init_goblin_f", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_minions_init_goblin_g, "sq_minions_init_goblin_g", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_minions_init_goblin_h, "sq_minions_init_goblin_h", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_minions_init_goblin_i, "sq_minions_init_goblin_i", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_cloud_minions, "sq_cloud_minions", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", true, "in the last fight of this world, before its end") or held
+        held = cw_30.observe(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", true, "in the last fight of this world, before its end") or held
+        held = cw_34.observe(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", true, "in the last fight of this world, before its end") or held
+        held = cw_35.observe(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", true, "in the last fight of this world, before its end") or held
+        held = cw_36.observe(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", true, "in the last fight of this world, before its end") or held
+        held = cw_37.observe(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", true, "in the last fight of this world, before its end") or held
+        held = cw_38.observe(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

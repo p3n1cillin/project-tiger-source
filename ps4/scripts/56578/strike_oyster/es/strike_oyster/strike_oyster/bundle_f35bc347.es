@@ -426,7 +426,7 @@ def squad_gone(sq):
     if sq == sq_exit_shanks:
         return cw_34.gone(sq_exit_shanks, "sq_exit_shanks", false, "")
     if sq == sq_tank:
-        return cw_35.skip("sq_tank")
+        return cw_35.gone(sq_tank, "sq_tank", false, "")
     if sq == sq_tank_drop:
         return cw_36.gone(sq_tank_drop, "sq_tank_drop", false, "")
     if sq == sq_chase_shanks:
@@ -566,6 +566,7 @@ script carry_clock():
         held = cw_32.observe(sq_panic_vandal_back, "sq_panic_vandal_back", false, "") or held
         held = cw_33.observe(sq_exit_dregs, "sq_exit_dregs", false, "") or held
         held = cw_34.observe(sq_exit_shanks, "sq_exit_shanks", false, "") or held
+        held = cw_35.observe(sq_tank, "sq_tank", false, "") or held
         held = cw_36.observe(sq_tank_drop, "sq_tank_drop", false, "") or held
         held = cw_37.observe(sq_chase_shanks, "sq_chase_shanks", false, "") or held
         held = cw_38.observe(sq_chase_dregs, "sq_chase_dregs", false, "") or held

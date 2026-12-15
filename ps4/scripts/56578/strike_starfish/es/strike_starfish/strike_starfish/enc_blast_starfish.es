@@ -123,7 +123,7 @@ def squad_gone(sq):
     if sq == sq_dropship_turret:
         return cw_14.skip("sq_dropship_turret")
     if sq == sq_dropship_tank:
-        return cw_15.skip("sq_dropship_tank")
+        return cw_15.gone(sq_dropship_tank, "sq_dropship_tank", false, "")
     if sq == sq_tank:
         return cw_16.gone(sq_tank, "sq_tank", false, "")
     return sq.alive_count() == 0
@@ -148,6 +148,7 @@ script carry_clock():
         held = cw_11.observe(sq_fallen_shanks01, "sq_fallen_shanks01", false, "") or held
         held = cw_12.observe(sq_fallen_shanks02, "sq_fallen_shanks02", false, "") or held
         held = cw_13.observe(sq_fallen_anticheese01, "sq_fallen_anticheese01", false, "") or held
+        held = cw_15.observe(sq_dropship_tank, "sq_dropship_tank", false, "") or held
         held = cw_16.observe(sq_tank, "sq_tank", false, "") or held
         if held:
             n = n + 1

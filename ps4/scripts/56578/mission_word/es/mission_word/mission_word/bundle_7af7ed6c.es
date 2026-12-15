@@ -108,7 +108,7 @@ def squad_gone(sq):
     if sq == sq_dropship:
         return cw_12.skip("sq_dropship")
     if sq == sq_hive_surprise:
-        return cw_13.gone(sq_hive_surprise, "sq_hive_surprise", false, "")
+        return cw_13.gone(sq_hive_surprise, "sq_hive_surprise", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -129,7 +129,7 @@ script carry_clock():
         held = cw_9.observe(sq_fallen_exploder[2], "sq_fallen_exploder[2]", false, "") or held
         held = cw_10.observe(sq_miniboss_posse, "sq_miniboss_posse", false, "") or held
         held = cw_11.observe(sq_miniboss, "sq_miniboss", true, "a boss") or held
-        held = cw_13.observe(sq_hive_surprise, "sq_hive_surprise", false, "") or held
+        held = cw_13.observe(sq_hive_surprise, "sq_hive_surprise", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

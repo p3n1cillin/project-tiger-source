@@ -319,7 +319,9 @@ for (const strike of STRIKES) {
           advance(30);
           return phases();
         };
-        // the client's own counts end the kill step on the shared rule (a reported squad is fallen once its count has held at 0 for 3 s), credit or not
+        // The kill credit is no longer what ends this step: the shared squad wait (carry.mjs) counts a squad the client reported alive as fallen once its
+        // REPORTED count (count_at_firing_area()) has held at 0 for 3 s (held_down(3)), and the credit only lowers alive_count(), the other branch of
+        // that `or`. So both runs end the step on the client's counts; the credit's own effect is pinned in kills_from_alive_shared.test.mjs.
         assert.deepEqual(await phasesWith(false), ["phase_lowercitadel", "phase_strength"]);
         assert.deepEqual(await phasesWith(true), ["phase_lowercitadel", "phase_strength"]);
       });

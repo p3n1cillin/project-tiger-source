@@ -45,7 +45,7 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == taken_knight_squad:
-        return cw_0.gone(taken_knight_squad, "taken_knight_squad", true, "a named boss with a kill step of its own")
+        return cw_0.gone(taken_knight_squad, "taken_knight_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -54,7 +54,7 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(taken_knight_squad, "taken_knight_squad", true, "a named boss with a kill step of its own") or held
+        held = cw_0.observe(taken_knight_squad, "taken_knight_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

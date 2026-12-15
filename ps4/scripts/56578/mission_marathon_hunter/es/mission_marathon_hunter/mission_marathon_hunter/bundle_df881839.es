@@ -111,7 +111,7 @@ def squad_gone(sq):
     if sq == sq_final_anchors02:
         return cw_5.gone(sq_final_anchors02, "sq_final_anchors02", false, "")
     if sq == sq_final_anchor_cloud01:
-        return cw_6.skip("sq_final_anchor_cloud01")
+        return cw_6.gone(sq_final_anchor_cloud01, "sq_final_anchor_cloud01", false, "")
     if sq == sq_final_tevis_ambush02a:
         return cw_7.gone(sq_final_tevis_ambush02a, "sq_final_tevis_ambush02a", false, "")
     if sq == sq_final_tevis_ambush02b:
@@ -144,6 +144,7 @@ script carry_clock():
         held = cw_1.observe(sq_final_tevis_ambush01b, "sq_final_tevis_ambush01b", false, "") or held
         held = cw_4.observe(sq_final_anchors01, "sq_final_anchors01", false, "") or held
         held = cw_5.observe(sq_final_anchors02, "sq_final_anchors02", false, "") or held
+        held = cw_6.observe(sq_final_anchor_cloud01, "sq_final_anchor_cloud01", false, "") or held
         held = cw_7.observe(sq_final_tevis_ambush02a, "sq_final_tevis_ambush02a", false, "") or held
         held = cw_8.observe(sq_final_tevis_ambush02b, "sq_final_tevis_ambush02b", false, "") or held
         held = cw_11.observe(sq_final_tevis_ambush03, "sq_final_tevis_ambush03", true, "in the last fight of this world, before its end") or held

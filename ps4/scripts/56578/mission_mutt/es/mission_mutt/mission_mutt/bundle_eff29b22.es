@@ -223,19 +223,19 @@ def squad_gone(sq):
     if sq == tomb_wave3_infantry5_squad:
         return cw_25.gone(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "")
     if sq == escape_initial01_squad:
-        return cw_26.gone(escape_initial01_squad, "escape_initial01_squad", false, "")
+        return cw_26.gone(escape_initial01_squad, "escape_initial01_squad", true, "in the last fight of this world, before its end")
     if sq == escape_initial02_squad:
-        return cw_27.gone(escape_initial02_squad, "escape_initial02_squad", false, "")
+        return cw_27.gone(escape_initial02_squad, "escape_initial02_squad", true, "in the last fight of this world, before its end")
     if sq == escape_inf_squad[0]:
-        return cw_28.gone(escape_inf_squad[0], "escape_inf_squad[0]", false, "")
+        return cw_28.gone(escape_inf_squad[0], "escape_inf_squad[0]", true, "in the last fight of this world, before its end")
     if sq == escape_inf_squad[1]:
-        return cw_29.gone(escape_inf_squad[1], "escape_inf_squad[1]", false, "")
+        return cw_29.gone(escape_inf_squad[1], "escape_inf_squad[1]", true, "in the last fight of this world, before its end")
     if sq == escape_inf_squad[2]:
-        return cw_30.gone(escape_inf_squad[2], "escape_inf_squad[2]", false, "")
+        return cw_30.gone(escape_inf_squad[2], "escape_inf_squad[2]", true, "in the last fight of this world, before its end")
     if sq == escape_inf_squad[3]:
-        return cw_31.gone(escape_inf_squad[3], "escape_inf_squad[3]", false, "")
+        return cw_31.gone(escape_inf_squad[3], "escape_inf_squad[3]", true, "in the last fight of this world, before its end")
     if sq == escape_inf_squad[4]:
-        return cw_32.gone(escape_inf_squad[4], "escape_inf_squad[4]", false, "")
+        return cw_32.gone(escape_inf_squad[4], "escape_inf_squad[4]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -270,13 +270,13 @@ script carry_clock():
         held = cw_23.observe(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false, "") or held
         held = cw_24.observe(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false, "") or held
         held = cw_25.observe(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "") or held
-        held = cw_26.observe(escape_initial01_squad, "escape_initial01_squad", false, "") or held
-        held = cw_27.observe(escape_initial02_squad, "escape_initial02_squad", false, "") or held
-        held = cw_28.observe(escape_inf_squad[0], "escape_inf_squad[0]", false, "") or held
-        held = cw_29.observe(escape_inf_squad[1], "escape_inf_squad[1]", false, "") or held
-        held = cw_30.observe(escape_inf_squad[2], "escape_inf_squad[2]", false, "") or held
-        held = cw_31.observe(escape_inf_squad[3], "escape_inf_squad[3]", false, "") or held
-        held = cw_32.observe(escape_inf_squad[4], "escape_inf_squad[4]", false, "") or held
+        held = cw_26.observe(escape_initial01_squad, "escape_initial01_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(escape_initial02_squad, "escape_initial02_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(escape_inf_squad[0], "escape_inf_squad[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(escape_inf_squad[1], "escape_inf_squad[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_30.observe(escape_inf_squad[2], "escape_inf_squad[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(escape_inf_squad[3], "escape_inf_squad[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(escape_inf_squad[4], "escape_inf_squad[4]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

@@ -104,11 +104,11 @@ def squad_gone(sq):
     if sq == sq_east_right:
         return cw_10.gone(sq_east_right, "sq_east_right", false, "")
     if sq == sq_pike:
-        return cw_11.skip("sq_pike")
+        return cw_11.gone(sq_pike, "sq_pike", false, "")
     if sq == sq_pike_a:
-        return cw_12.skip("sq_pike_a")
+        return cw_12.gone(sq_pike_a, "sq_pike_a", false, "")
     if sq == sq_pike_b:
-        return cw_13.skip("sq_pike_b")
+        return cw_13.gone(sq_pike_b, "sq_pike_b", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -128,6 +128,9 @@ script carry_clock():
         held = cw_8.observe(sq_north_ridge, "sq_north_ridge", false, "") or held
         held = cw_9.observe(sq_east_left, "sq_east_left", false, "") or held
         held = cw_10.observe(sq_east_right, "sq_east_right", false, "") or held
+        held = cw_11.observe(sq_pike, "sq_pike", false, "") or held
+        held = cw_12.observe(sq_pike_a, "sq_pike_a", false, "") or held
+        held = cw_13.observe(sq_pike_b, "sq_pike_b", false, "") or held
         if held:
             n = n + 1
             if n >= 60:

@@ -110,6 +110,8 @@ def begin_final():
     sc_final.wake()
 
 script sc_final():
+    enc_fa_drop_b.set_final()
+    enc_fa_drop_c.set_final()
 ${step("enc_fa_drop_b")}
 ${step("enc_fa_drop_c")}
     final_done = true

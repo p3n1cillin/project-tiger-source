@@ -132,23 +132,23 @@ def squad_gone(sq):
     if sq == sq_room2_support2:
         return cw_9.gone(sq_room2_support2, "sq_room2_support2", false, "")
     if sq == sq_room3_wave1_support1:
-        return cw_10.gone(sq_room3_wave1_support1, "sq_room3_wave1_support1", false, "")
+        return cw_10.gone(sq_room3_wave1_support1, "sq_room3_wave1_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave1_support2:
-        return cw_11.gone(sq_room3_wave1_support2, "sq_room3_wave1_support2", false, "")
+        return cw_11.gone(sq_room3_wave1_support2, "sq_room3_wave1_support2", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave1_support3:
-        return cw_12.gone(sq_room3_wave1_support3, "sq_room3_wave1_support3", false, "")
+        return cw_12.gone(sq_room3_wave1_support3, "sq_room3_wave1_support3", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave2_support1:
-        return cw_13.gone(sq_room3_wave2_support1, "sq_room3_wave2_support1", false, "")
+        return cw_13.gone(sq_room3_wave2_support1, "sq_room3_wave2_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave2_support2:
-        return cw_14.gone(sq_room3_wave2_support2, "sq_room3_wave2_support2", false, "")
+        return cw_14.gone(sq_room3_wave2_support2, "sq_room3_wave2_support2", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave2_support3:
-        return cw_15.gone(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "")
+        return cw_15.gone(sq_room3_wave2_support3, "sq_room3_wave2_support3", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support1:
-        return cw_16.gone(sq_room3_wave3_support1, "sq_room3_wave3_support1", false, "")
+        return cw_16.gone(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support2:
-        return cw_17.gone(sq_room3_wave3_support2, "sq_room3_wave3_support2", false, "")
+        return cw_17.gone(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support3:
-        return cw_18.gone(sq_room3_wave3_support3, "sq_room3_wave3_support3", false, "")
+        return cw_18.gone(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -167,15 +167,15 @@ script carry_clock():
         held = cw_7.observe(sq_room1_support6, "sq_room1_support6", false, "") or held
         held = cw_8.observe(sq_room2_support1, "sq_room2_support1", false, "") or held
         held = cw_9.observe(sq_room2_support2, "sq_room2_support2", false, "") or held
-        held = cw_10.observe(sq_room3_wave1_support1, "sq_room3_wave1_support1", false, "") or held
-        held = cw_11.observe(sq_room3_wave1_support2, "sq_room3_wave1_support2", false, "") or held
-        held = cw_12.observe(sq_room3_wave1_support3, "sq_room3_wave1_support3", false, "") or held
-        held = cw_13.observe(sq_room3_wave2_support1, "sq_room3_wave2_support1", false, "") or held
-        held = cw_14.observe(sq_room3_wave2_support2, "sq_room3_wave2_support2", false, "") or held
-        held = cw_15.observe(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "") or held
-        held = cw_16.observe(sq_room3_wave3_support1, "sq_room3_wave3_support1", false, "") or held
-        held = cw_17.observe(sq_room3_wave3_support2, "sq_room3_wave3_support2", false, "") or held
-        held = cw_18.observe(sq_room3_wave3_support3, "sq_room3_wave3_support3", false, "") or held
+        held = cw_10.observe(sq_room3_wave1_support1, "sq_room3_wave1_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_room3_wave1_support2, "sq_room3_wave1_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_room3_wave1_support3, "sq_room3_wave1_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_room3_wave2_support1, "sq_room3_wave2_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_room3_wave2_support2, "sq_room3_wave2_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_room3_wave2_support3, "sq_room3_wave2_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

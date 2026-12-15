@@ -30,9 +30,9 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == entry_upper_sniper_squad:
-        return cw_0.gone(entry_upper_sniper_squad, "entry_upper_sniper_squad", false, "")
+        return cw_0.gone(entry_upper_sniper_squad, "entry_upper_sniper_squad", true, "in the last fight of this world, before its end")
     if sq == entry_lower_sniper_squad:
-        return cw_1.gone(entry_lower_sniper_squad, "entry_lower_sniper_squad", false, "")
+        return cw_1.gone(entry_lower_sniper_squad, "entry_lower_sniper_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -41,8 +41,8 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(entry_upper_sniper_squad, "entry_upper_sniper_squad", false, "") or held
-        held = cw_1.observe(entry_lower_sniper_squad, "entry_lower_sniper_squad", false, "") or held
+        held = cw_0.observe(entry_upper_sniper_squad, "entry_upper_sniper_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(entry_lower_sniper_squad, "entry_lower_sniper_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

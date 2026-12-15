@@ -127,7 +127,7 @@ def squad_gone(sq):
     if sq == sq_gulch_cyclops:
         return cw_2.gone(sq_gulch_cyclops, "sq_gulch_cyclops", false, "")
     if sq == sq_cloud_gulch_cyclops:
-        return cw_3.skip("sq_cloud_gulch_cyclops")
+        return cw_3.gone(sq_cloud_gulch_cyclops, "sq_cloud_gulch_cyclops", false, "")
     if sq == sq_landing_harpy_a:
         return cw_4.gone(sq_landing_harpy_a, "sq_landing_harpy_a", false, "")
     if sq == sq_landing_harpy_b:
@@ -149,7 +149,7 @@ def squad_gone(sq):
     if sq == sq_pit_goblin_b:
         return cw_13.gone(sq_pit_goblin_b, "sq_pit_goblin_b", false, "")
     if sq == sq_cloud_boss:
-        return cw_14.skip("sq_cloud_boss")
+        return cw_14.gone(sq_cloud_boss, "sq_cloud_boss", false, "")
     if sq == sq_pit_goblin_c:
         return cw_15.gone(sq_pit_goblin_c, "sq_pit_goblin_c", false, "")
     if sq == sq_stair_goblin:
@@ -175,6 +175,7 @@ script carry_clock():
         held = cw_0.observe(sq_boss, "sq_boss", true, "a boss") or held
         held = cw_1.observe(sq_overlook_hobgoblin, "sq_overlook_hobgoblin", false, "") or held
         held = cw_2.observe(sq_gulch_cyclops, "sq_gulch_cyclops", false, "") or held
+        held = cw_3.observe(sq_cloud_gulch_cyclops, "sq_cloud_gulch_cyclops", false, "") or held
         held = cw_4.observe(sq_landing_harpy_a, "sq_landing_harpy_a", false, "") or held
         held = cw_5.observe(sq_landing_harpy_b, "sq_landing_harpy_b", false, "") or held
         held = cw_6.observe(sq_landing_harpy_c, "sq_landing_harpy_c", false, "") or held
@@ -184,6 +185,7 @@ script carry_clock():
         held = cw_11.observe(sq_overlook_goblin, "sq_overlook_goblin", false, "") or held
         held = cw_12.observe(sq_pit_goblin_a, "sq_pit_goblin_a", false, "") or held
         held = cw_13.observe(sq_pit_goblin_b, "sq_pit_goblin_b", false, "") or held
+        held = cw_14.observe(sq_cloud_boss, "sq_cloud_boss", false, "") or held
         held = cw_15.observe(sq_pit_goblin_c, "sq_pit_goblin_c", false, "") or held
         held = cw_16.observe(sq_stair_goblin, "sq_stair_goblin", false, "") or held
         held = cw_17.observe(sq_stair_hobgoblin_a, "sq_stair_hobgoblin_a", false, "") or held
