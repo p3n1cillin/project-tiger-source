@@ -118,7 +118,7 @@ derived kill with no killer.
 ### Has the client reported this squad?
 
 These two read-only calls work with kill credit on or off. They use only the client's `squad_alive` messages for this squad row.
-The placed roster, kill incidents, tallies and synthetic assist counts do not count as reports.
+The placed roster, kill incidents and tallies do not count as reports, and nor do the synthetic assist counts, except that the lab assist keeps a history of its own for the squads it stands in for (see Lab assist).
 
 - `sq.has_report()` becomes true on the first report, even if the count is zero.
 - `sq.was_reported_alive()` becomes true on the first count above zero and stays true when the count falls to zero.
@@ -166,7 +166,7 @@ tally loss, 0 alive; a member's spent edge), for the squads the condition read: 
 again drops that report. A count above 0 stays a read override for the waiting condition only.
 `src/assist.mjs`, tests in `test/assist.test.mjs` and `test/assist_listeners.test.mjs`.
 
-The assist does not answer `sq.has_report()` or `sq.was_reported_alive()` (the client's own reports, which assist's synthetic counts are not). A wait that needs `was_reported_alive()` and has no carry-on, such as a boss squad in a generated mission (Restoration's Ultra, the ogre of Chamber of Night), therefore holds for ever with the assist on and no real client reports; the offline replays of those worlds send one `squad_alive` report for the boss as a client would.
+The assist also answers `sq.has_report()` and `sq.was_reported_alive()` for the squads it stands in for (lab only, synthetic). A wait such as `was_reported_alive() and alive_count() == 0` is released by the assist with no client report: while it tries the overrides it reads both calls as true for a squad with no real report, and once the wait is released it keeps its own history for that squad, so both calls answer true afterwards and stay true when the assist reports the squad fallen. The assist history is separate from the client's (`squadReports` stays clean) and resets when the squad is placed again with new bodies, when its rows are cleared, and on a hard wipe, like the real one. A real client report for a squad always wins: once one has arrived the calls answer from it alone (a real count of 0 is still "not reported alive", so a boss wait then holds until the client reports it alive). With the assist off nothing is answered and synthetic counts still set neither call. With `D1_SCRIPTS_TRACE_CALLS=1` an answer the assist made reads `-> true (assist)`.
 
 A wait that reads only script variables (`sleep_until(summit_clear)`) is released by the thread that
 sets them, so the "reads nothing assistable" line also names the scripts that assign each variable

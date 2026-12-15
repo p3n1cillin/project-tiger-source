@@ -17,11 +17,14 @@ import { join } from "node:path";
 
 // The verb table is shared. Each runtime has its own writer and report history.
 const reportsByWriter = new WeakMap();
+// The lab assist's own answers, kept apart so the real history stays clean (see Assist).
+const assistByWriter = new WeakMap();
 const SQUAD_QUERIES = ["has_report", "was_reported_alive"];
 
-export function bindSquadReports(runtime, reports, itemKey) {
+export function bindSquadReports(runtime, reports, itemKey, assistReports) {
   const { writer } = runtime;
   reportsByWriter.set(writer, reports);
+  if (assistReports) assistByWriter.set(writer, assistReports);
   // The emitted state only stamps placedAt when bodies increase. Observe this
   // writer's placement calls so a second place() of the same roster resets too.
   // A respawn with no missing members makes no write. A drop that keeps its
@@ -30,6 +33,7 @@ export function bindSquadReports(runtime, reports, itemKey) {
   writer.bodies = (row, count, change) => {
     if (count > 0 && (!change?.carried || change.wave !== undefined)) {
       reports.delete(itemKey(row.bundle, row.typeIndex));
+      assistReports?.delete(itemKey(row.bundle, row.typeIndex));
     }
     return bodies(row, count, change);
   };
@@ -66,8 +70,10 @@ export function installNatives56578(bs, log) {
         if (self.row?.typeId !== self.types.Squad) return false;
         const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
         const history = reportsByWriter.get(self.writer)?.get(key);
-        const answer = verb === "has_report" ? history !== undefined : history === true;
-        self.writer.notePoll(`${key}:${verb}`, `squad ${key}:${verb}() -> ${answer}`);
+        // A real client report wins; the lab assist answers only where there is none.
+        const synthetic = history === undefined && assistByWriter.get(self.writer)?.has(key) === true;
+        const answer = synthetic || (verb === "has_report" ? history !== undefined : history === true);
+        self.writer.notePoll(`${key}:${verb}`, `squad ${key}:${verb}() -> ${answer}${synthetic ? " (assist)" : ""}`);
         return answer;
       });
     }

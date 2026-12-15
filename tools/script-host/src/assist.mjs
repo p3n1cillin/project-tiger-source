@@ -196,6 +196,9 @@ function patchTimeoutCalls(LuaHostObject) {
   };
 }
 
+// The squad calls the client answers from its own reports; the assist stands in for them.
+const REPORT_CALLS = new Set(["has_report", "was_reported_alive"]);
+
 // How long a gate no override could release waits before the overrides are tried again.
 const RETRY_SECONDS = 30;
 
@@ -209,6 +212,19 @@ function patchBoundInstance(BoundInstance) {
   const original = BoundInstance.prototype.invoke;
   BoundInstance.prototype.invoke = function invoke(invocation) {
     const forcing = current;
+    if (forcing && REPORT_CALLS.has(invocation.method) && forcing.kinds.has("squad") && this.row?.typeId === this.types.Squad) {
+      // the client's report calls: a real report for the squad wins and is read as it is
+      const key = forcing.session.api.itemKey(this.row.bundle, this.row.typeIndex);
+      if (forcing.session.squadReports.get(key) === undefined) {
+        if (!forcing.mode) {
+          if (forcing.probe) forcing.probe.read = true;
+        } else {
+          forcing.touched.add("squad");
+          if (forcing.mode.bool !== false) forcing.reported.add(key);
+          return [forcing.mode.bool];
+        }
+      }
+    }
     if (forcing) {
       const read = classifyRead(this, invocation.method);
       if (read && forcing.kinds.has(read.kind)) {
@@ -218,6 +234,7 @@ function patchBoundInstance(BoundInstance) {
         } else {
           forcing.touched.add(read.kind);
           if (read.kind === "squad" && forcing.mode.num === 0) forcing.reads.push({ method: invocation.method, self: this });
+          if (read.kind === "squad" && forcing.mode.num > 0 && read.count === true) forcing.alives.push(this);
           if (this.row?.typeId === this.types.PlayerMonitor && invocation.method === "get_count") forcing.monitors.push(this);
           return [read.count === "fraction" ? forcing.mode.frac : read.count ? forcing.mode.num : forcing.mode.bool];
         }
@@ -268,6 +285,8 @@ export class Assist {
     this.mode = undefined;
     this.touched = new Set();
     this.reads = [];
+    this.alives = []; // squads read at a count above 0 under the released override
+    this.reported = new Set(); // squads whose report calls the override answered
     this.monitors = [];
     this.monitorMarks = new Map(); // monitor row key -> the count the assist reported
     this.probe = undefined;
@@ -374,6 +393,7 @@ export class Assist {
         t: this.session.runtime.now,
       };
       // A cleared squad is cleared for every later read too (the plain `if` after the wait).
+      this.noteReports(forced);
       const cleared = this.clearSquads(forced);
       entry.cleared = cleared;
       const occupied = this.reportMonitors(forced);
@@ -387,6 +407,23 @@ export class Assist {
       );
       return true;
     };
+  }
+
+  // LAB ONLY: the assist's own report history (session.assistReports, apart from the client's):
+  // a squad it answered the report calls for, or read as alive, has_report() and was_reported_alive()
+  // true from then on, and stays so when it later reports the squad fallen. A real client report
+  // for the squad wins at the call. The history resets on the squad's next placement and a hard wipe.
+  noteReports(forced) {
+    const itemKey = this.session.api.itemKey;
+    for (const key of forced.reported) this.session.assistReports.set(key, true);
+    for (const self of forced.alives) {
+      for (const leaf of leavesOf(self)) {
+        const row = leaf.row;
+        if (!row || row.typeId === leaf.types.Actor) continue;
+        const target = row.typeId === leaf.types.Squad ? row : leaf.rows.owningSquad?.(row);
+        if (target) this.session.assistReports.set(itemKey(target.bundle, target.typeIndex), true);
+      }
+    }
   }
 
   // The squads (and named members) a released condition read at count 0 / not alive are reported
@@ -501,6 +538,7 @@ export class Assist {
       wroteTally = true;
     }
     r.reportSquadAlive(item, 0);
+    this.session.assistReports.set(this.session.api.itemKey(squad.bundle, squad.typeIndex), true);
     for (const m of standing) this.spendMember(r, marks, m);
     const wrote = { alive: r.world.at(key).squadAlive, tally: r.world.at(key).tally };
     marks.set(key, () => {
@@ -817,6 +855,8 @@ export class Assist {
       this.mode = mode;
       this.touched = new Set();
       this.reads = [];
+      this.alives = [];
+      this.reported = new Set();
       this.monitors = [];
       current = this;
       let results = [];
@@ -829,7 +869,7 @@ export class Assist {
         this.mode = undefined;
       }
       if (this.touched.size > 0 && truthy(results[0])) {
-        return { mode, monitors: this.monitors, reads: this.reads, touched: this.touched };
+        return { alives: this.alives, mode, monitors: this.monitors, reads: this.reads, reported: this.reported, touched: this.touched };
       }
     }
     return undefined;
