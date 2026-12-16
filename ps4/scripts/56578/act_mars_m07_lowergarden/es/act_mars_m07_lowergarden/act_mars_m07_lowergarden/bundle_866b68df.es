@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\act_mars_m07_lowergarden\act_mars_m07_lowergarden\bundle_866b68df.es
+#
+# The valley: the bundle bundle_866b68df (group id 0x866b68df, slice set 208; no name found for
+# it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six
+# squads scp_vexcloud_gate._squad[0] to [5] (class act_mars_m07_lowergarden_vexgate), picked by
+# the name of the pattern (ours). They are placed together when the valley phase asks (one wave:
+# the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true
+# when they have all fallen by the shared squad wait, or 90 s after placing them if the client has
+# reported none of them alive (open value: ours). Not written: the pattern's dropship squad, its
+# pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and
+# outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.
+
+@activity_bundle(0x866b68df)
+bool gate_done = false
+act_mars_m07_lowergarden_vexgate scp_vexcloud_gate
+
+def place_group(squads):
+    for sq in squads:
+        sq.place()
+
+def place_arrays(groups):
+    for group in groups:
+        for sq in group:
+            sq.place()
+
+def place_squads(squads, groups):
+    place_group(squads)
+    place_arrays(groups)
+
+def group_dead(squads):
+    for sq in squads:
+        if sq.alive_count() > 0:
+            return false
+    return true
+
+def arrays_dead(groups):
+    for group in groups:
+        for sq in group:
+            if sq.alive_count() > 0:
+                return false
+    return true
+
+def squads_dead(squads, groups):
+    return group_dead(squads) and arrays_dead(groups)
+
+# Place a group (single squads and arrays of squads) and wait for it to be dead.
+def fight(squads, groups):
+    place_squads(squads, groups)
+    sleep_until(squads_dead(squads, groups))
+
+# A boss killed before it is seen standing must not hang the phase: wait
+# briefly for it to stand, then for it to fall.
+def wait_fall(boss):
+    sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
+    sleep_until(not boss.is_alive())
+
+def begin_gate():
+    sc_gate.wake()
+
+script sc_gate():
+    scp_vexcloud_gate.place_all()
+    sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
+    if scp_vexcloud_gate.reported():
+        sleep_until(scp_vexcloud_gate.fallen())
+    gate_done = true
+
+def gate_cleared():
+    return gate_done
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        if scp_vexcloud_gate.observe():
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")

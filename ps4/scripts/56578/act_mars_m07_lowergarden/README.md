@@ -18,6 +18,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/act_mars_m07_lowergarden/act_mars_m07_lowergarden.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/act_mars_m07_lowergarden/act_mars_m07_lowergarden/act_mars_m07_lowergarden_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/act_mars_m07_lowergarden/act_mars_m07_lowergarden/enc_*.es` | one file per encounter bundle, named for its bundle |
+| `es/act_mars_m07_lowergarden/act_mars_m07_lowergarden/bundle_866b68df.es` | the valley bundle (no name found; shared by the mars valley worlds): the Vex gate's defenders only |
 | `es/act_mars_m07_lowergarden/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the cutscene, the kiosk placement, the heart prefab) |
 
 ## The binder is written from the rows
@@ -39,13 +40,13 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **Three phases are inferred.** `phase_plains` (no objective, slice 144) is placed first; `phase_lowergarden_cinematic` (the 105 detour) is placed after the lower garden; `phase_lowergarden_final` is placed last. **The activation of the three final kills is inferred**: they are scripted in the order hopdown, darkness, climax (ours).
 
-**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The checkpoint ambush's two psions (served on the entry to 24); the catacombs' hall, pit and foyer squads (served on the entry to 32); the upper garden's squads, the boss among them (served on the entry to 200); and the lower garden's foyer, glyph, centre and nexus squads (served on the entry to 104), its five minion waves (served in 105) and the three heart minotaurs of the heart prefab, which also appears in the phase bundle under the cinematic phase. Which trigger starts which group is read from the names (ours). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.
+**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The checkpoint ambush's two psions (served on the entry to 24; ambient, the valley kill does not count them); the Vex gate's defenders, the six squads `scp_vexcloud_gate._squad[0]` to `[5]` of the valley bundle `0x866b68df` (listed in slice set 208; picked by the pattern's name, ours: the rows give no objective for them; its dropship squad and pilot are not placed, and its respawn timer is not written; they are placed together, one wave, when the valley goto's trigger fires, and the kill is done once they are dead, or let go 90 s after placing them if the client reported none of them alive, open value: ours); the catacombs' hall, pit and foyer squads (served on the entry to 32); the upper garden's squads, the boss among them (served on the entry to 200); and the lower garden's foyer, glyph, centre and nexus squads (served on the entry to 104), its five minion waves (served in 105) and the three heart minotaurs of the heart prefab, which also appears in the phase bundle under the cinematic phase. Which trigger starts which group is read from the names (ours). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.
 
 **One community source:** the upper garden's door to the lower garden (device position 1, 1 s after the boss is dead) and the lower garden's devices (the two controls and ghost cages, the spire's scaffolding, eye and tower, the block, the kiosk's positions, the key and its lasers and the door to the heart, 27 s after the lasers appear; ours: the glyph and kiosk steps wait for the party reaching the glyph and the kiosk placement's use, where the reference waits for objects we do not write) follow Blam Network's restored 56578 mission scripts (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md), as values, order and timing in our own words. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; all four encounters matched a name (`enc_checkpoint_amb1`, `enc_catacombs_m07`, `enc_uppergarden_m07` and `enc_lowergarden_m07`); the other bundles of the world hold no name found. `0xe44359c7` holds the mission's music sequences (46 rows) and is not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; all four encounters matched a name (`enc_checkpoint_amb1`, `enc_catacombs_m07`, `enc_uppergarden_m07` and `enc_lowergarden_m07`); the other bundles of the world hold no name found (`0x866b68df`, the valley bundle, is written by its id for the gate's defenders only). `0xe44359c7` holds the mission's music sequences (46 rows) and is not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -64,7 +65,7 @@ Order is `capture` except the three phases marked inferred (above). The objectiv
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_plains` | `plains` (144, the start) | none (inferred) | none | ready, then a wait (open value, ours) |
-| 2 | `phase_valley` | `plains` (144, then 208) | goto, kill, gate | `enc_checkpoint_amb1` | the psions as the goto starts; the kill once they are dead (ours); the gate trigger |
+| 2 | `phase_valley` | `plains` (144, then 208) | goto, kill, gate | `enc_checkpoint_amb1`, `0x866b68df` | the psions as the goto starts (ambient); the gate's six defenders (`0x866b68df`) once the goto's trigger fires, the kill once they are dead or 90 s after placing them with none reported (ours); the gate trigger |
 | 3 | `phase_catacombs` | `valley` (208, then 32) | goto the catacombs | none | the goto |
 | 4 | `phase_uppergarden` | `catacombs` (32, then 200) | pit, kill | `enc_catacombs_m07`, `enc_uppergarden_m07` | the start trigger; the catacombs' squads behind their triggers and the pit; the upper garden's squads, dead (ours) |
 | 5 | `phase_lowergarden` | `uppergarden` (200, then 104) | goto, glyphs, kiosk, heart goto | `enc_lowergarden_m07` | the goto; the foyer and glyph squads behind their triggers; the kiosk placement, used once; the heart goto |
@@ -78,8 +79,8 @@ Regions: a phase's region is the slice its first objective is served in in that 
 
 ## Offline replay against the content export (synthetic, the lab assist's 20 s release; script seconds)
 
-`phase_plains` begins at 0 s, `phase_valley` 4, `phase_catacombs` 53, `phase_uppergarden` 76, `phase_lowergarden` 228, `phase_lowergarden_cinematic` 379, `phase_lowergarden_hopdown` 399, `phase_lowergarden_darkness` 500, `phase_lowergarden_climax` 542, `phase_lowergarden_final` 564, `activity_complete` at about 567 s with 33 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (168 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
+`phase_plains` begins at 0 s, `phase_valley` 4, `phase_catacombs` 72, `phase_uppergarden` 96, `phase_lowergarden` 248, `phase_lowergarden_cinematic` 413, `phase_lowergarden_hopdown` 433, `phase_lowergarden_darkness` 534, `phase_lowergarden_climax` 576, `phase_lowergarden_final` 598, `activity_complete` at about 601 s with 38 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (194 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
