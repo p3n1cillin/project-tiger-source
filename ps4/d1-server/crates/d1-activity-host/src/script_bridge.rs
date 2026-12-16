@@ -250,10 +250,9 @@ pub fn relist_private_slices_knob() -> bool {
 }
 
 /// `D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES` (only `1` is on; needs `D1_AH_SCRIPTS_PUBLIC_START_LIST`):
-/// entering a public slice set whose own globals name rows the mission host's earlier lists do not
-/// sends that set's list. The live mission host relisted on every entry, public sets included: in
-/// three captures (51539: 200, 202, 204) the first list to name a public area's goto trigger is the one
-/// sent as the client enters that area.
+/// in a world where a public slice set's own globals name rows the mission host's earlier lists do
+/// not, entering any of its public sets (the start again too) sends that set's list, as the live
+/// mission host did on every entry (three captures, 51539: 200, 202, 204). Other worlds: no change.
 pub fn relist_public_slices_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES").is_ok_and(|v| v.trim() == "1")
 }
@@ -845,7 +844,7 @@ pub struct MissionHostList {
     /// The public slice sets of the world (no relist for them, but see [`relist_public_slices_knob`]).
     pub public_slices: Vec<u32>,
     /// Private slice set -> the list the client holds there (its own list and the shared rows). With
-    /// [`relist_public_slices_knob`] also the public sets that name rows of their own.
+    /// [`relist_public_slices_knob`] also the public sets, where one of them names rows of its own.
     pub relists: HashMap<u32, Vec<(RowKey, Row)>>,
     /// The public start slice set and the full relist the client gets when it first reports being
     /// there: the start's globals and the shared rows (the live host's first udt 6 followed it).
@@ -1052,7 +1051,7 @@ impl ScriptedActivity {
     }
 
     /// [`Self::use_public_start_list`], with `public_relists` also the relists of the public slice
-    /// sets that name rows of their own ([`relist_public_slices_knob`]).
+    /// sets, where one of them names rows of its own ([`relist_public_slices_knob`]).
     pub fn use_public_start_list_with(
         &mut self,
         w: &crate::generated::GeneratedWorlds,
@@ -1101,12 +1100,18 @@ impl ScriptedActivity {
         let start_relist = (start, rows_of(self, &c, &format!("{} slice set {start}: mission host start relist", self.world))?);
         if public_relists {
             let known: std::collections::HashSet<RowKey> = rows.iter().chain(&start_relist.1).map(|(k, _)| *k).collect();
-            for id in w.public_slice_sets(&self.world).into_iter().filter(|id| *id != start) {
-                let c = w.mission_host_start_clients(&self.world, id);
-                if c.iter().all(|(g, c)| known.contains(&RowKey { group: *g, kind: c.kind, index: c.index })) {
-                    continue;
+            let public = w.public_slice_sets(&self.world);
+            let adds = |id: &u32| {
+                w.mission_host_start_clients(&self.world, *id)
+                    .iter()
+                    .any(|(g, c)| !known.contains(&RowKey { group: *g, kind: c.kind, index: c.index }))
+            };
+            if public.iter().any(adds) {
+                // All of them: a set that adds nothing must still restore what the one before it left out.
+                for id in public {
+                    let c = w.mission_host_start_clients(&self.world, id);
+                    relists.insert(id, rows_of(self, &c, &format!("{} slice set {id}: mission host public relist", self.world))?);
                 }
-                relists.insert(id, rows_of(self, &c, &format!("{} slice set {id}: mission host public relist", self.world))?);
             }
         }
         self.mission_list = Some(MissionHostList { public_slices: w.public_slice_sets(&self.world), relists, start_relist });
@@ -6682,7 +6687,8 @@ mod tests {
             let list = a.slice_list(region).expect("the public set's relist");
             assert!(has(&list), "{index}: the goto trigger is listed");
             assert_eq!(list.len() + 1, rows, "{index}: the live list's row count");
-            assert!(a.slice_list(a.start.unwrap()).is_none(), "{index}: the start keeps its own relist");
+            let m = a.mission_list.as_ref().unwrap();
+            assert!(m.public_slices.iter().all(|id| m.relists.contains_key(id)), "{index}: every public set relists");
         }
     }
 
@@ -6704,12 +6710,36 @@ mod tests {
             b.rows.set(key, value.clone());
             assert!(!b.rows.is_listed(&key), "held back at the start");
             b.on_client_message(&slice(8), 165, HOST, t);
-            assert!(!b.rows.is_listed(&key), "8 names no row of its own: no relist");
+            assert!(!b.rows.is_listed(&key), "8's list does not name it");
             b.on_client_message(&slice(208), 165, HOST, t);
             assert_eq!(b.rows.is_listed(&key), knob);
             assert_eq!(b.rows.get(&key).unwrap().a, value.a, "the value is kept");
             b.on_client_message(&slice(32), 165, HOST, t);
             assert_eq!(b.run.as_ref().unwrap().list_slice, Some(32), "the private set after it relists");
+        }
+    }
+
+    /// The Will of Crota (79), knob on: set 0's list leaves out a trigger of the start's (88), so going
+    /// back to 88 sends the start's list again. Named and unnamed reports alike.
+    #[test]
+    fn going_back_to_the_public_start_restores_its_rows() {
+        for unnamed in [false, true] {
+            let (mut a, worlds) = profile_activity(79);
+            a.use_public_start_list_with(&worlds, &lab_base(), true).unwrap();
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_of(&shared, false, false, a);
+            let t = Instant::now();
+            let enter = |b: &mut ScriptBridge, r: u32| {
+                b.on_client_message(&if unnamed { slice_unnamed(r) } else { slice(r) }, 165, HOST, t);
+            };
+            b.on_client_message(&join(7), 165, HOST, t);
+            let row = |index| RowKey { group: 0x7EDB_C161, kind: 0x1D, index };
+            enter(&mut b, 88);
+            assert!(b.rows.is_listed(&row(32)) && !b.rows.is_listed(&row(39)));
+            enter(&mut b, 0);
+            assert!(!b.rows.is_listed(&row(32)) && b.rows.is_listed(&row(39)));
+            enter(&mut b, 88);
+            assert!(b.rows.is_listed(&row(32)), "the start's trigger is back");
         }
     }
 
