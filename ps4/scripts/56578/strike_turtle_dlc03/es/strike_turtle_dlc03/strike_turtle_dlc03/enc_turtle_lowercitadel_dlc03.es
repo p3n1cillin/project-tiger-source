@@ -270,16 +270,19 @@ def begin_hall():
     sc_lower.wake()
 
 script sc_lower():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
+    pt_floor_reinf.reset()
+    pt_skiff_reinf.reset()
+    pt_door_blockers.reset()
     fight([sq_hall_wizard, sq_hall_fodder, sq_hall_captain, sq_hall_fallen_fodder, sq_hall_fallen], [])
     fight([sq_floor_boomer, sq_floor_fodder, sq_floor_sniper, sq_floor_fallen_fodder], [])
-    pt_floor_reinf.reset()
     sleep_until(pt_floor_reinf.is_triggered())
     fight([sq_floor_reinf, sq_floor_fallen_reinf, sq_hall_reinf, sq_hall_fallen_reinf], [])
     fight([sq_balcony_knight, sq_balcony_fodder, sq_balcony_wizard, sq_balcony_hive_fodder], [])
-    pt_skiff_reinf.reset()
     sleep_until(pt_skiff_reinf.is_triggered())
     fight([sq_skiff_pilot, sq_skiff_fallen, sq_skiff_ambush_pilot, sq_ambush_shanks], [])
-    pt_door_blockers.reset()
     sleep_until(pt_door_blockers.is_triggered())
     place_squads([sq_agitators_wizard, sq_tomb_wizard, sq_blocker_hive, sq_blocker_fallen], [])
     wait_fall(sq_tomb_wizard__wizard)

@@ -264,11 +264,14 @@ def begin_inside():
 # The inside first, then the left hall at its ambush volume and the right hall
 # at its own.
 script sc_inside():
-    fight([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_inleft_ambush.reset()
+    pt_inright_ambush.reset()
+    fight([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])
     sleep_until(pt_inleft_ambush.is_triggered())
     fight([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], [])
-    pt_inright_ambush.reset()
     sleep_until(pt_inright_ambush.is_triggered())
     fight([sq_oath_inright, sq_oath_inright_1, sq_oath_inright_2, sq_oath_inright_sniper, sq_oath_inright_sniper_1], [])
     inside_done = true

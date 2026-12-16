@@ -161,8 +161,11 @@ def begin_bridge():
 # The defenders and the landing squad stand; the attackers and the reinforcement
 # drop come when the party reaches the reinforcement volume.
 script sc_bridge():
-    fight([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_reinforce.reset()
+    fight([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
     sleep_until(pt_reinforce.is_triggered())
     fight([sq_oath_bridge_drop], [sq_oath_bridgereinf])
     bridge_done = true

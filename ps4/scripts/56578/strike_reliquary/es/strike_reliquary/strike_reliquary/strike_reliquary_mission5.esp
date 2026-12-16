@@ -18,11 +18,11 @@ script init(): pass
 
 script complete(): pass
 
+# Ends at its place (ours: inferred from the objective ending in a trigger row and from tester runs, where
+# the fight beside it was never reported cleared and the phase never ended): the place trigger is armed
+# first and the phase ends on it alone; the encounter keeps running on its own thread.
 script main():
     trigger_volume_objective_crypt.announce()
     enc_crypt_reliquary.begin_fodder()
-    sleep_until(enc_crypt_reliquary.fodder_cleared())
-    pt_catwalkentry.reset()
-    sleep_until(pt_catwalkentry.is_triggered())
     sleep_until(trigger_volume_objective_crypt.reached())
     trigger_volume_objective_crypt.finish()

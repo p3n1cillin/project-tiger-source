@@ -81,6 +81,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - 3 s: the pause before the last phase completes the activity. Ours.
 - `end_game(30)`: follows the restored scripts' usage, unverified (the label of the #506 scripts, e.g. cosmo_portal_2, which this folder follows; the restored scripts were not read for this folder).
 - Test budgets (assist 20 s, 7200 s limit) are ours.
+- Place triggers and phase ends: a scene script arms its place triggers when it starts, not after the fights before it; a trigger that is only polled and that nothing else resets is armed where its encounter begins; a phase whose only objective ends at its own place trigger ends on that trigger alone (the encounter keeps running on its own thread; the phases are marked in their `.esp`). All ours, inferred from the objective ending in a trigger row and from tester runs of 16 Dec (Winter's Run, The Sunless Cell).
 - The order of the squads within a phase and which squads belong to which phase: ours (the rows say neither).
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown, and a
   phase without the decorator is never wiped.

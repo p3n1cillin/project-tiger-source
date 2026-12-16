@@ -690,13 +690,16 @@ def begin_bay():
 
 # The hall at its volume, the overlook's snipers at theirs, the bay's squads at the bay's.
 script sc_bay():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     hall_player_trigger.reset()
+    overlook_player_trigger.reset()
+    bay_player_trigger.reset()
     sleep_until(hall_player_trigger.is_triggered())
     fight([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals], [])
-    overlook_player_trigger.reset()
     sleep_until(overlook_player_trigger.is_triggered())
     fight([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers], [])
-    bay_player_trigger.reset()
     sleep_until(bay_player_trigger.is_triggered())
     fight([sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks], [])
     bay_done = true

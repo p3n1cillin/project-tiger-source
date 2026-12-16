@@ -84,7 +84,7 @@ them the other way round, from row names). A goto objective is active in the sli
 
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
-| 1 | `pandora_block_goto_phase` | `0x7DB16DB9` (152, public) | `enc_block_pandora` | the Hive at the start; a goto bound to the `block` location, done on entering slice 0 |
+| 1 | `pandora_block_goto_phase` | `0x7DB16DB9` (152, public) | `enc_block_pandora` | the Hive at the start; a goto bound to the `block` location, done on entering slice 0; it ends on its trigger, not when the squads are down |
 | 2 | `pandora_tower_goto_phase` | `block` (0) | none | a goto bound to the `tower` location |
 | 3 | `pandora_tower_open_cell_phase` | `tower` (136) | `enc_tower_pandora` | the two-part interaction, the door guards, the after-door squads and the sweepers |
 | 4 | `pandora_tower_defeat_taken_phase` | `tower` (136) | `enc_tower_pandora` | the tower's fodder, shriekers, balconies, wizards and terrace |
@@ -106,6 +106,7 @@ is "not a row".
 
 ## Values that are not content rows
 
+- Place triggers and phase ends: a scene script arms its place triggers when it starts, not after the fights before it; a trigger that is only polled and that nothing else resets is armed where its encounter begins; a phase whose only objective ends at its own place trigger ends on that trigger alone (the encounter keeps running on its own thread; the phases are marked in their `.esp`). All ours, inferred from the objective ending in a trigger row and from tester runs of 16 Dec (Winter's Run, The Sunless Cell).
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective.esu`, `*_goto.esu`,
   `*_goto_area.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is. Ours (the cell's boss has no actor

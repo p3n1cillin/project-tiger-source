@@ -225,10 +225,13 @@ def begin_guard():
     sc_guard.wake()
 
 script sc_guard():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_start.reset()
+    pt_player_advanced.reset()
     sleep_until(pt_start.is_triggered())
     fight([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
-    pt_player_advanced.reset()
     sleep_until(pt_player_advanced.is_triggered())
     fight([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
     guard_done = true

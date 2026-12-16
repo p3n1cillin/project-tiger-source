@@ -317,20 +317,25 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_approach():
+    # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
+    pt_gate.reset()
     sc_approach.wake()
 
 # The Vex first; the cyclopes when the party reaches the lower steps; the Taken,
 # the step drops and the skiffs at the upper steps; the spider tank and the cave
 # at the cave approach.
 script sc_approach():
-    fight([sq_vex_mid, sq_vex_sniper], [sq_vex_near, sq_vex_far, sq_vex_hill])
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_trigger_lower_steps.reset()
+    pt_trigger_upper_steps.reset()
+    pt_cave_approach.reset()
+    fight([sq_vex_mid, sq_vex_sniper], [sq_vex_near, sq_vex_far, sq_vex_hill])
     sleep_until(pt_trigger_lower_steps.is_triggered())
     fight([sq_cyclops_crush], [sq_cyclops])
-    pt_trigger_upper_steps.reset()
     sleep_until(pt_trigger_upper_steps.is_triggered())
     fight([sq_skiff_trench, sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop])
-    pt_cave_approach.reset()
     sleep_until(pt_cave_approach.is_triggered())
     place_squads([sq_spider, sq_cave_captain, sq_cave_dreg0, sq_cave_dreg1, sq_cave_dreg2], [])
     wait_fall(sq_spider__tank)
