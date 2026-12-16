@@ -104,7 +104,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - The Buried City: the first objective does not update at The Hollows (#938)
 - The Garden's Spire: the scan terminal has no interact prompt (#939)
 - A Rising Tide: the first objective "reach the scablands" never updates (#940)
-- The Black Garden: stops at "head to the gate" in the valley (a tester, 16 Dec, with #1083): the server never sends the game that place; the entrance portal and the public-area enemies are also open (#941)
+- The Black Garden: stops at "head to the gate" in the valley (a tester, 16 Dec, with #1083): the server never sent the game that place; a server fix is in, off until a lab run (D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES); the entrance portal and the public-area enemies are also open (#941)
 - Regicide: the starting rupture is inactive and its portal does not open (#942)
 - The Silent Fang: closed gate between the breach and the gateway, enemies missing (#943)
 - Cayde's Stash: wrong waypoint, walking the route does not update the objective (#944)
