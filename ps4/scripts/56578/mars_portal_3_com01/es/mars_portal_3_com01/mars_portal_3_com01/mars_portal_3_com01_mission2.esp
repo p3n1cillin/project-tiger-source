@@ -29,6 +29,7 @@ script main():
     sleep_until(enc_lowergarden_portal3_com01.lower_cleared())
     pf_objective_lower.finish()
     pf_objective_lower_gate.announce()
+    enc_lowergarden_portal3_com01.pt_gate.reset()
     sleep_until(enc_lowergarden_portal3_com01.at_gate())
     pf_objective_lower_gate.finish()
     pf_objective_lower_taken_kill.announce()

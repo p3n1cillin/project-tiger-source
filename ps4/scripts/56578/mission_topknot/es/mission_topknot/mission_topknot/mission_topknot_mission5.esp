@@ -26,6 +26,7 @@ script complete(): pass
 script main():
     pursue_oryx_tower.announce()
     bundle_9caeadd0.place_visage()
+    bundle_a8d24bcb.oryx_spawn_line_trigger.reset()
     sleep_until(bundle_a8d24bcb.oryx_line_crossed())
     pursue_oryx_tower.finish()
     kill_henchmen.announce()

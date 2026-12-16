@@ -19,5 +19,6 @@ script complete(): pass
 
 script main():
     raid_phase04_objective.announce()
+    enc_raid_cavern.pt_cavern_floor.reset()
     sleep_until(enc_raid_cavern.on_floor())
     raid_phase04_objective.finish()

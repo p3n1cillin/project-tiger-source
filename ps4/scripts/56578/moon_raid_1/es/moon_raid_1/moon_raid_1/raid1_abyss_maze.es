@@ -125,6 +125,7 @@ script sc_abyss():
     # The finale: the party on the sigil builds the last bridge while the
     # shriekers and knights attack.
     finale_sigil.raise()
+    finale_sigil.pt_sigil.reset()
     sleep_until(finale_sigil.stood_on())
     sq_shrieker_finale.place()
     sq_knights_finale.place()

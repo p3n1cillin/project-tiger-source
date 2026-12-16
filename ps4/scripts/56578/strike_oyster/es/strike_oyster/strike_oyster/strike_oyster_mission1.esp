@@ -27,4 +27,5 @@ script main():
     bundle_6e792092.begin_bowl()
     sleep_until(bundle_6e792092.bowl_cleared())
     kill_bowl_generic_objective.finish()
+    bundle_6e792092.pt_exit_launchtubes.reset()
     sleep_until(bundle_6e792092.exit_reached())

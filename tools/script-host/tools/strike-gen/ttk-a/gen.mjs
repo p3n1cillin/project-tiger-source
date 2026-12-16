@@ -11,6 +11,9 @@
 // defaults to the repository's ps4/scripts/56578. Offline; reads the private export, writes
 // only scripts that carry row names and group ids.
 
+import { join } from "node:path";
+import { armWorld } from "../arm.mjs";
+
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i += 2) {
   if (args[i] === "--bundles") process.env.D1_BUNDLES_DIR = args[i + 1];
@@ -22,3 +25,5 @@ for (const world of ["pandora", "reliquary", "overlord", "kingpin"]) {
   await import("./" + world + ".mjs");
 }
 console.log("regenerated the four strike folders");
+const { OUT } = await import("./lib.mjs");
+for (const world of ["pandora", "reliquary", "overlord", "kingpin"]) armWorld(join(OUT, `strike_${world}`));

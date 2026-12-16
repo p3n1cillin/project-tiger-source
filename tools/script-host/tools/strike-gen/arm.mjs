@@ -20,12 +20,20 @@
 // wait on a trigger nobody armed never sees the party arrive. `armTriggerWaits` puts `<trigger>.reset()` on the line before the
 // first `sleep_until(...)` / `sleep_until_timeout(...)` that reads a trigger the file declares, once per trigger per file.
 //
-// Known gaps: a trigger read only inside a polled `def` (return pt.is_triggered(), e.g. ketch's pt_bottom and dark_within's
-// pt_upper_rush02_spawn) is left unarmed: a reset() there would re-arm on every poll. A trigger waited on in two threads of
-// one file is armed only at its first textual wait.
+// A trigger read only inside a polled `def` (`def arrived(): return pt_bottom.is_triggered()`, waited on as
+// `sleep_until(enc.arrived())`) cannot be armed there: a reset() in the def would re-arm on every poll. `armPolledWaits` /
+// `armWorld` arm it at the wait instead: `<path>.<trigger>.reset()` on the line before the first wait that calls the def,
+// once per trigger per waiting file. The def can sit in another file of the world, so this pass sees the world's script set
+// (the file a path segment names is found by its declaration: `encounter_handle enc_x` is enc_x.es, `<class> <name>` is
+// <class>.esu), and the writers run it once a world is written. A trigger the def's file already resets (a blocking def
+// that arms it itself, or an objective class that arms it in announce()) and one the waiting file already arms are left
+// alone, and a polled def nothing waits on (mars_m06 pt_lights) gets no arm.
+//
+// Known gaps: a trigger waited on in two threads of one file is armed only at its first textual wait; a polled def that
+// reaches its trigger through another def is not followed.
 
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ARM_RE = /^(\s*)sleep_until(?:_timeout)?\(/;
@@ -67,6 +75,62 @@ export function armObjectiveClass(text) {
   return lines.join("\n");
 }
 
+// The player triggers a polled def reads that `text` declares and never resets.
+function polledTriggers(text, def) {
+  const m = new RegExp(`^def ${def}\\(\\):[^\\n]*\\n`, "m").exec(text);
+  if (!m) return [];
+  const lines = text.slice(m.index + m[0].length).split("\n");
+  const end = lines.findIndex((l) => /^[^\s#]/.test(l));
+  const body = (end < 0 ? lines : lines.slice(0, end)).join("\n");
+  const out = [];
+  for (const [, name] of body.matchAll(/\b(\w+)\.is_triggered\(\)/g)) {
+    if (out.includes(name) || !new RegExp(`^player_trigger[ \\t]+${name}\\b`, "m").test(text)) continue;
+    if (new RegExp(`(^|[^\\w.])${name}\\.reset\\(\\)`, "m").test(text)) continue;
+    out.push(name);
+  }
+  return out;
+}
+
+// The text of the script a dotted path (`enc.sub`) names from `text`, following one declaration per segment.
+function resolvePath(text, segs, files) {
+  let cur = text;
+  for (const seg of segs) {
+    // `name` or `name[i]`: an element of a `static_array<class, n> name` is an instance of the class
+    const name = seg.replace(/\[.*$/, "");
+    const m = new RegExp(`^(?:static_array<)?(\\w+)(?:,[ \\t]*\\d+>)?[ \\t]+${name}[ \\t]*$`, "m").exec(cur);
+    if (!m) return null;
+    const next = files.get(m[1] === "encounter_handle" ? name : m[1]);
+    if (next === undefined) return null;
+    cur = next;
+  }
+  return cur;
+}
+
+// `files`: script name (file name without its extension) -> text, the world's script set. Arms the triggers behind the
+// polled defs that `text` waits on.
+export function armPolledWaits(text, files) {
+  const armed = new Set([...text.matchAll(/^\s*([\w.\[\]]+)\.reset\(\)/gm)].map((m) => m[1]));
+  const out = [];
+  for (const line of text.split("\n")) {
+    const w = ARM_RE.exec(line);
+    if (w) {
+      for (const [, prefix = "", def] of line.matchAll(/(?<![\w.\]])((?:\w+(?:\[[^\]]*\])?\.)*)(\w+)\(\)/g)) {
+        const segs = prefix.split(".").filter(Boolean);
+        const target = segs.length ? resolvePath(text, segs, files) : text;
+        if (target === null) continue;
+        for (const name of polledTriggers(target, def)) {
+          const path = prefix + name;
+          if (armed.has(path)) continue;
+          out.push(`${w[1]}${path}.reset()`);
+          armed.add(path);
+        }
+      }
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 export const armScript = (text) => armTriggerWaits(armObjectiveClass(text));
 
 export const isScriptFile = (file) => /\.(es|esp|esu)$/.test(file);
@@ -79,7 +143,36 @@ function* walk(dir) {
   }
 }
 
-// node arm.mjs <scripts folder>: the pass in place, over every .es/.esp/.esu under it; prints the files changed.
+// The world pass: every script under one world's folder, with the world's script set to resolve polled defs in other files.
+// Writes the files it changes and returns their paths.
+export function armWorld(dir) {
+  const paths = [...walk(dir)];
+  const files = new Map();
+  for (const file of paths) {
+    const name = basename(file).replace(/\.[^.]+$/, "");
+    if (!files.has(name)) files.set(name, readFileSync(file, "utf8"));
+  }
+  const changed = [];
+  for (const file of paths) {
+    const text = readFileSync(file, "utf8");
+    const next = armPolledWaits(text, files);
+    if (next !== text) {
+      writeFileSync(file, next);
+      changed.push(file);
+    }
+  }
+  return changed;
+}
+
+// A scripts folder holds worlds (<world>/es/...); a world folder is its own world.
+export function* worldDirs(dir) {
+  const subs = readdirSync(dir, { withFileTypes: true });
+  if (subs.some((e) => e.isDirectory() && e.name === "es")) yield dir;
+  else for (const e of subs) if (e.isDirectory()) yield join(dir, e.name);
+}
+
+// node arm.mjs <scripts folder>: the pass in place, over every .es/.esp/.esu under it, then the world pass over each world;
+// prints the files changed.
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2]) {
   for (const file of walk(process.argv[2])) {
     const text = readFileSync(file, "utf8");
@@ -89,4 +182,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2]) {
       console.log(file);
     }
   }
+  for (const world of worldDirs(process.argv[2])) for (const file of armWorld(world)) console.log(file);
 }

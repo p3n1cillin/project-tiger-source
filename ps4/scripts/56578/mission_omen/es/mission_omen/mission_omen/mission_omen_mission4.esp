@@ -37,10 +37,12 @@ script complete(): pass
 script main():
     pf_obj_scout_wall.announce()
     bundle_14d44d70.place_entry()
+    bundle_14d44d70.pt_spawn_two_thrall_on_wall_entry.reset()
     sleep_until(bundle_14d44d70.wall_entered())
     pf_obj_scout_wall.finish()
     pf_obj_scout_rupture.announce()
     bundle_14d44d70.place_rupture()
+    bundle_14d44d70.pt_start_rocksteady_retreat.reset()
     sleep_until(bundle_14d44d70.retreat_started())
     pf_obj_scout_rupture.finish()
     pf_obj_scan_first_statue.announce()

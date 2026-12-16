@@ -21,18 +21,22 @@ script init(): pass
 script complete(): pass
 
 script sc_scare():
+    jump_scare.pt_spawn_trigger.reset()
     sleep_until(jump_scare.sprung())
     jump_scare.spring()
 
 script sc_scare_pre_boss():
+    jump_scare_pre_boss.pt_spawn_trigger.reset()
     sleep_until(jump_scare_pre_boss.sprung())
     jump_scare_pre_boss.spring()
 
 script sc_scare_sniper_a():
+    jump_scare_sniper[0].pt_spawn_trigger.reset()
     sleep_until(jump_scare_sniper[0].sprung())
     jump_scare_sniper[0].spring()
 
 script sc_scare_sniper_b():
+    jump_scare_sniper[1].pt_spawn_trigger.reset()
     sleep_until(jump_scare_sniper[1].sprung())
     jump_scare_sniper[1].spring()
 

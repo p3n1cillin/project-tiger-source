@@ -29,5 +29,6 @@ script main():
     pf_obj_goto_northerntides.finish()
     pf_tracker_door_obj.announce()
     sleep_until(strike_tracker_northerntides.approach_cleared())
+    strike_tracker_northerntides.pt_gate.reset()
     sleep_until(strike_tracker_northerntides.at_gate())
     pf_tracker_door_obj.finish()

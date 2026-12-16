@@ -21,6 +21,7 @@ script complete(): pass
 script main():
     pf_summon_boss.announce()
     enc_technogod_portal2_redux.raise_coffin()
+    enc_technogod_portal2_redux.pt_summon_boss.reset()
     sleep_until(enc_technogod_portal2_redux.at_coffin())
     pf_summon_boss.finish()
     pf_kill_archon.announce()

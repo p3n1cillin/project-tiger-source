@@ -59,8 +59,10 @@ script sc_aksis():
         cannon_captain[round].place_set(obj_infantry)
         promise_servitor[round].place_set(obj_boss)
         sleep_until(promise_servitor[round].all_down())
+        boss.safe_zone[round].pt_balcony.reset()
         sleep_until(boss.safe_zone[round].reached())
     sleep_until(boss.sq_boss__boss.get_health_fraction() < 0.05)  # community, uncited
+    boss.safe_zone[3].pt_balcony.reset()
     sleep_until(boss.safe_zone[3].reached())
     sleep_until_timeout(boss.sq_boss__boss.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
     sleep_until(not boss.sq_boss__boss.is_alive())

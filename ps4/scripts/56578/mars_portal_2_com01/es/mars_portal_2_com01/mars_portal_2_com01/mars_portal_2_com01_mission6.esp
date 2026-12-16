@@ -19,6 +19,7 @@ script main():
     enc_tank_portal2_com01.begin_staging()
     sleep_until(enc_tank_portal2_com01.staging_cleared())
     pf_obj_tank_commander.finish()
+    enc_tank_portal2_com01.pt_staging_repair_trans.reset()
     sleep_until(enc_tank_portal2_com01.in_repair())
     pf_obj_kill_commander.announce()
     enc_tank_portal2_com01.begin_repair()

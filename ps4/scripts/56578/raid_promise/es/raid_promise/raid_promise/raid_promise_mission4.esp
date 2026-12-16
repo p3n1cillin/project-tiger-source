@@ -35,18 +35,22 @@ script sc_exploders():
     sq_nest_exit_exploder.place()
 
 script sc_scare():
+    jump_scare.pt_spawn_trigger.reset()
     sleep_until(jump_scare.sprung())
     jump_scare.spring()
 
 script sc_scare_shock_rifle():
+    jump_scare_shock_rifle.pt_spawn_trigger.reset()
     sleep_until(jump_scare_shock_rifle.sprung())
     jump_scare_shock_rifle.spring()
 
 script sc_scare_drop():
+    jump_scare_drop.pt_spawn_trigger.reset()
     sleep_until(jump_scare_drop.sprung())
     jump_scare_drop.spring()
 
 script sc_scare_exit():
+    jump_scare_exit.pt_spawn_trigger.reset()
     sleep_until(jump_scare_exit.sprung())
     jump_scare_exit.spring()
 

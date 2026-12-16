@@ -39,5 +39,6 @@ script main():
     pf_objective_goto.finish()
     pf_objective_kill.announce()
     enc_strength_m3.begin_kill()
+    enc_strength_m3.pt_obj.reset()
     sleep_until(enc_strength_m3.kill_gate_open())
     pf_objective_kill.finish()

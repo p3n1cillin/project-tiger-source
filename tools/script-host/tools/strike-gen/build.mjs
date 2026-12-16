@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
+import { armWorld } from "./arm.mjs";
 
 const ind = (text, n = 4) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 
@@ -181,6 +182,7 @@ script ss_${spec.world}():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 `;
   write(path.join(root, `${spec.world}.es`), rootText);
+  armWorld(base); // the world pass: polled defs waited on across the world's files
   return stats;
 }
 
