@@ -75,7 +75,7 @@ assists. 250 declared members all bind to a row of their bundle with the row's t
   gate, titan spawn-in and hop-ons of the Hypogeum, the blight and polyp prefabs, the turrets' prefabs, the
   containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.
-- The phase bundle's location `phase_boss.hypogeum` and the nav points are declared or ignored, not used.
+- The phase bundle's location `phase_boss.hypogeum` is declared or ignored, not used. The objectives' own nav points are shown (an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done).
 - Whether the Hypogeum is the first phase's region (the order above is inferred; see Provenance).
 
 ## Run it

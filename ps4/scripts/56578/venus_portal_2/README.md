@@ -125,7 +125,7 @@ waits (20 s each) where a player would be the real wait.
 - The three `goto` triggers have no volume row; each is bound to the phase's location row (`thieves_den`,
   `dock`, `technogod`) in the phase file. `tv_clear_dock`, `tv_kill_fallen`, `tv_kill_archon` and
   `sv_boss_fight_respawn` are volumes with no trigger or monitor row and are not used.
-- The objectives' objects and nav points, the skiffs' flight (their members and enter and exit paths), the
+- The objectives' objects (their nav points are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the skiffs' flight (their members and enter and exit paths), the
   soul coffin's seat (a passenger row), the invincible hop-on, the filters, the explosive and dynamic props
   (about twenty per encounter), the kill volumes, the squad groups (`sqg_*`: the rows list no children) and
   the AI objectives (`obj_*` rows).

@@ -10,10 +10,10 @@
 # reworked phase adds a fourth objective (pf_obj_taken_outpost_kill_majors), run last. The
 # phalanx filter (of_phalanx) is not used.
 
-mars_portal_2_com01_objective pf_obj_gatehouse_outer_outpost_interact
-mars_portal_2_com01_loot_objective pf_obj_gatehouse_outer_loot
-mars_portal_2_com01_objective pf_obj_gatehouse_outer_kill_squad
-mars_portal_2_com01_objective pf_obj_taken_outpost_kill_majors
+mars_portal_2_com01_objective_nav pf_obj_gatehouse_outer_outpost_interact
+mars_portal_2_com01_loot_objective_nav pf_obj_gatehouse_outer_loot
+mars_portal_2_com01_objective_nav pf_obj_gatehouse_outer_kill_squad
+mars_portal_2_com01_objective_nav pf_obj_taken_outpost_kill_majors
 encounter_handle enc_gatehouse_outer_portal2_com01
 
 script init(): pass

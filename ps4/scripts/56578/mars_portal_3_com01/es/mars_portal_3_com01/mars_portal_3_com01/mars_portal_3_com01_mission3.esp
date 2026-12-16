@@ -5,7 +5,7 @@
 # objective (pf_objective_gate) ends in its own volume; the upper garden's first
 # squads (the Taken and Vex at the entry, the ledge, the pit, the annex and the
 # stairs) ride with the walk, as in phase 1 (ours).
-mars_portal_3_com01_goto pf_objective_gate
+mars_portal_3_com01_goto_nav pf_objective_gate
 encounter_handle enc_uppergarden_portal3_com01
 
 script init(): pass

@@ -6,7 +6,7 @@
 # volume. The Hypogeum's entry squads, the Vex warped in, the bouncers and the
 # sacrifice squads come while the party goes there (ours: the phase has no kill
 # objective of its own, so the fights ride with the walk).
-mars_portal_3_com01_goto pf_objective_gate
+mars_portal_3_com01_goto_nav pf_objective_gate
 encounter_handle enc_hypogeum_portal3_com01
 
 script init(): pass

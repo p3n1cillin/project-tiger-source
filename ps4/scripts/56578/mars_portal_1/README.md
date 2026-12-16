@@ -78,7 +78,7 @@ the phase rows' own triggers fire in this order (`phase00.pt_atrium_initialize01
 
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
-| 1 | `phase00` | `downtown` (48) | none | the arrival volumes, the entrance objective (`pf_tv_entrance`), the first door's volume |
+| 1 | `phase00` | `downtown` (48) | none | the entrance objective (`pf_tv_entrance`, announced at once with its waypoint: all the phase's triggers are listed only in the atrium, slice set 0, and the party starts in 48; the order is ours, inferred), the arrival volumes, the first door's volume |
 | 2 | `phase01` | `downtown` (48) | `enc_atrium_portal1` | the voice line, the first kill objective (office, first gate and mini-boss, first lower squads), the first door |
 | 3 | `phase02` | `downtown` (48) | none | the second door's volume (the phase has no objective) |
 | 4 | `phase03` | `downtown` (48) | `enc_atrium_portal1` | the second kill objective (lower and upper atrium, second gate and mini-boss), the second door |
@@ -117,7 +117,7 @@ nearly all of it assist waits (20 s each) where a player would be the real wait.
   48, yet the capture has its trigger `pt_atrium` fire at 124 s while the client is in 48 and has all three
   encounter bundles served during the first stage. Offline this does not matter; in game the lab should show
   whether the host serves the atrium's squads in 48.
-- The objectives' objects and squads (encounter-binding rows, type 61, `_object` and `_squad`) and nav points, the Cabal drop path (`cps`), the squad groups
+- The objectives' objects and squads (encounter-binding rows, type 61, `_object` and `_squad`), the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the Cabal drop path (`cps`), the squad groups
   (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows), the firing areas, the kill volumes and
   the scenery doors (`o_dummy_*`).
 - The psion AI (`pf_destroy_psionai`) is only placed: its destruction is not waited on (the lab assist answers

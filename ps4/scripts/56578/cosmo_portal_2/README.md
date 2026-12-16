@@ -117,7 +117,7 @@ of it assist waits (20 s each) where a player would be the real wait.
   the kill volumes and the Ghost prefabs (`pf_strike_ghost01`, `pf_strike_ghost02`).
 - The flame sequences and their nav points, the fog horn and laugh cues, the reinforcement timer, the dialogue
   prefab (`pf_md_020_30`), the dialogue-volume triggers of the audio bundle.
-- The scan: `phase01`'s objective has an object and a nav point; we only announce it and wait for the central
+- The scan: `phase01`'s objective has an object (its nav point is shown while it is active); we only announce it and wait for the central
   console's volume.
 - `phase03`'s second objective has a player trigger and no volume row: it is bound to the phase's `array`
   location row from the phase's `user_import` (our reading; the Nexus's restored script binds a monitor to a

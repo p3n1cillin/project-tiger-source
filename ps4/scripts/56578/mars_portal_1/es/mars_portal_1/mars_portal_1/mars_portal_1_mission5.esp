@@ -7,7 +7,7 @@
 # (pt_mars_portal1_dialogue11, 573 s). The order of the door volume against the
 # dialogue volume is our reading of the names.
 
-mars_portal_1_objective pf_io_door3
+mars_portal_1_objective_nav pf_io_door3
 encounter_handle enc_penthouse_portal1
 
 script init(): pass

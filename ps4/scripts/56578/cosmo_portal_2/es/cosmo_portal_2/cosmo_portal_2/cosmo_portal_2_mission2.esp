@@ -11,7 +11,7 @@
 # objective asks (a scan by the Ghost at the console) is our reading of its
 # rows: an object and a nav point.
 
-cosmo_portal_2_objective obj_r1_s2_strike2_phase01_m1
+cosmo_portal_2_objective_nav obj_r1_s2_strike2_phase01_m1
 encounter_handle enc_dome_c_portal2
 
 script init(): pass
