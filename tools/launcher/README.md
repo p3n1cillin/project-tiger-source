@@ -215,6 +215,7 @@ The result is `tools/launcher/build/Release/bin/Destiny.exe`; `-Test` also build
 CMake variable `D1L_RELEASE_VERSION`, default CMake's placeholder project version). The exe holds the text `D1L-VERSION=<version>`;
 `tools/release/New-TesterRelease.ps1` refuses a `-LauncherExe` whose text differs from its `-Version`. The updater reads the installed
 version from `RELEASE.txt`, not from the exe, and is unchanged.
+The same version, the project's name and the licence are in the exe's Properties > Details (`src/version.rc.in`).
 
 The opt-in WebView2 Update screen is milestone 1 of [DESIGN-WEBVIEW2-UI.md](DESIGN-WEBVIEW2-UI.md):
 
