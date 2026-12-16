@@ -28,7 +28,7 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
-use super::snapshot::{Snapshot, Touch};
+use super::snapshot::Snapshot;
 use super::store_io::{self, Committed};
 use crate::player_store::Identity;
 
@@ -289,7 +289,7 @@ pub fn on_completed(activity: u16) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::investment::snapshot::{element as el, tests::snapshot, Place};
+    use crate::investment::snapshot::{element as el, tests::snapshot, Place, Touch};
 
     const T: [u8; el::BYTES] = [0; el::BYTES];
 
