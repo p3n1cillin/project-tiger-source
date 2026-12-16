@@ -12,9 +12,11 @@ script init(): pass
 
 script complete(): pass
 
+# Ends at its place (ours: inferred from the objective ending in a trigger row and from a tester's
+# run, where the fight beside it was never reported cleared and the phase never ended): the place
+# trigger is armed first and the phase ends on it alone; the encounter keeps running on its own thread.
 script main():
     pf_objective_gate.announce()
     enc_uppergarden_portal3_com01.begin_climb()
-    sleep_until(enc_uppergarden_portal3_com01.climb_cleared())
     sleep_until(pf_objective_gate.reached())
     pf_objective_gate.finish()

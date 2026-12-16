@@ -70,6 +70,8 @@ Regions are the base world's: `baby_shat` (slice set 24), `dock` (48), `technogo
 Region per phase: the base world's reading, inferred. The start is `baby_shat`; the client's activity table gives this
 world a stand-in start (slice set 0), so the script's `@start_slice` is the base world's, inferred.
 
+A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run of this strike. The figures below predate it (the goto phases now end earlier, so the later times are shorter) and are not recomputed.
+
 Replay (script seconds, from the test): `phase_dock_goto_redux` begins at 23, `phase_dock_objective1_redux` 214,
 `phase_dock_defend_redux` 299, `phase_technogod_goto_redux` 544, `phase_technogod_objective_redux` 648,
 `phase_technogod_boss_redux` 854, `phase_technogod_outro_redux` 1026, `activity_complete` at about 1029 s with

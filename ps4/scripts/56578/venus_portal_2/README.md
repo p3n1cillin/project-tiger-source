@@ -84,10 +84,10 @@ do not number them): the phase rows' own triggers fire in this order (`phase_thi
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
 | 1 | `phase_thieves_den_goto` | `baby_shat` (24) | none | a goto bound to the `thieves_den` location |
-| 2 | `phase_dock_goto` | `dock` (48) | `enc_thieves_den_portal2` | the party fights through the den; a goto bound to the `dock` location |
+| 2 | `phase_dock_goto` | `dock` (48) | `enc_thieves_den_portal2` | the party fights through the den; a goto bound to the `dock` location; ends at its trigger, not at the den's end |
 | 3 | `phase_dock_objective01` | `dock` (48) | `enc_fallen_dock_portal2` | clear the dock (Fallen, then Vex) |
 | 4 | `phase_dock_defend` | `dock` (48) | `enc_fallen_dock_portal2` | the door terminal, then the Ghost's defence (three waves, a second tier, clouds) |
-| 5 | `phase_technogod_goto` | `technogod` (176) | `enc_baby_dock_portal2` | the back of the dock; a goto bound to the `technogod` location |
+| 5 | `phase_technogod_goto` | `technogod` (176) | `enc_baby_dock_portal2` | the back of the dock; a goto bound to the `technogod` location; ends at its trigger, not at the fight's end |
 | 6 | `phase_technogod_objective02` | `technogod` (176) | `enc_technogod_portal2` | kill the Fallen (ledges, shock squads, skiffs) |
 | 7 | `phase_technogod_boss` | `technogod` (176) | `enc_technogod_portal2` | summon (the coffin, `pt_summon_boss`), then kill the Archon |
 | 8 | `phase_technogod_outro` | `technogod` (176) | none | `set_activity_complete()`; `end_game(30)` |
@@ -101,6 +101,8 @@ are 24 from 20 s, 72 (`fallen_caldera`) from 63 s, 184 (`thieves_den`) from 184 
 (and not of the first phase, which ends at the den's volume) and that the back of the dock (slice set 8,
 no phase trigger) is part of `phase_technogod_goto` are **inferred**; slice set 72 (`fallen_caldera`) holds no
 encounter of the strike and no phase trigger.
+
+A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run of this strike. The figures below predate it (the goto phases now end earlier, so the later times are shorter) and are not recomputed.
 
 Replay (script seconds, from the test): `phase_dock_goto` begins at 23 s, `phase_dock_objective01` 224,
 `phase_dock_defend` 289, `phase_technogod_goto` 474, `phase_technogod_objective02` 578, `phase_technogod_boss`

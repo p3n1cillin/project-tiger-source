@@ -136,12 +136,15 @@ def begin_climb():
     sc_climb.wake()
 
 script sc_climb():
-    fight([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2])
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_stair.reset()
+    pt_upper_stair.reset()
+    fight([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2])
     sleep_until(pt_stair.is_triggered())
     fight([sq_hypo, sq_ledge, sq_pit, sq_annex])
     fight([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d])
-    pt_upper_stair.reset()
     sleep_until(pt_upper_stair.is_triggered())
     fight([sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper])
     climb_done = true
@@ -153,10 +156,13 @@ def begin_exterior():
     sc_exterior.wake()
 
 script sc_exterior():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_ext_stair_start.reset()
+    pt_ext_stair_a.reset()
     sleep_until(pt_ext_stair_start.is_triggered())
     fight([sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1])
-    pt_ext_stair_a.reset()
     sleep_until(pt_ext_stair_a.is_triggered())
     fight([sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2])
     fight([sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2])
@@ -183,11 +189,14 @@ def begin_interior():
     sc_interior.wake()
 
 script sc_interior():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_int_stair_start.reset()
+    pt_int_stair_exit.reset()
     sleep_until(pt_int_stair_start.is_triggered())
     fight([sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3])
     fight([sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3])
-    pt_int_stair_exit.reset()
     sleep_until(pt_int_stair_exit.is_triggered())
     fight([sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight])
     place_group([sq_int_necro, sq_int_named])
