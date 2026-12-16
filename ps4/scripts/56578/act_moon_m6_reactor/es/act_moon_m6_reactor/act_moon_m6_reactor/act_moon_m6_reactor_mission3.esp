@@ -32,12 +32,10 @@ script main():
     sp_objective_goto.announce()
     enc_wisdom_m6.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_lowercitadel_amb1.begin_wisdom_side()
+    enc_wisdom_m6.watch_way()
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
     sp_objective_exit.announce()
     enc_wisdom_m6.begin_way()
-    sleep_until(enc_wisdom_m6.way_cleared())
-    sleep_until(sp_objective_exit.reached())
+    sleep_until(sp_objective_exit.reached())  # a place to reach: no kill is waited on
     sp_objective_exit.finish()
-    enc_wisdom_m6.begin_stretch()
-    sleep_until(enc_wisdom_m6.stretch_cleared())

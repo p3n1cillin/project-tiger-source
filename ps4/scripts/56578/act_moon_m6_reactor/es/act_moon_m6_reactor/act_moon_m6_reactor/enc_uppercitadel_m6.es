@@ -14,7 +14,7 @@
 # the nav points.
 
 @activity_bundle("enc_uppercitadel_m6")
-bool fight_done = false
+bool baron_done = false
 trigger_volume tv_hall
 player_trigger pt_hall bind(tv_hall)
 trigger_volume tv_ledge
@@ -56,144 +56,19 @@ squad sq_temple_vandal_c
 squad sq_chain_wizard
 object o_door
 act_moon_m6_reactor_squadwait cw_0
-act_moon_m6_reactor_squadwait cw_1
-act_moon_m6_reactor_squadwait cw_2
-act_moon_m6_reactor_squadwait cw_3
-act_moon_m6_reactor_squadwait cw_4
-act_moon_m6_reactor_squadwait cw_5
-act_moon_m6_reactor_squadwait cw_6
-act_moon_m6_reactor_squadwait cw_7
-act_moon_m6_reactor_squadwait cw_8
-act_moon_m6_reactor_squadwait cw_9
-act_moon_m6_reactor_squadwait cw_10
-act_moon_m6_reactor_squadwait cw_11
-act_moon_m6_reactor_squadwait cw_12
-act_moon_m6_reactor_squadwait cw_13
-act_moon_m6_reactor_squadwait cw_14
-act_moon_m6_reactor_squadwait cw_15
-act_moon_m6_reactor_squadwait cw_16
-act_moon_m6_reactor_squadwait cw_17
-act_moon_m6_reactor_squadwait cw_18
-act_moon_m6_reactor_squadwait cw_19
-act_moon_m6_reactor_squadwait cw_20
-act_moon_m6_reactor_squadwait cw_21
-act_moon_m6_reactor_squadwait cw_22
-act_moon_m6_reactor_squadwait cw_23
-act_moon_m6_reactor_squadwait cw_24
-act_moon_m6_reactor_squadwait cw_25
 
 def arm_squad(sq):
     sq.set_objective(obj_uppercitadel_m6)
 
 # The wait on a squad (ours, see act_moon_m6_reactor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_entry_trooper_a:
-        cw_0.mark()
-    if sq == sq_entry_trooper_b:
-        cw_1.mark()
-    if sq == sq_hall_dreg_a:
-        cw_2.mark()
-    if sq == sq_hall_dreg_b:
-        cw_3.mark()
-    if sq == sq_hall_dreg_c:
-        cw_4.mark()
-    if sq == sq_hall_vandal_a:
-        cw_5.mark()
-    if sq == sq_hall_vandal_b:
-        cw_6.mark()
     if sq == sq_hall_captain:
-        cw_7.mark()
-    if sq == sq_ledge_dreg_a:
-        cw_8.mark()
-    if sq == sq_ledge_dreg_b:
-        cw_9.mark()
-    if sq == sq_ledge_dreg_c:
-        cw_10.mark()
-    if sq == sq_ledge_dreg_d:
-        cw_11.mark()
-    if sq == sq_ledge_vandal_a:
-        cw_12.mark()
-    if sq == sq_ledge_vandal_b:
-        cw_13.mark()
-    if sq == sq_ledge_vandal_c:
-        cw_14.mark()
-    if sq == sq_ledge_servitor:
-        cw_15.mark()
-    if sq == sq_dropship_ledge:
-        cw_16.mark()
-    if sq == sq_dropship_window:
-        cw_17.mark()
-    if sq == sq_temple_shank_a:
-        cw_18.mark()
-    if sq == sq_temple_shank_b:
-        cw_19.mark()
-    if sq == sq_temple_shank_c:
-        cw_20.mark()
-    if sq == sq_temple_shank_d:
-        cw_21.mark()
-    if sq == sq_temple_vandal_a:
-        cw_22.mark()
-    if sq == sq_temple_vandal_b:
-        cw_23.mark()
-    if sq == sq_temple_vandal_c:
-        cw_24.mark()
-    if sq == sq_chain_wizard:
-        cw_25.mark()
+        cw_0.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_entry_trooper_a:
-        return cw_0.gone(sq_entry_trooper_a, "sq_entry_trooper_a", false, "")
-    if sq == sq_entry_trooper_b:
-        return cw_1.gone(sq_entry_trooper_b, "sq_entry_trooper_b", false, "")
-    if sq == sq_hall_dreg_a:
-        return cw_2.gone(sq_hall_dreg_a, "sq_hall_dreg_a", false, "")
-    if sq == sq_hall_dreg_b:
-        return cw_3.gone(sq_hall_dreg_b, "sq_hall_dreg_b", false, "")
-    if sq == sq_hall_dreg_c:
-        return cw_4.gone(sq_hall_dreg_c, "sq_hall_dreg_c", false, "")
-    if sq == sq_hall_vandal_a:
-        return cw_5.gone(sq_hall_vandal_a, "sq_hall_vandal_a", false, "")
-    if sq == sq_hall_vandal_b:
-        return cw_6.gone(sq_hall_vandal_b, "sq_hall_vandal_b", false, "")
     if sq == sq_hall_captain:
-        return cw_7.gone(sq_hall_captain, "sq_hall_captain", false, "")
-    if sq == sq_ledge_dreg_a:
-        return cw_8.gone(sq_ledge_dreg_a, "sq_ledge_dreg_a", false, "")
-    if sq == sq_ledge_dreg_b:
-        return cw_9.gone(sq_ledge_dreg_b, "sq_ledge_dreg_b", false, "")
-    if sq == sq_ledge_dreg_c:
-        return cw_10.gone(sq_ledge_dreg_c, "sq_ledge_dreg_c", false, "")
-    if sq == sq_ledge_dreg_d:
-        return cw_11.gone(sq_ledge_dreg_d, "sq_ledge_dreg_d", false, "")
-    if sq == sq_ledge_vandal_a:
-        return cw_12.gone(sq_ledge_vandal_a, "sq_ledge_vandal_a", false, "")
-    if sq == sq_ledge_vandal_b:
-        return cw_13.gone(sq_ledge_vandal_b, "sq_ledge_vandal_b", false, "")
-    if sq == sq_ledge_vandal_c:
-        return cw_14.gone(sq_ledge_vandal_c, "sq_ledge_vandal_c", false, "")
-    if sq == sq_ledge_servitor:
-        return cw_15.gone(sq_ledge_servitor, "sq_ledge_servitor", false, "")
-    if sq == sq_dropship_ledge:
-        return cw_16.skip("sq_dropship_ledge")
-    if sq == sq_dropship_window:
-        return cw_17.skip("sq_dropship_window")
-    if sq == sq_temple_shank_a:
-        return cw_18.gone(sq_temple_shank_a, "sq_temple_shank_a", false, "")
-    if sq == sq_temple_shank_b:
-        return cw_19.gone(sq_temple_shank_b, "sq_temple_shank_b", false, "")
-    if sq == sq_temple_shank_c:
-        return cw_20.gone(sq_temple_shank_c, "sq_temple_shank_c", false, "")
-    if sq == sq_temple_shank_d:
-        return cw_21.gone(sq_temple_shank_d, "sq_temple_shank_d", false, "")
-    if sq == sq_temple_vandal_a:
-        return cw_22.gone(sq_temple_vandal_a, "sq_temple_vandal_a", false, "")
-    if sq == sq_temple_vandal_b:
-        return cw_23.gone(sq_temple_vandal_b, "sq_temple_vandal_b", false, "")
-    if sq == sq_temple_vandal_c:
-        return cw_24.gone(sq_temple_vandal_c, "sq_temple_vandal_c", false, "")
-    if sq == sq_chain_wizard:
-        return cw_25.gone(sq_chain_wizard, "sq_chain_wizard", false, "")
+        return cw_0.gone(sq_hall_captain, "sq_hall_captain", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -202,30 +77,7 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_entry_trooper_a, "sq_entry_trooper_a", false, "") or held
-        held = cw_1.observe(sq_entry_trooper_b, "sq_entry_trooper_b", false, "") or held
-        held = cw_2.observe(sq_hall_dreg_a, "sq_hall_dreg_a", false, "") or held
-        held = cw_3.observe(sq_hall_dreg_b, "sq_hall_dreg_b", false, "") or held
-        held = cw_4.observe(sq_hall_dreg_c, "sq_hall_dreg_c", false, "") or held
-        held = cw_5.observe(sq_hall_vandal_a, "sq_hall_vandal_a", false, "") or held
-        held = cw_6.observe(sq_hall_vandal_b, "sq_hall_vandal_b", false, "") or held
-        held = cw_7.observe(sq_hall_captain, "sq_hall_captain", false, "") or held
-        held = cw_8.observe(sq_ledge_dreg_a, "sq_ledge_dreg_a", false, "") or held
-        held = cw_9.observe(sq_ledge_dreg_b, "sq_ledge_dreg_b", false, "") or held
-        held = cw_10.observe(sq_ledge_dreg_c, "sq_ledge_dreg_c", false, "") or held
-        held = cw_11.observe(sq_ledge_dreg_d, "sq_ledge_dreg_d", false, "") or held
-        held = cw_12.observe(sq_ledge_vandal_a, "sq_ledge_vandal_a", false, "") or held
-        held = cw_13.observe(sq_ledge_vandal_b, "sq_ledge_vandal_b", false, "") or held
-        held = cw_14.observe(sq_ledge_vandal_c, "sq_ledge_vandal_c", false, "") or held
-        held = cw_15.observe(sq_ledge_servitor, "sq_ledge_servitor", false, "") or held
-        held = cw_18.observe(sq_temple_shank_a, "sq_temple_shank_a", false, "") or held
-        held = cw_19.observe(sq_temple_shank_b, "sq_temple_shank_b", false, "") or held
-        held = cw_20.observe(sq_temple_shank_c, "sq_temple_shank_c", false, "") or held
-        held = cw_21.observe(sq_temple_shank_d, "sq_temple_shank_d", false, "") or held
-        held = cw_22.observe(sq_temple_vandal_a, "sq_temple_vandal_a", false, "") or held
-        held = cw_23.observe(sq_temple_vandal_b, "sq_temple_vandal_b", false, "") or held
-        held = cw_24.observe(sq_temple_vandal_c, "sq_temple_vandal_c", false, "") or held
-        held = cw_25.observe(sq_chain_wizard, "sq_chain_wizard", false, "") or held
+        held = cw_0.observe(sq_hall_captain, "sq_hall_captain", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -286,40 +138,50 @@ def open_doors():
     o_door.set_device_position(1)
 
 def begin_fight():
-    sc_fight.wake()
+    place_squads([sq_entry_trooper_a, sq_entry_trooper_b], [])
+    sc_hall.wake()
+    sc_ledge.wake()
+    sc_dropship_ledge.wake()
+    sc_dropship_window.wake()
+    sc_temple.wake()
 
-# The entry troopers first; the hall, the ledge (and its dropship), the window
-# dropship and the temple at their volumes.
-script sc_fight():
-    fight([sq_entry_trooper_a, sq_entry_trooper_b], [])
+# The entry troopers at once; every other group at its own volume, each on its own thread. A
+# tester's session passes the volumes in another order than the one first written here, and runs
+# past enemies, so no group waits for another group's volume or deaths (ours).
+script sc_hall():
     pt_hall.reset()
     sleep_until(pt_hall.is_triggered())
-    fight([sq_hall_dreg_a, sq_hall_dreg_b, sq_hall_dreg_c, sq_hall_vandal_a, sq_hall_vandal_b, sq_hall_captain], [])
+    place_squads([sq_hall_dreg_a, sq_hall_dreg_b, sq_hall_dreg_c, sq_hall_vandal_a, sq_hall_vandal_b, sq_hall_captain], [])
+    sleep_until(squads_dead([sq_hall_captain], []))
+    baron_done = true
+
+script sc_ledge():
     pt_ledge.reset()
     sleep_until(pt_ledge.is_triggered())
     place_squads([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c], [])
     arm_squad(sq_ledge_servitor)
     sq_ledge_servitor.set_task("0xF880C6A3")  # ours (name match)
-    carry_mark(sq_ledge_servitor)
     sq_ledge_servitor.place()
-    sleep_until(squads_dead([sq_ledge_dreg_a, sq_ledge_dreg_b, sq_ledge_dreg_c, sq_ledge_dreg_d, sq_ledge_vandal_a, sq_ledge_vandal_b, sq_ledge_vandal_c, sq_ledge_servitor], []))
+
+script sc_dropship_ledge():
     pt_dropship_ledge.reset()
     sleep_until(pt_dropship_ledge.is_triggered())
-    fight([sq_dropship_ledge], [])
-    pt_window.reset()
-    sleep_until(pt_window.is_triggered())
+    place_squads([sq_dropship_ledge], [])
+
+script sc_dropship_window():
     pt_dropship_window.reset()
     sleep_until(pt_dropship_window.is_triggered())
-    fight([sq_dropship_window], [])
+    place_squads([sq_dropship_window], [])
+
+script sc_temple():
     pt_temple.reset()
     sleep_until(pt_temple.is_triggered())
     place_squads([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c], [])
     arm_squad(sq_chain_wizard)
     sq_chain_wizard.set_task("0x3668A9B2")  # ours (name match)
-    carry_mark(sq_chain_wizard)
     sq_chain_wizard.place()
-    sleep_until(squads_dead([sq_temple_shank_a, sq_temple_shank_b, sq_temple_shank_c, sq_temple_shank_d, sq_temple_vandal_a, sq_temple_vandal_b, sq_temple_vandal_c, sq_chain_wizard], []))
-    fight_done = true
 
-def cleared():
-    return fight_done
+# The kill is the baron: the hall's captain, the only captain of the encounter (inferred: no row
+# says which squad the kill counts).
+def baron_dead():
+    return baron_done

@@ -61,9 +61,9 @@ Order is `capture` except the first phase, which is inferred (above). The object
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_hellmouth` | `hellmouth` (16) | none | none | the start: ready, then the lifetime goes live; ends at once (open) |
-| 2 | `phase_uppercitadel` | `uppercitadel` (96) | goto, kill | `enc_uppercitadel_m6` | goto (volume), then the entry, hall, ledge, dropship and temple squads |
-| 3 | `phase_wisdom` | `wisdom` (104) | goto, exit | `enc_wisdom_m6` | goto (bound to the phase's location row), then the way's squads, the exit volume, then the slope's and the reactor's squads |
-| 4 | `phase_reactor` | `reactor` (72) | goto, kill, button | `enc_reactor_m6` | goto (volume), the entry, foyer and storage squads, the button (an interaction) |
+| 2 | `phase_uppercitadel` | `uppercitadel` (96) | goto, kill | `enc_uppercitadel_m6` | goto (volume), kill: done when the hall's captain is dead (the baron, inferred: the only captain). Every group comes at its own volume from the phase's start, in any order |
+| 3 | `phase_wisdom` | `wisdom` (104) | goto, exit | `enc_wisdom_m6` | goto (bound to the phase's location row), then the exit volume. The squads come at their own volumes; no kill is waited on |
+| 4 | `phase_reactor` | `reactor` (72) | goto, kill, button | `enc_reactor_m6` | goto (volume), kill: the entry, foyer and storage squads, each at its own volume in any order; the button (an interaction) |
 | 5 | `phase_reactor_darkness` | `reactor` (72) | boss | `enc_reactor_m6` | the chamber's troopers, the minions and the knight ultra |
 | 6 | `phase_reactor_final` | `reactor` (72) | destroy | `enc_reactor_m6` | the reactor prefab placed, a 10 s wait (open value), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
@@ -71,13 +71,14 @@ Regions: a phase's `@phase` region is the slice its name carries, `hellmouth` fo
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_hellmouth` begins at 0 s, `phase_uppercitadel` 1, `phase_wisdom` 275, `phase_reactor` 481, `phase_reactor_darkness` 649, `phase_reactor_final` 753, `activity_complete` at about 768 s with 36 assists. Most of it is assist waits where a player would be the real wait.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_hellmouth` begins at 0 s, `phase_uppercitadel` 1, `phase_wisdom` 44, `phase_reactor` 89, `phase_reactor_darkness` 156, `phase_reactor_final` 232, `activity_complete` at about 248 s with 22 assists. Most of it is assist waits where a player would be the real wait.
 The test also checks that every declared member (145 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the capture's order.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
+- 30 s: the longest the boss phase waits for the chamber's volume; the party may already stand in it. Ours.
 - 10 s: how long the destroy objective waits before it is done (`phase_reactor_final`): nothing in the rows or the capture says what destroys the reactor's core. Open value, placeholder of ours.
 - The order of the squads inside an encounter and the volume each comes at are ours (the rows list neither); the minions come with the boss.
 - The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.

@@ -34,7 +34,7 @@ const CASES = [
   [WK, "enc_strength_m7.es", "obj_strength_m7", false],
   [WK, "enc_selection_m7.es", null], // obj_selection_m7 and obj_selection_m7_boss
   [OR, "enc_uppercitadel_m6.es", "obj_uppercitadel_m6"],
-  [OR, "enc_wisdom_m6.es", "obj_wisdom_m6"],
+  [OR, "enc_wisdom_m6.es", "obj_wisdom_m6", false], // no kill there is waited on
   [OR, "enc_reactor_m6.es", "obj_reactor_m6"],
   [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1", false],
   [CN, "enc_strength_m5.es", "obj_strength_m5"],

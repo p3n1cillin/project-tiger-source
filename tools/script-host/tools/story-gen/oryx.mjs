@@ -52,12 +52,12 @@ export const spec = {
       monitors: ["pm_uppercitadel"],
       trigs: ["pt_skiff"],
       encs: [UC],
-      body: `sp_objective_goto.announce()
+      body: `${UC}.begin_fight()  # before the goto: the party passes the entry, ledge and temple volumes on the way to it
+sp_objective_goto.announce()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_kill.announce()
-${UC}.begin_fight()
-sleep_until(${UC}.cleared())
+sleep_until(${UC}.baron_dead())
 sp_objective_kill.finish()`,
     },
     {
@@ -72,15 +72,13 @@ sp_objective_kill.finish()`,
       encs: [WI, LOW],
       body: `sp_objective_goto.announce()
 ${LOW}.begin_wisdom_side()
+${WI}.watch_way()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_exit.announce()
 ${WI}.begin_way()
-sleep_until(${WI}.way_cleared())
-sleep_until(sp_objective_exit.reached())
-sp_objective_exit.finish()
-${WI}.begin_stretch()
-sleep_until(${WI}.stretch_cleared())`,
+sleep_until(sp_objective_exit.reached())  # a place to reach: no kill is waited on
+sp_objective_exit.finish()`,
     },
     {
       name: "phase_reactor",
@@ -89,11 +87,11 @@ sleep_until(${WI}.stretch_cleared())`,
       comment: `the reactor. Three objectives in the capture's order: goto (a volume with its own trigger, active in slice 72), kill (no trigger rows) and the button (no trigger rows; the button is the encounter's sp_placement_button, an object with an interactable bound to it). The entry, foyer and storage squads are the kill (ours). The nav points and the button's phase-side object (row type 61) are not written.`,
       objectives: ["sp_objective_goto", "sp_objective_kill", "sp_objective_button"],
       encs: [RE],
-      body: `sp_objective_goto.announce()
+      body: `${RE}.begin_kill()  # before the goto: the party passes the entry, storage and foyer volumes on the way to it
+sp_objective_goto.announce()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_kill.announce()
-${RE}.begin_kill()
 sleep_until(${RE}.kill_cleared())
 sp_objective_kill.finish()
 sp_objective_button.announce()
@@ -147,64 +145,74 @@ script sc_wisdom_side():
       bundle: UC,
       header: `The Upper Citadel: the encounter of phase_uppercitadel, in the bundle ${UC} (slice set 96). The entry troopers, the hall's captain, dregs and vandals, the ledge's dregs, vandals and servitor, the temple's shanks and vandals and the chain wizard, and the two dropships with their pilots. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Opened, stand-in (ours): the door (o_door), as the first phase that lists the encounter starts its objective; the squads are pointed at the encounter's AI objective (obj_uppercitadel_m6). Not written: the fallen announce sequence, the kill volumes, the control-point sets of the dropships' flights, the squad groups (the rows list no children) and the nav points.`,
       body(e) {
-        e.bools.push("fight_done = false");
+        e.bools.push("baron_done = false");
         e.trig("pt_hall", "pt_ledge", "pt_window", "pt_temple", "pt_dropship_ledge", "pt_dropship_window");
         return `def begin_fight():
-    sc_fight.wake()
+    ${e.P(/^sq_entry_/)}
+    sc_hall.wake()
+    sc_ledge.wake()
+    sc_dropship_ledge.wake()
+    sc_dropship_window.wake()
+    sc_temple.wake()
 
-# The entry troopers first; the hall, the ledge (and its dropship), the window
-# dropship and the temple at their volumes.
-script sc_fight():
-    ${e.F(/^sq_entry_/)}
+# The entry troopers at once; every other group at its own volume, each on its own thread. A
+# tester's session passes the volumes in another order than the one first written here, and runs
+# past enemies, so no group waits for another group's volume or deaths (ours).
+script sc_hall():
     sleep_until(pt_hall.is_triggered())
-    ${e.F(/^sq_hall_/)}
-    sleep_until(pt_ledge.is_triggered())
-    ${e.F(/^sq_ledge_/)}
-    sleep_until(pt_dropship_ledge.is_triggered())
-    ${e.F("sq_dropship_ledge")}
-    sleep_until(pt_window.is_triggered())
-    sleep_until(pt_dropship_window.is_triggered())
-    ${e.F("sq_dropship_window")}
-    sleep_until(pt_temple.is_triggered())
-    ${e.F(/^sq_temple_/, "sq_chain_wizard")}
-    fight_done = true
+    ${e.P(/^sq_hall_/)}
+    sleep_until(${e.D("sq_hall_captain")})
+    baron_done = true
 
-def cleared():
-    return fight_done`;
+script sc_ledge():
+    sleep_until(pt_ledge.is_triggered())
+    ${e.P(/^sq_ledge_/)}
+
+script sc_dropship_ledge():
+    sleep_until(pt_dropship_ledge.is_triggered())
+    ${e.P("sq_dropship_ledge")}
+
+script sc_dropship_window():
+    sleep_until(pt_dropship_window.is_triggered())
+    ${e.P("sq_dropship_window")}
+
+script sc_temple():
+    sleep_until(pt_temple.is_triggered())
+    ${e.P(/^sq_temple_/, "sq_chain_wizard")}
+
+# The kill is the baron: the hall's captain, the only captain of the encounter (inferred: no row
+# says which squad the kill counts).
+def baron_dead():
+    return baron_done`;
       },
     },
     {
       bundle: WI,
       header: `The Hall of Wisdom: the encounter of phase_wisdom, in the bundle ${WI} (slice set 104). The hub's and ledge's dregs, the bridge anchor (with its knight), the neck's knight and troopers, the slope's dregs and the reactor's anchor, knight and troopers. Authored from the row names; the order is ours. The capture serves the slope's squads only during the stretch from Wisdom to the reactor, so the slope and the reactor squads are placed after the exit. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_wisdom_m6). Not written: the kill volumes, the squad groups (the rows list no children) and the pt_wisdom trigger (no volume row).`,
       body(e) {
-        e.bools.push("way_done = false", "stretch_done = false");
         e.trig("pt_bridge", "pt_neck", "pt_reactor");
         e.member("sq_bridge_anchor__knight");
         return `def begin_way():
-    sc_way.wake()
+    ${e.P("sq_hub_dreg", /^sq_ledge_/)}
 
-script sc_way():
-    ${e.F("sq_hub_dreg", /^sq_ledge_/)}
+# Each group at its own volume, on its own thread: no group waits for another's deaths, and
+# nothing the mission waits on does either (ours; a party that runs on leaves them behind).
+def watch_way():
+    sc_bridge.wake()
+    sc_neck.wake()
+    sc_reactor.wake()
+
+script sc_bridge():
     sleep_until(pt_bridge.is_triggered())
-    ${e.F("sq_bridge_anchor")}
+    ${e.P("sq_bridge_anchor")}
+
+script sc_neck():
     sleep_until(pt_neck.is_triggered())
-    ${e.F(/^sq_neck_/)}
-    way_done = true
+    ${e.P(/^sq_neck_/, /^sq_slope_/)}
 
-def way_cleared():
-    return way_done
-
-def begin_stretch():
-    sc_stretch.wake()
-
-script sc_stretch():
-    ${e.F(/^sq_slope_/)}
+script sc_reactor():
     sleep_until(pt_reactor.is_triggered())
-    ${e.F(/^sq_reactor_/)}
-    stretch_done = true
-
-def stretch_cleared():
-    return stretch_done`;
+    ${e.P(/^sq_reactor_/)}`;
       },
     },
     {
@@ -212,23 +220,36 @@ def stretch_cleared():
       header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written: the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children).`,
       extraDecls: [`${W}_interact sp_placement_button`, `${W}_specops sp_specops_reactor`],
       body(e) {
-        e.bools.push("kill_done = false", "boss_done = false");
+        e.bools.push("entry_done = false", "foyer_done = false", "storage_done = false", "boss_done = false");
         e.trig("pt_entry", "pt_foyer", "pt_storage", "pt_chamber_approach", "pt_chamber");
         e.member("sq_boss__knight_ultra");
         return `def begin_kill():
-    sc_kill.wake()
+    sc_entry.wake()
+    sc_foyer.wake()
+    sc_storage.wake()
 
-script sc_kill():
+# Each group at its own volume, on its own thread: a tester's session passes the storage before
+# the foyer. The kill is all of them (ours).
+script sc_entry():
     sleep_until(pt_entry.is_triggered())
-    ${e.F(/^sq_entry_/, /^sq_ledge_/)}
+    ${e.P(/^sq_entry_/, /^sq_ledge_/)}
+    sleep_until(${e.D(/^sq_entry_/, /^sq_ledge_/)})
+    entry_done = true
+
+script sc_foyer():
     sleep_until(pt_foyer.is_triggered())
-    ${e.F(/^sq_foyer_/)}
+    ${e.P(/^sq_foyer_/)}
+    sleep_until(${e.D(/^sq_foyer_/)})
+    foyer_done = true
+
+script sc_storage():
     sleep_until(pt_storage.is_triggered())
-    ${e.F(/^sq_storage_/)}
-    kill_done = true
+    ${e.P(/^sq_storage_/)}
+    sleep_until(${e.D(/^sq_storage_/)})
+    storage_done = true
 
 def kill_cleared():
-    return kill_done
+    return entry_done and foyer_done and storage_done
 
 def arm_button():
     sp_placement_button.arm()
@@ -240,9 +261,8 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    sleep_until(pt_chamber_approach.is_triggered())
-    ${e.F(/^sq_chamber_/)}
-    sleep_until(pt_chamber.is_triggered())
+    ${e.P(/^sq_chamber_/)}
+    sleep_until_timeout(pt_chamber.is_triggered(), 30)  # open value: ours; the party may already stand in the chamber
     ${e.P(/^sq_minions_/, "sq_boss")}
     wait_fall(sq_boss__knight_ultra)
     sleep_until(${e.D(/^sq_minions_/)})

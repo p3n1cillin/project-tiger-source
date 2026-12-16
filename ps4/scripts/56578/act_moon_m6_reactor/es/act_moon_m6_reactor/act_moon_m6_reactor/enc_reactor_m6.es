@@ -17,7 +17,9 @@
 # groups (the rows list no children).
 
 @activity_bundle("enc_reactor_m6")
-bool kill_done = false
+bool entry_done = false
+bool foyer_done = false
+bool storage_done = false
 bool boss_done = false
 trigger_volume tv_entry
 player_trigger pt_entry bind(tv_entry)
@@ -91,8 +93,6 @@ act_moon_m6_reactor_squadwait cw_23
 act_moon_m6_reactor_squadwait cw_24
 act_moon_m6_reactor_squadwait cw_25
 act_moon_m6_reactor_squadwait cw_26
-act_moon_m6_reactor_squadwait cw_27
-act_moon_m6_reactor_squadwait cw_28
 
 def arm_squad(sq):
     sq.set_objective(obj_reactor_m6)
@@ -131,32 +131,28 @@ def carry_mark(sq):
         cw_14.mark()
     if sq == sq_storage_ogre:
         cw_15.mark()
-    if sq == sq_chamber_trooper_a:
-        cw_16.mark()
-    if sq == sq_chamber_trooper_b:
-        cw_17.mark()
     if sq == sq_minions_a_trooper_a:
-        cw_18.mark()
+        cw_16.mark()
     if sq == sq_minions_a_trooper_b:
-        cw_19.mark()
+        cw_17.mark()
     if sq == sq_minions_a_thrall_a:
-        cw_20.mark()
+        cw_18.mark()
     if sq == sq_minions_a_thrall_b:
-        cw_21.mark()
+        cw_19.mark()
     if sq == sq_minions_b_trooper_a:
-        cw_22.mark()
+        cw_20.mark()
     if sq == sq_minions_b_trooper_b:
-        cw_23.mark()
+        cw_21.mark()
     if sq == sq_minions_b_wizard_a:
-        cw_24.mark()
+        cw_22.mark()
     if sq == sq_minions_c_trooper_a:
-        cw_25.mark()
+        cw_23.mark()
     if sq == sq_minions_c_trooper_b:
-        cw_26.mark()
+        cw_24.mark()
     if sq == sq_minions_c_knight_a:
-        cw_27.mark()
+        cw_25.mark()
     if sq == sq_minions_c_knight_b:
-        cw_28.mark()
+        cw_26.mark()
     pass
 
 def squad_gone(sq):
@@ -192,32 +188,28 @@ def squad_gone(sq):
         return cw_14.gone(sq_storage_thrall_b, "sq_storage_thrall_b", false, "")
     if sq == sq_storage_ogre:
         return cw_15.gone(sq_storage_ogre, "sq_storage_ogre", false, "")
-    if sq == sq_chamber_trooper_a:
-        return cw_16.gone(sq_chamber_trooper_a, "sq_chamber_trooper_a", false, "")
-    if sq == sq_chamber_trooper_b:
-        return cw_17.gone(sq_chamber_trooper_b, "sq_chamber_trooper_b", false, "")
     if sq == sq_minions_a_trooper_a:
-        return cw_18.gone(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end")
+        return cw_16.gone(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_trooper_b:
-        return cw_19.gone(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end")
+        return cw_17.gone(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_thrall_a:
-        return cw_20.gone(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end")
+        return cw_18.gone(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_a_thrall_b:
-        return cw_21.gone(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end")
+        return cw_19.gone(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_trooper_a:
-        return cw_22.gone(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end")
+        return cw_20.gone(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_trooper_b:
-        return cw_23.gone(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end")
+        return cw_21.gone(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_b_wizard_a:
-        return cw_24.gone(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end")
+        return cw_22.gone(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_trooper_a:
-        return cw_25.gone(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end")
+        return cw_23.gone(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_trooper_b:
-        return cw_26.gone(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end")
+        return cw_24.gone(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_knight_a:
-        return cw_27.gone(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end")
+        return cw_25.gone(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end")
     if sq == sq_minions_c_knight_b:
-        return cw_28.gone(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end")
+        return cw_26.gone(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -242,19 +234,17 @@ script carry_clock():
         held = cw_13.observe(sq_storage_thrall_a, "sq_storage_thrall_a", false, "") or held
         held = cw_14.observe(sq_storage_thrall_b, "sq_storage_thrall_b", false, "") or held
         held = cw_15.observe(sq_storage_ogre, "sq_storage_ogre", false, "") or held
-        held = cw_16.observe(sq_chamber_trooper_a, "sq_chamber_trooper_a", false, "") or held
-        held = cw_17.observe(sq_chamber_trooper_b, "sq_chamber_trooper_b", false, "") or held
-        held = cw_18.observe(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_23.observe(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_24.observe(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end") or held
-        held = cw_25.observe(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_26.observe(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_27.observe(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end") or held
-        held = cw_28.observe(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -315,12 +305,20 @@ def open_doors():
     o_door.set_device_position(1)
 
 def begin_kill():
-    sc_kill.wake()
+    sc_entry.wake()
+    sc_foyer.wake()
+    sc_storage.wake()
 
-script sc_kill():
+# Each group at its own volume, on its own thread: a tester's session passes the storage before
+# the foyer. The kill is all of them (ours).
+script sc_entry():
     pt_entry.reset()
     sleep_until(pt_entry.is_triggered())
-    fight([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
+    place_squads([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
+    sleep_until(squads_dead([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], []))
+    entry_done = true
+
+script sc_foyer():
     pt_foyer.reset()
     sleep_until(pt_foyer.is_triggered())
     place_squads([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c], [])
@@ -329,6 +327,9 @@ script sc_kill():
     carry_mark(sq_foyer_knight)
     sq_foyer_knight.place()
     sleep_until(squads_dead([sq_foyer_thrall_a, sq_foyer_thrall_b, sq_foyer_thrall_c, sq_foyer_knight], []))
+    foyer_done = true
+
+script sc_storage():
     pt_storage.reset()
     sleep_until(pt_storage.is_triggered())
     place_squads([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b], [])
@@ -337,10 +338,10 @@ script sc_kill():
     carry_mark(sq_storage_ogre)
     sq_storage_ogre.place()
     sleep_until(squads_dead([sq_storage_trooper_a, sq_storage_trooper_b, sq_storage_trooper_c, sq_storage_thrall_a, sq_storage_thrall_b, sq_storage_ogre], []))
-    kill_done = true
+    storage_done = true
 
 def kill_cleared():
-    return kill_done
+    return entry_done and foyer_done and storage_done
 
 def arm_button():
     sp_placement_button.arm()
@@ -352,11 +353,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    pt_chamber_approach.reset()
-    sleep_until(pt_chamber_approach.is_triggered())
-    fight([sq_chamber_trooper_a, sq_chamber_trooper_b], [])
+    place_squads([sq_chamber_trooper_a, sq_chamber_trooper_b], [])
     pt_chamber.reset()
-    sleep_until(pt_chamber.is_triggered())
+    sleep_until_timeout(pt_chamber.is_triggered(), 30)  # open value: ours; the party may already stand in the chamber
     place_squads([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b, sq_boss], [])
     wait_fall(sq_boss__knight_ultra)
     sleep_until(squads_dead([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b], []))

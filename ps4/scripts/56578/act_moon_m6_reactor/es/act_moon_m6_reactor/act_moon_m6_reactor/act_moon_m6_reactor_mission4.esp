@@ -19,12 +19,12 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_reactor_m6.begin_kill()  # before the goto: the party passes the entry, storage and foyer volumes on the way to it
     sp_objective_goto.announce()
     enc_reactor_m6.open_doors()  # stand-in (ours): opened when the area's objective starts
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
     sp_objective_kill.announce()
-    enc_reactor_m6.begin_kill()
     sleep_until(enc_reactor_m6.kill_cleared())
     sp_objective_kill.finish()
     sp_objective_button.announce()
