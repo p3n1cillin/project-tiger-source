@@ -29,7 +29,8 @@ import { pickObjective } from "./default_objective.mjs";
 // Worlds whose one objective spans several rooms, where rule "first" gives every squad the same room's task and players saw the result.
 // The Dark Within: the dome bundle has one objective for the basement and the upper dome, so the wizard and her group got the basement
 // squads' task. Testers on Our servers saw them in the earlier dark room, and groups arriving one at a time: the first group of seven
-// filled in 0.1-0.6 s in five sessions without the default task, and in 2.2-6.8 s in three with it (14-16 December 2026).
+// filled in 0.1-0.6 s in five sessions without the default task, and in 2.2-6.8 s in three with it (14-16 December 2026). Other
+// changes went live between the two sets, so this fits the default task as the cause but is not a controlled comparison.
 export const NO_FIRST_WORLDS = new Set(["act_cosmo_m1_dome_a"]);
 
 const nameOfRow = (row) => String(row.name ?? "");
