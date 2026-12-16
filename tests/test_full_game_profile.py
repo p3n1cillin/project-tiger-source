@@ -129,6 +129,14 @@ class KnobsExist(unittest.TestCase):
                 self.assertRegex(self.pending, rf'\|[^\n]*`{key}`[^\n]*\|',
                                  f'?{key} is not in the code yet; list it in docs/full-game-test.md')
 
+    def test_no_server_knob_sits_in_the_emulator_section(self):
+        """The start check looks for an [emulator] knob in shadPS4.exe, so a server's knob there stops Play (0.1.22, #1067)."""
+        for name in ('full-game.env', 'baseline.env'):
+            for key, (section, _, _, _) in read_profile(PROFILES / name, own_only=True).items():
+                if section == 'emulator':
+                    with self.subTest(profile=name, knob=key):
+                        self.assertNotIn(f'"{key}"', self.rust, f'{key} is read by the servers: move it to [server]')
+
 
 class Baseline(unittest.TestCase):
     def test_baseline_turns_off_everything_full_game_turns_on(self):
