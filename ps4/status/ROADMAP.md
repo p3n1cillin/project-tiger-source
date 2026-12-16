@@ -72,6 +72,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - A Guardian Rises: the Khvostov room in the Wall stays dark ~1 min, then the rifle objective lags ~20 s (#554)
 - A Guardian Rises: ~7 Fallen skiffs stack up outside the Wall, with heavy lag (#555)
 - Mission 1 (AGR): Dock 13 -> The Steppes invisible exit barrier softlock (#634)
+- A Guardian Rises: the camera faces down in the opening, so the Ghost is not seen before the player gets control; Ghost's scan scene inside the Wall is missing (a tester, 16 Dec)
 - The Dark Within: the mission does not end after the Wizard (#804) (closed 14 Dec: a tester confirmed the fix)
 - The World's Grave: loads and plays partway, then can't progress past midway (#806) (progress confirmed by testers; doors and scan console fix awaiting a retest)
 - The Wakening: Crota and the Wakers never spawn (mission still finishes) (#807)
@@ -143,6 +144,8 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - Every mission crashes a few seconds after the splash screen (one tester) (#909)
 - Crash at KERNELBASE+0x6055c (new site, seen once in 24 hours) (#910)
 - Strike 288 sometimes returns to the title with error "chicken" (#954)
+- The Will of Crota (first version), Cerberus Vae III: no waypoints; Dust Palace: no objective shown at the start (a tester, 16 Dec): our strike scripts never switch the waypoints on
+- Cerberus Vae III: no enemies seen on the way in (a tester, 16 Dec)
 - A Guardian Rises: black world after the first cutscene (sound works) (#960)
 - A Guardian Rises: black screen after creating a second new Guardian (#961)
 

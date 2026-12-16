@@ -60,7 +60,7 @@ index	kind	name	identifier	unlock	lab
 393	story	Download Complete	mission_pitbull	-	untested-stand-in-start
 395	story	The Iron Tomb	mission_mutt	-	untested-stand-in-start
 457	story	Bad Blood	mission_word	-	untested-stand-in-start
-79	strike	Cosmodrome strike (cosmo_portal_2)	cosmo_portal_2	-	whole-assisted
+79	strike	The Will of Crota (first version)	cosmo_portal_2	-	whole-assisted
 80	strike	Dust Palace	mars_portal_1	-	whole-assisted
 81	strike	Cerberus Vae III	mars_portal_2	-	whole-assisted
 86	strike	Winter's Run	venus_portal_2	-	whole-assisted
@@ -69,6 +69,6 @@ index	kind	name	identifier	unlock	lab
 294	strike	Shield Brothers	strike_overlord	435	whole-assisted
 297	strike	Echo Chamber	strike_tracker	435	whole-assisted
 555	strike	The Shadow Thief	strike_oyster	435	whole-assisted
-561	strike	The Will of Crota	strike_dolphin_dlc03	435	whole-assisted
+561	strike	The Will of Crota (later version)	strike_dolphin_dlc03	435	whole-assisted
 12	raid	Vault of Glass	venus_raid_1	128	whole-assisted
 160	raid	King's Fall	raid_epiphany	435	whole-assisted
