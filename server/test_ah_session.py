@@ -223,6 +223,13 @@ class ActivityHostSession(unittest.TestCase):
                             and objects_in(self.schema, data).get((0x10, 3, 0)) == {0: 9}
                             for _, subtype, data in pushes))
         folder = next(Path(self.tmp.name).glob("*/events.jsonl")).parent
+        # The server thread handles the messages at its own pace: a busy Windows runner had written
+        # only 11 frames when a fixed 0.3 s ended. Wait for the last message's console line, which
+        # follows its frame, its dump and its event.
+        deadline = time.monotonic() + 30
+        while (not any("c->ah not host 0x1 type 21" in line for line in list(self.logs))
+               and time.monotonic() < deadline):
+            c.pushes(0.02)  # keep reading: a full socket would block the server's heartbeats
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
         frames = [e for e in events if e.get("ev") == "frame"]
         self.assertEqual([e["n"] for e in frames], list(range(1, 69)))
