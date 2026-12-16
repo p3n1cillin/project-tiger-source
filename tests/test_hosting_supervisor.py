@@ -647,6 +647,19 @@ class SetRunDryRun(unittest.TestCase):
         self.assertEqual(words[-4:], ['python3', '-I', '-B', (self.t / 'current' / 'repo' / 'tools' / 'item_manager' / 'item_manager.py').as_posix()])
         self.assertFalse((self.t / 'cache' / 'item-manager' / 'talice').exists(), 'a dry run creates no data folder')
 
+    def test_the_item_names_folder_is_given_only_when_both_files_are_there(self):
+        given = lambda out: dict(w.split('=', 1) for w in shlex.split(self.item_line(out)) if w.startswith('D1_'))
+        names = self.t / 'private' / 'item-names'
+        names.mkdir(parents=True)
+        (names / 'd1-manifest-base.json.gz').write_bytes(b'x')
+        _, log, out = self.run_set('mission1', flags=['store-lab.on', 'items.on'])
+        self.assertNotIn('D1_DIM_MANIFEST_DIR', given(out))
+        self.assertIn('item manager: no item names', log)
+        (names / 'd1-manifest-strings-en.json.gz').write_bytes(b'x')
+        _, log, out = self.run_set('mission1', flags=['store-lab.on', 'items.on'])
+        self.assertEqual(given(out)['D1_DIM_MANIFEST_DIR'], names.as_posix())
+        self.assertNotIn('no item names', log)
+
     def test_the_item_manager_follows_the_port_setting_and_each_tester_gets_its_own_folder(self):
         (self.t / 'store' / 'tbob').mkdir()
         store = self.store

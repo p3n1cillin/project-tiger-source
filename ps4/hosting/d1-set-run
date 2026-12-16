@@ -225,6 +225,8 @@ AH_DUMP=(); [[ ${#AH_ENV[@]} -gt 0 ]] && AH_DUMP=(env "${AH_ENV[@]}")
 # The hosted item manager (items.on): only for a set whose store is on, started from a clean environment (env -i) with
 # exactly these names, from the release copy. It binds the set's loopback address, the one the relay's OPEN_ITEMS stream
 # connects to, at D1H_ITEMS_PORT. Its data folder is per tester (one tester's backups are never visible to another).
+# The public item names it shows are read from D1H_PRIVATE/item-names (manifest_fetch.py puts them there, README.md); a set never
+# downloads them, so without that folder every item is a number and a search by name finds nothing.
 ITEMS_CMD=(); ITEMS_DATA=
 if d1h_flag items.on; then
   if [[ -z $storemode || -z ${D1R_STORE_DIR:-} ]]; then
@@ -233,11 +235,17 @@ if d1h_flag items.on; then
     log "item manager: not started (D1H_ITEMS_PORT is not a port number)"
   else
     ITEMS_DATA=$D1H_CACHE_ROOT/item-manager/$(basename "$D1R_STORE_DIR")
+    ITEMS_NAMES=()
+    if [[ -r $D1H_PRIVATE/item-names/d1-manifest-base.json.gz && -r $D1H_PRIVATE/item-names/d1-manifest-strings-en.json.gz ]]; then
+      ITEMS_NAMES=("D1_DIM_MANIFEST_DIR=$D1H_PRIVATE/item-names")
+    else
+      log "item manager: no item names (D1H_PRIVATE/item-names is missing or incomplete): items show as numbers"
+    fi
     ITEMS_CMD=(env -i "PATH=$PATH" "HOME=$RUN" D1_ITEMS_HOSTED=1 "D1_STORE_DIR=$D1R_STORE_DIR"
       "D1_STORE_CONTROL=${D1_STORE_CONTROL:-}" "D1_PROFILE_PUSH_FILE=${D1_PROFILE_PUSH_FILE:-}"
       "D1_ITEM_MANAGER_DATA=$ITEMS_DATA" "D1_ITEM_MANAGER_BIND=$D1R_LOOP_ADDR" "D1_ITEM_MANAGER_PORT=$D1H_ITEMS_PORT"
       "D1_ORACLE=${D1_ORACLE:-}" "D1_EBOOT=${D1_EBOOT:-}" "D1_RESPONDER_ALIVE_FILE=$RUN/responder.alive"
-      D1_ITEM_MANAGER_NO_FETCH=1 "D1_FIXTURES=${D1_FIXTURES:-$CUR/repo/ps4/fixtures/56578}"
+      D1_ITEM_MANAGER_NO_FETCH=1 "${ITEMS_NAMES[@]}" "D1_FIXTURES=${D1_FIXTURES:-$CUR/repo/ps4/fixtures/56578}"
       python3 -I -B "$CUR/repo/tools/item_manager/item_manager.py")
   fi
 fi

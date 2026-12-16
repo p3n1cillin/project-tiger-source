@@ -217,10 +217,14 @@ for a store-off set, a pick set included), as `env -i` with only `PATH`, `HOME=<
 `D1_ITEM_MANAGER_DATA` (`<cache root>/item-manager/<store folder name>`, mode 700: one tester's backups are never visible to another),
 `D1_ITEM_MANAGER_BIND` (the set's loopback address, the one the relay's items stream connects to), `D1_ITEM_MANAGER_PORT`
 (`D1H_ITEMS_PORT`, default 8777, the same number as the relay's `--items-port`), `D1_ORACLE`, `D1_EBOOT`, `D1_FIXTURES`,
-`D1_ITEM_MANAGER_NO_FETCH=1` and `D1_RESPONDER_ALIVE_FILE` (`<run folder>/responder.alive`, which exists while the set runs). Logs: `item-manager.log`
+`D1_ITEM_MANAGER_NO_FETCH=1`, `D1_DIM_MANIFEST_DIR` (`<D1H_PRIVATE>/item-names`, when both files are there) and `D1_RESPONDER_ALIVE_FILE` (`<run folder>/responder.alive`, which exists while the set runs). Logs: `item-manager.log`
 and `item-manager.err.log` beside `set.log`, which says `started item-manager pid=...`, or `item manager: not started (<reason>)` (no eboot, a bad
 path ...). Like the post-game watcher, it is not part of the set's lifetime: its exit never stops the servers. The set unit's sandbox
 already writes `<cache root>` (the data folder is below it), so it needs no new path.
+
+A set never downloads the public item names. Fetch them once (about 3 MB, checksum-checked), readable by the service user:
+`python3 tools/item_manager/manifest_fetch.py <D1H_PRIVATE>/item-names`. Without them `set.log` says `no item names`, every item
+shows as a number and a search by name finds nothing.
 
 What the item manager's README lists as the operator's part (`tools/item_manager/README.md`, "Operator must"), and what the kit does:
 `ProtectHome`, `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `MemoryMax` and `TasksMax` are in the set unit; the release copy is
