@@ -135,7 +135,7 @@ sleep(3)  # open value: ours`,
       name: "phase_valley",
       region: "plains",
       short: "goto the valley, kill, the gate",
-      comment: `the valley. Three objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slice 144 and then 208), kill and the gate (a volume with its own trigger; both served in 208). The two psions of ${CHK} (served in that run on the entry to slice 24, which the party passes through during the goto) are placed as the goto starts, and the kill is done once they are dead (ours: the squads the kill counts are not written).`,
+      comment: `the valley. Three objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slice 144 and then 208), kill and the gate (a volume with its own trigger; both served in 208). The two psions of ${CHK} (served in that run on the entry to slice 24, which the party passes through during the goto) are placed as the goto starts, and the kill is done once they are dead, or after 30 s (ours: the squads the kill counts are not written). The limit is there because the valley is a public area whose enemies the client may not load: then nobody reports the psions and the kill never ended.`,
       objectives: ["sp_objective_goto", "sp_objective_kill", "sp_objective_gate"],
       encs: [CHK],
       body: `sp_objective_goto.announce()
@@ -143,7 +143,7 @@ ${CHK}.begin_bunker()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_kill.announce()
-sleep_until(${CHK}.bunker_cleared())
+sleep_until_timeout(${CHK}.bunker_cleared(), 30)  # open value: ours
 sp_objective_kill.finish()
 sp_objective_gate.announce()
 sleep_until(sp_objective_gate.reached())

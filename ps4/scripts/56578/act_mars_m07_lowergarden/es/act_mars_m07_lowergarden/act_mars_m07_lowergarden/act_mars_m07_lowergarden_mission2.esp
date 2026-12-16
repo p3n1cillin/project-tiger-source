@@ -7,8 +7,9 @@
 # shows them: goto (a volume with its own trigger; served in slice 144 and then 208), kill and the
 # gate (a volume with its own trigger; both served in 208). The two psions of enc_checkpoint_amb1
 # (served in that run on the entry to slice 24, which the party passes through during the goto)
-# are placed as the goto starts, and the kill is done once they are dead (ours: the squads the
-# kill counts are not written).
+# are placed as the goto starts, and the kill is done once they are dead, or after 30 s (ours: the
+# squads the kill counts are not written). The limit is there because the valley is a public area
+# whose enemies the client may not load: then nobody reports the psions and the kill never ended.
 
 act_mars_m07_lowergarden_goto_nav sp_objective_goto
 act_mars_m07_lowergarden_objective sp_objective_kill
@@ -25,7 +26,7 @@ script main():
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
     sp_objective_kill.announce()
-    sleep_until(enc_checkpoint_amb1.bunker_cleared())
+    sleep_until_timeout(enc_checkpoint_amb1.bunker_cleared(), 30)  # open value: ours
     sp_objective_kill.finish()
     sp_objective_gate.announce()
     sleep_until(sp_objective_gate.reached())
