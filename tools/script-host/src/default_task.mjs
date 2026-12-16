@@ -17,13 +17,20 @@
 //            every option has a limit). The content export carries no positions today, so the host gives no geometry and this rule
 //            never fires; it is here so it can once a source for positions exists. No coordinates are invented.
 //   first    the objective's lowest-index task with at least one option that names a firing area. An export that has no option data at
-//            all (older exports) cannot say, so its task 0 is taken and the log line says so.
+//            all (older exports) cannot say, so its task 0 is taken and the log line says so. Not used in NO_FIRST_WORLDS (below):
+//            there a squad only this rule would settle is left as its script placed it, with neither a task nor a default objective.
 // A squad with no objective at all is left alone, unless D1_SCRIPTS_DEFAULT_OBJECTIVE is on (src/default_objective.mjs): then a placed
 // squad whose script gave it no objective is given one first and, whether or not D1_SCRIPTS_DEFAULT_TASK is on, the rules above run on
 // it (the objective knob implies the task for the squads it gave an objective to; a squad whose script gave the objective still gets a
 // task only with the task knob). Nothing changes when both knobs are off: apply() is not even constructed.
 
 import { pickObjective } from "./default_objective.mjs";
+
+// Worlds whose one objective spans several rooms, where rule "first" gives every squad the same room's task and players saw the result.
+// The Dark Within: the dome bundle has one objective for the basement and the upper dome, so the wizard and her group got the basement
+// squads' task. Testers on Our servers saw them in the earlier dark room, and groups arriving one at a time: the first group of seven
+// filled in 0.1-0.6 s in five sessions without the default task, and in 2.2-6.8 s in three with it (14-16 December 2026).
+export const NO_FIRST_WORLDS = new Set(["act_cosmo_m1_dome_a"]);
 
 const nameOfRow = (row) => String(row.name ?? "");
 
@@ -99,7 +106,9 @@ export function pickFirstTask(tasks) {
 export class DefaultTask {
   // options: { bundles, types, fnv1, log(text), geometry?, objectiveMode?: "1" | "base", tasks?: false }
   // objectiveMode set: squads with no objective get one (src/default_objective.mjs). tasks false: only a squad given an objective here gets a task.
-  constructor({ bundles, types, fnv1, log, geometry, objectiveMode, tasks = true }) {
+  // first false: rule "first" is not used (NO_FIRST_WORLDS); a squad it would have settled keeps exactly what its script gave it.
+  constructor({ bundles, types, fnv1, log, geometry, objectiveMode, tasks = true, first = true }) {
+    this.first = first;
     this.types = types;
     this.objectiveMode = objectiveMode;
     this.tasksForAll = tasks;
@@ -202,6 +211,8 @@ export class DefaultTask {
       mem.given = mem.givenObjective?.task !== undefined
         ? this.chosen(row, objective, mem.givenObjective.task, mem.givenObjective.label, stat)
         : this.choose(row, objective, bodies, stat);
+      // Without rule "first" an objective of ours with no task is not sent either: the squad stays as its script placed it.
+      if (!mem.given && !this.first) mem.givenObjective = undefined;
     }
     if (!mem.given && !mem.givenObjective) return change;
     const next = { ...state };
@@ -260,6 +271,8 @@ export class DefaultTask {
       label = hit.label;
     } else if ((hit = pickNearestTask(tasks, row, bodies, this.geometry))) {
       rule = "nearest";
+    } else if (!this.first) {
+      this.log(`default-task: ${row.name} left as placed (rule first is off in this world)`);
     } else if ((hit = pickFirstTask(tasks))) {
       rule = hit.noOptionData ? "first, export has no option data" : "first";
     }

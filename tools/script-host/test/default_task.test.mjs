@@ -121,6 +121,30 @@ describe("rule first", () => {
   });
 });
 
+describe("without rule first (NO_FIRST_WORLDS)", () => {
+  const tasks = [task("a", 5, [opt(1)]), task("grunts", 6, [opt(2)])];
+  const build = (squadName, extra) => {
+    const logs = [];
+    const dt = new DefaultTask({ bundles: world(tasks, squadName), first: false, fnv1: hash, log: (l) => logs.push(l), types: TYPES, ...extra });
+    return { dt, logs };
+  };
+  it("a squad only that rule would settle goes out as the script placed it, logged once, with our objective dropped too", () => {
+    for (const [extra, state] of [[{}, { bodies: 2, objective: OBJ }], [{ objectiveMode: "1" }, { bodies: 2 }]]) {
+      const { dt, logs } = build("sq_wizard", extra);
+      const change = squadChange(state);
+      assert.equal(dt.apply(change), change);
+      const later = squadChange({ ...state, carried: true });
+      assert.equal(dt.apply(later), later, "a later change of the same placement too");
+      assert.equal(logs.filter((l) => l === "default-task: sq_wizard left as placed (rule first is off in this world)").length, 1);
+    }
+  });
+  it("the name rule still applies", () => {
+    const { dt } = build("sq_grunts", { objectiveMode: "1" });
+    const out = dt.apply(squadChange({ bodies: 2 }));
+    assert.deepEqual([out.state.task, out.state.taskInfluencer, out.state.objective], [1, 6, OBJ]);
+  });
+});
+
 describe("what it leaves alone", () => {
   const tasks = [task("a", 5, [opt(1)])];
   it("a script's own task wins, and is left untouched", () => {
@@ -187,6 +211,23 @@ describe("the session with the knob off", { skip: skipBs }, () => {
       });
       assert.equal(s.defaultTask, undefined);
     }
+  });
+});
+
+const DW = "act_cosmo_m1_dome_a";
+const skipDome = skipBs || (bundlesPathFor(DW, process.env) ? false : `no content export for ${DW} (set D1_BUNDLES_DIR)`);
+
+describe("The Dark Within on the content export", { skip: skipDome }, () => {
+  it("with both knobs on, the dome's squads (wizard included) carry no task and no objective", async () => {
+    const bs = await loadBullshcript();
+    const r = await runWorld({ bs, bundlesDir: process.env.D1_BUNDLES_DIR, defaultObjective: "1", defaultTask: true, world: DW });
+    assert.equal(r.error, undefined);
+    const dome = r.messages
+      .filter((m) => m.type === "rows")
+      .flatMap((m) => m.changes)
+      .filter((c) => c.kind === "squad" && c.item.bundle >>> 0 === 0x41d61614 && (c.state.bodies ?? 0) > 0);
+    assert.ok(dome.some((c) => c.item.typeIndex === 43), "the wizard was placed");
+    assert.deepEqual(dome.filter((c) => c.state.task >= 0 || c.state.objective), []);
   });
 });
 
