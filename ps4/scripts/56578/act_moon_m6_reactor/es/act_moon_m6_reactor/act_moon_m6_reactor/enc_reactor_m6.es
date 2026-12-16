@@ -309,11 +309,10 @@ def begin_kill():
     sc_foyer.wake()
     sc_storage.wake()
 
-# Each group at its own volume, on its own thread: a tester's session passes the storage before
+# The entry at the start, the others each at its own volume, on its own thread: a tester's session passes the storage before
 # the foyer. The kill is all of them (ours).
 script sc_entry():
-    pt_entry.reset()
-    sleep_until(pt_entry.is_triggered())
+    # At once, not at pt_entry: the party can pass that volume before this phase starts, and the host drops an old report.
     place_squads([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], [])
     sleep_until(squads_dead([sq_entry_trooper_a, sq_entry_trooper_b, sq_entry_trooper_c, sq_entry_trooper_d, sq_ledge_dreg_a, sq_ledge_dreg_b], []))
     entry_done = true

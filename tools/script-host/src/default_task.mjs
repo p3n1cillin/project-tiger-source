@@ -32,9 +32,8 @@ import { pickObjective } from "./default_objective.mjs";
 // filled in 0.1-0.6 s in five sessions without the default task, and in 2.2-6.8 s in three with it (14-16 December 2026). Other
 // changes went live between the two sets, so this fits the default task as the cause but is not a controlled comparison.
 // Shrine of Oryx: one objective for the whole Upper Citadel; the hall, ledge and temple groups all got the same task, and testers met the baron
-// in the first room. The Ruling House: the first servitor got its objective's first task and testers met it a room back (16 December 2026; the
-// cause is read from the rows and the reports, not from a controlled comparison).
-export const NO_FIRST_WORLDS = new Set(["act_cosmo_m1_dome_a", "act_moon_m6_reactor", "mission_pact"]);
+// in the first room (16 December 2026; the cause is read from the rows and the report, not from a controlled comparison).
+export const NO_FIRST_WORLDS = new Set(["act_cosmo_m1_dome_a", "act_moon_m6_reactor"]);
 
 const nameOfRow = (row) => String(row.name ?? "");
 

@@ -117,7 +117,7 @@ const ORYX = {
     ["1", "`phase_hellmouth`", "`hellmouth` (16)", "none", "none", "the start: ready, then the lifetime goes live; ends at once (open)"],
     ["2", "`phase_uppercitadel`", "`uppercitadel` (96)", "goto, kill", "`enc_uppercitadel_m6`", "goto (volume), kill: done when the hall's captain is dead (the baron, inferred: the only captain). Every group comes at its own volume from the phase's start, in any order"],
     ["3", "`phase_wisdom`", "`wisdom` (104)", "goto, exit", "`enc_wisdom_m6`", "goto (bound to the phase's location row), then the exit volume. The squads come at their own volumes; no kill is waited on"],
-    ["4", "`phase_reactor`", "`reactor` (72)", "goto, kill, button", "`enc_reactor_m6`", "goto (volume), kill: the entry, foyer and storage squads, each at its own volume in any order; the button (an interaction)"],
+    ["4", "`phase_reactor`", "`reactor` (72)", "goto, kill, button", "`enc_reactor_m6`", "goto (volume), kill: the entry squads from the start, the foyer and storage squads each at its own volume in any order; the button (an interaction)"],
     ["5", "`phase_reactor_darkness`", "`reactor` (72)", "boss", "`enc_reactor_m6`", "the chamber's troopers, the minions and the knight ultra"],
     ["6", "`phase_reactor_final`", "`reactor` (72)", "destroy", "`enc_reactor_m6`", "the reactor prefab placed, a 10 s wait (open value), then \`set_activity_complete()\` and the lifetime's \`end_game(30)\`"],
   ],
