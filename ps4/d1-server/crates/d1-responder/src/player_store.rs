@@ -5925,6 +5925,14 @@ fn run_command(cmd: Command) -> anyhow::Result<String> {
     Ok(out)
 }
 
+/// The activity a profile-editing command records as completed.
+fn completed_activity(cmd: &Command) -> Option<u16> {
+    match cmd {
+        Command::Complete(a) | Command::CompleteAside(a) | Command::Recomplete(a) => Some(*a),
+        _ => None,
+    }
+}
+
 fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     match &cmd {
@@ -6044,9 +6052,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         _ => {}
     }
     // `D1_QUEST_STARTER`: A Guardian Rises' completion swaps the starter quest's step first, so the
-    // profile edited below already holds it and its push goes ahead of the completion's.
-    if let Command::Complete(a) = &cmd {
-        if let Some(w) = crate::investment::starter_quest::on_completed(*a) {
+    // profile edited below already holds it and its push goes ahead of the completion's. Every
+    // completion of an activity (`Complete`, `CompleteAside`, `Recomplete`) passes here.
+    if let Some(a) = completed_activity(&cmd) {
+        if let Some(w) = crate::investment::starter_quest::on_completed(a) {
             tracing::warn!("      ⭐ {w}");
         }
     }
@@ -6640,6 +6649,16 @@ mod hex64 {
 
 #[cfg(test)]
 mod tests {
+    /// The starter quest's swap hook sees every command that records an activity completed.
+    #[test]
+    fn every_completion_command_reaches_the_starter_quest_hook() {
+        for cmd in [Command::Complete(164), Command::CompleteAside(164), Command::Recomplete(164)] {
+            assert_eq!(completed_activity(&cmd), Some(164), "{cmd:?}");
+        }
+        assert_eq!(completed_activity(&Command::Activity(164)), None);
+        assert_eq!(completed_activity(&Command::Uncomplete(164)), None);
+    }
+
     /// The gear's Light: each weighted equip index's item at curve 0 (level +0x18 plus the quality
     /// of +0x20), weighted 10 armour / 8 class item, Ghost, artifact / 12 weapons of 100. A level-40
     /// helmet with curve offset 70 is 40 + 7 = 47 -> 270; level-40 items with offset 0 are 200;

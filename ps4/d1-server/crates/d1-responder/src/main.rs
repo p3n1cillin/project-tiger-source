@@ -1068,25 +1068,40 @@ async fn deliver_pushes(
 ) {
     use tokio::io::AsyncWriteExt;
     // `D1_QUEST_STARTER`: the starter quest's grant or swap (the deletion, the new item, the
-    // profile) as one family-4 delta, ahead of the completion's own profile push.
-    if let (Some(base), Some(c)) = (*family4_version, investment::starter_quest::due()) {
-        let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
-        if let Some((version, b)) = d1_bap::investment_ops::exchange(acct, base, 0, &c.changes).push {
-            match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
-                Ok(push) => {
-                    let sn = nonces.peek(d1_bap::Direction::ServerToClient);
-                    if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
-                        nonces.advance(d1_bap::Direction::ServerToClient);
-                        if sock.write_all(&f).await.is_ok() {
-                            warn!("      ⭐⭐ STARTER QUEST PUSH: family-4 delta version {version} ({} objects), seq {server_seq}",
-                                  d1_bap::queuez_span_object_count(&b).unwrap_or(0));
-                            *family4_version = Some(version);
-                            *server_seq += 1;
-                            investment::store_io::delivered(&c);
+    // profile) as one family-4 delta, ahead of the completion's own profile push (written as the
+    // other push blocks are). It is committed to the store already, so a push that does not go out
+    // is put back and sent on the next tick, never dropped.
+    if let Some(base) = *family4_version {
+        if let Some(c) = investment::starter_quest::due() {
+            let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+            let mut sent = false;
+            match d1_bap::investment_ops::exchange(acct, base, 0, &c.changes).push {
+                None => warn!("      [conv] ⛔ starter quest push: the exchange built no push; kept for the next tick"),
+                Some((version, b)) => match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
+                    Ok(push) => {
+                        let sn = nonces.peek(d1_bap::Direction::ServerToClient);
+                        match d1_bap::seal_channel_frame(key, sn, &push) {
+                            Ok(f) => {
+                                nonces.advance(d1_bap::Direction::ServerToClient);
+                                if sock.write_all(&f).await.is_ok() {
+                                    warn!("      ⭐⭐ STARTER QUEST PUSH: family-4 delta version {version} ({} objects), seq {server_seq}",
+                                          d1_bap::queuez_span_object_count(&b).unwrap_or(0));
+                                    *family4_version = Some(version);
+                                    *server_seq += 1;
+                                    investment::store_io::delivered(&c);
+                                    sent = true;
+                                } else {
+                                    warn!("      [conv] ⛔ starter quest push: the write failed; kept for the next tick");
+                                }
+                            }
+                            Err(e) => warn!("      [conv] ⛔ starter quest push: the seal failed ({e}); kept for the next tick"),
                         }
                     }
-                }
-                Err(e) => warn!("      [conv] ⛔ starter quest push REFUSED by the push accept-set: {e}"),
+                    Err(e) => warn!("      [conv] ⛔ starter quest push REFUSED by the push accept-set: {e}; kept for the next tick"),
+                },
+            }
+            if !sent {
+                investment::starter_quest::requeue(c);
             }
         }
     }
