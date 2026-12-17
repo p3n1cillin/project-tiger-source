@@ -393,7 +393,8 @@ LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& kno
     s.teleport = isOn(knobs, "D1_TELEPORT");
     if (const char* v = get(knobs, kKnobWidth); v && knobProblem(kKnobWidth, v).empty()) s.width = std::atoi(v);
     if (const char* v = get(knobs, kKnobHeight); v && knobProblem(kKnobHeight, v).empty()) s.height = std::atoi(v);
-    s.towerNpcs = isOn(knobs, kKnobTowerNpcs);
+    // On unless the file says "0" (#1091): a file from before wrote an empty value for the old default.
+    { const char* t = get(knobs, kKnobTowerNpcs); s.towerNpcs = !(t && std::string_view(t) == "0"); }
     s.fps60 = isOn(knobs, kKnobFps60);
     s.startItems = isOn(knobs, kKnobStartItems);
     s.autoReports = autoReportsEnabled(knobs);
@@ -429,7 +430,7 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k["D1_TELEPORT"] = flag(s.teleport);
     k[kKnobWidth] = std::to_string(s.width);
     k[kKnobHeight] = std::to_string(s.height);
-    k[kKnobTowerNpcs] = flag(s.towerNpcs);
+    k[kKnobTowerNpcs] = s.towerNpcs ? "" : "0";
     k[kKnobFps60] = flag(s.fps60);
     k[kKnobStartItems] = flag(s.startItems);
     // On is the default and is written as an empty value (read as on); "0" is the player's choice to turn it off.

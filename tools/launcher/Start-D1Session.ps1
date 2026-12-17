@@ -24,7 +24,7 @@
               the committed ps4/fixtures/56578/scripts/activities.txt with the `regions=5:104,6:105` entry
               of AGR's phases 5 and 6 (the bridge's own phase log lines; docs/STATUS.md,
               notes/ps4-56578-story-missions-2026-11-05.md) added to its row 164, staged beside the run.
-              "Tower characters" (D1_LAUNCHER_TOWER_NPCS=1, experimental, off by default) also places the
+              "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0; its placements are a stand-in) also places the
               characters of all three Tower areas, in this session and in orbit (This PC servers):
               tools/ps4_setup/d1-tower-npcs.py into a staged copy of the mission folder whose
               world-table-cine-live.txt Tower rows name the new list, with D1_AH_SENSOR_AUTHORITY=3,1,0.
@@ -512,21 +512,27 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         }
     }
 
-    # Settings "Tower characters" (experimental, off by default): the characters of all three Tower areas, in the
+    # Settings "Tower characters" (on unless set to 0, #1091): the characters of all three Tower areas, in the
     # orbit session as in the tower session. The orbit session's world table names the Tower North hand list
     # only (15 squads), so without it the plaza's and the hangar's vendors (the Cryptarch, the Postmaster, the
     # Gunsmith...) are not there when an orbit session goes to the Tower. Hosted sessions serve their own Tower.
-    $towerNpcs = -not $Hosted -and $own['D1_LAUNCHER_TOWER_NPCS'] -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
+    $towerNpcs = -not $Hosted -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
     $stageMission = Join-Path $stage 'mission'
     $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
-    $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+    # The release brings its own Python; a checkout uses the one on PATH. Without one the session still starts.
+    $python = Join-Path $Repo 'bin\python\python.exe'
+    if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
+    if ($towerNpcs -and -not $python) {
+        $towerNpcs = $false
+        $m = 'Tower characters: no Python found, so the Tower keeps only its first area''s characters'
+        if ($DryRun) { $planned += $m } else { Write-Warning $m }
+    }
     if ($towerNpcs) {
         $Fix = Get-Loc Fixtures
         if (-not (Test-Path -LiteralPath $npcTool)) {
             $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
             if ($DryRun) { $planned += $m } else { throw $m.Substring(8) }
         }
-        if (-not $python) { $m = 'MISSING python on PATH (d1-tower-npcs.py needs it)'; if ($DryRun) { $planned += $m } else { throw $m.Substring(8) } }
         $list = 'sensor-clients-city_tower_all-areas.txt'
         $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
         $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"

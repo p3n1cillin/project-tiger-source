@@ -136,7 +136,7 @@ std::string writeKnobs(const std::map<std::string, std::string>& knobs);
 // What the Settings window edits, as the knobs the fork and the lab tools read.
 struct LauncherSettings {
     int width = 1920, height = 1080;  // D1Video size, applied to config.json for one session; not 1920x1080 turns D1_VIDEO on
-    bool towerNpcs = false;           // the Tower session places the characters of all three areas (experimental)
+    bool towerNpcs = true;            // This PC servers place the characters of all three Tower areas (orbit and tower sessions)
     std::string fullscreen;           // D1_FULLSCREEN: "", "off", "borderless", "exclusive"
     int fps = -1;                     // D1_FPS: -1 = unset (the session's default, 60), 0 = uncapped, else 10..1000
     bool showFps = false;             // D1_OVERLAY=1

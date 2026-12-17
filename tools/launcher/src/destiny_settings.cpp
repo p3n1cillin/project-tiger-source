@@ -390,7 +390,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                               {"##discord", "Show what I'm playing in Discord",
                                "Discord rich presence: \"Playing Project Tiger\" with where you are (In orbit, The Tower, a mission). Discord's own activity sharing must be on too.",
                                &s.discord},
-                              {"##towernpcs", "Tower characters (experimental)", "Places the characters of all three Tower areas", &s.towerNpcs},
+                              {"##towernpcs", "Tower characters (This PC servers)", "Places the characters of all three Tower areas", &s.towerNpcs},
                               {"##fps60", "Frame rate above 30 (experimental)",
                                "Uses the 60 Hz game clock so the in-game frame-rate setting can go above 30. Known issue: a crash in the first mission between the Breach and the Divide (#662).",
                                &s.fps60},

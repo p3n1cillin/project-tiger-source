@@ -72,7 +72,7 @@ fn side_key() -> u64 {
 }
 
 /// The served character: `D1_CHARACTER_SOID`, class `D1_CHARACTER_CLASS` (default 0, the served
-/// Titan) and level `D1_CHARACTER_LEVEL` (default 40, the geared Guardian's).
+/// Titan; [`wire_store`] takes the profile's own class) and level `D1_CHARACTER_LEVEL` (default 40, the geared Guardian's).
 pub fn served_character() -> Character {
     Character {
         id: crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101),
@@ -85,7 +85,10 @@ pub fn served_character() -> Character {
 
 pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMap<u16, u64>, profile: Vec<u8>, next_soid: u64) -> WireStore {
     let side = SIDE.lock().ok().and_then(|mut g| g.remove(&side_key())).unwrap_or_else(MemoryStore::new);
-    WireStore { character: served_character(), account, account_instances, profile, next_soid, side }
+    // The class is the Guardian's own (its equipped subclass): the default made every Guardian a Titan.
+    let mut character = served_character();
+    character.class = crate::player_store::guardian_class(Some(&profile)).unwrap_or(character.class);
+    WireStore { character, account, account_instances, profile, next_soid, side }
 }
 
 pub fn keep_side(side: MemoryStore) {

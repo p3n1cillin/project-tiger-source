@@ -183,6 +183,22 @@ pub fn grant_line(target: &GrantTarget, activity_hash: u32, outcome: GrantOutcom
     Ok(line)
 }
 
+/// `D1_ACTIVITY_ENGRAMS`: on with `1` (unset, empty or anything else: off).
+fn activity_engrams_on() -> bool {
+    std::env::var("D1_ACTIVITY_ENGRAMS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// Whether a grant asks the responder to roll its end-of-activity engrams (`engrams=1`, the
+/// responder's `loot.drop_chance` placeholder): with `D1_ACTIVITY_ENGRAMS` on, for a completed
+/// activity, public event or patrol mission and a Crucible match played to its results (Private
+/// Matches included: the host does not tell them apart yet). An activity ended incomplete or
+/// abandoned rolls none, and a chest and a resource node keep their own loot. Off, no grant asks
+/// (as before).
+pub fn rolls_engrams(on: bool, outcome: &crate::rewards::ActivityOutcome) -> bool {
+    use crate::rewards::ActivityOutcome as O;
+    on && outcome.completed() && !matches!(outcome, O::Chest { .. } | O::ResourceNode { .. })
+}
+
 /// ── stream R ── A Crucible outcome as one log word: `crucible:won` / `crucible:lost`, then
 /// `:mercy`, `:ib` (Iron Banner), `:place=N` and `:trials=W-L` (with `:flawless`, `:ended`).
 pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
@@ -354,7 +370,8 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         } else {
             GrantTarget::Key(character.key())
         };
-        self.forward(target, activity_hash, (*outcome).into(), GrantDetails { source: Some(source), reputation, ..GrantDetails::default() })
+        let engrams = rolls_engrams(activity_engrams_on(), outcome);
+        self.forward(target, activity_hash, (*outcome).into(), GrantDetails { source: Some(source), reputation, engrams, ..GrantDetails::default() })
     }
 
     /// ⭐ Stream O2: the hand-off goes out as a `handoff` line, after the activity's grant (the
@@ -419,6 +436,23 @@ pub fn special_weapon_line(target: &GrantTarget) -> Result<String, String> {
 mod tests {
     use super::*;
     use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef, EventTier};
+
+    #[test]
+    fn end_of_activity_engrams_follow_the_switch_and_skip_chests_nodes_and_unfinished_runs() {
+        let crucible = ActivityOutcome::Crucible(crate::pvp_driver::CrucibleOutcome {
+            playlist: 0, won: false, mercy: false, place: 4, faction: crate::pvp_driver::Faction::Crucible,
+            reputation: 0, level_advantages: false, trials: None,
+        });
+        for o in [ActivityOutcome::Completed, ActivityOutcome::PatrolMission { beacon: 1 }, crucible,
+                  ActivityOutcome::PublicEvent { event_id: 1, completed: true, tier: None }] {
+            assert!(rolls_engrams(true, &o), "{o:?}");
+            assert!(!rolls_engrams(false, &o), "off: {o:?}");
+        }
+        for o in [ActivityOutcome::EndedIncomplete, ActivityOutcome::Abandoned, ActivityOutcome::Chest { bundle: 1, index: 0 },
+                  ActivityOutcome::ResourceNode { bundle: 1, index: 0 }, ActivityOutcome::PublicEvent { event_id: 1, completed: false, tier: None }] {
+            assert!(!rolls_engrams(true, &o), "{o:?}");
+        }
+    }
 
     fn identity() -> Vec<u8> {
         let mut b = vec![0u8; 40];
