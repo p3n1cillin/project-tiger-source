@@ -121,7 +121,7 @@ describe("rule first", () => {
   });
 });
 
-describe("without rule first (NO_FIRST_WORLDS)", () => {
+describe("without rule first (the session's setting)", () => {
   const tasks = [task("a", 5, [opt(1)]), task("grunts", 6, [opt(2)])];
   const build = (squadName, extra) => {
     const logs = [];
@@ -238,14 +238,13 @@ if (skipExport) console.log(`# skipped: ${skipExport}`);
 describe("Chamber of Night on the content export", { skip: skipExport }, () => {
   const squads = (messages) => messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad");
 
-  it("with the knob on, every placed squad leaves the host with a task >= 0", async () => {
+  it("with the knob on, squads get tasks by name only, never from rule first", async () => {
     const bs = await loadBullshcript();
     const r = await runWorld({ bs, bundlesDir: process.env.D1_BUNDLES_DIR, defaultTask: true, world: CN });
     assert.equal(r.error, undefined);
     const placed = squads(r.messages).filter((c) => (c.state.bodies ?? 0) > 0);
     assert.ok(placed.length > 10, `squads were placed (${placed.length} changes)`);
-    const bad = [...new Set(placed.filter((c) => !(c.state.task >= 0 && c.state.taskInfluencer >= 0)).map((c) => `${c.item.bundle}:${c.item.typeIndex}`))];
-    assert.deepEqual(bad, [], "no placed squad is without a task");
+    assert.equal(r.summary.first, 0, "rule first is off in the session (it sent squads to the wrong room)");
     assert.deepEqual(r.summary.noObjective, []);
     assert.ok(r.logs.some((l) => l.startsWith("default-task: ")));
   });

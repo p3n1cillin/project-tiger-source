@@ -233,14 +233,15 @@ if (skipExport) console.log(`# skipped: ${skipExport}`);
 describe(`${WORLD} on the content export`, { skip: skipExport }, () => {
   const squads = (messages) => messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad");
 
-  it("with the objective knob on (task knob off), every placed squad leaves the host with an objective and a task >= 0", async () => {
+  it("with the objective knob on (task knob off), squads matched by name get an objective and a task, and none comes from rule first", async () => {
     const bs = await loadBullshcript();
     const r = await runWorld({ bs, bundlesDir: process.env.D1_BUNDLES_DIR, defaultObjective: "1", defaultTask: false, world: WORLD });
     assert.equal(r.error, undefined);
     const placed = squads(r.messages).filter((c) => (c.state.bodies ?? 0) > 0);
     assert.ok(placed.length > 50, `squads were placed (${placed.length} changes)`);
-    const bad = [...new Set(placed.filter((c) => !(c.state.objective && c.state.task >= 0 && c.state.taskInfluencer >= 0)).map((c) => `${c.item.bundle}:${c.item.typeIndex}`))];
-    assert.deepEqual(bad, [], "no placed squad is without an objective or a task");
+    // a squad only rule first would have settled keeps what its script gave it (no task, no default objective)
+    assert.ok(placed.some((c) => c.state.objective && c.state.task >= 0), "squads matched by name still get an objective and a task");
+    assert.equal(r.summary.first, 0, "rule first is off in the session (it sent squads to the wrong room)");
     assert.deepEqual(r.summary.noObjective, []);
     assert.ok(r.logs.some((l) => /^default-objective: .+ -> .+ \((task-name|prefab-prefix|sole-objective|own-token)\)$/.test(l)));
     assert.ok(!r.logs.some((l) => l.includes("(base-objective)")));

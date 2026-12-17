@@ -43,9 +43,10 @@ placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
    (squad rows hold cells and member archetype hashes, firing areas are named rows), so the sidecar gives no geometry and this rule never
    fires. No coordinates are invented; the rule is implemented and tested on synthetic geometry for when a source exists.
 3. **first**: the objective's lowest-index task with at least one option naming a firing area. An export without task options (made
-   before #842) cannot say; task 0 is taken and the log line says "first, export has no option data". Not used in the worlds of
-   `NO_FIRST_WORLDS` (`src/default_task.mjs`; today The Dark Within and Shrine of Oryx, where one objective spans several rooms): a squad
-   only this rule would settle is left as its script placed it, with neither a task nor a default objective.
+   before #842) cannot say; task 0 is taken and the log line says "first, export has no option data". The session does not use it (`first: false`
+   in `src/session.mjs`): where one objective spans several rooms it sent squads to the wrong room in four missions, and the live
+   captures of two of them show those squads with task -1. A squad only this rule would settle is left as its script placed it, with
+   neither a task nor a default objective.
 
 A squad placed with no objective is left alone (a script or generator gap), unless `D1_SCRIPTS_DEFAULT_OBJECTIVE` is on (next section). `tools/task-report.mjs` (`D1_BUNDLES_DIR=<exports> node
 tools/task-report.mjs [--only a,b] [--lines]`) runs every world folder under ps4/scripts/56578 offline and prints, per world, the squads

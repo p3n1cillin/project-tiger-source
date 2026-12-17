@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
-import { DefaultTask, NO_FIRST_WORLDS } from "./default_task.mjs";
+import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
@@ -138,7 +138,7 @@ export class ActivitySession {
     this.defaultTask = (options.defaultTask || options.defaultObjective) && !this.standIn
       ? new DefaultTask({
           bundles: this.bundles,
-          first: !NO_FIRST_WORLDS.has(this.activity.name),
+          first: false, // rule "first" is our guess and sent squads to the wrong room (src/default_task.mjs)
           fnv1: this.api.fnv1,
           log: (line) => this.log(line),
           objectiveMode: options.defaultObjective || undefined,
