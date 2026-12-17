@@ -1573,11 +1573,15 @@ struct SelectState {
     select_due: bool,
     /// The family-4 span as `build_family_body_inner` built it, profile included.
     family4_full_span: Option<Vec<u8>>,
+    /// The player signed the character out (505): the next primary-connection echo takes it away.
+    signout_due: bool,
+    /// The select was re-armed by a 505, so a Guardian created in this process is withheld too.
+    signed_out: bool,
 }
 
 impl SelectState {
     fn new() -> Self {
-        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None }
+        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false }
     }
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
@@ -1586,8 +1590,26 @@ impl SelectState {
     fn applies(&self, family: u32) -> bool {
         self.pending
             && family == d1_bap::QUEUEZ_FAMILY_ACCOUNT
-            && !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed)
+            && (self.signed_out || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
             && !players::current_is_other()
+    }
+
+    /// "Change Character" (505). The client goes back to character select when its account names no
+    /// profile any more (`0x78DDC0` returns 3, cleanup reason 12); the reply alone does nothing. The
+    /// client also sends 505 itself after A Guardian Rises, only while completion sub 673 is 2
+    /// (`0x78E2A0`): `by_client` leaves that route as it was.
+    fn on_505(&mut self, by_client: bool) {
+        if character_select_enabled() && !by_client {
+            *self = SelectState { signout_due: true, signed_out: true, ..SelectState::new() };
+        }
+    }
+
+    /// The sign-out push: the family-4 span without the profile as a delta at `version`; the full
+    /// one is kept for the 504.
+    fn signout_delta(&mut self, acct: u64, chr: u64, version: u32) -> Option<Vec<u8>> {
+        let wire = build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, acct, chr, "", Some(self));
+        self.family4_full_span.as_ref()?;
+        d1_bap::queuez_span_as_delta(&wire, version)
     }
 
     /// The client sent 504 (`login_character`, cross on a card): release the profile on the next
@@ -4460,6 +4482,9 @@ async fn main() -> Result<()> {
                                                                             select.on_501();
                                                                             warn!("      ⭐ 501 answered - account now reports 1 character; family push re-armed");
                                                                         }
+                                                                        if id == d1_bap::character_lifecycle::SIGNOUT_CHARACTER {
+                                                                            select.on_505(player_store::client_signs_out_itself());
+                                                                        }
                                                                         Some(d1_bap::investment_message_response_with_body(
                                                                             i.sequence, id, st, &body))
                                                                     } else if let Some(served) = investment::serve(id, plain.get(8..).unwrap_or(&[]), family4_version) {
@@ -5614,6 +5639,31 @@ async fn main() -> Result<()> {
                                                                                    VALID and the plane will not rebuild.", base.len());
                                                                         }
                                                                     }
+                                                                }
+                                                            }
+
+                                                            if select.signout_due
+                                                                && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
+                                                                && inner_type == Some(d1_bap::TYPE_ECHO_REQUEST)
+                                                            {
+                                                                select.signout_due = false;
+                                                                let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+                                                                let chr = env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101);
+                                                                let version = next_family4_version(family4_version, None);
+                                                                match select.signout_delta(acct, chr, version).map(|b| conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, server_seq, &b)) {
+                                                                    Some(Ok(push)) => {
+                                                                        let sn = nonces.peek(d1_bap::Direction::ServerToClient);
+                                                                        if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
+                                                                            nonces.advance(d1_bap::Direction::ServerToClient);
+                                                                            if sock.write_all(&f).await.is_ok() {
+                                                                                warn!("      ⭐ character select: 505 → family-4 delta v{version} without the profile");
+                                                                                family4_version = Some(version);
+                                                                                server_seq += 1;
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    Some(Err(e)) => warn!("      [conv] ⛔ sign-out delta REFUSED by the push accept-set: {e}"),
+                                                                    None => warn!("      ⛔ character select: 505 seen but the family-4 span could not be withheld"),
                                                                 }
                                                             }
 
@@ -6855,6 +6905,30 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(sel.delta(None), None);
         // and a later delivery is today's full body
         assert_eq!(build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel)), full);
+        select_reset();
+    }
+
+    #[test]
+    fn change_character_takes_the_profile_away_until_the_next_504() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        let full = build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "");
+        let mut sel = SelectState::new();
+        sel.on_505(false);
+        assert!(!sel.signout_due, "knob off: the reply alone, as before");
+        std::env::set_var("D1_CHARACTER_SELECT", "1");
+        latch_created(Some(SEL_CHR)); // also for a Guardian made in this process
+        let mut sel = SelectState { pending: false, ..SelectState::new() };
+        sel.on_505(true);
+        assert!(!sel.signout_due && !sel.pending, "A Guardian Rises' own sign-out stays as it was");
+        sel.on_505(false);
+        assert!(sel.signout_due);
+        let out = sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
+        assert_eq!((d1_bap::queuez_span_version(&out), span_profile_count(&out)), (Some(5), 0));
+        assert_eq!(span_account_payload(&out), d1_bap::account_payload_without_field3(&span_account_payload(&full)).unwrap());
+        sel.on_504();
+        let (v, back) = sel.delta(Some(5)).unwrap();
+        assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing a Guardian gives it back");
         select_reset();
     }
 

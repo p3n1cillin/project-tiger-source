@@ -3977,6 +3977,11 @@ pub fn view<T>(f: impl FnOnce(&Store) -> T) -> Option<T> {
     current_store().and_then(|m| m.lock().ok().map(|s| f(&s)))
 }
 
+/// Whether the client may send 505 by itself now: completion sub 673 is 2 until A Guardian Rises is done.
+pub fn client_signs_out_itself() -> bool {
+    view(|s| s.chr().profile_object.as_ref().and_then(|o| o.get(layout::COMPLETIONS + 673).copied()) == Some(2)).unwrap_or(false)
+}
+
 fn with(what: &str, f: impl FnOnce(&mut Store) -> anyhow::Result<Vec<String>>) {
     let Some(m) = current_store() else { return };
     let Ok(mut s) = m.lock() else { return };
