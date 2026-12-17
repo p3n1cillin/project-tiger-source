@@ -736,14 +736,8 @@ fn main() -> anyhow::Result<()> {
                         clients,
                         // ⭐ D1_AH_SENSOR_AUTHORITY=<machine>[,<seq>[,<applied>]]: every authority block to
                         // that machine (see `SensorAuthority`). Unset = no authority table.
-                        authority: std::env::var("D1_AH_SENSOR_AUTHORITY").ok().and_then(|v| {
-                            let mut it = v.split(',').map(|s| s.trim().parse::<u32>().ok());
-                            let machine = it.next()??;
-                            let seq = it.next().flatten().unwrap_or(1);
-                            let applied = it.next().flatten().unwrap_or(1) != 0;
-                            tracing::info!("⭐ D1_AH_SENSOR_AUTHORITY: all 65 authority blocks to machine {machine}, seq {seq}, applied {applied}");
-                            Some(d1_oracle::sensor::SensorAuthority::all_to_with(machine as u8, seq as u16, applied))
-                        }),
+                        // D1_AH_SENSOR_AUTHORITY_ACTIVITIES: only in those activities' frames (below).
+                        authority: d1_activity_host::generated::sensor_authority(None),
                     };
                     // `D1_AH_SENSOR_PHASE_FILE` + `D1_AH_SENSOR_PHASES=3,4,5`: one frame per listed
                     // phase, chosen per send from the file's content (state.rs).
@@ -856,7 +850,7 @@ fn main() -> anyhow::Result<()> {
                             .and_then(|v| d1_activity_host::generated::parse_activities(&v));
                         let private_start = std::env::var("D1_AH_WORLDS_PRIVATE_START").is_ok_and(|v| v == "1");
                         let (plans, skipped) = generated.plans(only.as_deref(), private_start);
-                        let mut frames: std::collections::HashMap<(String, u32, u32), (Vec<u8>, Vec<u8>)> =
+                        let mut frames: std::collections::HashMap<(String, u32, u32, bool), (Vec<u8>, Vec<u8>)> =
                             std::collections::HashMap::new();
                         let mut added = 0usize;
                         let player_bundle = d1_activity_host::generated::player_bundle_enabled();
@@ -875,10 +869,13 @@ fn main() -> anyhow::Result<()> {
                                     );
                                 }
                             }
-                            let key = (p.world.name.clone(), p.start_region, p.group);
+                            let mut world_params = params.clone();
+                            if world_params.authority.is_none() {
+                                world_params.authority = d1_activity_host::generated::sensor_authority(Some(p.index));
+                            }
+                            let key = (p.world.name.clone(), p.start_region, p.group, world_params.authority.is_some());
                             // D1_AH_REEF_AMBIENT: the Reef with its cast placed is served with the
                             // authority table its squads need (generated::social_cast_authority).
-                            let mut world_params = params.clone();
                             if d1_activity_host::social_ambient::enabled() {
                                 if let Some(a) = d1_activity_host::generated::social_cast_authority(&p.world.name, &p.list) {
                                     tracing::info!("⭐ D1_AH_REEF_AMBIENT: {} is served with its cast placed and the client holding authority", p.world.name);
@@ -983,8 +980,12 @@ fn main() -> anyhow::Result<()> {
                             };
                             let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3]))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_MISSION_STEPS {}: {e}", f[3]))?;
+                            let mut step_params = params.clone();
+                            if step_params.authority.is_none() {
+                                step_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
+                            }
                             let build = |team: i32| {
-                                let p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
+                                let p = d1_activity_host::sensor_list::params_for_list(&step_params, group, team, &list)
                                     .map_err(|e| anyhow::anyhow!("D1_AH_MISSION_STEPS {}: {e:#}", f[3]))?;
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };

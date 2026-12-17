@@ -1832,7 +1832,10 @@ impl ScriptConfig {
         let bundles_dir = std::env::var("D1_BUNDLES_DIR").ok();
         let mut activities = HashMap::new();
         let mut cache = SliceRowsCache::new();
-        for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
+        // D1_AH_SCRIPTS_SKIP=164,...: these rows are left out; the activities play on D1_AH_MISSION_STEPS.
+        let skip = std::env::var("D1_AH_SCRIPTS_SKIP").unwrap_or_default();
+        let skipped = |line: &str| skip.split(',').any(|s| !s.trim().is_empty() && line.split_whitespace().next() == Some(s.trim()));
+        for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty() && !skipped(l)) {
             let mut a = ScriptedActivity::parse_cached(line, base, &read, worlds.as_ref(), &mut cache)
                 .map_err(|e| format!("D1_AH_SCRIPTS_ACTIVITIES: {e}"))?;
             if a.bundles_path.is_none() {

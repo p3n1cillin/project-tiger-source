@@ -600,14 +600,9 @@ impl CrucibleConn {
     }
 }
 
-/// the launch's `D1_AH_SENSOR_AUTHORITY=<machine>[,<seq>[,<applied>]]`, parsed as main.rs does.
+/// the launch's `D1_AH_SENSOR_AUTHORITY=<machine>[,<seq>[,<applied>]]`, as main.rs does.
 fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
-    let v = std::env::var("D1_AH_SENSOR_AUTHORITY").ok()?;
-    let mut it = v.split(',').map(|s| s.trim().parse::<u32>().ok());
-    let machine = it.next()??;
-    let seq = it.next().flatten().unwrap_or(1);
-    let applied = it.next().flatten().unwrap_or(1) != 0;
-    Some(d1_oracle::sensor::SensorAuthority::all_to_with(machine as u8, seq as u16, applied))
+    crate::generated::sensor_authority(None)
 }
 
 /// `D1_AH_CRUCIBLE_PLAYER_TEAM`: the spawn team the joining player's bundle carries (unset: 0).

@@ -482,7 +482,26 @@ pub struct Sources {
     pub vendor_account_slots: Option<String>,
 }
 
+/// `D1_CREATED_FIXTURES=<folder>`: what a Guardian made through character creation starts from (the
+/// tutorial inventory, profile and cards in it), whatever the session's own fixtures are. Unset: the
+/// session's, so a Guardian created in an orbit session got the geared Guardian's three weapons.
+fn created_fixtures() -> Option<PathBuf> {
+    std::env::var_os("D1_CREATED_FIXTURES").filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
 impl Sources {
+    /// What a created Guardian is seeded from ([`created_fixtures`]).
+    fn for_created() -> Self {
+        let mut src = Self::from_env();
+        if let Some(dir) = created_fixtures() {
+            let at = |name: &str| Some(dir.join(name).to_string_lossy().into_owned());
+            src.profile_file = at("profile-tutorial-t.bin");
+            src.inventory = at("inventory-tutorial");
+            src.roster_dir = at("rosters-f0-tutorial");
+        }
+        src
+    }
+
     pub fn from_env() -> Self {
         let var = |k: &str| std::env::var(k).ok();
         Sources {
@@ -4602,7 +4621,7 @@ pub fn begin_created() -> Option<u64> {
         return None;
     }
     let mut s = current_store()?.lock().unwrap_or_else(|e| e.into_inner());
-    (s.character_soid() != 0).then(|| s.begin_created(&Sources::from_env()))
+    (s.character_soid() != 0).then(|| s.begin_created(&Sources::for_created()))
 }
 
 /// A 501 whose look cannot be written: persist the pending mark now.
@@ -5716,6 +5735,12 @@ pub fn pickup_keeps_own_cards(create_if_new: bool, created: bool) -> bool {
     create_if_new && created
 }
 
+/// With `D1_CREATED_FIXTURES` (a session any Guardian plays): whether this one finished A Guardian
+/// Rises before, so its replay does not hand out the tutorial rifle and profile again.
+pub fn pickup_already_had() -> bool {
+    created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
+}
+
 /// The pickup's change to a profile object, applied to the character's current one: every byte the
 /// grant's profile (`after`) changes from the profile it was built against (`base`) is set in
 /// `current`, unless the store has changed that byte itself, which it keeps. Returns the object and
@@ -5774,7 +5799,7 @@ pub fn profile_without_override(payload: Vec<u8>) -> Vec<u8> {
 /// object is unavailable: the grant then sends its fixture profile as before.
 pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
     let m = current_store()?;
-    let seed_path = std::env::var("D1_PROFILE_FILE").ok().filter(|p| !p.trim().is_empty())?;
+    let seed_path = Sources::for_created().profile_file.filter(|p| !p.trim().is_empty())?;
     let seed = std::fs::read(&seed_path).ok()?;
     let oracle = crate::vendor::oracle_path();
     let decode = |payload: &[u8], name: &str| {
@@ -9068,6 +9093,21 @@ content_index	stats
             assert_eq!(art_cache().lock().unwrap().get(&(3598, class)).copied(), Some((2364, 19)), "class {class}");
         }
         assert_eq!(art_slot_cache().lock().unwrap().get(&3598).copied(), Some(6), "a primary");
+    }
+
+    #[test]
+    fn a_created_guardian_is_seeded_from_the_created_fixtures_in_any_session() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let old = std::env::var_os("D1_CREATED_FIXTURES");
+        std::env::remove_var("D1_CREATED_FIXTURES");
+        assert_eq!(Sources::for_created().inventory, Sources::from_env().inventory, "unset: the session's own");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/characters");
+        std::env::set_var("D1_CREATED_FIXTURES", &dir);
+        let src = Sources::for_created();
+        match old { Some(v) => std::env::set_var("D1_CREATED_FIXTURES", v), None => std::env::remove_var("D1_CREATED_FIXTURES") }
+        for p in [src.inventory, src.profile_file, src.roster_dir] {
+            assert!(Path::new(&p.clone().unwrap()).exists(), "{p:?}");
+        }
     }
 
     #[test]

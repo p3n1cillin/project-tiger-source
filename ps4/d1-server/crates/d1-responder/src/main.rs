@@ -3055,6 +3055,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_FAMILY42", "<unset>", "family 4/type 2 key-only object"),
     ("D1_INVENTORY", "capture-rig/inventory", "family 4/type 3 item elements (dir or file)"),
     ("D1_ITEM_SOID_BASE", "0xD100000000000301", "first item instance SOID"),
+    ("D1_CREATED_FIXTURES", "<unset>", "Folder with inventory-tutorial, profile-tutorial-t.bin and rosters-f0-tutorial: what a Guardian made through character creation starts from, in any session. Unset = the session's own D1_INVENTORY, D1_PROFILE_FILE and D1_ROSTER_DIR"),
     ("D1_SUBCLASS_LEVELS", "<unset>", "1 = a created Guardian's subclass starts at XP 0 with only its base nodes (no ability icons), and the equipped subclass earns the XP the Guardian earns, so the grenade (level 2), jump (3), Super (4) and melee (5) are chosen on the subclass screen as they unlock. Needs the player store, D1_STARTING_KIT and D1_TALENT_NODE_TOOL"),
     ("D1_ITEM_GRIDS_ON_SERVE", "0", "1 = served fixture items whose element says talent grid 0xFFFF but whose definition has a grid are served with it (grid index, ordinal, XP 0, auto-unlock nodes active). Offline only: node-state bytes decoded from the client's readers, never seen served"),
     ("D1_PROGRESSIONS", "<unset>", "family 2 elements - where LEVEL and LIGHT live"),
@@ -5745,6 +5746,10 @@ async fn main() -> Result<()> {
                                                                     warn!("      ⛔ loot grant waits: no family-4 baseline accepted yet");
                                                                 } else {
                                                                     for nonce in std::mem::take(&mut loot_grants_due) {
+                                                                        if player_store::pickup_already_had() {
+                                                                            warn!("      loot grant {nonce:#x}: this Guardian finished the mission before; nothing delivered");
+                                                                            continue;
+                                                                        }
                                                                         let Some((soid, element, profile)) = loot_grant_for(nonce) else {
                                                                             warn!("      ⛔ no D1_LOOT_GRANT entry for claimed nonce {nonce:#x}: nothing delivered");
                                                                             continue;

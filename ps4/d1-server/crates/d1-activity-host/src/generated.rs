@@ -635,8 +635,33 @@ pub fn place_social_cast(world: &str, list: &str) -> String {
 /// other world (the Reef only), and when `D1_AH_SENSOR_AUTHORITY` already sets one for all frames.
 pub fn social_cast_authority(world: &str, list: &str) -> Option<d1_oracle::sensor::SensorAuthority> {
     let placed = list.lines().any(|l| l.contains(&format!(" 0x{TAG_SQUAD:08X} ")) || l.contains(" 0x80800868 "));
-    (placed && std::env::var_os("D1_AH_SENSOR_AUTHORITY").is_none() && crate::open_world::SocialSpace::from_world_name(world) == Some(crate::open_world::SocialSpace::Reef))
+    (placed && sensor_authority(None).is_none() && crate::open_world::SocialSpace::from_world_name(world) == Some(crate::open_world::SocialSpace::Reef))
         .then(|| d1_oracle::sensor::SensorAuthority::all_to_with(3, 1, false))
+}
+
+/// `D1_AH_SENSOR_AUTHORITY=<machine>[,<seq>[,<applied>]]`: every authority block to that machine, in
+/// the frames of `activity`. `D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,...` limits it to those activities
+/// (unset: every frame), so one session can play A Guardian Rises on its steps and every other world
+/// on its scripts. `None` asks for frames that belong to no single activity.
+pub fn sensor_authority(activity: Option<u16>) -> Option<d1_oracle::sensor::SensorAuthority> {
+    authority_for(
+        &std::env::var("D1_AH_SENSOR_AUTHORITY").ok()?,
+        std::env::var("D1_AH_SENSOR_AUTHORITY_ACTIVITIES").ok().as_deref(),
+        activity,
+    )
+}
+
+fn authority_for(spec: &str, only: Option<&str>, activity: Option<u16>) -> Option<d1_oracle::sensor::SensorAuthority> {
+    if let Some(only) = only.map(str::trim).filter(|v| !v.is_empty()) {
+        if !only.split(',').any(|a| activity.is_some() && a.trim().parse().ok() == activity) {
+            return None;
+        }
+    }
+    let mut it = spec.split(',').map(|s| s.trim().parse::<u32>().ok());
+    let machine = it.next()??;
+    let seq = it.next().flatten().unwrap_or(1);
+    let applied = it.next().flatten().unwrap_or(1) != 0;
+    Some(d1_oracle::sensor::SensorAuthority::all_to_with(machine as u8, seq as u16, applied))
 }
 
 /// `D1_AH_WORLDS_PLAYER_BUNDLE`: whether the knob is on (`1`; unset or anything else is off).
@@ -749,6 +774,16 @@ mod tests {
 
     fn synthetic() -> GeneratedWorlds {
         GeneratedWorlds::parse(WORLDS, SLICES, BUNDLES, ACTIVITIES).unwrap()
+    }
+
+    #[test]
+    fn sensor_authority_can_be_limited_to_activities() {
+        assert!(authority_for("3,1,0", None, None).is_some(), "unlimited: every frame");
+        assert!(authority_for("3,1,0", Some(""), Some(7)).is_some());
+        assert!(authority_for("3,1,0", Some("164, 410"), Some(164)).is_some());
+        assert!(authority_for("3,1,0", Some("164,410"), Some(165)).is_none());
+        assert!(authority_for("3,1,0", Some("164"), None).is_none(), "frames of no single activity");
+        assert!(authority_for("x", None, None).is_none());
     }
 
     #[test]
