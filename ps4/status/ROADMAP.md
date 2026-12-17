@@ -50,7 +50,7 @@ now passed.
 3. **Unlock flags the way the game set them.** Send the server clock in the unlock object (field [1] of 80801941 in
    the 503 and 205 replies; it is zero today), so the client's own schedule turns on The Taken King and Vault of Glass
    access (flags 435 and 128). Then a gate read on King's Fall and the Vault with no seeded flag, and a fresh tester
-   character reaching them. King of the Mountain refuses entry on our servers; its gate also needs flag 2566 (gate probes pg387r1, pg387r2).
+   character reaching them. King of the Mountain starts since 17 December (flag 2566 #1124, start in its cutscene's area #1121; lab run kotm-b on our servers: cutscene, then in control at Vostok Observatory; not played further).
    Then the Nightfall and Heroic modifiers as launch variables, and the weekly rotation.
 4. **Crucible.** Team assignment and the map and playlist launch for one Control match, then a two-client native
    match. Arming the two-client harness needs the owner's review first.
@@ -147,7 +147,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - The Will of Crota (first version), Cerberus Vae III: no waypoints; Dust Palace: no objective shown at the start (a tester, 16 Dec): our strike scripts never switch the waypoints on
 - Cerberus Vae III: no enemies seen on the way in (a tester, 16 Dec)
 - A Guardian Rises: black world after the first cutscene (sound works) (#960)
-- A Guardian Rises: black screen after creating a second new Guardian (#961)
+- A Guardian Rises after creating a second new Guardian (#961): starts in the lab on our servers, up to the first rifle (17 December, run ng-f; #1126, #1128). The rest of the mission and the Tower from there are not tested. The new Guardian takes the old one's place; the server keeps a copy
 
 ### Gear and progression
 
@@ -162,7 +162,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 
 - Tower: Mission Complete -> CONTINUE does nothing, or Tower North loads for minutes (#688)
 - Missions & strikes: no way to leave the Activity Rewards screen after a mission (#808)
-- King of the Mountain and one Plaguelands mission refuse to start ("no access to this activity") (#951)
+- One Plaguelands mission refuses to start ("no access to this activity") (#951)
 - Orbit Director shows the wrong set of activity nodes (#975)
 - Missions are level-gated from Orbit: is the gate value right? (#976). Lab run 17 Dec: a level 2 Guardian with A Guardian Rises done launches The Silent Fang (level 18) and then Restoration from the Director in one session
 

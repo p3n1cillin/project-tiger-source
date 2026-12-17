@@ -160,7 +160,7 @@ exists but stream K's replay did not cover the world.
 | Pretender to the Throne | 339 | quest | `mission_rook` | generated | none (start-only stub) | – | none |
 | - | 382 | cinematic | `cinematic_peace` | generated | none (start-only stub) | – | none |
 | - | 384 | cinematic | `cinematic_fall` | generated | none (start-only stub) | – | none |
-| King of the Mountain | 387, 388, 601 | story | `mission_pug` | generated | none (start-only stub) | – | none |
+| King of the Mountain | 387, 388, 601 | story | `mission_pug` | generated | start seen in game (run kotm-b, 17 December) | – | none |
 | The Walls Come Down | 389, 390, 602 | story | `mission_beagle` | generated | none (start-only stub) | – | none |
 | The Plaguelands | 391, 392, 603 | story | `mission_hound` | generated | none (start-only stub) | – | none |
 | Download Complete | 393, 394, 604 | story | `mission_pitbull` | generated | none (start-only stub) | – | none |

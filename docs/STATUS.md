@@ -91,12 +91,12 @@ For testers, in plain words:
 | Regicide (273) | plays partly: stalls at fight to the rupture | Killing the enemies does not open it. |
 | The Dreadnaught (275) | plays partly: stalls at disarm the weapon | The entities do not spawn. |
 | The Promethean Code (277) | plays partly: stalls in the final room of The Mine | No enemies spawn. |
-| King of the Mountain (387) | not started | Refused: "You do not have access to this activity". |
+| King of the Mountain (387) | not started | Refused then: "You do not have access to this activity". Since 17 December it starts in the lab on our servers (run kotm-b: the cutscene, then in control at Vostok Observatory with its objective); nobody has played it through. |
 | The Walls Come Down (389), The Plaguelands (391), Download Complete (393), The Iron Tomb (395) | loads only | Enemies are immune; 389 and 393 also start in the wrong place. |
 | Fallen S.A.B.E.R. (288) | plays partly: stalls at decrypt access codes | The interact object does not spawn. |
 | Shield Brothers (294) | plays partly: stalls at a closed door | Wrong waypoint; doors closed. |
 
-Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a tester's Guardian made through the launcher played it to the Tower on 15 Dec, and each Guardian the same tester made from the in-game character screen got a black screen: in that kind of session the mission runs from its script, which has not worked in game for a new Guardian), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
+Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a tester's Guardian made through the launcher played it to the Tower on 15 Dec, and each Guardian the same tester made from the in-game character screen got a black screen; since 17 December that way starts in the lab on our servers, up to the first rifle, run ng-f), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
 
 **Server-side changes of 13 December (late), and what is seen in game:**
 
