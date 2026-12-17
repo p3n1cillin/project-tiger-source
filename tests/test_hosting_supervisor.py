@@ -692,7 +692,7 @@ class SetRunDryRun(unittest.TestCase):
                 (data / 'staging' / 'content-cache').unlink()
                 (data / 'staging' / 'content-cache').mkdir()
             (data / 'staging').mkdir(parents=True, exist_ok=True)
-            subprocess.run([BASH, '-euc', f'D1H_PRIVATE={self.t}/private; ITEMS_DATA={data}; log() {{ echo "$*"; }}\n' + block], check=True)
+            subprocess.run([BASH, '-euc', f'D1H_PRIVATE="{self.t}/private"; ITEMS_DATA="{data}"; log() {{ echo "$*"; }}\n' + block], check=True)
             self.assertEqual((data / 'staging' / 'content-cache' / 'a.bin').read_bytes(), b'1', left)
 
     def test_the_item_names_folder_is_given_only_when_both_files_are_there(self):
