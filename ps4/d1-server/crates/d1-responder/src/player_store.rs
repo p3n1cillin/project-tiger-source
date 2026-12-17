@@ -4034,9 +4034,30 @@ fn with(what: &str, f: impl FnOnce(&mut Store) -> anyhow::Result<Vec<String>>) {
     }
 }
 
-/// The served unlock-flag spec: the store's list, or `D1_UNLOCK_FLAGS`.
+/// The unlock flag the level-15 subclasses (Bladedancer, Defender, Sunsinger) read; without it they
+/// refuse with "Requires level 15" at any level (docs/UNLOCK-FLAGS.md).
+const LEVEL_15_SUBCLASS_FLAG: u16 = 2480;
+
+/// `flags` with [`LEVEL_15_SUBCLASS_FLAG`] set exactly when `level` is 15 or more.
+fn with_subclass_flag(mut flags: Vec<u16>, level: u32) -> Vec<u16> {
+    flags.retain(|&f| f != LEVEL_15_SUBCLASS_FLAG);
+    if level >= 15 {
+        flags.push(LEVEL_15_SUBCLASS_FLAG);
+    }
+    flags
+}
+
+/// The served unlock-flag spec: the store's list, or `D1_UNLOCK_FLAGS`. With `D1_SUBCLASS_LEVELS` the
+/// store's list carries the level-15 subclass flag by the Guardian's level.
 pub fn unlock_flag_spec() -> Option<String> {
-    match view(|s| s.record.account.unlock_flags.clone()) {
+    let served = |s: &Store| {
+        let list = s.record.account.unlock_flags.clone()?;
+        Some(match store_level(s).filter(|_| subclass_levels()) {
+            Some(level) => with_subclass_flag(list, level),
+            None => list,
+        })
+    };
+    match view(served) {
         Some(list) => list.map(|l| l.iter().map(u16::to_string).collect::<Vec<_>>().join(",")).filter(|s| !s.is_empty()),
         None => std::env::var("D1_UNLOCK_FLAGS").ok().filter(|v| !v.is_empty()),
     }
@@ -7847,6 +7868,13 @@ mod tests {
         assert_eq!(parse_command("checkpoint 164 the divide").unwrap(), Command::Checkpoint(164, "the divide".into()));
         assert!(parse_command("teleport 3").is_err());
         assert!(edit_profile(&mut o, &Command::Checkpoint(1, String::new()), &s).is_err());
+    }
+
+    #[test]
+    fn the_level_15_subclass_flag_follows_the_level() {
+        assert_eq!(with_subclass_flag(vec![98, 2480], 14), [98]);
+        assert_eq!(with_subclass_flag(vec![98], 15), [98, 2480]);
+        assert_eq!(with_subclass_flag(vec![2480, 98], 40), [98, 2480], "never twice");
     }
 
     #[test]
