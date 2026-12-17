@@ -649,14 +649,18 @@ class SetRunDryRun(unittest.TestCase):
         mission1, log, _ = self.run_set('mission1', flags=saved)
         self.assertNotIn('starts in orbit', log)
         env, log, out = self.run_set('orbit', flags=saved)
-        self.assertEqual([k for k in new if env.get(k)], [], 'off: as before')
+        cines = env['D1_AH_MISSION_STEPS']
+        self.assertIn('/cine-reveal-steps.txt', cines)
+        self.assertEqual([k for k in new if env.get(k)], ['D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_AH_SENSOR_AUTHORITY',
+                                                         'D1_AH_MISSION_STEPS'], 'off: orbit\'s own')
         self.assertNotIn('d1-postgame-watch', out)
         for session in ('orbit', 'mission1'):   # a finished Guardian's plain mission1 set is an orbit set too
             env, log, out = self.run_set(session, flags=saved + ['new-guardian-orbit.on'])
             self.assertEqual([k for k in new if not env.get(k)], [], session)
             self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_AH_SCRIPTS_SKIP']), ('1', '164'))
-            for k in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY'):
+            for k in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_SENSOR_AUTHORITY'):
                 self.assertEqual(env[k], mission1[k], k)
+            self.assertEqual(env['D1_AH_MISSION_STEPS'], mission1['D1_AH_MISSION_STEPS'] + ';' + cines)
             self.assertTrue(env['D1_INVENTORY'].endswith('/characters/inventory'), 'the saved Guardian keeps orbit\'s own')
             self.assertIn('orbit: script overlay', log)
             self.assertIn('d1-postgame-watch', out)

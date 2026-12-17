@@ -1,11 +1,11 @@
 # Activity 165: supported portion of the reconstructed 56578 sequence, NOT retail-complete.
 # See notes/ps4-56578-fukugen-daihon-2026-11-05.md for the missing mission-phase fields and
 # activity_complete incident body. No unlicensed script text or captured incident bytes are included.
-# D1_AH_MISSION_STEPS; times start at the host's first sensor frame. The initial 60 s is an
-# operator cushion for the existing boot inputs, not a script wait or a retail loading rule.
+# D1_AH_MISSION_STEPS; times start at the host's first sensor frame. The initial 20 s is a
+# loading cushion, as in the other cine-*-steps lists, not a script wait or a retail loading rule.
 # index  when      group       list                     [region]
 165  0         0x4786c0e0  sensor-clients-cine_reveal-live.txt
-165  60        0x4786c0e0  cine_reveal-phase-1.txt
+165  20        0x4786c0e0  cine_reveal-phase-1.txt
 165  +1        0x4786c0e0  cine_reveal-play-0.txt
 165  @891|900  0x4786c0e0  cine_reveal-move-26.txt  26
 # /6/0 finished: stop its row and request plaza state 2 (3 << 3 | 2 = 26).
