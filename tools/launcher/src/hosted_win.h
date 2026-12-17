@@ -50,6 +50,12 @@ bool saveServers(d1l::Servers mode, std::string& error);
 // always checked, redirects are not followed, the answer is read up to d1l::kRelayBodyMax bytes. A failure to connect is status 0.
 d1l::RelayAnswer fetchRelay(const std::string& key);
 
+// Sign in with Discord (blocking; use a worker thread; the same request rules as fetchRelay). startLink is a POST with no body and no key.
+// pollLink sends the poll token as the Bearer token and nothing else. openLink opens `link` in the browser only when d1l::linkUrlOk(link).
+d1l::LinkStart startLink();
+d1l::LinkPoll pollLink(const std::string& poll);
+bool openLink(const std::string& link);
+
 // The account on our servers (blocking; use a worker thread; the same request rules as fetchRelay). GET never changes anything. PUT creates the
 // account (`start` "fresh" or "geared") or renames it (`start` empty). The key is sent as a Bearer token and appears nowhere else.
 d1l::AccountAnswer fetchAccount(const std::string& key);

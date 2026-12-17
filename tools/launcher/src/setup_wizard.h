@@ -75,6 +75,8 @@ void reloadServers();
 // What the last reloadServers found: this release plays on the hosted servers, and a tester key is saved.
 bool hostedServers();
 bool keySaved();
+// Settings > Servers: the next time the key box shows (Setup opens at it), it starts "Sign in with Discord" at once.
+void requestDiscordSignIn();
 // The last check's results (empty before any).
 std::vector<d1l::CheckResult> lastChecks();
 // The launcher label that goes into the bug report ("Tester release 0.1.0").

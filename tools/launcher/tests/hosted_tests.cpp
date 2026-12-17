@@ -538,6 +538,87 @@ int main() {
         EXPECT(childEnvironmentBlock(cur, kRelayUrlEnv, wa).find(L"=old") == std::wstring::npos);
     }
 
+    {  // Sign in with Discord: the link, the start answer and the poll answers (made-up values only).
+        using namespace d1l;
+        const std::string pre = kLinkOpenPrefix;
+        EXPECT(linkUrlOk(pre + "abc_DEF-123"));
+        EXPECT(!linkUrlOk(pre) && !linkUrlOk(""));
+        EXPECT(!linkUrlOk("https://d1reimagined.com.evil/api/tester/link/open?c=abc"));
+        EXPECT(!linkUrlOk("https://d1reimagined.com@evil.example/api/tester/link/open?c=abc"));
+        EXPECT(!linkUrlOk("http://d1reimagined.com/api/tester/link/open?c=abc"));
+        EXPECT(!linkUrlOk(" " + pre + "abc") && !linkUrlOk(pre + "ab c") && !linkUrlOk(pre + "ab\tc") && !linkUrlOk(pre + "ab\nc"));
+        EXPECT(!linkUrlOk(pre + "a\"b") && !linkUrlOk(pre + "a'b") && !linkUrlOk(pre + "a`b") && !linkUrlOk(pre + "a\\b"));
+        EXPECT(!linkUrlOk(pre + std::string(1, '\x7f')) && !linkUrlOk(pre + "caf\xC3\xA9"));
+        EXPECT(linkUrlOk(pre + std::string(kLinkUrlMax - pre.size(), 'a')) && !linkUrlOk(pre + std::string(kLinkUrlMax - pre.size() + 1, 'a')));
+        EXPECT(linkCodeOk("ABCD-1234") && linkCodeOk("0Z9K-VWXY"));
+        for (const char* bad : {"", "ABCD1234", "ABCD-123", "ABCD-12345", "abcd-1234", "ABCI-1234", "ABCD-12L4", "ABCO-1234", "ABCU-1234", "ABC--1234", "ABCD_1234"})
+            EXPECT(!linkCodeOk(bad));
+        const std::string tok(43, 'a');
+        EXPECT(linkPollTokenOk(tok) && linkPollTokenOk(std::string(41, 'A') + "_-") && !linkPollTokenOk(std::string(42, 'a')) &&
+               !linkPollTokenOk(std::string(44, 'a')) && !linkPollTokenOk(std::string(42, 'a') + "+") && !linkPollTokenOk(std::string(42, 'a') + " "));
+
+        const std::string good = "{\"code\":\"ABCD-1234\",\"link\":\"" + pre + "xyz\",\"poll\":\"" + tok + "\",\"interval\":3,\"expires_in\":600}";
+        LinkStart s = parseLinkStart(200, good, "");
+        EXPECT(s.result == LinkStartResult::Ok && s.code == "ABCD-1234" && s.link == pre + "xyz" && s.poll == tok && s.intervalSeconds == 3 && s.expiresSeconds == 600);
+        EXPECT(linkStartText(s).empty());
+        auto with = [&](const char* from, const char* to) {
+            std::string b = good;
+            b.replace(b.find(from), std::string(from).size(), to);
+            return b;
+        };
+        EXPECT(parseLinkStart(200, with("\"interval\":3", "\"interval\":0"), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with("\"interval\":3", "\"interval\":1"), "").intervalSeconds == kLinkMinIntervalSeconds);
+        EXPECT(parseLinkStart(200, with("\"interval\":3", "\"interval\":9999"), "").intervalSeconds == kLinkMaxIntervalSeconds);
+        EXPECT(parseLinkStart(200, with("\"expires_in\":600", "\"expires_in\":99999"), "").expiresSeconds == kLinkMaxExpiresSeconds);
+        EXPECT(parseLinkStart(200, with("\"expires_in\":600", "\"expires_in\":0"), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with("\"interval\":3", "\"interval\":\"3\""), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with("ABCD-1234", "ABCD-123I"), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with("https://d1reimagined.com/", "https://d1reimagined.com.evil/"), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with("=xyz\"", "=x z\""), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, with(tok.c_str(), "short"), "").result == LinkStartResult::Unknown);
+        for (const char* body : {"", "not json", "[]", "{}", "{\"code\":1}", "null"}) EXPECT(parseLinkStart(200, body, "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(200, good + std::string(kRelayBodyMax, ' '), "").result == LinkStartResult::Unknown);
+        EXPECT(parseLinkStart(0, "", "").result == LinkStartResult::Unreachable);
+        EXPECT(parseLinkStart(302, good, "").result == LinkStartResult::Unknown && parseLinkStart(302, good, "").poll.empty());
+        s = parseLinkStart(429, "{\"error\":\"rate_limited\"}", "30");
+        EXPECT(s.result == LinkStartResult::RateLimited && s.retryAfterSeconds == 30 && s.poll.empty());
+        EXPECT(parseLinkStart(429, "{}", "Wed, 21 Oct 2026 07:28:00 GMT").retryAfterSeconds == 0);
+        EXPECT(parseLinkStart(429, "{}", "99999").retryAfterSeconds == kLinkMaxRetryAfterSeconds);
+        s = parseLinkStart(503, "{\"error\":\"paused\",\"message\":\"Back\\nsoon\"}", "");
+        EXPECT(s.result == LinkStartResult::Paused && has(s.message, "soon") && s.message.find('\n') == std::string::npos);
+        EXPECT(!linkStartText(s).empty() && !linkStartText(parseLinkStart(0, "", "")).empty() && !linkStartText(parseLinkStart(500, "", "")).empty());
+
+        const std::string key = "d1t_0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // made up
+        EXPECT(key.size() == kKeyLength);
+        LinkPoll p = parseLinkPoll(202, "{\"status\":\"pending\"}", "");
+        EXPECT(p.result == LinkPollResult::Pending && linkStopText(p).empty());
+        EXPECT(parseLinkPoll(202, "{\"status\":\"other\"}", "").result == LinkPollResult::Unknown && parseLinkPoll(202, "", "").result == LinkPollResult::Unknown);
+        p = parseLinkPoll(200, "{\"key\":\"" + key + "\"}", "");
+        EXPECT(p.result == LinkPollResult::Key && p.key == key);
+        EXPECT(parseLinkPoll(200, "{\"key\":\"d1t_" + std::string(31, 'A') + "\"}", "").result == LinkPollResult::Unknown);
+        EXPECT(parseLinkPoll(200, "{\"key\":\"x\"}", "").result == LinkPollResult::Unknown && parseLinkPoll(200, "{\"key\":5}", "").result == LinkPollResult::Unknown);
+        EXPECT(parseLinkPoll(200, "{\"status\":\"pending\"}", "").result == LinkPollResult::Unknown && parseLinkPoll(200, "oops", "").key.empty());
+        EXPECT(parseLinkPoll(403, "{\"error\":\"role_missing\",\"message\":\"No role\"}", "").result == LinkPollResult::RoleMissing);
+        EXPECT(parseLinkPoll(403, "{\"error\":\"role_missing\",\"message\":\"No role\"}", "").message == "No role");
+        EXPECT(parseLinkPoll(403, "{\"error\":\"declined\"}", "").result == LinkPollResult::Declined);
+        EXPECT(parseLinkPoll(403, "{\"error\":\"other\"}", "").result == LinkPollResult::Unknown && parseLinkPoll(403, "", "").result == LinkPollResult::Unknown);
+        EXPECT(parseLinkPoll(410, "{\"error\":\"expired\"}", "").result == LinkPollResult::Expired);
+        EXPECT(parseLinkPoll(410, "{}", "").result == LinkPollResult::Unknown);
+        EXPECT(parseLinkPoll(429, "{\"error\":\"limited\"}", "").result == LinkPollResult::Limited);
+        p = parseLinkPoll(429, "{\"error\":\"rate_limited\"}", "7");
+        EXPECT(p.result == LinkPollResult::RateLimited && p.retryAfterSeconds == 7);
+        EXPECT(parseLinkPoll(429, "{\"error\":\"rate_limited\"}", "soon").retryAfterSeconds == 0);
+        EXPECT(parseLinkPoll(503, "{\"error\":\"paused\"}", "").result == LinkPollResult::Paused);
+        EXPECT(parseLinkPoll(500, "{}", "").result == LinkPollResult::Unknown && parseLinkPoll(302, "{}", "").result == LinkPollResult::Unknown);
+        EXPECT(parseLinkPoll(0, "", "").result == LinkPollResult::Unreachable);
+        for (const LinkPollResult r : {LinkPollResult::RoleMissing, LinkPollResult::Declined, LinkPollResult::Expired, LinkPollResult::Limited,
+                                       LinkPollResult::Paused, LinkPollResult::Unknown, LinkPollResult::Unreachable}) {
+            LinkPoll q;
+            q.result = r;
+            EXPECT(!linkStopText(q).empty());
+        }
+    }
+
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

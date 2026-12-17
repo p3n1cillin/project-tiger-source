@@ -217,6 +217,139 @@ void refreshHosted() {
 
 void wipeKeyBox() { SecureZeroMemory(w.keyBox, sizeof w.keyBox); }
 
+// --- "Sign in with Discord": the tester key without copy and paste -----------------------------------------------------------------
+// A worker thread asks the website for a link, opens the browser and polls until a key, a stop answer, Cancel or the time limit. Nothing
+// but the code (shown for the tester to compare) and plain sentences reach the screen; the poll token never leaves the worker, and the key
+// is handed to the UI thread in memory and saved exactly as a pasted one (takeKeyText). Leaked on purpose: a worker may outlive the window.
+struct SignIn {
+    enum class Phase { Idle, Starting, Waiting, Stopped, Got };
+    std::mutex lock;
+    Phase phase = Phase::Idle;
+    std::string code, text, key;
+    std::atomic<unsigned> gen{0};  // the worker that holds the current value is the live one; Cancel and a new start change it
+};
+SignIn& signIn() {
+    static SignIn* s = new SignIn;
+    return *s;
+}
+std::atomic<bool> g_signInRequested{false};  // Settings asked for sign-in: the key box starts it when it first shows
+
+bool signInActive() {
+    SignIn& s = signIn();
+    std::lock_guard<std::mutex> g(s.lock);
+    return s.phase == SignIn::Phase::Starting || s.phase == SignIn::Phase::Waiting;
+}
+
+void cancelSignIn() {
+    SignIn& s = signIn();
+    ++s.gen;
+    std::lock_guard<std::mutex> g(s.lock);
+    d1_hosted::wipe(s.key);
+    s.phase = SignIn::Phase::Idle;
+    s.code.clear();
+    s.text.clear();
+}
+
+void signInWorker(unsigned gen) {
+    SignIn& s = signIn();
+    const auto live = [&] { return s.gen.load() == gen; };
+    // Under the lock, only while this worker is still the live one.
+    const auto set = [&](SignIn::Phase p, std::string text, std::string code = {}, std::string key = {}) {
+        std::lock_guard<std::mutex> g(s.lock);
+        if (!live()) {
+            d1_hosted::wipe(key);
+            return;
+        }
+        s.phase = p;
+        s.text = std::move(text);
+        s.code = std::move(code);
+        d1_hosted::wipe(s.key);
+        s.key = std::move(key);
+    };
+    const auto withMessage = [](std::string sentence, const std::string& message) {
+        return message.empty() ? sentence : sentence + " " + message;
+    };
+    const d1l::LinkStart start = d1_hosted::startLink();
+    if (!live()) return;
+    if (start.result != d1l::LinkStartResult::Ok) {
+        set(SignIn::Phase::Stopped, withMessage(d1l::linkStartText(start), start.message));
+        return;
+    }
+    std::string poll = start.poll;
+    if (!d1_hosted::openLink(start.link)) {
+        d1_hosted::wipe(poll);
+        set(SignIn::Phase::Stopped, "Destiny could not open your browser. Paste your key instead: type /tester-key in our Discord.");
+        return;
+    }
+    set(SignIn::Phase::Waiting, {}, start.code);
+    using Clock = std::chrono::steady_clock;
+    const auto deadline = Clock::now() + std::chrono::seconds(start.expiresSeconds);
+    const auto pause = [&](int seconds) {  // in slices, so Cancel is quick
+        const auto until = Clock::now() + std::chrono::seconds(seconds);
+        while (live() && Clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    };
+    int lost = 0;
+    int wait = start.intervalSeconds;
+    while (live()) {
+        pause(wait);
+        if (!live()) break;
+        if (Clock::now() >= deadline) {
+            d1l::LinkPoll over;
+            over.result = d1l::LinkPollResult::Expired;
+            set(SignIn::Phase::Stopped, d1l::linkStopText(over));
+            break;
+        }
+        d1l::LinkPoll p = d1_hosted::pollLink(poll);
+        wait = start.intervalSeconds;
+        if (p.result == d1l::LinkPollResult::Pending) {
+            lost = 0;
+        } else if (p.result == d1l::LinkPollResult::RateLimited) {
+            lost = 0;
+            wait = std::max(wait, p.retryAfterSeconds);
+        } else if (p.result == d1l::LinkPollResult::Unreachable && ++lost < 3) {
+            // a dropped connection or two: try again at the next interval
+        } else if (p.result == d1l::LinkPollResult::Key) {
+            set(SignIn::Phase::Got, {}, {}, std::move(p.key));
+            break;
+        } else {
+            set(SignIn::Phase::Stopped, withMessage(d1l::linkStopText(p), p.message));
+            break;
+        }
+    }
+    d1_hosted::wipe(poll);
+}
+
+void startSignIn() {
+    if (signInActive() || w.busy) return;
+    SignIn& s = signIn();
+    const unsigned gen = ++s.gen;
+    {
+        std::lock_guard<std::mutex> g(s.lock);
+        d1_hosted::wipe(s.key);
+        s.phase = SignIn::Phase::Starting;
+        s.code.clear();
+        s.text.clear();
+    }
+    std::thread(signInWorker, gen).detach();
+}
+
+bool takeKeyText(const std::string& text);
+
+// On the UI thread, every frame while Setup is open: a key the worker got is saved like a pasted one.
+void takeSignInKey() {
+    SignIn& s = signIn();
+    std::string key;
+    {
+        std::lock_guard<std::mutex> g(s.lock);
+        if (s.phase != SignIn::Phase::Got) return;
+        key = std::move(s.key);
+        s.key.clear();
+        s.phase = SignIn::Phase::Idle;
+    }
+    if (takeKeyText(key)) w.keyFromClipboard = false;
+    d1_hosted::wipe(key);
+}
+
 // The pasted or typed text is taken: refused at once (nothing is sent anywhere) or kept. Returns true when the key was saved.
 bool takeKeyText(const std::string& text) {
     const d1l::KeyParse p = d1l::parseTesterKey(text);
@@ -997,6 +1130,7 @@ void preview(const Preview& p) {
 
 bool hostedServers() { return g_hosted.load(); }
 bool keySaved() { return g_keyOk.load(); }
+void requestDiscordSignIn() { g_signInRequested = true; }
 
 bool isOpen() { return w.open; }
 bool busy() { return w.open && w.busy; }
@@ -1117,6 +1251,7 @@ bool requestClose(HWND) {
     w.open = false;
     w.state.reset();
     wipeKeyBox();
+    cancelSignIn();
     return true;
 }
 
@@ -1177,6 +1312,7 @@ void open(HWND notify, const std::wstring& root, const std::wstring& pwsh, bool 
 
 bool afterFrame(HWND parent) {
     bool did = false;
+    if (w.open) takeSignInKey();
     if (w.pendingClose) {
         w.pendingClose = false;
         requestClose(parent);
@@ -1315,6 +1451,47 @@ void clipboardKey() {
     d1_hosted::wipe(text);
 }
 
+// The sign-in row under the key box: the button; while it runs the code to compare, what it is waiting for and Cancel; after a stop one
+// plain sentence. Returns the y of the next row.
+float signInRow(ImDrawList* dl, float x, float y, float width, float rowH) {
+    SignIn& si = signIn();
+    SignIn::Phase phase;
+    std::string code, text;
+    {
+        std::lock_guard<std::mutex> g(si.lock);
+        phase = si.phase;
+        code = si.code;
+        text = si.text;
+    }
+    if (phase == SignIn::Phase::Starting) {
+        drawTextMid(dl, fonts.inter400, ds::caption, x, y + rowH * 0.5f, colour::muted, "Asking the website for a sign-in link\xE2\x80\xA6");
+        const float bw = buttonWidth("Cancel", rowH);
+        if (button("##signincancel", ImVec2(x + width - bw, y), ImVec2(bw, rowH), "Cancel", ButtonKind::Outline, true).pressed) cancelSignIn();
+        return y + rowH + S(8);
+    }
+    if (phase == SignIn::Phase::Waiting) {
+        drawTextMid(dl, fonts.inter400, ds::caption, x, y + S(10), colour::muted, "Check that the website shows the same code:");
+        const float codeCy = y + S(44);
+        drawTextMid(dl, fonts.sg700, 32, x, codeCy, colour::text, code.c_str());
+        const float bw = buttonWidth("Cancel", rowH);
+        const float bx = std::min(x + textWidth(fonts.sg700, 32, code.c_str()) + S(20), x + width - bw);
+        if (button("##signincancel", ImVec2(bx, codeCy - rowH * 0.5f), ImVec2(bw, rowH), "Cancel", ButtonKind::Outline, true).pressed) cancelSignIn();
+        return codeCy + rowH * 0.5f + S(10);
+    }
+    const float bw = buttonWidth("Sign in with Discord", rowH);
+    if (button("##signin", ImVec2(x, y), ImVec2(bw, rowH), "Sign in with Discord", ButtonKind::Primary, !w.busy).pressed) startSignIn();
+    if (phase == SignIn::Phase::Stopped && !text.empty()) {
+        std::vector<std::string> lines = wrapText(fonts.inter400, ds::caption, text.c_str(), std::max(S(120), width - bw - S(12)));
+        float ty = y + rowH * 0.5f - static_cast<float>(lines.size()) * S(8);
+        for (const std::string& l : lines) {
+            drawTextMid(dl, fonts.inter400, ds::caption, x + bw + S(12), ty + S(8), colour::warnText, l.c_str());
+            ty += S(16);
+        }
+        return y + std::max(rowH, static_cast<float>(lines.size()) * S(16)) + S(8);
+    }
+    return y + rowH + S(8);
+}
+
 // The tester key (hosted servers): a masked entry box with Paste while there is no key (or Change key was pressed), else the saved key with
 // all but its last four characters hidden and Change key. Under the entry box one line says where the key comes from. What is wrong with a
 // pasted text is said at once, in the status line, without any request. Returns the y under it.
@@ -1345,7 +1522,11 @@ float keyBlock(ImDrawList* dl, float x, float y, float width) {
             takeKeyText(text);  // wipes the box when the key was kept; a refused text stays to be corrected
             d1_hosted::wipe(text);
         }
-        const float ry = y + h + S(8), rowH = S(ds::compact), cy = ry + rowH * 0.5f;
+        const float rowH = S(ds::compact);
+        float ry = y + h + S(8);
+        if (g_signInRequested.exchange(false)) startSignIn();
+        ry = signInRow(dl, x, ry, width, rowH);
+        const float cy = ry + rowH * 0.5f;
         const char* line = "Get your key: type /tester-key in our Discord.";
         drawTextMid(dl, fonts.inter400, ds::caption, x, cy, colour::muted, line);
         const float bx = x + textWidth(fonts.inter400, ds::caption, line) + S(12);

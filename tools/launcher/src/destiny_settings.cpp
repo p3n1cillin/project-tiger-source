@@ -477,6 +477,11 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
                 ButtonKind::Outline).pressed || keyBoxPressed) && !s.preview) {
         s.keyRequest = true;
     }
+    if (button("##signindiscord", ImVec2(fx + fw + S(12 + 140 + 12), cy - S(ds::medium) * 0.5f), ImVec2(S(200), S(ds::medium)), "Sign in with Discord",
+               ButtonKind::Outline).pressed && !s.preview) {
+        d1l_wizard::requestDiscordSignIn();  // Setup opens at the key box and starts the sign-in there
+        s.keyRequest = true;
+    }
     y += S(kRowH);
     if (s.servers == 0) {  // the Guardian of our servers: the name (read only here) and the button that opens the dialog
         const float gcy = y + h * 0.5f;

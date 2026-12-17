@@ -232,7 +232,7 @@ HttpAnswer siteRequest(const wchar_t* method, const char* endpoint, const std::s
     if (!WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &noRedirects, sizeof noRedirects)) return fail;
     std::wstring header = L"Accept: application/json\r\n";
     if (!sendBody.empty()) header += L"Content-Type: application/json\r\n";
-    header += L"Authorization: Bearer " + widen(key);
+    if (!key.empty()) header += L"Authorization: Bearer " + widen(key);  // none for the sign-in start (POST, no body, no auth)
     const BOOL sent = WinHttpSendRequest(request.h, header.c_str(), static_cast<DWORD>(-1),
                                          sendBody.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char*>(sendBody.data()), static_cast<DWORD>(sendBody.size()),
                                          static_cast<DWORD>(sendBody.size()), 0);
@@ -267,6 +267,25 @@ d1l::RelayAnswer fetchRelay(const std::string& key) {
     d1l::RelayAnswer answer = d1l::parseRelayAnswer(a.status, a.body, a.retryAfter);
     wipe(a.body);
     return answer;
+}
+
+d1l::LinkStart startLink() {
+    HttpAnswer a = siteRequest(L"POST", d1l::kLinkEndpoint, {}, {});
+    d1l::LinkStart answer = d1l::parseLinkStart(a.status, a.body, a.retryAfter);
+    wipe(a.body);
+    return answer;
+}
+
+d1l::LinkPoll pollLink(const std::string& poll) {
+    HttpAnswer a = siteRequest(L"GET", d1l::kLinkPollEndpoint, poll, {});
+    d1l::LinkPoll answer = d1l::parseLinkPoll(a.status, a.body, a.retryAfter);
+    wipe(a.body);
+    return answer;
+}
+
+bool openLink(const std::string& link) {
+    if (!d1l::linkUrlOk(link)) return false;
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", widen(link).c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
 d1l::AccountAnswer fetchAccount(const std::string& key) {

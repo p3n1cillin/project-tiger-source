@@ -70,6 +70,49 @@ bool relayUrlOk(std::string_view url);
 // kServerMessageMax characters (with "..." when it was longer).
 std::string cleanServerMessage(std::string_view raw);
 
+// --- sign in with Discord (the tester key without copy and paste) ----------------------------------------------------------------
+// POST kLinkEndpoint (no body) starts a link; the launcher opens `link` in the browser and polls kLinkPollEndpoint with the poll token as a
+// Bearer token. The poll token and the key are secrets: never logged, shown, written (but the key into tester-key.txt) or put in a report.
+constexpr const char* kLinkEndpoint = "https://d1reimagined.com/api/tester/link";
+constexpr const char* kLinkPollEndpoint = "https://d1reimagined.com/api/tester/link/poll";
+constexpr const char* kLinkOpenPrefix = "https://d1reimagined.com/api/tester/link/open?c=";
+constexpr std::size_t kLinkUrlMax = 300;
+constexpr int kLinkMinIntervalSeconds = 2;
+constexpr int kLinkMaxIntervalSeconds = 60;
+constexpr int kLinkMaxExpiresSeconds = 900;
+constexpr int kLinkMaxRetryAfterSeconds = 300;
+// The exact prefix, at most kLinkUrlMax characters, something after the prefix, only printable ASCII without blanks, quotes or backslash.
+bool linkUrlOk(std::string_view link);
+// 4 + "-" + 4 characters of 0-9 A-Z without I, L, O, U.
+bool linkCodeOk(std::string_view code);
+// 43 characters of A-Z a-z 0-9 _ -.
+bool linkPollTokenOk(std::string_view token);
+enum class LinkStartResult { Ok, RateLimited, Paused, Unreachable, Unknown };
+struct LinkStart {
+    LinkStartResult result = LinkStartResult::Unreachable;
+    int status = 0;
+    std::string code, link, poll;  // Ok only; poll is a secret
+    int intervalSeconds = 0;       // Ok: clamped to kLinkMinIntervalSeconds..kLinkMaxIntervalSeconds
+    int expiresSeconds = 0;        // Ok: at most kLinkMaxExpiresSeconds
+    int retryAfterSeconds = 0;     // RateLimited: Retry-After (0 when none)
+    std::string message;           // the server's "message", cleaned
+};
+// `status` 0 = no connection. 200 needs valid code, link, poll, interval and expires_in (else Unknown).
+LinkStart parseLinkStart(int status, std::string_view body, std::string_view retryAfter);
+enum class LinkPollResult { Pending, Key, RoleMissing, Declined, Expired, Limited, RateLimited, Paused, Unreachable, Unknown };
+struct LinkPoll {
+    LinkPollResult result = LinkPollResult::Unreachable;
+    int status = 0;
+    std::string key;            // Key only: as parseTesterKey stores it; a secret
+    int retryAfterSeconds = 0;  // RateLimited: seconds to wait (Retry-After, at most kLinkMaxRetryAfterSeconds; 0 when none)
+    std::string message;
+};
+LinkPoll parseLinkPoll(int status, std::string_view body, std::string_view retryAfter);
+// One plain sentence for a start that did not give a link, and for a poll that ended without a key. Fixed words (the server's message,
+// when there is one, is added by the caller); "" for Ok, Pending, Key and RateLimited of a poll.
+std::string linkStartText(const LinkStart& s);
+std::string linkStopText(const LinkPoll& p);
+
 // --- your own local servers (D1_LOCAL_RELAY_URL) ------------------------------------------------------------------------------
 // launcher.env D1_LOCAL_RELAY_URL=<address> points Play at a relay the tester runs on this PC (the local servers kit) instead of the
 // hosted one: the launcher then does not ask the website for an address, and uses this one exactly as it uses the website's. Accepted:

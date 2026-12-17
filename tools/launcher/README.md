@@ -42,6 +42,14 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    line, UTF-8, readable by this Windows user only) and shown with all but its last four characters hidden, with **Change key**.
    **Open Discord** opens `https://d1reimagined.com/discord`. The key is never logged, shown in full after saving, put in a report
    (it is in the report redaction), on a command line or in the environment.
+   **Sign in with Discord** (the key step, and Settings > Servers beside Change key) gets the key with no copy and paste:
+   `POST https://d1reimagined.com/api/tester/link` (no body, no key) gives a code, a link and a poll token; the launcher opens the
+   link in the browser only when it starts with `https://d1reimagined.com/api/tester/link/open?c=` (at most 300 characters, no
+   blanks, quotes or control characters; `d1l::linkUrlOk`), shows the code to compare with the web page, and polls
+   `GET .../link/poll` (the token as Bearer) on a worker thread every `interval` seconds (at least 2) for at most `expires_in`
+   (at most 900), honouring Retry-After. **Cancel**, closing Setup and every stop answer (no Scout role, "Not me", expired, 3 keys in
+   24 hours, paused) end it with one plain sentence. The key is saved exactly like a pasted one; the token and the key are never
+   logged, shown, put in a report, on a command line or in the environment (`d1l::parseLinkStart`, `parseLinkPoll`, `hosted_win.cpp`).
 3. The checks are the list `d1-tester-setup.ps1 -Json` returns (first line `{"servers":"hosted"}`; without it the mode is the
    launcher's own rule). Nothing else is listed or offered: **Prepare data** and **Set up network** appear only when the list has
    a `manifest`/`eboot_elf` or `network` check (an older emulator), and an id the launcher does not know is shown as a plain row
