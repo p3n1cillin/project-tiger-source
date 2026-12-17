@@ -83,6 +83,17 @@ class Watch(unittest.TestCase):
         self.assertIn('STORE MODE', self.log())
         self.assertIn('store control (activity 164, XP 0): activity 164; xp 0', self.log())
 
+    def test_another_missions_slice_sets_are_not_its_cues(self):
+        follow = 'activity follow: the client launched activity hash 0x{:08x} = index {}; publishing it instead of 416'
+        log = self.logs / 'activity-host.log'
+        log.write_text('\n'.join([follow.format(0xdd37b123, 182)] + CUES) + '\n')
+        self.assertEqual(self.watcher(True, control=True).run_loop(), 0)
+        self.assertEqual((self.taken, self.published), ([], []))
+        log.write_text('\n'.join([follow.format(0xdd37b123, 182)] + CUES + [follow.format(0x6e0dae89, 164)] + CUES) + '\n')
+        self.assertEqual(self.watcher(True, control=True).run_loop(), 0)
+        self.assertEqual(self.taken[0], ['activity 164', 'xp 0'])
+        self.assertEqual(len(self.published), 2)
+
     def test_store_off_copies_the_fixture_profiles_as_before(self):
         self.assertEqual(self.watcher(False).run_loop(), 0)
         names = [b.decode() for b in self.pushed]

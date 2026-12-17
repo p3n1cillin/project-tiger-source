@@ -53,9 +53,15 @@ overlay_failed() {
 # Director, one after another in the same set, instead of a one-mission pick set. A new Guardian still plays A Guardian Rises
 # first (the pick gate below), and a picked 164 replays it. The Director does not offer 12 and 160 (raids), 297 (Echo
 # Chamber) and 387 (King of the Mountain) to a new Guardian, so those keep the one-mission pick.
-if [[ $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && ! $D1R_ACTIVITY =~ ^(164|12|160|297|387)$ ]] && d1h_flag pick-orbit.on \
+# The Taken King and Rise of Iron missions and four strikes are not on our Director yet, so they keep it too (17 Dec).
+# new-guardian-orbit.on (dev keys: new-guardian-orbit-lab.on): an orbit set of a saved Guardian can also make a new one, who
+# then plays A Guardian Rises as a mission1 set does (below), so a mission1 set without a pick starts in orbit as well.
+ngo=0; { d1h_flag new-guardian-orbit.on || { [[ $dev == 1 ]] && d1h_flag new-guardian-orbit-lab.on; }; } && ngo=1
+direct='^(164|12|160|297|235|238|240|241|250|254|259|268|270|273|275|277|291|294|387|389|391|393|395|457|555|561)$'
+if [[ $D1R_SESSION == mission1 ]] && d1h_flag pick-orbit.on \
+   && { [[ -n ${D1R_ACTIVITY:-} && ! $D1R_ACTIVITY =~ $direct ]] || [[ -z ${D1R_ACTIVITY:-} && $ngo == 1 ]]; } \
    && python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" > /dev/null 2>&1; then
-  log "pick $D1R_ACTIVITY: saved Guardian, so this set starts in orbit (the Director picks the mission)"
+  log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
   D1R_SESSION=orbit; D1R_ACTIVITY=
 fi
 # The rendered environment: base.env, then the session's template, then the forced values.
@@ -126,6 +132,7 @@ fi
 #                           the set's loopback address, confined to that tester's own store; the relay reaches it with --items-port
 #   pick-arm.off            see "armed from sign-in" below
 #   pick-orbit.on           a pick by a Guardian who has finished A Guardian Rises starts in orbit instead (above)
+#   new-guardian-orbit.on   an orbit set of a saved Guardian can make a new one, and plain mission1 starts there (above)
 #   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
@@ -148,7 +155,19 @@ if [[ -n $storemode && $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_
   log "store: off for pick $D1R_ACTIVITY (shared Guardian until a saved Guardian can launch a pick)"
 fi
 if [[ -n $storemode ]]; then
-  create=D1_CREATE_IF_NEW=1; [[ $storemode == saved ]] && create=
+  create=D1_CREATE_IF_NEW=1; [[ $storemode == saved && ! ( $D1R_SESSION == orbit && $ngo == 1 ) ]] && create=
+  if [[ $D1R_SESSION == orbit && $ngo == 1 ]]; then
+    # A Guardian made here starts from the new-Guardian fixtures and plays 164 on the mission1 step list; every other
+    # activity keeps the script bridge. The post-game watcher acts only while 164 is the running activity.
+    fx=$CUR/repo/ps4/fixtures/56578
+    printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164 D1R_POSTGAME=1 \
+      > "$RUN/new-guardian.env"
+    python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
+      CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
+      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' >> "$RUN/new-guardian.env"
+    merge_env "$RUN/new-guardian.env"
+    log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
+  fi
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
     "D1_STORE_CONTROL=$RUN/store-control.txt" D1_CHARACTER_SELECT=1 > "$RUN/store.env"
   # #704: a returning account stops at character select.

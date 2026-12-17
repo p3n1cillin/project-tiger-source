@@ -641,6 +641,29 @@ class SetRunDryRun(unittest.TestCase):
         self.completed(False)   # a new Guardian: A Guardian Rises first
         self.assertNotIn('starts in orbit', self.run_set('mission1', activity='168', flags=flags)[1])
 
+    def test_an_orbit_set_can_make_a_new_guardian(self):
+        saved = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on']
+        new = ('D1_CREATE_IF_NEW', 'D1_CREATED_FIXTURES', 'D1_AH_SCRIPTS_SKIP', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES',
+               'D1_AH_SENSOR_AUTHORITY', 'D1_AH_MISSION_STEPS', 'D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER')
+        self.completed(True)
+        mission1, log, _ = self.run_set('mission1', flags=saved)
+        self.assertNotIn('starts in orbit', log)
+        env, log, out = self.run_set('orbit', flags=saved)
+        self.assertEqual([k for k in new if env.get(k)], [], 'off: as before')
+        self.assertNotIn('d1-postgame-watch', out)
+        for session in ('orbit', 'mission1'):   # a finished Guardian's plain mission1 set is an orbit set too
+            env, log, out = self.run_set(session, flags=saved + ['new-guardian-orbit.on'])
+            self.assertEqual([k for k in new if not env.get(k)], [], session)
+            self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_AH_SCRIPTS_SKIP']), ('1', '164'))
+            for k in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY'):
+                self.assertEqual(env[k], mission1[k], k)
+            self.assertTrue(env['D1_INVENTORY'].endswith('/characters/inventory'), 'the saved Guardian keeps orbit\'s own')
+            self.assertIn('orbit: script overlay', log)
+            self.assertIn('d1-postgame-watch', out)
+        self.completed(False)   # a new player: plain mission1, and no store in orbit, as before
+        self.assertNotIn('starts in orbit', self.run_set('mission1', flags=saved + ['new-guardian-orbit.on'])[1])
+        self.assertNotIn('D1_CREATED_FIXTURES', self.run_set('orbit', flags=saved + ['new-guardian-orbit.on'])[0])
+
     def test_a_pick_is_held_until_the_prologue_is_completed(self):
         self.completed(False)
         env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])

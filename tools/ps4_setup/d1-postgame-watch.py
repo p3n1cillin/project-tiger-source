@@ -208,7 +208,7 @@ class Watcher:
             return 3
         need = self.need
         st = dict(divide=False, dock=False, zero=False, after=0, quick=False, done=False, seen=False)
-        pos, carry = 0, ''
+        pos, carry, away = 0, '', False
         while True:
             is_alive = self.alive()
             lines = []
@@ -224,6 +224,14 @@ class Watcher:
                         else:
                             carry = text
             for line in lines:
+                launched = re.search(r'activity follow: the client launched .* = index (\d+);', line)
+                if launched:
+                    # An orbit set plays other missions too, and slice sets 96 and 104 are in their worlds as well.
+                    away = int(launched[1]) != ACTIVITY
+                    if away:
+                        st.update(divide=False, dock=False, zero=False, after=0, quick=False, done=False)
+                if away:
+                    continue
                 if not st['divide'] and re.search(r'client is now in slice set 96\b', line):
                     st['divide'] = True; self.note('the Divide'); self.state('xp0')
                 if not st['dock'] and re.search(r'client is now in slice set 104\b', line):

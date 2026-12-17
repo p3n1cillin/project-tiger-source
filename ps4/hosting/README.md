@@ -206,6 +206,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-lab.on` | the player store exists: mission1 sets for every key (saved Guardians), every session for dev keys |
 | `pick-orbit.on` | a Missions and Strikes pick by a Guardian who has finished A Guardian Rises starts in orbit, and the player picks missions in the Director one after another (the raids, Echo Chamber and King of the Mountain, which the map does not offer, stay one-mission picks); use it with `store-saved-orbit.on`. A new Guardian plays A Guardian Rises first |
 | `store-saved-orbit.on`, `store-saved-tower.on` | orbit or tower sets of a tester whose store shows A Guardian Rises completed keep the saved Guardian (no creation there) |
+| `new-guardian-orbit.on` | an orbit set of a saved Guardian can also make a new one, who plays A Guardian Rises first; a mission1 set without a pick starts there too. `new-guardian-orbit-lab.on`: dev keys only |
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
