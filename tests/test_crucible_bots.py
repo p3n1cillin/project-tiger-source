@@ -132,6 +132,48 @@ class PrivateMatchTests(unittest.TestCase):
             self.assertGreater(int(mode['max_players']), 0)
         self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
 
+    def test_every_crucible_launch_gets_its_modes_brain_settings(self):
+        env = self.matchbots.mode_env
+        self.assertEqual(env({'id': 'control'}), {'CB_MODE': 'control', 'CB_CONTROL': 'auto'})
+        self.assertEqual(env({'id': 'zone_control'})['CB_CONTROL'], 'auto')
+        self.assertEqual(env({'id': 'clash'}), {'CB_MODE': 'clash', 'CB_CONTROL': ''}, 'zone play is cleared outside Control')
+        self.assertEqual(env({})['CB_MODE'], '')
+        d = json.load(open(self.matchbots.CRUCIBLE, encoding='utf-8'))
+        for pl in d['playlists']:                 # matchmade playlists too, not only Private Match game types
+            mode = self.matchbots.mode_for(pl['hash'])
+            self.assertIn(env(mode)['CB_CONTROL'], ('auto', ''), pl['name'])
+
+    def test_bots_join_odd_team_first_with_one_fireteam_per_team(self):
+        lines = self.matchbots.bot_join_lines(5, ffa=False)
+        ids = [int(l.split()[1], 16) & 0xFF for l in lines]
+        self.assertEqual(ids, [1, 3, 5, 2, 4])
+        teams = {int(l.split()[1], 16) & 0xFF: l.split()[2] for l in lines}
+        self.assertEqual(len({teams[i] for i in (1, 3, 5)}), 1)
+        self.assertEqual(len({teams[i] for i in (2, 4)}), 1)
+        self.assertNotEqual(teams[1], teams[2])
+        self.assertTrue(all(l.startswith('crucible-bot-join 0x') and l.endswith('\n') for l in lines))
+        solo = self.matchbots.bot_join_lines(4, ffa=True)
+        self.assertEqual(len({l.split()[2] for l in solo}), 4, 'free-for-all: a fireteam each')
+        self.assertEqual(self.matchbots.bot_join_lines(0, ffa=False), [])
+
+    def test_a_nav_scan_keeps_only_tags_with_layers(self):
+        tiles, layers = self.matchbots.nav_tiles([{'layers': [1, 2]}, {'layers': []}, {'tag': 3}, {'layers': [4]}])
+        self.assertEqual(len(tiles), 2)
+        self.assertEqual(layers, 3)
+        self.assertEqual(self.matchbots.nav_tiles({'layers': [1]})[1], 1, 'one tag, not a list')
+        self.assertEqual(self.matchbots.nav_tiles([]), ([], 0))
+
+    def test_a_reread_lobby_copy_is_checked_before_it_votes(self):
+        rc = self.pmmap.read_copy
+        wanted, allowed = {410}, {131, 152}
+        self.assertEqual(rc([410, 131, 0xFFFF, 0xFFFF, 0, 0], wanted, allowed), (410, 131, None), 'no options')
+        self.assertEqual(rc([410, 152, 2, 0, 1, 4, 18, 3], wanted, allowed), (410, 152, [(1, 4), (18, 3)]))
+        self.assertIsNone(rc([411, 131, 0, 0], wanted, allowed), 'not a wanted mode')
+        self.assertIsNone(rc([410, 999, 0, 0], wanted, allowed), 'not a map')
+        self.assertIsNone(rc([410, 131, 0x200, 0], wanted, allowed), 'reused memory: no lobby pair')
+        self.assertEqual(rc([410, 131, 2, 0, 1, 99, 0, 0], wanted, allowed)[2], None, 'an option value past 63 is not kept')
+        self.assertIsNone(rc([410, 131], wanted, allowed))
+
 
 def _hex_blob(src, name):
     """The bytes of `NAME = bytes.fromhex('..' '..')` in a source file, read without importing it (the lab

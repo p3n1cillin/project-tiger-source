@@ -54,7 +54,7 @@ def clear(votes):
     return top[0][0]
 
 
-def lobby(proc_handle, modes, maps):
+def lobby(proc_handle, modes, maps, regions=None):
     """{game type index: Counter(map index)} for every u16 pair {game type, map} in guest memory. At launch the lobby's
     copies are released (14 Dec 09:53: one copy of Asylum left), so this is read while the lobby is open."""
     k32 = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -65,10 +65,24 @@ def lobby(proc_handle, modes, maps):
     wanted = np.array(sorted(modes), dtype=np.uint16)
     votes = collections.defaultdict(collections.Counter)
     opts = {}                                    # (game type, map) -> the option pairs of a lobby copy that has them
-    addr, mbi = LO, _MBI()
-    while addr < HI and k32.VirtualQueryEx(proc_handle, ctypes.c_void_p(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)):
-        base, size = mbi.BaseAddress or 0, mbi.RegionSize
-        if mbi.State == 0x1000 and (mbi.Protect & 0xEE) and not (mbi.Protect & 0x100):
+    addrs = []                                   # where each copy was found, for reread()
+    # 14 Dec 20:30: regions=[(base, size)] scans only those (the regions the last full scan found copies in): a map
+    # changed in the lobby is written as NEW copies, not over the old ones, so re-reading old addresses missed it
+    # (18:21: you chose Rusted Lands, the host read The Anomaly 9 s before the full scan saw the change)
+    def _regions():
+        if regions is not None:
+            for b_, n_ in regions:
+                yield b_, n_
+            return
+        addr, mbi = LO, _MBI()
+        while addr < HI and k32.VirtualQueryEx(proc_handle, ctypes.c_void_p(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)):
+            b_, n_ = mbi.BaseAddress or 0, mbi.RegionSize
+            if mbi.State == 0x1000 and (mbi.Protect & 0xEE) and not (mbi.Protect & 0x100):
+                yield b_, n_
+            addr = b_ + n_
+    found_regions = set()
+    for base, size in _regions():
+        if True:
             off = 0
             while off < size:
                 n = min(CHUNK, size - off)
@@ -82,9 +96,11 @@ def lobby(proc_handle, modes, maps):
                     if len(idx):
                         nxt = a[idx + 1]
                         after = a[idx + 2].astype(np.uint32) | (a[idx + 3].astype(np.uint32) << 16)
-                        ok = np.isin(nxt, allowed) & ((after < 0x100) | (after == 0xFFFFFFFF))
+                        ok = np.isin(nxt, allowed) & ((after < 0x100) | (after == NO_OPTIONS))
                         for j, md, m in zip(idx[ok], a[idx][ok], nxt[ok]):
                             votes[int(md)][int(m)] += 1
+                            addrs.append(base + off + 2 * int(j))
+                            found_regions.add((base, size))
                             # the settings copy: u16 count, u16 0, then count pairs {u16 option, u16 value index}
                             n = int(a[j + 2]) if j + 3 < len(a) else 0
                             if 0 < n <= 8 and a[j + 3] == 0 and j + 4 + 2 * n <= len(a):
@@ -92,12 +108,59 @@ def lobby(proc_handle, modes, maps):
                                 if all(0 <= o < 256 and v < 64 for o, v in pairs):
                                     opts[(int(md), int(m))] = pairs
                 off += CHUNK
-        addr = base + size
     LAST_OPTIONS.clear(); LAST_OPTIONS.update(opts)
+    LAST_ADDRS[:] = addrs
+    if regions is None:
+        LAST_REGIONS[:] = sorted(found_regions)
+    return votes
+
+
+# What follows a lobby copy's (mode, map) pair: an option count below 0x100, or 0xFFFF in both words (no options).
+NO_OPTIONS = 0xFFFFFFFF
+
+
+def read_copy(words, wanted, allowed):
+    """One lobby copy at a found address, as 16-bit words: (mode, map, option pairs or None), or None when the words no
+    longer look like a lobby pair for a wanted mode and an allowed map (the copy was reused)."""
+    if len(words) < 4:
+        return None
+    after = words[2] | (words[3] << 16)
+    if words[0] not in wanted or words[1] not in allowed or not (after < 0x100 or after == NO_OPTIONS):
+        return None
+    n, pairs = words[2], None
+    if 0 < n <= 8 and words[3] == 0 and 4 + 2 * n <= len(words):
+        p_ = [(words[4 + 2 * q], words[5 + 2 * q]) for q in range(n)]
+        if all(0 <= o < 256 and v < 64 for o, v in p_):
+            pairs = p_
+    return words[0], words[1], pairs
+
+
+def reread(proc_handle, modes, maps):
+    """14 Dec 17:45: the same vote as lobby(), from only the copies the last lobby() scan found (a few bytes each,
+    milliseconds instead of ~10 s), so a map changed just before the launch is seen in time (14:27: you switched to
+    Rusted Lands and launched inside the 15 s between two full scans; the host took the old choice, The Anomaly).
+    A copy whose bytes no longer look like a lobby pair is skipped; the next full scan finds the new ones."""
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    k32.ReadProcessMemory.argtypes = [wt.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+    allowed, wanted = set(maps), set(modes)
+    votes = collections.defaultdict(collections.Counter)
+    for at in LAST_ADDRS:
+        buf = ctypes.create_string_buffer(40); got = ctypes.c_size_t()
+        if not k32.ReadProcessMemory(proc_handle, ctypes.c_void_p(at), buf, 40, ctypes.byref(got)) or got.value < 40:
+            continue
+        got_ = read_copy([int(x) for x in np.frombuffer(buf.raw, dtype=np.uint16)], wanted, allowed)
+        if got_ is None:
+            continue
+        md, m, pairs = got_
+        votes[md][m] += 1
+        if pairs is not None:
+            LAST_OPTIONS[(md, m)] = pairs
     return votes
 
 
 LAST_OPTIONS = {}                                # the option pairs the last lobby() scan found, by (game type, map)
+LAST_ADDRS = []                                  # 17:45: where the last lobby() scan found each copy
+LAST_REGIONS = []                                # 20:30: the memory regions the last FULL scan found copies in
 
 
 def option_table(proc_handle):
