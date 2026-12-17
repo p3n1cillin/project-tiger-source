@@ -49,6 +49,14 @@ overlay_failed() {
   [[ $2 == 4 && $D1H_SCRIPTS_OPTIONAL == 1 ]]
 }
 
+# pick-orbit.on: the game's own flow. A Guardian who has finished A Guardian Rises starts in orbit and picks missions in the
+# Director, one after another in the same set, instead of a one-mission pick set. A new Guardian still plays A Guardian Rises
+# first (the pick gate below), and a picked 164 replays it.
+if [[ $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]] && d1h_flag pick-orbit.on \
+   && python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" > /dev/null 2>&1; then
+  log "pick $D1R_ACTIVITY: saved Guardian, so this set starts in orbit (the Director picks the mission)"
+  D1R_SESSION=orbit; D1R_ACTIVITY=
+fi
 # The rendered environment: base.env, then the session's template, then the forced values.
 python3 "$D1H_SLOTS_DIR/d1-render-env" "$D1R_SESSION" \
   RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" CACHE="$D1H_CACHE_ROOT" \
@@ -116,6 +124,7 @@ fi
 #   items.on                every set with a store also runs ONE hosted item manager (tools/item_manager, D1_ITEMS_HOSTED=1) on
 #                           the set's loopback address, confined to that tester's own store; the relay reaches it with --items-port
 #   pick-arm.off            see "armed from sign-in" below
+#   pick-orbit.on           a pick by a Guardian who has finished A Guardian Rises starts in orbit instead (above)
 #   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=

@@ -42,7 +42,7 @@ pub fn load(instances: &[u64], mint: usize) -> anyhow::Result<Snapshot> {
             account_soid: s.record.account_soid,
             character: crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101),
             profile_soid: c.profile_soid,
-            class_type: crate::social_hooks::served_character().class.into(),
+            class_type: crate::player_store::guardian_class(c.profile_object.as_deref()).unwrap_or(0).into(),
             profile: c.profile_object.clone().unwrap_or_default(),
             account: a.slots.clone(),
             account_instances: a.slot_instances.clone(),

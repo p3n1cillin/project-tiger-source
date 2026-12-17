@@ -630,6 +630,16 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('D1_LOOT_GRANT_AT_SIGNIN', env)
         self.assertFalse(env['D1_PROFILE_FILE'].endswith('mission-gear-th.bin'))
 
+    def test_a_saved_guardians_pick_starts_in_orbit(self):
+        flags = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on']
+        self.completed(True)
+        env, log, _ = self.run_set('mission1', activity='168', flags=flags)
+        self.assertIn('this set starts in orbit', log)
+        self.assertIn('orbit: script overlay', log)
+        self.assertEqual((env['D1_STORE'], env.get('D1_AH_ACTIVITY_REMAP', '')), ('1', ''))
+        self.completed(False)   # a new Guardian: A Guardian Rises first
+        self.assertNotIn('starts in orbit', self.run_set('mission1', activity='168', flags=flags)[1])
+
     def test_a_pick_is_held_until_the_prologue_is_completed(self):
         self.completed(False)
         env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])

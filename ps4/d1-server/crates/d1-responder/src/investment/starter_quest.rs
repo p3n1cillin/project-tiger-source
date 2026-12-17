@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The starter quest: "A Hunter/Titan/Warlock Rises", held from the first sign-on at step 0
 //! ("Escape the Cosmodrome") and advanced to step 1 by A Guardian Rises' completion
-//! (`D1_QUEST_STARTER=1`, default off; off in both profiles until a lab run checks it).
+//! (`D1_QUEST_STARTER=1`, default off; on in full-game and on our servers since 17 Dec).
 //!
 //! In the original a quest is one instanced quest-step item in a Quests slot (bucket `0x25`, character
 //! scope; read from `vendor::BUCKETS`, the 01.29 measurement of slots 290-321, which is open on 56578
@@ -150,7 +150,9 @@ static LOCK: Mutex<()> = Mutex::new(());
 const MAX_ATTEMPTS: u32 = 240;
 
 fn key() -> Key {
-    (crate::players::current(), crate::social_hooks::served_character().class.into())
+    // The Guardian's own class, as `store_io::load` reads it: the default made every Guardian a Titan.
+    let class = crate::player_store::view(|s| crate::player_store::guardian_class(s.chr().profile_object.as_deref())).flatten();
+    (crate::players::current(), class.unwrap_or(0).into())
 }
 
 fn settled(k: Key) -> bool {

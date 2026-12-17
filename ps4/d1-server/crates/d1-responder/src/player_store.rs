@@ -7172,7 +7172,7 @@ mod tests {
         assert_eq!(object[sub_at(615)], 0, "primary is empty: stays padlocked");
         assert_eq!(object[sub_at(614)], 0, "heavy is empty: stays padlocked");
         for sub in [1182usize, 609, 610, 613] {
-            assert_eq!(object[sub_at(sub)], 0, "sub {sub} has no game-data citation: untouched");
+            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty or its sub is uncited: untouched");
         }
         assert!(!unlock_slots(&mut object), "a second pass changes nothing");
         assert!(!unlock_slots(&mut vec![0u8; 100]), "a short object is left alone");

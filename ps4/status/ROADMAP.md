@@ -164,7 +164,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - Missions & strikes: no way to leave the Activity Rewards screen after a mission (#808)
 - King of the Mountain and one Plaguelands mission refuse to start ("no access to this activity") (#951)
 - Orbit Director shows the wrong set of activity nodes (#975)
-- Missions are level-gated from Orbit: is the gate value right? (#976)
+- Missions are level-gated from Orbit: is the gate value right? (#976). Lab run 17 Dec: a level 2 Guardian with A Guardian Rises done launches The Silent Fang (level 18) and then Restoration from the Director in one session
 
 ### Launcher and setup
 

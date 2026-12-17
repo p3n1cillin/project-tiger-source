@@ -200,7 +200,7 @@ pub(crate) fn weapon_slot_sub(bucket: u8) -> Option<(u16, &'static str)> {
         0x02 => Some((615, "primary")),
         0x03 => Some((616, "special")),
         0x04 => Some((614, "heavy")),
-        0x24 => Some((1182, "artifact")), // flag 4998, the locked slot at the bottom right (same runs)
+        0x24 => Some((1182, "artifact")), // flag 4998 -> sub 1182 in the live client's flag table (d1-flagtable.py, 17 Dec)
         _ => None,
     }
 }
