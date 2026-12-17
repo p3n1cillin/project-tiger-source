@@ -264,8 +264,8 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 261	0xcc05aeb6	Blighted Coven	QUEST	quest_peekaboo	56	capture	0	8	0x4786c0e0	cross-checked	live capture batch 2026-11b (51539); client's activity definition agrees
 262	0x9c71a784	Blighted Coven	QUEST	quest_peekaboo	56	capture of 261	0	8	0x4786c0e0	generated	client's activity definition names it
 263	0x3bf1dac0	The First Firewall	QUEST	quest_radium	88	capture	1	8	0x4786c0e0	cross-checked	live capture batch 2026-11b (51539); client's activity definition agrees
-264	0xa17126d7	A March of Fire	QUEST_SOLO	quest_rock	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
-265	0x549b33c5	A Ranger Lost	QUEST_SOLO	quest_scissors	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
+264	0xa17126d7	A March of Fire	QUEST_SOLO	quest_rock	121	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
+265	0x549b33c5	A Ranger Lost	QUEST_SOLO	quest_scissors	169	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
 266	0x77b7b95d	Kings of Decay	QUEST	quest_sightline	160	capture	1	8	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539); client's activity definition agrees
 267	0x82fdf349	Kings of Decay	QUEST	quest_sightline	160	capture of 266	1	8	0x4786c0e0	generated	client's activity definition names it
 268	0x953d15fb	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	32	capture	0	0	0x4786c0e0	cross-checked	live capture Last-Rites; client's activity definition agrees
@@ -387,8 +387,8 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 384	0x29866189	-	STORY_CINEMATIC	cinematic_fall	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 385	0x6af5e479	Rise of Iron: Prelude	CREDITS	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 386	0x011d9448	King of the Mountain	STORY_CINEMATIC	-	-	-	-	-	-	missing evidence	client's activity definition names no world
-387	0x062b2eb8	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
-388	0x10a30d52	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
+387	0x062b2eb8	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	9	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
+388	0x10a30d52	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	9	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
 389	0xbff1ca66	The Walls Come Down	ACTIVITY_TYPE_STORY	mission_beagle	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 390	0x983a7534	The Walls Come Down	ACTIVITY_TYPE_STORY	mission_beagle	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 391	0x91d27fae	The Plaguelands	ACTIVITY_TYPE_STORY	mission_hound	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
@@ -601,7 +601,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 598	0x42871811	Regicide	ACTIVITY_TYPE_STORY	mission_topknot	8	capture of 273	0	0	0x4786c0e0	generated	client's activity definition names it
 599	0x8de700af	The Dreadnaught	ACTIVITY_TYPE_STORY	mission_touchdown	129	capture of 275	0	0	0x4786c0e0	generated	client's activity definition names it
 600	0xb3240d9d	The Promethean Code	ACTIVITY_TYPE_STORY	mission_turing	88	capture of 277	1	8	0x4786c0e0	generated	client's activity definition names it
-601	0x00a10294	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
+601	0x00a10294	King of the Mountain	ACTIVITY_TYPE_STORY	mission_pug	9	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
 602	0x007aeaf6	The Walls Come Down	ACTIVITY_TYPE_STORY	mission_beagle	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 603	0x4d411d52	The Plaguelands	ACTIVITY_TYPE_STORY	mission_hound	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 604	0xb386c864	Download Complete	ACTIVITY_TYPE_STORY	mission_pitbull	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it

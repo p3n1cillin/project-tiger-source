@@ -360,9 +360,9 @@
 # The First Firewall (QUEST, world cross-checked; no script: a start-only stub)
 263 quest_radium 0x4786c0e0 @generated start=88 hash=0x3bf1dac0 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # A March of Fire (QUEST_SOLO, world generated)
-264 quest_rock 0x4786c0e0 @generated start=0 hash=0xa17126d7 type=0xabbfb255 type2=0xabbfb255 place=0xe6bbd7c8
+264 quest_rock 0x4786c0e0 @generated start=121 hash=0xa17126d7 type=0xabbfb255 type2=0xabbfb255 place=0xe6bbd7c8
 # A Ranger Lost (QUEST_SOLO, world generated)
-265 quest_scissors 0x4786c0e0 @generated start=0 hash=0x549b33c5 type=0xabbfb255 type2=0xabbfb255 place=0xe6bbd7c8
+265 quest_scissors 0x4786c0e0 @generated start=169 hash=0x549b33c5 type=0xabbfb255 type2=0xabbfb255 place=0xe6bbd7c8
 # Kings of Decay (QUEST, world cross-checked; no script: a start-only stub)
 266 quest_sightline 0x4786c0e0 @generated start=160 hash=0x77b7b95d type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # Kings of Decay (QUEST, world generated; no script: a start-only stub)
@@ -514,9 +514,9 @@
 # - (STORY_CINEMATIC, world generated; no script: a start-only stub)
 384 cinematic_fall 0x4786c0e0 @generated start=0 hash=0x29866189 kind=cinematic type=0x648999f4 type2=0x4d78882e place=0xdf617463
 # King of the Mountain (ACTIVITY_TYPE_STORY, world generated)
-387 mission_pug 0x4786c0e0 @generated start=0 hash=0x062b2eb8 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+387 mission_pug 0x4786c0e0 @generated start=9 hash=0x062b2eb8 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # King of the Mountain (ACTIVITY_TYPE_STORY, world generated)
-388 mission_pug 0x4786c0e0 @generated start=0 hash=0x10a30d52 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+388 mission_pug 0x4786c0e0 @generated start=9 hash=0x10a30d52 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
 389 mission_beagle 0x4786c0e0 @generated start=0 hash=0xbff1ca66 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
@@ -852,7 +852,7 @@
 # The Promethean Code (ACTIVITY_TYPE_STORY, world generated)
 600 mission_turing 0x4786c0e0 @generated start=88 hash=0xb3240d9d type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # King of the Mountain (ACTIVITY_TYPE_STORY, world generated)
-601 mission_pug 0x4786c0e0 @generated start=0 hash=0x00a10294 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+601 mission_pug 0x4786c0e0 @generated start=9 hash=0x00a10294 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
 602 mission_beagle 0x4786c0e0 @generated start=0 hash=0x007aeaf6 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Plaguelands (ACTIVITY_TYPE_STORY, world generated)
