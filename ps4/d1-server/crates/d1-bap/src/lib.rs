@@ -2896,6 +2896,26 @@ pub fn account_rsat_no_profile(account_soid: u64, characters: &[u64]) -> Vec<u8>
 /// `None` if the shape is not that: fields 0, 1 or 3 absent, a character count of 0 (the select
 /// screen needs `+0x08 >= 1`) or above 10, or a payload too short to hold what it declares.
 pub fn account_payload_without_field3(payload: &[u8]) -> Option<Vec<u8>> {
+    let f3 = account_field3_bit(payload)?;
+    let bits = payload.iter().flat_map(|b| (0..8).rev().map(move |i| b >> i & 1 == 1));
+    let mut out: Vec<bool> = bits.clone().take(f3).collect();
+    out.push(false);
+    out.extend(bits.skip(f3 + 65));
+    Some(pack_msb_first(out))
+}
+
+/// The same account with field 3 present and **zero**. A delta is decoded over the object the client
+/// holds, so a field that is absent keeps its old value (read from the running client, 17 Dec 2026):
+/// taking the profile away from a signed-in character needs the zero.
+pub fn account_payload_with_zero_field3(payload: &[u8]) -> Option<Vec<u8>> {
+    let f3 = account_field3_bit(payload)?;
+    let mut out = payload.to_vec();
+    (f3 + 1..f3 + 65).for_each(|i| out[i / 8] &= !(0x80 >> (i % 8)));
+    Some(out)
+}
+
+/// Where field 3's presence bit is in an account payload (see [`account_payload_without_field3`]).
+fn account_field3_bit(payload: &[u8]) -> Option<usize> {
     let total = payload.len() * 8;
     let bit = |i: usize| -> Option<bool> {
         (i < total).then(|| (payload[i / 8] >> (7 - i % 8)) & 1 == 1)
@@ -2925,11 +2945,7 @@ pub fn account_payload_without_field3(payload: &[u8]) -> Option<Vec<u8>> {
     if !bit(f3)? || f3 + 65 > total {
         return None;
     }
-    let mut bits: Vec<bool> = Vec::with_capacity(total - 64);
-    bits.extend((0..f3).map(|i| bit(i).unwrap_or(false)));
-    bits.push(false);
-    bits.extend((f3 + 65..total).map(|i| bit(i).unwrap_or(false)));
-    Some(pack_msb_first(bits))
+    Some(f3)
 }
 
 /// ⭐⭐ The family-4 baseline that delivers **the account and NOTHING ELSE** - no profile object.
@@ -3868,6 +3884,8 @@ mod queuez_tests {
 
         let wire = account_payload_without_field3(&full).expect("shape ok");
         assert_eq!(wire.len(), full.len() - 8, "64 bits fewer, byte aligned");
+        let zero = decode_account_head(&account_payload_with_zero_field3(&full).expect("shape ok"));
+        assert_eq!(zero, (s0, c0.clone(), f20, Some(0), tail0.clone()), "only field 3 changes, to zero");
         let (s1, c1, f21, f31, tail1) = decode_account_head(&wire);
         assert_eq!(f31, None, "field 3 ABSENT, not zero");
         assert_eq!((s1, &c1, f21), (s0, &c0, f20), "soid, character list, field 2 unchanged");

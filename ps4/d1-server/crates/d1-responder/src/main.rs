@@ -1604,12 +1604,17 @@ impl SelectState {
         }
     }
 
-    /// The sign-out push: the family-4 span without the profile as a delta at `version`; the full
-    /// one is kept for the 504.
+    /// The sign-out push: the account with its profile SOID set to zero, as a delta at `version`; the
+    /// full span is kept for the 504.
     fn signout_delta(&mut self, acct: u64, chr: u64, version: u32) -> Option<Vec<u8>> {
         let wire = build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, acct, chr, "", Some(self));
-        self.family4_full_span.as_ref()?;
-        d1_bap::queuez_span_as_delta(&wire, version)
+        let full = self.family4_full_span.as_ref()?;
+        let kind = d1_bap::account_instance_type();
+        let objs = d1_bap::queuez_span_objects(full)?;
+        let obj = objs.iter().find(|o| o.instance_type == kind)?;
+        let payload = d1_bap::account_payload_with_zero_field3(&full[obj.payload.0..obj.payload.1])?;
+        let idx = d1_bap::queuez_span_objects(&wire)?.iter().position(|o| o.instance_type == kind)?;
+        d1_bap::queuez_span_as_delta(&d1_bap::queuez_span_replace_object_payload(&wire, idx, kind, &payload)?, version)
     }
 
     /// The client sent 504 (`login_character`, cross on a card): release the profile on the next
@@ -6925,7 +6930,7 @@ mod character_lifecycle_dispatch_tests {
         assert!(sel.signout_due);
         let out = sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
         assert_eq!((d1_bap::queuez_span_version(&out), span_profile_count(&out)), (Some(5), 0));
-        assert_eq!(span_account_payload(&out), d1_bap::account_payload_without_field3(&span_account_payload(&full)).unwrap());
+        assert_eq!(span_account_payload(&out), d1_bap::account_payload_with_zero_field3(&span_account_payload(&full)).unwrap());
         sel.on_504();
         let (v, back) = sel.delta(Some(5)).unwrap();
         assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing a Guardian gives it back");
