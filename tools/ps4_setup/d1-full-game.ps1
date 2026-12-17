@@ -453,7 +453,10 @@ foreach ($k in @($knobs.Keys)) {
     }
     if ($v -match '^[A-Za-z]:[\\/]|^/' -or @($pathRoots | Where-Object { $v.StartsWith($_) }).Count) {
         $sideKnob = $e.section -eq 'sidecar' -and -not (On 'D1_AH_SCRIPTS')
-        Need $k $v (Test-Path -LiteralPath $v) $(if ($sideKnob) { 'not needed: D1_AH_SCRIPTS is off or not in this host' } else { '' }) -Soft:$sideKnob
+        # D1_AH_MISSION_STEPS takes several files joined by `;`: each one is checked.
+        foreach ($f in @(if ($k -eq 'D1_AH_MISSION_STEPS') { $v -split ';' | Where-Object { $_ } } else { $v })) {
+            Need $k $f (Test-Path -LiteralPath $f) $(if ($sideKnob) { 'not needed: D1_AH_SCRIPTS is off or not in this host' } else { '' }) -Soft:$sideKnob
+        }
     }
 }
 

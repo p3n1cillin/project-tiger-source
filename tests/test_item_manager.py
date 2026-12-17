@@ -137,6 +137,20 @@ class ItemManagerTests(unittest.TestCase):
             im.ITEMS.update(saved[0])
             im.read_store, im.require_signed_in, im.current_profile = saved[1:]
 
+    def test_the_best_roll_keeps_the_level_asked_for(self):
+        im = self.im
+        saved, im.upgrade_nodes = im.upgrade_nodes, lambda h: {0}
+        saved2, im.random_options = im.random_options, lambda h: []
+        try:
+            for args, level in (((20,), 20), ((), im.MAX_LIGHT_LEVEL)):
+                el = bytearray(im.ELEMENT_BYTES)
+                struct.pack_into("<i", el, 0x18, 20)
+                struct.pack_into("<h", el, 0x20, 50)
+                im.best_roll(el, 1, *args)
+                self.assertEqual(struct.unpack_from("<ixxxxh", el, 0x18), (level, 0))
+        finally:
+            im.upgrade_nodes, im.random_options = saved, saved2
+
     def _class_items(self):
         return {21: {"cls": "Hunter"}, 22: {"cls": "Titan"}}
 

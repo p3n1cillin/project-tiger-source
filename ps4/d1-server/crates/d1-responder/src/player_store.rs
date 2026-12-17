@@ -2801,6 +2801,45 @@ pub fn write_weapon_table(table: &mut [u8], stats: &[(u8, u32)]) {
     }
 }
 
+/// The Attack stat's key, in the weapon tables and `stat-curves.json`.
+const ATTACK_KEY: u8 = 11;
+
+/// `D1_WEAPON_ATTACK=1`: a weapon's stat table carries the item's own Attack. Its definition's list says
+/// 0, and the game builds the held weapon from the table, so every gun did the same low damage.
+fn weapon_attack_enabled() -> bool {
+    std::env::var("D1_WEAPON_ATTACK").is_ok_and(|v| v == "1")
+}
+
+/// A decoded weapon element's Attack: its level and curve offset on the game's own Attack curve.
+fn element_attack(e: &[u8]) -> Option<u32> {
+    use crate::investment::snapshot::element as el;
+    let curve = crate::content::stat_curves().iter().find(|c| c.index == ATTACK_KEY)?;
+    (e.len() >= el::CURVE_OFFSET + 2).then(|| curve.primary(el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET)))?
+}
+
+/// Set the Attack entry of one weapon table; a table without one is left as it is.
+fn set_table_attack(table: &mut [u8], attack: u32) {
+    if let Some(row) = table.chunks_exact_mut(8).find(|r| r[0] == ATTACK_KEY) {
+        row[4..8].copy_from_slice(&attack.to_le_bytes());
+    }
+}
+
+/// Each stored item's Attack by SOID, for [`card_with_level`]. Empty with `D1_WEAPON_ATTACK` off.
+fn store_attacks(s: &Store) -> std::collections::HashMap<u64, u32> {
+    if !weapon_attack_enabled() {
+        return Default::default();
+    }
+    let Some(profile) = s.chr().profile_object.as_ref() else { return Default::default() };
+    (6..9)
+        .filter_map(|i| {
+            let at = crate::progression::layout::EQUIPPED + 8 * i;
+            let soid = u64::from_le_bytes(profile.get(at..at + 8)?.try_into().ok()?);
+            let wire = &s.chr().items.iter().find(|i| i.soid == soid)?.element;
+            Some((soid, element_attack(&d1_rsat::decode(ITEM_ELEMENT_TAG, wire).ok()?.object)?))
+        })
+        .collect()
+}
+
 fn weapon_stats_cache() -> &'static Mutex<std::collections::HashMap<u16, Vec<(u8, u32)>>> {
     static C: OnceLock<Mutex<std::collections::HashMap<u16, Vec<(u8, u32)>>>> = OnceLock::new();
     C.get_or_init(Default::default)
@@ -3064,7 +3103,13 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     }
     if let Some(slot) = index.checked_sub(6).filter(|s| *s < 3) {
         match weapon_stats(&oracle, &peer_obj, slot, content) {
-            Ok(stats) => {
+            Ok(mut stats) => {
+                if weapon_attack_enabled() {
+                    let attack = decoded(&oracle, "0x80801732", &element).ok().and_then(|e| element_attack(&e));
+                    if let (Some(a), Some(row)) = (attack, stats.iter_mut().find(|(k, _)| *k == ATTACK_KEY)) {
+                        row.1 = a;
+                    }
+                }
                 let t = PEER_WEAPON_TABLES[slot];
                 let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
                 if peer_obj.len() >= t + WEAPON_TABLE_BYTES && char_obj.len() >= t + shift + WEAPON_TABLE_BYTES {
@@ -4034,9 +4079,30 @@ fn with(what: &str, f: impl FnOnce(&mut Store) -> anyhow::Result<Vec<String>>) {
     }
 }
 
-/// The served unlock-flag spec: the store's list, or `D1_UNLOCK_FLAGS`.
+/// The unlock flag the level-15 subclasses (Bladedancer, Defender, Sunsinger) read; without it they
+/// refuse with "Requires level 15" at any level (docs/UNLOCK-FLAGS.md).
+const LEVEL_15_SUBCLASS_FLAG: u16 = 2480;
+
+/// `flags` with [`LEVEL_15_SUBCLASS_FLAG`] set exactly when `level` is 15 or more.
+fn with_subclass_flag(mut flags: Vec<u16>, level: u32) -> Vec<u16> {
+    flags.retain(|&f| f != LEVEL_15_SUBCLASS_FLAG);
+    if level >= 15 {
+        flags.push(LEVEL_15_SUBCLASS_FLAG);
+    }
+    flags
+}
+
+/// The served unlock-flag spec: the store's list, or `D1_UNLOCK_FLAGS`. With `D1_SUBCLASS_LEVELS` the
+/// store's list carries the level-15 subclass flag by the Guardian's level.
 pub fn unlock_flag_spec() -> Option<String> {
-    match view(|s| s.record.account.unlock_flags.clone()) {
+    let served = |s: &Store| {
+        let list = s.record.account.unlock_flags.clone()?;
+        Some(match store_level(s).filter(|_| subclass_levels()) {
+            Some(level) => with_subclass_flag(list, level),
+            None => list,
+        })
+    };
+    match view(served) {
         Some(list) => list.map(|l| l.iter().map(u16::to_string).collect::<Vec<_>>().join(",")).filter(|s| !s.is_empty()),
         None => std::env::var("D1_UNLOCK_FLAGS").ok().filter(|v| !v.is_empty()),
     }
@@ -5233,8 +5299,8 @@ fn write_peer_level(obj: &mut [u8], level: Option<u32>, light: Option<u32>) {
 /// card) with the store character's level written in ([`card_with_level`]). Without a store, a level,
 /// or a decodable card, the payload goes out as it is.
 pub fn card_at_store_level(name: &str, payload: Vec<u8>) -> Vec<u8> {
-    let Some((Some(level), light)) = view(|s| (store_level(s), store_gear_light(s))) else { return payload };
-    match card_with_level(&crate::vendor::oracle_path(), name, &payload, level, light) {
+    let Some((Some(level), light, attacks)) = view(|s| (store_level(s), store_gear_light(s), store_attacks(s))) else { return payload };
+    match card_with_level(&crate::vendor::oracle_path(), name, &payload, level, light, &attacks) {
         Ok(Some(encoded)) => encoded,
         Ok(None) => payload,
         Err(e) => {
@@ -5255,7 +5321,7 @@ fn level_settled() -> &'static Mutex<std::collections::HashSet<(String, u64, u32
 /// and, when given, `light` (`D1_LIGHT_FROM_GEAR`). Ok(None) when the card has neither tag or already
 /// carries them. The re-encoded card must read back what was written; any failure is an Err and the
 /// caller keeps the card as it was.
-fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: Option<u32>) -> anyhow::Result<Option<Vec<u8>>> {
+fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: Option<u32>, attacks: &std::collections::HashMap<u64, u32>) -> anyhow::Result<Option<Vec<u8>>> {
     let (tag, at, float_at, light_at) = if name.starts_with("f0t1-") {
         (PEER_VIEW_TAG, 0x30usize, Some(0x38usize), PEER_LIGHT_AT)
     } else if name.starts_with("f2t1-") {
@@ -5282,6 +5348,13 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
         let filled = fill_empty_weapon_tables(&mut obj);
         if filled > 0 {
             tracing::info!("      ⭐ weapon stats: {filled} empty weapon stat table(s) of {name} filled from the committed table");
+        }
+        for (slot, &t) in PEER_WEAPON_TABLES.iter().enumerate() {
+            let e = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * (6 + slot);
+            let soid = obj.get(e..e + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
+            if let (Some(a), Some(table)) = (soid.and_then(|s| attacks.get(&s)), obj.get_mut(t..t + WEAPON_TABLE_BYTES)) {
+                set_table_attack(table, *a);
+            }
         }
     }
     if obj == before {
@@ -5310,6 +5383,7 @@ fn cards_following_level(s: &mut Store, mut cards: Vec<(String, Vec<u8>)>) -> Ve
     if light_from_gear() && light.is_none() {
         tracing::warn!("      ⛔ roster Light: the equipped gear's Light could not be worked out; the cards keep theirs");
     }
+    let attacks = store_attacks(s);
     let key_light = light.unwrap_or(u32::MAX);
     let oracle = crate::vendor::oracle_path();
     let mut changed = Vec::new();
@@ -5317,7 +5391,7 @@ fn cards_following_level(s: &mut Store, mut cards: Vec<(String, Vec<u8>)>) -> Ve
         if level_settled().lock().map(|g| g.contains(&(name.clone(), payload_hash(payload), level, key_light))).unwrap_or(false) {
             continue;
         }
-        match card_with_level(&oracle, name, payload, level, light) {
+        match card_with_level(&oracle, name, payload, level, light, &attacks) {
             Ok(Some(encoded)) => {
                 match light {
                     Some(l) => tracing::warn!("      💾 roster level: {name} now carries level {level}, Light {l} (the equipped gear)"),
@@ -7472,7 +7546,7 @@ mod tests {
     /// changed. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
     #[test]
     fn re_encoded_cards_carry_the_level() {
-        assert!(card_with_level("unused", "f2t0-d100000000000001.bin", &[1, 2, 3], 1, None).unwrap().is_none(), "not a card");
+        assert!(card_with_level("unused", "f2t0-d100000000000001.bin", &[1, 2, 3], 1, None, &Default::default()).unwrap().is_none(), "not a card");
         if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
             eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
             return;
@@ -7486,8 +7560,8 @@ mod tests {
         assert_eq!(&before0[0x30..0x34], &40u32.to_le_bytes(), "fixture peer level");
         assert_eq!(&before2[0x10..0x14], &40u32.to_le_bytes(), "fixture card level");
         let oracle = "unused: the native codec takes these";
-        let new0 = card_with_level(oracle, "f0t1-d100000000000501.bin", &f0, 1, None).unwrap().expect("re-encoded");
-        let new2 = card_with_level(oracle, "f2t1-d100000000000501.bin", &f2, 1, None).unwrap().expect("re-encoded");
+        let new0 = card_with_level(oracle, "f0t1-d100000000000501.bin", &f0, 1, None, &Default::default()).unwrap().expect("re-encoded");
+        let new2 = card_with_level(oracle, "f2t1-d100000000000501.bin", &f2, 1, None, &Default::default()).unwrap().expect("re-encoded");
         let (after0, after2) = (decode(PEER_VIEW_TAG, &new0), decode(ROSTER_CARD_TAG, &new2));
         let mut want0 = before0.clone();
         want0[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
@@ -7496,8 +7570,8 @@ mod tests {
         let mut want2 = before2.clone();
         want2[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
         assert_eq!(after2, want2, "roster card: only the level word changes");
-        assert!(card_with_level(oracle, "f0t1-d100000000000501.bin", &new0, 1, None).unwrap().is_none(), "already at the level");
-        assert!(card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, None).unwrap().is_none(), "already at the level");
+        assert!(card_with_level(oracle, "f0t1-d100000000000501.bin", &new0, 1, None, &Default::default()).unwrap().is_none(), "already at the level");
+        assert!(card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, None, &Default::default()).unwrap().is_none(), "already at the level");
     }
 
     /// D1_ROSTER_CARDS_PROFILE_SOID: the knob is on only for `1`; the queued loadout push is returned
@@ -7847,6 +7921,13 @@ mod tests {
         assert_eq!(parse_command("checkpoint 164 the divide").unwrap(), Command::Checkpoint(164, "the divide".into()));
         assert!(parse_command("teleport 3").is_err());
         assert!(edit_profile(&mut o, &Command::Checkpoint(1, String::new()), &s).is_err());
+    }
+
+    #[test]
+    fn the_level_15_subclass_flag_follows_the_level() {
+        assert_eq!(with_subclass_flag(vec![98, 2480], 14), [98]);
+        assert_eq!(with_subclass_flag(vec![98], 15), [98, 2480]);
+        assert_eq!(with_subclass_flag(vec![2480, 98], 40), [98, 2480], "never twice");
     }
 
     #[test]
@@ -9125,6 +9206,28 @@ content_index	stats
     }
 
     #[test]
+    fn a_weapons_table_takes_the_items_own_attack() {
+        use crate::investment::snapshot::element as el;
+        let attack = |level: i32, offset: i16| {
+            let mut e = vec![0u8; 184];
+            e[el::LEVEL..el::LEVEL + 4].copy_from_slice(&level.to_le_bytes());
+            e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&offset.to_le_bytes());
+            element_attack(&e)
+        };
+        assert_eq!((attack(20, 0), attack(40, 0), attack(60, 0)), (Some(100), Some(200), Some(400)));
+        assert_eq!(element_attack(&[0; 8]), None);
+        let mut t = vec![0u8; WEAPON_TABLE_BYTES];
+        write_weapon_table(&mut t, &[(28, 15), (ATTACK_KEY, 0)]);
+        let mut other = t.clone();
+        set_table_attack(&mut t, 400);
+        other[12..16].copy_from_slice(&400u32.to_le_bytes());
+        assert_eq!(t, other, "only the Attack entry changes");
+        t.fill(0xFF);
+        set_table_attack(&mut t, 400);
+        assert!(t.iter().all(|b| *b == 0xFF), "no Attack entry: left as it is");
+    }
+
+    #[test]
     fn only_never_written_weapon_tables_are_filled() {
         let mut peer = vec![0u8; PEER_STRUCT];
         let entry = |slot: usize| PEER_EQUIPMENT_AT + 64 * (6 + slot) + 8;
@@ -9167,7 +9270,7 @@ content_index	stats
             "the special weapon carries Optics (28)"
         );
         let oracle = "unused: the native codec takes these";
-        let served = card_with_level(oracle, "f0t1-d100000000000501.bin", &card, 1, None).unwrap().expect("re-encoded");
+        let served = card_with_level(oracle, "f0t1-d100000000000501.bin", &card, 1, None, &Default::default()).unwrap().expect("re-encoded");
         let back = d1_rsat::decode(tag, &served).expect("native decode").object;
         assert_eq!(&back[special..special + WEAPON_TABLE_BYTES], &peer[special..special + WEAPON_TABLE_BYTES], "served filled");
     }
