@@ -664,9 +664,14 @@ class SetRunDryRun(unittest.TestCase):
             self.assertTrue(env['D1_INVENTORY'].endswith('/characters/inventory'), 'the saved Guardian keeps orbit\'s own')
             self.assertIn('orbit: script overlay', log)
             self.assertIn('d1-postgame-watch', out)
-        self.completed(False)   # a new player: plain mission1, and no store in orbit, as before
-        self.assertNotIn('starts in orbit', self.run_set('mission1', flags=saved + ['new-guardian-orbit.on'])[1])
-        self.assertNotIn('D1_CREATED_FIXTURES', self.run_set('orbit', flags=saved + ['new-guardian-orbit.on'])[0])
+        self.completed(False)   # a new player: plain mission1, and their orbit set plays A Guardian Rises first, as mission1
+        first, log, _ = self.run_set('mission1', flags=saved + ['new-guardian-orbit.on'])
+        self.assertNotIn('starts in orbit', log)
+        env, log, _ = self.run_set('orbit', flags=saved + ['new-guardian-orbit.on'])
+        self.assertIn('so this set plays A Guardian Rises first (mission1)', log)
+        self.assertEqual((env.get('D1_STORE'), env.get('D1_CREATE_IF_NEW')), ('1', '1'), 'creation, not the shared Guardian')
+        self.assertEqual(env['D1_AH_MISSION_STEPS'], first['D1_AH_MISSION_STEPS'])
+        self.assertNotIn('D1_STORE', self.run_set('orbit', flags=saved)[0], 'without new-guardian-orbit.on: as before')
 
     def test_a_pick_is_held_until_the_prologue_is_completed(self):
         self.completed(False)

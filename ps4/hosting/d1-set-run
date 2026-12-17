@@ -64,6 +64,14 @@ if [[ $D1R_SESSION == mission1 ]] && d1h_flag pick-orbit.on \
   log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
   D1R_SESSION=orbit; D1R_ACTIVITY=
 fi
+# The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
+# the prologue not done) plays it first, as a plain mission1 set (creation, then A Guardian Rises), never the shared
+# fixture Guardian in orbit.
+if [[ $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag pick-orbit.on \
+   && ! ogate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then
+  log "orbit: ${ogate#held: }, so this set plays A Guardian Rises first (mission1)"
+  D1R_SESSION=mission1; D1R_ACTIVITY=
+fi
 # The rendered environment: base.env, then the session's template, then the forced values.
 python3 "$D1H_SLOTS_DIR/d1-render-env" "$D1R_SESSION" \
   RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" CACHE="$D1H_CACHE_ROOT" \
