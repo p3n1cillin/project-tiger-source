@@ -162,7 +162,7 @@ then stops its servers. A `-Only servers` run stops when `RUN\boot\stop` is crea
 |---|---|---|---|
 | Player store | #307 | `D1_STORE=1`, `D1_STORE_DIR`, `D1_STORE_PLAYER=local`, `D1_STORE_CONTROL`, and the four progression tables from this checkout | all unset |
 | Social services and vendors | #309 | `D1_SOCIAL=1`, `D1_DISMANTLE_PLACEHOLDER=1`; `D1_SOCIAL_STOCK=0` (the stock rotation is a stand-in and the client lists everything, so it stays off) | unset |
-| Rewards and growth | #311 | `D1_REWARDS=1`, `D1_REWARDS_SEED=0xD1F0` | unset |
+| Rewards and growth | #311 | `D1_REWARDS=1`, `D1_REWARDS_SEED` empty (rolls from the time) | unset |
 | Multiplayer | #312 | `D1_MP=1`, `D1_MM_CONFIG_FILE`, `D1_AH_SHARED_INSTANCES=1` | unset |
 | Activity framework | #313 | `D1_AH_ACTIVITY_FRAMEWORK=<fixtures>/activities` | unset |
 | Generated worlds | #314, stream Q | `D1_AH_WORLDS`, `D1_AH_WORLDS_ACTIVITIES=all` (every activity with a world), `D1_AH_WORLDS_PRIVATE_START=0` (public starts served as live) | unset |

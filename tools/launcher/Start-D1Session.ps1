@@ -531,13 +531,15 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
         $Fix = Get-Loc Fixtures
         if (-not (Test-Path -LiteralPath $npcTool)) {
             $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
-            if ($DryRun) { $planned += $m } else { throw $m.Substring(8) }
+            if ($DryRun) { $planned += $m } else { Write-Warning $m.Substring(8); $towerNpcs = $false }
         }
+    }
+    if ($towerNpcs) {
         $list = 'sensor-clients-city_tower_all-areas.txt'
         $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
         $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"
-        $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
-        if (-not $DryRun) {
+        # On by default, so a failure here costs the extra characters, never the session.
+        if (-not $DryRun) { try {
             if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
             New-Item -ItemType Directory -Force $stage | Out-Null
             Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
@@ -549,6 +551,12 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
             if ($count -ne 2) { throw "Expected the Tower's list named twice in $tablePath, found $count (upstream's table changed?)" }
             [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
+        } catch {
+            Write-Warning "Tower characters: $($_.Exception.Message) The Tower keeps only its first area's characters."
+            $towerNpcs = $false
+        } }
+        if ($towerNpcs) {
+            $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
         }
     }
 
