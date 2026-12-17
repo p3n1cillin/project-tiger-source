@@ -2581,6 +2581,23 @@ fn fill_empty_weapon_tables(peer_obj: &mut [u8]) -> usize {
     n
 }
 
+/// An empty weapon entry names no object (`+0x0A = 0xFFFF`). 0 is record 0 of the object table, the
+/// Ghost (`0x80A7E218`): the client built one per empty slot and held it, so a new Guardian started A
+/// Guardian Rises with the Ghost in the palm (F54; the original shows no hands before the rifle).
+/// Returns how many entries it corrected.
+fn clear_empty_weapon_objects(peer_obj: &mut [u8]) -> usize {
+    let mut n = 0;
+    for slot in 6..9 {
+        let e = PEER_EQUIPMENT_AT + 64 * slot;
+        let Some(entry) = peer_obj.get_mut(e + 8..e + 12) else { continue };
+        if entry[..2] == [0xFF; 2] && entry[2..] != [0xFF; 2] {
+            entry[2..].fill(0xFF);
+            n += 1;
+        }
+    }
+    n
+}
+
 /// Content -> its definition's content tag (the art table's `world_tag`), from the lookups made.
 fn world_tag_cache() -> &'static Mutex<std::collections::HashMap<u16, u32>> {
     static C: OnceLock<Mutex<std::collections::HashMap<u16, u32>>> = OnceLock::new();
@@ -5223,6 +5240,10 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
         obj[light_at..light_at + 4].copy_from_slice(&l.to_le_bytes());
     }
     if tag == PEER_VIEW_TAG {
+        let cleared = clear_empty_weapon_objects(&mut obj);
+        if cleared > 0 {
+            tracing::info!("      ⭐ empty hands: {cleared} empty weapon entries of {name} named the Ghost; cleared");
+        }
         let filled = fill_empty_weapon_tables(&mut obj);
         if filled > 0 {
             tracing::info!("      ⭐ weapon stats: {filled} empty weapon stat table(s) of {name} filled from the committed table");
@@ -8986,6 +9007,20 @@ content_index	stats
             assert_eq!(art_cache().lock().unwrap().get(&(3598, class)).copied(), Some((2364, 19)), "class {class}");
         }
         assert_eq!(art_slot_cache().lock().unwrap().get(&3598).copied(), Some(6), "a primary");
+    }
+
+    #[test]
+    fn an_empty_weapon_entry_names_no_object() {
+        let mut peer = vec![0u8; PEER_STRUCT];
+        let at = |entry: usize| PEER_EQUIPMENT_AT + 64 * entry + 8;
+        peer[at(6)..at(6) + 4].copy_from_slice(&[0x0E, 0x0E, 19, 0]); // Khvostov, object 19
+        peer[at(7)..at(7) + 4].copy_from_slice(&[0xFF, 0xFF, 0, 0]); // empty, object 0 (the Ghost)
+        peer[at(8)..at(8) + 4].copy_from_slice(&[0xFF; 4]);
+        let mut want = peer.clone();
+        want[at(7) + 2..at(7) + 4].fill(0xFF);
+        assert_eq!(clear_empty_weapon_objects(&mut peer), 1);
+        assert_eq!(peer, want, "only the empty entry's object changes");
+        assert_eq!(clear_empty_weapon_objects(&mut peer), 0);
     }
 
     #[test]
