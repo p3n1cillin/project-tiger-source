@@ -53,7 +53,6 @@ def wait_fall(boss):
 
 def arm_first():
     obj_placement_m0_5_o1.arm()
-    o_m0_5_map_marker.create()
 
 def first_used():
     return obj_placement_m0_5_o1.used()
@@ -69,3 +68,5 @@ def second_used():
 
 def disarm_second():
     obj_placement_m0_5_o2.disarm()
+    # The live server sends the map marker only after the second scan (Restoration capture, 1 s after the use).
+    o_m0_5_map_marker.create()

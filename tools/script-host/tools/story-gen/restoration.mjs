@@ -219,7 +219,6 @@ c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # 56578 referenc
         e.obj("o_m0_5_map_marker");
         return `def arm_first():
     obj_placement_m0_5_o1.arm()
-    o_m0_5_map_marker.create()
 
 def first_used():
     return obj_placement_m0_5_o1.used()
@@ -234,7 +233,9 @@ def second_used():
     return obj_placement_m0_5_o2.used()
 
 def disarm_second():
-    obj_placement_m0_5_o2.disarm()`;
+    obj_placement_m0_5_o2.disarm()
+    # The live server sends the map marker only after the second scan (Restoration capture, 1 s after the use).
+    o_m0_5_map_marker.create()`;
       },
     },
     {
