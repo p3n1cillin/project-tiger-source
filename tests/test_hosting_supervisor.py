@@ -687,13 +687,16 @@ class SetRunDryRun(unittest.TestCase):
         shared, data = self.t / 'private' / 'staging' / 'content-cache', self.t / 'items'
         shared.mkdir(parents=True)
         (shared / 'a.bin').write_bytes(b'1')
-        for left in ('nothing', 'an empty folder', 'the link'):     # 'the link': a second session of the same player
-            if left == 'an empty folder':
-                (data / 'staging' / 'content-cache').unlink()
-                (data / 'staging' / 'content-cache').mkdir()
+        cache = data / 'staging' / 'content-cache'
+        for left in ('nothing', 'the copy', 'an old link'):     # 'the copy': a second session of the same player
             (data / 'staging').mkdir(parents=True, exist_ok=True)
+            if left == 'an old link':
+                shutil.rmtree(cache)
+                cache.symlink_to(shared)
             subprocess.run([BASH, '-euc', f'D1H_PRIVATE="{self.t}/private"; ITEMS_DATA="{data}"; log() {{ echo "$*"; }}\n' + block], check=True)
-            self.assertEqual((data / 'staging' / 'content-cache' / 'a.bin').read_bytes(), b'1', left)
+            self.assertEqual((cache / 'a.bin').read_bytes(), b'1', left)
+            # the item manager refuses to start on a link that leads out of its data folder (data_tree_problem)
+            self.assertFalse(cache.is_symlink(), left)
 
     def test_the_item_names_folder_is_given_only_when_both_files_are_there(self):
         given = lambda out: dict(w.split('=', 1) for w in shlex.split(self.item_line(out)) if w.startswith('D1_'))

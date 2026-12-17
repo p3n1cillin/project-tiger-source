@@ -325,12 +325,12 @@ fi
 items_pid=
 if [[ ${#ITEMS_CMD[@]} -gt 0 ]]; then
   mkdir -p "$ITEMS_DATA/staging" && chmod 700 "$ITEMS_DATA" || log "item manager: cannot make its data folder"
-  # It reads talent grids from its own staging folder and cannot extract them (no packages here): the shared, read-only
-  # entries stand in for that folder. rmdir only takes an empty one, left by a set from before this.
+  # It reads talent grids from its own staging folder and cannot extract them (no packages here): it gets a copy of
+  # the shared entries. Not a link: it refuses a data folder that holds a link leading out of it.
   if [[ -d $D1H_PRIVATE/staging/content-cache ]]; then
-    rmdir "$ITEMS_DATA/staging/content-cache" 2>/dev/null || true
-    [[ -e $ITEMS_DATA/staging/content-cache ]] || ln -sfn "$D1H_PRIVATE/staging/content-cache" "$ITEMS_DATA/staging/content-cache" ||
-      log "item manager: cannot link the shared talent grids: given items keep the copied grid"
+    [[ ! -L $ITEMS_DATA/staging/content-cache ]] || rm "$ITEMS_DATA/staging/content-cache"
+    cp -rn --no-preserve=all "$D1H_PRIVATE/staging/content-cache" "$ITEMS_DATA/staging/" ||
+      log "item manager: cannot copy the shared talent grids: given items keep the copied grid"
   fi
   : > "$RUN/responder.alive"
   "${ITEMS_CMD[@]}" > "$LOGS/item-manager.log" 2> "$LOGS/item-manager.err.log" &
