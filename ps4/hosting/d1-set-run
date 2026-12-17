@@ -180,7 +180,7 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
   merge_env "$RUN/pick-arm.env"
   log "pick $D1R_ACTIVITY: armed from sign-in (profile-tutorial-th + Khvostov grant 0x827dbaf0 at sign-in + after-pickup roster)"
   # #966 mission-gear.on: the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class
-  # item and Ghost) and its cards and Light override carry the Light that gear sums to, not the fixture's 385. The same
+  # item and Ghost), at the tutorial fixtures' Light (385; the set itself sums to 207, too weak for late missions). The same
   # tutorial progress flags, so the client still auto-launches 164 (tools/ps4_setup/d1-mission-gear.py builds the fixtures).
   # A release without them keeps the tutorial Guardian.
   if d1h_flag mission-gear.on; then
@@ -191,7 +191,7 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
         "D1_ROSTER_DIR=$FX/characters/roster-mission-gear" \
         "D1_LOOT_GRANT_ROSTER=$FX/characters/roster-mission-gear" > "$RUN/mission-gear.env"
       merge_env "$RUN/mission-gear.env"
-      log "pick $D1R_ACTIVITY: mission gear (full set, Light from the gear)"
+      log "pick $D1R_ACTIVITY: mission gear (full set)"
     else
       log "pick $D1R_ACTIVITY: mission-gear.on is set but this release has no mission-gear fixtures; tutorial Guardian"
     fi

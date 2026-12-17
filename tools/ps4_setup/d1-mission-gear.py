@@ -5,8 +5,7 @@
 
 A picked mission ("Missions and Strikes") runs with the player store off, on the tutorial fixtures: the
 Guardian that has not finished A Guardian Rises, armed from sign-in with the Khvostov grant. Its gear is
-the tutorial's armour, Ghost and class item plus the Khvostov: no special, no heavy, no artifact equipped,
-so the Light its gear sums to is far below the 385 its cards and profile override say.
+the tutorial's armour, Ghost and class item plus the Khvostov: no special, no heavy, no artifact equipped.
 
 This writes the same Guardian with a full set, reading ps4/fixtures/56578/characters and writing to
 --out (default: the same folder, so the result is committed beside its sources):
@@ -14,25 +13,23 @@ This writes the same Guardian with a full set, reading ps4/fixtures/56578/charac
   grants/profile-mission-gear-th.bin   grants/profile-tutorial-th.bin (every progress flag, the completion
                                        record, the Khvostov as primary) with ONLY: the special and heavy
                                        item slots and their equipped entries from the geared profile, the
-                                       tutorial's artifact equipped, and the Light override value
+                                       tutorial's artifact equipped
   inventory-mission-gear/              inventory-tutorial/ plus the geared inventory's Special and Heavy
                                        weapons, renumbered 0xD1..030B and 0xD1..030C (the server keys each
                                        served element by its position, d1-inventory-renumber.py)
   roster-mission-gear/                 roster-def1200-helm-saint14/ (the cards after the Khvostov pickup)
                                        with the geared card's special and heavy weapon entries (same SOIDs
-                                       as the inventory) and the Light the gear sums to on both card kinds
+                                       as the inventory)
 
-Only the geared fixtures' item ids, levels and entries are used: nothing is typed in. The Light is the
-server's `D1_LIGHT_FROM_GEAR` rule (player_store.rs gear_light) applied to the committed stat-curve export:
-the weighted sum over curve 0's equip indexes of each equipped element's curve value at its level (+0x18)
-plus the quality of its curve offset (+0x20), floored per item, then floored. Every edited object goes
+Only the geared fixtures' item ids, levels and entries are used: nothing is typed in. The Light stays the
+tutorial fixtures' 385 (the profile override and both card kinds): this gear sums to 207, which would make the
+Guardian weaker in late missions than it was without the set. Every edited object goes
 through the client's codec (d1-oracle object): decode, edit, encode (must report IDENTICAL), decode again.
 
 Needs d1-oracle (D1_ORACLE, else D1_SERVER_BIN, else the lab workspace's build) and the 56578 executable
 (D1_EBOOT). --check builds into a temporary folder and compares with --out instead of writing.
 """
 import argparse
-import json
 import os
 import shutil
 import struct
@@ -44,12 +41,9 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import d1paths  # sibling: local paths from D1_ROOT or paths.json
 
-PEER, CARD, ITEM, PROFILE = 0x808017FD, 0x80801810, 0x80801732, 0x80801743
+PEER, ITEM, PROFILE = 0x808017FD, 0x80801732, 0x80801743
 SLOT0, SLOT_STRIDE = 0x38, 32          # profile item slots: u16 content, u64 instance at +8
 EQUIPPED, EQUIPPED_COUNT = 0x2B80, 20  # u64 instances
-LIGHT_OVERRIDE_VALUE = 0x6FE4          # flag +0x6FDC, key +0x6FE0, value here
-PEER_LIGHT, CARD_LIGHT = 0x83C, 0x14   # player_store.rs PEER_LIGHT_AT / ROSTER_LIGHT_AT
-ELEMENT_LEVEL, ELEMENT_CURVE_OFFSET = 0x18, 0x20
 PEER_WEAPON_BYTES = 14                 # soid + content index and the fields up to the first stat
 SOID_BASE = 0xD100000000000301
 # The geared profile's bucket positions of the weapon slots (item slot index) and equipped indexes, verified
@@ -97,53 +91,6 @@ def u64(b, at):
     return struct.unpack_from('<Q', b, at)[0]
 
 
-# --- the Light, as player_store.rs gear_light computes it (the client's single-precision sampling) ------------
-
-def f32(x):
-    return struct.unpack('<f', struct.pack('<f', x))[0]
-
-
-def sample(points, x):
-    """content.rs sample(): clamped piecewise-linear, a + t*(b-a) in single precision."""
-    x = f32(x)
-    if x <= points[0][0]:
-        return f32(points[0][1])
-    if x >= points[-1][0]:
-        return f32(points[-1][1])
-    for (ax, ay), (bx, by) in zip(points, points[1:]):
-        if ax <= x < bx:
-            t = f32(f32(x - ax) / f32(bx - ax))
-            return f32(f32(ay) + f32(t * f32(by - ay)))
-    raise ValueError(x)
-
-
-def load_curve(fixtures):
-    data = json.loads((Path(fixtures) / 'items' / 'stat-curves.json').read_text(encoding='utf-8'))['data']
-    return next(c for c in data if c['index'] == 0)
-
-
-def item_light(curve, level, curve_offset):
-    quality = sample([tuple(p) for p in curve['quality_points']], curve_offset) if curve['quality_points'] else 0.0
-    v = sample([tuple(p) for p in curve['points']], f32(level + quality))
-    return int(v)
-
-
-def gear_light(curve, profile, element):
-    """The weighted Light of the profile's equipped SOIDs; `element(soid)` -> decoded item element (or None)."""
-    total = sum(w for _, w in curve['slot_weights'])
-    s = 0
-    for key, weight in curve['slot_weights']:
-        soid = u64(profile, EQUIPPED + 8 * (key >> 8))
-        if soid == 0:
-            continue
-        e = element(soid)
-        if e is None:
-            raise ValueError(f'equipped {soid:#x} has no element')
-        s += weight * item_light(curve, struct.unpack_from('<i', e, ELEMENT_LEVEL)[0],
-                                 struct.unpack_from('<h', e, ELEMENT_CURVE_OFFSET)[0])
-    return s // total
-
-
 # --- the build ------------------------------------------------------------------------------------------------
 
 def slot_of(profile, soid):
@@ -156,7 +103,6 @@ def slot_of(profile, soid):
 
 def build(fx, out):
     ch = fx / 'characters'
-    curve = load_curve(fx)
     inv_t, inv_g = ch / 'inventory-tutorial', ch / 'inventory'
     out_inv, out_ros = out / 'inventory-mission-gear', out / 'roster-mission-gear'
     for d in (out_inv, out_ros):
@@ -175,12 +121,7 @@ def build(fx, out):
         struct.pack_into('<Q', element, 0, soid)
         encode(element, ITEM, out_inv / f'{len(tutorial_files) + i:02d}-{bucket}.bin')
         new_soid[bucket] = (old, soid)
-    elements = {}
-    for p in sorted(out_inv.glob('*.bin')):
-        e = decode(p, ITEM)
-        elements[u64(e, 0)] = e
-    elements[0xD100000000000401] = decode(ch / 'grants' / 'khvostov-3598.bin', ITEM)
-    # Profile: the tutorial's after-pickup profile, plus the two weapons, the artifact, and the Light.
+    # Profile: the tutorial's after-pickup profile, plus the two weapons and the artifact.
     geared = decode(ch / 'profile-geared-385-director-c.bin', PROFILE)
     prof = decode(ch / 'grants' / 'profile-tutorial-th.bin', PROFILE)
     for bucket, equip in WEAPONS:
@@ -199,15 +140,13 @@ def build(fx, out):
     if u64(prof, EQUIPPED + 8 * ARTIFACT_EQUIP) != 0:
         sys.exit('the tutorial profile already wears an artifact')
     struct.pack_into('<Q', prof, EQUIPPED + 8 * ARTIFACT_EQUIP, artifact)
-    light = gear_light(curve, prof, elements.get)
-    struct.pack_into('<I', prof, LIGHT_OVERRIDE_VALUE, light)
     encode(prof, PROFILE, out / 'grants' / 'profile-mission-gear-th.bin')
-    # Cards: the after-pickup cards with the two weapon entries and the Light.
+    # Cards: the after-pickup cards with the two weapon entries.
     src_ros = ch / 'roster-def1200-helm-saint14'
     geared_card = decode(ch / 'rosters-f0-geared' / 'f0t1-d100000000000501.bin', PEER)
     out_ros.mkdir(parents=True)
     for p in src_ros.glob('*.bin'):
-        if not p.name.startswith(('f0t1-', 'f2t1-')):
+        if not p.name.startswith('f0t1-'):
             shutil.copyfile(p, out_ros / p.name)
     card = decode(src_ros / 'f0t1-d100000000000501.bin', PEER)
     for bucket, equip in WEAPONS:
@@ -217,12 +156,8 @@ def build(fx, out):
             sys.exit(f'{bucket}: no free matching weapon entry in the cards')
         card[at:at + PEER_WEAPON_BYTES] = geared_card[at:at + PEER_WEAPON_BYTES]
         struct.pack_into('<Q', card, at, soid)
-    struct.pack_into('<I', card, PEER_LIGHT, light)
     encode(card, PEER, out_ros / 'f0t1-d100000000000501.bin')
-    small = decode(src_ros / 'f2t1-d100000000000501.bin', CARD)
-    struct.pack_into('<I', small, CARD_LIGHT, light)
-    encode(small, CARD, out_ros / 'f2t1-d100000000000501.bin')
-    return light, new_soid
+    return new_soid
 
 
 def main():
@@ -235,15 +170,15 @@ def main():
     out = Path(a.out) if a.out else fx / 'characters'
     if a.check:
         with tempfile.TemporaryDirectory() as t:
-            light, _ = build(fx, Path(t))
+            build(fx, Path(t))
             for p in sorted(Path(t).rglob('*.bin')):
                 q = out / p.relative_to(t)
                 if not q.is_file() or q.read_bytes() != p.read_bytes():
                     sys.exit(f'{q} differs from what this generator builds')
-        print(f'ok: Light {light}')
+        print('ok')
         return
-    light, soids = build(fx, out)
-    print(f'wrote {out}: Light {light}; ' + ', '.join(f'{b} {o:#x} -> {n:#x}' for b, (o, n) in soids.items()))
+    soids = build(fx, out)
+    print(f'wrote {out}: ' + ', '.join(f'{b} {o:#x} -> {n:#x}' for b, (o, n) in soids.items()))
 
 
 if __name__ == '__main__':
