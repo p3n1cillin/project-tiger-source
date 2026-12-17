@@ -1577,11 +1577,13 @@ struct SelectState {
     signout_due: bool,
     /// The select was re-armed by a 505, so a Guardian created in this process is withheld too.
     signed_out: bool,
+    /// `D1_CONTINUE_LEAVES`: the next primary-connection echo ends A Guardian Rises' post-game flag.
+    leave_due: bool,
 }
 
 impl SelectState {
     fn new() -> Self {
-        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false }
+        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false, leave_due: false }
     }
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
@@ -1648,6 +1650,25 @@ impl SelectState {
         self.pending = false;
         self.family4_full_span.take()
     }
+}
+
+/// `D1_CONTINUE_LEAVES=1` without a player store (#808): the shared Guardian of a mission pick still has
+/// completion sub 673 at 2, so holding CONTINUE on the rewards screen sends 505 and never leaves.
+fn continue_leaves() -> bool {
+    !player_store::enabled() && std::env::var("D1_CONTINUE_LEAVES").is_ok_and(|v| v == "1")
+}
+
+/// The family-4 span with completion sub 673 at 1 (A Guardian Rises done), as a delta: CONTINUE then
+/// takes the ordinary way out. None when the profile does not hold it at 2.
+fn continue_delta(full: &[u8], version: u32) -> Option<Vec<u8>> {
+    let kind = d1_bap::profile_instance_type();
+    let objs = d1_bap::queuez_span_objects(full)?;
+    let (idx, obj) = objs.iter().enumerate().find(|(_, o)| o.instance_type == kind)?;
+    let mut profile = d1_rsat::decode(character_user_data::PROFILE_TAG, &full[obj.payload.0..obj.payload.1]).ok()?.object;
+    let flag = profile.get_mut(progression::layout::COMPLETIONS + 673).filter(|f| **f == 2)?;
+    *flag = 1;
+    let payload = d1_rsat::encode(character_user_data::PROFILE_TAG, &profile).ok()?.payload;
+    d1_bap::queuez_span_as_delta(&d1_bap::queuez_span_replace_object_payload(full, idx, kind, &payload)?, version)
 }
 
 /// The version of the next family-4 delta on a connection: one past what the client holds (the
@@ -3017,6 +3038,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_FAMILY4_VERSION", "<baseline version + 1>", "the delta's family version. 0x56AF60 accepts only prev+1 and NAMES the value it expected when it refuses"),
     ("D1_FAMILY4_SERIAL", "0", "⚠ objects mode only: account field [2] (+0x60) = N, which makes 0x56B5F0's memcmp differ so the object is announced as an UPDATE. NOT needed for the invalidation; +0x60's inertness is [U]"),
     ("D1_EMPTY_ROSTER", "<unset>", "⭐⭐ roster with 0 characters AND an account-only family 4 (no profile object, +0x68 ABSENT) - client offers CREATION and STAYS in it. ⭐ D1_CHARACTER_SOID=0 does the same"),
+    ("D1_CONTINUE_LEAVES", "<unset>", "1 = with no player store, a 505 sets the served profile's completion sub 673 to 1 (a family-4 delta), so holding CONTINUE on a picked mission's rewards screen goes to orbit (#808)"),
     ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta. Empty roster and post-501 unchanged"),
     ("D1_LIGHT_FROM_GEAR", "<unset>", "⭐ 1 = with the player store on, the served profile (0x80801743) carries no stat override (present byte 0, entries {0xFF,0}; 56578 +0x6FDC/+0x6FE0), so the client derives Light from the equipped gear; sign-on, every re-encode and an adopted push are cleared. Unset = the profile keeps its override"),
     ("D1_TALENT_802_PRELEVELED", "<unset>", "1 = an 802 change_step is also accepted for a never-activated exclusive node when the item has XP, its grid level reaches the node, the prerequisites are active and an exclusive peer is active (pre-leveled gear has no 801 history). ⚠ unsourced: no capture shows the live server doing this. Unset = 802 needs an earlier 801 (#328)"),
@@ -4484,6 +4506,7 @@ async fn main() -> Result<()> {
                                                                         }
                                                                         if id == d1_bap::character_lifecycle::SIGNOUT_CHARACTER {
                                                                             select.on_505(player_store::client_signs_out_itself());
+                                                                            select.leave_due = continue_leaves();
                                                                         }
                                                                         Some(d1_bap::investment_message_response_with_body(
                                                                             i.sequence, id, st, &body))
@@ -5642,28 +5665,34 @@ async fn main() -> Result<()> {
                                                                 }
                                                             }
 
-                                                            if select.signout_due
+                                                            if (select.signout_due || select.leave_due)
                                                                 && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
                                                                 && inner_type == Some(d1_bap::TYPE_ECHO_REQUEST)
                                                             {
+                                                                let leave = std::mem::take(&mut select.leave_due);
                                                                 select.signout_due = false;
                                                                 let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
                                                                 let chr = env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101);
                                                                 let version = next_family4_version(family4_version, None);
-                                                                match select.signout_delta(acct, chr, version).map(|b| conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, server_seq, &b)) {
+                                                                let body = if leave {
+                                                                    continue_delta(&build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, acct, chr, ""), version)
+                                                                } else {
+                                                                    select.signout_delta(acct, chr, version)
+                                                                };
+                                                                match body.map(|b| conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, server_seq, &b)) {
                                                                     Some(Ok(push)) => {
                                                                         let sn = nonces.peek(d1_bap::Direction::ServerToClient);
                                                                         if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
                                                                             nonces.advance(d1_bap::Direction::ServerToClient);
                                                                             if sock.write_all(&f).await.is_ok() {
-                                                                                warn!("      ⭐ character select: 505 → family-4 delta v{version} without the profile");
+                                                                                warn!("      ⭐ character select: 505 → family-4 delta v{version} {}", if leave { "with A Guardian Rises done (CONTINUE)" } else { "without the profile" });
                                                                                 family4_version = Some(version);
                                                                                 server_seq += 1;
                                                                             }
                                                                         }
                                                                     }
                                                                     Some(Err(e)) => warn!("      [conv] ⛔ sign-out delta REFUSED by the push accept-set: {e}"),
-                                                                    None => warn!("      ⛔ character select: 505 seen but the family-4 span could not be withheld"),
+                                                                    None => warn!("      ⛔ character select: 505 seen but no family-4 delta could be made"),
                                                                 }
                                                             }
 
@@ -6906,6 +6935,29 @@ mod character_lifecycle_dispatch_tests {
         // and a later delivery is today's full body
         assert_eq!(build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel)), full);
         select_reset();
+    }
+
+    #[test]
+    fn continue_after_a_picked_mission_ends_the_first_missions_flag() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        assert!(!continue_leaves(), "off by default");
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/characters/grants/profile-tutorial-th.bin");
+        let old = std::env::var("D1_PROFILE_FILE").ok();
+        std::env::set_var("D1_PROFILE_FILE", file);
+        let full = build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "");
+        match old { Some(v) => std::env::set_var("D1_PROFILE_FILE", v), None => std::env::remove_var("D1_PROFILE_FILE") }
+        let profile = |span: &[u8]| {
+            let objs = d1_bap::queuez_span_objects(span).unwrap();
+            let o = objs.iter().find(|o| o.instance_type == d1_bap::profile_instance_type()).unwrap();
+            d1_rsat::decode(character_user_data::PROFILE_TAG, &span[o.payload.0..o.payload.1]).unwrap().object
+        };
+        let delta = continue_delta(&full, 4).unwrap();
+        let (a, b) = (profile(&full), profile(&delta));
+        let at = progression::layout::COMPLETIONS + 673;
+        assert_eq!((a[at], b[at], d1_bap::queuez_span_version(&delta)), (2, 1, Some(4)));
+        assert_eq!(a.iter().zip(&b).filter(|(x, y)| x != y).count(), 1, "nothing else changes");
+        assert!(continue_delta(&delta, 5).is_none(), "once");
     }
 
     #[test]
