@@ -285,6 +285,20 @@ class SessionScript(unittest.TestCase):
             self.assertIn("MISSING tools/ps4_setup/d1-tower-npcs.py", text)  # said clearly when the tool is not in the checkout
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_tower_characters_reach_the_orbit_session_and_stay_off_by_default(self):
+        # The orbit session's world table names the Tower North list only, so an orbit session that went to
+        # the Tower had no plaza or hangar vendors. The setting now places them there too; off, nothing changes.
+        off = self._dry("orbit", "")
+        self.assertNotIn("d1-tower-npcs.py", off)
+        self.assertNotIn("sensor-clients-city_tower_all-areas.txt", off)
+        self.assertNotIn("D1_AH_SENSOR_AUTHORITY=3,1,0", off)
+        on = self._dry("orbit", "D1_LAUNCHER_TOWER_NPCS=1\n")
+        self.assertIn("d1-tower-npcs.py", on)
+        self.assertIn("sensor-clients-city_tower_all-areas.txt", on)
+        self.assertIn("D1_AH_SENSOR_AUTHORITY=3,1,0", on)
+        self.assertNotIn("D1_LAUNCHER", on)
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_frame_rate_above_30_switch_picks_the_60hz_client_patch(self):
         # Default: no client patch is named (the lab scripts' own default, the stock 30 Hz clock). On: the 60 Hz patch, by a repo-relative path.
         self.assertNotIn("60hz", self._dry("mission1", "D1_FPS=120\n"))

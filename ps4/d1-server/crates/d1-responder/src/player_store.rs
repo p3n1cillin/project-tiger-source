@@ -2099,6 +2099,12 @@ pub fn save_all(what: &str) {
     }
 }
 
+/// The current character's Light from its equipped gear now ([`store_gear_light`]; `D1_LIGHT_FROM_GEAR`),
+/// for the Cryptarch's decode under `D1_DECODE_AT_GUARDIAN_LIGHT`. None with the store or the knob off.
+pub fn gear_light_now() -> Option<u32> {
+    current_store()?.lock().ok().and_then(|s| store_gear_light(&s))
+}
+
 /// The store the current work is for (`players::current`): the connection's or thread's player,
 /// else the responder's own.
 pub fn current_store() -> Option<&'static Mutex<Store>> {

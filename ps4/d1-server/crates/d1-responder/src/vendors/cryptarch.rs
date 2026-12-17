@@ -37,6 +37,25 @@ pub fn pool(t: &Tables, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
     v
 }
 
+/// `D1_DECODE_AT_GUARDIAN_LIGHT`: on with `1` (unset, empty or `0`: off).
+fn decode_at_guardian_light() -> bool {
+    std::env::var("D1_DECODE_AT_GUARDIAN_LIGHT").is_ok_and(|v| v.trim() == "1")
+}
+
+/// A decode's Light from the Guardian's Light `basis`: at or above the basis (`light.at_or_above`), never
+/// above the engram tier's decrypt cap (`light.decode_cap.*`: Rare 365, Legendary 390, Exotic 400) or the
+/// Light cap, and up to `SPREAD_ABOVE_BASIS` higher (`light.spread`, a placeholder), chosen from `seed`.
+/// These are the rules `rewards::light` already labels; the slow zone near a cap is not applied here.
+pub fn guardian_decode_light(basis: u32, tier: u8, seed: u64) -> u32 {
+    use crate::rewards::{light, placeholders};
+    let cap = light::decode_cap(d1_loadout::model::Tier::from_tier_type(u32::from(tier)))
+        .map_or(light::LIGHT_CAP, |(c, _)| c)
+        .min(light::LIGHT_CAP);
+    let base = basis.min(cap);
+    let up = (cap - base).min(placeholders::SPREAD_ABOVE_BASIS);
+    base + if up > 0 { ((seed >> 7) % u64::from(up + 1)) as u32 } else { 0 }
+}
+
 pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, sold: &Sale) -> Result<Purchase, Refusal> {
     let c = super::purchase::character(s, chr)?;
     let Some(&(engram, q, eb)) = sold.costs.first() else {
@@ -58,7 +77,14 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
     let seed = held.instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot as u64;
     let content = candidates[super::pick(seed, candidates.len(), 1)[0]];
     // Our stand-in Light (the 1:1 decode rules are a later change); the element carries it under D1_DROP_LIGHT.
-    let light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
+    let mut light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
+    // D1_DECODE_AT_GUARDIAN_LIGHT=1 (off by default): the Guardian's own Light from the equipped gear is the
+    // basis instead (needs D1_LIGHT_FROM_GEAR=1 and the player store; otherwise the stand-in above stays).
+    if decode_at_guardian_light() {
+        if let Some(basis) = crate::player_store::gear_light_now() {
+            light = guardian_decode_light(basis, tier, seed);
+        }
+    }
     let item = Item::instanced(content, work.mint_soid(), light);
     let slot = store::give(&mut work, Owner::Character(chr), bucket, item.clone(), 1)
         .map_err(|e| Refusal { status: Status::NoInventorySpace, why: e })?;
@@ -108,6 +134,19 @@ mod tests {
         assert_eq!(level(&on), crate::content::level_for_drop_light(330).unwrap());
         let (_, off) = crate::vendor::item_sidecar_lit(&tpl, p.item.instance, p.item.content, p.item.light, false, id).unwrap();
         assert_eq!(level(&off), 40);
+    }
+
+    #[test]
+    fn a_decode_at_the_guardians_light_stays_between_the_basis_and_the_tier_cap() {
+        for seed in 0..200u64 {
+            let l = guardian_decode_light(300, 5, seed * 977);
+            assert!((300..=300 + crate::rewards::placeholders::SPREAD_ABOVE_BASIS).contains(&l), "{l}");
+            assert_eq!(guardian_decode_light(400, 5, seed), 390, "a Legendary decrypts to 390 at most");
+            assert_eq!(guardian_decode_light(400, 4, seed), 365, "a Rare to 365");
+            assert!((396..=400).contains(&guardian_decode_light(396, 6, seed)), "an Exotic up to 400");
+            assert!(guardian_decode_light(500, 6, seed) <= 400, "never above the Light cap");
+        }
+        assert!(guardian_decode_light(0, 5, 3) <= crate::rewards::placeholders::SPREAD_ABOVE_BASIS, "a basis of 0 stays near 0");
     }
 
     #[test]

@@ -24,9 +24,10 @@
               the committed ps4/fixtures/56578/scripts/activities.txt with the `regions=5:104,6:105` entry
               of AGR's phases 5 and 6 (the bridge's own phase log lines; docs/STATUS.md,
               notes/ps4-56578-story-missions-2026-11-05.md) added to its row 164, staged beside the run.
-              "Tower characters" (D1_LAUNCHER_TOWER_NPCS=1, experimental) also places the characters of all
-              three Tower areas: tools/ps4_setup/d1-tower-npcs.py into a staged copy of the mission folder
-              whose world-table-cine-live.txt Tower rows name the new list, with D1_AH_SENSOR_AUTHORITY=3,1,0.
+              "Tower characters" (D1_LAUNCHER_TOWER_NPCS=1, experimental, off by default) also places the
+              characters of all three Tower areas, in this session and in orbit (This PC servers):
+              tools/ps4_setup/d1-tower-npcs.py into a staged copy of the mission folder whose
+              world-table-cine-live.txt Tower rows name the new list, with D1_AH_SENSOR_AUTHORITY=3,1,0.
 
   Settings: -Settings is a file of D1_KEY=VALUE lines (the launcher's launcher.env). Each emulator knob is
   passed as an optional (`?`) line of a generated profile that includes the session's own, so an emulator
@@ -505,37 +506,43 @@ if ($Session -in 'orbit', 'tower' -and -not $missionTower) {
             "server:D1_ROSTER_DIR=$C/rosters-f0-tutorial",
             'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029'
         )
-        $towerNpcs = $own['D1_LAUNCHER_TOWER_NPCS'] -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
-        $stageMission = Join-Path $stage 'mission'
-        $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
-        $python = (Get-Command python -ErrorAction SilentlyContinue).Source
-        if ($towerNpcs) {
-            if (-not (Test-Path -LiteralPath $npcTool)) {
-                $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
-                if ($DryRun) { $planned += $m } else { throw $m.Substring(8) }
-            }
-            if (-not $python) { $m = 'MISSING python on PATH (d1-tower-npcs.py needs it)'; if ($DryRun) { $planned += $m } else { throw $m.Substring(8) } }
-            $list = 'sensor-clients-city_tower_all-areas.txt'
-            $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
-            $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"
-            $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
-            if (-not $DryRun) {
-                if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
-                New-Item -ItemType Directory -Force $stage | Out-Null
-                Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
-                & $python -I $npcTool --out (Join-Path $stageMission $list) --fixtures $Fix
-                if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
-                $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
-                $tt = [IO.File]::ReadAllText($tablePath)
-                $old = 'sensor-clients-city_tower_default1-squads.txt'
-                $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
-                if ($count -ne 2) { throw "Expected the Tower's list named twice in $tablePath, found $count (upstream's table changed?)" }
-                [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
-            }
-        }
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force $stage | Out-Null
             [IO.File]::WriteAllText($table, $tableText + "`n")
+        }
+    }
+
+    # Settings "Tower characters" (experimental, off by default): the characters of all three Tower areas, in the
+    # orbit session as in the tower session. The orbit session's world table names the Tower North hand list
+    # only (15 squads), so without it the plaza's and the hangar's vendors (the Cryptarch, the Postmaster, the
+    # Gunsmith...) are not there when an orbit session goes to the Tower. Hosted sessions serve their own Tower.
+    $towerNpcs = -not $Hosted -and $own['D1_LAUNCHER_TOWER_NPCS'] -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
+    $stageMission = Join-Path $stage 'mission'
+    $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
+    $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+    if ($towerNpcs) {
+        $Fix = Get-Loc Fixtures
+        if (-not (Test-Path -LiteralPath $npcTool)) {
+            $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
+            if ($DryRun) { $planned += $m } else { throw $m.Substring(8) }
+        }
+        if (-not $python) { $m = 'MISSING python on PATH (d1-tower-npcs.py needs it)'; if ($DryRun) { $planned += $m } else { throw $m.Substring(8) } }
+        $list = 'sensor-clients-city_tower_all-areas.txt'
+        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
+        $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"
+        $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
+        if (-not $DryRun) {
+            if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
+            New-Item -ItemType Directory -Force $stage | Out-Null
+            Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
+            & $python -I $npcTool --out (Join-Path $stageMission $list) --fixtures $Fix
+            if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
+            $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
+            $tt = [IO.File]::ReadAllText($tablePath)
+            $old = 'sensor-clients-city_tower_default1-squads.txt'
+            $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
+            if ($count -ne 2) { throw "Expected the Tower's list named twice in $tablePath, found $count (upstream's table changed?)" }
+            [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
         }
     }
 
