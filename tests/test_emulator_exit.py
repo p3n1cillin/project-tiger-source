@@ -85,6 +85,15 @@ class PureFunctions(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout.splitlines()
 
+    def test_a_busy_emulator_gets_more_time_and_an_idle_one_does_not(self):
+        fn = function(BOOT.read_text(encoding='utf-8-sig'), 'Get-D1BusyDeadline')
+        r = ps(fn + """
+$t = [datetime]'2026-12-17T12:00:00'; $d = $t.AddSeconds(120); $max = $t.AddMinutes(15)
+foreach ($c in @(@(110, 9), @(110, 0.2), @(20, 9), @(895, 9))) {
+    [int]((Get-D1BusyDeadline $d $max $t.AddSeconds($c[0]) $c[1]) - $t).TotalSeconds
+}""")
+        self.assertEqual(r.stdout.split(), ['140', '120', '120', '900'], r.stderr)
+
     def test_the_meaning_table(self):
         codes = ','.join(str(signed(c)) for c, _ in TABLE)
         lines = self.run_ps(f'foreach ($c in @({codes})) {{ "$c|" + (Get-D1EmulatorExitMeaning $c) }}')

@@ -149,6 +149,15 @@ function Format-D1EmulatorExitLine([int]$ProcessId, [DateTime]$StartedUtc, [Date
 }
 # The refusal's text for an emulator that ended before it opened a window (it is the first line of boot-refused.txt; d1-agr-run.ps1
 # recognises it by its first words, "The game's emulator ").
+# The start's deadline while the emulator prepares its graphics: 30 s from now when it used at least 1 s of processor time since the
+# last look, never later than the limit; otherwise the deadline it had.
+function Get-D1BusyDeadline([datetime]$Deadline, [datetime]$Limit, [datetime]$Now, [double]$CpuSeconds) {
+    if ($CpuSeconds -lt 1) { return $Deadline }
+    $next = $Now.AddSeconds(30)
+    if ($next -gt $Limit) { $next = $Limit }
+    if ($next -gt $Deadline) { return $next }
+    $Deadline
+}
 function Get-D1EmulatorEndedText([int]$Seconds, [object]$Code) {
     if ($null -eq $Code) { return "The game's emulator closed $Seconds s after it started (its exit code could not be read). It did not open a window." }
     $m = Get-D1EmulatorExitMeaning ([int]$Code)
@@ -1138,7 +1147,9 @@ if ($Contained) {
     # servers are stopped and the start fails.
     $wantLine = '^.*D1 contained network: 10\.77\.0\.2 -> 127\.77\.0\.2(?!\d).*$'
     $confirmed = $null
-    $lineDeadline = $started.AddSeconds($ContainedLineSeconds)
+    # Before that line the emulator rebuilds every saved shader, with no window. After a graphics driver update that takes minutes
+    # (R-FBR0JFM6), so while it keeps using the processor it gets up to 9 minutes (the relay ends an unused session at 10); an idle one gets no more than before.
+    $lineDeadline = $started.AddSeconds($ContainedLineSeconds); $busyLimit = $started.AddMinutes(9); $cpuSeen = 0.0; $cpuAt = Get-Date; $busySaid = $false
     while (-not $confirmed -and (Get-Date) -lt $lineDeadline -and -not $emu.HasExited) {
         Update-D1EmulatorWindow
         if (Test-Path -LiteralPath $shadLog -PathType Leaf) {
@@ -1150,9 +1161,19 @@ if ($Contained) {
             } catch { }
         }
         if (-not $confirmed) { Start-Sleep -Milliseconds 250 }
+        if ((Get-Date) -ge $cpuAt.AddSeconds(10)) {
+            $cpuAt = Get-Date
+            $cpu = try { $emu.Refresh(); $emu.TotalProcessorTime.TotalSeconds } catch { $cpuSeen }
+            $until = Get-D1BusyDeadline $lineDeadline $busyLimit $cpuAt ($cpu - $cpuSeen)
+            if ($until -gt $lineDeadline) {
+                $lineDeadline = $until
+                if (-not $busySaid) { $busySaid = $true; Write-D1BootProgress 'the emulator is still preparing its graphics' }
+            }
+            $cpuSeen = $cpu
+        }
     }
     if (-not $confirmed) {
-        $why = if ($emu.HasExited) { "the emulator exited (code $($emu.ExitCode)) before it said so" } else { "none in $ContainedLineSeconds s" }
+        $why = if ($emu.HasExited) { "the emulator exited (code $($emu.ExitCode)) before it said so" } else { "none in $([int]((Get-Date) - $started).TotalSeconds) s" }
         $endedByItself = $emu.HasExited
         if (-not $emu.HasExited) { $script:EmuStoppedByUs = $true; Stop-Process -Id $emu.Id -Force -ErrorAction SilentlyContinue; $emu.WaitForExit(15000) | Out-Null }
         Write-D1EmulatorExit
