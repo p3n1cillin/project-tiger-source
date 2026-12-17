@@ -24,9 +24,13 @@ MAC_SH = REPO / "macos" / "d1-mac.sh"
 BASH = find_bash()
 
 
+ALWAYS = "    # The game's own character creation at sign-in (see the header), always"
+
+
 def creation_block(text: str) -> str:
-    """The `if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then ... fi` block, as the script has it."""
-    start = text.index('    if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then')
+    """The creation block as the script has it: on Linux the always-on one (from its comment to the end of its Mission 1 `if`),
+    on macOS the opt-in `if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then ... fi`."""
+    start = text.index(ALWAYS) if ALWAYS in text else text.index('    if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then')
     end = text.index("\n    fi\n", start) + len("\n    fi\n")
     return text[start:end]
 
@@ -47,14 +51,18 @@ def run_block(block: str, session: str, create: str | None, src: str) -> dict:
 
 @unittest.skipUnless(BASH, "no bash to run the scripts' creation block")
 class CreationBlockTests(unittest.TestCase):
-    def check(self, script: Path):
+    def check(self, script: Path, always: bool = False):
         text = script.read_text(encoding="utf-8")
         block = creation_block(text)
         with tempfile.TemporaryDirectory() as src:
             for session in ("orbit", "mission1"):
                 with self.subTest(script=script.name, session=session):
-                    for create in (None, "", "0"):   # creation off: the environment is unchanged
-                        self.assertEqual(run_block(block, session, create, src), {}, f"create={create!r}")
+                    if always:   # Linux offers creation on every This PC run: D1_CREATE_GUARDIAN changes nothing
+                        for create in (None, "", "0"):
+                            self.assertEqual(run_block(block, session, create, src), run_block(block, session, "1", src), f"create={create!r}")
+                    else:
+                        for create in (None, "", "0"):   # creation off: the environment is unchanged
+                            self.assertEqual(run_block(block, session, create, src), {}, f"create={create!r}")
                     on = run_block(block, session, "1", src)
                     self.assertEqual(on.get("D1_CREATE_IF_NEW"), "1")
                     if session == "mission1":   # the Mission 1 session has no store of its own: it gets the Orbit session's knobs
@@ -64,7 +72,7 @@ class CreationBlockTests(unittest.TestCase):
                         self.assertEqual(set(on), {"D1_CREATE_IF_NEW"})
 
     def test_linux(self):
-        self.check(LINUX_SH)
+        self.check(LINUX_SH, always=True)
 
     def test_macos(self):
         self.check(MAC_SH)
