@@ -152,8 +152,8 @@ class TeleportDeltaSession(unittest.TestCase):
         client = self.start()
         self.queue(client)
         self.report(client, current=self.target, state=3)
-        # 0.15 s was not always enough for a slow runner to see the completion too (#192).
-        arrived = self.collect(client, 0.6)
+        # Waits for the completion: fixed windows (0.15 s, 0.6 s) were too short for a slow runner (#192).
+        arrived = self.collect(client, 5.0, until=lambda world: world.get("teleport") is None)
         self.assertTrue(any(world.get("teleport") == [3, *self.target] for world in arrived), arrived)
         self.assertTrue(any(world.get("teleport") is None for world in arrived), arrived)
 
