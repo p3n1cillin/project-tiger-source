@@ -53,7 +53,7 @@ overlay_failed() {
 # Director, one after another in the same set, instead of a one-mission pick set. A new Guardian still plays A Guardian Rises
 # first (the pick gate below), and a picked 164 replays it. The Director does not offer 12 and 160 (raids), 297 (Echo
 # Chamber) and 387 (King of the Mountain) to a new Guardian, so those keep the one-mission pick.
-# The Taken King and Rise of Iron missions and four strikes are not on our Director yet, so they keep it too (17 Dec).
+# The Taken King and Rise of Iron missions and four strikes are not on our Director yet, so they keep it too.
 # new-guardian-orbit.on (dev keys: new-guardian-orbit-lab.on): an orbit set of a saved Guardian can also make a new one, who
 # then plays A Guardian Rises as a mission1 set does (below), so a mission1 set without a pick starts in orbit as well.
 ngo=0; { d1h_flag new-guardian-orbit.on || { [[ $dev == 1 ]] && d1h_flag new-guardian-orbit-lab.on; }; } && ngo=1
