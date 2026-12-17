@@ -69,9 +69,11 @@ pub const PINGS_PER_SEC: u32 = 4;
 const TICK: Duration = Duration::from_secs(5);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Per session: items streams open at once, and opens (refused ones included) per window.
-pub const ITEMS_MAX_CONCURRENT: usize = 2;
-pub const ITEMS_OPENS_PER_WINDOW: usize = 8;
+/// Per session: items streams open at once, and opens (refused ones included) per window. The page takes one
+/// connection per request and a browser opens six at a time, so this is two tabs loading at once; 2 and 8
+/// refused the page's own requests (12,000 in ten hours).
+pub const ITEMS_MAX_CONCURRENT: usize = 12;
+pub const ITEMS_OPENS_PER_WINDOW: usize = 60;
 pub const ITEMS_WINDOW: Duration = Duration::from_secs(10);
 
 pub const STREAM_CAP: usize = 4 << 20;

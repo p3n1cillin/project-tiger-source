@@ -2867,23 +2867,24 @@ async fn raw_ping_pong(sink: &mut RawSink, stream: &mut RawStream) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn at_most_two_items_streams_at_once_and_the_session_stays_up() {
+async fn items_streams_at_once_are_limited_and_the_session_stays_up() {
     let p = items_free_port();
     let (url, _) = items_server(TARGET_LOOP, Some(p)).await;
     items_endpoint(TARGET_LOOP, p, "A").await;
     let (mut sink, mut stream) = raw_connect(&url).await;
     assert_eq!(raw_hello(&mut sink, &mut stream, KEY).await["items"], true);
-    for id in [1, 2] {
+    let max = d1_relay::mux::ITEMS_MAX_CONCURRENT as u32;
+    for id in 1..=max {
         raw_open_items(&mut sink, id).await;
         assert_eq!(raw_open_result(&mut stream, id).await, 0);
     }
-    raw_open_items(&mut sink, 3).await;
-    assert_eq!(raw_open_result(&mut stream, 3).await, 3);
+    raw_open_items(&mut sink, max + 1).await;
+    assert_eq!(raw_open_result(&mut stream, max + 1).await, 3);
     raw_ping_pong(&mut sink, &mut stream).await;
     // closing one frees a place (the close reaches the endpoint, which ends the stream)
     sink.send(Message::Binary(Frame::Close { id: 1 }.encode().into())).await.unwrap();
     let mut ok = false;
-    for id in 10..20 {
+    for id in max + 2..max + 12 {
         tokio::time::sleep(Duration::from_millis(200)).await;
         raw_open_items(&mut sink, id).await;
         if raw_open_result(&mut stream, id).await == 0 {
@@ -2895,13 +2896,14 @@ async fn at_most_two_items_streams_at_once_and_the_session_stays_up() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn at_most_eight_items_opens_per_window_and_the_session_stays_up() {
+async fn items_opens_per_window_are_limited_and_the_session_stays_up() {
     let p = items_free_port();
     let (url, _) = items_server(TARGET_LOOP, Some(p)).await;
     dropping_endpoint(TARGET_LOOP, p).await;
     let (mut sink, mut stream) = raw_connect(&url).await;
     raw_hello(&mut sink, &mut stream, KEY).await;
-    for id in 1..=8 {
+    let max = d1_relay::mux::ITEMS_OPENS_PER_WINDOW as u32;
+    for id in 1..=max {
         raw_open_items(&mut sink, id).await;
         assert_eq!(raw_open_result(&mut stream, id).await, 0, "open {id}");
         // the endpoint drops the connection, which frees the concurrency place
@@ -2913,8 +2915,8 @@ async fn at_most_eight_items_opens_per_window_and_the_session_stays_up() {
             }
         }
     }
-    raw_open_items(&mut sink, 9).await;
-    assert_eq!(raw_open_result(&mut stream, 9).await, 3);
+    raw_open_items(&mut sink, max + 1).await;
+    assert_eq!(raw_open_result(&mut stream, max + 1).await, 3);
     raw_ping_pong(&mut sink, &mut stream).await;
 }
 

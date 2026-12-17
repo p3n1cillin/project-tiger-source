@@ -891,7 +891,8 @@ def load_items():
             m = manifest.get(int(h, 16), {}) if h else {}
             bucket = bucket_of(c, m.get("bucket_hash"))  # None: the game's bucket is not known
             first, count, scope = BUCKETS.get(bucket, (0, 0, -1))
-            icon = m.get("icon", "")
+            # Hosted: pictures are refused there, and asking for each one used up the relay's connection limit.
+            icon, banner = ("", "") if HOSTED else (m.get("icon", ""), m.get("banner", ""))
             items[c] = {
                 "content": c, "hash": h, "name": m.get("name") or name, "bucket": bucket,
                 "slot": BUCKET_NAMES.get(bucket, "Unknown slot" if bucket is None else f"Other ({bucket})"), "tier": tier,
@@ -899,7 +900,7 @@ def load_items():
                 "instanced": bool(flags & 4), "equippable": bool(flags & 2), "stack": stack,
                 "kind": kind, "givable": (scope == 0 and bucket in BUCKET_NAMES) or bucket in (31, 34, 35),
                 "type": m.get("type", ""), "about": m.get("about", ""), "damage": m.get("damage", ""),
-                "stats": m.get("stats", []), "icon_file": icon, "banner_file": m.get("banner", ""),
+                "stats": m.get("stats", []), "icon_file": icon, "banner_file": banner,
                 "item_bucket": m.get("bucket", ""),
             }
             items[c]["place"] = place_of(items[c])
@@ -1820,7 +1821,7 @@ def talent_manifest():
                 text = (((named[i] or {}).get("steps") or [{}])[0] or {}) if i < len(named) else {}
                 nodes.append({"node": n.get("nodeIndex", i), "column": n.get("column", -1), "row": n.get("row", 0),
                               "name": text.get("nodeStepName") or "", "about": text.get("nodeStepDescription") or "",
-                              "icon": os.path.basename(step.get("icon") or "")})
+                              "icon": "" if HOSTED else os.path.basename(step.get("icon") or "")})
             shown = {n["node"] for n in nodes if n["column"] >= 0}
             choices = any(len([i for i in e.get("nodeIndexes", []) if i in shown]) > 1 for e in g.get("exclusiveSets", []))
             grids[int(gh)] = nodes

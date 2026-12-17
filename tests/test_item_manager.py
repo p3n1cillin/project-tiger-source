@@ -485,6 +485,8 @@ class ManifestFetchTests(unittest.TestCase):
                 self.assertEqual(items[content]["name"], "Test Rifle")
                 self.assertEqual(items[content]["icon_file"], "abc123.jpg")
                 self.assertEqual(items[content]["about"], "A test rifle.")
+                with mock.patch.object(im, "HOSTED", True):   # pictures are refused there: no row may ask for one
+                    self.assertEqual(im.load_items()[content]["icon_file"], "")
             with mock.patch.object(im, "MANIFEST", str(Path(tmp) / "none")), mock.patch.object(im, "WORK", tmp):
                 self.assertEqual(im.load_items()[content]["name"], "", "no manifest: numbers, no crash")
 

@@ -159,7 +159,7 @@ malformed frame). The client never names an address or port: the server connects
 session's own loopback address (the role 1 address of that tester's slot, the one the game's loopback
 streams use), so a tester can reach only their own set. The answer is an `OPEN_RESULT`; DATA, CLOSE and flow
 control are the game streams' own, and the bytes are never parsed. Without the flag the open is refused
-(status 2). Per session, at most 2 items streams are open at once and at most 8 opens (refused ones
+(status 2). Per session, at most 12 items streams are open at once and at most 60 opens (refused ones
 included) are accepted per 10 seconds; beyond that the open gets status 3 and the session stays up.
 Logs say "items stream opened/closed" with the session id only.
 
