@@ -349,6 +349,21 @@ pub enum StepWhen {
     OnSquadsCleared { group: u32, cohort: Vec<i16>, timeout: Duration },
 }
 
+/// Every 64-bit `from` in `body`, at any bit offset, becomes `to`. A step file's incident names the
+/// first activity host as its recipient; an instance with another id (`D1_AH_DISTINCT_HOST_IDS`) is
+/// not that host, and the client takes no drop from it (the starter rifle never appeared).
+fn readdress(body: &mut [u8], from: u64, to: u64) {
+    let bit = |b: &[u8], i: usize| u64::from((b[i / 8] >> (7 - i % 8)) & 1);
+    for at in 0..(body.len() * 8).saturating_sub(63) {
+        if (0..64).fold(0, |v, k| v << 1 | bit(body, at + k)) == from {
+            for k in 0..64 {
+                let (i, mask) = ((at + k) / 8, 0x80 >> ((at + k) % 8));
+                body[i] = if (to >> (63 - k)) & 1 == 1 { body[i] | mask } else { body[i] & !mask };
+            }
+        }
+    }
+}
+
 /// A udt-18 struct image carrying one incident (see [`ActivityInstance::incident_due`]).
 pub fn incident_image(incident: u32, body: &[u8]) -> Vec<u8> {
     let mut img = vec![0u8; 0x2CC];
@@ -2876,7 +2891,8 @@ impl ActivityInstance {
             tracing::info!("⭐ released held mission step {i}");
         }
         let team0 = matches!(&self.sensor_team_frames, Some((_, _, set)) if set.contains(&self.activity_index));
-        if let Some((t, body)) = step.incident.clone() {
+        if let Some((t, mut body)) = step.incident.clone() {
+            readdress(&mut body, crate::registry::FIRST_ACTIVITY_HOST_ID, self.ah_id);
             tracing::info!("⭐ mission step {i}: host incident {t} ({} body bytes)", body.len());
             self.pending_incidents.push((t, body));
         }
@@ -4018,6 +4034,22 @@ mod tests {
         assert_eq!(img.len(), 0x2CC);
         assert_eq!(&img[0..8], &[1, 0, 0, 0, 0xE0, 0x05, 0, 0]);
         assert_eq!(&img[0xD4..0xDA], &[2, 0, 0, 0, 0xAA, 0xBB]);
+    }
+
+    /// The starter rifle's drop (agr-steps-hand-played.txt) names the instance's own host.
+    #[test]
+    fn a_steps_drop_names_the_instances_own_host() {
+        let steps = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
+        let hex = steps.split("incident=1851:").nth(1).unwrap().split_whitespace().next().unwrap();
+        let (first, other) = (crate::registry::FIRST_ACTIVITY_HOST_ID, 0xD1A0_0000_0000_001C);
+        let written = hex_bytes(hex);
+        let mut body = written.clone();
+        readdress(&mut body, first, first);
+        assert_eq!(body, written, "the first host's drop is the file's");
+        readdress(&mut body, first, other);
+        assert_ne!(body, written, "the file names the first host");
+        readdress(&mut body, other, first);
+        assert_eq!(body, written, "only the id changed");
     }
 
     /// ⭐ The trigger name in a 3403 report, from the run agr-breach13 incident (trigger 34).
