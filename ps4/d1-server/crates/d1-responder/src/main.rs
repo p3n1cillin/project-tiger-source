@@ -6679,6 +6679,8 @@ fn roster_grant_deltas(root_soid: u64) -> Vec<(u32, Vec<u8>)> {
         if player_store::enabled() {
             payload = player_store::card_at_store_level(&name, payload);
         }
+        // Under the key the client was served the card by: another key is an unknown instance to it.
+        let (key, payload) = if player_store::enabled() { player_store::card_as_served(&name, key, payload) } else { (key, payload) };
         let mut b = d1_bap::queuez_family_header_versioned(fam, root_soid, 1, next_loadout_version(fam), d1_bap::QUEUEZ_FLAG_DELTA);
         b.extend_from_slice(&instance.to_be_bytes());
         b.extend_from_slice(&key.to_be_bytes());
