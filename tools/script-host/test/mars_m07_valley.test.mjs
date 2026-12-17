@@ -147,3 +147,10 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
     assert.deepEqual(rr.logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), []);
   });
 });
+
+describe("The Black Garden, the catacombs (script text)", () => {
+  it("the objective and the squads do not wait on a trigger of the next bubble", () => {
+    const phase4 = readFileSync(join(SCRIPTS, W, "es", W, W, `${W}_mission4.esp`), "utf8");
+    assert.match(phase4, /script main\(\):\n {4}sp_objective_pit\.announce\(\)\n {4}enc_catacombs_m07\.begin_catacombs\(\)/);
+  });
+});

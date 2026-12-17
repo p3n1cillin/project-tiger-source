@@ -207,12 +207,10 @@ sp_objective_goto.finish()`,
       name: "phase_uppergarden",
       region: "catacombs",
       short: "the pit, kill the upper garden",
-      comment: `the catacombs' pit and the upper garden. Two objectives in the order one run of the live capture shows them: the pit (a volume with its own trigger; served in slices 32 and then 200) and the kill (served in 200). The phase's start trigger (pt_start, volume tv_start) is waited on first (ours, read from the name). The catacombs squads of ${CAT} (served in that run on the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts, behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of ${UPP} (served in 200, in that order) are placed as the kill starts, behind pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done once they are dead (ours).`,
+      comment: `the catacombs' pit and the upper garden. Two objectives in the order one run of the live capture shows them: the pit (a volume with its own trigger; served in slices 32 and then 200) and the kill (served in 200). The phase's start trigger (pt_start, volume tv_start) is not waited on: its row belongs to the upper garden's bubble (25), so the client in slice 32 never holds it, and waiting on it left the catacombs with no objective and no squads (a tester's session, 17 December). The catacombs squads of ${CAT} (served in that run on the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts, behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of ${UPP} (served in 200, in that order) are placed as the kill starts, behind pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done once they are dead (ours).`,
       objectives: ["sp_objective_pit", "sp_objective_kill"],
-      trigs: ["pt_start"],
       encs: [CAT, UPP],
-      body: `sleep_until(pt_start.is_triggered())
-sp_objective_pit.announce()
+      body: `sp_objective_pit.announce()
 ${CAT}.begin_catacombs()
 sleep_until(sp_objective_pit.reached())
 sp_objective_pit.finish()
