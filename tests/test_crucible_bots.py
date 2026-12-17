@@ -132,6 +132,102 @@ class PrivateMatchTests(unittest.TestCase):
             self.assertGreater(int(mode['max_players']), 0)
         self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
 
+    def test_every_crucible_launch_gets_its_modes_brain_settings(self):
+        env = self.matchbots.mode_env
+        self.assertEqual(env({'id': 'control'}), {'CB_MODE': 'control', 'CB_CONTROL': 'auto'})
+        self.assertEqual(env({'id': 'zone_control'})['CB_CONTROL'], 'auto')
+        self.assertEqual(env({'id': 'clash'}), {'CB_MODE': 'clash', 'CB_CONTROL': ''}, 'zone play is cleared outside Control')
+        self.assertEqual(env({})['CB_MODE'], '')
+        d = json.load(open(self.matchbots.CRUCIBLE, encoding='utf-8'))
+        for pl in d['playlists']:                 # matchmade playlists too, not only Private Match game types
+            mode = self.matchbots.mode_for(pl['hash'])
+            self.assertIn(env(mode)['CB_CONTROL'], ('auto', ''), pl['name'])
+
+    def test_bots_join_odd_team_first_with_one_fireteam_per_team(self):
+        lines = self.matchbots.bot_join_lines(5, ffa=False)
+        ids = [int(l.split()[1], 16) & 0xFF for l in lines]
+        self.assertEqual(ids, [1, 3, 5, 2, 4])
+        teams = {int(l.split()[1], 16) & 0xFF: l.split()[2] for l in lines}
+        self.assertEqual(len({teams[i] for i in (1, 3, 5)}), 1)
+        self.assertEqual(len({teams[i] for i in (2, 4)}), 1)
+        self.assertNotEqual(teams[1], teams[2])
+        self.assertTrue(all(l.startswith('crucible-bot-join 0x') and l.endswith('\n') for l in lines))
+        solo = self.matchbots.bot_join_lines(4, ffa=True)
+        self.assertEqual(len({l.split()[2] for l in solo}), 4, 'free-for-all: a fireteam each')
+        self.assertEqual(self.matchbots.bot_join_lines(0, ffa=False), [])
+
+    def test_a_nav_scan_keeps_only_tags_with_layers(self):
+        tiles, layers = self.matchbots.nav_tiles([{'layers': [1, 2]}, {'layers': []}, {'tag': 3}, {'layers': [4]}])
+        self.assertEqual(len(tiles), 2)
+        self.assertEqual(layers, 3)
+        self.assertEqual(self.matchbots.nav_tiles({'layers': [1]})[1], 1, 'one tag, not a list')
+        self.assertEqual(self.matchbots.nav_tiles([]), ([], 0))
+
+    def test_a_reread_lobby_copy_is_checked_before_it_votes(self):
+        rc = self.pmmap.read_copy
+        wanted, allowed = {410}, {131, 152}
+        self.assertEqual(rc([410, 131, 0xFFFF, 0xFFFF, 0, 0], wanted, allowed), (410, 131, None), 'no options')
+        self.assertEqual(rc([410, 152, 2, 0, 1, 4, 18, 3], wanted, allowed), (410, 152, [(1, 4), (18, 3)]))
+        self.assertIsNone(rc([411, 131, 0, 0], wanted, allowed), 'not a wanted mode')
+        self.assertIsNone(rc([410, 999, 0, 0], wanted, allowed), 'not a map')
+        self.assertIsNone(rc([410, 131, 0x200, 0], wanted, allowed), 'reused memory: no lobby pair')
+        self.assertEqual(rc([410, 131, 2, 0, 1, 99, 0, 0], wanted, allowed)[2], None, 'an option value past 63 is not kept')
+        self.assertIsNone(rc([410, 131], wanted, allowed))
+
+
+def _hex_blob(src, name):
+    """The bytes of `NAME = bytes.fromhex('..' '..')` in a source file, read without importing it (the lab
+    modules load ctypes.wintypes and attach to a game at import)."""
+    import re
+    m = re.search(name + r" = bytes\.fromhex\(((?:\s*'[0-9a-f]+'\s*)+)\)", src)
+    return bytes.fromhex(''.join(re.findall(r"'([0-9a-f]+)'", m.group(1)))) if m else None
+
+
+class CaveAndAddressTests(unittest.TestCase):
+    """The code caves' shapes and the address labels, read from the sources (no game, no emulator)."""
+
+    def test_each_cave_names_each_patch_slot_once(self):
+        # actions.py fills the 8-byte slots 0x11.. (data), 0x22.. (the game function), 0x33.. (the next cave) by
+        # searching for them: a slot missing or repeated would patch the wrong bytes.
+        src = (BODYLAB / 'actions.py').read_text(encoding='utf-8')
+        for name in ('RAY_CAVE', 'LOS_CAVE'):
+            cave = _hex_blob(src, name)
+            self.assertIsNotNone(cave, name)
+            for tag in (0x11, 0x22, 0x33):
+                self.assertEqual(cave.count(bytes([tag]) * 8), 1, f'{name} slot {tag:#x}')
+
+    def test_the_guard_replays_the_bytes_it_replaces_and_counts_after_its_slots(self):
+        src = (BODYLAB / 'guard82b.py').read_text(encoding='utf-8')
+        cave = _hex_blob(src, 'CAVE')
+        orig = _hex_blob(src, 'ORIG')
+        self.assertEqual(cave.count(orig), 1, 'the original instructions run once in the cave')
+        self.assertEqual(cave.count(b'\x11' * 8), 1)
+        self.assertEqual(cave.count(b'\x22' * 8), 1)
+        cnt = int(src.split('CNT = ')[1].split()[0])
+        self.assertEqual(cnt, len(cave) - 4, 'the refusal counter is the cave\'s last 4 bytes')
+        self.assertEqual(cave.find(b'\x22' * 8) + 8, cnt, 'the counter follows the last slot')
+
+    def test_every_eboot_address_is_labelled_for_its_build(self):
+        # AGENTS.md: addresses belong to a build. A file with a module-level eboot address (0x10000 and up) either
+        # labels it 56578 on its line or says so for all its addresses in its ADDRESS PROVENANCE header.
+        import re
+        checked = 0
+        for f in sorted(BODYLAB.glob('*.py')):
+            src = f.read_text(encoding='utf-8')
+            header = 'ADDRESS PROVENANCE' in src[:600] and 'build 56578' in src[:600]
+            for line in src.splitlines():
+                if re.match(r'^[A-Z_][A-Z0-9_]*(?:, [A-Z_][A-Z0-9_]*)* = 0x[0-9A-Fa-f]{5,}\b', line):
+                    checked += 1
+                    self.assertTrue(header or '56578' in line, f'{f.name}: {line.strip()}')
+        self.assertGreater(checked, 10, 'the lab code has eboot addresses to check')
+
+    def test_new_tools_parse_and_carry_the_licence(self):
+        import ast
+        for name in ('raypulse.py', 'loadtrack.py'):
+            src = (BODYLAB / name).read_text(encoding='utf-8')
+            ast.parse(src, name)
+            self.assertTrue(src.startswith('# SPDX-License-Identifier: GPL-2.0-or-later'), name)
+
 
 if __name__ == '__main__':
     unittest.main()

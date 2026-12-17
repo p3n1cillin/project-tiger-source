@@ -639,6 +639,20 @@ $extra = @(
 )
 if ($statusFilePath) { $extra += "D1_DISCORD_STATUS_FILE=$statusFilePath" }
 if ($missionTower) { $extra += 'D1_AH_HOLD_STEPS_IN_SLICE_LOAD=1' }   # as the hosted tower session (#625)
+# #966 D1_LAUNCHER_MISSION_GEAR=1 (off by default): a picked mission's shared Guardian wears a full set (special, heavy, artifact, the
+# Khvostov, armour, class item, Ghost) and its cards and Light override carry the Light that gear sums to, with the tutorial's own
+# progress flags. Our servers do the same through the flag file mission-gear.on (ps4/hosting/d1-set-run). Here it applies to local servers
+# that play a pick (-Activity above 0), which this script refuses today (hosted servers only, above): the lines are ready for the
+# day This PC can start one. Fixtures: tools/ps4_setup/d1-mission-gear.py. A plain Mission 1 never takes it.
+if ($own['D1_LAUNCHER_MISSION_GEAR'] -and $own['D1_LAUNCHER_MISSION_GEAR'] -ne '0' -and $Activity -gt 0 -and -not $Hosted) {
+    $mg = Join-Path $Fix 'characters'
+    $mgGrant = Join-Path $mg 'grants\profile-mission-gear-th.bin'
+    $extra += @("D1_PROFILE_FILE=$mgGrant",
+        "D1_LOOT_GRANT=0x827dbaf0=0xd100000000000401:$(Join-Path $mg 'grants\khvostov-3598.bin')|$mgGrant",
+        "D1_INVENTORY=$(Join-Path $mg 'inventory-mission-gear')",
+        "D1_ROSTER_DIR=$(Join-Path $mg 'roster-mission-gear')",
+        "D1_LOOT_GRANT_ROSTER=$(Join-Path $mg 'roster-mission-gear')")
+}
 if (Test-Path -LiteralPath $oracle) {
     $extra += @("D1_ACCOUNT_FILE=$V\account-currencies.bin", "D1_ACCOUNT_PUSH_FILE=$S\account-push.bin",
         "D1_VENDOR_SALES=$V\vendor-sales.tsv", "D1_VENDOR_PROFILE_OBJ=$V\vendor-profile.obj",

@@ -598,6 +598,38 @@ class SetRunDryRun(unittest.TestCase):
         self.assertEqual(env['D1_STORE'], '1')
         self.assertIn('store current activity 164 queued', log)
 
+    def test_mission_gear_flag_swaps_the_shared_guardians_fixtures(self):
+        self.completed(True)
+        ch = self.t / 'current' / 'repo' / 'ps4' / 'fixtures' / '56578' / 'characters'
+        gear = ['D1_PROFILE_FILE', 'D1_LOOT_GRANT', 'D1_INVENTORY', 'D1_ROSTER_DIR', 'D1_LOOT_GRANT_ROSTER']
+        off, _, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        plain, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'mission-gear.on'])
+        self.assertEqual({k: plain[k] for k in gear}, {k: off[k] for k in gear}, 'no fixtures in the release: unchanged')
+        self.assertIn('no mission-gear fixtures', log)
+        (ch / 'grants').mkdir(parents=True)
+        (ch / 'grants' / 'profile-mission-gear-th.bin').write_bytes(b'')
+        (ch / 'inventory-mission-gear').mkdir()
+        (ch / 'roster-mission-gear').mkdir()
+        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        self.assertEqual({k: env[k] for k in gear}, {k: off[k] for k in gear}, 'flag off: byte-identical environment')
+        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'mission-gear.on'])
+        self.assertTrue(env['D1_PROFILE_FILE'].endswith('/characters/grants/profile-mission-gear-th.bin'))
+        self.assertIn('khvostov-3598.bin|', env['D1_LOOT_GRANT'])
+        self.assertTrue(env['D1_LOOT_GRANT'].endswith('/profile-mission-gear-th.bin'))
+        self.assertTrue(env['D1_INVENTORY'].endswith('/inventory-mission-gear'))
+        self.assertTrue(env['D1_ROSTER_DIR'].endswith('/roster-mission-gear'))
+        self.assertTrue(env['D1_LOOT_GRANT_ROSTER'].endswith('/roster-mission-gear'))
+        self.assertEqual(env['D1_LOOT_GRANT_AT_SIGNIN'], '0x827dbaf0')
+        self.assertIn('mission gear', log)
+        # Plain mission 1, a pick of 164 and the other sessions never take it.
+        for session, activity in (('mission1', ''), ('orbit', ''), ('tower', '')):
+            on, _, _ = self.run_set(session, activity=activity, flags=['store-lab.on', 'mission-gear.on'])
+            base, _, _ = self.run_set(session, activity=activity, flags=['store-lab.on'])
+            self.assertEqual(on, base, session)
+        env, _, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'mission-gear.on', 'pick-arm.off'])
+        self.assertNotIn('D1_LOOT_GRANT_AT_SIGNIN', env)
+        self.assertFalse(env['D1_PROFILE_FILE'].endswith('mission-gear-th.bin'))
+
     def test_a_pick_is_held_until_the_prologue_is_completed(self):
         self.completed(False)
         env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])

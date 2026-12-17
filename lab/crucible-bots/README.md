@@ -136,6 +136,9 @@ a row says otherwise.
 | Health and shield fields | Not found yet. Damage numbers come from the hook instead. |
 | PvE (strikes, Nightfalls, raids) | Early: bots target mission squads with per-enemy health offsets; not tuned. |
 | Play away from Rusted Lands | Poor. No nav data was found on The Anomaly, so bots walk into walls and jump at ledges; grenades often hit themselves; reaction is slow (the aim waits to settle before firing). |
+| Bot problems seen on 16 Dec | A friendly bot's grenade hurts you; your hit marker ticks when a bot hits someone; your super kills make orbs for every friendly bot; no bot revived you; bots carry your name and armour. Also: choosing The Anomaly in the lobby gave a different Moon map. |
+| Floors and edges (`actions.py` ray cave, `raypulse.py`) | The brain asks the game's own ray cast (a down ray, and a shot-path ray before firing) instead of only its walked-cell map: bots turn at cliff edges, climb the ledges they can, stop firing into walls they cannot shoot through, and avoid floors that move (`raypulse.py` finds those). Lab runs on Twilight Gap and The Anomaly: climbs doubled with the edge turn; marking the moving floors cut stuck counts from 355 to 313 in one A/B (one run each, a test target, not a constant). |
+| Matchmade Crucible (16 Dec) | A tester on release 0.1.22 (source `1e185823`, emulator `576a1ce`), running this branch's `matchbots.py` and brain: bots filled a **matchmade** Crucible match on the Moon for the first time, and in Private Matches the same day. The tester's verdict: they now play "like bad players, not the unusable ones they were". They still fire and kill, but react slowly after seeing you, rush often (mostly shotgun pushes) and miss a target that stands still by a little. One super was seen. |
 | Crash guards (`guard*.py`) | Each patches a client crash seen after bot rebuilds or in PvE. Each checks the 7-12 bytes it replaces (exactly the bytes its jump overwrites) and that its 14-byte trampoline slot is empty, and refuses to install otherwise. Build 56578 only, unverified. |
 
 ## Where help is wanted
@@ -165,3 +168,5 @@ a row says otherwise.
 | `bodylab/navscan.py`, `bodylab/navmesh.py` | The nav-data memory scan and routes (Rusted Lands only so far) |
 | `bodylab/guard*.py` | Crash guards (code caves) for client crashes seen in bot sessions |
 | `bodylab/godaim.py` | Lab-only aim probe: chains into the action cave, patches no game code itself |
+| `bodylab/raypulse.py` | Down rays over a small square, repeated: finds the cells of a floor that moves |
+| `bodylab/loadtrack.py` | Read-only load timer: seconds per world-controller state, with the emulator's disk reads and CPU, to trace slow loads |

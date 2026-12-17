@@ -21,7 +21,7 @@ an erratic target by up to 0.4 s). Slots are 0x60 apart. data+0: on, +4: slot co
 10:50: with the eye point written exactly at the head (no forward offset) a still dummy took 0/12: the shot likely
 starts inside the shooter's own head. brain.py has always put it 0.5 m ahead, as player 0's camera sits.
 """
-import ctypes, struct
+import ctypes, math, struct
 from ctypes import wintypes as wt
 import actions, goto, phantom
 
@@ -53,7 +53,9 @@ def vel_addr(game, index):
     """Address of players[index]'s rigid-body velocity (rb +0x230, the vector firetest.teleport zeroes), or 0."""
     try:
         import firetest
-        return firetest.body_of(game, index)[1] + 0x230
+        rb = firetest.body_of(game, index)[1]
+        # 18:20: run 18:16 crashed in this cave reading 0x230 - a target with no rigid body gave 0 + 0x230
+        return rb + 0x230 if rb and rb > 0x10000 else 0
     except (OSError, ImportError):
         return 0
 
@@ -152,6 +154,20 @@ class GodAim:
     def clear(self, i):
         if i in self.slot_of:
             self.p.write(self._slot(i), struct.pack('<I', 0))
+
+    def sane(self, i):
+        """14 Dec 17:40: what the cave last wrote for bot i (action yaw +0x08, pitch +0x0C, eye +0xA0..+0xA8) is finite
+        and in range. The two 13 Dec runs with the cave on dropped to orbit after 4-6 min, cause unknown; a NaN or huge
+        value in a bot's action is the first suspect, so the brain clears the slot and turns the cave off for that bot
+        when this is False."""
+        try:
+            a = self.p.read(self.g.base + actions.UPDATE + 0x20 + i * 0xE0, 0xB0)
+        except OSError:
+            return True
+        yaw, pitch = struct.unpack_from('<2f', a, 0x08)
+        eye = struct.unpack_from('<3f', a, 0xA0)
+        ok = all(math.isfinite(v) for v in (yaw, pitch) + eye)
+        return ok and abs(yaw) < 100.0 and abs(pitch) < 3.2 and all(abs(v) < 1e5 for v in eye)
 
     def ticks(self, i):
         return self.p.u(self._slot(i) + 0x34, 'I') if i in self.slot_of else 0

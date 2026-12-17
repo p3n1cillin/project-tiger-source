@@ -31,6 +31,20 @@ LOS_FN = 0x3F2680  # 56578 eboot address, unverified
 LOS_CAVE = bytes.fromhex('5756525141504151534154415548bb1111111111111111448b234183fc20760641bc200000004531ed4585e47428428b74eb10428b54eb1431ff48b82222222222222222ffd04288842b0008000041ffc54539e572d8ff4308415d415c5b41594158595a5e5f48b83333333333333333ffe0')
 # los data: +0 count (<= 32), +8 ticks, +0x10 pairs (u32 a, u32 b), +0x800 one result byte per pair
 
+# 16 Dec 08:45 (you: find the ray-casting navigation; your B16 notes: the ground-ahead check 0x4D0163 calls 0x20FAE0):
+# the game's ray query 0x20FAE0(rdi = query, rsi = result) -> al hit, run for a request table on the game's own thread,
+# chained after the line-of-sight cave. Query (0x30 bytes, as 0x4D0163 and the LOS function 0x3F2680 build it):
+# +0 from (x, y, z, 1.0), +0x10 to (x, y, z, 1.0), +0x20 byte 1, +0x24 u32 collision filter (LOS 0x20000080; the
+# ground check: the unit's layer byte +0x18C | 0x80), +0x28 u32 bits 0-11 / 12-23 entity ids the ray ignores (0xFFF =
+# none), bit 25 = the plain path (+0x2B & 6). Result: +0 point, +0x10 normal, +0x28 f32 fraction, +0x40 hit, +0x44
+# collider. One-shot: the cave runs the queued rays once, then clears the count (ray data +0) and bumps +8.
+# Addresses are build 56578 (eboot 01.33 here), read statically; the query/result layout is from those two callers.
+RAY_FN = 0x20FAE0  # 56578 eboot address, unverified
+RAY_CAVE = bytes.fromhex('5756525141504151534154415548bb1111111111111111448b234585e4744c4183fc40760641bc400000004531ed4489e8486bf830488dbc3b00010000486bf060488db4330010000048b82222222222222222ffd04288842b0028000041ffc54539e572c9c70300000000ff4308415d415c5b41594158595a5e5f48b83333333333333333ffe0')
+# ray data: +0 count (<= 64), +8 ticks, +0x100 queries (0x30 each), +0x1000 results (0x60 each), +0x2800 hit bytes
+RAY_LOS_FILTER = 0x20000080  # 56578 collision filter value, unverified
+RAY_NOIGNORE = 0x02FFF000  # 56578 collision ignore value, unverified
+
 
 class Actions:
     def __init__(self, game, index):
@@ -53,8 +67,19 @@ class Actions:
         self.los_data = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x04)
         self.los_code = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x40)
         if self.los_data and self.los_code:
+            # 16 Dec 08:45: the ray cave runs after the line-of-sight cave, then the players update as before
+            self.ray_data = k32.VirtualAllocEx(self.p.h, None, 0x4000, 0x3000, 0x04)
+            self.ray_code = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x40)
+            nxt_ = self.base + TARGET
+            if self.ray_data and self.ray_code:
+                rc_ = bytearray(RAY_CAVE)
+                for tag, val in ((b'\x11' * 8, self.ray_data), (b'\x22' * 8, self.base + RAY_FN), (b'\x33' * 8, self.base + TARGET)):
+                    i = rc_.index(tag); rc_[i:i + 8] = struct.pack('<Q', val)
+                self.p.write(self.ray_data, b'\0' * 0x10)
+                self.p.write(self.ray_code, bytes(rc_))
+                nxt_ = self.ray_code
             lc = bytearray(LOS_CAVE)
-            for tag, val in ((b'\x11' * 8, self.los_data), (b'\x22' * 8, self.base + LOS_FN), (b'\x33' * 8, self.base + TARGET)):
+            for tag, val in ((b'\x11' * 8, self.los_data), (b'\x22' * 8, self.base + LOS_FN), (b'\x33' * 8, nxt_)):
                 i = lc.index(tag); lc[i:i + 8] = struct.pack('<Q', val)
             self.p.write(self.los_data, b'\0' * 0x10)
             self.p.write(self.los_code, bytes(lc))
@@ -127,6 +152,64 @@ class Actions:
 
     def los_results(self, n):
         return list(self.p.read(self.los_data + 0x800, n)) if self.los_data and n else []
+
+    def ray_request(self, rays, filt=RAY_LOS_FILTER, ignore=RAY_NOIGNORE):
+        """16 Dec 08:45: queue up to 64 rays ((x, y, z) from, (x, y, z) to[, filter]) for the game's ray query; the
+        next tick runs them once. Returns the tick count to wait past (ray_results)."""
+        if not getattr(self, 'ray_data', None):
+            return None
+        blob = b''
+        for r in rays[:64]:
+            a, b = r[0], r[1]
+            f = r[2] if len(r) > 2 and r[2] is not None else filt
+            ig = r[3] if len(r) > 3 and r[3] is not None else ignore      # 11:05: per-ray ignored bodies (ray_ignore)
+            blob += struct.pack('<4f4fB3xII', a[0], a[1], a[2], 1.0, b[0], b[1], b[2], 1.0, 1, f & 0xFFFFFFFF, ig & 0xFFFFFFFF).ljust(0x30, b'\0')
+        t0 = self.p.u(self.ray_data + 8, 'I')
+        self.p.write(self.ray_data + 0x100, blob)
+        self.p.write(self.ray_data, struct.pack('<I', len(rays[:64])))
+        return t0
+
+    def ray_results(self, n, t0, timeout=0.5):
+        """Wait until the cave has run the queued rays (count back to 0, tick past t0); [(hit, point, normal,
+        fraction, collider)] or None on timeout."""
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.p.u(self.ray_data, 'I') == 0 and self.p.u(self.ray_data + 8, 'I') != t0:
+                out = []
+                hits = self.p.read(self.ray_data + 0x2800, n)
+                res = self.p.read(self.ray_data + 0x1000, n * 0x60)
+                for k in range(n):
+                    r = res[k * 0x60:(k + 1) * 0x60]
+                    pt = struct.unpack_from('<3f', r, 0); nm = struct.unpack_from('<3f', r, 0x10)
+                    fr = struct.unpack_from('<f', r, 0x28)[0]; col = struct.unpack_from('<I', r, 0x44)[0]
+                    out.append((bool(hits[k]), pt, nm, fr, col))
+                return out
+            time.sleep(0.005)
+        return None
+
+    def ray_poll(self, n, t0):
+        """Non-blocking ray_results: the results if the cave has run the queued rays, else None."""
+        if self.p.u(self.ray_data, 'I') != 0 or self.p.u(self.ray_data + 8, 'I') == t0:
+            return None
+        return self.ray_results(n, t0, timeout=0.05)
+
+    def ray_ignore(self, th_a=None, th_b=None):
+        """16 Dec 11:05: the query's +0x28 word for a ray that passes through up to two entities, as the LOS function
+        0x3F2680 builds it: each entity's physics entry +0x1F4 (0x21E6C0: transform handle -> body handle table
+        0x2647B88 -> object) low 12 bits, a in bits 0-11, b in bits 12-23; 0xFFF = none; plus bit 25 (plain path).
+        Use it to ask 'is the line from the shooter's eye to the target's head clear?' with both bodies ignored."""
+        import goto as _goto
+        def coll(th):
+            if th is None:
+                return 0xFFF
+            try:
+                peh = self.p.u(self.p.u(self.base + _goto.BODY_HANDLES, 'Q') + (th & 0x1FFF) * 4, 'I')
+                if peh == 0xFFFFFFFF:
+                    return 0xFFF
+                return self.p.u(_goto._object(self.p, self.base, peh) + 0x1F4, 'I') & 0xFFF
+            except OSError:
+                return 0xFFF
+        return 0x02000000 | coll(th_a) | (coll(th_b) << 12)
 
     def los_ticks(self):
         return self.p.u(self.los_data + 8, 'I') if self.los_data else 0

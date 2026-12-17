@@ -76,16 +76,24 @@ def map_follow(state):
     import pmmap
     t = pmmap.table()
     mode = next((i for i, r in t.items() if r[0] == h), None)
-    seen = state.get('lobby', {}).get(mode)
-    if seen and time.time() - seen[1] < 900:             # the lobby's choice, read while it was open
-        m, votes = seen[0], seen[2]
-    else:
-        maps = [i for i, r in t.items() if r[2].startswith('pvp_')]
-        try:
-            g = lab.Game()
+    # 20:50: the lobby's choice only shows in memory at the launch: read it NOW (the regions the lobby copies live in,
+    # milliseconds; then a full scan), and only fall back to what the lobby showed earlier. The host waits up to 6 s
+    # for this file (server-patch 15).
+    maps = [i for i, r in t.items() if r[2].startswith('pvp_')]
+    m, votes = None, {}
+    try:
+        g = state.get('game') or lab.Game()
+        if pmmap.LAST_REGIONS:
+            v_ = pmmap.lobby(g.p.h, [mode], maps, regions=list(pmmap.LAST_REGIONS)).get(mode)
+            if v_:
+                m, votes = pmmap.clear(v_), v_
+        if m is None:
             m, votes = pmmap.chosen_map(g.p.h, mode, maps)
-        except BaseException as e:  # noqa: BLE001
-            say(f'map follow: could not read the lobby ({e})'); return
+    except BaseException as e:  # noqa: BLE001
+        say(f'map follow: could not read the lobby ({e})')
+    seen = state.get('lobby', {}).get(mode)
+    if m is None and seen and time.time() - seen[1] < 900:
+        m, votes = seen[0], seen[2]
     out = os.path.join(folder, 'launched-map.txt')
     if m is None:
         say(f'map follow: launch {h:#010x} (index {mode}): no clear map in the lobby settings {dict(votes)}; the host keeps its world')
@@ -102,19 +110,36 @@ def map_follow(state):
 def lobby_watch(state):
     """While the client is in orbit (the Private Match lobby is an orbit screen), read the lobby settings every 15 s and
     keep each game type's clear map choice, for map_follow at the launch."""
-    if time.time() - state.get('lobby_at', 0) < 15:
+    # 17:45: a full scan (~10 s) every 15 s, and between them a re-read of the copies it found every second, so a map
+    # changed right before the launch reaches crucible-lobby.txt in time (14:27: Rusted Lands chosen, The Anomaly served)
+    full = time.time() - state.get('lobby_at', 0) >= 15
+    if not full and time.time() - state.get('quick_at', 0) < 1.0:
         return
-    state['lobby_at'] = time.time()
     try:
         import lab, pmmap
         t = pmmap.table()
-        d = json.load(open(CRUCIBLE, encoding='utf-8'))
-        hashes = {p['hash'] for p in d['playlists']}
-        modes = [i for i, r in t.items() if r[0] in hashes]
-        maps = [i for i, r in t.items() if r[2].startswith('pvp_')]
-        g = lab.Game()
-        votes = pmmap.lobby(g.p.h, modes, maps)
+        if 'lobby_sets' not in state:
+            d = json.load(open(CRUCIBLE, encoding='utf-8'))
+            hashes = {p['hash'] for p in d['playlists']}
+            state['lobby_sets'] = ([i for i, r in t.items() if r[0] in hashes], [i for i, r in t.items() if r[2].startswith('pvp_')])
+        modes, maps = state['lobby_sets']
+        g = state.get('game') or lab.Game()
+        state['game'] = g
+        if full:
+            state['lobby_at'] = time.time()
+            votes = pmmap.lobby(g.p.h, modes, maps)
+        else:
+            state['quick_at'] = time.time()
+            # 20:30: re-scan the regions the copies live in (new copies land there), not only the old addresses
+            votes = pmmap.lobby(g.p.h, modes, maps, regions=list(pmmap.LAST_REGIONS)) if pmmap.LAST_REGIONS else pmmap.reread(g.p.h, modes, maps)
+            lob0 = state.get('lobby', {})
+            if not any(pmmap.clear(v) is not None and lob0.get(md, (None,))[0] != pmmap.clear(v) for md, v in votes.items()):
+                for md, v in votes.items():            # nothing changed: keep the choices fresh for the host's 10-min age
+                    if md in lob0 and pmmap.clear(v) == lob0[md][0]:
+                        lob0[md] = (lob0[md][0], time.time()) + tuple(lob0[md][2:])
+                return
     except BaseException:  # noqa: BLE001
+        state.pop('game', None)
         return
     lob = state.setdefault('lobby', {})
     for md, v in votes.items():
@@ -157,6 +182,35 @@ def py(*a, env=None, timeout=None):
     return r.returncode, (r.stdout + r.stderr)
 
 
+def mode_env(mode):
+    """The brain's mode settings for a Crucible mode row: CB_MODE (revives are gated by mode) and CB_CONTROL (zone play
+    only in Control modes, cleared otherwise so a Control round followed by Clash leaves no zone goals behind)."""
+    m = str(mode.get('id', ''))
+    return {'CB_MODE': m, 'CB_CONTROL': 'auto' if m in ('control', 'zone_control') else ''}
+
+
+def nav_tiles(scan):
+    """navscan.py's output (a list of tags, or one tag) -> (the tags with layers, their layer count)."""
+    tiles = [t for t in (scan if isinstance(scan, list) else [scan]) if isinstance(t, dict) and t.get('layers')]
+    return tiles, sum(len(t['layers']) for t in tiles)
+
+
+# The bots' identities in the activity host's control file (`crucible-bot-join CHARACTER FIRETEAM`): ids the lab makes
+# up, not game values. Fireteams: one per team (A for odd bots, E for even), one per bot in a free-for-all.
+BOT_CHARACTER, BOT_FIRETEAM_ODD, BOT_FIRETEAM_EVEN, BOT_FIRETEAM_SOLO = (
+    0xCB0B000000000000, 0xCB0BE00000000000, 0xCB0BA00000000000, 0xCB0BF00000000000)
+
+
+def bot_join_lines(n, ffa):
+    """The control-file lines that join bots 1..n to the match before they are placed: odd bots first (one team),
+    then even (the other)."""
+    out = []
+    for i in [i for i in range(1, n + 1) if i % 2] + [i for i in range(1, n + 1) if not i % 2]:
+        ft = (BOT_FIRETEAM_SOLO | i) if ffa else (BOT_FIRETEAM_ODD if i % 2 else BOT_FIRETEAM_EVEN)
+        out.append(f'crucible-bot-join {BOT_CHARACTER | i:#x} {ft:#x}\n')
+    return out
+
+
 def one_match(world):
     h = launched()
     mode = mode_for(h) if h is not None else None
@@ -168,31 +222,53 @@ def one_match(world):
     ffa = int(mode['teams']) == 0
     key = 'default' if world == 'pvp_factory' else world          # Rusted Lands kept its old key (navmesh-factory.json)
     env = dict(os.environ, CB_MAP_KEY=key, CB_TEAM_MODE='ffa' if ffa else 'two')
+    env.update(mode_env(mode))                     # 16 Dec: revives by mode; zone play only in Control
     if 'keys' in sys.argv[1:]:
         env['CB_BOT_KEYS'] = '1'
     # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key; off: bots stopped fighting with it (14 Dec 11:20)
     say(f'{mode["name"]} on {world}: {mode["max_players"]} players ({"free-for-all" if ffa else str(mode["teams"]) + " teams of " + str(mode["team_size"])}), '
         f'{n} bots')
     mesh = os.path.join(HERE, 'navmesh-factory.json' if key == 'default' else f'navmesh-{key}.json')
-    if not os.path.exists(mesh):
+    # 16 Dec 01:55 (you, G3: navigation scanning took 78 s of a 125 s match start): navscan finds no nav tags outside
+    # Rusted Lands, and an empty scan was not kept, so EVERY match on those maps scanned again before the bots joined.
+    # An empty scan now leaves navmesh-<key>.none and is not repeated (the bots route over the learned floor instead;
+    # delete the .none file - or set CB_NAVSCAN=1 - to scan again).
+    none_ = mesh[:-5] + '.none'
+    if not os.path.exists(mesh) and (not os.path.exists(none_) or os.environ.get('CB_NAVSCAN') == '1'):
         rc, out = py('navscan.py', timeout=600)
         live = os.path.join(HERE, 'navmesh-live.json')
+        # 16 Dec 07:25 (G3, your 15 Dec notes): navscan writes a LIST of tags, and this read called .get('layers') on it,
+        # so even a good scan counted 0 and was never kept. Count every tag's layers and keep the tags with layers as
+        # {"tiles": [...]}, the shape GameNav reads for several tiles.
         try:
-            layers = len(json.load(open(live)).get('layers') or []) if rc == 0 and os.path.exists(live) else 0
+            tiles_, layers = nav_tiles(json.load(open(live)) if rc == 0 and os.path.exists(live) else [])
         except Exception:
-            layers = 0
+            tiles_, layers = [], 0
         if layers:                                          # an empty scan is not kept: the next match scans again
-            shutil.copy2(live, mesh)
-            say(f'nav mesh for {world} saved ({os.path.basename(mesh)})')
+            json.dump({'tiles': tiles_}, open(mesh, 'w'))
+            say(f'nav mesh for {world} saved ({os.path.basename(mesh)}: {len(tiles_)} tags, {layers} layers)')
         else:
-            say(f'nav mesh for {world} not found ({out.strip()[-200:]}); bots walk without routes')
+            say(f'nav mesh for {world} not found ({out.strip()[-200:]}); bots route over the learned floor; not scanning this map again')
+            if rc == 0:
+                open(none_, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + ' navscan found no nav mesh layers\n')
     if os.environ.get('CB_NOAFK', '1') == '1':             # a solo test leaves the player idle: no inactivity kick
         rc, out = py('noafk.py', timeout=120)
         say(f'inactivity kick off ({rc})')
+    # 14 Dec 21:20: the match starts (and you get a body) only once enough players joined, while bodylab waits for your
+    # body before it adds bots - so it waited 3 min, added one bot and gave up. The bots join the host FIRST (as
+    # brain.match_join writes it), then bodylab places them once you are in.
+    try:
+        import lab
+        cf = lab.run_folder()[1]
+        with open(cf, 'a', encoding='utf-8') as f:
+            f.writelines(bot_join_lines(n, ffa))
+        say(f'{n} bots joined the match before placement (the match starts once they have)')
+    except BaseException as e:  # noqa: BLE001
+        say(f'early bot join failed ({e})')
     rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
     say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
     secs = int(mode.get('time_limit_s') or 900) + 600       # the brains stop by themselves when the world goes
-    rc, out = py('brainsrun.py', str(secs), 'nogod', 'localallies', f'map={key}', env=env)
+    rc, out = py('brainsrun.py', str(secs), 'localallies', f'map={key}', env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
     say(f'brains ended ({rc})')
 
 
@@ -223,7 +299,7 @@ def main():
                 return
             st, world = client()
         last = st
-        time.sleep(3)
+        time.sleep(1 if st and st.startswith("setup:") else 3)   # 17:45: the lobby is re-read every second in orbit
 
 
 if __name__ == '__main__':
