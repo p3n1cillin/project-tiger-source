@@ -144,6 +144,13 @@ fn state() -> &'static Mutex<Option<State>> {
     S.get_or_init(|| Mutex::new(load().map_err(|e| tracing::warn!("      vendor purchases off: {e}")).ok()))
 }
 
+/// Whether there is no vendor state, for the connection's own thread. Never waits: a publish holds the
+/// lock while it waits for this connection to deliver, so waiting here froze both (17 Dec, a reward of
+/// two items). A held lock counts as on: the op's own thread takes the lock and looks again.
+fn off() -> bool {
+    state().try_lock().is_ok_and(|s| s.is_none())
+}
+
 /// The first item instance a purchase mints, when the player store has no later one.
 const FIRST_PURCHASE_SOID: u64 = crate::player_store::FIRST_ITEM_SOID;
 
@@ -628,7 +635,7 @@ pub fn current_profile() -> Option<Vec<u8>> {
 /// pushed profile payload (`D1_PROFILE_PUSH_FILE`, e.g. the post-mission completion) with the client's
 /// codec and adopt it, so `D1_VENDOR_PROFILE_OBJ` only has to match the profile served at boot.
 pub fn note_profile_pushed(payload: Vec<u8>) {
-    if state().lock().map(|s| s.is_none()).unwrap_or(true) {
+    if off() {
         return;
     }
     spawn_as_player(move || {
@@ -701,7 +708,7 @@ pub fn adopt_store_state(slots: BTreeMap<u16, (u16, u32)>, instances: BTreeMap<u
 
 /// Handle a 901 request body off the conversation's task: the oracle calls take seconds.
 pub fn on_buy(req: Vec<u8>) {
-    if state().lock().map(|s| s.is_none()).unwrap_or(true) {
+    if off() {
         return;
     }
     spawn_as_player(move || {
@@ -884,7 +891,7 @@ impl Drop for DoneOnDrop {
 
 /// Handle a 403 request body: equip the item in the purchase state's profile and push it.
 pub fn on_equip(req: Vec<u8>) {
-    if state().lock().map(|s| s.is_none()).unwrap_or(true) {
+    if off() {
         return;
     }
     let ticket = LATEST_EQUIP.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
@@ -1043,7 +1050,7 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
 
 /// Handle a 402 request body: dismantle the item in the purchase state's profile and push it.
 pub fn on_item_action(req: Vec<u8>) {
-    if state().lock().map(|s| s.is_none()).unwrap_or(true) {
+    if off() {
         return;
     }
     spawn_as_player(move || {
@@ -1487,7 +1494,7 @@ const SIGNON_BACKFILL_ACTIVITY: u16 = 164;
 
 /// The 404/405/902/903/905 services: decode, apply, publish.
 pub(crate) fn on_social(id: u16, req: Vec<u8>) {
-    if state().lock().map(|s| s.is_none()).unwrap_or(true) {
+    if off() {
         return;
     }
     spawn_as_player(move || {
@@ -1534,6 +1541,21 @@ mod tests {
     }
 
     use super::*;
+
+    /// A publish holds the state while it waits for the connection to deliver: the connection's calls
+    /// must come back meanwhile.
+    #[test]
+    fn the_connection_never_waits_for_a_publish() {
+        let held = state().lock().unwrap_or_else(|e| e.into_inner());
+        let (done, back) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            note_profile_pushed(Vec::new());
+            done.send(()).unwrap();
+        });
+        let came_back = back.recv_timeout(std::time::Duration::from_secs(5));
+        drop(held);
+        came_back.expect("note_profile_pushed waited for the state");
+    }
 
     #[test]
     fn an_equip_request_is_read_without_the_codec_only_when_it_names_a_carried_item() {
