@@ -250,6 +250,8 @@ pub fn bridge_progressions() {
         });
         if !matches!(r, Some(Ok(_))) {
             kept.push(((chr, hash), amount));
+        } else if hash == crate::bounties::EXPERIENCE {
+            crate::player_store::earn_subclass_xp(amount);
         }
         tracing::warn!("      ⭐ SOCIAL rewards -> player store: {amount} of {hash}: {r:?}");
     }

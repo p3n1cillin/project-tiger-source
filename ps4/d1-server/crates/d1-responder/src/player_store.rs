@@ -2209,6 +2209,13 @@ const STAT_OVERRIDE_STRIDE: usize = 8;
 /// 56578 decoded layout: the key of an absent entry.
 const STAT_OVERRIDE_ABSENT: u8 = 0xFF;
 
+/// `D1_SUBCLASS_LEVELS=1`: a created Guardian's subclass starts at XP 0 with only its base nodes, and
+/// the equipped subclass earns the XP the Guardian earns. The abilities then unlock as in the
+/// original: grenade at level 2, jump 3, Super 4, melee 5, each chosen on the subclass screen (801).
+fn subclass_levels() -> bool {
+    std::env::var("D1_SUBCLASS_LEVELS").is_ok_and(|v| v == "1")
+}
+
 /// `D1_LIGHT_FROM_GEAR=1`: the served profile carries no Light/stat override, so the client derives
 /// Light from the equipped gear.
 pub(crate) fn light_from_gear() -> bool {
@@ -4783,8 +4790,17 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                             }
                             if let (Some(grid), Some((_, peer))) = (subclass_grid(content), card_objs.first()) {
                                 match subclass_rebuild(&encoded, peer, Some(grid)) {
-                                    Ok((element, _)) => {
+                                    Ok((mut element, _)) => {
                                         events.push(format!("subclass {content}: talent grid {grid} with its default nodes"));
+                                        if subclass_levels() {
+                                            match crate::rewards::item_instance::fresh_subclass(&element) {
+                                                Ok(fresh) => {
+                                                    element = fresh;
+                                                    events.push(format!("subclass {content}: XP 0, only its base nodes"));
+                                                }
+                                                Err(e) => events.push(format!("⛔ subclass {content}: not reset ({e:#}); it keeps the default nodes")),
+                                            }
+                                        }
                                         if STARTING_SUBCLASS.get(look[2] as usize) == Some(&content) {
                                             starter_element = Some(element.clone());
                                         }
@@ -6191,6 +6207,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         (None, Some(p)) => crate::vendor::decode_object(&oracle, "0x80801743", p, "store-control-in")?,
         (None, None) => anyhow::bail!("no served profile to edit"),
     };
+    let xp_before = view(|s| progression::total_xp(&obj, &s.curves)).unwrap_or(0);
     let what = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         edit_profile(&mut obj, &cmd, &s)?
@@ -6199,6 +6216,20 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         log_light_override_off();
     }
     let (encoded, _) = crate::vendor::encode(&oracle, "0x80801743", &obj, &crate::vendor::unique_name("store-control-out"))?;
+    // The XP this command earned goes to the equipped subclass too, in the same save and push.
+    let mut subclass = None;
+    if subclass_levels() && !matches!(cmd, Command::SetXp(_)) {
+        let earned = view(|s| progression::total_xp(&obj, &s.curves)).unwrap_or(0).saturating_sub(xp_before);
+        if earned > 0 {
+            match change_subclass_xp(&obj, |x| x.saturating_add(u32::try_from(earned).unwrap_or(u32::MAX))) {
+                Ok((instance, element, xp)) => {
+                    tracing::warn!("      ⭐ subclass {instance:#x}: +{earned} XP, {xp} in all");
+                    subclass = Some((instance, element));
+                }
+                Err(e) => tracing::warn!("      ⛔ subclass XP: +{earned} not given ({e:#})"),
+            }
+        }
+    }
     let events = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         s.set_profile(&encoded, "control");
@@ -6209,7 +6240,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     for e in &events {
         tracing::warn!("      💾 {e}");
     }
-    write_push(&encoded)?;
+    write_push_with_item(&encoded, subclass.as_ref().map(|(i, e)| (*i, e.as_slice())))?;
     // The client shows the level of its cards, which are otherwise sent at sign-in only: a completion
     // that levels the Guardian up sends them again.
     let level = view(store_level).flatten().unwrap_or(0);
@@ -6285,6 +6316,39 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
         Some(o) => o,
         None => crate::vendor::decode_object(&oracle, "0x80801743", &payload, "subclass-xp")?,
     };
+    let (instance, element, xp) = change_subclass_xp(&obj, |_| n)?;
+    m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
+    write_push_with_item(&payload, Some((instance, &element)))?;
+    Ok(format!("subclass {instance:#x} XP set to {xp}"))
+}
+
+/// XP the Guardian earned outside a store command (a bounty's), given to the equipped subclass and
+/// pushed (`D1_SUBCLASS_LEVELS`).
+pub fn earn_subclass_xp(amount: u32) {
+    if !subclass_levels() {
+        return;
+    }
+    let given = (|| {
+        let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+        let (obj, payload) = {
+            let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            (s.chr().profile_object.clone(), s.chr().profile.clone())
+        };
+        let (obj, payload) = obj.zip(payload).ok_or_else(|| anyhow::anyhow!("no served profile"))?;
+        let (instance, element, xp) = change_subclass_xp(&obj, |x| x.saturating_add(amount))?;
+        m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
+        write_push_with_item(&payload, Some((instance, &element)))
+    })();
+    if let Err(e) = given {
+        tracing::warn!("      ⛔ subclass XP: +{amount} not given ({e:#})");
+    }
+}
+
+/// Change the XP of the subclass equipped in the decoded profile `obj`, in the store's item. The
+/// caller saves and pushes it. Returns (instance, encoded element, XP).
+fn change_subclass_xp(obj: &[u8], change: impl Fn(u32) -> u32) -> anyhow::Result<(u64, Vec<u8>, u32)> {
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+    let oracle = crate::vendor::oracle_path();
     // equipped[0], the subclass, in the profile's equipped array
     let at = crate::progression::layout::EQUIPPED;
     anyhow::ensure!(obj.len() >= at + 8, "short profile");
@@ -6296,15 +6360,12 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     }
     .ok_or_else(|| anyhow::anyhow!("subclass {instance:#x} has no stored element"))?;
     let mut el = crate::vendor::decode_object(&oracle, "0x80801732", &element, "subclass-xp-el")?;
-    let index = set_element_subclass_xp(&mut el, n)?;
+    anyhow::ensure!(el.len() >= OFF_PROGRESS_POINTS + 4, "short element");
+    let xp = change(u32::from_le_bytes(el[OFF_PROGRESS_POINTS..OFF_PROGRESS_POINTS + 4].try_into().unwrap()));
+    set_element_subclass_xp(&mut el, xp)?;
     let (new_element, _) = crate::vendor::encode(&oracle, "0x80801732", &el, &crate::vendor::unique_name("subclass-xp"))?;
-    {
-        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        s.put_item(instance, &new_element);
-        s.save(&format!("subclass {instance:#x} XP {n}"))?;
-    }
-    write_push_with_item(&payload, Some((instance, &new_element)))?;
-    Ok(format!("subclass {instance:#x} (progression {index}) XP set to {n}"))
+    m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.put_item(instance, &new_element);
+    Ok((instance, new_element, xp))
 }
 
 /// A `grant` from the activity host (`rewards::remote`): stream M's grant on the live store, then

@@ -237,6 +237,26 @@ pub fn fill_absent_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<O
     Ok(Some(open))
 }
 
+/// The element (wire-encoded) of a subclass as a new Guardian has it: its own grid, XP 0 and only the
+/// `autoUnlocks` nodes active, whatever the copied element had (`D1_SUBCLASS_LEVELS`).
+pub fn fresh_subclass(wire: &[u8]) -> Result<Vec<u8>> {
+    let mut e = d1_rsat::decode(ELEMENT_TAG, wire)?.object;
+    reset_grid(&mut e, &ExportedIndex)?;
+    Ok(d1_rsat::encode(ELEMENT_TAG, &e)?.payload)
+}
+
+fn reset_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<()> {
+    if element.len() != ELEMENT_BYTES {
+        bail!("item element is {} bytes, expected {ELEMENT_BYTES}", element.len());
+    }
+    element[0x58..0x5A].copy_from_slice(&NONE16.to_le_bytes());
+    element[NODE_STATES..NODE_STATES + NODE_STATE_COUNT].fill(0);
+    if fill_absent_grid(element, index)?.is_none() {
+        bail!("the item's definition has no talent grid");
+    }
+    Ok(())
+}
+
 /// `D1_ITEM_GRIDS_ON_SERVE=1`: serve fixture items with their talent grid filled in.
 pub fn grids_on_serve() -> bool {
     std::env::var("D1_ITEM_GRIDS_ON_SERVE").is_ok_and(|v| v == "1")
@@ -361,6 +381,34 @@ mod tests {
         let (e, _) = write_element(&vec![0u8; ELEMENT_BYTES], &inst, &High).unwrap();
         assert_eq!(level(&e), 60);
         std::env::remove_var("D1_ITEM_LEVEL_CAP");
+    }
+
+    /// The unlocks of the original (footage of 2014: no icons at level 1; the grenade is offered at
+    /// level 2), for every class's two first subclasses.
+    #[test]
+    fn a_fresh_subclass_has_only_its_base_nodes_and_offers_one_at_level_2() {
+        use super::super::talent_grid::GridState;
+        for content in 708u16..=713 {
+            let mut e = vec![0u8; ELEMENT_BYTES];
+            e[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+            e[0x38..0x3C].copy_from_slice(&5000u32.to_le_bytes());
+            e[NODE_STATES..NODE_STATES + 14].fill(1);
+            reset_grid(&mut e, &ExportedIndex).unwrap();
+            let g = &tables().grids[&tables().items[&crate::content::item_hash(content).unwrap()].talent_grid];
+            let active: Vec<u16> = (0..NODE_STATE_COUNT as u16).filter(|i| e[NODE_STATES + *i as usize] == 1).collect();
+            let base: Vec<u16> = g.nodes.iter().filter(|n| n.auto_unlocks).map(|n| n.index).collect();
+            assert_eq!(active, base, "subclass {content}");
+            assert_eq!(e[0x38..0x3C], [0; 4], "subclass {content}: XP 0");
+            assert_ne!(e[0x44..0x46], [0xFF; 2], "subclass {content}: its XP can grow");
+            let offered = |xp: u32| {
+                let mut s = GridState::new(g.hash, &mut Rng::new(0)).unwrap();
+                s.add_xp(xp).unwrap();
+                g.nodes.iter().filter(|n| matches!(s.can_activate(n.index), Ok(Ok(())))).map(|n| n.grid_level).collect::<Vec<_>>()
+            };
+            assert_eq!(offered(0), [] as [u32; 0], "subclass {content} at level 1");
+            assert_eq!(offered(899), [] as [u32; 0]);
+            assert_eq!(offered(900), [2], "subclass {content} at level 2");
+        }
     }
 
     #[test]
