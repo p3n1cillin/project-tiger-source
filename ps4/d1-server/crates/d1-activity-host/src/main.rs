@@ -813,8 +813,9 @@ fn main() -> anyhow::Result<()> {
                             let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3]))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
                             let build = |team: i32| {
-                                let p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
+                                let mut p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
                                     .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", f[3]))?;
+                                p.authority = p.authority.or_else(|| d1_activity_host::generated::sensor_authority(Some(index)));
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
