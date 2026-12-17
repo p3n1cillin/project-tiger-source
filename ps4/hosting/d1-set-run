@@ -116,6 +116,7 @@ fi
 #   items.on                every set with a store also runs ONE hosted item manager (tools/item_manager, D1_ITEMS_HOSTED=1) on
 #                           the set's loopback address, confined to that tester's own store; the relay reaches it with --items-port
 #   pick-arm.off            see "armed from sign-in" below
+#   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
 if d1h_flag store-lab.on && [[ $D1R_SESSION == orbit || $D1R_SESSION == tower ]] \
@@ -178,6 +179,23 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
     "D1_ROSTER_DIR=$FX/characters/roster-def1200-helm-saint14" > "$RUN/pick-arm.env"
   merge_env "$RUN/pick-arm.env"
   log "pick $D1R_ACTIVITY: armed from sign-in (profile-tutorial-th + Khvostov grant 0x827dbaf0 at sign-in + after-pickup roster)"
+  # #966 mission-gear.on: the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class
+  # item and Ghost) and its cards and Light override carry the Light that gear sums to, not the fixture's 385. The same
+  # tutorial progress flags, so the client still auto-launches 164 (tools/ps4_setup/d1-mission-gear.py builds the fixtures).
+  # A release without them keeps the tutorial Guardian.
+  if d1h_flag mission-gear.on; then
+    if [[ -f $FX/characters/grants/profile-mission-gear-th.bin && -d $FX/characters/inventory-mission-gear && -d $FX/characters/roster-mission-gear ]]; then
+      printf '%s\n' "D1_PROFILE_FILE=$FX/characters/grants/profile-mission-gear-th.bin" \
+        "D1_LOOT_GRANT=0x827dbaf0=0xd100000000000401:$FX/characters/grants/khvostov-3598.bin|$FX/characters/grants/profile-mission-gear-th.bin" \
+        "D1_INVENTORY=$FX/characters/inventory-mission-gear" \
+        "D1_ROSTER_DIR=$FX/characters/roster-mission-gear" \
+        "D1_LOOT_GRANT_ROSTER=$FX/characters/roster-mission-gear" > "$RUN/mission-gear.env"
+      merge_env "$RUN/mission-gear.env"
+      log "pick $D1R_ACTIVITY: mission gear (full set, Light from the gear)"
+    else
+      log "pick $D1R_ACTIVITY: mission-gear.on is set but this release has no mission-gear fixtures; tutorial Guardian"
+    fi
+  fi
 fi
 # Dev override (dev keys only, D1H_DEV_ENV_FILE): D1_* lines in that file replace (or add) those keys in the rendered
 # server environment, e.g. D1_ORACLE=<another build>. Absent or empty: no change.
