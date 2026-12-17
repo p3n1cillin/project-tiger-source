@@ -6107,9 +6107,9 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         }
     }
     let oracle = crate::vendor::oracle_path();
-    let (object, payload) = {
+    let (object, payload, level_before) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        (s.chr().profile_object.clone(), s.chr().profile.clone())
+        (s.chr().profile_object.clone(), s.chr().profile.clone(), store_level(&s))
     };
     let mut obj = match (object, &payload) {
         (Some(o), _) => o,
@@ -6135,8 +6135,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         tracing::warn!("      💾 {e}");
     }
     write_push(&encoded)?;
-    if let Command::SetXp(n) = cmd {
-        let level = view(|s| s.curves.by_name(progression::CHARACTER_LEVEL).map(|c| c.level(u64::from(n)))).flatten().unwrap_or(0);
+    // The client shows the level of its cards, which are otherwise sent at sign-in only: a completion
+    // that levels the Guardian up sends them again.
+    let level = view(store_level).flatten().unwrap_or(0);
+    if matches!(cmd, Command::SetXp(_)) || level_before.is_some_and(|b| b != level) {
         match set_card_level(level) {
             Ok(w) => return Ok(format!("{what}; {w}")),
             Err(e) => return Ok(format!("{what}; the cards' level not changed ({e:#})")),
@@ -6148,7 +6150,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
 /// The level on the peer view (+0x30 u32, +0x38 f32) and the character record (+0x68, +0x70), as the
 /// launch setup writes them, queued as a loadout push.
 fn set_card_level(level: u32) -> anyhow::Result<String> {
-    let m = global().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
     let (peer_at, peer, key, (character, stored), light) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -8675,6 +8677,36 @@ mod tests {
         assert!(s.any_created());
         s.start_over(&src).unwrap();
         assert!(!s.any_created());
+    }
+
+    /// A completion that levels the Guardian up queues the cards at the new level; one that does not
+    /// queues nothing. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
+    #[test]
+    fn a_level_up_sends_the_cards_again() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let d = tempdir("level-up");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", d.0.join("profile-push.bin"));
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let _ = take_loadout_push();
+        let set = run_command(Command::SetXp(0));
+        let first = take_loadout_push();
+        let same = run_command(Command::Xp(1));
+        let none = take_loadout_push();
+        let up = run_command(Command::Complete(168));
+        let pushed = take_loadout_push();
+        let level = store_level(&m.lock().unwrap());
+        TEST_STORE.with(|t| t.set(None));
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        set.unwrap(); same.unwrap(); up.unwrap();
+        assert!(first.is_some() && none.is_none(), "set-xp pushes; XP inside a level does not");
+        let peer = d1_rsat::decode(u32::from_str_radix(&PEER_TAG[2..], 16).unwrap(), &pushed.expect("the level-up's cards").0).unwrap().object;
+        assert!(level.unwrap() > 1);
+        assert_eq!(peer[0x30..0x34], level.unwrap().to_le_bytes());
     }
 
     #[test]
