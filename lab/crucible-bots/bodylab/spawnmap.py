@@ -75,6 +75,12 @@ class SpawnMap:
         if len(self.spawns) >= 3:
             return [s[:3] for s in self.spawns]
         pts = [v[:3] for v in self.floor.values() if v[3] >= 3]
+        # 16 Dec 02:15 (you: a Guardian spawned inside a concrete ledge on Twilight Gap): this floor map keeps one height
+        # per 2 m cell (an upper floor, a wall top or a mid-jump point can stand for the cell), so without 3 native spawns
+        # the brain's check (valid_fn: a well-walked, non-trap 3D floor cell at that height) filters the points
+        vf_ = getattr(self, 'valid_fn', None)
+        if vf_ is not None:
+            pts = [p_ for p_ in pts if vf_(p_)] or pts
         return pts + [s[:3] for s in self.spawns]
 
     def zones(self):

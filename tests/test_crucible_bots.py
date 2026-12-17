@@ -133,5 +133,59 @@ class PrivateMatchTests(unittest.TestCase):
         self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
 
 
+def _hex_blob(src, name):
+    """The bytes of `NAME = bytes.fromhex('..' '..')` in a source file, read without importing it (the lab
+    modules load ctypes.wintypes and attach to a game at import)."""
+    import re
+    m = re.search(name + r" = bytes\.fromhex\(((?:\s*'[0-9a-f]+'\s*)+)\)", src)
+    return bytes.fromhex(''.join(re.findall(r"'([0-9a-f]+)'", m.group(1)))) if m else None
+
+
+class CaveAndAddressTests(unittest.TestCase):
+    """The code caves' shapes and the address labels, read from the sources (no game, no emulator)."""
+
+    def test_each_cave_names_each_patch_slot_once(self):
+        # actions.py fills the 8-byte slots 0x11.. (data), 0x22.. (the game function), 0x33.. (the next cave) by
+        # searching for them: a slot missing or repeated would patch the wrong bytes.
+        src = (BODYLAB / 'actions.py').read_text(encoding='utf-8')
+        for name in ('RAY_CAVE', 'LOS_CAVE'):
+            cave = _hex_blob(src, name)
+            self.assertIsNotNone(cave, name)
+            for tag in (0x11, 0x22, 0x33):
+                self.assertEqual(cave.count(bytes([tag]) * 8), 1, f'{name} slot {tag:#x}')
+
+    def test_the_guard_replays_the_bytes_it_replaces_and_counts_after_its_slots(self):
+        src = (BODYLAB / 'guard82b.py').read_text(encoding='utf-8')
+        cave = _hex_blob(src, 'CAVE')
+        orig = _hex_blob(src, 'ORIG')
+        self.assertEqual(cave.count(orig), 1, 'the original instructions run once in the cave')
+        self.assertEqual(cave.count(b'\x11' * 8), 1)
+        self.assertEqual(cave.count(b'\x22' * 8), 1)
+        cnt = int(src.split('CNT = ')[1].split()[0])
+        self.assertEqual(cnt, len(cave) - 4, 'the refusal counter is the cave\'s last 4 bytes')
+        self.assertEqual(cave.find(b'\x22' * 8) + 8, cnt, 'the counter follows the last slot')
+
+    def test_every_eboot_address_is_labelled_for_its_build(self):
+        # AGENTS.md: addresses belong to a build. A file with a module-level eboot address (0x10000 and up) either
+        # labels it 56578 on its line or says so for all its addresses in its ADDRESS PROVENANCE header.
+        import re
+        checked = 0
+        for f in sorted(BODYLAB.glob('*.py')):
+            src = f.read_text(encoding='utf-8')
+            header = 'ADDRESS PROVENANCE' in src[:600] and 'build 56578' in src[:600]
+            for line in src.splitlines():
+                if re.match(r'^[A-Z_][A-Z0-9_]*(?:, [A-Z_][A-Z0-9_]*)* = 0x[0-9A-Fa-f]{5,}\b', line):
+                    checked += 1
+                    self.assertTrue(header or '56578' in line, f'{f.name}: {line.strip()}')
+        self.assertGreater(checked, 10, 'the lab code has eboot addresses to check')
+
+    def test_new_tools_parse_and_carry_the_licence(self):
+        import ast
+        for name in ('raypulse.py', 'loadtrack.py'):
+            src = (BODYLAB / name).read_text(encoding='utf-8')
+            ast.parse(src, name)
+            self.assertTrue(src.startswith('# SPDX-License-Identifier: GPL-2.0-or-later'), name)
+
+
 if __name__ == '__main__':
     unittest.main()

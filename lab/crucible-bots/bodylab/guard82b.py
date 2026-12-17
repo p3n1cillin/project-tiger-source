@@ -14,9 +14,11 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
 SITE, CONT, BAIL, TRAMP = 0x82BEB7, 0x82BEC2, 0x82BEDE, 0x18D4640  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('48235407084801c74829d7')
-CAVE = bytes.fromhex('483d00800b00731148235407084801c74829d7ff250c000000ff0516000000ff25080000001111111111111111'
-                     '222222222222222200000000')
-CNT = 53
+# 14 Dec 17:55: the cave also bails when the table pointer (rdi) is null or tiny: run 17:48 crashed INSIDE this cave
+# replaying 'and rdx,[rdi+rax+8]' with rdi = 0 (read at 0x8)
+CAVE = bytes.fromhex('4881ff000001007219483d00800b00731148235407084801c74829d7ff250c000000ff0516000000ff250800'
+                     '00001111111111111111222222222222222200000000')
+CNT = 62
 STATE = os.path.join(HERE, 'guard82b.json')
 
 
