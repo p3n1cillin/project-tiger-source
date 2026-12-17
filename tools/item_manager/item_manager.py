@@ -1745,14 +1745,14 @@ def random_options(item_hash):
     return _RANDOM_OPTIONS.get(item_hash, [])
 
 
-def best_roll(el, item_hash):
-    """Level 60 and a best-but-same-options roll for a decoded element with a talent grid. True if changed."""
+def best_roll(el, item_hash, level=MAX_LIGHT_LEVEL):
+    """The given level (60) and a best-but-same-options roll for a decoded element with a talent grid. True if changed."""
     changed = cap_item_level(el)
     if struct.unpack_from("<H", el, 0x58)[0] == 0xFFFF:
         return changed
-    # Exactly 400: level 60, no curve offset, and the Year 1 upgrade nodes off (upgrade_nodes).
-    if struct.unpack_from("<i", el, 0x18)[0] != MAX_LIGHT_LEVEL or struct.unpack_from("<h", el, 0x20)[0] != 0:
-        struct.pack_into("<i", el, 0x18, MAX_LIGHT_LEVEL)
+    # Exactly the level's value (60 is 400): no curve offset, and the Year 1 upgrade nodes off (upgrade_nodes).
+    if struct.unpack_from("<i", el, 0x18)[0] != level or struct.unpack_from("<h", el, 0x20)[0] != 0:
+        struct.pack_into("<i", el, 0x18, level)
         struct.pack_into("<h", el, 0x20, 0)
         changed = True
     for node in upgrade_nodes(item_hash):
@@ -2006,7 +2006,7 @@ def give(content, quantity, level):
             if got:
                 struct.pack_into("<I", el, 0x38, got[1])
                 struct.pack_into("<H", el, 0x44, got[0])
-        best_roll(el, int(d.get("hash") or "0", 16))  # D1: Light 400 and the best stat roll
+        best_roll(el, int(d.get("hash") or "0", 16), level)  # the asked level and the best stat roll
         e = SLOTS + 32 * slot
         struct.pack_into("<H", obj, e, content)
         struct.pack_into("<Q", obj, e + 8, soid)
