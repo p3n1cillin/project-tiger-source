@@ -679,6 +679,22 @@ class SetRunDryRun(unittest.TestCase):
         self.assertEqual(words[-4:], ['python3', '-I', '-B', (self.t / 'current' / 'repo' / 'tools' / 'item_manager' / 'item_manager.py').as_posix()])
         self.assertFalse((self.t / 'cache' / 'item-manager' / 'talice').exists(), 'a dry run creates no data folder')
 
+    @unittest.skipIf(os.name == 'nt', 'Git Bash copies instead of linking')
+    def test_the_item_manager_reads_the_shared_talent_grids(self):
+        text = (HOSTING / 'd1-set-run').read_text(encoding='utf-8')
+        start = text.index('  if [[ -d $D1H_PRIVATE/staging/content-cache ]]; then\n')
+        block = text[start:text.index('\n  fi\n', start) + 6]
+        shared, data = self.t / 'private' / 'staging' / 'content-cache', self.t / 'items'
+        shared.mkdir(parents=True)
+        (shared / 'a.bin').write_bytes(b'1')
+        for left in ('nothing', 'an empty folder', 'the link'):     # 'the link': a second session of the same player
+            if left == 'an empty folder':
+                (data / 'staging' / 'content-cache').unlink()
+                (data / 'staging' / 'content-cache').mkdir()
+            (data / 'staging').mkdir(parents=True, exist_ok=True)
+            subprocess.run([BASH, '-euc', f'D1H_PRIVATE={self.t}/private; ITEMS_DATA={data}; log() {{ echo "$*"; }}\n' + block], check=True)
+            self.assertEqual((data / 'staging' / 'content-cache' / 'a.bin').read_bytes(), b'1', left)
+
     def test_the_item_names_folder_is_given_only_when_both_files_are_there(self):
         given = lambda out: dict(w.split('=', 1) for w in shlex.split(self.item_line(out)) if w.startswith('D1_'))
         names = self.t / 'private' / 'item-names'
