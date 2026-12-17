@@ -10,6 +10,8 @@ const CHK = "enc_checkpoint_amb1";
 const CAT = "enc_catacombs_m07";
 const UPP = "enc_uppergarden_m07";
 const LOW = "enc_lowergarden_m07";
+const VG = "bundle_866b68df"; // the valley's bundle (slice set 208, shared by the mars valley worlds; no name found for it)
+const GATE_N = 6; // scp_vexcloud_gate._squad[0..5]
 
 const HEART = `${HDR.trim()}
 #
@@ -83,6 +85,44 @@ def remove_lasers():
     o_key_lasers.delete_object()
 `;
 
+
+const idx = [...Array(GATE_N).keys()];
+const VEXGATE = `${HDR.trim()}
+#
+# es\\${W}\\${W}_vexgate.esu
+#
+${comment(`The Vex gate's defenders as the valley bundle keeps them (rows scp_vexcloud_gate._squad[0] to [5], six one-member squads; the bundle's rows scp_vexcloud_gate._dropship_squad, its pilot and its objective are not written). The name of the pattern says gate and Vex; the data does not say which of the valley bundle's patterns is the fight of this mission's kill, so that choice is ours. Each squad has a wait instance of the shared squad wait (${W}_squadwait.esu). Our name for the class.`)}
+
+static_array<squad, ${GATE_N}> _squad
+${idx.map((i) => `${W}_squadwait _w${i}`).join("\n")}
+
+def place_all():
+${idx.map((i) => `    _w${i}.mark()\n    _squad[${i}].place()`).join("\n")}
+
+# true once the client has reported any of them alive
+def reported():
+    r = false
+${idx.map((i) => `    r = _squad[${i}].was_reported_alive() or r`).join("\n")}
+    return r
+
+# true once every one of them has fallen by the shared rule (every wait is asked, none is skipped by an earlier one)
+def fallen():
+    ok = true
+${idx.map((i) => `    if not _w${i}.gone(_squad[${i}], "scp_vexcloud_gate._squad[${i}]", false, ""):\n        ok = false`).join("\n")}
+    return ok
+
+def reported_or_fallen():
+    a = reported()
+    b = fallen()
+    return a or b
+
+# one step of the clock (called once a second by the bundle); true while a carry-on is held back for want of any squad report
+def observe():
+    held = false
+${idx.map((i) => `    held = _w${i}.observe(_squad[${i}], "scp_vexcloud_gate._squad[${i}]", false, "") or held`).join("\n")}
+    return held
+`;
+
 // The squads of each bundle, in the order one run of the live capture shows them activate.
 const BUNKER = ["sq_bunker_psion_a", "sq_bunker_psion_b"];
 const CAT_HALL = [["sq_hall_goblin_a", "sq_hall_goblin_b", "sq_hall_goblin_c"], ["sq_hall_anchor_minotaur", "sq_hall_anchor_harpy"]];
@@ -116,6 +156,7 @@ export const spec = {
     [`${W}_cutscene`, CUTSCENE_CLASS(W).replace("es${world}${world}_cutscene.esu", "es\\" + W + "\\" + W + "_cutscene.esu")], // the shared class text names its own file with an unexpanded template; written out here
     [`${W}_heart`, HEART],
     [`${W}_door`, DOOR],
+    [`${W}_vexgate`, VEXGATE],
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `The Black Garden (world ${W}; activity 204 and the activities that name the same world; the follow-on cinematic, A Hero's Return, activity 206, is a separate activity and not part of this script). The root starts nothing of its own: it declares the ten phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_plains), of the cinematic phase and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematic playback and checkpoints are not written.`,
@@ -135,15 +176,16 @@ sleep(3)  # open value: ours`,
       name: "phase_valley",
       region: "plains",
       short: "goto the valley, kill, the gate",
-      comment: `the valley. Three objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slice 144 and then 208), kill and the gate (a volume with its own trigger; both served in 208). The two psions of ${CHK} (served in that run on the entry to slice 24, which the party passes through during the goto) are placed as the goto starts, and the kill is done once they are dead, or after 30 s (ours: the squads the kill counts are not written). The limit is there because the valley is a public area whose enemies the client may not load: then nobody reports the psions and the kill never ended.`,
+      comment: `the valley. Three objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slice 144 and then 208), kill and the gate (a volume with its own trigger; both served in 208). The two psions of ${CHK} (served in that run on the entry to slice 24, which the party passes through during the goto) are placed as the goto starts and stay ambient enemies: the kill does not count them. The kill is the Vex gate's defenders, the six squads scp_vexcloud_gate._squad[0] to [5] of the valley bundle (${VG}, listed in slice set 208; the pattern is chosen by its name, ours): they are placed once the goto's trigger has fired (ours; one wave, the rows show no waves), and the kill is done once they are dead by the shared squad wait (ours). If the client never reports any of them alive the kill is let go after 90 s (open value: ours), so the mission cannot hang on a public area whose enemies the client may not load.`,
       objectives: ["sp_objective_goto", "sp_objective_kill", "sp_objective_gate"],
-      encs: [CHK],
+      encs: [CHK, VG],
       body: `sp_objective_goto.announce()
 ${CHK}.begin_bunker()
 sleep_until(sp_objective_goto.reached())
+${VG}.begin_gate()
 sp_objective_goto.finish()
 sp_objective_kill.announce()
-sleep_until_timeout(${CHK}.bunker_cleared(), 30)  # open value: ours
+sleep_until(${VG}.gate_cleared())
 sp_objective_kill.finish()
 sp_objective_gate.announce()
 sleep_until(sp_objective_gate.reached())
@@ -283,6 +325,38 @@ script sc_bunker_psions():
 
 def bunker_cleared():
     return bunker_done`;
+      },
+    },
+    {
+      bundle: VG,
+      id: 0x866b68df,
+      header: `The valley: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six squads scp_vexcloud_gate._squad[0] to [5] (class ${W}_vexgate), picked by the name of the pattern (ours). They are placed together when the valley phase asks (one wave: the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true when they have all fallen by the shared squad wait, or 90 s after placing them if the client has reported none of them alive (open value: ours). Not written: the pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.`,
+      extraDecls: [`${W}_vexgate scp_vexcloud_gate`],
+      body(e) {
+        e.bools.push("gate_done = false");
+        return `def begin_gate():
+    sc_gate.wake()
+
+script sc_gate():
+    scp_vexcloud_gate.place_all()
+    sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
+    if scp_vexcloud_gate.reported():
+        sleep_until(scp_vexcloud_gate.fallen())
+    gate_done = true
+
+def gate_cleared():
+    return gate_done
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        if scp_vexcloud_gate.observe():
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("${W}: no squad report from the game yet in this world: waits hold")`;
       },
     },
     {
