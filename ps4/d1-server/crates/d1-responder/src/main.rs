@@ -1050,6 +1050,31 @@ fn split_reply_frame(ticket: &d1_bap::ResponseTicket, frame: &[u8]) -> Option<(u
     Some((status, frame[d1_bap::REPLY_HEADER_LEN..].to_vec()))
 }
 
+/// Apply a talent choice (801/802 `{u64 item, i8 node}`) to the item and the player's cards: abilities,
+/// ornament, perks. `stored`: the item already carries the node, so only the cards are rebuilt from it.
+fn follow_talent_choice(id: u16, req: Vec<u8>, stored: bool) {
+    // The talent change runs as the player who sent it: this thread has
+    // no player context of its own, so the store, the push slot and the
+    // rebuild all follow `who`.
+    let who = crate::players::current();
+    std::thread::spawn(move || crate::players::run_as(who, || {
+        let oracle = vendor::oracle_path();
+        let tag = if id == 801 { "0x8080171F" } else { "0x8080174D" };
+        let applied = vendor::decode_object(&oracle, tag, &req, "talent").and_then(|o| {
+            anyhow::ensure!(o.len() >= 9, "short talent request");
+            let instance = u64::from_le_bytes(o[0..8].try_into().unwrap());
+            player_store::apply_talent_node(instance, if stored { -1 } else { o[8] as i8 })
+        });
+        match applied {
+            Ok(what) => {
+                warn!("      ⭐⭐ TALENT NODE APPLIED ({id}): {what}");
+                player_store::request_perk_rebuild(std::time::Duration::ZERO);
+            }
+            Err(e) => warn!("      ⛔ talent node ({id}) not applied: {e:#}"),
+        }
+    }));
+}
+
 /// Deliver what is waiting for the client: the profile push file (with its optional item), the
 /// account push file and an equip's loadout (peer card and character deltas). Called on the
 /// client's echo, and (`D1_PUSH_ON_IDLE`, on by default) as soon as one is ready while the
@@ -4454,6 +4479,10 @@ async fn main() -> Result<()> {
                                                                                             family4_version = Some(*version);
                                                                                             server_seq += 1;
                                                                                             served.delivered();
+                                                                                            // The exchange changed the item alone; the cards follow it.
+                                                                                            if matches!(id, 801 | 802) {
+                                                                                                follow_talent_choice(id, plain.get(8..).unwrap_or(&[]).to_vec(), true);
+                                                                                            }
                                                                                         }
                                                                                     }
                                                                                 }
@@ -4656,26 +4685,7 @@ async fn main() -> Result<()> {
                                                                         warn!("      ⭐ TALENT ({id}) ({}B request): {}", req.len(),
                                                                               req.iter().map(|x| format!("{x:02x}")).collect::<String>());
                                                                         if id != 803 {
-                                                                            // The talent change runs as the player who sent it: this thread has
-                                                                            // no player context of its own, so the store, the push slot and the
-                                                                            // rebuild all follow `who`.
-                                                                            let who = crate::players::current();
-                                                                            std::thread::spawn(move || crate::players::run_as(who, || {
-                                                                                let oracle = vendor::oracle_path();
-                                                                                let tag = if id == 801 { "0x8080171F" } else { "0x8080174D" };
-                                                                                let applied = vendor::decode_object(&oracle, tag, &req, "talent").and_then(|o| {
-                                                                                    anyhow::ensure!(o.len() >= 9, "short talent request");
-                                                                                    let instance = u64::from_le_bytes(o[0..8].try_into().unwrap());
-                                                                                    player_store::apply_talent_node(instance, o[8])
-                                                                                });
-                                                                                match applied {
-                                                                                    Ok(what) => {
-                                                                                        warn!("      ⭐⭐ TALENT NODE APPLIED ({id}): {what}");
-                                                                                        player_store::request_perk_rebuild(std::time::Duration::ZERO);
-                                                                                    }
-                                                                                    Err(e) => warn!("      ⛔ talent node ({id}) not applied: {e:#}"),
-                                                                                }
-                                                                            }));
+                                                                            follow_talent_choice(id, req, false);
                                                                         }
                                                                         Some(d1_bap::investment_701_response_body())
                                                                     } else if id == 905 {

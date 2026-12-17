@@ -3740,8 +3740,9 @@ fn ornament_equipment(instance: u64, plug: Option<u16>) -> anyhow::Result<Option
 /// are rebuilt from the active nodes. The grid logic lives in the tools that already read the grid
 /// (`d1-talent-grid.py`, `d1-character-fixup.py`), driven by `D1_TALENT_NODE_TOOL` (a script taking
 /// `--element --peer --node --out-element --out-peer` and printing one JSON line). The item goes to
-/// the client with the next profile push, the peer view with the loadout push.
-pub fn apply_talent_node(instance: u64, node: u8) -> anyhow::Result<String> {
+/// the client with the next profile push, the peer view with the loadout push. Node -1 changes no
+/// node: the cards are rebuilt from the item as it is.
+pub fn apply_talent_node(instance: u64, node: i8) -> anyhow::Result<String> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
     let python = python_command();
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
@@ -6095,7 +6096,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         }
         Command::SubclassXp(n) => return set_subclass_xp(*n),
         Command::Talent(soid, node) => {
-            let what = apply_talent_node(*soid, *node)?;
+            let what = apply_talent_node(*soid, *node as i8)?;
             tracing::warn!("      ⭐ talent (item manager): {what}");
             return Ok(what);
         }
