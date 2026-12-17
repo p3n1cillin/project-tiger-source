@@ -576,11 +576,15 @@ fn complete_activity_with(obj: &mut [u8], curves: &Curves, activity: u16, reward
     Ok((what.join("; "), grant))
 }
 
+/// The profile progressions that hold a character's XP.
+pub fn level_indices(curves: &Curves) -> Vec<u16> {
+    [CHARACTER_LEVEL, CHARACTER_PRESTIGE].iter().filter_map(|n| curves.by_name(n)?.runtime_index).collect()
+}
+
 /// character_level + character_prestige progress.
 pub fn total_xp(obj: &[u8], curves: &Curves) -> u64 {
     let p = progressions(obj);
-    [CHARACTER_LEVEL, CHARACTER_PRESTIGE].iter()
-        .filter_map(|n| curves.by_name(n)?.runtime_index)
+    level_indices(curves).into_iter()
         .map(|i| u64::from(p.get(&i).map(|e| e.0).unwrap_or(0)))
         .sum()
 }

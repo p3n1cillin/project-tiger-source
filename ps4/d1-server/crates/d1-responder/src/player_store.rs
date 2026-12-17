@@ -802,6 +802,19 @@ impl Store {
         }
     }
 
+    /// The Guardian just created replaces the one this record held: its missions and level go with it.
+    /// The client starts a new Guardian on A Guardian Rises, and the hosted pick gate reads
+    /// `completions` to tell a new Guardian from a saved one. Reputation is kept.
+    fn forget_earlier_guardian(&mut self) {
+        let c = self.chr_mut();
+        c.current = None;
+        c.completions.clear();
+        c.started.clear();
+        c.checkpoints.clear();
+        c.lockouts.clear();
+        c.next_activity = None;
+    }
+
     /// A 501 answered with no look thread (the D1_INV_BODY_501 path): mark created and save at once.
     /// A no-op when the account already has a Guardian or a 501's look is pending, and it never
     /// bumps the generation.
@@ -4633,6 +4646,11 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                 events.push("created look written into the profile".into());
             }
             events.push(seed_created_progressions(&mut obj));
+            for index in view(|s| progression::level_indices(&s.curves)).unwrap_or_default() {
+                if let Err(e) = progression::set_progress(&mut obj, index, 0) {
+                    events.push(format!("⛔ created profile: progression {index} not reset ({e:#})"));
+                }
+            }
             let swapped = apply_kit_to_profile(&mut obj, &wants);
             let mut swapped = swapped;
             if let Some((content, instance)) = second {
@@ -4790,6 +4808,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                 }
                 s.finish_created();
             }
+            s.forget_earlier_guardian();
             s.put_cards(new_cards);
             for (soid, element) in &new_items {
                 s.put_item(*soid, element);
@@ -4799,7 +4818,9 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             }
             match object {
                 Some(Ok(obj)) => {
+                    let summary = summarize(&obj, &s.curves);
                     let c = s.chr_mut();
+                    c.summary = Some(summary);
                     c.profile_object = Some(obj);
                     c.profile_stale = true;
                     profile_edited = true;
@@ -8633,6 +8654,27 @@ mod tests {
             crate::reset_created_state();
             TEST_STORE.with(|t| t.set(None));
         }
+    }
+
+    /// A tester's re-created Guardian kept the earlier one's finished A Guardian Rises and level 40
+    /// (17 December 2026): the hosted pick gate then sent a new Guardian to orbit.
+    #[test]
+    fn a_created_guardian_starts_without_the_earlier_ones_missions() {
+        let d = tempdir("recreate");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        {
+            let mut s = m.lock().unwrap();
+            s.record_completion(164, 900, 2, 5);
+            s.set_checkpoint(168, "step");
+            s.chr_mut().started.insert(164, 4);
+            s.chr_mut().progress.insert("vanguard".into(), 10);
+        }
+        TEST_STORE.with(|t| t.set(Some(m)));
+        with("created look", |s| { s.forget_earlier_guardian(); s.save("created look")?; Ok(vec![]) });
+        TEST_STORE.with(|t| t.set(None));
+        let r = open(&d.0, &lab_sources());
+        assert!(r.chr().completions.is_empty() && r.chr().started.is_empty() && r.chr().checkpoints.is_empty());
+        assert_eq!(r.chr().progress.get("vanguard"), Some(&10), "reputation stays");
     }
 
     #[test]
