@@ -51,8 +51,9 @@ overlay_failed() {
 
 # pick-orbit.on: the game's own flow. A Guardian who has finished A Guardian Rises starts in orbit and picks missions in the
 # Director, one after another in the same set, instead of a one-mission pick set. A new Guardian still plays A Guardian Rises
-# first (the pick gate below), and a picked 164 replays it.
-if [[ $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]] && d1h_flag pick-orbit.on \
+# first (the pick gate below), and a picked 164 replays it. The Director does not offer 12 and 160 (raids), 297 (Echo
+# Chamber) and 387 (King of the Mountain) to a new Guardian, so those keep the one-mission pick.
+if [[ $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && ! $D1R_ACTIVITY =~ ^(164|12|160|297|387)$ ]] && d1h_flag pick-orbit.on \
    && python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" > /dev/null 2>&1; then
   log "pick $D1R_ACTIVITY: saved Guardian, so this set starts in orbit (the Director picks the mission)"
   D1R_SESSION=orbit; D1R_ACTIVITY=

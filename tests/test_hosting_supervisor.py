@@ -505,7 +505,7 @@ class SetRunDryRun(unittest.TestCase):
         t = self.t
         repo = t / 'current' / 'repo'
         (repo / 'ps4' / 'fixtures' / '56578' / 'scripts').mkdir(parents=True)
-        (repo / 'ps4' / 'fixtures' / '56578' / 'scripts' / 'activities.txt').write_text('168 act_x\n', encoding='utf-8')
+        (repo / 'ps4' / 'fixtures' / '56578' / 'scripts' / 'activities.txt').write_text('12 act_x\n168 act_x\n', encoding='utf-8')
         (repo / 'ps4' / 'scripts' / '56578' / 'act_x').mkdir(parents=True)
         (repo / 'ps4' / 'profiles').mkdir(parents=True)
         (repo / 'ps4' / 'profiles' / 'full-game.env').write_text(FULL_GAME, encoding='utf-8')
@@ -637,6 +637,7 @@ class SetRunDryRun(unittest.TestCase):
         self.assertIn('this set starts in orbit', log)
         self.assertIn('orbit: script overlay', log)
         self.assertEqual((env['D1_STORE'], env.get('D1_AH_ACTIVITY_REMAP', '')), ('1', ''))
+        self.assertNotIn('starts in orbit', self.run_set('mission1', activity='12', flags=flags)[1])   # a raid: not on the map
         self.completed(False)   # a new Guardian: A Guardian Rises first
         self.assertNotIn('starts in orbit', self.run_set('mission1', activity='168', flags=flags)[1])
 
