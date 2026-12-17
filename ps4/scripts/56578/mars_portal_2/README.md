@@ -113,7 +113,7 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
 
 ## Not written (open items)
 
-- The objectives' encounter-binding rows (type 61: `pf_obj_mesa_garage._object` and the like) and nav points, the cave's
+- The objectives' encounter-binding rows (type 61: `pf_obj_mesa_garage._object` and the like) and the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the cave's
   two reinforcement volumes (`tv_cave_center_reinf`, `tv_cave_exit_reinf`: volumes with no trigger or monitor
   row) and `phase03`'s volume (`tv_tank_objective`, the same).
 - The outer gatehouse's three vehicles, the interceptor squads, the drop ship's flight (the harvester passenger

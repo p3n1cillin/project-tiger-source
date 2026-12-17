@@ -5,7 +5,7 @@
 # major (a goliath member), its drop ship and the squads that stand with it. The
 # phase's volume (tv_tank_objective) has no trigger or monitor row and is not used.
 
-mars_portal_2_objective pf_obj_gatehouse_outer_kill
+mars_portal_2_objective_nav pf_obj_gatehouse_outer_kill
 encounter_handle enc_gatehouse_outer_portal2
 
 script init(): pass

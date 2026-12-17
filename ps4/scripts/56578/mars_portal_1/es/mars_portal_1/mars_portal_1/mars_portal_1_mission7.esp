@@ -7,7 +7,7 @@
 # the fourth gate's first squads; then the fourth door.
 
 mars_portal_1_objective pf_killsquads_preboss
-mars_portal_1_objective pf_io_door4
+mars_portal_1_objective_nav pf_io_door4
 encounter_handle enc_courtyard_portal1
 
 script init(): pass

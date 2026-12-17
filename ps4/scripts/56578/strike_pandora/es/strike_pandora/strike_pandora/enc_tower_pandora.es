@@ -386,9 +386,12 @@ def begin_taken():
     sc_taken.wake()
 
 script sc_taken():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
+    pt_players_advanced.reset()
     fight([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2])
     fight([sq_balcony1, sq_balcony2, sq_thrall1, sq_thrall2])
-    pt_players_advanced.reset()
     sleep_until(pt_players_advanced.is_triggered())
     fight([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard])
     fight([sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02])
@@ -412,8 +415,11 @@ def begin_cleanup():
     sc_cleanup.wake()
 
 script sc_cleanup():
-    fight([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_back_platform.reset()
+    fight([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])
     sleep_until(pt_back_platform.is_triggered())
     fight([sq_sweeper1, sq_sweeper2, sq_sweeper3])
     cleanup_done = true

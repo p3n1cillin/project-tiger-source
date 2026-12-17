@@ -8,7 +8,7 @@
 # belongs to this phase and not to the next is our reading (inferred from the
 # phase's rows, which hold no volume). The objective's object (its encounter-binding row _object) is not used.
 
-mars_portal_2_com01_objective pf_obj_mesa_garage
+mars_portal_2_com01_objective_nav pf_obj_mesa_garage
 encounter_handle enc_gatehouse_portal2_com01
 
 script init(): pass

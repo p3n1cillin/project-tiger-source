@@ -315,6 +315,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def arm_reveal():
+    # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
+    pt_reveal_boss.reset()
+
 def revealed():
     return pt_reveal_boss.is_triggered()
 

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { armScript, isScriptFile } from "./arm.mjs";
+import { strikeRules } from "./goto-ends.mjs";
 import { fnv1, load } from "./h.mjs";
 
 // the committed scripts: <repo>/ps4/scripts/56578 (this file is <repo>/tools/script-host/tools/strike-gen/lib.mjs)
@@ -13,7 +14,7 @@ export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservat
 export function write(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const clean = text.replace(/\r/g, "");
-  fs.writeFileSync(file, isScriptFile(file) ? armScript(clean) : clean);
+  fs.writeFileSync(file, isScriptFile(file) ? strikeRules(file, armScript(clean)) : clean);
 }
 export const wrap = (text, width = 96) => {
   const out = [];

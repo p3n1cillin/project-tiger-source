@@ -9,9 +9,9 @@
 # the first before the interact objective and the second before the loot. The
 # phalanx filter (of_phalanx) is not used.
 
-mars_portal_2_objective pf_obj_gatehouse_outer_outpost_interact
-mars_portal_2_loot_objective pf_obj_gatehouse_outer_loot
-mars_portal_2_objective pf_obj_gatehouse_outer_kill_squad
+mars_portal_2_objective_nav pf_obj_gatehouse_outer_outpost_interact
+mars_portal_2_loot_objective_nav pf_obj_gatehouse_outer_loot
+mars_portal_2_objective_nav pf_obj_gatehouse_outer_kill_squad
 encounter_handle enc_gatehouse_outer_portal2
 
 script init(): pass

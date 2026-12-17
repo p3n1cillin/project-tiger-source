@@ -119,10 +119,14 @@ def begin_boss():
 # the polyp groups fall one after another, then the boss is placed on its start
 # volume and waited on through its hydra member.
 script sc_boss():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_approach_boss_1.reset()
+    pt_approach_boss_2.reset()
+    pt_start_boss.reset()
     sleep_until(pt_approach_boss_1.is_triggered())
     fight([sq_boss_intro01, sq_boss_intro02])
-    pt_approach_boss_2.reset()
     sleep_until(pt_approach_boss_2.is_triggered())
     fight([sq_named_knight])
     fight([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a])
@@ -130,7 +134,6 @@ script sc_boss():
     fight([sq_polyp_hypo_vex_c_1, sq_polyp_hypo_taken_c_1, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2])
     fight([sq_polyp_hypo_vex_d_1, sq_polyp_hypo_taken_d_1, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2])
     fight([sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e])
-    pt_start_boss.reset()
     sleep_until(pt_start_boss.is_triggered())
     place_group([sq_boss])
     wait_fall(sq_boss__ultra_hydra)

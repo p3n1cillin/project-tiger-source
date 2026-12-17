@@ -141,10 +141,13 @@ def begin_deck():
     sc_deck.wake()
 
 script sc_deck():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
+    pt_lockdown.reset()
     fight([sq_performance01, sq_performance02, sq_performance03])
     fight([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02])
     fight([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
-    pt_lockdown.reset()
     sleep_until(pt_lockdown.is_triggered())
     fight([sq_rush])
     deck_done = true

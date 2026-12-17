@@ -119,6 +119,8 @@ def taken_cleared():
     return taken_done
 
 def raise_coffin():
+    # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
+    pt_summon_boss.reset()
     soul_coffin_prefab.raise()
 
 def at_coffin():

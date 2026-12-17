@@ -45,9 +45,9 @@ in the export (its name did not match a slice set's region in our name search); 
 
 | # | Phase row | Region | Objectives (rows) and flow |
 |---|---|---|---|
-| 1 | `phase_hypogeum` | `hypogeum` | `pf_objective_gate` (goto, own volume); the entry squads ride with the walk (ours) |
+| 1 | `phase_hypogeum` | `hypogeum` | `pf_objective_gate` (goto, own volume); the entry squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
 | 2 | `phase_lowergarden` | `lowergarden` | `pf_objective_lower`, `_lower_gate`, `_lower_taken_kill`, `_lower_taken_polyps`, `_lower_taken_boss`, then `_upper` (a trigger bound to the phase's location `uppergarden`) |
-| 3 | `phase_uppergarden` | `uppergarden` | `pf_objective_gate` (goto, own volume); the climb's squads ride with the walk (ours) |
+| 3 | `phase_uppergarden` | `uppergarden` | `pf_objective_gate` (goto, own volume); the climb's squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
 | 4 | `phase_upper_uppergarden` | `uppergarden` | `pf_objective_kill` (the exterior), `_cyclops`, `_taken_int` (goto, own volume), `_taken_necro` (the interior) |
 | 5 | `phase_boss` | `hypogeum` | `pf_objective_kill_a`: the boss intro, the polyp groups, then the boss (`sq_boss`, hydra member) |
 | 6 | `phase_end` | `hypogeum` | no rows: `set_activity_complete()`; `end_game(30)` |
@@ -57,6 +57,8 @@ fights in the order of their names are **ours** (the rows give none). The Vex an
 both played (the phase's objectives name the Taken ones, `*_taken_*`; the rest are plain). Start: the first phase's
 region, `hypogeum`; the client's activity table gives this world a stand-in start (slice set 0), so the start is
 inferred.
+
+A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run. The figures below predate it (the goto phases now end earlier, so the later times are shorter) and are not recomputed.
 
 Replay (script seconds, from the test): `phase_lowergarden` begins at 127, `phase_uppergarden` 529,
 `phase_upper_uppergarden` 672, `phase_boss` 1005, `phase_end` 1239, `activity_complete` at about 1239 s with 59
@@ -75,7 +77,7 @@ assists. 250 declared members all bind to a row of their bundle with the row's t
   gate, titan spawn-in and hop-ons of the Hypogeum, the blight and polyp prefabs, the turrets' prefabs, the
   containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.
-- The phase bundle's location `phase_boss.hypogeum` and the nav points are declared or ignored, not used.
+- The phase bundle's location `phase_boss.hypogeum` is declared or ignored, not used. The objectives' own nav points are shown (an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done).
 - Whether the Hypogeum is the first phase's region (the order above is inferred; see Provenance).
 
 ## Run it

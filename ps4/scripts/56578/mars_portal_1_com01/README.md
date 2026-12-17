@@ -25,7 +25,7 @@ The reworked world's phase bundle holds the same nine phase rows (`phase00`..`ph
 every row of the base world's phase and encounter bundles is also a row here (the rework only adds; the diff is
 by row name and type). So the root, the nine phases, the objective, goto and door classes and the three
 encounters' structure and flow are `../mars_portal_1/`'s, renamed (reuse of our own script). What the rework adds
-is written on top of that:
+is written on top of that (the objectives that have a `_nav_point` row use the `*_nav.esu` classes, and `phase00` announces `pf_tv_entrance` at once, as in `mars_portal_1`):
 
 | What the rows add | Where it is written |
 |---|---|

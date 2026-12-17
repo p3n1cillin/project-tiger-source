@@ -195,13 +195,16 @@ def begin_fight():
     sc_fight.wake()
 
 script sc_fight():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_enter.reset()
+    pt_center.reset()
+    pt_center_reactor.reset()
     sleep_until(pt_enter.is_triggered())
     fight([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1]])
-    pt_center.reset()
     sleep_until(pt_center.is_triggered())
     fight([sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1]])
-    pt_center_reactor.reset()
     sleep_until(pt_center_reactor.is_triggered())
     fight([sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]])
     fight_done = true

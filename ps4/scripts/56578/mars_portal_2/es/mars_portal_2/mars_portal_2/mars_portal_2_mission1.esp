@@ -9,7 +9,7 @@
 # dialogue triggers between the slice change to the cave and the next phase's arrival
 # volume. The objective's object (its encounter-binding row _object) is not used.
 
-mars_portal_2_objective pf_obj_mesa_garage
+mars_portal_2_objective_nav pf_obj_mesa_garage
 encounter_handle enc_gatehouse_portal2
 
 script init(): pass

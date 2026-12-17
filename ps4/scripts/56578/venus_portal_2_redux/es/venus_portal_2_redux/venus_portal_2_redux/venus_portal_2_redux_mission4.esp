@@ -7,7 +7,7 @@
 # second-tier wave and the cloud squads. Which of the waves answer which part is
 # ours.
 
-venus_portal_2_redux_objective pf_open_door
+venus_portal_2_redux_objective_nav pf_open_door
 venus_portal_2_redux_objective pf_defend_ghost
 object o_fallen_door
 encounter_handle enc_fallen_dock_portal2_redux

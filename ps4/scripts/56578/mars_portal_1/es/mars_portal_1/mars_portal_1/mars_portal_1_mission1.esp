@@ -7,8 +7,17 @@
 # has them at 124 s and 128 s, 99 s after the start); the objective points at
 # the entrance and ends in its volume, then the party goes on to the first door
 # (pt_atrium_door_hack01, 170 s in the capture), which ends the phase.
+#
+# The objective is announced as soon as the activity is live: every trigger of this
+# phase is listed only in slice set 0 (the atrium), the objective's own included, and
+# the party starts in slice set 48, so waiting for the initialise trigger before
+# announcing left the party with no objective. Waiting on the triggers one after
+# another would also lose one that fired earlier, so all three are armed before the
+# announcement and awaited afterwards in the order they had before (a trigger that
+# fired earlier stays fired). That order and the early announcement are ours,
+# inferred from the rows.
 
-mars_portal_1_goto pf_tv_entrance
+mars_portal_1_goto_nav pf_tv_entrance
 
 script init(): pass
 
@@ -24,11 +33,11 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pt_atrium_initialize01.reset()
-    sleep_until(pt_atrium_initialize01.is_triggered())
+    pt_atrium_entrance01.reset()
+    pt_atrium_door_hack01.reset()
     pf_tv_entrance.announce()
     sleep_until(pf_tv_entrance.reached())
     pf_tv_entrance.finish()
-    pt_atrium_entrance01.reset()
+    sleep_until(pt_atrium_initialize01.is_triggered())
     sleep_until(pt_atrium_entrance01.is_triggered())
-    pt_atrium_door_hack01.reset()
     sleep_until(pt_atrium_door_hack01.is_triggered())

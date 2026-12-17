@@ -221,14 +221,19 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_gateway():
+    # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
+    pt_exit_launchtubes.reset()
     sc_gateway.wake()
 
 # The gateway at the start volume, then the court at its own.
 script sc_gateway():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_launchtubes_start01.reset()
+    pt_court.reset()
     sleep_until(pt_launchtubes_start01.is_triggered())
     fight([sq_gateway_hive_drop, sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee], [])
-    pt_court.reset()
     sleep_until(pt_court.is_triggered())
     fight([sq_court_hive01], [])
     gateway_done = true
@@ -241,16 +246,19 @@ def begin_bowl():
 
 # The pods on the descent, the tube at its volume, the tube objective squads at the objective's.
 script sc_bowl():
+    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
+    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
+    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_descent.reset()
+    pt_tube.reset()
+    pt_objective.reset()
+    pt_arena_end.reset()
     sleep_until(pt_descent.is_triggered())
     fight([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], [])
-    pt_tube.reset()
     sleep_until(pt_tube.is_triggered())
     fight([sq_tube_fallen01, sq_tube_hive01], [])
-    pt_objective.reset()
     sleep_until(pt_objective.is_triggered())
     fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen01, sq_tube_obj_fallen02], [])
-    pt_arena_end.reset()
     sleep_until(pt_arena_end.is_triggered())
     bowl_done = true
 
