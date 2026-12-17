@@ -79,13 +79,13 @@ script main():
     set_activity_complete()
 `;
 
-async function gateSession(esp) {
+async function gateSession(esp, options = {}) {
   const files = SYNTHETIC_FILES.filter((f) => f.path.includes("story_common") || f.path.includes("test_cine/test_cine.es")).map((f) =>
     f.path.endsWith("test_cine.es") ? { ...f, text: f.text.replace(/test_cine_mission2 test_phase_b\n/, "").replace(/@phase\("test_phase_b".*\n/, "") } : f
   );
   files.push({ path: "es/testland/test_cine/test_cine_mission1.esp", text: esp });
   const bs = await loadBullshcript();
-  return ActivitySession.create({ activity: "test_cine", bs, emit: () => undefined, incidents: new IncidentTable(), scripts: new ScriptSet(bs.api, files) });
+  return ActivitySession.create({ ...options, activity: "test_cine", bs, emit: () => undefined, incidents: new IncidentTable(), scripts: new ScriptSet(bs.api, files) });
 }
 
 const tickAll = (s, n) => {
@@ -118,5 +118,28 @@ describe("a trigger wait on synthetic scripts", { skip }, () => {
     s.handle({ bundle: c.item.bundle, type: "trigger", type_index: c.item.typeIndex });
     out = tickAll(s, 60);
     assert.ok(out.some((m) => m.type === "activity_complete"), "advances after the trigger report");
+  });
+
+  it("a trigger crossed long before its first arm counts only with D1_SCRIPTS_EARLY_TRIGGERS, and not across a wipe", async () => {
+    // Armed 40 s in; the player crosses it at the start. The session ticks 30 times a second.
+    const late = GATE.replace("    sleep_until(pt", "    sleep(40)\n    pt_gate.reset()\n    sleep_until(pt");
+    const probe = await gateSession(armTriggerWaits(GATE));
+    probe.handle({ type: "start" });
+    probe.handle({ key: "7", type: "player_spawned" });
+    const { item } = rowsOf(tickAll(probe, 60), "playerTrigger").at(-1);
+    const run = async (options, wipe) => {
+      const s = await gateSession(late, options);
+      s.handle({ type: "start" });
+      s.handle({ key: "7", type: "player_spawned" });
+      tickAll(s, 10);
+      s.handle({ bundle: item.bundle, type: "trigger", type_index: item.typeIndex });
+      if (wipe) s.handle({ type: "hard_wipe" });
+      const out = tickAll(s, 30 * 60);
+      assert.ok(rowsOf(out, "playerTrigger").length > 0, "the trigger was armed");
+      return out.some((m) => m.type === "activity_complete");
+    };
+    assert.equal(await run({}, false), false, "off: the early report is forgotten");
+    assert.equal(await run({ earlyTriggers: true }, false), true, "on: it counts");
+    assert.equal(await run({ earlyTriggers: true }, true), false, "a report from before a wipe does not");
   });
 });

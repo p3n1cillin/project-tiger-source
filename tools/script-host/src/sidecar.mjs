@@ -21,6 +21,7 @@ import { IncidentTable } from "./incidents.mjs";
 import { defaultObjectiveEnv } from "./default_objective.mjs";
 import { defaultTaskEnv } from "./default_task.mjs";
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
+import { earlyTriggersEnv } from "./early_triggers.mjs";
 import { guessAreaBundles, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
@@ -135,6 +136,7 @@ export class Sidecar {
       emit: (m) => this.send(m),
       extraBundles,
       incidents,
+      earlyTriggers: earlyTriggersEnv(env),
       killsFromAlive: killsFromAliveEnv(env),
       killsGate: killsGateEnv(env),
       phaseIndex: msg.phase_index,

@@ -84,6 +84,12 @@ by rule and the squads left open. Failure cases: several objectives with no toke
 `obj_x` / `obj_x_alt` pair, a sole objective that was really an ambient one, and every default task being ours (squads move to the wrong
 firing area; in the original the task index 0 matched 1 call in 34). Offline, from static exports: nothing here says a squad moves in game.
 
+## Places crossed early (`D1_SCRIPTS_EARLY_TRIGGERS=1`; on in ps4/profiles/full-game.env, off when unset)
+
+The client reports a trigger volume on entry, armed or not, and BullShcript forgets a report older than 10 s when the script arms the
+trigger: a player who ran ahead had to walk back. With the knob, a trigger's first arm keeps an earlier report of any age; later arms, and
+triggers crossed before a hard wipe, ask for a new entry. Offline only so far.
+
 ## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 
 The activity host never sends `squad_kill` or `kill` (PROTOCOL.md lists them; the client's own kill report is not wired), so a kill

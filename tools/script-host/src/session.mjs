@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
 import { DefaultTask, NO_FIRST_WORLDS } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
+import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -203,6 +204,8 @@ export class ActivitySession {
       types: this.types,
     });
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, { down: this.squadDown, flow: this.reportFlow });
+    // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
+    this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
   }
@@ -463,6 +466,7 @@ export class ActivitySession {
         r.reportPlayerRespawned(String(msg.key));
         break;
       case "trigger":
+        this.earlyTriggers?.fired(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
         r.reportTriggerFired(item(msg));
         break;
       case "cinematic_finished":
@@ -599,6 +603,7 @@ export class ActivitySession {
         this.squadDown.clear();
         this.stateOnly.clear();
         this.reportFlow.on = false;
+        this.earlyTriggers?.wiped();
         r.resetCurrentPhase();
         this.kills?.reset();
         break;
