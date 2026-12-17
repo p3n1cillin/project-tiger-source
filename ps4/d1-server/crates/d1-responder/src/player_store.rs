@@ -5362,6 +5362,24 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
     }
 }
 
+/// A roster card about to be pushed, as the client holds it: with `D1_ROSTER_CARDS_PROFILE_SOID=1` the
+/// cards it was served are keyed to the profile SOID, so a later delta must carry that key too. The
+/// mission-1 rifle's card deltas kept the fixtures' key, the client answered
+/// `error.investment_server_object_instance_not_found` and left the game ("pony"). Returns `(key, payload)`.
+pub fn card_as_served(name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
+    if !roster_cards_profile_soid_enabled() {
+        return (key, payload);
+    }
+    let profile = view(|s| s.chr().profile_soid).unwrap_or(0);
+    card_keyed_to(profile, name, key, payload)
+}
+
+fn card_keyed_to(profile: u64, name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
+    let Some((name, payload)) = cards_keyed_to_profile(profile, vec![(name.to_string(), payload)]).pop() else { return (key, Vec::new()) };
+    let served = name.split_once('-').and_then(|(_, k)| u64::from_str_radix(k.trim_end_matches(".bin"), 16).ok());
+    (served.unwrap_or(key), payload)
+}
+
 /// The select tile's object: family 3 / type 1, `0x80801954`, 2,688 B.
 const SELECT_CARD_TAG: &str = "0x80801954";
 // The peer view (`0x808017FD`, 2,632 B) and the select card (2,688 B) carry one shared block; mirrors
@@ -7349,6 +7367,30 @@ mod tests {
         assert_eq!(&after[..8], &profile.to_le_bytes(), "the key is the profile SOID");
         assert_eq!(&after[8..], &before[8..], "nothing else changed");
         assert!(rekey_peer_card(&peer, key ^ 1, profile).is_err(), "a card keyed otherwise is refused");
+    }
+
+    /// A pickup's card deltas carry the key the sign-in cards were served under, in the header and in
+    /// the card, for both card families (the "pony" at the mission-1 rifle).
+    #[test]
+    fn a_pickups_cards_take_the_key_the_sign_in_cards_were_served_under() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let (old, profile) = (0xD100_0000_0000_0501u64, 0xD100_0000_0000_0201u64);
+        let dir = fixtures().join("characters/rosters-f0-tutorial");
+        let names = ["f0t1-d100000000000501.bin", "f2t1-d100000000000501.bin"];
+        let cards: Vec<_> = names.iter().map(|n| (n.to_string(), std::fs::read(dir.join(n)).unwrap())).collect();
+        let served = cards_keyed_to_profile(profile, cards.clone());
+        for ((name, payload), (served_name, _)) in cards.into_iter().zip(served) {
+            let (key, out) = card_keyed_to(profile, &name, old, payload.clone());
+            assert_eq!(key, profile, "{name}");
+            assert!(served_name.ends_with(&format!("{key:016x}.bin")), "{served_name}: the same key as at sign-in");
+            let tag = if name.starts_with("f0") { 0x8080_17FD } else { u32::from_str_radix(&ROSTER_CARD_TAG[2..], 16).unwrap() };
+            let (a, b) = (d1_rsat::decode(tag, &payload).unwrap().object, d1_rsat::decode(tag, &out).unwrap().object);
+            assert_eq!(&b[..8], &profile.to_le_bytes(), "{name}: the card's own key");
+            assert_eq!(&b[8..], &a[8..], "{name}: nothing else changed");
+        }
     }
 
     /// The stat override cleared: present 0, every entry `{0xFF, 0}`, every other byte unchanged.
