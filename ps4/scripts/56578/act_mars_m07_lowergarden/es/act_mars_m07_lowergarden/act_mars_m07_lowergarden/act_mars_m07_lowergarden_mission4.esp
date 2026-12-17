@@ -12,7 +12,8 @@
 # the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts,
 # behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of
 # enc_uppergarden_m07 (served in 200, in that order) are placed as the kill starts, behind
-# pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done once they are dead (ours).
+# pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done 3 s after the door that
+# opens once the boss is dead (one run of the live capture).
 
 act_mars_m07_lowergarden_goto_nav sp_objective_pit
 act_mars_m07_lowergarden_objective sp_objective_kill

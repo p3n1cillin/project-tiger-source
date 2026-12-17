@@ -207,7 +207,7 @@ sp_objective_goto.finish()`,
       name: "phase_uppergarden",
       region: "catacombs",
       short: "the pit, kill the upper garden",
-      comment: `the catacombs' pit and the upper garden. Two objectives in the order one run of the live capture shows them: the pit (a volume with its own trigger; served in slices 32 and then 200) and the kill (served in 200). The phase's start trigger (pt_start, volume tv_start) is not waited on: its row belongs to the upper garden's bubble (25), so the client in slice 32 never holds it, and waiting on it left the catacombs with no objective and no squads (a tester's session, 17 December). The catacombs squads of ${CAT} (served in that run on the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts, behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of ${UPP} (served in 200, in that order) are placed as the kill starts, behind pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done once they are dead (ours).`,
+      comment: `the catacombs' pit and the upper garden. Two objectives in the order one run of the live capture shows them: the pit (a volume with its own trigger; served in slices 32 and then 200) and the kill (served in 200). The phase's start trigger (pt_start, volume tv_start) is not waited on: its row belongs to the upper garden's bubble (25), so the client in slice 32 never holds it, and waiting on it left the catacombs with no objective and no squads (a tester's session, 17 December). The catacombs squads of ${CAT} (served in that run on the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts, behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of ${UPP} (served in 200, in that order) are placed as the kill starts, behind pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done 3 s after the door that opens once the boss is dead (one run of the live capture).`,
       objectives: ["sp_objective_pit", "sp_objective_kill"],
       encs: [CAT, UPP],
       body: `sp_objective_pit.announce()
@@ -396,6 +396,9 @@ script sc_pit_door():
     sleep_until(${e.D("sq_boss")})
     sleep(1)
     o_door_lowergarden.set_device_position(1)
+    # The kill ends 3 s after the door opens (one run of the live capture: 2.9 s; 17 s after the boss falls). The stair and bottom
+    # squads only appear after it, behind their triggers, so they do not count towards it.
+    sleep(3)
     pit_door_done = true
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
@@ -413,7 +416,7 @@ ${UPP_PIT.map((s, i) => `    ${e.P(...s)}${i === 1 ? "\n    boss_placed = true" 
     upper_done = true
 
 def upper_cleared():
-    return upper_done and pit_door_done`;
+    return pit_door_done`;
       },
     },
     {

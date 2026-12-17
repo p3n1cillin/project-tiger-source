@@ -254,6 +254,9 @@ script sc_pit_door():
     sleep_until(squads_dead([sq_boss], []))
     sleep(1)
     o_door_lowergarden.set_device_position(1)
+    # The kill ends 3 s after the door opens (one run of the live capture: 2.9 s; 17 s after the boss falls). The stair and bottom
+    # squads only appear after it, behind their triggers, so they do not count towards it.
+    sleep(3)
     pit_door_done = true
 
 # The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
@@ -281,4 +284,4 @@ script sc_upper():
     upper_done = true
 
 def upper_cleared():
-    return upper_done and pit_door_done
+    return pit_door_done
