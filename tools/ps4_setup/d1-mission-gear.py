@@ -13,7 +13,7 @@ This writes the same Guardian with a full set, reading ps4/fixtures/56578/charac
   grants/profile-mission-gear-th.bin   grants/profile-tutorial-th.bin (every progress flag, the completion
                                        record, the Khvostov as primary) with ONLY: the special and heavy
                                        item slots and their equipped entries from the geared profile, the
-                                       tutorial's artifact equipped
+                                       tutorial's artifact equipped, those three slots' padlocks open
   inventory-mission-gear/              inventory-tutorial/ plus the geared inventory's Special and Heavy
                                        weapons, renumbered 0xD1..030B and 0xD1..030C (the server keys each
                                        served element by its position, d1-inventory-renumber.py)
@@ -50,6 +50,9 @@ SOID_BASE = 0xD100000000000301
 # against the geared and tutorial profiles below rather than assumed: see weapon_rows().
 WEAPONS = (('Special Weapons', 7), ('Heavy Weapons', 8))
 ARTIFACT_EQUIP = 16
+# Completion subs of the character screen's padlocks (flags 2504, 2502, 4998; notes/ps4-56578-blockers-2026-10-26.md):
+# special, heavy, artifact. 2 = completed. The player store opens a held weapon's slot itself; this Guardian has no store.
+COMPLETIONS, SLOT_SUBS = 0x53C0, (616, 614, 1182)
 
 
 def oracle_path():
@@ -140,6 +143,8 @@ def build(fx, out):
     if u64(prof, EQUIPPED + 8 * ARTIFACT_EQUIP) != 0:
         sys.exit('the tutorial profile already wears an artifact')
     struct.pack_into('<Q', prof, EQUIPPED + 8 * ARTIFACT_EQUIP, artifact)
+    for sub in SLOT_SUBS:
+        prof[COMPLETIONS + sub] = 2
     encode(prof, PROFILE, out / 'grants' / 'profile-mission-gear-th.bin')
     # Cards: the after-pickup cards with the two weapon entries.
     src_ros = ch / 'roster-def1200-helm-saint14'

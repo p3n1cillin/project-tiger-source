@@ -79,13 +79,14 @@ class Fixtures(unittest.TestCase):
             allowed.update(range(mg.SLOT0 + 32 * k, mg.SLOT0 + 32 * (k + 1)))
         for idx in (7, 8, 16):
             allowed.update(range(mg.EQUIPPED + 8 * idx, mg.EQUIPPED + 8 * idx + 8))
+        allowed.update(0x53C0 + s for s in (614, 616, 1182))
         self.assertEqual(len(self.gear), len(self.th))
         diff = [i for i in range(len(self.th)) if self.th[i] != self.gear[i]]
         self.assertEqual([hex(i) for i in diff if i not in allowed], [])
         self.assertTrue(diff)
-        # the progress flags, completion record and activity fields are the tutorial's, byte for byte
-        flags = slice(0x53C0, 0x53C0 + 2200)
-        self.assertEqual(self.gear[flags], self.th[flags])
+        # the completion record is the tutorial's, but for the special, heavy and artifact padlocks
+        self.assertEqual({i - 0x53C0 for i in range(0x53C0, 0x53C0 + 2200) if self.gear[i] != self.th[i]}, {614, 616, 1182})
+        self.assertEqual({self.gear[0x53C0 + s] for s in (614, 615, 616, 1182)}, {2})
         self.assertEqual(self.gear[0x2C20:0x2C40], self.th[0x2C20:0x2C40])
 
     def test_every_weighted_slot_is_filled_and_has_its_element(self):

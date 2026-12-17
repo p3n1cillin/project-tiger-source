@@ -5262,8 +5262,8 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
-/// The weapon buckets whose first item opens a slot: primary, special, heavy.
-const WEAPON_BUCKETS: [u8; 3] = [0x02, 0x03, 0x04];
+/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact.
+const WEAPON_BUCKETS: [u8; 4] = [0x02, 0x03, 0x04, 0x24];
 
 /// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
 /// It was off unless `1` until testers found a special or heavy weapon given by the item manager
@@ -7221,12 +7221,13 @@ mod tests {
         // The tool gives a special and a heavy: slot contents only.
         put(&mut object, 0x03, 200);
         put(&mut object, 0x04, 300);
+        put(&mut object, 0x24, 400);
         s.chr_mut().profile_object = Some(object.clone());
         s.chr_mut().summary = Some(summarize(&object, &s.curves));
         s.chr_mut().profile_stale = false;
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         let sent = s.chr().profile_object.as_ref().unwrap();
-        assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)]), (2, 2, 2));
+        assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)], sent[sub_at(1182)]), (2, 2, 2, 2));
         assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
