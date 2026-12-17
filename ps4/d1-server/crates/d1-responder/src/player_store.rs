@@ -787,8 +787,15 @@ impl Store {
 
     /// The 501 was answered: the gate reports created now; the record gets the mark with the look's
     /// save ([`Store::finish_created`]), so a kill between the two leaves no created Guardian with the
-    /// fixture look. Returns the generation the look thread must still match.
-    pub fn begin_created(&mut self) -> u64 {
+    /// fixture look. A Guardian already here is kept as a copy and the new one starts from the
+    /// fixtures, as a first one does (17 Dec: it wore the old one's gear). Returns the generation the
+    /// look thread must still match.
+    pub fn begin_created(&mut self, src: &Sources) -> u64 {
+        if self.keep_earlier_guardian() {
+            let profile_soid = self.chr().profile_soid;
+            let fresh = seed_character(src, profile_soid, &mut BTreeMap::new());
+            *self.chr_mut() = fresh;
+        }
         self.pending_created = true;
         self.generation += 1;
         self.generation
@@ -800,6 +807,23 @@ impl Store {
             self.pending_created = false;
             self.chr_mut().created = true;
         }
+    }
+
+    /// Before a new Guardian replaces one that was played: the whole record goes to
+    /// `<record>.earlier-<unix>`, so it can be restored by hand. Returns whether there was one.
+    /// shortcut: one Guardian per account, until the store serves the three slots of the character screen.
+    fn keep_earlier_guardian(&self) -> bool {
+        if !self.record.characters.values().any(|c| c.created || c.has_progress()) {
+            return false;
+        }
+        if let Some(path) = &self.path {
+            let copy = sidecar(path, &format!("earlier-{}", unix_now()));
+            match serde_json::to_vec_pretty(&self.record).map_err(anyhow::Error::from).and_then(|b| atomic_write(&copy, &b)) {
+                Ok(()) => tracing::warn!("      💾 player store: the earlier Guardian is kept as {}", copy.display()),
+                Err(e) => tracing::warn!("      ⛔ player store: the earlier Guardian was not kept ({e:#})"),
+            }
+        }
+        true
     }
 
     /// The Guardian just created replaces the one this record held: its missions and level go with it.
@@ -4549,7 +4573,7 @@ pub fn begin_created() -> Option<u64> {
         return None;
     }
     let mut s = current_store()?.lock().unwrap_or_else(|e| e.into_inner());
-    (s.character_soid() != 0).then(|| s.begin_created())
+    (s.character_soid() != 0).then(|| s.begin_created(&Sources::from_env()))
 }
 
 /// A 501 whose look cannot be written: persist the pending mark now.
@@ -4594,6 +4618,9 @@ pub fn mark_created() {
 /// set's Oryx Mask and Striker), in the profile slots and those instances' item elements.
 pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], generation: Option<u64>) {
     let who = crate::players::current();
+    if generation.is_none() {
+        view(Store::keep_earlier_guardian); // begin_created kept it otherwise
+    }
     // Off the 501 reply: the codec falls back to the oracle (seconds) when the native one refuses.
     std::thread::spawn(move || crate::players::run_as(who, || {
         let oracle = crate::vendor::oracle_path();
@@ -8681,11 +8708,33 @@ mod tests {
     }
 
     #[test]
+    fn a_new_guardian_starts_from_the_fixtures_and_the_earlier_one_is_kept() {
+        let src = lab_sources();
+        let d = tempdir("keep-earlier");
+        let copies = |d: &Path| std::fs::read_dir(d).unwrap().filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.to_string_lossy().contains(".earlier-")).collect::<Vec<_>>();
+        let mut s = open(&d.0, &src);
+        s.begin_created(&src);
+        assert!(copies(&d.0).is_empty(), "a first Guardian replaces nobody");
+        s.finish_created();
+        let fresh = s.chr().items.len();
+        s.put_item(0xD100_0000_0001_0003, &[1; 8]);
+        s.record_completion(164, 900, 2, 5);
+        s.begin_created(&src);
+        assert!(s.chr().items.len() == fresh && s.chr().completions.is_empty(), "nothing of the earlier one's");
+        let kept = copies(&d.0);
+        assert_eq!(kept.len(), 1);
+        let r: Record = serde_json::from_slice(&std::fs::read(&kept[0]).unwrap()).unwrap();
+        let c = r.characters.values().next().unwrap();
+        assert!(c.completions.contains_key(&164) && c.items.len() == fresh + 1);
+    }
+
+    #[test]
     fn the_created_mark_lands_in_the_looks_save_not_before() {
         let src = lab_sources();
         let d = tempdir("race");
         let mut s = open(&d.0, &src);
-        let g = s.begin_created();
+        let g = s.begin_created(&src);
         assert!(s.any_created(), "the gate reports created at the 501");
         assert!(!Store::open(&d.0, ACCT, CHR, PROF, &src).unwrap().any_created(),
                 "a kill before the look's save leaves a never-created account on disk");
@@ -8698,7 +8747,7 @@ mod tests {
         assert!(r.chr().created && r.chr().profile == Some(vec![9; 16]));
         // start-over between the 501 and the look: the look thread's generation no longer matches.
         let mut s = open(&d.0, &src);
-        let g = s.begin_created();
+        let g = s.begin_created(&src);
         s.start_over(&src).unwrap();
         assert_ne!(s.generation(), g, "the look is discarded");
         assert!(!s.any_created(), "and the pending mark is gone");
@@ -8894,7 +8943,7 @@ mod tests {
         let src = lab_sources();
         let d = tempdir("noop");
         let mut s = open(&d.0, &src);
-        let g = s.begin_created();
+        let g = s.begin_created(&src);
         let rev = s.record.revision;
         s.mark_created().unwrap();
         assert_eq!((s.generation(), s.record.revision), (g, rev), "pending: nothing saved, generation kept");
