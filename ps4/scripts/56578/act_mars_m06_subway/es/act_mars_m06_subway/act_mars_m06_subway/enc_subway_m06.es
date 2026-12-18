@@ -39,6 +39,8 @@ bool placed_sq_warpgate2_support3 = false
 bool gates_done = false
 bool placed_sq_warpgate5_support_infinite = false
 bool clear_done = false
+object_filter of_warpgate
+hop_on ho_warpgate_invincible
 trigger_volume tv_entry
 player_trigger pt_entry bind(tv_entry)
 trigger_volume tv_tracks_slope_enter
@@ -80,6 +82,11 @@ squad sq_warpgate5_support2
 squad sq_warpgate4_support2
 squad_member sq_plat_wide_cloud__vex_cloud
 squad sq_warpgate5_support_infinite
+act_mars_m06_subway_warp_gate pf_warp_gate1
+act_mars_m06_subway_warp_gate pf_warp_gate2
+act_mars_m06_subway_warp_gate pf_warp_gate3
+act_mars_m06_subway_warp_gate pf_warp_gate4
+act_mars_m06_subway_warp_gate pf_warp_gate5
 act_mars_m06_subway_squadwait cw_0
 act_mars_m06_subway_squadwait cw_1
 act_mars_m06_subway_squadwait cw_2
@@ -289,6 +296,14 @@ def begin_gates():
         sq.set_objective(obj_subway_m06_tracks_bend)
     for sq in [sq_warpgate3_support1, sq_warpgate3_support2, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate4_support2, sq_warpgate5_support1, sq_warpgate5_support2, sq_warpgate5_support_infinite]:
         sq.set_objective(obj_subway_m06_maint)
+    # the gates stand from the start and cannot be hurt until the first gate's trigger (the 56578 reference script's order: the filter, then the five gates)
+    of_warpgate.add_combatant_type("vex_warpgate")
+    ho_warpgate_invincible.set_filter(of_warpgate)
+    pf_warp_gate1.place_gate()
+    pf_warp_gate2.place_gate()
+    pf_warp_gate3.place_gate()
+    pf_warp_gate4.place_gate()
+    pf_warp_gate5.place_gate()
     lane_plat.wake()
     lane_g1.wake()
     lane_g2.wake()
@@ -325,7 +340,7 @@ script lane_plat():
     sleep(1)
     sq_plat_wide_support4.set_task("0x6AC57B9F")
     sq_plat_wide_cloud__vex_cloud.drop_squad(sq_plat_wide_support4)
-    sleep_until_timeout(not sq_plat_wide_cloud__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_plat_wide_cloud__vex_cloud.is_dropping())
     placed_sq_plat_wide_support4 = true
     sq_plat_wide_cloud.remove()
     sleep(2)
@@ -333,10 +348,10 @@ script lane_plat():
     sleep_until(placed_sq_plat_wide_support4 and squads_dead([sq_plat_wide_support4], []))
     sq_plat_wide_support1.set_task("0xAC2C587F")
     sleep_until(placed_sq_plat_wide_support3)
-    sleep_until_timeout(thinned(sq_plat_wide_support3, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_plat_wide_support3, 2, 1))
     sq_plat_wide_support3.set_task("0x3A8CE58F")
     sleep_until(placed_sq_plat_thin_support2)
-    sleep_until_timeout(thinned(sq_plat_thin_support2, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_plat_thin_support2, 2, 1))
     sq_plat_wide_support2.set_task("0x185D9E52")
     sq_plat_wide_support3.set_task("0x185D9E52")
 
@@ -344,6 +359,11 @@ script lane_g1():
     pt_warpgate1.reset()
     sleep_until(pt_warpgate1.is_triggered())
     sleep(1)
+    of_warpgate.remove(pf_warp_gate1._squad)
+    of_warpgate.remove(pf_warp_gate2._squad)
+    of_warpgate.remove(pf_warp_gate3._squad)
+    of_warpgate.remove(pf_warp_gate4._squad)
+    of_warpgate.remove(pf_warp_gate5._squad)
     sq_warpgate1_support1.set_task("0xAC171CF7")
     carry_mark(sq_warpgate1_support1)
     sq_warpgate1_support1.place()
@@ -353,7 +373,7 @@ script lane_g1():
     sq_warpgate1_support3.place()
     placed_sq_warpgate1_support3 = true
     sleep_until(placed_sq_warpgate1_support1)
-    sleep_until_timeout(thinned(sq_warpgate1_support1, 3, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_warpgate1_support1, 3, 1))
     sq_warpgate1_support1.set_task("0x80C9B1F0")
     sq_warpgate1_support3.set_task("0x80C9B1F0")
 
@@ -374,7 +394,7 @@ script lane_g2():
     sq_warpgate2_support4.place()
     placed_sq_warpgate2_support4 = true
     sleep_until(placed_sq_warpgate2_support4)
-    sleep_until_timeout(thinned(sq_warpgate2_support4, 3, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_warpgate2_support4, 3, 1))
     sq_warpgate2_support1.set_task("0x7FC280D9")
     sq_warpgate2_support2.set_task("0x7FC280D9")
     sq_warpgate2_support4.set_task("0x4E9047FD")
@@ -418,11 +438,12 @@ script lane_late():
     sq_warpgate5_support2.place()
     placed_sq_warpgate5_support2 = true
 
-# done once every squad the lanes placed is dead; the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
+# done once every squad the lanes placed is dead and the five gates are down (the objective counts the gates); the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
 script lane_done():
     sleep_until(pt_warpgate3and4and5.is_triggered())
     sleep(5)
     sleep_until((not placed_sq_plat_wide_support1 or squads_dead([sq_plat_wide_support1], [])) and (not placed_sq_plat_wide_support2 or squads_dead([sq_plat_wide_support2], [])) and (not placed_sq_plat_wide_support3 or squads_dead([sq_plat_wide_support3], [])) and (not placed_sq_plat_wide_support4 or squads_dead([sq_plat_wide_support4], [])) and (not placed_sq_plat_wide_cloud or squads_dead([sq_plat_wide_cloud], [])) and (not placed_sq_plat_thin_support1 or squads_dead([sq_plat_thin_support1], [])) and (not placed_sq_plat_thin_support2 or squads_dead([sq_plat_thin_support2], [])) and (not placed_sq_warpgate1_support1 or squads_dead([sq_warpgate1_support1], [])) and (not placed_sq_warpgate1_support3 or squads_dead([sq_warpgate1_support3], [])) and (not placed_sq_warpgate1_support4 or squads_dead([sq_warpgate1_support4], [])) and (not placed_sq_warpgate2_support1 or squads_dead([sq_warpgate2_support1], [])) and (not placed_sq_warpgate2_support4 or squads_dead([sq_warpgate2_support4], [])) and (not placed_sq_warpgate2_support2 or squads_dead([sq_warpgate2_support2], [])) and (not placed_sq_warpgate2_support3 or squads_dead([sq_warpgate2_support3], [])) and (not placed_sq_warpgate3_support1 or squads_dead([sq_warpgate3_support1], [])) and (not placed_sq_warpgate4_major_anchor1 or squads_dead([sq_warpgate4_major_anchor1], [])) and (not placed_sq_warpgate4_support1 or squads_dead([sq_warpgate4_support1], [])) and (not placed_sq_warpgate5_support1 or squads_dead([sq_warpgate5_support1], [])) and (not placed_sq_warpgate3_support2 or squads_dead([sq_warpgate3_support2], [])) and (not placed_sq_warpgate5_support2 or squads_dead([sq_warpgate5_support2], [])) and (not placed_sq_warpgate4_support2 or squads_dead([sq_warpgate4_support2], [])))
+    sleep_until(pf_warp_gate1.destroyed() and pf_warp_gate2.destroyed() and pf_warp_gate3.destroyed() and pf_warp_gate4.destroyed() and pf_warp_gate5.destroyed())
     gates_done = true
 
 def gates_cleared():

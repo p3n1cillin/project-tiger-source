@@ -31,7 +31,7 @@ script main():
     pf_placement_penthouse_interact.arm()
     sleep_until(pf_placement_penthouse_interact.used())
     pf_placement_penthouse_interact.disarm()
-    # the node lights, the dummy and the Ghost's cages follow the use (the values, the order and the waits are the 56578-era reference script's)
+    # the node lights, the dummy and the Ghost's cages follow the use (the values, the order and the waits are the reference script's of the 2014 build, v41375, not the 56578 build's)
     sleep(0.8)
     pf_placement_penthouse_interact._object.set_device_position(0.89)
     sleep(0.9)

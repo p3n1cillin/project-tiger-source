@@ -175,7 +175,7 @@ const QUEEN = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_lower_tower_elevator` begins at 23 s, `phase_tower_cross` 70, `phase_tower_find` 116, `phase_tower_kill` 140, `phase_tower_outro` 309, `activity_complete` at 312 s with 14 assists (the first phase begins at 0 s)",
   members: 72,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.\n",
   openList: "Open: what the elevator objective waits for; what the vanguard is; what the skiff and spawn triggers of the tower gate; the conditions of every trigger; the cinematics; the last phase.",
   notWritten: [
     "The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",

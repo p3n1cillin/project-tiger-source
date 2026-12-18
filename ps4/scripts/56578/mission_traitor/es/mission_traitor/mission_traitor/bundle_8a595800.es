@@ -177,7 +177,7 @@ script begin_boss_0():
     sq_shanks_top.set_objective(obj_tower_m09)
     sq_shanks_top.set_task("0x3995B69E")
     sq_shanks_top.place()
-    sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 300)  # open value: ours
+    sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)
     sleep_until(squads_dead([sq_boss], []))
     boss_captured = true
 

@@ -5,10 +5,8 @@ import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 // The Fallen's choreography as tables (ours). A beat is a number (seconds to wait) or ["tasks", [squad, hash]...] (retask), ["bring", [squad, hash]...]
-// (task, then place together), ["place", squad...], ["reach", trigger...] (a wait for the party at a trigger or a later one, capped at STEP_CAP s counted from
-// the beat before), ["down", squad...] (the squads were reported alive and have fallen: the encounter's squad-wait pattern), ["raw", text]. The hashes, the
+// (task, then place together), ["place", squad...], ["entry", trigger] (a wait for the party at a trigger; no cap, the squads must not come with nobody there), ["down", squad...] (the squads were reported alive and have fallen: the encounter's squad-wait pattern), ["raw", text]. The hashes, the
 // gaps and the trigger-to-squad relations are the 56578 reference script's; its squads that get no task there (the pipe room's first pair) get none here.
-const STEP_CAP = 300; // s (open value, ours): the longest a step waits on the party before the flow goes on
 const beats = (e, list) => list.map((b) => {
   if (typeof b === "number") return `sleep(${b})`;
   const [kind, ...a] = b;
@@ -17,7 +15,7 @@ const beats = (e, list) => list.map((b) => {
     case "tasks": return set();
     case "bring": return `${set()}\n    ${e.P(...a.map(([sq]) => sq))}`;
     case "place": return e.P(...a);
-    case "reach": return `sleep_until_timeout(${a.map((t) => `${t}.is_triggered()`).join(" or ")}, ${STEP_CAP})  # open value (ours)`;
+    case "entry": return `sleep_until(${a[0]}.is_triggered())`;
     case "down": return `sleep_until(${e.D(...a)})`;
     case "raw": return a[0];
     default: throw new Error(kind);
@@ -193,6 +191,9 @@ def begin_pipe_room():
     for sq in [${guards.join(", ")}]:
         sq.set_objective(obj_fallen_dome_c_m2_guards)
     run_pipe_room.wake()
+    sc_guards_trigger01.wake()
+    sc_guards_trigger02.wake()
+    sc_guards.wake()
 
 def o3a_used():
     return obj_placement_m2_o3a.used()
@@ -211,9 +212,23 @@ script run_pipe_room():
       3, ["bring", ["sq_fallen_piperoom02a", "0x8F0587D9"], ["sq_fallen_piperoom02b", "0x2B7C851E"]],
       ["down", "sq_fallen_piperoom02a"], ["bring", ["sq_fallen_piperoom_reinf01", "0xA422EB12"]], 5.3, ["tasks", ["sq_fallen_piperoom_reinf01", "0x2B7C851D"]],
       ["place", "sq_t2_fallen_wave02a", "sq_t2_fallen_wave02b", "sq_fallen_wave02c", "sq_fallen_wave02d", "sq_fallen_wave02e", "sq_fallen_wave03c"],
-      ["reach", "pt_fallen_guards_spawn01", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards01", "0x2B7C8518"]],
-      ["reach", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards02a", "0x8F0587DD"], ["sq_fallen_guards02b", "0x8F0587DD"]], 0.5, ["bring", ["sq_fallen_guards02c", "0x8F0587DD"]],
-      0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]], 1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
+    ])}
+
+# the guards' hall wakes as the party reaches each trigger, whatever the pipe room is doing
+script sc_guards_trigger01():
+    ${beats(e, [["entry", "pt_fallen_guards_spawn01"], ["bring", ["sq_fallen_guards01", "0x2B7C8518"]]])}
+
+script sc_guards_trigger02():
+    ${beats(e, [
+      ["entry", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards02a", "0x8F0587DD"], ["sq_fallen_guards02b", "0x8F0587DD"]], 0.5, ["bring", ["sq_fallen_guards02c", "0x8F0587DD"]],
+      0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]],
+    ])}
+
+# the first group charges once the last of the hall is in
+script sc_guards():
+    sleep_until(sq_fallen_guards02d.alive_count() > 0)
+    ${beats(e, [
+      1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
       ["down", "sq_fallen_guards02b"], 8.9, ["raw", "seq_fallen_wave_announce.start()"],
     ])}
     pipe_done = true

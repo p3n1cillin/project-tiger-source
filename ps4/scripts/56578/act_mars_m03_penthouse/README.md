@@ -81,7 +81,7 @@ The test also checks that every declared member (103 of them) is a row of its bu
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
+- Squad tasks, their triggers and the gaps between steps of the Buried City's office, atrium and penthouse come from the reference script of the 2014 build (v41375), not from the 56578 build's (whose scripts for these steps are not available to us); values and order only, the code and words are ours. The tasks are checked against the 56578 content export (each is a task of its objective row). Not seen in game yet.
 - 10 s: how long the downtown interact objective waits before it is done (`phase_m03_downtown`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
 - The order of the squads inside the encounters and the volume each comes at are ours (the rows list neither).
 

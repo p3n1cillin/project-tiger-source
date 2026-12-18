@@ -6,11 +6,11 @@
 //   ["tasks", [sq, task], ...]       re-task squads already out
 //   ["member", row]                  place a squad member row on its own
 //   ["dropin", pilot, sq | [sq, task], ...]  task each squad, then lower it by the pilot's cloud (the drop is its placement)
-//   ["landed", pilot]                wait, with a cap, until the pilot has set its squads down
+//   ["landed", pilot]                wait until the pilot has set its squads down
 //   ["remove", sq, ...]              take placed squads away (a cloud once it is empty)
 //   ["down", sq | /re/, ...]         wait until the squads, each placed by now, have been reported alive and have fallen (the shared wait)
 //   ["downOpt", ...]                 the same, but a squad that was never placed counts as done (squads that only some routes place)
-//   ["thin", sq, size, n]            wait until the squad, once reported alive, is down by n of size; capped from its own placement
+//   ["thin", sq, size, n]            wait until the squad, once reported alive, is down by n of size
 //   ["trig", trigger]                wait for the party to reach the trigger (no cap: the squads must not come with nobody there)
 //   ["reset", trigger, ...]          clear triggers
 //   ["prop", obj, "create" | "delete" | number]
@@ -18,8 +18,6 @@
 //   ["wake", script]                 start another lane
 //   ["raw", text]                    a line of script as it stands
 // The task hashes, the gaps and the trigger-to-squad relations of the tables are the 56578 reference script's; the rest is ours.
-export const THIN_CAP = 240; // s (open value, ours): the longest a "down by n" wait holds, counted from the squad's own placement
-export const LAND_CAP = 60; // s (open value, ours): the longest a drop is waited on
 
 export const PRELUDE = `# A squad down by n of its size (ours: counted only once the client reported it alive).
 def thinned(sq, size, n):
@@ -72,11 +70,11 @@ export function beats(e, list, ind = "    ") {
           flag(e, placedFlag(sq));
           if (t) put(`${sq}.set_task("${t}")`);
           put(`${a[0]}.drop_squad(${sq})`);
-          put(`sleep_until_timeout(not ${a[0]}.is_dropping(), ${LAND_CAP})  # open value (ours)`);
+          put(`sleep_until(not ${a[0]}.is_dropping())`);
           put(`${placedFlag(sq)} = true`);
         }
         break;
-      case "landed": put(`sleep_until_timeout(not ${a[0]}.is_dropping(), ${LAND_CAP})  # open value (ours)`); break;
+      case "landed": put(`sleep_until(not ${a[0]}.is_dropping())`); break;
       case "remove": for (const sq of a) put(`${sq}.remove()`); break;
       case "down":
       case "downOpt": {
@@ -89,7 +87,7 @@ export function beats(e, list, ind = "    ") {
       case "thin":
         flag(e, placedFlag(a[0]));
         put(`sleep_until(${placedFlag(a[0])})`);
-        put(`sleep_until_timeout(thinned(${a[0]}, ${a[1]}, ${a[2]}), ${THIN_CAP})  # open value (ours)`);
+        put(`sleep_until(thinned(${a[0]}, ${a[1]}, ${a[2]}))`);
         break;
       case "trig": put(`sleep_until(${a[0]}.is_triggered())`); break;
       case "reset": for (const t of a) put(`${t}.reset()`); break;

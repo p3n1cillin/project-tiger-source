@@ -12,29 +12,29 @@ const DOMEC = "enc_dome_c_m4";
 // The choreography of the two Fallen/Hive encounters as tables (ours). A beat is a number (seconds to wait) or one of:
 //   ["tasks", [squad, task]...]   retask; ["bring", [squad, task]...]  task, then place
 //   ["entry", monitor...]         the party's own arrival: a plain wait (a cap would spawn the squads with nobody there)
-//   ["reach", stage]              a wait for the party to be at a stage of the corridor path or past it, capped at STEP_CAP s counted from the beat before
-//   ["clearOr", squad, stage]     the same, also ending when the squad has been reported and has fallen
-//   ["downTo", squad, n]          a squad (reported alive) is down to n bodies, capped likewise
+//   ["wait", monitor...]          a wait for the party to be inside any of the monitors; "past" stands for the reference's past_corridor01() (the
+//                                 party at the 01d or 02 monitors, or outside) and "outside" for its outside() (the two outdoor monitors)
+//   ["clearOr", squad, monitor...] the same, also ending when the squad has been reported and has fallen
+//   ["downTo", squad, n]          a squad (reported alive) is down to n bodies
 //   ["down", squad...]            the squads have been reported and have fallen (the encounter's squad-wait pattern)
 // A task is the name the 56578 reference script gives it, written as the export's hash of the name, or a hash literal; the gaps, the tasks and the
 // squad-to-monitor relations are that script's.
-const STEP_CAP = 300; // s (open value, ours): the longest a step waits on the party before the flow goes on
 const T = (name) => (name.startsWith("0x") ? name : `0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}`);
-// the corridor path in the order the party walks it; a stage is satisfied by any monitor of it or of a later one (a party that skips a volume)
-const PATH = [["pm_refresh_corridor01"], ["pm_corridor01c_spawn"], ["pm_corridor01d_spawn", "pm_refresh_corridor02"], ["pm_refresh_outdoor_enc01", "pm_outdoor_enc_start"]];
-const stage = (i) => PATH.slice(i).flat().map((m) => `${m}.test_any_inside()`).join(" or ");
+// the reference's two shortcuts for a party that skips a volume: outside() and past_corridor01() (which includes outside())
+const OUTSIDE = ["pm_refresh_outdoor_enc01", "pm_outdoor_enc_start"];
+const PAST = ["pm_corridor01d_spawn", "pm_refresh_corridor02", ...OUTSIDE];
+const any = (ms) => ms.flatMap((m) => (m === "past" ? PAST : m === "outside" ? OUTSIDE : [m])).map((m) => `${m}.test_any_inside()`).join(" or ");
 const beats = (e, list) => list.map((b) => {
   if (typeof b === "number") return `sleep(${b})`;
   const [kind, ...a] = b;
   const set = () => a.map(([sq, t]) => `${sq}.set_task("${T(t)}")`).join("\n    ");
-  const cap = (cond) => `sleep_until_timeout(${cond}, ${STEP_CAP})  # open value (ours)`;
   switch (kind) {
     case "tasks": return set();
     case "bring": return `${set()}\n    ${a.map(([sq]) => `${sq}.place()`).join("\n    ")}`;
     case "entry": return `sleep_until(${a.map((m) => `${m}.test_any_inside()`).join(" or ")})`;
-    case "reach": return cap(stage(a[0]));
-    case "clearOr": return cap(`(${a[0]}.was_reported_alive() and ${a[0]}.alive_count() == 0) or ${stage(a[1])}`);
-    case "downTo": return cap(`${a[0]}.was_reported_alive() and ${a[0]}.alive_count() <= ${a[1]}`);
+    case "wait": return `sleep_until(${any(a)})`;
+    case "clearOr": return `sleep_until((${a[0]}.was_reported_alive() and ${a[0]}.alive_count() == 0) or ${any(a.slice(1))})`;
+    case "downTo": return `sleep_until(${a[0]}.was_reported_alive() and ${a[0]}.alive_count() <= ${a[1]})`;
     case "down": return `sleep_until(${e.D(...a)})`;
     case "raw": return "seq_hive_wave_announce.start()";
     default: throw new Error(kind);
@@ -206,11 +206,11 @@ def begin_corridors():
 script run_corridors():
     ${beats(e, [
       6, ["tasks", ["sq_fallen_corridor01a", "task_4"]],
-      ["entry", ...PATH[0], ...PATH.slice(1).flat()],
+      ["wait", "pm_refresh_corridor01", "past"],
       ["tasks", ["sq_fallen_corridor01a", "t_corridor01"]],
-      ["reach", 1], ["bring", ["sq_fallen_corridor01c1", "t_corridor01_1"], ["sq_fallen_corridor01d", "t_corridor01b"]],
-      ["clearOr", "sq_fallen_corridor02a", 3], ["tasks", ["sq_fallen_corridor02a", "t_corridor02a"], ["sq_fallen_corridor02b", "t_corridor02a"]],
-      ["reach", 3],
+      ["wait", "pm_corridor01c_spawn", "past"], ["bring", ["sq_fallen_corridor01c1", "t_corridor01_1"], ["sq_fallen_corridor01d", "t_corridor01b"]],
+      ["clearOr", "sq_fallen_corridor02a", "outside"], ["tasks", ["sq_fallen_corridor02a", "t_corridor02a"], ["sq_fallen_corridor02b", "t_corridor02a"]],
+      ["wait", "outside"],
       ["tasks", ...["sq_fallen_corridor01a", "sq_fallen_corridor01b", "sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_corridor02a", "sq_fallen_corridor02b"].map((n) => [n, "task_5"])],
       ["bring", ["sq_fallen_flank01", "t_raised01"], ["sq_fallen_raised01", "0x3FB06BC8"], ["sq_fallen_landing01", "task"]],
       5, ["downTo", "sq_fallen_flank01", 1], ["tasks", ["sq_fallen_landing01", "t_flank01"], ["sq_fallen_flank01", "t_flank01"]],

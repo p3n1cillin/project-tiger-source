@@ -181,7 +181,7 @@ script lane_s_one():
     sleep(1)
     sq_s_cloud1_support1.set_task("0x2257CE64")
     sq_s_cloud1__vex_cloud.drop_squad(sq_s_cloud1_support1)
-    sleep_until_timeout(not sq_s_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_s_cloud1__vex_cloud.is_dropping())
     placed_sq_s_cloud1_support1 = true
     sq_s_cloud1.remove()
 
@@ -193,19 +193,19 @@ script lane_s_two():
     sleep(1)
     sq_s_cloud2_support1.set_task("0xBCF82E06")
     sq_s_cloud2__vex_cloud.drop_squad(sq_s_cloud2_support1)
-    sleep_until_timeout(not sq_s_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_s_cloud2__vex_cloud.is_dropping())
     placed_sq_s_cloud2_support1 = true
     sq_s_cloud2.remove()
 
 script lane_s_press():
     sleep_until(placed_sq_s_cloud1_support1)
-    sleep_until_timeout(thinned(sq_s_cloud1_support1, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_s_cloud1_support1, 2, 1))
     sq_s_cloud1_support1.set_task("0xE312E136")
     sleep(1)
     sq_s_cloud1_support1.set_task("0xFD1E9768")
     sq_s_cloud2_support1.set_task("0xFD1E9768")
     sleep_until(placed_sq_s_cloud2_support2)
-    sleep_until_timeout(thinned(sq_s_cloud2_support2, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_s_cloud2_support2, 2, 1))
     sq_s_cloud2_support2.set_task("0x9D29E053")
     pt_s_mid_spawn.reset()
     sleep_until(pt_s_mid_spawn.is_triggered())
@@ -260,15 +260,15 @@ script lane_n_one():
     sleep(1)
     sq_n_cloud1_support1.set_task("0x473E6AE2")
     sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support1)
-    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_n_cloud1__vex_cloud.is_dropping())
     placed_sq_n_cloud1_support1 = true
     sq_n_cloud1_support2.set_task("0xFCE82AE8")
     sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support2)
-    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_n_cloud1__vex_cloud.is_dropping())
     placed_sq_n_cloud1_support2 = true
     sq_n_cloud1_support3.set_task("0x8680E5C4")
     sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support3)
-    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_n_cloud1__vex_cloud.is_dropping())
     placed_sq_n_cloud1_support3 = true
     sq_n_cloud1.remove()
 
@@ -281,11 +281,11 @@ script lane_n_two():
     sleep(1)
     sq_n_cloud2_support3.set_task("0x63D77DA2")
     sq_n_cloud2__vex_cloud.drop_squad(sq_n_cloud2_support3)
-    sleep_until_timeout(not sq_n_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_n_cloud2__vex_cloud.is_dropping())
     placed_sq_n_cloud2_support3 = true
     sq_n_cloud2_support4.set_task("0x63D77DA2")
     sq_n_cloud2__vex_cloud.drop_squad(sq_n_cloud2_support4)
-    sleep_until_timeout(not sq_n_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_n_cloud2__vex_cloud.is_dropping())
     placed_sq_n_cloud2_support4 = true
     sq_n_cloud2.remove()
 
@@ -294,7 +294,7 @@ script lane_n_press():
     sleep(2)
     sq_n_cloud1_support1.set_task("0x29B58723")
     sleep_until(placed_sq_n_cloud1_support1)
-    sleep_until_timeout(thinned(sq_n_cloud1_support1, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_n_cloud1_support1, 2, 1))
     sq_n_cloud1_support1.set_task("0x04E91DB2")
     sq_n_cloud1_support2.set_task("0x04E91DB2")
     sq_n_cloud1_support3.set_task("0x04E91DB2")

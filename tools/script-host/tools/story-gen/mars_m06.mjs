@@ -3,6 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 import { PRELUDE, beats, lane } from "./beats.mjs";
+import { squadSetClass } from "./batch9_common.mjs";
 
 export const W = "act_mars_m06_subway";
 const LOB = "enc_lobby_m06";
@@ -26,13 +27,21 @@ const GATES345 = [
   ["sq_warpgate4_support2"],
 ];
 const INFINITE = "sq_warpgate5_support_infinite";
+// The five warp gates keep their squad in rows pf_warp_gateN._squad. Our name for the class.
+const GATE = squadSetClass(
+  W,
+  "warp_gate",
+  ["_squad"],
+  "A Vex warp gate as the bundle keeps it (row <name>._squad; its gate member is not written). The script places the gate's squad as the subway starts and waits for it to fall.",
+  "def place_gate():\n    _squad.place()\n\ndef destroyed():\n    return _squad.was_reported_alive() and _squad.alive_count() == 0"
+);
 
 export const spec = {
   world: W,
   phaseBundle: W,
   start: ["plains", "phase_m06_battleground_goto"],
   pad: 32,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the subway's closing interaction.", { listener: true })]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the subway's closing interaction.", { listener: true })], GATE],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `A Rising Tide (world ${W}; activity 202 and the activities that name the same world). The root starts nothing of its own: it declares the eight phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the two lobby objectives overlap in that run and are run one after the other here; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: plains is slice set 144, battleground 8, lobby 96 and subway 176; slices 16 (bg_ruin) and 192 (transit) are passed through and are no phase's region). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 144 and move 144, 8, 16, 192, 96, 176. A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -230,7 +239,10 @@ ${lane(e, "lane_n_press", [
     {
       bundle: SUB,
       header: `The subway: the bundle ${SUB} (slice set 176). Written: the squads one run of the live capture shows activate on the entry to 176, in that order (the wide platform's supports and cloud, the thin platform's supports, the first gate's supports, the second gate's supports, the squads of gates 3 to 5, the second wave of 3 and 5, the second support of 4, and the infinite support of 5), and the triggers (pt_entry, pt_tracks_slope_enter, pt_plat_thin_despawn, pt_warpgate1, pt_warpgate2, pt_warpgate3and4and5resident, pt_warpgate3and4and5, each behind a volume; the entry, slope, gate 1, gate 2 and gates 3 to 5 triggers start groups, read from the names, ours; the others are declared and not waited on). Not written: the warp gate prefabs (pf_warp_gate1 to 5 with their squads), the warp gate hop-on (ho_warpgate_invincible) and filter, the objectives' rows and the squad groups.`,
+      extraDecls: [1, 2, 3, 4, 5].map((n) => `${W}_warp_gate pf_warp_gate${n}`),
       body(e) {
+        e.decl("object_filter", "of_warpgate");
+        e.decl("hop_on", "ho_warpgate_invincible");
         e.trig("pt_entry", "pt_tracks_slope_enter", "pt_plat_thin_despawn", "pt_warpgate1", "pt_warpgate2", "pt_warpgate3and4and5resident", "pt_warpgate3and4and5");
         const placed = [...PLAT_WIDE, ...PLAT_THIN, ...GATE1, ...GATE2.flat(), ...GATES345.flat()];
         const groups = [
@@ -248,6 +260,10 @@ ${lane(e, "lane_n_press", [
 
 def begin_gates():
 ${pointAt}
+    # the gates stand from the start and cannot be hurt until the first gate's trigger (the 56578 reference script's order: the filter, then the five gates)
+    of_warpgate.add_combatant_type("vex_warpgate")
+    ho_warpgate_invincible.set_filter(of_warpgate)
+${[1, 2, 3, 4, 5].map((n) => `    pf_warp_gate${n}.place_gate()`).join("\n")}
     ${beats(e, ["lane_plat", "lane_g1", "lane_g2", "lane_resident", "lane_late", "lane_done"].map((n) => ["wake", n]))}
 
 # The platforms and the gates as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the gates' own drops and the cloud's
@@ -261,7 +277,9 @@ ${lane(e, "lane_plat", [
 ])}
 
 ${lane(e, "lane_g1", [
-  ["trig", "pt_warpgate1"], 1, ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7")],
+  ["trig", "pt_warpgate1"], 1,
+  ["raw", [1, 2, 3, 4, 5].map((n) => `of_warpgate.remove(pf_warp_gate${n}._squad)`).join("\n")],
+  ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7")],
   ["thin", "sq_warpgate1_support1", 3, 1], ["tasks", T("warpgate1_support1", "0x80C9B1F0"), T("warpgate1_support3", "0x80C9B1F0")],
 ])}
 
@@ -281,8 +299,8 @@ ${lane(e, "lane_late", [
   ["place", T("warpgate4_support2", "0x9D6DEEFC"), T("warpgate5_support2", "0x9D6DEEFC")],
 ])}
 
-# done once every squad the lanes placed is dead; the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
-${lane(e, "lane_done", [["trig", "pt_warpgate3and4and5"], 5, ["downOpt", ...placed], ["flag", "gates_done"]])}
+# done once every squad the lanes placed is dead and the five gates are down (the objective counts the gates); the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
+${lane(e, "lane_done", [["trig", "pt_warpgate3and4and5"], 5, ["downOpt", ...placed], ["raw", `sleep_until(${[1, 2, 3, 4, 5].map((n) => `pf_warp_gate${n}.destroyed()`).join(" and ")})`], ["flag", "gates_done"]])}
 
 def gates_cleared():
     return gates_done

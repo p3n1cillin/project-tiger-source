@@ -174,6 +174,9 @@ def begin_pipe_room():
     for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_t2_fallen_wave02a, sq_fallen_wave02b, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b, sq_fallen_wave03c]:
         sq.set_objective(obj_fallen_dome_c_m2_guards)
     run_pipe_room.wake()
+    sc_guards_trigger01.wake()
+    sc_guards_trigger02.wake()
+    sc_guards.wake()
 
 def o3a_used():
     return obj_placement_m2_o3a.used()
@@ -199,12 +202,17 @@ script run_pipe_room():
     sleep(5.3)
     sq_fallen_piperoom_reinf01.set_task("0x2B7C851D")
     place_squads([sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
+
+# the guards' hall wakes as the party reaches each trigger, whatever the pipe room is doing
+script sc_guards_trigger01():
     pt_fallen_guards_spawn01.reset()
-    pt_fallen_guards_spawn02.reset()
-    sleep_until_timeout(pt_fallen_guards_spawn01.is_triggered() or pt_fallen_guards_spawn02.is_triggered(), 300)  # open value (ours)
+    sleep_until(pt_fallen_guards_spawn01.is_triggered())
     sq_fallen_guards01.set_task("0x2B7C8518")
     place_squads([sq_fallen_guards01], [])
-    sleep_until_timeout(pt_fallen_guards_spawn02.is_triggered(), 300)  # open value (ours)
+
+script sc_guards_trigger02():
+    pt_fallen_guards_spawn02.reset()
+    sleep_until(pt_fallen_guards_spawn02.is_triggered())
     sq_fallen_guards02a.set_task("0x8F0587DD")
     sq_fallen_guards02b.set_task("0x8F0587DD")
     place_squads([sq_fallen_guards02a, sq_fallen_guards02b], [])
@@ -214,6 +222,10 @@ script run_pipe_room():
     sleep(0.8)
     sq_fallen_guards02d.set_task("0x8F0587DD")
     place_squads([sq_fallen_guards02d], [])
+
+# the first group charges once the last of the hall is in
+script sc_guards():
+    sleep_until(sq_fallen_guards02d.alive_count() > 0)
     sleep(1)
     sq_fallen_guards01.set_task("0x92058C9E")
     sleep_until(squads_dead([sq_fallen_guards02b], []))

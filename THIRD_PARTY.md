@@ -52,6 +52,7 @@ in this repository. The settings generator is project code derived from the nati
   holds only activity names and counts derived from running them, and, for selected steps in
   generated worlds (`act_venus_m01_engineering`, `act_venus_m07_northern_tides`, `mission_pursuit`, `mission_traitor`, `quest_safari`, `act_cosmo_m1_dome_a`, `act_cosmo_m0_5_hangar`, `act_cosmo_m4_dome_c`, `act_cosmo_m2_dome_c`, `act_mars_m01_valley`, `act_mars_m07_lowergarden`), the order and timing
   values its scripts give (from one retail capture), reproduced in our own code and words.
+  The Buried City (`act_mars_m03_penthouse`) is the exception: its steps take their values from the 2014 build's scripts (v41375, the sibling `v41375_14_07_03_1501_live` folder's penthouse and atrium), not the 56578 build's; its tasks are checked against the 56578 content export.
 
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 

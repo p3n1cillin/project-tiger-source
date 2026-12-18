@@ -274,7 +274,7 @@ ${lane(e, "lane_boss", [
   ["place", L("sq_boss_phalanx_a", "boss_legionaries"), L("sq_boss_phalanx_b", "boss_legionaries"), L("sq_boss_phalanx_c", "boss_legionaries")],
   ["down", ...BOSS_ADDS[0]], 2,
   ["place", L("sq_boss_psion_a", "bunker_main"), L("sq_boss_psion_b", "bunker_main"), L("sq_boss_psion_c", "bunker_main")],
-  ["raw", "sleep_until_timeout(psions_thinned(), 240)  # open value (ours)"], 3,
+  ["raw", "sleep_until(psions_thinned())"], 3,
   ["place", L("sq_boss", "0x05F280F0")], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
 

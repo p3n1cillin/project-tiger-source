@@ -168,8 +168,8 @@ def wait_fall(boss):
 def thinned(sq, size, n):
     return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# The office and the atrium as lanes of beats (see beats.mjs): the squads, tasks, triggers and gaps are the values of the 56578-era reference script (build
-# 41375: the 56578 folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
+# The office and the atrium as lanes of beats (see beats.mjs): the squads, tasks, triggers and gaps are the values of the reference script of the 2014 build (v41375, not
+# 56578: that build's folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
 # open or shut by the table below, the first two office squads are out at once, the others at their triggers.
 def begin_office():
     for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support4, sq_office_cabal_support5, sq_office_cabal_support6]:
@@ -214,7 +214,7 @@ script lane_office_late():
     sq_office_cabal_support3.place()
     placed_sq_office_cabal_support3 = true
     sleep_until(placed_sq_office_cabal_support3)
-    sleep_until_timeout(thinned(sq_office_cabal_support3, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_office_cabal_support3, 2, 1))
     sq_office_cabal_support3.set_task("0xF26797C2")
     sleep_until(placed_sq_office_cabal_support3 and squads_dead([sq_office_cabal_support3], []))
     sq_office_cabal_support3.set_task("0x7A8A82D7")
@@ -227,17 +227,17 @@ script lane_office_far():
     sq_office_cabal_support5.place()
     placed_sq_office_cabal_support5 = true
     sleep_until(placed_sq_office_cabal_support5)
-    sleep_until_timeout(thinned(sq_office_cabal_support5, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_office_cabal_support5, 2, 1))
     sq_office_cabal_support5.set_task("0xD4835EF0")
 
 script lane_office_lead():
     sleep_until(placed_sq_office_cabal_support1)
-    sleep_until_timeout(thinned(sq_office_cabal_support1, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_office_cabal_support1, 2, 1))
     sq_office_cabal_support1.set_task("0x428AA904")
 
 script lane_office_trail():
     sleep_until(placed_sq_office_cabal_support2)
-    sleep_until_timeout(thinned(sq_office_cabal_support2, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_office_cabal_support2, 2, 1))
     sq_office_cabal_support1.set_task("0xE11B49CF")
     sq_office_cabal_support2.set_task("0xE11B49CF")
 
@@ -276,13 +276,13 @@ script lane_cloud_a():
     sleep(0.8)
     sq_atrium_dn_vex_anchor1.set_task("0x754B10E3")
     sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_anchor1)
-    sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping())
     placed_sq_atrium_dn_vex_anchor1 = true
     sq_atrium_dn_vex_support2.set_task("0xC633272D")
     sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_support2)
-    sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping())
     placed_sq_atrium_dn_vex_support2 = true
-    sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping())
     lane_atrium_vex.wake()
     sleep(7)
     sq_atrium_dn_vex_cloud1.remove()
@@ -293,15 +293,15 @@ script lane_cloud_b():
     sleep(0.8)
     sq_atrium_dn_vex_support1.set_task("0xDCB4F965")
     sq_atrium_dn_vex_cloud2__vex_cloud.drop_squad(sq_atrium_dn_vex_support1)
-    sleep_until_timeout(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping())
     placed_sq_atrium_dn_vex_support1 = true
-    sleep_until_timeout(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping())
     sleep(6.3)
     sq_atrium_dn_vex_cloud2.remove()
 
 script lane_atrium_cabal():
     sleep_until(placed_sq_atrium_dn_cabal_support3)
-    sleep_until_timeout(thinned(sq_atrium_dn_cabal_support3, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_atrium_dn_cabal_support3, 2, 1))
     sq_atrium_dn_cabal_support3.set_task("0xFF6FAE77")
     sleep_until(placed_sq_atrium_dn_cabal_support3 and squads_dead([sq_atrium_dn_cabal_support3], []))
     sq_atrium_dn_cabal_support3.set_task("0x077DFD1A")
@@ -309,7 +309,7 @@ script lane_atrium_cabal():
 
 script lane_atrium_vex():
     sleep_until(placed_sq_atrium_dn_vex_support1)
-    sleep_until_timeout(thinned(sq_atrium_dn_vex_support1, 3, 2), 240)  # open value (ours)
+    sleep_until(thinned(sq_atrium_dn_vex_support1, 3, 2))
     sq_atrium_dn_vex_support1.set_task("0xE8D502DB")
     sleep_until(placed_sq_atrium_dn_vex_support1 and squads_dead([sq_atrium_dn_vex_support1], []))
     sq_atrium_dn_vex_anchor1.set_task("0xDC032616")

@@ -187,7 +187,7 @@ def begin_upper():
 
 script lane_overlook():
     sleep_until(placed_sq_overlook_hobgoblin)
-    sleep_until_timeout(thinned(sq_overlook_hobgoblin, 2, 1), 240)  # open value (ours)
+    sleep_until(thinned(sq_overlook_hobgoblin, 2, 1))
     sleep(1)
     sq_overlook_goblin.set_task("0x2F9FD614")
 
@@ -198,24 +198,24 @@ script lane_gulch():
     sq_cloud_gulch_cyclops.place()
     placed_sq_cloud_gulch_cyclops = true
     sq_cloud_gulch_cyclops__pilot.drop_squad(sq_gulch_cyclops)
-    sleep_until_timeout(not sq_cloud_gulch_cyclops__pilot.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_cloud_gulch_cyclops__pilot.is_dropping())
     placed_sq_gulch_cyclops = true
     sq_cloud_gulch_cyclops.remove()
     sq_cloud_gulch.place()
     placed_sq_cloud_gulch = true
     sq_gulch_goblin_a_a.set_task("0x5BE4444B")
     sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_a)
-    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_cloud_gulch__pilot.is_dropping())
     placed_sq_gulch_goblin_a_a = true
     sq_gulch_goblin_a_b.set_task("0x4FE0C811")
     sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_b)
-    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_cloud_gulch__pilot.is_dropping())
     placed_sq_gulch_goblin_a_b = true
     sleep_until(placed_sq_gulch_cyclops and squads_dead([sq_gulch_cyclops], []))
     sleep(4)
     sq_gulch_goblin_b_a.set_task("0x5BE4444B")
     sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_b_a)
-    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_cloud_gulch__pilot.is_dropping())
     placed_sq_gulch_goblin_b_a = true
     sleep(2)
     sq_gulch_goblin_a_a.set_task("0x4FE0C811")
@@ -238,7 +238,7 @@ script lane_pit():
     placed_sq_cloud_boss = true
     sq_boss.set_task("0xA86C1F90")
     sq_cloud_boss__pilot.drop_squad(sq_boss)
-    sleep_until_timeout(not sq_cloud_boss__pilot.is_dropping(), 60)  # open value (ours)
+    sleep_until(not sq_cloud_boss__pilot.is_dropping())
     placed_sq_boss = true
     sq_cloud_boss.remove()
     sleep(3)

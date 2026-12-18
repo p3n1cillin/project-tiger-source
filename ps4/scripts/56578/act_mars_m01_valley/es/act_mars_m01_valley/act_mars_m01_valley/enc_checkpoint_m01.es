@@ -242,7 +242,7 @@ script lane_boss():
     sq_boss_psion_c.set_task("bunker_main")
     sq_boss_psion_c.place()
     placed_sq_boss_psion_c = true
-    sleep_until_timeout(psions_thinned(), 240)  # open value (ours)
+    sleep_until(psions_thinned())
     sleep(3)
     sq_boss.set_task("0x05F280F0")
     carry_mark(sq_boss)

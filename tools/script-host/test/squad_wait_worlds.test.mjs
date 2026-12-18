@@ -35,7 +35,7 @@ function finalNames(world) {
 const skip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesPathFor("mission_traitor", process.env) ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# squad_wait_worlds skipped: ${skip}`);
 
-// opts.kinds: the assist's kinds (never "squad"); opts.fire: [[seconds, row name]] triggers the "client" sends; opts.report: { squad name: [count at placement,
+// opts.kinds: the assist's kinds (never "squad"); opts.fire: [[seconds, row name]] triggers the "client" sends; opts.health: [[seconds, row name, fraction]] the client's reading of an actor's health; opts.report: { squad name: [count at placement,
 // then [after s, count] ...] }; opts.flowAny: names to leave out, then the first other squad placed is reported alive and falls 30 s later (the game's
 // reports reach the host); opts.stop: stop once the mission completes
 async function replay(world, seconds, opts = {}) {
@@ -84,12 +84,19 @@ async function replay(world, seconds, opts = {}) {
   };
   take([...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })]);
   const fires = [...(opts.fire ?? [])];
+  const healths = [...(opts.health ?? [])];
   for (let tick = 1; tick <= seconds * session.tickHz; tick++) {
     while (fires.length && fires[0][0] * session.tickHz <= tick) {
       const [, name] = fires.shift();
       const row = byName.get(name);
       assert.ok(row, `a row ${name}`);
       take(session.handle({ bundle: row.bundle, type: "trigger", type_index: row.typeIndex }));
+    }
+    while (healths.length && healths[0][0] * session.tickHz <= tick) {
+      const [, name, fraction] = healths.shift();
+      const row = byName.get(name);
+      assert.ok(row, `a row ${name}`);
+      take(session.handle({ bundle: row.bundle, fraction, type: "actor_health", type_index: row.typeIndex }));
     }
     take(session.handle({ now: tick, type: "tick" }));
     for (const [key, steps] of plans) {
@@ -130,11 +137,10 @@ describe("squad waits on the content export, no counts from the client (offline,
     carriedOk(r, ...vanguard);
     // sq_boss is the last fight: never carried on, so the last phase holds and says what it waits for every 60 s
     assert.equal(r.carried("sq_boss").length, 0);
-    assert.ok(lines(r, /sq_boss has not been reported alive yet \(never carried on: /).length >= 3, "a line every 60 s");
-    assert.equal(r.complete, undefined, "no clock completes the mission");
+    assert.equal(r.complete, undefined, "no clock completes the mission: the boss's health is waited on as long as the client sends none");
     // once the client reports it alive and then down to 0, the mission ends
-    const done = await replay("mission_traitor", 3400, { flowAny: ["sq_boss"], report: { sq_boss: [1, [30, 0]] }, untilComplete: true });
-    assert.ok(done.complete !== undefined, "the mission completes once the boss was reported alive and fell");
+    const done = await replay("mission_traitor", 3400, { flowAny: ["sq_boss"], report: { sq_boss: [1, [30, 0]] }, health: [[2000, "sq_boss__ultra_captain", 0.04]], untilComplete: true });
+    assert.ok(done.complete !== undefined, "the mission completes once the boss's health read under 5 % and it was reported alive and fell");
   });
 
   it("Ishtar Collective (act_venus_m02_southern_tides): the dropships are not waited on, the unreported squads are carried on, then the mission completes; a reported squad holds it", async () => {

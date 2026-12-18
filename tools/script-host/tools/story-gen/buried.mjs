@@ -126,7 +126,7 @@ pf_objective_penthouse_interact.announce()
 pf_placement_penthouse_interact.arm()
 sleep_until(pf_placement_penthouse_interact.used())
 pf_placement_penthouse_interact.disarm()
-# the node lights, the dummy and the Ghost's cages follow the use (the values, the order and the waits are the 56578-era reference script's)
+# the node lights, the dummy and the Ghost's cages follow the use (the values, the order and the waits are the reference script's of the 2014 build, v41375, not the 56578 build's)
 sleep(0.8)
 pf_placement_penthouse_interact._object.set_device_position(0.89)
 sleep(0.9)
@@ -173,8 +173,8 @@ set_activity_complete()`,
         const c1 = D("vex_cloud1__vex_cloud"), c2 = D("vex_cloud2__vex_cloud");
         return `${PRELUDE}
 
-# The office and the atrium as lanes of beats (see beats.mjs): the squads, tasks, triggers and gaps are the values of the 56578-era reference script (build
-# 41375: the 56578 folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
+# The office and the atrium as lanes of beats (see beats.mjs): the squads, tasks, triggers and gaps are the values of the reference script of the 2014 build (v41375, not
+# 56578: that build's folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
 # open or shut by the table below, the first two office squads are out at once, the others at their triggers.
 def begin_office():
     for sq in ${e.list(OFFICE)}:
@@ -256,7 +256,7 @@ ${lane(e, "lane_atrium_up", [
         const major = "sq_room3_wave3_major1";
         return `${PRELUDE}
 
-# The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the 56578-era reference script (build 41375: the 56578 folder holds
+# The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the reference script of the 2014 build (v41375, not 56578: that build's folder holds
 # only its header; the task hashes are rows of this build's objectives). The courtyard door stands shut until the second wave of the last room is down.
 def begin_rooms():
     for sq in ${e.list(R)}:

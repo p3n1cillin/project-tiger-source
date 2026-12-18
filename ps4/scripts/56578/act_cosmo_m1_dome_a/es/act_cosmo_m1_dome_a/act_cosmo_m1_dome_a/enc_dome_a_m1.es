@@ -45,9 +45,6 @@ squad sq_hive_scare02d
 squad sq_hive_basement_thrall01
 squad sq_hive_basement_troopers01
 squad sq_hive_basement_troopers02
-squad sq_hive_upper_front02
-squad sq_hive_upper_front03
-squad sq_hive_upper_back01
 squad sq_hive_upper_wizard01
 squad sq_hive_upper_front01
 squad sq_hive_upper_rush01
@@ -180,6 +177,9 @@ def begin_basement():
         sq.set_objective(obj_hive_dome_a01)
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
+    sc_intro01.wake()
+    sc_intro02.wake()
+    sc_intro02_force.wake()
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -203,21 +203,28 @@ script sc_basement():
     place_squads([sq_hive_scare02a, sq_hive_scare02c], [])
     sleep(0.5)
     place_squads([sq_hive_scare02d], [])
+    sleep_until(squads_dead([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d], []))
+    basement_done = true
+
+# the three arrival triggers each release their own lane, from the moment the basement is armed and whatever the others have done
+script sc_intro01():
     pt_spawn_hive_intro01.reset()
-    pt_spawn_hive_intro02.reset()
-    pt_spawn_hive_intro02_force.reset()
-    sleep_until_timeout(pt_spawn_hive_intro01.is_triggered() or pt_spawn_hive_intro02.is_triggered() or pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+    sleep_until(pt_spawn_hive_intro01.is_triggered())
     sq_hive_basement_thrall01.set_task("0xC0A49850")
     seq_hive_wave_announce.start()
-    sleep_until_timeout(pt_spawn_hive_intro02.is_triggered() or pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+
+script sc_intro02():
+    pt_spawn_hive_intro02.reset()
+    sleep_until(pt_spawn_hive_intro02.is_triggered())
     sq_hive_basement_troopers01.set_task("0x2B7C8518")
-    sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+
+script sc_intro02_force():
+    pt_spawn_hive_intro02_force.reset()
+    sleep_until(pt_spawn_hive_intro02_force.is_triggered())
     sq_hive_basement_troopers02.set_task("0x8F0587DE")
     place_squads([sq_hive_basement_troopers02], [])
     sleep(3.4)
     sq_hive_basement_troopers01.set_task("0x2B7C8512")
-    sleep_until(squads_dead([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d], []))
-    basement_done = true
 
 def begin_upper():
     run_upper.wake()
@@ -228,8 +235,9 @@ script run_upper():
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")
     sq_hive_upper_wizard01.set_task("0x8F0587D6")
+    place_squads([sq_hive_upper_wizard01], [])
+    sleep(0.4)
     sq_hive_upper_front02.set_task("0xA422EB12")
-    place_squads([sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_wizard01], [])
     sleep(0.8)
     sq_hive_upper_wizard01.set_task("0x8F0587D9")
     fight([sq_hive_upper_front01], [])

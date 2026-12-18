@@ -166,7 +166,7 @@ script begin_vanguard_0():
 
 script begin_vanguard_1():
     pt_cloud.reset()
-    sleep_until_timeout(pt_cloud.is_triggered(), 300)  # open value: ours
+    sleep_until(pt_cloud.is_triggered())
     sq_vex_btm03.set_objective(obj_lower_tower_m09)
     sq_vex_btm03.set_task("0x29F4E622")
     sq_vex_btm03.place()

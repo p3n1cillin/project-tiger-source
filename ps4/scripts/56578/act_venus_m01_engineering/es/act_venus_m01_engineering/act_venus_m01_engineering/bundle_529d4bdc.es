@@ -67,12 +67,12 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A Ghost line is started, and later waited for; the wait is bounded so a client that never finishes the line cannot hold the phase.
+# A Ghost line is started, and later waited for.
 def line_starts(s):
     s.start()
 
 def line_ends(s):
-    sleep_until_timeout(s.is_done(), 60)  # open value: ours
+    sleep_until(s.is_done())
 
 def music_step(n):
     venus_m01_music_cue1.set_switch_mask(n)

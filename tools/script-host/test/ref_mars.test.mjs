@@ -118,6 +118,22 @@ describe("A Rising Tide follows the reference script on the content export", { s
   });
 });
 
+describe("A Rising Tide's warp gates are up and shielded before the objective, then become vulnerable", { skip }, () => {
+  it("the five gates are placed with the filter set, and the filter lets go of them at the first gate's trigger", async () => {
+    const logs = await replay(M06, 3000);
+    const at = (re) => logs.filter((x) => re.test(x.text)).map((x) => x.t);
+    for (const n of [1, 2, 3, 4, 5]) {
+      const placed = at(new RegExp(`pf_warp_gate${n}._squad`));
+      assert.ok(placed.length > 0, `gate ${n} is placed`);
+    }
+    const set = at(/ho_warpgate_invincible.*set_filter|set_filter.*of_warpgate/);
+    const removed = at(/of_warpgate.*remove\(pf_warp_gate\d._squad\)/);
+    assert.ok(set.length > 0, "the hop-on takes the filter");
+    assert.equal(removed.length, 5, "the five gates leave the filter");
+    assert.ok(Math.min(...removed) > Math.max(...set), "after the filter is set");
+  });
+});
+
 const M03 = "act_mars_m03_penthouse";
 describe("The Buried City follows the earlier reference script on the content export", { skip }, () => {
   it("the office, atrium and penthouse squads go to the reference's tasks in its order, the close drives the node and the cages", async () => {

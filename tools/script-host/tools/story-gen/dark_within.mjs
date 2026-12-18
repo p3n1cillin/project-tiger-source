@@ -5,11 +5,8 @@ import { INTERACT_CLASS } from "./common.mjs";
 
 // The Hive encounter's choreography as one table (ours): what happens, in order, with the squads the party meets. Each beat is a number (seconds
 // to wait), ["tasks", [squad, hash]...] (retask), ["bring", [squad, hash]...] (task, then place together), ["fight", squad] (place, wait for it),
-// ["entry", trigger] (the party's own arrival: a plain wait, since a cap would spawn the squads with nobody there), ["reach", trigger, ...later] (a
-// wait for the party that goes on when the party is past the point too, and gives up after STEP_CAP s counted from the beat before) or
-// ["down", squad...] (wait until the squads have been reported and have fallen). The task hashes, the gaps and the trigger-to-squad relations are the
+// ["entry", trigger] (the party's own arrival: a plain wait, since a cap would spawn the squads with nobody there) or ["down", squad...] (wait until the squads have been reported and have fallen). The task hashes, the gaps and the trigger-to-squad relations are the
 // 56578 reference script's; the squads that get no task there (the scare squads, the front squad) get none here.
-const STEP_CAP = 300; // s (open value, ours): the longest a step waits on the party before it goes on
 const beats = (e, list) => list.map((b) => {
   if (typeof b === "number") return `sleep(${b})`;
   const [kind, ...a] = b;
@@ -21,7 +18,6 @@ const beats = (e, list) => list.map((b) => {
     case "fight": return e.F(...a);
     case "raw": return a[0];
     case "entry": return `sleep_until(${a[0]}.is_triggered())`;
-    case "reach": return `sleep_until_timeout(${a.map((t) => `${t}.is_triggered()`).join(" or ")}, ${STEP_CAP})  # open value (ours)`;
     case "down": return `sleep_until(${e.D(...a)})`;
     default: throw new Error(kind);
   }
@@ -128,6 +124,9 @@ def begin_basement():
         sq.set_objective(obj_hive_dome_a01)
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
+    sc_intro01.wake()
+    sc_intro02.wake()
+    sc_intro02_force.wake()
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -146,13 +145,25 @@ script sc_basement():
     o_door01.set_device_position(1)
     ${beats(e, [
       2.5, ["place", "sq_hive_scare02b"], 0.5, ["place", "sq_hive_scare02a", "sq_hive_scare02c"], 0.5, ["place", "sq_hive_scare02d"],
-      ["reach", "pt_spawn_hive_intro01", "pt_spawn_hive_intro02", "pt_spawn_hive_intro02_force"], ["tasks", ["sq_hive_basement_thrall01", "0xC0A49850"]],
-      ["raw", "seq_hive_wave_announce.start()"],
-      ["reach", "pt_spawn_hive_intro02", "pt_spawn_hive_intro02_force"], ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8518"]],
-      ["reach", "pt_spawn_hive_intro02_force"], ["bring", ["sq_hive_basement_troopers02", "0x8F0587DE"]], 3.4, ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8512"]],
       ["down", "sq_hive_basement_thrall01", "sq_hive_basement_troopers01", "sq_hive_basement_troopers02", /^sq_hive_scare02[a-d]$/],
     ])}
     basement_done = true
+
+# the three arrival triggers each release their own lane, from the moment the basement is armed and whatever the others have done
+script sc_intro01():
+    ${beats(e, [
+      ["entry", "pt_spawn_hive_intro01"], ["tasks", ["sq_hive_basement_thrall01", "0xC0A49850"]], ["raw", "seq_hive_wave_announce.start()"],
+    ])}
+
+script sc_intro02():
+    ${beats(e, [
+      ["entry", "pt_spawn_hive_intro02"], ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8518"]],
+    ])}
+
+script sc_intro02_force():
+    ${beats(e, [
+      ["entry", "pt_spawn_hive_intro02_force"], ["bring", ["sq_hive_basement_troopers02", "0x8F0587DE"]], 3.4, ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8512"]],
+    ])}
 
 def begin_upper():
     run_upper.wake()
@@ -160,8 +171,9 @@ def begin_upper():
 script run_upper():
     ${beats(e, [
       ["entry", "pt_thrall_unfreeze"],
-      ["tasks", ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"], ["sq_hive_upper_wizard01", "0x8F0587D6"], ["sq_hive_upper_front02", "0xA422EB12"]],
-      ["place", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01"],
+      ["tasks", ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"], ["sq_hive_upper_wizard01", "0x8F0587D6"]],
+      ["place", "sq_hive_upper_wizard01"],
+      0.4, ["tasks", ["sq_hive_upper_front02", "0xA422EB12"]],
       0.8, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]], ["fight", "sq_hive_upper_front01"],
       1.8, ["tasks", ["sq_hive_upper_front02", "0x8E058669"], ["sq_hive_upper_front03", "0x8E058669"]],
       3.5, ["tasks", ["sq_hive_upper_front02", "0x8F0587DD"], ["sq_hive_upper_front03", "0x8F0587DD"]],

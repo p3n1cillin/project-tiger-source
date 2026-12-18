@@ -68,7 +68,7 @@ sleep_until(${LOWER}.is_vanguard_cleared())
 pf_eliminate_vanguard.finish()
 pf_tower_elevator.announce()
 ${LOWER}.arm_elevator()
-sleep_until_timeout(${LOWER}.elevator_used(), 300)  # open value (ours): a console nobody uses does not hold the objective
+sleep_until(${LOWER}.elevator_used())
 ${LOWER}.disarm_elevator()
 ${LOWER}.begin_lift()
 sleep_until(${LOWER}.is_lift_up())
@@ -147,9 +147,8 @@ set_activity_complete()`,
             // placed at once
             ["o_gravlift_shield_controller.create()", { put: ["sq_fallen_btm01"], task: 0xF9F77430 }, { put: ["sq_fallen_entrance"], task: "fallen_entrance" }, { put: ["sq_major_vandal_blade"], task: "anchor_back" },
               { put: ["sq_major_captain"], task: "major_captain" }, { put: ["sq_vex_btm01"], task: "harpies_goblins" }, { put: ["sq_vex_btm02"], task: "advance" }],
-            // the reinforcements and the end of the fight: they come at their volume, or 300 s after the first placement if it never reports, so
-            // the count of dead always has its squads
-            [{ cap: 300, wait: "pt_cloud.is_triggered()" }, { put: ["sq_vex_btm03"], task: 0x29F4E622 }, { put: ["sq_cloud", "sq_fallen_reinf_left", "sq_fallen_reinf_right"], task: "fallen_btm" },
+            // the reinforcements and the end of the fight: they come at their volume
+            [{ on: "pt_cloud" }, { put: ["sq_vex_btm03"], task: 0x29F4E622 }, { put: ["sq_cloud", "sq_fallen_reinf_left", "sq_fallen_reinf_right"], task: "fallen_btm" },
               { put: ["sq_fallen_sniper"], task: 0x3E6545DC }, 1, { dead: vanguard }, { mark: "vanguard_cleared" }],
             // the two retasks, each at its volume
             [{ on: "pt_blade_vandals" }, { set: ["sq_major_vandal_blade"], task: "anchor_front" }],
@@ -198,8 +197,7 @@ ${lift}`;
           lanes: [
             [{ put: ["cloud_end_squad"], task: null }, { put: ["sq_boss"], task: 0x7C9DA825 }, 7, { set: ["sq_boss"], task: "boss_health_low" }, { set: ["sq_servitor01", "sq_servitor02"], task: "boss_back" },
               { put: ["sq_boss_skiff01", "sq_boss_skiff02"], task: "boss_adds" }, 7, { put: ["sq_shanks_top"], task: 0x3995B69E },
-              // no clock ends the mission (the squad wait that follows has none either): this only bounds the health reading, which the client may never send
-              { cap: 300, wait: "sq_boss__ultra_captain.get_health_fraction() < 0.05" }, { dead: ["sq_boss"] }, { mark: "boss_captured" }],
+              "sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)", { dead: ["sq_boss"] }, { mark: "boss_captured" }],
             [15, { put: ["sq_boss_adds01"], task: "shanks_mid" }],
             [14, { put: ["sq_boss_adds02"], task: "shanks_mid" }],
           ],
