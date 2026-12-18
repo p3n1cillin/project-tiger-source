@@ -266,6 +266,8 @@ script boss_arrival():
     ${steps(e, O, [[["sq_shanks_top"], 0x3995B69E]])}
     # ours: a bound, so a client that never reports his health cannot hold the mission (the reference has none)
     sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 900)
+    # ours: the escort's capture is not written, so once he is that low he has to fall
+    sleep_until(squads_dead([sq_boss], []))
     boss_captured = true
 
 script boss_adds_1():

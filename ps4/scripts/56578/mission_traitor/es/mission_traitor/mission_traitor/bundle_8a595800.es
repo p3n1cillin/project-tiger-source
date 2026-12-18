@@ -39,6 +39,31 @@ squad cloud_neck_squad
 squad cloud_bend_squad
 squad cloud_end_squad
 squad_member sq_boss__ultra_captain
+mission_traitor_squadwait cw_0
+
+# The wait on a squad (ours, see mission_traitor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_boss:
+        cw_0.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_boss:
+        return cw_0.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mission_traitor: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
@@ -54,20 +79,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -134,6 +163,7 @@ script boss_arrival():
     cloud_end_squad.place()
     sq_boss.set_objective(obj_tower_m09)
     sq_boss.set_task("0x7C9DA825")
+    carry_mark(sq_boss)
     sq_boss.place()
     sleep(7)
     sq_boss.set_task("0x2540BAB4")
@@ -153,6 +183,8 @@ script boss_arrival():
     sq_shanks_top.place()
     # ours: a bound, so a client that never reports his health cannot hold the mission (the reference has none)
     sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 900)
+    # ours: the escort's capture is not written, so once he is that low he has to fall
+    sleep_until(squads_dead([sq_boss], []))
     boss_captured = true
 
 script boss_adds_1():

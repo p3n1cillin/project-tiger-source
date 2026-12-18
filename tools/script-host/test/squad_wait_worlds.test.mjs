@@ -126,15 +126,14 @@ describe("squad waits on the content export, no counts from the client (offline,
     const r = await replay("mission_traitor", 2600, { flowAny: ["sq_boss"] });
     const names = r.phaseNames;
     assert.ok(names.includes("phase_lower_tower_elevator") && names.includes("phase_tower_cross"), `past the vanguard and the elevator: ${names}`);
-    const vanguard = ["sq_vex_btm02", "sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"].filter((n) => n !== r.flowName);
+    const vanguard = ["sq_major_captain", "sq_major_vandal_blade", "sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"].filter((n) => n !== r.flowName);
     carriedOk(r, ...vanguard);
-    // sq_boss and sq_shanks_btm are the last fight: never carried on, so the last phase holds and says what it waits for every 60 s
+    // sq_boss is the last fight: never carried on, so the last phase holds and says what it waits for every 60 s
     assert.equal(r.carried("sq_boss").length, 0);
-    assert.equal(r.carried("sq_shanks_btm").length, 0);
-    assert.ok(lines(r, /sq_shanks_btm has not been reported alive yet \(never carried on: /).length >= 3, "a line every 60 s");
+    assert.ok(lines(r, /sq_boss has not been reported alive yet \(never carried on: /).length >= 3, "a line every 60 s");
     assert.equal(r.complete, undefined, "no clock completes the mission");
     // once the client reports it alive and then down to 0, the mission ends
-    const done = await replay("mission_traitor", 3400, { flowAny: ["sq_boss"], report: { sq_shanks_btm: [1, [30, 0]], sq_boss: [1, [30, 0]] }, untilComplete: true });
+    const done = await replay("mission_traitor", 3400, { flowAny: ["sq_boss"], report: { sq_boss: [1, [30, 0]] }, untilComplete: true });
     assert.ok(done.complete !== undefined, "the mission completes once the boss was reported alive and fell");
   });
 

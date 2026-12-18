@@ -61,15 +61,15 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_major_captain:
-        return cw_0.gone(sq_major_captain, "sq_major_captain", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_major_captain, "sq_major_captain", false, "")
     if sq == sq_major_vandal_blade:
-        return cw_1.gone(sq_major_vandal_blade, "sq_major_vandal_blade", true, "in the last fight of this world, before its end")
+        return cw_1.gone(sq_major_vandal_blade, "sq_major_vandal_blade", false, "")
     if sq == sq_fallen_sniper:
-        return cw_2.gone(sq_fallen_sniper, "sq_fallen_sniper", true, "in the last fight of this world, before its end")
+        return cw_2.gone(sq_fallen_sniper, "sq_fallen_sniper", false, "")
     if sq == sq_fallen_reinf_left:
-        return cw_3.gone(sq_fallen_reinf_left, "sq_fallen_reinf_left", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "")
     if sq == sq_fallen_reinf_right:
-        return cw_4.gone(sq_fallen_reinf_right, "sq_fallen_reinf_right", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -78,11 +78,11 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_major_captain, "sq_major_captain", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(sq_major_vandal_blade, "sq_major_vandal_blade", true, "in the last fight of this world, before its end") or held
-        held = cw_2.observe(sq_fallen_sniper, "sq_fallen_sniper", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_major_captain, "sq_major_captain", false, "") or held
+        held = cw_1.observe(sq_major_vandal_blade, "sq_major_vandal_blade", false, "") or held
+        held = cw_2.observe(sq_fallen_sniper, "sq_fallen_sniper", false, "") or held
+        held = cw_3.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "") or held
+        held = cw_4.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
