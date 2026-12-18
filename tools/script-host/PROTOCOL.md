@@ -83,6 +83,8 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 (later) | |
 | `actor_standing` | `…, epoch, standing` | udt 6 (later) | |
 | `actor_command_script` | `…, cookie_running?, heartbeat?, pc_reached?` | udt 6 (later) | |
+| `actor_state` | `bundle, type_index, generation, cookie, pc, failed` | named member report, when enabled by the host | updates command progress only when generation and cookie match a command issued to the current actor, creation succeeded and the program counter is in range |
+| `passenger_state` | `bundle, type_index, generation, passenger` | seat report, when enabled by the host | logs a matching acknowledgement for the current seat/release generation. No script wait reads this report yet |
 | `device` | `…, position, position_stamp` | udt 6 (later) | |
 | `interactable` | `…, used, used_stamp` | udt 6 (later) | |
 | `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | udt 6 (later) | |

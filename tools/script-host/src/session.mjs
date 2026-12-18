@@ -48,6 +48,12 @@ const item = (m) => ({
   typeIndex: Number(m.type_index ?? m.typeIndex),
 });
 
+// Off unless asked: both change what reaches the client. D1_AH_SCRIPTS_MEMBER_STATES (the host also sends its member
+// reports then): seat/release generations and actor command tracking. D1_AH_SCRIPTS_PROGRESS: a direct counter
+// {min,max} goes out as {current,total}; that min/max means current/total is not yet seen in game.
+const memberStates = () => process.env.D1_AH_SCRIPTS_MEMBER_STATES === "1";
+const progressCounters = () => process.env.D1_AH_SCRIPTS_PROGRESS === "1";
+
 export class ActivitySession {
   // options: { bs, scripts, incidents, activity, bundles?, extraBundles?,
   //   tickHz?, seed?, phaseIndex?, emit(msg), strict? }
@@ -79,6 +85,10 @@ export class ActivitySession {
     this.soloKey = undefined;
     this.skips = new Map();
     this.changes = [];
+    // Match acknowledgements to the command and incarnation this session actually issued.
+    this.actorCommands = new Map();
+    // Keep seat generations across wipes so a previously committed seat image cannot match a new action.
+    this.passengerCommands = new Map();
     this.out = [];
     this.missing = new Map();
     this.stubHits = new Map();
@@ -172,11 +182,36 @@ export class ActivitySession {
       onActivityFlag: (hash, active) =>
         this.out.push({ active, hash: hash >>> 0, type: "activity_flag" }),
       onItemChange: (change) => {
+        if (change.kind === "passenger" && memberStates()) change = this.passengerChange(change);
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
+        if (change.kind === "actor" && memberStates()) {
+          const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
+          const command = change.state.commandScript;
+          if (change.state.placed === false || change.state.enabled === false) {
+            this.actorCommands.delete(key);
+          } else if (command) {
+            const generation = change.state.incarnation ?? 1;
+            const previous = this.actorCommands.get(key);
+            if (previous && previous.generation !== generation) {
+              const record = this.runtime?.world.at(key);
+              if (record) delete record.actorCommandScript;
+            }
+            this.actorCommands.set(key, {
+              generation,
+              cookie: command.cookie,
+              wireCookie: command.cookie & 0x7fffffff,
+              length: command.atoms.length,
+              reportedPc: previous?.generation === generation && previous.cookie === command.cookie ? previous.reportedPc : undefined,
+            });
+          } else if (change.state.incarnation !== undefined && this.actorCommands.get(key)?.generation !== change.state.incarnation) {
+            this.actorCommands.delete(key);
+          }
+        }
       },
       onItemsCleared: (items) => {
         for (const row of items) {
+          if (row.typeId === this.types.Actor) this.actorCommands.delete(this.api.itemKey(row.bundle, row.typeIndex));
           if (row.typeId === this.types.Squad) {
             this.squadReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.assistReports.delete(this.api.itemKey(row.bundle, row.typeIndex));
@@ -371,10 +406,30 @@ export class ActivitySession {
     });
   }
 
+  // The runtime sends seat/release actions. Build 56578 applies a fresh generation for each.
+  passengerChange(change) {
+    const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
+    const generation = (this.passengerCommands.get(key)?.generation ?? 0) + 1;
+    const passenger = change.state.passenger ?? null;
+    this.passengerCommands.set(key, { generation, passenger, reported: false });
+    return {
+      ...change,
+      state: { generation, passenger },
+    };
+  }
+
   // Item changes become one `rows` message; then the derived signals.
   collect() {
     if (this.changes.length > 0) {
       const changes = this.changes.map((change) => {
+        if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {
+          const { progress: { min, max }, ...state } = change.state;
+          if (!state.progressItem && Number.isInteger(min) && Number.isInteger(max)
+              && min >= -0x80000000 && min <= 0x7fffffff && max >= 0 && max <= 0x7fffffff) {
+            state.progress = { current: min, total: max };
+          }
+          return { ...change, state };
+        }
         if (change.kind !== "lifetime") {
           return change;
         }
@@ -566,6 +621,33 @@ export class ActivitySession {
           pcReached: msg.pc_reached,
         });
         break;
+      case "actor_state": {
+        const row = item(msg);
+        const command = this.actorCommands.get(this.api.itemKey(row.bundle, row.typeIndex));
+        if (command && msg.generation === command.generation && msg.cookie === command.wireCookie
+            && msg.failed === false && Number.isInteger(msg.pc) && msg.pc >= 0 && msg.pc <= command.length
+            && msg.pc >= (command.reportedPc ?? 0)) {
+          command.reportedPc = msg.pc;
+          // The report has no heartbeat field. Leave the runtime's existing value as it was.
+          r.reportActorCommandScript(row, { cookieRunning: command.cookie, pcReached: msg.pc });
+        }
+        break;
+      }
+      case "passenger_state": {
+        const row = item(msg);
+        const key = this.api.itemKey(row.bundle, row.typeIndex);
+        const command = this.passengerCommands.get(key);
+        const passenger = msg.passenger;
+        const expected = command?.passenger;
+        const matches = expected === null ? passenger === null
+          : expected && passenger && expected.bundle === passenger.bundle
+            && expected.typeId === passenger.typeId && expected.typeIndex === passenger.typeIndex;
+        if (command && command.generation === msg.generation && matches && !command.reported) {
+          command.reported = true;
+          this.log(`passenger ${key}: generation ${msg.generation} reported ${msg.passenger === null ? "empty" : "occupied"}`);
+        }
+        break;
+      }
       case "device":
         r.reportDeviceSense(item(msg), {
           position: Number(msg.position),
@@ -598,6 +680,8 @@ export class ActivitySession {
         break;
       }
       case "hard_wipe":
+        this.actorCommands.clear();
+        for (const command of this.passengerCommands.values()) command.reported = true;
         this.squadReports.clear();
         this.assistReports.clear();
         this.squadDown.clear();
