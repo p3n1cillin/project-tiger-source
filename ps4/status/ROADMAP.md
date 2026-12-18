@@ -82,6 +82,8 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - Ghost dialogue stops after the opening line in most missions (#915)
 - Enemy ships do not follow their paths or despawn and can appear inside walls (#916)
 - Buffs and debuffs from missions are not applied (A Dark Burden, Last Rites invisibility, Grasp of the King, Crota's jump block) (#917)
+- A new tester launched into orbit got the shared Titan with no character creation; now such an orbit set plays character creation and A Guardian Rises first (#1145, seen on Our servers 18 Dec: creation offered, own Titan)
+- Enemies teleporting to another room (The Ruling House, The Coming War, The Dark Within, Shrine of Oryx): our default-task guess sent squads to the first room; off for every mission (#1144); a tester saw enemies stay put in The Coming War on 18 Dec
 - The Dark Within: Ghost's Wizard lines are missing (#918) (the enemy places were fixed in #1081; a tester saw them right in game on 16 Dec and finished the mission)
 - The Wakening: Temple of Crota outside door stays shut, few enemies before the boss room, two acolytes stuck (#919)
 - Shrine of Oryx: a tester reached the reactor on 16 Dec, but "find the shrine" never ended and the baron came late (#920) (script fix: offline only, not seen in game)
@@ -105,7 +107,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - The Buried City: the first objective does not update at The Hollows (#938)
 - The Garden's Spire: the scan terminal has no interact prompt (#939)
 - A Rising Tide: the first objective "reach the scablands" never updates (#940)
-- The Black Garden: stops at "head to the gate" in the valley (a tester, 16 Dec, with #1083): the server never sent the game that place; the list is now sent (D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES, on since 17 Dec; seen in a lab run 16 Dec); "enter the gate" is not reached yet; the entrance portal and the public-area enemies are also open (#941)
+- The Black Garden: stops at "head to the gate" in the valley (a tester, 16 Dec, with #1083): the server never sent the game that place; the list is now sent (D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES, on since 17 Dec; seen in a lab run 16 Dec); "enter the gate" is not reached yet; the entrance portal and the public-area enemies are also open (#941); 17-18 Dec: the "destroy the Vex" stall is fixed (#1143, a tester saw it progress); the gate rises after its defenders in our script (#1146) but a tester on that build still saw no gate, cause open
 - Regicide: the starting rupture is inactive and its portal does not open (#942)
 - The Silent Fang: closed gate between the breach and the gateway, enemies missing (#943)
 - Cayde's Stash: wrong waypoint, walking the route does not update the objective (#944)
