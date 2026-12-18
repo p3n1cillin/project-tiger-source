@@ -28,6 +28,7 @@ export const spec = {
   world: W,
   phaseBundle: W,
   start: ["hellmouth", "phase_hellmouth"],
+  generic: true, // the Lower Citadel body sets tasks itself; the other bundles keep the generic door and squad rules
   pad: 28,
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the reactor's button.")], [`${W}_specops`, SPECOPS]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README).`,
@@ -64,7 +65,7 @@ sp_objective_kill.finish()`,
       name: "phase_wisdom",
       region: "wisdom",
       short: "goto Wisdom, exit",
-      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Wisdom side of the Lower Citadel's ambush (the bundle enc_lowercitadel_amb1, slice set 40: the Wisdom transport, hall, waves and drop) is placed as the goto starts, in slice 40 where the capture has the party (ours: that these squads belong here is not observed). The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
+      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Wisdom side of the Lower Citadel's ambush (the bundle enc_lowercitadel_amb1, slice set 40: the Wisdom transport, hall, waves and drop) is woken as the goto starts, in slice 40 where the capture has the party (ours: that these squads belong here is not observed): each group goes in at its own volume on the task the 56578 reference names, not together. The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
       objectives: ["sp_objective_goto", "sp_objective_exit"],
       areas: { sp_objective_goto: "wisdom" },
       decls: [["location", "wisdom"]],
@@ -131,14 +132,60 @@ set_activity_complete()`,
     {
       bundle: LOW,
       id: 0x651ac41f,
-      header: `The Lower Citadel's ambush: the bundle ${LOW} (slice set 40; the FNV-1 of the name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). Written, ours: the squads of its Wisdom side (the Wisdom transport sq_wisdom_trans, the Wisdom hall sq_hall_wisdom, the two Wisdom waves sq_wisdom_wave1 and sq_wisdom_wave2 and the Wisdom drop sq_drop_wisdom), placed together and not waited on (the capture of this mission does not show them, and what places them is not in the rows; the transport leaves on a dropship path that is not scripted). Not written: the Strength side, the wormway, the arena and its minions, the cutters, the dynamic objects, the squad groups (the rows list no children) and the kill volumes.`,
+      header: `The Lower Citadel's ambush: the bundle ${LOW} (slice set 40; the FNV-1 of the name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). The squads of its Wisdom side follow the 56578 reference's script of this bundle (build 41375; 56578 has none, and the tasks it names are tasks of the export): at its own volume, a second after it, the Wisdom transport (pt_strike_front), the two Wisdom waves (pt_wisdom_wave: the second a second after the first is dead), the Wisdom hall (pt_wisdom_hall), and the Wisdom cutter with its Knights (pt_dropship_wisdom; the Knights on their drop task, the cutter flown with the 56578 command-script pattern). The volumes are read from the phase start (the reference loads the bundle with the bubble). Not written: the Strength side, the wormway, the arena and its minions, the dynamic objects and the squad groups.`,
+      extraDecls: ["c_command_script __cs"],
       body(e) {
-        return `def begin_wisdom_side():
-    sc_wisdom_side.wake()
+        e.sq("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom", "sq_drop_wisdom_cutter");
+        e.member("sq_drop_wisdom_cutter__pilot");
+        e.decl("control_point_set", "cps_drop_wisdom_entry_path");
+        e.decl("control_point_set", "cps_drop_wisdom_exit_path");
+        e.trig("pt_dropship_wisdom", "pt_strike_front", "pt_wisdom_wave", "pt_wisdom_hall");
+        return `def place_on_task(sq, task):
+    arm_squad(sq)
+    sq.set_task(task)
+    sq.place()
 
-# Stand-in (ours): placed together, not waited on.
-script sc_wisdom_side():
-    ${e.P("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom")}`;
+def begin_wisdom_side():
+    sc_dropship_wisdom.wake()
+    sc_strike_front.wake()
+    sc_wisdom_wave.wake()
+    sc_wisdom_hall.wake()
+
+script sc_dropship_wisdom():
+    sleep_until(pt_dropship_wisdom.is_triggered())
+    sleep(1)
+    arm_squad(sq_drop_wisdom)
+    sq_drop_wisdom.set_task("0x288BE48A")
+    __cs.clear()
+    __cs.snap_to(cps_drop_wisdom_entry_path, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_drop_wisdom_cutter__pilot.place()
+    sq_drop_wisdom_cutter__pilot.execute(__cs)
+    sleep(10)
+    sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)
+    sleep(3)
+    __cs.clear()
+    __cs.move_to(cps_drop_wisdom_exit_path, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_drop_wisdom_cutter__pilot.execute(__cs)
+
+script sc_strike_front():
+    sleep_until(pt_strike_front.is_triggered())
+    sleep(1)
+    place_on_task(sq_wisdom_trans, "0x3C18FBCE")
+
+script sc_wisdom_wave():
+    sleep_until(pt_wisdom_wave.is_triggered())
+    sleep(1)
+    place_on_task(sq_wisdom_wave1, "0xDE76F79F")
+    sleep_until(sq_wisdom_wave1.alive_count() == 0)
+    sleep(1)
+    place_on_task(sq_wisdom_wave2, "0xDE76F79F")
+
+script sc_wisdom_hall():
+    sleep_until(pt_wisdom_hall.is_triggered())
+    sleep(1)
+    place_on_task(sq_hall_wisdom, "0xDE76F79F")`;
       },
     },
     {

@@ -94,3 +94,19 @@ async function replay(world, seconds) {
   for (let tick = 1; tick <= seconds * session.tickHz; tick++) record(session.handle({ now: tick, type: "tick" }), tick);
   return logs;
 }
+
+const M6 = "act_moon_m6_reactor";
+describe("Shrine of Oryx's Wisdom side", () => {
+  it("each Wisdom group goes in at its own volume on the reference's task, the cutter drops the Knights", () => {
+    const l = text(M6, "enc_lowercitadel_amb1.es");
+    for (const [sq, task] of [["sq_wisdom_trans", "0x3C18FBCE"], ["sq_wisdom_wave1", "0xDE76F79F"], ["sq_wisdom_wave2", "0xDE76F79F"], ["sq_hall_wisdom", "0xDE76F79F"]]) {
+      assert.ok(l.includes(`place_on_task(${sq}, "${task}")`), `${sq} on ${task}`);
+    }
+    assert.ok(l.includes('sq_drop_wisdom.set_task("0x288BE48A")'), "the Knights have the drop task");
+    assert.ok(l.indexOf("sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)") > l.indexOf("sq_drop_wisdom_cutter__pilot.execute(__cs)"), "dropped after the cutter comes in");
+    for (const [thread, trigger] of [["sc_strike_front", "pt_strike_front"], ["sc_wisdom_wave", "pt_wisdom_wave"], ["sc_wisdom_hall", "pt_wisdom_hall"], ["sc_dropship_wisdom", "pt_dropship_wisdom"]]) {
+      assert.match(l, new RegExp(`script ${thread}\\(\\):\\n(?: {4}${trigger}\\.reset\\(\\)\\n)? {4}sleep_until\\(${trigger}\\.is_triggered\\(\\)\\)\\n {4}sleep\\(1\\)`));
+    }
+    assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
+  });
+});
