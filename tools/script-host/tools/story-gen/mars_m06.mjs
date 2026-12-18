@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m06_subway";
 const LOB = "enc_lobby_m06";
@@ -161,113 +162,75 @@ set_activity_complete()`,
         e.decl("objective", "obj_lobby_m06_n");
         e.sq(...S, ...N, "sq_s_cloud1", "sq_s_cloud2", "sq_n_pit_turret", "sq_n_cloud1", "sq_n_cloud2");
         ["sq_s_cloud1__vex_cloud", "sq_s_cloud2__vex_cloud", "sq_n_cloud1__vex_cloud", "sq_n_cloud2__vex_cloud"].forEach((m) => e.member(m));
-        return `# A cloud brings squads in: it is placed, 1 s later it lowers each squad in turn (the drop is the squad's placement), and it goes when the last drop is done. ours:
-# a drop the client never finishes is given up after a minute (open value)
-def cloud_in(cloud, pilot, squads):
-    cloud.place()
-    sleep(1)
-    for sq in squads:
-        pilot.drop_squad(sq)
-        sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours
-    cloud.remove()
+        const C = (n) => `sq_${n}`;
+        const cl = (n) => `sq_${n}__vex_cloud`;
+        const sp = (tag, tasks) => tasks.map(([n, t]) => [`sq_${tag}_support${n}`, t]);
+        return `${PRELUDE}
 
+# The lobby as lanes of beats (see beats.mjs): tasks, triggers and gaps are the 56578 reference script's values. A cloud is placed, a second later lowers its
+# squads (the drop is a squad's placement) and leaves; a drop the client never finishes is given up on after a minute (open value, ours).
 def begin_south():
     for sq in ${e.list(S)}:
         sq.set_objective(obj_lobby_m06_s)
-    sc_south_first.wake()
-    sc_south_second.wake()
-    sc_south_push.wake()
-    sc_south_back.wake()
+    ${beats(e, [["wake", "lane_s_one"], ["wake", "lane_s_two"], ["wake", "lane_s_press"], ["wake", "lane_s_rear"]])}
 
-# the south's first cloud and the squad on the ground beside it (the 56578 reference script's tasks and waits)
-script sc_south_first():
-    sleep_until(pt_s_cloud_spawn.is_triggered())
-    sleep(1)
-    place(sq_s_cloud2_support2, "0x7860D8AB")
-    sq_s_cloud1_support1.set_task("0x2257CE64")
-    cloud_in(sq_s_cloud1, sq_s_cloud1__vex_cloud, [sq_s_cloud1_support1])
+${lane(e, "lane_s_one", [
+  ["trig", "pt_s_cloud_spawn"], 1, ["place", ["sq_s_cloud2_support2", "0x7860D8AB"], "sq_s_cloud1"], 1,
+  ["dropin", cl("s_cloud1"), ["sq_s_cloud1_support1", "0x2257CE64"]], ["remove", "sq_s_cloud1"],
+])}
 
-script sc_south_second():
-    sleep_until(pt_s_cloud_spawn.is_triggered())
-    sleep(3)
-    sq_s_cloud2_support1.set_task("0xBCF82E06")
-    cloud_in(sq_s_cloud2, sq_s_cloud2__vex_cloud, [sq_s_cloud2_support1])
+${lane(e, "lane_s_two", [
+  ["trig", "pt_s_cloud_spawn"], 3, ["place", "sq_s_cloud2"], 1,
+  ["dropin", cl("s_cloud2"), ["sq_s_cloud2_support1", "0xBCF82E06"]], ["remove", "sq_s_cloud2"],
+])}
 
-# the south squads press forward as the first one thins out, then the second as it does, and fall back to the middle once the party passes it
-script sc_south_push():
-    sleep_until(sq_s_cloud1_support1.alive_count() > 0)
-    sleep_until(sq_s_cloud1_support1.alive_count() <= 1)
-    sq_s_cloud1_support1.set_task("0xE312E136")
-    sleep(1)
-    sq_s_cloud1_support1.set_task("0xFD1E9768")
-    sq_s_cloud2_support1.set_task("0xFD1E9768")
-    sleep_until(sq_s_cloud2_support2.alive_count() <= 1)
-    sq_s_cloud2_support2.set_task("0x9D29E053")
-    sleep_until(pt_s_mid_spawn.is_triggered())
-    sq_s_cloud2_support2.set_task("0xB357694F")
+${lane(e, "lane_s_press", [
+  ["thin", "sq_s_cloud1_support1", 2, 1], ["tasks", ["sq_s_cloud1_support1", "0xE312E136"]], 1,
+  ["tasks", ["sq_s_cloud1_support1", "0xFD1E9768"], ["sq_s_cloud2_support1", "0xFD1E9768"]],
+  ["thin", "sq_s_cloud2_support2", 2, 1], ["tasks", ["sq_s_cloud2_support2", "0x9D29E053"]],
+  ["trig", "pt_s_mid_spawn"], ["tasks", ["sq_s_cloud2_support2", "0xB357694F"]],
+])}
 
-script sc_south_back():
-    sleep_until(pt_s_back_spawn.is_triggered())
-    sleep(1)
-    place(sq_s_back_support1, "0xD1A64DC8")
-    place(sq_s_back_support2, "0xD1A64DC8")
-    sleep_until(pt_n_plat_spawn.is_triggered())
-    sq_s_back_support1.set_task("0x2B95E7DD")
-    sq_s_back_support2.set_task("0x2B95E7DD")
+${lane(e, "lane_s_rear", [
+  ["trig", "pt_s_back_spawn"], 1, ["place", ["sq_s_back_support1", "0xD1A64DC8"], ["sq_s_back_support2", "0xD1A64DC8"]],
+  ["trig", "pt_n_plat_spawn"], ["tasks", ["sq_s_back_support1", "0x2B95E7DD"], ["sq_s_back_support2", "0x2B95E7DD"]],
+])}
 
 def begin_north():
     for sq in ${e.list(N)}:
         sq.set_objective(obj_lobby_m06_n)
-    sc_north_plat.wake()
-    sc_north_clouds.wake()
-    sc_north_second.wake()
-    sc_north_push.wake()
+    ${beats(e, [["wake", "lane_n_plat"], ["wake", "lane_n_one"], ["wake", "lane_n_two"], ["wake", "lane_n_press"]])}
 
-# the north platform and the mezzanine 2 s after the platform trigger, with the pit turret; they go on to a second task once the south's back squads are dead
-script sc_north_plat():
-    sleep_until(pt_n_plat_spawn.is_triggered())
-    sleep(2)
-    place(sq_n_plat_support1, "0xED68DC31")
-    place(sq_n_mezz_support1, "0xED68DC31")
-    sq_n_pit_turret.place()
-    sleep_until(sq_s_back_support1.alive_count() + sq_s_back_support2.alive_count() == 0)
-    sq_n_plat_support1.set_task("0x2305F0E6")
-    sq_n_mezz_support1.set_task("0x2305F0E6")
+${lane(e, "lane_n_plat", [
+  ["trig", "pt_n_plat_spawn"], 2, ["place", ["sq_n_plat_support1", "0xED68DC31"], ["sq_n_mezz_support1", "0xED68DC31"], "sq_n_pit_turret"],
+  ["down", "sq_s_back_support1", "sq_s_back_support2"],
+  ["tasks", ["sq_n_plat_support1", "0x2305F0E6"], ["sq_n_mezz_support1", "0x2305F0E6"]],
+])}
 
-script sc_north_clouds():
-    sleep_until(pt_n_pit_approach.is_triggered())
-    sleep(1)
-    sq_n_cloud1_support1.set_task("0x473E6AE2")
-    sq_n_cloud1_support2.set_task("0xFCE82AE8")
-    sq_n_cloud1_support3.set_task("0x8680E5C4")
-    cloud_in(sq_n_cloud1, sq_n_cloud1__vex_cloud, [sq_n_cloud1_support3, sq_n_cloud1_support2, sq_n_cloud1_support1])
+${lane(e, "lane_n_one", [
+  ["trig", "pt_n_pit_approach"], 1, ["place", "sq_n_cloud1"], 1,
+  ["dropin", cl("n_cloud1"), ["sq_n_cloud1_support1", "0x473E6AE2"], ["sq_n_cloud1_support2", "0xFCE82AE8"], ["sq_n_cloud1_support3", "0x8680E5C4"]],
+  ["remove", "sq_n_cloud1"],
+])}
 
-script sc_north_second():
-    sleep_until(pt_n_pit_approach.is_triggered())
-    sleep(6)
-    sq_n_cloud2_support3.set_task("0x63D77DA2")
-    sq_n_cloud2_support4.set_task("0x63D77DA2")
-    cloud_in(sq_n_cloud2, sq_n_cloud2__vex_cloud, [sq_n_cloud2_support3, sq_n_cloud2_support4])
+${lane(e, "lane_n_two", [
+  ["trig", "pt_n_pit_approach"], 6, ["place", "sq_n_cloud2"], 1,
+  ["dropin", cl("n_cloud2"), ["sq_n_cloud2_support3", "0x63D77DA2"], ["sq_n_cloud2_support4", "0x63D77DA2"]],
+  ["remove", "sq_n_cloud2"],
+])}
 
-script sc_north_push():
-    sleep_until(sq_n_cloud2.alive_count() > 0)
-    sleep_until(sq_n_cloud2.alive_count() == 0)
-    sleep(2)
-    sq_n_cloud1_support1.set_task("0x29B58723")
-    sleep_until(sq_n_cloud1_support1.alive_count() <= 1 or sq_n_cloud1_support2.alive_count() <= 1)
-    sq_n_cloud1_support1.set_task("0x04E91DB2")
-    sq_n_cloud1_support2.set_task("0x04E91DB2")
-    sq_n_cloud1_support3.set_task("0x04E91DB2")
-    sleep(10)
-    sq_n_cloud2_support3.set_task("0x6D75A9E7")
-    sq_n_cloud2_support4.set_task("0x6D75A9E7")`;
+${lane(e, "lane_n_press", [
+  ["down", "sq_n_cloud2"], 2, ["tasks", ["sq_n_cloud1_support1", "0x29B58723"]],
+  ["thin", "sq_n_cloud1_support1", 2, 1],
+  ["tasks", ["sq_n_cloud1_support1", "0x04E91DB2"], ["sq_n_cloud1_support2", "0x04E91DB2"], ["sq_n_cloud1_support3", "0x04E91DB2"]], 10,
+  ["tasks", ["sq_n_cloud2_support3", "0x6D75A9E7"], ["sq_n_cloud2_support4", "0x6D75A9E7"]],
+])}`;
       },
     },
     {
       bundle: SUB,
       header: `The subway: the bundle ${SUB} (slice set 176). Written: the squads one run of the live capture shows activate on the entry to 176, in that order (the wide platform's supports and cloud, the thin platform's supports, the first gate's supports, the second gate's supports, the squads of gates 3 to 5, the second wave of 3 and 5, the second support of 4, and the infinite support of 5), and the triggers (pt_entry, pt_tracks_slope_enter, pt_plat_thin_despawn, pt_warpgate1, pt_warpgate2, pt_warpgate3and4and5resident, pt_warpgate3and4and5, each behind a volume; the entry, slope, gate 1, gate 2 and gates 3 to 5 triggers start groups, read from the names, ours; the others are declared and not waited on). Not written: the warp gate prefabs (pf_warp_gate1 to 5 with their squads), the warp gate hop-on (ho_warpgate_invincible) and filter, the objectives' rows and the squad groups.`,
       body(e) {
-        e.bools.push("gates_done = false", "clear_done = false");
         e.trig("pt_entry", "pt_tracks_slope_enter", "pt_plat_thin_despawn", "pt_warpgate1", "pt_warpgate2", "pt_warpgate3and4and5resident", "pt_warpgate3and4and5");
         const placed = [...PLAT_WIDE, ...PLAT_THIN, ...GATE1, ...GATE2.flat(), ...GATES345.flat()];
         const groups = [
@@ -280,97 +243,54 @@ script sc_north_push():
         e.sq(...placed);
         e.member("sq_plat_wide_cloud__vex_cloud");
         const pointAt = groups.map(([o, sqs]) => `    for sq in ${e.list(sqs)}:\n        sq.set_objective(${o})`).join("\n");
-        return `def begin_gates():
+        const T = (n, t) => [`sq_${n}`, t];
+        return `${PRELUDE}
+
+def begin_gates():
 ${pointAt}
-    sc_platforms.wake()
-    sc_gate_one.wake()
-    sc_gate_two.wake()
-    sc_gates_resident.wake()
-    sc_gates_late.wake()
-    sc_gates_done.wake()
+    ${beats(e, ["lane_plat", "lane_g1", "lane_g2", "lane_resident", "lane_late", "lane_done"].map((n) => ["wake", n]))}
 
-# the platforms: the wide platform's first three squads and the thin platform's two go out at once with their tasks; the fourth wide squad is lowered by the
-# cloud; the wide squads and the thin one then change task as the fourth, the third and the second thin squad thin out (the 56578 reference script's tasks and
-# waits; the cloud's own flight is not written)
-script sc_platforms():
-    sq_plat_wide_support1.set_task("0x36C31FD1")
-    sq_plat_wide_support2.set_task("0x20A42AC5")
-    sq_plat_wide_support3.set_task("0xC32A1969")
-    sq_plat_thin_support1.set_task("0xDE52224B")
-    sq_plat_thin_support2.set_task("0x5B2A550F")
-    ${e.P("sq_plat_wide_support1", "sq_plat_wide_support2", "sq_plat_wide_support3", "sq_plat_thin_support1", "sq_plat_thin_support2")}
-    sq_plat_wide_support4.set_task("0x6AC57B9F")
-    sq_plat_wide_cloud.place()
-    sleep(1)
-    sq_plat_wide_cloud__vex_cloud.drop_squad(sq_plat_wide_support4)
-    sleep_until_timeout(not sq_plat_wide_cloud__vex_cloud.is_dropping(), 60)  # open value: ours
-    sq_plat_wide_cloud.remove()
-    sleep(2)
-    sq_plat_wide_support1.set_task("0x3A8CE58F")
-    sleep_until(sq_plat_wide_support4.alive_count() == 0)
-    sq_plat_wide_support1.set_task("0xAC2C587F")
-    sleep_until(sq_plat_wide_support3.alive_count() <= 1)
-    sq_plat_wide_support3.set_task("0x3A8CE58F")
-    sleep_until(sq_plat_thin_support2.alive_count() <= 1)
-    sq_plat_wide_support2.set_task("0x185D9E52")
-    sq_plat_wide_support3.set_task("0x185D9E52")
+# The platforms and the gates as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the gates' own drops and the cloud's
+# flight are not written).
+${lane(e, "lane_plat", [
+  ["place", T("plat_wide_support1", "0x36C31FD1"), T("plat_wide_support2", "0x20A42AC5"), T("plat_wide_support3", "0xC32A1969"), T("plat_thin_support1", "0xDE52224B"), T("plat_thin_support2", "0x5B2A550F")],
+  ["place", "sq_plat_wide_cloud"], 1, ["dropin", "sq_plat_wide_cloud__vex_cloud", T("plat_wide_support4", "0x6AC57B9F")], ["remove", "sq_plat_wide_cloud"], 2,
+  ["tasks", T("plat_wide_support1", "0x3A8CE58F")], ["down", "sq_plat_wide_support4"], ["tasks", T("plat_wide_support1", "0xAC2C587F")],
+  ["thin", "sq_plat_wide_support3", 2, 1], ["tasks", T("plat_wide_support3", "0x3A8CE58F")],
+  ["thin", "sq_plat_thin_support2", 2, 1], ["tasks", T("plat_wide_support2", "0x185D9E52"), T("plat_wide_support3", "0x185D9E52")],
+])}
 
-# the first gate's squads (placed on the ground: the gate's own drop is not written)
-script sc_gate_one():
-    sleep_until(pt_warpgate1.is_triggered())
-    sleep(1)
-    place(sq_warpgate1_support1, "0xAC171CF7")
-    place(sq_warpgate1_support3, "0xAC171CF7")
-    sleep_until(sq_warpgate1_support1.alive_count() <= 2)
-    sq_warpgate1_support1.set_task("0x80C9B1F0")
-    sq_warpgate1_support3.set_task("0x80C9B1F0")
+${lane(e, "lane_g1", [
+  ["trig", "pt_warpgate1"], 1, ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7")],
+  ["thin", "sq_warpgate1_support1", 3, 1], ["tasks", T("warpgate1_support1", "0x80C9B1F0"), T("warpgate1_support3", "0x80C9B1F0")],
+])}
 
-script sc_gate_two():
-    sleep_until(pt_warpgate2.is_triggered())
-    sleep(1)
-    place(sq_warpgate2_support1, "0x64B8747A")
-    place(sq_warpgate2_support4, "0xF23A76E1")
-    place(sq_warpgate2_support2, "0x64B8747A")
-    sleep_until(sq_warpgate2_support4.alive_count() <= 2)
-    sq_warpgate2_support1.set_task("0x7FC280D9")
-    sq_warpgate2_support2.set_task("0x7FC280D9")
-    sq_warpgate2_support4.set_task("0x4E9047FD")
+${lane(e, "lane_g2", [
+  ["trig", "pt_warpgate2"], 1, ["place", T("warpgate2_support1", "0x64B8747A"), T("warpgate2_support2", "0x64B8747A"), T("warpgate2_support4", "0xF23A76E1")],
+  ["thin", "sq_warpgate2_support4", 3, 1],
+  ["tasks", T("warpgate2_support1", "0x7FC280D9"), T("warpgate2_support2", "0x7FC280D9"), T("warpgate2_support4", "0x4E9047FD")],
+])}
 
-# the squads that stand by gates 3, 4 and 5 are placed when their trigger is reached
-script sc_gates_resident():
-    sleep_until(pt_warpgate3and4and5resident.is_triggered())
-    sleep(1)
-    place(sq_warpgate3_support1, "0x3D02BDC8")
-    place(sq_warpgate4_major_anchor1, "0x54F2200A")
-    place(sq_warpgate4_support1, "0x0AA58791")
-    place(sq_warpgate5_support1, "0x5CC353D6")
+${lane(e, "lane_resident", [
+  ["trig", "pt_warpgate3and4and5resident"], 1,
+  ["place", T("warpgate3_support1", "0x3D02BDC8"), T("warpgate4_major_anchor1", "0x54F2200A"), T("warpgate4_support1", "0x0AA58791"), T("warpgate5_support1", "0x5CC353D6")],
+])}
 
-# gate 3's second squad 2 s after the shared trigger, gate 5's 3 s after it
-script sc_gates_late():
-    sleep_until(pt_warpgate3and4and5.is_triggered())
-    sleep(2)
-    place(sq_warpgate3_support2, "0x9D6DEEFC")
-    sleep(1)
-    place(sq_warpgate5_support2, "0x9D6DEEFC")
-    place(sq_warpgate4_support2, "0x9D6DEEFC")
+${lane(e, "lane_late", [
+  ["trig", "pt_warpgate3and4and5"], 2, ["place", T("warpgate3_support2", "0x9D6DEEFC")], 1,
+  ["place", T("warpgate4_support2", "0x9D6DEEFC"), T("warpgate5_support2", "0x9D6DEEFC")],
+])}
 
-# the gates are done once every squad placed for them is dead (ours: the gates' own squads are not written)
-script sc_gates_done():
-    sleep_until(pt_warpgate3and4and5.is_triggered())
-    sleep_until(${e.D(...placed)})
-    gates_done = true
+# done once every squad the lanes placed is dead; the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
+${lane(e, "lane_done", [["trig", "pt_warpgate3and4and5"], 5, ["downOpt", ...placed], ["flag", "gates_done"]])}
 
 def gates_cleared():
     return gates_done
 
 def begin_clear():
-    sc_clear.wake()
+    ${beats(e, [["wake", "lane_clear"]])}
 
-script sc_clear():
-    ${e.P(INFINITE)}
-    sleep_until(${e.D(INFINITE)})
-    sleep(3)
-    clear_done = true
+${lane(e, "lane_clear", [["place", INFINITE], ["down", INFINITE], 3, ["flag", "clear_done"]])}
 
 def clear_cleared():
     return clear_done`;

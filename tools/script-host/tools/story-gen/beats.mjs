@@ -72,6 +72,7 @@ export function beats(e, list, ind = "    ") {
           flag(e, placedFlag(sq));
           if (t) put(`${sq}.set_task("${t}")`);
           put(`${a[0]}.drop_squad(${sq})`);
+          put(`sleep_until_timeout(not ${a[0]}.is_dropping(), ${LAND_CAP})  # open value (ours)`);
           put(`${placedFlag(sq)} = true`);
         }
         break;

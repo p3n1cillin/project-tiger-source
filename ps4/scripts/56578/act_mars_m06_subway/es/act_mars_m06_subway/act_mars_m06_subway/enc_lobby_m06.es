@@ -13,6 +13,23 @@
 # encounter rows.
 
 @activity_bundle("enc_lobby_m06")
+bool placed_sq_s_cloud1 = false
+bool placed_sq_s_cloud2_support2 = false
+bool placed_sq_s_cloud1_support1 = false
+bool placed_sq_s_cloud2 = false
+bool placed_sq_s_cloud2_support1 = false
+bool placed_sq_s_back_support1 = false
+bool placed_sq_s_back_support2 = false
+bool placed_sq_n_plat_support1 = false
+bool placed_sq_n_mezz_support1 = false
+bool placed_sq_n_pit_turret = false
+bool placed_sq_n_cloud1 = false
+bool placed_sq_n_cloud1_support1 = false
+bool placed_sq_n_cloud1_support2 = false
+bool placed_sq_n_cloud1_support3 = false
+bool placed_sq_n_cloud2 = false
+bool placed_sq_n_cloud2_support3 = false
+bool placed_sq_n_cloud2_support4 = false
 trigger_volume tv_s_cloud_spawn
 player_trigger pt_s_cloud_spawn bind(tv_s_cloud_spawn)
 trigger_volume tv_s_mid_spawn
@@ -56,6 +73,43 @@ squad_member sq_s_cloud1__vex_cloud
 squad_member sq_s_cloud2__vex_cloud
 squad_member sq_n_cloud1__vex_cloud
 squad_member sq_n_cloud2__vex_cloud
+act_mars_m06_subway_squadwait cw_0
+act_mars_m06_subway_squadwait cw_1
+act_mars_m06_subway_squadwait cw_2
+
+# The wait on a squad (ours, see act_mars_m06_subway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_s_back_support1:
+        cw_0.mark()
+    if sq == sq_s_back_support2:
+        cw_1.mark()
+    if sq == sq_n_cloud2:
+        cw_2.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_s_back_support1:
+        return cw_0.gone(sq_s_back_support1, "sq_s_back_support1", false, "")
+    if sq == sq_s_back_support2:
+        return cw_1.gone(sq_s_back_support2, "sq_s_back_support2", false, "")
+    if sq == sq_n_cloud2:
+        return cw_2.gone(sq_n_cloud2, "sq_n_cloud2", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_s_back_support1, "sq_s_back_support1", false, "") or held
+        held = cw_1.observe(sq_s_back_support2, "sq_s_back_support2", false, "") or held
+        held = cw_2.observe(sq_n_cloud2, "sq_n_cloud2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_mars_m06_subway: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
@@ -71,20 +125,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -97,62 +155,74 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A cloud brings squads in: it is placed, 1 s later it lowers each squad in turn (the drop is the squad's placement), and it goes when the last drop is done. ours:
-# a drop the client never finishes is given up after a minute (open value)
-def cloud_in(cloud, pilot, squads):
-    cloud.place()
-    sleep(1)
-    for sq in squads:
-        pilot.drop_squad(sq)
-        sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours
-    cloud.remove()
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
 
+# The lobby as lanes of beats (see beats.mjs): tasks, triggers and gaps are the 56578 reference script's values. A cloud is placed, a second later lowers its
+# squads (the drop is a squad's placement) and leaves; a drop the client never finishes is given up on after a minute (open value, ours).
 def begin_south():
     for sq in [sq_s_cloud1_support1, sq_s_cloud1_support2, sq_s_cloud2_support1, sq_s_cloud2_support2, sq_s_cloud3_support1, sq_s_back_support1, sq_s_back_support2, sq_s_back_support3]:
         sq.set_objective(obj_lobby_m06_s)
-    sc_south_first.wake()
-    sc_south_second.wake()
-    sc_south_push.wake()
-    sc_south_back.wake()
+    lane_s_one.wake()
+    lane_s_two.wake()
+    lane_s_press.wake()
+    lane_s_rear.wake()
 
-# the south's first cloud and the squad on the ground beside it (the 56578 reference script's tasks and waits)
-script sc_south_first():
+script lane_s_one():
     pt_s_cloud_spawn.reset()
     sleep_until(pt_s_cloud_spawn.is_triggered())
     sleep(1)
+    sq_s_cloud1.place()
+    placed_sq_s_cloud1 = true
     sq_s_cloud2_support2.set_task("0x7860D8AB")
     sq_s_cloud2_support2.place()
+    placed_sq_s_cloud2_support2 = true
+    sleep(1)
     sq_s_cloud1_support1.set_task("0x2257CE64")
-    cloud_in(sq_s_cloud1, sq_s_cloud1__vex_cloud, [sq_s_cloud1_support1])
+    sq_s_cloud1__vex_cloud.drop_squad(sq_s_cloud1_support1)
+    sleep_until_timeout(not sq_s_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_s_cloud1_support1 = true
+    sq_s_cloud1.remove()
 
-script sc_south_second():
+script lane_s_two():
     sleep_until(pt_s_cloud_spawn.is_triggered())
     sleep(3)
+    sq_s_cloud2.place()
+    placed_sq_s_cloud2 = true
+    sleep(1)
     sq_s_cloud2_support1.set_task("0xBCF82E06")
-    cloud_in(sq_s_cloud2, sq_s_cloud2__vex_cloud, [sq_s_cloud2_support1])
+    sq_s_cloud2__vex_cloud.drop_squad(sq_s_cloud2_support1)
+    sleep_until_timeout(not sq_s_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_s_cloud2_support1 = true
+    sq_s_cloud2.remove()
 
-# the south squads press forward as the first one thins out, then the second as it does, and fall back to the middle once the party passes it
-script sc_south_push():
-    sleep_until(sq_s_cloud1_support1.alive_count() > 0)
-    sleep_until(sq_s_cloud1_support1.alive_count() <= 1)
+script lane_s_press():
+    sleep_until(placed_sq_s_cloud1_support1)
+    sleep_until_timeout(thinned(sq_s_cloud1_support1, 2, 1), 240)  # open value (ours)
     sq_s_cloud1_support1.set_task("0xE312E136")
     sleep(1)
     sq_s_cloud1_support1.set_task("0xFD1E9768")
     sq_s_cloud2_support1.set_task("0xFD1E9768")
-    sleep_until(sq_s_cloud2_support2.alive_count() <= 1)
+    sleep_until(placed_sq_s_cloud2_support2)
+    sleep_until_timeout(thinned(sq_s_cloud2_support2, 2, 1), 240)  # open value (ours)
     sq_s_cloud2_support2.set_task("0x9D29E053")
     pt_s_mid_spawn.reset()
     sleep_until(pt_s_mid_spawn.is_triggered())
     sq_s_cloud2_support2.set_task("0xB357694F")
 
-script sc_south_back():
+script lane_s_rear():
     pt_s_back_spawn.reset()
     sleep_until(pt_s_back_spawn.is_triggered())
     sleep(1)
     sq_s_back_support1.set_task("0xD1A64DC8")
+    carry_mark(sq_s_back_support1)
     sq_s_back_support1.place()
+    placed_sq_s_back_support1 = true
     sq_s_back_support2.set_task("0xD1A64DC8")
+    carry_mark(sq_s_back_support2)
     sq_s_back_support2.place()
+    placed_sq_s_back_support2 = true
     pt_n_plat_spawn.reset()
     sleep_until(pt_n_plat_spawn.is_triggered())
     sq_s_back_support1.set_task("0x2B95E7DD")
@@ -161,46 +231,70 @@ script sc_south_back():
 def begin_north():
     for sq in [sq_n_plat_support1, sq_n_mezz_support1, sq_n_cloud1_support1, sq_n_cloud1_support2, sq_n_cloud1_support3, sq_n_cloud2_support1, sq_n_cloud2_support2, sq_n_cloud2_support3, sq_n_cloud2_support4, sq_n_pit_turret_support1]:
         sq.set_objective(obj_lobby_m06_n)
-    sc_north_plat.wake()
-    sc_north_clouds.wake()
-    sc_north_second.wake()
-    sc_north_push.wake()
+    lane_n_plat.wake()
+    lane_n_one.wake()
+    lane_n_two.wake()
+    lane_n_press.wake()
 
-# the north platform and the mezzanine 2 s after the platform trigger, with the pit turret; they go on to a second task once the south's back squads are dead
-script sc_north_plat():
+script lane_n_plat():
     sleep_until(pt_n_plat_spawn.is_triggered())
     sleep(2)
     sq_n_plat_support1.set_task("0xED68DC31")
     sq_n_plat_support1.place()
+    placed_sq_n_plat_support1 = true
     sq_n_mezz_support1.set_task("0xED68DC31")
     sq_n_mezz_support1.place()
+    placed_sq_n_mezz_support1 = true
     sq_n_pit_turret.place()
-    sleep_until(sq_s_back_support1.alive_count() + sq_s_back_support2.alive_count() == 0)
+    placed_sq_n_pit_turret = true
+    sleep_until(placed_sq_s_back_support1 and squads_dead([sq_s_back_support1], []) and placed_sq_s_back_support2 and squads_dead([sq_s_back_support2], []))
     sq_n_plat_support1.set_task("0x2305F0E6")
     sq_n_mezz_support1.set_task("0x2305F0E6")
 
-script sc_north_clouds():
+script lane_n_one():
     pt_n_pit_approach.reset()
     sleep_until(pt_n_pit_approach.is_triggered())
     sleep(1)
+    sq_n_cloud1.place()
+    placed_sq_n_cloud1 = true
+    sleep(1)
     sq_n_cloud1_support1.set_task("0x473E6AE2")
+    sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support1)
+    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_n_cloud1_support1 = true
     sq_n_cloud1_support2.set_task("0xFCE82AE8")
+    sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support2)
+    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_n_cloud1_support2 = true
     sq_n_cloud1_support3.set_task("0x8680E5C4")
-    cloud_in(sq_n_cloud1, sq_n_cloud1__vex_cloud, [sq_n_cloud1_support3, sq_n_cloud1_support2, sq_n_cloud1_support1])
+    sq_n_cloud1__vex_cloud.drop_squad(sq_n_cloud1_support3)
+    sleep_until_timeout(not sq_n_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_n_cloud1_support3 = true
+    sq_n_cloud1.remove()
 
-script sc_north_second():
+script lane_n_two():
     sleep_until(pt_n_pit_approach.is_triggered())
     sleep(6)
+    carry_mark(sq_n_cloud2)
+    sq_n_cloud2.place()
+    placed_sq_n_cloud2 = true
+    sleep(1)
     sq_n_cloud2_support3.set_task("0x63D77DA2")
+    sq_n_cloud2__vex_cloud.drop_squad(sq_n_cloud2_support3)
+    sleep_until_timeout(not sq_n_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_n_cloud2_support3 = true
     sq_n_cloud2_support4.set_task("0x63D77DA2")
-    cloud_in(sq_n_cloud2, sq_n_cloud2__vex_cloud, [sq_n_cloud2_support3, sq_n_cloud2_support4])
+    sq_n_cloud2__vex_cloud.drop_squad(sq_n_cloud2_support4)
+    sleep_until_timeout(not sq_n_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
+    placed_sq_n_cloud2_support4 = true
+    sq_n_cloud2.remove()
 
-script sc_north_push():
-    sleep_until(sq_n_cloud2.alive_count() > 0)
-    sleep_until(sq_n_cloud2.alive_count() == 0)
+script lane_n_press():
+    sleep_until(placed_sq_n_cloud2 and squads_dead([sq_n_cloud2], []))
     sleep(2)
     sq_n_cloud1_support1.set_task("0x29B58723")
-    sleep_until(sq_n_cloud1_support1.alive_count() <= 1 or sq_n_cloud1_support2.alive_count() <= 1)
+    sleep_until(placed_sq_n_cloud1_support1)
+    sleep_until_timeout(thinned(sq_n_cloud1_support1, 2, 1), 240)  # open value (ours)
     sq_n_cloud1_support1.set_task("0x04E91DB2")
     sq_n_cloud1_support2.set_task("0x04E91DB2")
     sq_n_cloud1_support3.set_task("0x04E91DB2")
