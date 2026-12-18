@@ -144,6 +144,9 @@ pub struct Character {
     /// `profile` decoded (29,560 bytes), when known: what edits start from.
     #[serde(default, with = "b64::opt")]
     pub profile_object: Option<Vec<u8>>,
+    /// The last decoded profile that undecoded ones replaced: what a push's new equips are told by.
+    #[serde(skip)]
+    pub replaced_object: Option<Vec<u8>>,
     /// The family-3 character payload (`D1_CHARACTER_FILE`).
     #[serde(default, with = "b64::opt")]
     pub character: Option<Vec<u8>>,
@@ -950,7 +953,9 @@ impl Store {
         if matches!(source, "vendor" | "loot" | "control" | "push") {
             c.played = true;
         }
-        c.profile_object = None;
+        if let Some(o) = c.profile_object.take() {
+            c.replaced_object = Some(o);
+        }
         c.profile_stale = false;
         true
     }
@@ -1066,6 +1071,20 @@ impl Store {
             Err(e) => events.push(format!("⛔ reputation not folded into the profile: {e}")),
         }
         Ok(events)
+    }
+
+    /// [`Store::adopt_object`] for a delivered push, and the equips that push made. None when the
+    /// payload is no longer the served one, or when its object was already known (the vendor's own
+    /// commit, whose equip request follows it).
+    fn adopt_pushed(&mut self, payload: &[u8], object: Vec<u8>) -> anyhow::Result<(Vec<String>, Vec<(u64, u16, usize)>)> {
+        let first = self.chr().profile_object.is_none() && self.chr().profile.as_deref() == Some(payload);
+        let events = self.adopt_object(payload, object)?;
+        let c = self.chr();
+        let equips = match (&c.replaced_object, &c.profile_object) {
+            (Some(before), Some(after)) if first => newly_equipped(before, after),
+            _ => Vec::new(),
+        };
+        Ok((events, equips))
     }
 
     /// One completion of `activity` in the record: its count, its reward row's unlock flags and
@@ -5682,44 +5701,44 @@ fn equip_follows_push() -> bool {
     std::env::var("D1_EQUIP_FOLLOWS_PUSH").is_ok_and(|v| v == "1")
 }
 
+/// The instance a profile object wears in equipped entry `i` (0 = none).
+fn equipped_at(object: &[u8], i: usize) -> u64 {
+    let p = layout::EQUIPPED + 8 * i;
+    object.get(p..p + 8).map_or(0, |b| u64::from_le_bytes(b.try_into().expect("8 bytes")))
+}
+
 /// The `(instance, content, equipped entry)` that `after` equips and `before` did not.
 fn newly_equipped(before: &[u8], after: &[u8]) -> Vec<(u64, u16, usize)> {
-    let at = |o: &[u8], i: usize| {
-        let p = crate::progression::layout::EQUIPPED + 8 * i;
-        o.get(p..p + 8).map_or(0, |b| u64::from_le_bytes(b.try_into().expect("8 bytes")))
-    };
     (0..20)
-        .filter(|&i| at(after, i) != at(before, i))
+        .filter(|&i| equipped_at(after, i) != equipped_at(before, i))
         .filter_map(|i| {
-            let instance = at(after, i);
+            let instance = equipped_at(after, i);
             let (content, index) = crate::vendor::equipped_entry(after, instance)?;
             (index == i).then_some((instance, content, index))
         })
         .collect()
 }
 
-/// Decode `payload` with the client's codec off the caller's task, then adopt it. `before` is the
-/// profile object it replaced, when its new equips are to be followed.
-fn decode_later(payload: Vec<u8>, before: Option<Vec<u8>>) {
+/// Decode `payload` with the client's codec off the caller's task, then adopt it. `follow_equips`:
+/// the equips it made are followed into the in-world loadout.
+fn decode_later(payload: Vec<u8>, follow_equips: bool) {
     let who = crate::players::current();
     std::thread::spawn(move || crate::players::run_as(who, || {
         let oracle = crate::vendor::oracle_path();
         let mut follow = Vec::new();
         match crate::vendor::decode_object(&oracle, "0x80801743", &payload, "store-profile") {
-            Ok(obj) => {
-                if let Some(b) = &before {
-                    follow = newly_equipped(b, &obj);
+            Ok(obj) => with("profile", |s| {
+                let (events, equips) = s.adopt_pushed(&payload, obj)?;
+                if follow_equips {
+                    follow = equips;
                 }
-                with("profile", |s| {
-                    let events = s.adopt_object(&payload, obj)?;
-                    if events.iter().any(|e| e.contains("completed") || e.contains("unlock")) {
-                        s.save("profile decoded: a completion")?;
-                    } else {
-                        s.touch("profile decoded");
-                    }
-                    Ok(events)
-                })
-            }
+                if events.iter().any(|e| e.contains("completed") || e.contains("unlock")) {
+                    s.save("profile decoded: a completion")?;
+                } else {
+                    s.touch("profile decoded");
+                }
+                Ok(events)
+            }),
             Err(e) => {
                 tracing::warn!("      ⛔ player store: the delivered profile did not decode ({e:#}); its summary waits");
                 return;
@@ -5730,7 +5749,13 @@ fn decode_later(payload: Vec<u8>, before: Option<Vec<u8>>) {
         if let Err(e) = push_profile("profile decoded: reputation folded in") {
             tracing::warn!("      ⛔ player store: the reputation push failed ({e:#})");
         }
+        // One at a time, and only what is still worn: a later push may have replaced it meanwhile.
+        static FOLLOW: Mutex<()> = Mutex::new(());
+        let _one = FOLLOW.lock().unwrap_or_else(|e| e.into_inner());
         for (instance, content, index) in follow {
+            if view(|s| s.chr().profile_object.as_ref().is_some_and(|o| equipped_at(o, index) != instance)).unwrap_or(false) {
+                continue;
+            }
             match follow_equip(instance, content, index) {
                 Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT (profile push): {w}"),
                 Err(e) => tracing::warn!("      ⛔ equip by profile push: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
@@ -5742,9 +5767,7 @@ fn decode_later(payload: Vec<u8>, before: Option<Vec<u8>>) {
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
-    let mut before = None;
     with("profile push", |s| {
-        before = if equip_follows_push() { s.chr().profile_object.clone() } else { None };
         decode = s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
             s.put_item(soid, element);
@@ -5755,7 +5778,7 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
         Ok(Vec::new())
     });
     if decode {
-        decode_later(payload.to_vec(), before);
+        decode_later(payload.to_vec(), equip_follows_push());
     }
     // A new item's art and default dyes, looked up now rather than when it is first equipped
     // (the first equip of a just-given item waited ~1.3 s for them).
@@ -5842,7 +5865,7 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
         Ok(Vec::new())
     });
     if let Some(p) = decode {
-        decode_later(p, None);
+        decode_later(p, false);
     }
 }
 
@@ -8274,6 +8297,21 @@ mod tests {
         assert_eq!(newly_equipped(&before, &wear(&before, 6, 0xA2)), vec![(0xA2, 12, 6)]);
         assert_eq!(newly_equipped(&before, &wear(&before, 6, 0)), vec![], "an emptied entry");
         assert_eq!(newly_equipped(&before, &wear(&before, 7, 0xA2)), vec![], "the wrong entry for the item");
+
+        // Two quick pushes: the one that was replaced before it decoded equips nothing, the last one is told from what was worn.
+        let d = tempdir("equip-push");
+        let mut s = open(&d.0, &lab_sources());
+        let (a, b) = (wear(&before, 6, 0xA2), wear(&wear(&before, 6, 0), 7, 0xA1));
+        s.set_profile(b"worn", "push");
+        s.adopt_object(b"worn", before.clone()).unwrap();
+        s.set_profile(b"a", "push");
+        s.set_profile(b"b", "push");
+        assert_eq!(s.adopt_pushed(b"a", a.clone()).unwrap().1, vec![], "replaced");
+        assert_eq!(s.adopt_pushed(b"b", b).unwrap().1, vec![]);
+        s.set_profile(b"c", "push");
+        s.set_profile(b"d", "push");
+        assert_eq!(s.adopt_pushed(b"d", a.clone()).unwrap().1, vec![(0xA2, 12, 6)]);
+        assert_eq!(s.adopt_pushed(b"d", a).unwrap().1, vec![], "already known");
     }
 
     /// Stream O: the commands the activity host writes (checkpoint clears, lockouts, grants).
