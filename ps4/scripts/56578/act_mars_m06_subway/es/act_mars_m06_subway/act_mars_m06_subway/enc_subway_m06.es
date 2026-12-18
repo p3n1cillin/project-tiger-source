@@ -31,6 +31,10 @@ trigger_volume tv_warpgate3and4and5resident
 player_trigger pt_warpgate3and4and5resident bind(tv_warpgate3and4and5resident)
 trigger_volume tv_warpgate3and4and5
 player_trigger pt_warpgate3and4and5 bind(tv_warpgate3and4and5)
+objective obj_subway_m06_plat_wide
+objective obj_subway_m06_plat_thin
+objective obj_subway_m06_tracks_bend
+objective obj_subway_m06_maint
 squad sq_plat_wide_support1
 squad sq_plat_wide_support2
 squad sq_plat_wide_support3
@@ -52,6 +56,7 @@ squad sq_warpgate5_support1
 squad sq_warpgate3_support2
 squad sq_warpgate5_support2
 squad sq_warpgate4_support2
+squad_member sq_plat_wide_cloud__vex_cloud
 squad sq_warpgate5_support_infinite
 act_mars_m06_subway_squadwait cw_0
 act_mars_m06_subway_squadwait cw_1
@@ -75,9 +80,6 @@ act_mars_m06_subway_squadwait cw_18
 act_mars_m06_subway_squadwait cw_19
 act_mars_m06_subway_squadwait cw_20
 act_mars_m06_subway_squadwait cw_21
-
-def arm_squad(sq):
-    pass
 
 # The wait on a squad (ours, see act_mars_m06_subway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -210,15 +212,11 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -257,28 +255,118 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_gates():
-    sc_gates.wake()
+    for sq in [sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4]:
+        sq.set_objective(obj_subway_m06_plat_wide)
+    for sq in [sq_plat_thin_support1, sq_plat_thin_support2, sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4]:
+        sq.set_objective(obj_subway_m06_plat_thin)
+    for sq in [sq_warpgate2_support1, sq_warpgate2_support2, sq_warpgate2_support3, sq_warpgate2_support4]:
+        sq.set_objective(obj_subway_m06_tracks_bend)
+    for sq in [sq_warpgate3_support1, sq_warpgate3_support2, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate4_support2, sq_warpgate5_support1, sq_warpgate5_support2, sq_warpgate5_support_infinite]:
+        sq.set_objective(obj_subway_m06_maint)
+    sc_platforms.wake()
+    sc_gate_one.wake()
+    sc_gate_two.wake()
+    sc_gates_resident.wake()
+    sc_gates_late.wake()
+    sc_gates_done.wake()
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_gates():
-    pt_entry.reset()
-    sleep_until(pt_entry.is_triggered())
-    place_squads([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4, sq_plat_wide_cloud], [])
-    pt_tracks_slope_enter.reset()
-    sleep_until(pt_tracks_slope_enter.is_triggered())
-    place_squads([sq_plat_thin_support1, sq_plat_thin_support2], [])
+# the platforms: the wide platform's first three squads and the thin platform's two go out at once with their tasks; the fourth wide squad is lowered by the
+# cloud; the wide squads and the thin one then change task as the fourth, the third and the second thin squad thin out (the 56578 reference script's tasks and
+# waits; the cloud's own flight is not written)
+script sc_platforms():
+    sq_plat_wide_support1.set_task("0x36C31FD1")
+    sq_plat_wide_support2.set_task("0x20A42AC5")
+    sq_plat_wide_support3.set_task("0xC32A1969")
+    sq_plat_thin_support1.set_task("0xDE52224B")
+    sq_plat_thin_support2.set_task("0x5B2A550F")
+    place_squads([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_thin_support1, sq_plat_thin_support2], [])
+    sq_plat_wide_support4.set_task("0x6AC57B9F")
+    carry_mark(sq_plat_wide_cloud)
+    sq_plat_wide_cloud.place()
+    sleep(1)
+    sq_plat_wide_cloud__vex_cloud.drop_squad(sq_plat_wide_support4)
+    sleep_until_timeout(not sq_plat_wide_cloud__vex_cloud.is_dropping(), 60)  # open value: ours
+    sq_plat_wide_cloud.remove()
+    sleep(2)
+    sq_plat_wide_support1.set_task("0x3A8CE58F")
+    sleep_until(sq_plat_wide_support4.alive_count() == 0)
+    sq_plat_wide_support1.set_task("0xAC2C587F")
+    sleep_until(sq_plat_wide_support3.alive_count() <= 1)
+    sq_plat_wide_support3.set_task("0x3A8CE58F")
+    sleep_until(sq_plat_thin_support2.alive_count() <= 1)
+    sq_plat_wide_support2.set_task("0x185D9E52")
+    sq_plat_wide_support3.set_task("0x185D9E52")
+
+# the first gate's squads (placed on the ground: the gate's own drop is not written)
+script sc_gate_one():
     pt_warpgate1.reset()
     sleep_until(pt_warpgate1.is_triggered())
-    place_squads([sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4], [])
+    sleep(1)
+    sq_warpgate1_support1.set_task("0xAC171CF7")
+    carry_mark(sq_warpgate1_support1)
+    sq_warpgate1_support1.place()
+    sq_warpgate1_support3.set_task("0xAC171CF7")
+    carry_mark(sq_warpgate1_support3)
+    sq_warpgate1_support3.place()
+    sleep_until(sq_warpgate1_support1.alive_count() <= 2)
+    sq_warpgate1_support1.set_task("0x80C9B1F0")
+    sq_warpgate1_support3.set_task("0x80C9B1F0")
+
+script sc_gate_two():
     pt_warpgate2.reset()
     sleep_until(pt_warpgate2.is_triggered())
-    place_squads([sq_warpgate2_support1, sq_warpgate2_support4], [])
-    place_squads([sq_warpgate2_support2, sq_warpgate2_support3], [])
+    sleep(1)
+    sq_warpgate2_support1.set_task("0x64B8747A")
+    carry_mark(sq_warpgate2_support1)
+    sq_warpgate2_support1.place()
+    sq_warpgate2_support4.set_task("0xF23A76E1")
+    carry_mark(sq_warpgate2_support4)
+    sq_warpgate2_support4.place()
+    sq_warpgate2_support2.set_task("0x64B8747A")
+    carry_mark(sq_warpgate2_support2)
+    sq_warpgate2_support2.place()
+    sleep_until(sq_warpgate2_support4.alive_count() <= 2)
+    sq_warpgate2_support1.set_task("0x7FC280D9")
+    sq_warpgate2_support2.set_task("0x7FC280D9")
+    sq_warpgate2_support4.set_task("0x4E9047FD")
+
+# the squads that stand by gates 3, 4 and 5 are placed when their trigger is reached
+script sc_gates_resident():
+    pt_warpgate3and4and5resident.reset()
+    sleep_until(pt_warpgate3and4and5resident.is_triggered())
+    sleep(1)
+    sq_warpgate3_support1.set_task("0x3D02BDC8")
+    carry_mark(sq_warpgate3_support1)
+    sq_warpgate3_support1.place()
+    sq_warpgate4_major_anchor1.set_task("0x54F2200A")
+    carry_mark(sq_warpgate4_major_anchor1)
+    sq_warpgate4_major_anchor1.place()
+    sq_warpgate4_support1.set_task("0x0AA58791")
+    carry_mark(sq_warpgate4_support1)
+    sq_warpgate4_support1.place()
+    sq_warpgate5_support1.set_task("0x5CC353D6")
+    carry_mark(sq_warpgate5_support1)
+    sq_warpgate5_support1.place()
+
+# gate 3's second squad 2 s after the shared trigger, gate 5's 3 s after it
+script sc_gates_late():
     pt_warpgate3and4and5.reset()
     sleep_until(pt_warpgate3and4and5.is_triggered())
-    place_squads([sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1], [])
-    place_squads([sq_warpgate3_support2, sq_warpgate5_support2], [])
-    place_squads([sq_warpgate4_support2], [])
+    sleep(2)
+    sq_warpgate3_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate3_support2)
+    sq_warpgate3_support2.place()
+    sleep(1)
+    sq_warpgate5_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate5_support2)
+    sq_warpgate5_support2.place()
+    sq_warpgate4_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate4_support2)
+    sq_warpgate4_support2.place()
+
+# the gates are done once every squad placed for them is dead (ours: the gates' own squads are not written)
+script sc_gates_done():
+    sleep_until(pt_warpgate3and4and5.is_triggered())
     sleep_until(squads_dead([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4, sq_plat_wide_cloud, sq_plat_thin_support1, sq_plat_thin_support2, sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4, sq_warpgate2_support1, sq_warpgate2_support4, sq_warpgate2_support2, sq_warpgate2_support3, sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1, sq_warpgate3_support2, sq_warpgate5_support2, sq_warpgate4_support2], []))
     gates_done = true
 
@@ -291,6 +379,7 @@ def begin_clear():
 script sc_clear():
     place_squads([sq_warpgate5_support_infinite], [])
     sleep_until(squads_dead([sq_warpgate5_support_infinite], []))
+    sleep(3)
     clear_done = true
 
 def clear_cleared():

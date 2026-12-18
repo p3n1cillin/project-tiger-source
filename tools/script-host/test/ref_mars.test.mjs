@@ -105,3 +105,15 @@ describe("The Garden's Spire follows the reference script on the content export"
     assert.ok(t(/sq_bridge_b_a:set_task/) < t(/sq_bridge_b_b:set_task/));
   });
 });
+
+const M06 = "act_mars_m06_subway";
+describe("A Rising Tide follows the reference script on the content export", { skip }, () => {
+  it("the lobby's and the subway's squads go to the reference's tasks in its order, the clouds lower their squads", async () => {
+    const logs = await replay(M06, 3000);
+    const t = (re) => first(logs, re);
+    assert.ok(t(/sq_s_cloud2_support2:set_task\(0x7860D8AB\)/) <= t(/sq_s_cloud1__vex_cloud t2#\d+ drop #1/));
+    assert.ok(t(/sq_n_cloud1_support3:set_task\(0x8680E5C4\)/) < t(/sq_n_cloud1__vex_cloud t2#\d+ drop #1/));
+    assert.ok(t(/sq_plat_wide_support4:set_task\(0x6AC57B9F\)/) < t(/sq_plat_wide_cloud__vex_cloud t2#\d+ drop #1/));
+    assert.ok(t(/sq_warpgate1_support1:set_task\(0xAC171CF7\)/) > 0 && t(/sq_warpgate2_support1:set_task\(0x64B8747A\)/) > 0, "both gates get their squads");
+  });
+});
