@@ -181,11 +181,11 @@ def disarm_grid():
         e.decl("objective", "obj_fallen_dome_c_m2_piperoom");
         e.decl("objective", "obj_fallen_dome_c_m2_guards");
         const pipe = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_fallen_piperoom/.test(r.name) && !r.name.startsWith("sq_t2_")).map((r) => r.name);
-        const guards = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_fallen_(guards|wave)/.test(r.name) && !r.name.startsWith("sq_t2_")).map((r) => r.name);
+        const guards = e.rows.rows.filter((r) => r.typeId === 1 && (/^sq_fallen_(guards|wave)/.test(r.name) || /^sq_t2_fallen_wave02[ab]$/.test(r.name))).map((r) => r.name);
         e.sq(...pipe, ...guards);
         return `# The pipe room's squads are pointed at the pipe-room objective and the guards and waves at the guards objective, and each squad that moves is
 # tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
-# and the waves another, each walking a table in the generator. The tier-2 squads (sq_t2_*) are not used by the 56578 reference script and are not placed.
+# and the waves another, each walking a table in the generator. The live capture places sq_t2_fallen_wave02a and b with the second-wave squads, so they are placed there. The reference script never names them: inferred (ours), the tier-2 twin of wave02a follows wave02a's tasks and the twin of wave02b stays untasked like wave02b.
 def begin_pipe_room():
     obj_placement_m2_o3a.arm()
     for sq in [${pipe.join(", ")}]:
@@ -210,7 +210,7 @@ script run_pipe_room():
     ${beats(e, [
       3, ["bring", ["sq_fallen_piperoom02a", "0x8F0587D9"], ["sq_fallen_piperoom02b", "0x2B7C851E"]],
       ["down", "sq_fallen_piperoom02a"], ["bring", ["sq_fallen_piperoom_reinf01", "0xA422EB12"]], 5.3, ["tasks", ["sq_fallen_piperoom_reinf01", "0x2B7C851D"]],
-      ["place", "sq_fallen_wave02c", "sq_fallen_wave02d", "sq_fallen_wave02e", "sq_fallen_wave03c"],
+      ["place", "sq_t2_fallen_wave02a", "sq_t2_fallen_wave02b", "sq_fallen_wave02c", "sq_fallen_wave02d", "sq_fallen_wave02e", "sq_fallen_wave03c"],
       ["reach", "pt_fallen_guards_spawn01", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards01", "0x2B7C8518"]],
       ["reach", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards02a", "0x8F0587DD"], ["sq_fallen_guards02b", "0x8F0587DD"]], 0.5, ["bring", ["sq_fallen_guards02c", "0x8F0587DD"]],
       0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]], 1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
@@ -227,8 +227,8 @@ script run_waves():
       ["down", "sq_fallen_wave01a"], 0.7,
       ["tasks", ["sq_fallen_wave01a", "0x043EEF51"], ["sq_fallen_wave01b", "0x043EEF51"], ["sq_fallen_wave01c", "0x043EEF51"]], 4.5,
       ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]], 1.8,
-      ["tasks", ["sq_fallen_wave02a", "0x043EEF53"]], 6.1, ["tasks", ["sq_fallen_wave02c", "0xB4CD5448"]], 2.7, ["tasks", ["sq_fallen_wave02a", "0x52670312"]],
-      0.2, ["tasks", ["sq_fallen_wave02d", "0xB4CD5448"]], 0.3, ["tasks", ["sq_fallen_wave02a", "0x92058C93"]], 2.8, ["tasks", ["sq_fallen_wave02e", "0xB4CD5448"]],
+      ["tasks", ["sq_fallen_wave02a", "0x043EEF53"], ["sq_t2_fallen_wave02a", "0x043EEF53"]], 6.1, ["tasks", ["sq_fallen_wave02c", "0xB4CD5448"]], 2.7, ["tasks", ["sq_fallen_wave02a", "0x52670312"], ["sq_t2_fallen_wave02a", "0x52670312"]],
+      0.2, ["tasks", ["sq_fallen_wave02d", "0xB4CD5448"]], 0.3, ["tasks", ["sq_fallen_wave02a", "0x92058C93"], ["sq_t2_fallen_wave02a", "0x92058C93"]], 2.8, ["tasks", ["sq_fallen_wave02e", "0xB4CD5448"]],
       ["down", "sq_fallen_wave02b"], 0.9, ["bring", ["sq_fallen_wave03a", "0x91058B21"]], 2.7, ["bring", ["sq_fallen_wave03b", "0x2C9B98FD"]],
       ["down", "sq_fallen_wave03a"], ["tasks", ["sq_fallen_wave03a", "0x91058B27"], ["sq_fallen_wave03b", "0x91058B27"]],
       ["down", "sq_fallen_wave03b"],

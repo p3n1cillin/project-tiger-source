@@ -47,7 +47,9 @@ squad sq_fallen_wave01a
 squad sq_fallen_wave01b
 squad sq_fallen_wave01c
 squad sq_fallen_wave02a
+squad sq_t2_fallen_wave02a
 squad sq_fallen_wave02b
+squad sq_t2_fallen_wave02b
 squad sq_fallen_wave02c
 squad sq_fallen_wave02d
 squad sq_fallen_wave02e
@@ -164,12 +166,12 @@ def wait_fall(boss):
 
 # The pipe room's squads are pointed at the pipe-room objective and the guards and waves at the guards objective, and each squad that moves is
 # tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
-# and the waves another, each walking a table in the generator. The tier-2 squads (sq_t2_*) are not used by the 56578 reference script and are not placed.
+# and the waves another, each walking a table in the generator. The live capture places sq_t2_fallen_wave02a and b with the second-wave squads, so they are placed there. The reference script never names them: inferred (ours), the tier-2 twin of wave02a follows wave02a's tasks and the twin of wave02b stays untasked like wave02b.
 def begin_pipe_room():
     obj_placement_m2_o3a.arm()
     for sq in [sq_fallen_piperoom01a, sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_piperoom02b, sq_fallen_piperoom_reinf01]:
         sq.set_objective(obj_fallen_dome_c_m2_piperoom)
-    for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b, sq_fallen_wave03c]:
+    for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_t2_fallen_wave02a, sq_fallen_wave02b, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b, sq_fallen_wave03c]:
         sq.set_objective(obj_fallen_dome_c_m2_guards)
     run_pipe_room.wake()
 
@@ -196,7 +198,7 @@ script run_pipe_room():
     place_squads([sq_fallen_piperoom_reinf01], [])
     sleep(5.3)
     sq_fallen_piperoom_reinf01.set_task("0x2B7C851D")
-    place_squads([sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
+    place_squads([sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
     pt_fallen_guards_spawn01.reset()
     pt_fallen_guards_spawn02.reset()
     sleep_until_timeout(pt_fallen_guards_spawn01.is_triggered() or pt_fallen_guards_spawn02.is_triggered(), 300)  # open value (ours)
@@ -235,14 +237,17 @@ script run_waves():
     sq_fallen_wave01c.set_task("0x043EEF52")
     sleep(1.8)
     sq_fallen_wave02a.set_task("0x043EEF53")
+    sq_t2_fallen_wave02a.set_task("0x043EEF53")
     sleep(6.1)
     sq_fallen_wave02c.set_task("0xB4CD5448")
     sleep(2.7)
     sq_fallen_wave02a.set_task("0x52670312")
+    sq_t2_fallen_wave02a.set_task("0x52670312")
     sleep(0.2)
     sq_fallen_wave02d.set_task("0xB4CD5448")
     sleep(0.3)
     sq_fallen_wave02a.set_task("0x92058C93")
+    sq_t2_fallen_wave02a.set_task("0x92058C93")
     sleep(2.8)
     sq_fallen_wave02e.set_task("0xB4CD5448")
     sleep_until(squads_dead([sq_fallen_wave02b], []))
