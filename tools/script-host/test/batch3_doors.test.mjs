@@ -40,14 +40,14 @@ describe("script text", () => {
       return i;
     };
     const order = [
-      'fight([sq_fallen_piperoom01a, sq_fallen_piperoom01b], [])',
+      'place_squads([sq_fallen_piperoom01a, sq_fallen_piperoom01b], [])',
       "sleep(1.3)",
       "o_basement_door01.set_device_position(1)",
       "sleep(3)",
-      'fight([sq_fallen_piperoom02a, sq_fallen_piperoom02b], [])',
+      'place_squads([sq_fallen_piperoom02a, sq_fallen_piperoom02b], [])',
     ].map(at);
     assert.deepEqual(order, [...order].sort((x, y) => x - y));
-    const w = t.slice(t.indexOf("script sc_fallen_waves_run():"), t.indexOf("def waves_cleared"));
+    const w = t.slice(t.indexOf("script run_waves():"), t.indexOf("def waves_cleared"));
     assert.ok(w.indexOf("waves_done = true") < w.indexOf("sleep(13.3)"), "the objective does not wait for the console");
     assert.ok(w.indexOf("sleep(13.3)") < w.indexOf("obj_placement_m2_o3a._object.set_device_position(1)"));
   });
@@ -152,9 +152,9 @@ describe("The Warmind's doors on the content export", { skip }, () => {
     assert.ok(!writes[0].interactable, "the first write is the plain door object");
     assert.ok(writes[0].t < writes[1].t, "the door opens before the console");
     assert.ok(writes[1].interactable, "the second write is the console (an object with an interactable)");
-    const pair = when(logs, /sc_pipe_room:\d+ squads_dead.*sq_fallen_piperoom01a, sq_fallen_piperoom01b reported dead/);
+    const pair = when(logs, /run_pipe_room:\d+ squads_dead.*sq_fallen_piperoom01b reported dead/);
     assert.ok(Math.abs(writes[0].t - pair - 1.3) < 0.5, `the door opens 1.3 s after the pair (${writes[0].t - pair})`);
-    const waves = when(logs, /sc_fallen_waves_run:\d+ squads_dead.*sq_fallen_wave03a, sq_fallen_wave03b reported dead/);
+    const waves = when(logs, /run_waves:\d+ squads_dead.*sq_fallen_wave03b reported dead/);
     assert.ok(Math.abs(writes[1].t - waves - 13.3) < 0.5, `the console opens 13.3 s after the waves (${writes[1].t - waves})`);
   });
 });

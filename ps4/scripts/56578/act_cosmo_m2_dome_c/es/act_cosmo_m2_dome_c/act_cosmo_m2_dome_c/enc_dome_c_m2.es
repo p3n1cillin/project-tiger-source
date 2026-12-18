@@ -26,18 +26,19 @@
 bool pipe_done = false
 bool waves_done = false
 object o_basement_door01
+trigger_volume tv_fallen_guards_spawn01
+player_trigger pt_fallen_guards_spawn01 bind(tv_fallen_guards_spawn01)
+trigger_volume tv_fallen_guards_spawn02
+player_trigger pt_fallen_guards_spawn02 bind(tv_fallen_guards_spawn02)
+sequence seq_fallen_wave_announce
+objective obj_fallen_dome_c_m2_piperoom
+objective obj_fallen_dome_c_m2_guards
 squad sq_fallen_piperoom01a
 squad sq_fallen_piperoom01b
 squad sq_fallen_piperoom02a
 squad sq_fallen_piperoom02b
 squad sq_fallen_piperoom_reinf01
 squad sq_fallen_guards01
-squad sq_t2_fallen_wave02a
-squad sq_t2_fallen_wave02b
-squad sq_fallen_wave02c
-squad sq_fallen_wave02d
-squad sq_fallen_wave02e
-squad sq_fallen_wave03c
 squad sq_fallen_guards02a
 squad sq_fallen_guards02b
 squad sq_fallen_guards02c
@@ -47,8 +48,12 @@ squad sq_fallen_wave01b
 squad sq_fallen_wave01c
 squad sq_fallen_wave02a
 squad sq_fallen_wave02b
+squad sq_fallen_wave02c
+squad sq_fallen_wave02d
+squad sq_fallen_wave02e
 squad sq_fallen_wave03a
 squad sq_fallen_wave03b
+squad sq_fallen_wave03c
 act_cosmo_m2_dome_c_interact obj_placement_m2_o3a
 act_cosmo_m2_dome_c_interact_plain obj_placement_m2_o4b
 act_cosmo_m2_dome_c_squadwait cw_0
@@ -58,120 +63,40 @@ act_cosmo_m2_dome_c_squadwait cw_3
 act_cosmo_m2_dome_c_squadwait cw_4
 act_cosmo_m2_dome_c_squadwait cw_5
 act_cosmo_m2_dome_c_squadwait cw_6
-act_cosmo_m2_dome_c_squadwait cw_7
-act_cosmo_m2_dome_c_squadwait cw_8
-act_cosmo_m2_dome_c_squadwait cw_9
-act_cosmo_m2_dome_c_squadwait cw_10
-act_cosmo_m2_dome_c_squadwait cw_11
-act_cosmo_m2_dome_c_squadwait cw_12
-act_cosmo_m2_dome_c_squadwait cw_13
-act_cosmo_m2_dome_c_squadwait cw_14
-act_cosmo_m2_dome_c_squadwait cw_15
-act_cosmo_m2_dome_c_squadwait cw_16
-act_cosmo_m2_dome_c_squadwait cw_17
-act_cosmo_m2_dome_c_squadwait cw_18
-act_cosmo_m2_dome_c_squadwait cw_19
-act_cosmo_m2_dome_c_squadwait cw_20
-act_cosmo_m2_dome_c_squadwait cw_21
-act_cosmo_m2_dome_c_squadwait cw_22
 
 # The wait on a squad (ours, see act_cosmo_m2_dome_c_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_fallen_piperoom01a:
-        cw_0.mark()
     if sq == sq_fallen_piperoom01b:
-        cw_1.mark()
+        cw_0.mark()
     if sq == sq_fallen_piperoom02a:
-        cw_2.mark()
-    if sq == sq_fallen_piperoom02b:
-        cw_3.mark()
-    if sq == sq_fallen_piperoom_reinf01:
-        cw_4.mark()
-    if sq == sq_fallen_guards01:
-        cw_5.mark()
-    if sq == sq_t2_fallen_wave02a:
-        cw_6.mark()
-    if sq == sq_t2_fallen_wave02b:
-        cw_7.mark()
-    if sq == sq_fallen_wave02c:
-        cw_8.mark()
-    if sq == sq_fallen_wave02d:
-        cw_9.mark()
-    if sq == sq_fallen_wave02e:
-        cw_10.mark()
-    if sq == sq_fallen_wave03c:
-        cw_11.mark()
-    if sq == sq_fallen_guards02a:
-        cw_12.mark()
+        cw_1.mark()
     if sq == sq_fallen_guards02b:
-        cw_13.mark()
-    if sq == sq_fallen_guards02c:
-        cw_14.mark()
-    if sq == sq_fallen_guards02d:
-        cw_15.mark()
+        cw_2.mark()
     if sq == sq_fallen_wave01a:
-        cw_16.mark()
-    if sq == sq_fallen_wave01b:
-        cw_17.mark()
-    if sq == sq_fallen_wave01c:
-        cw_18.mark()
-    if sq == sq_fallen_wave02a:
-        cw_19.mark()
+        cw_3.mark()
     if sq == sq_fallen_wave02b:
-        cw_20.mark()
+        cw_4.mark()
     if sq == sq_fallen_wave03a:
-        cw_21.mark()
+        cw_5.mark()
     if sq == sq_fallen_wave03b:
-        cw_22.mark()
+        cw_6.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_fallen_piperoom01a:
-        return cw_0.gone(sq_fallen_piperoom01a, "sq_fallen_piperoom01a", false, "")
     if sq == sq_fallen_piperoom01b:
-        return cw_1.gone(sq_fallen_piperoom01b, "sq_fallen_piperoom01b", false, "")
+        return cw_0.gone(sq_fallen_piperoom01b, "sq_fallen_piperoom01b", false, "")
     if sq == sq_fallen_piperoom02a:
-        return cw_2.gone(sq_fallen_piperoom02a, "sq_fallen_piperoom02a", false, "")
-    if sq == sq_fallen_piperoom02b:
-        return cw_3.gone(sq_fallen_piperoom02b, "sq_fallen_piperoom02b", false, "")
-    if sq == sq_fallen_piperoom_reinf01:
-        return cw_4.gone(sq_fallen_piperoom_reinf01, "sq_fallen_piperoom_reinf01", false, "")
-    if sq == sq_fallen_guards01:
-        return cw_5.gone(sq_fallen_guards01, "sq_fallen_guards01", false, "")
-    if sq == sq_t2_fallen_wave02a:
-        return cw_6.gone(sq_t2_fallen_wave02a, "sq_t2_fallen_wave02a", false, "")
-    if sq == sq_t2_fallen_wave02b:
-        return cw_7.gone(sq_t2_fallen_wave02b, "sq_t2_fallen_wave02b", false, "")
-    if sq == sq_fallen_wave02c:
-        return cw_8.gone(sq_fallen_wave02c, "sq_fallen_wave02c", false, "")
-    if sq == sq_fallen_wave02d:
-        return cw_9.gone(sq_fallen_wave02d, "sq_fallen_wave02d", false, "")
-    if sq == sq_fallen_wave02e:
-        return cw_10.gone(sq_fallen_wave02e, "sq_fallen_wave02e", false, "")
-    if sq == sq_fallen_wave03c:
-        return cw_11.gone(sq_fallen_wave03c, "sq_fallen_wave03c", false, "")
-    if sq == sq_fallen_guards02a:
-        return cw_12.gone(sq_fallen_guards02a, "sq_fallen_guards02a", false, "")
+        return cw_1.gone(sq_fallen_piperoom02a, "sq_fallen_piperoom02a", false, "")
     if sq == sq_fallen_guards02b:
-        return cw_13.gone(sq_fallen_guards02b, "sq_fallen_guards02b", false, "")
-    if sq == sq_fallen_guards02c:
-        return cw_14.gone(sq_fallen_guards02c, "sq_fallen_guards02c", false, "")
-    if sq == sq_fallen_guards02d:
-        return cw_15.gone(sq_fallen_guards02d, "sq_fallen_guards02d", false, "")
+        return cw_2.gone(sq_fallen_guards02b, "sq_fallen_guards02b", false, "")
     if sq == sq_fallen_wave01a:
-        return cw_16.gone(sq_fallen_wave01a, "sq_fallen_wave01a", true, "in the last fight of this world, before its end")
-    if sq == sq_fallen_wave01b:
-        return cw_17.gone(sq_fallen_wave01b, "sq_fallen_wave01b", true, "in the last fight of this world, before its end")
-    if sq == sq_fallen_wave01c:
-        return cw_18.gone(sq_fallen_wave01c, "sq_fallen_wave01c", true, "in the last fight of this world, before its end")
-    if sq == sq_fallen_wave02a:
-        return cw_19.gone(sq_fallen_wave02a, "sq_fallen_wave02a", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_fallen_wave01a, "sq_fallen_wave01a", false, "")
     if sq == sq_fallen_wave02b:
-        return cw_20.gone(sq_fallen_wave02b, "sq_fallen_wave02b", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_fallen_wave02b, "sq_fallen_wave02b", false, "")
     if sq == sq_fallen_wave03a:
-        return cw_21.gone(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end")
+        return cw_5.gone(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end")
     if sq == sq_fallen_wave03b:
-        return cw_22.gone(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -180,29 +105,13 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_fallen_piperoom01a, "sq_fallen_piperoom01a", false, "") or held
-        held = cw_1.observe(sq_fallen_piperoom01b, "sq_fallen_piperoom01b", false, "") or held
-        held = cw_2.observe(sq_fallen_piperoom02a, "sq_fallen_piperoom02a", false, "") or held
-        held = cw_3.observe(sq_fallen_piperoom02b, "sq_fallen_piperoom02b", false, "") or held
-        held = cw_4.observe(sq_fallen_piperoom_reinf01, "sq_fallen_piperoom_reinf01", false, "") or held
-        held = cw_5.observe(sq_fallen_guards01, "sq_fallen_guards01", false, "") or held
-        held = cw_6.observe(sq_t2_fallen_wave02a, "sq_t2_fallen_wave02a", false, "") or held
-        held = cw_7.observe(sq_t2_fallen_wave02b, "sq_t2_fallen_wave02b", false, "") or held
-        held = cw_8.observe(sq_fallen_wave02c, "sq_fallen_wave02c", false, "") or held
-        held = cw_9.observe(sq_fallen_wave02d, "sq_fallen_wave02d", false, "") or held
-        held = cw_10.observe(sq_fallen_wave02e, "sq_fallen_wave02e", false, "") or held
-        held = cw_11.observe(sq_fallen_wave03c, "sq_fallen_wave03c", false, "") or held
-        held = cw_12.observe(sq_fallen_guards02a, "sq_fallen_guards02a", false, "") or held
-        held = cw_13.observe(sq_fallen_guards02b, "sq_fallen_guards02b", false, "") or held
-        held = cw_14.observe(sq_fallen_guards02c, "sq_fallen_guards02c", false, "") or held
-        held = cw_15.observe(sq_fallen_guards02d, "sq_fallen_guards02d", false, "") or held
-        held = cw_16.observe(sq_fallen_wave01a, "sq_fallen_wave01a", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(sq_fallen_wave01b, "sq_fallen_wave01b", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(sq_fallen_wave01c, "sq_fallen_wave01c", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_fallen_wave02a, "sq_fallen_wave02a", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_fallen_wave02b, "sq_fallen_wave02b", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_fallen_piperoom01b, "sq_fallen_piperoom01b", false, "") or held
+        held = cw_1.observe(sq_fallen_piperoom02a, "sq_fallen_piperoom02a", false, "") or held
+        held = cw_2.observe(sq_fallen_guards02b, "sq_fallen_guards02b", false, "") or held
+        held = cw_3.observe(sq_fallen_wave01a, "sq_fallen_wave01a", false, "") or held
+        held = cw_4.observe(sq_fallen_wave02b, "sq_fallen_wave02b", false, "") or held
+        held = cw_5.observe(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -253,9 +162,16 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The pipe room's squads are pointed at the pipe-room objective and the guards and waves at the guards objective, and each squad that moves is
+# tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
+# and the waves another, each walking a table in the generator. The tier-2 squads (sq_t2_*) are not used by the 56578 reference script and are not placed.
 def begin_pipe_room():
     obj_placement_m2_o3a.arm()
-    sc_pipe_room.wake()
+    for sq in [sq_fallen_piperoom01a, sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_piperoom02b, sq_fallen_piperoom_reinf01]:
+        sq.set_objective(obj_fallen_dome_c_m2_piperoom)
+    for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b, sq_fallen_wave03c]:
+        sq.set_objective(obj_fallen_dome_c_m2_guards)
+    run_pipe_room.wake()
 
 def o3a_used():
     return obj_placement_m2_o3a.used()
@@ -263,25 +179,83 @@ def o3a_used():
 def disarm_o3a():
     obj_placement_m2_o3a.disarm()
 
-script sc_pipe_room():
-    fight([sq_fallen_piperoom01a, sq_fallen_piperoom01b], [])
-    sleep(1.3)  # the 56578 reference script's timing
+script run_pipe_room():
+    place_squads([sq_fallen_piperoom01a, sq_fallen_piperoom01b], [])
+    sleep_until(squads_dead([sq_fallen_piperoom01b], []))
+    sq_fallen_piperoom01a.set_task("0x2B7C851E")
+    sq_fallen_piperoom01b.set_task("0x2B7C851E")
+    sleep(1.3)
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)
-    sleep(3)  # the 56578 reference script's timing
-    fight([sq_fallen_piperoom02a, sq_fallen_piperoom02b], [])
-    fight([sq_fallen_piperoom_reinf01], [])
-    fight([sq_fallen_guards01, sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
-    fight([sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d], [])
+    sleep(3)
+    sq_fallen_piperoom02a.set_task("0x8F0587D9")
+    sq_fallen_piperoom02b.set_task("0x2B7C851E")
+    place_squads([sq_fallen_piperoom02a, sq_fallen_piperoom02b], [])
+    sleep_until(squads_dead([sq_fallen_piperoom02a], []))
+    sq_fallen_piperoom_reinf01.set_task("0xA422EB12")
+    place_squads([sq_fallen_piperoom_reinf01], [])
+    sleep(5.3)
+    sq_fallen_piperoom_reinf01.set_task("0x2B7C851D")
+    place_squads([sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
+    pt_fallen_guards_spawn01.reset()
+    pt_fallen_guards_spawn02.reset()
+    sleep_until_timeout(pt_fallen_guards_spawn01.is_triggered() or pt_fallen_guards_spawn02.is_triggered(), 300)  # open value (ours)
+    sq_fallen_guards01.set_task("0x2B7C8518")
+    place_squads([sq_fallen_guards01], [])
+    sleep_until_timeout(pt_fallen_guards_spawn02.is_triggered(), 300)  # open value (ours)
+    sq_fallen_guards02a.set_task("0x8F0587DD")
+    sq_fallen_guards02b.set_task("0x8F0587DD")
+    place_squads([sq_fallen_guards02a, sq_fallen_guards02b], [])
+    sleep(0.5)
+    sq_fallen_guards02c.set_task("0x8F0587DD")
+    place_squads([sq_fallen_guards02c], [])
+    sleep(0.8)
+    sq_fallen_guards02d.set_task("0x8F0587DD")
+    place_squads([sq_fallen_guards02d], [])
+    sleep(1)
+    sq_fallen_guards01.set_task("0x92058C9E")
+    sleep_until(squads_dead([sq_fallen_guards02b], []))
+    sleep(8.9)
+    seq_fallen_wave_announce.start()
     pipe_done = true
 
 def begin_waves():
-    sc_fallen_waves_run.wake()
+    run_waves.wake()
 
-script sc_fallen_waves_run():
-    fight([sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c], [])
-    fight([sq_fallen_wave02a, sq_fallen_wave02b], [])
-    fight([sq_fallen_wave03a, sq_fallen_wave03b], [])
+script run_waves():
+    place_squads([sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_fallen_wave02b], [])
+    sleep_until(squads_dead([sq_fallen_wave01a], []))
+    sleep(0.7)
+    sq_fallen_wave01a.set_task("0x043EEF51")
+    sq_fallen_wave01b.set_task("0x043EEF51")
+    sq_fallen_wave01c.set_task("0x043EEF51")
+    sleep(4.5)
+    sq_fallen_wave01a.set_task("0x043EEF52")
+    sq_fallen_wave01b.set_task("0x043EEF52")
+    sq_fallen_wave01c.set_task("0x043EEF52")
+    sleep(1.8)
+    sq_fallen_wave02a.set_task("0x043EEF53")
+    sleep(6.1)
+    sq_fallen_wave02c.set_task("0xB4CD5448")
+    sleep(2.7)
+    sq_fallen_wave02a.set_task("0x52670312")
+    sleep(0.2)
+    sq_fallen_wave02d.set_task("0xB4CD5448")
+    sleep(0.3)
+    sq_fallen_wave02a.set_task("0x92058C93")
+    sleep(2.8)
+    sq_fallen_wave02e.set_task("0xB4CD5448")
+    sleep_until(squads_dead([sq_fallen_wave02b], []))
+    sleep(0.9)
+    sq_fallen_wave03a.set_task("0x91058B21")
+    place_squads([sq_fallen_wave03a], [])
+    sleep(2.7)
+    sq_fallen_wave03b.set_task("0x2C9B98FD")
+    place_squads([sq_fallen_wave03b], [])
+    sleep_until(squads_dead([sq_fallen_wave03a], []))
+    sq_fallen_wave03a.set_task("0x91058B27")
+    sq_fallen_wave03b.set_task("0x91058B27")
+    sleep_until(squads_dead([sq_fallen_wave03b], []))
     waves_done = true
     sleep(13.3)  # the 56578 reference script's timing, from the last wave's death; objectives do not wait for it
     obj_placement_m2_o3a._object.set_device_position(1)

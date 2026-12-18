@@ -61,3 +61,14 @@ describe("The Last Array", () => {
     assert.doesNotMatch(m, /corridors_cleared/);
   });
 });
+
+describe("The Warmind", () => {
+  it("tasks the pipe room, the guards (from the party's triggers) and the waves before moving them on", () => {
+    const e = text("act_cosmo_m2_dome_c", "enc_dome_c_m2.es");
+    assert.match(e, /sq\.set_objective\(obj_fallen_dome_c_m2_piperoom\)/);
+    assert.match(e, /sq\.set_objective\(obj_fallen_dome_c_m2_guards\)/);
+    inOrder(e, ["script run_pipe_room()", "o_basement_door01.set_device_position(1)", 'sq_fallen_piperoom02a.set_task("0x8F0587D9")', "sleep_until_timeout(pt_fallen_guards_spawn01", 'sq_fallen_guards02a.set_task("0x8F0587DD")',
+      "seq_fallen_wave_announce.start()", "script run_waves()", 'sq_fallen_wave01a.set_task("0x043EEF51")', 'sq_fallen_wave03b.set_task("0x2C9B98FD")', "sleep(13.3)"]);
+    assert.doesNotMatch(e, /sq_t2_/);
+  });
+});

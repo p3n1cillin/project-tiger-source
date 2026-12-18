@@ -4,6 +4,26 @@ import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
+// The Fallen's choreography as tables (ours). A beat is a number (seconds to wait) or ["tasks", [squad, hash]...] (retask), ["bring", [squad, hash]...]
+// (task, then place together), ["place", squad...], ["reach", trigger...] (a wait for the party at a trigger or a later one, capped at STEP_CAP s counted from
+// the beat before), ["down", squad...] (the squads were reported alive and have fallen: the encounter's squad-wait pattern), ["raw", text]. The hashes, the
+// gaps and the trigger-to-squad relations are the 56578 reference script's; its squads that get no task there (the pipe room's first pair) get none here.
+const STEP_CAP = 300; // s (open value, ours): the longest a step waits on the party before the flow goes on
+const beats = (e, list) => list.map((b) => {
+  if (typeof b === "number") return `sleep(${b})`;
+  const [kind, ...a] = b;
+  const set = () => a.map(([sq, h]) => `${sq}.set_task("${h}")`).join("\n    ");
+  switch (kind) {
+    case "tasks": return set();
+    case "bring": return `${set()}\n    ${e.P(...a.map(([sq]) => sq))}`;
+    case "place": return e.P(...a);
+    case "reach": return `sleep_until_timeout(${a.map((t) => `${t}.is_triggered()`).join(" or ")}, ${STEP_CAP})  # open value (ours)`;
+    case "down": return `sleep_until(${e.D(...a)})`;
+    case "raw": return a[0];
+    default: throw new Error(kind);
+  }
+}).join("\n    ");
+
 export const W = "act_cosmo_m2_dome_c";
 const P = "cosmo_m2_phase";
 const DOME = "enc_dome_c_m2";
@@ -156,9 +176,23 @@ def disarm_grid():
       body(e) {
         e.bools.push("pipe_done = false", "waves_done = false");
         e.obj("o_basement_door01");
-        return `def begin_pipe_room():
+        e.trig("pt_fallen_guards_spawn01", "pt_fallen_guards_spawn02");
+        e.decl("sequence", "seq_fallen_wave_announce");
+        e.decl("objective", "obj_fallen_dome_c_m2_piperoom");
+        e.decl("objective", "obj_fallen_dome_c_m2_guards");
+        const pipe = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_fallen_piperoom/.test(r.name) && !r.name.startsWith("sq_t2_")).map((r) => r.name);
+        const guards = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_fallen_(guards|wave)/.test(r.name) && !r.name.startsWith("sq_t2_")).map((r) => r.name);
+        e.sq(...pipe, ...guards);
+        return `# The pipe room's squads are pointed at the pipe-room objective and the guards and waves at the guards objective, and each squad that moves is
+# tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
+# and the waves another, each walking a table in the generator. The tier-2 squads (sq_t2_*) are not used by the 56578 reference script and are not placed.
+def begin_pipe_room():
     obj_placement_m2_o3a.arm()
-    sc_pipe_room.wake()
+    for sq in [${pipe.join(", ")}]:
+        sq.set_objective(obj_fallen_dome_c_m2_piperoom)
+    for sq in [${guards.join(", ")}]:
+        sq.set_objective(obj_fallen_dome_c_m2_guards)
+    run_pipe_room.wake()
 
 def o3a_used():
     return obj_placement_m2_o3a.used()
@@ -166,25 +200,39 @@ def o3a_used():
 def disarm_o3a():
     obj_placement_m2_o3a.disarm()
 
-script sc_pipe_room():
-    ${e.F("sq_fallen_piperoom01a", "sq_fallen_piperoom01b")}
-    sleep(1.3)  # the 56578 reference script's timing
+script run_pipe_room():
+    ${beats(e, [
+      ["place", "sq_fallen_piperoom01a", "sq_fallen_piperoom01b"], ["down", "sq_fallen_piperoom01b"],
+      ["tasks", ["sq_fallen_piperoom01a", "0x2B7C851E"], ["sq_fallen_piperoom01b", "0x2B7C851E"]], 1.3,
+    ])}
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)
-    sleep(3)  # the 56578 reference script's timing
-    ${e.F("sq_fallen_piperoom02a", "sq_fallen_piperoom02b")}
-    ${e.F("sq_fallen_piperoom_reinf01")}
-    ${e.F("sq_fallen_guards01", "sq_t2_fallen_wave02a", "sq_t2_fallen_wave02b", /^sq_fallen_wave02[c-e]$/, "sq_fallen_wave03c")}
-    ${e.F(/^sq_fallen_guards02[a-d]$/)}
+    ${beats(e, [
+      3, ["bring", ["sq_fallen_piperoom02a", "0x8F0587D9"], ["sq_fallen_piperoom02b", "0x2B7C851E"]],
+      ["down", "sq_fallen_piperoom02a"], ["bring", ["sq_fallen_piperoom_reinf01", "0xA422EB12"]], 5.3, ["tasks", ["sq_fallen_piperoom_reinf01", "0x2B7C851D"]],
+      ["place", "sq_fallen_wave02c", "sq_fallen_wave02d", "sq_fallen_wave02e", "sq_fallen_wave03c"],
+      ["reach", "pt_fallen_guards_spawn01", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards01", "0x2B7C8518"]],
+      ["reach", "pt_fallen_guards_spawn02"], ["bring", ["sq_fallen_guards02a", "0x8F0587DD"], ["sq_fallen_guards02b", "0x8F0587DD"]], 0.5, ["bring", ["sq_fallen_guards02c", "0x8F0587DD"]],
+      0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]], 1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
+      ["down", "sq_fallen_guards02b"], 8.9, ["raw", "seq_fallen_wave_announce.start()"],
+    ])}
     pipe_done = true
 
 def begin_waves():
-    sc_fallen_waves_run.wake()
+    run_waves.wake()
 
-script sc_fallen_waves_run():
-    ${e.F(/^sq_fallen_wave01[a-c]$/)}
-    ${e.F("sq_fallen_wave02a", "sq_fallen_wave02b")}
-    ${e.F("sq_fallen_wave03a", "sq_fallen_wave03b")}
+script run_waves():
+    ${beats(e, [
+      ["place", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c", "sq_fallen_wave02a", "sq_fallen_wave02b"],
+      ["down", "sq_fallen_wave01a"], 0.7,
+      ["tasks", ["sq_fallen_wave01a", "0x043EEF51"], ["sq_fallen_wave01b", "0x043EEF51"], ["sq_fallen_wave01c", "0x043EEF51"]], 4.5,
+      ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]], 1.8,
+      ["tasks", ["sq_fallen_wave02a", "0x043EEF53"]], 6.1, ["tasks", ["sq_fallen_wave02c", "0xB4CD5448"]], 2.7, ["tasks", ["sq_fallen_wave02a", "0x52670312"]],
+      0.2, ["tasks", ["sq_fallen_wave02d", "0xB4CD5448"]], 0.3, ["tasks", ["sq_fallen_wave02a", "0x92058C93"]], 2.8, ["tasks", ["sq_fallen_wave02e", "0xB4CD5448"]],
+      ["down", "sq_fallen_wave02b"], 0.9, ["bring", ["sq_fallen_wave03a", "0x91058B21"]], 2.7, ["bring", ["sq_fallen_wave03b", "0x2C9B98FD"]],
+      ["down", "sq_fallen_wave03a"], ["tasks", ["sq_fallen_wave03a", "0x91058B27"], ["sq_fallen_wave03b", "0x91058B27"]],
+      ["down", "sq_fallen_wave03b"],
+    ])}
     waves_done = true
     sleep(13.3)  # the 56578 reference script's timing, from the last wave's death; objectives do not wait for it
     obj_placement_m2_o3a._object.set_device_position(1)
