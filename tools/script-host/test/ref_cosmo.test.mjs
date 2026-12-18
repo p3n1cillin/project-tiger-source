@@ -32,7 +32,7 @@ describe("The Dark Within", () => {
   const e = text("act_cosmo_m1_dome_a", "enc_dome_a_m1.es");
   it("points the squads at the bundle's objective and tasks them from the intro triggers", () => {
     assert.match(e, /sq\.set_objective\(obj_hive_dome_a01\)/);
-    inOrder(e, ['sleep_until(pt_spawn_hive_intro01.is_triggered())', 'set_task("0xC0A49850")', 'sleep_until(pt_spawn_hive_intro02_force.is_triggered())', 'set_task("0x8F0587DE")']);
+    inOrder(e, ['sleep_until_timeout(pt_spawn_hive_intro01.is_triggered()', 'set_task("0xC0A49850")', 'sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered()', 'set_task("0x8F0587DE")']);
   });
   it("tasks the wizard before it is placed and the rush after it falls", () => {
     const u = e.slice(e.indexOf("script sc_upper():"));
@@ -46,9 +46,9 @@ describe("The Last Array", () => {
     const c = text(w, "enc_dome_c_m4.es");
     assert.match(c, /sq\.set_objective\(obj_dome_c_m4_fallen\)/);
     assert.match(c, /sq\.set_objective\(obj_dome_c_m4_hive\)/);
-    inOrder(c, ["place_on_task(sq_fallen_corridor01a", "sleep_until(pm_refresh_corridor01", "place_on_task(sq_fallen_corridor01c1", "place_on_task(sq_fallen_flank01", "place_on_task(sq_fallen_ctrlambush01", "place_on_task(sq_hive_assault_thrall_first1", "place_on_task(sq_hive_assault_heavy03a"]);
+    inOrder(c, ["bring_in(sq_fallen_corridor01a", "sleep_until_timeout(pm_refresh_corridor01", "bring_in(sq_fallen_corridor01c1", "bring_in(sq_fallen_flank01", "bring_in(sq_fallen_ctrlambush01", "bring_in(sq_hive_assault_thrall_first1", "bring_in(sq_hive_assault_heavy03a"]);
     const a = text(w, "enc_dome_a_m4.es");
-    inOrder(a, ["sleep_until(pm_players_domea_upper02.test_any_inside())", "place_on_task(sq_hive_upper01", "place_on_task(sq_fallen_upper_anchors01"]);
+    inOrder(a, ["sleep_until_timeout(pm_players_domea_upper02.test_any_inside()", "bring_in(sq_hive_upper01", "bring_in(sq_fallen_upper_anchors01"]);
   });
   it("lets the console be used without clearing the corridors first", () => {
     const m = text(w, `${w}_mission2.esp`);

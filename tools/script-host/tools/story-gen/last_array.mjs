@@ -9,9 +9,26 @@ const P = "cosmo_m4_phase";
 const DOMEA = "enc_dome_a_m4";
 const DOMEC = "enc_dome_c_m4";
 
-// A task as the 56578 reference script names it, written as the export's hash of the name (the reference's own names hash to the tasks of the
-// bundle's two AI objectives; the generator checks nothing here, the replay test does).
-const T = (name) => `"0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}"`;
+// A task as the 56578 reference script names it, written as the export's hash of the name.
+const T = (name) => `0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+
+// A flow written as rows (ours): a number sleeps that many seconds; ["task", squad, task] retasks (task a name or a hash literal); ["go", squad, task]
+// tasks and places; ["wait", condition] waits and gives up after WAIT_CAP s; ["group", squads..., task] retasks several.
+const WAIT_CAP = 300; // s (open value, ours): a wait the client may never satisfy gives up after this long, so the flow still moves on
+const task = (t) => (t.startsWith("0x") ? t : T(t));
+const flow = (rows) => rows.map((r) => {
+  if (typeof r === "number") return `sleep(${r})`;
+  const [verb, ...a] = r;
+  if (verb === "task") return `${a[0]}.set_task("${task(a[1])}")`;
+  if (verb === "go") return `bring_in(${a[0]}, "${task(a[1])}")`;
+  if (verb === "group") return `for sq in [${a.slice(0, -1).join(", ")}]:\n        sq.set_task("${task(a.at(-1))}")`;
+  if (verb === "wait") return `sleep_until_timeout(${a[0]}, ${WAIT_CAP})  # open value (ours)`;
+  throw new Error(verb);
+}).join("\n    ");
+const BRING_IN = `# a squad is given its task, then placed
+def bring_in(sq, task):
+    sq.set_task(task)
+    sq.place()`;
 
 // A fight whose group takes single squads and elements of an array of squads (the array is declared whole; the host binds
 // the elements): fight([elements..., singles...], []).
@@ -111,8 +128,8 @@ set_activity_complete()`,
         e.decl("objective", "obj_dome_a_hive_m4");
         e.decl("objective", "obj_dome_a_fallen_m4");
         e.sq("sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01");
-        return `# The 56578 reference script points each side's squads at its own AI objective as the bundle starts and gives every squad a task
-# before it is placed (a placed squad without one stands where it spawned). The squads come in once a player is in the upper floor's monitor.
+        return `# Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed (the tasks and their
+# order are the 56578 reference script's; a placed squad without a task stands where it spawned).
 # the gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1)
 def open_gate():
     o_door01.create()
@@ -122,32 +139,23 @@ def open_gate():
     for sq in [sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01]:
         sq.set_objective(obj_dome_a_fallen_m4)
 
-def place_on_task(sq, task):
-    sq.set_task(task)
-    sq.place()
+${BRING_IN}
 
 def begin_upper():
     sc_upper.wake()
 
 script sc_upper():
-    sleep_until(pm_players_domea_upper02.test_any_inside())
-    place_on_task(sq_hive_upper01, "0x185D6C4D")
-    place_on_task(sq_hive_upper02, ${T("task_4")})
-    place_on_task(sq_fallen_upper_front01, ${T("task")})
-    place_on_task(sq_fallen_upper_back01, ${T("task_1")})
-    place_on_task(sq_fallen_upper_sniper01, ${T("task_5")})
-    place_on_task(sq_fallen_upper_anchors01, "0xE52F741B")
-    sq_hive_upper03.set_task(${T("task_8")})
-    sleep(17)
-    sq_fallen_upper_front01.set_task(${T("task_4")})
+    ${flow([
+      ["wait", "pm_players_domea_upper02.test_any_inside()"],
+      ["go", "sq_hive_upper01", "0x185D6C4D"], ["go", "sq_hive_upper02", "task_4"], ["go", "sq_fallen_upper_front01", "task"], ["go", "sq_fallen_upper_back01", "task_1"],
+      ["go", "sq_fallen_upper_sniper01", "task_5"], ["go", "sq_fallen_upper_anchors01", "0xE52F741B"], ["task", "sq_hive_upper03", "task_8"],
+      17, ["task", "sq_fallen_upper_front01", "task_4"],
+    ])}
     sq_hive_upper03.place()
-    sq_hive_upper01.set_task(${T("task")})
-    sq_hive_upper02.set_task(${T("task")})
-    sq_hive_upper03.set_task(${T("task")})
-    sleep(21)
-    sq_fallen_upper_front01.set_task("0xE52F741B")
-    sq_fallen_upper_back01.set_task("0xE52F741B")
-    sq_fallen_upper_sniper01.set_task("0xE52F741B")
+    ${flow([
+      ["group", "sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "task"],
+      21, ["group", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "0xE52F741B"],
+    ])}
     sleep_until(${e.D(/^sq_hive_upper0[1-3]$/, "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01")})
     upper_done = true
 
@@ -182,15 +190,11 @@ def open_auto_door():
         sq.set_objective(obj_dome_c_m4_fallen)
     for sq in [${hive.join(", ")}, sq_hive_assault_thrall[0], sq_hive_assault_thrall[1]]:
         sq.set_objective(obj_dome_c_m4_hive)
-    place_on_task(sq_fallen_corridor01a, ${T("t_corridor01")})
-    place_on_task(sq_fallen_corridor01b, ${T("task_1")})
-    place_on_task(sq_fallen_corridor02a, ${T("task_2")})
-    place_on_task(sq_fallen_corridor02b, "0x3C7C73C1")
+    ${flow([["go", "sq_fallen_corridor01a", "t_corridor01"], ["go", "sq_fallen_corridor01b", "task_1"], ["go", "sq_fallen_corridor02a", "task_2"], ["go", "sq_fallen_corridor02b", "0x3C7C73C1"]])}
 
-def place_on_task(sq, task):
-    sq.set_task(task)
-    sq.place()
+${BRING_IN}
 
+# the party is outside, or past the first corridor
 def outside():
     return pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside()
 
@@ -200,43 +204,25 @@ def past_corridor01():
 def begin_corridors():
     sc_control_fights.wake()
 
+# The Fallen of the corridors, the landing, the guards and the ambush (the 56578 reference script's tasks, order and gaps; the skiff is not
+# written, so the landing squad is placed where the skiff would set it down). A step that waits on the party also goes on once the party is past it.
 script sc_control_fights():
-    sleep(6)
-    sq_fallen_corridor01a.set_task(${T("task_4")})
-    # each step also goes on once the player is past it (the reference's guard for a run that skips a volume)
-    sleep_until(pm_refresh_corridor01.test_any_inside() or past_corridor01())
-    sq_fallen_corridor01a.set_task(${T("t_corridor01")})
-    sleep_until(pm_corridor01c_spawn.test_any_inside() or past_corridor01())
-    place_on_task(sq_fallen_corridor01c1, ${T("t_corridor01_1")})
-    place_on_task(sq_fallen_corridor01d, ${T("t_corridor01b")})
-    sleep_until(sq_fallen_corridor02a.alive_count() == 0 or outside())
-    sq_fallen_corridor02a.set_task(${T("t_corridor02a")})
-    sq_fallen_corridor02b.set_task(${T("t_corridor02a")})
-    sleep_until(outside())
-    for sq in [sq_fallen_corridor01a, sq_fallen_corridor01b, sq_fallen_corridor01c1, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b]:
-        sq.set_task(${T("task_5")})
-    place_on_task(sq_fallen_flank01, ${T("t_raised01")})
-    place_on_task(sq_fallen_raised01, "0x3FB06BC8")
-    place_on_task(sq_fallen_landing01, ${T("task")})  # the reference drops it from the skiff
-    sleep(5)
-    sleep_until(sq_fallen_flank01.alive_count() <= 1)
-    sq_fallen_landing01.set_task(${T("t_flank01")})
-    sq_fallen_flank01.set_task(${T("t_flank01")})
-    sleep_until(sq_fallen_flank01.alive_count() == 0)
-    sleep(6)
-    sq_fallen_landing01.set_task(${T("t_landing01")})
-    sq_fallen_flank01.set_task(${T("t_landing01")})
-    sq_fallen_raised01.set_task(${T("t_landing01")})
-    place_on_task(sq_fallen_controlentrance01, ${T("t_controlentrance01_1")})
-    place_on_task(sq_fallen_controlentrance_shanks, ${T("t_controlentrance01b")})
-    place_on_task(sq_fallen_controlentrance_guards, ${T("t_controlentrance01")})
-    sleep_until(pm_refresh_guards01.test_any_inside())
-    sq_fallen_controlentrance01.set_task(${T("task_3")})
-    place_on_task(sq_fallen_ctrlambush01, ${T("t_ctrlambush")})
-    place_on_task(sq_fallen_ctrlambush03, ${T("t_ctrlambush")})
-    place_on_task(sq_fallen_ctrlambush02, ${T("t_ctrlambush")})
-    sleep(5)
-    sq_fallen_controlentrance01.set_task(${T("t_controlentrance01")})
+    ${flow([
+      6, ["task", "sq_fallen_corridor01a", "task_4"],
+      ["wait", "pm_refresh_corridor01.test_any_inside() or past_corridor01()"], ["task", "sq_fallen_corridor01a", "t_corridor01"],
+      ["wait", "pm_corridor01c_spawn.test_any_inside() or past_corridor01()"], ["go", "sq_fallen_corridor01c1", "t_corridor01_1"], ["go", "sq_fallen_corridor01d", "t_corridor01b"],
+      ["wait", "sq_fallen_corridor02a.alive_count() == 0 or outside()"], ["group", "sq_fallen_corridor02a", "sq_fallen_corridor02b", "t_corridor02a"],
+      ["wait", "outside()"],
+      ["group", "sq_fallen_corridor01a", "sq_fallen_corridor01b", "sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_corridor02a", "sq_fallen_corridor02b", "task_5"],
+      ["go", "sq_fallen_flank01", "t_raised01"], ["go", "sq_fallen_raised01", "0x3FB06BC8"], ["go", "sq_fallen_landing01", "task"],
+      5, ["wait", "sq_fallen_flank01.alive_count() <= 1"], ["group", "sq_fallen_landing01", "sq_fallen_flank01", "t_flank01"],
+      ["wait", "sq_fallen_flank01.alive_count() == 0"],
+      6, ["group", "sq_fallen_landing01", "sq_fallen_flank01", "sq_fallen_raised01", "t_landing01"],
+      ["go", "sq_fallen_controlentrance01", "t_controlentrance01_1"], ["go", "sq_fallen_controlentrance_shanks", "t_controlentrance01b"], ["go", "sq_fallen_controlentrance_guards", "t_controlentrance01"],
+      ["wait", "pm_refresh_guards01.test_any_inside()"], ["task", "sq_fallen_controlentrance01", "task_3"],
+      ["go", "sq_fallen_ctrlambush01", "t_ctrlambush"], ["go", "sq_fallen_ctrlambush03", "t_ctrlambush"], ["go", "sq_fallen_ctrlambush02", "t_ctrlambush"],
+      5, ["task", "sq_fallen_controlentrance01", "t_controlentrance01"],
+    ])}
 
 def arm_o2():
     obj_placement_m4_o2.arm()
@@ -274,45 +260,22 @@ script sc_satellites():
 # The three Hive waves in the reference's order and gaps. Ours: the ships are not written, so each squad is placed where the ship would drop it;
 # the reference waits for the party to cross the wave02 monitor first, and ends the phase when the last wave is down.
 script sc_hive_assault_run():
-    sleep_until(pm_outdoor_enc_wave02.test_any_inside())
-    sleep(14)  # the two fly-bys (1 s apart) and the first ship's approach, 12 s
-    place_on_task(sq_hive_assault_thrall_first1, ${T("t_thrall_1")})
-    place_on_task(sq_hive_assault_thrall_first2, ${T("t_thrall_1")})
+    ${flow([
+      ["wait", "pm_outdoor_enc_wave02.test_any_inside()"], 14,
+      ["go", "sq_hive_assault_thrall_first1", "t_thrall_1"], ["go", "sq_hive_assault_thrall_first2", "t_thrall_1"],
+    ])}
     seq_hive_wave_announce.start()
-    sleep(5)
-    place_on_task(sq_hive_assault_heavy01a, "0x56D7ABC2")
-    sleep(3)
-    # the second wave
-    sleep_until(sq_hive_assault_thrall_first2.alive_count() == 0)
-    sleep(21)
-    place_on_task(sq_hive_assault_thrall[0], ${T("t_thrall_1")})
-    sleep(5)
-    place_on_task(sq_hive_assault_trooper02a, ${T("t_anchors")})
-    sleep(3)
-    place_on_task(sq_hive_assault_trooper02b, ${T("t_anchors")})
-    sleep(4)
-    place_on_task(sq_hive_assault_heavy02a, ${T("task_7")})
-    sleep(3)
-    # the third
-    sleep_until(sq_hive_assault_trooper02a.alive_count() == 0)
-    sleep_until(sq_hive_assault_trooper02b.alive_count() == 0)
-    sleep(1)
-    place_on_task(sq_hive_assault_thrall[1], ${T("t_thrall_1")})
-    sq_hive_assault_trooper02a.set_task(${T("task_4")})
-    sq_hive_assault_trooper02b.set_task(${T("task_4")})
-    sq_hive_assault_heavy01a.set_task(${T("task_4")})
-    sleep(12)
-    place_on_task(sq_hive_assault_trooper03a, ${T("task")})
-    sleep(3)
-    place_on_task(sq_hive_assault_trooper03b, ${T("task")})
-    sleep(3)
-    place_on_task(sq_hive_assault_trooper03c, ${T("task")})
-    sleep(5)
-    place_on_task(sq_hive_assault_heavy03a, ${T("task_6")})
-    sleep(14)
-    sq_hive_assault_trooper03a.set_task(${T("task_4")})
-    sq_hive_assault_trooper03b.set_task(${T("task_4")})
-    sq_hive_assault_trooper03c.set_task(${T("task_4")})
+    ${flow([
+      5, ["go", "sq_hive_assault_heavy01a", "0x56D7ABC2"], 3,
+      ["wait", "sq_hive_assault_thrall_first2.alive_count() == 0"], 21,
+      ["go", "sq_hive_assault_thrall[0]", "t_thrall_1"], 5, ["go", "sq_hive_assault_trooper02a", "t_anchors"], 3, ["go", "sq_hive_assault_trooper02b", "t_anchors"],
+      4, ["go", "sq_hive_assault_heavy02a", "task_7"], 3,
+      ["wait", "sq_hive_assault_trooper02a.alive_count() == 0"], ["wait", "sq_hive_assault_trooper02b.alive_count() == 0"], 1,
+      ["go", "sq_hive_assault_thrall[1]", "t_thrall_1"], ["group", "sq_hive_assault_trooper02a", "sq_hive_assault_trooper02b", "sq_hive_assault_heavy01a", "task_4"],
+      12, ["go", "sq_hive_assault_trooper03a", "task"], 3, ["go", "sq_hive_assault_trooper03b", "task"], 3, ["go", "sq_hive_assault_trooper03c", "task"],
+      5, ["go", "sq_hive_assault_heavy03a", "task_6"], 14,
+      ["group", "sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "task_4"],
+    ])}
 
 # the reference ends the phase once the Knight has dropped and the last wave is dead
 def assault_seen():

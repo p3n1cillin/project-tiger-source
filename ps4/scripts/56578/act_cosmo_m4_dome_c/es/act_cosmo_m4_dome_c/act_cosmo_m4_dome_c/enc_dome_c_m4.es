@@ -120,15 +120,17 @@ def open_auto_door():
         sq.set_objective(obj_dome_c_m4_fallen)
     for sq in [sq_hive_assault_thrall_first1, sq_hive_assault_thrall_first2, sq_hive_assault_heavy01a, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_heavy02a, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a, sq_hive_assault_thrall[0], sq_hive_assault_thrall[1]]:
         sq.set_objective(obj_dome_c_m4_hive)
-    place_on_task(sq_fallen_corridor01a, "0x3063824D")
-    place_on_task(sq_fallen_corridor01b, "0x2B7C851A")
-    place_on_task(sq_fallen_corridor02a, "0x2B7C8519")
-    place_on_task(sq_fallen_corridor02b, "0x3C7C73C1")
+    bring_in(sq_fallen_corridor01a, "0x3063824D")
+    bring_in(sq_fallen_corridor01b, "0x2B7C851A")
+    bring_in(sq_fallen_corridor02a, "0x2B7C8519")
+    bring_in(sq_fallen_corridor02b, "0x3C7C73C1")
 
-def place_on_task(sq, task):
+# a squad is given its task, then placed
+def bring_in(sq, task):
     sq.set_task(task)
     sq.place()
 
+# the party is outside, or past the first corridor
 def outside():
     return pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside()
 
@@ -138,41 +140,41 @@ def past_corridor01():
 def begin_corridors():
     sc_control_fights.wake()
 
+# The Fallen of the corridors, the landing, the guards and the ambush (the 56578 reference script's tasks, order and gaps; the skiff is not
+# written, so the landing squad is placed where the skiff would set it down). A step that waits on the party also goes on once the party is past it.
 script sc_control_fights():
     sleep(6)
     sq_fallen_corridor01a.set_task("0x2B7C851F")
-    # each step also goes on once the player is past it (the reference's guard for a run that skips a volume)
-    sleep_until(pm_refresh_corridor01.test_any_inside() or past_corridor01())
+    sleep_until_timeout(pm_refresh_corridor01.test_any_inside() or past_corridor01(), 300)  # open value (ours)
     sq_fallen_corridor01a.set_task("0x3063824D")
-    sleep_until(pm_corridor01c_spawn.test_any_inside() or past_corridor01())
-    place_on_task(sq_fallen_corridor01c1, "0xE8837089")
-    place_on_task(sq_fallen_corridor01d, "0x79A61F55")
-    sleep_until(sq_fallen_corridor02a.alive_count() == 0 or outside())
-    sq_fallen_corridor02a.set_task("0x7AA620AB")
-    sq_fallen_corridor02b.set_task("0x7AA620AB")
-    sleep_until(outside())
+    sleep_until_timeout(pm_corridor01c_spawn.test_any_inside() or past_corridor01(), 300)  # open value (ours)
+    bring_in(sq_fallen_corridor01c1, "0xE8837089")
+    bring_in(sq_fallen_corridor01d, "0x79A61F55")
+    sleep_until_timeout(sq_fallen_corridor02a.alive_count() == 0 or outside(), 300)  # open value (ours)
+    for sq in [sq_fallen_corridor02a, sq_fallen_corridor02b]:
+        sq.set_task("0x7AA620AB")
+    sleep_until_timeout(outside(), 300)  # open value (ours)
     for sq in [sq_fallen_corridor01a, sq_fallen_corridor01b, sq_fallen_corridor01c1, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b]:
         sq.set_task("0x2B7C851E")
-    place_on_task(sq_fallen_flank01, "0x56D1F80B")
-    place_on_task(sq_fallen_raised01, "0x3FB06BC8")
-    place_on_task(sq_fallen_landing01, "0xA422EB12")  # the reference drops it from the skiff
+    bring_in(sq_fallen_flank01, "0x56D1F80B")
+    bring_in(sq_fallen_raised01, "0x3FB06BC8")
+    bring_in(sq_fallen_landing01, "0xA422EB12")
     sleep(5)
-    sleep_until(sq_fallen_flank01.alive_count() <= 1)
-    sq_fallen_landing01.set_task("0xA37293E5")
-    sq_fallen_flank01.set_task("0xA37293E5")
-    sleep_until(sq_fallen_flank01.alive_count() == 0)
+    sleep_until_timeout(sq_fallen_flank01.alive_count() <= 1, 300)  # open value (ours)
+    for sq in [sq_fallen_landing01, sq_fallen_flank01]:
+        sq.set_task("0xA37293E5")
+    sleep_until_timeout(sq_fallen_flank01.alive_count() == 0, 300)  # open value (ours)
     sleep(6)
-    sq_fallen_landing01.set_task("0xF88C44FE")
-    sq_fallen_flank01.set_task("0xF88C44FE")
-    sq_fallen_raised01.set_task("0xF88C44FE")
-    place_on_task(sq_fallen_controlentrance01, "0x69B0C736")
-    place_on_task(sq_fallen_controlentrance_shanks, "0xAE2A5D00")
-    place_on_task(sq_fallen_controlentrance_guards, "0xE62C9256")
-    sleep_until(pm_refresh_guards01.test_any_inside())
+    for sq in [sq_fallen_landing01, sq_fallen_flank01, sq_fallen_raised01]:
+        sq.set_task("0xF88C44FE")
+    bring_in(sq_fallen_controlentrance01, "0x69B0C736")
+    bring_in(sq_fallen_controlentrance_shanks, "0xAE2A5D00")
+    bring_in(sq_fallen_controlentrance_guards, "0xE62C9256")
+    sleep_until_timeout(pm_refresh_guards01.test_any_inside(), 300)  # open value (ours)
     sq_fallen_controlentrance01.set_task("0x2B7C8518")
-    place_on_task(sq_fallen_ctrlambush01, "0x796C857D")
-    place_on_task(sq_fallen_ctrlambush03, "0x796C857D")
-    place_on_task(sq_fallen_ctrlambush02, "0x796C857D")
+    bring_in(sq_fallen_ctrlambush01, "0x796C857D")
+    bring_in(sq_fallen_ctrlambush03, "0x796C857D")
+    bring_in(sq_fallen_ctrlambush02, "0x796C857D")
     sleep(5)
     sq_fallen_controlentrance01.set_task("0xE62C9256")
 
@@ -212,45 +214,41 @@ script sc_satellites():
 # The three Hive waves in the reference's order and gaps. Ours: the ships are not written, so each squad is placed where the ship would drop it;
 # the reference waits for the party to cross the wave02 monitor first, and ends the phase when the last wave is down.
 script sc_hive_assault_run():
-    sleep_until(pm_outdoor_enc_wave02.test_any_inside())
-    sleep(14)  # the two fly-bys (1 s apart) and the first ship's approach, 12 s
-    place_on_task(sq_hive_assault_thrall_first1, "0x35D0A469")
-    place_on_task(sq_hive_assault_thrall_first2, "0x35D0A469")
+    sleep_until_timeout(pm_outdoor_enc_wave02.test_any_inside(), 300)  # open value (ours)
+    sleep(14)
+    bring_in(sq_hive_assault_thrall_first1, "0x35D0A469")
+    bring_in(sq_hive_assault_thrall_first2, "0x35D0A469")
     seq_hive_wave_announce.start()
     sleep(5)
-    place_on_task(sq_hive_assault_heavy01a, "0x56D7ABC2")
+    bring_in(sq_hive_assault_heavy01a, "0x56D7ABC2")
     sleep(3)
-    # the second wave
-    sleep_until(sq_hive_assault_thrall_first2.alive_count() == 0)
+    sleep_until_timeout(sq_hive_assault_thrall_first2.alive_count() == 0, 300)  # open value (ours)
     sleep(21)
-    place_on_task(sq_hive_assault_thrall[0], "0x35D0A469")
+    bring_in(sq_hive_assault_thrall[0], "0x35D0A469")
     sleep(5)
-    place_on_task(sq_hive_assault_trooper02a, "0x5669B0C8")
+    bring_in(sq_hive_assault_trooper02a, "0x5669B0C8")
     sleep(3)
-    place_on_task(sq_hive_assault_trooper02b, "0x5669B0C8")
+    bring_in(sq_hive_assault_trooper02b, "0x5669B0C8")
     sleep(4)
-    place_on_task(sq_hive_assault_heavy02a, "0x2B7C851C")
+    bring_in(sq_hive_assault_heavy02a, "0x2B7C851C")
     sleep(3)
-    # the third
-    sleep_until(sq_hive_assault_trooper02a.alive_count() == 0)
-    sleep_until(sq_hive_assault_trooper02b.alive_count() == 0)
+    sleep_until_timeout(sq_hive_assault_trooper02a.alive_count() == 0, 300)  # open value (ours)
+    sleep_until_timeout(sq_hive_assault_trooper02b.alive_count() == 0, 300)  # open value (ours)
     sleep(1)
-    place_on_task(sq_hive_assault_thrall[1], "0x35D0A469")
-    sq_hive_assault_trooper02a.set_task("0x2B7C851F")
-    sq_hive_assault_trooper02b.set_task("0x2B7C851F")
-    sq_hive_assault_heavy01a.set_task("0x2B7C851F")
+    bring_in(sq_hive_assault_thrall[1], "0x35D0A469")
+    for sq in [sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_heavy01a]:
+        sq.set_task("0x2B7C851F")
     sleep(12)
-    place_on_task(sq_hive_assault_trooper03a, "0xA422EB12")
+    bring_in(sq_hive_assault_trooper03a, "0xA422EB12")
     sleep(3)
-    place_on_task(sq_hive_assault_trooper03b, "0xA422EB12")
+    bring_in(sq_hive_assault_trooper03b, "0xA422EB12")
     sleep(3)
-    place_on_task(sq_hive_assault_trooper03c, "0xA422EB12")
+    bring_in(sq_hive_assault_trooper03c, "0xA422EB12")
     sleep(5)
-    place_on_task(sq_hive_assault_heavy03a, "0x2B7C851D")
+    bring_in(sq_hive_assault_heavy03a, "0x2B7C851D")
     sleep(14)
-    sq_hive_assault_trooper03a.set_task("0x2B7C851F")
-    sq_hive_assault_trooper03b.set_task("0x2B7C851F")
-    sq_hive_assault_trooper03c.set_task("0x2B7C851F")
+    for sq in [sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c]:
+        sq.set_task("0x2B7C851F")
 
 # the reference ends the phase once the Knight has dropped and the last wave is dead
 def assault_seen():

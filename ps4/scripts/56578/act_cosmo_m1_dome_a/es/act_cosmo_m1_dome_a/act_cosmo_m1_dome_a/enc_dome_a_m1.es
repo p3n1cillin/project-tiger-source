@@ -177,25 +177,25 @@ def begin_basement():
     prepare_squads()
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
-    sc_intro01.wake()
-    sc_intro02.wake()
-    sc_intro02_force.wake()
+    on_pt_spawn_hive_intro01.wake()
+    on_pt_spawn_hive_intro02.wake()
+    on_pt_spawn_hive_intro02_force.wake()
 
-# the basement's squads are moved on by the party's triggers (the 56578 reference script)
-script sc_intro01():
+# The basement squads are moved on by the party's triggers (the order and tasks are the 56578 reference script's, the scripts are ours).
+script on_pt_spawn_hive_intro01():
     pt_spawn_hive_intro01.reset()
-    sleep_until(pt_spawn_hive_intro01.is_triggered())
+    sleep_until_timeout(pt_spawn_hive_intro01.is_triggered(), 300)  # open value (ours)
     sq_hive_basement_thrall01.set_task("0xC0A49850")
     seq_hive_wave_announce.start()
 
-script sc_intro02():
+script on_pt_spawn_hive_intro02():
     pt_spawn_hive_intro02.reset()
-    sleep_until(pt_spawn_hive_intro02.is_triggered())
+    sleep_until_timeout(pt_spawn_hive_intro02.is_triggered(), 300)  # open value (ours)
     sq_hive_basement_troopers01.set_task("0x2B7C8518")
 
-script sc_intro02_force():
+script on_pt_spawn_hive_intro02_force():
     pt_spawn_hive_intro02_force.reset()
-    sleep_until(pt_spawn_hive_intro02_force.is_triggered())
+    sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
     sq_hive_basement_troopers02.set_task("0x8F0587DE")
     place_squads([sq_hive_basement_troopers02], [])
     sleep(3.4)
@@ -231,7 +231,7 @@ def begin_upper():
 
 script sc_upper():
     pt_thrall_unfreeze.reset()
-    sleep_until(pt_thrall_unfreeze.is_triggered())
+    sleep_until_timeout(pt_thrall_unfreeze.is_triggered(), 300)  # open value (ours)
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")
     sq_hive_upper_wizard01.set_task("0x8F0587D6")

@@ -3,6 +3,25 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
+// A flow written as rows (ours): a number sleeps that many seconds; ["task", squad, hash] retasks; ["place", ...squads] and ["fight", squad] place
+// (fight also waits for the squad); ["wait", condition] waits for a player-driven condition and gives up after WAIT_CAP s; ["dead", squad] waits
+// for the squad to fall.
+const WAIT_CAP = 300; // s (open value, ours): a wait on a player's trigger gives up after this long so a client that never reports cannot hold the flow
+const flow = (e, rows) => rows.map((r) => {
+  if (typeof r === "number") return `sleep(${r})`;
+  const [verb, ...a] = r;
+  if (verb === "task") return `${a[0]}.set_task("${a[1]}")`;
+  if (verb === "place") return e.P(...a);
+  if (verb === "fight") return e.F(...a);
+  if (verb === "wait") return `sleep_until_timeout(${a[0]}, ${WAIT_CAP})  # open value (ours): the wait gives up so the squads still move`;
+  if (verb === "dead") return `sleep_until(${e.D(...a)})`;
+  throw new Error(verb);
+}).join("\n    ");
+// one script per player trigger: it waits for the trigger and then runs its rows
+const cue = (e, trigger, rows) => `script on_${trigger}():
+    sleep_until_timeout(${trigger}.is_triggered(), ${WAIT_CAP})  # open value (ours)
+    ${flow(e, rows)}`;
+
 export const W = "act_cosmo_m1_dome_a";
 const P0 = "cosmo_m1_phase00_dome_a";
 const P1 = "cosmo_m1_phase01_dome_a";
@@ -105,26 +124,17 @@ def begin_basement():
     prepare_squads()
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
-    sc_intro01.wake()
-    sc_intro02.wake()
-    sc_intro02_force.wake()
+    on_pt_spawn_hive_intro01.wake()
+    on_pt_spawn_hive_intro02.wake()
+    on_pt_spawn_hive_intro02_force.wake()
 
-# the basement's squads are moved on by the party's triggers (the 56578 reference script)
-script sc_intro01():
-    sleep_until(pt_spawn_hive_intro01.is_triggered())
-    sq_hive_basement_thrall01.set_task("0xC0A49850")
+# The basement squads are moved on by the party's triggers (the order and tasks are the 56578 reference script's, the scripts are ours).
+${cue(e, "pt_spawn_hive_intro01", [["task", "sq_hive_basement_thrall01", "0xC0A49850"]])}
     seq_hive_wave_announce.start()
 
-script sc_intro02():
-    sleep_until(pt_spawn_hive_intro02.is_triggered())
-    sq_hive_basement_troopers01.set_task("0x2B7C8518")
+${cue(e, "pt_spawn_hive_intro02", [["task", "sq_hive_basement_troopers01", "0x2B7C8518"]])}
 
-script sc_intro02_force():
-    sleep_until(pt_spawn_hive_intro02_force.is_triggered())
-    sq_hive_basement_troopers02.set_task("0x8F0587DE")
-    ${e.P("sq_hive_basement_troopers02")}
-    sleep(3.4)
-    sq_hive_basement_troopers01.set_task("0x2B7C8512")
+${cue(e, "pt_spawn_hive_intro02_force", [["task", "sq_hive_basement_troopers02", "0x8F0587DE"], ["place", "sq_hive_basement_troopers02"], 3.4, ["task", "sq_hive_basement_troopers01", "0x2B7C8512"]])}
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -155,29 +165,18 @@ def begin_upper():
     sc_upper.wake()
 
 script sc_upper():
-    sleep_until(pt_thrall_unfreeze.is_triggered())
-    sq_hive_upper_front03.set_task("0x355B0386")
-    sq_hive_upper_back01.set_task("0x8E05866A")
-    sq_hive_upper_wizard01.set_task("0x8F0587D6")
-    sq_hive_upper_front02.set_task("0xA422EB12")
-    ${e.P("sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01")}
-    sleep(0.8)
-    sq_hive_upper_wizard01.set_task("0x8F0587D9")
-    ${e.F("sq_hive_upper_front01")}
-    sleep(1.8)
-    sq_hive_upper_front02.set_task("0x8E058669")
-    sq_hive_upper_front03.set_task("0x8E058669")
-    sleep(3.5)
-    sq_hive_upper_front02.set_task("0x8F0587DD")
-    sq_hive_upper_front03.set_task("0x8F0587DD")
-    sq_hive_upper_rush01.set_task("0x185D6C4D")
-    ${e.P("sq_hive_upper_rush01")}
-    sleep_until(${e.D("sq_hive_upper_wizard01")})
-    sleep(0.8)
-    sq_hive_upper_wizard01.set_task("0x8F0587D6")
-    sq_hive_upper_rush02.set_task("0x8F0587DA")
-    sq_hive_upper_back02.set_task("0x537FECCB")
-    ${e.P("sq_hive_upper_rush02", "sq_hive_upper_back02")}
+    sleep_until_timeout(pt_thrall_unfreeze.is_triggered(), ${WAIT_CAP})  # open value (ours)
+    ${flow(e, [
+      ["task", "sq_hive_upper_front03", "0x355B0386"], ["task", "sq_hive_upper_back01", "0x8E05866A"], ["task", "sq_hive_upper_wizard01", "0x8F0587D6"], ["task", "sq_hive_upper_front02", "0xA422EB12"],
+      ["place", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01"],
+      0.8, ["task", "sq_hive_upper_wizard01", "0x8F0587D9"], ["fight", "sq_hive_upper_front01"],
+      1.8, ["task", "sq_hive_upper_front02", "0x8E058669"], ["task", "sq_hive_upper_front03", "0x8E058669"],
+      3.5, ["task", "sq_hive_upper_front02", "0x8F0587DD"], ["task", "sq_hive_upper_front03", "0x8F0587DD"],
+      ["task", "sq_hive_upper_rush01", "0x185D6C4D"], ["place", "sq_hive_upper_rush01"],
+      ["dead", "sq_hive_upper_wizard01"],
+      0.8, ["task", "sq_hive_upper_wizard01", "0x8F0587D6"], ["task", "sq_hive_upper_rush02", "0x8F0587DA"], ["task", "sq_hive_upper_back02", "0x537FECCB"],
+      ["place", "sq_hive_upper_rush02", "sq_hive_upper_back02"],
+    ])}
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)
 def wizard_seen():

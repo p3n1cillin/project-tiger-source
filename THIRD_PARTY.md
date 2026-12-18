@@ -50,7 +50,7 @@ in this repository. The settings generator is project code derived from the nati
   local checkout through `D1_SCRIPTS_DIR` under the owner's exception in
   `ps4/design/licensing.md` (rule 2). Never copied, quoted or redistributed here; the repository
   holds only activity names and counts derived from running them, and, for selected steps in
-  generated worlds (`act_venus_m01_engineering`, `act_cosmo_m1_dome_a`, `act_cosmo_m0_5_hangar`), the order and timing
+  generated worlds (`act_venus_m01_engineering`, `act_cosmo_m1_dome_a`, `act_cosmo_m0_5_hangar`, `act_cosmo_m4_dome_c`), the order and timing
   values its scripts give (from one retail capture), reproduced in our own code and words.
 
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
