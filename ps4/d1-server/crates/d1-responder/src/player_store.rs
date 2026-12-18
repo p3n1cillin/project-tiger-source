@@ -5676,21 +5676,50 @@ pub fn select_card_from_roster(serving: u64) -> Option<Vec<u8>> {
     select_card_from_cards(&crate::vendor::oracle_path(), soid, &cards, level, light)
 }
 
-/// Decode `payload` with the client's codec off the caller's task, then adopt it.
-fn decode_later(payload: Vec<u8>) {
+/// `D1_EQUIP_FOLLOWS_PUSH=1`: an equip that reaches the client as a profile push (the item manager's)
+/// is followed into the in-world loadout, as the game's own equip (403) is.
+fn equip_follows_push() -> bool {
+    std::env::var("D1_EQUIP_FOLLOWS_PUSH").is_ok_and(|v| v == "1")
+}
+
+/// The `(instance, content, equipped entry)` that `after` equips and `before` did not.
+fn newly_equipped(before: &[u8], after: &[u8]) -> Vec<(u64, u16, usize)> {
+    let at = |o: &[u8], i: usize| {
+        let p = crate::progression::layout::EQUIPPED + 8 * i;
+        o.get(p..p + 8).map_or(0, |b| u64::from_le_bytes(b.try_into().expect("8 bytes")))
+    };
+    (0..20)
+        .filter(|&i| at(after, i) != at(before, i))
+        .filter_map(|i| {
+            let instance = at(after, i);
+            let (content, index) = crate::vendor::equipped_entry(after, instance)?;
+            (index == i).then_some((instance, content, index))
+        })
+        .collect()
+}
+
+/// Decode `payload` with the client's codec off the caller's task, then adopt it. `before` is the
+/// profile object it replaced, when its new equips are to be followed.
+fn decode_later(payload: Vec<u8>, before: Option<Vec<u8>>) {
     let who = crate::players::current();
     std::thread::spawn(move || crate::players::run_as(who, || {
         let oracle = crate::vendor::oracle_path();
+        let mut follow = Vec::new();
         match crate::vendor::decode_object(&oracle, "0x80801743", &payload, "store-profile") {
-            Ok(obj) => with("profile", |s| {
-                let events = s.adopt_object(&payload, obj)?;
-                if events.iter().any(|e| e.contains("completed") || e.contains("unlock")) {
-                    s.save("profile decoded: a completion")?;
-                } else {
-                    s.touch("profile decoded");
+            Ok(obj) => {
+                if let Some(b) = &before {
+                    follow = newly_equipped(b, &obj);
                 }
-                Ok(events)
-            }),
+                with("profile", |s| {
+                    let events = s.adopt_object(&payload, obj)?;
+                    if events.iter().any(|e| e.contains("completed") || e.contains("unlock")) {
+                        s.save("profile decoded: a completion")?;
+                    } else {
+                        s.touch("profile decoded");
+                    }
+                    Ok(events)
+                })
+            }
             Err(e) => {
                 tracing::warn!("      ⛔ player store: the delivered profile did not decode ({e:#}); its summary waits");
                 return;
@@ -5701,13 +5730,21 @@ fn decode_later(payload: Vec<u8>) {
         if let Err(e) = push_profile("profile decoded: reputation folded in") {
             tracing::warn!("      ⛔ player store: the reputation push failed ({e:#})");
         }
+        for (instance, content, index) in follow {
+            match follow_equip(instance, content, index) {
+                Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT (profile push): {w}"),
+                Err(e) => tracing::warn!("      ⛔ equip by profile push: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
+            }
+        }
     }));
 }
 
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
+    let mut before = None;
     with("profile push", |s| {
+        before = if equip_follows_push() { s.chr().profile_object.clone() } else { None };
         decode = s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
             s.put_item(soid, element);
@@ -5718,7 +5755,7 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
         Ok(Vec::new())
     });
     if decode {
-        decode_later(payload.to_vec());
+        decode_later(payload.to_vec(), before);
     }
     // A new item's art and default dyes, looked up now rather than when it is first equipped
     // (the first equip of a just-given item waited ~1.3 s for them).
@@ -5805,7 +5842,7 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
         Ok(Vec::new())
     });
     if let Some(p) = decode {
-        decode_later(p);
+        decode_later(p, None);
     }
 }
 
@@ -8206,6 +8243,37 @@ mod tests {
             .filter(|k| source.contains(&format!("\"{k}\"")) && !table.contains(&k.as_str()))
             .collect();
         assert!(unlisted.is_empty(), "the responder reads these full-game knobs but its startup table does not list them: {unlisted:?}");
+    }
+
+    /// D1_EQUIP_FOLLOWS_PUSH: only an entry that changed to a held item is followed.
+    #[test]
+    fn a_profile_push_follows_only_the_newly_equipped() {
+        let slots = crate::vendor::PROFILE_SLOTS;
+        let equipped = crate::progression::layout::EQUIPPED;
+        let mut before = vec![0u8; crate::progression::layout::OBJECT_BYTES];
+        // Find the first profile slot whose bucket is the primary weapon's entry (6).
+        let slot = (0..340usize)
+            .find(|s| {
+                let mut o = before.clone();
+                o[slots + 32 * s + 8..slots + 32 * s + 16].copy_from_slice(&0xAAu64.to_le_bytes());
+                crate::vendor::equipped_entry(&o, 0xAA).is_some_and(|(_, i)| i == 6)
+            })
+            .expect("a primary weapon slot");
+        for (k, (inst, content)) in [(0xA1u64, 11u16), (0xA2, 12)].into_iter().enumerate() {
+            let e = slots + 32 * (slot + k);
+            before[e..e + 2].copy_from_slice(&content.to_le_bytes());
+            before[e + 8..e + 16].copy_from_slice(&inst.to_le_bytes());
+        }
+        let wear = |o: &[u8], i: usize, inst: u64| {
+            let mut o = o.to_vec();
+            o[equipped + 8 * i..equipped + 8 * i + 8].copy_from_slice(&inst.to_le_bytes());
+            o
+        };
+        let before = wear(&before, 6, 0xA1);
+        assert_eq!(newly_equipped(&before, &before), vec![], "nothing changed");
+        assert_eq!(newly_equipped(&before, &wear(&before, 6, 0xA2)), vec![(0xA2, 12, 6)]);
+        assert_eq!(newly_equipped(&before, &wear(&before, 6, 0)), vec![], "an emptied entry");
+        assert_eq!(newly_equipped(&before, &wear(&before, 7, 0xA2)), vec![], "the wrong entry for the item");
     }
 
     /// Stream O: the commands the activity host writes (checkpoint clears, lockouts, grants).

@@ -956,7 +956,7 @@ pub fn on_equip(req: Vec<u8>) {
 
 /// The content index and equipped-array entry of `instance` in a decoded profile, when it sits in a
 /// character bucket with a known entry.
-fn equipped_entry(profile: &[u8], instance: u64) -> Option<(u16, usize)> {
+pub(crate) fn equipped_entry(profile: &[u8], instance: u64) -> Option<(u16, usize)> {
     if instance == 0 {
         return None;
     }
