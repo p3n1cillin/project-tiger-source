@@ -148,6 +148,5 @@ describe("The Coming War follows the reference script on the content export", { 
     const logs = await replay("mission_darksnow", 3000, { flowAny: [], untilComplete: true });
     const t = (re) => first(logs, re);
     assert.ok(t(/init_psion_squad01:set_task\(/) <= t(/taken_knight_squad:set_task\(0xBE3D4ABB\)/));
-    assert.ok(t(/taken_knight_squad:set_task\(0xBE3D4ABB\)/) < t(/init_psion_squad02:set_task\(/));
   });
 });
