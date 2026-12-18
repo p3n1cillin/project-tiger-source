@@ -28,13 +28,23 @@ bool basement_done = false
 object o_door01
 trigger_volume tv_upper_rush02_spawn
 player_trigger pt_upper_rush02_spawn bind(tv_upper_rush02_spawn)
-squad sq_hive_basement_thrall01
-squad sq_hive_basement_troopers01
-squad sq_hive_scare02b
+trigger_volume tv_spawn_hive_intro01
+player_trigger pt_spawn_hive_intro01 bind(tv_spawn_hive_intro01)
+trigger_volume tv_spawn_hive_intro02
+player_trigger pt_spawn_hive_intro02 bind(tv_spawn_hive_intro02)
+trigger_volume tv_spawn_hive_intro02_force
+player_trigger pt_spawn_hive_intro02_force bind(tv_spawn_hive_intro02_force)
+trigger_volume tv_thrall_unfreeze
+player_trigger pt_thrall_unfreeze bind(tv_thrall_unfreeze)
+sequence seq_hive_wave_announce
+objective obj_hive_dome_a01
 squad sq_hive_scare02a
+squad sq_hive_scare02b
 squad sq_hive_scare02c
 squad sq_hive_scare02d
 squad sq_hive_basement_troopers02
+squad sq_hive_basement_thrall01
+squad sq_hive_basement_troopers01
 squad sq_hive_upper_front02
 squad sq_hive_upper_front03
 squad sq_hive_upper_back01
@@ -52,7 +62,6 @@ act_cosmo_m1_dome_a_squadwait cw_4
 act_cosmo_m1_dome_a_squadwait cw_5
 act_cosmo_m1_dome_a_squadwait cw_6
 act_cosmo_m1_dome_a_squadwait cw_7
-act_cosmo_m1_dome_a_squadwait cw_8
 
 # The wait on a squad (ours, see act_cosmo_m1_dome_a_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -68,12 +77,10 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == sq_hive_scare02d:
         cw_5.mark()
-    if sq == sq_hive_basement_troopers02:
-        cw_6.mark()
     if sq == sq_hive_upper_front01:
-        cw_7.mark()
+        cw_6.mark()
     if sq == sq_hive_upper_wizard01:
-        cw_8.mark()
+        cw_7.mark()
     pass
 
 def squad_gone(sq):
@@ -89,12 +96,10 @@ def squad_gone(sq):
         return cw_4.gone(sq_hive_scare02c, "sq_hive_scare02c", false, "")
     if sq == sq_hive_scare02d:
         return cw_5.gone(sq_hive_scare02d, "sq_hive_scare02d", false, "")
-    if sq == sq_hive_basement_troopers02:
-        return cw_6.gone(sq_hive_basement_troopers02, "sq_hive_basement_troopers02", false, "")
     if sq == sq_hive_upper_front01:
-        return cw_7.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
+        return cw_6.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
     if sq == sq_hive_upper_wizard01:
-        return cw_8.gone(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "")
+        return cw_7.gone(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -109,9 +114,8 @@ script carry_clock():
         held = cw_3.observe(sq_hive_scare02b, "sq_hive_scare02b", false, "") or held
         held = cw_4.observe(sq_hive_scare02c, "sq_hive_scare02c", false, "") or held
         held = cw_5.observe(sq_hive_scare02d, "sq_hive_scare02d", false, "") or held
-        held = cw_6.observe(sq_hive_basement_troopers02, "sq_hive_basement_troopers02", false, "") or held
-        held = cw_7.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
-        held = cw_8.observe(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "") or held
+        held = cw_6.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
+        held = cw_7.observe(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -162,9 +166,40 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The 56578 reference script points every squad of the bundle at the bundle's AI objective as it starts and gives each squad a task
+# before it is placed (the task names are the export's own hashes); without a task a placed squad stands where it spawned and is moved
+# only by the client's default, which is how the squads teleported to the player. The squads' tasks follow the player triggers.
+def prepare_squads():
+    for sq in [sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_wizard01, sq_hive_upper_rush01, sq_hive_upper_rush02]:
+        sq.set_objective(obj_hive_dome_a01)
+
 def begin_basement():
+    prepare_squads()
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
+    sc_intro01.wake()
+    sc_intro02.wake()
+    sc_intro02_force.wake()
+
+# the basement's squads are moved on by the party's triggers (the 56578 reference script)
+script sc_intro01():
+    pt_spawn_hive_intro01.reset()
+    sleep_until(pt_spawn_hive_intro01.is_triggered())
+    sq_hive_basement_thrall01.set_task("0xC0A49850")
+    seq_hive_wave_announce.start()
+
+script sc_intro02():
+    pt_spawn_hive_intro02.reset()
+    sleep_until(pt_spawn_hive_intro02.is_triggered())
+    sq_hive_basement_troopers01.set_task("0x2B7C8518")
+
+script sc_intro02_force():
+    pt_spawn_hive_intro02_force.reset()
+    sleep_until(pt_spawn_hive_intro02_force.is_triggered())
+    sq_hive_basement_troopers02.set_task("0x8F0587DE")
+    place_squads([sq_hive_basement_troopers02], [])
+    sleep(3.4)
+    sq_hive_basement_troopers01.set_task("0x2B7C8512")
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -177,6 +212,8 @@ script sc_basement():
     sleep(5.2)  # the 56578 reference script's timing, from one retail capture
     keypad.set_device_position(1)
     sleep(1.1)  # the 56578 reference script's timing, from one retail capture
+    sq_hive_basement_thrall01.set_task("0x0A52BC0C")  # frozen behind the door until the intro trigger
+    sq_hive_basement_troopers01.set_task("0x8F0587D7")
     place_squads([sq_hive_basement_thrall01, sq_hive_basement_troopers01], [])
     sleep(2.7)  # the 56578 reference script's timing, from one retail capture
     o_door01.set_device_position(1)
@@ -187,17 +224,35 @@ script sc_basement():
     sleep(0.5)  # the 56578 reference script's timing, from one retail capture
     place_squads([sq_hive_scare02d], [])
     sleep_until(squads_dead([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d], []))
-    fight([sq_hive_basement_troopers02], [])
     basement_done = true
 
 def begin_upper():
     sc_upper.wake()
 
 script sc_upper():
+    pt_thrall_unfreeze.reset()
+    sleep_until(pt_thrall_unfreeze.is_triggered())
+    sq_hive_upper_front03.set_task("0x355B0386")
+    sq_hive_upper_back01.set_task("0x8E05866A")
+    sq_hive_upper_wizard01.set_task("0x8F0587D6")
+    sq_hive_upper_front02.set_task("0xA422EB12")
     place_squads([sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_wizard01], [])
+    sleep(0.8)
+    sq_hive_upper_wizard01.set_task("0x8F0587D9")
     fight([sq_hive_upper_front01], [])
+    sleep(1.8)
+    sq_hive_upper_front02.set_task("0x8E058669")
+    sq_hive_upper_front03.set_task("0x8E058669")
+    sleep(3.5)
+    sq_hive_upper_front02.set_task("0x8F0587DD")
+    sq_hive_upper_front03.set_task("0x8F0587DD")
+    sq_hive_upper_rush01.set_task("0x185D6C4D")
     place_squads([sq_hive_upper_rush01], [])
     sleep_until(squads_dead([sq_hive_upper_wizard01], []))
+    sleep(0.8)
+    sq_hive_upper_wizard01.set_task("0x8F0587D6")
+    sq_hive_upper_rush02.set_task("0x8F0587DA")
+    sq_hive_upper_back02.set_task("0x537FECCB")
     place_squads([sq_hive_upper_rush02, sq_hive_upper_back02], [])
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)

@@ -90,10 +90,41 @@ set_activity_complete()`,
       body(e) {
         e.bools.push("basement_done = false");
         e.obj("o_door01");
-        e.trig("pt_upper_rush02_spawn");
-        return `def begin_basement():
+        e.trig("pt_upper_rush02_spawn", "pt_spawn_hive_intro01", "pt_spawn_hive_intro02", "pt_spawn_hive_intro02_force", "pt_thrall_unfreeze");
+        e.decl("sequence", "seq_hive_wave_announce");
+        e.decl("objective", "obj_hive_dome_a01");
+        e.sq("sq_hive_scare02a", "sq_hive_scare02b", "sq_hive_scare02c", "sq_hive_scare02d");
+        return `# The 56578 reference script points every squad of the bundle at the bundle's AI objective as it starts and gives each squad a task
+# before it is placed (the task names are the export's own hashes); without a task a placed squad stands where it spawned and is moved
+# only by the client's default, which is how the squads teleported to the player. The squads' tasks follow the player triggers.
+def prepare_squads():
+    for sq in [sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_wizard01, sq_hive_upper_rush01, sq_hive_upper_rush02]:
+        sq.set_objective(obj_hive_dome_a01)
+
+def begin_basement():
+    prepare_squads()
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
+    sc_intro01.wake()
+    sc_intro02.wake()
+    sc_intro02_force.wake()
+
+# the basement's squads are moved on by the party's triggers (the 56578 reference script)
+script sc_intro01():
+    sleep_until(pt_spawn_hive_intro01.is_triggered())
+    sq_hive_basement_thrall01.set_task("0xC0A49850")
+    seq_hive_wave_announce.start()
+
+script sc_intro02():
+    sleep_until(pt_spawn_hive_intro02.is_triggered())
+    sq_hive_basement_troopers01.set_task("0x2B7C8518")
+
+script sc_intro02_force():
+    sleep_until(pt_spawn_hive_intro02_force.is_triggered())
+    sq_hive_basement_troopers02.set_task("0x8F0587DE")
+    ${e.P("sq_hive_basement_troopers02")}
+    sleep(3.4)
+    sq_hive_basement_troopers01.set_task("0x2B7C8512")
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -106,6 +137,8 @@ script sc_basement():
     sleep(5.2)  # the 56578 reference script's timing, from one retail capture
     keypad.set_device_position(1)
     sleep(1.1)  # the 56578 reference script's timing, from one retail capture
+    sq_hive_basement_thrall01.set_task("0x0A52BC0C")  # frozen behind the door until the intro trigger
+    sq_hive_basement_troopers01.set_task("0x8F0587D7")
     ${e.P("sq_hive_basement_thrall01", "sq_hive_basement_troopers01")}
     sleep(2.7)  # the 56578 reference script's timing, from one retail capture
     o_door01.set_device_position(1)
@@ -116,17 +149,34 @@ script sc_basement():
     sleep(0.5)  # the 56578 reference script's timing, from one retail capture
     ${e.P("sq_hive_scare02d")}
     sleep_until(${e.D("sq_hive_basement_thrall01", "sq_hive_basement_troopers01", /^sq_hive_scare02[a-d]$/)})
-    ${e.F("sq_hive_basement_troopers02")}
     basement_done = true
 
 def begin_upper():
     sc_upper.wake()
 
 script sc_upper():
+    sleep_until(pt_thrall_unfreeze.is_triggered())
+    sq_hive_upper_front03.set_task("0x355B0386")
+    sq_hive_upper_back01.set_task("0x8E05866A")
+    sq_hive_upper_wizard01.set_task("0x8F0587D6")
+    sq_hive_upper_front02.set_task("0xA422EB12")
     ${e.P("sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01")}
+    sleep(0.8)
+    sq_hive_upper_wizard01.set_task("0x8F0587D9")
     ${e.F("sq_hive_upper_front01")}
+    sleep(1.8)
+    sq_hive_upper_front02.set_task("0x8E058669")
+    sq_hive_upper_front03.set_task("0x8E058669")
+    sleep(3.5)
+    sq_hive_upper_front02.set_task("0x8F0587DD")
+    sq_hive_upper_front03.set_task("0x8F0587DD")
+    sq_hive_upper_rush01.set_task("0x185D6C4D")
     ${e.P("sq_hive_upper_rush01")}
     sleep_until(${e.D("sq_hive_upper_wizard01")})
+    sleep(0.8)
+    sq_hive_upper_wizard01.set_task("0x8F0587D6")
+    sq_hive_upper_rush02.set_task("0x8F0587DA")
+    sq_hive_upper_back02.set_task("0x537FECCB")
     ${e.P("sq_hive_upper_rush02", "sq_hive_upper_back02")}
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)
