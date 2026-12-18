@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Moon story missions follow the 56578 reference script (and, where 56578 has none, the older build's): the squads of The World's
+// Grave (act_moon_m3_lowercitadel) and Chamber of Night (act_moon_m5_strength) are placed on the tasks the reference names, in its
+// order and with its waits, the Strength console follows the reference's scan timeline and the cutters drop their squads. Text checks
+// always run; the replays need the private content export (D1_BUNDLES_DIR) and skip without it. Offline: synthetic assisted squads and
+// triggers in the host's own script run. Nothing here says a squad moves, or a cutter flies, in game.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadBullshcript } from "../src/bullshcript.mjs";
+import { IncidentTable } from "../src/incidents.mjs";
+import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
+const M3 = "act_moon_m3_lowercitadel";
+const M5 = "act_moon_m5_strength";
+const text = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, w, file), "utf8");
+const inOrder = (src, steps, from = 0) => {
+  let at = from;
+  for (const s of steps) {
+    const i = src.indexOf(s, at);
+    assert.ok(i >= 0, `${s} follows the one before it`);
+    at = i + s.length;
+  }
+};
+
+describe("script text", () => {
+  it("Chamber of Night's approach places its squads on the reference's tasks around the cutter's drop", () => {
+    const s = text(M5, "enc_strength_m5.es");
+    inOrder(s, [
+      'place_on_task(sq_cave_ledge, "0xD9AB9511")', 'place_on_task(sq_hall, "0xD8DFEE1D")', 'place_on_task(sq_annex_troopers, "0x5CD5B2D1")', "cutter_enter()", "sleep(8)",
+      'sq_cave_floor.set_task("0x8231A2B3")', "sleep(2)", "sq_cutter__pilot.drop_squad(sq_cave_floor)", "sleep(3)", "cutter_leave()", "sleep_until(sq_cutter.alive_count() == 0)",
+      'place_on_task(sq_tower, "0x0F2672E5")', 'place_on_task(sq_bridge, "0x5DDC569C")', "seq_wave_announce1.start()",
+    ], s.indexOf("script sc_bubble"));
+    assert.match(s, /script sc_thrall_rush\(\):\n(?: {4}pt_thrall_rush\.reset\(\)\n)? {4}sleep_until\(pt_thrall_rush\.is_triggered\(\)\)\n {4}sleep\(1\)\n {4}place_on_task\(sq_m5_thrall_a, "0x9156048B"\)/);
+    assert.match(s, /script sc_thrall_rush_b\(\):\n(?: {4}pt_thrall_rush_b\.reset\(\)\n)? {4}sleep_until\(pt_thrall_rush_b\.is_triggered\(\)\)\n {4}sleep\(1\)\n {4}place_on_task\(sq_m5_thrall_b, "0x9156048B"\)/);
+  });
+  it("The World's Grave's Strength squads go in on the reference's tasks and the scan runs its timeline", () => {
+    const s = text(M3, "enc_strength_m3.es");
+    inOrder(s, [
+      'place_on_task(sq_m3_guard_front, "0xE44052CC")', 'place_on_task(sq_m3_guard_rear, "0xE44052CC")', "o_m3_doors.create()", "o_m3_doors.set_device_position(1)",
+    ], s.indexOf("script sc_kill"));
+    inOrder(s, ['place_on_task(sq_m3_thrall_intro, "0x384EF6E2")', 'place_on_task(sq_m3_guard_entry, "0x90642075")'], s.indexOf("script sc_intro_thrall"));
+    inOrder(s, ["sleep(3)", 'place_on_task(sq_m3_thrall_stairs, "0xC951DCDD")', "sleep(3)", 'place_on_task(sq_m3_trooper_stairs, "0x36135323")'], s.indexOf("script sc_stairs"));
+    inOrder(s, [
+      "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "o_m3_doors.create()", "sleep(2)",
+      'place_on_task(sq_m3_rear, "0x4EA73E1E")', 'place_on_task(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'place_on_task(sq_m3_push_a_a, "0x07FDAD6B")', "sleep(22)",
+      'place_on_task(sq_m3_exploder1, "0xF705539D")', "sleep(3)", 'place_on_task(sq_m3_exploder2, "0xF705539D")', "sleep(13)", 'place_on_task(sq_m3_push_b_a, "0x07FDAD6B")', "sleep(19)",
+      "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)", "sleep(1)", "o_m3_console_cage.delete_object()",
+    ], s.indexOf("script sc_defend"));
+  });
+  it("The Lower Citadel and the Hall of Wisdom place each group on the reference's task at its own volume", () => {
+    const l = text(M3, "enc_lowercitadel_amb1.es");
+    for (const [sq, task] of [
+      ["sq_strength_wave1", "0xE60B0F71"], ["sq_strength_trans", "0xF25CEA8D"], ["sq_wisdom_trans", "0x3C18FBCE"], ["sq_wisdom_wave1", "0xDE76F79F"], ["sq_hall_wisdom", "0xDE76F79F"],
+      ["sq_hall_strength", "0xE60B0F71"], ["sq_arena", "0x91D0E73E"], ["sq_arena_minions", "0xF071D9A4"], ["sq_arena_minions_2", "0xF071D9A4"],
+    ]) assert.ok(l.includes(`place_on_task(${sq}, "${task}")`), `${sq} on ${task}`);
+    assert.ok(l.includes('cutter_drop_wisdom("0x288BE48A")'), "the wisdom Knights are dropped on their task");
+    assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
+    const w = text(M3, "enc_wisdom_amb1.es");
+    inOrder(w, ['place_on_task(sq_landing_trooper, "0x97E383DA")', 'place_on_task(sq_hub_trooper, "0x268AB802")', 'place_on_task(sq_hub_wizard, "0xCEA4A494")', 'place_on_task(sq_bridge_trooper, "0x7B4421FA")']);
+  });
+});
+
+const skip = bundlesPathFor(M3, process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
+if (skip) console.log(`# skipped: ${skip}`);
+
+async function replay(world, seconds) {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesPathFor(world, process.env));
+  const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+  const session = await ActivitySession.create({
+    activity: world,
+    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 }, // ours
+    bs,
+    bundles,
+    emit: () => undefined,
+    incidents: IncidentTable.load(),
+    phaseIndex: 0,
+    scripts: synth.scripts,
+  });
+  const logs = [];
+  const record = (list, t) => {
+    for (const m of list) if (m.type === "log") logs.push({ t: t / session.tickHz, text: m.text });
+  };
+  record([...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })], 0);
+  for (let tick = 1; tick <= seconds * session.tickHz; tick++) record(session.handle({ now: tick, type: "tick" }), tick);
+  return logs;
+}

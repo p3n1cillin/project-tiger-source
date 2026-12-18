@@ -7,15 +7,17 @@
 # one run of the live capture shows them: goto (the trigger has no volume row and is bound to the
 # phase's location row, strength; active in slice 40 and again in 88) and kill (active in 88). The
 # two music triggers (pt_music_str_start, pt_music_str_alt) are declared; the music is not
-# written. The Strength bundle's squads (enc_strength_m3: the cave, the guards, the stairs, the
-# pushes and the exploders, placed in the order one run of the live capture lists them, served on
-# the entry to slice 88) are placed as the kill starts. The kill is done once they are dead OR a
-# player has entered the objective volume of the bundle (pt_obj with tv_obj), whichever comes
-# first. Stand-in (ours): the rows do not say what ends the kill or where the scan room is;
-# pt_obj, the objective trigger of the Strength bundle, is the nearest thing, and a tester found
-# that waiting for every squad of the load to die held the scan back until the whole load was
-# cleared.
+# written. The Strength bundle (enc_strength_m3) follows the 56578 reference as the kill starts
+# (the reference starts it on the bubble volume, which the party has crossed by then): the two
+# guard squads go in on their task, the thrall and the entry guards at their own volumes, the
+# stairs squads a few seconds after the stairs volume. The reference's kill objective counts eight
+# deaths of the guards; here it is done once the two guard squads are dead OR a player has entered
+# the objective volume (pt_obj with tv_obj), whichever comes first (stand-in, ours: a tester found
+# the scan held back by enemies that stayed standing; the reference resets pt_obj as the guards
+# are placed and does not read it). The reference's cave squads are not placed (the reference does
+# not place them).
 
+@hard_wipe()
 act_moon_m3_lowercitadel_goto_area_nav pf_objective_goto
 act_moon_m3_lowercitadel_objective_nav pf_objective_kill
 location strength
