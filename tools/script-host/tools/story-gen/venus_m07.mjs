@@ -8,6 +8,7 @@ export const W = "act_venus_m07_northern_tides";
 const SOUTH = "enc_south_tides_m07";
 const NORTH = "enc_north_tides_m07";
 const VOICE = "bundle_3854b365"; // the music and Ghost lines; the name is ours
+const HCO_GOBLINS = "0xECDCCDEC";
 const AMBIENT = "bundle_e7880c24"; // the complex ambient: the Vex node's object and filter
 
 const WARPGATE = `${HDR.trim()}
@@ -174,15 +175,26 @@ def node_disarm():
     },
     {
       bundle: SOUTH,
+      // The 56578 reference script's task for each squad (hashes; "hco_goblins" is the FNV-1 of that name). A squad the reference does
+      // not list (sq_gate01_anchor, sq_gate02_goblins, sq_gate03_goblins_a and _b, sq_pocket_goblins02) keeps the name-match task, ours.
+      tasks: {
+        sq_north_tides_hydra: "0x1693318D", sq_north_tides_snipers: "0xF0DDFC53", sq_hco_goblins: HCO_GOBLINS, sq_pocket_snipers: "0x25A347AE",
+        sq_gate01_sniper01: "0xE0AEFA67", sq_gate01_sniper02: "0x771AA672", sq_gate02_sniper01: "0x9375DEA0", sq_gate02_sniper02: "0xEF2A3799",
+        sq_gate02_sniper03: "0xEF2A379A", sq_pocket_goblins01: "0xD5908456", sq_gate01_goblins: "0xD0A6019F", sq_gate02_harpies: "0xEF2A379B",
+        sq_gate03_goblins: "0xE2D4FE1F", sq_gate05_goblins: "0x0A71D303", sq_gate05_anchor: "0x4065352A", sq_gate06_harpies: "0x2B6B76AC",
+      },
       header: `The vex-gate pocket: the bundle ${SOUTH} (slice set 168). Written: the squads one run of the live capture shows activate on the entry to 168, in that order (the pocket's goblins, the first gate's goblins and anchor, the second gate's harpies and goblins and the third gate's goblins, the later goblins, the fifth gate and the sixth gate's harpies) and the pocket and gate triggers with their volumes (pt_pocket, pt_gate01 to pt_gate03). Not written: the snipers, the reinforcements, the north tides snipers and hydra, the warp gate prefabs and their squads, the pocket monitor, the kill volumes, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("pocket_done = false");
         e.trig("pt_pocket", "pt_gate01", "pt_gate02", "pt_gate03");
-        const g = ["sq_hco_goblins", "sq_pocket_goblins01", "sq_pocket_goblins02"];
+        const standing = ["sq_north_tides_hydra", "sq_north_tides_snipers", "sq_hco_goblins", "sq_pocket_snipers", "sq_gate01_sniper01", "sq_gate01_sniper02", "sq_gate02_sniper01", "sq_gate02_sniper02", "sq_gate02_sniper03"];
+        const g = ["sq_pocket_goblins01", "sq_pocket_goblins02"];
         const g1 = ["sq_gate01_goblins", "sq_gate01_anchor"];
         const g2 = ["sq_gate02_harpies", "sq_gate03_goblins", "sq_gate02_goblins"];
-        const g3 = ["sq_gate03_goblins_a", "sq_gate05_anchor", "sq_gate05_goblins", "sq_gate06_harpies"];
-        return `def begin_pocket():
+        const g3 = ["sq_gate03_goblins_a", "sq_gate05_goblins", "sq_gate06_harpies"];
+        return `# The snipers and the standing goblins are on their tasks from the start in the 56578 reference script (here: as the phase starts).
+def begin_pocket():
+    ${e.P(...standing)}
     sc_pocket.wake()
 
 # The groups in the order one run of the live capture shows them activate; which trigger starts which group is ours.
@@ -195,37 +207,52 @@ script sc_pocket():
     ${e.P(...g2)}
     sleep_until(pt_gate03.is_triggered())
     ${e.P(...g3)}
+    sleep(6)  # the 56578 reference script's wait before gate 5's anchor
+    ${e.P("sq_gate05_anchor")}
     ${e.P("sq_gate03_goblins_b")}
     pocket_done = true`;
       },
     },
     {
       bundle: NORTH,
+      // The 56578 reference script's task for each squad (hashes). The clouds have none there.
+      tasks: {
+        sq_transition_front: "0xEE54CB7F", sq_transition_back: "0xEE54CB7C", sq_btm_hill: "0x6F36B7F0", sq_mid_hill_snipers: "0xBCB44F96",
+        sq_top_hill_snipers: "0x4A80488D", sq_mid_hill01: "0x8B7E8CA0", sq_mid_hill02: "0x7665576E", sq_top_hill01: "0xA048BB8A",
+        sq_top_hill02: "0xA048BB8A", sq_boss: "0xADF8425E", sq_boss_goblins01: "0x2E3AB9C8", sq_boss_goblins02: "0x2E3AB9C8",
+        sq_boss_goblins03: "0x2E3AB9C8", sq_boss_hobgoblin_left: "0xF4E785B1", sq_boss_hobgoblin_right01: "0x15766666",
+        sq_boss_hobgoblin_right02: "0xB342D187",
+      },
       header: `The boss group: the bundle ${NORTH} (slice set 104). Written: the squads one run of the live capture shows activate, in that order (the first transition squad, the middle hill and its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill, pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object). Not written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill squad, the roar sequence and the object, the invincible hop-on and the boss and clear filters, the warpgate's squad and its member, the kill volume, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_warpgate vex_mega_warpgate`],
       body(e) {
         e.bools.push("boss_done = false");
         e.trig("pt_btm_stairs", "pt_mid_stairs", "pt_top_hill", "pt_transition");
         e.member("sq_boss__ultra_minotaur");
-        const adds = ["sq_cloud_adds", "sq_boss_goblins01", "sq_boss_goblins02", "sq_boss_goblins03"];
+        const adds = ["sq_boss_goblins01", "sq_boss_goblins02", "sq_boss_goblins03", "sq_cloud_adds"];
         const hobs = ["sq_boss_hobgoblin_left", "sq_boss_hobgoblin_right01", "sq_boss_hobgoblin_right02", "sq_cloud_left_hobgoblin", "sq_cloud_right_hobgoblin01", "sq_cloud_right_hobgoblin02"];
-        return `def begin_ascent():
+        return `# The transition and bottom squads and the hill snipers stand from the start in the 56578 reference script (here: as the ascent begins);
+# the mid hill comes on at the bottom stairs and the top hill at the middle stairs, and what is left of the top hill falls back to the mid hill.
+def begin_ascent():
     sc_ascent.wake()
 
-# The squads in the order one run of the live capture shows them activate; which trigger starts which hill is ours.
 script sc_ascent():
-    ${e.P("sq_transition_front")}
+    ${e.P("sq_transition_front", "sq_transition_back", "sq_btm_hill", "sq_mid_hill_snipers", "sq_top_hill_snipers")}
+    sleep_until(pt_btm_stairs.is_triggered())
+    ${e.P("sq_mid_hill01", "sq_mid_hill02", "sq_cloud_mid_hill")}
     sleep_until(pt_mid_stairs.is_triggered())
-    ${e.P("sq_cloud_mid_hill", "sq_mid_hill01", "sq_mid_hill02")}
-    sleep_until(pt_top_hill.is_triggered())
-    ${e.P("sq_cloud_top_hill", "sq_top_hill01", "sq_top_hill02")}
+    ${e.P("sq_top_hill01", "sq_top_hill02", "sq_cloud_top_hill")}
 
 def begin_boss():
     sc_boss.wake()
 
+# The Gatelord comes through the warpgate, its adds follow 14 s on (10 s for the invincible hop-on, which is not written, and 4 s), the
+# hobgoblins and their clouds a second after. The 56578 reference script's order and waits; the drop from the gate is a placement here.
 script sc_boss():
     ${e.P("sq_boss")}
+    sleep(14)
     ${e.P(...adds)}
+    sleep(1)
     ${e.P(...hobs)}
     sleep_until(${e.D("sq_boss")})
     boss_done = true
@@ -233,8 +260,13 @@ script sc_boss():
 def boss_cleared():
     return boss_done
 
+# the gate goes two seconds after the Gatelord falls
+script sc_warpgate():
+    sleep(2)
+    vex_mega_warpgate.arm()
+
 def arm_warpgate():
-    vex_mega_warpgate.arm()`;
+    sc_warpgate.wake()`;
       },
     },
   ],

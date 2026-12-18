@@ -23,19 +23,27 @@ trigger_volume tv_gate02
 player_trigger pt_gate02 bind(tv_gate02)
 trigger_volume tv_gate03
 player_trigger pt_gate03 bind(tv_gate03)
+squad sq_north_tides_hydra
+squad sq_north_tides_snipers
 squad sq_hco_goblins
+squad sq_pocket_snipers
+squad sq_gate01_sniper01
+squad sq_gate01_sniper02
+squad sq_gate02_sniper01
+squad sq_gate02_sniper02
+squad sq_gate02_sniper03
+objective obj_south_tides_m07
 squad sq_pocket_goblins01
 squad sq_pocket_goblins02
-objective obj_south_tides_m07
 squad sq_gate01_goblins
 squad sq_gate01_anchor
 squad sq_gate02_harpies
 squad sq_gate03_goblins
 squad sq_gate02_goblins
 squad sq_gate03_goblins_a
-squad sq_gate05_anchor
 squad sq_gate05_goblins
 squad sq_gate06_harpies
+squad sq_gate05_anchor
 squad sq_gate03_goblins_b
 
 def arm_squad(sq):
@@ -83,21 +91,49 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The snipers and the standing goblins are on their tasks from the start in the 56578 reference script (here: as the phase starts).
 def begin_pocket():
+    arm_squad(sq_north_tides_hydra)
+    sq_north_tides_hydra.set_task("0x1693318D")  # ours (name match)
+    sq_north_tides_hydra.place()
+    arm_squad(sq_north_tides_snipers)
+    sq_north_tides_snipers.set_task("0xF0DDFC53")  # ours (name match)
+    sq_north_tides_snipers.place()
+    arm_squad(sq_hco_goblins)
+    sq_hco_goblins.set_task("0xECDCCDEC")  # ours (name match)
+    sq_hco_goblins.place()
+    arm_squad(sq_pocket_snipers)
+    sq_pocket_snipers.set_task("0x25A347AE")  # ours (name match)
+    sq_pocket_snipers.place()
+    arm_squad(sq_gate01_sniper01)
+    sq_gate01_sniper01.set_task("0xE0AEFA67")  # ours (name match)
+    sq_gate01_sniper01.place()
+    arm_squad(sq_gate01_sniper02)
+    sq_gate01_sniper02.set_task("0x771AA672")  # ours (name match)
+    sq_gate01_sniper02.place()
+    arm_squad(sq_gate02_sniper01)
+    sq_gate02_sniper01.set_task("0x9375DEA0")  # ours (name match)
+    sq_gate02_sniper01.place()
+    arm_squad(sq_gate02_sniper02)
+    sq_gate02_sniper02.set_task("0xEF2A3799")  # ours (name match)
+    sq_gate02_sniper02.place()
+    arm_squad(sq_gate02_sniper03)
+    sq_gate02_sniper03.set_task("0xEF2A379A")  # ours (name match)
+    sq_gate02_sniper03.place()
     sc_pocket.wake()
 
 # The groups in the order one run of the live capture shows them activate; which trigger starts which group is ours.
 script sc_pocket():
     pt_pocket.reset()
     sleep_until(pt_pocket.is_triggered())
-    place_squads([sq_pocket_goblins01, sq_pocket_goblins02], [])
-    arm_squad(sq_hco_goblins)
-    sq_hco_goblins.set_task("0xECDCCDEC")  # ours (name match)
-    sq_hco_goblins.place()
+    place_squads([sq_pocket_goblins02], [])
+    arm_squad(sq_pocket_goblins01)
+    sq_pocket_goblins01.set_task("0xD5908456")  # ours (name match)
+    sq_pocket_goblins01.place()
     pt_gate01.reset()
     sleep_until(pt_gate01.is_triggered())
     arm_squad(sq_gate01_goblins)
-    sq_gate01_goblins.set_task("0x9375DEA0")  # ours (name match)
+    sq_gate01_goblins.set_task("0xD0A6019F")  # ours (name match)
     sq_gate01_goblins.place()
     arm_squad(sq_gate01_anchor)
     sq_gate01_anchor.set_task("0xD0A6019F")  # ours (name match)
@@ -106,19 +142,23 @@ script sc_pocket():
     sleep_until(pt_gate02.is_triggered())
     place_squads([sq_gate02_goblins], [])
     arm_squad(sq_gate02_harpies)
-    sq_gate02_harpies.set_task("0xE2D4FE1F")  # ours (name match)
+    sq_gate02_harpies.set_task("0xEF2A379B")  # ours (name match)
     sq_gate02_harpies.place()
     arm_squad(sq_gate03_goblins)
-    sq_gate03_goblins.set_task("0x4065352A")  # ours (name match)
+    sq_gate03_goblins.set_task("0xE2D4FE1F")  # ours (name match)
     sq_gate03_goblins.place()
     pt_gate03.reset()
     sleep_until(pt_gate03.is_triggered())
-    place_squads([sq_gate03_goblins_a, sq_gate06_harpies], [])
-    arm_squad(sq_gate05_anchor)
-    sq_gate05_anchor.set_task("0x0A71D303")  # ours (name match)
-    sq_gate05_anchor.place()
+    place_squads([sq_gate03_goblins_a], [])
     arm_squad(sq_gate05_goblins)
-    sq_gate05_goblins.set_task("0x2B6B76AC")  # ours (name match)
+    sq_gate05_goblins.set_task("0x0A71D303")  # ours (name match)
     sq_gate05_goblins.place()
+    arm_squad(sq_gate06_harpies)
+    sq_gate06_harpies.set_task("0x2B6B76AC")  # ours (name match)
+    sq_gate06_harpies.place()
+    sleep(6)  # the 56578 reference script's wait before gate 5's anchor
+    arm_squad(sq_gate05_anchor)
+    sq_gate05_anchor.set_task("0x4065352A")  # ours (name match)
+    sq_gate05_anchor.place()
     place_squads([sq_gate03_goblins_b], [])
     pocket_done = true

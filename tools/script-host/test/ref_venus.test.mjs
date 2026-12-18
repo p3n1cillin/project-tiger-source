@@ -54,6 +54,7 @@ const inOrder = (times, what) => assert.deepEqual(times, [...times].sort((a, b) 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a} vs ${b}`);
 
 const M07 = "act_venus_m07_northern_tides";
+const esText = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, w, file), "utf8");
 describe("Eye of a Gatelord follows the reference", { skip: skipFor(M07) }, () => {
   it("the node is used before its scan clears, the pillar is held 7 s before the boss, the outro waits 6, 1, 4 s", async () => {
     const logs = await replay(M07, 900);
@@ -75,8 +76,34 @@ describe("Eye of a Gatelord follows the reference", { skip: skipFor(M07) }, () =
     assert.ok(at(logs, /lifetime end_game \(results, 30 s\)/) >= at(logs, seq("md_vn07_020_130", "play")), "the game ends after the lines");
   });
 });
+describe("Eye of a Gatelord's tides send squads where the reference does", { skip: skipFor(M07) }, () => {
+  const task = (text, sq) => new RegExp(`${sq}\\.set_task\\("(0x[0-9A-F]+)"\\)`).exec(text)?.[1];
+  it("the southern tides' gates drop on the reference tasks and the snipers stand from the start", () => {
+    const e = esText(M07, "enc_south_tides_m07.es");
+    const begin = e.slice(e.indexOf("def begin_pocket"), e.indexOf("script sc_pocket"));
+    for (const sq of ["sq_north_tides_hydra", "sq_pocket_snipers", "sq_gate01_sniper02", "sq_gate02_sniper03"]) assert.ok(begin.includes(`${sq}.place()`), `${sq} stands at the start`);
+    assert.equal(task(e, "sq_gate01_goblins"), "0xD0A6019F");
+    assert.equal(task(e, "sq_gate02_harpies"), "0xEF2A379B");
+    assert.equal(task(e, "sq_gate03_goblins"), "0xE2D4FE1F");
+    assert.equal(task(e, "sq_gate05_goblins"), "0x0A71D303");
+    assert.equal(task(e, "sq_gate05_anchor"), "0x4065352A");
+    assert.equal(task(e, "sq_gate06_harpies"), "0x2B6B76AC");
+    assert.match(e, /sq_gate05_goblins\.place\(\)[\s\S]*sq_gate06_harpies\.place\(\)\n {4}sleep\(6\)  #.*\n {4}arm_squad\(sq_gate05_anchor\)/);
+  });
+  it("the northern tides bring the hills on at the bottom and middle stairs and the Gatelord's adds 14 s after it", async () => {
+    const e = esText(M07, "enc_north_tides_m07.es");
+    assert.equal(task(e, "sq_mid_hill01"), "0x8B7E8CA0");
+    assert.equal(task(e, "sq_boss"), "0xADF8425E");
+    assert.ok(e.indexOf("pt_btm_stairs.is_triggered()") < e.indexOf("sq_mid_hill01.place()") && e.indexOf("sq_mid_hill01.place()") < e.indexOf("pt_mid_stairs.is_triggered()") && e.indexOf("pt_mid_stairs.is_triggered()") < e.indexOf("sq_top_hill01.place()"));
+    const logs = await replay(M07, 400);
+    const boss = at(logs, /^lua sq_boss t1#\d+ bodies=/);
+    near(at(logs, /^lua sq_boss_goblins01 t1#\d+ bodies=/), boss + 14, "the adds 14 s after the Gatelord");
+    near(at(logs, /^lua sq_boss_hobgoblin_left t1#\d+ bodies=/), boss + 15, "the hobgoblins a second after");
+    near(at(logs, /warpgate_large_animated t4#\d+ object present/), at(logs, obj("pf_kill_gatekeeper", "complete")) + 2, "the gate goes 2 s after the Gatelord falls");
+  });
+});
+
 const M01 = "act_venus_m01_engineering";
-const esText = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, w, file), "utf8");
 describe("A Stranger's Call follows the reference", { skip: skipFor(M01) }, () => {
   it("the cinematic waits 10 s, each scan's line follows its completion, the nag comes 20 s into the second sensor, the entrance music steps", async () => {
     const logs = await replay(M01, 270);
