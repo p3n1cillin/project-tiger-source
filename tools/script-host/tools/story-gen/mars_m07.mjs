@@ -86,6 +86,18 @@ def remove_lasers():
 `;
 
 
+const SPECOPSGATE = `${HDR.trim()}
+#
+# es\\${W}\\${W}_specopsgate.esu
+#
+${comment(`The sunken Vex gate as the valley bundle keeps it (row scp_specops_gate.o_sunken_warpgate). The script raises it (device position 1) once the gate's defenders have fallen; its own animation is not written. Our name for the class.`)}
+
+object o_sunken_warpgate
+
+def rise():
+    o_sunken_warpgate.set_device_position(1)
+`;
+
 const idx = [...Array(GATE_N).keys()];
 const VEXGATE = `${HDR.trim()}
 #
@@ -157,6 +169,7 @@ export const spec = {
     [`${W}_heart`, HEART],
     [`${W}_door`, DOOR],
     [`${W}_vexgate`, VEXGATE],
+    [`${W}_specopsgate`, SPECOPSGATE],
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `The Black Garden (world ${W}; activity 204 and the activities that name the same world; the follow-on cinematic, A Hero's Return, activity 206, is a separate activity and not part of this script). The root starts nothing of its own: it declares the ten phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_plains), of the cinematic phase and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematic playback and checkpoints are not written.`,
@@ -328,10 +341,11 @@ def bunker_cleared():
     {
       bundle: VG,
       id: 0x866b68df,
-      header: `The valley: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six squads scp_vexcloud_gate._squad[0] to [5] (class ${W}_vexgate), picked by the name of the pattern (ours). They are placed together when the valley phase asks (one wave: the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true when they have all fallen by the shared squad wait, or 90 s after placing them if the client has reported none of them alive (open value: ours). Not written: the pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.`,
-      extraDecls: [`${W}_vexgate scp_vexcloud_gate`],
+      header: `The valley: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six squads scp_vexcloud_gate._squad[0] to [5] (class ${W}_vexgate), picked by the name of the pattern (ours). They are placed together when the valley phase asks (one wave: the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true when they have all fallen by the shared squad wait, or 90 s after placing them if the client has reported none of them alive (open value: ours). When they have fallen the gate rises (device position 1) and its three teleports are made, as the live capture shows. Not written: the pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.`,
+      extraDecls: [`${W}_vexgate scp_vexcloud_gate`, `${W}_specopsgate scp_specops_gate`],
       body(e) {
         e.bools.push("gate_done = false");
+        e.obj("o_gate_teleport_start", "o_gate_teleport_start2", "o_gate_teleport_start3");
         return `def begin_gate():
     sc_gate.wake()
 
@@ -340,6 +354,15 @@ script sc_gate():
     sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
     if scp_vexcloud_gate.reported():
         sleep_until(scp_vexcloud_gate.fallen())
+    # The live server raises the sunken gate and makes its three teleports together, 2 s after the pattern's respawn
+    # timer last ticks (the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
+    # live capture).
+    sleep(2)
+    scp_specops_gate.rise()
+    o_gate_teleport_start.create()
+    o_gate_teleport_start2.create()
+    o_gate_teleport_start3.create()
+    sleep(0.3)
     gate_done = true
 
 def gate_cleared():

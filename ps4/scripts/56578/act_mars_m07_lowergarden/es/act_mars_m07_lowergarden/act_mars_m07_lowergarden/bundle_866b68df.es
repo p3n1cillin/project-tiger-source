@@ -9,13 +9,19 @@
 # the name of the pattern (ours). They are placed together when the valley phase asks (one wave:
 # the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true
 # when they have all fallen by the shared squad wait, or 90 s after placing them if the client has
-# reported none of them alive (open value: ours). Not written: the pattern's dropship squad, its
-# pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and
-# outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.
+# reported none of them alive (open value: ours). When they have fallen the gate rises (device
+# position 1) and its three teleports are made, as the live capture shows. Not written: the
+# pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at
+# any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors
+# and triggers of the bundle.
 
 @activity_bundle(0x866b68df)
 bool gate_done = false
+object o_gate_teleport_start
+object o_gate_teleport_start2
+object o_gate_teleport_start3
 act_mars_m07_lowergarden_vexgate scp_vexcloud_gate
+act_mars_m07_lowergarden_specopsgate scp_specops_gate
 
 def place_group(squads):
     for sq in squads:
@@ -65,6 +71,15 @@ script sc_gate():
     sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
     if scp_vexcloud_gate.reported():
         sleep_until(scp_vexcloud_gate.fallen())
+    # The live server raises the sunken gate and makes its three teleports together, 2 s after the pattern's respawn
+    # timer last ticks (the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
+    # live capture).
+    sleep(2)
+    scp_specops_gate.rise()
+    o_gate_teleport_start.create()
+    o_gate_teleport_start2.create()
+    o_gate_teleport_start3.create()
+    sleep(0.3)
     gate_done = true
 
 def gate_cleared():

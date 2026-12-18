@@ -189,6 +189,16 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
 });
 
 describe("The Black Garden's doors on the content export", { skip }, () => {
+  it("the Vex gate rises with its teleports 2 s after its defenders, before the gate objective", async () => {
+    const logs = await replay(M07, 2500);
+    const e = deviceEvents(logs);
+    const gate = one(e, "scp_specops_gate.o_sunken_warpgate", "pos", 1);
+    for (const t of ["o_gate_teleport_start", "o_gate_teleport_start2", "o_gate_teleport_start3"]) near(one(e, t, "make"), gate, `${t} with the gate`);
+    const announce = incoming(logs, "phase_valley.sp_objective_gate");
+    // live: 0.3 s; ours adds the kill objective's complete and cleared steps (about 2 s)
+    assert.ok(gate < announce && announce - gate < 3, `the gate objective after the gate (${gate} ${announce})`);
+  });
+
   it("the upper garden's door follows the boss, the glyph devices their timings, the heart's door the key", async () => {
     const logs = await replay(M07, 2500);
     const e = deviceEvents(logs);
