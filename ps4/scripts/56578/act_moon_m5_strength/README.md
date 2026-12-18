@@ -4,7 +4,7 @@
 
 BullShcript source for the story mission Chamber of Night (world `act_moon_m5_strength`; activity 180 and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were read for the values, order and timings named in the paragraph on the community source below, and nothing of their structure, wording or code is copied. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with `D1_SCRIPTS_DIR_FOR=act_moon_m5_strength=<this folder>`. It is written the way the strikes were (#506,
 `tools/script-host/tools/strike-gen`) and the way the other story missions were (#515, #519); the generator is `tools/script-host/tools/story-gen` (`moon_m5.mjs`).
 
@@ -41,7 +41,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads of the approach are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The launch tubes squads served in slice 24 during the Strength goto, in the order that run shows (the court, tube and end squads); the cave ledge and hall squads on the entry to 88 and the Strength thralls later. **The chamber follows one capture-timed run of the project's own** (Authored from one capture run: its structure and order are used where the live capture agrees, and every timing in it is an open value, marked so in the scripts): the phases and their regions as the live capture walks them (the goto to Strength stays in `launchtubes`, the party walks to 88), `@hard_wipe()` on the two chamber phases, the rush gate on its trigger, the three wizards, the anomaly, the kill objective bound to the wizards' import identifier, the waves with their gate moves, announce sequences and music masks, the jammer, the button bound to the identifier its binding row gives, the Ghost's lines and the music and the ending. The Lower Citadel and Wisdom bundles (`651ac41f`, `61b7ee6b`) are not served in that run and are not placed.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source:** the approach's squads, tasks, delays, the cutter's flight and drop, and the thrall rushes (the 56578 script) follow Blam Network's restored mission scripts (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md) as values, order and timings in our own words; the structure, the helper scripts and the wording are ours, and the ships of the four Moon worlds fly through one shared helper (`moon_ship.mjs`). Those timings come from one retail capture. The chamber, the Ghost's lines and the Hellmouth are not taken from it. The approach's waits on volumes are uncapped; the wait for the cutter to be gone keeps a 120 s safety net of ours. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 

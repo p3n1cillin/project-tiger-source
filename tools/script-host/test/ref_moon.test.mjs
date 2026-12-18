@@ -35,12 +35,12 @@ describe("script text", () => {
   it("Chamber of Night's approach places its squads on the reference's tasks around the cutter's drop", () => {
     const s = text(M5, "enc_strength_m5.es");
     inOrder(s, [
-      'field(sq_cave_ledge, "0xD9AB9511")', 'field(sq_hall, "0xD8DFEE1D")', 'field(sq_annex_troopers, "0x5CD5B2D1")', "cutter_arrive()", "sleep(8)",
-      'sq_cave_floor.set_task("0x8231A2B3")', "sleep(2)", "sq_cutter__pilot.drop_squad(sq_cave_floor)", "sleep(3)", "cutter_depart()", "sleep_until_timeout(sq_cutter.alive_count() == 0,",
+      'field(sq_cave_ledge, "0xD9AB9511")', 'field(sq_hall, "0xD8DFEE1D")', 'field(sq_annex_troopers, "0x5CD5B2D1")', 'ship_in(sq_cutter__pilot, cps_cutter_1_entry, "enter_1", 0, false)', "sleep(8)",
+      'sq_cave_floor.set_task("0x8231A2B3")', "sleep(2)", "sq_cutter__pilot.drop_squad(sq_cave_floor)", "sleep(3)", 'ship_out(sq_cutter__pilot, cps_cutter_1_exit, "exit_1", false)', "sleep_until_timeout(ship_gone(sq_cutter), 120)",
       'field(sq_tower, "0x0F2672E5")', 'field(sq_bridge, "0x5DDC569C")', "seq_wave_announce1.start()",
     ], s.indexOf("script approach"));
     for (const [i, pt, sq] of [[0, "pt_thrall_rush", "sq_m5_thrall_a"], [1, "pt_thrall_rush_b", "sq_m5_thrall_b"]]) {
-      assert.match(s, new RegExp(`script rush_${i}\\(\\):\\n(?: {4}${pt}\\.reset\\(\\)\\n)? {4}sleep_until_timeout\\(${pt}\\.is_triggered\\(\\), \\d+\\)  # open value: ours\\n {4}if ${pt}\\.is_triggered\\(\\):\\n {8}sleep\\(1\\)\\n {8}field\\(${sq}, "0x9156048B"\\)`));
+      assert.match(s, new RegExp(`script rush_${i}\\(\\):\\n(?: {4}${pt}\\.reset\\(\\)\\n)? {4}sleep_until\\(${pt}\\.is_triggered\\(\\)\\)\\n {4}sleep\\(1\\)\\n {4}field\\(${sq}, "0x9156048B"\\)`));
     }
   });
   it("The World's Grave's Strength squads go in on the reference's tasks and the scan runs its timeline", () => {
@@ -67,6 +67,20 @@ describe("script text", () => {
     assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
     const w = text(M3, "enc_wisdom_amb1.es");
     inOrder(w, ['field(sq_landing_trooper, "0x97E383DA")', 'field(sq_hub_trooper, "0x268AB802")', 'field(sq_hub_wizard, "0xCEA4A494")', 'field(sq_bridge_trooper, "0x7B4421FA")']);
+  });
+});
+
+describe("waits end on the reference's condition", () => {
+  it("no wait of the Grave or Oryx's Wisdom side is capped or ends on a count that was never reported", () => {
+    for (const [w, file] of [[M3, "enc_lowercitadel_amb1.es"], [M3, "enc_wisdom_amb1.es"], [M3, "enc_strength_m3.es"], ["act_moon_m6_reactor", "enc_lowercitadel_amb1.es"]]) {
+      const s = text(w, file);
+      assert.ok(!/sleep_until_timeout\((?!boss\.is_alive)/.test(s), `${file} has no capped wait (the shared wait_fall helper is not used here)`);
+      assert.ok(!/sleep_until\(sq_\w+\.alive_count\(\) == 0\)/.test(s), `${file} waits on a squad's fall through the shared wait`);
+    }
+    const l = text(M3, "enc_lowercitadel_amb1.es");
+    inOrder(l, ['field(sq_wisdom_wave1, "0xDE76F79F")', "sleep_until(squads_dead([sq_wisdom_wave1], []))", "sleep(1)", 'field(sq_wisdom_wave2, "0xDE76F79F")']);
+    inOrder(l, ["sleep_until(pt_dropship_strength.is_triggered())", "sleep_until(not dropped_wisdom or squads_dead([sq_drop_wisdom], []))", "sleep(1)", "ferry_strength()"]);
+    assert.match(text(M3, "enc_wisdom_amb1.es"), /sleep_until\(sq\.alive_count\(\) > 1\)[^\n]*\n {8}sleep_until\(sq\.alive_count\(\) <= 1\)\n {8}sq\.respawn\(\)/);
   });
 });
 
@@ -104,9 +118,9 @@ describe("Shrine of Oryx's Wisdom side", () => {
       assert.ok(l.includes(`field(${sq}, "${task}")`), `${sq} on ${task}`);
     }
     assert.ok(l.includes('sq_drop_wisdom.set_task("0x288BE48A")'), "the Knights have the drop task");
-    assert.ok(l.indexOf("sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)") > l.indexOf("cutter_arrive(sq_drop_wisdom_cutter__pilot"), "dropped after the cutter comes in");
+    assert.ok(l.indexOf("drop_from(sq_drop_wisdom_cutter__pilot, sq_drop_wisdom)") > l.indexOf("ship_in(sq_drop_wisdom_cutter__pilot"), "dropped after the cutter comes in");
     for (const [thread, trigger] of [["at_front", "pt_strike_front"], ["at_wave", "pt_wisdom_wave"], ["at_hall", "pt_wisdom_hall"], ["at_drop", "pt_dropship_wisdom"]]) {
-      assert.match(l, new RegExp(`script ${thread}\\(\\):\\n(?: {4}${trigger}\\.reset\\(\\)\\n)? {4}sleep_until_timeout\\(${trigger}\\.is_triggered\\(\\), \\d+\\)  # open value: ours\\n {4}if ${trigger}\\.is_triggered\\(\\):\\n {8}sleep\\(1\\)`));
+      assert.match(l, new RegExp(`script ${thread}\\(\\):\\n(?: {4}${trigger}\\.reset\\(\\)\\n)? {4}sleep_until\\(${trigger}\\.is_triggered\\(\\)\\)\\n {4}sleep\\(1\\)`));
     }
     assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
   });
@@ -118,11 +132,13 @@ const LT = "bundle_43f9e8c0.es";
 describe("The Dark Beyond's script text", () => {
   it("the accelerator's two dropships drop the reference's squads on its tasks, in its order", () => {
     const a = text(M1, ACC);
-    inOrder(a, ['field(sq_interior_back, "0x437C398D")', 'field(sq_interior_melee, "0x89055BCC")', "arrive_west()", "pt_drop_exit.reset()", 'field(sq_interior_front, "0x437C398D")', "sleep(2)", 'sq_drop_initial.set_task("0x81B1F773")', "drop_from(sq_dropship_west__pilot, sq_drop_initial)", "sleep(5)", "leave_west()"], a.indexOf("script false_start"));
+    inOrder(a, ['field(sq_interior_back, "0x437C398D")', 'field(sq_interior_melee, "0x89055BCC")', 'ship_in(sq_dropship_west__pilot, cps_dropship_west_enter, "enter_45", 1, true)', "pt_drop_exit.reset()", 'field(sq_interior_front, "0x437C398D")', "sleep(2)", 'sq_drop_initial.set_task("0x81B1F773")', "drop_from(sq_dropship_west__pilot, sq_drop_initial)", "sleep(5)", 'ship_out(sq_dropship_west__pilot, cps_dropship_west_exit, "0x63C56F3B", true)'], a.indexOf("script false_start"));
     inOrder(a, [
-      "sleep(1)", "seq_accel_audio_true_start.start()", "sleep(5)", "arrive_east_1()", "sleep(8)", 'sq_drop_a.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_a)", "drop_from(sq_dropship_east__pilot, sq_drop_c)", "sleep(5)", "leave_east_1()",
-      "sleep(15)", "arrive_east_2()", "sleep_until_timeout(pt_accel_exit.is_triggered()", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_d)", "sleep(5)", "leave_east_2()",
+      "sleep(1)", "seq_accel_audio_true_start.start()", "sleep(5)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_1_enter, "enter_25", 2, true)', "sleep(8)", 'sq_drop_a.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_a)", "drop_from(sq_dropship_east__pilot, sq_drop_c)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_1_exit, "exit_90", true)',
+      "sleep(15)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)', "sleep_until(pt_accel_exit.is_triggered())", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_d)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_2_exit, "0x63C56F3B", true)',
     ], a.indexOf("script true_start"));
+    assert.ok(!/sleep_until_timeout\(.*(?:alive_count|is_triggered)/.test(a.slice(a.indexOf("script false_start"))), "no wait of the reference's is capped");
+    assert.ok(!/(?:sq_north|sq_east|sq_pike\w*)\.place\(\)|field\(sq_(?:north|east|pike)/.test(a), "the patrol squads are tasked and never placed, as the reference has it");
     inOrder(a, ['"0xA66A1E64"', "sleep(9)", '"0xAA129FDF"', '"0xF27BDC30"', '"0x095E0E9E"', '"0x407B9797"', '"0xCFC8F72A"', 'sq_pike_a.set_task("0x02BB4AA3")'], a.indexOf("script patrol_handover"));
   });
   it("the gate's locks are deleted before its squads go in, and the court's groups come in on their tasks", () => {
@@ -130,13 +146,14 @@ describe("The Dark Beyond's script text", () => {
     inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
     assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
+    for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(!new RegExp(`${sq}\\.place\\(\\)|place_squads\\(\\[?${sq}`).test(l), `${sq} is tasked, never placed (the reference places none of them)`);
   });
   it("the cinematic phase comes before the door phase, as the reference orders them", () => {
     const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");
     assert.ok(root.indexOf("@phase(\"phase_4_launchtubes\"") < root.indexOf("@phase(\"phase_door_launchtubes\""));
     const door = text(M1, `${M1}_mission7.esp`);
     assert.match(door, /sleep\(4\)\n {4}tg_moon_m1_door_so\.activate\(\)\n {4}seq_wave_announce\.start\(\)\n {4}sleep\(3\)\n {4}pf_gen_obj_kill_all\.announce\(\)/);
-    assert.match(door, /sleep_until_timeout\(bundle_43f9e8c0\.court_interior_reached\(\), \d+\)  # open value: ours\n {4}sleep\(2\)\n {4}pf_gen_obj_kill_all\.finish\(\)/);
+    assert.match(door, /sleep_until\(bundle_43f9e8c0\.court_interior_reached\(\)\)\n {4}sleep\(2\)\n {4}pf_gen_obj_kill_all\.finish\(\)/);
     assert.ok(!/sleep\(3\)\n {4}set_activity_complete/.test(text(M1, `${M1}_mission9.esp`)), "the activity completes on the pickup");
   });
 });

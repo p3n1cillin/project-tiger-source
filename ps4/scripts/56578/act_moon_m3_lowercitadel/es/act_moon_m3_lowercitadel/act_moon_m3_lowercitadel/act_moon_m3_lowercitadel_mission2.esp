@@ -31,3 +31,4 @@ script main():
     enc_lowercitadel_amb1.begin_citadel()
     sleep_until(enc_lowercitadel_amb1.arena_cleared())
     pf_objective_loot.finish()
+    sleep(2)

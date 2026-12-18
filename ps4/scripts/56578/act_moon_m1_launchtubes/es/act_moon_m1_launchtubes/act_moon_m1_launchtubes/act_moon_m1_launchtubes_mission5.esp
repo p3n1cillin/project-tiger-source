@@ -28,7 +28,7 @@ script main():
     bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
     bundle_43f9e8c0.begin_helipad()
     pt_guardian_down.reset()
-    sleep_until_timeout(pt_guardian_down.is_triggered(), 120)  # open value: ours
+    sleep_until(pt_guardian_down.is_triggered())
     sleep(1)
     pf_gen_obj_find_guardian.finish()
     pf_objective_button_false.announce()

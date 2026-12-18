@@ -11,9 +11,8 @@
 # pt_spawn_thrall (and not pt_dont_spawn_thrall first), a second later a cutter brings the two
 # thrall squads in on the thrall task, the bridge wizards follow eight seconds after that, each
 # thrall squad is topped up twice as it thins to one, and the cutter leaves. The cutter flies a
-# command script: arrive at the entry path, drop, depart. Every wait the client might never
-# satisfy has a cap (open value, ours). Not written: the landing and hub thrall and the reactor
-# squads (the reference places none).
+# command script: arrive at the entry path, drop, depart. Not written: the landing and hub thrall
+# and the reactor squads (the reference places none).
 
 @activity_bundle("enc_wisdom_amb1")
 squad sq_landing_trooper
@@ -86,18 +85,31 @@ def field(sq, task):
     sq.set_task(task)
     sq.place()
 
-def cutter_arrive(pilot, point):
+def ship_in(pilot, path, ability, hops, doors):
     __cs.clear()
-    __cs.snap_to(point, 0)
-    __cs.ability("dropship", "enter_1")
+    __cs.snap_to(path, 0)
+    __cs.ability("dropship", ability)
+    for hop in range(1, hops):
+        __cs.move_to(path, hop, false)
+    if hops > 0:
+        __cs.move_to(path, hops, true)
+    if doors:
+        __cs.set_channel_scalar("doors", 1)
     pilot.place()
     pilot.execute(__cs)
 
-def cutter_depart(pilot, point):
+def ship_out(pilot, path, ability, doors):
     __cs.clear()
-    __cs.move_to(point, 0, false)
-    __cs.ability("dropship", "exit_1")
+    if doors:
+        __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(path, 0, false)
+    __cs.ability("dropship", ability)
     pilot.execute(__cs)
+
+# A ship has gone once the client has reported its squad alive and the count then reads 0 (ours: a ship's squad is a transport squad, which the
+# shared wait on squads does not hold, and a count of 0 before the first report is not a departure).
+def ship_gone(ship):
+    return ship.was_reported_alive() and ship.alive_count() == 0
 
 def begin_hall():
     field(sq_landing_trooper, "0x97E383DA")
@@ -112,21 +124,21 @@ def begin_hall():
 script bridge_party():
     pt_spawn_thrall.reset()
     pt_dont_spawn_thrall.reset()
-    sleep_until_timeout(pt_spawn_thrall.is_triggered() or pt_dont_spawn_thrall.is_triggered(), 120)  # open value: ours
-    if pt_spawn_thrall.is_triggered() and not pt_dont_spawn_thrall.is_triggered():
+    sleep_until(pt_spawn_thrall.is_triggered() or pt_dont_spawn_thrall.is_triggered())
+    if pt_spawn_thrall.is_triggered():
         sleep(1)
         bridge_casters.wake()
         for sq in [sq_bridge_thrall, sq_bridge_thrall_b]:
             arm_squad(sq)
             sq.set_task("0x6F994D3E")
-        cutter_arrive(sq_cutter__pilot, cps_cutter_1_entry)
+        ship_in(sq_cutter__pilot, cps_cutter_1_entry, "enter_1", 0, false)
         sleep(10)
         sq_cutter__pilot.drop_squad(sq_bridge_thrall)
         sq_cutter__pilot.drop_squad(sq_bridge_thrall_b)
         top_up_a.wake()
         top_up_b.wake()
         sleep(3)
-        cutter_depart(sq_cutter__pilot, cps_cutter_1_exit)
+        ship_out(sq_cutter__pilot, cps_cutter_1_exit, "exit_1", false)
 
 script bridge_casters():
     sleep(8)
@@ -140,5 +152,6 @@ script top_up_b():
 
 def top_up(sq):
     for i in range(2):
-        sleep_until_timeout(sq.alive_count() <= 1, 120)  # open value: ours
+        sleep_until(sq.alive_count() > 1)  # the squad is up: a count of 0 before its first report is not a squad thinned to one
+        sleep_until(sq.alive_count() <= 1)
         sq.respawn()

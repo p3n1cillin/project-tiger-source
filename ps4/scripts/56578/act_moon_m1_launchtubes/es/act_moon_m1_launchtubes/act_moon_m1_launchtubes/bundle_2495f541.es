@@ -17,10 +17,12 @@
 # returns and, once a player has left the accelerator (pt_accel_exit), drops sq_drop_c again (the
 # reference does) and sq_drop_d. Once sq_drop_d has fallen the drop squads are retasked, nine
 # seconds on and after sq_drop_c is dead (plus seven) the lookouts and the pike squads are given
-# their tasks and, ours, placed (the reference only sets their tasks). The dropships fly command
-# scripts (arrive at an entry path with the doors open, depart by an exit path with them shut).
-# Every wait the client might never satisfy has a cap (open value, ours). Not written: the music
-# and the Ghost's lines (another bundle), the pike squad's task changes while it fights.
+# their tasks and nothing more (the reference only sets their tasks and places none of them). The
+# dropships fly command scripts through the shared ship helper (arrive at an entry path with the
+# doors open, depart by an exit path with them shut). The waits are the reference's own and have
+# no cap; the one wait on a dropship being seen has a safety net of ours (see the phase). Not
+# written: the music and the Ghost's lines (another bundle), the pike squad's task changes while
+# it fights.
 
 @activity_bundle(0x2495f541)
 squad sq_interior_back
@@ -185,55 +187,32 @@ def field(sq, task):
     carry_mark(sq)
     sq.place()
 
-def arrive_west():
+def ship_in(pilot, path, ability, hops, doors):
     __cs.clear()
-    __cs.snap_to(cps_dropship_west_enter, 0)
-    __cs.ability("dropship", "enter_45")
-    __cs.move_to(cps_dropship_west_enter, 1, true)
-    __cs.set_channel_scalar("doors", 1)
-    sq_dropship_west__pilot.place()
-    sq_dropship_west__pilot.execute(__cs)
+    __cs.snap_to(path, 0)
+    __cs.ability("dropship", ability)
+    for hop in range(1, hops):
+        __cs.move_to(path, hop, false)
+    if hops > 0:
+        __cs.move_to(path, hops, true)
+    if doors:
+        __cs.set_channel_scalar("doors", 1)
+    pilot.place()
+    pilot.execute(__cs)
 
-def arrive_east_1():
+def ship_out(pilot, path, ability, doors):
     __cs.clear()
-    __cs.snap_to(cps_dropship_east_1_enter, 0)
-    __cs.ability("dropship", "enter_25")
-    __cs.move_to(cps_dropship_east_1_enter, 1, false)
-    __cs.move_to(cps_dropship_east_1_enter, 2, true)
-    __cs.set_channel_scalar("doors", 1)
-    sq_dropship_east__pilot.place()
-    sq_dropship_east__pilot.execute(__cs)
+    if doors:
+        __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(path, 0, false)
+    __cs.ability("dropship", ability)
+    pilot.execute(__cs)
 
-def arrive_east_2():
-    __cs.clear()
-    __cs.snap_to(cps_dropship_east_2_enter, 0)
-    __cs.ability("dropship", "enter_45_stop")
-    __cs.set_channel_scalar("doors", 1)
-    sq_dropship_east__pilot.place()
-    sq_dropship_east__pilot.execute(__cs)
+# A ship has gone once the client has reported its squad alive and the count then reads 0 (ours: a ship's squad is a transport squad, which the
+# shared wait on squads does not hold, and a count of 0 before the first report is not a departure).
+def ship_gone(ship):
+    return ship.was_reported_alive() and ship.alive_count() == 0
 
-def leave_west():
-    __cs.clear()
-    __cs.set_channel_scalar("doors", 0)
-    __cs.move_to(cps_dropship_west_exit, 0, false)
-    __cs.ability("dropship", "0x63C56F3B")
-    sq_dropship_west__pilot.execute(__cs)
-
-def leave_east_1():
-    __cs.clear()
-    __cs.set_channel_scalar("doors", 0)
-    __cs.move_to(cps_dropship_east_1_exit, 0, false)
-    __cs.ability("dropship", "exit_90")
-    sq_dropship_east__pilot.execute(__cs)
-
-def leave_east_2():
-    __cs.clear()
-    __cs.set_channel_scalar("doors", 0)
-    __cs.move_to(cps_dropship_east_2_exit, 0, false)
-    __cs.ability("dropship", "0x63C56F3B")
-    sq_dropship_east__pilot.execute(__cs)
-
-# A squad dropped from a ship has no place() call for the shared wait to mark: mark it, then drop it.
 def drop_from(pilot, sq):
     carry_mark(sq)
     pilot.drop_squad(sq)
@@ -275,24 +254,24 @@ script false_start():
     sleep(7)
     field(sq_interior_back, "0x437C398D")
     field(sq_interior_melee, "0x89055BCC")
-    arrive_west()
+    ship_in(sq_dropship_west__pilot, cps_dropship_west_enter, "enter_45", 1, true)
     sleep(4)
     pt_drop_exit.reset()
-    sleep_until_timeout(pt_drop_exit.is_triggered(), 120)  # open value: ours
+    sleep_until(pt_drop_exit.is_triggered())
     field(sq_interior_front, "0x437C398D")
     sleep(2)
     sq_drop_initial.set_task("0x81B1F773")
     drop_from(sq_dropship_west__pilot, sq_drop_initial)
     sleep(5)
-    leave_west()
+    ship_out(sq_dropship_west__pilot, cps_dropship_west_exit, "0x63C56F3B", true)
 
 script true_start():
-    sleep_until_timeout(sq_drop_initial.alive_count() > 0, 120)  # open value: ours
-    sleep_until_timeout(sq_drop_initial.alive_count() == 0, 120)  # open value: ours
+    sleep_until(sq_drop_initial.alive_count() > 0)
+    sleep_until(squads_dead([sq_drop_initial], []))
     sleep(1)
     seq_accel_audio_true_start.start()
     sleep(5)
-    arrive_east_1()
+    ship_in(sq_dropship_east__pilot, cps_dropship_east_1_enter, "enter_25", 2, true)
     sleep(8)
     sq_drop_a.set_task("0x6D32C3A5")
     sq_drop_c.set_task("0x6D32C3A5")
@@ -300,33 +279,33 @@ script true_start():
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     seq_wave_announce_drop1.start()
     sleep(5)
-    leave_east_1()
+    ship_out(sq_dropship_east__pilot, cps_dropship_east_1_exit, "exit_90", true)
     sleep(15)
-    arrive_east_2()
+    ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)
     pt_accel_exit.reset()
-    sleep_until_timeout(pt_accel_exit.is_triggered(), 120)  # open value: ours
+    sleep_until(pt_accel_exit.is_triggered())
     sq_drop_d.set_task("0x6D32C3A5")
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     drop_from(sq_dropship_east__pilot, sq_drop_d)
     seq_wave_announce_drop2.start()
     sleep(5)
-    leave_east_2()
+    ship_out(sq_dropship_east__pilot, cps_dropship_east_2_exit, "0x63C56F3B", true)
 
 # Once the dropped troops are dead the patrols (the pike squads and the lookouts) take the accelerator.
 script patrol_handover():
-    sleep_until_timeout(sq_drop_d.alive_count() > 0, 120)  # open value: ours
-    sleep_until_timeout(sq_drop_d.alive_count() == 0, 120)  # open value: ours
+    sleep_until(sq_drop_d.alive_count() > 0)
+    sleep_until(squads_dead([sq_drop_d], []))
     for sq in [sq_drop_a, sq_drop_c, sq_drop_d]:
         sq.set_task("0xA66A1E64")
     sleep(9)
-    sleep_until_timeout(sq_drop_c.alive_count() == 0, 120)  # open value: ours
+    sleep_until(squads_dead([sq_drop_c], []))
     sleep(7)
-    field(sq_north_dome, "0xAA129FDF")
-    field(sq_north_ridge, "0xF27BDC30")
-    field(sq_east_left, "0x095E0E9E")
-    field(sq_east_right, "0x095E0E9E")
-    field(sq_pike, "0x407B9797")
-    field(sq_pike_b, "0xCFC8F72A")
-    field(sq_pike_a, "0xCFC8F72A")
+    sq_north_dome.set_task("0xAA129FDF")
+    sq_north_ridge.set_task("0xF27BDC30")
+    sq_east_left.set_task("0x095E0E9E")
+    sq_east_right.set_task("0x095E0E9E")
+    sq_pike.set_task("0x407B9797")
+    sq_pike_b.set_task("0xCFC8F72A")
+    sq_pike_a.set_task("0xCFC8F72A")
     sleep(2)
     sq_pike_a.set_task("0x02BB4AA3")

@@ -3,6 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, World, comment } from "../strike-gen/lib.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
+import { CUTTER_IN, CUTTER_OUT, SHIP_RUNTIME, awaitGone, flyIn, flyOut } from "./moon_ship.mjs";
 
 export const W = "act_moon_m5_strength";
 const STR = "enc_strength_m5";
@@ -29,8 +30,6 @@ const TUBE_SQUADS = [
 // constant. Where the rows allow it the script waits on a sequence's is_done() or a game condition and the number is only the pause
 // that run shows after it.
 const OV = {
-  triggerCap: 900, // s (open value, ours): the longest a thrall rush waits for its volume
-  cutterCap: 30, // s (open value, ours): the longest the approach waits for the cutter to be gone
   hellmouthLead: 10, // s from ready to the first objective going active
   hellmouthCap: 120, // s: the longest the Hellmouth objective waits for the Ghost's lines (ours; guards a bundle that never runs)
   hellmouthAfterLine: 2, // s between the last Hellmouth line ending and the objective clearing
@@ -689,7 +688,7 @@ tg_moon_m5_climax_so.deactivate()`,
       region: "strength",
       short: "the button (the end)",
       outro: true,
-      comment: `the end. One objective, the button: the objective's binding row, the placement object (pf_placement_button_a), the activity flag and the interaction listener are all bound by the import identifier the export gives the objective's binding row (${f.buttonIdent}); it is done once a player has used it. Then the ending as one capture-timed run shows it: the Ghost's line, the strength music stopped and its mask stepped to its last value, the objective cleared, the shard sequence (the chamber bundle: the anomaly rises, the aura, shard and darkness are deleted), the last line, the ascent music, and the activity completes. Each pause is an open value from one capture run; the lines are waited on by their is_done(). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). Using the button needs D1_AH_SCRIPTS_INTERACTABLE on the activity host.`,
+      comment: `the end. One objective, the button: the objective's binding row, the placement object (pf_placement_button_a), the activity flag and the interaction listener are all bound by the import identifier the export gives the objective's binding row (${f.buttonIdent}); it is done once a player has used it. Then the ending as one capture-timed run shows it: the Ghost's line, the strength music stopped and its mask stepped to its last value, the objective cleared, the shard sequence (the chamber bundle: the anomaly rises, the aura, shard and darkness are deleted), the last line, the ascent music, and the activity completes. Each pause is an open value from one capture run; the lines are waited on by their is_done(). The lifetime then ends the game after the results (30 is the 56578 reference's value, the one the #506 scripts use too). Using the button needs D1_AH_SCRIPTS_INTERACTABLE on the activity host.`,
       objectives: [],
       decls: [],
       instances: [
@@ -754,7 +753,7 @@ ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
     },
     {
       bundle: STR,
-      header: `Strength: the bundle ${STR} (slice set 88). The squads, their tasks and the order of the approach are the 56578 reference script's (every task is a task of obj_strength_m5 in the export), written here from tables. Entering the bubble: the ledge, the hall and the annex troopers go in on their tasks; a cutter flies in, the cave floor is tasked while it is there and dropped from it, the cutter leaves, and once it is gone the tower and the bridge go in and the wave is announced. Each thrall rush is a second after its own volume. The sequence starts as the entry phase does, not on the bubble volume: the host drops a report of a volume crossed before the phase started (ours). Cutter and drop waits are the reference's timings; every wait that the client might never satisfy has a cap (open value, ours). Not written: the cave thrall, the annex ogre and the intro and guard volumes (the reference places none of them). The gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
+      header: `Strength: the bundle ${STR} (slice set 88). The squads, their tasks and the order of the approach are the 56578 reference script's (every task is a task of obj_strength_m5 in the export), written here from tables. Entering the bubble: the ledge, the hall and the annex troopers go in on their tasks; a cutter flies in, the cave floor is tasked while it is there and dropped from it, the cutter leaves, and once it is gone the tower and the bridge go in and the wave is announced. Each thrall rush is a second after its own volume. The sequence starts as the entry phase does, not on the bubble volume: the host drops a report of a volume crossed before the phase started (ours). The cutter's and the drop's timings are the reference's; the wait for the cutter to be gone is the reference's own (it has no cap there) with a safety net of ours that cannot release before a cutter could have flown its exit path. The thrall rushes wait for their volumes with no cap. Not written: the cave thrall, the annex ogre and the intro and guard volumes (the reference places none of them). The gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
         e.sq(...ENTRY.map(([n]) => n), ...LATE.map(([n]) => n), "sq_cave_floor", ...RUSH.map(([n]) => n), "sq_cutter");
@@ -765,28 +764,15 @@ ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
         e.trig(...RUSH.map(([, pt]) => pt));
         const field = (list) => list.map(([n, t]) => `    field(${n}, "${t}")`).join("\n");
         const rush = RUSH.map(([n, pt], i) => `script rush_${i}():
-    sleep_until_timeout(${pt}.is_triggered(), ${OV.triggerCap})  # open value: ours
-    if ${pt}.is_triggered():
-        sleep(1)
-        field(${n}, "${RUSH_TASK}")`).join("\n\n");
+    sleep_until(${pt}.is_triggered())
+    sleep(1)
+    field(${n}, "${RUSH_TASK}")`).join("\n\n");
         return `def field(sq, task):
     arm_squad(sq)
     sq.set_task(task)
     sq.place()
 
-# The cutter's trip: arrive at the entry path with its doors open, or head for the exit path.
-def cutter_arrive():
-    __cs.clear()
-    __cs.snap_to(cps_cutter_1_entry, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_cutter__pilot.place()
-    sq_cutter__pilot.execute(__cs)
-
-def cutter_depart():
-    __cs.clear()
-    __cs.move_to(cps_cutter_1_exit, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_cutter__pilot.execute(__cs)
+${SHIP_RUNTIME}
 
 def place_entry():
     approach.wake()
@@ -795,15 +781,15 @@ def place_entry():
 
 script approach():
 ${field(ENTRY)}
-    cutter_arrive()
+    ${flyIn("sq_cutter__pilot", "cps_cutter_1_entry", CUTTER_IN)}
     sleep(8)
     arm_squad(sq_cave_floor)
     sq_cave_floor.set_task("0x8231A2B3")
     sleep(2)
     sq_cutter__pilot.drop_squad(sq_cave_floor)
     sleep(3)
-    cutter_depart()
-    sleep_until_timeout(sq_cutter.alive_count() == 0, ${OV.cutterCap})  # open value: ours
+    ${flyOut("sq_cutter__pilot", "cps_cutter_1_exit", CUTTER_OUT)}
+    ${awaitGone("sq_cutter")}
 ${field(LATE)}
     seq_wave_announce1.start()
 

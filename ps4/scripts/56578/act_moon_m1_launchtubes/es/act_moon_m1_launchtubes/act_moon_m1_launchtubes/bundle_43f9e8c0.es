@@ -9,15 +9,14 @@
 # Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the
 # other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks,
 # two on the thrall is retasked to the loiter task and the other three thralls are set to the
-# objective a second apart (the reference does not place them: they are placed with it, ours, with
-# the name-match task). The court: the turret group at pt_spawn_court_turret and the interior
-# groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the
-# Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn
-# performance started (place_knight(); the reference sets the task of the court groups only, they
-# are placed with it, ours). Written, ours: the helipad, tube and end squads, placed in the
-# capture's order; the reference does not script them. Every wait the client might never satisfy
-# has a cap (open value, ours). Not written: the gate's music, the Ghost's line and the tubes'
-# ramps.
+# objective a second apart (the reference does not place them, so neither does this). The court:
+# the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior,
+# each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on
+# its task when the party reaches the Ghost, its spawn performance started (place_knight(); the
+# reference sets the task of the court groups only and places none of them, so neither does this).
+# Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference
+# does not script them. The waits for a volume have no cap, as the reference has none. Not
+# written: the gate's music, the Ghost's line and the tubes' ramps.
 
 @activity_bundle(0x43f9e8c0)
 bool helipad_done = false
@@ -322,32 +321,27 @@ script open_gate():
     sq_gate_thrall_intro.set_task("0xEC99A71D")
     sq_gate_thrall_intro.place()
     sleep(2)
-    place_squads([sq_gate_thrall_c], [])
+    arm_squad(sq_gate_thrall_c)
     sq_gate_thrall_intro.set_task("0xA422EB12")
     sleep(1)
-    place_squads([sq_gate_thrall_d], [])
+    arm_squad(sq_gate_thrall_d)
     sleep(1)
-    place_squads([sq_gate_thrall_a], [])
+    arm_squad(sq_gate_thrall_a)
 
 def court_interior_reached():
     return pt_spawn_court_interior.is_triggered()
 
 script at_spawn_court_turret():
-    sleep_until_timeout(pt_spawn_court_turret.is_triggered(), 120)  # open value: ours
-    if pt_spawn_court_turret.is_triggered():
-        arm_squad(sq_court_low_a)
-        sq_court_low_a.set_task("0x229BBEA8")
-        sq_court_low_a.place()
+    sleep_until(pt_spawn_court_turret.is_triggered())
+    arm_squad(sq_court_low_a)
+    sq_court_low_a.set_task("0x229BBEA8")
 
 script at_spawn_court_interior():
-    sleep_until_timeout(pt_spawn_court_interior.is_triggered(), 120)  # open value: ours
-    if pt_spawn_court_interior.is_triggered():
-        arm_squad(sq_court_high_a)
-        sq_court_high_a.set_task("0x9F6DB313")
-        sq_court_high_a.place()
-        arm_squad(sq_court_high_a_b)
-        sq_court_high_a_b.set_task("0x9F6DB313")
-        sq_court_high_a_b.place()
+    sleep_until(pt_spawn_court_interior.is_triggered())
+    arm_squad(sq_court_high_a)
+    sq_court_high_a.set_task("0x9F6DB313")
+    arm_squad(sq_court_high_a_b)
+    sq_court_high_a_b.set_task("0x9F6DB313")
 
 # The Knight comes in when the player reaches the Ghost (the phase calls this once it has).
 def place_knight():

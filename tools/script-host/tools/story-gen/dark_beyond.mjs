@@ -3,7 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
-import { CAP } from "./moon_m3.mjs";
+import { DROP_FROM, SHIP_CAP, SHIP_RUNTIME, flyIn, flyOut } from "./moon_ship.mjs";
 
 export const W = "act_moon_m1_launchtubes";
 // No name was found for the mission's two encounter bundles: each is a file named for its group id (ours).
@@ -25,20 +25,14 @@ const COURT = [
   ["pt_spawn_court_turret", [["sq_court_low_a", "0x229BBEA8"]]],
   ["pt_spawn_court_interior", [["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"]]],
 ];
-// A dropship's way in: snap to the entry path with an ability, hop along it, open the doors, place the pilot and send it.
-const ship = (name, pilot, point, ability, hops) => `def arrive_${name}():
-    __cs.clear()
-    __cs.snap_to(${point}, 0)
-    __cs.ability("dropship", "${ability}")
-${hops.map(([i, last]) => `    __cs.move_to(${point}, ${i}, ${last})`).join("\n")}${hops.length ? "\n" : ""}    __cs.set_channel_scalar("doors", 1)
-    ${pilot}.place()
-    ${pilot}.execute(__cs)`;
-const leave = (name, pilot, point, ability) => `def leave_${name}():
-    __cs.clear()
-    __cs.set_channel_scalar("doors", 0)
-    __cs.move_to(${point}, 0, false)
-    __cs.ability("dropship", "${ability}")
-    ${pilot}.execute(__cs)`;
+// The dropships' trips (the reference's paths, abilities and hop counts) go through the shared ship helper (moon_ship.mjs): [pilot, in path, ability, hops, out path, ability].
+const SHIPS = {
+  west: ["sq_dropship_west__pilot", "cps_dropship_west_enter", "enter_45", 1, "cps_dropship_west_exit", "0x63C56F3B"],
+  east_1: ["sq_dropship_east__pilot", "cps_dropship_east_1_enter", "enter_25", 2, "cps_dropship_east_1_exit", "exit_90"],
+  east_2: ["sq_dropship_east__pilot", "cps_dropship_east_2_enter", "enter_45_stop", 0, "cps_dropship_east_2_exit", "0x63C56F3B"],
+};
+const arrive = (k) => { const [p, path, ab, hops] = SHIPS[k]; return flyIn(p, path, ab, hops, true); };
+const leave = (k) => { const [p, , , , path, ab] = SHIPS[k]; return flyOut(p, path, ab, true); };
 
 const CUTSCENE = `${HDR.trim()}
 #
@@ -86,29 +80,29 @@ sleep_until(pf_cine_109_mnr.done())`,
       name: "phase_1_accelerator",
       region: "accelerator",
       short: "explore, the button, defend",
-      comment: `the accelerator, in the order the 56578 reference script has it. The explore objective (pf_gen_obj_explore) comes up two seconds after the party reaches the objective volume (pt_accel_obj) and is done a second after it enters the accelerator (pt_accel_enter); then the button objective (pf_objective_button_a). The first press is a false start: the encounter's false start runs from the press (the audio, the Fallen inside the room, the west dropship; see the bundle ${ACC}). The button objective is done once the west dropship is in (its pilot counts; ours: a cap of 30 s if the host never reports it), two seconds on. Then the defend objective (pf_gen_obj_defend), the combat trigger group on, and it is done two seconds after every squad of the accelerator is dead, once the last dropship's troops (sq_drop_d) have been seen (the reference's wait; the dead wait is the shared one, which carries on a squad the client never reports); the combat group goes off two seconds before the objective is done, and the phase ends seven seconds after it. The reference's nav points (ap_obj_1, ap_obj_2) are not written: the objectives' own nav points are.`,
+      comment: `the accelerator, in the order the 56578 reference script has it. The explore objective (pf_gen_obj_explore) comes up two seconds after the party reaches the objective volume (pt_accel_obj) and is done a second after it enters the accelerator (pt_accel_enter); then the button objective (pf_objective_button_a). The first press is a false start: the encounter's false start runs from the press (the audio, the Fallen inside the room, the west dropship; see the bundle ${ACC}). The button objective is done once the west dropship is in (its pilot counts; the reference waits with no cap, and ours adds a safety net of 120 s that cannot release before the ship could have been seen, for a host that never reports it), two seconds on. Then the defend objective (pf_gen_obj_defend), the combat trigger group on, and it is done two seconds after every squad of the accelerator is dead, once the last dropship's troops (sq_drop_d) have been seen (the reference's wait; the dead wait is the shared one, which carries on a squad the client never reports); the combat group goes off two seconds before the objective is done, and the phase ends seven seconds after it. The reference's nav points (ap_obj_1, ap_obj_2) are not written: the objectives' own nav points are.`,
       objectives: ["pf_gen_obj_explore", "pf_objective_button_a", "pf_gen_obj_defend"],
       decls: [["trigger_group", "tg_m1_accel_combat"]],
       instances: [[`${W}_interact`, "pf_placement_button_a"]],
       encs: [ACC],
       body: `${ACC}.begin_accel()
-sleep_until_timeout(${ACC}.objective_volume_reached(), ${CAP})  # open value: ours
+sleep_until(${ACC}.objective_volume_reached())
 sleep(2)
 pf_gen_obj_explore.announce()
-sleep_until_timeout(${ACC}.accelerator_entered(), ${CAP})  # open value: ours
+sleep_until(${ACC}.accelerator_entered())
 sleep(1)
 pf_gen_obj_explore.finish()
 pf_objective_button_a.announce()
 pf_placement_button_a.arm()
 sleep_until(pf_placement_button_a.used())
 ${ACC}.begin_false_start()
-sleep_until_timeout(${ACC}.west_ship_in(), 30)  # open value: ours; the reference waits for the dropship
+sleep_until_timeout(${ACC}.west_ship_in(), ${SHIP_CAP})  # open value (ours): a safety net on the reference's wait for the dropship, which has no cap there; the ship is placed 13 s after the press and needs well under the rest to be seen
 sleep(2)
 pf_objective_button_a.finish()
 pf_gen_obj_defend.announce()
 tg_m1_accel_combat.activate()
-sleep_until_timeout(${ACC}.drop_d_seen(), ${CAP})  # open value: ours
-sleep_until_timeout(${ACC}.defend_cleared(), ${CAP})  # open value: ours
+sleep_until(${ACC}.drop_d_seen())
+sleep_until(${ACC}.defend_cleared())
 sleep(2)
 tg_m1_accel_combat.deactivate()
 sleep(2)
@@ -154,7 +148,7 @@ pf_objective_goto.finish()`,
       encs: [LT],
       body: `pf_gen_obj_find_guardian.announce()
 ${LT}.begin_helipad()
-sleep_until_timeout(pt_guardian_down.is_triggered(), ${CAP})  # open value: ours
+sleep_until(pt_guardian_down.is_triggered())
 sleep(1)
 pf_gen_obj_find_guardian.finish()
 pf_objective_button_false.announce()
@@ -190,7 +184,7 @@ tg_moon_m1_door_so.activate()
 seq_wave_announce.start()
 sleep(3)
 pf_gen_obj_kill_all.announce()
-sleep_until_timeout(${LT}.court_interior_reached(), ${CAP})  # open value: ours
+sleep_until(${LT}.court_interior_reached())
 sleep(2)
 pf_gen_obj_kill_all.finish()
 tg_moon_m1_door_so.deactivate()`,
@@ -240,7 +234,7 @@ set_activity_complete()`,
     {
       bundle: ACC,
       id: 0x2495f541,
-      header: `The accelerator: in the bundle 0x2495f541 (no name found for it), active in slice 8 in the capture. The squads' tasks, the two dropships, the order and the delays are taken from the 56578 reference script of it, written here from tables. begin_accel() is the bundle loading: every squad is set to its objective (the pike squads to the patrol objectives), the invisible devices are created and the true-start and patrol threads start. begin_false_start() is the first press of the button: six seconds on the room's audio plays, seven more and the Fallen of the room come in (back and melee, on their tasks) and the west dropship flies in; once a player has left the drop volume (pt_drop_exit, reset first) the front Fallen come in and two seconds on the west ship drops sq_drop_initial, leaving five seconds later. The true start follows that drop's death: a second on the audio, five more and the east dropship flies in; eight seconds on it drops sq_drop_a and sq_drop_c (the wave is announced), five seconds on it leaves, fifteen on it returns and, once a player has left the accelerator (pt_accel_exit), drops sq_drop_c again (the reference does) and sq_drop_d. Once sq_drop_d has fallen the drop squads are retasked, nine seconds on and after sq_drop_c is dead (plus seven) the lookouts and the pike squads are given their tasks and, ours, placed (the reference only sets their tasks). The dropships fly command scripts (arrive at an entry path with the doors open, depart by an exit path with them shut). Every wait the client might never satisfy has a cap (open value, ours). Not written: the music and the Ghost's lines (another bundle), the pike squad's task changes while it fights.`,
+      header: `The accelerator: in the bundle 0x2495f541 (no name found for it), active in slice 8 in the capture. The squads' tasks, the two dropships, the order and the delays are taken from the 56578 reference script of it, written here from tables. begin_accel() is the bundle loading: every squad is set to its objective (the pike squads to the patrol objectives), the invisible devices are created and the true-start and patrol threads start. begin_false_start() is the first press of the button: six seconds on the room's audio plays, seven more and the Fallen of the room come in (back and melee, on their tasks) and the west dropship flies in; once a player has left the drop volume (pt_drop_exit, reset first) the front Fallen come in and two seconds on the west ship drops sq_drop_initial, leaving five seconds later. The true start follows that drop's death: a second on the audio, five more and the east dropship flies in; eight seconds on it drops sq_drop_a and sq_drop_c (the wave is announced), five seconds on it leaves, fifteen on it returns and, once a player has left the accelerator (pt_accel_exit), drops sq_drop_c again (the reference does) and sq_drop_d. Once sq_drop_d has fallen the drop squads are retasked, nine seconds on and after sq_drop_c is dead (plus seven) the lookouts and the pike squads are given their tasks and nothing more (the reference only sets their tasks and places none of them). The dropships fly command scripts through the shared ship helper (arrive at an entry path with the doors open, depart by an exit path with them shut). The waits are the reference's own and have no cap; the one wait on a dropship being seen has a safety net of ours (see the phase). Not written: the music and the Ghost's lines (another bundle), the pike squad's task changes while it fights.`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
         e.sq(...ALL, "sq_north_dome", "sq_north_ridge", "sq_east_left", "sq_east_right", "sq_pike", "sq_pike_a", "sq_pike_b", "sq_dropship_west", "sq_dropship_east");
@@ -252,27 +246,13 @@ set_activity_complete()`,
         e.obj("o_device_invis_a", "o_device_invis_b");
         e.trig("pt_drop_exit", "pt_accel_exit", "pt_accel_obj", "pt_accel_enter");
         const retask = (list) => list.map(([n, t]) => `    field(${n}, "${t}")`).join("\n");
-        const wait = (cond) => `sleep_until_timeout(${cond}, ${CAP})  # open value: ours`;
         return `def field(sq, task):
     sq.set_task(task)
     sq.place()
 
-${ship("west", "sq_dropship_west__pilot", "cps_dropship_west_enter", "enter_45", [[1, true]])}
+${SHIP_RUNTIME}
 
-${ship("east_1", "sq_dropship_east__pilot", "cps_dropship_east_1_enter", "enter_25", [[1, false], [2, true]])}
-
-${ship("east_2", "sq_dropship_east__pilot", "cps_dropship_east_2_enter", "enter_45_stop", [])}
-
-${leave("west", "sq_dropship_west__pilot", "cps_dropship_west_exit", "0x63C56F3B")}
-
-${leave("east_1", "sq_dropship_east__pilot", "cps_dropship_east_1_exit", "exit_90")}
-
-${leave("east_2", "sq_dropship_east__pilot", "cps_dropship_east_2_exit", "0x63C56F3B")}
-
-# A squad dropped from a ship has no place() call for the shared wait to mark: mark it, then drop it.
-def drop_from(pilot, sq):
-    carry_mark(sq)
-    pilot.drop_squad(sq)
+${DROP_FROM}
 
 def begin_accel():
     for sq in [${ALL.join(", ")}, sq_north_dome, sq_north_ridge, sq_east_left, sq_east_right]:
@@ -310,24 +290,24 @@ script false_start():
     seq_accel_audio_false_start.start()
     sleep(7)
 ${retask(ROOM)}
-    arrive_west()
+    ${arrive("west")}
     sleep(4)
     pt_drop_exit.reset()
-    ${wait("pt_drop_exit.is_triggered()")}
+    sleep_until(pt_drop_exit.is_triggered())
 ${retask(FRONT)}
     sleep(2)
     sq_drop_initial.set_task("0x81B1F773")
     drop_from(sq_dropship_west__pilot, sq_drop_initial)
     sleep(5)
-    leave_west()
+    ${leave("west")}
 
 script true_start():
-    ${wait("sq_drop_initial.alive_count() > 0")}
-    ${wait("sq_drop_initial.alive_count() == 0")}
+    sleep_until(sq_drop_initial.alive_count() > 0)
+    sleep_until(${e.D("sq_drop_initial")})
     sleep(1)
     seq_accel_audio_true_start.start()
     sleep(5)
-    arrive_east_1()
+    ${arrive("east_1")}
     sleep(8)
     sq_drop_a.set_task("${EAST_DROP}")
     sq_drop_c.set_task("${EAST_DROP}")
@@ -335,27 +315,27 @@ script true_start():
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     seq_wave_announce_drop1.start()
     sleep(5)
-    leave_east_1()
+    ${leave("east_1")}
     sleep(15)
-    arrive_east_2()
-    ${wait("pt_accel_exit.is_triggered()")}
+    ${arrive("east_2")}
+    sleep_until(pt_accel_exit.is_triggered())
     sq_drop_d.set_task("${EAST_DROP}")
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     drop_from(sq_dropship_east__pilot, sq_drop_d)
     seq_wave_announce_drop2.start()
     sleep(5)
-    leave_east_2()
+    ${leave("east_2")}
 
 # Once the dropped troops are dead the patrols (the pike squads and the lookouts) take the accelerator.
 script patrol_handover():
-    ${wait("sq_drop_d.alive_count() > 0")}
-    ${wait("sq_drop_d.alive_count() == 0")}
+    sleep_until(sq_drop_d.alive_count() > 0)
+    sleep_until(${e.D("sq_drop_d")})
     for sq in [sq_drop_a, sq_drop_c, sq_drop_d]:
         sq.set_task("${DROP_AFTER_WAVE}")
     sleep(9)
-    ${wait("sq_drop_c.alive_count() == 0")}
+    sleep_until(${e.D("sq_drop_c")})
     sleep(7)
-${retask(PATROL)}
+${PATROL.map(([n, t]) => `    ${n}.set_task("${t}")`).join("\n")}
     sleep(2)
     sq_pike_a.set_task("0x02BB4AA3")`;
       },
@@ -363,7 +343,7 @@ ${retask(PATROL)}
     {
       bundle: LT,
       id: 0x43f9e8c0,
-      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference script of it, written here from tables. begin_gate() is the player back at the gate after the Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls are set to the objective a second apart (the reference does not place them: they are placed with it, ours, with the name-match task). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference sets the task of the court groups only, they are placed with it, ours). Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference does not script them. Every wait the client might never satisfy has a cap (open value, ours). Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
+      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference script of it, written here from tables. begin_gate() is the player back at the gate after the Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls are set to the objective a second apart (the reference does not place them, so neither does this). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference sets the task of the court groups only and places none of them, so neither does this). Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference does not script them. The waits for a volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
       body(e) {
         e.bools.push("helipad_done = false");
         e.obj("o_gate_lock01", "o_gate_lock02", "o_gate_lock03");
@@ -371,9 +351,8 @@ ${retask(PATROL)}
         e.decl("performance", "sq_court_high_b_major_spawn_performance");
         e.trig("pt_spawn_court_turret", "pt_spawn_court_interior");
         const court = COURT.map(([pt, list]) => `script at_${pt.slice(3)}():
-    sleep_until_timeout(${pt}.is_triggered(), ${CAP})  # open value: ours
-    if ${pt}.is_triggered():
-${list.map(([n, t]) => `        arm_squad(${n})\n        ${n}.set_task("${t}")\n        ${n}.place()`).join("\n")}`).join("\n\n");
+    sleep_until(${pt}.is_triggered())
+${list.map(([n, t]) => `    arm_squad(${n})\n    ${n}.set_task("${t}")`).join("\n")}`).join("\n\n");
         return `def begin_helipad():
     helipad.wake()
 
@@ -397,12 +376,12 @@ ${LOCKS.map((n) => `    ${n}.delete_object()`).join("\n")}
     sq_gate_thrall_intro.set_task("0xEC99A71D")
     sq_gate_thrall_intro.place()
     sleep(2)
-    ${e.P("sq_gate_thrall_c")}
+    arm_squad(sq_gate_thrall_c)
     sq_gate_thrall_intro.set_task("0xA422EB12")
     sleep(1)
-    ${e.P("sq_gate_thrall_d")}
+    arm_squad(sq_gate_thrall_d)
     sleep(1)
-    ${e.P("sq_gate_thrall_a")}
+    arm_squad(sq_gate_thrall_a)
 
 def court_interior_reached():
     return pt_spawn_court_interior.is_triggered()

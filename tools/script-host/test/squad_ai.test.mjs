@@ -36,7 +36,7 @@ const CASES = [
   [OR, "enc_uppercitadel_m6.es", "obj_uppercitadel_m6"],
   [OR, "enc_wisdom_m6.es", "obj_wisdom_m6", false], // no kill there is waited on
   [OR, "enc_reactor_m6.es", "obj_reactor_m6"],
-  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1", false],
+  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1"], // the Wisdom wave is waited on through the shared wait
   [CN, "enc_strength_m5.es", "obj_strength_m5", false], // the reference's own tasks and no kill waited on
 ];
 

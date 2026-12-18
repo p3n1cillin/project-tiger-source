@@ -10,11 +10,11 @@
 # the Wisdom transport (pt_strike_front), the two Wisdom waves (pt_wisdom_wave, the second a
 # second after the first is dead), the Wisdom hall (pt_wisdom_hall), and the Wisdom cutter with
 # its Knights (pt_dropship_wisdom), each a second after its volume. The volumes are read from the
-# phase start (the reference loads the bundle with the bubble). Every wait the client might never
-# satisfy has a cap (open value, ours). Not written: the Strength side, the wormway, the arena and
-# its minions, the dynamic objects and the squad groups.
+# phase start (the reference loads the bundle with the bubble). Not written: the Strength side,
+# the wormway, the arena and its minions, the dynamic objects and the squad groups.
 
 @activity_bundle(0x651ac41f)
+bool dropped_wisdom = false
 squad sq_wisdom_trans
 squad sq_hall_wisdom
 squad sq_wisdom_wave1
@@ -34,19 +34,46 @@ trigger_volume tv_wisdom_hall
 player_trigger pt_wisdom_hall bind(tv_wisdom_hall)
 objective obj_lowercitadel_amb1
 c_command_script __cs
+act_moon_m6_reactor_squadwait cw_0
 
 def arm_squad(sq):
     sq.set_objective(obj_lowercitadel_amb1)
 
+# The wait on a squad (ours, see act_moon_m6_reactor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_wisdom_wave1:
+        cw_0.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_wisdom_wave1:
+        return cw_0.gone(sq_wisdom_wave1, "sq_wisdom_wave1", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_wisdom_wave1, "sq_wisdom_wave1", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("act_moon_m6_reactor: no squad report from the game yet in this world: waits hold")
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -54,20 +81,24 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 def arrays_dead(groups):
+    ok = true
     for group in groups:
         for sq in group:
-            if sq.alive_count() > 0:
-                return false
-    return true
+            if not squad_gone(sq):
+                ok = false
+    return ok
 
 def squads_dead(squads, groups):
-    return group_dead(squads) and arrays_dead(groups)
+    a = group_dead(squads)
+    b = arrays_dead(groups)
+    return a and b
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -83,30 +114,48 @@ def wait_fall(boss):
 def field(sq, task):
     arm_squad(sq)
     sq.set_task(task)
+    carry_mark(sq)
     sq.place()
 
-def cutter_arrive(pilot, point):
+def ship_in(pilot, path, ability, hops, doors):
     __cs.clear()
-    __cs.snap_to(point, 0)
-    __cs.ability("dropship", "enter_1")
+    __cs.snap_to(path, 0)
+    __cs.ability("dropship", ability)
+    for hop in range(1, hops):
+        __cs.move_to(path, hop, false)
+    if hops > 0:
+        __cs.move_to(path, hops, true)
+    if doors:
+        __cs.set_channel_scalar("doors", 1)
     pilot.place()
     pilot.execute(__cs)
 
-def cutter_depart(pilot, point):
+def ship_out(pilot, path, ability, doors):
     __cs.clear()
-    __cs.move_to(point, 0, false)
-    __cs.ability("dropship", "exit_1")
+    if doors:
+        __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(path, 0, false)
+    __cs.ability("dropship", ability)
     pilot.execute(__cs)
+
+# A ship has gone once the client has reported its squad alive and the count then reads 0 (ours: a ship's squad is a transport squad, which the
+# shared wait on squads does not hold, and a count of 0 before the first report is not a departure).
+def ship_gone(ship):
+    return ship.was_reported_alive() and ship.alive_count() == 0
+
+def drop_from(pilot, sq):
+    carry_mark(sq)
+    pilot.drop_squad(sq)
 
 def ferry_wisdom():
     arm_squad(sq_drop_wisdom)
     sq_drop_wisdom.set_task("0x288BE48A")
-    cutter_arrive(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_entry_path)
+    ship_in(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_entry_path, "enter_1", 0, false)
     sleep(10)
-    sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)
+    drop_from(sq_drop_wisdom_cutter__pilot, sq_drop_wisdom)
+    dropped_wisdom = true
     sleep(3)
-    cutter_depart(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_exit_path)
-    sleep_until_timeout(sq_drop_wisdom_cutter.alive_count() == 0, 120)  # open value: ours
+    ship_out(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_exit_path, "exit_1", false)
 
 def begin_wisdom_side():
     at_drop.wake()
@@ -116,31 +165,27 @@ def begin_wisdom_side():
 
 script at_drop():
     pt_dropship_wisdom.reset()
-    sleep_until_timeout(pt_dropship_wisdom.is_triggered(), 120)  # open value: ours
-    if pt_dropship_wisdom.is_triggered():
-        sleep(1)
-        ferry_wisdom()
+    sleep_until(pt_dropship_wisdom.is_triggered())
+    sleep(1)
+    ferry_wisdom()
 
 script at_front():
     pt_strike_front.reset()
-    sleep_until_timeout(pt_strike_front.is_triggered(), 120)  # open value: ours
-    if pt_strike_front.is_triggered():
-        sleep(1)
-        field(sq_wisdom_trans, "0x3C18FBCE")
+    sleep_until(pt_strike_front.is_triggered())
+    sleep(1)
+    field(sq_wisdom_trans, "0x3C18FBCE")
 
 script at_wave():
     pt_wisdom_wave.reset()
-    sleep_until_timeout(pt_wisdom_wave.is_triggered(), 120)  # open value: ours
-    if pt_wisdom_wave.is_triggered():
-        sleep(1)
-        field(sq_wisdom_wave1, "0xDE76F79F")
-        sleep_until_timeout(sq_wisdom_wave1.alive_count() == 0, 120)  # open value: ours
-        sleep(1)
-        field(sq_wisdom_wave2, "0xDE76F79F")
+    sleep_until(pt_wisdom_wave.is_triggered())
+    sleep(1)
+    field(sq_wisdom_wave1, "0xDE76F79F")
+    sleep_until(squads_dead([sq_wisdom_wave1], []))
+    sleep(1)
+    field(sq_wisdom_wave2, "0xDE76F79F")
 
 script at_hall():
     pt_wisdom_hall.reset()
-    sleep_until_timeout(pt_wisdom_hall.is_triggered(), 120)  # open value: ours
-    if pt_wisdom_hall.is_triggered():
-        sleep(1)
-        field(sq_hall_wisdom, "0xDE76F79F")
+    sleep_until(pt_wisdom_hall.is_triggered())
+    sleep(1)
+    field(sq_hall_wisdom, "0xDE76F79F")

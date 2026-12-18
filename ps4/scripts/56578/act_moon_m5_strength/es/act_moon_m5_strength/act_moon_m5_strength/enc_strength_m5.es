@@ -10,11 +10,13 @@
 # dropped from it, the cutter leaves, and once it is gone the tower and the bridge go in and the
 # wave is announced. Each thrall rush is a second after its own volume. The sequence starts as the
 # entry phase does, not on the bubble volume: the host drops a report of a volume crossed before
-# the phase started (ours). Cutter and drop waits are the reference's timings; every wait that the
-# client might never satisfy has a cap (open value, ours). Not written: the cave thrall, the annex
-# ogre and the intro and guard volumes (the reference places none of them). The gate objects
-# (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic
-# stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).
+# the phase started (ours). The cutter's and the drop's timings are the reference's; the wait for
+# the cutter to be gone is the reference's own (it has no cap there) with a safety net of ours
+# that cannot release before a cutter could have flown its exit path. The thrall rushes wait for
+# their volumes with no cap. Not written: the cave thrall, the annex ogre and the intro and guard
+# volumes (the reference places none of them). The gate objects (o_gate_rush, o_gate_intro,
+# o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left
+# closed (nothing in the rows or the script says what it is).
 
 @activity_bundle("enc_strength_m5")
 squad sq_cave_ledge
@@ -102,19 +104,31 @@ def field(sq, task):
     sq.set_task(task)
     sq.place()
 
-# The cutter's trip: arrive at the entry path with its doors open, or head for the exit path.
-def cutter_arrive():
+def ship_in(pilot, path, ability, hops, doors):
     __cs.clear()
-    __cs.snap_to(cps_cutter_1_entry, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_cutter__pilot.place()
-    sq_cutter__pilot.execute(__cs)
+    __cs.snap_to(path, 0)
+    __cs.ability("dropship", ability)
+    for hop in range(1, hops):
+        __cs.move_to(path, hop, false)
+    if hops > 0:
+        __cs.move_to(path, hops, true)
+    if doors:
+        __cs.set_channel_scalar("doors", 1)
+    pilot.place()
+    pilot.execute(__cs)
 
-def cutter_depart():
+def ship_out(pilot, path, ability, doors):
     __cs.clear()
-    __cs.move_to(cps_cutter_1_exit, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_cutter__pilot.execute(__cs)
+    if doors:
+        __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(path, 0, false)
+    __cs.ability("dropship", ability)
+    pilot.execute(__cs)
+
+# A ship has gone once the client has reported its squad alive and the count then reads 0 (ours: a ship's squad is a transport squad, which the
+# shared wait on squads does not hold, and a count of 0 before the first report is not a departure).
+def ship_gone(ship):
+    return ship.was_reported_alive() and ship.alive_count() == 0
 
 def place_entry():
     approach.wake()
@@ -125,29 +139,27 @@ script approach():
     field(sq_cave_ledge, "0xD9AB9511")
     field(sq_hall, "0xD8DFEE1D")
     field(sq_annex_troopers, "0x5CD5B2D1")
-    cutter_arrive()
+    ship_in(sq_cutter__pilot, cps_cutter_1_entry, "enter_1", 0, false)
     sleep(8)
     arm_squad(sq_cave_floor)
     sq_cave_floor.set_task("0x8231A2B3")
     sleep(2)
     sq_cutter__pilot.drop_squad(sq_cave_floor)
     sleep(3)
-    cutter_depart()
-    sleep_until_timeout(sq_cutter.alive_count() == 0, 30)  # open value: ours
+    ship_out(sq_cutter__pilot, cps_cutter_1_exit, "exit_1", false)
+    sleep_until_timeout(ship_gone(sq_cutter), 120)  # open value (ours): a safety net, see SHIP_CAP
     field(sq_tower, "0x0F2672E5")
     field(sq_bridge, "0x5DDC569C")
     seq_wave_announce1.start()
 
 script rush_0():
     pt_thrall_rush.reset()
-    sleep_until_timeout(pt_thrall_rush.is_triggered(), 900)  # open value: ours
-    if pt_thrall_rush.is_triggered():
-        sleep(1)
-        field(sq_m5_thrall_a, "0x9156048B")
+    sleep_until(pt_thrall_rush.is_triggered())
+    sleep(1)
+    field(sq_m5_thrall_a, "0x9156048B")
 
 script rush_1():
     pt_thrall_rush_b.reset()
-    sleep_until_timeout(pt_thrall_rush_b.is_triggered(), 900)  # open value: ours
-    if pt_thrall_rush_b.is_triggered():
-        sleep(1)
-        field(sq_m5_thrall_b, "0x9156048B")
+    sleep_until(pt_thrall_rush_b.is_triggered())
+    sleep(1)
+    field(sq_m5_thrall_b, "0x9156048B")

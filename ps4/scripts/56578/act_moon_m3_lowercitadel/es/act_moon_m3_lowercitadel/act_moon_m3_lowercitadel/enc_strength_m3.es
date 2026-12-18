@@ -14,8 +14,7 @@
 # guards being dead: the volume reset, the console created and, a second on, the doors.
 # begin_defend() is the console used, a table of waits and steps (the cage, the console at 0.3,
 # the spec ops marker, the doors, the squads in waves, the console at 1 at 77 s after the use, the
-# cage going a second later). Every wait the client might never satisfy has a cap (open value,
-# ours). The reference's cave squads are not placed.
+# cage going a second later). The reference's cave squads are not placed.
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
@@ -166,25 +165,23 @@ script open_fight():
     o_m3_doors.set_device_position(1)
     at_intro.wake()
     at_stairs.wake()
-    sleep_until_timeout(squads_dead([sq_m3_guard_front, sq_m3_guard_rear], []), 120)  # open value: ours
+    sleep_until(squads_dead([sq_m3_guard_front, sq_m3_guard_rear], []))
     kill_done = true
 
 script at_intro():
     pt_intro_thrall.reset()
-    sleep_until_timeout(pt_intro_thrall.is_triggered(), 120)  # open value: ours
-    if pt_intro_thrall.is_triggered():
-        sleep(1)
-        field(sq_m3_thrall_intro, "0x384EF6E2")
-        field(sq_m3_guard_entry, "0x90642075")
+    sleep_until(pt_intro_thrall.is_triggered())
+    sleep(1)
+    field(sq_m3_thrall_intro, "0x384EF6E2")
+    field(sq_m3_guard_entry, "0x90642075")
 
 script at_stairs():
     pt_guard_entry.reset()
-    sleep_until_timeout(pt_guard_entry.is_triggered(), 120)  # open value: ours
-    if pt_guard_entry.is_triggered():
-        sleep(3)
-        field(sq_m3_thrall_stairs, "0xC951DCDD")
-        sleep(3)
-        field(sq_m3_trooper_stairs, "0x36135323")
+    sleep_until(pt_guard_entry.is_triggered())
+    sleep(3)
+    field(sq_m3_thrall_stairs, "0xC951DCDD")
+    sleep(3)
+    field(sq_m3_trooper_stairs, "0x36135323")
 
 def kill_cleared():
     return kill_done
