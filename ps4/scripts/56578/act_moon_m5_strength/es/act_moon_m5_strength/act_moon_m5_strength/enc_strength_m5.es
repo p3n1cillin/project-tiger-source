@@ -3,99 +3,57 @@
 #
 # es\act_moon_m5_strength\act_moon_m5_strength\enc_strength_m5.es
 #
-# Strength: the bundle enc_strength_m5 (slice set 88). Written: sq_cave_ledge and sq_hall (served
-# on the entry to 88), then the squads one run of the live capture shows later (sq_m5_thrall_a and
-# sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower and sq_bridge). Not written: the cave
-# thrall, the annex ogre, the cutter, the triggers and the squad groups: one run of the live
-# capture does not show them change and what places them is not in the rows. Its gate objects
-# (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic
-# stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).
+# Strength: the bundle enc_strength_m5 (slice set 88), as the 56578 reference script has it. Every
+# squad is set to the bundle's one objective and placed on a task the reference names (all of them
+# tasks of obj_strength_m5 in the export). Entering the bubble places the ledge, the hall and the
+# annex troopers, then the cutter flies in (eight seconds), the cave floor is tasked, dropped from
+# the cutter two seconds on, and the cutter leaves three seconds later; once the cutter is gone
+# the tower and the bridge are placed and the wave is announced. Each thrall rush is placed a
+# second after its own trigger. The reference waits for the bubble trigger (pt_bubble); here the
+# sequence starts as the entry phase does (ours: the host drops a report of a volume crossed
+# before the phase started). Not written: the cave thrall, the annex ogre and the intro and guard
+# triggers (the reference does not place them). Its gate objects (o_gate_rush, o_gate_intro,
+# o_gate_selection, o_gate_selection_b) are opened by the generic stand-in (the reference's
+# chamber script moves them); o_m3_doors is left closed (nothing in the rows or the script says
+# what it is).
 
 @activity_bundle("enc_strength_m5")
-bool later_done = false
 squad sq_cave_ledge
-objective obj_strength_m5
 squad sq_hall
-squad sq_m5_thrall_a
-squad sq_m5_thrall_b
 squad sq_annex_troopers
 squad sq_cave_floor
 squad sq_tower
 squad sq_bridge
+squad sq_m5_thrall_a
+squad sq_m5_thrall_b
+squad sq_cutter
+squad_member sq_cutter__pilot
+control_point_set cps_cutter_1_entry
+control_point_set cps_cutter_1_exit
+sequence seq_wave_announce1
+trigger_volume tv_thrall_rush
+player_trigger pt_thrall_rush bind(tv_thrall_rush)
+trigger_volume tv_thrall_rush_b
+player_trigger pt_thrall_rush_b bind(tv_thrall_rush_b)
+objective obj_strength_m5
 object o_gate_rush
 object o_gate_intro
 object o_gate_selection
 object o_gate_selection_b
-act_moon_m5_strength_squadwait cw_0
-act_moon_m5_strength_squadwait cw_1
-act_moon_m5_strength_squadwait cw_2
-act_moon_m5_strength_squadwait cw_3
-act_moon_m5_strength_squadwait cw_4
-act_moon_m5_strength_squadwait cw_5
+c_command_script __cs
 
 def arm_squad(sq):
     sq.set_objective(obj_strength_m5)
 
-# The wait on a squad (ours, see act_moon_m5_strength_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-def carry_mark(sq):
-    if sq == sq_m5_thrall_a:
-        cw_0.mark()
-    if sq == sq_m5_thrall_b:
-        cw_1.mark()
-    if sq == sq_annex_troopers:
-        cw_2.mark()
-    if sq == sq_cave_floor:
-        cw_3.mark()
-    if sq == sq_tower:
-        cw_4.mark()
-    if sq == sq_bridge:
-        cw_5.mark()
-    pass
-
-def squad_gone(sq):
-    if sq == sq_m5_thrall_a:
-        return cw_0.gone(sq_m5_thrall_a, "sq_m5_thrall_a", false, "")
-    if sq == sq_m5_thrall_b:
-        return cw_1.gone(sq_m5_thrall_b, "sq_m5_thrall_b", false, "")
-    if sq == sq_annex_troopers:
-        return cw_2.gone(sq_annex_troopers, "sq_annex_troopers", false, "")
-    if sq == sq_cave_floor:
-        return cw_3.gone(sq_cave_floor, "sq_cave_floor", false, "")
-    if sq == sq_tower:
-        return cw_4.gone(sq_tower, "sq_tower", false, "")
-    if sq == sq_bridge:
-        return cw_5.gone(sq_bridge, "sq_bridge", false, "")
-    return sq.alive_count() == 0
-
-@startup()
-script carry_clock():
-    n = 0
-    while true:
-        sleep(1)
-        held = false
-        held = cw_0.observe(sq_m5_thrall_a, "sq_m5_thrall_a", false, "") or held
-        held = cw_1.observe(sq_m5_thrall_b, "sq_m5_thrall_b", false, "") or held
-        held = cw_2.observe(sq_annex_troopers, "sq_annex_troopers", false, "") or held
-        held = cw_3.observe(sq_cave_floor, "sq_cave_floor", false, "") or held
-        held = cw_4.observe(sq_tower, "sq_tower", false, "") or held
-        held = cw_5.observe(sq_bridge, "sq_bridge", false, "") or held
-        if held:
-            n = n + 1
-            if n >= 60:
-                n = 0
-                print("act_moon_m5_strength: no squad report from the game yet in this world: waits hold")
-
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -103,24 +61,20 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
-    ok = true
     for sq in squads:
-        if not squad_gone(sq):
-            ok = false
-    return ok
+        if sq.alive_count() > 0:
+            return false
+    return true
 
 def arrays_dead(groups):
-    ok = true
     for group in groups:
         for sq in group:
-            if not squad_gone(sq):
-                ok = false
-    return ok
+            if sq.alive_count() > 0:
+                return false
+    return true
 
 def squads_dead(squads, groups):
-    a = group_dead(squads)
-    b = arrays_dead(groups)
-    return a and b
+    return group_dead(squads) and arrays_dead(groups)
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -144,22 +98,54 @@ def open_doors():
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
 
+def place_on_task(sq, task):
+    arm_squad(sq)
+    sq.set_task(task)
+    sq.place()
+
+def cutter_enter():
+    __cs.clear()
+    __cs.snap_to(cps_cutter_1_entry, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter__pilot.place()
+    sq_cutter__pilot.execute(__cs)
+
+def cutter_leave():
+    __cs.clear()
+    __cs.move_to(cps_cutter_1_exit, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_cutter__pilot.execute(__cs)
+
 def place_entry():
-    place_squads([sq_cave_ledge], [])
-    place_squads([sq_hall], [])
+    sc_bubble.wake()
+    sc_thrall_rush.wake()
+    sc_thrall_rush_b.wake()
 
-def begin_later():
-    sc_later.wake()
+script sc_bubble():
+    place_on_task(sq_cave_ledge, "0xD9AB9511")
+    place_on_task(sq_hall, "0xD8DFEE1D")
+    place_on_task(sq_annex_troopers, "0x5CD5B2D1")
+    cutter_enter()
+    sleep(8)
+    arm_squad(sq_cave_floor)
+    sq_cave_floor.set_task("0x8231A2B3")
+    sleep(2)
+    sq_cutter__pilot.drop_squad(sq_cave_floor)
+    sleep(3)
+    cutter_leave()
+    sleep_until(sq_cutter.alive_count() == 0)
+    place_on_task(sq_tower, "0x0F2672E5")
+    place_on_task(sq_bridge, "0x5DDC569C")
+    seq_wave_announce1.start()
 
-script sc_later():
-    place_squads([sq_m5_thrall_a], [])
-    place_squads([sq_m5_thrall_b], [])
-    place_squads([sq_annex_troopers], [])
-    place_squads([sq_cave_floor], [])
-    place_squads([sq_tower], [])
-    place_squads([sq_bridge], [])
-    sleep_until(squads_dead([sq_m5_thrall_a, sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower, sq_bridge], []))
-    later_done = true
+script sc_thrall_rush():
+    pt_thrall_rush.reset()
+    sleep_until(pt_thrall_rush.is_triggered())
+    sleep(1)
+    place_on_task(sq_m5_thrall_a, "0x9156048B")
 
-def later_cleared():
-    return later_done
+script sc_thrall_rush_b():
+    pt_thrall_rush_b.reset()
+    sleep_until(pt_thrall_rush_b.is_triggered())
+    sleep(1)
+    place_on_task(sq_m5_thrall_b, "0x9156048B")

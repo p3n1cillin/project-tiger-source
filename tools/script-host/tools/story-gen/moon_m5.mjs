@@ -16,7 +16,6 @@ const TUBE_SQUADS = [
   "sq_court_low_b", "sq_court_high_b", "sq_tube_shuttle", "sq_tube_thrall_a", "sq_tube_front", "sq_tube_rear", "sq_tube_thrall_b",
   "sq_tube_rear_upper", "sq_tube_thrall_c", "sq_end_center_thrall", "sq_end_exit_thrall",
 ];
-const LATER = ["sq_m5_thrall_a", "sq_m5_thrall_b", "sq_annex_troopers", "sq_cave_floor", "sq_tower", "sq_bridge"];
 
 // ---- open values ------------------------------------------------------------------------------------------------------------
 // Every number below is a timing or a choice read from ONE run of the project's own capture (Xbox 360 build 51539 for the slices; the
@@ -646,7 +645,7 @@ pf_obj_ritual_trigger.finish()`,
       region: "strength",
       short: "kill, the jammer",
       hardWipe: true,
-      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the approach's later squads (ours) are placed after the first wave; the jammer is done a pause after the last wave. The kill needs the client's kills, which the activity host does not send (see the script host's README), and fewer than ${f.wizardCount} credited kills never complete it: the phase also goes on once the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers are retasked by the clock like the first's (ours), and the waits on the wave squads (sq_troopers_a, sq_knights_b, sq_troopers_b) end only after the client reported the squad alive (was_reported_alive()): when credited kills took its alive count to 0, or its raw count read 0 for ${OV.waveGone} s (either held for that long). A squad reported alive has no cap; a squad the client has not reported alive ${OV.neverReported} s after its placement (neverReported: never reported, or reported only at 0) is carried on with a script line. The ogre's wait has no cap and no carry-on, so the mission does not complete without the ogre having been reported alive and fallen, and it counts as fallen once its count has read 0 for ${OV.ogreGone} s after it was reported alive (ours), and its script lines name it every minute while it waits. Each wait of the last fight writes a script line when it starts and when it ends, naming what released it (kill objective, wizards down, count at 0, credited kills, never reported). The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
+      comment: `the ritual. A hard wipe resets this phase. The ritual wakes at the start of the phase (the chamber bundle ${RITUAL}: three wizards placed on their casting task, the anomaly objects created, the first wizard to fall moving the anomaly). The kill objective counts ${f.wizardCount} deaths of the squad whose import identifier the export gives (${f.wizardIdent}, the identifier of sq_dark_ritual and of the objective's binding row), with a progress counter from 0, and the climax trigger group is on while it counts. When it is complete the waves start and the jammer objective goes up (its nav point is the phase's damage action point); the jammer is done a pause after the last wave. The kill needs the client's kills, which the activity host does not send (see the script host's README), and fewer than ${f.wizardCount} credited kills never complete it: the phase also goes on once the wizards were seen standing and their raw count reads 0 (ours). The second wave's troopers are retasked by the clock like the first's (ours), and the waits on the wave squads (sq_troopers_a, sq_knights_b, sq_troopers_b) end only after the client reported the squad alive (was_reported_alive()): when credited kills took its alive count to 0, or its raw count read 0 for ${OV.waveGone} s (either held for that long). A squad reported alive has no cap; a squad the client has not reported alive ${OV.neverReported} s after its placement (neverReported: never reported, or reported only at 0) is carried on with a script line. The ogre's wait has no cap and no carry-on, so the mission does not complete without the ogre having been reported alive and fallen, and it counts as fallen once its count has read 0 for ${OV.ogreGone} s after it was reported alive (ours), and its script lines name it every minute while it waits. Each wait of the last fight writes a script line when it starts and when it ends, naming what released it (kill objective, wizards down, count at 0, credited kills, never reported). The wave pauses and the tasks of the waves' squads are open values from one capture-timed run; the gates move as the chamber script says.`,
       objectives: ["pf_gen_obj_jammer"],
       decls: [["trigger_group", "tg_moon_m5_climax_so"], ["nav_point", "ap_obj_4_damage"]],
       instances: [[`${W}_kill_nav`, "pf_objective_kill"]],
@@ -669,7 +668,6 @@ pf_gen_obj_jammer._player_objective.nav_point_activate(ap_obj_4_damage)
 print("chamber: waiting for the first wave (sq_troopers_a) to fall")
 sleep_until(${RITUAL}.first_wave_cleared())
 print("chamber: the first wave wait released (see the line for sq_troopers_a: count at 0, credited kills or never reported)")
-${STR}.begin_later()
 print("chamber: waiting for the second wave, the ogre and the last troopers")
 sleep_until(${RITUAL}.all_waves_done())
 print("chamber: the last fight wait released, the ogre has fallen")
@@ -748,23 +746,64 @@ ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
     },
     {
       bundle: STR,
-      header: `Strength: the bundle ${STR} (slice set 88). Written: sq_cave_ledge and sq_hall (served on the entry to 88), then the squads one run of the live capture shows later (sq_m5_thrall_a and sq_m5_thrall_b, sq_annex_troopers, sq_cave_floor, sq_tower and sq_bridge). Not written: the cave thrall, the annex ogre, the cutter, the triggers and the squad groups: one run of the live capture does not show them change and what places them is not in the rows. Its gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
+      header: `Strength: the bundle ${STR} (slice set 88), as the 56578 reference script has it. Every squad is set to the bundle's one objective and placed on a task the reference names (all of them tasks of obj_strength_m5 in the export). Entering the bubble places the ledge, the hall and the annex troopers, then the cutter flies in (eight seconds), the cave floor is tasked, dropped from the cutter two seconds on, and the cutter leaves three seconds later; once the cutter is gone the tower and the bridge are placed and the wave is announced. Each thrall rush is placed a second after its own trigger. The reference waits for the bubble trigger (pt_bubble); here the sequence starts as the entry phase does (ours: the host drops a report of a volume crossed before the phase started). Not written: the cave thrall, the annex ogre and the intro and guard triggers (the reference does not place them). Its gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in (the reference's chamber script moves them); o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
+      extraDecls: ["c_command_script __cs"],
       body(e) {
-        e.bools.push("later_done = false");
-        return `def place_entry():
-    ${e.P("sq_cave_ledge")}
-    ${e.P("sq_hall")}
+        e.sq("sq_cave_ledge", "sq_hall", "sq_annex_troopers", "sq_cave_floor", "sq_tower", "sq_bridge", "sq_m5_thrall_a", "sq_m5_thrall_b", "sq_cutter");
+        e.member("sq_cutter__pilot");
+        e.decl("control_point_set", "cps_cutter_1_entry");
+        e.decl("control_point_set", "cps_cutter_1_exit");
+        e.decl("sequence", "seq_wave_announce1");
+        e.trig("pt_thrall_rush", "pt_thrall_rush_b");
+        return `def place_on_task(sq, task):
+    arm_squad(sq)
+    sq.set_task(task)
+    sq.place()
 
-def begin_later():
-    sc_later.wake()
+def cutter_enter():
+    __cs.clear()
+    __cs.snap_to(cps_cutter_1_entry, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter__pilot.place()
+    sq_cutter__pilot.execute(__cs)
 
-script sc_later():
-${LATER.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...LATER)})
-    later_done = true
+def cutter_leave():
+    __cs.clear()
+    __cs.move_to(cps_cutter_1_exit, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_cutter__pilot.execute(__cs)
 
-def later_cleared():
-    return later_done`;
+def place_entry():
+    sc_bubble.wake()
+    sc_thrall_rush.wake()
+    sc_thrall_rush_b.wake()
+
+script sc_bubble():
+    place_on_task(sq_cave_ledge, "0xD9AB9511")
+    place_on_task(sq_hall, "0xD8DFEE1D")
+    place_on_task(sq_annex_troopers, "0x5CD5B2D1")
+    cutter_enter()
+    sleep(8)
+    arm_squad(sq_cave_floor)
+    sq_cave_floor.set_task("0x8231A2B3")
+    sleep(2)
+    sq_cutter__pilot.drop_squad(sq_cave_floor)
+    sleep(3)
+    cutter_leave()
+    sleep_until(sq_cutter.alive_count() == 0)
+    place_on_task(sq_tower, "0x0F2672E5")
+    place_on_task(sq_bridge, "0x5DDC569C")
+    seq_wave_announce1.start()
+
+script sc_thrall_rush():
+    sleep_until(pt_thrall_rush.is_triggered())
+    sleep(1)
+    place_on_task(sq_m5_thrall_a, "0x9156048B")
+
+script sc_thrall_rush_b():
+    sleep_until(pt_thrall_rush_b.is_triggered())
+    sleep(1)
+    place_on_task(sq_m5_thrall_b, "0x9156048B")`;
       },
     },
     {
