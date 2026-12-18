@@ -4,24 +4,39 @@
 # es\act_moon_m1_launchtubes\act_moon_m1_launchtubes\bundle_43f9e8c0.es
 #
 # The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in
-# the capture. Written: the helipad squads (sq_hp_*), the gate squads (sq_gate_knights,
-# thrall_intro, a to d) with the gate's intro, blocker and three lock objects, the court squads
-# (sq_court_*), the tube squads (sq_tube_*) and the end squads (sq_end_*). The gate squads come
-# around the kill-all objective and the court squads later (capture); which objective the others
-# belong to is ours. Not written: the exit gates (o_gate_exit, o_gate_exit_ketch), the knight and
-# trooper spawn performance and prefabs (ps_*, sq_court_high_b_major_spawn_performance), the
-# friendly objective, the triggers and volumes (pt_*, tv_*, kill volumes) and what places any of
-# them (trigger firing is never on the wire). Authored from the row names.
+# the capture; the gate and the court follow the 56578 reference script of it. begin_gate() is the
+# player back at the gate after the Hive cinematic: the three gate locks are deleted (they are not
+# created; the doors stand-in has made them with the other gate objects), two seconds on the
+# gate's Knights go in on their task and the first thrall on its task, two on the first thrall is
+# retasked to the loiter task and the objective is set for the three other thralls (a second
+# apart; the reference does not place them: they are placed with it, ours, with the name-match
+# task). The court: the turret group (sq_court_low_a) at pt_spawn_court_turret and the interior
+# group (sq_court_high_a and its second) at pt_spawn_court_interior, each on its task; the volumes
+# are reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party
+# reaches the Ghost, its spawn performance started (place_knight()). Written, ours: the helipad
+# squads (sq_hp_*), the tube squads (sq_tube_*), the end squads (sq_end_*) placed as the capture's
+# order shows them; the reference does not script them. Not written: the gate's music, the Ghost's
+# line and the tubes' ramps.
 
 @activity_bundle(0x43f9e8c0)
 bool helipad_done = false
-bool gate_done = false
-bool court_done = false
-object o_gate_intro
-object o_gate_blocker
 object o_gate_lock01
 object o_gate_lock02
 object o_gate_lock03
+squad sq_gate_knights
+squad sq_gate_thrall_intro
+squad sq_gate_thrall_a
+squad sq_gate_thrall_c
+squad sq_gate_thrall_d
+squad sq_court_low_a
+squad sq_court_high_a
+squad sq_court_high_a_b
+squad sq_court_high_b
+performance sq_court_high_b_major_spawn_performance
+trigger_volume tv_spawn_court_turret
+player_trigger pt_spawn_court_turret bind(tv_spawn_court_turret)
+trigger_volume tv_spawn_court_interior
+player_trigger pt_spawn_court_interior bind(tv_spawn_court_interior)
 squad sq_hp_1_troopers_l
 squad sq_hp_1_troopers_r
 squad sq_hp_2_thrall
@@ -29,18 +44,6 @@ squad sq_hp_3_thrall
 squad sq_hp_2_troopers
 squad sq_hp_2_troopers_tower
 objective obj_launchtubes_ch01_m03_friendly
-squad sq_gate_knights
-squad sq_gate_thrall_intro
-squad sq_gate_thrall_a
-squad sq_gate_thrall_b
-squad sq_gate_thrall_c
-squad sq_gate_thrall_d
-squad sq_court_low_a
-squad sq_court_low_b
-squad sq_court_high_a
-squad sq_court_high_a_b
-squad sq_court_high_b
-squad sq_court_high_b_melee
 squad sq_tube_front
 squad sq_tube_shuttle
 squad sq_tube_rear
@@ -59,6 +62,8 @@ squad sq_end_exit_b
 squad sq_end_exit_thrall
 object o_gate_exit_ketch
 object o_gate_exit
+object o_gate_intro
+object o_gate_blocker
 act_moon_m1_launchtubes_squadwait cw_0
 act_moon_m1_launchtubes_squadwait cw_1
 act_moon_m1_launchtubes_squadwait cw_2
@@ -82,17 +87,6 @@ act_moon_m1_launchtubes_squadwait cw_19
 act_moon_m1_launchtubes_squadwait cw_20
 act_moon_m1_launchtubes_squadwait cw_21
 act_moon_m1_launchtubes_squadwait cw_22
-act_moon_m1_launchtubes_squadwait cw_23
-act_moon_m1_launchtubes_squadwait cw_24
-act_moon_m1_launchtubes_squadwait cw_25
-act_moon_m1_launchtubes_squadwait cw_26
-act_moon_m1_launchtubes_squadwait cw_27
-act_moon_m1_launchtubes_squadwait cw_28
-act_moon_m1_launchtubes_squadwait cw_29
-act_moon_m1_launchtubes_squadwait cw_30
-act_moon_m1_launchtubes_squadwait cw_31
-act_moon_m1_launchtubes_squadwait cw_32
-act_moon_m1_launchtubes_squadwait cw_33
 
 def arm_squad(sq):
     sq.set_objective(obj_launchtubes_ch01_m03_friendly)
@@ -111,62 +105,40 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == sq_hp_2_troopers_tower:
         cw_5.mark()
-    if sq == sq_gate_knights:
-        cw_6.mark()
-    if sq == sq_gate_thrall_intro:
-        cw_7.mark()
-    if sq == sq_gate_thrall_a:
-        cw_8.mark()
-    if sq == sq_gate_thrall_b:
-        cw_9.mark()
-    if sq == sq_gate_thrall_c:
-        cw_10.mark()
-    if sq == sq_gate_thrall_d:
-        cw_11.mark()
-    if sq == sq_court_low_a:
-        cw_12.mark()
-    if sq == sq_court_low_b:
-        cw_13.mark()
-    if sq == sq_court_high_a:
-        cw_14.mark()
-    if sq == sq_court_high_a_b:
-        cw_15.mark()
-    if sq == sq_court_high_b:
-        cw_16.mark()
-    if sq == sq_court_high_b_melee:
-        cw_17.mark()
     if sq == sq_tube_front:
-        cw_18.mark()
+        cw_6.mark()
     if sq == sq_tube_shuttle:
-        cw_19.mark()
+        cw_7.mark()
     if sq == sq_tube_rear:
-        cw_20.mark()
+        cw_8.mark()
     if sq == sq_tube_rear_upper:
-        cw_21.mark()
+        cw_9.mark()
     if sq == sq_tube_thrall_a:
-        cw_22.mark()
+        cw_10.mark()
     if sq == sq_tube_thrall_b:
-        cw_23.mark()
+        cw_11.mark()
     if sq == sq_tube_thrall_c:
-        cw_24.mark()
+        cw_12.mark()
     if sq == sq_end_right_a:
-        cw_25.mark()
+        cw_13.mark()
     if sq == sq_end_right_b:
-        cw_26.mark()
+        cw_14.mark()
     if sq == sq_end_right_thrall:
-        cw_27.mark()
+        cw_15.mark()
     if sq == sq_end_center_a:
-        cw_28.mark()
+        cw_16.mark()
     if sq == sq_end_center_b:
-        cw_29.mark()
+        cw_17.mark()
     if sq == sq_end_center_thrall:
-        cw_30.mark()
+        cw_18.mark()
     if sq == sq_end_exit_a:
-        cw_31.mark()
+        cw_19.mark()
     if sq == sq_end_exit_b:
-        cw_32.mark()
+        cw_20.mark()
     if sq == sq_end_exit_thrall:
-        cw_33.mark()
+        cw_21.mark()
+    if sq == sq_court_high_b:
+        cw_22.mark()
     pass
 
 def squad_gone(sq):
@@ -182,62 +154,40 @@ def squad_gone(sq):
         return cw_4.gone(sq_hp_2_troopers, "sq_hp_2_troopers", false, "")
     if sq == sq_hp_2_troopers_tower:
         return cw_5.gone(sq_hp_2_troopers_tower, "sq_hp_2_troopers_tower", false, "")
-    if sq == sq_gate_knights:
-        return cw_6.gone(sq_gate_knights, "sq_gate_knights", false, "")
-    if sq == sq_gate_thrall_intro:
-        return cw_7.gone(sq_gate_thrall_intro, "sq_gate_thrall_intro", false, "")
-    if sq == sq_gate_thrall_a:
-        return cw_8.gone(sq_gate_thrall_a, "sq_gate_thrall_a", false, "")
-    if sq == sq_gate_thrall_b:
-        return cw_9.gone(sq_gate_thrall_b, "sq_gate_thrall_b", false, "")
-    if sq == sq_gate_thrall_c:
-        return cw_10.gone(sq_gate_thrall_c, "sq_gate_thrall_c", false, "")
-    if sq == sq_gate_thrall_d:
-        return cw_11.gone(sq_gate_thrall_d, "sq_gate_thrall_d", false, "")
-    if sq == sq_court_low_a:
-        return cw_12.gone(sq_court_low_a, "sq_court_low_a", true, "in the last fight of this world, before its end")
-    if sq == sq_court_low_b:
-        return cw_13.gone(sq_court_low_b, "sq_court_low_b", true, "in the last fight of this world, before its end")
-    if sq == sq_court_high_a:
-        return cw_14.gone(sq_court_high_a, "sq_court_high_a", true, "in the last fight of this world, before its end")
-    if sq == sq_court_high_a_b:
-        return cw_15.gone(sq_court_high_a_b, "sq_court_high_a_b", true, "in the last fight of this world, before its end")
-    if sq == sq_court_high_b:
-        return cw_16.gone(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end")
-    if sq == sq_court_high_b_melee:
-        return cw_17.gone(sq_court_high_b_melee, "sq_court_high_b_melee", true, "in the last fight of this world, before its end")
     if sq == sq_tube_front:
-        return cw_18.gone(sq_tube_front, "sq_tube_front", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_tube_front, "sq_tube_front", false, "")
     if sq == sq_tube_shuttle:
-        return cw_19.gone(sq_tube_shuttle, "sq_tube_shuttle", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_tube_shuttle, "sq_tube_shuttle", false, "")
     if sq == sq_tube_rear:
-        return cw_20.gone(sq_tube_rear, "sq_tube_rear", true, "in the last fight of this world, before its end")
+        return cw_8.gone(sq_tube_rear, "sq_tube_rear", false, "")
     if sq == sq_tube_rear_upper:
-        return cw_21.gone(sq_tube_rear_upper, "sq_tube_rear_upper", true, "in the last fight of this world, before its end")
+        return cw_9.gone(sq_tube_rear_upper, "sq_tube_rear_upper", false, "")
     if sq == sq_tube_thrall_a:
-        return cw_22.gone(sq_tube_thrall_a, "sq_tube_thrall_a", true, "in the last fight of this world, before its end")
+        return cw_10.gone(sq_tube_thrall_a, "sq_tube_thrall_a", false, "")
     if sq == sq_tube_thrall_b:
-        return cw_23.gone(sq_tube_thrall_b, "sq_tube_thrall_b", true, "in the last fight of this world, before its end")
+        return cw_11.gone(sq_tube_thrall_b, "sq_tube_thrall_b", false, "")
     if sq == sq_tube_thrall_c:
-        return cw_24.gone(sq_tube_thrall_c, "sq_tube_thrall_c", true, "in the last fight of this world, before its end")
+        return cw_12.gone(sq_tube_thrall_c, "sq_tube_thrall_c", false, "")
     if sq == sq_end_right_a:
-        return cw_25.gone(sq_end_right_a, "sq_end_right_a", true, "in the last fight of this world, before its end")
+        return cw_13.gone(sq_end_right_a, "sq_end_right_a", false, "")
     if sq == sq_end_right_b:
-        return cw_26.gone(sq_end_right_b, "sq_end_right_b", true, "in the last fight of this world, before its end")
+        return cw_14.gone(sq_end_right_b, "sq_end_right_b", false, "")
     if sq == sq_end_right_thrall:
-        return cw_27.gone(sq_end_right_thrall, "sq_end_right_thrall", true, "in the last fight of this world, before its end")
+        return cw_15.gone(sq_end_right_thrall, "sq_end_right_thrall", false, "")
     if sq == sq_end_center_a:
-        return cw_28.gone(sq_end_center_a, "sq_end_center_a", true, "in the last fight of this world, before its end")
+        return cw_16.gone(sq_end_center_a, "sq_end_center_a", false, "")
     if sq == sq_end_center_b:
-        return cw_29.gone(sq_end_center_b, "sq_end_center_b", true, "in the last fight of this world, before its end")
+        return cw_17.gone(sq_end_center_b, "sq_end_center_b", false, "")
     if sq == sq_end_center_thrall:
-        return cw_30.gone(sq_end_center_thrall, "sq_end_center_thrall", true, "in the last fight of this world, before its end")
+        return cw_18.gone(sq_end_center_thrall, "sq_end_center_thrall", false, "")
     if sq == sq_end_exit_a:
-        return cw_31.gone(sq_end_exit_a, "sq_end_exit_a", true, "in the last fight of this world, before its end")
+        return cw_19.gone(sq_end_exit_a, "sq_end_exit_a", false, "")
     if sq == sq_end_exit_b:
-        return cw_32.gone(sq_end_exit_b, "sq_end_exit_b", true, "in the last fight of this world, before its end")
+        return cw_20.gone(sq_end_exit_b, "sq_end_exit_b", false, "")
     if sq == sq_end_exit_thrall:
-        return cw_33.gone(sq_end_exit_thrall, "sq_end_exit_thrall", true, "in the last fight of this world, before its end")
+        return cw_21.gone(sq_end_exit_thrall, "sq_end_exit_thrall", false, "")
+    if sq == sq_court_high_b:
+        return cw_22.gone(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -252,34 +202,23 @@ script carry_clock():
         held = cw_3.observe(sq_hp_3_thrall, "sq_hp_3_thrall", false, "") or held
         held = cw_4.observe(sq_hp_2_troopers, "sq_hp_2_troopers", false, "") or held
         held = cw_5.observe(sq_hp_2_troopers_tower, "sq_hp_2_troopers_tower", false, "") or held
-        held = cw_6.observe(sq_gate_knights, "sq_gate_knights", false, "") or held
-        held = cw_7.observe(sq_gate_thrall_intro, "sq_gate_thrall_intro", false, "") or held
-        held = cw_8.observe(sq_gate_thrall_a, "sq_gate_thrall_a", false, "") or held
-        held = cw_9.observe(sq_gate_thrall_b, "sq_gate_thrall_b", false, "") or held
-        held = cw_10.observe(sq_gate_thrall_c, "sq_gate_thrall_c", false, "") or held
-        held = cw_11.observe(sq_gate_thrall_d, "sq_gate_thrall_d", false, "") or held
-        held = cw_12.observe(sq_court_low_a, "sq_court_low_a", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(sq_court_low_b, "sq_court_low_b", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(sq_court_high_a, "sq_court_high_a", true, "in the last fight of this world, before its end") or held
-        held = cw_15.observe(sq_court_high_a_b, "sq_court_high_a_b", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(sq_court_high_b_melee, "sq_court_high_b_melee", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(sq_tube_front, "sq_tube_front", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_tube_shuttle, "sq_tube_shuttle", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_tube_rear, "sq_tube_rear", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_tube_rear_upper, "sq_tube_rear_upper", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_tube_thrall_a, "sq_tube_thrall_a", true, "in the last fight of this world, before its end") or held
-        held = cw_23.observe(sq_tube_thrall_b, "sq_tube_thrall_b", true, "in the last fight of this world, before its end") or held
-        held = cw_24.observe(sq_tube_thrall_c, "sq_tube_thrall_c", true, "in the last fight of this world, before its end") or held
-        held = cw_25.observe(sq_end_right_a, "sq_end_right_a", true, "in the last fight of this world, before its end") or held
-        held = cw_26.observe(sq_end_right_b, "sq_end_right_b", true, "in the last fight of this world, before its end") or held
-        held = cw_27.observe(sq_end_right_thrall, "sq_end_right_thrall", true, "in the last fight of this world, before its end") or held
-        held = cw_28.observe(sq_end_center_a, "sq_end_center_a", true, "in the last fight of this world, before its end") or held
-        held = cw_29.observe(sq_end_center_b, "sq_end_center_b", true, "in the last fight of this world, before its end") or held
-        held = cw_30.observe(sq_end_center_thrall, "sq_end_center_thrall", true, "in the last fight of this world, before its end") or held
-        held = cw_31.observe(sq_end_exit_a, "sq_end_exit_a", true, "in the last fight of this world, before its end") or held
-        held = cw_32.observe(sq_end_exit_b, "sq_end_exit_b", true, "in the last fight of this world, before its end") or held
-        held = cw_33.observe(sq_end_exit_thrall, "sq_end_exit_thrall", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_tube_front, "sq_tube_front", false, "") or held
+        held = cw_7.observe(sq_tube_shuttle, "sq_tube_shuttle", false, "") or held
+        held = cw_8.observe(sq_tube_rear, "sq_tube_rear", false, "") or held
+        held = cw_9.observe(sq_tube_rear_upper, "sq_tube_rear_upper", false, "") or held
+        held = cw_10.observe(sq_tube_thrall_a, "sq_tube_thrall_a", false, "") or held
+        held = cw_11.observe(sq_tube_thrall_b, "sq_tube_thrall_b", false, "") or held
+        held = cw_12.observe(sq_tube_thrall_c, "sq_tube_thrall_c", false, "") or held
+        held = cw_13.observe(sq_end_right_a, "sq_end_right_a", false, "") or held
+        held = cw_14.observe(sq_end_right_b, "sq_end_right_b", false, "") or held
+        held = cw_15.observe(sq_end_right_thrall, "sq_end_right_thrall", false, "") or held
+        held = cw_16.observe(sq_end_center_a, "sq_end_center_a", false, "") or held
+        held = cw_17.observe(sq_end_center_b, "sq_end_center_b", false, "") or held
+        held = cw_18.observe(sq_end_center_thrall, "sq_end_center_thrall", false, "") or held
+        held = cw_19.observe(sq_end_exit_a, "sq_end_exit_a", false, "") or held
+        held = cw_20.observe(sq_end_exit_b, "sq_end_exit_b", false, "") or held
+        held = cw_21.observe(sq_end_exit_thrall, "sq_end_exit_thrall", false, "") or held
+        held = cw_22.observe(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -340,6 +279,16 @@ def open_doors():
     o_gate_exit_ketch.set_device_position(1)
     o_gate_exit.create()
     o_gate_exit.set_device_position(1)
+    o_gate_intro.create()
+    o_gate_intro.set_device_position(1)
+    o_gate_blocker.create()
+    o_gate_blocker.set_device_position(1)
+    o_gate_lock01.create()
+    o_gate_lock01.set_device_position(1)
+    o_gate_lock02.create()
+    o_gate_lock02.set_device_position(1)
+    o_gate_lock03.create()
+    o_gate_lock03.set_device_position(1)
 
 def begin_helipad():
     sc_helipad.wake()
@@ -354,33 +303,65 @@ script sc_helipad():
     helipad_done = true
 
 def begin_gate():
-    o_gate_intro.create()
-    o_gate_blocker.create()
-    o_gate_lock01.create()
-    o_gate_lock02.create()
-    o_gate_lock03.create()
     sc_gate.wake()
+    sc_court_turret.wake()
+    sc_court_interior.wake()
 
 script sc_gate():
-    place_squads([sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], [])
+    o_gate_lock01.delete_object()
+    o_gate_lock02.delete_object()
+    o_gate_lock03.delete_object()
+    sleep(2)
+    pt_spawn_court_turret.reset()
+    pt_spawn_court_interior.reset()
     arm_squad(sq_gate_knights)
-    sq_gate_knights.set_task("0x6DE6506F")  # ours (name match)
-    carry_mark(sq_gate_knights)
+    arm_squad(sq_gate_thrall_intro)
+    sq_gate_knights.set_task("0x08537110")
     sq_gate_knights.place()
-    sleep_until(squads_dead([sq_gate_knights, sq_gate_thrall_intro, sq_gate_thrall_a, sq_gate_thrall_b, sq_gate_thrall_c, sq_gate_thrall_d], []))
-    gate_done = true
+    sq_gate_thrall_intro.set_task("0xEC99A71D")
+    sq_gate_thrall_intro.place()
+    sleep(2)
+    place_squads([sq_gate_thrall_c], [])
+    sq_gate_thrall_intro.set_task("0xA422EB12")
+    sleep(1)
+    place_squads([sq_gate_thrall_d], [])
+    sleep(1)
+    place_squads([sq_gate_thrall_a], [])
 
-def gate_cleared():
-    return gate_done
+def court_interior_reached():
+    return pt_spawn_court_interior.is_triggered()
+
+script sc_court_turret():
+    sleep_until(pt_spawn_court_turret.is_triggered())
+    arm_squad(sq_court_low_a)
+    sq_court_low_a.set_task("0x229BBEA8")
+    sq_court_low_a.place()
+
+script sc_court_interior():
+    sleep_until(pt_spawn_court_interior.is_triggered())
+    arm_squad(sq_court_high_a)
+    arm_squad(sq_court_high_a_b)
+    sq_court_high_a.set_task("0x9F6DB313")
+    sq_court_high_a_b.set_task("0x9F6DB313")
+    sq_court_high_a.place()
+    sq_court_high_a_b.place()
+
+# The Knight comes in when the player reaches the Ghost (the phase calls this once it has).
+def place_knight():
+    arm_squad(sq_court_high_b)
+    sq_court_high_b.set_task("0x5DC1A5B7")
+    carry_mark(sq_court_high_b)
+    sq_court_high_b.place()
+    sq_court_high_b_major_spawn_performance.start_performance("0x567ACCC7")
 
 def begin_court():
+    place_knight()
     sc_court.wake()
 
+# Placed only (ours, capture): nothing waits on them.
 script sc_court():
-    fight([sq_court_low_a, sq_court_low_b, sq_court_high_a, sq_court_high_a_b, sq_court_high_b, sq_court_high_b_melee], [])
     fight([sq_tube_front, sq_tube_shuttle, sq_tube_rear, sq_tube_rear_upper, sq_tube_thrall_a, sq_tube_thrall_b, sq_tube_thrall_c], [])
     fight([sq_end_right_a, sq_end_right_b, sq_end_right_thrall, sq_end_center_a, sq_end_center_b, sq_end_center_thrall, sq_end_exit_a, sq_end_exit_b, sq_end_exit_thrall], [])
-    court_done = true
 
-def court_cleared():
-    return court_done
+def knight_dead():
+    return squads_dead([sq_court_high_b], [])

@@ -110,3 +110,56 @@ describe("Shrine of Oryx's Wisdom side", () => {
     assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
   });
 });
+
+const M1 = "act_moon_m1_launchtubes";
+const ACC = "bundle_2495f541.es";
+const LT = "bundle_43f9e8c0.es";
+describe("The Dark Beyond's script text", () => {
+  it("the accelerator's two dropships drop the reference's squads on its tasks, in its order", () => {
+    const a = text(M1, ACC);
+    inOrder(a, ['sq_interior_back.set_task("0x437C398D")', 'sq_interior_melee.set_task("0x89055BCC")'], a.indexOf("script sc_false_start"));
+    inOrder(a, ["ship_enter_west()", "pt_drop_exit.reset()", 'sq_interior_front.set_task("0x437C398D")', "sleep(2)", 'sq_drop_initial.set_task("0x81B1F773")', "drop_squad(sq_drop_initial)", "sleep(5)", "ship_leave_west()"], a.indexOf("script sc_west_ship"));
+    inOrder(a, [
+      "sleep(1)", "seq_accel_audio_true_start.start()", "sleep(5)", "ship_enter_east_1()", "sleep(8)", 'sq_drop_a.set_task("0x6D32C3A5")', "drop_squad(sq_drop_a)", "drop_squad(sq_drop_c)", "sleep(5)", "ship_leave_east_1()",
+      "sleep(15)", "ship_enter_east_2()", "sleep_until(pt_accel_exit.is_triggered())", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_squad(sq_drop_d)", "sleep(5)", "ship_leave_east_2()",
+    ], a.indexOf("script sc_east_ship_first"));
+    inOrder(a, ['sq_drop_d.set_task("0xA66A1E64")', "sleep(9)", 'sq_north_dome', '"0xAA129FDF"', '"0xF27BDC30"', '"0x095E0E9E"', '"0x407B9797"', '"0xCFC8F72A"', 'sq_pike_a.set_task("0x02BB4AA3")'], a.indexOf("script sc_after_wave"));
+  });
+  it("the gate's locks are deleted before its squads go in, and the court's groups come in on their tasks", () => {
+    const l = text(M1, LT);
+    inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script sc_gate"));
+    assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
+    for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
+  });
+  it("the cinematic phase comes before the door phase, as the reference orders them", () => {
+    const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");
+    assert.ok(root.indexOf("@phase(\"phase_4_launchtubes\"") < root.indexOf("@phase(\"phase_door_launchtubes\""));
+    const door = text(M1, `${M1}_mission7.esp`);
+    assert.match(door, /sleep\(4\)\n {4}tg_moon_m1_door_so\.activate\(\)\n {4}seq_wave_announce\.start\(\)\n {4}sleep\(3\)\n {4}pf_gen_obj_kill_all\.announce\(\)/);
+    assert.match(door, /sleep_until\(bundle_43f9e8c0\.court_interior_reached\(\)\)\n {4}sleep\(2\)\n {4}pf_gen_obj_kill_all\.finish\(\)/);
+    assert.ok(!/sleep\(3\)\n {4}set_activity_complete/.test(text(M1, `${M1}_mission9.esp`)), "the activity completes on the pickup");
+  });
+});
+
+describe("The Dark Beyond on the content export", { skip }, () => {
+  it("the gate opens after the cinematic and the door phase's waits follow the reference", async () => {
+    const logs = await replay(M1, 500);
+    const at = (re) => {
+      const l = logs.find((x) => re.test(x.text));
+      assert.ok(l, `a log for ${re}`);
+      return l.t;
+    };
+    const m6 = at(/mission act_moon_m1_launchtubes_mission6 main finished/);
+    const m7 = at(/mission act_moon_m1_launchtubes_mission7 starting/);
+    assert.ok(m7 >= m6, "the door phase follows the cinematic phase");
+    const locks = at(/^lua o_gate_lock01 t4#\d+ object absent .*delete_object/);
+    assert.ok(locks >= m7 && locks < m7 + 1, "the locks go as the door phase starts");
+    near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), locks + 2, "the Knights go in 2 s after the locks");
+    near(at(/door_so t30#\d+ trigger group activate/), m7 + 4, "the trigger group comes on 4 s in");
+    near(at(/^lua sq_drop_initial:set_task\(0x81B1F773\)/) - at(/^lua sq_interior_front:set_task\(0x437C398D\)/), 2, "the first drop is 2 s after the front Fallen");
+  });
+});
+
+function near(a, b, what) {
+  assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a} vs ${b}`);
+}
