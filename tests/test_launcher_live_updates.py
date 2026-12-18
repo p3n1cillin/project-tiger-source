@@ -5,13 +5,17 @@ PyQt6 is not needed: the module is loaded with stand-in Qt classes, and only its
 launcher (tools/launcher/src/remote_knobs.h, update.h); nothing here touches the network.
 """
 import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
+import io
 import json
 import os
 import sys
 import tempfile
+import threading
 import types
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -120,6 +124,36 @@ class FailedPlayReportTests(unittest.TestCase):
             local = hosted.with_name("20261218-160000")
             hosted.rename(local)
             self.assertIsNone(L.report_relay_session(local))
+
+    def test_previewed_startup_report_reaches_a_local_test_endpoint(self):
+        posted = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                posted.append((self.headers, self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(201)
+                self.end_headers()
+                self.wfile.write(b'{"id":"test-report"}')
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                address = f"http://127.0.0.1:{server.server_port}/api/reports"
+                metadata = '{"schema":1,"relay_session":"abcdef012-0003"}'
+                report, _ = L.make_report_zip([("report.txt", "summary"), ("launcher-start.log", "failed startup")])
+                with patch.dict(os.environ, {L.REPORT_ENV: address, "NO_PROXY": "127.0.0.1"}):
+                    self.assertEqual(L.post_report(metadata, report), ("created", "test-report"))
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+        self.assertEqual(len(posted), 1)
+        headers, body = posted[0]
+        self.assertNotIn("Authorization", headers)
+        self.assertIn(metadata.encode(), body)
+        self.assertIn(report, body)
+        with zipfile.ZipFile(io.BytesIO(report)) as archive:
+            self.assertEqual(archive.read("launcher-start.log"), b"failed startup")
 
 
 ALL = {"D1_GROUND_CAST_INLINE", "D1_OTHER", "D1_BADVAL", "D1_UPDATE_API", "D1_NUM", "D1_GOOD", "D1_DATA_DIR", "D1_COLON", "D1_LAUNCHER_X",
