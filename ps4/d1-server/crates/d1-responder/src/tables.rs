@@ -74,6 +74,13 @@ pub const FLAG_EXCLUSIVE: u8 = 8;
 pub const TIER_LEGENDARY: u8 = 5;
 pub const TIER_EXOTIC: u8 = 6;
 
+impl Tables {
+    /// Every source some engram has: the sources an engram can decode from.
+    pub fn engram_sources(&self) -> std::collections::HashSet<u32> {
+        self.items.iter().filter(|(_, r)| r.item_type == 8).filter_map(|(c, _)| self.sources.get(c)).flatten().copied().collect()
+    }
+}
+
 impl ItemRow {
     pub fn instanced(&self) -> bool {
         self.flags & FLAG_INSTANCED != 0
@@ -139,6 +146,8 @@ pub struct Tables {
     pub rules: HashMap<(u8, u16), SaleRule>,
     pub categories: HashMap<(u8, u16), Category>,
     pub items: HashMap<u16, ItemRow>,
+    /// The manifest sourceHashes of an item (absent: none), by content index.
+    pub sources: HashMap<u16, Vec<u32>>,
     pub bounties: HashMap<u16, BountyRow>,
     /// Reward pseudo-item content -> (its hash, its name).
     pub reward_items: HashMap<u16, (u32, String)>,
@@ -212,6 +221,9 @@ impl Tables {
                 bucket: n(r[1]), tier: n(r[2]), class: n(r[3]), flags: n(r[4]), max_stack: n(r[5]), item_type: n(r[6]),
                 action, reward_set: r[8].parse().unwrap_or(-1),
             });
+            if let Some(src) = r.get(9).filter(|s| **s != "-") {
+                t.sources.insert(n(r[0]), src.split(',').filter_map(|h| h.parse().ok()).collect());
+            }
         }
         for r in rows(include_str!("../data/social/bounties.tsv")) {
             if r.len() < 6 {

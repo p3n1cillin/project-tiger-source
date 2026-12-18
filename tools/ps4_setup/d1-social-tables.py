@@ -193,15 +193,17 @@ def main():
             | (4 if act['instanced'] else 0) | (8 if d.get('exclusive') else 0) \
             | (16 if d.get('uniquenessHash') else 0)
         items.append((ci, act['bucket'], d.get('tierType', 0), d.get('classType', 3), fl,
-                      d.get('maxStackSize', 1), d.get('itemType', 0), act['action'], act['reward_set']))
+                      d.get('maxStackSize', 1), d.get('itemType', 0), act['action'], act['reward_set'],
+                      ','.join(str(x) for x in sorted(d.get('sourceHashes') or [])) or '-'))
     check(any(r[0] == 3598 and r[1] == 2 for r in items), 'the Khvostov (3598) is in bucket 2 (Primary Weapons)')
     write(a.out, 'items.tsv',
           [f'sources: {src_manifest} (tierType, classType, nonTransferrable, equippable, exclusive, maxStackSize,',
            'itemType); the client item table (content index) and action blocks (bucket = item definition +0x88,',
            'instanced = +0x8B, action, reward_set) from d1-item-actions.py.',
            'tier (manifest tierType): 2 Basic, 3 Common, 4 Rare, 5 Legendary, 6 Exotic; class: 0 Titan, 1 Hunter, 2 Warlock, 3 any;',
-           'flags: 1 nonTransferrable, 2 equippable, 4 instanced, 8 exclusive, 16 uniquenessHash set (an equip-uniqueness group; set on 5,090 items, the Khvostov included).'],
-          ['content', 'bucket', 'tier', 'class', 'flags', 'max_stack', 'item_type', 'action', 'reward_set'], items)
+           'flags: 1 nonTransferrable, 2 equippable, 4 instanced, 8 exclusive, 16 uniquenessHash set (an equip-uniqueness group; set on 5,090 items, the Khvostov included).',
+           "sources: the item definition's sourceHashes, comma-separated (- = none); an engram decodes only into items sharing one of its sources."],
+          ['content', 'bucket', 'tier', 'class', 'flags', 'max_stack', 'item_type', 'action', 'reward_set', 'sources'], items)
 
     # --- buckets: the client's ordinal for each manifest bucket, by the items in both ----------
     B, BS = base['DestinyInventoryBucketDefinition'], strs['DestinyInventoryBucketDefinition']

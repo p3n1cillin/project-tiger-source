@@ -1144,6 +1144,14 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
     } else {
         None
     };
+    // A decoded item comes with its perks (the grid's auto-unlocked nodes) under D1_ENGRAM_SOURCES.
+    let sidecar = sidecar.map(|(soid, wire)| {
+        if crate::vendors::cryptarch::engram_sources_on() && crate::tables::tables().decode_sales.contains_key(&(vendor, sale)) {
+            (soid, crate::rewards::item_instance::with_grid(wire))
+        } else {
+            (soid, wire)
+        }
+    });
     publish(st, sidecar, &format!("purchase: {}", p.what), None)?;
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
