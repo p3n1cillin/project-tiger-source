@@ -33,11 +33,11 @@ describe("script text", () => {
     const order = [
       "sleep(6)", "o_garage_holo_control.create()", "sleep(14)", "o_sparrow_terminal_cage.create()", "o_garage_holo_control.set_device_position(1)",
       "sleep(3)", "o_sparrow_terminal_cage.set_device_position(1)", "sleep_until(sp_placement_control.used())", "o_door.set_device_position(1)", "o_lights.set_device_position(1)",
-    ].map((s) => p.indexOf(s, p.indexOf("script sc_garage_control")));
+    ].map((s) => p.indexOf(s, p.indexOf("script lane_garage")));
     assert.ok(order.every((i) => i >= 0), "every step is there");
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     const c = text(M01, "enc_checkpoint_m01.es");
-    assert.match(c, /script sc_ghost_cage\(\):\n {4}sleep\(11\)\n {4}o_checkpoint_ghost_cage\.create\(\)\n {4}sleep\(4\)\n {4}o_checkpoint_ghost_cage\.set_device_position\(1\)/);
+    assert.match(c, /script lane_cage\(\):\n {4}sleep\(11\)\n {4}o_checkpoint_ghost_cage\.create\(\)\n {4}sleep\(4\)\n {4}o_checkpoint_ghost_cage\.set_device_position\(1\)/);
   });
   it("The Garden's Spire creates its doors at 0 and sets them as the waves and the button go", () => {
     const g = text(M05, "enc_gatehouse_m05.es");
@@ -139,7 +139,7 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
     const logs = await replay(M01, 900);
     const e = deviceEvents(logs);
     // the door and lights stand shut once the dunes are reached, before the control appears
-    const t0 = threadStart(logs, "sc_garage_control");
+    const t0 = threadStart(logs, "lane_garage");
     assert.ok(one(e, "o_door", "make") <= t0 && one(e, "o_lights", "make") <= t0, "shut before the control thread starts");
     // the control 6 s after the thread starts, the cage 14 s after that with the control at 1, the cage at 1 3 s later
     near(one(e, "o_garage_holo_control", "make"), t0 + 6, "the control appears 6 s in");
@@ -153,7 +153,7 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
     assert.ok(door >= cage, "after the cage");
     assert.ok(door < incoming(logs, "phase_plains_base.sp_objective_kill"), "before the kill objective is announced");
     // the Ghost's cage: 11 s after the console is used it is created, 4 s later it is at 1, before the loot objective ends
-    const used = threadStart(logs, "sc_ghost_cage");
+    const used = threadStart(logs, "lane_cage");
     near(one(e, "o_checkpoint_ghost_cage", "make"), used + 11, "the Ghost's cage appears 11 s after the console");
     near(one(e, "o_checkpoint_ghost_cage", "pos", 1), used + 15, "the Ghost's cage goes to 1 4 s later");
     assert.ok(used >= complete(logs, "phase_checkpoint.sp_objective_console"), "the cage follows the console");

@@ -12,6 +12,23 @@
 
 @activity_bundle("enc_checkpoint_m01")
 bool boss_done = false
+bool placed_sq_road_front_legionary = false
+bool placed_sq_road_front_phalanx = false
+bool placed_sq_road_overlook_legionary = false
+bool placed_sq_road_overlook_phalanx = false
+bool placed_sq_bunker_legionary_a = false
+bool placed_sq_bunker_legionary_b = false
+bool placed_sq_bunker_legionary_c = false
+bool placed_sq_bunker_legionary_d = false
+bool placed_sq_bunker_phalanx = false
+bool placed_sq_dropship_boss = false
+bool placed_sq_boss_phalanx_a = false
+bool placed_sq_boss_phalanx_b = false
+bool placed_sq_boss_phalanx_c = false
+bool placed_sq_boss_psion_a = false
+bool placed_sq_boss_psion_b = false
+bool placed_sq_boss_psion_c = false
+bool placed_sq_boss = false
 object o_checkpoint_ghost_cage
 trigger_volume tv_road
 player_trigger pt_road bind(tv_road)
@@ -128,27 +145,37 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
 def begin_road():
     for sq in [sq_road_front_legionary, sq_road_front_phalanx, sq_road_overlook_legionary, sq_road_overlook_phalanx, sq_bunker_legionary_a, sq_bunker_legionary_b, sq_bunker_legionary_c, sq_bunker_legionary_d, sq_bunker_phalanx, sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c, sq_boss_psion_a, sq_boss_psion_b, sq_boss_psion_c, sq_boss, sq_boss_legionary_a, sq_boss_legionary_b]:
         sq.set_objective(obj_checkpoint_m01)
-    sc_checkpoint_road.wake()
+    lane_road.wake()
 
-# The groups, their tasks and their waits are the 56578 reference script's.
-script sc_checkpoint_road():
+# The checkpoint's groups as a lane of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps).
+script lane_road():
     pt_road.reset()
     sleep_until(pt_road.is_triggered())
     sq_road_front_legionary.set_task("road_phalanx_retreat")
     sq_road_front_legionary.place()
+    placed_sq_road_front_legionary = true
     sq_road_front_phalanx.set_task("road_phalanx")
     sq_road_front_phalanx.place()
-    sq_road_overlook_phalanx.set_task("road_front_phalanx")
-    sq_road_overlook_phalanx.place()
+    placed_sq_road_front_phalanx = true
     sq_road_overlook_legionary.set_task("road_legionaries")
     sq_road_overlook_legionary.place()
+    placed_sq_road_overlook_legionary = true
+    sq_road_overlook_phalanx.set_task("road_front_phalanx")
+    sq_road_overlook_phalanx.place()
+    placed_sq_road_overlook_phalanx = true
     sq_bunker_legionary_a.set_task("road_main")
     sq_bunker_legionary_a.place()
+    placed_sq_bunker_legionary_a = true
     sq_bunker_legionary_b.set_task("road_overlook_legionary")
     sq_bunker_legionary_b.place()
+    placed_sq_bunker_legionary_b = true
     pt_front.reset()
     sleep_until(pt_front.is_triggered())
     sq_road_overlook_phalanx.set_task("road_overlook_phalanx")
@@ -156,12 +183,14 @@ script sc_checkpoint_road():
     sleep_until(pt_bunker.is_triggered())
     sq_bunker_legionary_c.set_task("road_main")
     sq_bunker_legionary_c.place()
+    placed_sq_bunker_legionary_c = true
     sq_bunker_legionary_d.set_task("road_main")
     sq_bunker_legionary_d.place()
+    placed_sq_bunker_legionary_d = true
     sleep(2)
     sq_bunker_phalanx.set_task("road_main")
     sq_bunker_phalanx.place()
-
+    placed_sq_bunker_phalanx = true
 
 def arm_console():
     sp_placement_console.arm()
@@ -173,49 +202,59 @@ def console_disarm():
     sp_placement_console.disarm()
 
 def begin_boss():
-    sc_ghost_cage.wake()
-    sc_boss.wake()
+    lane_cage.wake()
+    lane_boss.wake()
 
-# the Ghost's cage (ours: after the console is used; the reference times it from startup): created 11 s after the console is used, device position 1 4 s after that (the 56578 reference script's timing; the reference
-# then waits for the cage to be destroyed, which nothing here does)
-script sc_ghost_cage():
+# the Ghost's cage comes 11 s after the console is used and is shut 4 s later (the 56578 reference script's gaps; ours: timed from the console, since
+# nothing here destroys the cage)
+script lane_cage():
     sleep(11)
     o_checkpoint_ghost_cage.create()
     sleep(4)
     o_checkpoint_ghost_cage.set_device_position(1)
 
-# the boss's dropship comes 14 s after the Ghost's cage appears (the 56578 reference script; the dropship's flight is not written, the squads are placed on the ground)
-script sc_boss():
+# the boss's dropship, its escort, the psions and the boss (the 56578 reference script's gaps; the squads stand on the ground, ours)
+script lane_boss():
     sleep(14)
-    place_squads([sq_dropship_boss], [])
+    sq_dropship_boss.place()
+    placed_sq_dropship_boss = true
     sleep(13)
     sq_boss_phalanx_a.set_task("boss_legionaries")
     carry_mark(sq_boss_phalanx_a)
     sq_boss_phalanx_a.place()
+    placed_sq_boss_phalanx_a = true
     sq_boss_phalanx_b.set_task("boss_legionaries")
     carry_mark(sq_boss_phalanx_b)
     sq_boss_phalanx_b.place()
+    placed_sq_boss_phalanx_b = true
     sq_boss_phalanx_c.set_task("boss_legionaries")
     carry_mark(sq_boss_phalanx_c)
     sq_boss_phalanx_c.place()
-    sleep_until(squads_dead([sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c], []))
+    placed_sq_boss_phalanx_c = true
+    sleep_until(placed_sq_boss_phalanx_a and squads_dead([sq_boss_phalanx_a], []) and placed_sq_boss_phalanx_b and squads_dead([sq_boss_phalanx_b], []) and placed_sq_boss_phalanx_c and squads_dead([sq_boss_phalanx_c], []))
     sleep(2)
     sq_boss_psion_a.set_task("bunker_main")
     sq_boss_psion_a.place()
+    placed_sq_boss_psion_a = true
     sq_boss_psion_b.set_task("bunker_main")
     sq_boss_psion_b.place()
+    placed_sq_boss_psion_b = true
     sq_boss_psion_c.set_task("bunker_main")
     sq_boss_psion_c.place()
-    sleep_until(psions_alive() <= 2)
+    placed_sq_boss_psion_c = true
+    sleep_until_timeout(psions_thinned(), 240)  # open value (ours)
     sleep(3)
     sq_boss.set_task("0x05F280F0")
     carry_mark(sq_boss)
     sq_boss.place()
-    sleep_until(squads_dead([sq_boss], []))
+    placed_sq_boss = true
+    sleep_until(placed_sq_boss and squads_dead([sq_boss], []))
     boss_done = true
 
-def psions_alive():
-    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count()
+# the psions are down to two once the client reported one of them and the count shows a loss
+def psions_thinned():
+    seen = sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
+    return seen and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done

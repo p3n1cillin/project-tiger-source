@@ -4,6 +4,7 @@ import { READY, build } from "../strike-gen/build.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m01_valley";
 const PL = "enc_plains_m01";
@@ -157,46 +158,29 @@ set_activity_complete()`,
         const all = [...BASE, ...BACKUP, ...SAND, "sq_dropship_base"];
         e.decl("objective", "obj_plains_m01");
         e.sq(...all);
-        return `# every squad of the bundle is pointed at its objective as the plains begin
+        const L = (sq, task) => [sq, task];
+        return `${PRELUDE}
+
 def begin_plains():
     for sq in ${e.list([...BASE, ...BACKUP, ...SAND])}:
         sq.set_objective(obj_plains_m01)
 
-# the base phase starts the waves (the reference starts them once the garage door is open)
 def begin_base():
-    sc_base_waves.wake()
+    ${beats(e, [["wake", "lane_waves"]])}
 
-# The waves, their tasks and their waits are the 56578 reference script's (the squads are placed on the ground, ours: the reference lands them from the
-# dropships, whose flight is not written): the base's legionaries 5 s in, its phalanx 3 s later, the backup 3 s after that; the sand dropship and its centurion
-# and legionaries when the party reaches the middle of the base (7 s, then 3 s); the sand legionaries attack once the centurion is down.
-script sc_base_waves():
-    ${e.P("sq_dropship_base")}
-    sleep(5)
-    place(sq_base_legionary_a, "base_phalanx_fight")
-    place(sq_base_legionary_b, "base_phalanx_fight")
-    place(sq_base_legionary_c, "base_phalanx_fight")
-    sleep(3)
-    place(sq_base_phalanx, "base_phalanx")
-    sleep(3)
-    place(sq_backup_legionary_a, "backup")
-    place(sq_backup_legionary_b, "backup")
-    sleep_until(pt_base_mid.is_triggered())
-    ${e.P("sq_dropship_sand")}
-    sleep(7)
-    place(sq_anchor_centurion, "anchor")
-    sleep(3)
-    place(sq_sand_legionary_a, "backup_advance")
-    place(sq_sand_legionary_b, "backup_advance")
-    place(sq_sand_legionary_c, "backup_advance")
-    sc_sand_charge.wake()
-    sleep_until(${e.D(...all)})
-    plains_done = true
+# The base waves as a lane of beats (see beats.mjs): tasks, gaps and the trigger are the 56578 reference script's values; the squads stand on the ground
+# (ours: the dropships' flight is not written).
+${lane(e, "lane_waves", [
+  ["place", "sq_dropship_base"], 5,
+  ["place", L("sq_base_legionary_a", "base_phalanx_fight"), L("sq_base_legionary_b", "base_phalanx_fight"), L("sq_base_legionary_c", "base_phalanx_fight")], 3,
+  ["place", L("sq_base_phalanx", "base_phalanx")], 3,
+  ["place", L("sq_backup_legionary_a", "backup"), L("sq_backup_legionary_b", "backup")],
+  ["trig", "pt_base_mid"], ["place", "sq_dropship_sand"], 7, ["place", L("sq_anchor_centurion", "anchor")], 3,
+  ["place", L("sq_sand_legionary_a", "backup_advance"), L("sq_sand_legionary_b", "backup_advance"), L("sq_sand_legionary_c", "backup_advance")],
+  ["wake", "lane_charge"], ["down", ...all], ["flag", "plains_done"],
+])}
 
-script sc_sand_charge():
-    sleep_until(${e.D("sq_anchor_centurion")})
-    for sq in [sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
-        sq.set_task("0x034BA9A5")
-
+${lane(e, "lane_charge", [["down", "sq_anchor_centurion"], ["tasks", L("sq_sand_legionary_a", "0x034BA9A5"), L("sq_sand_legionary_b", "0x034BA9A5"), L("sq_sand_legionary_c", "0x034BA9A5")]])}
 
 def plains_cleared():
     return plains_done
@@ -208,24 +192,17 @@ def place_garage():
     o_lights.create()
 
 def begin_garage_control():
-    sc_garage_control.wake()
+    ${beats(e, [["wake", "lane_garage"]])}
 
 # the garage control and its cage, then the door and the lights. The values, the order and the 6, 14 and 3 s are the 56578 reference script's; the
 # reference then waits for the cage to be destroyed before it opens the door, which nothing here does, so the door opens once the control placement has
 # been used (ours: the party cannot go on without it)
-script sc_garage_control():
-    sleep(6)
-    o_garage_holo_control.create()
-    sleep(14)
-    o_sparrow_terminal_cage.create()
-    o_garage_holo_control.set_device_position(1)
-    sleep(3)
-    o_sparrow_terminal_cage.set_device_position(1)
-    sleep_until(sp_placement_control.used())
-    sp_placement_control.disarm()
-    o_door.set_device_position(1)
-    o_lights.set_device_position(1)
-    garage_done = true
+${lane(e, "lane_garage", [
+  6, ["prop", "o_garage_holo_control", "create"], 14, ["prop", "o_sparrow_terminal_cage", "create"], ["prop", "o_garage_holo_control", 1], 3,
+  ["prop", "o_sparrow_terminal_cage", 1],
+  ["raw", "sleep_until(sp_placement_control.used())"], ["raw", "sp_placement_control.disarm()"],
+  ["prop", "o_door", 1], ["prop", "o_lights", 1], ["flag", "garage_done"],
+])}
 
 def garage_opened():
     return garage_done
@@ -257,28 +234,23 @@ def control_used():
         e.decl("objective", "obj_checkpoint_m01");
         const all = [...ROAD, ...BUNKER.flat(), ...BOSS_ADDS.flat(), "sq_boss", "sq_boss_legionary_a", "sq_boss_legionary_b"];
         e.sq(...all, "sq_dropship_boss");
-        return `def begin_road():
+        const L = (sq, task) => [sq, task];
+        return `${PRELUDE}
+
+def begin_road():
     for sq in ${e.list(all)}:
         sq.set_objective(obj_checkpoint_m01)
-    sc_checkpoint_road.wake()
+    ${beats(e, [["wake", "lane_road"]])}
 
-# The groups, their tasks and their waits are the 56578 reference script's.
-script sc_checkpoint_road():
-    sleep_until(pt_road.is_triggered())
-    place(sq_road_front_legionary, "road_phalanx_retreat")
-    place(sq_road_front_phalanx, "road_phalanx")
-    place(sq_road_overlook_phalanx, "road_front_phalanx")
-    place(sq_road_overlook_legionary, "road_legionaries")
-    place(sq_bunker_legionary_a, "road_main")
-    place(sq_bunker_legionary_b, "road_overlook_legionary")
-    sleep_until(pt_front.is_triggered())
-    sq_road_overlook_phalanx.set_task("road_overlook_phalanx")
-    sleep_until(pt_bunker.is_triggered())
-    place(sq_bunker_legionary_c, "road_main")
-    place(sq_bunker_legionary_d, "road_main")
-    sleep(2)
-    place(sq_bunker_phalanx, "road_main")
-
+# The checkpoint's groups as a lane of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps).
+${lane(e, "lane_road", [
+  ["trig", "pt_road"],
+  ["place", L("sq_road_front_legionary", "road_phalanx_retreat"), L("sq_road_front_phalanx", "road_phalanx"), L("sq_road_overlook_phalanx", "road_front_phalanx"),
+    L("sq_road_overlook_legionary", "road_legionaries"), L("sq_bunker_legionary_a", "road_main"), L("sq_bunker_legionary_b", "road_overlook_legionary")],
+  ["trig", "pt_front"], ["tasks", L("sq_road_overlook_phalanx", "road_overlook_phalanx")],
+  ["trig", "pt_bunker"], ["place", L("sq_bunker_legionary_c", "road_main"), L("sq_bunker_legionary_d", "road_main")], 2,
+  ["place", L("sq_bunker_phalanx", "road_main")],
+])}
 
 def arm_console():
     sp_placement_console.arm()
@@ -290,38 +262,26 @@ def console_disarm():
     sp_placement_console.disarm()
 
 def begin_boss():
-    sc_ghost_cage.wake()
-    sc_boss.wake()
+    ${beats(e, [["wake", "lane_cage"], ["wake", "lane_boss"]])}
 
-# the Ghost's cage (ours: after the console is used; the reference times it from startup): created 11 s after the console is used, device position 1 4 s after that (the 56578 reference script's timing; the reference
-# then waits for the cage to be destroyed, which nothing here does)
-script sc_ghost_cage():
-    sleep(11)
-    o_checkpoint_ghost_cage.create()
-    sleep(4)
-    o_checkpoint_ghost_cage.set_device_position(1)
+# the Ghost's cage comes 11 s after the console is used and is shut 4 s later (the 56578 reference script's gaps; ours: timed from the console, since
+# nothing here destroys the cage)
+${lane(e, "lane_cage", [11, ["prop", "o_checkpoint_ghost_cage", "create"], 4, ["prop", "o_checkpoint_ghost_cage", 1]])}
 
-# the boss's dropship comes 14 s after the Ghost's cage appears (the 56578 reference script; the dropship's flight is not written, the squads are placed on the ground)
-script sc_boss():
-    sleep(14)
-    ${e.P("sq_dropship_boss")}
-    sleep(13)
-    place(sq_boss_phalanx_a, "boss_legionaries")
-    place(sq_boss_phalanx_b, "boss_legionaries")
-    place(sq_boss_phalanx_c, "boss_legionaries")
-    sleep_until(${e.D(...BOSS_ADDS[0])})
-    sleep(2)
-    place(sq_boss_psion_a, "bunker_main")
-    place(sq_boss_psion_b, "bunker_main")
-    place(sq_boss_psion_c, "bunker_main")
-    sleep_until(psions_alive() <= 2)
-    sleep(3)
-    place(sq_boss, "0x05F280F0")
-    sleep_until(${e.D("sq_boss")})
-    boss_done = true
+# the boss's dropship, its escort, the psions and the boss (the 56578 reference script's gaps; the squads stand on the ground, ours)
+${lane(e, "lane_boss", [
+  14, ["place", "sq_dropship_boss"], 13,
+  ["place", L("sq_boss_phalanx_a", "boss_legionaries"), L("sq_boss_phalanx_b", "boss_legionaries"), L("sq_boss_phalanx_c", "boss_legionaries")],
+  ["down", ...BOSS_ADDS[0]], 2,
+  ["place", L("sq_boss_psion_a", "bunker_main"), L("sq_boss_psion_b", "bunker_main"), L("sq_boss_psion_c", "bunker_main")],
+  ["raw", "sleep_until_timeout(psions_thinned(), 240)  # open value (ours)"], 3,
+  ["place", L("sq_boss", "0x05F280F0")], ["down", "sq_boss"], ["flag", "boss_done"],
+])}
 
-def psions_alive():
-    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count()
+# the psions are down to two once the client reported one of them and the count shows a loss
+def psions_thinned():
+    seen = sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
+    return seen and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done`;
