@@ -99,6 +99,13 @@ class FailedPlayReportTests(unittest.TestCase):
         self.assertIn("launcher-start.log", files)
         self.assertNotIn("relay.example", files["launcher-start.log"])
 
+    def test_scrub_removes_web_addresses_and_ips_but_keeps_loopback(self):
+        out = L.scrub("lookup said HTTP 502: https://host.example/x at 203.0.113.7:443, local 127.0.0.1:8080, v1.2.3")
+        self.assertNotIn("host.example", out)
+        self.assertNotIn("203.0.113.7", out)
+        self.assertIn("127.0.0.1:8080", out)
+        self.assertIn("v1.2.3", out)
+
     def test_run_folder_is_read_when_process_output_splits_the_line(self):
         chunks = iter([b"run fol", b"der: current-run"])
         launcher = types.SimpleNamespace(

@@ -641,6 +641,8 @@ def progress_for(line):
 SECRET_PATTERNS = [
     (re.compile(r"d1t_[0-9A-Za-z]{20,}"), "d1t_<key removed>"),
     (re.compile(r"wss?://[^\s\"']+"), "wss://<address removed>"),
+    (re.compile(r"https?://[^\s\"']+"), "https://<address removed>"),
+    (re.compile(r"(?<![\d.])(?!127\.)(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?![\d.])"), "<ip removed>"),
     (re.compile(r"(Authorization:\s*Bearer\s+)\S+", re.I), r"\1<removed>"),
     (re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"), "<install id removed>"),
 ]
