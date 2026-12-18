@@ -183,7 +183,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 
 ### This PC parity
 
-- The Sparrow cannot be summoned on our servers (#964)
+- The Sparrow summons only once equipped in the item manager (#964; since #1158, tester-confirmed 18 Dec)
 - No XP or levelling on our servers (#969)
 - Item manager works only on This PC, not on our servers (#970)
 - Weapon and armour textures uncoloured and scope zoom wrong on our servers (#971)
