@@ -1,0 +1,49 @@
+import importlib.util
+from pathlib import Path
+import struct
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class ArmourAbilityOptions(unittest.TestCase):
+    def setUp(self):
+        self.rp = load("rebuild_perks", REPO / "tools" / "item_manager" / "rebuild_perks.py")
+        self.tg = self.rp.load_talent_grid()
+
+    def grid(self, entries):
+        """One node holding an ability list of (option, target) entries, read back as grid 7."""
+        blob = bytearray(struct.pack("<QII", len(entries), self.tg.ABILITY_LIST, 0))
+        for option, target in entries:
+            e = bytearray(16)
+            struct.pack_into("<I", e, 0, option)
+            e[4], e[0xB] = target, 0xFF
+            blob += e
+        nodes = [{"index": 0, "steps": 0, "end": len(blob), "set": self.tg.NO_SET}]
+        self.tg.read_grid = lambda g: (0, bytes(blob), nodes)
+
+    def test_an_exotic_option_joins_the_row_it_targets(self):
+        # Celestial Nighthawk's two options target the Golden Gun row (5) of a Gunslinger.
+        self.grid([(0x0DED366D, 5), (0x43111BFD, 5), (0x25AD7BA9, 0xFF), (self.tg.NO_SET, 5)])
+        pairs = self.rp.ability_options_for_spec(self.tg, "7:0")
+        self.assertEqual(pairs, [(0x0DED366D, 5), (0x43111BFD, 5)])
+        slots = [{"slot": 1, "row": 5, "options": ["0x29ff1dc5", "0x686a9475"]},
+                 {"slot": 2, "row": 3, "options": []}]
+        self.rp.merge_item_options(slots, pairs + pairs)
+        self.assertEqual(slots[0]["options"], ["0x29ff1dc5", "0x686a9475", "0x0ded366d", "0x43111bfd"])
+        self.assertEqual(slots[1]["options"], [])
+
+    def test_inactive_nodes_add_nothing(self):
+        self.grid([(0x0DED366D, 5)])
+        self.assertEqual(self.rp.ability_options_for_spec(self.tg, "7"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

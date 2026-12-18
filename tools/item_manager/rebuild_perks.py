@@ -146,6 +146,42 @@ def perks_for_spec(tg, spec: str | None, limit: int) -> list[int]:
     return dedup_perks(collected, limit)
 
 
+def ability_options_for_spec(tg, spec: str | None) -> list[tuple[int, int]]:
+    """(option, target row) pairs on an item's active nodes: how exotic armour changes an ability
+    (Celestial Nighthawk's Golden Gun, Bones of Eao's jump). The subclass grid uses the same option
+    hashes for the same rows, so they merge into the matching ability row.
+    shortcut: ignores per-step selection on random nodes (no exotic node seen with one)."""
+    if not spec:
+        return []
+    g, active, _ = parse_spec(spec)
+    if g == 0xFFFF or not active:
+        return []
+    _, d, nodes = tg.read_grid(g)
+    out = []
+    for i in active:
+        if not 0 <= i < len(nodes):
+            continue
+        n = nodes[i]
+        for ltag, at, count in tg.lists_in(d, n["steps"], n["end"]):
+            if ltag != tg.ABILITY_LIST:
+                continue
+            for k in range(count):
+                e = at + 16 * k
+                option, target = struct.unpack_from("<I", d, e)[0], d[e + 4]
+                if option != tg.NO_SET and target != 0xFF:
+                    out.append((option, target))
+    return out
+
+
+def merge_item_options(slots, pairs) -> None:
+    """Append each item option to the slot whose row it targets (deduped, at most 16 per row)."""
+    for s in slots:
+        for option, target in pairs:
+            text = f"{option:#010x}"
+            if target == s["row"] and text not in s["options"] and len(s["options"]) < 16:
+                s["options"].append(text)
+
+
 def derive_item_stats(
     tg,
     curves: dict[int, list[list[float]]],
@@ -227,6 +263,7 @@ def main() -> int:
     ap.add_argument("--heavy", default=None)
     ap.add_argument("--item", action="append", default=[])
     ap.add_argument("--stat-item", action="append", default=[])
+    ap.add_argument("--armor-ability-options", action="store_true")
     args = ap.parse_args()
 
     tg = load_talent_grid()
@@ -243,6 +280,8 @@ def main() -> int:
 
     for spec in args.item:
         char_perks_raw.extend(perks_for_spec(tg, spec, 32))
+        if slots is not None and args.armor_ability_options:
+            merge_item_options(slots, ability_options_for_spec(tg, spec))
 
     char_stats: dict[str, int] = {}
     derived_items: list[int] = []

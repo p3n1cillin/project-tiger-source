@@ -3278,6 +3278,11 @@ fn run_rebuild_perks(specs: &PerkSpecs, timeout: std::time::Duration) -> anyhow:
             cmd.arg("--item").arg(grid).arg("--stat-item").arg(stat);
         }
     }
+    // D1_ARMOR_ABILITY_OPTIONS=1: exotic armour that changes an ability (Celestial Nighthawk's Golden
+    // Gun) adds its options to that ability row, as the subclass grid's own options are.
+    if std::env::var("D1_ARMOR_ABILITY_OPTIONS").as_deref() == Ok("1") {
+        cmd.arg("--armor-ability-options");
+    }
     run_rebuild_perks_cmd(cmd, timeout)
 }
 
