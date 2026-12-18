@@ -215,10 +215,12 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
 (with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items**, **Missions & strikes**, **Known issues** and
 **Diagnostics** (pick a run, open its folder, clean up, check for updates). The gear opens Options too. Enter plays from the home screen.
 
-- **Send report...** sends a bug report to the project, only after you press **Send**, the way the Windows launcher does
-  (`POST https://d1reimagined.com/api/reports`, a JSON `meta` part and one zip). The dialog has a box for what happened, an optional contact,
+- **Send report...** sends a bug report to the project after you press **Send**
+  (`POST https://d1reimagined.com/api/reports`, a JSON `meta` part and one zip). After a Play failure the launcher also offers to open
+  this dialog with the failed run selected and its recent startup output included. The dialog has a box for what happened, an optional contact,
   the run to include (default: the newest), the list of files, **Open the zip** to look at exactly what goes out, and the notice that logs can
-  contain details about the PC. The zip holds only `report.txt`, `system.txt` and the run's `emulator.log` and server logs (an allow-list,
+  contain details about the PC. The zip holds `report.txt`, `system.txt`, the run's allowed logs and, for a failed start, `launcher-start.log`
+  (an allow-list,
   at most 25 MB: the largest logs are left out first and `report.txt` says so). Tester keys, `wss://` addresses, install ids, the home folder,
   the user name, the PC name and the Guardian name are removed from every text, including the description. The meta carries the release and
   emulator commit, OS, CPU, RAM, GPU (from the emulator log), the time, your text and contact, and an install id: a random UUID made once in

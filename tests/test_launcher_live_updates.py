@@ -13,6 +13,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,6 +55,59 @@ def load():
 
 
 L = load()
+
+
+class FailedPlayReportTests(unittest.TestCase):
+    def test_report_uses_only_the_failed_attempts_run_folder(self):
+        old = Path("old-run")
+        current = Path("current-run")
+        launcher = types.SimpleNamespace(run_dirs=lambda: [current, old], play_output="failed to start")
+        with patch.object(L, "SendReportDialog") as dialog:
+            launcher.play_run_folder = str(current)
+            L.Launcher.report_failed_play(launcher, 3)
+            dialog.assert_called_once_with(
+                launcher, [current], current, description="The game session ended with exit code 3.", launcher_log="failed to start",
+            )
+            dialog.return_value.exec.assert_called_once_with()
+            dialog.reset_mock()
+            launcher.play_run_folder = None
+            L.Launcher.report_failed_play(launcher, 3)
+            dialog.assert_called_once_with(
+                launcher, [], None, description="The game session ended with exit code 3.", launcher_log="failed to start",
+            )
+
+    def test_launcher_output_is_scrubbed_before_it_is_added(self):
+        facts = {"os": "test", "release": "", "emulator_rev": "", "cpu": "", "ram_gb": 0}
+        with patch.object(L, "build_report", return_value="summary"), patch.object(L, "pc_facts", return_value=facts):
+            files = dict(L.report_files(None, {}, launcher_log="relay wss://relay.example/test"))
+        self.assertIn("launcher-start.log", files)
+        self.assertNotIn("relay.example", files["launcher-start.log"])
+
+    def test_run_folder_is_read_when_process_output_splits_the_line(self):
+        chunks = iter([b"run fol", b"der: current-run"])
+        launcher = types.SimpleNamespace(
+            proc=types.SimpleNamespace(readAllStandardOutput=lambda: next(chunks)),
+            current_label="Play: project's servers", output_line="", play_output="",
+            play_run_folder=None, watch=None, refresh_runs=lambda: None, say=lambda _: None,
+        )
+        L.Launcher.on_output(launcher)
+        self.assertIsNone(launcher.play_run_folder)
+        L.Launcher.on_output(launcher, final=True)
+        self.assertEqual(launcher.play_run_folder, "current-run")
+        self.assertEqual(launcher.play_output, "run folder: current-run")
+
+    def test_report_correlates_only_a_valid_session_from_its_hosted_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hosted = Path(tmp) / "20261218-160000-hosted"
+            hosted.mkdir()
+            log = hosted / "relay.log"
+            log.write_text("d1-relay: ready session=host.example slot=1\n")
+            self.assertIsNone(L.report_relay_session(hosted))
+            log.write_text("d1-relay: ready session=abcdef012-0003 slot=1\n")
+            self.assertEqual(L.report_relay_session(hosted), "abcdef012-0003")
+            local = hosted.with_name("20261218-160000")
+            hosted.rename(local)
+            self.assertIsNone(L.report_relay_session(local))
 
 
 ALL = {"D1_GROUND_CAST_INLINE", "D1_OTHER", "D1_BADVAL", "D1_UPDATE_API", "D1_NUM", "D1_GOOD", "D1_DATA_DIR", "D1_COLON", "D1_LAUNCHER_X",

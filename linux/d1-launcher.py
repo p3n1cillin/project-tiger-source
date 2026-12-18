@@ -1985,7 +1985,7 @@ def read_text_tail(path, limit):
     return data.decode("utf-8", "replace"), size > limit
 
 
-def report_files(run, env):
+def report_files(run, env, *, launcher_log=""):
     """[(name, text)] of a report for one run folder (or none): every text goes through scrub_report."""
     facts = pc_facts()
     out = []
@@ -2008,6 +2008,8 @@ def report_files(run, env):
             f"desktop: {os.environ.get('XDG_CURRENT_DESKTOP', 'unknown')} ({os.environ.get('XDG_SESSION_TYPE', 'unknown')})"]
     out.insert(0, ("system.txt", scrub_report("\n".join(sysl) + "\n")))
     out.insert(0, ("report.txt", scrub_report(build_report(run, env))))
+    if launcher_log:
+        out.append(("launcher-start.log", scrub_report(launcher_log)))
     return out
 
 
@@ -2033,6 +2035,22 @@ def make_report_zip(files):
         files.remove(victim)
 
 
+def report_relay_session(run):
+    """Match a hosted report to its own relay session without accepting arbitrary log text."""
+    if not run or not Path(run).name.endswith("-hosted"):
+        return None
+    for name in ("relay.log", "relay.err.log"):
+        path = Path(run) / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        result = read_text_tail(path, 1024 * 1024)
+        if result:
+            match = re.search(r"^d1-relay: ready session=([0-9a-f]{1,16}-[0-9a-f]{4,8}) slot=[0-9]+\s*$", result[0], re.M)
+            if match:
+                return match[1]
+    return None
+
+
 def build_meta(description, contact, run, upload_uid):
     facts = pc_facts()
     gpu = ""
@@ -2044,7 +2062,7 @@ def build_meta(description, contact, run, upload_uid):
             "emulator_rev": facts["emulator_rev"], "os": scrub_report(facts["os"]), "cpu": facts["cpu"], "gpu": scrub_report(gpu),
             "ram_gb": facts["ram_gb"], "activity": None, "occurred_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "install_id": install_id(), "description": cut(scrub_report(description.strip())),
-            "contact": scrub_report(contact.strip()) if contact and contact.strip() else None, "relay_session": None,
+            "contact": scrub_report(contact.strip()) if contact and contact.strip() else None, "relay_session": report_relay_session(run),
             "upload_uid": upload_uid}
     return json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
 
@@ -2158,11 +2176,12 @@ class PendingThread(QThread):
 class SendReportDialog(QDialog):
     """What goes out is shown before anything does: the files and their sizes, the zip to open and look at, and a Send button."""
 
-    def __init__(self, parent, runs, default_run):
+    def __init__(self, parent, runs, default_run, *, description="", launcher_log=""):
         super().__init__(parent)
         self.setWindowTitle("Send a report to the project")
         self.runs, self.files, self.zip_bytes, self.dropped, self.thread = runs, [], b"", [], None
         self.uid = str(uuid.uuid4())
+        self.launcher_log = launcher_log
         self.preview = None
         v = QVBoxLayout(self)
         v.setSpacing(8)
@@ -2175,6 +2194,7 @@ class SendReportDialog(QDialog):
         self.count.setObjectName("hint")
         v.addWidget(self.count)
         self.text.textChanged.connect(self.on_text)
+        self.text.setPlainText(description)
         v.addWidget(QLabel("Contact (optional): a Discord name or email, only if you want an answer."))
         self.contact = QLineEdit()
         self.contact.setMaxLength(200)
@@ -2236,7 +2256,7 @@ class SendReportDialog(QDialog):
         run = self.run_box.currentData() or None
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            self.files = report_files(run, read_env())
+            self.files = report_files(run, read_env(), launcher_log=self.launcher_log)
             self.zip_bytes, self.dropped = make_report_zip(self.files)
         finally:
             QGuiApplication.restoreOverrideCursor()
@@ -2684,6 +2704,9 @@ class Launcher(QMainWindow):
         self.queue = []
         self.on_done = None
         self.last_run_folder = None
+        self.play_run_folder = None
+        self.play_output = ""
+        self.output_line = ""
         self.watch = None          # the first-story watch of a running Mission 1 session
         self.player_name = ""      # this Play's Guardian name on the project's servers ("" = D1Guardian)
         self.items_proc = None     # the item manager (tools/item_manager), started by the Items button
@@ -3832,8 +3855,11 @@ class Launcher(QMainWindow):
             return
         label, argv = self.queue.pop(0)
         self.current_label = label
+        self.output_line = ""
         if label.startswith("Play"):
             self.last_play = (label, argv)
+            self.play_run_folder = None
+            self.play_output = ""
         self.say(f"\n=== {label} ===")
         self.set_banner(label + "...", "info")
         p = QProcess(self)
@@ -3862,13 +3888,23 @@ class Launcher(QMainWindow):
         p.start(argv[0], argv[1:])
         self.refresh_all()
 
-    def on_output(self):
+    def on_output(self, *, final=False):
         if self.proc is None:
             return
         text = bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
-        for line in text.splitlines():
+        if self.current_label.startswith("Play"):
+            self.play_output = (self.play_output + text)[-65536:]
+        combined = self.output_line + text
+        lines = combined.splitlines(keepends=True)
+        self.output_line = ""
+        if not final and lines and not lines[-1].endswith(("\r", "\n")):
+            self.output_line = lines.pop()[-65536:]
+        for raw_line in lines:
+            line = raw_line.rstrip("\r\n")
             if line.startswith("run folder:"):
                 self.last_run_folder = line.split(":", 1)[1].strip()
+                if self.current_label.startswith("Play"):
+                    self.play_run_folder = self.last_run_folder
                 if self.current_label.startswith("Play: project's servers"):
                     self.hosted_run = self.last_run_folder
                 if self.watch is not None and self.current_label.startswith("Play"):
@@ -3887,6 +3923,7 @@ class Launcher(QMainWindow):
             self.say(line)
 
     def on_finished(self, code, _status):
+        self.on_output(final=True)
         self.say(f"--- finished (exit {code})")
         label = self.current_label
         if label.startswith("Play"):
@@ -3910,7 +3947,14 @@ class Launcher(QMainWindow):
                                              "Open Help / Diagnostics and copy the bug report.")
             self.set_banner(f"{title} {advice}", "bad")
             self.show_log.setChecked(True)
-            QMessageBox.warning(self, "Problem", f"{title}\n\n{advice}")
+            if label.startswith("Play") and code not in (75, 76):
+                answer = QMessageBox.question(
+                    self, "Game session failed", f"{title}\n\n{advice}\n\nReview a report for this failed session?",
+                )
+                if answer == QMessageBox.StandardButton.Yes:
+                    self.report_failed_play(code)
+            else:
+                QMessageBox.warning(self, "Problem", f"{title}\n\n{advice}")
         elif label.startswith("Play"):
             self.set_banner("The game was closed.", "ok")
         # remember what the steps achieved
@@ -4540,6 +4584,14 @@ class Launcher(QMainWindow):
         runs = self.run_dirs()
         dlg = SendReportDialog(self, runs, run or (self.last_run_folder if self.last_run_folder in [str(r) for r in runs] else None))
         dlg.exec()
+
+    def report_failed_play(self, code):
+        # The process may have failed before it created a run folder.
+        runs = [run for run in self.run_dirs() if str(run) == self.play_run_folder]
+        run = runs[0] if runs else None
+        SendReportDialog(
+            self, runs, run, description=f"The game session ended with exit code {code}.", launcher_log=self.play_output,
+        ).exec()
 
     def copy_report(self):
         run = self.selected_run()
