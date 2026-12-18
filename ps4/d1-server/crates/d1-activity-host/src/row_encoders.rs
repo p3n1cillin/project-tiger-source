@@ -25,7 +25,7 @@
 //! | cinematic (6) | `0x8080254D` | start (+0), change counter (+4), playing (+8) | `0x403140` setter; live start = stamp − 1 |
 //! | player trigger (29) | `0x80800463` | enabled (+0), arming (+4, 16 bits) | our armed images; live +4 changes |
 //! | squad (1) | `0x8080071E` | objective ref (+0), count (+0x2C/+0x30), generation (+0x44) | d1-squad-states.py layout; live objective ref |
-//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`) | sensor_objective.rs (native divide16) |
+//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`), and with `progress` the counter: current (+0x30), total (+0x34), source ref none (+0x38) | sensor_objective.rs (native divide16) |
 //! | object (4) | `0x808007D9` | incarnation (+0), created (+8); with `D1_AH_SCRIPTS_INTERACTABLE` also the placement's interactable command (slot 0) and device command (slot 1) | blockers-2026-10-15 layout |
 //! | scoreboard (15) | `0x808008D0` | player row 0 stats, f32 at +0x20 + 4·column | the post-game scoreboard (kills 0, precision 18, deaths 22) |
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
@@ -855,7 +855,7 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_PLAYER_OBJECTIVE) {
                     return e;
                 }
-                self.note_fields(kind, state, &["state", "navPoints"]);
+                self.note_fields(kind, state, &["state", "navPoints", "progress"]);
                 // PlayerObjectiveStage: None 0, Incoming 1, Active 2, Complete 3, Failed 4.
                 // 56578 mode 1 shows the NEW MISSION banner with the title, 3 the title alone
                 // (native divide16). Incoming → 1 and Active → 3 is our reading of those; the
@@ -900,6 +900,21 @@ impl RowEncoders {
                 let mut image = image;
                 if self.objective_no_path_hint {
                     put_u32(&mut image, 0x4C, u32::MAX);
+                }
+                // `progress: {current, total}`: the objective's counter ("Mesh Layers Deactivated 1/3"). Build 56578:
+                // the HUD entry (0x40b29b) takes its current value from state +0x30 and its total from +0x34 (i32).
+                if let Some(pr) = state.get("progress").filter(|p| !p.is_null()) {
+                    let current = pr.get("current").and_then(Value::as_i64).unwrap_or(0) as i32;
+                    let total = pr.get("total").and_then(Value::as_i64).unwrap_or(0) as i32;
+                    if image.len() >= 0x40 {
+                        image[0x30..0x34].copy_from_slice(&current.to_le_bytes());
+                        image[0x34..0x38].copy_from_slice(&total.to_le_bytes());
+                        // +0x38 is the counter's source object. Before that read (0x40b176) the HUD tests the ref
+                        // with 0x1076c0, which counts it valid unless its index is -1 or its kind 0xFF: an all-zero
+                        // ref is valid, so the HUD looked the source up (0x40b2cb), found nothing and showed no
+                        // counter. The objective definition's own default there is the none ref.
+                        put_ref(&mut image, 0x38, None);
+                    }
                 }
                 with_a(TAG_PLAYER_OBJECTIVE, image)
             }
@@ -1449,6 +1464,24 @@ mod tests {
         assert_eq!((image(&incoming)[0], image(&incoming)[0x40], u32_at(image(&incoming), 0x4C)), (1, 1, Some(14)));
         let done = e.encode(k, "playerObjective", &json!({"state": 3, "navPoints": []}), None, CTX, &map);
         assert_eq!(image(&done), d1_oracle::sensor_objective::cleared());
+    }
+
+    #[test]
+    fn an_objective_counter_sends_current_total_and_a_none_source() {
+        // Build 56578: the HUD draws the counter from +0x30 / +0x34 only when the source ref at +0x38 is none
+        // (0x40b176, 0x1076c0); every other byte stays as the plain objective has it.
+        let mut e = RowEncoders::new();
+        let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
+        let plain = image(&e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": []}), None, CTX, &no_map)).to_vec();
+        let counted = image(&e.encode(k, "playerObjective",
+            &json!({"state": 2, "navPoints": [], "progress": {"current": 1, "total": 3}}), None, CTX, &no_map)).to_vec();
+        let mut want = plain.clone();
+        want[0x30..0x34].copy_from_slice(&1i32.to_le_bytes());
+        want[0x34..0x38].copy_from_slice(&3i32.to_le_bytes());
+        put_ref(&mut want, 0x38, None);
+        assert_eq!(counted, want);
+        let none = image(&e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": [], "progress": null}), None, CTX, &no_map)).to_vec();
+        assert_eq!(none, plain, "no progress, no change");
     }
 
     #[test]
