@@ -42,9 +42,9 @@ squad sq_hive_scare02a
 squad sq_hive_scare02b
 squad sq_hive_scare02c
 squad sq_hive_scare02d
-squad sq_hive_basement_troopers02
 squad sq_hive_basement_thrall01
 squad sq_hive_basement_troopers01
+squad sq_hive_basement_troopers02
 squad sq_hive_upper_front02
 squad sq_hive_upper_front03
 squad sq_hive_upper_back01
@@ -62,6 +62,7 @@ act_cosmo_m1_dome_a_squadwait cw_4
 act_cosmo_m1_dome_a_squadwait cw_5
 act_cosmo_m1_dome_a_squadwait cw_6
 act_cosmo_m1_dome_a_squadwait cw_7
+act_cosmo_m1_dome_a_squadwait cw_8
 
 # The wait on a squad (ours, see act_cosmo_m1_dome_a_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -69,18 +70,20 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_hive_basement_troopers01:
         cw_1.mark()
-    if sq == sq_hive_scare02a:
+    if sq == sq_hive_basement_troopers02:
         cw_2.mark()
-    if sq == sq_hive_scare02b:
+    if sq == sq_hive_scare02a:
         cw_3.mark()
-    if sq == sq_hive_scare02c:
+    if sq == sq_hive_scare02b:
         cw_4.mark()
-    if sq == sq_hive_scare02d:
+    if sq == sq_hive_scare02c:
         cw_5.mark()
-    if sq == sq_hive_upper_front01:
+    if sq == sq_hive_scare02d:
         cw_6.mark()
-    if sq == sq_hive_upper_wizard01:
+    if sq == sq_hive_upper_front01:
         cw_7.mark()
+    if sq == sq_hive_upper_wizard01:
+        cw_8.mark()
     pass
 
 def squad_gone(sq):
@@ -88,18 +91,20 @@ def squad_gone(sq):
         return cw_0.gone(sq_hive_basement_thrall01, "sq_hive_basement_thrall01", false, "")
     if sq == sq_hive_basement_troopers01:
         return cw_1.gone(sq_hive_basement_troopers01, "sq_hive_basement_troopers01", false, "")
+    if sq == sq_hive_basement_troopers02:
+        return cw_2.gone(sq_hive_basement_troopers02, "sq_hive_basement_troopers02", false, "")
     if sq == sq_hive_scare02a:
-        return cw_2.gone(sq_hive_scare02a, "sq_hive_scare02a", false, "")
+        return cw_3.gone(sq_hive_scare02a, "sq_hive_scare02a", false, "")
     if sq == sq_hive_scare02b:
-        return cw_3.gone(sq_hive_scare02b, "sq_hive_scare02b", false, "")
+        return cw_4.gone(sq_hive_scare02b, "sq_hive_scare02b", false, "")
     if sq == sq_hive_scare02c:
-        return cw_4.gone(sq_hive_scare02c, "sq_hive_scare02c", false, "")
+        return cw_5.gone(sq_hive_scare02c, "sq_hive_scare02c", false, "")
     if sq == sq_hive_scare02d:
-        return cw_5.gone(sq_hive_scare02d, "sq_hive_scare02d", false, "")
+        return cw_6.gone(sq_hive_scare02d, "sq_hive_scare02d", false, "")
     if sq == sq_hive_upper_front01:
-        return cw_6.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
+        return cw_7.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
     if sq == sq_hive_upper_wizard01:
-        return cw_7.gone(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "")
+        return cw_8.gone(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -110,12 +115,13 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_hive_basement_thrall01, "sq_hive_basement_thrall01", false, "") or held
         held = cw_1.observe(sq_hive_basement_troopers01, "sq_hive_basement_troopers01", false, "") or held
-        held = cw_2.observe(sq_hive_scare02a, "sq_hive_scare02a", false, "") or held
-        held = cw_3.observe(sq_hive_scare02b, "sq_hive_scare02b", false, "") or held
-        held = cw_4.observe(sq_hive_scare02c, "sq_hive_scare02c", false, "") or held
-        held = cw_5.observe(sq_hive_scare02d, "sq_hive_scare02d", false, "") or held
-        held = cw_6.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
-        held = cw_7.observe(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "") or held
+        held = cw_2.observe(sq_hive_basement_troopers02, "sq_hive_basement_troopers02", false, "") or held
+        held = cw_3.observe(sq_hive_scare02a, "sq_hive_scare02a", false, "") or held
+        held = cw_4.observe(sq_hive_scare02b, "sq_hive_scare02b", false, "") or held
+        held = cw_5.observe(sq_hive_scare02c, "sq_hive_scare02c", false, "") or held
+        held = cw_6.observe(sq_hive_scare02d, "sq_hive_scare02d", false, "") or held
+        held = cw_7.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
+        held = cw_8.observe(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -166,40 +172,14 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The 56578 reference script points every squad of the bundle at the bundle's AI objective as it starts and gives each squad a task
-# before it is placed (the task names are the export's own hashes); without a task a placed squad stands where it spawned and is moved
-# only by the client's default, which is how the squads teleported to the player. The squads' tasks follow the player triggers.
-def prepare_squads():
-    for sq in [sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_wizard01, sq_hive_upper_rush01, sq_hive_upper_rush02]:
-        sq.set_objective(obj_hive_dome_a01)
-
+# Every squad of the encounter is pointed at the bundle's AI objective once, and each one that moves is tasked before it is placed: a placed
+# squad without a task stands where it spawned (the squads ran at the player). The basement and the upper floor are each one script that walks the
+# table in the generator. sq_hive_scare02a-d and sq_hive_upper_front01 get no task, as in the 56578 reference script.
 def begin_basement():
-    prepare_squads()
+    for sq in [sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_rush01, sq_hive_upper_rush02, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_wizard01]:
+        sq.set_objective(obj_hive_dome_a01)
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
-    on_pt_spawn_hive_intro01.wake()
-    on_pt_spawn_hive_intro02.wake()
-    on_pt_spawn_hive_intro02_force.wake()
-
-# The basement squads are moved on by the party's triggers (the order and tasks are the 56578 reference script's, the scripts are ours).
-script on_pt_spawn_hive_intro01():
-    pt_spawn_hive_intro01.reset()
-    sleep_until_timeout(pt_spawn_hive_intro01.is_triggered(), 300)  # open value (ours)
-    sq_hive_basement_thrall01.set_task("0xC0A49850")
-    seq_hive_wave_announce.start()
-
-script on_pt_spawn_hive_intro02():
-    pt_spawn_hive_intro02.reset()
-    sleep_until_timeout(pt_spawn_hive_intro02.is_triggered(), 300)  # open value (ours)
-    sq_hive_basement_troopers01.set_task("0x2B7C8518")
-
-script on_pt_spawn_hive_intro02_force():
-    pt_spawn_hive_intro02_force.reset()
-    sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
-    sq_hive_basement_troopers02.set_task("0x8F0587DE")
-    place_squads([sq_hive_basement_troopers02], [])
-    sleep(3.4)
-    sq_hive_basement_troopers01.set_task("0x2B7C8512")
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -211,27 +191,40 @@ script sc_basement():
     keypad.set_device_position(0.4)  # the 56578 reference script's value
     sleep(5.2)  # the 56578 reference script's timing, from one retail capture
     keypad.set_device_position(1)
-    sleep(1.1)  # the 56578 reference script's timing, from one retail capture
-    sq_hive_basement_thrall01.set_task("0x0A52BC0C")  # frozen behind the door until the intro trigger
+    sleep(1.1)
+    sq_hive_basement_thrall01.set_task("0x0A52BC0C")
     sq_hive_basement_troopers01.set_task("0x8F0587D7")
     place_squads([sq_hive_basement_thrall01, sq_hive_basement_troopers01], [])
     sleep(2.7)  # the 56578 reference script's timing, from one retail capture
     o_door01.set_device_position(1)
-    sleep(2.5)  # the 56578 reference script's timing, from one retail capture
+    sleep(2.5)
     place_squads([sq_hive_scare02b], [])
-    sleep(0.5)  # the 56578 reference script's timing, from one retail capture
+    sleep(0.5)
     place_squads([sq_hive_scare02a, sq_hive_scare02c], [])
-    sleep(0.5)  # the 56578 reference script's timing, from one retail capture
+    sleep(0.5)
     place_squads([sq_hive_scare02d], [])
-    sleep_until(squads_dead([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d], []))
+    pt_spawn_hive_intro01.reset()
+    pt_spawn_hive_intro02.reset()
+    pt_spawn_hive_intro02_force.reset()
+    sleep_until_timeout(pt_spawn_hive_intro01.is_triggered() or pt_spawn_hive_intro02.is_triggered() or pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+    sq_hive_basement_thrall01.set_task("0xC0A49850")
+    seq_hive_wave_announce.start()
+    sleep_until_timeout(pt_spawn_hive_intro02.is_triggered() or pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+    sq_hive_basement_troopers01.set_task("0x2B7C8518")
+    sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered(), 300)  # open value (ours)
+    sq_hive_basement_troopers02.set_task("0x8F0587DE")
+    place_squads([sq_hive_basement_troopers02], [])
+    sleep(3.4)
+    sq_hive_basement_troopers01.set_task("0x2B7C8512")
+    sleep_until(squads_dead([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d], []))
     basement_done = true
 
 def begin_upper():
-    sc_upper.wake()
+    run_upper.wake()
 
-script sc_upper():
+script run_upper():
     pt_thrall_unfreeze.reset()
-    sleep_until_timeout(pt_thrall_unfreeze.is_triggered(), 300)  # open value (ours)
+    sleep_until(pt_thrall_unfreeze.is_triggered())
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")
     sq_hive_upper_wizard01.set_task("0x8F0587D6")

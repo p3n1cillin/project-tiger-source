@@ -30,25 +30,30 @@ describe("Restoration", () => {
 
 describe("The Dark Within", () => {
   const e = text("act_cosmo_m1_dome_a", "enc_dome_a_m1.es");
-  it("points the squads at the bundle's objective and tasks them from the intro triggers", () => {
+  it("points the squads at the bundle's objective and tasks the basement squads from the party's triggers, each wait counted from the step before", () => {
     assert.match(e, /sq\.set_objective\(obj_hive_dome_a01\)/);
-    inOrder(e, ['sleep_until_timeout(pt_spawn_hive_intro01.is_triggered()', 'set_task("0xC0A49850")', 'sleep_until_timeout(pt_spawn_hive_intro02_force.is_triggered()', 'set_task("0x8F0587DE")']);
+    inOrder(e, ['sq_hive_basement_thrall01.set_task("0x0A52BC0C")', "place_squads([sq_hive_basement_thrall01, sq_hive_basement_troopers01]", "o_door01.set_device_position(1)", "sleep_until_timeout(pt_spawn_hive_intro01.is_triggered()",
+      'sq_hive_basement_thrall01.set_task("0xC0A49850")', 'sq_hive_basement_troopers01.set_task("0x2B7C8518")', 'sq_hive_basement_troopers02.set_task("0x8F0587DE")', 'sq_hive_basement_troopers01.set_task("0x2B7C8512")']);
+    assert.doesNotMatch(e, /script on_pt_|script sc_intro/);
   });
   it("tasks the wizard before it is placed and the rush after it falls", () => {
-    const u = e.slice(e.indexOf("script sc_upper():"));
-    inOrder(u, ['sq_hive_upper_wizard01.set_task("0x8F0587D6")', "place_squads([sq_hive_upper_front02", 'set_task("0x8F0587D9")', 'sq_hive_upper_rush01.set_task("0x185D6C4D")', 'sq_hive_upper_rush02.set_task("0x8F0587DA")', "place_squads([sq_hive_upper_rush02"]);
+    const u = e.slice(e.indexOf("script run_upper():"));
+    inOrder(u, ["sleep_until(pt_thrall_unfreeze.is_triggered())", 'sq_hive_upper_wizard01.set_task("0x8F0587D6")', "place_squads([sq_hive_upper_front02", 'set_task("0x8F0587D9")', 'sq_hive_upper_rush01.set_task("0x185D6C4D")', "squads_dead([sq_hive_upper_wizard01]", 'sq_hive_upper_rush02.set_task("0x8F0587DA")', "place_squads([sq_hive_upper_rush02"]);
   });
 });
 
 describe("The Last Array", () => {
   const w = "act_cosmo_m4_dome_c";
-  it("tasks every Fallen and Hive squad before placing it", () => {
+  it("tasks every Fallen and Hive squad before placing it, a party wait counted from the step before and ending when the party is past it", () => {
     const c = text(w, "enc_dome_c_m4.es");
     assert.match(c, /sq\.set_objective\(obj_dome_c_m4_fallen\)/);
     assert.match(c, /sq\.set_objective\(obj_dome_c_m4_hive\)/);
-    inOrder(c, ["bring_in(sq_fallen_corridor01a", "sleep_until_timeout(pm_refresh_corridor01", "bring_in(sq_fallen_corridor01c1", "bring_in(sq_fallen_flank01", "bring_in(sq_fallen_ctrlambush01", "bring_in(sq_hive_assault_thrall_first1", "bring_in(sq_hive_assault_heavy03a"]);
+    inOrder(c, ['sq_fallen_corridor01a.set_task("0x3063824D")', "sleep_until_timeout(pm_corridor01c_spawn", 'sq_fallen_corridor01c1.set_task("0xE8837089")', "sq_fallen_flank01.place()", 'sq_fallen_ctrlambush01.set_task("0x796C857D")',
+      "script run_hive_waves()", 'sq_hive_assault_thrall_first1.set_task("0x35D0A469")', 'sq_hive_assault_heavy03a.set_task("0x2B7C851D")']);
+    assert.match(c, /sleep_until_timeout\(pm_corridor01c_spawn\.test_any_inside\(\) or pm_corridor01d_spawn/, "a stage also ends when the party is past it");
+    assert.doesNotMatch(c, /def outside|def past_corridor|def bring_in|def place_on_task/);
     const a = text(w, "enc_dome_a_m4.es");
-    inOrder(a, ["sleep_until_timeout(pm_players_domea_upper02.test_any_inside()", "bring_in(sq_hive_upper01", "bring_in(sq_fallen_upper_anchors01"]);
+    inOrder(a, ["sleep_until(pm_players_domea_upper02.test_any_inside())", 'sq_hive_upper01.set_task("0x185D6C4D")', "sq_hive_upper03.place()"]);
   });
   it("lets the console be used without clearing the corridors first", () => {
     const m = text(w, `${w}_mission2.esp`);

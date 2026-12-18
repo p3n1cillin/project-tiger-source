@@ -9,26 +9,39 @@ const P = "cosmo_m4_phase";
 const DOMEA = "enc_dome_a_m4";
 const DOMEC = "enc_dome_c_m4";
 
-// A task as the 56578 reference script names it, written as the export's hash of the name.
-const T = (name) => `0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
-
-// A flow written as rows (ours): a number sleeps that many seconds; ["task", squad, task] retasks (task a name or a hash literal); ["go", squad, task]
-// tasks and places; ["wait", condition] waits and gives up after WAIT_CAP s; ["group", squads..., task] retasks several.
-const WAIT_CAP = 300; // s (open value, ours): a wait the client may never satisfy gives up after this long, so the flow still moves on
-const task = (t) => (t.startsWith("0x") ? t : T(t));
-const flow = (rows) => rows.map((r) => {
-  if (typeof r === "number") return `sleep(${r})`;
-  const [verb, ...a] = r;
-  if (verb === "task") return `${a[0]}.set_task("${task(a[1])}")`;
-  if (verb === "go") return `bring_in(${a[0]}, "${task(a[1])}")`;
-  if (verb === "group") return `for sq in [${a.slice(0, -1).join(", ")}]:\n        sq.set_task("${task(a.at(-1))}")`;
-  if (verb === "wait") return `sleep_until_timeout(${a[0]}, ${WAIT_CAP})  # open value (ours)`;
-  throw new Error(verb);
+// The choreography of the two Fallen/Hive encounters as tables (ours). A beat is a number (seconds to wait) or one of:
+//   ["tasks", [squad, task]...]   retask; ["bring", [squad, task]...]  task, then place
+//   ["entry", monitor...]         the party's own arrival: a plain wait (a cap would spawn the squads with nobody there)
+//   ["reach", stage]              a wait for the party to be at a stage of the corridor path or past it, capped at STEP_CAP s counted from the beat before
+//   ["clearOr", squad, stage]     the same, also ending when the squad has been reported and has fallen
+//   ["downTo", squad, n]          a squad (reported alive) is down to n bodies, capped likewise
+//   ["down", squad...]            the squads have been reported and have fallen (the encounter's squad-wait pattern)
+// A task is the name the 56578 reference script gives it, written as the export's hash of the name, or a hash literal; the gaps, the tasks and the
+// squad-to-monitor relations are that script's.
+const STEP_CAP = 300; // s (open value, ours): the longest a step waits on the party before the flow goes on
+const T = (name) => (name.startsWith("0x") ? name : `0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}`);
+// the corridor path in the order the party walks it; a stage is satisfied by any monitor of it or of a later one (a party that skips a volume)
+const PATH = [["pm_refresh_corridor01"], ["pm_corridor01c_spawn"], ["pm_corridor01d_spawn", "pm_refresh_corridor02"], ["pm_refresh_outdoor_enc01", "pm_outdoor_enc_start"]];
+const stage = (i) => PATH.slice(i).flat().map((m) => `${m}.test_any_inside()`).join(" or ");
+const beats = (e, list) => list.map((b) => {
+  if (typeof b === "number") return `sleep(${b})`;
+  const [kind, ...a] = b;
+  const set = () => a.map(([sq, t]) => `${sq}.set_task("${T(t)}")`).join("\n    ");
+  const cap = (cond) => `sleep_until_timeout(${cond}, ${STEP_CAP})  # open value (ours)`;
+  switch (kind) {
+    case "tasks": return set();
+    case "bring": return `${set()}\n    ${a.map(([sq]) => `${sq}.place()`).join("\n    ")}`;
+    case "entry": return `sleep_until(${a.map((m) => `${m}.test_any_inside()`).join(" or ")})`;
+    case "reach": return cap(stage(a[0]));
+    case "clearOr": return cap(`(${a[0]}.was_reported_alive() and ${a[0]}.alive_count() == 0) or ${stage(a[1])}`);
+    case "downTo": return cap(`${a[0]}.was_reported_alive() and ${a[0]}.alive_count() <= ${a[1]}`);
+    case "down": return `sleep_until(${e.D(...a)})`;
+    case "raw": return "seq_hive_wave_announce.start()";
+    default: throw new Error(kind);
+  }
 }).join("\n    ");
-const BRING_IN = `# a squad is given its task, then placed
-def bring_in(sq, task):
-    sq.set_task(task)
-    sq.place()`;
+// the squads of one side that a flow moves, in the export's row order, written as a list for set_objective loops
+const inRows = (e, test) => e.rows.rows.filter((r) => r.typeId === 1 && test(r.name)).map((r) => r.name);
 
 // A fight whose group takes single squads and elements of an array of squads (the array is declared whole; the host binds
 // the elements): fight([elements..., singles...], []).
@@ -95,7 +108,6 @@ obj_m4_o2.finish()`,
       encs: [DOMEC],
       body: `obj_m4_o3a.announce()
 ${DOMEC}.begin_assault()
-sleep_until(${DOMEC}.assault_seen())
 sleep_until(${DOMEC}.assault_cleared())
 obj_m4_o3a.finish()`,
     },
@@ -128,35 +140,33 @@ set_activity_complete()`,
         e.decl("objective", "obj_dome_a_hive_m4");
         e.decl("objective", "obj_dome_a_fallen_m4");
         e.sq("sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01");
-        return `# Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed (the tasks and their
-# order are the 56578 reference script's; a placed squad without a task stands where it spawned).
-# the gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1)
+        const hive = inRows(e, (n) => /^sq_hive_upper0[1-3]$/.test(n));
+        const fallen = inRows(e, (n) => /^sq_fallen_upper_(front01|back01|sniper01|anchors01)$/.test(n));
+        return `# The gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1). Each side's squads are pointed at
+# their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
+# it spawned).
 def open_gate():
     o_door01.create()
     o_door01.set_device_position(1)
-    for sq in [sq_hive_upper01, sq_hive_upper02, sq_hive_upper03]:
+    for sq in [${hive.join(", ")}]:
         sq.set_objective(obj_dome_a_hive_m4)
-    for sq in [sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01]:
+    for sq in [${fallen.join(", ")}]:
         sq.set_objective(obj_dome_a_fallen_m4)
 
-${BRING_IN}
-
 def begin_upper():
-    sc_upper.wake()
+    run_upper_floor.wake()
 
-script sc_upper():
-    ${flow([
-      ["wait", "pm_players_domea_upper02.test_any_inside()"],
-      ["go", "sq_hive_upper01", "0x185D6C4D"], ["go", "sq_hive_upper02", "task_4"], ["go", "sq_fallen_upper_front01", "task"], ["go", "sq_fallen_upper_back01", "task_1"],
-      ["go", "sq_fallen_upper_sniper01", "task_5"], ["go", "sq_fallen_upper_anchors01", "0xE52F741B"], ["task", "sq_hive_upper03", "task_8"],
-      17, ["task", "sq_fallen_upper_front01", "task_4"],
+script run_upper_floor():
+    ${beats(e, [
+      ["entry", "pm_players_domea_upper02"],
+      ["bring", ["sq_hive_upper01", "0x185D6C4D"], ["sq_hive_upper02", "task_4"], ["sq_fallen_upper_front01", "task"], ["sq_fallen_upper_back01", "task_1"],
+        ["sq_fallen_upper_sniper01", "task_5"], ["sq_fallen_upper_anchors01", "0xE52F741B"]],
+      ["tasks", ["sq_hive_upper03", "task_8"]],
+      17, ["tasks", ["sq_fallen_upper_front01", "task_4"]], ["bring", ["sq_hive_upper03", "task_8"]],
+      ["tasks", ["sq_hive_upper01", "task"], ["sq_hive_upper02", "task"], ["sq_hive_upper03", "task"]],
+      21, ["tasks", ["sq_fallen_upper_front01", "0xE52F741B"], ["sq_fallen_upper_back01", "0xE52F741B"], ["sq_fallen_upper_sniper01", "0xE52F741B"]],
+      ["down", /^sq_hive_upper0[1-3]$/, "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01"],
     ])}
-    sq_hive_upper03.place()
-    ${flow([
-      ["group", "sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "task"],
-      21, ["group", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "0xE52F741B"],
-    ])}
-    sleep_until(${e.D(/^sq_hive_upper0[1-3]$/, "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01")})
     upper_done = true
 
 def upper_cleared():
@@ -174,54 +184,44 @@ def upper_cleared():
         e.decl("objective", "obj_dome_c_m4_fallen");
         e.decl("objective", "obj_dome_c_m4_hive");
         e.decl("sequence", "seq_hive_wave_announce");
-        const fallen = ["sq_fallen_corridor01a", "sq_fallen_corridor01b", "sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_corridor02a", "sq_fallen_corridor02b", "sq_fallen_flank01", "sq_fallen_raised01", "sq_fallen_landing01", "sq_fallen_controlentrance01", "sq_fallen_controlentrance_shanks", "sq_fallen_controlentrance_guards", "sq_fallen_ctrlambush01", "sq_fallen_ctrlambush02", "sq_fallen_ctrlambush03"];
-        const hive = ["sq_hive_assault_thrall_first1", "sq_hive_assault_thrall_first2", "sq_hive_assault_heavy01a", "sq_hive_assault_trooper02a", "sq_hive_assault_trooper02b", "sq_hive_assault_heavy02a", "sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "sq_hive_assault_heavy03a"];
-        e.sq(...fallen, ...hive, "sq_hive_assault_thrall");
-        return `# The 56578 reference script points each side's squads at its own AI objective as the bundle starts and gives every squad a task before
-# it is placed or moved on; without one a placed squad stands where it spawned (the patrols stood still and then ran at the player). The
-# Fallen corridors, landing and control-room guards and the three Hive waves follow its order, waits and monitors. Not written: the
+        const fallenRows = inRows(e, (n) => /^sq_fallen_(corridor|flank|raised|landing|controlentrance|ctrlambush)/.test(n));
+        const hiveRows = inRows(e, (n) => /^sq_hive_assault_/.test(n) && !/\[([2-9]|\d\d)\]$/.test(n));
+        e.sq(...fallenRows, ...hiveRows.filter((n) => !n.includes("[")), "sq_hive_assault_thrall");
+        return `# Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed or moved on; without a task a
+# placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. Not written: the
 # Fallen skiff and the Hive ships (command scripts), so a squad the reference drops from a ship is placed at that moment instead.
-# the auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is
-# ours (the reference does it at the bundle's startup, and the party meets this door before the control level's phase)
+# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is ours (the
+# reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
     o_auto_door02.create()
     o_auto_door02.set_device_position(1)
-    for sq in [${fallen.join(", ")}]:
+    for sq in [${fallenRows.join(", ")}]:
         sq.set_objective(obj_dome_c_m4_fallen)
-    for sq in [${hive.join(", ")}, sq_hive_assault_thrall[0], sq_hive_assault_thrall[1]]:
+    for sq in [${hiveRows.join(", ")}]:
         sq.set_objective(obj_dome_c_m4_hive)
-    ${flow([["go", "sq_fallen_corridor01a", "t_corridor01"], ["go", "sq_fallen_corridor01b", "task_1"], ["go", "sq_fallen_corridor02a", "task_2"], ["go", "sq_fallen_corridor02b", "0x3C7C73C1"]])}
-
-${BRING_IN}
-
-# the party is outside, or past the first corridor
-def outside():
-    return pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside()
-
-def past_corridor01():
-    return pm_corridor01d_spawn.test_any_inside() or pm_refresh_corridor02.test_any_inside() or outside()
+    ${beats(e, [["bring", ["sq_fallen_corridor01a", "t_corridor01"], ["sq_fallen_corridor01b", "task_1"], ["sq_fallen_corridor02a", "task_2"], ["sq_fallen_corridor02b", "0x3C7C73C1"]]])}
 
 def begin_corridors():
-    sc_control_fights.wake()
+    run_corridors.wake()
 
-# The Fallen of the corridors, the landing, the guards and the ambush (the 56578 reference script's tasks, order and gaps; the skiff is not
-# written, so the landing squad is placed where the skiff would set it down). A step that waits on the party also goes on once the party is past it.
-script sc_control_fights():
-    ${flow([
-      6, ["task", "sq_fallen_corridor01a", "task_4"],
-      ["wait", "pm_refresh_corridor01.test_any_inside() or past_corridor01()"], ["task", "sq_fallen_corridor01a", "t_corridor01"],
-      ["wait", "pm_corridor01c_spawn.test_any_inside() or past_corridor01()"], ["go", "sq_fallen_corridor01c1", "t_corridor01_1"], ["go", "sq_fallen_corridor01d", "t_corridor01b"],
-      ["wait", "sq_fallen_corridor02a.alive_count() == 0 or outside()"], ["group", "sq_fallen_corridor02a", "sq_fallen_corridor02b", "t_corridor02a"],
-      ["wait", "outside()"],
-      ["group", "sq_fallen_corridor01a", "sq_fallen_corridor01b", "sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_corridor02a", "sq_fallen_corridor02b", "task_5"],
-      ["go", "sq_fallen_flank01", "t_raised01"], ["go", "sq_fallen_raised01", "0x3FB06BC8"], ["go", "sq_fallen_landing01", "task"],
-      5, ["wait", "sq_fallen_flank01.alive_count() <= 1"], ["group", "sq_fallen_landing01", "sq_fallen_flank01", "t_flank01"],
-      ["wait", "sq_fallen_flank01.alive_count() == 0"],
-      6, ["group", "sq_fallen_landing01", "sq_fallen_flank01", "sq_fallen_raised01", "t_landing01"],
-      ["go", "sq_fallen_controlentrance01", "t_controlentrance01_1"], ["go", "sq_fallen_controlentrance_shanks", "t_controlentrance01b"], ["go", "sq_fallen_controlentrance_guards", "t_controlentrance01"],
-      ["wait", "pm_refresh_guards01.test_any_inside()"], ["task", "sq_fallen_controlentrance01", "task_3"],
-      ["go", "sq_fallen_ctrlambush01", "t_ctrlambush"], ["go", "sq_fallen_ctrlambush03", "t_ctrlambush"], ["go", "sq_fallen_ctrlambush02", "t_ctrlambush"],
-      5, ["task", "sq_fallen_controlentrance01", "t_controlentrance01"],
+# The Fallen of the corridors, the landing, the guards and the ambush. The landing squad is placed where the skiff would set it down.
+script run_corridors():
+    ${beats(e, [
+      6, ["tasks", ["sq_fallen_corridor01a", "task_4"]],
+      ["entry", ...PATH[0], ...PATH.slice(1).flat()],
+      ["tasks", ["sq_fallen_corridor01a", "t_corridor01"]],
+      ["reach", 1], ["bring", ["sq_fallen_corridor01c1", "t_corridor01_1"], ["sq_fallen_corridor01d", "t_corridor01b"]],
+      ["clearOr", "sq_fallen_corridor02a", 3], ["tasks", ["sq_fallen_corridor02a", "t_corridor02a"], ["sq_fallen_corridor02b", "t_corridor02a"]],
+      ["reach", 3],
+      ["tasks", ...["sq_fallen_corridor01a", "sq_fallen_corridor01b", "sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_corridor02a", "sq_fallen_corridor02b"].map((n) => [n, "task_5"])],
+      ["bring", ["sq_fallen_flank01", "t_raised01"], ["sq_fallen_raised01", "0x3FB06BC8"], ["sq_fallen_landing01", "task"]],
+      5, ["downTo", "sq_fallen_flank01", 1], ["tasks", ["sq_fallen_landing01", "t_flank01"], ["sq_fallen_flank01", "t_flank01"]],
+      ["down", "sq_fallen_flank01"], 6,
+      ["tasks", ["sq_fallen_landing01", "t_landing01"], ["sq_fallen_flank01", "t_landing01"], ["sq_fallen_raised01", "t_landing01"]],
+      ["bring", ["sq_fallen_controlentrance01", "t_controlentrance01_1"], ["sq_fallen_controlentrance_shanks", "t_controlentrance01b"], ["sq_fallen_controlentrance_guards", "t_controlentrance01"]],
+      ["entry", "pm_refresh_guards01"], ["tasks", ["sq_fallen_controlentrance01", "task_3"]],
+      ["bring", ["sq_fallen_ctrlambush01", "t_ctrlambush"], ["sq_fallen_ctrlambush03", "t_ctrlambush"], ["sq_fallen_ctrlambush02", "t_ctrlambush"]],
+      5, ["tasks", ["sq_fallen_controlentrance01", "t_controlentrance01"]],
     ])}
 
 def arm_o2():
@@ -246,7 +246,7 @@ def begin_assault():
     o_hei_satellite_event_a02.create()
     o_terminal_invis_device.create()
     sc_satellites.wake()
-    sc_hive_assault_run.wake()
+    run_hive_waves.wake()
 
 # the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference script's values and
 # 3 s; the reference writes the first 1 once the terminal device exists, which is here)
@@ -257,32 +257,27 @@ script sc_satellites():
     sleep(3)  # the 56578 reference script's timing
     o_hei_satellite_event_a02.set_device_position(1)
 
-# The three Hive waves in the reference's order and gaps. Ours: the ships are not written, so each squad is placed where the ship would drop it;
-# the reference waits for the party to cross the wave02 monitor first, and ends the phase when the last wave is down.
-script sc_hive_assault_run():
-    ${flow([
-      ["wait", "pm_outdoor_enc_wave02.test_any_inside()"], 14,
-      ["go", "sq_hive_assault_thrall_first1", "t_thrall_1"], ["go", "sq_hive_assault_thrall_first2", "t_thrall_1"],
-    ])}
-    seq_hive_wave_announce.start()
-    ${flow([
-      5, ["go", "sq_hive_assault_heavy01a", "0x56D7ABC2"], 3,
-      ["wait", "sq_hive_assault_thrall_first2.alive_count() == 0"], 21,
-      ["go", "sq_hive_assault_thrall[0]", "t_thrall_1"], 5, ["go", "sq_hive_assault_trooper02a", "t_anchors"], 3, ["go", "sq_hive_assault_trooper02b", "t_anchors"],
-      4, ["go", "sq_hive_assault_heavy02a", "task_7"], 3,
-      ["wait", "sq_hive_assault_trooper02a.alive_count() == 0"], ["wait", "sq_hive_assault_trooper02b.alive_count() == 0"], 1,
-      ["go", "sq_hive_assault_thrall[1]", "t_thrall_1"], ["group", "sq_hive_assault_trooper02a", "sq_hive_assault_trooper02b", "sq_hive_assault_heavy01a", "task_4"],
-      12, ["go", "sq_hive_assault_trooper03a", "task"], 3, ["go", "sq_hive_assault_trooper03b", "task"], 3, ["go", "sq_hive_assault_trooper03c", "task"],
-      5, ["go", "sq_hive_assault_heavy03a", "task_6"], 14,
-      ["group", "sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "task_4"],
+# The three Hive waves, each squad placed where its ship would drop it, with the reference's gaps and tasks. The first step is the party's arrival at
+# the second monitor; the later waits are on squads that have been reported alive and have fallen.
+script run_hive_waves():
+    ${beats(e, [
+      ["entry", "pm_outdoor_enc_wave02"], 14,
+      ["bring", ["sq_hive_assault_thrall_first1", "t_thrall_1"], ["sq_hive_assault_thrall_first2", "t_thrall_1"]],
+      ["raw"],
+      5, ["bring", ["sq_hive_assault_heavy01a", "0x56D7ABC2"]], 3,
+      ["down", "sq_hive_assault_thrall_first2"], 21,
+      ["bring", ["sq_hive_assault_thrall[0]", "t_thrall_1"]], 5, ["bring", ["sq_hive_assault_trooper02a", "t_anchors"]], 3, ["bring", ["sq_hive_assault_trooper02b", "t_anchors"]],
+      4, ["bring", ["sq_hive_assault_heavy02a", "task_7"]], 3,
+      ["down", "sq_hive_assault_trooper02a", "sq_hive_assault_trooper02b"], 1,
+      ["bring", ["sq_hive_assault_thrall[1]", "t_thrall_1"]], ["tasks", ["sq_hive_assault_trooper02a", "task_4"], ["sq_hive_assault_trooper02b", "task_4"], ["sq_hive_assault_heavy01a", "task_4"]],
+      12, ["bring", ["sq_hive_assault_trooper03a", "task"]], 3, ["bring", ["sq_hive_assault_trooper03b", "task"]], 3, ["bring", ["sq_hive_assault_trooper03c", "task"]],
+      5, ["bring", ["sq_hive_assault_heavy03a", "task_6"]], 14,
+      ["tasks", ["sq_hive_assault_trooper03a", "task_4"], ["sq_hive_assault_trooper03b", "task_4"], ["sq_hive_assault_trooper03c", "task_4"]],
     ])}
 
-# the reference ends the phase once the Knight has dropped and the last wave is dead
-def assault_seen():
-    return sq_hive_assault_heavy03a.alive_count() > 0
-
+# the phase ends once the last wave (the Knight included) has been reported and has fallen
 def assault_cleared():
-    return sq_hive_assault_trooper03a.alive_count() + sq_hive_assault_trooper03b.alive_count() + sq_hive_assault_trooper03c.alive_count() + sq_hive_assault_heavy03a.alive_count() == 0
+    return ${e.D("sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "sq_hive_assault_heavy03a")}
 
 def arm_finish():
     obj_placement_m4_finish.arm()
