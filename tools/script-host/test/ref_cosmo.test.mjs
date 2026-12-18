@@ -21,13 +21,6 @@ const inOrder = (t, parts) => {
   }
 };
 
-describe("Restoration", () => {
-  it("serves the second placement with the first, and arms its flag when its objective begins", () => {
-    const m = text("act_cosmo_m0_5_hangar", "act_cosmo_m0_5_hangar_mission1.esp");
-    inOrder(m, ["stage_second()", "obj_m0_5_o1.announce()", "arm_first()", "obj_m0_5_o2.announce()", "arm_second()"]);
-  });
-});
-
 describe("The Dark Within", () => {
   const e = text("act_cosmo_m1_dome_a", "enc_dome_a_m1.es");
   it("points the squads at the bundle's objective and tasks the basement squads from the party's triggers, each wait counted from the step before", () => {

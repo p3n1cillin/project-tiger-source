@@ -25,7 +25,6 @@ script main():
     bundle_0de80b0d.start_intro()
     sleep(1.3)  # 56578 reference: pace the first objective
     bundle_0de80b0d.queue_opening_line()
-    bundle_d7f68da0.stage_second()
     obj_m0_5_o1.announce()
     bundle_d7f68da0.arm_first()
     sleep_until(bundle_d7f68da0.first_used())

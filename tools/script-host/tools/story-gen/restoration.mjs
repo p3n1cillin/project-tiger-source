@@ -135,7 +135,7 @@ export const spec = {
   phaseBundle: W,
   start: ["delta_s", "cosmo_m0_5_phase00_delta_s"],
   pad: 30,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "The two Restoration placements use the interaction flag recorded as their object import identifier. Ours: the second placement is staged (its object and filter exist) with the first so the live server's first list carries it; stage() is idempotent and arm() raises the flag when its objective begins and forgets a use that came before it (clear()), so an early use of the second placement cannot release its wait.").replace("def arm():\n    _object.create()\n    _object_filter.add_players_with_activity_flag(_activity_flag)\n    _use.set_enabled_player_filter(_object_filter)\n", "def stage():\n    _object.create()\n    _object_filter.add_players_with_activity_flag(_activity_flag)\n    _use.set_enabled_player_filter(_object_filter)\n\ndef arm():\n    _use.clear()\n    stage()\n")]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "The two Restoration placements use the interaction flag recorded as their object import identifier. Ours: arming forgets a use that came before it (clear()), so a use of the second placement before it was armed cannot release its wait.").replace("def arm():\n    _object.create()", "def arm():\n    _use.clear()\n    _object.create()")]],
   encountersComment: "The slice-56 placement bundle, the two slice-104 encounter bundles and the dialogue bundle are bound by their 56578 export group ids.",
   rootComment: "Restoration, activity 166. Authored for the 56578 content rows. The 51539 live capture shows the opening interactions, the travel from the Steppes to the hangar and the squads served there. The 56578 Fukugen Daihon reference supplies the phase order, combat gates and the pacing of the waves and sequences. See the README for the loot stand-in.",
   regionsComment: "The capture starts in delta_s (slice set 56) and reaches hangar (104) during phase 1. The hangar phase declares its destination region and waits for the bound entry trigger before placing its squads.",
@@ -153,7 +153,6 @@ o_crashed_ship_flare.create()
 ${LINES}.start_intro()
 sleep(1.3)  # 56578 reference: pace the first objective
 ${LINES}.queue_opening_line()
-${PLACE}.stage_second()
 obj_m0_5_o1.announce()
 ${PLACE}.arm_first()
 sleep_until(${PLACE}.first_used())
@@ -214,7 +213,7 @@ c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # 56578 referenc
     {
       bundle: PLACE,
       id: 0xd7f68da0,
-      header: "The crash and beacon interactions use the placements and filters served by the public Steppes instance. Both are staged with the first objective (the live server serves the second in the first list); the mission arms each flag in turn.",
+      header: "The crash and beacon interactions use the placements and filters served by the public Steppes instance. The mission arms each in turn.",
       extraDecls: [`${W}_interact obj_placement_m0_5_o1`, `${W}_interact obj_placement_m0_5_o2`],
       body(e) {
         e.obj("o_m0_5_map_marker");
@@ -226,9 +225,6 @@ def first_used():
 
 def disarm_first():
     obj_placement_m0_5_o1.disarm()
-
-def stage_second():
-    obj_placement_m0_5_o2.stage()
 
 def arm_second():
     obj_placement_m0_5_o2.arm()

@@ -488,9 +488,10 @@ for (const strike of STRIKES) {
         d.start();
         d.tick(40);
         assert.ok(d.wasDriven(first, "object"), "the first Ghost placement is armed");
-        assert.ok(d.wasDriven(second, "object"), "the second placement is served with the first (the live server's first list carries it)");
+        assert.ok(!d.wasDriven(second, "object"), "waiting alone cannot arm the second placement");
         d.use(first);
         d.tick(40);
+        assert.ok(d.wasDriven(second, "object"), "the second placement is armed after the first use");
         assert.deepEqual(d.phases(), expectedPhases.slice(0, 1), "the second use gates the hangar phase");
         d.use(second);
         d.tick(40);
@@ -761,7 +762,9 @@ for (const strike of STRIKES) {
         d.use(second);
         d.tick(5);
         d.use(first);
-        d.tick(100);
+        d.tick(40);
+        assert.ok(d.wasDriven(second, "object"), "the second placement is armed after the first use");
+        d.tick(60);
         assert.deepEqual(d.phases(), expectedPhases.slice(0, 1), "the early use did not release the second wait");
         d.use(second);
         d.tick(40);

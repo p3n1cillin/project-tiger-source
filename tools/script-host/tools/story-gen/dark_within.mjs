@@ -118,8 +118,8 @@ set_activity_complete()`,
         e.decl("sequence", "seq_hive_wave_announce");
         e.decl("objective", "obj_hive_dome_a01");
         e.sq("sq_hive_scare02a", "sq_hive_scare02b", "sq_hive_scare02c", "sq_hive_scare02d");
-        // every squad this encounter moves, in the export's row order
-        const moved = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_hive_(scare02|basement|upper)/.test(r.name) && !/^sq_t2_/.test(r.name)).map((r) => r.name);
+        // every squad this encounter moves, by name
+        const moved = e.rows.rows.filter((r) => r.typeId === 1 && /^sq_hive_(scare02|basement|upper)/.test(r.name) && !/^sq_t2_/.test(r.name)).map((r) => r.name).sort();
         return `# Every squad of the encounter is pointed at the bundle's AI objective once, and each one that moves is tasked before it is placed: a placed
 # squad without a task stands where it spawned (the squads ran at the player). The basement and the upper floor are each one script that walks the
 # table in the generator. sq_hive_scare02a-d and sq_hive_upper_front01 get no task, as in the 56578 reference script.

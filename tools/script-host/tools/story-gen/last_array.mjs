@@ -140,18 +140,16 @@ set_activity_complete()`,
         e.decl("objective", "obj_dome_a_hive_m4");
         e.decl("objective", "obj_dome_a_fallen_m4");
         e.sq("sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01");
-        const hive = inRows(e, (n) => /^sq_hive_upper0[1-3]$/.test(n));
-        const fallen = inRows(e, (n) => /^sq_fallen_upper_(front01|back01|sniper01|anchors01)$/.test(n));
+        // one line a squad, by name: the side in the name picks the objective
+        const sides = inRows(e, (n) => /^sq_(hive_upper0[1-3]|fallen_upper_(front01|back01|sniper01|anchors01))$/.test(n)).sort()
+          .map((n) => `${n}.set_objective(obj_dome_a_${n.split("_")[1]}_m4)`).join("\n    ");
         return `# The gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1). Each side's squads are pointed at
 # their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
 # it spawned).
 def open_gate():
+    ${sides}
     o_door01.create()
     o_door01.set_device_position(1)
-    for sq in [${hive.join(", ")}]:
-        sq.set_objective(obj_dome_a_hive_m4)
-    for sq in [${fallen.join(", ")}]:
-        sq.set_objective(obj_dome_a_fallen_m4)
 
 def begin_upper():
     run_upper_floor.wake()

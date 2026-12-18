@@ -4,8 +4,7 @@
 # es\act_cosmo_m0_5_hangar\act_cosmo_m0_5_hangar\bundle_d7f68da0.es
 #
 # The crash and beacon interactions use the placements and filters served by the public Steppes
-# instance. Both are staged with the first objective (the live server serves the second in the
-# first list); the mission arms each flag in turn.
+# instance. The mission arms each in turn.
 
 @activity_bundle(0xd7f68da0)
 object o_m0_5_map_marker
@@ -60,9 +59,6 @@ def first_used():
 
 def disarm_first():
     obj_placement_m0_5_o1.disarm()
-
-def stage_second():
-    obj_placement_m0_5_o2.stage()
 
 def arm_second():
     obj_placement_m0_5_o2.arm()

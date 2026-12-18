@@ -135,12 +135,15 @@ def wait_fall(boss):
 # their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
 # it spawned).
 def open_gate():
+    sq_fallen_upper_anchors01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_back01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_front01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_sniper01.set_objective(obj_dome_a_fallen_m4)
+    sq_hive_upper01.set_objective(obj_dome_a_hive_m4)
+    sq_hive_upper02.set_objective(obj_dome_a_hive_m4)
+    sq_hive_upper03.set_objective(obj_dome_a_hive_m4)
     o_door01.create()
     o_door01.set_device_position(1)
-    for sq in [sq_hive_upper01, sq_hive_upper02, sq_hive_upper03]:
-        sq.set_objective(obj_dome_a_hive_m4)
-    for sq in [sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01]:
-        sq.set_objective(obj_dome_a_fallen_m4)
 
 def begin_upper():
     run_upper_floor.wake()

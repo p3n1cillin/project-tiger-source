@@ -176,7 +176,7 @@ def wait_fall(boss):
 # squad without a task stands where it spawned (the squads ran at the player). The basement and the upper floor are each one script that walks the
 # table in the generator. sq_hive_scare02a-d and sq_hive_upper_front01 get no task, as in the 56578 reference script.
 def begin_basement():
-    for sq in [sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_rush01, sq_hive_upper_rush02, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_wizard01]:
+    for sq in [sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_back01, sq_hive_upper_back02, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_rush01, sq_hive_upper_rush02, sq_hive_upper_wizard01]:
         sq.set_objective(obj_hive_dome_a01)
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
