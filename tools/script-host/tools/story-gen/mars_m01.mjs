@@ -164,42 +164,39 @@ def begin_plains():
 
 # the base phase starts the waves (the reference starts them once the garage door is open)
 def begin_base():
-    sc_plains.wake()
+    sc_base_waves.wake()
 
 # The waves, their tasks and their waits are the 56578 reference script's (the squads are placed on the ground, ours: the reference lands them from the
 # dropships, whose flight is not written): the base's legionaries 5 s in, its phalanx 3 s later, the backup 3 s after that; the sand dropship and its centurion
 # and legionaries when the party reaches the middle of the base (7 s, then 3 s); the sand legionaries attack once the centurion is down.
-script sc_plains():
+script sc_base_waves():
     ${e.P("sq_dropship_base")}
     sleep(5)
-    place_on_task(sq_base_legionary_a, "base_phalanx_fight")
-    place_on_task(sq_base_legionary_b, "base_phalanx_fight")
-    place_on_task(sq_base_legionary_c, "base_phalanx_fight")
+    place(sq_base_legionary_a, "base_phalanx_fight")
+    place(sq_base_legionary_b, "base_phalanx_fight")
+    place(sq_base_legionary_c, "base_phalanx_fight")
     sleep(3)
-    place_on_task(sq_base_phalanx, "base_phalanx")
+    place(sq_base_phalanx, "base_phalanx")
     sleep(3)
-    place_on_task(sq_backup_legionary_a, "backup")
-    place_on_task(sq_backup_legionary_b, "backup")
+    place(sq_backup_legionary_a, "backup")
+    place(sq_backup_legionary_b, "backup")
     sleep_until(pt_base_mid.is_triggered())
     ${e.P("sq_dropship_sand")}
     sleep(7)
-    place_on_task(sq_anchor_centurion, "anchor")
+    place(sq_anchor_centurion, "anchor")
     sleep(3)
-    place_on_task(sq_sand_legionary_a, "backup_advance")
-    place_on_task(sq_sand_legionary_b, "backup_advance")
-    place_on_task(sq_sand_legionary_c, "backup_advance")
-    sc_sand_attack.wake()
+    place(sq_sand_legionary_a, "backup_advance")
+    place(sq_sand_legionary_b, "backup_advance")
+    place(sq_sand_legionary_c, "backup_advance")
+    sc_sand_charge.wake()
     sleep_until(${e.D(...all)})
     plains_done = true
 
-script sc_sand_attack():
+script sc_sand_charge():
     sleep_until(${e.D("sq_anchor_centurion")})
     for sq in [sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
         sq.set_task("0x034BA9A5")
 
-def place_on_task(sq, task):
-    sq.set_task(task)
-    sq.place()
 
 def plains_cleared():
     return plains_done
@@ -268,23 +265,20 @@ def control_used():
 # The groups, their tasks and their waits are the 56578 reference script's.
 script sc_checkpoint_road():
     sleep_until(pt_road.is_triggered())
-    place_on_task(sq_road_front_legionary, "road_phalanx_retreat")
-    place_on_task(sq_road_front_phalanx, "road_phalanx")
-    place_on_task(sq_road_overlook_phalanx, "road_front_phalanx")
-    place_on_task(sq_road_overlook_legionary, "road_legionaries")
-    place_on_task(sq_bunker_legionary_a, "road_main")
-    place_on_task(sq_bunker_legionary_b, "road_overlook_legionary")
+    place(sq_road_front_legionary, "road_phalanx_retreat")
+    place(sq_road_front_phalanx, "road_phalanx")
+    place(sq_road_overlook_phalanx, "road_front_phalanx")
+    place(sq_road_overlook_legionary, "road_legionaries")
+    place(sq_bunker_legionary_a, "road_main")
+    place(sq_bunker_legionary_b, "road_overlook_legionary")
     sleep_until(pt_front.is_triggered())
     sq_road_overlook_phalanx.set_task("road_overlook_phalanx")
     sleep_until(pt_bunker.is_triggered())
-    place_on_task(sq_bunker_legionary_c, "road_main")
-    place_on_task(sq_bunker_legionary_d, "road_main")
+    place(sq_bunker_legionary_c, "road_main")
+    place(sq_bunker_legionary_d, "road_main")
     sleep(2)
-    place_on_task(sq_bunker_phalanx, "road_main")
+    place(sq_bunker_phalanx, "road_main")
 
-def place_on_task(sq, task):
-    sq.set_task(task)
-    sq.place()
 
 def arm_console():
     sp_placement_console.arm()
@@ -312,21 +306,21 @@ script sc_boss():
     sleep(14)
     ${e.P("sq_dropship_boss")}
     sleep(13)
-    place_on_task(sq_boss_phalanx_a, "boss_legionaries")
-    place_on_task(sq_boss_phalanx_b, "boss_legionaries")
-    place_on_task(sq_boss_phalanx_c, "boss_legionaries")
+    place(sq_boss_phalanx_a, "boss_legionaries")
+    place(sq_boss_phalanx_b, "boss_legionaries")
+    place(sq_boss_phalanx_c, "boss_legionaries")
     sleep_until(${e.D(...BOSS_ADDS[0])})
     sleep(2)
-    place_on_task(sq_boss_psion_a, "bunker_main")
-    place_on_task(sq_boss_psion_b, "bunker_main")
-    place_on_task(sq_boss_psion_c, "bunker_main")
-    sleep_until(psions_left() <= 2)
+    place(sq_boss_psion_a, "bunker_main")
+    place(sq_boss_psion_b, "bunker_main")
+    place(sq_boss_psion_c, "bunker_main")
+    sleep_until(psions_alive() <= 2)
     sleep(3)
-    place_on_task(sq_boss, "0x05F280F0")
+    place(sq_boss, "0x05F280F0")
     sleep_until(${e.D("sq_boss")})
     boss_done = true
 
-def psions_left():
+def psions_alive():
     return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count()
 
 def boss_cleared():
@@ -341,16 +335,21 @@ def boss_cleared():
       body(e) {
         e.obj("o_gate_teleport_large_start", "o_valley_taken_fx", "patrol_beacons");
         return `@startup()
-script sc_valley_props():
-    for beacon in patrol_beacons:
-        beacon.create()
-    o_gate_teleport_large_start.create()
-    o_valley_taken_fx.create()
+script sc_valley_rest():
+    for prop in [patrol_beacons[0], patrol_beacons[1], patrol_beacons[2], o_gate_teleport_large_start, o_valley_taken_fx]:
+        prop.create()
     scp_specops_gate.stand()
     scp_specops_overload.stand()`;
       },
     },
   ],
 };
+
+// A placement line is written place(squad, task) in the bodies above and expands here to the task and the placement.
+const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
+for (const enc of spec.encounters) {
+  const body = enc.body;
+  enc.body = (e) => expand(body(e));
+}
 
 if (process.argv[1]?.endsWith("mars_m01.mjs")) console.log(JSON.stringify(build(spec)));

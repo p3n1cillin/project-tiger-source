@@ -73,11 +73,9 @@ def wait_fall(boss):
 # The valley's props stand as the bundle loads, as the 56578 reference script puts them out: the patrol beacons, the large gate teleport and the
 # Taken haze, and the sunken gate and the cable at rest (device position 0). The gate and the cable are in the world's first list this way.
 @startup()
-script sc_valley_props():
-    for beacon in patrol_beacons:
-        beacon.create()
-    o_gate_teleport_large_start.create()
-    o_valley_taken_fx.create()
+script sc_valley_rest():
+    for prop in [patrol_beacons[0], patrol_beacons[1], patrol_beacons[2], o_gate_teleport_large_start, o_valley_taken_fx]:
+        prop.create()
     scp_specops_gate.stand()
     scp_specops_overload.stand()
 

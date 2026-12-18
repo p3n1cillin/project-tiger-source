@@ -59,10 +59,8 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 @startup()
-script sc_valley_props():
-    for beacon in patrol_beacons:
-        beacon.create()
-    o_gate_teleport_large_start.create()
-    o_valley_taken_fx.create()
+script sc_valley_rest():
+    for prop in [patrol_beacons[0], patrol_beacons[1], patrol_beacons[2], o_gate_teleport_large_start, o_valley_taken_fx]:
+        prop.create()
     scp_specops_gate.stand()
     scp_specops_overload.stand()

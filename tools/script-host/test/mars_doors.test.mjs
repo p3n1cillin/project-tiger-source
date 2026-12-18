@@ -57,7 +57,7 @@ describe("script text", () => {
   });
   it("The Black Garden opens the upper garden's door after the boss and the heart's door 27 s after the key's lasers", () => {
     const u = text(M07, "enc_uppergarden_m07.es");
-    assert.match(u, /sleep_until\(squads_dead\(\[sq_boss\], \[\]\)\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
+    assert.match(u, /sleep_until\(hydra_down\(\) or hydra_late\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
     // the kill ends 3 s after that door, not when the later stair and bottom squads are dead (a tester stalled after the boss)
     assert.match(u, /set_device_position\(1\)\n(?: {4}#.*\n)* {4}sleep\(3\)\n {4}pit_door_done = true/);
     assert.match(u, /def upper_cleared\(\):\n {4}return pit_door_done\n/);
@@ -203,7 +203,7 @@ describe("The Black Garden's doors on the content export", { skip }, () => {
     const logs = await replay(M07, 2500);
     const e = deviceEvents(logs);
     // the upper garden's door: created shut with the phase, 1 s after the boss is dead, before the lower garden's goto
-    const dead = logs.find((l) => /sc_pit:\d+ squads_dead\(\[sq_boss\]/.test(l.text)).t;
+    const dead = logs.find((l) => /sc_pit_hydra:\d+ hydra_down\(\)/.test(l.text)).t;
     const door = one(e, "o_door_lowergarden", "pos", 1);
     near(door, dead + 1, "1 s after the boss");
     assert.ok(one(e, "o_door_lowergarden", "make") < dead, "shut before the boss dies");

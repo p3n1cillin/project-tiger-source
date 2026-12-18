@@ -18,6 +18,7 @@
 
 @activity_bundle("enc_uppergarden_m07")
 bool pit_door_done = false
+bool hydra_late = false
 object o_door_lowergarden
 trigger_volume tv_gulch
 player_trigger pt_gulch bind(tv_gulch)
@@ -126,100 +127,120 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the door to the lower garden stands shut from the start; every squad of the bundle is pointed at the bundle's objective
+# the door to the lower garden is made shut and every squad of the bundle is pointed at its objective; the overlook and the landing are held from the start
 def begin_upper():
     o_door_lowergarden.create()
     for sq in [sq_overlook_hobgoblin, sq_overlook_goblin, sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c, sq_gulch_cyclops, sq_gulch_minotaur, sq_gulch_goblin_a_a, sq_gulch_goblin_a_b, sq_gulch_goblin_b_a, sq_pit_hobgoblin_a, sq_pit_hobgoblin_b, sq_boss, sq_pit_goblin_a, sq_pit_goblin_b, sq_pit_goblin_c, sq_stair_goblin, sq_stair_hobgoblin_a, sq_stair_hobgoblin_b, sq_bottom_minotaur, sq_bottom_harpy_a, sq_bottom_harpy_b, sq_cloud_boss, sq_cloud_gulch, sq_cloud_gulch_cyclops]:
         sq.set_objective(obj_uppergarden_m07)
-    place_on_task(sq_overlook_hobgoblin, "0x63C285F2")
-    place_on_task(sq_overlook_goblin, "0x2F9FD614")
-    for sq in [sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c]:
-        place_on_task(sq, "0x79D3D3CE")
-    sc_overlook.wake()
-    sc_gulch.wake()
-    sc_pit.wake()
-    sc_stair.wake()
-    sc_bottom.wake()
+    sq_overlook_hobgoblin.set_task("0x63C285F2")
+    sq_overlook_hobgoblin.place()
+    sq_overlook_goblin.set_task("0x2F9FD614")
+    sq_overlook_goblin.place()
+    sq_landing_harpy_a.set_task("0x79D3D3CE")
+    sq_landing_harpy_a.place()
+    sq_landing_harpy_b.set_task("0x79D3D3CE")
+    sq_landing_harpy_b.place()
+    sq_landing_harpy_c.set_task("0x79D3D3CE")
+    sq_landing_harpy_c.place()
+    sc_overlook_retreat.wake()
+    sc_gulch_waves.wake()
+    sc_pit_hydra.wake()
+    sc_descent.wake()
 
-# the overlook hobgoblins fall back once one of them is down (the 56578 reference script's order and timing)
-script sc_overlook():
+# once one overlook hobgoblin is down the rest pull back to the goblins' task
+script sc_overlook_retreat():
     sleep_until(sq_overlook_hobgoblin.alive_count() > 0)
     sleep_until(sq_overlook_hobgoblin.alive_count() <= 1)
     sleep(1)
     sq_overlook_hobgoblin.set_task("0x2F9FD614")
 
-# the gulch: the cyclops warps in on its cloud (placed in the air, it would stand there: the cloud lowers it), then two waves of goblins on
-# the second cloud, the second 4 s after the cyclops is down (the 56578 reference script's order and timing)
-script sc_gulch():
+# A squad that warps in is dropped by the pilot of a cloud squad; the drop is the squad's placement. ours: the wait for the drop to end is capped, so a drop the
+# client never finishes cannot hold what comes after it (open value)
+def warp_in(cloud, pilot, squads):
+    cloud.place()
+    for sq in squads:
+        pilot.drop_squad(sq)
+
+def warp_done(pilot):
+    sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours
+
+# the gulch: the cyclops warps in alone and the goblins follow on the second cloud, a first pair at once and the last one 4 s after the cyclops is down.
+# ours: the cyclops wait is capped at 180 s (open value), so a cyclops the client never reports cannot hold the last goblins back
+script sc_gulch_waves():
     pt_gulch.reset()
     sleep_until(pt_gulch.is_triggered())
     sleep(1)
-    cloud_drop(sq_cloud_gulch_cyclops, sq_cloud_gulch_cyclops__pilot, [sq_gulch_cyclops])
+    warp_in(sq_cloud_gulch_cyclops, sq_cloud_gulch_cyclops__pilot, [sq_gulch_cyclops])
+    warp_done(sq_cloud_gulch_cyclops__pilot)
+    sq_cloud_gulch_cyclops.remove()
     sq_gulch_goblin_a_a.set_task("0x5BE4444B")
     sq_gulch_goblin_a_b.set_task("0x4FE0C811")
-    sq_cloud_gulch.place()
-    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_a)
-    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_b)
-    sleep_until(sq_gulch_cyclops.alive_count() == 0)
+    warp_in(sq_cloud_gulch, sq_cloud_gulch__pilot, [sq_gulch_goblin_a_a, sq_gulch_goblin_a_b])
+    sleep_until_timeout(sq_gulch_cyclops.alive_count() == 0, 180)  # open value: ours
     sleep(4)
-    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
+    warp_done(sq_cloud_gulch__pilot)
     sq_gulch_goblin_b_a.set_task("0x5BE4444B")
-    sq_cloud_gulch.place()
-    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_b_a)
+    warp_in(sq_cloud_gulch, sq_cloud_gulch__pilot, [sq_gulch_goblin_b_a])
     sleep(2)
     sq_gulch_goblin_a_a.set_task("0x4FE0C811")
-    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
+    warp_done(sq_cloud_gulch__pilot)
     sq_cloud_gulch.remove()
     sleep(1)
     sq_gulch_goblin_b_a.set_task("0x4FE0C811")
 
-# the pit: its goblins, then the hydra 2 s later on its cloud; the door to the lower garden opens 1 s after the hydra is dead, and the kill
-# ends 3 s after that (the 56578 reference script's timing; the live capture: 2.9 s)
-script sc_pit():
+# the pit: two goblin squads, the hydra 2 s later on its cloud, a third goblin squad 3 s after that. The door to the lower garden opens 1 s after the hydra is dead
+# and the kill ends 3 s after the door (the live capture: 2.9 s). ours: a missing report for the hydra is capped (sc_hydra_cap)
+script sc_pit_hydra():
     pt_pit.reset()
     sleep_until(pt_pit.is_triggered())
     sleep(1)
-    place_on_task(sq_pit_goblin_a, "boss")
-    place_on_task(sq_pit_goblin_b, "boss")
+    sq_pit_goblin_a.set_task("boss")
+    sq_pit_goblin_a.place()
+    sq_pit_goblin_b.set_task("boss")
+    sq_pit_goblin_b.place()
     sleep(2)
     sq_boss.set_task("0xA86C1F90")
-    cloud_drop(sq_cloud_boss, sq_cloud_boss__pilot, [sq_boss])
+    warp_in(sq_cloud_boss, sq_cloud_boss__pilot, [sq_boss])
+    warp_done(sq_cloud_boss__pilot)
+    sq_cloud_boss.remove()
     sleep(3)
-    place_on_task(sq_pit_goblin_c, "boss")
-    sleep_until(squads_dead([sq_boss], []))
+    sq_pit_goblin_c.set_task("boss")
+    sq_pit_goblin_c.place()
+    sc_hydra_cap.wake()
+    sleep_until(hydra_down() or hydra_late)
     sleep(1)
     o_door_lowergarden.set_device_position(1)
     sleep(3)
     pit_door_done = true
 
-script sc_stair():
+# the stair squads at their trigger, then the bottom's
+script sc_descent():
     pt_stair.reset()
     sleep_until(pt_stair.is_triggered())
     sleep(1)
-    place_on_task(sq_stair_goblin, "0x42775CC8")
-    place_on_task(sq_stair_hobgoblin_a, "0x3576FE3E")
-    place_on_task(sq_stair_hobgoblin_b, "0x3576FE3E")
-
-script sc_bottom():
+    sq_stair_goblin.set_task("0x42775CC8")
+    sq_stair_goblin.place()
+    sq_stair_hobgoblin_a.set_task("0x3576FE3E")
+    sq_stair_hobgoblin_a.place()
+    sq_stair_hobgoblin_b.set_task("0x3576FE3E")
+    sq_stair_hobgoblin_b.place()
     pt_bottom.reset()
     sleep_until(pt_bottom.is_triggered())
     sleep(1)
-    place_on_task(sq_bottom_minotaur, "0x4566D60C")
-    place_on_task(sq_bottom_harpy_a, "0x24A8D618")
-    place_on_task(sq_bottom_harpy_b, "0x24A8D618")
+    sq_bottom_minotaur.set_task("0x4566D60C")
+    sq_bottom_minotaur.place()
+    sq_bottom_harpy_a.set_task("0x24A8D618")
+    sq_bottom_harpy_a.place()
+    sq_bottom_harpy_b.set_task("0x24A8D618")
+    sq_bottom_harpy_b.place()
 
-def place_on_task(sq, task):
-    sq.set_task(task)
-    carry_mark(sq)
-    sq.place()
+def hydra_down():
+    return squads_dead([sq_boss], [])
 
-# a Vex cloud warps its squads in and fades
-def cloud_drop(cloud, pilot, squads):
-    cloud.place()
-    for sq in squads:
-        pilot.drop_squad(sq)
-    sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
-    cloud.remove()
+# a hydra the client never reports must not hold the door shut for ever: after 20 minutes it opens anyway (open value: ours)
+script sc_hydra_cap():
+    sleep(1200)
+    hydra_late = true
 
 def upper_cleared():
     return pit_door_done
