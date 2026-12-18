@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m03_penthouse";
 const AT = "enc_atrium_m03";
@@ -154,134 +155,85 @@ set_activity_complete()`,
       body(e) {
         e.bools.push("office_done = false", "atrium_done = false");
         e.trig("pt_office_entry", "pt_office_third", "pt_office_exit", "pt_atrium_entry", "pt_atrium_mid", "pt_atrium_up");
-        const OFFICE = ["sq_office_cabal_support1", "sq_office_cabal_support2", "sq_office_cabal_support3", "sq_office_cabal_support4", "sq_office_cabal_support5", "sq_office_cabal_support6"];
-        const DN = ["sq_atrium_dn_cabal_support1", "sq_atrium_dn_cabal_support2", "sq_atrium_dn_cabal_support3", "sq_atrium_dn_cabal_support4", "sq_atrium_dn_vex_cloud1", "sq_atrium_dn_vex_cloud2", "sq_atrium_dn_vex_anchor1", "sq_atrium_dn_vex_support1", "sq_atrium_dn_vex_support2"];
-        const UP = ["sq_atrium_up_cabal_anchor1", "sq_atrium_up_cabal_support1", "sq_atrium_up_cabal_support2", "sq_atrium_up_cabal_support3"];
         e.decl("objective", "obj_atrium_m03_office");
         e.decl("objective", "obj_atrium_m03_atrium");
+        const OFFICE = [1, 2, 3, 4, 5, 6].map((n) => `sq_office_cabal_support${n}`);
+        const DN = ["sq_atrium_dn_cabal_support1", "sq_atrium_dn_cabal_support2", "sq_atrium_dn_cabal_support3", "sq_atrium_dn_cabal_support4", "sq_atrium_dn_vex_cloud1", "sq_atrium_dn_vex_cloud2", "sq_atrium_dn_vex_anchor1", "sq_atrium_dn_vex_support1", "sq_atrium_dn_vex_support2"];
+        const UP = ["sq_atrium_up_cabal_anchor1", "sq_atrium_up_cabal_support1", "sq_atrium_up_cabal_support2", "sq_atrium_up_cabal_support3"];
         e.sq(...OFFICE, ...DN, ...UP);
         e.member("sq_atrium_dn_vex_cloud1__vex_cloud");
         e.member("sq_atrium_dn_vex_cloud2__vex_cloud");
         e.member("sq_atrium_up_cabal_anchor1__centurion");
-        e.obj("o_dummy_door_low", "o_dummy_up_ele_door_ne", "o_dummy_up_ele_door_nw", "o_dummy_up_ele_door_se", "o_dummy_up_ele_door_sw", "o_dummy_dn_ele_door_sw", "o_dummy_dn_ele_door_ne", "o_dummy_dn_ele_door_nw", "o_dummy_dn_ele_door_se", "o_dummy_door_atrium_to_dt_portal");
-        return `# One tick of a squad's thinning: true once a squad of this size has lost the given number of members.
-def lost(sq, size, n):
-    return sq.alive_count() <= size - n
+        const doors = ["o_dummy_door_low", "o_dummy_up_ele_door_ne", "o_dummy_up_ele_door_nw", "o_dummy_up_ele_door_se", "o_dummy_up_ele_door_sw", "o_dummy_dn_ele_door_sw", "o_dummy_dn_ele_door_ne", "o_dummy_dn_ele_door_nw", "o_dummy_dn_ele_door_se", "o_dummy_door_atrium_to_dt_portal"];
+        e.obj(...doors);
+        const open = new Set(["o_dummy_door_low", "o_dummy_up_ele_door_se", "o_dummy_dn_ele_door_sw", "o_dummy_dn_ele_door_ne", "o_dummy_dn_ele_door_nw", "o_dummy_dn_ele_door_se"]);
+        const O = (n) => `sq_office_cabal_support${n}`;
+        const D = (n) => `sq_atrium_dn_${n}`;
+        const U = (n) => `sq_atrium_up_${n}`;
+        const c1 = D("vex_cloud1__vex_cloud"), c2 = D("vex_cloud2__vex_cloud");
+        return `${PRELUDE}
 
-# The office and the atrium. The squads, their tasks, their triggers and their waits are the values of the 56578-era reference script (build 41375: the 56578
-# folder holds only its header); the task hashes are rows of this build's objectives. The elevator and portal doors stand open or shut as the party reaches
-# the office, the first two office squads are out at once, and the rest come at their triggers.
+# The office and the atrium as lanes of beats (see beats.mjs): the squads, tasks, triggers and gaps are the values of the 56578-era reference script (build
+# 41375: the 56578 folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
+# open or shut by the table below, the first two office squads are out at once, the others at their triggers.
 def begin_office():
     for sq in ${e.list(OFFICE)}:
         sq.set_objective(obj_atrium_m03_office)
-    for door in [o_dummy_door_low, o_dummy_up_ele_door_se, o_dummy_dn_ele_door_sw, o_dummy_dn_ele_door_ne, o_dummy_dn_ele_door_nw, o_dummy_dn_ele_door_se]:
-        door.create()
-        door.set_device_position(1)
-    for door in [o_dummy_up_ele_door_ne, o_dummy_up_ele_door_nw, o_dummy_up_ele_door_sw, o_dummy_door_atrium_to_dt_portal]:
-        door.create()
-        door.set_device_position(0)
-    place(sq_office_cabal_support1, "0x2A038087")
-    place(sq_office_cabal_support2, "0xA176E21B")
-    sc_office_second.wake()
-    sc_office_third.wake()
-    sc_office_front.wake()
-    sc_office_back.wake()
+    ${beats(e, [
+      ...doors.flatMap((d) => [["prop", d, "create"], ["prop", d, open.has(d) ? 1 : 0]]),
+      ["place", [O(1), "0x2A038087"], [O(2), "0xA176E21B"]],
+      ["wake", "lane_office_late"], ["wake", "lane_office_far"], ["wake", "lane_office_lead"], ["wake", "lane_office_trail"],
+    ])}
 
-script sc_office_second():
-    sleep_until(pt_office_entry.is_triggered())
-    sleep(1)
-    place(sq_office_cabal_support3, "0x2A038084")
-    sleep_until(lost(sq_office_cabal_support3, 2, 1))
-    sq_office_cabal_support3.set_task("0xF26797C2")
-    sleep_until(sq_office_cabal_support3.alive_count() == 0)
-    sq_office_cabal_support3.set_task("0x7A8A82D7")
+${lane(e, "lane_office_late", [["trig", "pt_office_entry"], 1, ["place", [O(3), "0x2A038084"]], ["thin", O(3), 2, 1], ["tasks", [O(3), "0xF26797C2"]], ["down", O(3)], ["tasks", [O(3), "0x7A8A82D7"]]])}
 
-script sc_office_third():
-    sleep_until(pt_office_third.is_triggered())
-    sleep(1)
-    place(sq_office_cabal_support5, "0x2A038085")
-    sleep_until(lost(sq_office_cabal_support5, 2, 1))
-    sq_office_cabal_support5.set_task("0xD4835EF0")
+${lane(e, "lane_office_far", [["trig", "pt_office_third"], 1, ["place", [O(5), "0x2A038085"]], ["thin", O(5), 2, 1], ["tasks", [O(5), "0xD4835EF0"]]])}
 
-script sc_office_front():
-    sleep_until(lost(sq_office_cabal_support1, 2, 1))
-    sq_office_cabal_support1.set_task("0x428AA904")
+${lane(e, "lane_office_lead", [["thin", O(1), 2, 1], ["tasks", [O(1), "0x428AA904"]]])}
 
-script sc_office_back():
-    sleep_until(lost(sq_office_cabal_support2, 2, 1))
-    sq_office_cabal_support1.set_task("0xE11B49CF")
-    sq_office_cabal_support2.set_task("0xE11B49CF")
-
-# a Vex cloud: placed, and 0.8 s later its squads are lowered (its flight is not written)
-def cloud_up(cloud):
-    cloud.place()
-    sleep(0.8)
+${lane(e, "lane_office_trail", [["thin", O(2), 2, 1], ["tasks", [O(1), "0xE11B49CF"], [O(2), "0xE11B49CF"]]])}
 
 def begin_atrium():
     for sq in ${e.list([...DN, ...UP])}:
         sq.set_objective(obj_atrium_m03_atrium)
-    sc_atrium_down.wake()
-    sc_atrium_up.wake()
+    ${beats(e, [["wake", "lane_atrium_down"], ["wake", "lane_atrium_up"]])}
 
-script sc_atrium_down():
-    sleep_until(pt_office_exit.is_triggered())
-    sleep(1.5)
-    place(sq_atrium_dn_cabal_support1, "0x791843AC")
-    sleep_until(pt_atrium_entry.is_triggered())
-    sleep(1)
-    sq_atrium_dn_cabal_support1.set_task("0x12989F93")
-    place(sq_atrium_dn_cabal_support3, "0xAC9556B9")
-    place(sq_atrium_dn_cabal_support4, "0xDA3FE181")
-    sc_atrium_cabal.wake()
-    sc_cloud_one.wake()
-    sleep(2)
-    sc_cloud_two.wake()
+${lane(e, "lane_atrium_down", [
+  ["trig", "pt_office_exit"], 1.5, ["place", [D("cabal_support1"), "0x791843AC"]],
+  ["trig", "pt_atrium_entry"], 1, ["tasks", [D("cabal_support1"), "0x12989F93"]],
+  ["place", [D("cabal_support3"), "0xAC9556B9"], [D("cabal_support4"), "0xDA3FE181"]],
+  ["wake", "lane_atrium_cabal"], ["wake", "lane_cloud_a"], 2, ["wake", "lane_cloud_b"],
+])}
 
-script sc_cloud_one():
-    cloud_up(sq_atrium_dn_vex_cloud1)
-    sq_atrium_dn_vex_anchor1.set_task("0x754B10E3")
-    sq_atrium_dn_vex_support2.set_task("0xC633272D")
-    sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_anchor1)
-    sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_support2)
-    sc_atrium_vex.wake()
-    sleep(7)
-    sq_atrium_dn_vex_cloud1.remove()
+${lane(e, "lane_cloud_a", [
+  ["place", D("vex_cloud1")], 0.8,
+  ["dropin", c1, [D("vex_anchor1"), "0x754B10E3"], [D("vex_support2"), "0xC633272D"]], ["landed", c1],
+  ["wake", "lane_atrium_vex"], 7, ["remove", D("vex_cloud1")],
+])}
 
-script sc_cloud_two():
-    cloud_up(sq_atrium_dn_vex_cloud2)
-    sq_atrium_dn_vex_support1.set_task("0xDCB4F965")
-    sq_atrium_dn_vex_cloud2__vex_cloud.drop_squad(sq_atrium_dn_vex_support1)
-    sleep(6.3)
-    sq_atrium_dn_vex_cloud2.remove()
+${lane(e, "lane_cloud_b", [
+  ["place", D("vex_cloud2")], 0.8,
+  ["dropin", c2, [D("vex_support1"), "0xDCB4F965"]], ["landed", c2], 6.3, ["remove", D("vex_cloud2")],
+])}
 
-script sc_atrium_cabal():
-    sleep_until(lost(sq_atrium_dn_cabal_support3, 2, 1))
-    sq_atrium_dn_cabal_support3.set_task("0xFF6FAE77")
-    sleep_until(sq_atrium_dn_cabal_support3.alive_count() == 0)
-    sq_atrium_dn_cabal_support3.set_task("0x077DFD1A")
-    sq_atrium_dn_cabal_support4.set_task("0x077DFD1A")
+${lane(e, "lane_atrium_cabal", [
+  ["thin", D("cabal_support3"), 2, 1], ["tasks", [D("cabal_support3"), "0xFF6FAE77"]],
+  ["down", D("cabal_support3")], ["tasks", [D("cabal_support3"), "0x077DFD1A"], [D("cabal_support4"), "0x077DFD1A"]],
+])}
 
-script sc_atrium_vex():
-    sleep_until(sq_atrium_dn_vex_support1.alive_count() == 3)
-    sleep_until(lost(sq_atrium_dn_vex_support1, 3, 2))
-    sq_atrium_dn_vex_support1.set_task("0xE8D502DB")
-    sleep_until(sq_atrium_dn_vex_support1.alive_count() == 0)
-    sq_atrium_dn_vex_anchor1.set_task("0xDC032616")
-    sq_atrium_dn_vex_support1.set_task("0x1D2E4C56")
-    sq_atrium_dn_vex_support2.set_task("0x1D2E4C56")
+${lane(e, "lane_atrium_vex", [
+  ["thin", D("vex_support1"), 3, 2], ["tasks", [D("vex_support1"), "0xE8D502DB"]],
+  ["down", D("vex_support1")],
+  ["tasks", [D("vex_anchor1"), "0xDC032616"], [D("vex_support1"), "0x1D2E4C56"], [D("vex_support2"), "0x1D2E4C56"]],
+])}
 
-script sc_atrium_up():
-    sleep_until(pt_atrium_mid.is_triggered())
-    sleep(0.7)
-    place(sq_atrium_up_cabal_support1, "0x29AEF815")
-    place(sq_atrium_up_cabal_support2, "0x29AEF816")
-    place(sq_atrium_up_cabal_support3, "0x29AEF816")
-    sleep_until(pt_atrium_up.is_triggered())
-    sleep(1)
-    sq_atrium_up_cabal_anchor1.set_task("0x96EC5FC0")
-    sq_atrium_up_cabal_anchor1__centurion.place()
-    sleep_until(not sq_atrium_up_cabal_anchor1__centurion.is_alive())
-    sq_atrium_up_cabal_anchor1.set_task("0x1AB5EF41")`;
+${lane(e, "lane_atrium_up", [
+  ["trig", "pt_atrium_mid"], 0.7,
+  ["place", [U("cabal_support1"), "0x29AEF815"], [U("cabal_support2"), "0x29AEF816"], [U("cabal_support3"), "0x29AEF816"]],
+  ["trig", "pt_atrium_up"], 1, ["tasks", [U("cabal_anchor1"), "0x96EC5FC0"]],
+  ["member", U("cabal_anchor1__centurion")], ["flag", "placed_" + U("cabal_anchor1")],
+  ["down", U("cabal_anchor1")], ["tasks", [U("cabal_anchor1"), "0x1AB5EF41"]],
+])}`;
       },
     },
     {
@@ -299,110 +251,63 @@ script sc_atrium_up():
         e.decl("objective", "obj_penthouse_m03_room3");
         e.sq(...R, ...R2, ...R3);
         e.member("sq_room3_wave3_major1__major_centurion");
-        return `def lost(sq, size, n):
-    return sq.alive_count() <= size - n
+        const A = (n) => `sq_room${n}`;
+        const W = (w, n) => `sq_room3_wave${w}_support${n}`;
+        const major = "sq_room3_wave3_major1";
+        return `${PRELUDE}
 
-# Rooms 0 and 1 as the party reaches them, with the values, tasks and waits of the 56578-era reference script (build 41375: the 56578 folder holds only its
-# header; the task hashes are rows of this build's objectives). The courtyard door stands shut.
+# The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the 56578-era reference script (build 41375: the 56578 folder holds
+# only its header; the task hashes are rows of this build's objectives). The courtyard door stands shut until the second wave of the last room is down.
 def begin_rooms():
     for sq in ${e.list(R)}:
         sq.set_objective(obj_penthouse_m03_room0and1)
-    o_courtyard_door_dummy.create()
-    o_courtyard_door_dummy.set_device_position(0)
-    sc_room_zero.wake()
-    sc_room_one.wake()
+    ${beats(e, [["prop", "o_courtyard_door_dummy", "create"], ["prop", "o_courtyard_door_dummy", 0], ["wake", "lane_room_a"], ["wake", "lane_room_b"]])}
 
-script sc_room_zero():
-    sleep_until(pt_room0_entry.is_triggered())
-    sleep(1)
-    place(sq_room0_support1, "0x45AE8441")
+${lane(e, "lane_room_a", [["trig", "pt_room0_entry"], 1, ["place", ["sq_room0_support1", "0x45AE8441"]]])}
 
-script sc_room_one():
-    sleep_until(pt_room1_entry.is_triggered())
-    sleep(0.6)
-    place(sq_room1_anchor1, "0x305097EC")
-    place(sq_room1_support1, "0x83C22064")
-    place(sq_room1_support2, "0xEE1FD406")
-    sc_room_one_front.wake()
-    sleep_until(lost(sq_room1_support1, 2, 1))
-    sq_room1_support1.set_task("0xC2985A44")
-    sleep(0.5)
-    place(sq_room1_support3, "0x4C3EF83B")
-    place(sq_room1_support4, "0xB1A1D25B")
-    sleep_until(lost(sq_room1_support4, 2, 1))
-    sq_room1_support4.set_task("0x7B42698F")
-    sleep_until(sq_room1_support4.alive_count() == 0)
-    sq_room1_support3.set_task("0x7B42698C")
-    sq_room1_support4.set_task("0x7B42698C")
-    sleep(0.7)
-    sq_room1_anchor1.set_task("0x3DC34355")
+${lane(e, "lane_room_b", [
+  ["trig", "pt_room1_entry"], 0.6,
+  ["place", ["sq_room1_anchor1", "0x305097EC"], ["sq_room1_support1", "0x83C22064"], ["sq_room1_support2", "0xEE1FD406"]],
+  ["wake", "lane_room_b_front"], ["thin", "sq_room1_support1", 2, 1], ["tasks", ["sq_room1_support1", "0xC2985A44"]], 0.5,
+  ["place", ["sq_room1_support3", "0x4C3EF83B"], ["sq_room1_support4", "0xB1A1D25B"]],
+  ["thin", "sq_room1_support4", 2, 1], ["tasks", ["sq_room1_support4", "0x7B42698F"]],
+  ["down", "sq_room1_support4"], ["tasks", ["sq_room1_support3", "0x7B42698C"], ["sq_room1_support4", "0x7B42698C"]], 0.7,
+  ["tasks", ["sq_room1_anchor1", "0x3DC34355"]],
+])}
 
-script sc_room_one_front():
-    sleep_until(lost(sq_room1_support2, 2, 1))
-    sq_room1_support1.set_task("0xC2985A47")
-    sq_room1_support2.set_task("0xC2985A47")
+${lane(e, "lane_room_b_front", [["thin", "sq_room1_support2", 2, 1], ["tasks", ["sq_room1_support1", "0xC2985A47"], ["sq_room1_support2", "0xC2985A47"]]])}
 
-# Rooms 2 and 3's first squads at their trigger
 def begin_far_rooms():
     for sq in ${e.list([...R2, ...R3])}:
         sq.set_objective(obj_penthouse_m03_room2)
     for sq in ${e.list(R3)}:
         sq.set_objective(obj_penthouse_m03_room3)
-    sc_rooms_two_three.wake()
+    ${beats(e, [["wake", "lane_far"]])}
 
-script sc_rooms_two_three():
-    sleep_until(pt_room2and3.is_triggered())
-    sleep(1)
-    place(sq_room2_support1, "0x9579890B")
-    place(sq_room2_support2, "0x20385E0B")
-    place(sq_room3_wave1_support2, "0x37CF0215")
+${lane(e, "lane_far", [["trig", "pt_room2and3"], 1, ["place", ["sq_room2_support1", "0x9579890B"], ["sq_room2_support2", "0x20385E0B"], [W(1, 2), "0x37CF0215"]]])}
 
-# The last room: three waves, each placed when the one before is dead, and the major with the third; the room is clear once the third wave and room 2 are dead
 def begin_last_room():
-    sc_last_room.wake()
+    ${beats(e, [["wake", "lane_last"]])}
 
-script sc_last_room():
-    sq_room2_support1.set_task("0x15E47969")
-    place(sq_room3_wave1_support1, "0xAF6E43E0")
-    sc_room_two_wiped.wake()
-    sleep(1)
-    sleep_until(sq_room3_wave1_support1.alive_count() + sq_room3_wave1_support2.alive_count() == 0)
-    sleep(1.3)
-    place(sq_room3_wave2_support1, "0xF68C734C")
-    place(sq_room3_wave2_support2, "0x3115532E")
-    place(sq_room3_wave2_support3, "0x2F9462C3")
-    sc_second_wave.wake()
-    sleep(0.9)
-    sleep_until(sq_room3_wave2_support1.alive_count() + sq_room3_wave2_support2.alive_count() + sq_room3_wave2_support3.alive_count() == 0)
-    sleep(0.8)
-    o_courtyard_door_dummy.set_device_position(1)
-    sq_room3_wave3_major1.set_task("0xA95E207B")
-    sq_room3_wave3_major1__major_centurion.place()
-    place(sq_room3_wave3_support1, "0x45479DEC")
-    place(sq_room3_wave3_support2, "0x47E3547A")
-    place(sq_room3_wave3_support3, "0x47E3547A")
-    sc_third_wave.wake()
-    sleep(6.4)
-    sleep_until(not sq_room3_wave3_major1__major_centurion.is_alive())
-    sleep(0.7)
-    sleep_until(${e.D("sq_room3_wave3_support1", "sq_room3_wave3_support2", "sq_room3_wave3_support3", "sq_room2_support1", "sq_room2_support2")})
-    rooms_done = true
+${lane(e, "lane_last", [
+  ["tasks", ["sq_room2_support1", "0x15E47969"]], ["place", [W(1, 1), "0xAF6E43E0"]], ["wake", "lane_room2_gone"],
+  1, ["down", W(1, 1), W(1, 2)], 1.3,
+  ["place", [W(2, 1), "0xF68C734C"], [W(2, 2), "0x3115532E"], [W(2, 3), "0x2F9462C3"]], ["wake", "lane_second"],
+  0.9, ["down", W(2, 1), W(2, 2), W(2, 3)], 0.8,
+  ["prop", "o_courtyard_door_dummy", 1], ["tasks", [major, "0xA95E207B"]], ["member", major + "__major_centurion"], ["flag", "placed_" + major],
+  ["place", [W(3, 1), "0x45479DEC"], [W(3, 2), "0x47E3547A"], [W(3, 3), "0x47E3547A"]], ["wake", "lane_third"],
+  6.4, ["down", major], 0.7,
+  ["down", W(3, 1), W(3, 2), W(3, 3), "sq_room2_support1", "sq_room2_support2"], ["flag", "rooms_done"],
+])}
 
-script sc_room_two_wiped():
-    sleep_until(sq_room2_support1.alive_count() == 0)
-    sq_room2_support1.set_task("0x4E337FDC")
-    sq_room2_support2.set_task("0x4E337FDC")
+${lane(e, "lane_room2_gone", [["down", "sq_room2_support1"], ["tasks", ["sq_room2_support1", "0x4E337FDC"], ["sq_room2_support2", "0x4E337FDC"]]])}
 
-script sc_second_wave():
-    sleep_until(lost(sq_room3_wave2_support1, 2, 1))
-    sq_room3_wave2_support1.set_task("0x5D9BEDA8")
-    sleep_until(sq_room3_wave2_support1.alive_count() == 0)
-    sq_room3_wave2_support1.set_task("0xCFDE351F")
-    sq_room3_wave2_support2.set_task("0xCFDE351F")
+${lane(e, "lane_second", [
+  ["thin", W(2, 1), 2, 1], ["tasks", [W(2, 1), "0x5D9BEDA8"]], ["down", W(2, 1)],
+  ["tasks", [W(2, 1), "0xCFDE351F"], [W(2, 2), "0xCFDE351F"]],
+])}
 
-script sc_third_wave():
-    sleep_until(lost(sq_room3_wave3_support2, 2, 1))
-    sq_room3_wave3_support1.set_task("0x94FE5D5B")
+${lane(e, "lane_third", [["thin", W(3, 2), 2, 1], ["tasks", [W(3, 1), "0x94FE5D5B"]]])}
 
 def rooms_cleared():
     return rooms_done`;
@@ -410,12 +315,5 @@ def rooms_cleared():
     },
   ],
 };
-
-// A placement line is written place(squad, task) in the bodies above and expands here to the task and the placement.
-const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
-for (const enc of spec.encounters) {
-  const body = enc.body;
-  enc.body = (e) => expand(body(e));
-}
 
 if (process.argv[1]?.endsWith("buried.mjs")) console.log(JSON.stringify(build(spec)));

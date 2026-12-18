@@ -13,6 +13,23 @@
 
 @activity_bundle("enc_penthouse_m03")
 bool rooms_done = false
+bool placed_sq_room0_support1 = false
+bool placed_sq_room1_anchor1 = false
+bool placed_sq_room1_support1 = false
+bool placed_sq_room1_support2 = false
+bool placed_sq_room1_support3 = false
+bool placed_sq_room1_support4 = false
+bool placed_sq_room2_support1 = false
+bool placed_sq_room2_support2 = false
+bool placed_sq_room3_wave1_support2 = false
+bool placed_sq_room3_wave1_support1 = false
+bool placed_sq_room3_wave2_support1 = false
+bool placed_sq_room3_wave2_support2 = false
+bool placed_sq_room3_wave2_support3 = false
+bool placed_sq_room3_wave3_major1 = false
+bool placed_sq_room3_wave3_support1 = false
+bool placed_sq_room3_wave3_support2 = false
+bool placed_sq_room3_wave3_support3 = false
 trigger_volume tv_room0_entry
 player_trigger pt_room0_entry bind(tv_room0_entry)
 trigger_volume tv_room1_entry
@@ -51,32 +68,67 @@ act_mars_m03_penthouse_squadwait cw_1
 act_mars_m03_penthouse_squadwait cw_2
 act_mars_m03_penthouse_squadwait cw_3
 act_mars_m03_penthouse_squadwait cw_4
+act_mars_m03_penthouse_squadwait cw_5
+act_mars_m03_penthouse_squadwait cw_6
+act_mars_m03_penthouse_squadwait cw_7
+act_mars_m03_penthouse_squadwait cw_8
+act_mars_m03_penthouse_squadwait cw_9
+act_mars_m03_penthouse_squadwait cw_10
+act_mars_m03_penthouse_squadwait cw_11
 
 # The wait on a squad (ours, see act_mars_m03_penthouse_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_room3_wave3_support1:
+    if sq == sq_room1_support4:
         cw_0.mark()
-    if sq == sq_room3_wave3_support2:
+    if sq == sq_room3_wave1_support1:
         cw_1.mark()
-    if sq == sq_room3_wave3_support3:
+    if sq == sq_room3_wave1_support2:
         cw_2.mark()
-    if sq == sq_room2_support1:
+    if sq == sq_room3_wave2_support1:
         cw_3.mark()
-    if sq == sq_room2_support2:
+    if sq == sq_room3_wave2_support2:
         cw_4.mark()
+    if sq == sq_room3_wave2_support3:
+        cw_5.mark()
+    if sq == sq_room3_wave3_major1:
+        cw_6.mark()
+    if sq == sq_room3_wave3_support1:
+        cw_7.mark()
+    if sq == sq_room3_wave3_support2:
+        cw_8.mark()
+    if sq == sq_room3_wave3_support3:
+        cw_9.mark()
+    if sq == sq_room2_support1:
+        cw_10.mark()
+    if sq == sq_room2_support2:
+        cw_11.mark()
     pass
 
 def squad_gone(sq):
+    if sq == sq_room1_support4:
+        return cw_0.gone(sq_room1_support4, "sq_room1_support4", false, "")
+    if sq == sq_room3_wave1_support1:
+        return cw_1.gone(sq_room3_wave1_support1, "sq_room3_wave1_support1", false, "")
+    if sq == sq_room3_wave1_support2:
+        return cw_2.gone(sq_room3_wave1_support2, "sq_room3_wave1_support2", false, "")
+    if sq == sq_room3_wave2_support1:
+        return cw_3.gone(sq_room3_wave2_support1, "sq_room3_wave2_support1", false, "")
+    if sq == sq_room3_wave2_support2:
+        return cw_4.gone(sq_room3_wave2_support2, "sq_room3_wave2_support2", false, "")
+    if sq == sq_room3_wave2_support3:
+        return cw_5.gone(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "")
+    if sq == sq_room3_wave3_major1:
+        return cw_6.gone(sq_room3_wave3_major1, "sq_room3_wave3_major1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support1:
-        return cw_0.gone(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support2:
-        return cw_1.gone(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end")
+        return cw_8.gone(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support3:
-        return cw_2.gone(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end")
+        return cw_9.gone(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end")
     if sq == sq_room2_support1:
-        return cw_3.gone(sq_room2_support1, "sq_room2_support1", true, "in the last fight of this world, before its end")
+        return cw_10.gone(sq_room2_support1, "sq_room2_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room2_support2:
-        return cw_4.gone(sq_room2_support2, "sq_room2_support2", true, "in the last fight of this world, before its end")
+        return cw_11.gone(sq_room2_support2, "sq_room2_support2", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -85,11 +137,18 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end") or held
-        held = cw_2.observe(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(sq_room2_support1, "sq_room2_support1", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_room2_support2, "sq_room2_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_room1_support4, "sq_room1_support4", false, "") or held
+        held = cw_1.observe(sq_room3_wave1_support1, "sq_room3_wave1_support1", false, "") or held
+        held = cw_2.observe(sq_room3_wave1_support2, "sq_room3_wave1_support2", false, "") or held
+        held = cw_3.observe(sq_room3_wave2_support1, "sq_room3_wave2_support1", false, "") or held
+        held = cw_4.observe(sq_room3_wave2_support2, "sq_room3_wave2_support2", false, "") or held
+        held = cw_5.observe(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "") or held
+        held = cw_6.observe(sq_room3_wave3_major1, "sq_room3_wave3_major1", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(sq_room2_support1, "sq_room2_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_room2_support2, "sq_room2_support2", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -140,133 +199,160 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def lost(sq, size, n):
-    return sq.alive_count() <= size - n
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# Rooms 0 and 1 as the party reaches them, with the values, tasks and waits of the 56578-era reference script (build 41375: the 56578 folder holds only its
-# header; the task hashes are rows of this build's objectives). The courtyard door stands shut.
+# The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the 56578-era reference script (build 41375: the 56578 folder holds
+# only its header; the task hashes are rows of this build's objectives). The courtyard door stands shut until the second wave of the last room is down.
 def begin_rooms():
     for sq in [sq_room0_support1, sq_room1_anchor1, sq_room1_support1, sq_room1_support2, sq_room1_support3, sq_room1_support4, sq_room1_support5, sq_room1_support6]:
         sq.set_objective(obj_penthouse_m03_room0and1)
     o_courtyard_door_dummy.create()
     o_courtyard_door_dummy.set_device_position(0)
-    sc_room_zero.wake()
-    sc_room_one.wake()
+    lane_room_a.wake()
+    lane_room_b.wake()
 
-script sc_room_zero():
+script lane_room_a():
     pt_room0_entry.reset()
     sleep_until(pt_room0_entry.is_triggered())
     sleep(1)
     sq_room0_support1.set_task("0x45AE8441")
     sq_room0_support1.place()
+    placed_sq_room0_support1 = true
 
-script sc_room_one():
+script lane_room_b():
     pt_room1_entry.reset()
     sleep_until(pt_room1_entry.is_triggered())
     sleep(0.6)
     sq_room1_anchor1.set_task("0x305097EC")
     sq_room1_anchor1.place()
+    placed_sq_room1_anchor1 = true
     sq_room1_support1.set_task("0x83C22064")
     sq_room1_support1.place()
+    placed_sq_room1_support1 = true
     sq_room1_support2.set_task("0xEE1FD406")
     sq_room1_support2.place()
-    sc_room_one_front.wake()
-    sleep_until(lost(sq_room1_support1, 2, 1))
+    placed_sq_room1_support2 = true
+    lane_room_b_front.wake()
+    sleep_until(placed_sq_room1_support1)
+    sleep_until_timeout(thinned(sq_room1_support1, 2, 1), 240)  # open value (ours)
     sq_room1_support1.set_task("0xC2985A44")
     sleep(0.5)
     sq_room1_support3.set_task("0x4C3EF83B")
     sq_room1_support3.place()
+    placed_sq_room1_support3 = true
     sq_room1_support4.set_task("0xB1A1D25B")
+    carry_mark(sq_room1_support4)
     sq_room1_support4.place()
-    sleep_until(lost(sq_room1_support4, 2, 1))
+    placed_sq_room1_support4 = true
+    sleep_until(placed_sq_room1_support4)
+    sleep_until_timeout(thinned(sq_room1_support4, 2, 1), 240)  # open value (ours)
     sq_room1_support4.set_task("0x7B42698F")
-    sleep_until(sq_room1_support4.alive_count() == 0)
+    sleep_until(placed_sq_room1_support4 and squads_dead([sq_room1_support4], []))
     sq_room1_support3.set_task("0x7B42698C")
     sq_room1_support4.set_task("0x7B42698C")
     sleep(0.7)
     sq_room1_anchor1.set_task("0x3DC34355")
 
-script sc_room_one_front():
-    sleep_until(lost(sq_room1_support2, 2, 1))
+script lane_room_b_front():
+    sleep_until(placed_sq_room1_support2)
+    sleep_until_timeout(thinned(sq_room1_support2, 2, 1), 240)  # open value (ours)
     sq_room1_support1.set_task("0xC2985A47")
     sq_room1_support2.set_task("0xC2985A47")
 
-# Rooms 2 and 3's first squads at their trigger
 def begin_far_rooms():
     for sq in [sq_room2_support1, sq_room2_support2, sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave1_support3, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
         sq.set_objective(obj_penthouse_m03_room2)
     for sq in [sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave1_support3, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
         sq.set_objective(obj_penthouse_m03_room3)
-    sc_rooms_two_three.wake()
+    lane_far.wake()
 
-script sc_rooms_two_three():
+script lane_far():
     pt_room2and3.reset()
     sleep_until(pt_room2and3.is_triggered())
     sleep(1)
     sq_room2_support1.set_task("0x9579890B")
     carry_mark(sq_room2_support1)
     sq_room2_support1.place()
+    placed_sq_room2_support1 = true
     sq_room2_support2.set_task("0x20385E0B")
     carry_mark(sq_room2_support2)
     sq_room2_support2.place()
+    placed_sq_room2_support2 = true
     sq_room3_wave1_support2.set_task("0x37CF0215")
+    carry_mark(sq_room3_wave1_support2)
     sq_room3_wave1_support2.place()
+    placed_sq_room3_wave1_support2 = true
 
-# The last room: three waves, each placed when the one before is dead, and the major with the third; the room is clear once the third wave and room 2 are dead
 def begin_last_room():
-    sc_last_room.wake()
+    lane_last.wake()
 
-script sc_last_room():
+script lane_last():
     sq_room2_support1.set_task("0x15E47969")
     sq_room3_wave1_support1.set_task("0xAF6E43E0")
+    carry_mark(sq_room3_wave1_support1)
     sq_room3_wave1_support1.place()
-    sc_room_two_wiped.wake()
+    placed_sq_room3_wave1_support1 = true
+    lane_room2_gone.wake()
     sleep(1)
-    sleep_until(sq_room3_wave1_support1.alive_count() + sq_room3_wave1_support2.alive_count() == 0)
+    sleep_until(placed_sq_room3_wave1_support1 and squads_dead([sq_room3_wave1_support1], []) and placed_sq_room3_wave1_support2 and squads_dead([sq_room3_wave1_support2], []))
     sleep(1.3)
     sq_room3_wave2_support1.set_task("0xF68C734C")
+    carry_mark(sq_room3_wave2_support1)
     sq_room3_wave2_support1.place()
+    placed_sq_room3_wave2_support1 = true
     sq_room3_wave2_support2.set_task("0x3115532E")
+    carry_mark(sq_room3_wave2_support2)
     sq_room3_wave2_support2.place()
+    placed_sq_room3_wave2_support2 = true
     sq_room3_wave2_support3.set_task("0x2F9462C3")
+    carry_mark(sq_room3_wave2_support3)
     sq_room3_wave2_support3.place()
-    sc_second_wave.wake()
+    placed_sq_room3_wave2_support3 = true
+    lane_second.wake()
     sleep(0.9)
-    sleep_until(sq_room3_wave2_support1.alive_count() + sq_room3_wave2_support2.alive_count() + sq_room3_wave2_support3.alive_count() == 0)
+    sleep_until(placed_sq_room3_wave2_support1 and squads_dead([sq_room3_wave2_support1], []) and placed_sq_room3_wave2_support2 and squads_dead([sq_room3_wave2_support2], []) and placed_sq_room3_wave2_support3 and squads_dead([sq_room3_wave2_support3], []))
     sleep(0.8)
     o_courtyard_door_dummy.set_device_position(1)
     sq_room3_wave3_major1.set_task("0xA95E207B")
     sq_room3_wave3_major1__major_centurion.place()
+    placed_sq_room3_wave3_major1 = true
     sq_room3_wave3_support1.set_task("0x45479DEC")
     carry_mark(sq_room3_wave3_support1)
     sq_room3_wave3_support1.place()
+    placed_sq_room3_wave3_support1 = true
     sq_room3_wave3_support2.set_task("0x47E3547A")
     carry_mark(sq_room3_wave3_support2)
     sq_room3_wave3_support2.place()
+    placed_sq_room3_wave3_support2 = true
     sq_room3_wave3_support3.set_task("0x47E3547A")
     carry_mark(sq_room3_wave3_support3)
     sq_room3_wave3_support3.place()
-    sc_third_wave.wake()
+    placed_sq_room3_wave3_support3 = true
+    lane_third.wake()
     sleep(6.4)
-    sleep_until(not sq_room3_wave3_major1__major_centurion.is_alive())
+    sleep_until(placed_sq_room3_wave3_major1 and squads_dead([sq_room3_wave3_major1], []))
     sleep(0.7)
-    sleep_until(squads_dead([sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3, sq_room2_support1, sq_room2_support2], []))
+    sleep_until(placed_sq_room3_wave3_support1 and squads_dead([sq_room3_wave3_support1], []) and placed_sq_room3_wave3_support2 and squads_dead([sq_room3_wave3_support2], []) and placed_sq_room3_wave3_support3 and squads_dead([sq_room3_wave3_support3], []) and placed_sq_room2_support1 and squads_dead([sq_room2_support1], []) and placed_sq_room2_support2 and squads_dead([sq_room2_support2], []))
     rooms_done = true
 
-script sc_room_two_wiped():
-    sleep_until(sq_room2_support1.alive_count() == 0)
+script lane_room2_gone():
+    sleep_until(placed_sq_room2_support1 and squads_dead([sq_room2_support1], []))
     sq_room2_support1.set_task("0x4E337FDC")
     sq_room2_support2.set_task("0x4E337FDC")
 
-script sc_second_wave():
-    sleep_until(lost(sq_room3_wave2_support1, 2, 1))
+script lane_second():
+    sleep_until(placed_sq_room3_wave2_support1)
+    sleep_until_timeout(thinned(sq_room3_wave2_support1, 2, 1), 240)  # open value (ours)
     sq_room3_wave2_support1.set_task("0x5D9BEDA8")
-    sleep_until(sq_room3_wave2_support1.alive_count() == 0)
+    sleep_until(placed_sq_room3_wave2_support1 and squads_dead([sq_room3_wave2_support1], []))
     sq_room3_wave2_support1.set_task("0xCFDE351F")
     sq_room3_wave2_support2.set_task("0xCFDE351F")
 
-script sc_third_wave():
-    sleep_until(lost(sq_room3_wave3_support2, 2, 1))
+script lane_third():
+    sleep_until(placed_sq_room3_wave3_support2)
+    sleep_until_timeout(thinned(sq_room3_wave3_support2, 2, 1), 240)  # open value (ours)
     sq_room3_wave3_support1.set_task("0x94FE5D5B")
 
 def rooms_cleared():
