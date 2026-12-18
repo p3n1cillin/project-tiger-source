@@ -117,3 +117,16 @@ describe("A Rising Tide follows the reference script on the content export", { s
     assert.ok(t(/sq_warpgate1_support1:set_task\(0xAC171CF7\)/) > 0 && t(/sq_warpgate2_support1:set_task\(0x64B8747A\)/) > 0, "both gates get their squads");
   });
 });
+
+const M03 = "act_mars_m03_penthouse";
+describe("The Buried City follows the earlier reference script on the content export", { skip }, () => {
+  it("the office, atrium and penthouse squads go to the reference's tasks in its order, the close drives the node and the cages", async () => {
+    const logs = await replay(M03, 3000);
+    const t = (re) => first(logs, re);
+    assert.ok(t(/sq_office_cabal_support1:set_task\(0x2A038087\)/) <= t(/sq_office_cabal_support3:set_task\(0x2A038084\)/));
+    assert.ok(t(/sq_atrium_dn_cabal_support1:set_task\(0x791843AC\)/) < t(/sq_atrium_dn_vex_anchor1:set_task\(0x754B10E3\)/));
+    assert.ok(t(/sq_room1_anchor1:set_task\(0x305097EC\)/) < t(/sq_room3_wave2_support1:set_task\(0xF68C734C\)/));
+    assert.ok(t(/sq_room3_wave2_support1:set_task\(0xF68C734C\)/) < t(/sq_room3_wave3_major1:set_task\(0xA95E207B\)/));
+    near(t(/o_ghost_top_cage t4#\d+ object present/), t(/o_ghost_bottom_cage t4#\d+ object present/) + 6, "the top cage 6 s after the bottom one");
+  });
+});
