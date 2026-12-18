@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY } from "../strike-gen/build.mjs";
 import { CUTSCENE_CLASS, buildBatch6 } from "./batch6_common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "mission_darksnow";
 // The phase bundle has no name found (0xc07cc82c): the root names it by its group id. The three encounter bundles have none either:
@@ -16,9 +17,6 @@ const INVESTIGATE = "investigate_base_trigger_volume_objective";
 const KILL = "kill_taken_objective";
 const AIR = "goto_airfield_trigger_volume_objective";
 const EXFIL = "exfil_trigger_volume_objective";
-
-// A placement line is written place(squad, task) in the bodies below and expands to the task and the placement.
-const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
 
 export const spec = {
   world: W,
@@ -148,39 +146,23 @@ sleep_until(bookend_159_sep_exit_cinematic.done())`,
         e.sq("back_anchor_squad", "running_cabal_squad");
         e.obj("takeoff_object", "stronghold_strobelight_object", "buzzby_object");
         e.trig("flyover_trigger:flyover_volume", "mid_anchor_trigger:mid_anchor_volume", "buzzby_trigger:buzzby_volume", "pt_cabal_crawler3:tv_cabal_crawler3");
-        return `# The stronghold's own beats, in the values and order of the 56578 reference script: the strobe light and the takeoff pad stand at the start, the two squads
-# come at the flyover trigger, the pad and the strobe change at the mid anchor trigger, and the buzzby ship comes and goes by its own triggers.
+        return `${PRELUDE}
+
+# The stronghold as lanes of beats (see beats.mjs; the 56578 reference script's triggers, tasks and gaps): the strobe light and the takeoff pad stand at the
+# start, the two squads come at the flyover trigger, the pad and the strobe change at the mid anchor trigger, and the buzzby ship comes and goes.
 def begin_stronghold():
     back_anchor_squad.set_objective(mission_darksnow_impactsite_objective)
     running_cabal_squad.set_objective(mission_darksnow_impactsite_objective)
-    stronghold_strobelight_object.create()
-    stronghold_strobelight_object.set_device_position(0)
-    takeoff_object.create()
-    takeoff_object.set_device_position(0)
-    sc_flyover.wake()
-    sc_mid_anchor.wake()
-    sc_buzzby.wake()
+    ${beats(e, [
+      ["prop", "stronghold_strobelight_object", "create"], ["prop", "stronghold_strobelight_object", 0], ["prop", "takeoff_object", "create"], ["prop", "takeoff_object", 0],
+      ...["lane_flyover", "lane_anchor", "lane_buzzby"].map((n) => ["wake", n]),
+    ])}
 
-script sc_flyover():
-    sleep_until(flyover_trigger.is_triggered())
-    sleep(0.4)
-    place(back_anchor_squad, "fallback")
-    place(running_cabal_squad, "fallback")
+${lane(e, "lane_flyover", [["trig", "flyover_trigger"], 0.4, ["place", ["back_anchor_squad", "fallback"], ["running_cabal_squad", "fallback"]]])}
 
-script sc_mid_anchor():
-    sleep_until(mid_anchor_trigger.is_triggered())
-    sleep(1.1)
-    takeoff_object.set_device_position(1)
-    sleep(0.5)
-    stronghold_strobelight_object.set_device_position(1)
+${lane(e, "lane_anchor", [["trig", "mid_anchor_trigger"], 1.1, ["prop", "takeoff_object", 1], 0.5, ["prop", "stronghold_strobelight_object", 1]])}
 
-script sc_buzzby():
-    sleep_until(buzzby_trigger.is_triggered())
-    sleep(1.5)
-    buzzby_object.create()
-    sleep_until(pt_cabal_crawler3.is_triggered())
-    sleep(1.4)
-    buzzby_object.delete_object()`;
+${lane(e, "lane_buzzby", [["trig", "buzzby_trigger"], 1.5, ["prop", "buzzby_object", "create"], ["trig", "pt_cabal_crawler3"], 1.4, ["prop", "buzzby_object", "delete"]])}`;
       },
     },
     {
@@ -197,29 +179,24 @@ script sc_buzzby():
         e.decl("device", "taken_door_device");
         e.decl("device", "post_taken_door_device");
         e.trig("hall_spawn_trigger:hall_spawn_volume", "hall_phalanxes_trigger:hall_phalanxes_volume", "hall_anchor_trigger:hall_anchor_volume");
-        return `# The base, in the values and order of the 56578 reference script (its lures, strobes, elevator cinematic, portal performances and Taken effect are not written).
+        const T = (task, ...ns) => ns.map((n) => [n, task]);
+        return `${PRELUDE}
+
+# The base as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; its lures, strobes, elevator cinematic, portal
+# performances and Taken effect are not written).
 def begin_base():
     for sq in ${e.list([...psions, "taken_knight_squad", ...hall])}:
         sq.set_objective(mission_darksnow_base_objective)
-    taken_portal_squad01__centurion.place()
+    ${beats(e, [["member", "taken_portal_squad01__centurion"]])}
 
-# the reveal: the door opens, 10 s later the four psion squads and the knight come, and the psions fall back in turn
+# the reveal: the door opens, 10 s later the psion squads and the knight come, and the psions fall back in turn
 def begin_reveal():
-    sc_reveal.wake()
+    ${beats(e, [["wake", "lane_reveal"]])}
 
-script sc_reveal():
-    taken_door_device.set_device_position(0)
-    sleep(10)
-    for sq in ${e.list(psions)}:
-        place(sq, "psions")
-    place(taken_knight_squad, "0xBE3D4ABB")
-    knight_here = true
-    sleep(3)
-    init_psion_squad02.set_task("psions_upper_back")
-    sleep(1)
-    init_psion_squad04.set_task("psions_upper_back")
-    sleep(3)
-    init_psion_squad01.set_task("psions_upper_back")
+${lane(e, "lane_reveal", [
+  ["prop", "taken_door_device", 0], 10, ["place", ...T("psions", ...psions), ["taken_knight_squad", "0xBE3D4ABB"]], ["flag", "knight_here"], 3,
+  ["tasks", ["init_psion_squad02", "psions_upper_back"]], 1, ["tasks", ["init_psion_squad04", "psions_upper_back"]], 3, ["tasks", ["init_psion_squad01", "psions_upper_back"]],
+])}
 
 def knight_arrived():
     return knight_here
@@ -227,36 +204,25 @@ def knight_arrived():
 def knight_dead():
     return ${e.D("taken_knight_squad")}
 
-# the hall: the Cabal and the Taken fight on the way to the airfield, the phalanxes and the anchors come at their own triggers
+# the hall: the Cabal and the Taken fight on the way to the airfield; the phalanxes and the anchors come at their own triggers
 def open_hall():
-    hall_spawn_trigger.reset()
-    hall_phalanxes_trigger.reset()
-    hall_anchor_trigger.reset()
-    sc_hall.wake()
-    sc_hall_phalanxes.wake()
-    sc_hall_anchors.wake()
+    ${beats(e, [["reset", "hall_spawn_trigger", "hall_phalanxes_trigger", "hall_anchor_trigger"], ...["lane_hall", "lane_hall_p", "lane_hall_a"].map((n) => ["wake", n])])}
 
-script sc_hall():
-    sleep_until(hall_spawn_trigger.is_triggered())
-    sleep(1.3)
-    place(door_phalanx_squad, "playfight_psions")
-    place(hall_cabal_squad, "psions_upper")
-    place(hall_psion_squad, "hall_cabal")
-    place(cabal_playfight_squad, "psions_center")
-    post_taken_door_device.set_device_position(1)
+${lane(e, "lane_hall", [
+  ["trig", "hall_spawn_trigger"], 1.3,
+  ["place", ["door_phalanx_squad", "playfight_psions"], ["hall_cabal_squad", "psions_upper"], ["hall_psion_squad", "hall_cabal"], ["cabal_playfight_squad", "psions_center"]],
+  ["prop", "post_taken_door_device", 1],
+])}
 
-script sc_hall_phalanxes():
-    sleep_until(hall_phalanxes_trigger.is_triggered())
-    for sq in ${e.list(["hall_phalanx_squad01", "hall_phalanx_squad02", "hall_phalanx_squad03"])}:
-        sleep(0.4)
-        place(sq, "hall_psions")
+${lane(e, "lane_hall_p", [
+  ["trig", "hall_phalanxes_trigger"], 0.4, ["place", ["hall_phalanx_squad01", "hall_psions"]], 0.4, ["place", ["hall_phalanx_squad02", "hall_psions"]], 0.4,
+  ["place", ["hall_phalanx_squad03", "hall_psions"]],
+])}
 
-script sc_hall_anchors():
-    sleep_until(hall_anchor_trigger.is_triggered())
-    sleep(1)
-    place(hall_anchor_squad01, "hall_phalanxes")
-    place(hall_anchor_squad02, "hall_phalanxes")
-    place(hall_anchor_phalanx_squad01, "hall_psion_back")`;
+${lane(e, "lane_hall_a", [
+  ["trig", "hall_anchor_trigger"], 1,
+  ["place", ["hall_anchor_squad01", "hall_phalanxes"], ["hall_anchor_squad02", "hall_phalanxes"], ["hall_anchor_phalanx_squad01", "hall_psion_back"]],
+])}`;
       },
     },
     {
@@ -270,41 +236,36 @@ script sc_hall_anchors():
         e.decl("objective", "mission_darksnow_airfield_objective");
         e.sq(...ALL);
         e.decl("device", "airfield_door_device");
-        e.trig("upper_blight_trigger:upper_blight_volume", "bridge_blight_trigger:bridge_blight_volume", "phalanx_exfil_spawn_trigger:phalanx_exfil_spawn_volume");
-        return `# The airfield, in the values and order of the 56578 reference script (its Taken effect, blights, schism objects and carrier panels are not written).
+        e.trig("upper_blight_trigger:upper_blight_volume", "bridge_blight_trigger:bridge_blight_volume", "phalanx_exfil_spawn_trigger:phalanx_exfil_spawn_volume", "elevator_blight_trigger:elevator_blight_volume");
+        const T = (task, ...ns) => ns.map((n) => [n, task]);
+        return `${PRELUDE}
+
+# The airfield as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; its Taken effect, blights, schism objects and carrier
+# panels are not written). The elevator squads come at the elevator blight's trigger 4.6 s in (ours: the carrier panel's own trigger is a prefab row).
 def begin_airfield():
     for sq in ${e.list(ALL)}:
         sq.set_objective(mission_darksnow_airfield_objective)
-    place(cabal_playfight_squad, "cabal_playfight")
+    ${beats(e, [["place", ["cabal_playfight_squad", "cabal_playfight"]]])}
 
 def harvester_crash():
     pass
 
 def exfil():
-    place(taken_playfight_squad, "taken_playfight")
-    airfield_door_device.set_device_position(0)
-    sc_upper.wake()
-    sc_bridge_squads.wake()
-    sc_phalanx_exfil.wake()
+    ${beats(e, [["place", ["taken_playfight_squad", "taken_playfight"]], ["prop", "airfield_door_device", 0], ...["lane_upper", "lane_bridge", "lane_exfil", "lane_elevator"].map((n) => ["wake", n])])}
 
-script sc_upper():
-    sleep_until(upper_blight_trigger.is_triggered())
-    sleep(5)
-    place(upper_phalanx_squad, "upper_phalanx")
+${lane(e, "lane_upper", [["trig", "upper_blight_trigger"], 5, ["place", ["upper_phalanx_squad", "upper_phalanx"]]])}
 
-script sc_bridge_squads():
-    sleep_until(bridge_blight_trigger.is_triggered())
-    sleep(4.9)
-    place(upper_bridge_psion_squad01, "upper_bridge_psion")
-    place(lower_bridge_phalanx_squad01, "lower_bridge_phalanx")
-    place(lower_bridge_phalanx_squad02, "lower_bridge_phalanx")
-    place(bridge_anchor_squad, "bridge_anchor")
+${lane(e, "lane_bridge", [
+  ["trig", "bridge_blight_trigger"], 4.9,
+  ["place", ["upper_bridge_psion_squad01", "upper_bridge_psion"], ["lower_bridge_phalanx_squad01", "lower_bridge_phalanx"], ["lower_bridge_phalanx_squad02", "lower_bridge_phalanx"], ["bridge_anchor_squad", "bridge_anchor"]],
+])}
 
-script sc_phalanx_exfil():
-    sleep_until(phalanx_exfil_spawn_trigger.is_triggered())
-    sleep(0.6)
-    place(upper_bridge_phalanx_squad01, "upper_bridge_phalanx")
-    place(upper_bridge_phalanx_squad02, "upper_bridge_phalanx")
+${lane(e, "lane_exfil", [["trig", "phalanx_exfil_spawn_trigger"], 0.6, ["place", ["upper_bridge_phalanx_squad01", "upper_bridge_phalanx"], ["upper_bridge_phalanx_squad02", "upper_bridge_phalanx"]]])}
+
+${lane(e, "lane_elevator", [
+  ["trig", "elevator_blight_trigger"], 4.6,
+  ["place", ...T("elevator_psion", ...PSI), ...T("elevator_phalanx", ...PHA)],
+])}
 
 # the ship arrives: everything still standing falls
 def ship_arrived():
@@ -315,10 +276,5 @@ def ship_arrived():
     },
   ],
 };
-
-for (const enc of spec.encounters) {
-  const body = enc.body;
-  enc.body = (e) => expand(body(e));
-}
 
 if (process.argv[1]?.endsWith("darksnow.mjs")) console.log(JSON.stringify(buildBatch6(spec)));

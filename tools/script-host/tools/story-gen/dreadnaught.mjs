@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "mission_touchdown";
 const P = "phase_touchdown_";
@@ -167,27 +168,21 @@ set_activity_complete()`,
         e.decl("objective", "infiltrate_objective");
         e.sq("cave2_h1_squad", "hall1_h1_squad");
         e.obj("hall_lure", "chasm_lure");
-        return `# the cave and hall squads wait for the shroud trigger, with their tasks (the 56578 reference script's values); the lures stand while the party crosses the hall
+        return `${PRELUDE}
+
+# The cave and hall squads wait for the shroud trigger, each with its task, and the lures stand while the party crosses the hall (lanes of beats, see
+# beats.mjs; the 56578 reference script's values).
 def place_caves():
     cave2_h1_squad.set_objective(infiltrate_objective)
     hall1_h1_squad.set_objective(infiltrate_objective)
-    sc_shroud_squads.wake()
-    sc_lures.wake()
+    ${beats(e, [["wake", "lane_shroud"], ["wake", "lane_lures"]])}
 
-script sc_shroud_squads():
-    sleep_until(shroud_trigger.is_triggered())
-    place(cave2_h1_squad, "0x88697CA4")
-    place(hall1_h1_squad, "0xC73B9F5D")
+${lane(e, "lane_shroud", [["trig", "shroud_trigger"], ["place", ["cave2_h1_squad", "0x88697CA4"], ["hall1_h1_squad", "0xC73B9F5D"]]])}
 
-script sc_lures():
-    hall_lure.create()
-    sleep_until(hall_kickoff_trigger.is_triggered())
-    chasm_lure.create()
-    sleep(2)
-    hall_lure.delete_object()
-    sleep_until(hall_fallback_trigger.is_triggered())
-    sleep(4)
-    chasm_lure.delete_object()`;
+${lane(e, "lane_lures", [
+  ["prop", "hall_lure", "create"], ["trig", "hall_kickoff_trigger"], ["prop", "chasm_lure", "create"], 2, ["prop", "hall_lure", "delete"],
+  ["trig", "hall_fallback_trigger"], 4, ["prop", "chasm_lure", "delete"],
+])}`;
       },
     },
     {
@@ -218,95 +213,61 @@ script sc_lures():
         e.decl("objective", "defend_objective");
         e.decl("objective", "transept_objective");
         e.sq(...sqs, "breech_d1_squad");
-        return `# The nodes of the core, one handler per node, with the squads, tasks and waits of the 56578 reference script (its values and order). ours: the squads are
-# pointed at their objective as the core phase starts, and the node triggers are read by the phase.
+        const S = (...ns) => ns.map((n) => `${n}_squad`);
+        const T = (task, ...ns) => ns.map((n) => [`${n}_squad`, task]);
+        return `${PRELUDE}
+
+# The core's nodes as lanes of beats (see beats.mjs): squads, tasks, triggers and gaps are the 56578 reference script's values. ours: the squads are pointed at
+# their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
     for sq in ${e.list(sqs.slice(0, 9))}:
         sq.set_objective(defend_objective)
     for sq in ${e.list(sqs.slice(9))}:
         sq.set_objective(transept_objective)
-    place(intro_minion1_squad, "0xF5B47242")
+    ${beats(e, [["place", ["intro_minion1_squad", "0xF5B47242"]]])}
 
 def after_view():
-    sleep(1)
-    intro_minion1_squad.set_task("0x87B3B833")
+    ${beats(e, [["wake", "lane_view"]])}
+
+${lane(e, "lane_view", [1, ["tasks", ["intro_minion1_squad", "0x87B3B833"]]])}
 
 def after_passage():
-    sc_passage_wave.wake()
+    ${beats(e, [["wake", "lane_passage"]])}
 
-script sc_passage_wave():
-    sleep(15)
-    place(wall_minion1_squad, "0x8035DEA7")
-    place(wall_minion2_squad, "0x8035DEA7")
-    sleep(1)
-    place(breech_anchor1_squad, "0xEE61A05E")
-    place(breech_summon1_squad, "0x5C19FE06")
-    sleep(8)
-    place(shroud_transept_minion0_squad, "0x1ACD0C25")
-    place(wall_transept_minion0_squad, "0x71FFF76C")
-    place(breech_transept_minion0_squad, "0x9CAB2474")
-    place(null_transept_minion0_squad, "0x27AD6437")
-    sc_null_side.wake()
-    sc_wall_side.wake()
-    sc_breech_side.wake()
+${lane(e, "lane_passage", [
+  15, ["place", ...T("0x8035DEA7", "wall_minion1", "wall_minion2")], 1,
+  ["place", ["breech_anchor1_squad", "0xEE61A05E"], ["breech_summon1_squad", "0x5C19FE06"]], 8,
+  ["place", ["shroud_transept_minion0_squad", "0x1ACD0C25"], ["wall_transept_minion0_squad", "0x71FFF76C"], ["breech_transept_minion0_squad", "0x9CAB2474"], ["null_transept_minion0_squad", "0x27AD6437"]],
+  ["reset", "null_trigger", "wall_trigger", "breech_trigger"], ["wake", "lane_null"], ["wake", "lane_wall"], ["wake", "lane_breech"],
+])}
 
-script sc_null_side():
-    sleep_until(null_trigger.is_triggered())
-    sleep(1)
-    place(null_transept_taken1_squad, "0x01C718D9")
-    sleep(3)
-    null_transept_minion0_squad.set_task("0x01C718D9")
+${lane(e, "lane_null", [["trig", "null_trigger"], 1, ["place", ["null_transept_taken1_squad", "0x01C718D9"]], 3, ["tasks", ["null_transept_minion0_squad", "0x01C718D9"]]])}
 
-script sc_wall_side():
-    sleep_until(wall_trigger.is_triggered())
-    sleep(1)
-    place(wall_transept_taken1_squad, "0x2C13E609")
-    sleep(3)
-    breech_anchor1_squad.set_task("0x23E66702")
+${lane(e, "lane_wall", [["trig", "wall_trigger"], 1, ["place", ["wall_transept_taken1_squad", "0x2C13E609"]], 3, ["tasks", ["breech_anchor1_squad", "0x23E66702"]]])}
 
-script sc_breech_side():
-    sleep_until(breech_trigger.is_triggered())
-    sleep(1)
-    place(breech_transept_taken1_squad, "0xC7CF30D1")
+${lane(e, "lane_breech", [["trig", "breech_trigger"], 1, ["place", ["breech_transept_taken1_squad", "0xC7CF30D1"]]])}
 
 def after_breech_node():
-    sc_breech_node_squads.wake()
+    ${beats(e, [["wake", "lane_node"]])}
 
-script sc_breech_node_squads():
-    sleep(3)
-    place(shroud_transept_taken1_squad, "0x802903C0")
-    sleep(3)
-    place(gateway_anchor1_squad, "0x3FD4E60E")
-    sleep(2)
-    place(gateway_minion1_squad, "0x3FD4E60E")
-    sleep(7)
-    place(breech_anchor2_squad, "0xEE61A05E")
-    place(breech_summon2_squad, "0x5C19FE06")
-    sleep(2)
-    breech_anchor2_squad.set_task("0x23E66702")
-    sleep(6)
-    breech_anchor1_squad.set_task("0xEE61A05E")
-    breech_anchor2_squad.set_task("0xEE61A05E")
-    sleep(2)
-    place(breech_minion1_squad, "0x31570B4C")
-    sleep(2)
-    place(breech_minion3_squad, "0x31570B4C")
+${lane(e, "lane_node", [
+  3, ["place", ["shroud_transept_taken1_squad", "0x802903C0"]], 3, ["place", ["gateway_anchor1_squad", "0x3FD4E60E"]], 2, ["place", ["gateway_minion1_squad", "0x3FD4E60E"]], 7,
+  ["place", ["breech_anchor2_squad", "0xEE61A05E"], ["breech_summon2_squad", "0x5C19FE06"]], 2, ["tasks", ["breech_anchor2_squad", "0x23E66702"]], 6,
+  ["tasks", ["breech_anchor1_squad", "0xEE61A05E"], ["breech_anchor2_squad", "0xEE61A05E"]], 2, ["place", ["breech_minion1_squad", "0x31570B4C"]], 2,
+  ["place", ["breech_minion3_squad", "0x31570B4C"]],
+])}
 
 def core_falls():
-    sleep(2)
-    gateway_minion1_squad.set_task("0x5A26612F")
-    gateway_anchor1_squad.set_task("0x5A26612F")
+    ${beats(e, [2, ["tasks", ["gateway_minion1_squad", "0x5A26612F"], ["gateway_anchor1_squad", "0x5A26612F"]]])}
 
-# the retreat: a second wave's squad 6 s into the breech phase, then the transept squads all fall back
+# the retreat: a squad comes 6 s into the breech phase, then the transept squads all fall back
 def begin_retreat():
-    sc_retreat_squads.wake()
+    ${beats(e, [["wake", "lane_retreat"]])}
 
-script sc_retreat_squads():
-    sleep(6)
-    place(transept_h1_squad, "0xC1615B2C")
-    sleep(4)
-    for sq in [wall_transept_minion0_squad, wall_transept_taken1_squad, breech_transept_minion0_squad, breech_transept_taken1_squad, null_transept_minion0_squad]:
-        sq.set_task("0x1AA01489")
+${lane(e, "lane_retreat", [
+  6, ["place", ["transept_h1_squad", "0xC1615B2C"]], 4,
+  ["tasks", ...T("0x1AA01489", "wall_transept_minion0", "wall_transept_taken1", "breech_transept_minion0", "breech_transept_taken1", "null_transept_minion0")],
+])}
 
 def place_breech():
     pass`;
@@ -323,64 +284,41 @@ def place_breech():
         e.decl("objective", "assault_objective");
         e.sq(...cabal, ...hive, "goliath_squad");
         e.obj("door_stern", "flag", "playership_target");
-        return `# The first Cabal and Hive squads stand at the breech as the phase begins, each with its task (the 56578 reference script's values and order); the stern door is
-# ajar. ours: every squad is pointed at the assault's objective here, and the cutters' flight, the goliath's own entry and the heavy caches are not written.
+        const T = (task, ...ns) => ns.map((n) => [n, task]);
+        return `${PRELUDE}
+
+# The breech's squads as lanes of beats (see beats.mjs): tasks, gaps and the order are the 56578 reference script's values. ours: every squad is pointed at the
+# assault's objective here, and the cutters' flight, the goliath's own entry and the heavy caches are not written.
 def begin_breech():
     for sq in ${e.list([...cabal, ...hive, "goliath_squad"])}:
         sq.set_objective(assault_objective)
-    door_stern.create()
-    door_stern.set_device_position(0.4)
-    for sq in [hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad]:
-        place(sq, "0x44E90289")
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        place(sq, "0xE5135CA6")
-    place(cabal_w1s4_squad, "0xF420502A")
+    ${beats(e, [
+      ["prop", "door_stern", "create"], ["prop", "door_stern", 0.4],
+      ["place", ...T("0x44E90289", "hive_intro_squad", "hive_w1s1_squad", "hive_w1s2_squad"), ...T("0xE5135CA6", "cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad"), ["cabal_w1s4_squad", "0xF420502A"]],
+    ])}
 
-# the assault begins: the first squads go for the party
 def begin_assault():
-    for sq in [hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad]:
-        sq.set_task("0x091F7F8C")
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        sq.set_task("0x5AAD454A")
+    ${beats(e, [["tasks", ...T("0x091F7F8C", "hive_intro_squad", "hive_w1s1_squad", "hive_w1s2_squad"), ...T("0x5AAD454A", "cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad")]])}
 
 def link_deployed():
-    sc_flag_up.wake()
+    ${beats(e, [["wake", "lane_flag"]])}
 
-script sc_flag_up():
-    sleep(1)
-    flag.create()
-    sleep(4)
-    place(hive_w2s1_squad, "0xF42F359B")
+${lane(e, "lane_flag", [1, ["prop", "flag", "create"], 4, ["place", ["hive_w2s1_squad", "0xF42F359B"]]])}
 
-# the counterattack: the first squads change task, the goliath comes in and the stern door opens, the second Cabal wave follows, then the playership's marker
-# comes and goes, and the Hive's third wave arrives; the objective is done when the goliath is dead
+# the counterattack: the first squads change task, the goliath comes in as the stern door opens, then the second Cabal wave, the playership's marker comes and
+# goes, and the Hive's third wave arrives; the objective is done when the goliath is dead
 def begin_counterattack():
-    sc_counterattack.wake()
+    ${beats(e, [["wake", "lane_counter"]])}
 
-script sc_counterattack():
-    for sq in [hive_w1s1_squad, hive_w1s2_squad]:
-        sq.set_task("0xFAAE66F7")
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        sq.set_task("0xD09F3EB8")
-    place(goliath_squad, "0x56BE3A40")
-    door_stern.set_device_position(1)
-    sleep(1)
-    for sq in [cabal_w2s1_squad, cabal_w2s2_squad, cabal_w2s3_squad]:
-        place(sq, "0xD09F3EB8")
-    sleep(8)
-    playership_target.create()
-    sleep(5)
-    playership_target.delete_object()
-    sleep(14)
-    place(hive_w3s3_squad, "0x574867BF")
-    place(hive_w3s4_squad, "0x574867BF")
-    place(cabal_w2s4_squad, "0xF420502A")
-    sleep(19)
-    place(hive_w3s2_squad, "0xFAAE66F7")
-    sleep(1)
-    hive_w3s4_squad.set_task("0xC6E18C7D")
-    sleep_until(${e.D("goliath_squad")})
-    assault_done = true
+${lane(e, "lane_counter", [
+  ["tasks", ...T("0xFAAE66F7", "hive_w1s1_squad", "hive_w1s2_squad"), ...T("0xD09F3EB8", "cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad")],
+  ["place", ["goliath_squad", "0x56BE3A40"]], ["prop", "door_stern", 1], 1,
+  ["place", ...T("0xD09F3EB8", "cabal_w2s1_squad", "cabal_w2s2_squad", "cabal_w2s3_squad")], 8,
+  ["prop", "playership_target", "create"], 5, ["prop", "playership_target", "delete"], 14,
+  ["place", ["hive_w3s3_squad", "0x574867BF"], ["hive_w3s4_squad", "0x574867BF"], ["cabal_w2s4_squad", "0xF420502A"]], 19,
+  ["place", ["hive_w3s2_squad", "0xFAAE66F7"]], 1, ["tasks", ["hive_w3s4_squad", "0xC6E18C7D"]],
+  ["down", "goliath_squad"], ["flag", "assault_done"],
+])}
 
 def assault_cleared():
     return assault_done`;
@@ -389,11 +327,5 @@ def assault_cleared():
   ],
 };
 
-// A placement line is written place(squad, task) in the bodies above and expands here to the task and the placement.
-const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
-for (const enc of spec.encounters) {
-  const body = enc.body;
-  enc.body = (e) => expand(body(e));
-}
 
 if (process.argv[1]?.endsWith("dreadnaught.mjs")) console.log(JSON.stringify(build(spec)));

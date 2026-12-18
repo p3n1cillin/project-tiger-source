@@ -12,6 +12,8 @@
 # in the rows.
 
 @activity_bundle(0xb38f4748)
+bool placed_back_anchor_squad = false
+bool placed_running_cabal_squad = false
 objective mission_darksnow_impactsite_objective
 squad back_anchor_squad
 squad running_cabal_squad
@@ -67,8 +69,12 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The stronghold's own beats, in the values and order of the 56578 reference script: the strobe light and the takeoff pad stand at the start, the two squads
-# come at the flyover trigger, the pad and the strobe change at the mid anchor trigger, and the buzzby ship comes and goes by its own triggers.
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
+# The stronghold as lanes of beats (see beats.mjs; the 56578 reference script's triggers, tasks and gaps): the strobe light and the takeoff pad stand at the
+# start, the two squads come at the flyover trigger, the pad and the strobe change at the mid anchor trigger, and the buzzby ship comes and goes.
 def begin_stronghold():
     back_anchor_squad.set_objective(mission_darksnow_impactsite_objective)
     running_cabal_squad.set_objective(mission_darksnow_impactsite_objective)
@@ -76,20 +82,22 @@ def begin_stronghold():
     stronghold_strobelight_object.set_device_position(0)
     takeoff_object.create()
     takeoff_object.set_device_position(0)
-    sc_flyover.wake()
-    sc_mid_anchor.wake()
-    sc_buzzby.wake()
+    lane_flyover.wake()
+    lane_anchor.wake()
+    lane_buzzby.wake()
 
-script sc_flyover():
+script lane_flyover():
     flyover_trigger.reset()
     sleep_until(flyover_trigger.is_triggered())
     sleep(0.4)
     back_anchor_squad.set_task("fallback")
     back_anchor_squad.place()
+    placed_back_anchor_squad = true
     running_cabal_squad.set_task("fallback")
     running_cabal_squad.place()
+    placed_running_cabal_squad = true
 
-script sc_mid_anchor():
+script lane_anchor():
     mid_anchor_trigger.reset()
     sleep_until(mid_anchor_trigger.is_triggered())
     sleep(1.1)
@@ -97,7 +105,7 @@ script sc_mid_anchor():
     sleep(0.5)
     stronghold_strobelight_object.set_device_position(1)
 
-script sc_buzzby():
+script lane_buzzby():
     buzzby_trigger.reset()
     sleep_until(buzzby_trigger.is_triggered())
     sleep(1.5)

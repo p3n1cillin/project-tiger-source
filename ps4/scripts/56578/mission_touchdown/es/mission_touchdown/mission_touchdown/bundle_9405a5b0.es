@@ -10,6 +10,8 @@
 # the row names.
 
 @activity_bundle(0x9405a5b0)
+bool placed_cave2_h1_squad = false
+bool placed_hall1_h1_squad = false
 objective infiltrate_objective
 squad cave2_h1_squad
 squad hall1_h1_squad
@@ -59,22 +61,29 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the cave and hall squads wait for the shroud trigger, with their tasks (the 56578 reference script's values); the lures stand while the party crosses the hall
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
+# The cave and hall squads wait for the shroud trigger, each with its task, and the lures stand while the party crosses the hall (lanes of beats, see
+# beats.mjs; the 56578 reference script's values).
 def place_caves():
     cave2_h1_squad.set_objective(infiltrate_objective)
     hall1_h1_squad.set_objective(infiltrate_objective)
-    sc_shroud_squads.wake()
-    sc_lures.wake()
+    lane_shroud.wake()
+    lane_lures.wake()
 
-script sc_shroud_squads():
+script lane_shroud():
     shroud_trigger.reset()
     sleep_until(shroud_trigger.is_triggered())
     cave2_h1_squad.set_task("0x88697CA4")
     cave2_h1_squad.place()
+    placed_cave2_h1_squad = true
     hall1_h1_squad.set_task("0xC73B9F5D")
     hall1_h1_squad.place()
+    placed_hall1_h1_squad = true
 
-script sc_lures():
+script lane_lures():
     hall_lure.create()
     hall_kickoff_trigger.reset()
     sleep_until(hall_kickoff_trigger.is_triggered())

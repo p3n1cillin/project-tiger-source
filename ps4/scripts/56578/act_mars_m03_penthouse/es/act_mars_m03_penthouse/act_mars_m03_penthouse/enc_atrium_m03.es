@@ -276,9 +276,11 @@ script lane_cloud_a():
     sleep(0.8)
     sq_atrium_dn_vex_anchor1.set_task("0x754B10E3")
     sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_anchor1)
+    sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
     placed_sq_atrium_dn_vex_anchor1 = true
     sq_atrium_dn_vex_support2.set_task("0xC633272D")
     sq_atrium_dn_vex_cloud1__vex_cloud.drop_squad(sq_atrium_dn_vex_support2)
+    sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
     placed_sq_atrium_dn_vex_support2 = true
     sleep_until_timeout(not sq_atrium_dn_vex_cloud1__vex_cloud.is_dropping(), 60)  # open value (ours)
     lane_atrium_vex.wake()
@@ -291,6 +293,7 @@ script lane_cloud_b():
     sleep(0.8)
     sq_atrium_dn_vex_support1.set_task("0xDCB4F965")
     sq_atrium_dn_vex_cloud2__vex_cloud.drop_squad(sq_atrium_dn_vex_support1)
+    sleep_until_timeout(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
     placed_sq_atrium_dn_vex_support1 = true
     sleep_until_timeout(not sq_atrium_dn_vex_cloud2__vex_cloud.is_dropping(), 60)  # open value (ours)
     sleep(6.3)

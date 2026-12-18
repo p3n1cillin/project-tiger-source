@@ -12,6 +12,22 @@
 
 @activity_bundle(0x0c6ea3a4)
 bool assault_done = false
+bool placed_cabal_w1s1_squad = false
+bool placed_cabal_w1s2_squad = false
+bool placed_cabal_w1s3_squad = false
+bool placed_cabal_w1s4_squad = false
+bool placed_hive_intro_squad = false
+bool placed_hive_w1s1_squad = false
+bool placed_hive_w1s2_squad = false
+bool placed_hive_w2s1_squad = false
+bool placed_goliath_squad = false
+bool placed_cabal_w2s1_squad = false
+bool placed_cabal_w2s2_squad = false
+bool placed_cabal_w2s3_squad = false
+bool placed_cabal_w2s4_squad = false
+bool placed_hive_w3s3_squad = false
+bool placed_hive_w3s4_squad = false
+bool placed_hive_w3s2_squad = false
 objective assault_objective
 squad cabal_w1s1_squad
 squad cabal_w1s2_squad
@@ -102,77 +118,105 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The first Cabal and Hive squads stand at the breech as the phase begins, each with its task (the 56578 reference script's values and order); the stern door is
-# ajar. ours: every squad is pointed at the assault's objective here, and the cutters' flight, the goliath's own entry and the heavy caches are not written.
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
+# The breech's squads as lanes of beats (see beats.mjs): tasks, gaps and the order are the 56578 reference script's values. ours: every squad is pointed at the
+# assault's objective here, and the cutters' flight, the goliath's own entry and the heavy caches are not written.
 def begin_breech():
     for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad, cabal_w1s4_squad, cabal_w2s1_squad, cabal_w2s2_squad, cabal_w2s3_squad, cabal_w2s4_squad, hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad, hive_w2s1_squad, hive_w3s2_squad, hive_w3s3_squad, hive_w3s4_squad, goliath_squad]:
         sq.set_objective(assault_objective)
     door_stern.create()
     door_stern.set_device_position(0.4)
-    for sq in [hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad]:
-        sq.set_task("0x44E90289")
-        carry_mark(sq)
-        sq.place()
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        sq.set_task("0xE5135CA6")
-        carry_mark(sq)
-        sq.place()
+    cabal_w1s1_squad.set_task("0xE5135CA6")
+    cabal_w1s1_squad.place()
+    placed_cabal_w1s1_squad = true
+    cabal_w1s2_squad.set_task("0xE5135CA6")
+    cabal_w1s2_squad.place()
+    placed_cabal_w1s2_squad = true
+    cabal_w1s3_squad.set_task("0xE5135CA6")
+    cabal_w1s3_squad.place()
+    placed_cabal_w1s3_squad = true
     cabal_w1s4_squad.set_task("0xF420502A")
     cabal_w1s4_squad.place()
+    placed_cabal_w1s4_squad = true
+    hive_intro_squad.set_task("0x44E90289")
+    hive_intro_squad.place()
+    placed_hive_intro_squad = true
+    hive_w1s1_squad.set_task("0x44E90289")
+    hive_w1s1_squad.place()
+    placed_hive_w1s1_squad = true
+    hive_w1s2_squad.set_task("0x44E90289")
+    hive_w1s2_squad.place()
+    placed_hive_w1s2_squad = true
 
-# the assault begins: the first squads go for the party
 def begin_assault():
-    for sq in [hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad]:
-        sq.set_task("0x091F7F8C")
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        sq.set_task("0x5AAD454A")
+    cabal_w1s1_squad.set_task("0x5AAD454A")
+    cabal_w1s2_squad.set_task("0x5AAD454A")
+    cabal_w1s3_squad.set_task("0x5AAD454A")
+    hive_intro_squad.set_task("0x091F7F8C")
+    hive_w1s1_squad.set_task("0x091F7F8C")
+    hive_w1s2_squad.set_task("0x091F7F8C")
 
 def link_deployed():
-    sc_flag_up.wake()
+    lane_flag.wake()
 
-script sc_flag_up():
+script lane_flag():
     sleep(1)
     flag.create()
     sleep(4)
     hive_w2s1_squad.set_task("0xF42F359B")
     hive_w2s1_squad.place()
+    placed_hive_w2s1_squad = true
 
-# the counterattack: the first squads change task, the goliath comes in and the stern door opens, the second Cabal wave follows, then the playership's marker
-# comes and goes, and the Hive's third wave arrives; the objective is done when the goliath is dead
+# the counterattack: the first squads change task, the goliath comes in as the stern door opens, then the second Cabal wave, the playership's marker comes and
+# goes, and the Hive's third wave arrives; the objective is done when the goliath is dead
 def begin_counterattack():
-    sc_counterattack.wake()
+    lane_counter.wake()
 
-script sc_counterattack():
-    for sq in [hive_w1s1_squad, hive_w1s2_squad]:
-        sq.set_task("0xFAAE66F7")
-    for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad]:
-        sq.set_task("0xD09F3EB8")
+script lane_counter():
+    cabal_w1s1_squad.set_task("0xD09F3EB8")
+    cabal_w1s2_squad.set_task("0xD09F3EB8")
+    cabal_w1s3_squad.set_task("0xD09F3EB8")
+    hive_w1s1_squad.set_task("0xFAAE66F7")
+    hive_w1s2_squad.set_task("0xFAAE66F7")
     goliath_squad.set_task("0x56BE3A40")
     carry_mark(goliath_squad)
     goliath_squad.place()
+    placed_goliath_squad = true
     door_stern.set_device_position(1)
     sleep(1)
-    for sq in [cabal_w2s1_squad, cabal_w2s2_squad, cabal_w2s3_squad]:
-        sq.set_task("0xD09F3EB8")
-        carry_mark(sq)
-        sq.place()
+    cabal_w2s1_squad.set_task("0xD09F3EB8")
+    cabal_w2s1_squad.place()
+    placed_cabal_w2s1_squad = true
+    cabal_w2s2_squad.set_task("0xD09F3EB8")
+    cabal_w2s2_squad.place()
+    placed_cabal_w2s2_squad = true
+    cabal_w2s3_squad.set_task("0xD09F3EB8")
+    cabal_w2s3_squad.place()
+    placed_cabal_w2s3_squad = true
     sleep(8)
     playership_target.create()
     sleep(5)
     playership_target.delete_object()
     sleep(14)
-    hive_w3s3_squad.set_task("0x574867BF")
-    hive_w3s3_squad.place()
-    hive_w3s4_squad.set_task("0x574867BF")
-    hive_w3s4_squad.place()
     cabal_w2s4_squad.set_task("0xF420502A")
     cabal_w2s4_squad.place()
+    placed_cabal_w2s4_squad = true
+    hive_w3s3_squad.set_task("0x574867BF")
+    hive_w3s3_squad.place()
+    placed_hive_w3s3_squad = true
+    hive_w3s4_squad.set_task("0x574867BF")
+    hive_w3s4_squad.place()
+    placed_hive_w3s4_squad = true
     sleep(19)
     hive_w3s2_squad.set_task("0xFAAE66F7")
     hive_w3s2_squad.place()
+    placed_hive_w3s2_squad = true
     sleep(1)
     hive_w3s4_squad.set_task("0xC6E18C7D")
-    sleep_until(squads_dead([goliath_squad], []))
+    sleep_until(placed_goliath_squad and squads_dead([goliath_squad], []))
     assault_done = true
 
 def assault_cleared():

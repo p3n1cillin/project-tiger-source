@@ -11,6 +11,26 @@
 # sequences and the other triggers. Authored from the row names.
 
 @activity_bundle(0x9e7d3c02)
+bool placed_intro_minion1_squad = false
+bool placed_wall_minion1_squad = false
+bool placed_wall_minion2_squad = false
+bool placed_breech_anchor1_squad = false
+bool placed_breech_summon1_squad = false
+bool placed_shroud_transept_minion0_squad = false
+bool placed_wall_transept_minion0_squad = false
+bool placed_breech_transept_minion0_squad = false
+bool placed_null_transept_minion0_squad = false
+bool placed_null_transept_taken1_squad = false
+bool placed_wall_transept_taken1_squad = false
+bool placed_breech_transept_taken1_squad = false
+bool placed_shroud_transept_taken1_squad = false
+bool placed_gateway_anchor1_squad = false
+bool placed_gateway_minion1_squad = false
+bool placed_breech_anchor2_squad = false
+bool placed_breech_summon2_squad = false
+bool placed_breech_minion1_squad = false
+bool placed_breech_minion3_squad = false
+bool placed_transept_h1_squad = false
 objective defend_objective
 objective transept_objective
 squad intro_minion1_squad
@@ -78,8 +98,12 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The nodes of the core, one handler per node, with the squads, tasks and waits of the 56578 reference script (its values and order). ours: the squads are
-# pointed at their objective as the core phase starts, and the node triggers are read by the phase.
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
+# The core's nodes as lanes of beats (see beats.mjs): squads, tasks, triggers and gaps are the 56578 reference script's values. ours: the squads are pointed at
+# their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
     for sq in [intro_minion1_squad, wall_minion1_squad, wall_minion2_squad, breech_minion1_squad, breech_minion3_squad, breech_anchor1_squad, breech_anchor2_squad, breech_summon1_squad, breech_summon2_squad]:
         sq.set_objective(defend_objective)
@@ -87,81 +111,101 @@ def begin_core():
         sq.set_objective(transept_objective)
     intro_minion1_squad.set_task("0xF5B47242")
     intro_minion1_squad.place()
+    placed_intro_minion1_squad = true
 
 def after_view():
+    lane_view.wake()
+
+script lane_view():
     sleep(1)
     intro_minion1_squad.set_task("0x87B3B833")
 
 def after_passage():
-    sc_passage_wave.wake()
+    lane_passage.wake()
 
-script sc_passage_wave():
+script lane_passage():
     sleep(15)
     wall_minion1_squad.set_task("0x8035DEA7")
     wall_minion1_squad.place()
+    placed_wall_minion1_squad = true
     wall_minion2_squad.set_task("0x8035DEA7")
     wall_minion2_squad.place()
+    placed_wall_minion2_squad = true
     sleep(1)
     breech_anchor1_squad.set_task("0xEE61A05E")
     breech_anchor1_squad.place()
+    placed_breech_anchor1_squad = true
     breech_summon1_squad.set_task("0x5C19FE06")
     breech_summon1_squad.place()
+    placed_breech_summon1_squad = true
     sleep(8)
     shroud_transept_minion0_squad.set_task("0x1ACD0C25")
     shroud_transept_minion0_squad.place()
+    placed_shroud_transept_minion0_squad = true
     wall_transept_minion0_squad.set_task("0x71FFF76C")
     wall_transept_minion0_squad.place()
+    placed_wall_transept_minion0_squad = true
     breech_transept_minion0_squad.set_task("0x9CAB2474")
     breech_transept_minion0_squad.place()
+    placed_breech_transept_minion0_squad = true
     null_transept_minion0_squad.set_task("0x27AD6437")
     null_transept_minion0_squad.place()
-    sc_null_side.wake()
-    sc_wall_side.wake()
-    sc_breech_side.wake()
-
-script sc_null_side():
+    placed_null_transept_minion0_squad = true
     null_trigger.reset()
+    wall_trigger.reset()
+    breech_trigger.reset()
+    lane_null.wake()
+    lane_wall.wake()
+    lane_breech.wake()
+
+script lane_null():
     sleep_until(null_trigger.is_triggered())
     sleep(1)
     null_transept_taken1_squad.set_task("0x01C718D9")
     null_transept_taken1_squad.place()
+    placed_null_transept_taken1_squad = true
     sleep(3)
     null_transept_minion0_squad.set_task("0x01C718D9")
 
-script sc_wall_side():
-    wall_trigger.reset()
+script lane_wall():
     sleep_until(wall_trigger.is_triggered())
     sleep(1)
     wall_transept_taken1_squad.set_task("0x2C13E609")
     wall_transept_taken1_squad.place()
+    placed_wall_transept_taken1_squad = true
     sleep(3)
     breech_anchor1_squad.set_task("0x23E66702")
 
-script sc_breech_side():
-    breech_trigger.reset()
+script lane_breech():
     sleep_until(breech_trigger.is_triggered())
     sleep(1)
     breech_transept_taken1_squad.set_task("0xC7CF30D1")
     breech_transept_taken1_squad.place()
+    placed_breech_transept_taken1_squad = true
 
 def after_breech_node():
-    sc_breech_node_squads.wake()
+    lane_node.wake()
 
-script sc_breech_node_squads():
+script lane_node():
     sleep(3)
     shroud_transept_taken1_squad.set_task("0x802903C0")
     shroud_transept_taken1_squad.place()
+    placed_shroud_transept_taken1_squad = true
     sleep(3)
     gateway_anchor1_squad.set_task("0x3FD4E60E")
     gateway_anchor1_squad.place()
+    placed_gateway_anchor1_squad = true
     sleep(2)
     gateway_minion1_squad.set_task("0x3FD4E60E")
     gateway_minion1_squad.place()
+    placed_gateway_minion1_squad = true
     sleep(7)
     breech_anchor2_squad.set_task("0xEE61A05E")
     breech_anchor2_squad.place()
+    placed_breech_anchor2_squad = true
     breech_summon2_squad.set_task("0x5C19FE06")
     breech_summon2_squad.place()
+    placed_breech_summon2_squad = true
     sleep(2)
     breech_anchor2_squad.set_task("0x23E66702")
     sleep(6)
@@ -170,26 +214,32 @@ script sc_breech_node_squads():
     sleep(2)
     breech_minion1_squad.set_task("0x31570B4C")
     breech_minion1_squad.place()
+    placed_breech_minion1_squad = true
     sleep(2)
     breech_minion3_squad.set_task("0x31570B4C")
     breech_minion3_squad.place()
+    placed_breech_minion3_squad = true
 
 def core_falls():
     sleep(2)
     gateway_minion1_squad.set_task("0x5A26612F")
     gateway_anchor1_squad.set_task("0x5A26612F")
 
-# the retreat: a second wave's squad 6 s into the breech phase, then the transept squads all fall back
+# the retreat: a squad comes 6 s into the breech phase, then the transept squads all fall back
 def begin_retreat():
-    sc_retreat_squads.wake()
+    lane_retreat.wake()
 
-script sc_retreat_squads():
+script lane_retreat():
     sleep(6)
     transept_h1_squad.set_task("0xC1615B2C")
     transept_h1_squad.place()
+    placed_transept_h1_squad = true
     sleep(4)
-    for sq in [wall_transept_minion0_squad, wall_transept_taken1_squad, breech_transept_minion0_squad, breech_transept_taken1_squad, null_transept_minion0_squad]:
-        sq.set_task("0x1AA01489")
+    wall_transept_minion0_squad.set_task("0x1AA01489")
+    wall_transept_taken1_squad.set_task("0x1AA01489")
+    breech_transept_minion0_squad.set_task("0x1AA01489")
+    breech_transept_taken1_squad.set_task("0x1AA01489")
+    null_transept_minion0_squad.set_task("0x1AA01489")
 
 def place_breech():
     pass

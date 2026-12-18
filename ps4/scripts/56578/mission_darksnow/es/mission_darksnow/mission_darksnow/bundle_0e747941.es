@@ -16,6 +16,21 @@
 
 @activity_bundle(0x0e747941)
 bool knight_here = false
+bool placed_taken_knight_squad = false
+bool placed_init_psion_squad01 = false
+bool placed_init_psion_squad02 = false
+bool placed_init_psion_squad03 = false
+bool placed_init_psion_squad04 = false
+bool placed_hall_cabal_squad = false
+bool placed_hall_psion_squad = false
+bool placed_door_phalanx_squad = false
+bool placed_cabal_playfight_squad = false
+bool placed_hall_phalanx_squad01 = false
+bool placed_hall_phalanx_squad02 = false
+bool placed_hall_phalanx_squad03 = false
+bool placed_hall_anchor_squad01 = false
+bool placed_hall_anchor_squad02 = false
+bool placed_hall_anchor_phalanx_squad01 = false
 objective mission_darksnow_base_objective
 squad init_psion_squad01
 squad init_psion_squad02
@@ -112,26 +127,40 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The base, in the values and order of the 56578 reference script (its lures, strobes, elevator cinematic, portal performances and Taken effect are not written).
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
+# The base as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; its lures, strobes, elevator cinematic, portal
+# performances and Taken effect are not written).
 def begin_base():
     for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04, taken_knight_squad, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad, hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03, hall_anchor_squad01, hall_anchor_squad02, hall_anchor_phalanx_squad01]:
         sq.set_objective(mission_darksnow_base_objective)
     taken_portal_squad01__centurion.place()
 
-# the reveal: the door opens, 10 s later the four psion squads and the knight come, and the psions fall back in turn
+# the reveal: the door opens, 10 s later the psion squads and the knight come, and the psions fall back in turn
 def begin_reveal():
-    sc_reveal.wake()
+    lane_reveal.wake()
 
-script sc_reveal():
+script lane_reveal():
     taken_door_device.set_device_position(0)
     sleep(10)
-    for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04]:
-        sq.set_task("psions")
-        carry_mark(sq)
-        sq.place()
     taken_knight_squad.set_task("0xBE3D4ABB")
     carry_mark(taken_knight_squad)
     taken_knight_squad.place()
+    placed_taken_knight_squad = true
+    init_psion_squad01.set_task("psions")
+    init_psion_squad01.place()
+    placed_init_psion_squad01 = true
+    init_psion_squad02.set_task("psions")
+    init_psion_squad02.place()
+    placed_init_psion_squad02 = true
+    init_psion_squad03.set_task("psions")
+    init_psion_squad03.place()
+    placed_init_psion_squad03 = true
+    init_psion_squad04.set_task("psions")
+    init_psion_squad04.place()
+    placed_init_psion_squad04 = true
     knight_here = true
     sleep(3)
     init_psion_squad02.set_task("psions_upper_back")
@@ -146,42 +175,56 @@ def knight_arrived():
 def knight_dead():
     return squads_dead([taken_knight_squad], [])
 
-# the hall: the Cabal and the Taken fight on the way to the airfield, the phalanxes and the anchors come at their own triggers
+# the hall: the Cabal and the Taken fight on the way to the airfield; the phalanxes and the anchors come at their own triggers
 def open_hall():
     hall_spawn_trigger.reset()
     hall_phalanxes_trigger.reset()
     hall_anchor_trigger.reset()
-    sc_hall.wake()
-    sc_hall_phalanxes.wake()
-    sc_hall_anchors.wake()
+    lane_hall.wake()
+    lane_hall_p.wake()
+    lane_hall_a.wake()
 
-script sc_hall():
+script lane_hall():
     sleep_until(hall_spawn_trigger.is_triggered())
     sleep(1.3)
-    door_phalanx_squad.set_task("playfight_psions")
-    door_phalanx_squad.place()
     hall_cabal_squad.set_task("psions_upper")
     hall_cabal_squad.place()
+    placed_hall_cabal_squad = true
     hall_psion_squad.set_task("hall_cabal")
     hall_psion_squad.place()
+    placed_hall_psion_squad = true
+    door_phalanx_squad.set_task("playfight_psions")
+    door_phalanx_squad.place()
+    placed_door_phalanx_squad = true
     cabal_playfight_squad.set_task("psions_center")
     cabal_playfight_squad.place()
+    placed_cabal_playfight_squad = true
     post_taken_door_device.set_device_position(1)
 
-script sc_hall_phalanxes():
+script lane_hall_p():
     sleep_until(hall_phalanxes_trigger.is_triggered())
-    for sq in [hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03]:
-        sleep(0.4)
-        sq.set_task("hall_psions")
-        carry_mark(sq)
-        sq.place()
+    sleep(0.4)
+    hall_phalanx_squad01.set_task("hall_psions")
+    hall_phalanx_squad01.place()
+    placed_hall_phalanx_squad01 = true
+    sleep(0.4)
+    hall_phalanx_squad02.set_task("hall_psions")
+    hall_phalanx_squad02.place()
+    placed_hall_phalanx_squad02 = true
+    sleep(0.4)
+    hall_phalanx_squad03.set_task("hall_psions")
+    hall_phalanx_squad03.place()
+    placed_hall_phalanx_squad03 = true
 
-script sc_hall_anchors():
+script lane_hall_a():
     sleep_until(hall_anchor_trigger.is_triggered())
     sleep(1)
     hall_anchor_squad01.set_task("hall_phalanxes")
     hall_anchor_squad01.place()
+    placed_hall_anchor_squad01 = true
     hall_anchor_squad02.set_task("hall_phalanxes")
     hall_anchor_squad02.place()
+    placed_hall_anchor_squad02 = true
     hall_anchor_phalanx_squad01.set_task("hall_psion_back")
     hall_anchor_phalanx_squad01.place()
+    placed_hall_anchor_phalanx_squad01 = true
