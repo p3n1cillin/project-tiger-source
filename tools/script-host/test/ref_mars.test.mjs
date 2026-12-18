@@ -130,3 +130,15 @@ describe("The Buried City follows the earlier reference script on the content ex
     near(t(/o_ghost_top_cage t4#\d+ object present/), t(/o_ghost_bottom_cage t4#\d+ object present/) + 6, "the top cage 6 s after the bottom one");
   });
 });
+
+const TOUCHDOWN = "mission_touchdown";
+describe("Touchdown follows the reference script on the content export", { skip }, () => {
+  it("the breech squads, the counterattack and the nodes' squads go to the reference's tasks in its order", async () => {
+    const logs = await replay(TOUCHDOWN, 3000);
+    const t = (re) => first(logs, re);
+    assert.ok(t(/hive_intro_squad:set_task\(0x44E90289\)/) < t(/hive_intro_squad:set_task\(0x091F7F8C\)/), "placed, then sent at the party");
+    assert.ok(t(/goliath_squad:set_task\(0x56BE3A40\)/) < t(/cabal_w2s1_squad:set_task\(0xD09F3EB8\)/));
+    near(t(/hive_w3s2_squad:set_task\(0xFAAE66F7\)/), t(/hive_w3s3_squad:set_task\(0x574867BF\)/) + 19, "the last Hive squad 19 s after the third wave");
+    assert.ok(t(/intro_minion1_squad:set_task\(0xF5B47242\)/) < t(/wall_minion1_squad:set_task\(0x8035DEA7\)/));
+  });
+});

@@ -4,27 +4,28 @@
 # es\mission_touchdown\mission_touchdown\bundle_9405a5b0.es
 #
 # The caves: the encounter of phase_touchdown_infiltrate_shroud, in the bundle 0x9405a5b0 (no name
-# found for it). Written: cave1_h1_squad and cave2_h1_squad, served by the capture from the start
-# until slice 72 loads. Not written: the third cave squad, the exterior and hall squads, the
-# kickoff and fallback triggers. Authored from the row names.
+# found for it). Written (the 56578 reference script's values and order): the cave and hall squads
+# that come at the shroud trigger, with their tasks, and the two lures with their triggers. Not
+# written: the Taken effect, the other cave, exterior and hall squads, the monitors. Authored from
+# the row names.
 
 @activity_bundle(0x9405a5b0)
-squad cave1_h1_squad
-squad cave2_h1_squad
 objective infiltrate_objective
-
-def arm_squad(sq):
-    sq.set_objective(infiltrate_objective)
+squad cave2_h1_squad
+squad hall1_h1_squad
+object hall_lure
+object chasm_lure
+player_trigger shroud_trigger
+player_trigger hall_kickoff_trigger
+player_trigger hall_fallback_trigger
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -58,5 +59,29 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# the cave and hall squads wait for the shroud trigger, with their tasks (the 56578 reference script's values); the lures stand while the party crosses the hall
 def place_caves():
-    place_squads([cave1_h1_squad, cave2_h1_squad], [])
+    cave2_h1_squad.set_objective(infiltrate_objective)
+    hall1_h1_squad.set_objective(infiltrate_objective)
+    sc_shroud_squads.wake()
+    sc_lures.wake()
+
+script sc_shroud_squads():
+    shroud_trigger.reset()
+    sleep_until(shroud_trigger.is_triggered())
+    cave2_h1_squad.set_task("0x88697CA4")
+    cave2_h1_squad.place()
+    hall1_h1_squad.set_task("0xC73B9F5D")
+    hall1_h1_squad.place()
+
+script sc_lures():
+    hall_lure.create()
+    hall_kickoff_trigger.reset()
+    sleep_until(hall_kickoff_trigger.is_triggered())
+    chasm_lure.create()
+    sleep(2)
+    hall_lure.delete_object()
+    hall_fallback_trigger.reset()
+    sleep_until(hall_fallback_trigger.is_triggered())
+    sleep(4)
+    chasm_lure.delete_object()

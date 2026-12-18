@@ -29,6 +29,7 @@ player_trigger breech_node_capture_trigger bind(breech_node_capture_volume)
 player_trigger passage_node_capture_trigger bind(passage_node_capture_volume)
 player_trigger wall_node_capture_trigger bind(wall_node_capture_volume)
 encounter_handle bundle_45de78dc
+encounter_handle bundle_9e7d3c02
 
 script init(): pass
 
@@ -37,16 +38,26 @@ script complete(): pass
 script main():
     goto_core.announce()
     bundle_45de78dc.place_guards()
+    bundle_9e7d3c02.begin_core()
     view_trigger.reset()
     sleep_until_timeout(view_trigger.is_triggered(), 60)  # open value: ours
     goto_core_fallback.announce()
     fallback_trigger.reset()
     sleep_until(view_trigger.is_triggered() or fallback_trigger.is_triggered())
+    bundle_9e7d3c02.after_view()
     goto_core.finish()
     goto_core_fallback.finish()
     disable_shroud.announce()
-    breech_node_capture_trigger.reset()
+    # the three nodes in the reference's order; the core falls 51 s after the last one, the objective ends 3 s after that
     passage_node_capture_trigger.reset()
+    sleep_until(passage_node_capture_trigger.is_triggered())
+    bundle_9e7d3c02.after_passage()
     wall_node_capture_trigger.reset()
-    sleep_until(breech_node_capture_trigger.is_triggered() and passage_node_capture_trigger.is_triggered() and wall_node_capture_trigger.is_triggered())
+    sleep_until(wall_node_capture_trigger.is_triggered())
+    breech_node_capture_trigger.reset()
+    sleep_until(breech_node_capture_trigger.is_triggered())
+    bundle_9e7d3c02.after_breech_node()
+    sleep(48)
+    bundle_9e7d3c02.core_falls()
+    sleep(3)
     disable_shroud.finish()
