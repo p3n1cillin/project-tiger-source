@@ -58,6 +58,18 @@ L = load()
 
 
 class FailedPlayReportTests(unittest.TestCase):
+    def test_failed_to_start_is_handled_without_a_finished_signal(self):
+        process = types.SimpleNamespace(errorString=lambda: "command not found")
+        launcher = types.SimpleNamespace(
+            proc=process, current_label="Play: This PC", play_output="",
+            say=lambda _: None, on_finished=unittest.mock.Mock(),
+        )
+        errors = types.SimpleNamespace(FailedToStart=0)
+        with patch.object(L, "QProcess", types.SimpleNamespace(ProcessError=errors)):
+            L.Launcher.on_process_error(launcher, process, errors.FailedToStart)
+        launcher.on_finished.assert_called_once_with(1, None)
+        self.assertIn("command not found", launcher.play_output)
+
     def test_report_uses_only_the_failed_attempts_run_folder(self):
         old = Path("old-run")
         current = Path("current-run")

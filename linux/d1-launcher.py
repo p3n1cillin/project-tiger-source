@@ -3883,10 +3883,22 @@ class Launcher(QMainWindow):
         p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         p.readyReadStandardOutput.connect(self.on_output)
         p.finished.connect(self.on_finished)
-        p.errorOccurred.connect(lambda e: self.say(f"could not start: {e}"))
+        p.errorOccurred.connect(lambda error: self.on_process_error(p, error))
         self.proc = p
         p.start(argv[0], argv[1:])
         self.refresh_all()
+
+    def on_process_error(self, process, error):
+        if self.proc is not process:
+            return
+        self.say(f"process error: {error}")
+        if error == QProcess.ProcessError.FailedToStart:
+            # QProcess does not emit finished when it cannot start the child.
+            message = process.errorString()
+            if self.current_label.startswith("Play"):
+                self.play_output = (self.play_output + f"Could not start the launcher command: {message}\n")[-65536:]
+            self.problem = ("The launcher could not start its command.", "See the startup output for details.")
+            self.on_finished(1, None)
 
     def on_output(self, *, final=False):
         if self.proc is None:
