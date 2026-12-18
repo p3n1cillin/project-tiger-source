@@ -172,8 +172,8 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 
 - launcher: after a game crash, buttons respond only to repeated quick presses (#811)
 - Linux: the Windows zip under Proton closes about 5 seconds after start (#911)
-- This PC setup: network setup fails at "Find the virtual network adapter: Invalid class" (#981)
-- This PC: the check says the network is not set up although the adapter exists (Windows 10) (#982)
+- This PC setup: Windows network provider errors can block virtual adapter setup (#981). Setup Check now reports provider errors separately from a missing adapter (offline test).
+- This PC: the check reports the network is missing although an adapter exists on Windows 10 (#982). Retest the updated diagnostic on the reported system.
 - Windows Smart App Control blocks the relay program (#984)
 - First start fails to get configuration files (#988)
 - The launcher does not find game files from a digital copy (no param.sfo) (#989)

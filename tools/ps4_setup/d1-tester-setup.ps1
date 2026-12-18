@@ -498,8 +498,9 @@ function Get-NetworkProblems {
             Where-Object { $_.Profile -eq 'Any' -and (($_ | Get-NetFirewallApplicationFilter).Program -eq $exeFull) })
     }
     if (-not $blocks.Count) { $p.Add('enabled outbound block for the exact emulator, all profiles') }
-    $labAddr = Get-NetIPAddress -IPAddress $LabIp -AddressFamily IPv4 -ErrorAction SilentlyContinue
-    $nic = if ($labAddr) { Get-NetAdapter -InterfaceIndex $labAddr.InterfaceIndex -IncludeHidden -ErrorAction SilentlyContinue } else { $null }
+    # A missing address is a failed check. A provider error belongs in the diagnostic below.
+    $labAddr = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -eq $LabIp } | Select-Object -First 1
+    $nic = if ($labAddr) { Get-NetAdapter -InterfaceIndex $labAddr.InterfaceIndex -IncludeHidden -ErrorAction Stop } else { $null }
     if (-not ($nic -and ($nic.ComponentID -eq '*msloop' -or $nic.InterfaceDescription -like 'Microsoft KM-TEST Loopback Adapter*'))) { $p.Add("lab address $LabIp on the virtual KM-TEST adapter") }
     if ($labAddr -and @(Get-NetRoute -InterfaceIndex $labAddr.InterfaceIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue).Count) { $p.Add('lab adapter has no default route') }
     if ($blocks.Count) {
@@ -535,8 +536,14 @@ if ($needNetwork) {
     } catch {
         # The raw reason goes to the log (stderr); the row says what it means. "Invalid class": this Windows lacks the adapter classes the old setup reads.
         [Console]::Error.WriteLine("d1-tester-setup: network: could not check: $($_.Exception.Message)")
-        $netFixText = if (Test-D1CimClassError $_.Exception.Message) { 'Update to the current release: it needs no network setup. Then press Check again.' } else { $netFix }
-        Add-Check 'network' $false "could not check: $(Get-D1NetworkErrorText $_.Exception.Message)" $netFixText
+        $cimError = Test-D1CimClassError $_.Exception.Message
+        $netFixText = if ($cimError -and -not $Hosted) {
+            'This PC needs working Windows network adapter services. Try Our servers with a current emulator, or restore the Windows network provider and press Check again.'
+        } elseif ($cimError) {
+            'Update the emulator to a release with contained networking, then press Check again.'
+        } else { $netFix }
+        $detail = if ($cimError) { 'Windows could not read its network adapter information' } else { $_.Exception.Message }
+        Add-Check 'network' $false "could not check: $detail" $netFixText
     }
 }
 # The old network setup's redirects, still in the Windows hosts file while the emulator's own contained network is used (hosted servers): no

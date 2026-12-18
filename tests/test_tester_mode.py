@@ -651,6 +651,37 @@ class TesterSetup(unittest.TestCase):
     def checks(self, r):
         return {c['check']: c for c in (j for j in (json.loads(l) for l in r.stdout.splitlines() if l.strip()) if 'check' in j)}
 
+    @unittest.skipUnless(sys.platform == 'win32', 'the adapter check runs only on Windows')
+    def test_adapter_provider_error_is_distinct_from_missing_address(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            wrapper = Path(tmp) / 'setup-wrapper.ps1'
+            wrapper.write_text(r"""
+function Get-NetFirewallProfile { [pscustomobject]@{ Enabled = $true } }
+function Get-NetFirewallRule { }
+function Get-NetIPAddress {
+    [CmdletBinding()] param($AddressFamily)
+    if ($env:T_ADAPTER_ERROR) { [pscustomobject]@{ InterfaceIndex = 42; IPAddress = '10.77.0.2' } }
+}
+function Get-NetAdapter {
+    [CmdletBinding()] param($InterfaceIndex, [switch]$IncludeHidden)
+    Write-Error 'Invalid class'
+}
+& $env:T_SETUP -Json
+exit $LASTEXITCODE
+""", encoding='utf-8')
+            args = ['-File', str(wrapper)]
+            r = pwsh(args, lay.env(T_SETUP=str(TESTER_SETUP), T_ADAPTER_ERROR='1'))
+            net = self.checks(r)['network']
+            self.assertFalse(net['ok'])
+            self.assertIn('could not read its network adapter', net['detail'])
+            self.assertIn('Our servers', net['fix'])
+            self.assertIn('Invalid class', r.stderr)
+            r = pwsh(args, lay.env(T_SETUP=str(TESTER_SETUP), T_ADAPTER_ERROR=''))
+            net = self.checks(r)['network']
+            self.assertFalse(net['ok'])
+            self.assertIn('on the virtual KM-TEST adapter', net['detail'])
+
     def test_eleven_checks_as_json_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)

@@ -14,7 +14,7 @@
 - Perks swapped mid-mission apply from the next mission.
 - **New Guardian**: our servers: the empty slot works, but takes the place of your Guardian (we keep a copy). This PC: Options > Start over as a new Guardian.
 - **Linux**: use the **Linux zip**. The Windows zip under Proton can close ~5 s after start; not fixed.
-- **This PC** is a local copy of Our servers (experimental); network setup once per folder.
+- **This PC** requires working Windows adapter services.
 - Updates install when `Destiny.exe` starts.
 
 **Your dump**
