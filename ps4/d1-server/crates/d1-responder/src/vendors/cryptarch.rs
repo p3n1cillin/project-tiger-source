@@ -43,19 +43,20 @@ pub fn engram_sources_on() -> bool {
 }
 
 /// [`pool`] limited to what the engram could give in the original (`D1_ENGRAM_SOURCES`): the items
-/// sharing a manifest source (sourceHashes) with the engram. An engram with no sources keeps the items
-/// with a source some engram has (so no raid-only item) or no source at all; if that leaves nothing
-/// the plain [`pool`] stays.
+/// sharing a manifest source (sourceHashes) with the engram. An engram with no sources, or whose sources
+/// no item of that bucket, tier and class shares (the generic engrams), keeps the items with a source some
+/// engram has (so no raid-only item) or no source at all; only if that leaves nothing does the plain
+/// [`pool`] stay.
 pub fn pool_for_engram(t: &Tables, engram: u16, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
     let all = pool(t, bucket, tier, class);
-    let eng = t.sources.get(&engram);
-    let keep: Vec<u16> = match eng {
-        Some(es) => all.iter().copied().filter(|c| t.sources.get(c).is_some_and(|s| s.iter().any(|h| es.contains(h)))).collect(),
-        None => {
-            let any = t.engram_sources();
-            all.iter().copied().filter(|c| t.sources.get(c).is_none_or(|s| s.iter().any(|h| any.contains(h)))).collect()
+    if let Some(es) = t.sources.get(&engram) {
+        let own: Vec<u16> = all.iter().copied().filter(|c| t.sources.get(c).is_some_and(|s| s.iter().any(|h| es.contains(h)))).collect();
+        if !own.is_empty() {
+            return own;
         }
-    };
+    }
+    let any = t.engram_sources();
+    let keep: Vec<u16> = all.iter().copied().filter(|c| t.sources.get(c).is_none_or(|s| s.iter().any(|h| any.contains(h)))).collect();
     if keep.is_empty() { all } else { keep }
 }
 
@@ -231,5 +232,22 @@ mod tests {
                 assert!(t.sources.get(&c).is_none_or(|s| s.iter().any(|h| any.contains(h))));
             }
         }
+    }
+
+    #[test]
+    fn no_rare_or_legendary_engram_gives_word_of_crota() {
+        let t = crate::tables::tables();
+        let crota = crate::content::item_index(437329200).expect("Word of Crota is in the item table");
+        let mut checked = 0;
+        // Every decode sale of a Rare or Legendary engram, as decode() pools it (the sale's bucket and tier).
+        for r in t.engrams.values().filter(|r| r.tier == 4 || r.tier == 5) {
+            let Some(bucket) = r.bucket else { continue };
+            for class in 0..3 {
+                let p = pool_for_engram(t, r.engram, bucket, r.tier, class);
+                assert!(!p.contains(&crota), "engram {} class {class}", r.engram);
+                checked += usize::from(!p.is_empty());
+            }
+        }
+        assert!(checked > 0);
     }
 }
