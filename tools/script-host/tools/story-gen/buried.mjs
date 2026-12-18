@@ -291,13 +291,13 @@ def begin_last_room():
 
 ${lane(e, "lane_last", [
   ["tasks", ["sq_room2_support1", "0x15E47969"]], ["place", [W(1, 1), "0xAF6E43E0"]], ["wake", "lane_room2_gone"],
-  1, ["down", W(1, 1), W(1, 2)], 1.3,
+  1, ["down", W(1, 1)], ["downOpt", W(1, 2)], 1.3,
   ["place", [W(2, 1), "0xF68C734C"], [W(2, 2), "0x3115532E"], [W(2, 3), "0x2F9462C3"]], ["wake", "lane_second"],
   0.9, ["down", W(2, 1), W(2, 2), W(2, 3)], 0.8,
   ["prop", "o_courtyard_door_dummy", 1], ["tasks", [major, "0xA95E207B"]], ["member", major + "__major_centurion"], ["flag", "placed_" + major],
   ["place", [W(3, 1), "0x45479DEC"], [W(3, 2), "0x47E3547A"], [W(3, 3), "0x47E3547A"]], ["wake", "lane_third"],
   6.4, ["down", major], 0.7,
-  ["down", W(3, 1), W(3, 2), W(3, 3), "sq_room2_support1", "sq_room2_support2"], ["flag", "rooms_done"],
+  ["down", W(3, 1), W(3, 2), W(3, 3)], ["downOpt", "sq_room2_support1", "sq_room2_support2"], ["flag", "rooms_done"],
 ])}
 
 ${lane(e, "lane_room2_gone", [["down", "sq_room2_support1"], ["tasks", ["sq_room2_support1", "0x4E337FDC"], ["sq_room2_support2", "0x4E337FDC"]]])}

@@ -118,7 +118,7 @@ def squad_gone(sq):
     if sq == sq_room3_wave2_support3:
         return cw_5.gone(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "")
     if sq == sq_room3_wave3_major1:
-        return cw_6.gone(sq_room3_wave3_major1, "sq_room3_wave3_major1", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_room3_wave3_major1, "sq_room3_wave3_major1", false, "")
     if sq == sq_room3_wave3_support1:
         return cw_7.gone(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end")
     if sq == sq_room3_wave3_support2:
@@ -143,7 +143,7 @@ script carry_clock():
         held = cw_3.observe(sq_room3_wave2_support1, "sq_room3_wave2_support1", false, "") or held
         held = cw_4.observe(sq_room3_wave2_support2, "sq_room3_wave2_support2", false, "") or held
         held = cw_5.observe(sq_room3_wave2_support3, "sq_room3_wave2_support3", false, "") or held
-        held = cw_6.observe(sq_room3_wave3_major1, "sq_room3_wave3_major1", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_room3_wave3_major1, "sq_room3_wave3_major1", false, "") or held
         held = cw_7.observe(sq_room3_wave3_support1, "sq_room3_wave3_support1", true, "in the last fight of this world, before its end") or held
         held = cw_8.observe(sq_room3_wave3_support2, "sq_room3_wave3_support2", true, "in the last fight of this world, before its end") or held
         held = cw_9.observe(sq_room3_wave3_support3, "sq_room3_wave3_support3", true, "in the last fight of this world, before its end") or held
@@ -296,7 +296,8 @@ script lane_last():
     placed_sq_room3_wave1_support1 = true
     lane_room2_gone.wake()
     sleep(1)
-    sleep_until(placed_sq_room3_wave1_support1 and squads_dead([sq_room3_wave1_support1], []) and placed_sq_room3_wave1_support2 and squads_dead([sq_room3_wave1_support2], []))
+    sleep_until(placed_sq_room3_wave1_support1 and squads_dead([sq_room3_wave1_support1], []))
+    sleep_until((not placed_sq_room3_wave1_support2 or squads_dead([sq_room3_wave1_support2], [])))
     sleep(1.3)
     sq_room3_wave2_support1.set_task("0xF68C734C")
     carry_mark(sq_room3_wave2_support1)
@@ -334,7 +335,8 @@ script lane_last():
     sleep(6.4)
     sleep_until(placed_sq_room3_wave3_major1 and squads_dead([sq_room3_wave3_major1], []))
     sleep(0.7)
-    sleep_until(placed_sq_room3_wave3_support1 and squads_dead([sq_room3_wave3_support1], []) and placed_sq_room3_wave3_support2 and squads_dead([sq_room3_wave3_support2], []) and placed_sq_room3_wave3_support3 and squads_dead([sq_room3_wave3_support3], []) and placed_sq_room2_support1 and squads_dead([sq_room2_support1], []) and placed_sq_room2_support2 and squads_dead([sq_room2_support2], []))
+    sleep_until(placed_sq_room3_wave3_support1 and squads_dead([sq_room3_wave3_support1], []) and placed_sq_room3_wave3_support2 and squads_dead([sq_room3_wave3_support2], []) and placed_sq_room3_wave3_support3 and squads_dead([sq_room3_wave3_support3], []))
+    sleep_until((not placed_sq_room2_support1 or squads_dead([sq_room2_support1], [])) and (not placed_sq_room2_support2 or squads_dead([sq_room2_support2], [])))
     rooms_done = true
 
 script lane_room2_gone():
