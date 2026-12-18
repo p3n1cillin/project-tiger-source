@@ -142,3 +142,12 @@ describe("Touchdown follows the reference script on the content export", { skip 
     assert.ok(t(/intro_minion1_squad:set_task\(0xF5B47242\)/) < t(/wall_minion1_squad:set_task\(0x8035DEA7\)/));
   });
 });
+
+describe("The Coming War follows the reference script on the content export", { skip }, () => {
+  it("the reveal squads come with the reference's tasks, psions before the knight", async () => {
+    const logs = await replay("mission_darksnow", 3000, { flowAny: [], untilComplete: true });
+    const t = (re) => first(logs, re);
+    assert.ok(t(/init_psion_squad01:set_task\(/) <= t(/taken_knight_squad:set_task\(0xBE3D4ABB\)/));
+    assert.ok(t(/taken_knight_squad:set_task\(0xBE3D4ABB\)/) < t(/init_psion_squad02:set_task\(/));
+  });
+});

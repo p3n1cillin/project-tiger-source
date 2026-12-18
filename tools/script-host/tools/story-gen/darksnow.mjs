@@ -17,6 +17,9 @@ const KILL = "kill_taken_objective";
 const AIR = "goto_airfield_trigger_volume_objective";
 const EXFIL = "exfil_trigger_volume_objective";
 
+// A placement line is written place(squad, task) in the bodies below and expands to the task and the placement.
+const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
+
 export const spec = {
   world: W,
   phaseBundle: PHASES,
@@ -48,9 +51,11 @@ sleep_until(bookend_154_cop_cinematic.done())`,
       comment: `the stronghold. One objective, ${GOTO} (a volume with its own trigger; one run of the live capture shows it served in slice 24): that it is done when the party is in the volume is inferred from the row names. The stronghold's two squads that run shows change (back_anchor_squad, then running_cabal_squad; the bundle's other squads stay idle there) are placed as the objective starts (ours: that they belong to it is not observed). The phase's two ghost links, its other cinematic (ci_154a_sto) and the stronghold's objects, sequences and triggers are not written.`,
       objectives: [GOTO],
       encs: [STRONGHOLD],
-      body: `${GOTO}.announce()
-${STRONGHOLD}.place_stronghold()
+      body: `${STRONGHOLD}.begin_stronghold()
+sleep(2)  # the 56578 reference script: 1 s, the takeoff, 1 s, then the objective
+${GOTO}.announce()
 sleep_until(${GOTO}.reached())
+sleep(3)
 ${GOTO}.finish()`,
     },
     {
@@ -60,9 +65,11 @@ ${GOTO}.finish()`,
       comment: `the way into the base. One objective, ${INVESTIGATE} (a volume with its own trigger; one run of the live capture shows it active in slice 24 and then in slice 8): that it is done when the party is in the volume is inferred from the row names. The base's bundle (${BASE}) is served on the entry to slice 8, with its squads in the order that run shows them change; the first group (the visage squad and the first two psion squads) is placed as the objective starts (ours: which objective a squad belongs to is not observed).`,
       objectives: [INVESTIGATE],
       encs: [BASE],
-      body: `${INVESTIGATE}.announce()
-${BASE}.place_entry()
+      body: `${BASE}.begin_base()
+sleep(2)
+${INVESTIGATE}.announce()
 sleep_until(${INVESTIGATE}.reached())
+sleep(3)
 ${INVESTIGATE}.finish()`,
     },
     {
@@ -74,9 +81,13 @@ ${INVESTIGATE}.finish()`,
       decls: [["trigger_volume", "reveal_volume"], ["player_trigger", "reveal_trigger"]],
       encs: [BASE],
       body: `sleep_until(reveal_trigger.is_triggered())
+sleep(1)
+${BASE}.begin_reveal()
+sleep_until(${BASE}.knight_arrived())
+sleep(2)
 ${KILL}.announce()
-${BASE}.place_reveal()
 sleep_until(${BASE}.knight_dead())
+sleep(2)
 ${KILL}.finish()`,
     },
     {
@@ -86,9 +97,12 @@ ${KILL}.finish()`,
       comment: `the way to the airfield. One objective, ${AIR} (a volume with its own trigger; one run of the live capture shows it active in slice 8 and then in slice 0): that it is done when the party is in the volume is inferred from the row names. The hall squads that run shows change last in the base bundle (hall_phalanx_squad01 to 03, hall_anchor_squad01 and 02, hall_anchor_phalanx_squad01) are placed as the objective starts (ours). The phase's return-to-orbit override is not written.`,
       objectives: [AIR],
       encs: [BASE],
-      body: `${AIR}.announce()
-${BASE}.place_hall()
+      body: `sleep(0.4)
+${BASE}.open_hall()
+sleep(11.6)  # 0.9 s, then 8.7 s of dialogue, then 2 s: the 56578 reference script
+${AIR}.announce()
 sleep_until(${AIR}.reached())
+sleep(3)
 ${AIR}.finish()`,
     },
     {
@@ -99,11 +113,15 @@ ${AIR}.finish()`,
       objectives: [EXFIL],
       decls: [["trigger_volume", "ship_fly_in_volume"], ["player_trigger", "ship_fly_in_trigger"]],
       encs: [AIRFIELD],
-      body: `${EXFIL}.announce()
-${AIRFIELD}.place_airfield()
+      body: `${AIRFIELD}.begin_airfield()
+${AIRFIELD}.harvester_crash()
+${AIRFIELD}.exfil()
+sleep(2.8)
+${EXFIL}.announce()
 sleep_until(ship_fly_in_trigger.is_triggered())
 sleep_until(${EXFIL}.reached())
-${EXFIL}.finish()`,
+${EXFIL}.finish()
+${AIRFIELD}.ship_arrived()`,
     },
     {
       name: "outro_cine_airfield_phase",
@@ -112,11 +130,10 @@ ${EXFIL}.finish()`,
       outro: true,
       comment: `the end of the mission. One run of the live capture shows the activity complete once the exfil is done and one cinematic playing after it (in slice 1, the airfield's second slice); which cinematic it is is not observed, so that this phase is that one is inferred from its name and the type-60 order, and it is scripted last. The activity is completed as the phase starts (that run shows the completion before the cinematic), then the fade-out sequence plays (its order against the cinematic is inferred from the names), then the cinematic bookend_159_sep_exit_cinematic. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). What the cinematic shows is not written; playback is never on the wire.`,
       objectives: [],
-      decls: [["sequence", "fade_out_sequence"]],
       instances: [[`${W}_cutscene`, "bookend_159_sep_exit_cinematic"]],
-      body: `set_activity_complete()
-fade_out_sequence.start()
-sleep_until_timeout(fade_out_sequence.is_done(), 15)  # open value: ours
+      body: `sleep(3.9)
+set_activity_complete()
+sleep(0.5)
 bookend_159_sep_exit_cinematic.play()
 sleep_until(bookend_159_sep_exit_cinematic.done())`,
     },
@@ -127,9 +144,43 @@ sleep_until(bookend_159_sep_exit_cinematic.done())`,
       id: 0xb38f4748,
       header: `The stronghold: the bundle 0xb38f4748 (slice set 24; no name found for it). Written: the two squads one run of the live capture shows change, in that order (back_anchor_squad, running_cabal_squad). Not written: the other squads (mid, anchor, ledge, below-ledge, dropship, scare-tactics and crawler squads, which stay idle in that run), the objects, the explosion and damage sequences, the triggers and their volumes, the command scripts, the firing areas and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        return `def place_stronghold():
-    ${e.P("back_anchor_squad")}
-    ${e.P("running_cabal_squad")}`;
+        e.decl("objective", "mission_darksnow_impactsite_objective");
+        e.sq("back_anchor_squad", "running_cabal_squad");
+        e.obj("takeoff_object", "stronghold_strobelight_object", "buzzby_object");
+        e.trig("flyover_trigger:flyover_volume", "mid_anchor_trigger:mid_anchor_volume", "buzzby_trigger:buzzby_volume", "pt_cabal_crawler3:tv_cabal_crawler3");
+        return `# The stronghold's own beats, in the values and order of the 56578 reference script: the strobe light and the takeoff pad stand at the start, the two squads
+# come at the flyover trigger, the pad and the strobe change at the mid anchor trigger, and the buzzby ship comes and goes by its own triggers.
+def begin_stronghold():
+    back_anchor_squad.set_objective(mission_darksnow_impactsite_objective)
+    running_cabal_squad.set_objective(mission_darksnow_impactsite_objective)
+    stronghold_strobelight_object.create()
+    stronghold_strobelight_object.set_device_position(0)
+    takeoff_object.create()
+    takeoff_object.set_device_position(0)
+    sc_flyover.wake()
+    sc_mid_anchor.wake()
+    sc_buzzby.wake()
+
+script sc_flyover():
+    sleep_until(flyover_trigger.is_triggered())
+    sleep(0.4)
+    place(back_anchor_squad, "fallback")
+    place(running_cabal_squad, "fallback")
+
+script sc_mid_anchor():
+    sleep_until(mid_anchor_trigger.is_triggered())
+    sleep(1.1)
+    takeoff_object.set_device_position(1)
+    sleep(0.5)
+    stronghold_strobelight_object.set_device_position(1)
+
+script sc_buzzby():
+    sleep_until(buzzby_trigger.is_triggered())
+    sleep(1.5)
+    buzzby_object.create()
+    sleep_until(pt_cabal_crawler3.is_triggered())
+    sleep(1.4)
+    buzzby_object.delete_object()`;
       },
     },
     {
@@ -137,30 +188,75 @@ sleep_until(bookend_159_sep_exit_cinematic.done())`,
       id: 0x0e747941,
       header: `The base: the bundle 0x0e747941 (slice set 8; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 8, in the order that run shows them: the visage squad and the four psion squads with the knight (visage_squad, init_psion_squad01, init_psion_squad02, taken_knight_squad, init_psion_squad03, init_psion_squad04), then door_phalanx_squad, hall_cabal_squad, hall_psion_squad and cabal_playfight_squad, then the hall phalanxes and anchors. Not written: the ambush, back-hall, portal and casualty squads, the lures and strobes, the objects, the triggers, the doors and the audio hop-on, the firing areas and the squad groups: one run of the live capture does not show them change and what places them is not in the rows. The split into the three groups the phases place is ours.`,
       body(e) {
-        return `def place_entry():
-    ${e.P("visage_squad")}
-    ${e.P("init_psion_squad01")}
-    ${e.P("init_psion_squad02")}
+        const psions = ["init_psion_squad01", "init_psion_squad02", "init_psion_squad03", "init_psion_squad04"];
+        const hall = ["door_phalanx_squad", "hall_cabal_squad", "hall_psion_squad", "cabal_playfight_squad", "hall_phalanx_squad01", "hall_phalanx_squad02", "hall_phalanx_squad03", "hall_anchor_squad01", "hall_anchor_squad02", "hall_anchor_phalanx_squad01"];
+        e.bools.push("knight_here = false");
+        e.decl("objective", "mission_darksnow_base_objective");
+        e.sq(...psions, "taken_knight_squad", ...hall, "taken_portal_squad01");
+        e.member("taken_portal_squad01__centurion");
+        e.decl("device", "taken_door_device");
+        e.decl("device", "post_taken_door_device");
+        e.trig("hall_spawn_trigger:hall_spawn_volume", "hall_phalanxes_trigger:hall_phalanxes_volume", "hall_anchor_trigger:hall_anchor_volume");
+        return `# The base, in the values and order of the 56578 reference script (its lures, strobes, elevator cinematic, portal performances and Taken effect are not written).
+def begin_base():
+    for sq in ${e.list([...psions, "taken_knight_squad", ...hall])}:
+        sq.set_objective(mission_darksnow_base_objective)
+    taken_portal_squad01__centurion.place()
 
-def place_reveal():
-    ${e.P("taken_knight_squad")}
-    ${e.P("init_psion_squad03")}
-    ${e.P("init_psion_squad04")}
-    ${e.P("door_phalanx_squad")}
-    ${e.P("hall_cabal_squad")}
-    ${e.P("hall_psion_squad")}
-    ${e.P("cabal_playfight_squad")}
+# the reveal: the door opens, 10 s later the four psion squads and the knight come, and the psions fall back in turn
+def begin_reveal():
+    sc_reveal.wake()
+
+script sc_reveal():
+    taken_door_device.set_device_position(0)
+    sleep(10)
+    for sq in ${e.list(psions)}:
+        place(sq, "psions")
+    place(taken_knight_squad, "0xBE3D4ABB")
+    knight_here = true
+    sleep(3)
+    init_psion_squad02.set_task("psions_upper_back")
+    sleep(1)
+    init_psion_squad04.set_task("psions_upper_back")
+    sleep(3)
+    init_psion_squad01.set_task("psions_upper_back")
+
+def knight_arrived():
+    return knight_here
 
 def knight_dead():
     return ${e.D("taken_knight_squad")}
 
-def place_hall():
-    ${e.P("hall_phalanx_squad01")}
-    ${e.P("hall_phalanx_squad02")}
-    ${e.P("hall_phalanx_squad03")}
-    ${e.P("hall_anchor_squad01")}
-    ${e.P("hall_anchor_squad02")}
-    ${e.P("hall_anchor_phalanx_squad01")}`;
+# the hall: the Cabal and the Taken fight on the way to the airfield, the phalanxes and the anchors come at their own triggers
+def open_hall():
+    hall_spawn_trigger.reset()
+    hall_phalanxes_trigger.reset()
+    hall_anchor_trigger.reset()
+    sc_hall.wake()
+    sc_hall_phalanxes.wake()
+    sc_hall_anchors.wake()
+
+script sc_hall():
+    sleep_until(hall_spawn_trigger.is_triggered())
+    sleep(1.3)
+    place(door_phalanx_squad, "playfight_psions")
+    place(hall_cabal_squad, "psions_upper")
+    place(hall_psion_squad, "hall_cabal")
+    place(cabal_playfight_squad, "psions_center")
+    post_taken_door_device.set_device_position(1)
+
+script sc_hall_phalanxes():
+    sleep_until(hall_phalanxes_trigger.is_triggered())
+    for sq in ${e.list(["hall_phalanx_squad01", "hall_phalanx_squad02", "hall_phalanx_squad03"])}:
+        sleep(0.4)
+        place(sq, "hall_psions")
+
+script sc_hall_anchors():
+    sleep_until(hall_anchor_trigger.is_triggered())
+    sleep(1)
+    place(hall_anchor_squad01, "hall_phalanxes")
+    place(hall_anchor_squad02, "hall_phalanxes")
+    place(hall_anchor_phalanx_squad01, "hall_psion_back")`;
       },
     },
     {
@@ -168,14 +264,61 @@ def place_hall():
       id: 0x15823806,
       header: `The airfield: the bundle 0x15823806 (slice set 0; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 0, in four groups in the order that run shows them: the playfight and upper phalanx squads, then the elevator phalanxes and psions, then the upper bridge psion, the two lower bridge phalanxes and the bridge anchor, then the two upper bridge phalanxes. Not written: the interior and the second bridge psion squads, the blight and carrier prefabs, the doors, the objects, the triggers, the firing areas and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        return `def place_airfield():
-    ${e.P("taken_playfight_squad", "upper_phalanx_squad")}
-    ${e.P("elevator_phalanx_squad01", "elevator_phalanx_squad02", "elevator_psion_squad01", "elevator_psion_squad02", "elevator_psion_squad03")}
-    ${e.P("upper_bridge_psion_squad01", "lower_bridge_phalanx_squad01", "lower_bridge_phalanx_squad02", "bridge_anchor_squad")}
-    ${e.P("upper_bridge_phalanx_squad01", "upper_bridge_phalanx_squad02")}`;
+        const PSI = ["elevator_psion_squad01", "elevator_psion_squad02", "elevator_psion_squad03"];
+        const PHA = ["elevator_phalanx_squad01", "elevator_phalanx_squad02"];
+        const ALL = ["cabal_playfight_squad", "taken_playfight_squad", "upper_phalanx_squad", ...PSI, ...PHA, "upper_bridge_psion_squad01", "upper_bridge_phalanx_squad01", "upper_bridge_phalanx_squad02", "lower_bridge_phalanx_squad01", "lower_bridge_phalanx_squad02", "bridge_anchor_squad"];
+        e.decl("objective", "mission_darksnow_airfield_objective");
+        e.sq(...ALL);
+        e.decl("device", "airfield_door_device");
+        e.trig("upper_blight_trigger:upper_blight_volume", "bridge_blight_trigger:bridge_blight_volume", "phalanx_exfil_spawn_trigger:phalanx_exfil_spawn_volume");
+        return `# The airfield, in the values and order of the 56578 reference script (its Taken effect, blights, schism objects and carrier panels are not written).
+def begin_airfield():
+    for sq in ${e.list(ALL)}:
+        sq.set_objective(mission_darksnow_airfield_objective)
+    place(cabal_playfight_squad, "cabal_playfight")
+
+def harvester_crash():
+    pass
+
+def exfil():
+    place(taken_playfight_squad, "taken_playfight")
+    airfield_door_device.set_device_position(0)
+    sc_upper.wake()
+    sc_bridge_squads.wake()
+    sc_phalanx_exfil.wake()
+
+script sc_upper():
+    sleep_until(upper_blight_trigger.is_triggered())
+    sleep(5)
+    place(upper_phalanx_squad, "upper_phalanx")
+
+script sc_bridge_squads():
+    sleep_until(bridge_blight_trigger.is_triggered())
+    sleep(4.9)
+    place(upper_bridge_psion_squad01, "upper_bridge_psion")
+    place(lower_bridge_phalanx_squad01, "lower_bridge_phalanx")
+    place(lower_bridge_phalanx_squad02, "lower_bridge_phalanx")
+    place(bridge_anchor_squad, "bridge_anchor")
+
+script sc_phalanx_exfil():
+    sleep_until(phalanx_exfil_spawn_trigger.is_triggered())
+    sleep(0.6)
+    place(upper_bridge_phalanx_squad01, "upper_bridge_phalanx")
+    place(upper_bridge_phalanx_squad02, "upper_bridge_phalanx")
+
+# the ship arrives: everything still standing falls
+def ship_arrived():
+    sleep(0.1)
+    for sq in ${e.list(ALL)}:
+        sq.kill()`;
       },
     },
   ],
 };
+
+for (const enc of spec.encounters) {
+  const body = enc.body;
+  enc.body = (e) => expand(body(e));
+}
 
 if (process.argv[1]?.endsWith("darksnow.mjs")) console.log(JSON.stringify(buildBatch6(spec)));

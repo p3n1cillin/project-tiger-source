@@ -15,13 +15,13 @@
 # place is ours.
 
 @activity_bundle(0x0e747941)
-squad visage_squad
+bool knight_here = false
 objective mission_darksnow_base_objective
 squad init_psion_squad01
 squad init_psion_squad02
-squad taken_knight_squad
 squad init_psion_squad03
 squad init_psion_squad04
+squad taken_knight_squad
 squad door_phalanx_squad
 squad hall_cabal_squad
 squad hall_psion_squad
@@ -32,10 +32,17 @@ squad hall_phalanx_squad03
 squad hall_anchor_squad01
 squad hall_anchor_squad02
 squad hall_anchor_phalanx_squad01
+squad taken_portal_squad01
+squad_member taken_portal_squad01__centurion
+device taken_door_device
+device post_taken_door_device
+trigger_volume hall_spawn_volume
+player_trigger hall_spawn_trigger bind(hall_spawn_volume)
+trigger_volume hall_phalanxes_volume
+player_trigger hall_phalanxes_trigger bind(hall_phalanxes_volume)
+trigger_volume hall_anchor_volume
+player_trigger hall_anchor_trigger bind(hall_anchor_volume)
 mission_darksnow_squadwait cw_0
-
-def arm_squad(sq):
-    sq.set_objective(mission_darksnow_base_objective)
 
 # The wait on a squad (ours, see mission_darksnow_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -63,15 +70,11 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -109,27 +112,76 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def place_entry():
-    place_squads([visage_squad], [])
-    place_squads([init_psion_squad01], [])
-    place_squads([init_psion_squad02], [])
+# The base, in the values and order of the 56578 reference script (its lures, strobes, elevator cinematic, portal performances and Taken effect are not written).
+def begin_base():
+    for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04, taken_knight_squad, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad, hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03, hall_anchor_squad01, hall_anchor_squad02, hall_anchor_phalanx_squad01]:
+        sq.set_objective(mission_darksnow_base_objective)
+    taken_portal_squad01__centurion.place()
 
-def place_reveal():
-    place_squads([taken_knight_squad], [])
-    place_squads([init_psion_squad03], [])
-    place_squads([init_psion_squad04], [])
-    place_squads([door_phalanx_squad], [])
-    place_squads([hall_cabal_squad], [])
-    place_squads([hall_psion_squad], [])
-    place_squads([cabal_playfight_squad], [])
+# the reveal: the door opens, 10 s later the four psion squads and the knight come, and the psions fall back in turn
+def begin_reveal():
+    sc_reveal.wake()
+
+script sc_reveal():
+    taken_door_device.set_device_position(0)
+    sleep(10)
+    for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04]:
+        sq.set_task("psions")
+        carry_mark(sq)
+        sq.place()
+    taken_knight_squad.set_task("0xBE3D4ABB")
+    carry_mark(taken_knight_squad)
+    taken_knight_squad.place()
+    knight_here = true
+    sleep(3)
+    init_psion_squad02.set_task("psions_upper_back")
+    sleep(1)
+    init_psion_squad04.set_task("psions_upper_back")
+    sleep(3)
+    init_psion_squad01.set_task("psions_upper_back")
+
+def knight_arrived():
+    return knight_here
 
 def knight_dead():
     return squads_dead([taken_knight_squad], [])
 
-def place_hall():
-    place_squads([hall_phalanx_squad01], [])
-    place_squads([hall_phalanx_squad02], [])
-    place_squads([hall_phalanx_squad03], [])
-    place_squads([hall_anchor_squad01], [])
-    place_squads([hall_anchor_squad02], [])
-    place_squads([hall_anchor_phalanx_squad01], [])
+# the hall: the Cabal and the Taken fight on the way to the airfield, the phalanxes and the anchors come at their own triggers
+def open_hall():
+    hall_spawn_trigger.reset()
+    hall_phalanxes_trigger.reset()
+    hall_anchor_trigger.reset()
+    sc_hall.wake()
+    sc_hall_phalanxes.wake()
+    sc_hall_anchors.wake()
+
+script sc_hall():
+    sleep_until(hall_spawn_trigger.is_triggered())
+    sleep(1.3)
+    door_phalanx_squad.set_task("playfight_psions")
+    door_phalanx_squad.place()
+    hall_cabal_squad.set_task("psions_upper")
+    hall_cabal_squad.place()
+    hall_psion_squad.set_task("hall_cabal")
+    hall_psion_squad.place()
+    cabal_playfight_squad.set_task("psions_center")
+    cabal_playfight_squad.place()
+    post_taken_door_device.set_device_position(1)
+
+script sc_hall_phalanxes():
+    sleep_until(hall_phalanxes_trigger.is_triggered())
+    for sq in [hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03]:
+        sleep(0.4)
+        sq.set_task("hall_psions")
+        carry_mark(sq)
+        sq.place()
+
+script sc_hall_anchors():
+    sleep_until(hall_anchor_trigger.is_triggered())
+    sleep(1)
+    hall_anchor_squad01.set_task("hall_phalanxes")
+    hall_anchor_squad01.place()
+    hall_anchor_squad02.set_task("hall_phalanxes")
+    hall_anchor_squad02.place()
+    hall_anchor_phalanx_squad01.set_task("hall_psion_back")
+    hall_anchor_phalanx_squad01.place()
