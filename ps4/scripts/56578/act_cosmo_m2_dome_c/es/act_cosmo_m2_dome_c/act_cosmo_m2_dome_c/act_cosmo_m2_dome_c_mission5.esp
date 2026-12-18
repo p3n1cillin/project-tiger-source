@@ -22,6 +22,7 @@ script main():
     obj_m2_o4b.announce()
     enc_dome_c_m2.arm_o4b()
     sleep_until(enc_dome_c_m2.o4b_used())
+    sleep(0.4)  # the 56578 reference script's timing
     obj_m2_o4b.finish()
-    sleep(3)  # open value: ours
+    sleep(1.2)  # the 56578 reference script's timing
     set_activity_complete()

@@ -57,7 +57,7 @@ describe("script text", () => {
   });
   it("The Black Garden opens the upper garden's door after the boss and the heart's door 27 s after the key's lasers", () => {
     const u = text(M07, "enc_uppergarden_m07.es");
-    assert.match(u, /sleep_until\(hydra_down\(\) or hydra_late\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
+    assert.match(u, /sleep_until\(hydra_down\(\)\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
     // the kill ends 3 s after that door, not when the later stair and bottom squads are dead (a tester stalled after the boss)
     assert.match(u, /set_device_position\(1\)\n(?: {4}#.*\n)* {4}sleep\(3\)\n {4}pit_door_done = true/);
     assert.match(u, /def upper_cleared\(\):\n {4}return pit_door_done\n/);

@@ -94,7 +94,7 @@ obj_m2_o1.finish()`,
       name: `${P}01_dry_sea`,
       region: "dry_sea",
       short: "the dry sea, the antennas",
-      comment: `the dry sea. Two objectives in the order one run of the live capture shows them: obj_m2_o2a (a volume with its own trigger, active in 48 and then 88) and obj_m2_o2b (no trigger of its own, active in 48 and then 88). The two antenna cages of the dry sea bundle (o_m02_antenna1_cage, o_m02_antenna2_cage) are created as obj_m2_o2b starts (ours); what completes it is not observed: the 10 s wait is an open value, a placeholder of ours. The phase's monitor pm_dry_sea is declared; its volume tv_obj_m2_o2b and its placement objects (obj_m2_o2b._objects) are not written.`,
+      comment: `the dry sea. Two objectives in the order one run of the live capture shows them: obj_m2_o2a (a volume with its own trigger, active in 48 and then 88) and obj_m2_o2b (no trigger of its own, active in 48 and then 88). The two antenna cages of the dry sea bundle (o_m02_antenna1_cage, o_m02_antenna2_cage) are created as obj_m2_o2b starts (ours); what completes it is not observed: it ends 70 s after it starts, the 56578 reference script's timing. The phase's monitor pm_dry_sea is declared; its volume tv_obj_m2_o2b and its placement objects (obj_m2_o2b._objects) are not written.`,
       objectives: ["obj_m2_o2a", "obj_m2_o2b"],
       monitors: ["pm_dry_sea"],
       decls: [["location", "dry_sea"]],
@@ -104,7 +104,8 @@ sleep_until(obj_m2_o2a.reached())
 obj_m2_o2a.finish()
 obj_m2_o2b.announce()
 ${SEA}.place_cages()
-sleep(10)  # open value: ours, nothing observed says what completes obj_m2_o2b
+sleep(69.6)  # the 56578 reference script's timing: the objective ends 70 s after it starts
+sleep(0.4)  # the 56578 reference script's timing
 obj_m2_o2b.finish()`,
     },
     {
@@ -144,8 +145,9 @@ obj_m2_o4a.finish()`,
       body: `obj_m2_o4b.announce()
 ${DOME}.arm_o4b()
 sleep_until(${DOME}.o4b_used())
+sleep(0.4)  # the 56578 reference script's timing
 obj_m2_o4b.finish()
-sleep(3)  # open value: ours
+sleep(1.2)  # the 56578 reference script's timing
 set_activity_complete()`,
     },
   ],

@@ -6,10 +6,9 @@
 # Phase 8, phase_m06_subway_close: the end of the mission. One objective, an interaction (no
 # trigger): its placement (pf_placement_subway_interact, an object with its filter in this phase)
 # is placed as it starts and the objective is done once a player has used it (ours); one run of
-# the live capture shows it served in slice 176, after which the activity completes. The phase
-# then waits a short time and completes the activity. The lifetime then ends the game after the
-# results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for
-# this folder).
+# the live capture shows it served in slice 176, after which the activity completes.. The lifetime
+# then ends the game after the results (30 follows the #506 scripts' usage, unverified; the
+# restored scripts were not read for this folder).
 
 act_mars_m06_subway_objective_nav pf_objective_subway_interact
 object m06_subway_ghost_pulse

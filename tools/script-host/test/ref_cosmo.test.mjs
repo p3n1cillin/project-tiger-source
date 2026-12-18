@@ -24,14 +24,14 @@ const inOrder = (t, parts) => {
 describe("The Dark Within", () => {
   const e = text("act_cosmo_m1_dome_a", "enc_dome_a_m1.es");
   it("points the squads at the bundle's objective and tasks the basement squads from the party's triggers, each wait counted from the step before", () => {
-    assert.match(e, /sq\.set_objective\(obj_hive_dome_a01\)/);
+    assert.match(e, /sq_hive_basement_thrall01\.set_objective\(obj_hive_dome_a01\)/);
     inOrder(e, ['sq_hive_basement_thrall01.set_task("0x0A52BC0C")', "place_squads([sq_hive_basement_thrall01, sq_hive_basement_troopers01]", "o_door01.set_device_position(1)"]);
     // three lanes woken together, each released by its own trigger alone
-    inOrder(e, ["sc_intro01.wake()", "sc_intro02.wake()", "sc_intro02_force.wake()"]);
+    inOrder(e, ["lane_first_arrival.wake()", "lane_second_arrival.wake()", "lane_force_arrival.wake()"]);
     const lane = (n) => e.slice(e.indexOf(`script ${n}():`)).split("\n\n")[0];
-    inOrder(lane("sc_intro01"), ["sleep_until(pt_spawn_hive_intro01.is_triggered())", 'sq_hive_basement_thrall01.set_task("0xC0A49850")']);
-    inOrder(lane("sc_intro02"), ["sleep_until(pt_spawn_hive_intro02.is_triggered())", 'sq_hive_basement_troopers01.set_task("0x2B7C8518")']);
-    inOrder(lane("sc_intro02_force"), ["sleep_until(pt_spawn_hive_intro02_force.is_triggered())", 'sq_hive_basement_troopers02.set_task("0x8F0587DE")', "sleep(3.4)", 'sq_hive_basement_troopers01.set_task("0x2B7C8512")']);
+    inOrder(lane("lane_first_arrival"), ["sleep_until(pt_spawn_hive_intro01.is_triggered())", 'sq_hive_basement_thrall01.set_task("0xC0A49850")']);
+    inOrder(lane("lane_second_arrival"), ["sleep_until(pt_spawn_hive_intro02.is_triggered())", 'sq_hive_basement_troopers01.set_task("0x2B7C8518")']);
+    inOrder(lane("lane_force_arrival"), ["sleep_until(pt_spawn_hive_intro02_force.is_triggered())", 'sq_hive_basement_troopers02.set_task("0x8F0587DE")', "sleep(3.4)", 'sq_hive_basement_troopers01.set_task("0x2B7C8512")']);
     assert.doesNotMatch(e, /sleep_until_timeout\((?!boss\.is_alive)|\bor pt_spawn/);
   });
   it("tasks the wizard before it is placed and the rush after it falls", () => {

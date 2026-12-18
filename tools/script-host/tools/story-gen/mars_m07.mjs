@@ -145,11 +145,6 @@ def fallen():
 ${idx.map((i) => `    if not _w${i}.gone(_squad[${i}], "scp_vexcloud_gate._squad[${i}]", false, ""):\n        ok = false`).join("\n")}
     return ok
 
-def reported_or_fallen():
-    a = reported()
-    b = fallen()
-    return a or b
-
 # one step of the clock (called once a second by the bundle); true while a carry-on is held back for want of any squad report
 def observe():
     held = false
@@ -205,10 +200,9 @@ export const spec = {
       name: "phase_plains",
       region: "plains",
       short: "the start (inferred first)",
-      comment: `the start, so once the party is ready the activity goes live here. Inferred: the phase row has no objective and no other row; it is placed first because the first objective of one run of the live capture (Xbox 360, build 51539) belongs to the next phase. The phase waits a short time.`,
+      comment: `the start, so once the party is ready the activity goes live here. Inferred: the phase row has no objective and no other row; it is placed first because the first objective of one run of the live capture (Xbox 360, build 51539) belongs to the next phase.`,
       objectives: [],
-      body: `${READY}
-sleep(3)  # open value: ours`,
+      body: `${READY}`,
     },
     {
       name: "phase_valley",
@@ -338,9 +332,10 @@ sp_objective_kill.finish()`,
       region: "lowergarden",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last. The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last. The phase waits 15 s and 4 s (the 56578 reference script's timings; the reference then waits for a player monitor, pm_ledge, that the bundle has no row for) and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.`,
       objectives: [],
-      body: `sleep(3)  # open value: ours
+      body: `sleep(15)  # the 56578 reference script's timing
+sleep(4)  # the 56578 reference script's timing
 set_activity_complete()`,
     },
   ],
@@ -385,9 +380,8 @@ def begin_gate():
 
 script sc_gate():
     scp_vexcloud_gate.place_all()
-    sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
-    if scp_vexcloud_gate.reported():
-        sleep_until(scp_vexcloud_gate.fallen())
+    sleep_until(scp_vexcloud_gate.reported())
+    sleep_until(scp_vexcloud_gate.fallen())
     # The live server raises the sunken gate and makes its three teleports together, 2.5 s after the last of the pattern's squads is dead
     # (the 56578 reference script's gate_wake_delay; the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
     # live capture).
@@ -438,7 +432,6 @@ script sc_catacombs():
       bundle: UPP,
       header: `The upper garden: the bundle ${UPP} (slice set 200). Written: the squads one run of the live capture shows activate on the entry to 200, in that order (the overlook's hobgoblin; the gulch's cyclops, the landing's harpies and the gulch goblins; the overlook goblin and the pit's goblins; the boss with its cloud; the pit's last goblins; the stairs; the bottom), and the four triggers (pt_gulch, pt_pit, pt_stair, pt_bottom, each behind a volume; read from the names, ours). Written besides: the door to the lower garden (o_door_lowergarden), created shut as the upper garden begins and set to device position 1 1 s after the boss is dead (the 56578 reference script's value and timing). The order of the placements, their tasks, the clouds that lower the cyclops, the second goblin wave and the hydra (the cloud places, the pilot drops the squad, the cloud goes when the drop is done) and the fall-back of the overlook hobgoblins are the 56578 reference script's, not the capture's. Not written: the announce sequence, the kill volumes and nav points.`,
       body(e) {
-        e.bools.push("hydra_late = false");
         e.obj("o_door_lowergarden");
         e.trig("pt_gulch", "pt_pit", "pt_stair", "pt_bottom");
         e.decl("objective", "obj_uppergarden_m07");
@@ -473,8 +466,7 @@ ${lane(e, "lane_gulch", [
 ${lane(e, "lane_pit", [
   ["trig", "pt_pit"], 1, ["place", ...T("boss", "sq_pit_goblin_a", "sq_pit_goblin_b")], 2,
   ["place", "sq_cloud_boss"], ["dropin", pl("boss"), ["sq_boss", "0xA86C1F90"]], ["remove", "sq_cloud_boss"], 3,
-  ["place", ["sq_pit_goblin_c", "boss"]], ["wake", "lane_hydra_cap"],
-  ["raw", "sleep_until(hydra_down() or hydra_late)"], 1, ["prop", "o_door_lowergarden", 1], 3, ["flag", "pit_door_done"],
+  ["place", ["sq_pit_goblin_c", "boss"]], ["raw", "sleep_until(hydra_down())"], 1, ["prop", "o_door_lowergarden", 1], 3, ["flag", "pit_door_done"],
 ])}
 
 ${lane(e, "lane_descent", [
@@ -486,11 +478,6 @@ ${lane(e, "lane_descent", [
 
 def hydra_down():
     return placed_sq_boss and ${e.D("sq_boss")}
-
-# a hydra the client never reports must not hold the door shut for ever: after 20 minutes it opens anyway (open value, ours)
-script lane_hydra_cap():
-    sleep(1200)
-    hydra_late = true
 
 def upper_cleared():
     return pit_door_done`;

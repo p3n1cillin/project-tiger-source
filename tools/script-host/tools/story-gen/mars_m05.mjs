@@ -162,10 +162,9 @@ pf_objective_button_c.finish()`,
       region: "warbase",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last button). The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last button). The phase completes the activity at once (the 56578 reference script's last mission does). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: [],
-      body: `sleep(3)  # open value: ours
-set_activity_complete()`,
+      body: `set_activity_complete()`,
     },
   ],
   encounters: [

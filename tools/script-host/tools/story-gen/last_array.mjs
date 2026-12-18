@@ -125,7 +125,6 @@ ${DOMEC}.arm_finish()
 sleep_until(obj_m4_finish.reached())
 ${DOMEC}.disarm_finish()
 obj_m4_finish.finish()
-sleep(3)  # open value: ours
 set_activity_complete()`,
     },
   ],

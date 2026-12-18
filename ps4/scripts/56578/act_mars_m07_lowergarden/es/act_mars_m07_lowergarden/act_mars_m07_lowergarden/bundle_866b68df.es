@@ -84,9 +84,8 @@ def begin_gate():
 
 script sc_gate():
     scp_vexcloud_gate.place_all()
-    sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
-    if scp_vexcloud_gate.reported():
-        sleep_until(scp_vexcloud_gate.fallen())
+    sleep_until(scp_vexcloud_gate.reported())
+    sleep_until(scp_vexcloud_gate.fallen())
     # The live server raises the sunken gate and makes its three teleports together, 2.5 s after the last of the pattern's squads is dead
     # (the 56578 reference script's gate_wake_delay; the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
     # live capture).

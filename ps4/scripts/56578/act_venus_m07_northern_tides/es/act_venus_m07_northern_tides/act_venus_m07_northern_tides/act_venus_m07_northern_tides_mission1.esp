@@ -28,7 +28,7 @@ script main():
     bundle_e7880c24.arm_node()
     pf_vex_node01.announce()
     bundle_3854b365.scan_talk(true)
-    sleep_until_timeout(bundle_e7880c24.node_used(), 300)  # open value (ours): a node nobody can use does not hold the objective
+    sleep_until(bundle_e7880c24.node_used())
     bundle_e7880c24.node_disarm()
     bundle_3854b365.scan_talk(false)
     pf_vex_node01.finish()

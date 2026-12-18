@@ -140,7 +140,7 @@ pf_objective_generic_clear.finish()`,
       region: "subway",
       short: "the subway interaction (the end)",
       outro: true,
-      comment: `the end of the mission. One objective, an interaction (no trigger): its placement (pf_placement_subway_interact, an object with its filter in this phase) is placed as it starts and the objective is done once a player has used it (ours); one run of the live capture shows it served in slice 176, after which the activity completes. The phase then waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. One objective, an interaction (no trigger): its placement (pf_placement_subway_interact, an object with its filter in this phase) is placed as it starts and the objective is done once a player has used it (ours); one run of the live capture shows it served in slice 176, after which the activity completes.. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: ["pf_objective_subway_interact"],
       instances: [[`${W}_interact`, "pf_placement_subway_interact"]],
       userImport: [listenerBind(W, W, "phase_m06_subway_close", "pf_placement_subway_interact", "pf_objective_subway_interact")].filter(Boolean).map((b) => b.line),
@@ -177,7 +177,7 @@ set_activity_complete()`,
         return `${PRELUDE}
 
 # The lobby as lanes of beats (see beats.mjs): tasks, triggers and gaps are the 56578 reference script's values. A cloud is placed, a second later lowers its
-# squads (the drop is a squad's placement) and leaves; a drop the client never finishes is given up on after a minute (open value, ours).
+# squads (the drop is a squad's placement) and leaves;
 def begin_south():
     for sq in ${e.list(S)}:
         sq.set_objective(obj_lobby_m06_s)

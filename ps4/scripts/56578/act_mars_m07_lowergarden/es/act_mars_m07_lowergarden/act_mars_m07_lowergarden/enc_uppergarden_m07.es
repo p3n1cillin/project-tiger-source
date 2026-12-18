@@ -17,7 +17,6 @@
 # nav points.
 
 @activity_bundle("enc_uppergarden_m07")
-bool hydra_late = false
 bool placed_sq_overlook_hobgoblin = false
 bool placed_sq_overlook_goblin = false
 bool placed_sq_landing_harpy_a = false
@@ -245,8 +244,7 @@ script lane_pit():
     sq_pit_goblin_c.set_task("boss")
     sq_pit_goblin_c.place()
     placed_sq_pit_goblin_c = true
-    lane_hydra_cap.wake()
-    sleep_until(hydra_down() or hydra_late)
+    sleep_until(hydra_down())
     sleep(1)
     o_door_lowergarden.set_device_position(1)
     sleep(3)
@@ -280,11 +278,6 @@ script lane_descent():
 
 def hydra_down():
     return placed_sq_boss and squads_dead([sq_boss], [])
-
-# a hydra the client never reports must not hold the door shut for ever: after 20 minutes it opens anyway (open value, ours)
-script lane_hydra_cap():
-    sleep(1200)
-    hydra_late = true
 
 def upper_cleared():
     return pit_door_done

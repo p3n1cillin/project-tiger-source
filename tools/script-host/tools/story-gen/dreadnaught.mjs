@@ -65,7 +65,7 @@ find_path.announce()
 sleep_until(find_path.reached())
 find_path.finish()
 goto_core.announce()
-sleep_until_timeout(objective_fallback_trigger.is_triggered(), 60)  # open value: ours
+sleep_until(objective_fallback_trigger.is_triggered())
 goto_core.finish()
 goto_core_fallback.announce()
 sleep_until(goto_core_fallback.reached())
@@ -95,7 +95,6 @@ goto_core_fallback.finish()`,
       body: `goto_core.announce()
 ${GUARD}.place_guards()
 ${DEF}.begin_core()
-sleep_until_timeout(view_trigger.is_triggered(), 60)  # open value: ours
 goto_core_fallback.announce()
 sleep_until(view_trigger.is_triggered() or fallback_trigger.is_triggered())
 ${DEF}.after_view()

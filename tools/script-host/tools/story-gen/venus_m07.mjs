@@ -65,7 +65,7 @@ sleep(2)
 ${AMBIENT}.arm_node()
 pf_vex_node01.announce()
 ${VOICE}.scan_talk(true)
-sleep_until_timeout(${AMBIENT}.node_used(), 300)  # open value (ours): a node nobody can use does not hold the objective
+sleep_until(${AMBIENT}.node_used())
 ${AMBIENT}.node_disarm()
 ${VOICE}.scan_talk(false)
 pf_vex_node01.finish()
@@ -112,7 +112,7 @@ ${VOICE}.top_of_steps_line()`,
       encs: [NORTH, VOICE],
       body: `pf_summon_gatekeeper.announce()
 pf_boss_pillar.arm()
-sleep_until_timeout(pf_boss_pillar.held(), 300)  # open value (ours): a pillar nobody can hold does not hold the objective
+sleep_until(pf_boss_pillar.held())
 sleep(7)
 ${VOICE}.music_step(7)
 pf_summon_gatekeeper.finish()

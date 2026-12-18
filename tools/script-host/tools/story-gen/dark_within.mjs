@@ -120,13 +120,12 @@ set_activity_complete()`,
 # squad without a task stands where it spawned (the squads ran at the player). The basement and the upper floor are each one script that walks the
 # table in the generator. sq_hive_scare02a-d and sq_hive_upper_front01 get no task, as in the 56578 reference script.
 def begin_basement():
-    for sq in [${moved.join(", ")}]:
-        sq.set_objective(obj_hive_dome_a01)
+${moved.map((n) => `    ${n}.set_objective(obj_hive_dome_a01)`).join("\n")}
     obj_placement_m1_o1b.arm()
     sc_basement.wake()
-    sc_intro01.wake()
-    sc_intro02.wake()
-    sc_intro02_force.wake()
+    lane_first_arrival.wake()
+    lane_second_arrival.wake()
+    lane_force_arrival.wake()
 
 def placement_used():
     return obj_placement_m1_o1b.used()
@@ -150,17 +149,17 @@ script sc_basement():
     basement_done = true
 
 # the three arrival triggers each release their own lane, from the moment the basement is armed and whatever the others have done
-script sc_intro01():
+script lane_first_arrival():
     ${beats(e, [
       ["entry", "pt_spawn_hive_intro01"], ["tasks", ["sq_hive_basement_thrall01", "0xC0A49850"]], ["raw", "seq_hive_wave_announce.start()"],
     ])}
 
-script sc_intro02():
+script lane_second_arrival():
     ${beats(e, [
       ["entry", "pt_spawn_hive_intro02"], ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8518"]],
     ])}
 
-script sc_intro02_force():
+script lane_force_arrival():
     ${beats(e, [
       ["entry", "pt_spawn_hive_intro02_force"], ["bring", ["sq_hive_basement_troopers02", "0x8F0587DE"]], 3.4, ["tasks", ["sq_hive_basement_troopers01", "0x2B7C8512"]],
     ])}
@@ -174,13 +173,13 @@ script run_upper():
       ["tasks", ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"], ["sq_hive_upper_wizard01", "0x8F0587D6"]],
       ["place", "sq_hive_upper_wizard01"],
       0.4, ["tasks", ["sq_hive_upper_front02", "0xA422EB12"]],
-      0.8, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]], ["fight", "sq_hive_upper_front01"],
+      0.8, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]], ["down", "sq_hive_upper_front01"],
       1.8, ["tasks", ["sq_hive_upper_front02", "0x8E058669"], ["sq_hive_upper_front03", "0x8E058669"]],
       3.5, ["tasks", ["sq_hive_upper_front02", "0x8F0587DD"], ["sq_hive_upper_front03", "0x8F0587DD"]],
       ["bring", ["sq_hive_upper_rush01", "0x185D6C4D"]],
       ["down", "sq_hive_upper_wizard01"],
-      0.8, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D6"]],
-      ["bring", ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
+      0.1, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D6"]],
+      0.7, ["bring", ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
     ])}
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)
