@@ -312,6 +312,15 @@ def sensor02_disarm():
     },
     {
       bundle: ENT,
+      // The task each squad is sent to, as the 56578 reference script sets them (a cloud's own task is "mid", the FNV-1 of the name).
+      tasks: {
+        sq_cloud01: "0x467E1EA9", sq_cloud02: "0x467E1EA9", sq_cloud03: "0x467E1EA9", sq_cloud04: "0x467E1EA9", sq_cloud05: "0x467E1EA9",
+        sq_left_ledge_cloud: "0x467E1EA9", sq_right_ledge_cloud: "0x467E1EA9",
+        sq_march01: "0xE32043F4", sq_march02: "0xE32043F4", sq_march03: "0xE32043F4",
+        sq_mid_snipers: "0x23AC25CE", sq_mid_goblins: "0x9ABA5A6D", sq_anchor: "0x92137622", sq_center01: "0x18E267F1",
+        sq_def_center01: "0xCE91FA0C", sq_def_center02: "0xE19FB2F8", sq_right_ledge_sniper: "0x1C116117", sq_left_ledge_sniper: "0xE150238E",
+        sq_def_anchor01: "0x2F6F76C2", sq_def_anchor02: "0x2F6F76C2",
+      },
       header: `${gates}\nThe entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is created when the block is armed (ours: read from the name, so the conflux's model shows with its prompt). Not written: the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_interact pf_vex_block`],
       body(e) {

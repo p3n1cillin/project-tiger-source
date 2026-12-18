@@ -90,6 +90,16 @@ describe("A Stranger's Call follows the reference", { skip: skipFor(M01) }, () =
     inOrder([at(logs, obj("pf_sensor02", "complete")), at(logs, seq("md_vn01_010_80", "play")), at(logs, seq("md_vn01_010_90", "play"))], "second scan, its line, the closing line");
     inOrder([at(logs, /venus_m01_music_cue1 t5#\d+ set_switch_mask\(2\)/), at(logs, /venus_m01_music_cue1 t5#\d+ set_switch_mask\(3\)/), at(logs, seq("md_vn01_020_50", "play")), at(logs, seq("md_vn01_020_60", "play")), at(logs, /set_switch_mask\(7\)/)], "music steps with the entrance");
   });
+  it("every entrance squad goes to the task the reference gives it", () => {
+    const e = esText(M01, "enc_entrance_m01.es");
+    const task = (sq) => new RegExp(`${sq}\\.set_task\\("(0x[0-9A-F]+)"\\)`).exec(e)?.[1];
+    for (const sq of ["sq_march01", "sq_march02", "sq_march03"]) assert.equal(task(sq), "0xE32043F4", sq);
+    assert.equal(task("sq_mid_snipers"), "0x23AC25CE");
+    assert.equal(task("sq_mid_goblins"), "0x9ABA5A6D");
+    assert.equal(task("sq_center01"), "0x18E267F1");
+    assert.equal(task("sq_def_anchor02"), "0x2F6F76C2");
+    assert.equal(task("sq_cloud03"), "0x467E1EA9");
+  });
   it("the outro stops the music, completes the activity 4 s later, then plays the cinematic", () => {
     const o = esText(M01, `${M01}_mission6.esp`);
     const order = ["music_cue1.stop()", "sleep(4)", "set_activity_complete()", "pf_113_str.play()", "music_ascent.start()"].map((x) => o.indexOf(x));
