@@ -10,18 +10,25 @@
 # the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true
 # when they have all fallen by the shared squad wait, or 90 s after placing them if the client has
 # reported none of them alive (open value: ours). When they have fallen the gate rises (device
-# position 1) and its three teleports are made, as the live capture shows. Not written: the
-# pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at
-# any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors
-# and triggers of the bundle.
+# position 1) and its three teleports are made, as the live capture shows. Each squad is pointed
+# at the pattern's objective and a task (hydra, one named by hash, then minotaurs: the 56578
+# reference script's), and the valley's props (the patrol beacons, the large gate teleport, the
+# Taken haze, the sunken gate and the cable at 0) are put out as the bundle loads, so the gate and
+# the cable are in the world's first list. Not written: the pattern's dropship squad and its
+# pilot, the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and
+# triggers of the bundle.
 
 @activity_bundle(0x866b68df)
 bool gate_done = false
 object o_gate_teleport_start
 object o_gate_teleport_start2
 object o_gate_teleport_start3
+object o_gate_teleport_large_start
+object o_valley_taken_fx
+static_array<object, 3> patrol_beacons
 act_mars_m07_lowergarden_vexgate scp_vexcloud_gate
 act_mars_m07_lowergarden_specopsgate scp_specops_gate
+act_mars_m07_lowergarden_overload scp_specops_overload
 
 def place_group(squads):
     for sq in squads:
@@ -63,6 +70,17 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The valley's props stand as the bundle loads, as the 56578 reference script puts them out: the patrol beacons, the large gate teleport and the
+# Taken haze, and the sunken gate and the cable at rest (device position 0). The gate and the cable are in the world's first list this way.
+@startup()
+script sc_valley_props():
+    for beacon in patrol_beacons:
+        beacon.create()
+    o_gate_teleport_large_start.create()
+    o_valley_taken_fx.create()
+    scp_specops_gate.stand()
+    scp_specops_overload.stand()
+
 def begin_gate():
     sc_gate.wake()
 
@@ -71,10 +89,10 @@ script sc_gate():
     sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
     if scp_vexcloud_gate.reported():
         sleep_until(scp_vexcloud_gate.fallen())
-    # The live server raises the sunken gate and makes its three teleports together, 2 s after the pattern's respawn
-    # timer last ticks (the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
+    # The live server raises the sunken gate and makes its three teleports together, 2.5 s after the last of the pattern's squads is dead
+    # (the 56578 reference script's gate_wake_delay; the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
     # live capture).
-    sleep(2)
+    sleep(2.5)  # gate_wake_delay, the 56578 reference script's value
     scp_specops_gate.rise()
     o_gate_teleport_start.create()
     o_gate_teleport_start2.create()

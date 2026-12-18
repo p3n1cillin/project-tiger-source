@@ -203,7 +203,7 @@ describe("The Black Garden's doors on the content export", { skip }, () => {
     const logs = await replay(M07, 2500);
     const e = deviceEvents(logs);
     // the upper garden's door: created shut with the phase, 1 s after the boss is dead, before the lower garden's goto
-    const dead = logs.find((l) => /sc_pit_door:\d+ squads_dead\(\[sq_boss\]/.test(l.text)).t;
+    const dead = logs.find((l) => /sc_pit:\d+ squads_dead\(\[sq_boss\]/.test(l.text)).t;
     const door = one(e, "o_door_lowergarden", "pos", 1);
     near(door, dead + 1, "1 s after the boss");
     assert.ok(one(e, "o_door_lowergarden", "make") < dead, "shut before the boss dies");

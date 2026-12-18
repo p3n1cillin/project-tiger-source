@@ -94,10 +94,29 @@ ${comment(`The sunken Vex gate as the valley bundle keeps it (row scp_specops_ga
 
 object o_sunken_warpgate
 
+# the valley's props stand at load, the gate shut (the 56578 reference script's valley props)
+def stand():
+    o_sunken_warpgate.create()
+    o_sunken_warpgate.set_device_position(0)
+
 def rise():
     o_sunken_warpgate.set_device_position(1)
 `;
 
+const OVERLOAD = `${HDR.trim()}
+#
+# es\\${W}\\${W}_overload.esu
+#
+${comment(`The valley's cable as the valley bundle keeps it (row scp_specops_overload.o_valley_cable). The valley's props put it out at rest (device position 0) as the bundle loads; nothing else moves it in this mission. Our name for the class.`)}
+
+object o_valley_cable
+
+def stand():
+    o_valley_cable.create()
+    o_valley_cable.set_device_position(0)
+`;
+
+const GATE_TASKS = ["hydra", "0xB4009D19", "minotaurs", "minotaurs", "minotaurs", "minotaurs"];
 const idx = [...Array(GATE_N).keys()];
 const VEXGATE = `${HDR.trim()}
 #
@@ -106,10 +125,12 @@ const VEXGATE = `${HDR.trim()}
 ${comment(`The Vex gate's defenders as the valley bundle keeps them (rows scp_vexcloud_gate._squad[0] to [5], six one-member squads; the bundle's rows scp_vexcloud_gate._dropship_squad, its pilot and its objective are not written). The name of the pattern says gate and Vex; the data does not say which of the valley bundle's patterns is the fight of this mission's kill, so that choice is ours. Each squad has a wait instance of the shared squad wait (${W}_squadwait.esu). Our name for the class.`)}
 
 static_array<squad, ${GATE_N}> _squad
+objective _objective
 ${idx.map((i) => `${W}_squadwait _w${i}`).join("\n")}
 
+# every squad is pointed at the pattern's objective and its task as the 56578 reference script does (the hydra, the 0xB4009D19 member's squad, then four minotaur squads); with no task a squad stands at its spawn
 def place_all():
-${idx.map((i) => `    _w${i}.mark()\n    _squad[${i}].place()`).join("\n")}
+${idx.map((i) => `    _squad[${i}].set_objective(_objective)\n    _squad[${i}].set_task("${GATE_TASKS[i]}")\n    _w${i}.mark()\n    _squad[${i}].place()`).join("\n")}
 
 # true once the client has reported any of them alive
 def reported():
@@ -140,6 +161,8 @@ const BUNKER = ["sq_bunker_psion_a", "sq_bunker_psion_b"];
 const CAT_HALL = [["sq_hall_goblin_a", "sq_hall_goblin_b", "sq_hall_goblin_c"], ["sq_hall_anchor_minotaur", "sq_hall_anchor_harpy"]];
 const CAT_PIT = [["sq_pit_harpy_a", "sq_pit_harpy_b", "sq_pit_harpy_c"], ["sq_pit_cloud"]];
 const CAT_FOYER = ["sq_foyer_minotaur_a", "sq_foyer_goblin_b", "sq_foyer_hobgoblin"];
+const UPP_ALL = ["sq_overlook_hobgoblin","sq_overlook_goblin","sq_landing_harpy_a","sq_landing_harpy_b","sq_landing_harpy_c","sq_gulch_cyclops","sq_gulch_minotaur","sq_gulch_goblin_a_a","sq_gulch_goblin_a_b","sq_gulch_goblin_b_a","sq_pit_hobgoblin_a","sq_pit_hobgoblin_b","sq_boss","sq_pit_goblin_a","sq_pit_goblin_b","sq_pit_goblin_c","sq_stair_goblin","sq_stair_hobgoblin_a","sq_stair_hobgoblin_b","sq_bottom_minotaur","sq_bottom_harpy_a","sq_bottom_harpy_b","sq_cloud_boss","sq_cloud_gulch","sq_cloud_gulch_cyclops"];
+const UPP_PILOTS = ["sq_cloud_boss__pilot", "sq_cloud_gulch__pilot", "sq_cloud_gulch_cyclops__pilot"];
 const UPP_FIRST = ["sq_overlook_hobgoblin"];
 const UPP_GULCH = [["sq_gulch_cyclops", "sq_cloud_gulch_cyclops"], ["sq_landing_harpy_a", "sq_landing_harpy_b", "sq_landing_harpy_c"], ["sq_gulch_goblin_a_a", "sq_gulch_goblin_a_b", "sq_cloud_gulch"], ["sq_gulch_goblin_b_a"]];
 const UPP_PIT = [["sq_overlook_goblin", "sq_pit_goblin_a", "sq_pit_goblin_b"], ["sq_boss", "sq_cloud_boss"], ["sq_pit_goblin_c"]];
@@ -170,6 +193,7 @@ export const spec = {
     [`${W}_door`, DOOR],
     [`${W}_vexgate`, VEXGATE],
     [`${W}_specopsgate`, SPECOPSGATE],
+    [`${W}_overload`, OVERLOAD],
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `The Black Garden (world ${W}; activity 204 and the activities that name the same world; the follow-on cinematic, A Hero's Return, activity 206, is a separate activity and not part of this script). The root starts nothing of its own: it declares the ten phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_plains), of the cinematic phase and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematic playback and checkpoints are not written.`,
@@ -341,12 +365,23 @@ def bunker_cleared():
     {
       bundle: VG,
       id: 0x866b68df,
-      header: `The valley: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six squads scp_vexcloud_gate._squad[0] to [5] (class ${W}_vexgate), picked by the name of the pattern (ours). They are placed together when the valley phase asks (one wave: the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true when they have all fallen by the shared squad wait, or 90 s after placing them if the client has reported none of them alive (open value: ours). When they have fallen the gate rises (device position 1) and its three teleports are made, as the live capture shows. Not written: the pattern's dropship squad, its pilot and its objective and tasks (the squads are not pointed at any task), the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.`,
-      extraDecls: [`${W}_vexgate scp_vexcloud_gate`, `${W}_specopsgate scp_specops_gate`],
+      header: `The valley: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the Vex gate's defenders only, the six squads scp_vexcloud_gate._squad[0] to [5] (class ${W}_vexgate), picked by the name of the pattern (ours). They are placed together when the valley phase asks (one wave: the rows show no waves; the pattern's respawn timer is not written), and gate_cleared() is true when they have all fallen by the shared squad wait, or 90 s after placing them if the client has reported none of them alive (open value: ours). When they have fallen the gate rises (device position 1) and its three teleports are made, as the live capture shows. Each squad is pointed at the pattern's objective and a task (hydra, one named by hash, then minotaurs: the 56578 reference script's), and the valley's props (the patrol beacons, the large gate teleport, the Taken haze, the sunken gate and the cable at 0) are put out as the bundle loads, so the gate and the cable are in the world's first list. Not written: the pattern's dropship squad and its pilot, the Cabal strike and outpost patterns, the Taken base, the other objects, monitors and triggers of the bundle.`,
+      extraDecls: [`${W}_vexgate scp_vexcloud_gate`, `${W}_specopsgate scp_specops_gate`, `${W}_overload scp_specops_overload`],
       body(e) {
         e.bools.push("gate_done = false");
-        e.obj("o_gate_teleport_start", "o_gate_teleport_start2", "o_gate_teleport_start3");
-        return `def begin_gate():
+        e.obj("o_gate_teleport_start", "o_gate_teleport_start2", "o_gate_teleport_start3", "o_gate_teleport_large_start", "o_valley_taken_fx", "patrol_beacons");
+        return `# The valley's props stand as the bundle loads, as the 56578 reference script puts them out: the patrol beacons, the large gate teleport and the
+# Taken haze, and the sunken gate and the cable at rest (device position 0). The gate and the cable are in the world's first list this way.
+@startup()
+script sc_valley_props():
+    for beacon in patrol_beacons:
+        beacon.create()
+    o_gate_teleport_large_start.create()
+    o_valley_taken_fx.create()
+    scp_specops_gate.stand()
+    scp_specops_overload.stand()
+
+def begin_gate():
     sc_gate.wake()
 
 script sc_gate():
@@ -354,10 +389,10 @@ script sc_gate():
     sleep_until_timeout(scp_vexcloud_gate.reported_or_fallen(), 90)  # open value: ours
     if scp_vexcloud_gate.reported():
         sleep_until(scp_vexcloud_gate.fallen())
-    # The live server raises the sunken gate and makes its three teleports together, 2 s after the pattern's respawn
-    # timer last ticks (the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
+    # The live server raises the sunken gate and makes its three teleports together, 2.5 s after the last of the pattern's squads is dead
+    # (the 56578 reference script's gate_wake_delay; the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the
     # live capture).
-    sleep(2)
+    sleep(2.5)  # gate_wake_delay, the 56578 reference script's value
     scp_specops_gate.rise()
     o_gate_teleport_start.create()
     o_gate_teleport_start2.create()
@@ -402,41 +437,103 @@ script sc_catacombs():
     },
     {
       bundle: UPP,
-      header: `The upper garden: the bundle ${UPP} (slice set 200). Written: the squads one run of the live capture shows activate on the entry to 200, in that order (the overlook's hobgoblin; the gulch's cyclops, the landing's harpies and the gulch goblins; the overlook goblin and the pit's goblins; the boss with its cloud; the pit's last goblins; the stairs; the bottom), and the four triggers (pt_gulch, pt_pit, pt_stair, pt_bottom, each behind a volume; read from the names, ours). Written besides: the door to the lower garden (o_door_lowergarden), created shut as the upper garden begins and set to device position 1 1 s after the boss is dead (the 56578 reference script's value and timing). Not written: the squads that never changed in that run (the gulch minotaur, the pit hobgoblins), the members, the kill volumes and nav points.`,
+      header: `The upper garden: the bundle ${UPP} (slice set 200). Written: the squads one run of the live capture shows activate on the entry to 200, in that order (the overlook's hobgoblin; the gulch's cyclops, the landing's harpies and the gulch goblins; the overlook goblin and the pit's goblins; the boss with its cloud; the pit's last goblins; the stairs; the bottom), and the four triggers (pt_gulch, pt_pit, pt_stair, pt_bottom, each behind a volume; read from the names, ours). Written besides: the door to the lower garden (o_door_lowergarden), created shut as the upper garden begins and set to device position 1 1 s after the boss is dead (the 56578 reference script's value and timing). The order of the placements, their tasks, the clouds that lower the cyclops, the second goblin wave and the hydra (the cloud places, the pilot drops the squad, the cloud goes when the drop is done) and the fall-back of the overlook hobgoblins are the 56578 reference script's, not the capture's. Not written: the announce sequence, the kill volumes and nav points.`,
       body(e) {
-        e.bools.push("upper_done = false", "boss_placed = false", "pit_door_done = false");
+        e.bools.push("pit_door_done = false");
         e.obj("o_door_lowergarden");
         e.trig("pt_gulch", "pt_pit", "pt_stair", "pt_bottom");
-        const all = [...UPP_FIRST, ...UPP_GULCH.flat(), ...UPP_PIT.flat(), ...UPP_STAIR, ...UPP_BOTTOM];
-        return `def begin_upper():
+        e.decl("objective", "obj_uppergarden_m07");
+        e.sq(...UPP_ALL);
+        UPP_PILOTS.forEach((p) => e.member(p));
+        return `# the door to the lower garden stands shut from the start; every squad of the bundle is pointed at the bundle's objective
+def begin_upper():
     o_door_lowergarden.create()
-    sc_pit_door.wake()
-    sc_upper.wake()
+    for sq in ${e.list(UPP_ALL)}:
+        sq.set_objective(obj_uppergarden_m07)
+    place_on_task(sq_overlook_hobgoblin, "0x63C285F2")
+    place_on_task(sq_overlook_goblin, "0x2F9FD614")
+    for sq in [sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c]:
+        place_on_task(sq, "0x79D3D3CE")
+    sc_overlook.wake()
+    sc_gulch.wake()
+    sc_pit.wake()
+    sc_stair.wake()
+    sc_bottom.wake()
 
-# the door to the lower garden opens 1 s after the boss is dead (the 56578 reference script's timing; it stands shut from the start)
-script sc_pit_door():
-    sleep_until(boss_placed)
+# the overlook hobgoblins fall back once one of them is down (the 56578 reference script's order and timing)
+script sc_overlook():
+    sleep_until(sq_overlook_hobgoblin.alive_count() > 0)
+    sleep_until(sq_overlook_hobgoblin.alive_count() <= 1)
+    sleep(1)
+    sq_overlook_hobgoblin.set_task("0x2F9FD614")
+
+# the gulch: the cyclops warps in on its cloud (placed in the air, it would stand there: the cloud lowers it), then two waves of goblins on
+# the second cloud, the second 4 s after the cyclops is down (the 56578 reference script's order and timing)
+script sc_gulch():
+    sleep_until(pt_gulch.is_triggered())
+    sleep(1)
+    cloud_drop(sq_cloud_gulch_cyclops, sq_cloud_gulch_cyclops__pilot, [sq_gulch_cyclops])
+    sq_gulch_goblin_a_a.set_task("0x5BE4444B")
+    sq_gulch_goblin_a_b.set_task("0x4FE0C811")
+    sq_cloud_gulch.place()
+    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_a)
+    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_a_b)
+    sleep_until(sq_gulch_cyclops.alive_count() == 0)
+    sleep(4)
+    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
+    sq_gulch_goblin_b_a.set_task("0x5BE4444B")
+    sq_cloud_gulch.place()
+    sq_cloud_gulch__pilot.drop_squad(sq_gulch_goblin_b_a)
+    sleep(2)
+    sq_gulch_goblin_a_a.set_task("0x4FE0C811")
+    sleep_until_timeout(not sq_cloud_gulch__pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
+    sq_cloud_gulch.remove()
+    sleep(1)
+    sq_gulch_goblin_b_a.set_task("0x4FE0C811")
+
+# the pit: its goblins, then the hydra 2 s later on its cloud; the door to the lower garden opens 1 s after the hydra is dead, and the kill
+# ends 3 s after that (the 56578 reference script's timing; the live capture: 2.9 s)
+script sc_pit():
+    sleep_until(pt_pit.is_triggered())
+    sleep(1)
+    place_on_task(sq_pit_goblin_a, "boss")
+    place_on_task(sq_pit_goblin_b, "boss")
+    sleep(2)
+    sq_boss.set_task("0xA86C1F90")
+    cloud_drop(sq_cloud_boss, sq_cloud_boss__pilot, [sq_boss])
+    sleep(3)
+    place_on_task(sq_pit_goblin_c, "boss")
     sleep_until(${e.D("sq_boss")})
     sleep(1)
     o_door_lowergarden.set_device_position(1)
-    # The kill ends 3 s after the door opens (one run of the live capture: 2.9 s; 17 s after the boss falls). The stair and bottom
-    # squads only appear after it, behind their triggers, so they do not count towards it.
     sleep(3)
     pit_door_done = true
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_upper():
-    ${e.P(...UPP_FIRST)}
-    sleep_until(pt_gulch.is_triggered())
-${UPP_GULCH.map((s) => `    ${e.P(...s)}`).join("\n")}
-    sleep_until(pt_pit.is_triggered())
-${UPP_PIT.map((s, i) => `    ${e.P(...s)}${i === 1 ? "\n    boss_placed = true" : ""}`).join("\n")}
+script sc_stair():
     sleep_until(pt_stair.is_triggered())
-    ${e.P(...UPP_STAIR)}
+    sleep(1)
+    place_on_task(sq_stair_goblin, "0x42775CC8")
+    place_on_task(sq_stair_hobgoblin_a, "0x3576FE3E")
+    place_on_task(sq_stair_hobgoblin_b, "0x3576FE3E")
+
+script sc_bottom():
     sleep_until(pt_bottom.is_triggered())
-    ${e.P(...UPP_BOTTOM)}
-    sleep_until(${e.D(...all)})
-    upper_done = true
+    sleep(1)
+    place_on_task(sq_bottom_minotaur, "0x4566D60C")
+    place_on_task(sq_bottom_harpy_a, "0x24A8D618")
+    place_on_task(sq_bottom_harpy_b, "0x24A8D618")
+
+def place_on_task(sq, task):
+    sq.set_task(task)
+    sq.place()
+
+# a Vex cloud warps its squads in and fades
+def cloud_drop(cloud, pilot, squads):
+    cloud.place()
+    for sq in squads:
+        pilot.drop_squad(sq)
+    sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours, a drop the client never finishes must not hold the door
+    cloud.remove()
 
 def upper_cleared():
     return pit_door_done`;

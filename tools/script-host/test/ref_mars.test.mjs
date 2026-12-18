@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Mars story worlds against the 56578 reference scripts: the replays check the order of the objects, squads and
+// objectives our generated scripts emit, as the reference describes them. They need the private content export
+// (D1_BUNDLES_DIR) and skip without it. Offline: the host's own script replay with synthetic assisted squads.
+// Nothing here says anything about the game.
+
+import assert from "node:assert/strict";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadBullshcript } from "../src/bullshcript.mjs";
+import { IncidentTable } from "../src/incidents.mjs";
+import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
+const M07 = "act_mars_m07_lowergarden";
+
+const skip = bundlesPathFor(M07, process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
+if (skip) console.log(`# skipped: ${skip}`);
+
+async function replay(world, seconds) {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesPathFor(world, process.env));
+  const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+  const session = await ActivitySession.create({
+    activity: world,
+    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 }, // ours
+    bs,
+    bundles,
+    emit: () => undefined,
+    incidents: IncidentTable.load(),
+    phaseIndex: 0,
+    scripts: synth.scripts,
+  });
+  const logs = [];
+  const record = (list, t) => {
+    for (const m of list) if (m.type === "log") logs.push({ t: t / session.tickHz, text: m.text });
+  };
+  record([...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })], 0);
+  for (let tick = 1; tick <= seconds * session.tickHz; tick++) record(session.handle({ now: tick, type: "tick" }), tick);
+  return logs;
+}
+const first = (logs, re) => {
+  const l = logs.find((x) => re.test(x.text));
+  assert.ok(l, `a log for ${re}`);
+  return l.t;
+};
+
+describe("The Black Garden follows the reference script on the content export", { skip }, () => {
+  it("the valley's gate and cable stand at 0 as the bundle loads, the gate rises 2.5 s after its defenders", async () => {
+    const logs = await replay(M07, 400);
+    const gate = "scp_specops_gate\\.o_sunken_warpgate";
+    const made = first(logs, new RegExp(`^lua ${gate} t4#\\d+ object present`));
+    assert.ok(made < 1, `the gate is created at load (${made})`);
+    assert.ok(first(logs, new RegExp(`^lua ${gate} t4#\\d+ device position 0 `)) < 1);
+    assert.ok(first(logs, /^lua scp_specops_overload\.o_valley_cable t4#\d+ device position 0 /) < 1, "the cable too");
+    const rise = first(logs, new RegExp(`^lua ${gate} t4#\\d+ device position 1 `));
+    const teleport = first(logs, /^lua o_gate_teleport_start t4#\d+ object present/);
+    assert.equal(teleport, rise, "the teleports with the gate");
+    assert.ok(rise > 10, "after the defenders");
+  });
+  it("the gulch's cyclops and the hydra come in on their clouds, not placed on the ground; the cyclops falls before the second goblin wave", async () => {
+    const logs = await replay(M07, 400);
+    const cyc = first(logs, /^lua sq_cloud_gulch_cyclops__pilot t2#\d+ drop #1 queue 1/);
+    const boss = first(logs, /^lua sq_cloud_boss__pilot t2#\d+ drop #1 queue 1/);
+    assert.ok(cyc > 0 && boss > 0);
+    assert.ok(!logs.some((l) => /^lua sq_gulch_cyclops t1#\d+ bodies=[1-9]/.test(l.text) && l.t < cyc), "no placement of the cyclops before its drop");
+    assert.ok(first(logs, /sq_boss:set_task\(0xA86C1F90\)/) <= boss, "the hydra's task before it drops");
+  });
+});
