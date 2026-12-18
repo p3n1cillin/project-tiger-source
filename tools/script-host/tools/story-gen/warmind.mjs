@@ -31,26 +31,22 @@ const ROAD = "bundle_6071a5f0";
 const SEA = "bundle_96268dc5";
 const AMBIENT = "bundle_a2f66e1a";
 
-// The o4b placement has an object and no filter row of its own (bundle row obj_placement_m2_o4b._object): the interaction class
-// without the filter.
+// The o4b placement has an object and no filter row of its own (bundle row obj_placement_m2_o4b._object): the Fallen tap the player
+// destroys. The 56578 reference ends obj_m2_o4b on the destructible objective's completion, so ours waits on the object's destruction,
+// not on a use (a destroyed tap is never "used"; the host also has no encoding for that interactable).
 const INTERACT_PLAIN = `${HDR.trim()}
 #
 # es\\${W}\\${W}_interact_plain.esu
 #
-${comment(`An interaction as the bundle keeps it when it has no filter row (row <name>._object): an object with an interactable bound to it, used once a player has used it. Used by the o4b placement. What using it does in the world is not written. Our name for the class.`)}
+${comment(`A world object the player destroys, as the bundle keeps it when it has no filter row (row <name>._object). Used by the o4b placement (the Fallen tap). Our name for the class.`)}
 
 object _object
-interactable _use
-
-def user_import():
-    _use.import_only_bind(_object)
 
 def arm():
     _object.create()
-    _use.enable_all_players()
 
-def used():
-    return _use.is_active()
+def destroyed():
+    return not _object.is_alive()
 `;
 
 // Both placements carry an import identifier of their own in the export, the same as their objective's listener (checked here, and this
@@ -144,7 +140,7 @@ obj_m2_o4a.finish()`,
       encs: [DOME],
       body: `obj_m2_o4b.announce()
 ${DOME}.arm_o4b()
-sleep_until(${DOME}.o4b_used())
+sleep_until(${DOME}.o4b_destroyed())
 sleep(0.4)  # the 56578 reference script's timing
 obj_m2_o4b.finish()
 sleep(1.2)  # the 56578 reference script's timing
@@ -260,8 +256,8 @@ def waves_cleared():
 def arm_o4b():
     obj_placement_m2_o4b.arm()
 
-def o4b_used():
-    return obj_placement_m2_o4b.used()`;
+def o4b_destroyed():
+    return obj_placement_m2_o4b.destroyed()`;
       },
     },
     {

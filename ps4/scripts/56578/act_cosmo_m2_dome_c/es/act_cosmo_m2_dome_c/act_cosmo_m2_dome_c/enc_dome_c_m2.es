@@ -283,5 +283,5 @@ def waves_cleared():
 def arm_o4b():
     obj_placement_m2_o4b.arm()
 
-def o4b_used():
-    return obj_placement_m2_o4b.used()
+def o4b_destroyed():
+    return obj_placement_m2_o4b.destroyed()
