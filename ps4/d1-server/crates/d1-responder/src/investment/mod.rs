@@ -126,6 +126,28 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
+    /// `D1_STACK_ITEM_USE`: a consumable's use, one taken from its stack (Heavy Ammo Synthesis).
+    Consume(ops::ItemSelector),
+}
+
+/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on a stack item takes one from the stack (see [`stack_use`]).
+fn stack_use_knob() -> bool {
+    std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
+}
+
+/// A 402 with the turn-in action on a STACK item (no instance: `{instanced 0, instance 0, content}`) is the use of a
+/// consumable, e.g. Heavy Ammo Synthesis (the client's request in a native run, 17 Dec: content 714, action 1). Stock
+/// answers it through the dismantle path, which needs an instance: OK, and nothing changes. Off: as before.
+fn stack_use(item: &ops::ItemSelector, on: bool) -> bool {
+    on && !item.instanced && item.instance == 0 && item.index >= 0
+}
+
+/// One of `item`'s content taken from its stack; refused (nothing changes) when the stack is empty.
+fn use_one(after: &mut snapshot::Snapshot, item: &ops::ItemSelector) -> Result<String, Refusal> {
+    let content = item.index as u16;
+    let had = after.quantity(content);
+    after.take(content, 1).map_err(|e| Refusal::new(Status::NoFunds, e))?;
+    Ok(format!("content {content}: one used ({had} -> {})", had.saturating_sub(1)))
 }
 
 fn job(service: u16, body: &[u8]) -> Option<Job> {
@@ -133,6 +155,9 @@ fn job(service: u16, body: &[u8]) -> Option<Job> {
         let (item, action) = ops::decode_item_action(body)?;
         if action != bounties::TURN_IN {
             return None;
+        }
+        if stack_use(&item, stack_use_knob()) {
+            return Some(Job::Consume(item));
         }
         // Only a bounty: gear's 402 stays the dismantle (`vendor::on_item_action`).
         let content = crate::player_store::view(|s| {
@@ -156,6 +181,7 @@ pub fn serve(service: u16, body: &[u8], family4: Option<u32>) -> Option<Served> 
     let what_req = match &job {
         Job::Request(r) => format!("{r:?}"),
         Job::TurnIn(i) => format!("bounty turn-in {i:?}"),
+        Job::Consume(i) => format!("use of a stack item {i:?}"),
     };
     // The reply value: the version after the push, except 402's (live: 0).
     let reply_value = |v: u32| if service == 402 { 0 } else { v as i32 };
@@ -163,6 +189,7 @@ pub fn serve(service: u16, body: &[u8], family4: Option<u32>) -> Option<Served> 
         let (ids, mint) = match &job {
             Job::Request(r) => wants(r),
             Job::TurnIn(i) => (vec![i.instance], 2),
+            Job::Consume(_) => (Vec::new(), 0),
         };
         let before = store_io::load(&ids, mint).map_err(|e| Refusal::new(Status::NotFound, format!("{e:#}")))?;
         let template = store_io::template();
@@ -170,6 +197,7 @@ pub fn serve(service: u16, body: &[u8], family4: Option<u32>) -> Option<Served> 
         let what = match &job {
             Job::Request(r) => handle(&mut after, r, &template)?,
             Job::TurnIn(item) => bounties::turn_in(&mut after, *item, store_io::curves().as_ref(), &template)?,
+            Job::Consume(item) => use_one(&mut after, item)?,
         };
         if after.log.is_empty() && after.attributes == before.attributes {
             return Ok((what, None));
@@ -216,6 +244,20 @@ mod tests {
         assert_eq!(s, before);
         handle(&mut s, &Request::UnsealBook { book: 1 }, &[]).unwrap();
         assert_eq!(s.log, vec![snapshot::Touch::Profile], "an unseal pushes nothing");
+    }
+
+    #[test]
+    fn a_stack_items_use_takes_one_only_with_the_knob() {
+        let stack = ops::ItemSelector { instanced: false, instance: 0, index: 714 };
+        let gear = ops::ItemSelector { instanced: true, instance: 0x401, index: -1 };
+        assert!(stack_use(&stack, true));
+        assert!(!stack_use(&stack, false), "off: as before");
+        assert!(!stack_use(&gear, true), "an instance stays the dismantle path");
+        let mut s = snapshot();
+        assert!(use_one(&mut s, &stack).is_err(), "an empty stack refuses");
+        s.give(714, 3, 99).unwrap();
+        use_one(&mut s, &stack).unwrap();
+        assert_eq!(s.quantity(714), 2);
     }
 
     #[test]
