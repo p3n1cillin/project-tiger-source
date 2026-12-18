@@ -6,7 +6,7 @@
 - **Missions & strikes** (experimental): public areas often miss enemies and objects; doors can stay shut. Some missions still stop early (Moon M7). One Moon mission can end after one rear squad falls. After "every player dead" nothing restarts the fight.
 - **Vault of Glass**: plates don't activate. Reef vendors are empty.
 - Returning to an area can hang public loads (#669).
-- To summon a Sparrow, equip it in the item manager first. Reported, not confirmed: Chamber of Night last room, padlocked slots.
+- Sparrow: equip it in the item manager first. Unconfirmed: Chamber of Night last room, padlocked slots.
 
 **Our servers**
 - No network setup or game data needed. Key required (`/tester-key`); 30 players. Error **weasel**: connection lost.
