@@ -81,6 +81,8 @@ class Render(unittest.TestCase):
                     self.assertEqual(env[k], '10.77.0.2')
                 self.assertEqual(env['D1_ACTIVITY_HOST'], '1')
                 self.assertEqual(env['D1_AH_PORT'], '4110')
+                self.assertEqual(env['D1_LIVE_PERK_REBUILD'], '1')
+                self.assertEqual(env['D1_ARMOR_ABILITY_OPTIONS'], '1')
                 self.assertTrue(env['D1_UPLOAD_DIR'].startswith('/fake/logs/'))
                 self.assertTrue(env['D1_AH_SENSOR_CACHE'].endswith('/cache/sensor-cache'))
 

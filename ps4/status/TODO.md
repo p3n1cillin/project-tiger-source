@@ -8,10 +8,12 @@ a local boot acceptance result.
 
 > **15 December 2026 (PS4, build 56578).** Details and claim levels are in [docs/STATUS.md](../../docs/STATUS.md).
 > - Merged since the last release: saved Guardians get ship and primary weapon at sign-in (#1041; ship seen in the game on 15 December, primary weapon only in a server log); Setup checks the game's modules and stops without `libc.prx` or `libSceFios2.prx` (#1042, #1047); the local servers kit `ps4/hosting/` and the launcher's `D1_LOCAL_RELAY_URL` (#1043 to #1046; kit run under Linux, no game client; launcher unit tests only); the item manager's hosted mode, Items button and per-session manager (#1035, #1040, #1044; offline only, not switched on at Our servers); The Sword of Crota's last-fight wait (#1048; offline replays).
-> - [ ] Restoration waits for the player instead of timers (#1049, in review; offline replays).
+> - [x] Restoration waits for the player instead of timers (#1049 merged; offline replays).
+> - [ ] Verify the second scan and hangar in a full Restoration run after #1140.
 > - [ ] The rolling release did not publish on 15 December: its CI gate could not start CI (#1050, in review).
 > - [ ] Moon mission in `act_moon_m3_lowercitadel` can complete when one rear squad falls (fix in progress).
-> - [ ] A mission wait on a squad the client never reports: the script host cannot tell "never reported" from "reported".
+> - [x] Script host distinguishes squads the client never reported from those it reported alive (#1052).
+> - [ ] Audit the remaining mission waits and run them against client reports.
 > - [ ] Wipe handling for 56578: after "every player dead" nothing restarts the encounter (`D1_AH_HARD_WIPE` off, contract from another build, untested).
 > - [ ] Story missions left early with no logged reason: `act_moon_m7_selection` (objective trigger not sent in two sessions), `act_venus_m01_engineering` (entrance phases).
 > - [ ] Tester-reported, unverified by us: Chamber of Night final room, doors not opening in some missions, padlocked slots, Sparrows, "it's invisible".

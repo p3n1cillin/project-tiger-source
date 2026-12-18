@@ -91,7 +91,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - The Sword of Crota: first objective "find the hellmouth ritual site" never updates (#922)
 - The Warmind: the Ghost never finishes scanning the vehicle grid (#923)
 - The Last Array: stops at the first kill objective (no enemies in Skywatch) (#924)
-- Restoration: the mission completes by itself after two or three minutes (#925)
+- Restoration (#925): #1049 replaced timed progression with player actions and fight gates. #1140 moves the map marker to after the second scan. That scan still needs a full in-game retest.
 - Fist of Crota: the player starts in the wrong place (on a roof) (#926)
 - Fist of Crota: Blade of Crota pre-spawned, Sardok spawns too early, darkness zone missing (#927)
 - Siege of the Warmind: doors closed, Omnigul does not teleport away, final enemies missing (#928)
@@ -157,7 +157,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - Missions & strikes: Light shows 385 but plays under 200, so Rise of Iron and Summoner's Circle enemies cannot be damaged (#966)
 - Special and heavy weapon slots are padlocked (#967)
 - A new Hunter or Warlock gets the preset Titan's gear and subclass (#968)
-- Weapon and armour perks seem non-functional on our servers (#972)
+- Weapon and armour perks (#972): #1148 requests a rebuild after an item manager talent swap. #1149 adds armour ability options to subclass ability rows. These paths are enabled for new hosted sessions and in the full-game This PC profile. Nighthawk should fire one Golden Gun shot. Bones of Eao should add a jump. Both effects await in-game confirmation.
 - Tower NPCs and vendors do not open on our servers (#973)
 
 ### Director and Orbit

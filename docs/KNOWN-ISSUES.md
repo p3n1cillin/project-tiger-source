@@ -5,17 +5,17 @@
 - **Orbit** and **Mission 1** (#634). **Tower**: hold **CONTINUE** on Activity Rewards.
 - **Missions & strikes** (experimental): public areas often miss enemies and objects; doors can stay shut. Some missions still stop early (Moon M7). One Moon mission can end after one rear squad falls. After "every player dead" nothing restarts the fight.
 - **Vault of Glass**: plates don't activate. Reef vendors are empty.
-- A to B and back to A can hang public loads (#669).
+- Returning to an area can hang public loads (#669).
 - Sparrows can't be summoned. Reported, not confirmed: Chamber of Night last room, padlocked slots.
 
 **Our servers**
 - No network setup or game data needed. Key required (`/tester-key`); 30 players. Error **weasel**: connection lost.
 - Guardian **saved** in Orbit and Mission 1, **shared** in Tower and Missions & strikes. Saved Guardians get ship and primary weapon back at sign-in (#1041).
-- Perks swapped mid-mission apply from the next mission.
+- Perk swaps and exotic abilities await retest (#1148, #1149).
 - **New Guardian**: our servers: the empty slot works, but takes the place of your Guardian (we keep a copy). This PC: Options > Start over as a new Guardian.
 - **Linux**: use the **Linux zip**. The Windows zip under Proton can close ~5 s after start; not fixed.
 - **This PC** is a local copy of Our servers (experimental); network setup once per folder.
-- Updates install when `Destiny.exe` starts.
+- Updates install at launcher startup.
 
 **Your dump**
 - Closes ~2 s after start: Setup now stops if `sce_module` lacks `libc.prx` or `libSceFios2.prx`. Else re-copy `sku_config.txt` in FTP **Binary** mode.
