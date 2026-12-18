@@ -209,6 +209,16 @@ impl ScriptHandle {
         });
     }
 
+    /// See [`ScriptBridge::on_row_states`] (`D1_AH_SCRIPTS_MEMBER_STATES`); the same member reports as for `on_sense`.
+    pub fn on_row_states(&self, rows: &[crate::sense::RowStateSense]) {
+        let member = self.member;
+        self.with(|s| {
+            if s.outboxes.keys().next() == Some(&member) {
+                s.bridge.on_row_states(rows);
+            }
+        });
+    }
+
     /// The bridge's own counters, for tests and logs.
     pub fn frames_sent(&self) -> u64 {
         self.with(|s| s.bridge.frames_sent)

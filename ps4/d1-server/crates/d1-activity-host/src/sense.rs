@@ -117,6 +117,32 @@ pub struct SenseUpdate {
     pub squads: Vec<crate::script_bridge::SquadSense>,
     /// D1_AH_SCRIPTS_READY_ON_SENSE: the player-row (kind 0xC) entries of the frame.
     pub player_rows: Vec<crate::script_bridge::PlayerRowSense>,
+    /// Member (kind 2) and passenger seat (kind 0x25) B images that changed ([`row_states`]).
+    pub rows: Vec<RowStateSense>,
+}
+
+/// A member's (kind 2, B `0x808005D9`) or a passenger's (kind 0x25, B `0x8080228D`) B
+/// image as the decoder holds it. The member's mirrors its component at `+0x1AC` (56578 0x1bd010 copies the 72
+/// bytes back): `+0` the incarnation it applied, `+0xC` its command script's current atom (0x168a60; the atom count
+/// once the script ended), `+0x10` the cookie it took (0x1be5c0), `+0x44` creation failed. The passenger's: `+0`
+/// the generation it committed, `+4` the passenger it holds (0x408f6f).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowStateSense {
+    pub group: u32,
+    pub kind: u8,
+    pub index: i16,
+    pub image: Vec<u8>,
+}
+
+/// The member and passenger entries of a decoded frame that are new or changed.
+pub fn row_states(frame: &d1_oracle::sensor_sense::SenseFrame) -> Vec<RowStateSense> {
+    frame
+        .entries
+        .iter()
+        .filter(|e| (e.name.kind == 2 || e.name.kind == 0x25) && e.name.index >= 0)
+        .filter(|e| !e.reused_observation || !e.changed_offsets.is_empty())
+        .map(|e| RowStateSense { group: e.name.group, kind: e.name.kind, index: e.name.index, image: e.image.clone() })
+        .collect()
 }
 
 /// Evidence for an explicitly authored cohort. Zero seeds and negative counts cannot clear it.
@@ -393,6 +419,7 @@ impl SenseWorker {
                     epoch, generation: frame.generation, counts: squad_counts(&frame).into_iter().chain(player_monitor_counts(&frame)).collect(),
                     squads: crate::script_bridge::squad_sense(&frame),
                     player_rows: crate::script_bridge::player_row_senses(&frame),
+                    rows: row_states(&frame),
                 }).map_err(|e| failure_report(&e, &payload));
                 let failed = update.is_err();
                 if otx.send(update).is_err() || failed { return; }
@@ -457,7 +484,7 @@ mod tests {
     }
 
     fn apply(o: &mut SquadObservations, generation: u8, counts: Vec<SquadCount>) {
-        o.apply(SenseUpdate { epoch: o.epoch(), generation, counts, squads: vec![], player_rows: vec![] });
+        o.apply(SenseUpdate { epoch: o.epoch(), generation, counts, squads: vec![], player_rows: vec![], rows: vec![] });
         o.set_ready(true);
     }
 
@@ -487,7 +514,7 @@ mod tests {
         apply(&mut o, 2, vec![count(1,5,1), count(1,5,0)]);
         let old = o.epoch();
         o.reset();
-        o.apply(SenseUpdate { epoch: old, generation: 2, counts: vec![count(1,5,1), count(1,5,0)], squads: vec![], player_rows: vec![] });
+        o.apply(SenseUpdate { epoch: old, generation: 2, counts: vec![count(1,5,1), count(1,5,0)], squads: vec![], player_rows: vec![], rows: vec![] });
         o.set_ready(true);
         assert!(!o.cleared(1, &[5]), "stale async result cannot revive old evidence");
         let independent = SquadObservations::default();
@@ -506,7 +533,7 @@ mod tests {
         w.submit(&[1]);
         assert!(!w.ready());
         assert_eq!(rx.try_recv().unwrap(), vec![1]);
-        otx.send(Ok(SenseUpdate { epoch: 7, generation: 1, counts: vec![], squads: vec![], player_rows: vec![] })).unwrap();
+        otx.send(Ok(SenseUpdate { epoch: 7, generation: 1, counts: vec![], squads: vec![], player_rows: vec![], rows: vec![] })).unwrap();
         assert_eq!(w.drain().len(), 1);
         assert!(w.ready());
         w.submit(&[2]);

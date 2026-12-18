@@ -2767,6 +2767,7 @@ impl ActivityInstance {
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
         if let Some(b) = self.script_bridge.as_mut().filter(|_| update.epoch == self.squad_live.epoch()) {
             b.on_sense(&update.counts, &update.squads);
+            b.on_row_states(&update.rows);
         } else if self.public_sense && self.script_bridge.is_none() && update.epoch == self.squad_live.epoch() {
             self.forward_sense(&update.counts, &update.squads);
         }
@@ -4139,7 +4140,7 @@ mod tests {
         assert!(i.advance_mission(now));
         let squad = |index, live| SquadCount { group: 0x062D_D95D, kind: 1, index, live };
         let report = |i: &mut ActivityInstance, counts: Vec<_>| {
-            i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1, counts, squads: vec![], player_rows: vec![] });
+            i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1, counts, squads: vec![], player_rows: vec![], rows: vec![] });
             i.set_sense_ready(true);
         };
         report(&mut i, vec![squad(5,1)]);

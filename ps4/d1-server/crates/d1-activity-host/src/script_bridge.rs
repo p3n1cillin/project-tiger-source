@@ -197,6 +197,13 @@ pub enum HostMsg {
     /// `D1_AH_SCRIPTS_PLAYER_MONITOR`: a player monitor's count of players inside, as the client
     /// reports it (udt 6 kind 0x1C).
     PlayerMonitor { bundle: u32, type_index: i16, count: u32 },
+    /// `D1_AH_SCRIPTS_MEMBER_STATES`: a named member's B as the client reports it (udt 6 kind 2, `0x808005D9`): the incarnation
+    /// it applied, the command script cookie it took, its current atom (the atom count once the script ended),
+    /// creation failed.
+    ActorState { bundle: u32, type_index: i16, generation: i32, cookie: i32, pc: i32, failed: bool },
+    /// `D1_AH_SCRIPTS_MEMBER_STATES`: a passenger seat's B (udt 6 kind 0x25, `0x8080228D`): the generation the client committed
+    /// and the passenger it holds (`null`: none).
+    PassengerState { bundle: u32, type_index: i16, generation: i32, passenger: Option<serde_json::Value> },
     /// The bundles whose threads run (a public bubble's, from stream G; a slice set's, as the
     /// client enters it).
     ActiveBundles { bundles: Vec<u32> },
@@ -229,6 +236,13 @@ pub type ReadyQueue = Arc<Mutex<VecDeque<(String, u64)>>>;
 /// kind 0x1C) go to the sidecar as `player_monitor` (needs `D1_AH_SENSE_SCHEMAS` for kind 0x1C).
 pub fn player_monitor_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_PLAYER_MONITOR").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_AH_SCRIPTS_MEMBER_STATES` (only `1` is on): the client's named-member reports (udt 6 kind 2) and
+/// passenger seat reports (kind 0x25) go to the sidecar as `actor_state` / `passenger_state` (needs
+/// `D1_AH_SENSE_SCHEMAS` with `2:0x808005D9` and `0x25:0x8080228D`). Off, they are decoded but not sent.
+pub fn member_states_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_MEMBER_STATES").is_ok_and(|v| v.trim() == "1")
 }
 
 /// `D1_AH_SCRIPTS_READY_ON_SENSE` (only `1` is on).
@@ -3149,6 +3163,47 @@ impl ScriptBridge {
     /// A decoded udt 6 update, in the instance's current epoch.
     pub fn on_sense(&mut self, counts: &[crate::sense::SquadCount], squads: &[SquadSense]) {
         self.on_sense_with(counts, squads, player_monitor_knob());
+    }
+
+    /// `D1_AH_SCRIPTS_MEMBER_STATES`: the client's member and passenger seat reports to the sidecar (and the log).
+    pub fn on_row_states(&mut self, rows: &[crate::sense::RowStateSense]) {
+        if !member_states_knob() {
+            return;
+        }
+        let Some(run) = self.run.as_ref() else { return };
+        let mut out = Vec::new();
+        for r in rows {
+            let bundle = run.activity.bundle_of(r.group);
+            let i32_at = |at: usize| r.image.get(at..at + 4).map_or(-1, |s| i32::from_le_bytes(s.try_into().unwrap()));
+            match r.kind {
+                2 if r.image.len() >= 0x46 => {
+                    let (generation, pc, cookie, failed) = (i32_at(0), i32_at(0xC), i32_at(0x10), r.image[0x44] != 0);
+                    tracing::info!(
+                        "⭐ member {:#010x}/0x2/{} state: incarnation {generation}, script cookie {cookie} at atom {pc}, failed {failed}",
+                        r.group, r.index
+                    );
+                    out.push(HostMsg::ActorState { bundle, type_index: r.index, generation, cookie, pc, failed });
+                }
+                0x25 if r.image.len() >= 12 => {
+                    let generation = i32_at(0);
+                    let group = u32::from_le_bytes(r.image[4..8].try_into().unwrap());
+                    let (kind, index) = (r.image[8] as i8, i16::from_le_bytes(r.image[10..12].try_into().unwrap()));
+                    let passenger = (kind >= 0 && index >= 0 && group != crate::row_encoders::NONE_HASH).then(|| {
+                        serde_json::json!({"bundle": run.activity.bundle_of(group), "typeId": kind, "typeIndex": index})
+                    });
+                    tracing::info!(
+                        "⭐ passenger {:#010x}/0x25/{} state: generation {generation}, holds {}",
+                        r.group, r.index,
+                        passenger.as_ref().map_or("none".to_string(), |p| p.to_string())
+                    );
+                    out.push(HostMsg::PassengerState { bundle, type_index: r.index, generation, passenger });
+                }
+                _ => {}
+            }
+        }
+        for m in out {
+            self.send(m);
+        }
     }
 
     fn on_sense_with(&mut self, counts: &[crate::sense::SquadCount], squads: &[SquadSense], player_monitor: bool) {

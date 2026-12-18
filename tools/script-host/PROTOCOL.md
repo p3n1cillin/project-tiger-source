@@ -74,6 +74,8 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `kill` | `details` (BullShcript's `KillFilterDetails`) | kill incidents | kill listeners |
 | `object_alive` | `…, alive` | udt 6 (later) | |
 | `player_monitor` | `bundle, type_index, count` | udt 6 kind 0x1C (B tag 0x808005C3), count at image +4, on a decoded change only (`D1_AH_SCRIPTS_PLAYER_MONITOR`) | `pm_*.get_count()` / `test_any_inside()` |
+| `actor_state` | `bundle, type_index, generation, cookie, pc, failed` | udt 6 kind 2 (B tag 0x808005D9) on a decoded change (`D1_AH_SCRIPTS_MEMBER_STATES`): the incarnation the member applied (+0), its command script's current order (+0xC; the order count once the script ended), the cookie it took (+0x10), creation failed (+0x44) | a named member's command script progress (covers the planned `actor_command_script`) |
+| `passenger_state` | `bundle, type_index, generation, passenger` | udt 6 kind 0x25 (B tag 0x8080228D) on a decoded change (`D1_AH_SCRIPTS_MEMBER_STATES`): the generation the seat committed and who it holds (`null`: none) | a seat's rider is aboard / dropped |
 | `health` | `…, current, max` | udt 6 (later) | |
 | `objective_count` | `…, slot?, count` | udt 6 (later) | objective slot counts |
 | `actor_bound` | `…, flag7, flag8` | udt 6 (later) | |

@@ -29,7 +29,8 @@
 //! | object (4) | `0x808007D9` | incarnation (+0), created (+8); with `D1_AH_SCRIPTS_INTERACTABLE` also the placement's interactable command (slot 0) and device command (slot 1) | blockers-2026-10-15 layout |
 //! | scoreboard (15) | `0x808008D0` | player row 0 stats, f32 at +0x20 + 4·column | the post-game scoreboard (kills 0, precision 18, deaths 22) |
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
-//! | actor (2) | `0x80800868` | generation (+0), +4 = -1, +6 set, binding absent (+0x50/+0x58), command script (+0xB0: cookie, pc, count, 64-byte atoms at +0xC0) | d1-member-states.py's image, native-tested (the Breach entrances play, 1 Nov); `scripted_sequence` atoms only |
+//! | actor (2) | `0x80800868` | generation (+0); when named: `dispose` (+4: erase 0, kill 1, keep -1), `enabled` (+6), `placement` (+0x50 a control path, +0x58 a marker); command script (+0xB0: cookie, pc, count, 64-byte atoms at +0xC0: snap_to, move_to, face, sleep, set_channel, scripted_sequence) | d1-member-states.py's image, native-tested (the Breach entrances play, 1 Nov); orders and placement: build 56578 0x1bcd60, 0x1684a0, native-tested (a dropship flight, 18 Dec) |
+//! | passenger (37) | `0x80802213` | generation (+0), passenger (+4, a named member; none = the drop) | build 56578 0x408830 / 0x408b80, native-tested (18 Dec) |
 //! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4, empty), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
 //! | trigger group (30) | `0x8080040E` | state (+8, i8 2-bit, bias 1: -1..2) | the descriptor: the only field with BullShcript's range (-1 until written); the volume ref at +0 is kept |
 //! | timer (17), hard-wipe globals (34), object filter (33) | | nothing | layout from the descriptor ([`ROW_LAYOUTS`]), meaning open: refused |
@@ -199,6 +200,10 @@ pub const KIND_SCOREBOARD: u8 = 15;
 pub const KIND_LIFETIME: u8 = 16;
 pub const KIND_PLAYER_TRIGGER: u8 = 29;
 pub const KIND_PLAYER_OBJECTIVE: u8 = 32;
+/// The passenger seat row, kind 37 (build 56578). Its A (`0x80802213`, 12 bytes) is `+0` a generation
+/// (i32, 31 bits) and `+4` the passenger's reference; its B (`0x8080228D`) has the same layout.
+pub const KIND_PASSENGER: u8 = 37;
+pub const TAG_PASSENGER: u32 = 0x8080_2213;
 
 pub const NONE_HASH: u32 = 0x811C_9DC5;
 
@@ -1058,25 +1063,47 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_ACTOR) {
                     return e;
                 }
-                self.note_fields(kind, state, &["placed", "incarnation", "commandScript"]);
+                self.note_fields(kind, state, &["placed", "incarnation", "commandScript", "enabled", "dispose", "placement"]);
                 if !state.get("placed").and_then(Value::as_bool).unwrap_or(false) {
                     // Not placed: the client's own default, as an unplaced member is served.
                     return Encoded::Row(base.map_or(Row { has_a: true, has_b: false, a: None, b: None }, Row::defaulted));
                 }
                 let mut image = base_a(TAG_ACTOR).unwrap_or_else(actor_default);
                 put_u32(&mut image, 0, state.get("incarnation").and_then(Value::as_u64).unwrap_or(1).clamp(1, 0x7FFF_FFFF) as u32);
+                // The member A as build 56578 applies it (0x1bcd60), each written only when the script names it (else the
+                // served image keeps its value): +6 enabled (switched off, the member lets go of its unit through
+                // 0x1bcae0, which erases the unit only when its object is marked in the set at 0x267fe58, test at
+                // 0x1bcbe6); +4 what a new incarnation does with
+                // the old unit (0x1bea00: 0 erase, 1 kill, -1 keep); +0x50/+0x58 a path and a marker the NEW unit is
+                // put at (copied only while the member has no unit, applied once by the per-frame 0x1bcf40), else
+                // the none reference and -1.
+                if let Some(on) = state.get("enabled").and_then(Value::as_bool) {
+                    image[6] = u8::from(on);
+                }
+                if let Some(d) = state.get("dispose").and_then(Value::as_str) {
+                    image[4] = match d {
+                        "erase" => 0,
+                        "kill" => 1,
+                        _ => 0xFF,
+                    };
+                }
+                if let Some(p) = state.get("placement") {
+                    // `placement: null` clears it to the none reference and -1.
+                    let place_path = p.get("path").and_then(map);
+                    put_ref(&mut image, 0x50, place_path);
+                    let place_marker = p.get("marker").and_then(Value::as_i64);
+                    put_u32(&mut image, 0x58, place_path.and(place_marker).map_or(u32::MAX, |m| m as u32));
+                }
                 if let Some(cs) = state.get("commandScript").filter(|c| !c.is_null()) {
-                    match command_script(cs) {
+                    match command_script(cs, map) {
                         Ok((cookie, pc, atoms)) => {
                             put_u32(&mut image, ACTOR_SCRIPT, cookie & 0x7FFF_FFFF);
                             put_u32(&mut image, ACTOR_SCRIPT + 4, pc);
                             put_u32(&mut image, ACTOR_SCRIPT + 8, atoms.len() as u32);
                             image[ACTOR_ATOMS..ACTOR_ATOMS + ACTOR_MAX_ATOMS * ACTOR_ATOM_SIZE].fill(0);
-                            for (i, (end, name)) in atoms.iter().enumerate() {
+                            for (i, atom) in atoms.iter().enumerate() {
                                 let at = ACTOR_ATOMS + i * ACTOR_ATOM_SIZE;
-                                put_u32(&mut image, at, ATOM_SCRIPTED_SEQUENCE as u32);
-                                put_u32(&mut image, at + 4, *end);
-                                put_u32(&mut image, at + 0x10, *name);
+                                image[at..at + ACTOR_ATOM_SIZE].copy_from_slice(atom);
                             }
                         }
                         Err(why) => self.not_encoded(kind, &format!("commandScript ({why})")),
@@ -1166,6 +1193,22 @@ impl RowEncoders {
             "timer" | "objectFilter" => Encoded::Unsupported(format!(
                 "{kind}: the 56578 layout is known (row_encoders::ROW_LAYOUTS) but not which field the script's state is"
             )),
+            "passenger" => {
+                if let Some(e) = expect(KIND_PASSENGER) {
+                    return e;
+                }
+                // +0 a generation, +4 the passenger (a named member). Build 56578: 0x408830 hands
+                // that member the definition's vehicle member when the state arrives; 0x408b80 seats it in the
+                // vehicle at the definition's socket once both exist, and on a new generation with another
+                // passenger, or none, takes the old one out first (0x408fd0): the drop.
+                self.note_fields(kind, state, &["generation", "passenger"]);
+                let mut image = base_a(TAG_PASSENGER).unwrap_or_else(|| vec![0u8; 12]);
+                image.resize(12, 0);
+                let generation = state.get("generation").and_then(Value::as_u64).unwrap_or(1).clamp(1, 0x7FFF_FFFF);
+                put_u32(&mut image, 0, generation as u32);
+                put_ref(&mut image, 4, state.get("passenger").filter(|p| !p.is_null()).and_then(map));
+                with_a(TAG_PASSENGER, image)
+            }
             other => Encoded::Unsupported(format!("no 56578 field map for {other} rows yet")),
         }
     }
@@ -1247,13 +1290,27 @@ fn squad_default() -> Vec<u8> {
     b
 }
 
-/// BullShcript's command script (`{cookie, pc?, atoms: [{kind, name, end: {kind}}]}`) as the 56578
-/// atoms: `(cookie, pc, [(end condition, action hash)])`. Only `scripted_sequence` atoms with an
-/// end condition of 0 or 1 have a known 56578 shape; anything else refuses the whole script.
-/// `(cookie, pc, [(end condition, action hash)])`.
-type CommandScript = (u32, u32, Vec<(u32, u32)>);
+/// A command script as the 56578 atoms: `(cookie, pc, the 64-byte atom images)`. BullShcript's form
+/// (`{cookie, pc?, atoms: [{kind: 1, name, end: {kind}}]}`, its `scripted_sequence`) is taken as before;
+/// The orders by name (`{atom: "snap_to" | "move_to" | "face", path |
+/// target, marker, flag?}`, `{atom: "sleep", seconds}`, `{atom: "set_channel", channel, values}`,
+/// `{atom: "scripted_sequence", name}`) and the timed end condition (`end: {kind: 2, seconds}`). Any atom
+/// without a known 56578 shape refuses the whole script.
+///
+/// An atom (descriptor `0x80804242`, codec kind 0x26): `+0` the order (i8), `+4` the end condition (i8),
+/// `+8` the end condition's payload, `+0x10` the order's payload. Orders (factory `0x1684a0`): 0 snap_to
+/// (`0x80800547`: reference, marker), 1 scripted_sequence (`0x8080047D`: hash), 2 sleep (`0x80800716`:
+/// f32), 3 move_to (`0x8080040B`: reference, marker, flag), 7 set_channel (`0x8080051E`: hash, four
+/// f32), 8 face (`0x80800661`: reference, marker). End conditions 0 and 1 carry nothing, 2 a time.
+type CommandScript = (u32, u32, Vec<[u8; ACTOR_ATOM_SIZE]>);
 
-fn command_script(cs: &Value) -> Result<CommandScript, String> {
+const ATOM_SNAP_TO: u32 = 0;
+const ATOM_SLEEP: u32 = 2;
+const ATOM_MOVE_TO: u32 = 3;
+const ATOM_SET_CHANNEL: u32 = 7;
+const ATOM_FACE: u32 = 8;
+
+fn command_script(cs: &Value, map: &dyn Fn(&Value) -> Option<MappedRef>) -> Result<CommandScript, String> {
     let cookie = cs.get("cookie").and_then(Value::as_u64).ok_or("no cookie")? as u32;
     let pc = cs.get("pc").and_then(Value::as_u64).unwrap_or(0) as u32;
     let atoms = cs.get("atoms").and_then(Value::as_array).ok_or("no atoms")?;
@@ -1262,20 +1319,69 @@ fn command_script(cs: &Value) -> Result<CommandScript, String> {
     }
     atoms
         .iter()
-        .map(|a| {
-            let k = a.get("kind").and_then(Value::as_u64).ok_or("an atom with no kind")?;
-            if k != ATOM_SCRIPTED_SEQUENCE {
-                return Err(format!("atom kind {k} has no 56578 layout yet"));
-            }
-            let end = a.get("end").and_then(|e| e.get("kind")).and_then(Value::as_u64).unwrap_or(0);
-            if end > 1 {
-                return Err(format!("end condition {end} carries seconds, whose place is not known"));
-            }
-            let name = a.get("name").and_then(Value::as_u64).ok_or("a scripted_sequence with no name")? as u32;
-            Ok((end as u32, name))
-        })
+        .map(|a| command_atom(a, map))
         .collect::<Result<Vec<_>, String>>()
         .map(|atoms| (cookie, pc, atoms))
+}
+
+fn command_atom(a: &Value, map: &dyn Fn(&Value) -> Option<MappedRef>) -> Result<[u8; ACTOR_ATOM_SIZE], String> {
+    let mut b = [0u8; ACTOR_ATOM_SIZE];
+    let end = a.get("end").and_then(|e| e.get("kind")).and_then(Value::as_u64).unwrap_or(0);
+    match end {
+        0 | 1 => {}
+        2 => {
+            let s = a.get("end").and_then(|e| e.get("seconds")).and_then(Value::as_f64).ok_or("end condition 2 with no seconds")?;
+            b[8..12].copy_from_slice(&(s as f32).to_le_bytes());
+        }
+        e => return Err(format!("end condition {e} outside 0..2")),
+    }
+    put_u32(&mut b, 4, end as u32);
+    let reference = |k: &str| a.get(k).and_then(map).ok_or_else(|| format!("{k}: no reference"));
+    let marker = || a.get("marker").and_then(Value::as_i64).unwrap_or(0).clamp(0, 0xFF) as u32;
+    match (a.get("atom").and_then(Value::as_str), a.get("kind").and_then(Value::as_u64)) {
+        (Some("snap_to"), _) => {
+            put_u32(&mut b, 0, ATOM_SNAP_TO);
+            put_ref(&mut b, 0x10, Some(reference("path")?));
+            put_u32(&mut b, 0x18, marker());
+        }
+        (Some("move_to"), _) => {
+            put_u32(&mut b, 0, ATOM_MOVE_TO);
+            put_ref(&mut b, 0x10, Some(reference("path")?));
+            put_u32(&mut b, 0x18, marker());
+            b[0x1C] = u8::from(a.get("flag").and_then(Value::as_bool).unwrap_or(false));
+        }
+        (Some("face"), _) => {
+            put_u32(&mut b, 0, ATOM_FACE);
+            put_ref(&mut b, 0x10, Some(reference("target")?));
+            put_u32(&mut b, 0x18, marker());
+        }
+        (Some("sleep"), _) => {
+            put_u32(&mut b, 0, ATOM_SLEEP);
+            let s = a.get("seconds").and_then(Value::as_f64).ok_or("sleep with no seconds")?;
+            b[0x10..0x14].copy_from_slice(&(s as f32).to_le_bytes());
+        }
+        (Some("set_channel"), _) => {
+            put_u32(&mut b, 0, ATOM_SET_CHANNEL);
+            put_u32(&mut b, 0x10, a.get("channel").and_then(Value::as_u64).ok_or("set_channel with no channel")? as u32);
+            let values = a.get("values").and_then(Value::as_array).cloned().unwrap_or_default();
+            if values.len() > 4 {
+                return Err(format!("set_channel with {} values, at most 4", values.len()));
+            }
+            for (i, v) in values.iter().enumerate() {
+                let f = v.as_f64().ok_or("a channel value that is not a number")? as f32;
+                b[0x14 + 4 * i..0x18 + 4 * i].copy_from_slice(&f.to_le_bytes());
+            }
+        }
+        (Some("scripted_sequence"), _) | (None, Some(ATOM_SCRIPTED_SEQUENCE)) => {
+            put_u32(&mut b, 0, ATOM_SCRIPTED_SEQUENCE as u32);
+            let name = a.get("name").and_then(Value::as_u64).ok_or("a scripted_sequence with no name")?;
+            put_u32(&mut b, 0x10, name as u32);
+        }
+        (Some(o), _) => return Err(format!("order {o:?} has no 56578 layout here")),
+        (None, Some(k)) => return Err(format!("atom kind {k} has no 56578 layout yet")),
+        (None, None) => return Err("an atom with no kind".into()),
+    }
+    Ok(b)
 }
 
 /// A sequence never played: step 0xFF (no evaluation), no target.
@@ -1596,6 +1702,59 @@ mod tests {
             let got = e.encode(RowKey { group: 1, kind: id, index: 0 }, kind, &json!({}), None, CTX, &no_map);
             assert!(matches!(got, Encoded::Unsupported(_)), "{kind} on {id}");
         }
+    }
+
+    #[test]
+    fn dropship_orders_flags_placement_and_passenger() {
+        // The 56578 atom images, the member's +4/+6/+0x50/+0x58 and the passenger row.
+        let mut e = RowEncoders::new();
+        let pilot = RowKey { group: 0x6348_63C2, kind: 2, index: 6 };
+        let path = json!({"bundle": 0x0062D, "typeId": 0x38, "typeIndex": 74});
+        let flown = e.encode(pilot, "actor", &json!({"placed": true, "incarnation": 1,
+            "placement": {"path": path, "marker": 0},
+            "commandScript": {"cookie": 7, "atoms": [
+                {"atom": "snap_to", "path": path, "marker": 0},
+                {"atom": "move_to", "path": path, "marker": 2, "flag": true},
+                {"atom": "sleep", "seconds": 1.5, "end": {"kind": 2, "seconds": 4.0}},
+                {"atom": "set_channel", "channel": 0x1234_5678u64, "values": [0.5, 1.0]}]}}), None, CTX, &map);
+        let i = image(&flown);
+        assert_eq!((i[4], i[6]), (0xFF, 1), "keep, enabled");
+        assert_eq!(&i[0x50..0x5C], [0x2D, 0x06, 0xFF, 0xFF, 0x38, 0, 74, 0, 0, 0, 0, 0], "placed at the path's marker 0");
+        assert_eq!((u32_at(i, 0xB0), u32_at(i, 0xB4), u32_at(i, 0xB8)), (Some(7), Some(0), Some(4)));
+        let at = |n: usize| 0xC0 + 0x40 * n;
+        assert_eq!((u32_at(i, at(0)), u32_at(i, at(0) + 4)), (Some(0), Some(0)), "snap_to, own end");
+        assert_eq!(&i[at(0) + 0x10..at(0) + 0x1C], [0x2D, 0x06, 0xFF, 0xFF, 0x38, 0, 74, 0, 0, 0, 0, 0]);
+        assert_eq!((u32_at(i, at(1)), u32_at(i, at(1) + 0x18), i[at(1) + 0x1C]), (Some(3), Some(2), 1), "move_to marker 2, flag");
+        assert_eq!((u32_at(i, at(2)), u32_at(i, at(2) + 4)), (Some(2), Some(2)), "sleep, timed end");
+        assert_eq!((f32_at(i, at(2) + 8), f32_at(i, at(2) + 0x10)), (4.0, 1.5));
+        assert_eq!((u32_at(i, at(3)), u32_at(i, at(3) + 0x10)), (Some(7), Some(0x1234_5678)));
+        assert_eq!((f32_at(i, at(3) + 0x14), f32_at(i, at(3) + 0x18), f32_at(i, at(3) + 0x1C)), (0.5, 1.0, 0.0));
+        let served = Row { has_a: true, has_b: true, a: Some((TAG_ACTOR, i.to_vec())), b: None };
+        let gone = e.encode(pilot, "actor", &json!({"placed": true, "incarnation": 1, "enabled": false}), Some(&served), CTX, &map);
+        let g = image(&gone).to_vec();
+        assert_eq!(g[6], 0, "switched off");
+        assert_eq!(&g[0x50..0x5C], &i[0x50..0x5C], "a placement the script does not name stays as served");
+        assert_eq!(u32_at(&g, 0xB0), Some(7), "the program is kept");
+        let served_off = Row { has_a: true, has_b: true, a: Some((TAG_ACTOR, g.clone())), b: None };
+        let same = e.encode(pilot, "actor", &json!({"placed": true, "incarnation": 1}), Some(&served_off), CTX, &map);
+        assert_eq!(image(&same), &g[..], "fields the script does not name keep the served image");
+        let cleared = e.encode(pilot, "actor", &json!({"placed": true, "incarnation": 1, "placement": null, "dispose": "erase"}), Some(&served_off), CTX, &map);
+        let c = image(&cleared);
+        assert_eq!(&c[0x50..0x5C], [0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], "placement: null clears it");
+        assert_eq!((c[4], c[6]), (0, 0), "erase, still off");
+        let bad = e.encode(pilot, "actor", &json!({"placed": true, "commandScript": {"cookie": 9, "atoms": [{"atom": "ability"}]}}), None, CTX, &map);
+        assert_eq!(u32_at(image(&bad), 0xB8), Some(0), "an order without a layout refuses the script");
+        let seat = RowKey { group: 0x6348_63C2, kind: 37, index: 21 };
+        let walker = json!({"bundle": 0x0062D, "typeId": 2, "typeIndex": 4});
+        let on = e.encode(seat, "passenger", &json!({"generation": 1, "passenger": walker}), None, CTX, &map);
+        assert_eq!(on, Encoded::Row(Row { has_a: true, has_b: false, a: Some((TAG_PASSENGER, vec![1, 0, 0, 0, 0x2D, 0x06, 0xFF, 0xFF, 2, 0, 4, 0])), b: None }));
+        let off = e.encode(seat, "passenger", &json!({"generation": 2, "passenger": null}), None, CTX, &map);
+        assert_eq!(image(&off), [2, 0, 0, 0, 0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF]);
+        assert!(matches!(e.encode(pilot, "passenger", &json!({}), None, CTX, &map), Encoded::Unsupported(_)));
+    }
+
+    fn f32_at(b: &[u8], at: usize) -> f32 {
+        f32::from_le_bytes(b[at..at + 4].try_into().unwrap())
     }
 
     #[test]
