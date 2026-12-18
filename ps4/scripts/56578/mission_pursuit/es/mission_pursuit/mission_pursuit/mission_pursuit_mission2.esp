@@ -3,15 +3,13 @@
 #
 # es\mission_pursuit\mission_pursuit\mission_pursuit_mission2.esp
 #
-# Phase 2, phase_dock_main: the dock, in the order of the 56578 reference script: the phase's
-# fallen door is created shut (a device position write, as the reference does), reaching Skolas
-# opens it (position 1) and brings up damage Skolas, the dock bundle (bundle_53a9d3d7) drops the
-# laser web's two pushers, cues Skolas and has him flee 13.5 s on, and once he is gone the summit
-# goto and kill-summit objectives follow; the last clears when the summit's captain is dead, which
-# opens the laser web (the web's objects are deleted). The Ghost's lines, the music and Skolas's
-# performances are not written (the performance rows are declared only). The cliff skiff comes in
-# at its trigger and drops its squads at the reference's gaps (placed here: the skiff's flight is
-# not written).
+# Phase 2, phase_dock_main: the dock. Four objectives: the Skolas goto, damage Skolas, the summit
+# goto and kill the summit. The phase makes its fallen door shut (device position 0) and starts
+# the dock table of the cliff bundle (bundle_53a9d3d7); reaching Skolas opens the door (position
+# 1) and starts the chase table, and once Skolas is counted as gone the summit objectives follow;
+# kill-summit ends when the summit's captain is dead, which takes the laser web down. The Ghost's
+# lines, the music and Skolas's performances are not written (the performance rows are declared
+# only).
 
 mission_pursuit_goto_nav skolas_trigger_volume_objective
 mission_pursuit_objective damage_skolas_generic_objective
@@ -33,11 +31,11 @@ script main():
     fallen_door_object.set_device_position(1)
     damage_skolas_generic_objective.announce()
     bundle_53a9d3d7.begin_skolas()
-    sleep_until(bundle_53a9d3d7.skolas_fled())
+    sleep_until(bundle_53a9d3d7.is_skolas_fled())
     damage_skolas_generic_objective.finish()
     summit_trigger_volume_objective.announce()
     sleep_until(summit_trigger_volume_objective.reached())
     summit_trigger_volume_objective.finish()
     kill_summit_generic_objective.announce()
-    sleep_until(bundle_53a9d3d7.summit_cleared())
+    sleep_until(bundle_53a9d3d7.is_summit_cleared())
     kill_summit_generic_objective.finish()

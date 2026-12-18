@@ -3,15 +3,15 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\act_venus_m01_engineering_mission5.esp
 #
-# Phase 5, phase_entrance_resist_vex: The 56578 reference starts defence with the encounter. Kill
-# the Vex remains active until entrance clearance. Defence ends one second later, then the closing
-# dialogue follows after one and five seconds. Sequential gates are ours: the encounter's
-# clearance rules are not in our data. We use the captured order, with march and middle for
-# conflux and three defence groups for entrance (ours). Open value, ours: clouds still spawn but
-# never gate. In one observation (session ending 0041), sq_cloud02 stayed alive at the middle
-# wait. Ours: require 3 s at zero after a positive report to filter brief dips. Allow 60 s per
-# placement for the first positive, including zero-only reports. Require a real defence fall to
-# finish (ours, so silence alone cannot win). The 15 s limits (ours) only bound objective lines.
+# Phase 5, phase_entrance_resist_vex: Defence starts with the encounter and Kill the Vex stays
+# active until the entrance is cleared. Defence ends one second later, then the closing dialogue
+# follows after one and five seconds. Sequential gates are ours: the encounter's clearance rules
+# are not in our data. We use the captured order, with march and middle for conflux and three
+# defence groups for entrance (ours). Open value, ours: clouds still spawn but never gate. In one
+# observation (session ending 0041), sq_cloud02 stayed alive at the middle wait. Ours: require 3 s
+# at zero after a positive report to filter brief dips. Allow 60 s per placement for the first
+# positive, including zero-only reports. Require a real defence fall to finish (ours, so silence
+# alone cannot win). The 15 s limits (ours) only bound objective lines.
 
 @hard_wipe()
 act_venus_m01_engineering_objective pf_resist_vex

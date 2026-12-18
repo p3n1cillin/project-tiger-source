@@ -5,10 +5,9 @@
 #
 # Phase 5, phase_northern_tides_outro: the end of the mission. Inferred: the phase row has no
 # objective and no other row; it is placed last (one run of the live capture shows the activity
-# completing after the boss). The phase's waits and lines follow the 56578 reference script (6 s,
-# the music stops, 1 s, a line, 4 s, a line with the ascent music) and it completes the activity.
-# The lifetime then ends the game after the results (30 follows the #506 scripts' usage,
-# unverified; the restored scripts were not read for this folder).
+# completing after the boss). The phase plays the voice bundle's closing helper (curtain) and
+# completes the activity. The lifetime then ends the game after the results (30 follows the #506
+# scripts' usage, unverified).
 
 encounter_handle bundle_3854b365
 

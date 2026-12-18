@@ -5,11 +5,9 @@
 #
 # Phase 6, phase_engineering_outro: the end of the mission (inferred: the phase row holds only the
 # cinematic, pf_113_str, and one run of the live capture shows the party in slice 65 before the
-# activity completes). As the 56578 reference script does: the entrance music stops, the activity
-# completes four seconds later, then the cinematic plays and is waited for and the ascent music
-# starts (the reference's entrance loot clean-up is not written: its rows are not ours). The
-# lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified;
-# the restored scripts were not read for this folder).
+# activity completes). The entrance music stops, the activity completes four seconds later, then
+# the cinematic plays and is waited for and the ascent music starts. The lifetime then ends the
+# game after the results (30 follows the #506 scripts' usage, unverified).
 
 act_venus_m01_engineering_cutscene pf_113_str
 encounter_handle bundle_529d4bdc

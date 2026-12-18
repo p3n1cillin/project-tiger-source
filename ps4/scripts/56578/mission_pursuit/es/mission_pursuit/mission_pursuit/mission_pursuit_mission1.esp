@@ -36,5 +36,5 @@ script main():
     pool_trigger_volume_objective.finish()
     kill_tank_generic_objective.announce()
     bundle_6d57825c.begin_pool()
-    sleep_until(bundle_6d57825c.pool_cleared())
+    sleep_until(bundle_6d57825c.is_tank_done())
     kill_tank_generic_objective.finish()

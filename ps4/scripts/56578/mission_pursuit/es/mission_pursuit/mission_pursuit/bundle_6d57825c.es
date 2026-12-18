@@ -3,13 +3,12 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_6d57825c.es
 #
-# The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). The tunnel dregs, the
-# deck's servitor and turret shanks and the spider tank are put on their tasks as the first phase
-# begins; a player at the pool starts two skiff runs (the skiff squad is placed, its flight is not
-# written) that bring dreg pairs and then vandals and a captain; the phase is done once the spider
-# tank is dead. The gaps and the tasks are the 56578 reference script's values. Not written: the
-# deck's change of task when a turret pack loses a shank. The second-wave shank squads of one run
-# of the live capture are not in the reference and are not placed.
+# The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). begin_pool() runs two
+# lanes from one table: the standing squads (tunnel dregs, the deck's servitor and turret shanks,
+# the spider tank) and the two skiff runs at the pool (the skiff squad is placed, its flight is
+# not written). The phase is done once the spider tank is dead. Not written: the deck's change of
+# task when a turret pack loses a shank. The second-wave shank squads of one run of the live
+# capture are not placed.
 
 @activity_bundle(0x6d57825c)
 bool tank_done = false
@@ -93,9 +92,10 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_pool():
-    pool_garrison.wake()
+    begin_pool_0.wake()
+    begin_pool_1.wake()
 
-script pool_garrison():
+script begin_pool_0():
     tunnel_dreg_squads[0].set_objective(main_objective)
     tunnel_dreg_squads[0].set_task("0x7373A17C")
     tunnel_dreg_squads[0].place()
@@ -115,12 +115,10 @@ script pool_garrison():
     deck_shank_shock_turret_squads[1].set_objective(main_objective)
     deck_shank_shock_turret_squads[1].set_task("0xB3054228")
     deck_shank_shock_turret_squads[1].place()
-    pool_raids.wake()
     sleep_until(squads_dead([pool_spider_tank_squad], []))
     tank_done = true
 
-# started once a player is at the pool
-script pool_raids():
+script begin_pool_1():
     sleep(9)
     pool_skiff_squad.set_objective(main_objective)
     pool_skiff_squad.place()
@@ -156,5 +154,5 @@ script pool_raids():
     pool_wave3_captain_squads[1].set_task("0xA151713F")
     pool_wave3_captain_squads[1].place()
 
-def pool_cleared():
+def is_tank_done():
     return tank_done

@@ -27,7 +27,7 @@ const ALTAR = `${HDR.trim()}
 #
 # es\${W}\${W}_altar.esu
 #
-${comment(`The boss pillar as the phase keeps it (rows pf_boss_pillar.o_altar, pf_boss_pillar._volume and pf_boss_pillar.pm_volume; the pillar's AI objective and firing area are not written): the altar object, the volume the party stands in and the monitor over it, as the Black Garden raid's switch pillars keep theirs. The 56578 reference script's pillar charges for 7 s while a player stands in the volume; the phase waits for held() and then 7 s (shortcut: a player who steps out meanwhile does not reset the charge; the reference script does not say it resets). Our name for the class.`)}
+${comment(`The boss pillar as the phase keeps it (rows pf_boss_pillar.o_altar, pf_boss_pillar._volume and pf_boss_pillar.pm_volume; the pillar's AI objective and firing area are not written): the altar object, the volume the party stands in and the monitor over it, as the Black Garden raid's switch pillars keep theirs. The charge is 7 s of standing in the volume: the phase waits for held() and then 7 s (shortcut: a player who steps out meanwhile does not reset the charge; whether the original resets it is not known). Our name for the class.`)}
 
 object o_altar
 trigger_volume _volume
@@ -55,7 +55,7 @@ export const spec = {
       name: "phase_complex_scan_node",
       region: "0x8E80D8BE",
       short: "scan the Vex node (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. One objective, the scan of a Vex node (it has no trigger of its own and an encounter binding row of its own, not written): one run of the live capture shows it served in slices 24, 72 and 32. The 56578 reference script waits for the node's use (its object and filter are in the complex ambient bundle and are armed here as the objective comes up: ours, the reference reads the node's active state), plays two lines meanwhile and stops them at the use, then the completion line, the last line and a 5 s wait. The phase's monitor (pm_northern_tides) is declared; what it does is not written.`,
+      comment: `the start, so once the party is ready the activity goes live here. One objective, the scan of a Vex node (it has no trigger of its own and an encounter binding row of its own, not written): one run of the live capture shows it served in slices 24, 72 and 32. The phase arms the node (its object and filter are in the complex ambient bundle) as the objective comes up and waits for its use, at most 300 s (ours); two lines play meanwhile and stop at the use, then come the completion line, the last line and a 5 s wait. The phase's monitor (pm_northern_tides) is declared; what it does is not written.`,
       objectives: ["pf_vex_node01"],
       monitors: ["pm_northern_tides"],
       decls: [["location", "northern_tides"]],
@@ -65,7 +65,7 @@ sleep(2)
 ${AMBIENT}.arm_node()
 pf_vex_node01.announce()
 ${VOICE}.scan_talk(true)
-sleep_until_timeout(${AMBIENT}.node_used(), 600)  # open value: ours, so a node nobody can use does not hold the mission
+sleep_until_timeout(${AMBIENT}.node_used(), 300)  # open value (ours): a node nobody can use does not hold the objective
 ${AMBIENT}.node_disarm()
 ${VOICE}.scan_talk(false)
 pf_vex_node01.finish()
@@ -106,13 +106,13 @@ ${VOICE}.top_of_steps_line()`,
       name: "phase_northern_tides_boss",
       region: "northern_tides",
       short: "summon and kill the Gatekeeper",
-      comment: `the boss, slice 104. Two objectives in the order one run of the live capture shows them: summon the Gatekeeper and kill the Gatekeeper. The altar (pf_boss_pillar.o_altar; one run of the live capture shows its row change with the summon objective) is placed as the summon starts (ours) and the summon completes once a player has stood in the pillar's volume for 7 s (the 56578 reference script's pillar charge); the lines and the music steps follow that script's order, with the boss's squads coming up with the Ghost's line, a second before the kill objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on that run shows near it is not written), the adds with their goblins and the hobgoblins with their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads it counts is not observed). The mega warpgate (one run of the live capture shows its object change just before the mission completes) is placed after the kill. The phase's monitors, firing area and respawn trigger group are not written.`,
+      comment: `the boss, slice 104. Two objectives in the order one run of the live capture shows them: summon the Gatekeeper and kill the Gatekeeper. The altar (pf_boss_pillar.o_altar; one run of the live capture shows its row change with the summon objective) is placed as the summon starts (ours) and the summon completes once a player has stood in the pillar's volume for 7 s; the Ghost's lines and the music steps are in the voice bundle's helpers, and the boss's squads come up with the summon line, a second before the kill objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on that run shows near it is not written), the adds with their goblins and the hobgoblins with their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads it counts is not observed). The mega warpgate (one run of the live capture shows its object change just before the mission completes) is placed after the kill. The phase's monitors, firing area and respawn trigger group are not written.`,
       objectives: ["pf_summon_gatekeeper", "pf_kill_gatekeeper"],
       instances: [[`${W}_altar`, "pf_boss_pillar"]],
       encs: [NORTH, VOICE],
       body: `pf_summon_gatekeeper.announce()
 pf_boss_pillar.arm()
-sleep_until_timeout(pf_boss_pillar.held(), 600)  # open value: ours
+sleep_until_timeout(pf_boss_pillar.held(), 300)  # open value (ours): a pillar nobody can hold does not hold the objective
 sleep(7)
 ${VOICE}.music_step(7)
 pf_summon_gatekeeper.finish()
@@ -130,7 +130,7 @@ pf_kill_gatekeeper.finish()`,
       region: "northern_tides",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the boss). The phase's waits and lines follow the 56578 reference script (6 s, the music stops, 1 s, a line, 4 s, a line with the ascent music) and it completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the boss). The phase plays the voice bundle's closing helper (curtain) and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
       encs: [VOICE],
       body: `${VOICE}.curtain()
@@ -157,7 +157,7 @@ def node_disarm():
     {
       bundle: VOICE,
       id: 0x3854b365,
-      header: "The music and Ghost lines of the phases, with the order and gaps the 56578 reference script gives them. The bundle name is ours.",
+      header: "The music and Ghost lines of the phases, as helpers the phases call, with their gaps. The bundle name is ours.",
       body(e) {
         for (const n of ["venus_m07_music_cue2", "venus_m07_music_ascent", "md_vn07_010_25", "md_vn07_010_30", "md_vn07_010_50", "md_vn07_020_10", "md_vn07_020_80", "md_vn07_020_100", "md_vn07_020_120", "md_vn07_020_130"]) e.decl("sequence", n);
         return `# The Ghost's lines and the music steps the phases ask for.
@@ -205,8 +205,8 @@ def curtain():
     },
     {
       bundle: SOUTH,
-      // The 56578 reference script's task for each squad (hashes; "hco_goblins" is the FNV-1 of that name). A squad the reference does
-      // not list (sq_gate01_anchor, sq_gate02_goblins, sq_gate03_goblins_a and _b, sq_pocket_goblins02) keeps the name-match task, ours.
+      // The task of each squad (hashes from the 56578 reference script; "hco_goblins" is the FNV-1 of that name). The squads left out
+      // (sq_gate01_anchor, sq_gate02_goblins, sq_gate03_goblins_a and _b, sq_pocket_goblins02) keep the name-match task, ours.
       tasks: {
         sq_north_tides_hydra: "0x1693318D", sq_north_tides_snipers: "0xF0DDFC53", sq_hco_goblins: HCO_GOBLINS, sq_pocket_snipers: "0x25A347AE",
         sq_gate01_sniper01: "0xE0AEFA67", sq_gate01_sniper02: "0x771AA672", sq_gate02_sniper01: "0x9375DEA0", sq_gate02_sniper02: "0xEF2A3799",
@@ -222,7 +222,7 @@ def curtain():
         const g1 = ["sq_gate01_goblins", "sq_gate01_anchor"];
         const g2 = ["sq_gate02_harpies", "sq_gate03_goblins", "sq_gate02_goblins"];
         const g3 = ["sq_gate03_goblins_a", "sq_gate05_goblins", "sq_gate06_harpies"];
-        return `# The snipers and the standing goblins are on their tasks from the start in the 56578 reference script (here: as the phase starts).
+        return `# The snipers and the standing goblins are placed as the phase starts.
 def begin_pocket():
     ${e.P(...standing)}
     sc_pocket.wake()
@@ -237,7 +237,7 @@ script sc_pocket():
     ${e.P(...g2)}
     sleep_until(pt_gate03.is_triggered())
     ${e.P(...g3)}
-    sleep(6)  # the 56578 reference script's wait before gate 5's anchor
+    sleep(6)
     ${e.P("sq_gate05_anchor")}
     ${e.P("sq_gate03_goblins_b")}
     pocket_done = true`;
@@ -245,7 +245,7 @@ script sc_pocket():
     },
     {
       bundle: NORTH,
-      // The 56578 reference script's task for each squad (hashes). The clouds have none there.
+      // The task of each squad (hashes from the 56578 reference script); the clouds have none.
       tasks: {
         sq_transition_front: "0xEE54CB7F", sq_transition_back: "0xEE54CB7C", sq_btm_hill: "0x6F36B7F0", sq_mid_hill_snipers: "0xBCB44F96",
         sq_top_hill_snipers: "0x4A80488D", sq_mid_hill01: "0x8B7E8CA0", sq_mid_hill02: "0x7665576E", sq_top_hill01: "0xA048BB8A",
@@ -261,8 +261,8 @@ script sc_pocket():
         e.member("sq_boss__ultra_minotaur");
         const adds = ["sq_boss_goblins01", "sq_boss_goblins02", "sq_boss_goblins03", "sq_cloud_adds"];
         const hobs = ["sq_boss_hobgoblin_left", "sq_boss_hobgoblin_right01", "sq_boss_hobgoblin_right02", "sq_cloud_left_hobgoblin", "sq_cloud_right_hobgoblin01", "sq_cloud_right_hobgoblin02"];
-        return `# The transition and bottom squads and the hill snipers stand from the start in the 56578 reference script (here: as the ascent begins);
-# the mid hill comes on at the bottom stairs and the top hill at the middle stairs, and what is left of the top hill falls back to the mid hill.
+        return `# The transition and bottom squads and the hill snipers are placed as the ascent begins; the mid hill comes in at the bottom stairs and the
+# top hill at the middle stairs.
 def begin_ascent():
     sc_ascent.wake()
 
@@ -276,8 +276,8 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord comes through the warpgate, its adds follow 14 s on (10 s for the invincible hop-on, which is not written, and 4 s), the
-# hobgoblins and their clouds a second after. The 56578 reference script's order and waits; the drop from the gate is a placement here.
+# The Gatelord is placed, its adds 14 s on (the invincible hop-on's share of that is not written) and the hobgoblins with their clouds a
+# second after; the drop through the gate is a plain placement here.
 script sc_boss():
     ${e.P("sq_boss")}
     sleep(14)

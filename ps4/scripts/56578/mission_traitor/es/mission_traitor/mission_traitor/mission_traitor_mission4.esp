@@ -3,10 +3,8 @@
 #
 # es\mission_traitor\mission_traitor\mission_traitor_mission4.esp
 #
-# Phase 4, phase_tower_find: the top. One objective, pf_find_boss (a goto), active in slice 192.
-# The boss squad and the end cloud squad (the next the tower's bundle shows change in that run)
-# are placed as it starts (ours); it is done once its trigger has fired (trigger firing is never
-# on the wire).
+# Phase 4, phase_tower_find: the top. One objective, pf_find_boss (a goto), active in slice 192;
+# it is done once its trigger has fired (trigger firing is never on the wire).
 
 mission_traitor_goto_nav pf_find_boss
 encounter_handle bundle_8a595800

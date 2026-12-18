@@ -3,20 +3,15 @@
 #
 # es\mission_traitor\mission_traitor\bundle_253d3c66.es
 #
-# The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The bottom and
-# entrance Fallen, the major captain and blade vandals and two Vex packs are put on their tasks as
-# the vanguard objective begins; the goblins move up at their volume; at the cloud's volume the
-# sniper and the two shank reinforcements come in with the last Vex pack; the blade vandals go
-# forward at theirs; the vanguard is dead once the majors and the reinforcements are. Using the
-# console runs the lift: the console object comes on, the bridge's lock cage appears, the lift
-# rises and the cage goes. Tasks, gaps and order are the 56578 reference script's values. The
-# console's controls (pf_tower_elevator, an object with its filter and an import identifier, the
-# same as the elevator objective's listener) are armed while the elevator objective runs and
-# cleared when it ends. Not written: the cloud's fade, the candy objects, the shield controller
-# beyond its device position.
+# The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). begin_vanguard()
+# runs the vanguard fight from one table: what is placed at once, what each of the three volumes
+# adds, and the count of dead that ends the objective. begin_lift() runs the lift once the console
+# has been used. The console's controls (pf_tower_elevator) are armed while the elevator objective
+# runs. Not written: the cloud's fade, the candy objects, the shield controller beyond its device
+# position.
 
 @activity_bundle(0x253d3c66)
-bool vanguard_done = false
+bool vanguard_cleared = false
 bool lift_up = false
 objective obj_lower_tower_m09
 squad sq_fallen_btm01
@@ -141,13 +136,13 @@ def disarm_elevator():
     pf_tower_elevator.disarm()
 
 def begin_vanguard():
-    stage_lower.wake()
-    goblin_push.wake()
-    reinforce_at_cloud.wake()
-    blade_forward.wake()
-    vanguard_watch.wake()
+    begin_vanguard_0.wake()
+    begin_vanguard_1.wake()
+    begin_vanguard_2.wake()
+    begin_vanguard_3.wake()
+    begin_vanguard_4.wake()
 
-script stage_lower():
+script begin_vanguard_0():
     o_gravlift_shield_controller.create()
     sq_fallen_btm01.set_objective(obj_lower_tower_m09)
     sq_fallen_btm01.set_task("0xF9F77430")
@@ -170,12 +165,12 @@ script stage_lower():
     sq_vex_btm02.set_task("0x3B4AFA85")
     sq_vex_btm02.place()
 
-script goblin_push():
+script begin_vanguard_1():
     pt_goblins_advance.reset()
     sleep_until(pt_goblins_advance.is_triggered())
     sq_vex_btm02.set_task("0x4F08DC2B")
 
-script reinforce_at_cloud():
+script begin_vanguard_2():
     pt_cloud.reset()
     sleep_until(pt_cloud.is_triggered())
     sq_fallen_sniper.set_objective(obj_lower_tower_m09)
@@ -197,29 +192,27 @@ script reinforce_at_cloud():
     sq_vex_btm03.set_task("0x29F4E622")
     sq_vex_btm03.place()
 
-script blade_forward():
+script begin_vanguard_3():
     pt_blade_vandals.reset()
     sleep_until(pt_blade_vandals.is_triggered())
     sq_major_vandal_blade.set_task("0xAD141C5E")
 
-# the vanguard can only be dead once the reinforcements are in
-script vanguard_watch():
-    sleep_until(pt_cloud.is_triggered())
+script begin_vanguard_4():
+    sleep_until_timeout(pt_cloud.is_triggered(), 300)  # open value: ours
     sleep(1)
     sleep_until(squads_dead([sq_major_captain, sq_major_vandal_blade, sq_fallen_sniper, sq_fallen_reinf_left, sq_fallen_reinf_right], []))
-    vanguard_done = true
+    vanguard_cleared = true
 
-def vanguard_cleared():
-    return vanguard_done
+def is_vanguard_cleared():
+    return vanguard_cleared
 
 def elevator_used():
     return pf_tower_elevator.used()
 
-# the console has been used
 def begin_lift():
-    lift_sequence.wake()
+    begin_lift_0.wake()
 
-script lift_sequence():
+script begin_lift_0():
     sleep(2)
     pf_tower_elevator._object.set_device_position(0.1)
     o_bridge_lock_cage.create()
@@ -232,5 +225,5 @@ script lift_sequence():
     o_bridge_lock_cage.delete_object()
     lift_up = true
 
-def lift_is_up():
+def is_lift_up():
     return lift_up

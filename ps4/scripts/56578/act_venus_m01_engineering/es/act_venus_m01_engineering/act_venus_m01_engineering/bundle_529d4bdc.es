@@ -3,8 +3,8 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\bundle_529d4bdc.es
 #
-# The Ghost lines, the music and their triggers in the 56578 reference script's order. The bundle
-# name is ours.
+# The Ghost lines and the music, with their triggers, as helpers the phases call. The bundle name
+# is ours.
 
 @activity_bundle(0x529d4bdc)
 sequence md_vn01_020_50

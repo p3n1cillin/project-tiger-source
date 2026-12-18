@@ -91,7 +91,7 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The snipers and the standing goblins are on their tasks from the start in the 56578 reference script (here: as the phase starts).
+# The snipers and the standing goblins are placed as the phase starts.
 def begin_pocket():
     arm_squad(sq_north_tides_hydra)
     sq_north_tides_hydra.set_task("0x1693318D")  # ours (name match)
@@ -156,7 +156,7 @@ script sc_pocket():
     arm_squad(sq_gate06_harpies)
     sq_gate06_harpies.set_task("0x2B6B76AC")  # ours (name match)
     sq_gate06_harpies.place()
-    sleep(6)  # the 56578 reference script's wait before gate 5's anchor
+    sleep(6)
     arm_squad(sq_gate05_anchor)
     sq_gate05_anchor.set_task("0x4065352A")  # ours (name match)
     sq_gate05_anchor.place()

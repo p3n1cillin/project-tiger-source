@@ -89,7 +89,7 @@ describe("Eye of a Gatelord's tides send squads where the reference does", { ski
     assert.equal(task(e, "sq_gate05_goblins"), "0x0A71D303");
     assert.equal(task(e, "sq_gate05_anchor"), "0x4065352A");
     assert.equal(task(e, "sq_gate06_harpies"), "0x2B6B76AC");
-    assert.match(e, /sq_gate05_goblins\.place\(\)[\s\S]*sq_gate06_harpies\.place\(\)\n {4}sleep\(6\)  #.*\n {4}arm_squad\(sq_gate05_anchor\)/);
+    assert.match(e, /sq_gate05_goblins\.place\(\)[\s\S]*sq_gate06_harpies\.place\(\)\n {4}sleep\(6\)\n {4}arm_squad\(sq_gate05_anchor\)/);
   });
   it("the northern tides bring the hills on at the bottom and middle stairs and the Gatelord's adds 14 s after it", async () => {
     const e = esText(M07, "enc_north_tides_m07.es");

@@ -3,8 +3,8 @@
 #
 # es\act_venus_m07_northern_tides\act_venus_m07_northern_tides\bundle_3854b365.es
 #
-# The music and Ghost lines of the phases, with the order and gaps the 56578 reference script
-# gives them. The bundle name is ours.
+# The music and Ghost lines of the phases, as helpers the phases call, with their gaps. The bundle
+# name is ours.
 
 @activity_bundle(0x3854b365)
 sequence venus_m07_music_cue2

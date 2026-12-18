@@ -7,14 +7,14 @@
 # the live capture shows them: summon the Gatekeeper and kill the Gatekeeper. The altar
 # (pf_boss_pillar.o_altar; one run of the live capture shows its row change with the summon
 # objective) is placed as the summon starts (ours) and the summon completes once a player has
-# stood in the pillar's volume for 7 s (the 56578 reference script's pillar charge); the lines and
-# the music steps follow that script's order, with the boss's squads coming up with the Ghost's
-# line, a second before the kill objective. The kill places the boss (sq_boss, member
-# __ultra_minotaur; the invincible hop-on that run shows near it is not written), the adds with
-# their goblins and the hobgoblins with their clouds, in the order that run shows, and is done
-# once the boss is dead (ours: which squads it counts is not observed). The mega warpgate (one run
-# of the live capture shows its object change just before the mission completes) is placed after
-# the kill. The phase's monitors, firing area and respawn trigger group are not written.
+# stood in the pillar's volume for 7 s; the Ghost's lines and the music steps are in the voice
+# bundle's helpers, and the boss's squads come up with the summon line, a second before the kill
+# objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on
+# that run shows near it is not written), the adds with their goblins and the hobgoblins with
+# their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads
+# it counts is not observed). The mega warpgate (one run of the live capture shows its object
+# change just before the mission completes) is placed after the kill. The phase's monitors, firing
+# area and respawn trigger group are not written.
 
 act_venus_m07_northern_tides_objective pf_summon_gatekeeper
 act_venus_m07_northern_tides_objective pf_kill_gatekeeper
@@ -29,7 +29,7 @@ script complete(): pass
 script main():
     pf_summon_gatekeeper.announce()
     pf_boss_pillar.arm()
-    sleep_until_timeout(pf_boss_pillar.held(), 600)  # open value: ours
+    sleep_until_timeout(pf_boss_pillar.held(), 300)  # open value (ours): a pillar nobody can hold does not hold the objective
     sleep(7)
     bundle_3854b365.music_step(7)
     pf_summon_gatekeeper.finish()

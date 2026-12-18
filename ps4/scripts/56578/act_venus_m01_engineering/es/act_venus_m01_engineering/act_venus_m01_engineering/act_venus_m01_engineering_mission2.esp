@@ -6,19 +6,15 @@
 # Phase 2, phase_shattered_coast_sensors: the shattered coast. Two objectives in the order one run
 # of the live capture shows them: the first sensor (active in slice 24) and the second (active in
 # slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable
-# (pf_sensor01 and pf_sensor02 of the bundle bundle_22859cf8, the same object and filter pair as
-# the conflux) are armed as its objective is announced, and the objective waits for a player to
-# use the terminal (the interact prompt is shown); the use clears the flag again, then the Ghost's
-# scan runs for 54 s (first) or 40 s (second), the 56578 reference script's timing, and the
-# objective is done. STAND-IN: that the scan length follows the use, and whether the player must
-# stay for the scan, are not observed (the reference's waits are the only source, one reference);
-# each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little
-# later than the reference, whose wait is not held by that line); each completion plays the
-# objective's completion line and the phase waits for it, as the reference waits for its Ghost
-# line. The reference's lines follow: the first scan's line plays with its completion and holds
-# the second objective back, the nag line comes 20 s after the second objective begins unless its
-# trigger fires first, the second scan's line and the closing line are waited for. The reference
-# waits one second after the players are ready: here the cinematic phase has already gone live.
+# (pf_sensor01 and pf_sensor02 of the bundle bundle_22859cf8, the same pair as the conflux) are
+# armed as its objective is announced; the objective waits for a player to use the terminal (the
+# interact prompt is shown), the use clears the flag, the Ghost's scan runs for 54 s (first) or 40
+# s (second) and the objective is done. STAND-IN: that the scan length follows the use, and
+# whether the player must stay for the scan, are not observed (the scan times come from one
+# source). Each scan wait starts once the objective's incoming line has finished (up to 15 s);
+# each completion plays the objective's completion line and the phase waits for it. The first
+# scan's line holds the second objective back, a nag line plays 20 s into the second objective
+# unless its trigger fires first, and the second scan's line and the closing line are waited for.
 
 act_venus_m01_engineering_objective_nav pf_sensor01
 act_venus_m01_engineering_objective_nav pf_sensor02
@@ -39,7 +35,7 @@ script main():
     bundle_22859cf8.arm_sensor01()
     sleep_until(bundle_22859cf8.sensor01_used())
     bundle_22859cf8.sensor01_disarm()
-    sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
+    sleep(54)  # the Ghost's scan (stand-in: that it follows the use is not observed)
     bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_010_60)
     pf_sensor01.finish()
     bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_010_60)
@@ -48,7 +44,7 @@ script main():
     bundle_22859cf8.arm_sensor02()
     sleep_until(bundle_22859cf8.sensor02_used())
     bundle_22859cf8.sensor02_disarm()
-    sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
+    sleep(40)  # the Ghost's scan (stand-in: that it follows the use is not observed)
     bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_010_80)
     pf_sensor02.finish()
     bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_010_80)

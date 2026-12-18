@@ -3,17 +3,15 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_a4930efa.es
 #
-# The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). The mesa's
-# captain and dregs are put on their tasks from the ledge phase on; Skolas, the ledge skiff and
-# the ledge dreg come in at the intro trigger; once the mesa's captain is dead the pit comes in
-# three rounds two seconds apart, each when the one before is dead, the squads that fought an
-# earlier round brought back on their tasks. Tasks, gaps and order are the 56578 reference
-# script's values. Not written: the flee performance, the skiff's holds and exits, the pit's push
-# (a task change when a round is down to four), the announcement audio.
+# The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs
+# three lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at
+# the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A
+# round is sent as a group and the next one starts two seconds after the last of it is dead; the
+# dregs and majors that come in more than one round are re-placed.
 
 @activity_bundle(0xa4930efa)
-bool pit_done = false
-bool mesa_done = false
+bool mesa_cleared = false
+bool pit_cleared = false
 trigger_volume intro_spawn_trigger_volume
 player_trigger intro_spawn_player_trigger bind(intro_spawn_trigger_volume)
 objective main_objective
@@ -212,11 +210,11 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_den():
-    den_garrison.wake()
-    ledge_arrival.wake()
-    pit_rounds.wake()
+    begin_den_0.wake()
+    begin_den_1.wake()
+    begin_den_2.wake()
 
-script den_garrison():
+script begin_den_0():
     mesa_captain_spear_squad.set_objective(main_objective)
     mesa_captain_spear_squad.set_task("0xD1F61C6C")
     carry_mark(mesa_captain_spear_squad)
@@ -228,8 +226,7 @@ script den_garrison():
     mesa_dreg_squads[1].set_task("0x676B5A20")
     mesa_dreg_squads[1].place()
 
-# whoever comes in over the ledge meets Skolas
-script ledge_arrival():
+script begin_den_1():
     intro_spawn_player_trigger.reset()
     sleep_until(intro_spawn_player_trigger.is_triggered())
     skolas_squad.set_objective(main_objective)
@@ -241,10 +238,9 @@ script ledge_arrival():
     ledge_dreg_squads[0].set_task("0x44FC63DF")
     ledge_dreg_squads[0].place()
 
-# the pit opens when the mesa's captain is dead
-script pit_rounds():
+script begin_den_2():
     sleep_until(squads_dead([mesa_captain_spear_squad], []))
-    mesa_done = true
+    mesa_cleared = true
     sleep(2)
     pit_shank_sniper_squads[0].set_objective(main_objective)
     pit_shank_sniper_squads[0].set_task("0x2F4E5F51")
@@ -350,10 +346,10 @@ script pit_rounds():
     carry_mark(pit_captain_spear_squads[0])
     pit_captain_spear_squads[0].place()
     sleep_until(squads_dead([pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1], pit_servitor_major_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_captain_spear_squads[0]], []))
-    pit_done = true
+    pit_cleared = true
 
-def mesa_cleared():
-    return mesa_done
+def is_mesa_cleared():
+    return mesa_cleared
 
-def pit_cleared():
-    return pit_done
+def is_pit_cleared():
+    return pit_cleared

@@ -3,16 +3,16 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\act_venus_m01_engineering_mission4.esp
 #
-# Phase 4, phase_entrance_vex_conflux: The 56578 reference completes the scan on interaction,
-# plays two lines, starts the fight with the second, and announces Kill the Vex before waiting for
-# conflux clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex
-# until use. Sequential gates are ours: the encounter's clearance rules are not in our data. We
-# use the captured order, with march and middle for conflux and three defence groups for entrance
-# (ours). Open value, ours: clouds still spawn but never gate. In one observation (session ending
-# 0041), sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive
-# report to filter brief dips. Allow 60 s per placement for the first positive, including
-# zero-only reports. Require a real defence fall to finish (ours, so silence alone cannot win).
-# The 15 s limits (ours) only bound objective lines.
+# Phase 4, phase_entrance_vex_conflux: The scan completes on interaction, two lines play, the
+# fight starts with the second, and Kill the Vex is announced before the wait for conflux
+# clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use.
+# Sequential gates are ours: the encounter's clearance rules are not in our data. We use the
+# captured order, with march and middle for conflux and three defence groups for entrance (ours).
+# Open value, ours: clouds still spawn but never gate. In one observation (session ending 0041),
+# sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive report to
+# filter brief dips. Allow 60 s per placement for the first positive, including zero-only reports.
+# Require a real defence fall to finish (ours, so silence alone cannot win). The 15 s limits
+# (ours) only bound objective lines.
 
 @hard_wipe()
 act_venus_m01_engineering_objective_nav pf_vex_block

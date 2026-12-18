@@ -3,16 +3,16 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_53a9d3d7.es
 #
-# The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). As the dock phase begins
-# Skolas, the flat's dregs, the cliff snipers, the summit's vandals and captain are put on their
-# tasks and the laser web is made; the cliff's exploders and skiff run come out at their own
-# triggers; finding Skolas takes the web's pushers away and starts his exit; killing the summit's
-# captain opens the web. Tasks, gaps and order are the 56578 reference script's values. Skolas's
-# flee performance is declared and not driven (its verbs are not in the rows).
+# The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). begin_dock() puts Skolas,
+# the flat's dregs, the cliff snipers and the summit's vandals and captain on their tasks, makes
+# the laser web and takes it down once the summit's captain is dead; the exploder volume and the
+# skiff volume each have a lane of their own. begin_skolas() is the chase: the pushers go, Skolas
+# is given a pause to get away and then waited on. Not written: the performance's own steps, the
+# skiff's flight.
 
 @activity_bundle(0x53a9d3d7)
-bool skolas_gone = false
-bool summit_clear = false
+bool summit_cleared = false
+bool skolas_fled = false
 trigger_volume cliff_shank_exploder_trigger_volume
 player_trigger cliff_shank_exploder_player_trigger bind(cliff_shank_exploder_trigger_volume)
 trigger_volume cliff_skiff_trigger_volume
@@ -35,8 +35,8 @@ static_array<squad, 1> summit_captain_major_squads
 static_array<squad, 3> flat_dreg_squads
 static_array<squad, 2> cliff_shank_sniper_squads
 static_array<squad, 2> summit_vandal_squads
-static_array<squad, 2> cliff_servitor_squads
 static_array<squad, 4> cliff_shank_exploder_squads
+static_array<squad, 2> cliff_servitor_squads
 mission_pursuit_squadwait cw_0
 mission_pursuit_squadwait cw_1
 
@@ -114,11 +114,11 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_dock():
-    dock_garrison.wake()
-    exploder_gate.wake()
-    skiff_gate.wake()
+    begin_dock_0.wake()
+    begin_dock_1.wake()
+    begin_dock_2.wake()
 
-script dock_garrison():
+script begin_dock_0():
     laserweb_object.create()
     laserweb_pusher_1_object.create()
     laserweb_pusher_2_object.create()
@@ -166,20 +166,9 @@ script dock_garrison():
     laserweb_nutblock_4_object.delete_object()
     laserweb_nutblock_5_object.delete_object()
     laserweb_nutblock_6_object.delete_object()
-    summit_clear = true
+    summit_cleared = true
 
-# Skolas has been found
-def begin_skolas():
-    skolas_exit.wake()
-
-script skolas_exit():
-    laserweb_pusher_1_object.delete_object()
-    laserweb_pusher_2_object.delete_object()
-    sleep(13.5)
-    sleep_until(squads_dead([skolas_squad], []))
-    skolas_gone = true
-
-script exploder_gate():
+script begin_dock_1():
     cliff_shank_exploder_player_trigger.reset()
     sleep_until(cliff_shank_exploder_player_trigger.is_triggered())
     cliff_shank_exploder_squads[0].set_objective(main_objective)
@@ -195,7 +184,7 @@ script exploder_gate():
     cliff_shank_exploder_squads[3].set_task("0x9C6FEEFB")
     cliff_shank_exploder_squads[3].place()
 
-script skiff_gate():
+script begin_dock_2():
     cliff_skiff_player_trigger.reset()
     sleep_until(cliff_skiff_player_trigger.is_triggered())
     cliff_skiff_squad.set_objective(main_objective)
@@ -220,8 +209,18 @@ script skiff_gate():
     cliff_dreg_squads[2].set_task("0x43DEF13A")
     cliff_dreg_squads[2].place()
 
-def skolas_fled():
-    return skolas_gone
+def is_summit_cleared():
+    return summit_cleared
 
-def summit_cleared():
-    return summit_clear
+def begin_skolas():
+    begin_skolas_0.wake()
+
+script begin_skolas_0():
+    laserweb_pusher_1_object.delete_object()
+    laserweb_pusher_2_object.delete_object()
+    sleep(13.5)
+    sleep_until(squads_dead([skolas_squad], []))
+    skolas_fled = true
+
+def is_skolas_fled():
+    return skolas_fled

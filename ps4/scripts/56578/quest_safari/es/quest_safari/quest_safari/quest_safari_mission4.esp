@@ -3,14 +3,11 @@
 #
 # es\quest_safari\quest_safari\quest_safari_mission4.esp
 #
-# Phase 4, phase_raid_bridge_boss: the end of the bridge: the four captains in turn (the spear
-# captain with the first adds, then the left, the right and the intro captain, each with a rush
-# squad as the one before falls) and the adds' pairs, as in the 56578 reference script; the
-# objective ends five seconds after the last captain is down. One objective,
-# kill_all_generic_objective (no trigger of its own), active in slice 128. The last three squads
-# the bridge bundle shows change in that run (the second squads of the intro, left and right
-# captains) are placed as it starts and it is done once they are dead (ours: what counts is not
-# observed). The phase's bridge volume and nav point are not written.
+# Phase 4, phase_raid_bridge_boss: the end of the bridge. One objective,
+# kill_all_generic_objective (no trigger of its own), active in slice 128. It starts the captain
+# table of the bridge bundle after a short pause and ends a few seconds after the last captain is
+# down. The last three squads the bridge bundle shows change in that run are placed from that
+# table.
 
 quest_safari_objective kill_all_generic_objective
 encounter_handle bundle_f300fb1f
@@ -23,6 +20,6 @@ script main():
     sleep(5)
     kill_all_generic_objective.announce()
     bundle_f300fb1f.begin_captains()
-    sleep_until(bundle_f300fb1f.captains_cleared())
+    sleep_until(bundle_f300fb1f.is_captains_cleared())
     sleep(5)
     kill_all_generic_objective.finish()

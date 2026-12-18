@@ -17,8 +17,8 @@
 # does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf300fb1f)
-bool captains_done = false
-bool oracles_done = false
+bool oracles_cleared = false
+bool captains_cleared = false
 trigger_volume tv_outer
 player_trigger pt_outer bind(tv_outer)
 objective main_objective
@@ -200,11 +200,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The ambush goes in a second after the outer trigger.
 def begin_intro():
-    ambush_gate.wake()
+    begin_intro_0.wake()
 
-script ambush_gate():
+script begin_intro_0():
     pt_outer.reset()
     sleep_until(pt_outer.is_triggered())
     sleep(1)
@@ -219,11 +218,10 @@ script ambush_gate():
     enc_intro_snipe.arm(0, "0xA422EB12")
     enc_intro_snipe.arm(1, "0x2B7C8519")
 
-# The oracle guards, with the gaps the oracle nodes give them.
 def begin_oracles():
-    guard_landings.wake()
+    begin_oracles_0.wake()
 
-script guard_landings():
+script begin_oracles_0():
     sq_or_1_guard_a.set_objective(main_objective)
     sq_or_1_guard_a.set_task("0x2B7C8518")
     carry_mark(sq_or_1_guard_a)
@@ -257,18 +255,16 @@ script guard_landings():
     carry_mark(sq_or_4_guard_a)
     sq_or_4_guard_a.place()
     sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
-    oracles_done = true
+    oracles_cleared = true
 
-def oracles_cleared():
-    return oracles_done
+def is_oracles_cleared():
+    return oracles_cleared
 
-# Four captains in turn, each with a rush squad once the one before is dead, and two more pairs of adds, each once the pair before is dead
-# (the reference counts two kills of a pair; ours waits for the whole pair).
 def begin_captains():
-    captain_chain.wake()
-    adds_chain.wake()
+    begin_captains_0.wake()
+    begin_captains_1.wake()
 
-script captain_chain():
+script begin_captains_0():
     sq_spear_cap.set_objective(objective_finale)
     sq_spear_cap.set_task("0x2B7C851E")
     carry_mark(sq_spear_cap)
@@ -311,9 +307,9 @@ script captain_chain():
     sq_intro_cap.place()
     sleep_until(squads_dead([sq_intro_cap], []))
     sleep(1)
-    captains_done = true
+    captains_cleared = true
 
-script adds_chain():
+script begin_captains_1():
     sleep_until(squads_dead([sq_cap_add_1_a, sq_cap_add_1_b], []))
     sq_cap_add_2_a.set_objective(objective_finale)
     sq_cap_add_2_a.set_task("0x2B7C851C")
@@ -331,5 +327,5 @@ script adds_chain():
     sq_cap_add_3_b.set_task("0x8F0587DB")
     sq_cap_add_3_b.place()
 
-def captains_cleared():
-    return captains_done
+def is_captains_cleared():
+    return captains_cleared

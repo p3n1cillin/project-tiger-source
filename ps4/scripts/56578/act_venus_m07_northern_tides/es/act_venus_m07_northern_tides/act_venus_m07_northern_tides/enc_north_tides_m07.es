@@ -127,8 +127,8 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The transition and bottom squads and the hill snipers stand from the start in the 56578 reference script (here: as the ascent begins);
-# the mid hill comes on at the bottom stairs and the top hill at the middle stairs, and what is left of the top hill falls back to the mid hill.
+# The transition and bottom squads and the hill snipers are placed as the ascent begins; the mid hill comes in at the bottom stairs and the
+# top hill at the middle stairs.
 def begin_ascent():
     sc_ascent.wake()
 
@@ -170,8 +170,8 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord comes through the warpgate, its adds follow 14 s on (10 s for the invincible hop-on, which is not written, and 4 s), the
-# hobgoblins and their clouds a second after. The 56578 reference script's order and waits; the drop from the gate is a placement here.
+# The Gatelord is placed, its adds 14 s on (the invincible hop-on's share of that is not written) and the hobgoblins with their clouds a
+# second after; the drop through the gate is a plain placement here.
 script sc_boss():
     arm_squad(sq_boss)
     sq_boss.set_task("0xADF8425E")  # ours (name match)

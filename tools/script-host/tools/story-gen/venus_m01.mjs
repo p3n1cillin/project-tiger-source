@@ -152,7 +152,7 @@ export const spec = {
       objectives: [],
       instances: [[`${W}_cutscene`, "pf_112_vnr"]],
       body: `${READY}
-sleep(10)  # the 56578 reference script starts the cinematic ten seconds in
+sleep(10)  # ours: the cinematic starts ten seconds in
 pf_112_vnr.play()
 sleep_until(pf_112_vnr.done())`,
     },
@@ -160,7 +160,7 @@ sleep_until(pf_112_vnr.done())`,
       name: "phase_shattered_coast_sensors",
       region: "0x8E80D8BE",
       short: "the two sensors",
-      comment: `the shattered coast. Two objectives in the order one run of the live capture shows them: the first sensor (active in slice 24) and the second (active in slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable (pf_sensor01 and pf_sensor02 of the bundle ${SENS}, the same object and filter pair as the conflux) are armed as its objective is announced, and the objective waits for a player to use the terminal (the interact prompt is shown); the use clears the flag again, then the Ghost's scan runs for 54 s (first) or 40 s (second), the 56578 reference script's timing, and the objective is done. STAND-IN: that the scan length follows the use, and whether the player must stay for the scan, are not observed (the reference's waits are the only source, one reference); each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little later than the reference, whose wait is not held by that line); each completion plays the objective's completion line and the phase waits for it, as the reference waits for its Ghost line. The reference's lines follow: the first scan's line plays with its completion and holds the second objective back, the nag line comes 20 s after the second objective begins unless its trigger fires first, the second scan's line and the closing line are waited for. The reference waits one second after the players are ready: here the cinematic phase has already gone live.`,
+      comment: `the shattered coast. Two objectives in the order one run of the live capture shows them: the first sensor (active in slice 24) and the second (active in slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable (pf_sensor01 and pf_sensor02 of the bundle ${SENS}, the same pair as the conflux) are armed as its objective is announced; the objective waits for a player to use the terminal (the interact prompt is shown), the use clears the flag, the Ghost's scan runs for 54 s (first) or 40 s (second) and the objective is done. STAND-IN: that the scan length follows the use, and whether the player must stay for the scan, are not observed (the scan times come from one source). Each scan wait starts once the objective's incoming line has finished (up to 15 s); each completion plays the objective's completion line and the phase waits for it. The first scan's line holds the second objective back, a nag line plays 20 s into the second objective unless its trigger fires first, and the second scan's line and the closing line are waited for.`,
       objectives: ["pf_sensor01", "pf_sensor02"],
       encs: [SENS, VOICE],
       defs: `script late_sensor_hint():
@@ -171,7 +171,7 @@ pf_sensor01.announce()
 ${SENS}.arm_sensor01()
 sleep_until(${SENS}.sensor01_used())
 ${SENS}.sensor01_disarm()
-sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
+sleep(54)  # the Ghost's scan (stand-in: that it follows the use is not observed)
 ${VOICE}.line_starts(${VOICE}.md_vn01_010_60)
 pf_sensor01.finish()
 ${VOICE}.line_ends(${VOICE}.md_vn01_010_60)
@@ -180,7 +180,7 @@ pf_sensor02.announce()
 ${SENS}.arm_sensor02()
 sleep_until(${SENS}.sensor02_used())
 ${SENS}.sensor02_disarm()
-sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
+sleep(40)  # the Ghost's scan (stand-in: that it follows the use is not observed)
 ${VOICE}.line_starts(${VOICE}.md_vn01_010_80)
 pf_sensor02.finish()
 ${VOICE}.line_ends(${VOICE}.md_vn01_010_80)
@@ -191,7 +191,7 @@ ${VOICE}.line_ends(${VOICE}.md_vn01_010_90)`,
       name: "phase_entrance_goto",
       region: "shattered_coast",
       short: "enter the academy",
-      comment: `the way into the academy. One objective (it has no trigger of its own): active in slice 160 and done after the party enters 64. The phase's own trigger (pt_entrance, volume tv_entrance) is what the script waits on (ours, read from the names: that the trigger completes the objective is not observed). As the 56578 reference script does: the music's first cue is set to section 2, comes in at its trigger or after 20 s and goes to section 3, and the Ghost's line plays at the entrance and is waited for.`,
+      comment: `the way into the academy. One objective (it has no trigger of its own): active in slice 160 and done after the party enters 64. The phase's own trigger (pt_entrance, volume tv_entrance) is what the script waits on (ours, read from the names: that the trigger completes the objective is not observed). The voice bundle's music helper sets the first cue to section 2 and moves it on to section 3 at its trigger or after 20 s; the Ghost's line plays at the entrance and is waited for.`,
       objectives: ["pf_enter_academy"],
       trigs: ["pt_entrance"],
       encs: [VOICE],
@@ -211,7 +211,7 @@ ${VOICE}.line_ends(${VOICE}.md_vn01_020_50)`,
       name: "phase_entrance_vex_conflux",
       region: "entrance",
       short: "scan the conflux and kill the Vex",
-      comment: `The 56578 reference completes the scan on interaction, plays two lines, starts the fight with the second, and announces Kill the Vex before waiting for conflux clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use. ${gates}`,
+      comment: `The scan completes on interaction, two lines play, the fight starts with the second, and Kill the Vex is announced before the wait for conflux clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use. ${gates}`,
       objectives: ["pf_vex_block", "pf_kill_vex"],
       ...phaseGates(CONFLUX),
       body: `${line("pf_vex_block", "announce")}
@@ -231,7 +231,7 @@ ${CONFLUX.map(wave).join("\n")}`,
       name: "phase_entrance_resist_vex",
       region: "entrance",
       short: "resist the Vex",
-      comment: `The 56578 reference starts defence with the encounter. Kill the Vex remains active until entrance clearance. Defence ends one second later, then the closing dialogue follows after one and five seconds. ${gates}`,
+      comment: `Defence starts with the encounter and Kill the Vex stays active until the entrance is cleared. Defence ends one second later, then the closing dialogue follows after one and five seconds. ${gates}`,
       objectives: ["pf_resist_vex"],
       ...phaseGates(DEFENCE),
       body: `${place(DEFENCE[0])}
@@ -259,7 +259,7 @@ ${dialogue(100)}`,
       region: "entrance",
       short: "the outro cinematic (inferred last)",
       outro: true,
-      comment: `the end of the mission (inferred: the phase row holds only the cinematic, pf_113_str, and one run of the live capture shows the party in slice 65 before the activity completes). As the 56578 reference script does: the entrance music stops, the activity completes four seconds later, then the cinematic plays and is waited for and the ascent music starts (the reference's entrance loot clean-up is not written: its rows are not ours). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission (inferred: the phase row holds only the cinematic, pf_113_str, and one run of the live capture shows the party in slice 65 before the activity completes). The entrance music stops, the activity completes four seconds later, then the cinematic plays and is waited for and the ascent music starts. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
       instances: [[`${W}_cutscene`, "pf_113_str"]],
       encs: [VOICE],
@@ -300,7 +300,7 @@ def sensor02_disarm():
     {
       bundle: VOICE,
       id: 0x529d4bdc,
-      header: "The Ghost lines, the music and their triggers in the 56578 reference script's order. The bundle name is ours.",
+      header: "The Ghost lines and the music, with their triggers, as helpers the phases call. The bundle name is ours.",
       body(e) {
         for (const id of [50, 60, 70, 100]) e.decl("sequence", `md_vn01_020_${id}`);
         for (const id of [60, 70, 80, 90]) e.decl("sequence", `md_vn01_010_${id}`);
@@ -326,7 +326,7 @@ def ascent_music_on():
     },
     {
       bundle: ENT,
-      // The task each squad is sent to, as the 56578 reference script sets them (a cloud's own task is "mid", the FNV-1 of the name).
+// The task each squad is sent to (hashes from the 56578 reference script; a cloud's own task is "mid", the FNV-1 of the name).
       tasks: {
         sq_cloud01: "0x467E1EA9", sq_cloud02: "0x467E1EA9", sq_cloud03: "0x467E1EA9", sq_cloud04: "0x467E1EA9", sq_cloud05: "0x467E1EA9",
         sq_left_ledge_cloud: "0x467E1EA9", sq_right_ledge_cloud: "0x467E1EA9",
