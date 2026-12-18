@@ -12,6 +12,12 @@ const RITUAL = "bundle_d53aaa20";
 const AUDIO = "bundle_f385d0ca";
 const RITUAL_ID = 0xd53aaa20;
 
+// The approach's squads and the tasks they go in on (tasks of obj_strength_m5 in the export).
+const ENTRY = [["sq_cave_ledge", "0xD9AB9511"], ["sq_hall", "0xD8DFEE1D"], ["sq_annex_troopers", "0x5CD5B2D1"]];
+const LATE = [["sq_tower", "0x0F2672E5"], ["sq_bridge", "0x5DDC569C"]];
+const RUSH = [["sq_m5_thrall_a", "pt_thrall_rush"], ["sq_m5_thrall_b", "pt_thrall_rush_b"]];
+const RUSH_TASK = "0x9156048B";
+
 const TUBE_SQUADS = [
   "sq_court_low_b", "sq_court_high_b", "sq_tube_shuttle", "sq_tube_thrall_a", "sq_tube_front", "sq_tube_rear", "sq_tube_thrall_b",
   "sq_tube_rear_upper", "sq_tube_thrall_c", "sq_end_center_thrall", "sq_end_exit_thrall",
@@ -23,6 +29,8 @@ const TUBE_SQUADS = [
 // constant. Where the rows allow it the script waits on a sequence's is_done() or a game condition and the number is only the pause
 // that run shows after it.
 const OV = {
+  triggerCap: 900, // s (open value, ours): the longest a thrall rush waits for its volume
+  cutterCap: 30, // s (open value, ours): the longest the approach waits for the cutter to be gone
   hellmouthLead: 10, // s from ready to the first objective going active
   hellmouthCap: 120, // s: the longest the Hellmouth objective waits for the Ghost's lines (ours; guards a bundle that never runs)
   hellmouthAfterLine: 2, // s between the last Hellmouth line ending and the objective clearing
@@ -746,64 +754,60 @@ ${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
     },
     {
       bundle: STR,
-      header: `Strength: the bundle ${STR} (slice set 88), as the 56578 reference script has it. Every squad is set to the bundle's one objective and placed on a task the reference names (all of them tasks of obj_strength_m5 in the export). Entering the bubble places the ledge, the hall and the annex troopers, then the cutter flies in (eight seconds), the cave floor is tasked, dropped from the cutter two seconds on, and the cutter leaves three seconds later; once the cutter is gone the tower and the bridge are placed and the wave is announced. Each thrall rush is placed a second after its own trigger. The reference waits for the bubble trigger (pt_bubble); here the sequence starts as the entry phase does (ours: the host drops a report of a volume crossed before the phase started). Not written: the cave thrall, the annex ogre and the intro and guard triggers (the reference does not place them). Its gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in (the reference's chamber script moves them); o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
+      header: `Strength: the bundle ${STR} (slice set 88). The squads, their tasks and the order of the approach are the 56578 reference script's (every task is a task of obj_strength_m5 in the export), written here from tables. Entering the bubble: the ledge, the hall and the annex troopers go in on their tasks; a cutter flies in, the cave floor is tasked while it is there and dropped from it, the cutter leaves, and once it is gone the tower and the bridge go in and the wave is announced. Each thrall rush is a second after its own volume. The sequence starts as the entry phase does, not on the bubble volume: the host drops a report of a volume crossed before the phase started (ours). Cutter and drop waits are the reference's timings; every wait that the client might never satisfy has a cap (open value, ours). Not written: the cave thrall, the annex ogre and the intro and guard volumes (the reference places none of them). The gate objects (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
-        e.sq("sq_cave_ledge", "sq_hall", "sq_annex_troopers", "sq_cave_floor", "sq_tower", "sq_bridge", "sq_m5_thrall_a", "sq_m5_thrall_b", "sq_cutter");
+        e.sq(...ENTRY.map(([n]) => n), ...LATE.map(([n]) => n), "sq_cave_floor", ...RUSH.map(([n]) => n), "sq_cutter");
         e.member("sq_cutter__pilot");
         e.decl("control_point_set", "cps_cutter_1_entry");
         e.decl("control_point_set", "cps_cutter_1_exit");
         e.decl("sequence", "seq_wave_announce1");
-        e.trig("pt_thrall_rush", "pt_thrall_rush_b");
-        return `def place_on_task(sq, task):
+        e.trig(...RUSH.map(([, pt]) => pt));
+        const field = (list) => list.map(([n, t]) => `    field(${n}, "${t}")`).join("\n");
+        const rush = RUSH.map(([n, pt], i) => `script rush_${i}():
+    sleep_until_timeout(${pt}.is_triggered(), ${OV.triggerCap})  # open value: ours
+    if ${pt}.is_triggered():
+        sleep(1)
+        field(${n}, "${RUSH_TASK}")`).join("\n\n");
+        return `def field(sq, task):
     arm_squad(sq)
     sq.set_task(task)
     sq.place()
 
-def cutter_enter():
+# The cutter's trip: arrive at the entry path with its doors open, or head for the exit path.
+def cutter_arrive():
     __cs.clear()
     __cs.snap_to(cps_cutter_1_entry, 0)
     __cs.ability("dropship", "enter_1")
     sq_cutter__pilot.place()
     sq_cutter__pilot.execute(__cs)
 
-def cutter_leave():
+def cutter_depart():
     __cs.clear()
     __cs.move_to(cps_cutter_1_exit, 0, false)
     __cs.ability("dropship", "exit_1")
     sq_cutter__pilot.execute(__cs)
 
 def place_entry():
-    sc_bubble.wake()
-    sc_thrall_rush.wake()
-    sc_thrall_rush_b.wake()
+    approach.wake()
+    rush_0.wake()
+    rush_1.wake()
 
-script sc_bubble():
-    place_on_task(sq_cave_ledge, "0xD9AB9511")
-    place_on_task(sq_hall, "0xD8DFEE1D")
-    place_on_task(sq_annex_troopers, "0x5CD5B2D1")
-    cutter_enter()
+script approach():
+${field(ENTRY)}
+    cutter_arrive()
     sleep(8)
     arm_squad(sq_cave_floor)
     sq_cave_floor.set_task("0x8231A2B3")
     sleep(2)
     sq_cutter__pilot.drop_squad(sq_cave_floor)
     sleep(3)
-    cutter_leave()
-    sleep_until(sq_cutter.alive_count() == 0)
-    place_on_task(sq_tower, "0x0F2672E5")
-    place_on_task(sq_bridge, "0x5DDC569C")
+    cutter_depart()
+    sleep_until_timeout(sq_cutter.alive_count() == 0, ${OV.cutterCap})  # open value: ours
+${field(LATE)}
     seq_wave_announce1.start()
 
-script sc_thrall_rush():
-    sleep_until(pt_thrall_rush.is_triggered())
-    sleep(1)
-    place_on_task(sq_m5_thrall_a, "0x9156048B")
-
-script sc_thrall_rush_b():
-    sleep_until(pt_thrall_rush_b.is_triggered())
-    sleep(1)
-    place_on_task(sq_m5_thrall_b, "0x9156048B")`;
+${rush}`;
       },
     },
     {

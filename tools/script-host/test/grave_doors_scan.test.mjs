@@ -26,19 +26,19 @@ const ENC = "enc_strength_m3";
 describe("script text", () => {
   it("o_m3_doors is created and moved to 1 as the guards go in, and created again (not moved) when they are dead", () => {
     const t = read(`${ENC}.es`);
-    const kill = t.slice(t.indexOf("script sc_kill():"), t.indexOf("script sc_intro_thrall():"));
+    const kill = t.slice(t.indexOf("script open_fight():"), t.indexOf("script at_intro():"));
     assert.ok(kill.indexOf("o_m3_doors.set_device_position(1)") > kill.indexOf("o_m3_doors.create()"), "moved after the create");
-    const open = t.slice(t.indexOf("def open_doors():"), t.indexOf("def place_on_task"));
+    const open = t.slice(t.indexOf("def open_doors():"), t.indexOf("\ndef ", t.indexOf("def open_doors():") + 5));
     assert.ok(!open.includes("o_m3_doors"), "the gates' stand-in leaves the door to the script");
-    const scan = t.slice(t.indexOf("script sc_scan():"), t.indexOf("def begin_defend():"));
+    const scan = t.slice(t.indexOf("script wake_console():"), t.indexOf("def begin_defend():"));
     assert.ok(scan.includes("o_m3_doors.create()") && !scan.includes("o_m3_doors.set_device_position"), "created again, not moved");
   });
   it("the scan console is created, moved to 0.3 and then 1 by the defence script, begun once the placement object is used", () => {
     const t = read(`${ENC}.es`);
-    assert.match(t, /def begin_interact\(\):\n    sc_scan\.wake\(\)/);
-    assert.match(t, /script sc_scan\(\):\n    pt_bubble\.reset\(\)\n    o_m3_console_scan\.create\(\)/);
-    assert.match(t, /def begin_defend\(\):\n    sc_defend\.wake\(\)/);
-    assert.match(t, /script sc_defend\(\):[\s\S]*\n    o_m3_console_scan\.set_device_position\(0\.3\)[\s\S]*\n    o_m3_console_scan\.set_device_position\(1\)\n/);
+    assert.match(t, /def begin_interact\(\):\n    wake_console\.wake\(\)/);
+    assert.match(t, /script wake_console\(\):\n    pt_bubble\.reset\(\)\n    o_m3_console_scan\.create\(\)/);
+    assert.match(t, /def begin_defend\(\):\n    scan_run\.wake\(\)/);
+    assert.match(t, /script scan_run\(\):[\s\S]*\n    o_m3_console_scan\.set_device_position\(0\.3\)[\s\S]*\n    o_m3_console_scan\.set_device_position\(1\)\n/);
     const p = read(`${W}_mission4.esp`);
     assert.ok(p.indexOf(`${ENC}.begin_defend()`) > p.indexOf("pf_obj_strength_interact_place.used()"), "after the use");
     assert.ok(p.indexOf(`${ENC}.begin_defend()`) > p.indexOf("pf_obj_strength_interact.finish()"));

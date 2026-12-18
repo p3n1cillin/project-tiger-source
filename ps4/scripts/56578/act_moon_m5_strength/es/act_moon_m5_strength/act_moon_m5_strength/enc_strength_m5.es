@@ -3,27 +3,26 @@
 #
 # es\act_moon_m5_strength\act_moon_m5_strength\enc_strength_m5.es
 #
-# Strength: the bundle enc_strength_m5 (slice set 88), as the 56578 reference script has it. Every
-# squad is set to the bundle's one objective and placed on a task the reference names (all of them
-# tasks of obj_strength_m5 in the export). Entering the bubble places the ledge, the hall and the
-# annex troopers, then the cutter flies in (eight seconds), the cave floor is tasked, dropped from
-# the cutter two seconds on, and the cutter leaves three seconds later; once the cutter is gone
-# the tower and the bridge are placed and the wave is announced. Each thrall rush is placed a
-# second after its own trigger. The reference waits for the bubble trigger (pt_bubble); here the
-# sequence starts as the entry phase does (ours: the host drops a report of a volume crossed
-# before the phase started). Not written: the cave thrall, the annex ogre and the intro and guard
-# triggers (the reference does not place them). Its gate objects (o_gate_rush, o_gate_intro,
-# o_gate_selection, o_gate_selection_b) are opened by the generic stand-in (the reference's
-# chamber script moves them); o_m3_doors is left closed (nothing in the rows or the script says
-# what it is).
+# Strength: the bundle enc_strength_m5 (slice set 88). The squads, their tasks and the order of
+# the approach are the 56578 reference script's (every task is a task of obj_strength_m5 in the
+# export), written here from tables. Entering the bubble: the ledge, the hall and the annex
+# troopers go in on their tasks; a cutter flies in, the cave floor is tasked while it is there and
+# dropped from it, the cutter leaves, and once it is gone the tower and the bridge go in and the
+# wave is announced. Each thrall rush is a second after its own volume. The sequence starts as the
+# entry phase does, not on the bubble volume: the host drops a report of a volume crossed before
+# the phase started (ours). Cutter and drop waits are the reference's timings; every wait that the
+# client might never satisfy has a cap (open value, ours). Not written: the cave thrall, the annex
+# ogre and the intro and guard volumes (the reference places none of them). The gate objects
+# (o_gate_rush, o_gate_intro, o_gate_selection, o_gate_selection_b) are opened by the generic
+# stand-in; o_m3_doors is left closed (nothing in the rows or the script says what it is).
 
 @activity_bundle("enc_strength_m5")
 squad sq_cave_ledge
 squad sq_hall
 squad sq_annex_troopers
-squad sq_cave_floor
 squad sq_tower
 squad sq_bridge
+squad sq_cave_floor
 squad sq_m5_thrall_a
 squad sq_m5_thrall_b
 squad sq_cutter
@@ -98,54 +97,57 @@ def open_doors():
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
 
-def place_on_task(sq, task):
+def field(sq, task):
     arm_squad(sq)
     sq.set_task(task)
     sq.place()
 
-def cutter_enter():
+# The cutter's trip: arrive at the entry path with its doors open, or head for the exit path.
+def cutter_arrive():
     __cs.clear()
     __cs.snap_to(cps_cutter_1_entry, 0)
     __cs.ability("dropship", "enter_1")
     sq_cutter__pilot.place()
     sq_cutter__pilot.execute(__cs)
 
-def cutter_leave():
+def cutter_depart():
     __cs.clear()
     __cs.move_to(cps_cutter_1_exit, 0, false)
     __cs.ability("dropship", "exit_1")
     sq_cutter__pilot.execute(__cs)
 
 def place_entry():
-    sc_bubble.wake()
-    sc_thrall_rush.wake()
-    sc_thrall_rush_b.wake()
+    approach.wake()
+    rush_0.wake()
+    rush_1.wake()
 
-script sc_bubble():
-    place_on_task(sq_cave_ledge, "0xD9AB9511")
-    place_on_task(sq_hall, "0xD8DFEE1D")
-    place_on_task(sq_annex_troopers, "0x5CD5B2D1")
-    cutter_enter()
+script approach():
+    field(sq_cave_ledge, "0xD9AB9511")
+    field(sq_hall, "0xD8DFEE1D")
+    field(sq_annex_troopers, "0x5CD5B2D1")
+    cutter_arrive()
     sleep(8)
     arm_squad(sq_cave_floor)
     sq_cave_floor.set_task("0x8231A2B3")
     sleep(2)
     sq_cutter__pilot.drop_squad(sq_cave_floor)
     sleep(3)
-    cutter_leave()
-    sleep_until(sq_cutter.alive_count() == 0)
-    place_on_task(sq_tower, "0x0F2672E5")
-    place_on_task(sq_bridge, "0x5DDC569C")
+    cutter_depart()
+    sleep_until_timeout(sq_cutter.alive_count() == 0, 30)  # open value: ours
+    field(sq_tower, "0x0F2672E5")
+    field(sq_bridge, "0x5DDC569C")
     seq_wave_announce1.start()
 
-script sc_thrall_rush():
+script rush_0():
     pt_thrall_rush.reset()
-    sleep_until(pt_thrall_rush.is_triggered())
-    sleep(1)
-    place_on_task(sq_m5_thrall_a, "0x9156048B")
+    sleep_until_timeout(pt_thrall_rush.is_triggered(), 900)  # open value: ours
+    if pt_thrall_rush.is_triggered():
+        sleep(1)
+        field(sq_m5_thrall_a, "0x9156048B")
 
-script sc_thrall_rush_b():
+script rush_1():
     pt_thrall_rush_b.reset()
-    sleep_until(pt_thrall_rush_b.is_triggered())
-    sleep(1)
-    place_on_task(sq_m5_thrall_b, "0x9156048B")
+    sleep_until_timeout(pt_thrall_rush_b.is_triggered(), 900)  # open value: ours
+    if pt_thrall_rush_b.is_triggered():
+        sleep(1)
+        field(sq_m5_thrall_b, "0x9156048B")

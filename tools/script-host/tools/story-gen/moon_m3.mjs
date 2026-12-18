@@ -11,6 +11,60 @@ const STR = "enc_strength_m3";
 // The console's placement has no import identifier in the export: it is bound to the one of its objective's listener (read from the export).
 const BIND = listenerBind(W, W, "phase_strength_b", "pf_obj_strength_interact_place", "pf_obj_strength_interact");
 
+// ---- the reference's squads, tasks and delays, as tables (tasks are tasks of the bundle's objective in the export) ------------------
+export const CAP = 120; // s (open value, ours): the longest a wait on a volume, a death or a flight is held before the script goes on
+const HALL = [
+  ["sq_landing_trooper", "0x97E383DA"], ["sq_landing_wizard", "0x97E383DA"], ["sq_hub_trooper", "0x268AB802"], ["sq_hub_wizard", "0xCEA4A494"], ["sq_bridge_trooper", "0x7B4421FA"],
+];
+const BRIDGE = "0x7B4421FA";
+const BRIDGE_THRALL = "0x6F994D3E";
+const DROP_AFTER = 10; // s from a cutter arriving to its drop (the older script's header: about nine and a half)
+const WISDOM_DROP = "0x288BE48A";
+const STRENGTH_DROP = "0xE60B0F71"; // the deck task; see the encounter's header
+const STRENGTH_DECK = "0xE60B0F71";
+const WISDOM_WAVE = "0xDE76F79F";
+const GROUPS = [
+  ["pt_strike_front", "sq_wisdom_trans", "0x3C18FBCE"], ["pt_strength_bouncers", "sq_strength_trans", "0xF25CEA8D"],
+  ["pt_wisdom_hall", "sq_hall_wisdom", WISDOM_WAVE], ["pt_strength_hall", "sq_hall_strength", STRENGTH_DECK],
+];
+const STR_ALL = [
+  "sq_m3_guard_front", "sq_m3_guard_rear", "sq_m3_thrall_intro", "sq_m3_guard_entry", "sq_m3_thrall_stairs", "sq_m3_trooper_stairs", "sq_m3_rear", "sq_m3_thrall_a",
+  "sq_m3_push_a_a", "sq_m3_push_a_b", "sq_m3_push_a_c", "sq_m3_exploder1", "sq_m3_exploder2", "sq_m3_push_b_a", "sq_m3_push_b_b",
+].map((n) => [n]);
+
+export const FIELD = `def field(sq, task):
+    arm_squad(sq)
+    sq.set_task(task)
+    sq.place()`;
+// A cutter's trip as a command script: arrive at the entry path with the dropship's door ability, or head for the exit path.
+export const CUTTER_TRIP = `def cutter_arrive(pilot, point):
+    __cs.clear()
+    __cs.snap_to(point, 0)
+    __cs.ability("dropship", "enter_1")
+    pilot.place()
+    pilot.execute(__cs)
+
+def cutter_depart(pilot, point):
+    __cs.clear()
+    __cs.move_to(point, 0, false)
+    __cs.ability("dropship", "exit_1")
+    pilot.execute(__cs)`;
+// One cutter drop: the Knights are tasked, the cutter arrives, drops them, leaves and is waited on (capped).
+export const FERRY = (side, task) => `def ferry_${side}():
+    arm_squad(sq_drop_${side})
+    sq_drop_${side}.set_task("${task}")
+    cutter_arrive(sq_drop_${side}_cutter__pilot, cps_drop_${side}_entry_path)
+    sleep(${DROP_AFTER})
+    sq_drop_${side}_cutter__pilot.drop_squad(sq_drop_${side})
+    sleep(3)
+    cutter_depart(sq_drop_${side}_cutter__pilot, cps_drop_${side}_exit_path)
+    sleep_until_timeout(sq_drop_${side}_cutter.alive_count() == 0, ${CAP})  # open value: ours`;
+// The body of a thread that waits (capped) for a volume, then a second, then does its work.
+export const atVolume = (pt, work) => `    sleep_until_timeout(${pt}.is_triggered(), ${CAP})  # open value: ours
+    if ${pt}.is_triggered():
+        sleep(1)
+${work.split("\n").map((l) => `        ${l}`).join("\n")}`;
+
 export const spec = {
   world: W,
   phaseBundle: W,
@@ -122,188 +176,118 @@ pf_obj_strength_interact_place._object.set_device_position(1)`,
   encounters: [
     {
       bundle: WIS,
-      header: `The Hall of Wisdom: the bundle ${WIS} (slice set 104), as the 56578 reference's Wisdom script has it (that script is of the older build 41375; 56578 has none, so it is the only one: its squads are named alike in this export and the tasks it names are tasks of the export). Placed as the bubble loads: the landing's troopers and wizard, the hub's troopers and wizard, the bridge's troopers and the Nightmask (the Nightmask without a task). The bridge's thrall: when a player reaches pt_spawn_thrall (and not pt_dont_spawn_thrall first), a second later the cutter brings in the two thrall squads (their task is the bridge thrall task), the bridge wizards go in eight seconds after that, and each thrall squad is brought back (respawn) twice as it thins out to one, the cutter leaving after its drop. Not written: the landing and hub thrall and the reactor squads (the reference does not place them). The cutter's flight uses the 56578 reference's command-script pattern (snap to the entry path, the dropship's enter and exit abilities, a drop, timed waits); the reference's older script waits on the flight's state instead.`,
+      header: `The Hall of Wisdom: the bundle ${WIS} (slice set 104). The squads, their tasks and the order are taken from the 56578 reference script's Wisdom encounter (an older build's: 56578 has none; the squads are named alike in this export and every task named is a task of its objective), written here from tables. As the phase starts the landing, hub and bridge squads go in on their tasks and the Nightmask without one. The bridge thrall: once a player reaches pt_spawn_thrall (and not pt_dont_spawn_thrall first), a second later a cutter brings the two thrall squads in on the thrall task, the bridge wizards follow eight seconds after that, each thrall squad is topped up twice as it thins to one, and the cutter leaves. The cutter flies a command script: arrive at the entry path, drop, depart. Every wait the client might never satisfy has a cap (open value, ours). Not written: the landing and hub thrall and the reactor squads (the reference places none).`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
-        e.sq("sq_landing_trooper", "sq_landing_wizard", "sq_hub_trooper", "sq_hub_wizard", "sq_bridge_trooper", "sq_bridge_nightmask", "sq_bridge_thrall", "sq_bridge_thrall_b", "sq_bridge_wizard", "sq_cutter");
+        e.sq(...HALL.map(([n]) => n), "sq_bridge_nightmask", "sq_bridge_thrall", "sq_bridge_thrall_b", "sq_bridge_wizard", "sq_cutter");
         e.member("sq_cutter__pilot");
         e.decl("control_point_set", "cps_cutter_1_entry");
         e.decl("control_point_set", "cps_cutter_1_exit");
         e.trig("pt_spawn_thrall", "pt_dont_spawn_thrall");
-        return `def place_on_task(sq, task):
-    arm_squad(sq)
-    sq.set_task(task)
-    sq.place()
+        return `${FIELD}
+
+${CUTTER_TRIP}
 
 def begin_hall():
-    place_on_task(sq_landing_trooper, "0x97E383DA")
-    place_on_task(sq_landing_wizard, "0x97E383DA")
-    place_on_task(sq_hub_trooper, "0x268AB802")
-    place_on_task(sq_hub_wizard, "0xCEA4A494")
-    place_on_task(sq_bridge_trooper, "0x7B4421FA")
+${HALL.map(([n, t]) => `    field(${n}, "${t}")`).join("\n")}
     arm_squad(sq_bridge_nightmask)
     sq_bridge_nightmask.place()
-    sc_bridge_thrall.wake()
+    bridge_party.wake()
 
-script sc_bridge_thrall():
-    sleep_until(pt_spawn_thrall.is_triggered() or pt_dont_spawn_thrall.is_triggered())
-    if not pt_spawn_thrall.is_triggered():
-        return
-    sleep(1)
-    sc_bridge_wizard.wake()
-    for sq in [sq_bridge_thrall, sq_bridge_thrall_b]:
-        arm_squad(sq)
-        sq.set_task("0x6F994D3E")
-    __cs.clear()
-    __cs.snap_to(cps_cutter_1_entry, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_cutter__pilot.place()
-    sq_cutter__pilot.execute(__cs)
-    sleep(10)
-    sq_cutter__pilot.drop_squad(sq_bridge_thrall)
-    sq_cutter__pilot.drop_squad(sq_bridge_thrall_b)
-    sc_thrall_a_reinforce.wake()
-    sc_thrall_b_reinforce.wake()
-    sleep(3)
-    __cs.clear()
-    __cs.move_to(cps_cutter_1_exit, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_cutter__pilot.execute(__cs)
+script bridge_party():
+    sleep_until_timeout(pt_spawn_thrall.is_triggered() or pt_dont_spawn_thrall.is_triggered(), ${CAP})  # open value: ours
+    if pt_spawn_thrall.is_triggered() and not pt_dont_spawn_thrall.is_triggered():
+        sleep(1)
+        bridge_casters.wake()
+        for sq in [sq_bridge_thrall, sq_bridge_thrall_b]:
+            arm_squad(sq)
+            sq.set_task("${BRIDGE_THRALL}")
+        cutter_arrive(sq_cutter__pilot, cps_cutter_1_entry)
+        sleep(${DROP_AFTER})
+        sq_cutter__pilot.drop_squad(sq_bridge_thrall)
+        sq_cutter__pilot.drop_squad(sq_bridge_thrall_b)
+        top_up_a.wake()
+        top_up_b.wake()
+        sleep(3)
+        cutter_depart(sq_cutter__pilot, cps_cutter_1_exit)
 
-script sc_bridge_wizard():
+script bridge_casters():
     sleep(8)
-    place_on_task(sq_bridge_wizard, "0x7B4421FA")
+    field(sq_bridge_wizard, "${BRIDGE}")
 
-script sc_thrall_a_reinforce():
-    reinforce(sq_bridge_thrall)
+script top_up_a():
+    top_up(sq_bridge_thrall)
 
-script sc_thrall_b_reinforce():
-    reinforce(sq_bridge_thrall_b)
+script top_up_b():
+    top_up(sq_bridge_thrall_b)
 
-def reinforce(sq):
+def top_up(sq):
     for i in range(2):
-        sleep_until(sq.alive_count() <= 1)
+        sleep_until_timeout(sq.alive_count() <= 1, ${CAP})  # open value: ours
         sq.respawn()`;
       },
     },
     {
       bundle: LOW,
-      header: `The Lower Citadel: the bundle ${LOW} (slice set 40), as the 56578 reference's script of it has it (build 41375; 56578 has none; the tasks it names are tasks of the export). begin_bubble() is the bubble loading: the dynamic props are created, the wormway Knights are placed (no task), the strength side's first wave goes in and the second a second after it is wiped. Then each group at its own volume, a second after it (pt_dropship_wisdom: the wisdom cutter and its Knights; pt_dropship_strength: the strength cutter and its Knights once the wisdom Knights are dead; pt_strength_bouncers, pt_strike_front, pt_wisdom_wave, pt_wisdom_hall, pt_strength_hall: the transports, waves and halls). The drops use the 56578 reference's command-script pattern for a cutter (entry path, a drop, exit path, timed waits; the reference's older script waits on the flight). The strength drop's task is the deck task, taken to be the strength side's (the reference writes the name deck, which this export does not name; the strength waves and hall are on it). begin_citadel() is the arena: the ultra and its minions on their tasks, the second minions once the first are dead, as the loot objective starts (the reference waits for the loot flag); the objective's clear is the arena's death (ours: the pickup is not seen).`,
+      header: `The Lower Citadel: the bundle ${LOW} (slice set 40). The groups, their tasks and the order are taken from the 56578 reference script's encounter of it (an older build's: 56578 has none; every task named is a task of its objective), written here from tables. begin_bubble() is the bubble loading: the dynamic props are created, the wormway Knights go in (no task), the strength side's first wave goes in and its second once the first is dead. Each other group goes in a second after its own volume (${GROUPS.map(([pt]) => pt).join(", ")}), the wisdom wave's second squad a second after its first is dead. The two cutter drops: the wisdom Knights at pt_dropship_wisdom, the strength Knights at pt_dropship_strength once the wisdom Knights are dead. The strength drop's task is the deck task, read as the strength side's (the reference writes the name deck, which this export does not name; the strength waves and hall are on it). begin_citadel() is the arena: the ultra and its minions, the second minions once the first are dead, as the loot objective starts (the reference waits for the loot flag); the objective's clear is the arena's death (ours: the pickup is not seen). Every wait the client might never satisfy has a cap (open value, ours).`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
         e.bools.push("arena_done = false");
         e.obj("dynamics");
-        e.sq("sq_wormway", "sq_strength_wave1", "sq_strength_wave2", "sq_strength_trans", "sq_hall_strength", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_wisdom_trans", "sq_hall_wisdom",
-          "sq_drop_wisdom_cutter", "sq_drop_wisdom", "sq_drop_strength_cutter", "sq_drop_strength", "sq_arena", "sq_arena_minions", "sq_arena_minions_2");
+        e.sq("sq_wormway", "sq_strength_wave1", "sq_strength_wave2", "sq_wisdom_wave1", "sq_wisdom_wave2", ...GROUPS.map(([, n]) => n), "sq_drop_wisdom_cutter", "sq_drop_wisdom", "sq_drop_strength_cutter", "sq_drop_strength", "sq_arena", "sq_arena_minions", "sq_arena_minions_2");
         e.member("sq_drop_wisdom_cutter__pilot");
         e.member("sq_drop_strength_cutter__pilot");
         for (const n of ["cps_drop_wisdom_entry_path", "cps_drop_wisdom_exit_path", "cps_drop_strength_entry_path", "cps_drop_strength_exit_path"]) e.decl("control_point_set", n);
-        e.trig("pt_dropship_wisdom", "pt_dropship_strength", "pt_strength_bouncers", "pt_strike_front", "pt_wisdom_wave", "pt_wisdom_hall", "pt_strength_hall");
-        return `def place_on_task(sq, task):
-    arm_squad(sq)
-    sq.set_task(task)
-    sq.place()
+        e.trig("pt_dropship_wisdom", "pt_dropship_strength", "pt_wisdom_wave", ...GROUPS.map(([pt]) => pt));
+        const groups = GROUPS.map(([pt, n, t]) => `script at_${pt.slice(3)}():
+${atVolume(pt, `field(${n}, "${t}")`)}`).join("\n\n");
+        const wake = ["at_main", "at_wisdom_wave", "at_wisdom_drop", "at_strength_drop", ...GROUPS.map(([pt]) => `at_${pt.slice(3)}`)].map((n) => `    ${n}.wake()`).join("\n");
+        return `${FIELD}
 
-def cutter_drop_wisdom(task):
-    arm_squad(sq_drop_wisdom)
-    sq_drop_wisdom.set_task(task)
-    __cs.clear()
-    __cs.snap_to(cps_drop_wisdom_entry_path, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_drop_wisdom_cutter__pilot.place()
-    sq_drop_wisdom_cutter__pilot.execute(__cs)
-    sleep(10)
-    sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)
-    sleep(3)
-    __cs.clear()
-    __cs.move_to(cps_drop_wisdom_exit_path, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_drop_wisdom_cutter__pilot.execute(__cs)
-    sleep_until_timeout(sq_drop_wisdom_cutter.alive_count() == 0, 30)  # open value: ours; the reference waits on the flight
+${CUTTER_TRIP}
 
-def cutter_drop_strength(task):
-    arm_squad(sq_drop_strength)
-    sq_drop_strength.set_task(task)
-    __cs.clear()
-    __cs.snap_to(cps_drop_strength_entry_path, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_drop_strength_cutter__pilot.place()
-    sq_drop_strength_cutter__pilot.execute(__cs)
-    sleep(10)
-    sq_drop_strength_cutter__pilot.drop_squad(sq_drop_strength)
-    sleep(3)
-    __cs.clear()
-    __cs.move_to(cps_drop_strength_exit_path, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_drop_strength_cutter__pilot.execute(__cs)
-    sleep_until_timeout(sq_drop_strength_cutter.alive_count() == 0, 30)  # open value: ours; the reference waits on the flight
+${FERRY("wisdom", WISDOM_DROP)}
+
+${FERRY("strength", STRENGTH_DROP)}
 
 def begin_bubble():
     for prop in dynamics:
         prop.create()
     arm_squad(sq_wormway)
     sq_wormway.place()
-    sc_main_thread.wake()
-    sc_dropship_wisdom.wake()
-    sc_dropship_strength.wake()
-    sc_strength_bouncers.wake()
-    sc_strike_front.wake()
-    sc_wisdom_wave.wake()
-    sc_wisdom_hall.wake()
-    sc_strength_hall.wake()
+${wake}
 
-script sc_main_thread():
-    place_on_task(sq_strength_wave1, "0xE60B0F71")
-    sleep_until(sq_strength_wave1.alive_count() == 0)
-    place_on_task(sq_strength_wave2, "0xE60B0F71")
+script at_main():
+    field(sq_strength_wave1, "${STRENGTH_DECK}")
+    sleep_until_timeout(sq_strength_wave1.alive_count() == 0, ${CAP})  # open value: ours
+    field(sq_strength_wave2, "${STRENGTH_DECK}")
 
-script sc_dropship_wisdom():
-    sleep_until(pt_dropship_wisdom.is_triggered())
-    sleep(1)
-    cutter_drop_wisdom("0x288BE48A")
+script at_wisdom_wave():
+${atVolume("pt_wisdom_wave", `field(sq_wisdom_wave1, "${WISDOM_WAVE}")
+sleep_until_timeout(sq_wisdom_wave1.alive_count() == 0, ${CAP})  # open value: ours
+sleep(1)
+field(sq_wisdom_wave2, "${WISDOM_WAVE}")`)}
 
-script sc_dropship_strength():
-    sleep_until(pt_dropship_strength.is_triggered())
-    sleep_until(sq_drop_wisdom.alive_count() == 0)
-    sleep(1)
-    cutter_drop_strength("0xE60B0F71")
+script at_wisdom_drop():
+${atVolume("pt_dropship_wisdom", "ferry_wisdom()")}
 
-script sc_strength_bouncers():
-    sleep_until(pt_strength_bouncers.is_triggered())
-    sleep(1)
-    place_on_task(sq_strength_trans, "0xF25CEA8D")
+script at_strength_drop():
+    sleep_until_timeout(pt_dropship_strength.is_triggered(), ${CAP})  # open value: ours
+    if pt_dropship_strength.is_triggered():
+        sleep_until_timeout(sq_drop_wisdom.alive_count() == 0, ${CAP})  # open value: ours
+        sleep(1)
+        ferry_strength()
 
-script sc_strike_front():
-    sleep_until(pt_strike_front.is_triggered())
-    sleep(1)
-    place_on_task(sq_wisdom_trans, "0x3C18FBCE")
-
-script sc_wisdom_wave():
-    sleep_until(pt_wisdom_wave.is_triggered())
-    sleep(1)
-    place_on_task(sq_wisdom_wave1, "0xDE76F79F")
-    sleep_until(sq_wisdom_wave1.alive_count() == 0)
-    sleep(1)
-    place_on_task(sq_wisdom_wave2, "0xDE76F79F")
-
-script sc_wisdom_hall():
-    sleep_until(pt_wisdom_hall.is_triggered())
-    sleep(1)
-    place_on_task(sq_hall_wisdom, "0xDE76F79F")
-
-script sc_strength_hall():
-    sleep_until(pt_strength_hall.is_triggered())
-    sleep(1)
-    place_on_task(sq_hall_strength, "0xE60B0F71")
+${groups}
 
 def begin_citadel():
-    sc_arena.wake()
+    arena.wake()
 
-script sc_arena():
-    place_on_task(sq_arena, "0x91D0E73E")
-    place_on_task(sq_arena_minions, "0xF071D9A4")
-    sleep_until(${e.D("sq_arena_minions")})
-    place_on_task(sq_arena_minions_2, "0xF071D9A4")
+script arena():
+    field(sq_arena, "0x91D0E73E")
+    field(sq_arena_minions, "0xF071D9A4")
+    sleep_until_timeout(${e.D("sq_arena_minions")}, ${CAP})  # open value: ours
+    field(sq_arena_minions_2, "0xF071D9A4")
     sleep_until(${e.D("sq_arena", "sq_arena_minions", "sq_arena_minions_2")})
     arena_done = true
 
@@ -313,51 +297,68 @@ def arena_cleared():
     },
     {
       bundle: STR,
-      // o_m3_doors is a route door by its row (the rows name no trigger for it): the body below creates it and sets it to 1 as the reference does.
+      // o_m3_doors is a route door by its row (the rows name no trigger for it): the body below creates it and sets it to 1.
       doors: ["o_m3_doors"],
-      header: `Strength: the bundle ${STR} (slice set 88), as the 56578 reference has it; every task named is a task of obj_strength_m3 in the export. begin_kill() is the bubble: a second on, the volume reset, a second on, the console created, the two guard squads placed on their task, the objective volume reset, the doors created and set to 1; the thrall and the entry guards go in at their own volumes (a second after pt_intro_thrall), the stairs squads three and six seconds after pt_guard_entry. The reference waits for the bubble volume first; the party has crossed it when the kill starts, so the sequence starts at once (ours). The kill is the two guards' deaths or pt_obj (see the phase; the reference counts eight deaths). begin_interact() is the guards being dead: the volume reset, the console created and, a second on, the doors. begin_defend() is the console used: the cage, the console at 0.3, the spec ops marker at 1, the doors, then the reference's waves at 11 s (the rear and the thrall), 20 (pushes a), 42 and 45 (exploders) and 58 (pushes b) after the console is used, the console reaching 1 at 77 s and the cage going a second later. The reference's squads are the ones named here; its cave squads are not placed.`,
+      header: `Strength: the bundle ${STR} (slice set 88). The squads, tasks, delays and order are taken from the 56578 reference script's encounter (every task named is a task of obj_strength_m3 in the export), written here from tables. begin_kill() is the bubble: a second on and again a second the console is created, the two guard squads go in on their task and the doors are created and set to 1; the thrall and the entry guards go in a second after pt_intro_thrall, the stairs squads three and six seconds after pt_guard_entry. The reference starts on the bubble volume; the party has crossed it when the kill starts, so this starts at once (ours). The kill is the two guards' deaths or pt_obj (the reference counts eight deaths). begin_interact() is the guards being dead: the volume reset, the console created and, a second on, the doors. begin_defend() is the console used, a table of waits and steps (the cage, the console at 0.3, the spec ops marker, the doors, the squads in waves, the console at 1 at 77 s after the use, the cage going a second later). Every wait the client might never satisfy has a cap (open value, ours). The reference's cave squads are not placed.`,
       body(e) {
         e.bools.push("kill_done = false");
-        e.sq("sq_m3_guard_front", "sq_m3_guard_rear", "sq_m3_thrall_intro", "sq_m3_guard_entry", "sq_m3_thrall_stairs", "sq_m3_trooper_stairs", "sq_m3_rear", "sq_m3_thrall_a",
-          "sq_m3_push_a_a", "sq_m3_push_a_b", "sq_m3_push_a_c", "sq_m3_exploder1", "sq_m3_exploder2", "sq_m3_push_b_a", "sq_m3_push_b_b");
+        e.sq(...STR_ALL.map(([n]) => n));
         e.trig("pt_bubble", "pt_intro_thrall", "pt_guard_entry", "pt_obj");
         e.decl("objective", "obj_strength_m3"); // the bundle has two objectives (the other is the ambient's): the build cannot pick one, so the body sets this one
         e.obj("o_m3_doors", "o_m3_console_scan", "o_m3_console_cage", "o_m3_spec_ops");
-        return `def place_on_task(sq, task):
+        const step = ([wait, lines]) => `${wait ? `    sleep(${wait})\n` : ""}${lines.map((l) => `    ${l}`).join("\n")}`;
+        const onTask = (list, t) => list.map((n) => `field(${n}, "${t}")`);
+        const defend = [
+          [0, ["o_m3_console_cage.create()"]],
+          [1, ["o_m3_console_scan.set_device_position(0.3)"]],
+          [5, ["o_m3_spec_ops.create()", "o_m3_spec_ops.set_device_position(1)"]],
+          [1, ["pt_bubble.reset()"]],
+          [2, ["o_m3_doors.create()"]],
+          [2, [...onTask(["sq_m3_rear"], "0x4EA73E1E"), ...onTask(["sq_m3_thrall_a"], "0xF705539D")]],
+          [9, onTask(["sq_m3_push_a_a", "sq_m3_push_a_b", "sq_m3_push_a_c"], "0x07FDAD6B")],
+          [22, onTask(["sq_m3_exploder1"], "0xF705539D")],
+          [3, onTask(["sq_m3_exploder2"], "0xF705539D")],
+          [13, onTask(["sq_m3_push_b_a", "sq_m3_push_b_b"], "0x07FDAD6B")],
+          [19, ["o_m3_console_scan.create()", "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)"]],
+          [1, ["o_m3_console_cage.delete_object()"]],
+        ];
+        return `def field(sq, task):
     sq.set_objective(obj_strength_m3)
     sq.set_task(task)
     sq.place()
 
 def begin_kill():
-    sc_kill.wake()
+    open_fight.wake()
 
-script sc_kill():
+script open_fight():
     sleep(1)
     pt_bubble.reset()
     sleep(1)
     o_m3_console_scan.create()
-    place_on_task(sq_m3_guard_front, "0xE44052CC")
-    place_on_task(sq_m3_guard_rear, "0xE44052CC")
+    field(sq_m3_guard_front, "0xE44052CC")
+    field(sq_m3_guard_rear, "0xE44052CC")
     pt_obj.reset()
     o_m3_doors.create()
     o_m3_doors.set_device_position(1)
-    sc_intro_thrall.wake()
-    sc_stairs.wake()
-    sleep_until(${e.D("sq_m3_guard_front", "sq_m3_guard_rear")})
+    at_intro.wake()
+    at_stairs.wake()
+    sleep_until_timeout(${e.D("sq_m3_guard_front", "sq_m3_guard_rear")}, ${CAP})  # open value: ours
     kill_done = true
 
-script sc_intro_thrall():
-    sleep_until(pt_intro_thrall.is_triggered())
-    sleep(1)
-    place_on_task(sq_m3_thrall_intro, "0x384EF6E2")
-    place_on_task(sq_m3_guard_entry, "0x90642075")
+script at_intro():
+    sleep_until_timeout(pt_intro_thrall.is_triggered(), ${CAP})  # open value: ours
+    if pt_intro_thrall.is_triggered():
+        sleep(1)
+        field(sq_m3_thrall_intro, "0x384EF6E2")
+        field(sq_m3_guard_entry, "0x90642075")
 
-script sc_stairs():
-    sleep_until(pt_guard_entry.is_triggered())
-    sleep(3)
-    place_on_task(sq_m3_thrall_stairs, "0xC951DCDD")
-    sleep(3)
-    place_on_task(sq_m3_trooper_stairs, "0x36135323")
+script at_stairs():
+    sleep_until_timeout(pt_guard_entry.is_triggered(), ${CAP})  # open value: ours
+    if pt_guard_entry.is_triggered():
+        sleep(3)
+        field(sq_m3_thrall_stairs, "0xC951DCDD")
+        sleep(3)
+        field(sq_m3_trooper_stairs, "0x36135323")
 
 def kill_cleared():
     return kill_done
@@ -367,48 +368,19 @@ def kill_gate_open():
     return kill_done or pt_obj.is_triggered()
 
 def begin_interact():
-    sc_scan.wake()
+    wake_console.wake()
 
-script sc_scan():
+script wake_console():
     pt_bubble.reset()
     o_m3_console_scan.create()
     sleep(1)
     o_m3_doors.create()
 
 def begin_defend():
-    sc_defend.wake()
+    scan_run.wake()
 
-script sc_defend():
-    o_m3_console_cage.create()
-    sleep(1)
-    o_m3_console_scan.set_device_position(0.3)
-    sleep(5)
-    o_m3_spec_ops.create()
-    o_m3_spec_ops.set_device_position(1)
-    sleep(1)
-    pt_bubble.reset()
-    sleep(2)
-    o_m3_doors.create()
-    sleep(2)
-    place_on_task(sq_m3_rear, "0x4EA73E1E")
-    place_on_task(sq_m3_thrall_a, "0xF705539D")
-    sleep(9)
-    place_on_task(sq_m3_push_a_a, "0x07FDAD6B")
-    place_on_task(sq_m3_push_a_b, "0x07FDAD6B")
-    place_on_task(sq_m3_push_a_c, "0x07FDAD6B")
-    sleep(22)
-    place_on_task(sq_m3_exploder1, "0xF705539D")
-    sleep(3)
-    place_on_task(sq_m3_exploder2, "0xF705539D")
-    sleep(13)
-    place_on_task(sq_m3_push_b_a, "0x07FDAD6B")
-    place_on_task(sq_m3_push_b_b, "0x07FDAD6B")
-    sleep(19)
-    o_m3_console_scan.create()
-    o_m3_console_scan.set_device_position(1)
-    o_m3_console_cage.set_device_position(1)
-    sleep(1)
-    o_m3_console_cage.delete_object()
+script scan_run():
+${defend.map(step).join("\n")}
 
 def spec_ops_up():
     return o_m3_spec_ops.is_alive()

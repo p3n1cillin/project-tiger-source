@@ -5,14 +5,14 @@
 #
 # The Lower Citadel's ambush: the bundle enc_lowercitadel_amb1 (slice set 40; the FNV-1 of the
 # name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). The
-# squads of its Wisdom side follow the 56578 reference's script of this bundle (build 41375; 56578
-# has none, and the tasks it names are tasks of the export): at its own volume, a second after it,
-# the Wisdom transport (pt_strike_front), the two Wisdom waves (pt_wisdom_wave: the second a
+# squads of its Wisdom side take their tasks, volumes and order from the 56578 reference script's
+# encounter of it (an older build's: 56578 has none; every task named is a task of the export):
+# the Wisdom transport (pt_strike_front), the two Wisdom waves (pt_wisdom_wave, the second a
 # second after the first is dead), the Wisdom hall (pt_wisdom_hall), and the Wisdom cutter with
-# its Knights (pt_dropship_wisdom; the Knights on their drop task, the cutter flown with the 56578
-# command-script pattern). The volumes are read from the phase start (the reference loads the
-# bundle with the bubble). Not written: the Strength side, the wormway, the arena and its minions,
-# the dynamic objects and the squad groups.
+# its Knights (pt_dropship_wisdom), each a second after its volume. The volumes are read from the
+# phase start (the reference loads the bundle with the bubble). Every wait the client might never
+# satisfy has a cap (open value, ours). Not written: the Strength side, the wormway, the arena and
+# its minions, the dynamic objects and the squad groups.
 
 @activity_bundle(0x651ac41f)
 squad sq_wisdom_trans
@@ -80,53 +80,67 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def place_on_task(sq, task):
+def field(sq, task):
     arm_squad(sq)
     sq.set_task(task)
     sq.place()
 
-def begin_wisdom_side():
-    sc_dropship_wisdom.wake()
-    sc_strike_front.wake()
-    sc_wisdom_wave.wake()
-    sc_wisdom_hall.wake()
+def cutter_arrive(pilot, point):
+    __cs.clear()
+    __cs.snap_to(point, 0)
+    __cs.ability("dropship", "enter_1")
+    pilot.place()
+    pilot.execute(__cs)
 
-script sc_dropship_wisdom():
-    pt_dropship_wisdom.reset()
-    sleep_until(pt_dropship_wisdom.is_triggered())
-    sleep(1)
+def cutter_depart(pilot, point):
+    __cs.clear()
+    __cs.move_to(point, 0, false)
+    __cs.ability("dropship", "exit_1")
+    pilot.execute(__cs)
+
+def ferry_wisdom():
     arm_squad(sq_drop_wisdom)
     sq_drop_wisdom.set_task("0x288BE48A")
-    __cs.clear()
-    __cs.snap_to(cps_drop_wisdom_entry_path, 0)
-    __cs.ability("dropship", "enter_1")
-    sq_drop_wisdom_cutter__pilot.place()
-    sq_drop_wisdom_cutter__pilot.execute(__cs)
+    cutter_arrive(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_entry_path)
     sleep(10)
     sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)
     sleep(3)
-    __cs.clear()
-    __cs.move_to(cps_drop_wisdom_exit_path, 0, false)
-    __cs.ability("dropship", "exit_1")
-    sq_drop_wisdom_cutter__pilot.execute(__cs)
+    cutter_depart(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_exit_path)
+    sleep_until_timeout(sq_drop_wisdom_cutter.alive_count() == 0, 120)  # open value: ours
 
-script sc_strike_front():
+def begin_wisdom_side():
+    at_drop.wake()
+    at_front.wake()
+    at_wave.wake()
+    at_hall.wake()
+
+script at_drop():
+    pt_dropship_wisdom.reset()
+    sleep_until_timeout(pt_dropship_wisdom.is_triggered(), 120)  # open value: ours
+    if pt_dropship_wisdom.is_triggered():
+        sleep(1)
+        ferry_wisdom()
+
+script at_front():
     pt_strike_front.reset()
-    sleep_until(pt_strike_front.is_triggered())
-    sleep(1)
-    place_on_task(sq_wisdom_trans, "0x3C18FBCE")
+    sleep_until_timeout(pt_strike_front.is_triggered(), 120)  # open value: ours
+    if pt_strike_front.is_triggered():
+        sleep(1)
+        field(sq_wisdom_trans, "0x3C18FBCE")
 
-script sc_wisdom_wave():
+script at_wave():
     pt_wisdom_wave.reset()
-    sleep_until(pt_wisdom_wave.is_triggered())
-    sleep(1)
-    place_on_task(sq_wisdom_wave1, "0xDE76F79F")
-    sleep_until(sq_wisdom_wave1.alive_count() == 0)
-    sleep(1)
-    place_on_task(sq_wisdom_wave2, "0xDE76F79F")
+    sleep_until_timeout(pt_wisdom_wave.is_triggered(), 120)  # open value: ours
+    if pt_wisdom_wave.is_triggered():
+        sleep(1)
+        field(sq_wisdom_wave1, "0xDE76F79F")
+        sleep_until_timeout(sq_wisdom_wave1.alive_count() == 0, 120)  # open value: ours
+        sleep(1)
+        field(sq_wisdom_wave2, "0xDE76F79F")
 
-script sc_wisdom_hall():
+script at_hall():
     pt_wisdom_hall.reset()
-    sleep_until(pt_wisdom_hall.is_triggered())
-    sleep(1)
-    place_on_task(sq_hall_wisdom, "0xDE76F79F")
+    sleep_until_timeout(pt_wisdom_hall.is_triggered(), 120)  # open value: ours
+    if pt_wisdom_hall.is_triggered():
+        sleep(1)
+        field(sq_hall_wisdom, "0xDE76F79F")

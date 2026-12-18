@@ -28,7 +28,7 @@ script main():
     seq_wave_announce.start()
     sleep(3)
     pf_gen_obj_kill_all.announce()
-    sleep_until(bundle_43f9e8c0.court_interior_reached())
+    sleep_until_timeout(bundle_43f9e8c0.court_interior_reached(), 120)  # open value: ours
     sleep(2)
     pf_gen_obj_kill_all.finish()
     tg_moon_m1_door_so.deactivate()

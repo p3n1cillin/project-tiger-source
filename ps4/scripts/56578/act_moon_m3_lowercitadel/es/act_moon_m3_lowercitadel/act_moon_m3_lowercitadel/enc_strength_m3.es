@@ -3,19 +3,19 @@
 #
 # es\act_moon_m3_lowercitadel\act_moon_m3_lowercitadel\enc_strength_m3.es
 #
-# Strength: the bundle enc_strength_m3 (slice set 88), as the 56578 reference has it; every task
-# named is a task of obj_strength_m3 in the export. begin_kill() is the bubble: a second on, the
-# volume reset, a second on, the console created, the two guard squads placed on their task, the
-# objective volume reset, the doors created and set to 1; the thrall and the entry guards go in at
-# their own volumes (a second after pt_intro_thrall), the stairs squads three and six seconds
-# after pt_guard_entry. The reference waits for the bubble volume first; the party has crossed it
-# when the kill starts, so the sequence starts at once (ours). The kill is the two guards' deaths
-# or pt_obj (see the phase; the reference counts eight deaths). begin_interact() is the guards
-# being dead: the volume reset, the console created and, a second on, the doors. begin_defend() is
-# the console used: the cage, the console at 0.3, the spec ops marker at 1, the doors, then the
-# reference's waves at 11 s (the rear and the thrall), 20 (pushes a), 42 and 45 (exploders) and 58
-# (pushes b) after the console is used, the console reaching 1 at 77 s and the cage going a second
-# later. The reference's squads are the ones named here; its cave squads are not placed.
+# Strength: the bundle enc_strength_m3 (slice set 88). The squads, tasks, delays and order are
+# taken from the 56578 reference script's encounter (every task named is a task of obj_strength_m3
+# in the export), written here from tables. begin_kill() is the bubble: a second on and again a
+# second the console is created, the two guard squads go in on their task and the doors are
+# created and set to 1; the thrall and the entry guards go in a second after pt_intro_thrall, the
+# stairs squads three and six seconds after pt_guard_entry. The reference starts on the bubble
+# volume; the party has crossed it when the kill starts, so this starts at once (ours). The kill
+# is the two guards' deaths or pt_obj (the reference counts eight deaths). begin_interact() is the
+# guards being dead: the volume reset, the console created and, a second on, the doors.
+# begin_defend() is the console used, a table of waits and steps (the cage, the console at 0.3,
+# the spec ops marker, the doors, the squads in waves, the console at 1 at 77 s after the use, the
+# cage going a second later). Every wait the client might never satisfy has a cap (open value,
+# ours). The reference's cave squads are not placed.
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
@@ -145,44 +145,46 @@ def open_doors():
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
 
-def place_on_task(sq, task):
+def field(sq, task):
     sq.set_objective(obj_strength_m3)
     sq.set_task(task)
     carry_mark(sq)
     sq.place()
 
 def begin_kill():
-    sc_kill.wake()
+    open_fight.wake()
 
-script sc_kill():
+script open_fight():
     sleep(1)
     pt_bubble.reset()
     sleep(1)
     o_m3_console_scan.create()
-    place_on_task(sq_m3_guard_front, "0xE44052CC")
-    place_on_task(sq_m3_guard_rear, "0xE44052CC")
+    field(sq_m3_guard_front, "0xE44052CC")
+    field(sq_m3_guard_rear, "0xE44052CC")
     pt_obj.reset()
     o_m3_doors.create()
     o_m3_doors.set_device_position(1)
-    sc_intro_thrall.wake()
-    sc_stairs.wake()
-    sleep_until(squads_dead([sq_m3_guard_front, sq_m3_guard_rear], []))
+    at_intro.wake()
+    at_stairs.wake()
+    sleep_until_timeout(squads_dead([sq_m3_guard_front, sq_m3_guard_rear], []), 120)  # open value: ours
     kill_done = true
 
-script sc_intro_thrall():
+script at_intro():
     pt_intro_thrall.reset()
-    sleep_until(pt_intro_thrall.is_triggered())
-    sleep(1)
-    place_on_task(sq_m3_thrall_intro, "0x384EF6E2")
-    place_on_task(sq_m3_guard_entry, "0x90642075")
+    sleep_until_timeout(pt_intro_thrall.is_triggered(), 120)  # open value: ours
+    if pt_intro_thrall.is_triggered():
+        sleep(1)
+        field(sq_m3_thrall_intro, "0x384EF6E2")
+        field(sq_m3_guard_entry, "0x90642075")
 
-script sc_stairs():
+script at_stairs():
     pt_guard_entry.reset()
-    sleep_until(pt_guard_entry.is_triggered())
-    sleep(3)
-    place_on_task(sq_m3_thrall_stairs, "0xC951DCDD")
-    sleep(3)
-    place_on_task(sq_m3_trooper_stairs, "0x36135323")
+    sleep_until_timeout(pt_guard_entry.is_triggered(), 120)  # open value: ours
+    if pt_guard_entry.is_triggered():
+        sleep(3)
+        field(sq_m3_thrall_stairs, "0xC951DCDD")
+        sleep(3)
+        field(sq_m3_trooper_stairs, "0x36135323")
 
 def kill_cleared():
     return kill_done
@@ -192,18 +194,18 @@ def kill_gate_open():
     return kill_done or pt_obj.is_triggered()
 
 def begin_interact():
-    sc_scan.wake()
+    wake_console.wake()
 
-script sc_scan():
+script wake_console():
     pt_bubble.reset()
     o_m3_console_scan.create()
     sleep(1)
     o_m3_doors.create()
 
 def begin_defend():
-    sc_defend.wake()
+    scan_run.wake()
 
-script sc_defend():
+script scan_run():
     o_m3_console_cage.create()
     sleep(1)
     o_m3_console_scan.set_device_position(0.3)
@@ -215,19 +217,19 @@ script sc_defend():
     sleep(2)
     o_m3_doors.create()
     sleep(2)
-    place_on_task(sq_m3_rear, "0x4EA73E1E")
-    place_on_task(sq_m3_thrall_a, "0xF705539D")
+    field(sq_m3_rear, "0x4EA73E1E")
+    field(sq_m3_thrall_a, "0xF705539D")
     sleep(9)
-    place_on_task(sq_m3_push_a_a, "0x07FDAD6B")
-    place_on_task(sq_m3_push_a_b, "0x07FDAD6B")
-    place_on_task(sq_m3_push_a_c, "0x07FDAD6B")
+    field(sq_m3_push_a_a, "0x07FDAD6B")
+    field(sq_m3_push_a_b, "0x07FDAD6B")
+    field(sq_m3_push_a_c, "0x07FDAD6B")
     sleep(22)
-    place_on_task(sq_m3_exploder1, "0xF705539D")
+    field(sq_m3_exploder1, "0xF705539D")
     sleep(3)
-    place_on_task(sq_m3_exploder2, "0xF705539D")
+    field(sq_m3_exploder2, "0xF705539D")
     sleep(13)
-    place_on_task(sq_m3_push_b_a, "0x07FDAD6B")
-    place_on_task(sq_m3_push_b_b, "0x07FDAD6B")
+    field(sq_m3_push_b_a, "0x07FDAD6B")
+    field(sq_m3_push_b_b, "0x07FDAD6B")
     sleep(19)
     o_m3_console_scan.create()
     o_m3_console_scan.set_device_position(1)

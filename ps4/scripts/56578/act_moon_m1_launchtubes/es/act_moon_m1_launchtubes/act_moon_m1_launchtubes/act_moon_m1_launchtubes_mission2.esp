@@ -30,10 +30,10 @@ script complete(): pass
 
 script main():
     bundle_2495f541.begin_accel()
-    sleep_until(bundle_2495f541.objective_volume_reached())
+    sleep_until_timeout(bundle_2495f541.objective_volume_reached(), 120)  # open value: ours
     sleep(2)
     pf_gen_obj_explore.announce()
-    sleep_until(bundle_2495f541.accelerator_entered())
+    sleep_until_timeout(bundle_2495f541.accelerator_entered(), 120)  # open value: ours
     sleep(1)
     pf_gen_obj_explore.finish()
     pf_objective_button_a.announce()
@@ -45,8 +45,8 @@ script main():
     pf_objective_button_a.finish()
     pf_gen_obj_defend.announce()
     tg_m1_accel_combat.activate()
-    sleep_until(bundle_2495f541.drop_d_seen())
-    sleep_until(bundle_2495f541.defend_cleared())
+    sleep_until_timeout(bundle_2495f541.drop_d_seen(), 120)  # open value: ours
+    sleep_until_timeout(bundle_2495f541.defend_cleared(), 120)  # open value: ours
     sleep(2)
     tg_m1_accel_combat.deactivate()
     sleep(2)

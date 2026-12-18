@@ -37,8 +37,8 @@ describe("script text", () => {
   });
   it("the defence squad is placed on its task in the defence timeline, before the scan is waited on", () => {
     const t = read(`${ENC}.es`);
-    const body = t.slice(t.indexOf("script sc_defend():"), t.indexOf("def spec_ops_up"));
-    assert.ok(body.indexOf('place_on_task(sq_m3_rear, "0x4EA73E1E")') > body.indexOf("o_m3_console_cage.create()"));
+    const body = t.slice(t.indexOf("script scan_run():"), t.indexOf("def spec_ops_up"));
+    assert.ok(body.indexOf('field(sq_m3_rear, "0x4EA73E1E")') > body.indexOf("o_m3_console_cage.create()"));
     const p = read(`${W}_mission4.esp`);
     assert.ok(p.indexOf(`${ENC}.begin_interact()`) < p.indexOf("sleep_until(pf_obj_strength_interact_place.used())"));
   });
