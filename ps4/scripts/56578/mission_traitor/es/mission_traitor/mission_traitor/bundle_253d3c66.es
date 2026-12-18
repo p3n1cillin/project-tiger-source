@@ -42,29 +42,29 @@ mission_traitor_squadwait cw_4
 
 # The wait on a squad (ours, see mission_traitor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_major_captain:
+    if sq == sq_fallen_reinf_left:
         cw_0.mark()
-    if sq == sq_major_vandal_blade:
+    if sq == sq_fallen_reinf_right:
         cw_1.mark()
     if sq == sq_fallen_sniper:
         cw_2.mark()
-    if sq == sq_fallen_reinf_left:
+    if sq == sq_major_captain:
         cw_3.mark()
-    if sq == sq_fallen_reinf_right:
+    if sq == sq_major_vandal_blade:
         cw_4.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_major_captain:
-        return cw_0.gone(sq_major_captain, "sq_major_captain", false, "")
-    if sq == sq_major_vandal_blade:
-        return cw_1.gone(sq_major_vandal_blade, "sq_major_vandal_blade", false, "")
+    if sq == sq_fallen_reinf_left:
+        return cw_0.gone(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "")
+    if sq == sq_fallen_reinf_right:
+        return cw_1.gone(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "")
     if sq == sq_fallen_sniper:
         return cw_2.gone(sq_fallen_sniper, "sq_fallen_sniper", false, "")
-    if sq == sq_fallen_reinf_left:
-        return cw_3.gone(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "")
-    if sq == sq_fallen_reinf_right:
-        return cw_4.gone(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "")
+    if sq == sq_major_captain:
+        return cw_3.gone(sq_major_captain, "sq_major_captain", false, "")
+    if sq == sq_major_vandal_blade:
+        return cw_4.gone(sq_major_vandal_blade, "sq_major_vandal_blade", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -73,11 +73,11 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_major_captain, "sq_major_captain", false, "") or held
-        held = cw_1.observe(sq_major_vandal_blade, "sq_major_vandal_blade", false, "") or held
+        held = cw_0.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "") or held
+        held = cw_1.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "") or held
         held = cw_2.observe(sq_fallen_sniper, "sq_fallen_sniper", false, "") or held
-        held = cw_3.observe(sq_fallen_reinf_left, "sq_fallen_reinf_left", false, "") or held
-        held = cw_4.observe(sq_fallen_reinf_right, "sq_fallen_reinf_right", false, "") or held
+        held = cw_3.observe(sq_major_captain, "sq_major_captain", false, "") or held
+        held = cw_4.observe(sq_major_vandal_blade, "sq_major_vandal_blade", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -140,7 +140,6 @@ def begin_vanguard():
     begin_vanguard_1.wake()
     begin_vanguard_2.wake()
     begin_vanguard_3.wake()
-    begin_vanguard_4.wake()
 
 script begin_vanguard_0():
     o_gravlift_shield_controller.create()
@@ -166,17 +165,14 @@ script begin_vanguard_0():
     sq_vex_btm02.place()
 
 script begin_vanguard_1():
-    pt_goblins_advance.reset()
-    sleep_until(pt_goblins_advance.is_triggered())
-    sq_vex_btm02.set_task("0x4F08DC2B")
-
-script begin_vanguard_2():
     pt_cloud.reset()
-    sleep_until(pt_cloud.is_triggered())
-    sq_fallen_sniper.set_objective(obj_lower_tower_m09)
-    sq_fallen_sniper.set_task("0x3E6545DC")
-    carry_mark(sq_fallen_sniper)
-    sq_fallen_sniper.place()
+    sleep_until_timeout(pt_cloud.is_triggered(), 300)  # open value: ours
+    sq_vex_btm03.set_objective(obj_lower_tower_m09)
+    sq_vex_btm03.set_task("0x29F4E622")
+    sq_vex_btm03.place()
+    sq_cloud.set_objective(obj_lower_tower_m09)
+    sq_cloud.set_task("0x516459E5")
+    sq_cloud.place()
     sq_fallen_reinf_left.set_objective(obj_lower_tower_m09)
     sq_fallen_reinf_left.set_task("0x516459E5")
     carry_mark(sq_fallen_reinf_left)
@@ -185,23 +181,23 @@ script begin_vanguard_2():
     sq_fallen_reinf_right.set_task("0x516459E5")
     carry_mark(sq_fallen_reinf_right)
     sq_fallen_reinf_right.place()
-    sq_cloud.set_objective(obj_lower_tower_m09)
-    sq_cloud.set_task("0x516459E5")
-    sq_cloud.place()
-    sq_vex_btm03.set_objective(obj_lower_tower_m09)
-    sq_vex_btm03.set_task("0x29F4E622")
-    sq_vex_btm03.place()
+    sq_fallen_sniper.set_objective(obj_lower_tower_m09)
+    sq_fallen_sniper.set_task("0x3E6545DC")
+    carry_mark(sq_fallen_sniper)
+    sq_fallen_sniper.place()
+    sleep(1)
+    sleep_until(squads_dead([sq_fallen_reinf_left, sq_fallen_reinf_right, sq_fallen_sniper, sq_major_captain, sq_major_vandal_blade], []))
+    vanguard_cleared = true
 
-script begin_vanguard_3():
+script begin_vanguard_2():
     pt_blade_vandals.reset()
     sleep_until(pt_blade_vandals.is_triggered())
     sq_major_vandal_blade.set_task("0xAD141C5E")
 
-script begin_vanguard_4():
-    sleep_until_timeout(pt_cloud.is_triggered(), 300)  # open value: ours
-    sleep(1)
-    sleep_until(squads_dead([sq_major_captain, sq_major_vandal_blade, sq_fallen_sniper, sq_fallen_reinf_left, sq_fallen_reinf_right], []))
-    vanguard_cleared = true
+script begin_vanguard_3():
+    pt_goblins_advance.reset()
+    sleep_until(pt_goblins_advance.is_triggered())
+    sq_vex_btm02.set_task("0x4F08DC2B")
 
 def is_vanguard_cleared():
     return vanguard_cleared

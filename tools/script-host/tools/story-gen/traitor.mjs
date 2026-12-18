@@ -147,12 +147,13 @@ set_activity_complete()`,
             // placed at once
             ["o_gravlift_shield_controller.create()", { put: ["sq_fallen_btm01"], task: 0xF9F77430 }, { put: ["sq_fallen_entrance"], task: "fallen_entrance" }, { put: ["sq_major_vandal_blade"], task: "anchor_back" },
               { put: ["sq_major_captain"], task: "major_captain" }, { put: ["sq_vex_btm01"], task: "harpies_goblins" }, { put: ["sq_vex_btm02"], task: "advance" }],
-            // what each volume adds
-            [{ on: "pt_goblins_advance" }, { set: ["sq_vex_btm02"], task: "goblins" }],
-            [{ on: "pt_cloud" }, { put: ["sq_fallen_sniper"], task: 0x3E6545DC }, { put: ["sq_fallen_reinf_left", "sq_fallen_reinf_right", "sq_cloud"], task: "fallen_btm" }, { put: ["sq_vex_btm03"], task: 0x29F4E622 }],
+            // the reinforcements and the end of the fight: they come at their volume, or 300 s after the first placement if it never reports, so
+            // the count of dead always has its squads
+            [{ cap: 300, wait: "pt_cloud.is_triggered()" }, { put: ["sq_vex_btm03"], task: 0x29F4E622 }, { put: ["sq_cloud", "sq_fallen_reinf_left", "sq_fallen_reinf_right"], task: "fallen_btm" },
+              { put: ["sq_fallen_sniper"], task: 0x3E6545DC }, 1, { dead: vanguard }, { mark: "vanguard_cleared" }],
+            // the two retasks, each at its volume
             [{ on: "pt_blade_vandals" }, { set: ["sq_major_vandal_blade"], task: "anchor_front" }],
-            // the end of the fight: its volume is given 300 s from the first placement, then the reinforcements are waited for as they stand
-            [{ cap: 300, wait: "pt_cloud.is_triggered()" }, 1, { dead: vanguard }, { mark: "vanguard_cleared" }],
+            [{ on: "pt_goblins_advance" }, { set: ["sq_vex_btm02"], task: "goblins" }],
           ],
         });
         const lift = flow(e, {

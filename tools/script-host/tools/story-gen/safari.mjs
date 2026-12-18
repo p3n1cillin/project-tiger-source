@@ -99,7 +99,7 @@ set_activity_complete()`,
         e.trig("pt_outer");
         e.decl("objective", MAIN);
         e.decl("objective", FINALE);
-        const guards = ["sq_or_1_guard_a", "sq_or_1_guard_b", "sq_or_2_guard_a", "sq_or_2_guard_b", "sq_or_3_guard_a", "sq_or_3_guard_b", "sq_or_4_guard_a"];
+        const guards = [...[1, 2, 3, 4].map((n) => `sq_or_${n}_guard_a`), ...[1, 2, 3].map((n) => `sq_or_${n}_guard_b`)];
         e.sq(...guards, "sq_spear_cap", "sq_spear_cap_a", "sq_cap_left", "sq_cap_right", "sq_intro_cap", "sq_cap_add_1_a", "sq_cap_add_1_b", "sq_cap_add_2_a", "sq_cap_add_2_b", "sq_cap_add_3_a", "sq_cap_add_3_b", "sq_cap_add_1_rush", "sq_cap_add_2_rush", "sq_cap_add_3_rush");
         const armAmbush = (ambush, tasks) => tasks.map((t, i) => `${ambush}.arm(${i}, "${taskHash(e, MAIN, t)}")`).join("\n    ");
         const M = (sq, task) => ({ put: [sq], task });

@@ -24,12 +24,12 @@ player_trigger pt_outer bind(tv_outer)
 objective main_objective
 objective objective_finale
 squad sq_or_1_guard_a
-squad sq_or_1_guard_b
 squad sq_or_2_guard_a
-squad sq_or_2_guard_b
 squad sq_or_3_guard_a
-squad sq_or_3_guard_b
 squad sq_or_4_guard_a
+squad sq_or_1_guard_b
+squad sq_or_2_guard_b
+squad sq_or_3_guard_b
 squad sq_spear_cap
 squad sq_spear_cap_a
 squad sq_cap_left
@@ -227,33 +227,33 @@ script begin_oracles_0():
     carry_mark(sq_or_1_guard_a)
     sq_or_1_guard_a.place()
     sleep(5)
-    sq_or_1_guard_b.set_objective(main_objective)
-    sq_or_1_guard_b.set_task("0x2B7C851F")
-    carry_mark(sq_or_1_guard_b)
-    sq_or_1_guard_b.place()
     sq_or_2_guard_a.set_objective(main_objective)
-    sq_or_2_guard_a.set_task("0x2B7C851E")
+    sq_or_2_guard_a.set_task("0x2B7C851F")
     carry_mark(sq_or_2_guard_a)
     sq_or_2_guard_a.place()
-    sleep(5)
-    sq_or_2_guard_b.set_objective(main_objective)
-    sq_or_2_guard_b.set_task("0x2B7C851D")
-    carry_mark(sq_or_2_guard_b)
-    sq_or_2_guard_b.place()
     sq_or_3_guard_a.set_objective(main_objective)
-    sq_or_3_guard_a.set_task("0x2B7C851C")
+    sq_or_3_guard_a.set_task("0x2B7C851E")
     carry_mark(sq_or_3_guard_a)
     sq_or_3_guard_a.place()
-    sleep(4)
-    sq_or_3_guard_b.set_objective(main_objective)
-    sq_or_3_guard_b.set_task("0x2B7C8513")
-    carry_mark(sq_or_3_guard_b)
-    sq_or_3_guard_b.place()
-    sleep(4)
+    sleep(5)
     sq_or_4_guard_a.set_objective(main_objective)
-    sq_or_4_guard_a.set_task("0x2B7C8512")
+    sq_or_4_guard_a.set_task("0x2B7C851D")
     carry_mark(sq_or_4_guard_a)
     sq_or_4_guard_a.place()
+    sq_or_1_guard_b.set_objective(main_objective)
+    sq_or_1_guard_b.set_task("0x2B7C851C")
+    carry_mark(sq_or_1_guard_b)
+    sq_or_1_guard_b.place()
+    sleep(4)
+    sq_or_2_guard_b.set_objective(main_objective)
+    sq_or_2_guard_b.set_task("0x2B7C8513")
+    carry_mark(sq_or_2_guard_b)
+    sq_or_2_guard_b.place()
+    sleep(4)
+    sq_or_3_guard_b.set_objective(main_objective)
+    sq_or_3_guard_b.set_task("0x2B7C8512")
+    carry_mark(sq_or_3_guard_b)
+    sq_or_3_guard_b.place()
     sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
     oracles_cleared = true
 

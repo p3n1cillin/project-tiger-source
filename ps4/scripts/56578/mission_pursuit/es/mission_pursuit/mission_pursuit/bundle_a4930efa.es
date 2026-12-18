@@ -55,83 +55,83 @@ mission_pursuit_squadwait cw_18
 def carry_mark(sq):
     if sq == mesa_captain_spear_squad:
         cw_0.mark()
-    if sq == pit_shank_sniper_squads[0]:
-        cw_1.mark()
-    if sq == pit_shank_sniper_squads[1]:
-        cw_2.mark()
-    if sq == pit_dreg_squads[0]:
-        cw_3.mark()
-    if sq == pit_dreg_squads[1]:
-        cw_4.mark()
-    if sq == pit_vandal_squads[0]:
-        cw_5.mark()
-    if sq == pit_vandal_squads[1]:
-        cw_6.mark()
     if sq == pit_captain_blade_squads[0]:
-        cw_7.mark()
+        cw_1.mark()
     if sq == pit_captain_major_squads[0]:
-        cw_8.mark()
+        cw_2.mark()
     if sq == pit_captain_major_squads[1]:
+        cw_3.mark()
+    if sq == pit_dreg_squads[0]:
+        cw_4.mark()
+    if sq == pit_dreg_squads[1]:
+        cw_5.mark()
+    if sq == pit_shank_sniper_squads[0]:
+        cw_6.mark()
+    if sq == pit_shank_sniper_squads[1]:
+        cw_7.mark()
+    if sq == pit_vandal_squads[0]:
+        cw_8.mark()
+    if sq == pit_vandal_squads[1]:
         cw_9.mark()
-    if sq == pit_shank_exploder_squads[0]:
-        cw_10.mark()
-    if sq == pit_shank_exploder_squads[1]:
-        cw_11.mark()
-    if sq == pit_vandal_stealth_squads[0]:
-        cw_12.mark()
     if sq == pit_servitor_major_squads[0]:
+        cw_10.mark()
+    if sq == pit_shank_exploder_squads[0]:
+        cw_11.mark()
+    if sq == pit_shank_exploder_squads[1]:
+        cw_12.mark()
+    if sq == pit_vandal_stealth_squads[0]:
         cw_13.mark()
-    if sq == pit_shank_turret_squads[0]:
-        cw_14.mark()
-    if sq == pit_shank_turret_squads[1]:
-        cw_15.mark()
-    if sq == pit_vandal_major_squads[0]:
-        cw_16.mark()
-    if sq == pit_vandal_major_squads[1]:
-        cw_17.mark()
     if sq == pit_captain_spear_squads[0]:
+        cw_14.mark()
+    if sq == pit_shank_turret_squads[0]:
+        cw_15.mark()
+    if sq == pit_shank_turret_squads[1]:
+        cw_16.mark()
+    if sq == pit_vandal_major_squads[0]:
+        cw_17.mark()
+    if sq == pit_vandal_major_squads[1]:
         cw_18.mark()
     pass
 
 def squad_gone(sq):
     if sq == mesa_captain_spear_squad:
         return cw_0.gone(mesa_captain_spear_squad, "mesa_captain_spear_squad", false, "")
-    if sq == pit_shank_sniper_squads[0]:
-        return cw_1.gone(pit_shank_sniper_squads[0], "pit_shank_sniper_squads[0]", false, "")
-    if sq == pit_shank_sniper_squads[1]:
-        return cw_2.gone(pit_shank_sniper_squads[1], "pit_shank_sniper_squads[1]", false, "")
-    if sq == pit_dreg_squads[0]:
-        return cw_3.gone(pit_dreg_squads[0], "pit_dreg_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == pit_dreg_squads[1]:
-        return cw_4.gone(pit_dreg_squads[1], "pit_dreg_squads[1]", true, "in the last fight of this world, before its end")
-    if sq == pit_vandal_squads[0]:
-        return cw_5.gone(pit_vandal_squads[0], "pit_vandal_squads[0]", false, "")
-    if sq == pit_vandal_squads[1]:
-        return cw_6.gone(pit_vandal_squads[1], "pit_vandal_squads[1]", false, "")
     if sq == pit_captain_blade_squads[0]:
-        return cw_7.gone(pit_captain_blade_squads[0], "pit_captain_blade_squads[0]", false, "")
+        return cw_1.gone(pit_captain_blade_squads[0], "pit_captain_blade_squads[0]", false, "")
     if sq == pit_captain_major_squads[0]:
-        return cw_8.gone(pit_captain_major_squads[0], "pit_captain_major_squads[0]", true, "in the last fight of this world, before its end")
+        return cw_2.gone(pit_captain_major_squads[0], "pit_captain_major_squads[0]", true, "in the last fight of this world, before its end")
     if sq == pit_captain_major_squads[1]:
-        return cw_9.gone(pit_captain_major_squads[1], "pit_captain_major_squads[1]", true, "in the last fight of this world, before its end")
-    if sq == pit_shank_exploder_squads[0]:
-        return cw_10.gone(pit_shank_exploder_squads[0], "pit_shank_exploder_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == pit_shank_exploder_squads[1]:
-        return cw_11.gone(pit_shank_exploder_squads[1], "pit_shank_exploder_squads[1]", true, "in the last fight of this world, before its end")
-    if sq == pit_vandal_stealth_squads[0]:
-        return cw_12.gone(pit_vandal_stealth_squads[0], "pit_vandal_stealth_squads[0]", true, "in the last fight of this world, before its end")
+        return cw_3.gone(pit_captain_major_squads[1], "pit_captain_major_squads[1]", true, "in the last fight of this world, before its end")
+    if sq == pit_dreg_squads[0]:
+        return cw_4.gone(pit_dreg_squads[0], "pit_dreg_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_dreg_squads[1]:
+        return cw_5.gone(pit_dreg_squads[1], "pit_dreg_squads[1]", true, "in the last fight of this world, before its end")
+    if sq == pit_shank_sniper_squads[0]:
+        return cw_6.gone(pit_shank_sniper_squads[0], "pit_shank_sniper_squads[0]", false, "")
+    if sq == pit_shank_sniper_squads[1]:
+        return cw_7.gone(pit_shank_sniper_squads[1], "pit_shank_sniper_squads[1]", false, "")
+    if sq == pit_vandal_squads[0]:
+        return cw_8.gone(pit_vandal_squads[0], "pit_vandal_squads[0]", false, "")
+    if sq == pit_vandal_squads[1]:
+        return cw_9.gone(pit_vandal_squads[1], "pit_vandal_squads[1]", false, "")
     if sq == pit_servitor_major_squads[0]:
-        return cw_13.gone(pit_servitor_major_squads[0], "pit_servitor_major_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == pit_shank_turret_squads[0]:
-        return cw_14.gone(pit_shank_turret_squads[0], "pit_shank_turret_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == pit_shank_turret_squads[1]:
-        return cw_15.gone(pit_shank_turret_squads[1], "pit_shank_turret_squads[1]", true, "in the last fight of this world, before its end")
-    if sq == pit_vandal_major_squads[0]:
-        return cw_16.gone(pit_vandal_major_squads[0], "pit_vandal_major_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == pit_vandal_major_squads[1]:
-        return cw_17.gone(pit_vandal_major_squads[1], "pit_vandal_major_squads[1]", true, "in the last fight of this world, before its end")
+        return cw_10.gone(pit_servitor_major_squads[0], "pit_servitor_major_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_shank_exploder_squads[0]:
+        return cw_11.gone(pit_shank_exploder_squads[0], "pit_shank_exploder_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_shank_exploder_squads[1]:
+        return cw_12.gone(pit_shank_exploder_squads[1], "pit_shank_exploder_squads[1]", true, "in the last fight of this world, before its end")
+    if sq == pit_vandal_stealth_squads[0]:
+        return cw_13.gone(pit_vandal_stealth_squads[0], "pit_vandal_stealth_squads[0]", true, "in the last fight of this world, before its end")
     if sq == pit_captain_spear_squads[0]:
-        return cw_18.gone(pit_captain_spear_squads[0], "pit_captain_spear_squads[0]", true, "in the last fight of this world, before its end")
+        return cw_14.gone(pit_captain_spear_squads[0], "pit_captain_spear_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_shank_turret_squads[0]:
+        return cw_15.gone(pit_shank_turret_squads[0], "pit_shank_turret_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_shank_turret_squads[1]:
+        return cw_16.gone(pit_shank_turret_squads[1], "pit_shank_turret_squads[1]", true, "in the last fight of this world, before its end")
+    if sq == pit_vandal_major_squads[0]:
+        return cw_17.gone(pit_vandal_major_squads[0], "pit_vandal_major_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == pit_vandal_major_squads[1]:
+        return cw_18.gone(pit_vandal_major_squads[1], "pit_vandal_major_squads[1]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -141,24 +141,24 @@ script carry_clock():
         sleep(1)
         held = false
         held = cw_0.observe(mesa_captain_spear_squad, "mesa_captain_spear_squad", false, "") or held
-        held = cw_1.observe(pit_shank_sniper_squads[0], "pit_shank_sniper_squads[0]", false, "") or held
-        held = cw_2.observe(pit_shank_sniper_squads[1], "pit_shank_sniper_squads[1]", false, "") or held
-        held = cw_3.observe(pit_dreg_squads[0], "pit_dreg_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(pit_dreg_squads[1], "pit_dreg_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(pit_vandal_squads[0], "pit_vandal_squads[0]", false, "") or held
-        held = cw_6.observe(pit_vandal_squads[1], "pit_vandal_squads[1]", false, "") or held
-        held = cw_7.observe(pit_captain_blade_squads[0], "pit_captain_blade_squads[0]", false, "") or held
-        held = cw_8.observe(pit_captain_major_squads[0], "pit_captain_major_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_9.observe(pit_captain_major_squads[1], "pit_captain_major_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_10.observe(pit_shank_exploder_squads[0], "pit_shank_exploder_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_11.observe(pit_shank_exploder_squads[1], "pit_shank_exploder_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(pit_vandal_stealth_squads[0], "pit_vandal_stealth_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(pit_servitor_major_squads[0], "pit_servitor_major_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(pit_shank_turret_squads[0], "pit_shank_turret_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_15.observe(pit_shank_turret_squads[1], "pit_shank_turret_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(pit_vandal_major_squads[0], "pit_vandal_major_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(pit_vandal_major_squads[1], "pit_vandal_major_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(pit_captain_spear_squads[0], "pit_captain_spear_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(pit_captain_blade_squads[0], "pit_captain_blade_squads[0]", false, "") or held
+        held = cw_2.observe(pit_captain_major_squads[0], "pit_captain_major_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_3.observe(pit_captain_major_squads[1], "pit_captain_major_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(pit_dreg_squads[0], "pit_dreg_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(pit_dreg_squads[1], "pit_dreg_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(pit_shank_sniper_squads[0], "pit_shank_sniper_squads[0]", false, "") or held
+        held = cw_7.observe(pit_shank_sniper_squads[1], "pit_shank_sniper_squads[1]", false, "") or held
+        held = cw_8.observe(pit_vandal_squads[0], "pit_vandal_squads[0]", false, "") or held
+        held = cw_9.observe(pit_vandal_squads[1], "pit_vandal_squads[1]", false, "") or held
+        held = cw_10.observe(pit_servitor_major_squads[0], "pit_servitor_major_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(pit_shank_exploder_squads[0], "pit_shank_exploder_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(pit_shank_exploder_squads[1], "pit_shank_exploder_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(pit_vandal_stealth_squads[0], "pit_vandal_stealth_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(pit_captain_spear_squads[0], "pit_captain_spear_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(pit_shank_turret_squads[0], "pit_shank_turret_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(pit_shank_turret_squads[1], "pit_shank_turret_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(pit_vandal_major_squads[0], "pit_vandal_major_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(pit_vandal_major_squads[1], "pit_vandal_major_squads[1]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -278,7 +278,7 @@ script begin_den_2():
     pit_captain_major_squads[1].set_task("0x49B509E0")
     carry_mark(pit_captain_major_squads[1])
     pit_captain_major_squads[1].place()
-    sleep_until(squads_dead([pit_shank_sniper_squads[0], pit_shank_sniper_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_vandal_squads[0], pit_vandal_squads[1], pit_captain_blade_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1]], []))
+    sleep_until(squads_dead([pit_captain_blade_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_shank_sniper_squads[0], pit_shank_sniper_squads[1], pit_vandal_squads[0], pit_vandal_squads[1]], []))
     sleep(2)
     pit_shank_exploder_squads[0].set_objective(main_objective)
     pit_shank_exploder_squads[0].set_task("0x91A32283")
@@ -308,7 +308,7 @@ script begin_den_2():
     pit_captain_major_squads[1].set_objective(main_objective)
     pit_captain_major_squads[1].set_task("0x49B509E0")
     pit_captain_major_squads[1].respawn()
-    sleep_until(squads_dead([pit_shank_exploder_squads[0], pit_shank_exploder_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_vandal_stealth_squads[0], pit_servitor_major_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1]], []))
+    sleep_until(squads_dead([pit_captain_major_squads[0], pit_captain_major_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_servitor_major_squads[0], pit_shank_exploder_squads[0], pit_shank_exploder_squads[1], pit_vandal_stealth_squads[0]], []))
     sleep(2)
     pit_shank_turret_squads[0].set_objective(main_objective)
     pit_shank_turret_squads[0].set_task("0x2F4E5F51")
@@ -345,7 +345,7 @@ script begin_den_2():
     pit_captain_spear_squads[0].set_task("0x49B509E0")
     carry_mark(pit_captain_spear_squads[0])
     pit_captain_spear_squads[0].place()
-    sleep_until(squads_dead([pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1], pit_servitor_major_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_captain_spear_squads[0]], []))
+    sleep_until(squads_dead([pit_captain_major_squads[0], pit_captain_major_squads[1], pit_captain_spear_squads[0], pit_dreg_squads[0], pit_dreg_squads[1], pit_servitor_major_squads[0], pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1]], []))
     pit_cleared = true
 
 def is_mesa_cleared():

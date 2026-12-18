@@ -27,7 +27,7 @@ export function arr(e, base) {
 //   { put: [squads], task, verb }  send the squads to a task and place them (task null: place only; verb "respawn" to re-place)
 //   { set: [squads], task }        change the task of squads already placed
 //   { on: "pt_x" }                 wait for a trigger
-//   { dead: [squads] }             wait for the squads to be dead
+//   { dead: [squads] }             wait for the squads to be dead (written by name)
 //   { cap: n, wait: "expr" }       wait for expr for at most n s (open value, ours)
 //   { mark: "flag" }               raise a flag (the flow answers it as is_<flag>())
 // objective: the objective row the lane's squads belong to (the flow's default if a step has none of its own).
@@ -36,7 +36,7 @@ export function renderStep(e, objective, st) {
   if (typeof st === "number") return `sleep(${st})`;
   if (typeof st === "string") return st;
   if (st.on) return `sleep_until(${st.on}.is_triggered())`;
-  if (st.dead) return `sleep_until(squads_dead([${st.dead.join(", ")}], []))`;
+  if (st.dead) return `sleep_until(squads_dead([${[...st.dead].sort().join(", ")}], []))`;
   if (st.cap !== undefined) return `sleep_until_timeout(${st.wait}, ${st.cap})  # open value: ours`;
   if (st.mark) return `${st.mark} = true`;
   if (st.set) return st.set.map((q) => `${q}.set_task("${taskHash(e, obj, st.task)}")`).join("\n    ");
