@@ -159,6 +159,7 @@ Grouped by area. A line leaves this list when a tester confirms the fix in game.
 - A new Hunter or Warlock gets the preset Titan's gear and subclass (#968)
 - Weapon and armour perks (#972): #1148 requests a rebuild after an item manager talent swap. #1149 adds armour ability options to subclass ability rows. These paths are enabled for new hosted sessions and in the full-game This PC profile. Nighthawk should fire one Golden Gun shot. Bones of Eao should add a jump. Both effects await in-game confirmation.
 - Tower NPCs and vendors do not open on our servers (#973)
+- Bounties do not count progress (tester notes, 16-18 Dec). In the code, `record_progress` (d1-responder `bounties.rs`) is called only from its tests, so nothing in play advances a bounty; and how the 56578 client receives objective progress is not decoded (docs/COVERAGE.md). Next: trace one held bounty from pickup through one qualifying event to what the client shows, then wire it. The starter quest moves by swapping its step item (#1078), which needs no counter.
 
 ### Director and Orbit
 
