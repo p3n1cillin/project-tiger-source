@@ -24,5 +24,6 @@ script complete(): pass
 script main():
     obj_m4_o3a.announce()
     enc_dome_c_m4.begin_assault()
+    sleep_until(enc_dome_c_m4.assault_seen())
     sleep_until(enc_dome_c_m4.assault_cleared())
     obj_m4_o3a.finish()
