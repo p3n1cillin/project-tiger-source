@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY } from "../strike-gen/build.mjs";
-import { buildBatch7, sections } from "./batch7_common.mjs";
+import { fnv1 } from "../strike-gen/h.mjs";
+import { buildBatch7 } from "./batch7_common.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "mission_traitor";
@@ -25,6 +26,18 @@ def arm_elevator():
 
 def disarm_elevator():
     pf_tower_elevator.disarm()`;
+
+// The task a squad is sent to is the FNV-1 of the 56578 reference script's task name (or its literal hash); it must be a task of the
+// bundle's objective (the build throws if not).
+const hex = (h) => `0x${(h >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+function taskHash(e, objective, name) {
+  const h = typeof name === "number" ? name : fnv1(name);
+  const obj = e.rows.rows.find((r) => r.typeId === 3 && r.name === objective);
+  if (!obj?.tasks?.some((t) => (t.name >>> 0) === (h >>> 0))) throw new Error(`${e.bundle}: ${name} is not a task of ${objective}`);
+  return hex(h);
+}
+const onTask = (e, objective, list, task, verb = "place") => list.map((q) => `${q}.set_objective(${objective})\n    ${q}.set_task("${taskHash(e, objective, task)}")\n    ${q}.${verb}()`).join("\n    ");
+const setTask = (e, objective, q, task) => `${q}.set_task("${taskHash(e, objective, task)}")`;
 
 const G = (o) => `${o}.announce()\nsleep_until(${o}.reached())\n${o}.finish()`;
 
@@ -55,35 +68,38 @@ ${G("pf_enter_lower_tower")}`,
       name: "phase_lower_tower_elevator",
       region: "lower_tower",
       short: "eliminate the vanguard, the tower elevator",
-      comment: `the lower tower. Two objectives, active in slice 96 in the order one run of the live capture shows them: pf_eliminate_vanguard first, then pf_tower_elevator (the latter has the lower index in the rows). Neither has a trigger of its own. The lower tower's bundle (${LOWER}, served on the entry to slice 96) holds the squads, in the order that run shows them: the first Vex squad; the Fallen sniper and the two Fallen reinforcement squads, the second Vex squad and the cloud squad; the major Vandal blade squad. The first Vex squad and the three Fallen squads are placed as the vanguard objective starts and it is done once they are dead (ours: that the Fallen are the vanguard is inferred from the phase's kill-Fallen volume); the second Vex squad and the cloud squad are placed as the elevator objective starts and it is done once they are dead (ours: nothing observed says what completes the elevator). The elevator's object and device, the kill-Fallen action point and the bundle's other rows are not written.`,
+      comment: `the lower tower, as the 56578 reference script runs it: the phase's networked invisible device is created at position 0; the vanguard objective is done once the vanguard (the major captain, the blade vandals and the reinforcements the cloud trigger brings in) is dead; then the elevator objective waits for a player to use the lift's console and the lift thread runs (the console comes on, the bridge's lock cage appears, the lift rises and the cage goes) before the objective ends. Two objectives, in the order one run of the live capture shows them: pf_eliminate_vanguard first, then pf_tower_elevator (the latter has the lower index in the rows). The text that follows is the earlier reading of the capture and the squads' list: Neither has a trigger of its own. The lower tower's bundle (${LOWER}, served on the entry to slice 96) holds the squads, in the order that run shows them: the first Vex squad; the Fallen sniper and the two Fallen reinforcement squads, the second Vex squad and the cloud squad; the major Vandal blade squad. The first Vex squad and the three Fallen squads are placed as the vanguard objective starts and it is done once they are dead (ours: that the Fallen are the vanguard is inferred from the phase's kill-Fallen volume); the second Vex squad and the cloud squad are placed as the elevator objective starts and it is done once they are dead (ours: nothing observed says what completes the elevator). The elevator's object and device, the kill-Fallen action point and the bundle's other rows are not written.`,
       objectives: ["pf_eliminate_vanguard", "pf_tower_elevator"],
+      decls: [["object", "invisible_device_networked"]],
       encs: [LOWER],
-      body: `pf_eliminate_vanguard.announce()
+      body: `invisible_device_networked.create()
+invisible_device_networked.set_device_position(0)
+pf_eliminate_vanguard.announce()
 ${LOWER}.begin_vanguard()
 sleep_until(${LOWER}.vanguard_cleared())
 pf_eliminate_vanguard.finish()
 pf_tower_elevator.announce()
-${LOWER}.begin_elevator()
 ${LOWER}.arm_elevator()
-sleep_until(${LOWER}.elevator_cleared())
+sleep_until(${LOWER}.elevator_used())
 ${LOWER}.disarm_elevator()
+${LOWER}.begin_lift()
+sleep_until(${LOWER}.lift_is_up())
 pf_tower_elevator.finish()`,
     },
     {
       name: "phase_tower_cross",
       region: "lower_tower",
       short: "ascend the tower, cross the chasm",
-      comment: `the ascent. Two objectives in the order one run of the live capture shows them: pf_ascend_tower (a goto, active in slice 96 and then 192) and pf_cross_chasm (a goto, active in slice 192). The lower tower's last squad (the major Vandal blade squad) is placed as the first objective starts. The tower's bundle (${TOWER}, served on the entry to slice 192) holds the squads of the chasm, in the order that run shows them: the top front squad with the bridge cloud squad, the top side squad with the neck cloud squad, the top anchor, and the back platform squad with the bend cloud squad. They are placed as the second objective starts (ours: that they belong to the chasm is read from the cloud squads' names). The phase's lower-tower location and its monitor are declared; the monitor's use is not observed.`,
+      comment: `the ascent; the tower's three skiff triggers are armed from its start and each brings its Vex cloud and Fallen pack (the second the anchor three seconds on), as in the 56578 reference script. Two objectives in the order one run of the live capture shows them: pf_ascend_tower (a goto, active in slice 96 and then 192) and pf_cross_chasm (a goto, active in slice 192). The lower tower's last squad (the major Vandal blade squad) is placed as the first objective starts. The tower's bundle (${TOWER}, served on the entry to slice 192) holds the squads of the chasm, in the order that run shows them: the top front squad with the bridge cloud squad, the top side squad with the neck cloud squad, the top anchor, and the back platform squad with the bend cloud squad. They are placed as the second objective starts (ours: that they belong to the chasm is read from the cloud squads' names). The phase's lower-tower location and its monitor are declared; the monitor's use is not observed.`,
       objectives: ["pf_ascend_tower", "pf_cross_chasm"],
       decls: [["location", "lower_tower"]],
       monitors: ["pm_lower_tower"],
-      encs: [LOWER, TOWER],
-      body: `pf_ascend_tower.announce()
-${LOWER}.begin_ascend()
+      encs: [TOWER],
+      body: `${TOWER}.begin_chasm()
+pf_ascend_tower.announce()
 sleep_until(pf_ascend_tower.reached())
 pf_ascend_tower.finish()
 pf_cross_chasm.announce()
-${TOWER}.begin_chasm()
 sleep_until(pf_cross_chasm.reached())
 pf_cross_chasm.finish()`,
     },
@@ -95,7 +111,6 @@ pf_cross_chasm.finish()`,
       objectives: ["pf_find_boss"],
       encs: [TOWER],
       body: `pf_find_boss.announce()
-${TOWER}.begin_find()
 sleep_until(pf_find_boss.reached())
 pf_find_boss.finish()`,
     },
@@ -103,12 +118,14 @@ pf_find_boss.finish()`,
       name: "phase_tower_kill",
       region: "tower",
       short: "kill the boss",
-      comment: `the boss. One objective, pf_kill_boss (no trigger of its own), active in slice 192. The tower's remaining squads, in the order one run of the live capture shows them change (the servitors with the boss skiffs, the boss's adds, the top Shanks, the mid Shanks with the mid cloud squad, the captain's reinforcement, the captain with his Vandals, the bottom Shanks), are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed); the objective is done once the boss squad is dead (ours: that this is what it counts is inferred from the row names). The phase's defend-ghost action point is not written. The skiff triggers and the third spawn trigger of the bundle (pt_skiff01 to pt_skiff03, pt_spawn03) are declared; what they gate is not observed.`,
+      comment: `the boss, as the 56578 reference script runs it: three seconds in the boss comes out of his cloud with the servitors and, seven seconds on, his two skiffs' adds and his shanks, and the objective ends two seconds after his health falls under a twentieth (the Awoken take him; the capture performance and the squads standing down are not written). One objective, pf_kill_boss (no trigger of its own), active in slice 192. The tower's remaining squads, in the order one run of the live capture shows them change (the servitors with the boss skiffs, the boss's adds, the top Shanks, the mid Shanks with the mid cloud squad, the captain's reinforcement, the captain with his Vandals, the bottom Shanks), are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed); the objective is done once the boss squad is dead (ours: that this is what it counts is inferred from the row names). The phase's defend-ghost action point is not written. The skiff triggers and the third spawn trigger of the bundle (pt_skiff01 to pt_skiff03, pt_spawn03) are declared; what they gate is not observed.`,
       objectives: ["pf_kill_boss"],
       encs: [TOWER],
-      body: `pf_kill_boss.announce()
-${TOWER}.begin_kill()
-sleep_until(${TOWER}.kill_cleared())
+      body: `sleep(3)
+${TOWER}.begin_boss()
+pf_kill_boss.announce()
+sleep_until(${TOWER}.boss_is_captured())
+sleep(2)
 pf_kill_boss.finish()`,
     },
     {
@@ -116,9 +133,9 @@ pf_kill_boss.finish()`,
       region: "tower",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row, and nothing observable says what it does; it is placed last because its name says so (the order of the other five is what one run of the live capture shows). The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row, and nothing observable says what it does; it is placed last because its name says so (the order of the other five is what one run of the live capture shows). The phase waits four seconds (the 56578 reference script) and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: [],
-      body: `sleep(3)  # open value: ours
+      body: `sleep(4)  # the 56578 reference script's wait before the last line
 set_activity_complete()`,
     },
   ],
@@ -127,40 +144,154 @@ set_activity_complete()`,
       bundle: LOWER,
       id: 0x253d3c66,
       extraDecls: [`${W}_interact pf_tower_elevator`],
-      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). Written: the squads one run of the live capture shows change, in that order: the Vex bottom squad 2; the Fallen sniper, the two Fallen reinforcement squads, the Vex bottom squad 3 and the cloud squad; the major Vandal blade squad. Also written: the elevator's controls (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator objective's listener), armed while the elevator objective runs and cleared when it ends. Not written: the other Vex and Fallen bottom squads, the major captain and the entrance squad, the gravity lift shield, the bridge lock cage, the dynamic and explosive objects, the three triggers, the blade-vandal monitor and the volumes and the firing areas: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The 56578 reference script's: the bottom and entrance Fallen, the major captain and blade vandals and two Vex packs stand on their tasks as the vanguard objective begins; the goblins advance at their volume; at the cloud's volume the sniper and the two shank reinforcements come in and the cloud drops the last Vex pack; the blade vandals go to the front at theirs; the vanguard is dead once the majors and the reinforcements are. The lift: when the console is used the console object comes on, the bridge's lock cage appears, the lift rises and the cage goes. The elevator's controls (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator objective's listener) are armed while the elevator objective runs and cleared when it ends (ours: the reference reads the objective's completion). Not written: the cloud's seven-second fade, the candy objects, the shield controller's use beyond its device position.`,
       body(e) {
-        return `${elevatorControls}\n\n${sections(e, {
-          vanguard: [{ p: ["sq_vex_btm02"] }, { p: ["sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"] }, { w: ["sq_vex_btm02", "sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right"] }],
-          elevator: [{ pw: ["sq_vex_btm03", "sq_cloud"] }],
-          ascend: [{ p: ["sq_major_vandal_blade"] }],
-        })}`;
+        const O = "obj_lower_tower_m09";
+        e.decl("objective", O);
+        e.sq("sq_fallen_btm01", "sq_fallen_sniper", "sq_fallen_reinf_left", "sq_fallen_reinf_right", "sq_major_captain", "sq_major_vandal_blade", "sq_fallen_entrance", "sq_vex_btm01", "sq_vex_btm02", "sq_vex_btm03", "sq_cloud");
+        e.trig("pt_goblins_advance", "pt_cloud", "pt_blade_vandals");
+        e.obj("o_bridge_lock_cage", "o_gravlift_shield_controller");
+        e.bools.push("vanguard_done = false", "lift_up = false");
+        return `${elevatorControls}
+
+def begin_vanguard():
+    sc_lower_tower.wake()
+    sc_goblins_advance.wake()
+    sc_cloud.wake()
+    sc_blade_vandals.wake()
+    sc_vanguard.wake()
+
+# the bottom, the entrance and the vanguard stand from the load (here: as the vanguard objective begins)
+script sc_lower_tower():
+    o_gravlift_shield_controller.create()
+    ${onTask(e, O, ["sq_fallen_btm01"], 0xF9F77430)}
+    ${onTask(e, O, ["sq_fallen_entrance"], "fallen_entrance")}
+    ${onTask(e, O, ["sq_major_vandal_blade"], "anchor_back")}
+    ${onTask(e, O, ["sq_major_captain"], "major_captain")}
+    ${onTask(e, O, ["sq_vex_btm01"], "harpies_goblins")}
+    ${onTask(e, O, ["sq_vex_btm02"], "advance")}
+
+script sc_goblins_advance():
+    sleep_until(pt_goblins_advance.is_triggered())
+    ${setTask(e, O, "sq_vex_btm02", "goblins")}
+
+# the reinforcements: the sniper and the shanks walk in, the cloud drops the last Vex pack
+script sc_cloud():
+    sleep_until(pt_cloud.is_triggered())
+    ${onTask(e, O, ["sq_fallen_sniper"], 0x3E6545DC)}
+    ${onTask(e, O, ["sq_fallen_reinf_left", "sq_fallen_reinf_right", "sq_cloud"], "fallen_btm")}
+    ${onTask(e, O, ["sq_vex_btm03"], 0x29F4E622)}
+
+script sc_blade_vandals():
+    sleep_until(pt_blade_vandals.is_triggered())
+    ${setTask(e, O, "sq_major_vandal_blade", "anchor_front")}
+
+# the vanguard is the majors and the reinforcements, so it can only be dead once the reinforcements are in
+script sc_vanguard():
+    sleep_until(pt_cloud.is_triggered())
+    sleep(1)
+    sleep_until(squads_dead([sq_major_captain, sq_major_vandal_blade, sq_fallen_sniper, sq_fallen_reinf_left, sq_fallen_reinf_right], []))
+    vanguard_done = true
+
+def vanguard_cleared():
+    return vanguard_done
+
+def elevator_used():
+    return pf_tower_elevator.used()
+
+# the console is used: it comes on, the cage over the bridge appears, the lift and the shield controller come up and the cage goes
+def begin_lift():
+    sc_grav_lift.wake()
+
+script sc_grav_lift():
+    sleep(2)
+    pf_tower_elevator._object.set_device_position(0.1)
+    o_bridge_lock_cage.create()
+    sleep(3)
+    pf_tower_elevator._object.set_device_position(1)
+    sleep(2)
+    o_bridge_lock_cage.set_device_position(1)
+    o_gravlift_shield_controller.set_device_position(1)
+    sleep(1)
+    o_bridge_lock_cage.delete_object()
+    lift_up = true
+
+def lift_is_up():
+    return lift_up`;
       },
     },
     {
       bundle: TOWER,
       id: 0x8a595800,
-      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). Written: the squads one run of the live capture shows change, in that order: the top front, top side, top anchor and back platform squads with the bridge, neck and bend cloud squads; the boss with the end cloud squad; the two servitors with the two boss skiffs; the two boss adds; the top Shanks; the mid Shanks with the mid cloud squad; the captain's reinforcement, the captain and his Vandals; the bottom Shanks; and the four triggers with volumes it crosses (pt_skiff01 to pt_skiff03 and pt_spawn03), declared. Not written: the other skiffs, the second-tier add squads, the warp gate prefabs, the escort prefab, the monitors, the boss capture performance, the captain's announce sequence and action point, the kill volumes, the skiff entry and exit points, the dynamic and explosive objects and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). The 56578 reference script's: the two servitors stand on their task from the ascent phase on (the hop-on's invincibility and the warp gates are not written); each of the three skiff volumes brings a Vex cloud with a Fallen pack (the second the anchor three seconds on); the boss phase puts the boss and his cloud in, seven seconds on the boss takes his next task and the servitors theirs and the two boss skiffs bring their adds (eight and seven seconds in), seven seconds after that the shanks come from the end cloud, and the boss is captured once his health is under a twentieth. Not written: the boss's two stages (the temperament changes), the stand-down after the capture, the mid platform's blade vandals' cloud (the reference's thread reads the platform monitor), the skiffs' flights, the captain's squads (never placed in the reference).`,
       body(e) {
-        e.trig("pt_skiff01", "pt_skiff02", "pt_skiff03", "pt_spawn03");
-        return sections(e, {
-          chasm: [
-            { p: ["sq_top_front01", "cloud_bridge_squad"] },
-            { p: ["sq_top_side01", "cloud_neck_squad"] },
-            { p: ["sq_top_anchor"] },
-            { p: ["sq_back_platform", "cloud_bend_squad"] },
-          ],
-          find: [{ p: ["sq_boss", "cloud_end_squad"] }],
-          kill: [
-            { pw: ["sq_servitor01", "sq_servitor02", "sq_boss_skiff01", "sq_boss_skiff02"] },
-            { pw: ["sq_boss_adds01", "sq_boss_adds02"] },
-            { pw: ["sq_shanks_top"] },
-            { pw: ["sq_shanks_mid", "cloud_mid_squad"] },
-            { pw: ["sq_cap_reinf01"] },
-            { pw: ["sq_captain", "sq_cap_vandals"] },
-            { pw: ["sq_shanks_btm"] },
-            { w: ["sq_boss"] },
-          ],
-        });
+        const O = "obj_tower_m09";
+        e.decl("objective", O);
+        e.trig("pt_skiff01", "pt_skiff02", "pt_skiff03");
+        e.sq("sq_top_front01", "sq_top_side01", "sq_back_platform", "sq_top_anchor", "sq_servitor01", "sq_servitor02", "sq_boss", "sq_boss_skiff01", "sq_boss_skiff02", "sq_boss_adds01", "sq_boss_adds02", "sq_shanks_top", "cloud_bridge_squad", "cloud_neck_squad", "cloud_bend_squad", "cloud_end_squad");
+        e.member("sq_boss__ultra_captain");
+        e.bools.push("boss_captured = false");
+        return `def begin_chasm():
+    sc_tower.wake()
+    sc_skiff01.wake()
+    sc_skiff02.wake()
+    sc_skiff03.wake()
+
+script sc_tower():
+    ${onTask(e, O, ["sq_servitor01", "sq_servitor02"], "servitors")}
+
+script sc_skiff01():
+    sleep_until(pt_skiff01.is_triggered())
+    cloud_bridge_squad.set_objective(${O})
+    cloud_bridge_squad.place()
+    ${onTask(e, O, ["sq_top_front01"], "follow")}
+
+# the anchor walks up a few seconds after the cloud's pack
+script sc_skiff02():
+    sleep_until(pt_skiff02.is_triggered())
+    cloud_neck_squad.set_objective(${O})
+    cloud_neck_squad.place()
+    ${onTask(e, O, ["sq_top_side01"], "boss_adds")}
+    sleep(3)
+    ${onTask(e, O, ["sq_top_anchor"], "shanks_btm")}
+
+script sc_skiff03():
+    sleep_until(pt_skiff03.is_triggered())
+    cloud_bend_squad.set_objective(${O})
+    cloud_bend_squad.place()
+    ${onTask(e, O, ["sq_back_platform"], "top_front")}
+
+# the boss phase: the ultra captain arrives
+def begin_boss():
+    sc_boss.wake()
+
+script sc_boss():
+    cloud_end_squad.set_objective(${O})
+    cloud_end_squad.place()
+    ${onTask(e, O, ["sq_boss"], 0x7C9DA825)}
+    sleep(7)
+    ${setTask(e, O, "sq_boss", "boss_health_low")}
+    ${setTask(e, O, "sq_servitor01", "boss_back")}
+    ${setTask(e, O, "sq_servitor02", "boss_back")}
+    ${onTask(e, O, ["sq_boss_skiff01", "sq_boss_skiff02"], "boss_adds")}
+    sc_boss_skiff01.wake()
+    sc_boss_skiff02.wake()
+    sleep(7)
+    ${onTask(e, O, ["sq_shanks_top"], 0x3995B69E)}
+    # ours: a bound, so a client that never reports his health cannot hold the mission (the reference has none)
+    sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 900)
+    boss_captured = true
+
+script sc_boss_skiff01():
+    sleep(8)
+    ${onTask(e, O, ["sq_boss_adds01"], "shanks_mid")}
+
+script sc_boss_skiff02():
+    sleep(7)
+    ${onTask(e, O, ["sq_boss_adds02"], "shanks_mid")}
+
+def boss_is_captured():
+    return boss_captured`;
       },
     },
   ],

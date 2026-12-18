@@ -17,6 +17,5 @@ script complete(): pass
 
 script main():
     pf_find_boss.announce()
-    bundle_8a595800.begin_find()
     sleep_until(pf_find_boss.reached())
     pf_find_boss.finish()

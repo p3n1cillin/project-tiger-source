@@ -159,6 +159,29 @@ describe("On Skolas' trail follows the reference", { skip: skipFor(PUR) }, () =>
   });
 });
 
+const TRA = "mission_traitor";
+describe("Queen's Ransom follows the reference", { skip: skipFor(TRA) }, () => {
+  it("the lift runs once its console is used: console 0.1, cage up, console 1, cage to 1 and gone, then the elevator objective ends", async () => {
+    const logs = await replay(TRA, 400);
+    const used = at(logs, /pf_tower_elevator\.used\(\)|interactable=true/);
+    const lift = at(logs, /pf_tower_elevator\._object t4#\d+ device position 0\.1/);
+    near(at(logs, /o_bridge_lock_cage t4#\d+ object present/), lift, "the cage appears with the console");
+    near(at(logs, /pf_tower_elevator\._object t4#\d+ device position 1 /), lift + 3, "the console to 1 three seconds on");
+    near(at(logs, /o_bridge_lock_cage t4#\d+ device position 1/), lift + 5, "the cage to 1 two seconds later");
+    near(at(logs, /o_bridge_lock_cage t4#\d+ object absent/), lift + 6, "the cage goes a second after");
+    assert.ok(lift >= used, "after the use");
+    assert.ok(at(logs, obj("pf_tower_elevator", "complete")) >= lift + 6, "the objective ends after the lift is up");
+    assert.ok(at(logs, obj("pf_eliminate_vanguard", "complete")) < at(logs, obj("pf_tower_elevator", "incoming")), "the vanguard first");
+  });
+  it("squads go to the reference's tasks", () => {
+    const t = (f, sq) => new RegExp(`${sq}\\.set_task\\("(0x[0-9A-F]+)"\\)`).exec(esText(TRA, f))?.[1];
+    assert.equal(t("bundle_253d3c66.es", "sq_fallen_btm01"), "0xF9F77430");
+    assert.equal(t("bundle_253d3c66.es", "sq_vex_btm03"), "0x29F4E622");
+    assert.equal(t("bundle_8a595800.es", "sq_boss"), "0x7C9DA825");
+    assert.equal(t("bundle_8a595800.es", "sq_shanks_top"), "0x3995B69E");
+  });
+});
+
 if (process.env.REF_DUMP) {
   const logs = await replay(process.env.REF_DUMP, Number(process.env.REF_SECONDS ?? 600));
   for (const l of logs) console.log(`${l.t.toFixed(1)} ${l.text}`);

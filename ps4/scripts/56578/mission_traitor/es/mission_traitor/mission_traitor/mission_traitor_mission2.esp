@@ -3,21 +3,27 @@
 #
 # es\mission_traitor\mission_traitor\mission_traitor_mission2.esp
 #
-# Phase 2, phase_lower_tower_elevator: the lower tower. Two objectives, active in slice 96 in the
-# order one run of the live capture shows them: pf_eliminate_vanguard first, then
-# pf_tower_elevator (the latter has the lower index in the rows). Neither has a trigger of its
-# own. The lower tower's bundle (bundle_253d3c66, served on the entry to slice 96) holds the
-# squads, in the order that run shows them: the first Vex squad; the Fallen sniper and the two
-# Fallen reinforcement squads, the second Vex squad and the cloud squad; the major Vandal blade
-# squad. The first Vex squad and the three Fallen squads are placed as the vanguard objective
-# starts and it is done once they are dead (ours: that the Fallen are the vanguard is inferred
-# from the phase's kill-Fallen volume); the second Vex squad and the cloud squad are placed as the
-# elevator objective starts and it is done once they are dead (ours: nothing observed says what
-# completes the elevator). The elevator's object and device, the kill-Fallen action point and the
-# bundle's other rows are not written.
+# Phase 2, phase_lower_tower_elevator: the lower tower, as the 56578 reference script runs it: the
+# phase's networked invisible device is created at position 0; the vanguard objective is done once
+# the vanguard (the major captain, the blade vandals and the reinforcements the cloud trigger
+# brings in) is dead; then the elevator objective waits for a player to use the lift's console and
+# the lift thread runs (the console comes on, the bridge's lock cage appears, the lift rises and
+# the cage goes) before the objective ends. Two objectives, in the order one run of the live
+# capture shows them: pf_eliminate_vanguard first, then pf_tower_elevator (the latter has the
+# lower index in the rows). The text that follows is the earlier reading of the capture and the
+# squads' list: Neither has a trigger of its own. The lower tower's bundle (bundle_253d3c66,
+# served on the entry to slice 96) holds the squads, in the order that run shows them: the first
+# Vex squad; the Fallen sniper and the two Fallen reinforcement squads, the second Vex squad and
+# the cloud squad; the major Vandal blade squad. The first Vex squad and the three Fallen squads
+# are placed as the vanguard objective starts and it is done once they are dead (ours: that the
+# Fallen are the vanguard is inferred from the phase's kill-Fallen volume); the second Vex squad
+# and the cloud squad are placed as the elevator objective starts and it is done once they are
+# dead (ours: nothing observed says what completes the elevator). The elevator's object and
+# device, the kill-Fallen action point and the bundle's other rows are not written.
 
 mission_traitor_objective pf_eliminate_vanguard
 mission_traitor_objective_nav pf_tower_elevator
+object invisible_device_networked
 encounter_handle bundle_253d3c66
 
 script init(): pass
@@ -25,13 +31,16 @@ script init(): pass
 script complete(): pass
 
 script main():
+    invisible_device_networked.create()
+    invisible_device_networked.set_device_position(0)
     pf_eliminate_vanguard.announce()
     bundle_253d3c66.begin_vanguard()
     sleep_until(bundle_253d3c66.vanguard_cleared())
     pf_eliminate_vanguard.finish()
     pf_tower_elevator.announce()
-    bundle_253d3c66.begin_elevator()
     bundle_253d3c66.arm_elevator()
-    sleep_until(bundle_253d3c66.elevator_cleared())
+    sleep_until(bundle_253d3c66.elevator_used())
     bundle_253d3c66.disarm_elevator()
+    bundle_253d3c66.begin_lift()
+    sleep_until(bundle_253d3c66.lift_is_up())
     pf_tower_elevator.finish()
