@@ -5,11 +5,12 @@
 #
 # Phase 5, phase_northern_tides_outro: the end of the mission. Inferred: the phase row has no
 # objective and no other row; it is placed last (one run of the live capture shows the activity
-# completing after the boss). The phase waits a short time and completes the activity. The
-# lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified;
-# the restored scripts were not read for this folder).
+# completing after the boss). The phase's waits and lines follow the 56578 reference script (6 s,
+# the music stops, 1 s, a line, 4 s, a line with the ascent music) and it completes the activity.
+# The lifetime then ends the game after the results (30 follows the #506 scripts' usage,
+# unverified; the restored scripts were not read for this folder).
 
-
+encounter_handle bundle_3854b365
 
 script init(): pass
 
@@ -17,5 +18,11 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified; the restored scripts were not read
 
 script main():
-    sleep(3)  # open value: ours
+    sleep(6)
+    bundle_3854b365.venus_m07_music_cue2.stop()
+    sleep(1)
+    bundle_3854b365.md_vn07_020_120.start()
+    sleep(4)
+    bundle_3854b365.md_vn07_020_130.start()
+    bundle_3854b365.venus_m07_music_ascent.start()
     set_activity_complete()

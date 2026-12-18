@@ -6,11 +6,16 @@
 # Phase 1, phase_complex_scan_node: the start, so once the party is ready the activity goes live
 # here. One objective, the scan of a Vex node (it has no trigger of its own and an encounter
 # binding row of its own, not written): one run of the live capture shows it served in slices 24,
-# 72 and 32. What completes it is not observed: the 10 s wait is an open value, a placeholder of
-# ours. The phase's monitor (pm_northern_tides) is declared; what it does is not written.
+# 72 and 32. The 56578 reference script waits for the node's use (its object and filter are in the
+# complex ambient bundle and are armed here as the objective comes up: ours, the reference reads
+# the node's active state), plays two lines meanwhile and stops them at the use, then the
+# completion line, the last line and a 5 s wait. The phase's monitor (pm_northern_tides) is
+# declared; what it does is not written.
 
 act_venus_m07_northern_tides_objective_nav pf_vex_node01
 location northern_tides
+encounter_handle bundle_e7880c24
+encounter_handle bundle_3854b365
 player_monitor pm_northern_tides
 
 script init(): pass
@@ -20,6 +25,15 @@ script complete(): pass
 script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    sleep(2)
+    bundle_e7880c24.arm_node()
     pf_vex_node01.announce()
-    sleep(10)  # open value: ours, nothing observed says what the scan needs
+    bundle_3854b365.md_vn07_010_25.start()
+    bundle_3854b365.md_vn07_010_30.start()
+    sleep_until(bundle_e7880c24.node_used())
+    bundle_e7880c24.node_disarm()
+    bundle_3854b365.md_vn07_010_25.stop()
+    bundle_3854b365.md_vn07_010_30.stop()
     pf_vex_node01.finish()
+    bundle_3854b365.md_vn07_010_50.start()
+    sleep(5)
