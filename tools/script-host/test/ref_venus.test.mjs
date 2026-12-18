@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
+import { fnv1 } from "../tools/strike-gen/h.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
@@ -54,6 +55,7 @@ const inOrder = (times, what) => assert.deepEqual(times, [...times].sort((a, b) 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a} vs ${b}`);
 
 const M07 = "act_venus_m07_northern_tides";
+const fnvHex = (n) => (fnv1(n) >>> 0).toString(16).toUpperCase().padStart(8, "0");
 const esText = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, w, file), "utf8");
 describe("Eye of a Gatelord follows the reference", { skip: skipFor(M07) }, () => {
   it("the node is used before its scan clears, the pillar is held 7 s before the boss, the outro waits 6, 1, 4 s", async () => {
@@ -132,6 +134,28 @@ describe("A Stranger's Call follows the reference", { skip: skipFor(M01) }, () =
     const order = ["music_cue1.stop()", "sleep(4)", "set_activity_complete()", "pf_113_str.play()", "music_ascent.start()"].map((x) => o.indexOf(x));
     assert.ok(order.every((i) => i >= 0));
     inOrder(order, "outro order");
+  });
+});
+
+const PUR = "mission_pursuit";
+describe("On Skolas' trail follows the reference", { skip: skipFor(PUR) }, () => {
+  it("the dock's door stands shut until Skolas is reached, the web's pushers go with Skolas, the pit comes in three waves", async () => {
+    const logs = await replay(PUR, 400);
+    const door = at(logs, /fallen_door_object t4#\d+ object present/);
+    const open = at(logs, /fallen_door_object t4#\d+ device position 1/);
+    inOrder([door, at(logs, obj("skolas_trigger_volume_objective", "incoming")) + 0.5, open, at(logs, obj("damage_skolas_generic_objective", "incoming"))], "door shut, Skolas reached, door open, then damage Skolas");
+    assert.ok(at(logs, /laserweb_pusher_1_object t4#\d+ object absent/, open) >= open, "the pushers go after the door opens");
+    const waves = ["pit_shank_sniper_squads\\[0\\]", "pit_shank_exploder_squads\\[0\\]", "pit_shank_turret_squads\\[0\\]"].map((q) => at(logs, new RegExp(`^lua ${q} t1#\\d+ bodies=`)));
+    inOrder(waves, "the pit's waves in order");
+    assert.ok(waves[1] - waves[0] >= 2 && waves[2] - waves[1] >= 2, "two seconds between the waves");
+    const end = at(logs, /set_activity_complete/);
+    assert.ok(end > at(logs, obj("kill_pit_generic_objective", "complete")), "the end follows the pit");
+  });
+  it("squads go to the reference's tasks", () => {
+    const t = (f, sq) => new RegExp(`${sq}\\.set_task\\("(0x[0-9A-F]+)"\\)`).exec(esText(PUR, f))?.[1];
+    assert.equal(t("bundle_6d57825c.es", "pool_spider_tank_squad"), "0x" + fnvHex("pool_spider_tank_task"));
+    assert.equal(t("bundle_6d57825c.es", "deck_servitor_major_squads\\[0\\]"), "0xE94F0FDF");
+    assert.equal(t("bundle_a4930efa.es", "mesa_captain_spear_squad"), "0x" + fnvHex("mesa_captain_spear_task"));
   });
 });
 
