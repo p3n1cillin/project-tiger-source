@@ -41,7 +41,7 @@ describe("script text", () => {
   });
   it("The Garden's Spire creates its doors at 0 and sets them as the waves and the button go", () => {
     const g = text(M05, "enc_gatehouse_m05.es");
-    const w = g.slice(g.indexOf("script sc_gatehouse_waves():"), g.indexOf("def begin_ambush_door"));
+    const w = g.slice(g.indexOf("script lane_waves():"), g.indexOf("def begin_ambush_door"));
     const at = (s) => {
       const i = w.indexOf(s);
       assert.ok(i >= 0, `has ${s}`);
@@ -52,7 +52,7 @@ describe("script text", () => {
       "o_device_invis_ambush.set_device_position(1)", "sq_wave_2_a.place()", "mc_door_left.set_device_position(0)", "mc_door_right.set_device_position(0)",
     ].map(at);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    assert.match(g, /script sc_ambush_door\(\):\n {4}sleep\(0\.7\)\n(?: {4}.*\n)* {4}ambush_door\.set_device_position\(1\)/);
+    assert.match(g, /script lane_ambush\(\):\n {4}sleep\(0\.7\)\n(?: {4}.*\n)* {4}ambush_door\.set_device_position\(1\)/);
     assert.match(text(M05, "act_mars_m05_warbase_mission5.esp"), /sleep_until\(pf_placement_button_door\.used\(\)\)\n {4}pf_placement_button_door\.disarm\(\)\n {4}enc_gatehouse_m05\.begin_ambush_door\(\)\n {4}sleep_until\(enc_gatehouse_m05\.ambush_door_opened\(\)\)/);
   });
   it("The Black Garden opens the upper garden's door after the boss and the heart's door 27 s after the key's lasers", () => {
@@ -169,7 +169,7 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
     for (const t of starts) near(t, starts[0], "created together");
     assert.ok(starts[0] <= incoming(logs, "phase_6_gatehouse.pf_trigger_wall") + 0.5, "shut before the wall objective");
     // the first wave: the side doors and the device to 1, two more doors appear
-    const w1 = threadStart(logs, "sc_gatehouse_waves");
+    const w1 = threadStart(logs, "lane_waves");
     for (const n of ["mc_door_left", "mc_door_right", "o_device_invis_ambush"]) near(one(e, n, "pos", 1), w1, `${n} goes to 1 as wave 1 is placed`);
     near(one(e, "mc_door_a", "make"), w1, "mc_door_a appears with wave 1");
     near(one(e, "mc_door_b", "make"), w1, "mc_door_b appears with wave 1");
@@ -181,7 +181,7 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
     // the ambush door: 0.7 s after the button is used, the two extra doors go, before the way to the warbase
     const ambush = one(e, "ambush_door", "pos", 1);
     near(one(e, "mc_door_a", "gone"), ambush, "the extra doors go with it");
-    near(ambush, threadStart(logs, "sc_ambush_door") + 0.7, "0.7 s after the button");
+    near(ambush, threadStart(logs, "lane_ambush") + 0.7, "0.7 s after the button");
     assert.ok(ambush > w2, "after the waves");
     assert.ok(ambush < incoming(logs, "phase_7_warbase_goto.pf_objective_goto"), "before the way to the warbase");
     assert.ok(ambush < complete(logs, "phase_6_gatehouse.pf_objective_button_door"), "before the button objective is done");

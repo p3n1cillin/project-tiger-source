@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m05_warbase";
 const RUB = "enc_rubicon_amb1";
@@ -192,7 +193,9 @@ script sc_rubicon():
         e.trig("pt_bubble");
         e.decl("objective", "obj_gatehouse_m05");
         e.sq(...WAVES.flat());
-        return `# every squad of the bundle is pointed at its objective as the doors are made
+        return `${PRELUDE}
+
+# every squad of the bundle is pointed at its objective as the doors are made
 def place_doors():
     for sq in ${e.list(WAVES.flat())}:
         sq.set_objective(obj_gatehouse_m05)
@@ -206,54 +209,28 @@ def place_doors():
     o_device_invis_ambush.set_device_position(0)
 
 def begin_waves():
-    sc_gatehouse_waves.wake()
+    ${beats(e, [["wake", "lane_waves"]])}
 
-# Three waves, each placed once the one before is dead, with the task each is given, the side doors and the waits between them (the 56578 reference script's
-# values and order). In the first two waves the first squad is told to press on as soon as at most one of its members is left.
-script sc_gatehouse_waves():
-    place(sq_wave_1_a, "0xD15FEA85")
-    place(sq_wave_1_b, "0xD15FEA85")
-    mc_door_left.set_device_position(1)
-    mc_door_right.set_device_position(1)
-    mc_door_a.create()
-    mc_door_b.create()
-    o_device_invis_ambush.set_device_position(1)
-    sleep(2)
-    sleep_until(sq_wave_1_a.alive_count() <= 1)
-    sq_wave_1_a.set_task("0xFD3EEAFD")
-    sleep_until(${e.D(...WAVES[0])})
-    sleep(5)
-    place(sq_wave_2_a, "0xFD3EEAFE")
-    place(sq_wave_2_b, "0xFD3EEAFE")
-    mc_door_left.set_device_position(0)
-    mc_door_right.set_device_position(0)
-    sleep(2)
-    sleep_until(sq_wave_2_a.alive_count() <= 1)
-    sq_wave_2_a.set_task("0x73A5C503")
-    sleep_until(${e.D(...WAVES[1])})
-    sleep(4)
-    place(sq_wave_3_a, "0x73A5C500")
-    place(sq_wave_3_b, "0x73A5C500")
-    sleep(18)
-    sq_wave_3_a.set_task("0xB9BB1408")
-    sq_wave_3_b.set_task("0xB9BB1408")
-    sleep_until(${e.D(...WAVES[2])})
-    sleep(4)
-    waves_done = true
+# Three waves as a lane of beats (see beats.mjs): each is placed once the one before is down, with the side doors and the gaps between them (the 56578
+# reference script's tasks, values and order). The first squad of the first two waves is told to press on once it is down to one member.
+${lane(e, "lane_waves", [
+  ["place", ["sq_wave_1_a", "0xD15FEA85"], ["sq_wave_1_b", "0xD15FEA85"]],
+  ["prop", "mc_door_left", 1], ["prop", "mc_door_right", 1], ["prop", "mc_door_a", "create"], ["prop", "mc_door_b", "create"], ["prop", "o_device_invis_ambush", 1], 2,
+  ["thin", "sq_wave_1_a", 2, 1], ["tasks", ["sq_wave_1_a", "0xFD3EEAFD"]], ["down", ...WAVES[0]], 5,
+  ["place", ["sq_wave_2_a", "0xFD3EEAFE"], ["sq_wave_2_b", "0xFD3EEAFE"]], ["prop", "mc_door_left", 0], ["prop", "mc_door_right", 0], 2,
+  ["thin", "sq_wave_2_a", 2, 1], ["tasks", ["sq_wave_2_a", "0x73A5C503"]], ["down", ...WAVES[1]], 4,
+  ["place", ["sq_wave_3_a", "0x73A5C500"], ["sq_wave_3_b", "0x73A5C500"]], 18,
+  ["tasks", ["sq_wave_3_a", "0xB9BB1408"], ["sq_wave_3_b", "0xB9BB1408"]], ["down", ...WAVES[2]], 4, ["flag", "waves_done"],
+])}
 
-# The door button opens the way: 0.7 s later the mini-boss and its backup are placed (the reference's order, not the capture's) and the ambush door goes to 1
-# with the two doors the first wave made removed.
+# The door button opens the way: the mini-boss and its backup come 0.7 s later and the ambush door goes to 1, with the two doors the first wave made removed.
 def begin_ambush_door():
-    sc_ambush_door.wake()
+    ${beats(e, [["wake", "lane_ambush"]])}
 
-script sc_ambush_door():
-    sleep(0.7)
-    place(sq_miniboss, "0xFD3EEAFF")
-    place(sq_miniboss_backup, "0xFD3EEAFF")
-    ambush_door.set_device_position(1)
-    mc_door_a.delete_object()
-    mc_door_b.delete_object()
-    ambush_door_done = true
+${lane(e, "lane_ambush", [
+  0.7, ["place", ["sq_miniboss", "0xFD3EEAFF"], ["sq_miniboss_backup", "0xFD3EEAFF"]],
+  ["prop", "ambush_door", 1], ["prop", "mc_door_a", "delete"], ["prop", "mc_door_b", "delete"], ["flag", "ambush_door_done"],
+])}
 
 def ambush_door_opened():
     return ambush_door_done
@@ -271,69 +248,41 @@ def waves_cleared():
         const bridge = [...BRIDGE_FIRST, ...BRIDGE_LATER];
         e.decl("objective", "obj_warbase_ch3");
         e.sq(...bridge, ...BOSS_STEPS.flat());
-        return `# the squads of the bundle are pointed at its objective; the bridge's front squads come when the party is close to the bridge
+        return `${PRELUDE}
+
+# the squads of the bundle are pointed at its objective; the bridge's front squads come when the party is close to the bridge
 def begin_bridge():
     for sq in ${e.list([...bridge, ...BOSS_STEPS.flat()])}:
         sq.set_objective(obj_warbase_ch3)
-    sc_bridge_front.wake()
-    sc_bridge_rear.wake()
-    sc_preboss.wake()
+    ${beats(e, [["wake", "lane_front"], ["wake", "lane_rear"], ["wake", "lane_preboss"]])}
 
-# the first bridge squads and the last line with the dropship; once the first squad is down the second one comes, then the top of the last line
-# (the 56578 reference script's tasks and waits; the dropship's flight is not written, it is only placed)
-script sc_bridge_front():
-    sleep_until(pt_bridge_spawn_close.is_triggered())
-    sleep(1)
-    place(sq_bridge_a_a, "0xAA177D62")
-    place(sq_bridge_b_a, "0xAA177D61")
-    place(sq_lastline, "0x14D4C3BE")
-    ${e.P("sq_dropship")}
-    sleep(2)
-    sleep_until(sq_bridge_a_a.alive_count() == 0)
-    sleep(2)
-    place(sq_bridge_a_b, "0xAA177D62")
-    sleep(1)
-    place(sq_lastline_top_a, "0x4970B3CA")
-    sleep_until(${e.D(...bridge)})
-    bridge_done = true
+# The bridge as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the dropship is only placed, its flight is not written).
+${lane(e, "lane_front", [
+  ["trig", "pt_bridge_spawn_close"], 1,
+  ["place", ["sq_bridge_a_a", "0xAA177D62"], ["sq_bridge_b_a", "0xAA177D61"], ["sq_lastline", "0x14D4C3BE"], "sq_dropship"], 2,
+  ["down", "sq_bridge_a_a"], 2, ["place", ["sq_bridge_a_b", "0xAA177D62"]], 1, ["place", ["sq_lastline_top_a", "0x4970B3CA"]],
+  ["down", ...bridge], ["flag", "bridge_done"],
+])}
 
-# the second group of the bridge follows the first one's death, with its own waits
-script sc_bridge_rear():
-    sleep_until(pt_bridge_spawn_close.is_triggered())
-    sleep(3)
-    sleep_until(sq_bridge_b_a.alive_count() == 0)
-    place(sq_bridge_b_b, "0xAA177D61")
-    sleep(2)
-    sleep_until(sq_bridge_b_b.alive_count() == 0)
-    sleep(1)
-    place(sq_bridge_b_c, "0xAA177D61")
+${lane(e, "lane_rear", [
+  ["trig", "pt_bridge_spawn_close"], 3, ["down", "sq_bridge_b_a"], ["place", ["sq_bridge_b_b", "0xAA177D61"]], 2,
+  ["down", "sq_bridge_b_b"], 1, ["place", ["sq_bridge_b_c", "0xAA177D61"]],
+])}
 
-script sc_preboss():
-    sleep_until(pt_preboss.is_triggered())
-    sleep(1.4)
-    place(sq_preboss1, "0x9AFB7BE3")
-    place(sq_preboss2, "0x9AFB7BE3")
+${lane(e, "lane_preboss", [["trig", "pt_preboss"], 1.4, ["place", ["sq_preboss1", "0x9AFB7BE3"], ["sq_preboss2", "0x9AFB7BE3"]]])}
 
 def bridge_cleared():
     return bridge_done
 
-# The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them: the 4.5, 5,
-# 1.2, 7, 1, 17, 1 and 3 s of the reference); the intro squad, the boss 5 s later, the reinforcement with it, and the two dropships 10 s and 13 s after
-# that with the waves they carry (the waves and the reinforcement are the capture's, the reference does not name them).
+# The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
+# squad, the boss and its reinforcement 5 s later, then the two dropships with the waves they carry (the waves and the reinforcement are the capture's).
 def begin_boss():
-    sc_boss.wake()
+    ${beats(e, [["wake", "lane_boss"]])}
 
-script sc_boss():
-    sleep(39.7)
-    ${e.P("sq_boss_intro")}
-    sleep(5)
-    ${e.P("sq_boss", "sq_boss_reinforce")}
-    sleep(10)
-    ${e.P("sq_dropship_c2", "sq_boss_wave_a")}
-    sleep(3)
-    ${e.P("sq_dropship_c1", "sq_boss_wave_b")}
-    sleep_until(${e.D("sq_boss")})
-    boss_done = true
+${lane(e, "lane_boss", [
+  39.7, ["place", "sq_boss_intro"], 5, ["place", "sq_boss", "sq_boss_reinforce"], 10, ["place", "sq_dropship_c2", "sq_boss_wave_a"], 3,
+  ["place", "sq_dropship_c1", "sq_boss_wave_b"], ["down", "sq_boss"], ["flag", "boss_done"],
+])}
 
 def boss_cleared():
     return boss_done`;

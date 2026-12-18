@@ -19,6 +19,14 @@
 @activity_bundle("enc_gatehouse_m05")
 bool waves_done = false
 bool ambush_door_done = false
+bool placed_sq_wave_1_a = false
+bool placed_sq_wave_1_b = false
+bool placed_sq_wave_2_a = false
+bool placed_sq_wave_2_b = false
+bool placed_sq_wave_3_a = false
+bool placed_sq_wave_3_b = false
+bool placed_sq_miniboss = false
+bool placed_sq_miniboss_backup = false
 object o_device_invis_ambush
 object ambush_door
 object mc_door_left
@@ -136,6 +144,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
+
 # every squad of the bundle is pointed at its objective as the doors are made
 def place_doors():
     for sq in [sq_wave_1_a, sq_wave_1_b, sq_wave_2_a, sq_wave_2_b, sq_wave_3_a, sq_wave_3_b, sq_miniboss, sq_miniboss_backup]:
@@ -150,64 +162,73 @@ def place_doors():
     o_device_invis_ambush.set_device_position(0)
 
 def begin_waves():
-    sc_gatehouse_waves.wake()
+    lane_waves.wake()
 
-# Three waves, each placed once the one before is dead, with the task each is given, the side doors and the waits between them (the 56578 reference script's
-# values and order). In the first two waves the first squad is told to press on as soon as at most one of its members is left.
-script sc_gatehouse_waves():
+# Three waves as a lane of beats (see beats.mjs): each is placed once the one before is down, with the side doors and the gaps between them (the 56578
+# reference script's tasks, values and order). The first squad of the first two waves is told to press on once it is down to one member.
+script lane_waves():
     sq_wave_1_a.set_task("0xD15FEA85")
     carry_mark(sq_wave_1_a)
     sq_wave_1_a.place()
+    placed_sq_wave_1_a = true
     sq_wave_1_b.set_task("0xD15FEA85")
     carry_mark(sq_wave_1_b)
     sq_wave_1_b.place()
+    placed_sq_wave_1_b = true
     mc_door_left.set_device_position(1)
     mc_door_right.set_device_position(1)
     mc_door_a.create()
     mc_door_b.create()
     o_device_invis_ambush.set_device_position(1)
     sleep(2)
-    sleep_until(sq_wave_1_a.alive_count() <= 1)
+    sleep_until(placed_sq_wave_1_a)
+    sleep_until_timeout(thinned(sq_wave_1_a, 2, 1), 240)  # open value (ours)
     sq_wave_1_a.set_task("0xFD3EEAFD")
-    sleep_until(squads_dead([sq_wave_1_a, sq_wave_1_b], []))
+    sleep_until(placed_sq_wave_1_a and squads_dead([sq_wave_1_a], []) and placed_sq_wave_1_b and squads_dead([sq_wave_1_b], []))
     sleep(5)
     sq_wave_2_a.set_task("0xFD3EEAFE")
     carry_mark(sq_wave_2_a)
     sq_wave_2_a.place()
+    placed_sq_wave_2_a = true
     sq_wave_2_b.set_task("0xFD3EEAFE")
     carry_mark(sq_wave_2_b)
     sq_wave_2_b.place()
+    placed_sq_wave_2_b = true
     mc_door_left.set_device_position(0)
     mc_door_right.set_device_position(0)
     sleep(2)
-    sleep_until(sq_wave_2_a.alive_count() <= 1)
+    sleep_until(placed_sq_wave_2_a)
+    sleep_until_timeout(thinned(sq_wave_2_a, 2, 1), 240)  # open value (ours)
     sq_wave_2_a.set_task("0x73A5C503")
-    sleep_until(squads_dead([sq_wave_2_a, sq_wave_2_b], []))
+    sleep_until(placed_sq_wave_2_a and squads_dead([sq_wave_2_a], []) and placed_sq_wave_2_b and squads_dead([sq_wave_2_b], []))
     sleep(4)
     sq_wave_3_a.set_task("0x73A5C500")
     carry_mark(sq_wave_3_a)
     sq_wave_3_a.place()
+    placed_sq_wave_3_a = true
     sq_wave_3_b.set_task("0x73A5C500")
     carry_mark(sq_wave_3_b)
     sq_wave_3_b.place()
+    placed_sq_wave_3_b = true
     sleep(18)
     sq_wave_3_a.set_task("0xB9BB1408")
     sq_wave_3_b.set_task("0xB9BB1408")
-    sleep_until(squads_dead([sq_wave_3_a, sq_wave_3_b], []))
+    sleep_until(placed_sq_wave_3_a and squads_dead([sq_wave_3_a], []) and placed_sq_wave_3_b and squads_dead([sq_wave_3_b], []))
     sleep(4)
     waves_done = true
 
-# The door button opens the way: 0.7 s later the mini-boss and its backup are placed (the reference's order, not the capture's) and the ambush door goes to 1
-# with the two doors the first wave made removed.
+# The door button opens the way: the mini-boss and its backup come 0.7 s later and the ambush door goes to 1, with the two doors the first wave made removed.
 def begin_ambush_door():
-    sc_ambush_door.wake()
+    lane_ambush.wake()
 
-script sc_ambush_door():
+script lane_ambush():
     sleep(0.7)
     sq_miniboss.set_task("0xFD3EEAFF")
     sq_miniboss.place()
+    placed_sq_miniboss = true
     sq_miniboss_backup.set_task("0xFD3EEAFF")
     sq_miniboss_backup.place()
+    placed_sq_miniboss_backup = true
     ambush_door.set_device_position(1)
     mc_door_a.delete_object()
     mc_door_b.delete_object()

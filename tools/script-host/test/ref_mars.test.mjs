@@ -100,7 +100,7 @@ describe("The Garden's Spire follows the reference script on the content export"
     const t = (re) => first(logs, re);
     assert.ok(t(/sq_wave_1_a:set_task\(0xD15FEA85\)/) < t(/sq_wave_2_a:set_task\(0xFD3EEAFE\)/));
     assert.ok(t(/sq_wave_2_a:set_task\(0xFD3EEAFE\)/) < t(/sq_wave_3_a:set_task\(0x73A5C500\)/));
-    near(t(/sq_miniboss:set_task\(0xFD3EEAFF\)/), t(/thread sc_ambush_door start/) + 0.7, "the mini-boss 0.7 s after the thread starts");
+    near(t(/sq_miniboss:set_task\(0xFD3EEAFF\)/), t(/thread lane_ambush start/) + 0.7, "the mini-boss 0.7 s after the thread starts");
     assert.ok(t(/sq_bridge_a_a:set_task\(0xAA177D62\)/) < t(/sq_bridge_a_b:set_task\(0xAA177D62\)/));
     assert.ok(t(/sq_bridge_b_a:set_task/) < t(/sq_bridge_b_b:set_task/));
   });
