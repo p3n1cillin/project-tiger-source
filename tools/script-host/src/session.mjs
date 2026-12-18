@@ -203,7 +203,9 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, { down: this.squadDown, flow: this.reportFlow });
+    bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
+      down: this.squadDown, flow: this.reportFlow, stateOnly: this.stateOnly,
+    });
     // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
     this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
@@ -510,7 +512,12 @@ export class ActivitySession {
         // squad_alive drops the stateOnly entry, so this leaves every squad that has a count (in any message order) to its counts.
         if (this.squadReports.has(key) && !this.stateOnly.has(key)) break;
         if (state === 2 || state === 3) {
-          if (this.stateOnly.get(key) === "down") this.log(`squad ${key}: state ${state} again after state 1 (no count from the client): standing`);
+          if (this.stateOnly.get(key) === "down") {
+            // Remove only the zero inferred below. Without a client count, reads fall back to the placed roster.
+            const record = r.world.at(key);
+            if (record?.squadAlive === 0) delete record.squadAlive;
+            this.log(`squad ${key}: state ${state} again after state 1 (no count from the client): standing`);
+          }
           this.stateOnly.set(key, "up");
           this.squadDown.delete(key);
         } else if (state === 1 && this.stateOnly.get(key) === "up") {

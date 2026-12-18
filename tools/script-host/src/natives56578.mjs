@@ -39,6 +39,7 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
       reports.delete(itemKey(row.bundle, row.typeIndex));
       assistReports?.delete(itemKey(row.bundle, row.typeIndex));
       waitState?.down.delete(itemKey(row.bundle, row.typeIndex));
+      waitState?.stateOnly?.delete(itemKey(row.bundle, row.typeIndex));
     }
     return bodies(row, count, change);
   };

@@ -62,6 +62,39 @@ async function start(options = {}) {
 }
 
 describe("client squad reports per placement", { skip }, () => {
+  it("drops an inferred zero when the squad state returns to standing", async () => {
+    const { bundle, call, flags, report, s, typeIndex } = await start();
+    const state = (value) => s.handle({ bundle, state: value, type: "squad_state", type_index: typeIndex });
+    state(2);
+    state(1);
+    assert.equal(call("alive_count"), 0);
+    assert.deepEqual(flags(), [true, true]);
+    state(3);
+    assert.equal(call("alive_count"), 2);
+    assert.equal(call("count_at_firing_area"), 2);
+    assert.deepEqual(flags(), [true, true]);
+    assert.equal(s.squadDown.size, 0);
+    state(1);
+    assert.equal(call("alive_count"), 0);
+    report(0);
+    state(3);
+    assert.equal(call("alive_count"), 0, "an actual count takes precedence over a state change");
+  });
+
+  it("requires a standing state from the new placement before inferring a fall", async () => {
+    const { bundle, call, flags, s, typeIndex } = await start();
+    const state = (value) => s.handle({ bundle, state: value, type: "squad_state", type_index: typeIndex });
+    state(2);
+    call("place");
+    state(1);
+    assert.deepEqual(flags(), [false, false]);
+    assert.equal(call("alive_count"), 2);
+    state(2);
+    state(1);
+    assert.deepEqual(flags(), [true, true]);
+    assert.equal(call("alive_count"), 0);
+  });
+
   it("keeps the roster fallback separate from a first zero and remembers a positive count between polls", async () => {
     const { bs, bundle, call, flags, report, s, scripts, typeIndex } = await start();
     assert.deepEqual(staticMissingNatives(bs, scripts, [phase]), []);
