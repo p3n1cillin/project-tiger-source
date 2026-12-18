@@ -3075,6 +3075,8 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
             Ok(n) => table_note.push_str(&format!(", {n} active perks")),
             Err(e) => {
                 tracing::warn!("      ⛔ equip: perk rebuild skipped ({e:#})");
+                // A warm rebuild on the worker follows, so the new item's perks still arrive.
+                request_perk_rebuild(std::time::Duration::ZERO);
                 if index == 0 {
                     match subclass_abilities_for(&element, &peer_obj) {
                         Ok(rebuilt) => {
@@ -6266,6 +6268,9 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Talent(soid, node) => {
             let what = apply_talent_node(*soid, *node as i8)?;
             tracing::warn!("      ⭐ talent (item manager): {what}");
+            // As the game's own 802 does (main.rs follow_talent_choice): the live server pushes the
+            // rebuilt perk rows within the same tick, so a swap mid-mission takes effect at once.
+            request_perk_rebuild(std::time::Duration::ZERO);
             return Ok(what);
         }
         Command::AccountStack(slot, content, n) => {
