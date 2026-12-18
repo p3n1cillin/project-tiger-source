@@ -29,7 +29,7 @@ script init(): pass
 
 script complete(): pass
 
-script sc_nag_sensor02():
+script late_sensor_hint():
     sleep_until_timeout(bundle_529d4bdc.pt_vn01_010_70.is_triggered(), 20)
     bundle_529d4bdc.md_vn01_010_70.start()
 
@@ -40,17 +40,17 @@ script main():
     sleep_until(bundle_22859cf8.sensor01_used())
     bundle_22859cf8.sensor01_disarm()
     sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
-    bundle_529d4bdc.md_vn01_010_60.start()
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_010_60)
     pf_sensor01.finish()
-    sleep_until(bundle_529d4bdc.md_vn01_010_60.is_done())
-    sc_nag_sensor02.wake()
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_010_60)
+    late_sensor_hint.wake()
     pf_sensor02.announce()
     bundle_22859cf8.arm_sensor02()
     sleep_until(bundle_22859cf8.sensor02_used())
     bundle_22859cf8.sensor02_disarm()
     sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
-    bundle_529d4bdc.md_vn01_010_80.start()
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_010_80)
     pf_sensor02.finish()
-    sleep_until(bundle_529d4bdc.md_vn01_010_80.is_done())
-    bundle_529d4bdc.md_vn01_010_90.start()
-    sleep_until(bundle_529d4bdc.md_vn01_010_90.is_done())
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_010_80)
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_010_90)
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_010_90)

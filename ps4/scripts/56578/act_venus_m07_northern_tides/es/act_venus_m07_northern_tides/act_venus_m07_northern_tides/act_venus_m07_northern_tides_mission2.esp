@@ -25,9 +25,9 @@ def user_import():
     pt_southern_tides.import_only_bind(southern_tides)
 
 script main():
-    bundle_3854b365.md_vn07_020_10.start()
+    bundle_3854b365.goto_talk(true)
     pf_goto_northern_tides.announce()
     enc_south_tides_m07.begin_pocket()
     sleep_until(pf_goto_northern_tides.reached())
     pf_goto_northern_tides.finish()
-    bundle_3854b365.md_vn07_020_10.stop()
+    bundle_3854b365.goto_talk(false)

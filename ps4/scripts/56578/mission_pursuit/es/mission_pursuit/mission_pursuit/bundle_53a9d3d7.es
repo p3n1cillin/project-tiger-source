@@ -3,15 +3,12 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_53a9d3d7.es
 #
-# The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). The 56578 reference
-# script's: as the dock phase begins Skolas, the flat's dregs, the cliff's shank snipers and
-# exploders (the exploders come out at their trigger) and the summit's vandals and captain stand
-# on their tasks and the laser web is created; when Skolas is found the web's two pushers are
-# deleted, he is cued three seconds on and flees ten and a half seconds after that; the cliff
-# skiff comes in at its trigger and drops the cliff's dregs and servitors at the reference's gaps
-# (placed here: the skiff's flight is not written); the web opens, its objects deleted, once the
-# summit's captain is dead. Skolas's flee performance is declared and not driven (its verbs are
-# not in the rows).
+# The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). As the dock phase begins
+# Skolas, the flat's dregs, the cliff snipers, the summit's vandals and captain are put on their
+# tasks and the laser web is made; the cliff's exploders and skiff run come out at their own
+# triggers; finding Skolas takes the web's pushers away and starts his exit; killing the summit's
+# captain opens the web. Tasks, gaps and order are the 56578 reference script's values. Skolas's
+# flee performance is declared and not driven (its verbs are not in the rows).
 
 @activity_bundle(0x53a9d3d7)
 bool skolas_gone = false
@@ -31,15 +28,15 @@ object laserweb_nutblock_3_object
 object laserweb_nutblock_4_object
 object laserweb_nutblock_5_object
 object laserweb_nutblock_6_object
-static_array<squad, 3> flat_dreg_squads
-static_array<squad, 4> cliff_shank_exploder_squads
-static_array<squad, 2> cliff_shank_sniper_squads
 static_array<squad, 3> cliff_dreg_squads
-static_array<squad, 2> cliff_servitor_squads
-static_array<squad, 2> summit_vandal_squads
 squad skolas_squad
 squad cliff_skiff_squad
 static_array<squad, 1> summit_captain_major_squads
+static_array<squad, 3> flat_dreg_squads
+static_array<squad, 2> cliff_shank_sniper_squads
+static_array<squad, 2> summit_vandal_squads
+static_array<squad, 2> cliff_servitor_squads
+static_array<squad, 4> cliff_shank_exploder_squads
 mission_pursuit_squadwait cw_0
 mission_pursuit_squadwait cw_1
 
@@ -117,14 +114,11 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_dock():
-    sc_dock.wake()
-    sc_cliff_exploders.wake()
-    sc_cliff_skiff.wake()
+    dock_garrison.wake()
+    exploder_gate.wake()
+    skiff_gate.wake()
 
-script sc_dock():
-    skolas_squad.set_objective(main_objective)
-    carry_mark(skolas_squad)
-    skolas_squad.place()
+script dock_garrison():
     laserweb_object.create()
     laserweb_pusher_1_object.create()
     laserweb_pusher_2_object.create()
@@ -134,6 +128,9 @@ script sc_dock():
     laserweb_nutblock_4_object.create()
     laserweb_nutblock_5_object.create()
     laserweb_nutblock_6_object.create()
+    skolas_squad.set_objective(main_objective)
+    carry_mark(skolas_squad)
+    skolas_squad.place()
     flat_dreg_squads[0].set_objective(main_objective)
     flat_dreg_squads[0].set_task("0x4B2A75D7")
     flat_dreg_squads[0].place()
@@ -171,19 +168,18 @@ script sc_dock():
     laserweb_nutblock_6_object.delete_object()
     summit_clear = true
 
-# the player has found Skolas
+# Skolas has been found
 def begin_skolas():
-    sc_skolas.wake()
+    skolas_exit.wake()
 
-script sc_skolas():
+script skolas_exit():
     laserweb_pusher_1_object.delete_object()
     laserweb_pusher_2_object.delete_object()
-    sleep(3)
-    sleep(10.5)
+    sleep(13.5)
     sleep_until(squads_dead([skolas_squad], []))
     skolas_gone = true
 
-script sc_cliff_exploders():
+script exploder_gate():
     cliff_shank_exploder_player_trigger.reset()
     sleep_until(cliff_shank_exploder_player_trigger.is_triggered())
     cliff_shank_exploder_squads[0].set_objective(main_objective)
@@ -199,8 +195,7 @@ script sc_cliff_exploders():
     cliff_shank_exploder_squads[3].set_task("0x9C6FEEFB")
     cliff_shank_exploder_squads[3].place()
 
-# the cliff skiff drops a squad every four or five seconds
-script sc_cliff_skiff():
+script skiff_gate():
     cliff_skiff_player_trigger.reset()
     sleep_until(cliff_skiff_player_trigger.is_triggered())
     cliff_skiff_squad.set_objective(main_objective)

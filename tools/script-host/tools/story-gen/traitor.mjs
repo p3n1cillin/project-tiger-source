@@ -36,8 +36,11 @@ function taskHash(e, objective, name) {
   if (!obj?.tasks?.some((t) => (t.name >>> 0) === (h >>> 0))) throw new Error(`${e.bundle}: ${name} is not a task of ${objective}`);
   return hex(h);
 }
-const onTask = (e, objective, list, task, verb = "place") => list.map((q) => `${q}.set_objective(${objective})\n    ${q}.set_task("${taskHash(e, objective, task)}")\n    ${q}.${verb}()`).join("\n    ");
-const setTask = (e, objective, q, task) => `${q}.set_task("${taskHash(e, objective, task)}")`;
+const onTask = (e, objective, list, task, verb = "place") => list.map((q) => `${q}.set_objective(${objective})\n    ${task === null ? "" : `${q}.set_task("${taskHash(e, objective, task)}")\n    `}${q}.${verb}()`).join("\n    ");
+const setTask = (e, objective, list, task) => list.map((q) => `${q}.set_task("${taskHash(e, objective, task)}")`).join("\n    ");
+// A step list rendered into script lines: a number waits, [squads, task] places squads on a task, ["task", squads, task] changes a task,
+// and a plain string is a line of its own.
+const steps = (e, objective, list) => list.map((st) => (typeof st === "number" ? `sleep(${st})` : typeof st === "string" ? st : st[0] === "set" ? setTask(e, objective, st[1], st[2]) : onTask(e, objective, st[0], st[1], st[2]))).join("\n    ");
 
 const G = (o) => `${o}.announce()\nsleep_until(${o}.reached())\n${o}.finish()`;
 
@@ -80,7 +83,7 @@ sleep_until(${LOWER}.vanguard_cleared())
 pf_eliminate_vanguard.finish()
 pf_tower_elevator.announce()
 ${LOWER}.arm_elevator()
-sleep_until(${LOWER}.elevator_used())
+sleep_until_timeout(${LOWER}.elevator_used(), 600)  # open value: ours, so a console nobody can use does not hold the mission
 ${LOWER}.disarm_elevator()
 ${LOWER}.begin_lift()
 sleep_until(${LOWER}.lift_is_up())
@@ -144,7 +147,7 @@ set_activity_complete()`,
       bundle: LOWER,
       id: 0x253d3c66,
       extraDecls: [`${W}_interact pf_tower_elevator`],
-      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The 56578 reference script's: the bottom and entrance Fallen, the major captain and blade vandals and two Vex packs stand on their tasks as the vanguard objective begins; the goblins advance at their volume; at the cloud's volume the sniper and the two shank reinforcements come in and the cloud drops the last Vex pack; the blade vandals go to the front at theirs; the vanguard is dead once the majors and the reinforcements are. The lift: when the console is used the console object comes on, the bridge's lock cage appears, the lift rises and the cage goes. The elevator's controls (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator objective's listener) are armed while the elevator objective runs and cleared when it ends (ours: the reference reads the objective's completion). Not written: the cloud's seven-second fade, the candy objects, the shield controller's use beyond its device position.`,
+      header: `The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The bottom and entrance Fallen, the major captain and blade vandals and two Vex packs are put on their tasks as the vanguard objective begins; the goblins move up at their volume; at the cloud's volume the sniper and the two shank reinforcements come in with the last Vex pack; the blade vandals go forward at theirs; the vanguard is dead once the majors and the reinforcements are. Using the console runs the lift: the console object comes on, the bridge's lock cage appears, the lift rises and the cage goes. Tasks, gaps and order are the 56578 reference script's values. The console's controls (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator objective's listener) are armed while the elevator objective runs and cleared when it ends. Not written: the cloud's fade, the candy objects, the shield controller beyond its device position.`,
       body(e) {
         const O = "obj_lower_tower_m09";
         e.decl("objective", O);
@@ -152,42 +155,44 @@ set_activity_complete()`,
         e.trig("pt_goblins_advance", "pt_cloud", "pt_blade_vandals");
         e.obj("o_bridge_lock_cage", "o_gravlift_shield_controller");
         e.bools.push("vanguard_done = false", "lift_up = false");
+        const stage = steps(e, O, [
+          "o_gravlift_shield_controller.create()",
+          [["sq_fallen_btm01"], 0xF9F77430], [["sq_fallen_entrance"], "fallen_entrance"], [["sq_major_vandal_blade"], "anchor_back"],
+          [["sq_major_captain"], "major_captain"], [["sq_vex_btm01"], "harpies_goblins"], [["sq_vex_btm02"], "advance"],
+        ]);
+        const reinforce = steps(e, O, [[["sq_fallen_sniper"], 0x3E6545DC], [["sq_fallen_reinf_left", "sq_fallen_reinf_right", "sq_cloud"], "fallen_btm"], [["sq_vex_btm03"], 0x29F4E622]]);
+        const lift = steps(e, O, [
+          2, "pf_tower_elevator._object.set_device_position(0.1)", "o_bridge_lock_cage.create()",
+          3, "pf_tower_elevator._object.set_device_position(1)",
+          2, "o_bridge_lock_cage.set_device_position(1)", "o_gravlift_shield_controller.set_device_position(1)",
+          1, "o_bridge_lock_cage.delete_object()",
+        ]);
         return `${elevatorControls}
 
 def begin_vanguard():
-    sc_lower_tower.wake()
-    sc_goblins_advance.wake()
-    sc_cloud.wake()
-    sc_blade_vandals.wake()
-    sc_vanguard.wake()
+    stage_lower.wake()
+    goblin_push.wake()
+    reinforce_at_cloud.wake()
+    blade_forward.wake()
+    vanguard_watch.wake()
 
-# the bottom, the entrance and the vanguard stand from the load (here: as the vanguard objective begins)
-script sc_lower_tower():
-    o_gravlift_shield_controller.create()
-    ${onTask(e, O, ["sq_fallen_btm01"], 0xF9F77430)}
-    ${onTask(e, O, ["sq_fallen_entrance"], "fallen_entrance")}
-    ${onTask(e, O, ["sq_major_vandal_blade"], "anchor_back")}
-    ${onTask(e, O, ["sq_major_captain"], "major_captain")}
-    ${onTask(e, O, ["sq_vex_btm01"], "harpies_goblins")}
-    ${onTask(e, O, ["sq_vex_btm02"], "advance")}
+script stage_lower():
+    ${stage}
 
-script sc_goblins_advance():
+script goblin_push():
     sleep_until(pt_goblins_advance.is_triggered())
-    ${setTask(e, O, "sq_vex_btm02", "goblins")}
+    ${steps(e, O, [["set", ["sq_vex_btm02"], "goblins"]])}
 
-# the reinforcements: the sniper and the shanks walk in, the cloud drops the last Vex pack
-script sc_cloud():
+script reinforce_at_cloud():
     sleep_until(pt_cloud.is_triggered())
-    ${onTask(e, O, ["sq_fallen_sniper"], 0x3E6545DC)}
-    ${onTask(e, O, ["sq_fallen_reinf_left", "sq_fallen_reinf_right", "sq_cloud"], "fallen_btm")}
-    ${onTask(e, O, ["sq_vex_btm03"], 0x29F4E622)}
+    ${reinforce}
 
-script sc_blade_vandals():
+script blade_forward():
     sleep_until(pt_blade_vandals.is_triggered())
-    ${setTask(e, O, "sq_major_vandal_blade", "anchor_front")}
+    ${steps(e, O, [["set", ["sq_major_vandal_blade"], "anchor_front"]])}
 
-# the vanguard is the majors and the reinforcements, so it can only be dead once the reinforcements are in
-script sc_vanguard():
+# the vanguard can only be dead once the reinforcements are in
+script vanguard_watch():
     sleep_until(pt_cloud.is_triggered())
     sleep(1)
     sleep_until(squads_dead([sq_major_captain, sq_major_vandal_blade, sq_fallen_sniper, sq_fallen_reinf_left, sq_fallen_reinf_right], []))
@@ -199,21 +204,12 @@ def vanguard_cleared():
 def elevator_used():
     return pf_tower_elevator.used()
 
-# the console is used: it comes on, the cage over the bridge appears, the lift and the shield controller come up and the cage goes
+# the console has been used
 def begin_lift():
-    sc_grav_lift.wake()
+    lift_sequence.wake()
 
-script sc_grav_lift():
-    sleep(2)
-    pf_tower_elevator._object.set_device_position(0.1)
-    o_bridge_lock_cage.create()
-    sleep(3)
-    pf_tower_elevator._object.set_device_position(1)
-    sleep(2)
-    o_bridge_lock_cage.set_device_position(1)
-    o_gravlift_shield_controller.set_device_position(1)
-    sleep(1)
-    o_bridge_lock_cage.delete_object()
+script lift_sequence():
+    ${lift}
     lift_up = true
 
 def lift_is_up():
@@ -223,7 +219,7 @@ def lift_is_up():
     {
       bundle: TOWER,
       id: 0x8a595800,
-      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). The 56578 reference script's: the two servitors stand on their task from the ascent phase on (the hop-on's invincibility and the warp gates are not written); each of the three skiff volumes brings a Vex cloud with a Fallen pack (the second the anchor three seconds on); the boss phase puts the boss and his cloud in, seven seconds on the boss takes his next task and the servitors theirs and the two boss skiffs bring their adds (eight and seven seconds in), seven seconds after that the shanks come from the end cloud, and the boss is captured once his health is under a twentieth. Not written: the boss's two stages (the temperament changes), the stand-down after the capture, the mid platform's blade vandals' cloud (the reference's thread reads the platform monitor), the skiffs' flights, the captain's squads (never placed in the reference).`,
+      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). The two servitors are put on their task from the ascent phase on (the hop-on's invincibility and the warp gates are not written); each of the three skiff volumes brings a Vex cloud and a Fallen pack, the second the anchor too; the boss phase brings the boss with his cloud, then his task changes, the servitors move and his two skiffs' adds and the shanks come in; the boss counts as taken once his health is under a twentieth. Tasks, gaps and order are the 56578 reference script's values. Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud (it reads the platform monitor), the skiffs' flights, the captain's squads (never placed in the reference).`,
       body(e) {
         const O = "obj_tower_m09";
         e.decl("objective", O);
@@ -231,64 +227,52 @@ def lift_is_up():
         e.sq("sq_top_front01", "sq_top_side01", "sq_back_platform", "sq_top_anchor", "sq_servitor01", "sq_servitor02", "sq_boss", "sq_boss_skiff01", "sq_boss_skiff02", "sq_boss_adds01", "sq_boss_adds02", "sq_shanks_top", "cloud_bridge_squad", "cloud_neck_squad", "cloud_bend_squad", "cloud_end_squad");
         e.member("sq_boss__ultra_captain");
         e.bools.push("boss_captured = false");
+        const pack = (cloud, squad, task, tail = []) => steps(e, O, [[[cloud], null], [[squad], task], ...tail]);
+        const arrival = steps(e, O, [
+          [["cloud_end_squad"], null], [["sq_boss"], 0x7C9DA825], 7,
+          ["set", ["sq_boss"], "boss_health_low"], ["set", ["sq_servitor01", "sq_servitor02"], "boss_back"],
+          [["sq_boss_skiff01", "sq_boss_skiff02"], "boss_adds"],
+        ]);
         return `def begin_chasm():
-    sc_tower.wake()
-    sc_skiff01.wake()
-    sc_skiff02.wake()
-    sc_skiff03.wake()
+    stage_tower.wake()
+    chasm_pack_1.wake()
+    chasm_pack_2.wake()
+    chasm_pack_3.wake()
 
-script sc_tower():
-    ${onTask(e, O, ["sq_servitor01", "sq_servitor02"], "servitors")}
+script stage_tower():
+    ${steps(e, O, [[["sq_servitor01", "sq_servitor02"], "servitors"]])}
 
-script sc_skiff01():
+script chasm_pack_1():
     sleep_until(pt_skiff01.is_triggered())
-    cloud_bridge_squad.set_objective(${O})
-    cloud_bridge_squad.place()
-    ${onTask(e, O, ["sq_top_front01"], "follow")}
+    ${pack("cloud_bridge_squad", "sq_top_front01", "follow")}
 
-# the anchor walks up a few seconds after the cloud's pack
-script sc_skiff02():
+# the anchor walks up a little after the pack
+script chasm_pack_2():
     sleep_until(pt_skiff02.is_triggered())
-    cloud_neck_squad.set_objective(${O})
-    cloud_neck_squad.place()
-    ${onTask(e, O, ["sq_top_side01"], "boss_adds")}
-    sleep(3)
-    ${onTask(e, O, ["sq_top_anchor"], "shanks_btm")}
+    ${pack("cloud_neck_squad", "sq_top_side01", "boss_adds", [3, [["sq_top_anchor"], "shanks_btm"]])}
 
-script sc_skiff03():
+script chasm_pack_3():
     sleep_until(pt_skiff03.is_triggered())
-    cloud_bend_squad.set_objective(${O})
-    cloud_bend_squad.place()
-    ${onTask(e, O, ["sq_back_platform"], "top_front")}
+    ${pack("cloud_bend_squad", "sq_back_platform", "top_front")}
 
-# the boss phase: the ultra captain arrives
 def begin_boss():
-    sc_boss.wake()
+    boss_arrival.wake()
 
-script sc_boss():
-    cloud_end_squad.set_objective(${O})
-    cloud_end_squad.place()
-    ${onTask(e, O, ["sq_boss"], 0x7C9DA825)}
+script boss_arrival():
+    ${arrival}
+    boss_adds_1.wake()
+    boss_adds_2.wake()
     sleep(7)
-    ${setTask(e, O, "sq_boss", "boss_health_low")}
-    ${setTask(e, O, "sq_servitor01", "boss_back")}
-    ${setTask(e, O, "sq_servitor02", "boss_back")}
-    ${onTask(e, O, ["sq_boss_skiff01", "sq_boss_skiff02"], "boss_adds")}
-    sc_boss_skiff01.wake()
-    sc_boss_skiff02.wake()
-    sleep(7)
-    ${onTask(e, O, ["sq_shanks_top"], 0x3995B69E)}
+    ${steps(e, O, [[["sq_shanks_top"], 0x3995B69E]])}
     # ours: a bound, so a client that never reports his health cannot hold the mission (the reference has none)
     sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 900)
     boss_captured = true
 
-script sc_boss_skiff01():
-    sleep(8)
-    ${onTask(e, O, ["sq_boss_adds01"], "shanks_mid")}
+script boss_adds_1():
+    ${steps(e, O, [8, [["sq_boss_adds01"], "shanks_mid"]])}
 
-script sc_boss_skiff02():
-    sleep(7)
-    ${onTask(e, O, ["sq_boss_adds02"], "shanks_mid")}
+script boss_adds_2():
+    ${steps(e, O, [7, [["sq_boss_adds02"], "shanks_mid"]])}
 
 def boss_is_captured():
     return boss_captured`;

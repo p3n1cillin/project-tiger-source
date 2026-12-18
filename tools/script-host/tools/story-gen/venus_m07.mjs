@@ -64,15 +64,12 @@ export const spec = {
 sleep(2)
 ${AMBIENT}.arm_node()
 pf_vex_node01.announce()
-${VOICE}.md_vn07_010_25.start()
-${VOICE}.md_vn07_010_30.start()
-sleep_until(${AMBIENT}.node_used())
+${VOICE}.scan_talk(true)
+sleep_until_timeout(${AMBIENT}.node_used(), 600)  # open value: ours, so a node nobody can use does not hold the mission
 ${AMBIENT}.node_disarm()
-${VOICE}.md_vn07_010_25.stop()
-${VOICE}.md_vn07_010_30.stop()
+${VOICE}.scan_talk(false)
 pf_vex_node01.finish()
-${VOICE}.md_vn07_010_50.start()
-sleep(5)`,
+${VOICE}.scan_afterword()`,
     },
     {
       name: "phase_southern_tides_goto",
@@ -83,12 +80,12 @@ sleep(5)`,
       decls: [["location", "southern_tides"], ["player_trigger", "pt_southern_tides"]],
       userImport: ["pt_southern_tides.import_only_bind(southern_tides)"],
       encs: [SOUTH, VOICE],
-      body: `${VOICE}.md_vn07_020_10.start()
+      body: `${VOICE}.goto_talk(true)
 pf_goto_northern_tides.announce()
 ${SOUTH}.begin_pocket()
 sleep_until(pf_goto_northern_tides.reached())
 pf_goto_northern_tides.finish()
-${VOICE}.md_vn07_020_10.stop()`,
+${VOICE}.goto_talk(false)`,
     },
     {
       name: "phase_northern_tides_ascend_steps",
@@ -98,13 +95,12 @@ ${VOICE}.md_vn07_020_10.stop()`,
       objectives: ["pf_ascend_steps"],
       trigs: ["pt_top_stairs"],
       encs: [NORTH, VOICE],
-      body: `${VOICE}.venus_m07_music_cue2.start()
-${VOICE}.venus_m07_music_cue2.set_switch_mask(1)
+      body: `${VOICE}.ascent_music()
 pf_ascend_steps.announce()
 ${NORTH}.begin_ascent()
 sleep_until(pt_top_stairs.is_triggered())
 pf_ascend_steps.finish()
-${VOICE}.md_vn07_020_100.start()`,
+${VOICE}.top_of_steps_line()`,
     },
     {
       name: "phase_northern_tides_boss",
@@ -116,16 +112,16 @@ ${VOICE}.md_vn07_020_100.start()`,
       encs: [NORTH, VOICE],
       body: `pf_summon_gatekeeper.announce()
 pf_boss_pillar.arm()
-sleep_until(pf_boss_pillar.held())
+sleep_until_timeout(pf_boss_pillar.held(), 600)  # open value: ours
 sleep(7)
-${VOICE}.venus_m07_music_cue2.set_switch_mask(7)
+${VOICE}.music_step(7)
 pf_summon_gatekeeper.finish()
-${VOICE}.md_vn07_020_80.start()
+${VOICE}.summon_line()
 ${NORTH}.begin_boss()
 sleep(1)
 pf_kill_gatekeeper.announce()
 sleep_until(${NORTH}.boss_cleared())
-${VOICE}.venus_m07_music_cue2.set_switch_mask(15)
+${VOICE}.music_step(15)
 ${NORTH}.arm_warpgate()
 pf_kill_gatekeeper.finish()`,
     },
@@ -137,13 +133,7 @@ pf_kill_gatekeeper.finish()`,
       comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the boss). The phase's waits and lines follow the 56578 reference script (6 s, the music stops, 1 s, a line, 4 s, a line with the ascent music) and it completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: [],
       encs: [VOICE],
-      body: `sleep(6)
-${VOICE}.venus_m07_music_cue2.stop()
-sleep(1)
-${VOICE}.md_vn07_020_120.start()
-sleep(4)
-${VOICE}.md_vn07_020_130.start()
-${VOICE}.venus_m07_music_ascent.start()
+      body: `${VOICE}.curtain()
 set_activity_complete()`,
     },
   ],
@@ -167,10 +157,50 @@ def node_disarm():
     {
       bundle: VOICE,
       id: 0x3854b365,
-      header: "The music and Ghost lines the phases start, in the 56578 reference script's order. The bundle name is ours.",
+      header: "The music and Ghost lines of the phases, with the order and gaps the 56578 reference script gives them. The bundle name is ours.",
       body(e) {
         for (const n of ["venus_m07_music_cue2", "venus_m07_music_ascent", "md_vn07_010_25", "md_vn07_010_30", "md_vn07_010_50", "md_vn07_020_10", "md_vn07_020_80", "md_vn07_020_100", "md_vn07_020_120", "md_vn07_020_130"]) e.decl("sequence", n);
-        return "# The phases start these sequences directly.";
+        return `# The Ghost's lines and the music steps the phases ask for.
+def scan_talk(on):
+    if on:
+        md_vn07_010_25.start()
+        md_vn07_010_30.start()
+    else:
+        md_vn07_010_25.stop()
+        md_vn07_010_30.stop()
+
+def scan_afterword():
+    md_vn07_010_50.start()
+    sleep(5)
+
+def goto_talk(on):
+    if on:
+        md_vn07_020_10.start()
+    else:
+        md_vn07_020_10.stop()
+
+def ascent_music():
+    venus_m07_music_cue2.start()
+    venus_m07_music_cue2.set_switch_mask(1)
+
+def top_of_steps_line():
+    md_vn07_020_100.start()
+
+def summon_line():
+    md_vn07_020_80.start()
+
+def music_step(n):
+    venus_m07_music_cue2.set_switch_mask(n)
+
+# the fade-out after the Gatelord: quiet first, then the two last lines over the ascent music
+def curtain():
+    sleep(6)
+    venus_m07_music_cue2.stop()
+    sleep(1)
+    md_vn07_020_120.start()
+    sleep(4)
+    md_vn07_020_130.start()
+    venus_m07_music_ascent.start()`;
       },
     },
     {

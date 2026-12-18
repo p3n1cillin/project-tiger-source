@@ -3,17 +3,17 @@
 #
 # es\mission_traitor\mission_traitor\bundle_253d3c66.es
 #
-# The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The 56578 reference
-# script's: the bottom and entrance Fallen, the major captain and blade vandals and two Vex packs
-# stand on their tasks as the vanguard objective begins; the goblins advance at their volume; at
-# the cloud's volume the sniper and the two shank reinforcements come in and the cloud drops the
-# last Vex pack; the blade vandals go to the front at theirs; the vanguard is dead once the majors
-# and the reinforcements are. The lift: when the console is used the console object comes on, the
-# bridge's lock cage appears, the lift rises and the cage goes. The elevator's controls
-# (pf_tower_elevator, an object with its filter and an import identifier, the same as the elevator
-# objective's listener) are armed while the elevator objective runs and cleared when it ends
-# (ours: the reference reads the objective's completion). Not written: the cloud's seven-second
-# fade, the candy objects, the shield controller's use beyond its device position.
+# The lower tower: the bundle 0x253d3c66 (slice set 96; no name found for it). The bottom and
+# entrance Fallen, the major captain and blade vandals and two Vex packs are put on their tasks as
+# the vanguard objective begins; the goblins move up at their volume; at the cloud's volume the
+# sniper and the two shank reinforcements come in with the last Vex pack; the blade vandals go
+# forward at theirs; the vanguard is dead once the majors and the reinforcements are. Using the
+# console runs the lift: the console object comes on, the bridge's lock cage appears, the lift
+# rises and the cage goes. Tasks, gaps and order are the 56578 reference script's values. The
+# console's controls (pf_tower_elevator, an object with its filter and an import identifier, the
+# same as the elevator objective's listener) are armed while the elevator objective runs and
+# cleared when it ends. Not written: the cloud's fade, the candy objects, the shield controller
+# beyond its device position.
 
 @activity_bundle(0x253d3c66)
 bool vanguard_done = false
@@ -141,14 +141,13 @@ def disarm_elevator():
     pf_tower_elevator.disarm()
 
 def begin_vanguard():
-    sc_lower_tower.wake()
-    sc_goblins_advance.wake()
-    sc_cloud.wake()
-    sc_blade_vandals.wake()
-    sc_vanguard.wake()
+    stage_lower.wake()
+    goblin_push.wake()
+    reinforce_at_cloud.wake()
+    blade_forward.wake()
+    vanguard_watch.wake()
 
-# the bottom, the entrance and the vanguard stand from the load (here: as the vanguard objective begins)
-script sc_lower_tower():
+script stage_lower():
     o_gravlift_shield_controller.create()
     sq_fallen_btm01.set_objective(obj_lower_tower_m09)
     sq_fallen_btm01.set_task("0xF9F77430")
@@ -171,13 +170,12 @@ script sc_lower_tower():
     sq_vex_btm02.set_task("0x3B4AFA85")
     sq_vex_btm02.place()
 
-script sc_goblins_advance():
+script goblin_push():
     pt_goblins_advance.reset()
     sleep_until(pt_goblins_advance.is_triggered())
     sq_vex_btm02.set_task("0x4F08DC2B")
 
-# the reinforcements: the sniper and the shanks walk in, the cloud drops the last Vex pack
-script sc_cloud():
+script reinforce_at_cloud():
     pt_cloud.reset()
     sleep_until(pt_cloud.is_triggered())
     sq_fallen_sniper.set_objective(obj_lower_tower_m09)
@@ -199,13 +197,13 @@ script sc_cloud():
     sq_vex_btm03.set_task("0x29F4E622")
     sq_vex_btm03.place()
 
-script sc_blade_vandals():
+script blade_forward():
     pt_blade_vandals.reset()
     sleep_until(pt_blade_vandals.is_triggered())
     sq_major_vandal_blade.set_task("0xAD141C5E")
 
-# the vanguard is the majors and the reinforcements, so it can only be dead once the reinforcements are in
-script sc_vanguard():
+# the vanguard can only be dead once the reinforcements are in
+script vanguard_watch():
     sleep_until(pt_cloud.is_triggered())
     sleep(1)
     sleep_until(squads_dead([sq_major_captain, sq_major_vandal_blade, sq_fallen_sniper, sq_fallen_reinf_left, sq_fallen_reinf_right], []))
@@ -217,11 +215,11 @@ def vanguard_cleared():
 def elevator_used():
     return pf_tower_elevator.used()
 
-# the console is used: it comes on, the cage over the bridge appears, the lift and the shield controller come up and the cage goes
+# the console has been used
 def begin_lift():
-    sc_grav_lift.wake()
+    lift_sequence.wake()
 
-script sc_grav_lift():
+script lift_sequence():
     sleep(2)
     pf_tower_elevator._object.set_device_position(0.1)
     o_bridge_lock_cage.create()

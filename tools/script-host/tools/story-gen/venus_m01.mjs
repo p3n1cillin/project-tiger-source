@@ -109,7 +109,7 @@ function wave(group) {
   const label = waveName(group);
   const names = fighters(group);
   const clouds = waves.slice(0, waves.indexOf(group) + 1).flat().filter(cloud);
-  return `${group === CONFLUX[0] || group === DEFENCE[0] ? "" : place(group) + "\n"}${group === DEFENCE[2] ? `${VOICE}.venus_m01_music_cue1.set_switch_mask(15)\n` : ""}sleep_until(wait_${label}.is_finished(), 0)
+  return `${group === CONFLUX[0] || group === DEFENCE[0] ? "" : place(group) + "\n"}${group === DEFENCE[2] ? `${VOICE}.music_step(15)\n` : ""}sleep_until(wait_${label}.is_finished(), 0)
 print("venus: released ${label} after ${names.join(", ")}")
 ${clouds.map((n) => `if ${ENT}.${n}.has_report() and ${ENT}.${n}.count_at_firing_area() > 0:
     print("venus: ${label} released with ${n} still standing")`).join("\n")}`;
@@ -125,8 +125,8 @@ else:
     print("venus: released ${name} ${seq} line at 15 s limit")`;
 };
 const dialogue = (id, alongside = "") => `print("venus: waiting md_vn01_020_${id}")
-${VOICE}.md_vn01_020_${id}.start()
-${alongside}sleep_until(${VOICE}.md_vn01_020_${id}.is_done())
+${VOICE}.line_starts(${VOICE}.md_vn01_020_${id})
+${alongside}${VOICE}.line_ends(${VOICE}.md_vn01_020_${id})
 print("venus: released md_vn01_020_${id} done")`;
 
 export const spec = {
@@ -163,7 +163,7 @@ sleep_until(pf_112_vnr.done())`,
       comment: `the shattered coast. Two objectives in the order one run of the live capture shows them: the first sensor (active in slice 24) and the second (active in slice 160). Neither has a trigger of its own. Each sensor's object, filter and interactable (pf_sensor01 and pf_sensor02 of the bundle ${SENS}, the same object and filter pair as the conflux) are armed as its objective is announced, and the objective waits for a player to use the terminal (the interact prompt is shown); the use clears the flag again, then the Ghost's scan runs for 54 s (first) or 40 s (second), the 56578 reference script's timing, and the objective is done. STAND-IN: that the scan length follows the use, and whether the player must stay for the scan, are not observed (the reference's waits are the only source, one reference); each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little later than the reference, whose wait is not held by that line); each completion plays the objective's completion line and the phase waits for it, as the reference waits for its Ghost line. The reference's lines follow: the first scan's line plays with its completion and holds the second objective back, the nag line comes 20 s after the second objective begins unless its trigger fires first, the second scan's line and the closing line are waited for. The reference waits one second after the players are ready: here the cinematic phase has already gone live.`,
       objectives: ["pf_sensor01", "pf_sensor02"],
       encs: [SENS, VOICE],
-      defs: `script sc_nag_sensor02():
+      defs: `script late_sensor_hint():
     sleep_until_timeout(${VOICE}.pt_vn01_010_70.is_triggered(), 20)
     ${VOICE}.md_vn01_010_70.start()`,
       body: `sleep(1)
@@ -172,20 +172,20 @@ ${SENS}.arm_sensor01()
 sleep_until(${SENS}.sensor01_used())
 ${SENS}.sensor01_disarm()
 sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
-${VOICE}.md_vn01_010_60.start()
+${VOICE}.line_starts(${VOICE}.md_vn01_010_60)
 pf_sensor01.finish()
-sleep_until(${VOICE}.md_vn01_010_60.is_done())
-sc_nag_sensor02.wake()
+${VOICE}.line_ends(${VOICE}.md_vn01_010_60)
+late_sensor_hint.wake()
 pf_sensor02.announce()
 ${SENS}.arm_sensor02()
 sleep_until(${SENS}.sensor02_used())
 ${SENS}.sensor02_disarm()
 sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
-${VOICE}.md_vn01_010_80.start()
+${VOICE}.line_starts(${VOICE}.md_vn01_010_80)
 pf_sensor02.finish()
-sleep_until(${VOICE}.md_vn01_010_80.is_done())
-${VOICE}.md_vn01_010_90.start()
-sleep_until(${VOICE}.md_vn01_010_90.is_done())`,
+${VOICE}.line_ends(${VOICE}.md_vn01_010_80)
+${VOICE}.line_starts(${VOICE}.md_vn01_010_90)
+${VOICE}.line_ends(${VOICE}.md_vn01_010_90)`,
     },
     {
       name: "phase_entrance_goto",
@@ -195,17 +195,17 @@ sleep_until(${VOICE}.md_vn01_010_90.is_done())`,
       objectives: ["pf_enter_academy"],
       trigs: ["pt_entrance"],
       encs: [VOICE],
-      defs: `script sc_cue1():
+      defs: `script cue_one_arrives():
     sleep_until_timeout(${VOICE}.pt_venus_m01_cue1_start.is_triggered(), 20)
     ${VOICE}.venus_m01_music_cue1.start()
-    ${VOICE}.venus_m01_music_cue1.set_switch_mask(3)`,
-      body: `${VOICE}.venus_m01_music_cue1.set_switch_mask(2)
-sc_cue1.wake()
+    ${VOICE}.music_step(3)`,
+      body: `${VOICE}.music_step(2)
+cue_one_arrives.wake()
 pf_enter_academy.announce()
 sleep_until(pt_entrance.is_triggered())
 pf_enter_academy.finish()
-${VOICE}.md_vn01_020_50.start()
-sleep_until(${VOICE}.md_vn01_020_50.is_done())`,
+${VOICE}.line_starts(${VOICE}.md_vn01_020_50)
+${VOICE}.line_ends(${VOICE}.md_vn01_020_50)`,
     },
     {
       name: "phase_entrance_vex_conflux",
@@ -223,7 +223,7 @@ ${ENT}.block_disarm()
 print("venus: released pf_vex_block by interaction")
 ${line("pf_vex_block", "finish")}
 ${dialogue(60)}
-${dialogue(70, place(CONFLUX[0]) + "\n" + `${VOICE}.venus_m01_music_cue1.set_switch_mask(7)\n`)}
+${dialogue(70, place(CONFLUX[0]) + "\n" + `${VOICE}.music_step(7)\n`)}
 ${line("pf_kill_vex", "announce")}
 ${CONFLUX.map(wave).join("\n")}`,
     },
@@ -249,7 +249,7 @@ print("venus: released 1 s after entrance clearance")
 ${line("pf_resist_vex", "finish")}
 print("venus: waiting 6 s for closing dialogue")
 sleep(1)
-${VOICE}.venus_m01_music_cue1.set_switch_mask(31)
+${VOICE}.music_step(31)
 sleep(5)
 print("venus: released 6 s before closing dialogue")
 ${dialogue(100)}`,
@@ -263,12 +263,12 @@ ${dialogue(100)}`,
       objectives: [],
       instances: [[`${W}_cutscene`, "pf_113_str"]],
       encs: [VOICE],
-      body: `${VOICE}.venus_m01_music_cue1.stop()
+      body: `${VOICE}.entrance_music_off()
 sleep(4)
 set_activity_complete()
 pf_113_str.play()
 sleep_until(pf_113_str.done())
-${VOICE}.venus_m01_music_ascent.start()`,
+${VOICE}.ascent_music_on()`,
     },
   ],
   encounters: [
@@ -307,7 +307,21 @@ def sensor02_disarm():
         e.decl("sequence", "venus_m01_music_cue1");
         e.decl("sequence", "venus_m01_music_ascent");
         e.trig("pt_vn01_010_70", "pt_venus_m01_cue1_start");
-        return "# The phases start these sequences directly.";
+        return `# A Ghost line is started, and later waited for; the wait is bounded so a client that never finishes the line cannot hold the phase.
+def line_starts(s):
+    s.start()
+
+def line_ends(s):
+    sleep_until_timeout(s.is_done(), 60)  # open value: ours
+
+def music_step(n):
+    venus_m01_music_cue1.set_switch_mask(n)
+
+def entrance_music_off():
+    venus_m01_music_cue1.stop()
+
+def ascent_music_on():
+    venus_m01_music_ascent.start()`;
       },
     },
     {

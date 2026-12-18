@@ -3,16 +3,15 @@
 #
 # es\mission_traitor\mission_traitor\bundle_8a595800.es
 #
-# The tower: the bundle 0x8a595800 (slice set 192; no name found for it). The 56578 reference
-# script's: the two servitors stand on their task from the ascent phase on (the hop-on's
-# invincibility and the warp gates are not written); each of the three skiff volumes brings a Vex
-# cloud with a Fallen pack (the second the anchor three seconds on); the boss phase puts the boss
-# and his cloud in, seven seconds on the boss takes his next task and the servitors theirs and the
-# two boss skiffs bring their adds (eight and seven seconds in), seven seconds after that the
-# shanks come from the end cloud, and the boss is captured once his health is under a twentieth.
-# Not written: the boss's two stages (the temperament changes), the stand-down after the capture,
-# the mid platform's blade vandals' cloud (the reference's thread reads the platform monitor), the
-# skiffs' flights, the captain's squads (never placed in the reference).
+# The tower: the bundle 0x8a595800 (slice set 192; no name found for it). The two servitors are
+# put on their task from the ascent phase on (the hop-on's invincibility and the warp gates are
+# not written); each of the three skiff volumes brings a Vex cloud and a Fallen pack, the second
+# the anchor too; the boss phase brings the boss with his cloud, then his task changes, the
+# servitors move and his two skiffs' adds and the shanks come in; the boss counts as taken once
+# his health is under a twentieth. Tasks, gaps and order are the 56578 reference script's values.
+# Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud
+# (it reads the platform monitor), the skiffs' flights, the captain's squads (never placed in the
+# reference).
 
 @activity_bundle(0x8a595800)
 bool boss_captured = false
@@ -82,12 +81,12 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_chasm():
-    sc_tower.wake()
-    sc_skiff01.wake()
-    sc_skiff02.wake()
-    sc_skiff03.wake()
+    stage_tower.wake()
+    chasm_pack_1.wake()
+    chasm_pack_2.wake()
+    chasm_pack_3.wake()
 
-script sc_tower():
+script stage_tower():
     sq_servitor01.set_objective(obj_tower_m09)
     sq_servitor01.set_task("0xF4BDA6EC")
     sq_servitor01.place()
@@ -95,7 +94,7 @@ script sc_tower():
     sq_servitor02.set_task("0xF4BDA6EC")
     sq_servitor02.place()
 
-script sc_skiff01():
+script chasm_pack_1():
     pt_skiff01.reset()
     sleep_until(pt_skiff01.is_triggered())
     cloud_bridge_squad.set_objective(obj_tower_m09)
@@ -104,8 +103,8 @@ script sc_skiff01():
     sq_top_front01.set_task("0xFA92A116")
     sq_top_front01.place()
 
-# the anchor walks up a few seconds after the cloud's pack
-script sc_skiff02():
+# the anchor walks up a little after the pack
+script chasm_pack_2():
     pt_skiff02.reset()
     sleep_until(pt_skiff02.is_triggered())
     cloud_neck_squad.set_objective(obj_tower_m09)
@@ -118,7 +117,7 @@ script sc_skiff02():
     sq_top_anchor.set_task("0x9630BAC9")
     sq_top_anchor.place()
 
-script sc_skiff03():
+script chasm_pack_3():
     pt_skiff03.reset()
     sleep_until(pt_skiff03.is_triggered())
     cloud_bend_squad.set_objective(obj_tower_m09)
@@ -127,11 +126,10 @@ script sc_skiff03():
     sq_back_platform.set_task("0x3F4F7D56")
     sq_back_platform.place()
 
-# the boss phase: the ultra captain arrives
 def begin_boss():
-    sc_boss.wake()
+    boss_arrival.wake()
 
-script sc_boss():
+script boss_arrival():
     cloud_end_squad.set_objective(obj_tower_m09)
     cloud_end_squad.place()
     sq_boss.set_objective(obj_tower_m09)
@@ -147,8 +145,8 @@ script sc_boss():
     sq_boss_skiff02.set_objective(obj_tower_m09)
     sq_boss_skiff02.set_task("0x2DD82C3D")
     sq_boss_skiff02.place()
-    sc_boss_skiff01.wake()
-    sc_boss_skiff02.wake()
+    boss_adds_1.wake()
+    boss_adds_2.wake()
     sleep(7)
     sq_shanks_top.set_objective(obj_tower_m09)
     sq_shanks_top.set_task("0x3995B69E")
@@ -157,13 +155,13 @@ script sc_boss():
     sleep_until_timeout(sq_boss__ultra_captain.get_health_fraction() < 0.05, 900)
     boss_captured = true
 
-script sc_boss_skiff01():
+script boss_adds_1():
     sleep(8)
     sq_boss_adds01.set_objective(obj_tower_m09)
     sq_boss_adds01.set_task("0x832E5E40")
     sq_boss_adds01.place()
 
-script sc_boss_skiff02():
+script boss_adds_2():
     sleep(7)
     sq_boss_adds02.set_objective(obj_tower_m09)
     sq_boss_adds02.set_task("0x832E5E40")

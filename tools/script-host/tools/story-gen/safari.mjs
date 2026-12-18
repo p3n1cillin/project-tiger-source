@@ -108,79 +108,69 @@ set_activity_complete()`,
         e.decl("objective", MAIN);
         e.decl("objective", FINALE);
         e.bools.push("captains_done = false", "oracles_done = false");
-        const names = ["sq_or_1_guard_a", "sq_or_1_guard_b", "sq_or_2_guard_a", "sq_or_2_guard_b", "sq_or_3_guard_a", "sq_or_3_guard_b", "sq_or_4_guard_a", "sq_spear_cap", "sq_spear_cap_a", "sq_cap_left", "sq_cap_right", "sq_intro_cap", "sq_cap_add_1_a", "sq_cap_add_1_b", "sq_cap_add_2_a", "sq_cap_add_2_b", "sq_cap_add_3_a", "sq_cap_add_3_b", "sq_cap_add_1_rush", "sq_cap_add_2_rush", "sq_cap_add_3_rush"];
-        e.sq(...names);
-        // the squad, its objective, its task
-        const on = (sq, objective, task) => `${sq}.set_objective(${objective})\n    ${sq}.set_task("${taskHash(e, objective, task)}")\n    ${sq}.place()`;
-        const arm = (ambush, objective, tasks) => tasks.map((t, i) => `${ambush}.arm(${i}, "${taskHash(e, objective, t)}")`).join("\n    ");
-        const guard = (sq, task) => on(sq, MAIN, task);
-        return `# The ambush goes in a second after the outer trigger and stands until it is killed (the 56578 reference script).
+        const guards = ["sq_or_1_guard_a", "sq_or_1_guard_b", "sq_or_2_guard_a", "sq_or_2_guard_b", "sq_or_3_guard_a", "sq_or_3_guard_b", "sq_or_4_guard_a"];
+        e.sq(...guards, "sq_spear_cap", "sq_spear_cap_a", "sq_cap_left", "sq_cap_right", "sq_intro_cap", "sq_cap_add_1_a", "sq_cap_add_1_b", "sq_cap_add_2_a", "sq_cap_add_2_b", "sq_cap_add_3_a", "sq_cap_add_3_b", "sq_cap_add_1_rush", "sq_cap_add_2_rush", "sq_cap_add_3_rush");
+        // A step list rendered into script lines: a number waits, [objective, squad, task] places a squad on a task.
+        const steps = (list) => list.map((st) => (typeof st === "number" ? `sleep(${st})` : typeof st === "string" ? st : `${st[1]}.set_objective(${st[0]})\n    ${st[1]}.set_task("${taskHash(e, st[0], st[2])}")\n    ${st[1]}.place()`)).join("\n    ");
+        const armAmbush = (ambush, objective, tasks) => tasks.map((t, i) => `${ambush}.arm(${i}, "${taskHash(e, objective, t)}")`).join("\n    ");
+        const M = (sq, t) => [MAIN, sq, t];
+        const F = (sq, t) => [FINALE, sq, t];
+        const guardTasks = ["task_3", "task_4", "task_5", "task_6", "task_7", "task_8", "task_9"];
+        // the guards come in pairs with the oracle nodes' gaps (the nodes are not written, their gaps are)
+        const oracles = steps([M(guards[0], guardTasks[0]), 5, M(guards[1], guardTasks[1]), M(guards[2], guardTasks[2]), 5, M(guards[3], guardTasks[3]), M(guards[4], guardTasks[4]), 4, M(guards[5], guardTasks[5]), 4, M(guards[6], guardTasks[6])]);
+        const opening = steps([F("sq_spear_cap", "task_5"), F("sq_spear_cap_a", "task_11"), F("sq_cap_add_1_a", "task"), F("sq_cap_add_1_b", "task_6")]);
+        const second = steps([F("sq_cap_add_1_rush", "task_16"), M("sq_cap_left", "task")]);
+        const third = steps([F("sq_cap_add_2_rush", "task_16"), M("sq_cap_right", "task_1")]);
+        const fourth = steps([3.5, F("sq_cap_add_3_rush", "task_16"), M("sq_intro_cap", "task_2")]);
+        const addsB = steps([F("sq_cap_add_2_a", "task_7"), F("sq_cap_add_2_b", "task_14")]);
+        const addsC = steps([F("sq_cap_add_3_a", "task_13"), F("sq_cap_add_3_b", "task_15")]);
+        return `# The ambush goes in a second after the outer trigger.
 def begin_intro():
-    sc_intro.wake()
+    ambush_gate.wake()
 
-script sc_intro():
+script ambush_gate():
     sleep_until(pt_outer.is_triggered())
     sleep(1)
     enc_intro_wave.place_all()
     enc_intro_snipe.place_all()
-    ${arm("enc_intro_wave", "enc_intro_wave._objective", ["task_1", "task_3", "task_5", "task_7", "task_9", "task_11"])}
-    ${arm("enc_intro_snipe", "enc_intro_snipe._objective", ["task", "task_2"])}
+    ${armAmbush("enc_intro_wave", "enc_intro_wave._objective", ["task_1", "task_3", "task_5", "task_7", "task_9", "task_11"])}
+    ${armAmbush("enc_intro_snipe", "enc_intro_snipe._objective", ["task", "task_2"])}
 
-# The oracle guards in the reference's order and gaps (the nodes are not written: the gaps are the nodes' appearances).
+# The oracle guards, with the gaps the oracle nodes give them.
 def begin_oracles():
-    sc_oracles.wake()
+    guard_landings.wake()
 
-script sc_oracles():
-    ${guard("sq_or_1_guard_a", "task_3")}
-    sleep(5)
-    ${guard("sq_or_1_guard_b", "task_4")}
-    ${guard("sq_or_2_guard_a", "task_5")}
-    sleep(5)
-    ${guard("sq_or_2_guard_b", "task_6")}
-    ${guard("sq_or_3_guard_a", "task_7")}
-    sleep(4)
-    ${guard("sq_or_3_guard_b", "task_8")}
-    sleep(4)
-    ${guard("sq_or_4_guard_a", "task_9")}
-    sleep_until(${e.D("sq_or_1_guard_a", "sq_or_1_guard_b", "sq_or_2_guard_a", "sq_or_2_guard_b", "sq_or_3_guard_a", "sq_or_3_guard_b", "sq_or_4_guard_a")})
+script guard_landings():
+    ${oracles}
+    sleep_until(${e.D(...guards)})
     oracles_done = true
 
 def oracles_cleared():
     return oracles_done
 
-# The spear captain and the first adds go in with the objective; the rush squads and the next captain come once a captain is dead, the last
-# one 3.5 s after the one before (the 56578 reference script). The adds' pairs come once the pair before is dead (the reference counts two
-# kills of the pair: ours, the whole pair).
+# Four captains in turn, each with a rush squad once the one before is dead, and two more pairs of adds, each once the pair before is dead
+# (the reference counts two kills of a pair; ours waits for the whole pair).
 def begin_captains():
-    sc_captains.wake()
-    sc_captain_adds.wake()
+    captain_chain.wake()
+    adds_chain.wake()
 
-script sc_captains():
-    ${on("sq_spear_cap", FINALE, "task_5")}
-    ${on("sq_spear_cap_a", FINALE, "task_11")}
-    ${on("sq_cap_add_1_a", FINALE, "task")}
-    ${on("sq_cap_add_1_b", FINALE, "task_6")}
+script captain_chain():
+    ${opening}
     sleep_until(${e.D("sq_spear_cap")})
-    ${on("sq_cap_add_1_rush", FINALE, "task_16")}
-    ${on("sq_cap_left", MAIN, "task")}
+    ${second}
     sleep_until(${e.D("sq_cap_left")})
-    ${on("sq_cap_add_2_rush", FINALE, "task_16")}
-    ${on("sq_cap_right", MAIN, "task_1")}
+    ${third}
     sleep_until(${e.D("sq_cap_right")})
-    sleep(3.5)
-    ${on("sq_cap_add_3_rush", FINALE, "task_16")}
-    ${on("sq_intro_cap", MAIN, "task_2")}
+    ${fourth}
     sleep_until(${e.D("sq_intro_cap")})
     sleep(1)
     captains_done = true
 
-script sc_captain_adds():
+script adds_chain():
     sleep_until(${e.D("sq_cap_add_1_a", "sq_cap_add_1_b")})
-    ${on("sq_cap_add_2_a", FINALE, "task_7")}
-    ${on("sq_cap_add_2_b", FINALE, "task_14")}
+    ${addsB}
     sleep_until(${e.D("sq_cap_add_2_a", "sq_cap_add_2_b")})
-    ${on("sq_cap_add_3_a", FINALE, "task_13")}
-    ${on("sq_cap_add_3_b", FINALE, "task_15")}
+    ${addsC}
 
 def captains_cleared():
     return captains_done`;

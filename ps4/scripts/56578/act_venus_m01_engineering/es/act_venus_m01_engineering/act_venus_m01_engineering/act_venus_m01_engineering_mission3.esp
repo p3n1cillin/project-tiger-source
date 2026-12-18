@@ -19,17 +19,17 @@ script init(): pass
 
 script complete(): pass
 
-script sc_cue1():
+script cue_one_arrives():
     sleep_until_timeout(bundle_529d4bdc.pt_venus_m01_cue1_start.is_triggered(), 20)
     bundle_529d4bdc.venus_m01_music_cue1.start()
-    bundle_529d4bdc.venus_m01_music_cue1.set_switch_mask(3)
+    bundle_529d4bdc.music_step(3)
 
 script main():
-    bundle_529d4bdc.venus_m01_music_cue1.set_switch_mask(2)
-    sc_cue1.wake()
+    bundle_529d4bdc.music_step(2)
+    cue_one_arrives.wake()
     pf_enter_academy.announce()
     pt_entrance.reset()
     sleep_until(pt_entrance.is_triggered())
     pf_enter_academy.finish()
-    bundle_529d4bdc.md_vn01_020_50.start()
-    sleep_until(bundle_529d4bdc.md_vn01_020_50.is_done())
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_020_50)
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_020_50)

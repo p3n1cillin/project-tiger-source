@@ -3,13 +3,13 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_a4930efa.es
 #
-# The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). The 56578
-# reference script's: the mesa's spear captain and dregs stand on their tasks from the ledge phase
-# on; as a player comes in over the ledge Skolas, the ledge skiff and the ledge dreg are placed;
-# once the mesa's captain is dead the pit's three waves come two seconds apart, each once the one
-# before is dead, the squads that fought an earlier wave placed again on their tasks; the pit is
-# clear once the third is. Not written: the flee performance, the skiff's holds and exits, the
-# pit's push (a task change when a wave is down to four), the wave announcement audio.
+# The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). The mesa's
+# captain and dregs are put on their tasks from the ledge phase on; Skolas, the ledge skiff and
+# the ledge dreg come in at the intro trigger; once the mesa's captain is dead the pit comes in
+# three rounds two seconds apart, each when the one before is dead, the squads that fought an
+# earlier round brought back on their tasks. Tasks, gaps and order are the 56578 reference
+# script's values. Not written: the flee performance, the skiff's holds and exits, the pit's push
+# (a task change when a round is down to four), the announcement audio.
 
 @activity_bundle(0xa4930efa)
 bool pit_done = false
@@ -20,19 +20,19 @@ objective main_objective
 squad skolas_squad
 squad ledge_skiff_squad
 squad mesa_captain_spear_squad
-static_array<squad, 2> mesa_dreg_squads
-static_array<squad, 1> ledge_dreg_squads
-static_array<squad, 2> pit_shank_sniper_squads
 static_array<squad, 2> pit_dreg_squads
+static_array<squad, 2> pit_captain_major_squads
+static_array<squad, 1> pit_servitor_major_squads
+static_array<squad, 2> pit_shank_sniper_squads
 static_array<squad, 2> pit_vandal_squads
 static_array<squad, 1> pit_captain_blade_squads
-static_array<squad, 2> pit_captain_major_squads
 static_array<squad, 2> pit_shank_exploder_squads
 static_array<squad, 1> pit_vandal_stealth_squads
-static_array<squad, 1> pit_servitor_major_squads
 static_array<squad, 2> pit_shank_turret_squads
 static_array<squad, 2> pit_vandal_major_squads
 static_array<squad, 1> pit_captain_spear_squads
+static_array<squad, 2> mesa_dreg_squads
+static_array<squad, 1> ledge_dreg_squads
 mission_pursuit_squadwait cw_0
 mission_pursuit_squadwait cw_1
 mission_pursuit_squadwait cw_2
@@ -211,13 +211,12 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the mesa holds from the den's load (here: from the ledge phase)
 def begin_den():
-    sc_den.wake()
-    sc_ledge.wake()
-    sc_pit.wake()
+    den_garrison.wake()
+    ledge_arrival.wake()
+    pit_rounds.wake()
 
-script sc_den():
+script den_garrison():
     mesa_captain_spear_squad.set_objective(main_objective)
     mesa_captain_spear_squad.set_task("0xD1F61C6C")
     carry_mark(mesa_captain_spear_squad)
@@ -229,8 +228,8 @@ script sc_den():
     mesa_dreg_squads[1].set_task("0x676B5A20")
     mesa_dreg_squads[1].place()
 
-# Skolas on the ledge, as a player comes in over it
-script sc_ledge():
+# whoever comes in over the ledge meets Skolas
+script ledge_arrival():
     intro_spawn_player_trigger.reset()
     sleep_until(intro_spawn_player_trigger.is_triggered())
     skolas_squad.set_objective(main_objective)
@@ -242,8 +241,8 @@ script sc_ledge():
     ledge_dreg_squads[0].set_task("0x44FC63DF")
     ledge_dreg_squads[0].place()
 
-# the pit, once the mesa's captain is dead
-script sc_pit():
+# the pit opens when the mesa's captain is dead
+script pit_rounds():
     sleep_until(squads_dead([mesa_captain_spear_squad], []))
     mesa_done = true
     sleep(2)

@@ -3,27 +3,25 @@
 #
 # es\mission_pursuit\mission_pursuit\bundle_6d57825c.es
 #
-# The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). The 56578 reference
-# script's: the tunnel dregs, the deck's servitor and shock turret shanks and the spider tank
-# stand on their tasks as the first phase begins (the reference: from the dock's load); a player
-# at the pool wakes the skiff's two runs (the skiff's squad is placed, its flight is not written):
-# the first drops two dreg pairs five seconds apart, the second the vandals and a captain at the
-# reference's gaps; the phase is done once the spider tank is dead. The deck's change of task when
-# a turret pack loses a shank is not written (the reference's thread needs the shock turret's
-# member count). The second-wave shank squads one run of the live capture showed are not in the
-# reference script and are not placed.
+# The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). The tunnel dregs, the
+# deck's servitor and turret shanks and the spider tank are put on their tasks as the first phase
+# begins; a player at the pool starts two skiff runs (the skiff squad is placed, its flight is not
+# written) that bring dreg pairs and then vandals and a captain; the phase is done once the spider
+# tank is dead. The gaps and the tasks are the 56578 reference script's values. Not written: the
+# deck's change of task when a turret pack loses a shank. The second-wave shank squads of one run
+# of the live capture are not in the reference and are not placed.
 
 @activity_bundle(0x6d57825c)
 bool tank_done = false
 objective main_objective
-static_array<squad, 2> tunnel_dreg_squads
-static_array<squad, 2> deck_shank_shock_turret_squads
 static_array<squad, 4> pool_wave1_dreg_squads
 static_array<squad, 3> pool_wave3_vandal_squads
 static_array<squad, 2> pool_wave3_captain_squads
 squad pool_spider_tank_squad
 static_array<squad, 1> deck_servitor_major_squads
 squad pool_skiff_squad
+static_array<squad, 2> tunnel_dreg_squads
+static_array<squad, 2> deck_shank_shock_turret_squads
 mission_pursuit_squadwait cw_0
 
 # The wait on a squad (ours, see mission_pursuit_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -95,9 +93,9 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_pool():
-    sc_baby_dock.wake()
+    pool_garrison.wake()
 
-script sc_baby_dock():
+script pool_garrison():
     tunnel_dreg_squads[0].set_objective(main_objective)
     tunnel_dreg_squads[0].set_task("0x7373A17C")
     tunnel_dreg_squads[0].place()
@@ -117,12 +115,12 @@ script sc_baby_dock():
     deck_shank_shock_turret_squads[1].set_objective(main_objective)
     deck_shank_shock_turret_squads[1].set_task("0xB3054228")
     deck_shank_shock_turret_squads[1].place()
-    sc_pool.wake()
+    pool_raids.wake()
     sleep_until(squads_dead([pool_spider_tank_squad], []))
     tank_done = true
 
-# the player is at the pool: the skiff comes in ten seconds on
-script sc_pool():
+# started once a player is at the pool
+script pool_raids():
     sleep(9)
     pool_skiff_squad.set_objective(main_objective)
     pool_skiff_squad.place()

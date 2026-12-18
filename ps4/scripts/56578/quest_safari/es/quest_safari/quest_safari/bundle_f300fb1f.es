@@ -200,11 +200,11 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The ambush goes in a second after the outer trigger and stands until it is killed (the 56578 reference script).
+# The ambush goes in a second after the outer trigger.
 def begin_intro():
-    sc_intro.wake()
+    ambush_gate.wake()
 
-script sc_intro():
+script ambush_gate():
     pt_outer.reset()
     sleep_until(pt_outer.is_triggered())
     sleep(1)
@@ -219,11 +219,11 @@ script sc_intro():
     enc_intro_snipe.arm(0, "0xA422EB12")
     enc_intro_snipe.arm(1, "0x2B7C8519")
 
-# The oracle guards in the reference's order and gaps (the nodes are not written: the gaps are the nodes' appearances).
+# The oracle guards, with the gaps the oracle nodes give them.
 def begin_oracles():
-    sc_oracles.wake()
+    guard_landings.wake()
 
-script sc_oracles():
+script guard_landings():
     sq_or_1_guard_a.set_objective(main_objective)
     sq_or_1_guard_a.set_task("0x2B7C8518")
     carry_mark(sq_or_1_guard_a)
@@ -262,14 +262,13 @@ script sc_oracles():
 def oracles_cleared():
     return oracles_done
 
-# The spear captain and the first adds go in with the objective; the rush squads and the next captain come once a captain is dead, the last
-# one 3.5 s after the one before (the 56578 reference script). The adds' pairs come once the pair before is dead (the reference counts two
-# kills of the pair: ours, the whole pair).
+# Four captains in turn, each with a rush squad once the one before is dead, and two more pairs of adds, each once the pair before is dead
+# (the reference counts two kills of a pair; ours waits for the whole pair).
 def begin_captains():
-    sc_captains.wake()
-    sc_captain_adds.wake()
+    captain_chain.wake()
+    adds_chain.wake()
 
-script sc_captains():
+script captain_chain():
     sq_spear_cap.set_objective(objective_finale)
     sq_spear_cap.set_task("0x2B7C851E")
     carry_mark(sq_spear_cap)
@@ -314,7 +313,7 @@ script sc_captains():
     sleep(1)
     captains_done = true
 
-script sc_captain_adds():
+script adds_chain():
     sleep_until(squads_dead([sq_cap_add_1_a, sq_cap_add_1_b], []))
     sq_cap_add_2_a.set_objective(objective_finale)
     sq_cap_add_2_a.set_task("0x2B7C851C")
