@@ -182,6 +182,21 @@ describe("Queen's Ransom follows the reference", { skip: skipFor(TRA) }, () => {
   });
 });
 
+const SAF = "quest_safari";
+describe("Wolves' Gambit follows the reference", { skip: skipFor(SAF) }, () => {
+  it("the ambush takes its tasks, the oracle guards come before the captains, and the captains come in turn", async () => {
+    const logs = await replay(SAF, 400);
+    assert.ok(at(logs, /enc_intro_wave\._squad\[0\]:set_task/) < at(logs, obj("kill_captain_generic_objective", "incoming")), "the ambush is armed before the oracle objective");
+    const guards = at(logs, /^lua sq_or_1_guard_a:set_task/);
+    const spear = at(logs, /^lua sq_spear_cap:set_task/);
+    assert.ok(guards < spear, "the oracle guards come before the captains");
+    assert.ok(at(logs, obj("kill_captain_generic_objective", "complete")) < at(logs, obj("kill_all_generic_objective", "incoming")), "the captains are the last objective");
+    const chain = ["sq_spear_cap", "sq_cap_left", "sq_cap_right", "sq_intro_cap"].map((q) => at(logs, new RegExp(`^lua ${q}:set_task`)));
+    inOrder(chain, "the captains in turn");
+    near(at(logs, obj("kill_all_generic_objective", "incoming")) + 1.1, spear, "the spear captain goes in with the objective");
+  });
+});
+
 if (process.env.REF_DUMP) {
   const logs = await replay(process.env.REF_DUMP, Number(process.env.REF_SECONDS ?? 600));
   for (const l of logs) console.log(`${l.t.toFixed(1)} ${l.text}`);
