@@ -2,11 +2,28 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
+import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "act_mars_m01_valley";
 const PL = "enc_plains_m01";
 const CP = "enc_checkpoint_m01";
+const VG = "bundle_866b68df"; // the valley's bundle (slice set 208, shared by the mars valley worlds; no name found for it)
+
+const prop = (cls, row, what) => `${HDR.trim()}
+#
+# es\\${W}\\${W}_${cls}.esu
+#
+${comment(`${what} as the valley bundle keeps it (row ${row}). The valley's props put it out at rest (device position 0) as the bundle loads, as the 56578 reference script does. Our name for the class.`)}
+
+object ${row.split(".")[1]}
+
+def stand():
+    ${row.split(".")[1]}.create()
+    ${row.split(".")[1]}.set_device_position(0)
+`;
+const GATE_PROP = prop("specopsgate", "scp_specops_gate.o_sunken_warpgate", "The sunken Vex gate");
+const CABLE_PROP = prop("overload", "scp_specops_overload.o_valley_cable", "The valley's cable");
 
 // The squads of the plains bundle, in the order one run of the live capture shows them activate (sq_anchor_phalanx never changed in that run).
 const BASE = ["sq_base_legionary_a", "sq_base_legionary_b", "sq_base_legionary_c", "sq_base_phalanx"];
@@ -27,6 +44,8 @@ export const spec = {
   pad: 28,
   extraClasses: [
     [`${W}_interact`, INTERACT_CLASS(W, "Used by the vent, control and console placements.", { disarm: true })],
+    [`${W}_specopsgate`, GATE_PROP],
+    [`${W}_overload`, CABLE_PROP],
     [`${W}_cutscene`, CUTSCENE_CLASS(W).replace("es${world}${world}_cutscene.esu", "es\\" + W + "\\" + W + "_cutscene.esu")], // the shared class text names its own file with an unexpanded template; written out here
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
@@ -76,8 +95,10 @@ sp_objective_control.finish()`,
       objectives: ["sp_objective_kill"],
       encs: [PL],
       body: `sp_objective_kill.announce()
+${PL}.begin_base()
 sleep_until(${PL}.plains_cleared())
-sp_objective_kill.finish()`,
+sp_objective_kill.finish()
+sleep(6)  # the 56578 reference script's wait after the kill`,
     },
     {
       name: "phase_checkpoint",
@@ -106,21 +127,21 @@ sp_objective_console.finish()`,
       body: `sp_objective_loot.announce()
 ${CP}.begin_boss()
 sleep_until(${CP}.boss_cleared())
-sp_objective_loot.finish()`,
+sp_objective_loot.finish()
+sleep(3)  # the 56578 reference script's wait after the loot`,
     },
     {
       name: "phase_valley",
       region: "cabal_checkpoint",
       short: "the monitor (the end)",
       outro: true,
-      comment: `the valley and the end of the mission. One objective, the monitor (no trigger of its own): one run of the live capture shows it served in slices 24 and then 208, after which the activity completes. The phase's own trigger (pt_overlook_near, volume tv_overlook_near) is the party near the overlook (ours, read from the names); what completes the objective is not observed: the 10 s wait after it is an open value, a placeholder of ours. The phase then waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the valley and the end of the mission. One objective, the monitor (no trigger of its own): one run of the live capture shows it served in slices 24 and then 208, after which the activity completes. The phase's own trigger (pt_overlook_near, volume tv_overlook_near) is the party near the overlook (ours, read from the names); the objective ends 75 s after it begins and the activity completes 15 s after that (the 56578 reference script's values; the trigger is not waited on). Our wait is the reference's, not the party's use of the monitor. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: ["sp_objective_monitor"],
       trigs: ["pt_overlook_near"],
       body: `sp_objective_monitor.announce()
-sleep_until(pt_overlook_near.is_triggered())
-sleep(10)  # open value: ours, nothing observed says what the monitor needs
+sleep(75)  # the 56578 reference script's value: the monitor objective ends 75 s after it begins
 sp_objective_monitor.finish()
-sleep(3)  # open value: ours
+sleep(15)  # the reference's 4 s, 1 s and 10 s waits after it
 set_activity_complete()`,
     },
   ],
@@ -134,20 +155,51 @@ set_activity_complete()`,
         e.obj("o_door", "o_lights", "o_garage_holo_control", "o_sparrow_terminal_cage");
         e.trig("pt_plains:tv_base", "pt_base_mid", "pt_door");
         const all = [...BASE, ...BACKUP, ...SAND, "sq_dropship_base"];
-        return `def begin_plains():
+        e.decl("objective", "obj_plains_m01");
+        e.sq(...all);
+        return `# every squad of the bundle is pointed at its objective as the plains begin
+def begin_plains():
+    for sq in ${e.list([...BASE, ...BACKUP, ...SAND])}:
+        sq.set_objective(obj_plains_m01)
+
+# the base phase starts the waves (the reference starts them once the garage door is open)
+def begin_base():
     sc_plains.wake()
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
+# The waves, their tasks and their waits are the 56578 reference script's (the squads are placed on the ground, ours: the reference lands them from the
+# dropships, whose flight is not written): the base's legionaries 5 s in, its phalanx 3 s later, the backup 3 s after that; the sand dropship and its centurion
+# and legionaries when the party reaches the middle of the base (7 s, then 3 s); the sand legionaries attack once the centurion is down.
 script sc_plains():
     ${e.P("sq_dropship_base")}
-    sleep_until(pt_plains.is_triggered())
-    ${e.P(...BASE)}
+    sleep(5)
+    place_on_task(sq_base_legionary_a, "base_phalanx_fight")
+    place_on_task(sq_base_legionary_b, "base_phalanx_fight")
+    place_on_task(sq_base_legionary_c, "base_phalanx_fight")
+    sleep(3)
+    place_on_task(sq_base_phalanx, "base_phalanx")
+    sleep(3)
+    place_on_task(sq_backup_legionary_a, "backup")
+    place_on_task(sq_backup_legionary_b, "backup")
     sleep_until(pt_base_mid.is_triggered())
-    ${e.P(...BACKUP)}
-    sleep_until(pt_door.is_triggered())
-    ${e.P(...SAND)}
+    ${e.P("sq_dropship_sand")}
+    sleep(7)
+    place_on_task(sq_anchor_centurion, "anchor")
+    sleep(3)
+    place_on_task(sq_sand_legionary_a, "backup_advance")
+    place_on_task(sq_sand_legionary_b, "backup_advance")
+    place_on_task(sq_sand_legionary_c, "backup_advance")
+    sc_sand_attack.wake()
     sleep_until(${e.D(...all)})
     plains_done = true
+
+script sc_sand_attack():
+    sleep_until(${e.D("sq_anchor_centurion")})
+    for sq in [sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
+        sq.set_task("0x034BA9A5")
+
+def place_on_task(sq, task):
+    sq.set_task(task)
+    sq.place()
 
 def plains_cleared():
     return plains_done
@@ -205,19 +257,34 @@ def control_used():
         e.bools.push("boss_done = false");
         e.obj("o_checkpoint_ghost_cage");
         e.trig("pt_road", "pt_front", "pt_bunker");
+        e.decl("objective", "obj_checkpoint_m01");
+        const all = [...ROAD, ...BUNKER.flat(), ...BOSS_ADDS.flat(), "sq_boss", "sq_boss_legionary_a", "sq_boss_legionary_b"];
+        e.sq(...all, "sq_dropship_boss");
         return `def begin_road():
+    for sq in ${e.list(all)}:
+        sq.set_objective(obj_checkpoint_m01)
     sc_checkpoint_road.wake()
 
-# The groups in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
+# The groups, their tasks and their waits are the 56578 reference script's.
 script sc_checkpoint_road():
     sleep_until(pt_road.is_triggered())
-    ${e.P(...ROAD.slice(0, 2))}
+    place_on_task(sq_road_front_legionary, "road_phalanx_retreat")
+    place_on_task(sq_road_front_phalanx, "road_phalanx")
+    place_on_task(sq_road_overlook_phalanx, "road_front_phalanx")
+    place_on_task(sq_road_overlook_legionary, "road_legionaries")
+    place_on_task(sq_bunker_legionary_a, "road_main")
+    place_on_task(sq_bunker_legionary_b, "road_overlook_legionary")
     sleep_until(pt_front.is_triggered())
-    ${e.P(...ROAD.slice(2))}
+    sq_road_overlook_phalanx.set_task("road_overlook_phalanx")
     sleep_until(pt_bunker.is_triggered())
-    ${e.P(...BUNKER[0])}
-    ${e.P(...BUNKER[1])}
-    ${e.P(...BUNKER[2])}
+    place_on_task(sq_bunker_legionary_c, "road_main")
+    place_on_task(sq_bunker_legionary_d, "road_main")
+    sleep(2)
+    place_on_task(sq_bunker_phalanx, "road_main")
+
+def place_on_task(sq, task):
+    sq.set_task(task)
+    sq.place()
 
 def arm_console():
     sp_placement_console.arm()
@@ -240,17 +307,47 @@ script sc_ghost_cage():
     sleep(4)
     o_checkpoint_ghost_cage.set_device_position(1)
 
+# the boss's dropship comes 14 s after the Ghost's cage appears (the 56578 reference script; the dropship's flight is not written, the squads are placed on the ground)
 script sc_boss():
+    sleep(14)
     ${e.P("sq_dropship_boss")}
-    ${e.P(...BOSS_ADDS[0])}
-    ${e.P(...BOSS_ADDS[1])}
-    ${e.P("sq_boss")}
-    ${e.P("sq_boss_legionary_a", "sq_boss_legionary_b")}
+    sleep(13)
+    place_on_task(sq_boss_phalanx_a, "boss_legionaries")
+    place_on_task(sq_boss_phalanx_b, "boss_legionaries")
+    place_on_task(sq_boss_phalanx_c, "boss_legionaries")
+    sleep_until(${e.D(...BOSS_ADDS[0])})
+    sleep(2)
+    place_on_task(sq_boss_psion_a, "bunker_main")
+    place_on_task(sq_boss_psion_b, "bunker_main")
+    place_on_task(sq_boss_psion_c, "bunker_main")
+    sleep_until(psions_left() <= 2)
+    sleep(3)
+    place_on_task(sq_boss, "0x05F280F0")
     sleep_until(${e.D("sq_boss")})
     boss_done = true
 
+def psions_left():
+    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count()
+
 def boss_cleared():
     return boss_done`;
+      },
+    },
+    {
+      bundle: VG,
+      id: 0x866b68df,
+      header: `The valley's props: the bundle ${VG} (group id 0x866b68df, slice set 208; no name found for it; it is shared by the mars valley worlds). Written: the props the 56578 reference script puts out as the bundle loads (the patrol beacons, the large gate teleport, the Taken haze, and the sunken gate and the cable at rest, device position 0), so the gate and the cable are in the world's first list. Not written: the Vex gate's defenders and the gate's wake (this mission does not use them), the Cabal patterns, the Taken base, the monitor and the other objects of the bundle.`,
+      extraDecls: [`${W}_specopsgate scp_specops_gate`, `${W}_overload scp_specops_overload`],
+      body(e) {
+        e.obj("o_gate_teleport_large_start", "o_valley_taken_fx", "patrol_beacons");
+        return `@startup()
+script sc_valley_props():
+    for beacon in patrol_beacons:
+        beacon.create()
+    o_gate_teleport_large_start.create()
+    o_valley_taken_fx.create()
+    scp_specops_gate.stand()
+    scp_specops_overload.stand()`;
       },
     },
   ],

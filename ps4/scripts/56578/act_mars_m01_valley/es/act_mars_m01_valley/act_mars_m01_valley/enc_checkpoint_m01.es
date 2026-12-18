@@ -19,6 +19,7 @@ trigger_volume tv_front
 player_trigger pt_front bind(tv_front)
 trigger_volume tv_bunker
 player_trigger pt_bunker bind(tv_bunker)
+objective obj_checkpoint_m01
 squad sq_road_front_legionary
 squad sq_road_front_phalanx
 squad sq_road_overlook_legionary
@@ -28,7 +29,6 @@ squad sq_bunker_legionary_b
 squad sq_bunker_legionary_c
 squad sq_bunker_legionary_d
 squad sq_bunker_phalanx
-squad sq_dropship_boss
 squad sq_boss_phalanx_a
 squad sq_boss_phalanx_b
 squad sq_boss_phalanx_c
@@ -38,18 +38,34 @@ squad sq_boss_psion_c
 squad sq_boss
 squad sq_boss_legionary_a
 squad sq_boss_legionary_b
+squad sq_dropship_boss
 act_mars_m01_valley_interact sp_placement_console
 act_mars_m01_valley_squadwait cw_0
+act_mars_m01_valley_squadwait cw_1
+act_mars_m01_valley_squadwait cw_2
+act_mars_m01_valley_squadwait cw_3
 
 # The wait on a squad (ours, see act_mars_m01_valley_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_boss:
+    if sq == sq_boss_phalanx_a:
         cw_0.mark()
+    if sq == sq_boss_phalanx_b:
+        cw_1.mark()
+    if sq == sq_boss_phalanx_c:
+        cw_2.mark()
+    if sq == sq_boss:
+        cw_3.mark()
     pass
 
 def squad_gone(sq):
+    if sq == sq_boss_phalanx_a:
+        return cw_0.gone(sq_boss_phalanx_a, "sq_boss_phalanx_a", false, "")
+    if sq == sq_boss_phalanx_b:
+        return cw_1.gone(sq_boss_phalanx_b, "sq_boss_phalanx_b", false, "")
+    if sq == sq_boss_phalanx_c:
+        return cw_2.gone(sq_boss_phalanx_c, "sq_boss_phalanx_c", false, "")
     if sq == sq_boss:
-        return cw_0.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -58,7 +74,10 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_boss_phalanx_a, "sq_boss_phalanx_a", false, "") or held
+        held = cw_1.observe(sq_boss_phalanx_b, "sq_boss_phalanx_b", false, "") or held
+        held = cw_2.observe(sq_boss_phalanx_c, "sq_boss_phalanx_c", false, "") or held
+        held = cw_3.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -110,21 +129,34 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_road():
+    for sq in [sq_road_front_legionary, sq_road_front_phalanx, sq_road_overlook_legionary, sq_road_overlook_phalanx, sq_bunker_legionary_a, sq_bunker_legionary_b, sq_bunker_legionary_c, sq_bunker_legionary_d, sq_bunker_phalanx, sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c, sq_boss_psion_a, sq_boss_psion_b, sq_boss_psion_c, sq_boss, sq_boss_legionary_a, sq_boss_legionary_b]:
+        sq.set_objective(obj_checkpoint_m01)
     sc_checkpoint_road.wake()
 
-# The groups in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
+# The groups, their tasks and their waits are the 56578 reference script's.
 script sc_checkpoint_road():
     pt_road.reset()
     sleep_until(pt_road.is_triggered())
-    place_squads([sq_road_front_legionary, sq_road_front_phalanx], [])
+    place_on_task(sq_road_front_legionary, "road_phalanx_retreat")
+    place_on_task(sq_road_front_phalanx, "road_phalanx")
+    place_on_task(sq_road_overlook_phalanx, "road_front_phalanx")
+    place_on_task(sq_road_overlook_legionary, "road_legionaries")
+    place_on_task(sq_bunker_legionary_a, "road_main")
+    place_on_task(sq_bunker_legionary_b, "road_overlook_legionary")
     pt_front.reset()
     sleep_until(pt_front.is_triggered())
-    place_squads([sq_road_overlook_legionary, sq_road_overlook_phalanx], [])
+    sq_road_overlook_phalanx.set_task("road_overlook_phalanx")
     pt_bunker.reset()
     sleep_until(pt_bunker.is_triggered())
-    place_squads([sq_bunker_legionary_a, sq_bunker_legionary_b], [])
-    place_squads([sq_bunker_legionary_c, sq_bunker_legionary_d], [])
-    place_squads([sq_bunker_phalanx], [])
+    place_on_task(sq_bunker_legionary_c, "road_main")
+    place_on_task(sq_bunker_legionary_d, "road_main")
+    sleep(2)
+    place_on_task(sq_bunker_phalanx, "road_main")
+
+def place_on_task(sq, task):
+    sq.set_task(task)
+    carry_mark(sq)
+    sq.place()
 
 def arm_console():
     sp_placement_console.arm()
@@ -147,14 +179,27 @@ script sc_ghost_cage():
     sleep(4)
     o_checkpoint_ghost_cage.set_device_position(1)
 
+# the boss's dropship comes 14 s after the Ghost's cage appears (the 56578 reference script; the dropship's flight is not written, the squads are placed on the ground)
 script sc_boss():
+    sleep(14)
     place_squads([sq_dropship_boss], [])
-    place_squads([sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c], [])
-    place_squads([sq_boss_psion_a, sq_boss_psion_b, sq_boss_psion_c], [])
-    place_squads([sq_boss], [])
-    place_squads([sq_boss_legionary_a, sq_boss_legionary_b], [])
+    sleep(13)
+    place_on_task(sq_boss_phalanx_a, "boss_legionaries")
+    place_on_task(sq_boss_phalanx_b, "boss_legionaries")
+    place_on_task(sq_boss_phalanx_c, "boss_legionaries")
+    sleep_until(squads_dead([sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c], []))
+    sleep(2)
+    place_on_task(sq_boss_psion_a, "bunker_main")
+    place_on_task(sq_boss_psion_b, "bunker_main")
+    place_on_task(sq_boss_psion_c, "bunker_main")
+    sleep_until(psions_left() <= 2)
+    sleep(3)
+    place_on_task(sq_boss, "0x05F280F0")
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
+
+def psions_left():
+    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count()
 
 def boss_cleared():
     return boss_done

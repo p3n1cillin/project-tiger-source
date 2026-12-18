@@ -29,7 +29,7 @@ trigger_volume tv_base_mid
 player_trigger pt_base_mid bind(tv_base_mid)
 trigger_volume tv_door
 player_trigger pt_door bind(tv_door)
-squad sq_dropship_base
+objective obj_plains_m01
 squad sq_base_legionary_a
 squad sq_base_legionary_b
 squad sq_base_legionary_c
@@ -41,6 +41,7 @@ squad sq_anchor_centurion
 squad sq_sand_legionary_a
 squad sq_sand_legionary_b
 squad sq_sand_legionary_c
+squad sq_dropship_base
 act_mars_m01_valley_interact sp_placement_vent
 act_mars_m01_valley_interact sp_placement_control
 act_mars_m01_valley_squadwait cw_0
@@ -177,23 +178,51 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# every squad of the bundle is pointed at its objective as the plains begin
 def begin_plains():
+    for sq in [sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
+        sq.set_objective(obj_plains_m01)
+
+# the base phase starts the waves (the reference starts them once the garage door is open)
+def begin_base():
     sc_plains.wake()
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
+# The waves, their tasks and their waits are the 56578 reference script's (the squads are placed on the ground, ours: the reference lands them from the
+# dropships, whose flight is not written): the base's legionaries 5 s in, its phalanx 3 s later, the backup 3 s after that; the sand dropship and its centurion
+# and legionaries when the party reaches the middle of the base (7 s, then 3 s); the sand legionaries attack once the centurion is down.
 script sc_plains():
     place_squads([sq_dropship_base], [])
-    pt_plains.reset()
-    sleep_until(pt_plains.is_triggered())
-    place_squads([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx], [])
+    sleep(5)
+    place_on_task(sq_base_legionary_a, "base_phalanx_fight")
+    place_on_task(sq_base_legionary_b, "base_phalanx_fight")
+    place_on_task(sq_base_legionary_c, "base_phalanx_fight")
+    sleep(3)
+    place_on_task(sq_base_phalanx, "base_phalanx")
+    sleep(3)
+    place_on_task(sq_backup_legionary_a, "backup")
+    place_on_task(sq_backup_legionary_b, "backup")
     pt_base_mid.reset()
     sleep_until(pt_base_mid.is_triggered())
-    place_squads([sq_backup_legionary_a, sq_backup_legionary_b], [])
-    pt_door.reset()
-    sleep_until(pt_door.is_triggered())
-    place_squads([sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c], [])
+    place_squads([sq_dropship_sand], [])
+    sleep(7)
+    place_on_task(sq_anchor_centurion, "anchor")
+    sleep(3)
+    place_on_task(sq_sand_legionary_a, "backup_advance")
+    place_on_task(sq_sand_legionary_b, "backup_advance")
+    place_on_task(sq_sand_legionary_c, "backup_advance")
+    sc_sand_attack.wake()
     sleep_until(squads_dead([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c, sq_dropship_base], []))
     plains_done = true
+
+script sc_sand_attack():
+    sleep_until(squads_dead([sq_anchor_centurion], []))
+    for sq in [sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
+        sq.set_task("0x034BA9A5")
+
+def place_on_task(sq, task):
+    sq.set_task(task)
+    carry_mark(sq)
+    sq.place()
 
 def plains_cleared():
     return plains_done

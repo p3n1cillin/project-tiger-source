@@ -72,3 +72,23 @@ describe("The Black Garden follows the reference script on the content export", 
     assert.ok(first(logs, /sq_boss:set_task\(0xA86C1F90\)/) <= boss, "the hydra's task before it drops");
   });
 });
+
+const M01 = "act_mars_m01_valley";
+describe("Exclusion Zone follows the reference script on the content export", { skip }, () => {
+  it("the valley's gate and cable stand at 0 as the bundle loads", async () => {
+    const logs = await replay(M01, 60);
+    assert.ok(first(logs, /^lua scp_specops_gate\.o_sunken_warpgate t4#\d+ device position 0 /) < 1);
+    assert.ok(first(logs, /^lua scp_specops_overload\.o_valley_cable t4#\d+ device position 0 /) < 1);
+  });
+  it("the base waves go to the reference's tasks and the sand legionaries attack once the centurion is down", async () => {
+    const logs = await replay(M01, 1500);
+    const t = (re) => first(logs, re);
+    const l = t(/sq_base_legionary_a:set_task\(.*\)/);
+    near(t(/sq_base_phalanx:set_task\(.*\)/), l + 3, "the phalanx 3 s after the legionaries");
+    near(t(/sq_backup_legionary_a:set_task\(.*\)/), l + 6, "the backup 3 s after that");
+    assert.ok(t(/sq_anchor_centurion:set_task\(.*\)/) < t(/sq_sand_legionary_a:set_task\(.*\)/));
+  });
+});
+function near(a, b, what) {
+  assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a} vs ${b}`);
+}
