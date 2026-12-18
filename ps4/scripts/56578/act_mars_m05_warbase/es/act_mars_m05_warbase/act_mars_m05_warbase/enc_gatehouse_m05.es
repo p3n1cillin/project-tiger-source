@@ -27,6 +27,7 @@ object mc_door_a
 object mc_door_b
 trigger_volume tv_bubble
 player_trigger pt_bubble bind(tv_bubble)
+objective obj_gatehouse_m05
 squad sq_wave_1_a
 squad sq_wave_1_b
 squad sq_wave_2_a
@@ -41,8 +42,6 @@ act_mars_m05_warbase_squadwait cw_2
 act_mars_m05_warbase_squadwait cw_3
 act_mars_m05_warbase_squadwait cw_4
 act_mars_m05_warbase_squadwait cw_5
-act_mars_m05_warbase_squadwait cw_6
-act_mars_m05_warbase_squadwait cw_7
 
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -58,10 +57,6 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == sq_wave_3_b:
         cw_5.mark()
-    if sq == sq_miniboss:
-        cw_6.mark()
-    if sq == sq_miniboss_backup:
-        cw_7.mark()
     pass
 
 def squad_gone(sq):
@@ -77,10 +72,6 @@ def squad_gone(sq):
         return cw_4.gone(sq_wave_3_a, "sq_wave_3_a", false, "")
     if sq == sq_wave_3_b:
         return cw_5.gone(sq_wave_3_b, "sq_wave_3_b", false, "")
-    if sq == sq_miniboss:
-        return cw_6.gone(sq_miniboss, "sq_miniboss", true, "a boss")
-    if sq == sq_miniboss_backup:
-        return cw_7.gone(sq_miniboss_backup, "sq_miniboss_backup", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -95,8 +86,6 @@ script carry_clock():
         held = cw_3.observe(sq_wave_2_b, "sq_wave_2_b", false, "") or held
         held = cw_4.observe(sq_wave_3_a, "sq_wave_3_a", false, "") or held
         held = cw_5.observe(sq_wave_3_b, "sq_wave_3_b", false, "") or held
-        held = cw_6.observe(sq_miniboss, "sq_miniboss", true, "a boss") or held
-        held = cw_7.observe(sq_miniboss_backup, "sq_miniboss_backup", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -147,8 +136,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the doors stand at device position 0 from the start (the 56578 reference script creates them at startup)
+# every squad of the bundle is pointed at its objective as the doors are made
 def place_doors():
+    for sq in [sq_wave_1_a, sq_wave_1_b, sq_wave_2_a, sq_wave_2_b, sq_wave_3_a, sq_wave_3_b, sq_miniboss, sq_miniboss_backup]:
+        sq.set_objective(obj_gatehouse_m05)
     mc_door_left.create()
     mc_door_left.set_device_position(0)
     mc_door_right.create()
@@ -161,33 +152,62 @@ def place_doors():
 def begin_waves():
     sc_gatehouse_waves.wake()
 
-# The groups in the order one run of the live capture shows them activate; each is placed once the one before is dead (ours). The side doors go to 1
-# as the first wave is placed and back to 0 as the second is placed (the 56578 reference script's values).
+# Three waves, each placed once the one before is dead, with the task each is given, the side doors and the waits between them (the 56578 reference script's
+# values and order). In the first two waves the first squad is told to press on as soon as at most one of its members is left.
 script sc_gatehouse_waves():
-    place_squads([sq_wave_1_a, sq_wave_1_b], [])
+    sq_wave_1_a.set_task("0xD15FEA85")
+    carry_mark(sq_wave_1_a)
+    sq_wave_1_a.place()
+    sq_wave_1_b.set_task("0xD15FEA85")
+    carry_mark(sq_wave_1_b)
+    sq_wave_1_b.place()
     mc_door_left.set_device_position(1)
     mc_door_right.set_device_position(1)
     mc_door_a.create()
     mc_door_b.create()
     o_device_invis_ambush.set_device_position(1)
+    sleep(2)
+    sleep_until(sq_wave_1_a.alive_count() <= 1)
+    sq_wave_1_a.set_task("0xFD3EEAFD")
     sleep_until(squads_dead([sq_wave_1_a, sq_wave_1_b], []))
-    place_squads([sq_wave_2_a, sq_wave_2_b], [])
+    sleep(5)
+    sq_wave_2_a.set_task("0xFD3EEAFE")
+    carry_mark(sq_wave_2_a)
+    sq_wave_2_a.place()
+    sq_wave_2_b.set_task("0xFD3EEAFE")
+    carry_mark(sq_wave_2_b)
+    sq_wave_2_b.place()
     mc_door_left.set_device_position(0)
     mc_door_right.set_device_position(0)
+    sleep(2)
+    sleep_until(sq_wave_2_a.alive_count() <= 1)
+    sq_wave_2_a.set_task("0x73A5C503")
     sleep_until(squads_dead([sq_wave_2_a, sq_wave_2_b], []))
-    place_squads([sq_wave_3_a, sq_wave_3_b], [])
+    sleep(4)
+    sq_wave_3_a.set_task("0x73A5C500")
+    carry_mark(sq_wave_3_a)
+    sq_wave_3_a.place()
+    sq_wave_3_b.set_task("0x73A5C500")
+    carry_mark(sq_wave_3_b)
+    sq_wave_3_b.place()
+    sleep(18)
+    sq_wave_3_a.set_task("0xB9BB1408")
+    sq_wave_3_b.set_task("0xB9BB1408")
     sleep_until(squads_dead([sq_wave_3_a, sq_wave_3_b], []))
-    place_squads([sq_miniboss, sq_miniboss_backup], [])
-    sleep_until(squads_dead([sq_miniboss, sq_miniboss_backup], []))
+    sleep(4)
     waves_done = true
 
-# the ambush door opens 0.7 s after the door button has been used, and the two doors the first wave created go (the 56578 reference script's timing;
-# the reference places the mini-boss then, ours has it with the waves)
+# The door button opens the way: 0.7 s later the mini-boss and its backup are placed (the reference's order, not the capture's) and the ambush door goes to 1
+# with the two doors the first wave made removed.
 def begin_ambush_door():
     sc_ambush_door.wake()
 
 script sc_ambush_door():
     sleep(0.7)
+    sq_miniboss.set_task("0xFD3EEAFF")
+    sq_miniboss.place()
+    sq_miniboss_backup.set_task("0xFD3EEAFF")
+    sq_miniboss_backup.place()
     ambush_door.set_device_position(1)
     mc_door_a.delete_object()
     mc_door_b.delete_object()

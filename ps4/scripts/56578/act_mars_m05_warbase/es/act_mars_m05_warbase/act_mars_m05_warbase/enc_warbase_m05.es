@@ -34,6 +34,7 @@ trigger_volume tv_legionary_sq2
 player_trigger pt_legionary_sq2 bind(tv_legionary_sq2)
 trigger_volume tv_phalanx_trench
 player_trigger pt_phalanx_trench bind(tv_phalanx_trench)
+objective obj_warbase_ch3
 squad sq_bridge_a_a
 squad sq_bridge_b_a
 squad sq_lastline
@@ -168,42 +169,85 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# the squads of the bundle are pointed at its objective; the bridge's front squads come when the party is close to the bridge
 def begin_bridge():
-    sc_bridge_approach.wake()
+    for sq in [sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_dropship, sq_lastline_top_a, sq_bridge_a_b, sq_bridge_b_b, sq_bridge_b_c, sq_preboss1, sq_preboss2, sq_boss_intro, sq_boss, sq_boss_reinforce, sq_dropship_c2, sq_boss_wave_a, sq_dropship_c1, sq_boss_wave_b]:
+        sq.set_objective(obj_warbase_ch3)
+    sc_bridge_front.wake()
+    sc_bridge_rear.wake()
+    sc_preboss.wake()
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_bridge_approach():
-    pt_bridge_spawn.reset()
-    sleep_until(pt_bridge_spawn.is_triggered())
-    place_squads([sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_dropship], [])
-    pt_bridge_approach.reset()
-    sleep_until(pt_bridge_approach.is_triggered())
-    place_squads([sq_lastline_top_a], [])
-    place_squads([sq_bridge_a_b], [])
-    place_squads([sq_bridge_b_b], [])
-    place_squads([sq_bridge_b_c], [])
+# the first bridge squads and the last line with the dropship; once the first squad is down the second one comes, then the top of the last line
+# (the 56578 reference script's tasks and waits; the dropship's flight is not written, it is only placed)
+script sc_bridge_front():
+    pt_bridge_spawn_close.reset()
+    sleep_until(pt_bridge_spawn_close.is_triggered())
+    sleep(1)
+    sq_bridge_a_a.set_task("0xAA177D62")
+    carry_mark(sq_bridge_a_a)
+    sq_bridge_a_a.place()
+    sq_bridge_b_a.set_task("0xAA177D61")
+    carry_mark(sq_bridge_b_a)
+    sq_bridge_b_a.place()
+    sq_lastline.set_task("0x14D4C3BE")
+    carry_mark(sq_lastline)
+    sq_lastline.place()
+    place_squads([sq_dropship], [])
+    sleep(2)
+    sleep_until(sq_bridge_a_a.alive_count() == 0)
+    sleep(2)
+    sq_bridge_a_b.set_task("0xAA177D62")
+    carry_mark(sq_bridge_a_b)
+    sq_bridge_a_b.place()
+    sleep(1)
+    sq_lastline_top_a.set_task("0x4970B3CA")
+    carry_mark(sq_lastline_top_a)
+    sq_lastline_top_a.place()
     sleep_until(squads_dead([sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_dropship, sq_lastline_top_a, sq_bridge_a_b, sq_bridge_b_b, sq_bridge_b_c], []))
     bridge_done = true
+
+# the second group of the bridge follows the first one's death, with its own waits
+script sc_bridge_rear():
+    sleep_until(pt_bridge_spawn_close.is_triggered())
+    sleep(3)
+    sleep_until(sq_bridge_b_a.alive_count() == 0)
+    sq_bridge_b_b.set_task("0xAA177D61")
+    carry_mark(sq_bridge_b_b)
+    sq_bridge_b_b.place()
+    sleep(2)
+    sleep_until(sq_bridge_b_b.alive_count() == 0)
+    sleep(1)
+    sq_bridge_b_c.set_task("0xAA177D61")
+    carry_mark(sq_bridge_b_c)
+    sq_bridge_b_c.place()
+
+script sc_preboss():
+    pt_preboss.reset()
+    sleep_until(pt_preboss.is_triggered())
+    sleep(1.4)
+    sq_preboss1.set_task("0x9AFB7BE3")
+    sq_preboss1.place()
+    sq_preboss2.set_task("0x9AFB7BE3")
+    sq_preboss2.place()
 
 def bridge_cleared():
     return bridge_done
 
+# The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them: the 4.5, 5,
+# 1.2, 7, 1, 17, 1 and 3 s of the reference); the intro squad, the boss 5 s later, the reinforcement with it, and the two dropships 10 s and 13 s after
+# that with the waves they carry (the waves and the reinforcement are the capture's, the reference does not name them).
 def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    pt_preboss.reset()
-    sleep_until(pt_preboss.is_triggered())
-    place_squads([sq_preboss1, sq_preboss2], [])
-    pt_boss.reset()
-    sleep_until(pt_boss.is_triggered())
+    sleep(39.7)
     place_squads([sq_boss_intro], [])
-    place_squads([sq_boss], [])
-    place_squads([sq_boss_reinforce], [])
-    place_squads([sq_dropship_c2], [])
-    place_squads([sq_boss_wave_a], [])
-    place_squads([sq_dropship_c1], [])
-    place_squads([sq_boss_wave_b], [])
+    sleep(5)
+    place_squads([sq_boss, sq_boss_reinforce], [])
+    sleep(10)
+    place_squads([sq_dropship_c2, sq_boss_wave_a], [])
+    sleep(3)
+    place_squads([sq_dropship_c1, sq_boss_wave_b], [])
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 

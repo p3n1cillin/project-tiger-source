@@ -48,11 +48,11 @@ describe("script text", () => {
       return i;
     };
     const order = [
-      "place_squads([sq_wave_1_a, sq_wave_1_b]", "mc_door_left.set_device_position(1)", "mc_door_right.set_device_position(1)", "mc_door_a.create()", "mc_door_b.create()",
-      "o_device_invis_ambush.set_device_position(1)", "place_squads([sq_wave_2_a, sq_wave_2_b]", "mc_door_left.set_device_position(0)", "mc_door_right.set_device_position(0)",
+      "sq_wave_1_a.place()", "mc_door_left.set_device_position(1)", "mc_door_right.set_device_position(1)", "mc_door_a.create()", "mc_door_b.create()",
+      "o_device_invis_ambush.set_device_position(1)", "sq_wave_2_a.place()", "mc_door_left.set_device_position(0)", "mc_door_right.set_device_position(0)",
     ].map(at);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    assert.match(g, /script sc_ambush_door\(\):\n {4}sleep\(0\.7\)\n {4}ambush_door\.set_device_position\(1\)/);
+    assert.match(g, /script sc_ambush_door\(\):\n {4}sleep\(0\.7\)\n(?: {4}.*\n)* {4}ambush_door\.set_device_position\(1\)/);
     assert.match(text(M05, "act_mars_m05_warbase_mission5.esp"), /sleep_until\(pf_placement_button_door\.used\(\)\)\n {4}pf_placement_button_door\.disarm\(\)\n {4}enc_gatehouse_m05\.begin_ambush_door\(\)\n {4}sleep_until\(enc_gatehouse_m05\.ambush_door_opened\(\)\)/);
   });
   it("The Black Garden opens the upper garden's door after the boss and the heart's door 27 s after the key's lasers", () => {
