@@ -116,6 +116,27 @@ You need Windows, Python 3, the project's emulator build and the local servers, 
    Writing `stop` to `bodylab/brain-control.txt` ends it early.
 3. Optional: `py -3 lab/crucible-bots/bodylab/spawnscan.py 20` records the map's spawn points.
 
+### In a strike (PvE)
+
+`brainsrun.py SECONDS pveonly follow map=WORLD route=RUN[:T0:T1][+RUN2...]` puts the bots on one team with you
+against the strike's enemies. `route=` names recordings of a player's run (`training/runs/RUN/track.csv`, one point
+every 3 m, gaps filled from the nav mesh); the bots follow it ahead of you and respawn on the nav mesh beside it.
+Options: `withyou` (you play alongside: your Guardian is never moved and nothing is used for you), `nosynth` (the
+bots' shots never write enemy health; only the game's own damage counts), `unlimited` (every gun stays topped up),
+`hitlog` (every hit to `bodylab/hitlog.csv`). The recordings come from a recorder that is not in this folder yet.
+Optional lab files, each set by an environment variable and skipped when unset:
+
+- `CB_BUNDLES_DIR`: a folder holding the lab's own content export `<world>.json`; the bots read squad row names from it
+  to know which squads the script waits on. Unset = no lookup.
+- `CB_HAZARDS_FILE`: a JSON file of no-go circles (metres) the bots steer around while phases 1 and 2 run, for example
+  a world's laser webs: `{"<world>": [[x, y, radius], ...]}`. Unset or unreadable = no hazards.
+
+When the script arms an interaction for the local Guardian, `brain.py` starts a helper, `useat.py`, which is not in this
+folder yet; without it the brain logs that and does nothing.
+
+Known open (Devil's Lair): bots run into the laser mesh, do not fight the Walker, and fall under the map
+when the strike moves into the ship's area.
+
 `bodylab.py` without `--attach` would boot into the map through a script that needs the lab's enemy
 content patch. That patch is built from game data, so it is not in the repository.
 

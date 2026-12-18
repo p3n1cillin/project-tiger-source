@@ -2,10 +2,13 @@
 """The crucible bots' pure parts (offline): the spawn map and the aim calibration. No game, no emulator."""
 import json
 import math
+import os
 import random
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 BODYLAB = Path(__file__).parents[1] / 'lab/crucible-bots/bodylab'
@@ -227,6 +230,81 @@ class CaveAndAddressTests(unittest.TestCase):
             src = (BODYLAB / name).read_text(encoding='utf-8')
             ast.parse(src, name)
             self.assertTrue(src.startswith('# SPDX-License-Identifier: GPL-2.0-or-later'), name)
+
+
+
+class StrikeModeTests(unittest.TestCase):
+    """brain.py's strike helpers when the lab's private files are missing (no game, no emulator)."""
+
+    def setUp(self):
+        import brain
+        self.brain = brain
+        self.env = {k: os.environ.pop(k, None) for k in ('CB_BUNDLES_DIR', 'CB_HAZARDS_FILE')}
+        self.saved = (brain.MAP_KEY, dict(brain._ROWKEY), dict(brain._HZ), dict(brain._PH), dict(brain._SF))
+        brain.MAP_KEY = 'testworld'
+        brain._ROWKEY.clear()
+        brain._HZ.update(file=None, v={})
+
+    def tearDown(self):
+        b = self.brain
+        b.MAP_KEY = self.saved[0]
+        b._ROWKEY.clear()
+        b._ROWKEY.update(self.saved[1])
+        b._HZ.update(self.saved[2])
+        b._PH.update(self.saved[3])
+        b._SF.update(self.saved[4])
+        for k, v in self.env.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+
+    def test_no_bundles_dir_skips_the_lookup(self):
+        with mock.patch.object(self.brain, 'script_waiting', lambda: None):
+            self.assertEqual(self.brain.wanted_types(), set())
+        self.assertNotIn('testworld', self.brain._ROWKEY)
+
+    def test_bundles_dir_maps_row_names_to_types(self):
+        with tempfile.TemporaryDirectory() as d:
+            export = {'bundles': [{'bundle': 0xAB, 'rows': [{'typeId': 1, 'typeIndex': 7, 'name': 'squad_a'}]}]}
+            Path(d, 'testworld.json').write_text(json.dumps(export), encoding='utf-8')
+            os.environ['CB_BUNDLES_DIR'] = d
+            with mock.patch.object(self.brain, 'script_waiting', lambda: None), \
+                    mock.patch.dict(self.brain._SW, {'wanted': ['squad_a']}):
+                self.assertEqual(self.brain.wanted_types(), {'ab/7'})
+
+    def test_no_hazards_file_means_no_hazards(self):
+        self.assertEqual(self.brain.hazards(), {})
+        self.brain._PH.update(t=time.time(), v=1)
+        self.assertEqual(self.brain.hazard_clamp((10.0, 0.0, 0.0), (20.0, 0.0, 0.0)), (10.0, 0.0, 0.0))
+
+    def test_hazards_file_pushes_a_goal_to_the_circle_edge(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, 'hazards.json')
+            path.write_text(json.dumps({'testworld': [[10.0, 0.0, 2.0]]}), encoding='utf-8')
+            os.environ['CB_HAZARDS_FILE'] = str(path)
+            self.brain._PH.update(t=time.time(), v=1)
+            x, y, _ = self.brain.hazard_clamp((10.0, 0.0, 0.0), (20.0, 0.0, 0.0))
+            self.assertAlmostEqual(x, 13.0)
+            self.assertAlmostEqual(y, 0.0)
+            self.brain._PH.update(t=time.time(), v=0)       # outside phases 1-2 nothing moves
+            self.assertEqual(self.brain.hazard_clamp((10.0, 0.0, 0.0), (20.0, 0.0, 0.0)), (10.0, 0.0, 0.0))
+
+    def test_unreadable_hazards_file_means_no_hazards(self):
+        os.environ['CB_HAZARDS_FILE'] = str(Path(tempfile.gettempdir(), 'no-such-hazards.json'))
+        self.assertEqual(self.brain.hazards(), {})
+
+    def test_missing_useat_helper_is_logged_and_nothing_starts(self):
+        b = self.brain
+        real = os.path.exists
+        said = []
+        b._SF['use_at'] = 0.0
+        b.os.path.exists = lambda p: True if str(p).endswith('.interactions.csv') else real(p)
+        try:
+            self.assertFalse(b.use_interaction(said.append))
+        finally:
+            b.os.path.exists = real
+        self.assertEqual(len(said), 1)
+        self.assertIn('useat.py is not in this folder', said[0])
 
 
 if __name__ == '__main__':

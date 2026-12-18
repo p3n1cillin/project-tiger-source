@@ -15,8 +15,8 @@ height (above the target's feet), +0x20 lead (seconds), +0x24..+0x2C the target'
 11:00 the cave's own tick-to-tick difference was too noisy: t-erratic 0-40%), +0x30 unused,
 +0x34 ticks aimed, +0x38 vmax^2 (m per tick), +0x3C scratch, +0x40 eye forward offset (m), +0x44 minimum
 horizontal distance, +0x48 write the eye point (1) or leave it (0), +0x4C eye only (1: the yaw/pitch stay Python's;
-13:10, you saw jumping bots shoot the ground: the eye point Python wrote per brain step went stale mid-jump), +0x50 address of the target's own velocity
-(its rigid body +0x230, m/s; 11:20: read every tick by the cave, instead of the Python velocity at +0x24, which lags
+jumping bots shot the ground: the eye point Python wrote per brain step went stale mid-jump), +0x50 address of the target's own velocity
+(its rigid body +0x230, m/s; read every tick by the cave, instead of the Python velocity at +0x24, which lags
 an erratic target by up to 0.4 s). Slots are 0x60 apart. data+0: on, +4: slot count.
 10:50: with the eye point written exactly at the head (no forward offset) a still dummy took 0/12: the shot likely
 starts inside the shooter's own head. brain.py has always put it 0.5 m ahead, as player 0's camera sits.
@@ -88,11 +88,19 @@ class GodAim:
         update 0x914A80 now goes through this cave, which jumps there."""
         a, base = self.act, self.g.base
         target = struct.pack('<Q', base + actions.TARGET)
-        host = a.los_code if a.los_code else a.code
-        blob = self.p.read(host, 0x200)
-        i = blob.rfind(target)
-        if i < 0:
-            raise OSError('no jump to 0x914A80 in the action cave')
+        # since the ray cave sits after the line-of-sight cave, the jump to the players update
+        # is in the RAY cave; looking only in the line-of-sight cave failed ('no jump to 0x914A80'), so the lock-on was
+        # off at the start of every match and the bots aimed with the slow Python aim (in sight but not firing 0.74).
+        # The last cave of the chain that holds the jump is the one to chain after.
+        host, i = None, -1
+        for h_ in (getattr(a, 'ray_code', None), a.los_code, a.code):
+            if h_:
+                i = self.p.read(h_, 0x200).rfind(target)
+                if i >= 0:
+                    host = h_
+                    break
+        if host is None:
+            raise OSError('no jump to 0x914A80 in the action caves')  # 56578, unverified
         c = bytearray(CAVE)
         for tag, v in ((b'\x33' * 8, self.data), (b'\x11' * 8, base + actions.TARGET)):
             j = c.index(tag); c[j:j + 8] = struct.pack('<Q', v)
@@ -121,7 +129,7 @@ class GodAim:
             self.clear(i)
             return False
         if origin_p0:
-            # 12:15 test (you saw the bullets land at your feet): a LOCALIZED bot's shot may start at the local camera,
+            # a LOCALIZED bot's shot may start at the local camera,
             # i.e. yours (player 0's action +0xA0 is your eye point). Aim from there instead of from the bot.
             s_, eye, set_eye = self.g.base + actions.UPDATE + 0x20 + 0xA0, 0.0, False
         return self.aim_at(i, s_, t_, eye, aim_z, lead, vel, fwd, set_eye,

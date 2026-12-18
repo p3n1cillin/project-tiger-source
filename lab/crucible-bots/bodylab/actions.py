@@ -31,8 +31,7 @@ LOS_FN = 0x3F2680  # 56578 eboot address, unverified
 LOS_CAVE = bytes.fromhex('5756525141504151534154415548bb1111111111111111448b234183fc20760641bc200000004531ed4585e47428428b74eb10428b54eb1431ff48b82222222222222222ffd04288842b0008000041ffc54539e572d8ff4308415d415c5b41594158595a5e5f48b83333333333333333ffe0')
 # los data: +0 count (<= 32), +8 ticks, +0x10 pairs (u32 a, u32 b), +0x800 one result byte per pair
 
-# 16 Dec 08:45 (you: find the ray-casting navigation; your B16 notes: the ground-ahead check 0x4D0163 calls 0x20FAE0):
-# the game's ray query 0x20FAE0(rdi = query, rsi = result) -> al hit, run for a request table on the game's own thread,
+# The game's ray query 0x20FAE0(rdi = query, rsi = result) -> al hit, run for a request table on the game's own thread,
 # chained after the line-of-sight cave. Query (0x30 bytes, as 0x4D0163 and the LOS function 0x3F2680 build it):
 # +0 from (x, y, z, 1.0), +0x10 to (x, y, z, 1.0), +0x20 byte 1, +0x24 u32 collision filter (LOS 0x20000080; the
 # ground check: the unit's layer byte +0x18C | 0x80), +0x28 u32 bits 0-11 / 12-23 entity ids the ray ignores (0xFFF =

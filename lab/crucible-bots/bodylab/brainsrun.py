@@ -14,6 +14,94 @@ if 'pveonly' in sys.argv[2:]:
 for a_ in sys.argv[2:]:
     if a_.startswith('map='):
         brain.MAP_KEY = a_[4:]
+    if a_.startswith('route='):     # strike objective mode: route=RUN[:T0:T1][+RUN2[:T0:T1]...]
+        # (training/runs/RUN/track.csv, one point per 3 m). Several recordings joined in order; a gap of more
+        # than 15 m between two recordings (or inside one: a respawn) is filled from the nav mesh (GameNav.path)
+        import csv as _csv, math as _m
+        segs_ = []
+        for part_ in a_[6:].split('+'):
+            parts_ = part_.split(':')
+            t0_ = float(parts_[1]) if len(parts_) > 1 else 0.0
+            t1_ = float(parts_[2]) if len(parts_) > 2 else 1e9
+            rows_ = list(_csv.DictReader(open(os.path.join(MOD, 'training', 'runs', parts_[0], 'track.csv'), encoding='utf-8')))
+            world_ = brain.MAP_KEY if brain.MAP_KEY != 'default' else (rows_[0]['world'] if rows_ else None)
+            seg_ = []
+            segt_ = []                          # the run time of each kept point (jumps and triggers map to it)
+            for r_ in rows_:
+                if r_['world'] != world_ or not (t0_ <= float(r_['t']) <= t1_):
+                    continue
+                q_ = (float(r_['x']), float(r_['y']), float(r_['z']))
+                if abs(q_[0]) + abs(q_[1]) < 1.0:     # (0, 0, 0) rows (no body: dead / loading) killed your Guardian
+                    continue
+                if not seg_ or _m.dist(q_, seg_[-1]) >= 3.0:
+                    seg_.append(q_); segt_.append(float(r_['t']))
+            # your jump presses (inputs.csv pad.cross going to 1) and the script triggers the client reported
+            # (events.csv 'trigger 0x... reported') in this recording, as times
+            run_dir_ = os.path.join(MOD, 'training', 'runs', parts_[0])
+            jt_, tt_ = [], []
+            try:
+                for r_ in _csv.DictReader(open(os.path.join(run_dir_, 'inputs.csv'), encoding='utf-8')):
+                    if r_['control'] == 'pad.cross' and float(r_['value'] or 0) > 0.5 and t0_ <= float(r_['t']) <= t1_:
+                        jt_.append(float(r_['t']))
+            except (OSError, KeyError, ValueError):
+                pass
+            try:
+                for r_ in _csv.DictReader(open(os.path.join(run_dir_, 'events.csv'), encoding='utf-8')):
+                    if r_['kind'] == 'trigger' and r_['detail'].startswith('trigger 0x') and r_['detail'].endswith('reported') \
+                            and t0_ <= float(r_['t']) <= t1_:
+                        tt_.append(float(r_['t']))
+            except (OSError, KeyError, ValueError):
+                pass
+            segs_.append((seg_, segt_, jt_, tt_))
+        pts_, fills_ = [], []
+        jumps_, secs_ = set(), []
+        nav_ = None
+        for seg_, segt_, jt_, tt_ in segs_:
+            base_ = None
+            for q_ in seg_:
+                if pts_ and _m.dist(q_, pts_[-1]) > 15.0:
+                    try:
+                        if nav_ is None:
+                            nav_ = brain.GameNav(os.path.join(HERE, f'navmesh-{brain.MAP_KEY}.json'))
+                        # avoid=X:Y:R[,X:Y:R] keeps the fill away from places (the fill can run through
+                        # enemies off the recorded path)
+                        av_ = [tuple(float(v) for v in t.split(':')) for a2_ in sys.argv[2:] if a2_.startswith('avoid=')
+                               for t in a2_[6:].split(',')]
+                        try:
+                            p_ = [list(w) for w in nav_.nm.route(tuple(pts_[-1][:3]), tuple(q_[:3]), avoid=av_).points] if av_ else nav_.path(pts_[-1], q_)
+                        except Exception:  # noqa: BLE001
+                            p_ = None
+                    except Exception:  # noqa: BLE001
+                        p_ = None
+                    if p_:
+                        for w_ in p_[1:-1]:
+                            while _m.dist(w_, pts_[-1]) > 3.0:
+                                d_ = _m.dist(w_, pts_[-1])
+                                pts_.append(tuple(pts_[-1][k] + (w_[k] - pts_[-1][k]) * 3.0 / d_ for k in range(3)))
+                        fills_.append((len(pts_), round(_m.dist(pts_[-1], q_), 1)))
+                if base_ is None:
+                    base_ = len(pts_)
+                pts_.append(q_)
+            if seg_ and base_ is not None:
+                nearest_ = lambda t_: base_ + min(range(len(segt_)), key=lambda q2_: abs(segt_[q2_] - t_))
+                jumps_.update(nearest_(t_) for t_ in jt_)
+                secs_ += [nearest_(t_) for t_ in tt_]
+        brain.STRIKE_ROUTE[:] = pts_
+        brain.ROUTE_JUMPS.clear(); brain.ROUTE_JUMPS.update(jumps_)
+        brain.ROUTE_SECTIONS[:] = sorted(set(secs_))
+        print(f'route: {len(jumps_)} jump points, sections end at {brain.ROUTE_SECTIONS}')
+        print(f'route: {len(pts_)} points from {len(segs_)} recording(s); nav-mesh fills {fills_}')
+        brain.FOLLOW = True               # strike rules (one team, respawn on the nav mesh), goal = the route
+    if a_.startswith('aimz='):      # PvE aim height above the enemy's part (A/B for the self-hits)
+        brain.PVE_AIM_Z = float(a_[5:])
+    if a_ == 'labaids':            # lab 'fall:' of stuck squads + rescue teleports (off by default)
+        brain.LAB_AIDS = True
+    if a_ == 'withyou':            # you play alongside: your Guardian is never moved, no uses done for you
+        brain.WITH_YOU[0] = True
+    if a_ == 'nolock':             # PvE without the in-game lock-on (Python aim), A/B for self-hits
+        brain.PVE_LOCK = False
+    if a_.startswith('fwd='):       # eye point this far ahead of the head (A/B for bots hitting themselves)
+        brain.GOD_FWD = float(a_[4:])
 if 'mixed' in sys.argv[2:]:       # 01:15 team A pro, team B normal
     brain.MIXED_SKILL = True
 if 'mixedb' in sys.argv[2:]:      # 02:00 team B pro (the idle player 0 is on team A and feeds team B kills)
@@ -34,6 +122,18 @@ if 'norespawn' in sys.argv[2:]:
     brain.MAX_RESPAWNS = 0
 if 'nospread' in sys.argv[2:]:
     brain.SPREAD_AT_START = False
+if 'follow' in sys.argv[2:] and 'pveonly' in sys.argv[2:] and 'refill' not in sys.argv[2:]:
+    brain.REAL_AMMO = True        # strike mode plays on the game's own ammo (no refills, no empty heavy)
+if 'hitlog' in sys.argv[2:]:       # every HUD hit pair -> bodylab/hitlog.csv (ground truth, bots v enemies)
+    brain.HITLOG = open(os.path.join(HERE, 'hitlog.csv'), 'a')
+    brain.HITLOG.write('t,attacker,victim_player,victim_handle,x,y,z,health_before,shield_before,health_dmg,shield_dmg,crit\n')
+if 'topped' in sys.argv[2:]:       # ammo always topped off for the bot tests (heavy still only when loaded)
+    brain.REAL_AMMO = False
+if 'unlimited' in sys.argv[2:]:    # every gun topped up, heavy too
+    brain.REAL_AMMO = False
+    brain.UNLIMITED = True
+if 'nosynth' in sys.argv[2:]:   # bots' shots and melee never write enemy health; any enemy that
+    brain.SYNTH_PVE = False       # dies was killed by the game's own damage (a real shot or your weapon)
 g = lab.Game()
 log = open(os.path.join(HERE, 'brainsrun.txt'), 'a')
 def say(m):
@@ -64,8 +164,17 @@ if brain.FOLLOW:   # 06:00 strike mode: only the bots that have a body now (old 
             return bool(_ac.pose(g, i))
         except OSError:
             return False
-    BOTS = [i for i in BOTS if _has_body(i)]
-# 13:20 (you stood still and 3 bots missed you for 5 s): a bot with YOUR identity shooting you is the local player
+    # on a strike route the bots of THIS session that
+    # are dead now are kept; the brain respawns them at the front (its normal rebuild after a death)
+    if brain.STRIKE_ROUTE and 'alldead' not in sys.argv[2:]:
+        _live_now = [i for i in BOTS if _has_body(i)]
+        if not _live_now:
+            print('route mode: no bot has a body; keeping all', BOTS, 'for respawn')
+        else:
+            BOTS = _live_now
+    else:
+        BOTS = [i for i in BOTS if _has_body(i)]
+# a bot with YOUR identity shooting you is the local player
 # shooting himself, which the game likely ignores; and your identity is why their medals/supers are yours.
 #   nolocal     no bot gets your identity
 #   localallies only your teammates do (bot-vs-bot damage was thought to need a local attacker or victim)
