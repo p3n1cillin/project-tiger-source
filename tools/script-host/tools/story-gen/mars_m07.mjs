@@ -4,6 +4,7 @@ import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m07_lowergarden";
 const CHK = "enc_checkpoint_amb1";
@@ -437,101 +438,57 @@ script sc_catacombs():
       bundle: UPP,
       header: `The upper garden: the bundle ${UPP} (slice set 200). Written: the squads one run of the live capture shows activate on the entry to 200, in that order (the overlook's hobgoblin; the gulch's cyclops, the landing's harpies and the gulch goblins; the overlook goblin and the pit's goblins; the boss with its cloud; the pit's last goblins; the stairs; the bottom), and the four triggers (pt_gulch, pt_pit, pt_stair, pt_bottom, each behind a volume; read from the names, ours). Written besides: the door to the lower garden (o_door_lowergarden), created shut as the upper garden begins and set to device position 1 1 s after the boss is dead (the 56578 reference script's value and timing). The order of the placements, their tasks, the clouds that lower the cyclops, the second goblin wave and the hydra (the cloud places, the pilot drops the squad, the cloud goes when the drop is done) and the fall-back of the overlook hobgoblins are the 56578 reference script's, not the capture's. Not written: the announce sequence, the kill volumes and nav points.`,
       body(e) {
-        e.bools.push("pit_door_done = false", "hydra_late = false");
+        e.bools.push("hydra_late = false");
         e.obj("o_door_lowergarden");
         e.trig("pt_gulch", "pt_pit", "pt_stair", "pt_bottom");
         e.decl("objective", "obj_uppergarden_m07");
         e.sq(...UPP_ALL);
         UPP_PILOTS.forEach((p) => e.member(p));
-        // one placement line pair per squad: its task, then the placement (the task names are the reference's values)
-        const put = (...pairs) => pairs.map(([sq, task]) => `    ${sq}.set_task("${task}")\n    ${sq}.place()`).join("\n");
-        const tasks = (task, ...sqs) => sqs.map((sq) => [sq, task]);
-        const GOBLIN_A = ["sq_gulch_goblin_a_a", "0x5BE4444B"];
-        return `# the door to the lower garden is made shut and every squad of the bundle is pointed at its objective; the overlook and the landing are held from the start
+        const T = (task, ...sqs) => sqs.map((sq) => [sq, task]);
+        const pl = (n) => `sq_cloud_${n}__pilot`;
+        return `${PRELUDE}
+
+# The upper garden as lanes of beats (see beats.mjs; tasks, triggers and gaps are the 56578 reference script's values). A cloud lowers the squads it brings
+# (the drop is a squad's placement) and leaves. The door to the lower garden shuts at the start.
 def begin_upper():
     o_door_lowergarden.create()
     for sq in ${e.list(UPP_ALL)}:
         sq.set_objective(obj_uppergarden_m07)
-${put(["sq_overlook_hobgoblin", "0x63C285F2"], ["sq_overlook_goblin", "0x2F9FD614"], ...tasks("0x79D3D3CE", "sq_landing_harpy_a", "sq_landing_harpy_b", "sq_landing_harpy_c"))}
-    sc_overlook_retreat.wake()
-    sc_gulch_waves.wake()
-    sc_pit_hydra.wake()
-    sc_descent.wake()
+    ${beats(e, [
+      ["place", ["sq_overlook_hobgoblin", "0x63C285F2"], ["sq_overlook_goblin", "0x2F9FD614"], ...T("0x79D3D3CE", "sq_landing_harpy_a", "sq_landing_harpy_b", "sq_landing_harpy_c")],
+      ...["lane_overlook", "lane_gulch", "lane_pit", "lane_descent"].map((n) => ["wake", n]),
+    ])}
 
-# once one overlook hobgoblin is down the rest pull back to the goblins' task
-script sc_overlook_retreat():
-    sleep_until(sq_overlook_hobgoblin.alive_count() > 0)
-    sleep_until(sq_overlook_hobgoblin.alive_count() <= 1)
-    sleep(1)
-    sq_overlook_hobgoblin.set_task("0x2F9FD614")
+${lane(e, "lane_overlook", [["thin", "sq_overlook_hobgoblin", 2, 1], 1, ["tasks", ["sq_overlook_goblin", "0x2F9FD614"]]])}
 
-# A squad that warps in is dropped by the pilot of a cloud squad; the drop is the squad's placement. ours: the wait for the drop to end is capped, so a drop the
-# client never finishes cannot hold what comes after it (open value)
-def warp_in(cloud, pilot, squads):
-    cloud.place()
-    for sq in squads:
-        pilot.drop_squad(sq)
+${lane(e, "lane_gulch", [
+  ["trig", "pt_gulch"], 1,
+  ["place", "sq_cloud_gulch_cyclops"], ["dropin", pl("gulch_cyclops"), "sq_gulch_cyclops"], ["remove", "sq_cloud_gulch_cyclops"],
+  ["place", "sq_cloud_gulch"], ["dropin", pl("gulch"), ["sq_gulch_goblin_a_a", "0x5BE4444B"], ["sq_gulch_goblin_a_b", "0x4FE0C811"]],
+  ["down", "sq_gulch_cyclops"], 4,
+  ["dropin", pl("gulch"), ["sq_gulch_goblin_b_a", "0x5BE4444B"]], 2,
+  ["tasks", ["sq_gulch_goblin_a_a", "0x4FE0C811"]], ["remove", "sq_cloud_gulch"], 1, ["tasks", ["sq_gulch_goblin_b_a", "0x4FE0C811"]],
+])}
 
-def warp_done(pilot):
-    sleep_until_timeout(not pilot.is_dropping(), 60)  # open value: ours
+${lane(e, "lane_pit", [
+  ["trig", "pt_pit"], 1, ["place", ...T("boss", "sq_pit_goblin_a", "sq_pit_goblin_b")], 2,
+  ["place", "sq_cloud_boss"], ["dropin", pl("boss"), ["sq_boss", "0xA86C1F90"]], ["remove", "sq_cloud_boss"], 3,
+  ["place", ["sq_pit_goblin_c", "boss"]], ["wake", "lane_hydra_cap"],
+  ["raw", "sleep_until(hydra_down() or hydra_late)"], 1, ["prop", "o_door_lowergarden", 1], 3, ["flag", "pit_door_done"],
+])}
 
-# the gulch: the cyclops warps in alone and the goblins follow on the second cloud, a first pair at once and the last one 4 s after the cyclops is down.
-# ours: the cyclops wait is capped at 180 s (open value), so a cyclops the client never reports cannot hold the last goblins back
-script sc_gulch_waves():
-    sleep_until(pt_gulch.is_triggered())
-    sleep(1)
-    warp_in(sq_cloud_gulch_cyclops, sq_cloud_gulch_cyclops__pilot, [sq_gulch_cyclops])
-    warp_done(sq_cloud_gulch_cyclops__pilot)
-    sq_cloud_gulch_cyclops.remove()
-    sq_gulch_goblin_a_a.set_task("${GOBLIN_A[1]}")
-    sq_gulch_goblin_a_b.set_task("0x4FE0C811")
-    warp_in(sq_cloud_gulch, sq_cloud_gulch__pilot, [sq_gulch_goblin_a_a, sq_gulch_goblin_a_b])
-    sleep_until_timeout(sq_gulch_cyclops.alive_count() == 0, 180)  # open value: ours
-    sleep(4)
-    warp_done(sq_cloud_gulch__pilot)
-    sq_gulch_goblin_b_a.set_task("${GOBLIN_A[1]}")
-    warp_in(sq_cloud_gulch, sq_cloud_gulch__pilot, [sq_gulch_goblin_b_a])
-    sleep(2)
-    sq_gulch_goblin_a_a.set_task("0x4FE0C811")
-    warp_done(sq_cloud_gulch__pilot)
-    sq_cloud_gulch.remove()
-    sleep(1)
-    sq_gulch_goblin_b_a.set_task("0x4FE0C811")
-
-# the pit: two goblin squads, the hydra 2 s later on its cloud, a third goblin squad 3 s after that. The door to the lower garden opens 1 s after the hydra is dead
-# and the kill ends 3 s after the door (the live capture: 2.9 s). ours: a missing report for the hydra is capped (sc_hydra_cap)
-script sc_pit_hydra():
-    sleep_until(pt_pit.is_triggered())
-    sleep(1)
-${put(...tasks("boss", "sq_pit_goblin_a", "sq_pit_goblin_b"))}
-    sleep(2)
-    sq_boss.set_task("0xA86C1F90")
-    warp_in(sq_cloud_boss, sq_cloud_boss__pilot, [sq_boss])
-    warp_done(sq_cloud_boss__pilot)
-    sq_cloud_boss.remove()
-    sleep(3)
-${put(["sq_pit_goblin_c", "boss"])}
-    sc_hydra_cap.wake()
-    sleep_until(hydra_down() or hydra_late)
-    sleep(1)
-    o_door_lowergarden.set_device_position(1)
-    sleep(3)
-    pit_door_done = true
-
-# the stair squads at their trigger, then the bottom's
-script sc_descent():
-    sleep_until(pt_stair.is_triggered())
-    sleep(1)
-${put(["sq_stair_goblin", "0x42775CC8"], ...tasks("0x3576FE3E", "sq_stair_hobgoblin_a", "sq_stair_hobgoblin_b"))}
-    sleep_until(pt_bottom.is_triggered())
-    sleep(1)
-${put(["sq_bottom_minotaur", "0x4566D60C"], ...tasks("0x24A8D618", "sq_bottom_harpy_a", "sq_bottom_harpy_b"))}
+${lane(e, "lane_descent", [
+  ["trig", "pt_stair"], 1,
+  ["place", ["sq_stair_goblin", "0x42775CC8"], ...T("0x3576FE3E", "sq_stair_hobgoblin_a", "sq_stair_hobgoblin_b")],
+  ["trig", "pt_bottom"], 1,
+  ["place", ["sq_bottom_minotaur", "0x4566D60C"], ...T("0x24A8D618", "sq_bottom_harpy_a", "sq_bottom_harpy_b")],
+])}
 
 def hydra_down():
-    return ${e.D("sq_boss")}
+    return placed_sq_boss and ${e.D("sq_boss")}
 
-# a hydra the client never reports must not hold the door shut for ever: after 20 minutes it opens anyway (open value: ours)
-script sc_hydra_cap():
+# a hydra the client never reports must not hold the door shut for ever: after 20 minutes it opens anyway (open value, ours)
+script lane_hydra_cap():
     sleep(1200)
     hydra_late = true
 
