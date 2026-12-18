@@ -3,12 +3,24 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\bundle_529d4bdc.es
 #
-# Entrance dialogue in 56578 reference order. The bundle name is ours.
+# The Ghost lines, the music and their triggers in the 56578 reference script's order. The bundle
+# name is ours.
 
 @activity_bundle(0x529d4bdc)
+sequence md_vn01_020_50
 sequence md_vn01_020_60
 sequence md_vn01_020_70
 sequence md_vn01_020_100
+sequence md_vn01_010_60
+sequence md_vn01_010_70
+sequence md_vn01_010_80
+sequence md_vn01_010_90
+sequence venus_m01_music_cue1
+sequence venus_m01_music_ascent
+trigger_volume tv_vn01_010_70
+player_trigger pt_vn01_010_70 bind(tv_vn01_010_70)
+trigger_volume tv_venus_m01_cue1_start
+player_trigger pt_venus_m01_cue1_start bind(tv_venus_m01_cue1_start)
 
 def arm_squad(sq):
     pass

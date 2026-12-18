@@ -101,6 +101,7 @@ script main():
     enc_entrance_m01.place_march1()
     print("venus: waiting march1 for sq_march01")
     wait_march1.restart()
+    bundle_529d4bdc.venus_m01_music_cue1.set_switch_mask(7)
     sleep_until(bundle_529d4bdc.md_vn01_020_70.is_done())
     print("venus: released md_vn01_020_70 done")
     print("venus: waiting pf_kill_vex incoming line")

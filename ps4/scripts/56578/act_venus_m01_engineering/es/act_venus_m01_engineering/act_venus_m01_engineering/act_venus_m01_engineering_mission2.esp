@@ -15,27 +15,42 @@
 # each scan wait starts once the objective's incoming line has finished (up to 15 s, so a little
 # later than the reference, whose wait is not held by that line); each completion plays the
 # objective's completion line and the phase waits for it, as the reference waits for its Ghost
-# line. An optional reminder line before the second sensor and a closing line are not rows of this
-# bundle and are not written.
+# line. The reference's lines follow: the first scan's line plays with its completion and holds
+# the second objective back, the nag line comes 20 s after the second objective begins unless its
+# trigger fires first, the second scan's line and the closing line are waited for. The reference
+# waits one second after the players are ready: here the cinematic phase has already gone live.
 
 act_venus_m01_engineering_objective_nav pf_sensor01
 act_venus_m01_engineering_objective_nav pf_sensor02
 encounter_handle bundle_22859cf8
+encounter_handle bundle_529d4bdc
 
 script init(): pass
 
 script complete(): pass
 
+script sc_nag_sensor02():
+    sleep_until_timeout(bundle_529d4bdc.pt_vn01_010_70.is_triggered(), 20)
+    bundle_529d4bdc.md_vn01_010_70.start()
+
 script main():
+    sleep(1)
     pf_sensor01.announce()
     bundle_22859cf8.arm_sensor01()
     sleep_until(bundle_22859cf8.sensor01_used())
     bundle_22859cf8.sensor01_disarm()
     sleep(54)  # the Ghost's scan: the 56578 reference script's wait for the first scan (stand-in: that it follows the use is not observed)
+    bundle_529d4bdc.md_vn01_010_60.start()
     pf_sensor01.finish()
+    sleep_until(bundle_529d4bdc.md_vn01_010_60.is_done())
+    sc_nag_sensor02.wake()
     pf_sensor02.announce()
     bundle_22859cf8.arm_sensor02()
     sleep_until(bundle_22859cf8.sensor02_used())
     bundle_22859cf8.sensor02_disarm()
     sleep(40)  # the Ghost's scan: the 56578 reference script's wait for the second scan (stand-in: that it follows the use is not observed)
+    bundle_529d4bdc.md_vn01_010_80.start()
     pf_sensor02.finish()
+    sleep_until(bundle_529d4bdc.md_vn01_010_80.is_done())
+    bundle_529d4bdc.md_vn01_010_90.start()
+    sleep_until(bundle_529d4bdc.md_vn01_010_90.is_done())

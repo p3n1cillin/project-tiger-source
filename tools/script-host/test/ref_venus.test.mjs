@@ -6,6 +6,7 @@
 // a door opens or a squad stands in game.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -74,6 +75,29 @@ describe("Eye of a Gatelord follows the reference", { skip: skipFor(M07) }, () =
     assert.ok(at(logs, /lifetime end_game \(results, 30 s\)/) >= at(logs, seq("md_vn07_020_130", "play")), "the game ends after the lines");
   });
 });
+const M01 = "act_venus_m01_engineering";
+const esText = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, w, file), "utf8");
+describe("A Stranger's Call follows the reference", { skip: skipFor(M01) }, () => {
+  it("the cinematic waits 10 s, each scan's line follows its completion, the nag comes 20 s into the second sensor, the entrance music steps", async () => {
+    const logs = await replay(M01, 270);
+    const cine = at(logs, /cinematic start/);
+    assert.ok(cine >= 10 && cine < 13, `the cinematic starts about 10 s in (${cine})`);
+    const s1 = at(logs, obj("pf_sensor01", "complete"));
+    near(at(logs, seq("md_vn01_010_60", "play")), s1, "the first scan's line plays with its completion");
+    const s2 = at(logs, obj("pf_sensor02", "incoming"));
+    assert.ok(at(logs, seq("md_vn01_010_60", "play")) < s2, "the second sensor waits for the line");
+    near(at(logs, seq("md_vn01_010_70", "play")), at(logs, obj("pf_sensor02", "incoming")) + 20, "the nag is 20 s into the second sensor");
+    inOrder([at(logs, obj("pf_sensor02", "complete")), at(logs, seq("md_vn01_010_80", "play")), at(logs, seq("md_vn01_010_90", "play"))], "second scan, its line, the closing line");
+    inOrder([at(logs, /venus_m01_music_cue1 t5#\d+ set_switch_mask\(2\)/), at(logs, /venus_m01_music_cue1 t5#\d+ set_switch_mask\(3\)/), at(logs, seq("md_vn01_020_50", "play")), at(logs, seq("md_vn01_020_60", "play")), at(logs, /set_switch_mask\(7\)/)], "music steps with the entrance");
+  });
+  it("the outro stops the music, completes the activity 4 s later, then plays the cinematic", () => {
+    const o = esText(M01, `${M01}_mission6.esp`);
+    const order = ["music_cue1.stop()", "sleep(4)", "set_activity_complete()", "pf_113_str.play()", "music_ascent.start()"].map((x) => o.indexOf(x));
+    assert.ok(order.every((i) => i >= 0));
+    inOrder(order, "outro order");
+  });
+});
+
 if (process.env.REF_DUMP) {
   const logs = await replay(process.env.REF_DUMP, Number(process.env.REF_SECONDS ?? 600));
   for (const l of logs) console.log(`${l.t.toFixed(1)} ${l.text}`);

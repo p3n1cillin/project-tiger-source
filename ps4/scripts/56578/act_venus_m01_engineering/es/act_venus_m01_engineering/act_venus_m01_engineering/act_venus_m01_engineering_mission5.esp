@@ -110,6 +110,7 @@ script main():
     enc_entrance_m01.place_anchors()
     print("venus: waiting anchors for sq_def_anchor01, sq_def_anchor02")
     wait_anchors.restart()
+    bundle_529d4bdc.venus_m01_music_cue1.set_switch_mask(15)
     sleep_until(wait_anchors.is_finished(), 0)
     print("venus: released anchors after sq_def_anchor01, sq_def_anchor02")
     if enc_entrance_m01.sq_cloud01.has_report() and enc_entrance_m01.sq_cloud01.count_at_firing_area() > 0:
@@ -147,7 +148,9 @@ script main():
     else:
         print("venus: released pf_resist_vex completion line at 15 s limit")
     print("venus: waiting 6 s for closing dialogue")
-    sleep(6)
+    sleep(1)
+    bundle_529d4bdc.venus_m01_music_cue1.set_switch_mask(31)
+    sleep(5)
     print("venus: released 6 s before closing dialogue")
     print("venus: waiting md_vn01_020_100")
     bundle_529d4bdc.md_vn01_020_100.start()
