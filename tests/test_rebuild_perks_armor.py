@@ -1,7 +1,12 @@
 import importlib.util
+import io
+import json
 from pathlib import Path
 import struct
+import sys
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -43,6 +48,25 @@ class ArmourAbilityOptions(unittest.TestCase):
     def test_inactive_nodes_add_nothing(self):
         self.grid([(0x0DED366D, 5)])
         self.assertEqual(self.rp.ability_options_for_spec(self.tg, "7"), [])
+
+    def test_rebuild_merges_only_equipped_armor_options_when_enabled(self):
+        self.grid([(1, 3)])
+        with patch.object(self.tg, "abilities", side_effect=lambda *_: {
+            "slots": [{"slot": 3, "row": 3, "options": ["0x00000002"]}]
+        }), patch.object(self.rp, "load_talent_grid", return_value=self.tg):
+            def rebuild(*args):
+                output = io.StringIO()
+                with patch.object(sys, "argv", ["rebuild_perks.py", "--subclass", "0:0", *args]), redirect_stdout(output):
+                    self.assertEqual(self.rp.main(), 0)
+                return json.loads(output.getvalue())["slots"][0]["options"]
+
+            option = "--armor-ability-options"
+            boots = ("--item", "7:0")
+            default_options = ["0x00000002"]
+            self.assertEqual(rebuild(*boots), default_options)
+            self.assertEqual(rebuild(option, *boots), [*default_options, "0x00000001"])
+            self.assertEqual(rebuild(option, "--item", "7"), default_options)
+            self.assertEqual(rebuild(option), default_options)
 
 
 if __name__ == "__main__":
