@@ -123,6 +123,8 @@ cmd_prepare() { # $1 = hosted: only the client patch
     mv "$MANIFEST.tmp" "$MANIFEST"
     local sha; sha="$(shasum -a 256 "$MANIFEST" | cut -d' ' -f1)"
     if [[ "$sha" == "$MANIFEST_PIN" ]]; then say "ok: manifest matches the pinned 56578 manifest"
+    elif grep -aqs CUSA00219 "$D1_GAME/sce_sys/param.sfo"; then
+        say "WARNING: your copy of the game does not look complete: its package list differs from a full CUSA00219 01.33 copy. The game will probably crash after 'Preparing'. Copy the game and its update again, then prepare again (manifest sha256 $sha)."
     else say "NOTE: manifest sha256 $sha differs from the CUSA00219 pin (expected for another region's packages; tell the developer)"; fi
     # The lab client patch with AppVer matched to a base+update dump (APP_VER 01.33).
     sed 's/AppVer="01.00"/AppVer="01.33"/g' "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"
