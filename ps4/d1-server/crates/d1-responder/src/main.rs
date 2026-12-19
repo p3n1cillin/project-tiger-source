@@ -801,7 +801,7 @@ async fn signon(
         _ => {
             let ev = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_string());
             let cfg = SignonCfg {
-                silo_id: ev("D1_SIGNON_SILO", "12345").parse().unwrap_or(12345),
+                silo_id: signon_silo(),
                 environment: ev("D1_SIGNON_ENV", "live"),
                 // Default to the sealed namespace's own address: the next gate is the client trying
                 // to reach BAP, and we want that attempt to land somewhere we can observe.
@@ -2816,6 +2816,11 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     }
     warn!("      ⭐ FAMILY {family} ROSTER BODY: {} object(s), root {root_soid:#018x}", items.len());
     Some(family_body(family, root_soid, &items))
+}
+
+/// The silo id sign-on names (field 5).
+fn signon_silo() -> u64 {
+    std::env::var("D1_SIGNON_SILO").ok().and_then(|v| v.parse().ok()).unwrap_or(12345)
 }
 
 /// The party family: which fireteam an account is in ([`mp::party_family`]).

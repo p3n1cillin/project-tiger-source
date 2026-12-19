@@ -339,14 +339,14 @@ async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response
     .unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
-/// The party objects' instance types and tags (56578): root `{account, party}`, body `{party, length, record, u64}`.
+/// The party objects' instance types and tags (56578): root `{account, party}`, body `{party, length, record, silo}`.
 const PARTY_ROOT: (u32, &str) = (0x3AE1_4227, "0x8080192C");
 const PARTY_BODY: (u32, &str) = (0xA795_2170, "0x80801899");
 
 /// The party family (7) of `account`: which party it is in and that party's session record. A player who accepts an
 /// invitation subscribes to the inviter's, and joins with what it says (`0x57AA70`); unanswered, the join ends in
 /// "You could not join the target Fireteam". A player in no party gets a root that names none.
-/// `None` when MP is off or the account is unknown. `shortcut: the body's last u64 is 0, its use is not known`
+/// `None` when MP is off or the account is unknown.
 pub fn party_family(account: u64) -> Option<Vec<(u32, u64, Vec<u8>)>> {
     let (party, record) = with(|s| {
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.as_str().to_owned();
@@ -371,11 +371,16 @@ fn party_soid(s: &d1_mp::platform_session::Session) -> u64 {
     0xD107_0000_0000_0000 | n
 }
 
+/// What the release executable adds to the silo id sign-on gave it ("Silo ID combined with executable type", `0x2AAAC7`).
+const RELEASE_EXECUTABLE: u64 = 0x4000;
+
+/// The joiner compares the silo with its own (`0x956303`): another one is "a different version of Destiny".
 fn party_body(party: u64, record: &[u8]) -> Vec<u8> {
     let mut o = vec![0u8; 0x98];
     o[..8].copy_from_slice(&party.to_le_bytes());
     o[8..12].copy_from_slice(&(record.len() as u32).to_le_bytes());
     o[12..12 + record.len()].copy_from_slice(record);
+    o[0x90..].copy_from_slice(&(crate::signon_silo() | RELEASE_EXECUTABLE).to_le_bytes());
     o
 }
 
