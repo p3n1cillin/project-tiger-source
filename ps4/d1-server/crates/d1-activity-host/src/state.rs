@@ -1623,7 +1623,24 @@ impl ActivityInstance {
     /// (and its player row's flags) as one udt 5 delta, `init = 0`, after its full list went out.
     /// Stamped like every frame (stamp mode, `D1_AH_SENSOR_STAMP`); without it nothing is sent.
     fn public_rows_due(&mut self, now: Instant) -> Option<AhPush> {
+        let runs_the_world = self.group.as_ref().is_some_and(|g| g.is_physics_host());
         let public = self.public.as_mut().filter(|p| p.is_public_instance())?;
+        if let Some(grant) = runs_the_world.then(|| public.take_over()).flatten() {
+            let built = grant.and_then(|mut payload| {
+                let stamp = self.sensor_stamp.as_mut().ok_or("no stamp mode (D1_AH_SENSOR_STAMP)")?;
+                stamp.stamp_init(&mut payload, now, false, crate::codec::SchemaCodec::sensor_stamp_bit)?;
+                Ok(payload)
+            });
+            match built {
+                Ok(payload) => {
+                    tracing::info!("⭐ public instance {:#x}: its world passes to this member", self.ah_id);
+                    self.sensors_sent += 1;
+                    self.last_pushed = now;
+                    return Some(AhPush::new(self.ah_id, AhMessage::SensorAuthUpdate { payload }));
+                }
+                Err(e) => tracing::warn!("public instance {:#x}: the grant was not sent: {e}", self.ah_id),
+            }
+        }
         let clients = public.take_routed_delta();
         if clients.is_empty() {
             return None;
@@ -1970,6 +1987,7 @@ impl ActivityInstance {
                 if let Some(p) = self.public.as_mut() {
                     // The membership peer slot is the players group's record index.
                     p.set_peer_slot(group_slot);
+                    p.set_guest(group_slot.is_some() && !self.group.as_ref().is_some_and(|g| g.is_physics_host()));
                     if p.on_join(struct_image, &self.activity_name, self.ah_id, now).is_public_instance() {
                         // Stream O3 (integration review, finding 10): a public instance runs no
                         // mission script and grants nothing for the mission: the mission host

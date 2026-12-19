@@ -818,6 +818,11 @@ pub struct PublicHost {
     records: SharedRecords,
     /// This connection's membership peer slot in the shared instance (None: not shared, slot 0).
     peer_slot: Option<usize>,
+    /// Another member of the shared instance runs its world, so this client is not granted it: a
+    /// game spawns what it is granted, whoever else has it too (`crate::shared_scripts`).
+    guest: bool,
+    /// The grant this client gets if the one who runs the world leaves.
+    grant_held_back: Option<d1_oracle::sensor::SensorAuthority>,
     /// The record versions this connection has sent or been given, by slot.
     seen: BTreeMap<usize, u64>,
     /// Whether this connection has joined the shared records (it sends and takes record deltas).
@@ -872,6 +877,8 @@ impl PublicHost {
             routed: PublicRows { on: crate::script_bridge::interactable_knob(), ..PublicRows::default() },
             records: Arc::new(Mutex::new(PublicRecords::default())),
             peer_slot: None,
+            guest: false,
+            grant_held_back: None,
             seen: BTreeMap::new(),
             record_held: false,
             slot_overflow_logged: false,
@@ -886,6 +893,26 @@ impl PublicHost {
     /// (`group::GroupLink::slot`). Without shared instances it stays unset and the slot is 0.
     pub fn set_peer_slot(&mut self, slot: Option<usize>) {
         self.peer_slot = slot;
+    }
+
+    /// Whether another member runs this instance's world. Set before the join.
+    pub fn set_guest(&mut self, guest: bool) {
+        self.guest = guest;
+        self.grant_held_back = None;
+    }
+
+    /// The member who ran the world left and this one is elected: its grant, as a frame of
+    /// authority alone (the caller stamps it, `init = 0`). Once.
+    pub fn take_over(&mut self) -> Option<Result<Vec<u8>, String>> {
+        if !self.guest {
+            return None;
+        }
+        let grant = self.grant_held_back.take()?;
+        self.guest = false;
+        if let Some(b) = self.last_built.as_mut() {
+            b.authority = Some(grant.clone());
+        }
+        Some(self.personal.as_ref().ok_or("no encoder on this public host".to_string()).and_then(|encode| encode(Some(grant), &[])))
     }
 
     /// Put this connection's record back to the default and tell the shared list, once: a leave
@@ -1328,6 +1355,12 @@ impl PublicHost {
         let authority = crate::row_encoders::machine_of_identity(&identity)
             .zip(bubbles)
             .map(|(m, n)| d1_oracle::sensor::SensorAuthority::join_grant(m, n));
+        let authority = if self.guest {
+            self.grant_held_back = authority;
+            None
+        } else {
+            authority
+        };
         let record = record_slot_of(self.peer_slot, host_id, &mut self.slot_overflow_logged);
         let slot = self.peer_slot.unwrap_or(0).min(i16::MAX as usize) as i16;
         let mut clients = personal_clients(list, &identity, slot);
@@ -1361,7 +1394,7 @@ impl PublicHost {
                 }
                 tracing::info!(
                     "⭐ public instance {host_id:#018x}: the client's own frame: {}, and its player record (F32)",
-                    if authority.is_some() { "the join grant" } else { "no grant (no bubble count)" }
+                    if authority.is_some() { "the join grant" } else if self.guest { "no grant (another member runs the world)" } else { "no grant (no bubble count)" }
                 );
                 Some(frame)
             }
@@ -1929,6 +1962,29 @@ mod tests {
         assert_eq!((named(record(&fc, 0)), named(record(&fc, 1))), (ka, kc));
         let d = a.take_routed_delta();
         assert_eq!((d.len(), d[0].name_sub, named(&d[0])), (1, 1, kc));
+    }
+
+    #[test]
+    fn only_the_member_who_runs_the_world_is_granted_it() {
+        let key = InstanceKey::Bubble { destination: Destination::Earth, region: 56 };
+        let list = PublicRegionList::parse(key, "t", "0xeaaf16e2 0xc 0 1 1\n0xeaaf16e2 0xc 1 1 1\n");
+        let granted: Arc<Mutex<Vec<(bool, usize)>>> = Arc::default();
+        let g = granted.clone();
+        let encode: PersonalEncoder = Arc::new(move |authority, clients| {
+            g.lock().unwrap().push((authority.is_some(), clients.len()));
+            Ok(vec![0x56])
+        });
+        let template = host_with(&[(key, Ok(vec![0x56]))]).with_personal_frames(&[list.clone()], encode);
+        let (mut a, mut b) = (template.clone(), template);
+        for (p, guest) in [(&mut a, false), (&mut b, true)] {
+            p.set_guest(guest);
+            p.identity.identity = vec![7; 40];
+            assert!(p.personal_frame(&list.clients, 0xD1A0_0000_0000_0A00, Some(22)).is_some());
+        }
+        assert_eq!(*granted.lock().unwrap(), [(true, 2), (false, 2)]);
+        assert!(a.take_over().is_none(), "it has the world already");
+        assert!(b.take_over().is_some_and(|f| f.is_ok()) && b.take_over().is_none(), "once");
+        assert_eq!(granted.lock().unwrap().last(), Some(&(true, 0)), "a frame of authority alone");
     }
 
     // ---- D1_AH_PUBLIC_AMBIENT (offline: a fake sidecar, no client) ----

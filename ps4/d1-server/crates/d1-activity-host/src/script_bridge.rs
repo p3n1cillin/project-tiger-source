@@ -2222,6 +2222,10 @@ pub struct ScriptBridge {
     copies_wanted: VecDeque<u64>,
     copy_in_flight: Option<u64>,
     frame_member: Option<u64>,
+    /// Authority tables owed to members of a shared instance, each in a frame of its own.
+    grants_wanted: VecDeque<(u64, d1_oracle::sensor::SensorAuthority)>,
+    /// Full lists sent to every member.
+    shared_lists: u64,
     codec_retry: Option<Instant>,
     run: Option<Run>,
     players: Vec<CharacterRef>,
@@ -2484,6 +2488,8 @@ impl ScriptBridge {
             copies_wanted: VecDeque::new(),
             copy_in_flight: None,
             frame_member: None,
+            grants_wanted: VecDeque::new(),
+            shared_lists: 0,
             codec_retry: None,
             run: None,
             players: Vec::new(),
@@ -4902,6 +4908,35 @@ impl ScriptBridge {
         }
     }
 
+    /// Several clients share this bridge from now on (see `crate::shared_scripts`).
+    pub fn set_split_authority(&mut self) {
+        self.rows.set_split_authority();
+    }
+
+    /// The authority table this world's list or join grant gave, with the world's number and the
+    /// number of full lists sent to everyone. None while no activity is scripted.
+    pub fn world_authority(&self) -> Option<(u64, u64, &d1_oracle::sensor::SensorAuthority)> {
+        self.run.as_ref()?;
+        Some((self.rows.world_loads, self.shared_lists, self.rows.authority()?))
+    }
+
+    /// Send `member` this authority table; a newer one replaces one still waiting.
+    pub fn grant(&mut self, member: u64, table: d1_oracle::sensor::SensorAuthority) {
+        self.grants_wanted.retain(|(m, _)| *m != member);
+        self.grants_wanted.push_back((member, table));
+    }
+
+    /// A member who holds no area sends no senses, so its own row can never report it loaded
+    /// (`D1_AH_SCRIPTS_READY_ON_SENSE`): being in the world makes it ready. `machine` is the first
+    /// qword of its identity.
+    pub fn guest_ready(&mut self, machine: [u8; 8]) {
+        let Some(c) = self.players.iter().find(|c| c.identity.get(..8) == Some(&machine[..])) else { return };
+        let key = player_key(c);
+        if self.ready_on_sense {
+            self.player_ready(&key, None);
+        }
+    }
+
     /// Who the frame [`Self::sensor_due`] just returned is for; None is everyone.
     pub fn take_frame_member(&mut self) -> Option<u64> {
         self.frame_member.take()
@@ -4948,7 +4983,12 @@ impl ScriptBridge {
         }
         let backing_off = self.codec_retry.is_some_and(|t| now < t);
         if self.in_flight.is_none() && !backing_off {
-            let plan = self.rows.plan().or_else(|| {
+            let grant = self.grants_wanted.pop_front().and_then(|(member, table)| {
+                let plan = self.rows.plan_grant(table)?;
+                self.copy_in_flight = Some(member);
+                Some(plan)
+            });
+            let plan = grant.or_else(|| self.rows.plan()).or_else(|| {
                 let member = *self.copies_wanted.front()?;
                 let plan = self.rows.plan_copy()?;
                 self.copies_wanted.pop_front();
@@ -5014,6 +5054,11 @@ impl ScriptBridge {
         let member = self.copy_in_flight.take();
         let failed = |this: &mut Self, plan: FramePlan, e: String| {
             tracing::warn!("udt 5 {} not sent: {e}", if plan.full { "full list" } else { "delta" });
+            if let (Some(m), Some(table), false) = (member, plan.authority.clone(), plan.full) {
+                if !this.grants_wanted.iter().any(|(w, _)| *w == m) {
+                    this.grants_wanted.push_front((m, table));
+                }
+            }
             this.rows.failed(plan);
             this.codec_retry = Some(now + CODEC_BACKOFF);
             None
@@ -5047,6 +5092,7 @@ impl ScriptBridge {
                     }
                     self.codec_retry = None;
                     self.frames_sent += 1;
+                    self.shared_lists += u64::from(plan.full && member.is_none());
                     self.frame_member = member;
                     dump_frame(stamp, &plan, &f.bytes);
                     tracing::info!(
@@ -7755,6 +7801,11 @@ mod tests {
         let s = shared.lock().unwrap();
         assert_eq!(s.launches, 1, "one sidecar for the instance");
         assert!(!fa.is_empty());
+        // The codec stand-in writes the entry count last: none is a frame of authority alone.
+        let is_grant = |f: &Vec<u8>| f.len() == 7 && f[6] == 0;
+        assert!(fa.iter().any(is_grant) && !fb.iter().any(is_grant), "only the first member is granted the world");
+        assert!(s.frames.iter().all(|p| !p.full || p.authority.is_none()), "no shared list carries the grant");
+        fa.retain(|f| !is_grant(f));
         assert_eq!(fa, fb, "both clients are sent the same rows");
         let mut seq: Vec<i8> = s.frames.iter().filter_map(lifetime_of).collect();
         seq.dedup();

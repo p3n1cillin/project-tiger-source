@@ -138,6 +138,9 @@ pub struct RowTable {
     in_flight: bool,
     send_unlisted: bool,
     delta_init: bool,
+    split_authority: bool,
+    /// Worlds loaded so far: each starts the authority table over.
+    pub world_loads: u64,
     t0: Option<Instant>,
     last_sent: Option<Instant>,
     held_logged: BTreeSet<RowKey>,
@@ -162,6 +165,8 @@ impl RowTable {
             in_flight: false,
             send_unlisted: false,
             delta_init: false,
+            split_authority: false,
+            world_loads: 0,
             t0: None,
             last_sent: None,
             held_logged: BTreeSet::new(),
@@ -182,11 +187,31 @@ impl RowTable {
         self.delta_init = on;
     }
 
+    /// Several clients share the instance: full lists go out without the authority table, which
+    /// each member gets in frames of its own ([`Self::plan_grant`]).
+    pub fn set_split_authority(&mut self) {
+        self.split_authority = true;
+    }
+
+    /// The world's authority table, as its list or the join grant gave it.
+    pub fn authority(&self) -> Option<&SensorAuthority> {
+        self.authority.as_ref()
+    }
+
+    /// A frame of authority alone, as the live hosts moved an area from one machine to another.
+    pub fn plan_grant(&mut self, authority: SensorAuthority) -> Option<FramePlan> {
+        (!self.in_flight).then(|| {
+            self.in_flight = true;
+            FramePlan { gen: self.gen, full: false, init: false, authority: Some(authority), entries: Vec::new() }
+        })
+    }
+
     /// A world loaded: these are all its rows. The next frame is a full list.
     pub fn load_world(&mut self, rows: Vec<(RowKey, Row)>, authority: Option<SensorAuthority>) {
         self.listed = rows.iter().map(|(k, _)| *k).collect();
         self.rows = rows.into_iter().collect();
         self.authority = authority;
+        self.world_loads += 1;
         self.dirty.clear();
         self.held_logged.clear();
         self.full_wanted = true;
@@ -353,7 +378,7 @@ impl RowTable {
             .filter(|(k, _)| self.send_unlisted || self.listed.contains(k))
             .map(|(k, r)| (*k, r.clone()))
             .collect();
-        FramePlan { gen: self.gen, full: true, init: true, authority: self.authority.clone(), entries }
+        FramePlan { gen: self.gen, full: true, init: true, authority: self.authority.clone().filter(|_| !self.split_authority), entries }
     }
 
     /// Whether a full list for everyone is waiting to go out.
