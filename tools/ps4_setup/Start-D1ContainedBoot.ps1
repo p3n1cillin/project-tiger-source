@@ -632,7 +632,8 @@ function Get-D1ListenerScope([int[]]$ProcessIds, [string]$LabAddress, $Listen = 
     $udp = @(Get-D1UdpEndpoint $ProcessIds)
     [pscustomobject]@{
         Lines = @($Listen | ForEach-Object { "tcp $($_.LocalAddress):$($_.LocalPort)" }) + @($udp | ForEach-Object { "udp $($_.LocalAddress):$($_.LocalPort)" })
-        Outside = @($Listen + $udp | Where-Object { $_.LocalAddress -notin @('127.0.0.1', $LabAddress) })
+        # 127.78.0.x: Play together, one address on this PC per fellow player (loopback as well).
+        Outside = @($Listen + $udp | Where-Object { $_.LocalAddress -notin @('127.0.0.1', $LabAddress) -and $_.LocalAddress -notlike '127.78.0.*' })
     }
 }
 # Linux refuses ports below 1024 to an ordinary program, so under Wine or Proton the relay (--low-port-offset) and the emulator
