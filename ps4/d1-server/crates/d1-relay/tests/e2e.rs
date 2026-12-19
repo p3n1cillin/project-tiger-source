@@ -245,6 +245,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         loop_ports: None,
         activity: None,
         items_port: None,
+        peer_net: client::DEFAULT_PEER_NET,
     }
 }
 
@@ -1202,6 +1203,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         loop_ports: None,
         activity: None,
         items_port: None,
+        peer_net: client::DEFAULT_PEER_NET,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let err = tokio::time::timeout(Duration::from_secs(30), client::run(cfg, tx)).await.unwrap();
@@ -1626,6 +1628,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         loop_ports: None,
         activity: None,
         items_port: None,
+        peer_net: client::DEFAULT_PEER_NET,
     }
 }
 
@@ -2966,4 +2969,120 @@ async fn the_items_listener_is_loopback_only() {
     assert!(TcpStream::connect((ip(CLIENT_LOOP), c)).await.is_err());
     assert!(TcpStream::connect((ip(OTHER_LOOP), c)).await.is_err());
     h.abort();
+}
+
+// ---- the shared `together` set and the traffic between games ----
+
+fn peer_cfg(url: &str, install: &str, net: [u8; 2]) -> ClientConfig {
+    ClientConfig {
+        url: url.into(),
+        key: "key-a".into(),
+        install_id: install.into(),
+        release: "t".into(),
+        launcher_version: "0".into(),
+        session_name: "together".into(),
+        busy_retry: Duration::from_secs(2),
+        lab_addr: ip(CLIENT_LAB),
+        loop_addr: ip(CLIENT_LOOP),
+        ports: Arc::new(Allowlist { role0: RolePorts::default(), role1: RolePorts::default() }),
+        port_offset: 0,
+        low_port_offset: 0,
+        loop_ports: None,
+        activity: None,
+        items_port: None,
+        peer_net: net,
+    }
+}
+
+/// Start a `together` client; its peer address event comes before Ready.
+async fn start_peer_client(cfg: ClientConfig) -> (tokio::task::JoinHandle<client::ClientError>, u8) {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let h = tokio::spawn(client::run(cfg, tx));
+    let n = match tokio::time::timeout(Duration::from_secs(10), rx.recv()).await.unwrap().unwrap() {
+        ClientEvent::PeerAddress { n } => n,
+        other => panic!("expected the peer address first, got {other:?}"),
+    };
+    assert!(matches!(rx.recv().await.unwrap(), ClientEvent::Ready { .. }));
+    (h, n)
+}
+
+async fn recv_dgram(s: &UdpSocket) -> (Vec<u8>, SocketAddr) {
+    let mut b = vec![0u8; 4096];
+    let (n, from) = tokio::time::timeout(Duration::from_secs(5), s.recv_from(&mut b)).await.expect("no datagram").unwrap();
+    b.truncate(n);
+    (b, from)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_players_share_one_set_and_exchange_datagrams() {
+    let mut m = managed(Duration::from_secs(5), Duration::ZERO, "together").await;
+    let (ha, na) = start_peer_client(peer_cfg(&m.url, "inst-1", [127, 79])).await;
+    let (hb, nb) = start_peer_client(peer_cfg(&m.url, "inst-2", [127, 80])).await;
+    assert_eq!((na, nb), (1, 2));
+    // each PC's game sits on its own address; the relay stands in for the other player
+    let game_a = UdpSocket::bind("127.79.0.1:2001").await.unwrap();
+    let game_b = UdpSocket::bind("127.80.0.2:2001").await.unwrap();
+    let stranger = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let bad_port = UdpSocket::bind("127.79.0.1:4000").await.unwrap();
+    stranger.send_to(b"spoofed", "127.79.0.2:2001").await.unwrap(); // not the game's address
+    bad_port.send_to(b"badport", "127.79.0.2:2001").await.unwrap(); // not a peer source port
+    game_a.send_to(b"nobody", "127.79.0.7:2001").await.unwrap(); // nobody holds 7
+    game_a.send_to(b"one", "127.79.0.2:2001").await.unwrap();
+    let (d, from) = recv_dgram(&game_b).await;
+    assert_eq!((d.as_slice(), from), (&b"one"[..], "127.80.0.1:2001".parse().unwrap()));
+    // the game's own port 2001 to 3074 of the other: the ports are carried as written
+    game_b.send_to(b"back", "127.80.0.1:2001").await.unwrap();
+    let (d, from) = recv_dgram(&game_a).await;
+    assert_eq!((d.as_slice(), from), (&b"back"[..], "127.79.0.2:2001".parse().unwrap()));
+    let (game_b2, game_a2) = (UdpSocket::bind("127.80.0.2:2002").await.unwrap(), UdpSocket::bind("127.79.0.1:3074").await.unwrap());
+    game_a2.send_to(b"p3074", "127.79.0.2:2002").await.unwrap();
+    let (d, from) = recv_dgram(&game_b2).await;
+    assert_eq!((d.as_slice(), from), (&b"p3074"[..], "127.80.0.1:3074".parse().unwrap()));
+
+    // one start for both, and the set outlives one of them
+    assert_eq!(wait_for_lines(&m.log, 1).await, ["start-together-1"]);
+    ha.abort();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    game_b.send_to(b"alone", "127.80.0.1:2001").await.unwrap();
+    assert_eq!(hook_lines(&m.log), ["start-together-1"]);
+    hb.abort();
+    // one stop, when the server shuts down
+    let _ = m.stop.take().unwrap().send(());
+    tokio::time::timeout(Duration::from_secs(30), &mut m.join).await.expect("serve did not return").unwrap();
+    assert_eq!(wait_for_lines(&m.log, 2).await, ["start-together-1", "stop-together"]);
+    let _ = std::fs::remove_file(&m.log);
+}
+
+async fn raw_peer(sink: &mut RawSink, peer: u8, sport: u16, port: u16, data: &[u8]) {
+    let f = Frame::Peer { peer, sport, port, data: data.to_vec() };
+    sink.send(Message::Binary(f.encode().into())).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn peer_numbers_senders_and_drops_on_the_wire() {
+    let r = rig().await;
+    // an ordinary session has no peer number, and its Ack is the old one
+    let r0rig = rig().await;
+    let (mut s0, mut r0) = raw_connect(&r0rig.url).await;
+    let o = raw_hello_as(&mut s0, &mut r0, KEY, "orbit").await;
+    let mut keys: Vec<&str> = o.as_object().unwrap().keys().map(|k| k.as_str()).collect();
+    keys.sort();
+    assert_eq!(keys, ["ok", "session", "slot"]);
+
+    let (mut sa, mut ra) = raw_connect(&r.url).await;
+    let a = raw_hello_full(&mut sa, &mut ra, KEY, "together", "ia").await;
+    let (mut sb, mut rb) = raw_connect(&r.url).await;
+    let b = raw_hello_full(&mut sb, &mut rb, KEY, "together", "ib").await;
+    assert_eq!((a["peer"].clone(), b["peer"].clone()), (1.into(), 2.into()));
+    for (to, sport, port) in [(1u8, 2001u16, 2001u16), (9, 2001, 2001), (0, 2001, 2001), (2, 80, 2001), (2, 2001, 80)] {
+        raw_peer(&mut sa, to, sport, port, b"drop").await;
+    }
+    raw_peer(&mut sa, 2, 2002, 3074, b"ok").await;
+    // the sender is the server's word, the rest is as sent; the dropped ones never arrive
+    assert_eq!(raw_frame(&mut rb).await, Frame::Peer { peer: 1, sport: 2002, port: 3074, data: b"ok".to_vec() });
+    // a reconnect of the same install gets the same number back
+    drop((sa, ra));
+    let (mut sa2, mut ra2) = raw_connect(&r.url).await;
+    let a2 = raw_hello_full(&mut sa2, &mut ra2, KEY, "together", "ia").await;
+    assert_eq!(a2["peer"], 1);
 }

@@ -5,10 +5,11 @@
 
 use crate::keys::KeyStore;
 use crate::mux::{out_queue, End, Limits, Mux, Side};
+use crate::peer::PeerHub;
 use crate::ports::Allowlist;
 use crate::sets::{SessionEnder, Sets};
 use crate::ws::{
-    pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_HANDSHAKE, MAX_MESSAGE, PATH, SESSIONS, SUBPROTOCOL,
+    pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_HANDSHAKE, MAX_MESSAGE, PATH, SESSIONS, SHARED_SESSION, SUBPROTOCOL,
 };
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{DefaultBodyLimit, State};
@@ -56,6 +57,8 @@ pub struct ServerState {
     pub sets: Sets,
     pub limits: ServerLimits,
     sessions: Arc<Registry>,
+    /// Player numbers of the shared `together` set.
+    peers: Arc<PeerHub>,
     shutdown: watch::Sender<bool>,
     active: AtomicUsize,
     /// Folder for the session map files (`--session-map`); nothing is written when unset.
@@ -207,6 +210,7 @@ impl ServerState {
             sets,
             limits,
             sessions,
+            peers: PeerHub::new(),
             shutdown: watch::channel(false).0,
             active: AtomicUsize::new(0),
             session_map: None,
@@ -235,6 +239,8 @@ impl Drop for ActiveGuard {
 struct Entry {
     id: u64,
     install: String,
+    /// In the shared set: ended with it, not with the tester's own set.
+    shared: bool,
     kill: Option<oneshot::Sender<End>>,
     /// Resolves once the session is fully gone (set released, entry removed).
     done: Option<oneshot::Receiver<()>>,
@@ -277,6 +283,7 @@ impl Registry {
         self: &Arc<Self>,
         tester: &str,
         install: &str,
+        shared: bool,
     ) -> Option<(SessionToken, oneshot::Receiver<End>)> {
         let mut g = self.live.lock().unwrap();
         let v = g.entry(tester.to_string()).or_default();
@@ -286,7 +293,7 @@ impl Registry {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (ktx, krx) = oneshot::channel();
         let (dtx, drx) = oneshot::channel();
-        v.push(Entry { id, install: install.to_string(), kill: Some(ktx), done: Some(drx) });
+        v.push(Entry { id, install: install.to_string(), shared, kill: Some(ktx), done: Some(drx) });
         Some((SessionToken { reg: self.clone(), tester: tester.to_string(), id, _done: dtx }, krx))
     }
 
@@ -325,11 +332,13 @@ impl Registry {
 }
 
 impl SessionEnder for Registry {
+    /// `SHARED_SESSION` as the tester means every session in the shared set (whoever's it is).
     fn end(&self, tester: &str, why: End) -> Vec<u64> {
         let mut g = self.live.lock().unwrap();
         let mut ids = Vec::new();
-        if let Some(v) = g.get_mut(tester) {
-            for e in v.iter_mut() {
+        let shared = tester == SHARED_SESSION;
+        for (_, v) in g.iter_mut().filter(|(t, _)| shared || t.as_str() == tester) {
+            for e in v.iter_mut().filter(|e| !shared || e.shared) {
                 ids.push(e.id);
                 if let Some(k) = e.kill.take() {
                     let _ = k.send(why.clone());
@@ -341,7 +350,12 @@ impl SessionEnder for Registry {
 
     fn live(&self, tester: &str, ids: &[u64]) -> usize {
         let g = self.live.lock().unwrap();
-        g.get(tester).map_or(0, |v| v.iter().filter(|e| ids.contains(&e.id)).count())
+        let shared = tester == SHARED_SESSION;
+        g.iter()
+            .filter(|(t, _)| shared || t.as_str() == tester)
+            .flat_map(|(_, v)| v.iter())
+            .filter(|e| ids.contains(&e.id))
+            .count()
     }
 }
 
@@ -629,7 +643,7 @@ async fn reply(sink: &mut BoxSink, ack: &Ack) {
 }
 
 async fn refuse(sink: &mut BoxSink, error: &str) {
-    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()), items: false }).await;
+    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()), items: false, peer: None }).await;
     let _ = sink.send(WsOut::Close(1000)).await;
 }
 
@@ -660,6 +674,11 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         return refuse(&mut sink, "unknown key").await;
     };
     let (tester, account) = (hit.tester, hit.account);
+    // the shared set is named by this; a tester of that name would share it with everyone
+    if tester == SHARED_SESSION {
+        return refuse(&mut sink, "unknown key").await;
+    }
+    let shared = hello.session == SHARED_SESSION;
     if !SESSIONS.contains(&hello.session.as_str()) {
         return refuse(&mut sink, "unknown session").await;
     }
@@ -675,15 +694,27 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     for w in s.sessions.supersede(&tester, &hello.install_id) {
         let _ = tokio::time::timeout(SUPERSEDE_WAIT, w).await;
     }
-    let Some((token, kill_rx)) = s.sessions.register(&tester, &hello.install_id) else {
+    let Some((token, kill_rx)) = s.sessions.register(&tester, &hello.install_id, shared) else {
         tracing::info!(%tester, %install, "handshake refused: too many sessions");
         return refuse(&mut sink, "too many sessions").await;
     };
     let session_id = new_session_id();
+    let (out, out_rx) = out_queue();
+    // A number in the shared set, before its (maybe slow) start; kept until the session is gone.
+    let seat = if shared {
+        match s.peers.join(&tester, &hello.install_id, out.clone()) {
+            Some(seat) => Some(seat),
+            None => return refuse(&mut sink, "server full").await,
+        }
+    } else {
+        None
+    };
+    // The shared set belongs to everyone: one set, whoever is in it, with no account or activity.
+    let (set_tester, set_account) = if shared { (SHARED_SESSION, None) } else { (tester.as_str(), account.as_ref()) };
     // Detached, so a shutdown cannot abandon a half-started set.
     let lease = match s
         .sets
-        .acquire_detached(&tester, account.as_ref(), &session_id, &hello.session, hello.activity)
+        .acquire_detached(set_tester, set_account, &session_id, &hello.session, hello.activity)
         .await
     {
         Ok(Ok(l)) => l,
@@ -709,20 +740,22 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
             activity: hello.activity,
             error: None,
             items: s.items_port.is_some(),
+            peer: seat.as_ref().map(|p| p.n),
         },
     )
     .await;
-    let (out, out_rx) = out_queue();
-    let mux = Mux::with_items(
+    let mux = Mux::with_peer(
         Side::Server(lease.targets.clone()),
         out,
         s.ports.clone(),
         format!("{tester}/{session_id}"),
         Limits::default(),
         s.items_port,
+        seat.as_ref().map(|p| p.link()),
     );
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
     tracing::info!(%tester, session = %session_id, ?end, "session end");
     lease.finish().await;
+    drop(seat); // the number is free before a waiting reconnect proceeds
     drop(token);
 }
