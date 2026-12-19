@@ -638,12 +638,19 @@ fn adapt(sock: WebSocket) -> (BoxSink, BoxStream) {
     (sink, stream)
 }
 
+/// The online name in the shared set: at most 16 characters (the console's limit), `-2` and so on for more PCs of one tester.
+fn player_name(base: &str, nth: usize) -> String {
+    let tail = if nth > 1 { format!("-{nth}") } else { String::new() };
+    let keep = 16 - tail.len();
+    format!("{}{tail}", base.chars().take(keep).collect::<String>())
+}
+
 async fn reply(sink: &mut BoxSink, ack: &Ack) {
     let _ = sink.send(WsOut::Text(serde_json::to_string(ack).unwrap())).await;
 }
 
 async fn refuse(sink: &mut BoxSink, error: &str) {
-    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()), items: false, peer: None }).await;
+    reply(sink, &Ack { ok: false, session: None, slot: None, activity: None, error: Some(error.into()), items: false, peer: None, player: None }).await;
     let _ = sink.send(WsOut::Close(1000)).await;
 }
 
@@ -741,6 +748,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
             error: None,
             items: s.items_port.is_some(),
             peer: seat.as_ref().map(|p| p.n),
+            player: seat.as_ref().map(|p| player_name(account.as_ref().map_or(&tester, |a| &a.name), p.nth)),
         },
     )
     .await;

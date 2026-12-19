@@ -2999,7 +2999,10 @@ async fn start_peer_client(cfg: ClientConfig) -> (tokio::task::JoinHandle<client
     let (tx, mut rx) = mpsc::unbounded_channel();
     let h = tokio::spawn(client::run(cfg, tx));
     let n = match tokio::time::timeout(Duration::from_secs(10), rx.recv()).await.unwrap().unwrap() {
-        ClientEvent::PeerAddress { n } => n,
+        ClientEvent::PeerAddress { n, player } => {
+            assert!((3..=16).contains(&player.len()), "{player:?}");
+            n
+        }
         other => panic!("expected the peer address first, got {other:?}"),
     };
     assert!(matches!(rx.recv().await.unwrap(), ClientEvent::Ready { .. }));
@@ -3074,6 +3077,8 @@ async fn peer_numbers_senders_and_drops_on_the_wire() {
     let (mut sb, mut rb) = raw_connect(&r.url).await;
     let b = raw_hello_full(&mut sb, &mut rb, KEY, "together", "ib").await;
     assert_eq!((a["peer"].clone(), b["peer"].clone()), (1.into(), 2.into()));
+    // one key on two PCs is two players, each with a name of their own
+    assert_eq!(b["player"], format!("{}-2", a["player"].as_str().unwrap()));
     for (to, sport, port) in [(1u8, 2001u16, 2001u16), (9, 2001, 2001), (0, 2001, 2001), (2, 80, 2001), (2, 2001, 80)] {
         raw_peer(&mut sa, to, sport, port, b"drop").await;
     }

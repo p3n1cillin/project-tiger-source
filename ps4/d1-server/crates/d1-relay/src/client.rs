@@ -108,7 +108,7 @@ pub enum ClientEvent {
     /// The items listener is up on 127.0.0.1 at this port (the real one, also when `--items-port 0` asked for any).
     Items { port: u16 },
     /// This PC's game is player `n` of the shared set; the launcher starts it with D1_NET_SELF=10.78.0.<n>.
-    PeerAddress { n: u8 },
+    PeerAddress { n: u8, player: String },
     /// The server does not offer the items stream (said once, and again when it stops offering it after a reconnect).
     ItemsNotOffered,
     /// The server offers items but the local port could not be bound; the session goes on without them.
@@ -121,7 +121,7 @@ impl ClientEvent {
         match self {
             ClientEvent::Ready { session, slot } => format!("d1-relay: ready session={session} slot={slot}"),
             ClientEvent::Reconnecting => "d1-relay: reconnecting".to_string(),
-            ClientEvent::PeerAddress { n } => format!("d1-relay: peer address=10.78.0.{n}"),
+            ClientEvent::PeerAddress { n, player } => format!("d1-relay: peer address=10.78.0.{n} player={player}"),
             ClientEvent::Items { port } => format!("d1-relay: items port={port}"),
             ClientEvent::ItemsNotOffered => "d1-relay: items not offered".to_string(),
             ClientEvent::ItemsCannotBind => "d1-relay: items cannot bind".to_string(),
@@ -421,13 +421,13 @@ async fn connect(url: &str) -> Result<(BoxSink, BoxStream), String> {
 }
 
 enum Attempt {
-    Up(BoxSink, BoxStream, String, u32, bool, Option<u8>),
+    Up(BoxSink, BoxStream, String, u32, bool, Option<u8>, String),
     Refused(String),
     Failed(String),
 }
 
 enum Handshake {
-    Ok { session: String, slot: u32, items: bool, peer: Option<u8> },
+    Ok { session: String, slot: u32, items: bool, peer: Option<u8>, player: String },
     Refused(String),
     Failed(String),
 }
@@ -452,8 +452,8 @@ async fn handshake(cfg: &ClientConfig, sink: &mut BoxSink, stream: &mut BoxStrea
             Ok(Ack { ok: true, activity, .. }) if activity != cfg.activity => {
                 Handshake::Refused("the server did not take the chosen activity (it may be older)".into())
             }
-            Ok(Ack { ok: true, session: Some(session), slot: Some(slot), items, peer, .. }) => {
-                Handshake::Ok { session, slot, items, peer }
+            Ok(Ack { ok: true, session: Some(session), slot: Some(slot), items, peer, player, .. }) => {
+                Handshake::Ok { session, slot, items, peer, player: player.unwrap_or_default() }
             }
             Ok(Ack { ok: false, error, .. }) => Handshake::Refused(error.unwrap_or_else(|| "refused".into())),
             _ => Handshake::Failed("malformed handshake reply".into()),
@@ -500,14 +500,14 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 Err(e) => return Attempt::Failed(e),
             };
             match handshake(&cfg, &mut sink, &mut stream).await {
-                Handshake::Ok { session, slot, items, peer } => Attempt::Up(sink, stream, session, slot, items, peer),
+                Handshake::Ok { session, slot, items, peer, player } => Attempt::Up(sink, stream, session, slot, items, peer, player),
                 Handshake::Refused(e) => Attempt::Refused(e),
                 Handshake::Failed(e) => Attempt::Failed(e),
             }
         }
         .await;
         match attempt {
-            Attempt::Up(sink, stream, session, slot, items, peer) => {
+            Attempt::Up(sink, stream, session, slot, items, peer, player) => {
                 backoff = 1;
                 busy_since = None;
                 tracing::info!(%session, slot, "relay session up");
@@ -568,7 +568,7 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 let _ = cur_tx.send(Some(mux.clone()));
                 if peer.is_some() && peer != peer_told {
                     peer_told = peer;
-                    let _ = events.send(ClientEvent::PeerAddress { n: peer.unwrap_or_default() });
+                    let _ = events.send(ClientEvent::PeerAddress { n: peer.unwrap_or_default(), player: player.clone() });
                 }
                 if !announced {
                     announced = true;
@@ -670,7 +670,7 @@ mod tests {
 
     #[test]
     fn event_lines_are_exact() {
-        assert_eq!(ClientEvent::PeerAddress { n: 3 }.line(), "d1-relay: peer address=10.78.0.3");
+        assert_eq!(ClientEvent::PeerAddress { n: 3, player: "Ada".into() }.line(), "d1-relay: peer address=10.78.0.3 player=Ada");
         assert_eq!(parse_peer_net("127.79"), Ok([127, 79]));
         for bad in ["10.78", "127", "127.256", "127.x", ""] {
             assert!(parse_peer_net(bad).is_err(), "{bad}");

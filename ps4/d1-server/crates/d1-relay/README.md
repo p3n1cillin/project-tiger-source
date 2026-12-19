@@ -256,7 +256,8 @@ Sets without `--launch-cmd` are never probed.
 Every tester who asks for the `together` session joins one shared server set (hook tester and store
 `together`; the log folder is the first session's). Each gets a number 1..=12 (`peer` in the Ack; the same
 tester and install gets the same one back; a full set answers "server full"). The client then prints
-`d1-relay: peer address=10.78.0.N` before `ready`, and binds `127.78.0.M:{2001,2002,3074}` for every other
+`d1-relay: peer address=10.78.0.N player=NAME` before `ready` (the game must sign in as NAME: the account's name,
+else the tester id, with `-2` for the same key on a second PC), and binds `127.78.0.M:{2001,2002,3074}` for every other
 player M. A datagram the game sends there travels as a PEER frame (type 0x11: `u8 peer | u16 sport | u16 port |
 data`; the server writes the sender's number, drops anything off those ports, to self, to nobody, over 2048
 bytes, or while the receiver's queue is over the high-water mark) and leaves the receiving PC from the

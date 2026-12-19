@@ -43,6 +43,8 @@ pub struct PeerSeat {
     hub: Arc<PeerHub>,
     pub n: u8,
     token: u64,
+    /// 1, or 2 for the second PC of the same tester, and so on.
+    pub nth: usize,
 }
 
 impl PeerSeat {
@@ -76,7 +78,9 @@ impl PeerHub {
         let token = self.next.fetch_add(1, Ordering::Relaxed);
         g[i].who = me;
         g[i].held = Some((token, out));
-        Some(PeerSeat { hub: self.clone(), n: i as u8 + 1, token })
+        // the same key on a second PC is another player: the seats before this one tell them apart
+        let nth = 1 + g[..i].iter().filter(|s| s.who.as_ref().is_some_and(|w| w.0 == tester)).count();
+        Some(PeerSeat { hub: self.clone(), n: i as u8 + 1, token, nth })
     }
 
     /// Forward one datagram from player `from` (the holder of `token`) to player `dst`. The sender's

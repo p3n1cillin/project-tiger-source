@@ -159,6 +159,9 @@ pub struct Ack {
     /// This player's number in the shared set (1..=12); only the `together` session has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<u8>,
+    /// The online name this player has in the shared set, where every player needs their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
 }
 
 /// If the session future is cancelled (server shutdown), its tasks must not outlive it.
