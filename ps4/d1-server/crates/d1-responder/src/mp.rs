@@ -365,14 +365,49 @@ pub fn party_family(account: u64) -> Option<Vec<(u32, u64, Vec<u8>)>> {
     Some(objects)
 }
 
+/// The roster card's tag, and where it holds the fireteam's open slots (`0x956065`; `+0x25` is the same for a fireteam
+/// the reader already has a session with, `0x9560F2`) and its group (`0xA3F123`: an equal one is "in my fireteam").
+const CARD_TAG: &str = "0x80801810";
+const CARD_OPEN_SLOTS: std::ops::Range<usize> = 0x24..0x26;
+const CARD_GROUP: std::ops::Range<usize> = 0x28..0x2C;
+
+/// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share.
+/// The stored card has neither, so to every reader the fireteam is full and its own. Unchanged when MP is off.
+pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
+    let Some(Some((size, owner, cap))) = with(|s| {
+        let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
+        let cap = s.fireteams.rules().max_cap;
+        let Some((party, _)) = s.sessions.party_of(npid.as_str()) else { return Some((1, account, cap)) };
+        let (size, owner) = (party.members.len(), party.owner.clone());
+        let owner = d1_mp::identity::OnlineId::new(&owner).map_or(account, |o| s.identity.account_for(&o).0);
+        Some((size, owner, cap))
+    }) else { return card };
+    let patched = crate::vendor::decode_object(&crate::vendor::oracle_path(), CARD_TAG, &card, "fireteam-card").and_then(|mut o| {
+        set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32);
+        crate::vendor::encode(&crate::vendor::oracle_path(), CARD_TAG, &o, &crate::vendor::unique_name("fireteam-card"))
+    });
+    match patched {
+        Ok((payload, _)) => payload,
+        Err(e) => {
+            warn!("      ⚠ MP: the roster card of {account:#018x} goes out without its fireteam's state: {e}");
+            card
+        }
+    }
+}
+
+fn set_fireteam_state(card: &mut [u8], open: u8, group: u32) {
+    card[CARD_OPEN_SLOTS].fill(open);
+    card[CARD_GROUP].copy_from_slice(&group.to_le_bytes());
+}
+
 /// A party's id, from its session's number (`platform_session::session_id`): the same for every member.
 fn party_soid(s: &d1_mp::platform_session::Session) -> u64 {
     let n = s.id.rsplit('-').next().and_then(|n| u64::from_str_radix(n, 16).ok()).unwrap_or(0);
     0xD107_0000_0000_0000 | n
 }
 
-/// What the release executable adds to the silo id sign-on gave it ("Silo ID combined with executable type", `0x2AAAC7`).
-const RELEASE_EXECUTABLE: u64 = 0x4000;
+/// What the release executable adds to the silo id sign-on gave it ("Silo ID combined with executable type", `0x2AAAC7`, `0xAEBA00`).
+const RELEASE_EXECUTABLE: u64 = 0x5000;
 
 /// The joiner compares the silo with its own (`0x956303`): another one is "a different version of Destiny".
 fn party_body(party: u64, record: &[u8]) -> Vec<u8> {
@@ -564,7 +599,10 @@ mod tests {
         let record: Vec<u8> = (1..=0x4E).collect();
         let body = party_body(0xD107_0000_0000_0001, &record);
         let root = [0xD101_0000_0000_1001u64.to_le_bytes(), 0xD107_0000_0000_0001u64.to_le_bytes()].concat();
-        for ((_, tag), object) in [(PARTY_ROOT, root), (PARTY_BODY, body)] {
+        let mut card = vec![0u8; 0x30];
+        card[..8].copy_from_slice(&0xD101_0000_0000_1201u64.to_le_bytes());
+        set_fireteam_state(&mut card, 5, 0x1001);
+        for ((_, tag), object) in [(PARTY_ROOT, root), (PARTY_BODY, body), ((0, CARD_TAG), card)] {
             let t = u32::from_str_radix(tag.trim_start_matches("0x"), 16).unwrap();
             let payload = d1_rsat::encode(t, &object).unwrap().payload;
             let back = crate::vendor::decode_object("", tag, &payload, "party").unwrap();
