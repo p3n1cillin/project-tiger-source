@@ -1,4 +1,4 @@
-# Contributor checkpoint — 15 December 2026
+# Contributor checkpoint — 19 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -17,14 +17,17 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (15 December 2026)
+## What works today (19 December 2026)
 
 For testers, in plain words:
 
 - You can start the story missions from Missions & strikes in the launcher, on Our servers. Most of them load.
 - Two have been finished by a tester: Fist of Crota and The Wakening (The Wakening only by teleporting through doors that stay shut).
 - Most of the others stall at an early objective, or at the last one. The table below says where.
-- Eight missions used to crash as they loaded. Seven of them now start on Our servers without waypoint markers, and "go to" steps still finish. A tester's newest notes show Queen's Ransom and The Archive starting and exiting cleanly. The Coming War still crashes soon after the player starts walking.
+- Eight missions used to crash as they loaded. They start now, and from the next server update their waypoint markers are back (#1191). Seen in the game on 19 December for two of them (187 and The Coming War, hosted lab run, build 56578). A crash in The Coming War after a short walk was reported before this and has not been checked again.
+- Playing together (beta, 0.1.29): with the Play together switch on (Settings, Servers tab, on Our servers) players share one server, see each other in the roster, invite each other from the game's own menu and launch missions as a fireteam (#1180, #1187, #1189). Seen in the game on 19 December (build 56578, emulator 6b5caa71): two games, each through its own connection to the hosted server, both on one PC, played Restoration together. Not seen yet: two separate PCs, finishing a mission together, orbs, and meeting others in public areas or the Tower. Progress made there stays there.
+- Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
+- Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
 - On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty, Sparrows cannot be summoned, and the special and heavy weapon slots are locked.
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
