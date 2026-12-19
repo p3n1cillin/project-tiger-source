@@ -393,6 +393,25 @@ async fn user_invitations(AxPath(npid): AxPath<String>) -> Response {
     with(|s| (StatusCode::OK, Json(s.sessions.invitations_for(&npid))).into_response()).unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
+async fn user_invitation(AxPath((npid, inv)): AxPath<(String, String)>) -> Response {
+    with(|s| match s.sessions.invitation(&npid, &inv) {
+        Ok(v) => {
+            info!("<-- 200 MP invitation {inv} for {npid}");
+            (StatusCode::OK, Json(v)).into_response()
+        }
+        Err(e) => not_found(e.to_string()),
+    })
+    .unwrap_or_else(|| not_found("D1_MP is off".into()))
+}
+
+async fn mark_invitation(AxPath((npid, inv)): AxPath<(String, String)>) -> Response {
+    with(|s| match s.sessions.mark_used(&npid, &inv) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => not_found(e.to_string()),
+    })
+    .unwrap_or_else(|| not_found("D1_MP is off".into()))
+}
+
 async fn invitation_data(AxPath((npid, inv)): AxPath<(String, String)>) -> Response {
     with(|s| match s.sessions.invitation_data(&npid, &inv) {
         Ok(d) => (StatusCode::OK, [("content-type", "application/octet-stream")], d).into_response(),
@@ -415,6 +434,7 @@ pub fn add_routes<S: Clone + Send + Sync + 'static>(r: Router<S>) -> Router<S> {
         .route("/v1/users/{npid}/profile", get(user_profile))
         .route("/v1/users/{npid}/sessions", get(user_sessions))
         .route("/v1/users/{npid}/invitations", get(user_invitations))
+        .route("/v1/users/{npid}/invitations/{inv}", get(user_invitation).put(mark_invitation))
         .route("/v1/users/{npid}/invitations/{inv}/invitationData", get(invitation_data))
         .route("/v1/sessions/{id}/sessionImage", put(|| async { StatusCode::NO_CONTENT }))
 }

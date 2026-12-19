@@ -137,8 +137,9 @@ pub struct Session {
     pub changeable_data: Vec<u8>,
     /// The `session-request` JSON, as sent (`sessionPrivacy`, `sessionType`, `sessionMaxUser`...).
     pub request: Value,
-    /// Online ids that joined (`POST .../members`), in order.
+    /// Online ids in it, in order: the creator, then each that joined (`POST .../members`).
     pub members: Vec<String>,
+    pub created_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,6 +151,7 @@ pub struct Invitation {
     /// The `invitation-data` part, verbatim: the host's session record.
     pub data: Vec<u8>,
     pub used: bool,
+    pub sent_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,6 +202,24 @@ pub fn session_id(n: u64) -> String {
     format!("000-d1000000-0000-4000-8000-{n:012x}")
 }
 
+fn unix_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// `2012-01-01T23:59:59Z`, the form the invitation dates take.
+fn date_text(ms: u64) -> String {
+    let (days, secs) = ((ms / 86_400_000) as i64, ms / 1000 % 86_400);
+    // Days to a date, with the year counted from 1 March.
+    let z = days + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", secs / 3600, secs / 60 % 60, secs % 60)
+}
+
 impl PlatformSessions {
     pub fn new() -> Self {
         Self { next_session: 1, next_invitation: 1, ..Self::default() }
@@ -230,7 +250,8 @@ impl PlatformSessions {
             data: data.body.clone(),
             changeable_data: Vec::new(),
             request,
-            members: Vec::new(),
+            members: vec![owner.to_owned()],
+            created_ms: unix_ms(),
         });
         Ok((id.clone(), json!({ "sessionId": id })))
     }
@@ -287,16 +308,25 @@ impl PlatformSessions {
         Ok(ended)
     }
 
-    /// `GET /v1/sessions/{id}`.
+    /// `GET /v1/sessions/{id}`. The keys are those of the sample reply in the game's own Web API self-test
+    /// (`webapi_test_get_session`), as are the invitation's.
     pub fn describe(&self, id: &str) -> Result<Value, SessionError> {
         let s = self.sessions.get(id).ok_or_else(|| SessionError::NoSuchSession(id.into()))?;
         let field = |k: &str| s.request.get(k).cloned().unwrap_or(Value::Null);
+        // The name and status as sent, or the first of the localized ones.
+        let text = |k: &str, list: &str| s.request.get(k).or_else(|| s.request.get(list)?.get(0)?.get(k)).and_then(Value::as_str).unwrap_or_default();
         Ok(json!({
             "sessionId": s.id,
             "sessionType": field("sessionType"),
             "sessionPrivacy": field("sessionPrivacy"),
             "sessionMaxUser": field("sessionMaxUser"),
-            "members": s.members.iter().map(|m| json!({ "onlineId": m })).collect::<Vec<_>>(),
+            "npTitleType": "game",
+            "sessionName": text("sessionName", "localizedSessionNames"),
+            "sessionStatus": text("sessionStatus", "localizedSessionStatus"),
+            "sessionCreator": s.owner,
+            "sessionCreateTimestamp": s.created_ms,
+            "availablePlatforms": ["PS4"],
+            "members": s.members.iter().map(|m| json!({ "onlineId": m, "platform": "PS4" })).collect::<Vec<_>>(),
         }))
     }
 
@@ -306,7 +336,7 @@ impl PlatformSessions {
             .sessions
             .values()
             .filter(|s| s.owner == npid || s.members.iter().any(|m| m == npid))
-            .map(|s| json!({ "sessionId": s.id }))
+            .map(|s| json!({ "sessionId": s.id, "platform": "PS4" }))
             .collect();
         json!({ "start": 0, "size": list.len(), "totalResults": list.len(), "sessions": list })
     }
@@ -335,7 +365,7 @@ impl PlatformSessions {
         for t in to {
             let inv_id = format!("{:016X}", 0xD1A1_0000_0000_0000u64 | self.next_invitation);
             self.next_invitation += 1;
-            self.invitations.insert(inv_id.clone(), Invitation { id: inv_id.clone(), session: id.to_owned(), from: from.to_owned(), to: t.clone(), data: data.clone(), used: false });
+            self.invitations.insert(inv_id.clone(), Invitation { id: inv_id.clone(), session: id.to_owned(), from: from.to_owned(), to: t.clone(), data: data.clone(), used: false, sent_ms: unix_ms() });
             ids.push((inv_id, t));
         }
         Ok(ids)
@@ -347,9 +377,26 @@ impl PlatformSessions {
             .invitations
             .values()
             .filter(|i| i.to == npid)
-            .map(|i| json!({ "invitationId": i.id, "sessionId": i.session, "fromUser": { "onlineId": i.from }, "usedFlag": i.used, "expired": false }))
+            .map(|i| json!({ "invitationId": i.id, "sessionId": i.session, "receivedDate": date_text(i.sent_ms), "updateDate": date_text(i.sent_ms), "fromUser": { "onlineId": i.from }, "usedFlag": i.used, "expired": false }))
             .collect();
         json!({ "start": 0, "size": list.len(), "totalResults": list.len(), "invitations": list })
+    }
+
+    /// `GET /v1/users/{npid}/invitations/{id}?fields=@default,session,members`: what the game reads first when
+    /// its player accepts. Without it the game dropped the accepted invitation.
+    pub fn invitation(&self, npid: &str, invitation: &str) -> Result<Value, SessionError> {
+        let i = self.invitations.get(invitation).filter(|i| i.to == npid).ok_or_else(|| SessionError::NoSuchInvitation(invitation.into()))?;
+        Ok(json!({
+            "invitationId": i.id, "receivedDate": date_text(i.sent_ms), "expired": false, "usedFlag": i.used, "message": "",
+            "availablePlatforms": ["PS4"], "fromUser": { "onlineId": i.from }, "session": self.describe(&i.session)?,
+        }))
+    }
+
+    /// `PUT /v1/users/{npid}/invitations/{id}` (`{"usedFlag":true}`).
+    pub fn mark_used(&mut self, npid: &str, invitation: &str) -> Result<(), SessionError> {
+        let i = self.invitations.get_mut(invitation).filter(|i| i.to == npid).ok_or_else(|| SessionError::NoSuchInvitation(invitation.into()))?;
+        i.used = true;
+        Ok(())
     }
 
     /// `GET /v1/users/{npid}/invitations/{id}/invitationData`: the record the inviter attached.
@@ -479,6 +526,14 @@ mod tests {
         assert_eq!(listed["totalResults"], 1);
         assert_eq!(listed["invitations"][0]["sessionId"], a.as_str());
         assert!(s.invitation_data("Stranger", &ids[0].0).is_err(), "only the invitee reads it");
+        assert!(s.invitation("Stranger", &ids[0].0).is_err());
+        let one = s.invitation("Friend", &ids[0].0).unwrap();
+        assert_eq!((&one["usedFlag"], &one["fromUser"]["onlineId"]), (&json!(false), &json!("HostA")));
+        assert_eq!(one["session"]["sessionId"], a.as_str());
+        assert_eq!(one["session"]["members"], json!([{ "onlineId": "HostA", "platform": "PS4" }]), "the creator is in it");
+        s.mark_used("Friend", &ids[0].0).unwrap();
+        assert_eq!(s.invitation("Friend", &ids[0].0).unwrap()["usedFlag"], true);
+        assert_eq!(date_text(1_325_462_399_000), "2012-01-01T23:59:59Z");
         assert_eq!(s.invitation_data("Friend", &ids[0].0).unwrap(), host_record(0xAA));
         assert_eq!(s.invitations_for("Friend")["invitations"][0]["usedFlag"], true);
         // The invitee joins the host's session.
