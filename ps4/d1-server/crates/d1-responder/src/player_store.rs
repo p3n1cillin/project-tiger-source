@@ -4716,6 +4716,30 @@ pub fn begin_created() -> Option<u64> {
     (s.character_soid() != 0).then(|| s.begin_created(&Sources::for_created()))
 }
 
+/// 502 `login_delete_character` for this connection's player: the Guardian leaves the record (a copy
+/// of it is kept, as when a new one replaces it) and creation is offered again. False when nothing
+/// was deleted: creation is not offered here, or `soid` is not the store's character.
+pub fn delete_character(soid: u64) -> bool {
+    if !create_if_new() || soid == 0 {
+        return false;
+    }
+    let Some(m) = current_store() else { return false };
+    let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
+    if s.character_soid() != soid {
+        tracing::warn!("      ⛔ delete character {soid:#018x}: not this player's character, nothing changed");
+        return false;
+    }
+    s.keep_earlier_guardian();
+    if let Err(e) = s.start_over(&Sources::from_env()) {
+        tracing::warn!("      ⛔ delete character {soid:#018x}: the record was not saved ({e:#})");
+    }
+    drop(s);
+    if !crate::players::current_is_other() {
+        crate::reset_created_state();
+    }
+    true
+}
+
 /// A 501 whose look cannot be written: persist the pending mark now.
 pub fn persist_created() {
     if !create_if_new() {
@@ -8965,6 +8989,9 @@ mod tests {
         mark_created();
         assert!(!crate::serves_no_characters(CHR), "a created account is not");
         assert!(m.lock().unwrap().any_created());
+        // 502 removes only this player's own character, and creation is offered again.
+        assert!(!delete_character(CHR + 1) && !crate::serves_no_characters(CHR));
+        assert!(delete_character(CHR) && crate::serves_no_characters(CHR));
         // The process statics do not override the record: after start-over it is offered again.
         crate::CHARACTER_CREATED.store(true, std::sync::atomic::Ordering::Relaxed);
         m.lock().unwrap().start_over(&src).unwrap();
