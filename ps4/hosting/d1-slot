@@ -150,7 +150,9 @@ fi
 if [[ $sup == systemd ]]; then
   # Activity sets (strikes, raids: a script sidecar beside the activity host) get 6G; the rest keep the unit's 4G/5G.
   # --runtime: set on every start, gone at reboot, so a slot never keeps the last set's limit.
-  if [[ -n $D1R_ACTIVITY ]]; then
+  if [[ $D1R_SESSION == together ]]; then   # every player of the shared set is in this one
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=6G MemoryMax=7G
+  elif [[ -n $D1R_ACTIVITY ]]; then
     systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=5G MemoryMax=6G
   else
     systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=4G MemoryMax=5G
