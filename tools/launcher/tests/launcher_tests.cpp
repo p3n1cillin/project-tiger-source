@@ -132,6 +132,11 @@ int main() {
     const Command tower = sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "my dir/launcher.env", true);
     EXPECT(tower.line() == "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session tower -Name n -Settings \"my dir/launcher.env\" -DryRun");
     EXPECT(std::string(sessionId(Session::Mission1)) == "mission1");
+    // Play together: only the Orbit session becomes "together"; off, every command is as it was.
+    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, true).line() ==
+           "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session together -Name n");
+    EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, true).line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
+    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false).line() == sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false).line());
     EXPECT(runName(2026, 12, 3, 4, 5, 6) == "play-20261203-040506");
 
     // The settings file.
@@ -196,6 +201,11 @@ int main() {
     si.startItems = true;
     EXPECT(settingsToKnobs(si).at("D1_LAUNCHER_START_ITEMS") == "1" && settingsFromKnobs(settingsToKnobs(si)).startItems);
     EXPECT(!settingsFromKnobs({{"D1_LAUNCHER_START_ITEMS", "0"}}).startItems);
+    // "Play together (beta)": off by default (an empty value), "1" when on, read back.
+    EXPECT(!settingsFromKnobs({}).playTogether && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_PLAY_TOGETHER").empty());
+    LauncherSettings pt;
+    pt.playTogether = true;
+    EXPECT(settingsToKnobs(pt).at("D1_LAUNCHER_PLAY_TOGETHER") == "1" && settingsFromKnobs(settingsToKnobs(pt)).playTogether);
     // "Automatic reports" and "Show what I'm playing in Discord": on by default (empty value), "0" when off, read back; an older D1_DISCORD=0 reads as off.
     EXPECT(settingsFromKnobs({}).autoReports && settingsFromKnobs({}).discord);
     EXPECT(settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_AUTO_REPORTS").empty() && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_DISCORD").empty());
