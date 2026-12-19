@@ -877,9 +877,12 @@ if ($NoServers) {
         $shadnetArgs += '--identity-mode', 'per-client', '--push-bind', '127.0.0.1:31316'
         $env:D1_SHADNET_PUSH = '127.0.0.1:31316'
     }
+    # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315. With D1_MP=1 the serving responder answers it too: the players'
+    # sessions, invitations and presence must be where the games ask for each other's party. Otherwise a second responder does (below).
+    $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', '127.0.0.1:31315' })
     $winServers += Start-Process -FilePath (Join-Path $bin 'shadnet-server.exe') -ArgumentList $shadnetArgs -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $out 'shadnet.log') -RedirectStandardError (Join-Path $out 'shadnet.err.log')
-    $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', $LabIp, '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
+    $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', $LabIp, '--npid', $npid) + $cert + $webApi) -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $out 'responder.log') -RedirectStandardError (Join-Path $out 'responder.err.log')
     $ahProc = $null
     if ($ActivityHost) {
@@ -889,22 +892,22 @@ if ($NoServers) {
             -RedirectStandardOutput (Join-Path $out 'activity-host.log') -RedirectStandardError (Join-Path $out 'activity-host.err.log')
         $winServers += $ahProc
     }
-    # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315.
-    # The player store and its command file belong to the serving responder only: a second responder with D1_STORE would open the same record, poll the same control file
-    # (taking the host's grants and checkpoints half the time) and overwrite the record at its next
-    # save (integration review, 5 Nov, finding 2). The loopback responder starts without them.
-    # It keeps D1_MP: platform sessions, invitations, presence and friends all come to this address, and nowhere else.
-    $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
-    $kept = @{}
-    foreach ($k in $primaryOnly) {
-        $v = [Environment]::GetEnvironmentVariable($k)
-        if ($null -ne $v) { $kept[$k] = $v; Remove-Item -Path "env:$k" }
-    }
-    try {
-        $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', '127.0.0.1', '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
-            -RedirectStandardOutput (Join-Path $out 'responder-loopback.log') -RedirectStandardError (Join-Path $out 'responder-loopback.err.log')
-    } finally {
-        foreach ($k in $kept.Keys) { Set-Item -Path "env:$k" -Value $kept[$k] }
+    if (-not $webApi) {
+        # The player store and its command file belong to the serving responder only: a second responder with D1_STORE would open the same record, poll the same control file
+        # (taking the host's grants and checkpoints half the time) and overwrite the record at its next
+        # save (integration review, 5 Nov, finding 2). The loopback responder starts without them.
+        $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
+        $kept = @{}
+        foreach ($k in $primaryOnly) {
+            $v = [Environment]::GetEnvironmentVariable($k)
+            if ($null -ne $v) { $kept[$k] = $v; Remove-Item -Path "env:$k" }
+        }
+        try {
+            $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', '127.0.0.1', '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $out 'responder-loopback.log') -RedirectStandardError (Join-Path $out 'responder-loopback.err.log')
+        } finally {
+            foreach ($k in $kept.Keys) { Set-Item -Path "env:$k" -Value $kept[$k] }
+        }
     }
     # The client waits for each reply, and shows "Contacting Destiny Servers" when one is slow. At orbit
     # load the emulator takes every core, and at normal priority a trivial reply waited 0.9-1.4 s

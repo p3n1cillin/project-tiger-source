@@ -115,6 +115,10 @@ struct Args {
     key: Option<PathBuf>,
     #[arg(long, default_value = "0.0.0.0")]
     bind: String,
+    /// One more address to serve plain HTTP on: the emulator's own WebAPI address, when this responder
+    /// answers it too. With D1_MP=1 it must: what a player's session is there, the game asks here.
+    #[arg(long)]
+    webapi_bind: Option<SocketAddr>,
     #[arg(long, default_value = "D1Guardian")]
     npid: String,
     #[arg(long, default_value_t = 1)]
@@ -3801,9 +3805,12 @@ async fn main() -> Result<()> {
 
     let mut tasks = Vec::new();
 
+    let mut http_addrs: Vec<SocketAddr> = args.webapi_bind.into_iter().collect();
     for p in args.http_ports.split(',').filter(|s| !s.is_empty()) {
         let port: u16 = p.trim().parse().with_context(|| format!("bad port {p}"))?;
-        let addr: SocketAddr = format!("{}:{port}", args.bind).parse()?;
+        http_addrs.push(format!("{}:{port}", args.bind).parse()?);
+    }
+    for addr in http_addrs {
         let app = router(cfg.clone());
         tasks.push(tokio::spawn(async move {
             match tokio::net::TcpListener::bind(addr).await {
