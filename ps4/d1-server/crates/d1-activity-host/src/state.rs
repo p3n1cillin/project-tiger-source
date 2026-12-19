@@ -1971,8 +1971,8 @@ impl ActivityInstance {
                             tracing::info!("⭐ shared instance {host:#018x}: slot {}, physics host {:?}, peers {:?}",
                                 j.slot, j.physics_host, link.peers());
                             if host != self.ah_id {
-                                self.ah_id = host;
-                                self.session_id = format!("d1ah-{host:016x}");
+                                // Claims the id: the host lives on while any member is in it.
+                                self.set_ah_id(host);
                             }
                             group_host = Some(host);
                             group_slot = Some(j.slot);
@@ -3198,6 +3198,14 @@ impl ActivityInstance {
         const SESSION: usize = 0x14;
         const HOST: usize = 0x98;
         let mut changed = false;
+        // In a fireteam the area outlives this player's leaving it, and its session changes when
+        // another member takes it over: only the members in it know it.
+        if self.group.as_ref().is_some_and(|g| g.peers().len() > 1) {
+            let listed = RECORDS.map(|b| image.get(b..b + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) & 0x3FF));
+            let before = self.public_sessions.len();
+            self.public_sessions.retain(|(r, _, _)| listed.contains(&Some(*r)));
+            changed = self.public_sessions.len() != before;
+        }
         for base in RECORDS {
             let (Some(region), Some(host)) = (
                 image.get(base..base + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) & 0x3FF),
@@ -3983,6 +3991,42 @@ mod tests {
         for k in ["D1_AH_PUBLIC_AMBASSADOR", "D1_AH_PUBLIC_REGIONS", "D1_AH_PUBLIC_THRESHOLD_MS"] {
             std::env::remove_var(k);
         }
+    }
+
+    /// Two players share a public area's host: it lives on when the first one in leaves, and the
+    /// one who left no longer speaks for its session (another member may have taken it over).
+    #[test]
+    fn a_shared_area_lives_until_its_last_member_leaves() {
+        let now = Instant::now();
+        let groups = crate::group::InstanceGroups::shared();
+        // Synthetic host ids, unique to this test.
+        let (area, mission) = (0xD1A0_0000_0048_0001u64, 0xD1A0_0000_0048_0101u64);
+        let member = |host: u64, own: u64, conn: u64| {
+            let mut i = ActivityInstance::new(own, "d1ah-shared", now);
+            i.set_group(crate::group::GroupLink::new(groups.clone(), conn));
+            i.on_connect(now);
+            let mut img = vec![0u8; 0x100];
+            img[8..16].copy_from_slice(&host.to_le_bytes());
+            img[0x20..0x28].copy_from_slice(&(0xA + conn).to_le_bytes());
+            i.on_client_message(&ClientMessage::JoinRequest { struct_image: img }, now);
+            assert_eq!(i.ah_id(), host);
+            i
+        };
+        let a = member(area, area, 0);
+        let b = member(area, area + 1, 1);
+        drop(a);
+        assert!(!LiveHost::has_ended(area), "the second player is still in it");
+
+        let mut lead = member(mission, mission, 2);
+        let _guest = member(mission, mission + 1, 3);
+        lead.on_client_message(&public_session_report(48, area), now);
+        assert!(lead.public_session(48).is_some());
+        lead.on_client_message(&public_session_report(56, area + 2), now);
+        assert!(lead.public_session(48).is_none(), "the leader left 48");
+        assert!(lead.public_session(56).is_some());
+
+        drop(b);
+        assert!(LiveHost::has_ended(area), "nobody is left in it");
     }
 
     /// The live-host set: an id is ended only when its last instance drops, a second instance on
