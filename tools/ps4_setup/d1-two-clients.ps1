@@ -66,6 +66,8 @@ param(
     [string]$RunRoot = '',
     [int]$StaggerSeconds = 60,
     [int]$OrbitTimeoutMinutes = 25,
+    # Keep both games up this long once both are in orbit (end it sooner with RUN\boot\stop), to try fireteams by hand.
+    [int]$HoldMinutes = 0,
     [int]$TitleTaps = 6,
     [int]$TapIntervalSeconds = 12
 )
@@ -118,7 +120,7 @@ if ($Arm -and $busy.Count) { Stop-Run 2 "d1-two-clients: a lab process is runnin
 
 # -- the plan ---------------------------------------------------------------------------------------
 $fullGame = Join-Path $PSScriptRoot 'd1-full-game.ps1'
-$serverSets = @("server:D1_MP=1", 'server:D1_STORE_DIR=${RUN}/player-store', "launch:MINUTES=$($OrbitTimeoutMinutes + 15)", "launch:OPERATOR_INPUT=1") + $Set
+$serverSets = @("server:D1_MP=1", 'server:D1_STORE_DIR=${RUN}/player-store', "launch:MINUTES=$($OrbitTimeoutMinutes + $HoldMinutes + 15)", "launch:OPERATOR_INPUT=1") + $Set
 $plan = [ordered]@{
     schema = 1; tool = 'tools/ps4_setup/d1-two-clients.ps1'; name = $Name
     mode = if ($dry) { 'dry-run' } else { 'armed' }
@@ -258,7 +260,8 @@ try {
     $patch = ($manifest.knobs | Where-Object { $_.section -eq 'launch' -and $_.key -eq 'CLIENT_PATCH' } | Select-Object -First 1).value
     $reg = Get-D1BuildRegistry
     $launch = Join-Path (Get-D1Path Workspace) $reg.Entry.launch
-    $emuEnv = @{ D1_GUEST_IP = $labIp; D1_NET_HOSTS = Get-D1AsciiPath (Join-Path $PSScriptRoot 'd1-hosts.txt') }
+    # Only one window has the focus, and the taps are posted to both.
+    $emuEnv = @{ D1_FOCUS_INPUT_GATE = '0'; D1_GUEST_IP = $labIp; D1_NET_HOSTS = Get-D1AsciiPath (Join-Path $PSScriptRoot 'd1-hosts.txt') }
     $emuEnvFile = Join-Path $runDir 'emulator.env'
     if (Test-Path -LiteralPath $emuEnvFile) {
         foreach ($l in Get-Content -LiteralPath $emuEnvFile) { if ($l -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { $emuEnv[$Matches[1]] = $Matches[2] } }
@@ -339,7 +342,12 @@ try {
         $dead = @($instances | Where-Object { $_.proc -and $_.proc.HasExited })
         if ($dead.Count) { break }
         $need = if ($NegativeControl) { @($instances | Where-Object { $_.id -eq 'a' }) } else { $instances }
-        if (@($need | Where-Object { -not $_.orbit }).Count -eq 0) { Start-Sleep -Seconds 20; break }   # let the second sign-on land in the responder log
+        if (@($need | Where-Object { -not $_.orbit }).Count -eq 0) {
+            Start-Sleep -Seconds 20   # let the second sign-on land in the responder log
+            $hold = (Get-Date).AddMinutes($HoldMinutes)
+            while ((Get-Date) -lt $hold -and -not (Test-Path -LiteralPath $stop) -and -not @($emuProcs | Where-Object { $_.HasExited }).Count) { Start-Sleep -Seconds 2 }
+            break
+        }
         if (Test-Path -LiteralPath $stop) { $summary.notes += 'stopped early: stop file'; break }
         Start-Sleep -Seconds 2
     }
