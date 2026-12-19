@@ -682,6 +682,14 @@ impl Inactivity {
     }
 }
 
+/// The address this game has among the players (10.78.0.0/16), as its emulator states it (the fork's
+/// `D1_NET_SELF`, `X-D1-Net-Self`). The game publishes the sign-on's address to the players it invites, so
+/// with one shared address each player would call itself.
+fn own_address(headers: &HeaderMap) -> Option<std::net::Ipv4Addr> {
+    let ip: std::net::Ipv4Addr = headers.get("x-d1-net-self")?.to_str().ok()?.trim().parse().ok()?;
+    (ip.octets()[..2] == [10, 78]).then_some(ip)
+}
+
 fn signon_success(build: Option<&str>, c: &SignonCfg) -> Vec<u8> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -795,7 +803,8 @@ async fn signon(
                 // to reach BAP, and we want that attempt to land somewhere we can observe.
                 bap_ip: ev("D1_BAP_IP", "10.77.0.2").parse().unwrap_or([10, 77, 0, 2].into()),
                 bap_port: ev("D1_BAP_PORT", "3075").parse().unwrap_or(3075),
-                client_ip: ev("D1_CLIENT_IP", "10.77.0.2").parse().unwrap_or([10, 77, 0, 2].into()),
+                client_ip: own_address(&headers)
+                    .unwrap_or_else(|| ev("D1_CLIENT_IP", "10.77.0.2").parse().unwrap_or([10, 77, 0, 2].into())),
                 // http:// deliberately, not https:// - the CDN client's TLS stack is unidentified
                 // `[U]`, so plain HTTP removes one variable. `cdn.deadorbit.net` is already
                 // hosts-redirected to us by run-signon-experiment.sh.
@@ -6447,6 +6456,20 @@ mod tests {
         );
         assert_eq!(v6, 0x0200_4D0A, "the on-wire integer for 10.77.0.2 in f2.6");
         assert_ne!(v6, v14, "the two address fields must not be packed identically");
+    }
+
+    /// Each player's game states its own address; anything outside the players' range is ignored.
+    #[test]
+    fn a_game_states_its_own_address() {
+        let with = |v: &str| {
+            let mut h = HeaderMap::new();
+            h.insert("x-d1-net-self", v.parse().unwrap());
+            super::own_address(&h)
+        };
+        assert_eq!(with("10.78.0.2"), Some([10, 78, 0, 2].into()));
+        assert_eq!(with("10.77.0.2"), None);
+        assert_eq!(with("nonsense"), None);
+        assert_eq!(super::own_address(&HeaderMap::new()), None);
     }
 
     /// All seven `f2.1`-`f2.7` are required with no default; omitting one yields

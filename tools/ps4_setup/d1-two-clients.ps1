@@ -98,8 +98,8 @@ $runRootDir = if ($RunRoot) { $RunRoot } elseif ($staging -like '<unresolved*') 
 $labIp = '10.77.0.2'   # the only address the contained boot accepts for -LabIp
 
 $instances = @(
-    [ordered]@{ id = 'a'; npid = $NpidA; p2pPort = $P2pPortA; userId = 1000; host = '127.77.0.2' }
-    [ordered]@{ id = 'b'; npid = $NpidB; p2pPort = $P2pPortB; userId = 1000; host = '127.77.1.2' }
+    [ordered]@{ id = 'a'; npid = $NpidA; p2pPort = $P2pPortA; userId = 1000; host = '127.77.0.2'; self = '10.78.0.1' }
+    [ordered]@{ id = 'b'; npid = $NpidB; p2pPort = $P2pPortB; userId = 1000; host = '127.77.1.2'; self = '10.78.0.2' }
 )
 
 # -- guards that need no machine state --------------------------------------------------------------
@@ -317,6 +317,7 @@ try {
         foreach ($i in $instances) {
             if (-not $i.proc -and ((Get-Date) -ge $t0.AddSeconds($(if ($i.id -eq 'a') { 0 } else { $StaggerSeconds })))) {
                 $env:D1_NET_CONTAINED = $i.host
+                $env:D1_NET_SELF = $i.self   # its own address, where the other game reaches it
                 $i.proc = Start-Process -FilePath $emuExe -WorkingDirectory $i.dir -PassThru -ArgumentList $emuArgs
                 $emuProcs += $i.proc
                 "$([DateTime]::UtcNow.ToString('o')) started emulator $($i.id) pid $($i.proc.Id) cwd $($i.dir)" | Add-Content -LiteralPath (Join-Path $runDir 'two-clients.log')

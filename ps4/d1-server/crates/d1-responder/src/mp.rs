@@ -133,6 +133,8 @@ impl Drop for ConnGuard {
         with(|s| {
             if let Some(who) = s.identity.session(conn).map(|w| w.online_id.clone()) {
                 s.sign_off(conn, now_ms());
+                s.sessions.clear_game_status(who.as_str());
+                tell_friends(&s.sessions, who.as_str(), true);
                 warn!("⭐ MP: BAP connection #{} closed: '{who}' signed off", self.0);
             }
         });
@@ -259,7 +261,9 @@ pub fn friend_list(npid: &str, query: &str) -> Option<Response> {
 /// `PUT /v1/users/{npid}/presence/gameData`.
 pub fn put_game_data(npid: &str, body: &Bytes) -> Option<Response> {
     with(|s| {
+        let was_online = s.sessions.game_data(npid).is_some();
         s.sessions.put_game_data(npid, body);
+        tell_friends(&s.sessions, npid, !was_online);
         StatusCode::NO_CONTENT.into_response()
     })
 }
@@ -268,6 +272,7 @@ pub fn put_game_data(npid: &str, body: &Bytes) -> Option<Response> {
 pub fn delete_game_status(npid: &str) -> Option<Response> {
     with(|s| {
         s.sessions.clear_game_status(npid);
+        tell_friends(&s.sessions, npid, true);
         StatusCode::NO_CONTENT.into_response()
     })
 }
@@ -341,20 +346,36 @@ const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600)
 /// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
 /// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
 fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
-    let Some(addr) = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty()) else {
-        warn!("      ⚠ MP: D1_SHADNET_PUSH is unset: {to} is not told about invitation {invitation}");
-        return;
-    };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
-    let frame = shadnet_wire::encode_web_api_push("sessionInvitation", "np:service:invitation", "{}", from, to,
+    push("sessionInvitation", "np:service:invitation", from, to,
         &[("sessionId", session), ("invitationId", invitation), ("validUntil", &until)]);
+}
+
+/// Tell the other players' consoles that `npid`'s presence changed, with the events the game listens for:
+/// without them its roster keeps what it read when it loaded, and a friend who signs in later stays offline.
+fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str, online_changed: bool) {
+    for to in sessions.friends_of(npid) {
+        if online_changed {
+            push("", "np:service:friendlist:friend", npid, to, &[]);
+            push("", "np:service:presence:onlineStatus", npid, to, &[]);
+        }
+        push("inGamePresence", "np:service:presence:gameData", npid, to, &[]);
+    }
+}
+
+fn push(service: &str, event: &str, from: &str, to: &str, extended: &[(&str, &str)]) {
+    let Some(addr) = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty()) else {
+        warn!("      ⚠ MP: D1_SHADNET_PUSH is unset: {to} is not told {event} of {from}");
+        return;
+    };
+    let frame = shadnet_wire::encode_web_api_push(service, event, "{}", from, to, extended);
     let mut datagram = (to.len() as u32).to_le_bytes().to_vec();
     datagram.extend_from_slice(to.as_bytes());
     datagram.extend_from_slice(&frame);
     match std::net::UdpSocket::bind("127.0.0.1:0").and_then(|s| s.send_to(&datagram, addr.trim())) {
-        Ok(_) => info!("      MP: told {to} about invitation {invitation}"),
-        Err(e) => warn!("      ⚠ MP: could not tell {to} about invitation {invitation}: {e}"),
+        Ok(_) => info!("      MP: told {to} {event} of {from}"),
+        Err(e) => warn!("      ⚠ MP: could not tell {to} {event} of {from}: {e}"),
     }
 }
 

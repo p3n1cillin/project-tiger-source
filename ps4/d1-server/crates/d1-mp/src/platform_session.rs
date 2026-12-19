@@ -429,6 +429,11 @@ impl PlatformSessions {
         json!({ "friendList": list, "start": start, "size": list.len(), "totalResults": all.len() })
     }
 
+    /// Everyone who has `npid` in their friend list: the players of this server set.
+    pub fn friends_of<'a>(&'a self, npid: &'a str) -> impl Iterator<Item = &'a str> {
+        self.seen.iter().map(String::as_str).filter(move |id| *id != npid)
+    }
+
     /// `GET /v1/users/{npid}/profile?fields=@default,presence,personalDetail`: a friend's roster entry asks for
     /// it, presence included. `None` for a name that never connected.
     pub fn profile(&self, npid: &str) -> Option<Value> {
