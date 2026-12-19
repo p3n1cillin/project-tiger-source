@@ -120,6 +120,19 @@ impl Member {
     }
 }
 
+/// What one member's connection knows of the area it is in or heading to: its part of the shared
+/// region table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegionView {
+    pub region: u32,
+    /// The client's own transition token for it; the record carries one per peer slot.
+    pub token: u8,
+    pub public: bool,
+    pub threshold: bool,
+    /// `(region, session, host)`: the public sessions this client reported.
+    pub sessions: Vec<(u32, Vec<u8>, u64)>,
+}
+
 /// A physics-host change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Migration {
@@ -133,6 +146,7 @@ pub struct InstanceGroup {
     members: BTreeMap<usize, Member>,
     /// Places held for peers the session host announced and that have not joined yet.
     reserved: BTreeMap<usize, Identity>,
+    views: BTreeMap<usize, RegionView>,
     physics_host: Option<usize>,
     generation: u64,
     next_join: u64,
@@ -203,6 +217,46 @@ impl InstanceGroup {
             None => image[ack..ack + 8].fill(0),
         }
         true
+    }
+}
+
+impl InstanceGroup {
+    /// The region table every member gets: one record per area any of them is in, each with the
+    /// transition token of every member there at that member's slot (`0x7775B0` compares its own),
+    /// one ambassador, and the public session whichever member reported. A single member in slot 0
+    /// keeps the record its connection built.
+    pub fn compose_regions(&self, image: &mut [u8], ambassadors: bool) {
+        if image.len() < RM::STRUCT_SIZE || self.views.is_empty() || (self.members.len() == 1 && self.members.contains_key(&0)) {
+            return;
+        }
+        crate::public_host::clear_region_records(image);
+        let mut regions: Vec<u32> = Vec::new();
+        for v in self.views.values() {
+            if !regions.contains(&v.region) {
+                regions.push(v.region);
+            }
+        }
+        for (i, region) in regions.into_iter().take(RM::PAH_REGION_CAPACITY).enumerate() {
+            let at = RM::PAH_REGIONS + i * RM::PAH_REGION_STRIDE;
+            let record = &mut image[at..at + RM::PAH_REGION_STRIDE];
+            record.fill(0);
+            record[RM::PAH_REGION_ID..RM::PAH_REGION_ID + 4].copy_from_slice(&region.to_le_bytes());
+            let here: Vec<(usize, &RegionView)> = self.views.iter().filter(|(_, v)| v.region == region).map(|(s, v)| (*s, v)).collect();
+            for (slot, v) in &here {
+                record[RM::PAH_PEER_TOKENS + slot] = v.token;
+            }
+            // The member that opened the public session stays its ambassador.
+            let opened = |v: &RegionView| v.sessions.iter().any(|s| s.0 == region);
+            let Some((ambassador, lead)) = here.iter().find(|(_, v)| opened(v)).or(here.first()) else { continue };
+            RM::apply_region_flags(record, *ambassador, ambassadors, here.iter().any(|(_, v)| v.public));
+            record[RM::PAH_REGION_THRESHOLD] = u8::from(lead.threshold);
+            if let Some((_, session, host)) = self.views.values().flat_map(|v| &v.sessions).find(|s| s.0 == region) {
+                if session.len() == RM::PAH_ADVERTISED_SESSION_LEN {
+                    record[RM::PAH_ADVERTISED_SESSION..RM::PAH_ADVERTISED_SESSION + session.len()].copy_from_slice(session);
+                    record[RM::PAH_ADVERTISED_HOST..RM::PAH_ADVERTISED_HOST + 8].copy_from_slice(&host.to_le_bytes());
+                }
+            }
+        }
     }
 }
 
@@ -317,6 +371,7 @@ impl InstanceGroups {
         let g = self.groups.get_mut(&host)?;
         let slot = g.members.values().find(|m| m.conn == conn)?.slot;
         g.members.remove(&slot);
+        g.views.remove(&slot);
         g.generation += 1;
         let migration = (g.physics_host == Some(slot)).then(|| g.elect_earliest());
         if g.members.is_empty() {
@@ -439,6 +494,29 @@ impl GroupLink {
         changed
     }
 
+    /// Share this member's area with the others, who re-publish when it changed.
+    pub fn share_region(&self, view: Option<RegionView>) {
+        let (Some(host), Some(slot)) = (self.host, self.slot) else { return };
+        let mut groups = self.lock();
+        let Some(g) = groups.groups.get_mut(&host) else { return };
+        if g.views.get(&slot) == view.as_ref() {
+            return;
+        }
+        match view {
+            Some(v) => g.views.insert(slot, v),
+            None => g.views.remove(&slot),
+        };
+        g.generation += u64::from(g.members.len() > 1);
+    }
+
+    pub fn compose_regions(&self, image: &mut [u8]) {
+        let ambassadors = std::env::var("D1_AH_PUBLIC_AMBASSADOR").is_ok_and(|v| v == "1");
+        let groups = self.lock();
+        if let Some(g) = self.host.and_then(|h| groups.get(h)) {
+            g.compose_regions(image, ambassadors);
+        }
+    }
+
     pub fn is_physics_host(&self) -> bool {
         match (self.host, self.slot) {
             (Some(h), Some(s)) => self.lock().get(h).and_then(InstanceGroup::physics_host) == Some(s),
@@ -556,6 +634,44 @@ mod tests {
         a.on_reservation_message(13, &release);
         assert!(a.compose(&mut image));
         assert_eq!(mask(&image, RM::OCCUPANCY_MASK), 0b111);
+    }
+
+    #[test]
+    fn members_share_one_region_table_with_a_token_each() {
+        let groups = InstanceGroups::shared();
+        let (mut a, mut b) = (GroupLink::new(groups.clone(), 1), GroupLink::new(groups.clone(), 2));
+        let ra = join_request(HOST, 0xA, 1);
+        a.join(0, &ra).unwrap();
+        let session = vec![7u8; RM::PAH_ADVERTISED_SESSION_LEN];
+        let mut view = RegionView { region: 56, token: 3, public: true, threshold: true, sessions: vec![(56, session.clone(), 0x33)] };
+        a.share_region(Some(view.clone()));
+        let untouched = solo_image(&ra);
+        let mut image = untouched.clone();
+        a.compose_regions(&mut image);
+        assert_eq!(image, untouched, "a player alone keeps the record their connection built");
+
+        b.join(0, &join_request(HOST, 0xB, 1)).unwrap();
+        assert!(a.take_changed());
+        b.share_region(Some(RegionView { region: 56, token: 1, public: true, threshold: false, sessions: vec![] }));
+        assert!(a.take_changed(), "A re-publishes when B's area changes");
+        groups.lock().unwrap().get(HOST).unwrap().compose_regions(&mut image, true);
+        let record = |image: &[u8], i: usize| image[RM::PAH_REGIONS + i * RM::PAH_REGION_STRIDE..][..RM::PAH_REGION_STRIDE].to_vec();
+        let id = |r: &[u8]| u32::from_le_bytes(r[..4].try_into().unwrap());
+        let r = record(&image, 0);
+        assert_eq!((id(&r), &r[RM::PAH_PEER_TOKENS..RM::PAH_PEER_TOKENS + 2]), (56, &[3u8, 1][..]));
+        assert_eq!((r[RM::PAH_AMBASSADOR_PEER], r[RM::PAH_REGION_PUBLIC], r[RM::PAH_REGION_THRESHOLD]), (0, 1, 1));
+        assert_eq!(r[RM::PAH_ADVERTISED_SESSION..][..session.len()], session[..], "B is told the session A opened");
+        assert_eq!(r[RM::PAH_ADVERTISED_HOST], 0x33);
+        assert_eq!(id(&record(&image, 1)), u32::MAX);
+
+        // A moves on: two records, and B's area keeps the session A left open.
+        view.region = 48;
+        a.share_region(Some(view));
+        groups.lock().unwrap().get(HOST).unwrap().compose_regions(&mut image, true);
+        let (first, second) = (record(&image, 0), record(&image, 1));
+        assert_eq!((id(&first), id(&second), id(&record(&image, 2))), (48, 56, u32::MAX));
+        assert_eq!((second[RM::PAH_PEER_TOKENS], second[RM::PAH_PEER_TOKENS + 1], second[RM::PAH_AMBASSADOR_PEER]), (0, 1, 1));
+        assert_eq!(second[RM::PAH_ADVERTISED_HOST], 0x33);
     }
 
     #[test]

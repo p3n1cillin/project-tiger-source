@@ -1851,6 +1851,11 @@ impl ActivityInstance {
             }
         }
 
+        // MP(H): the other members' areas, tokens and public sessions join this player's record.
+        if let Some(link) = &self.group {
+            link.compose_regions(&mut m.image);
+        }
+
         // ── stream G hook ── a public instance serves no region records: every slot 0xFFFFFFFF.
         if self.is_public_instance() {
             crate::public_host::clear_region_records(&mut m.image);
@@ -2494,12 +2499,15 @@ impl ActivityInstance {
                 self.membership_dirty = true;
             }
         }
-        // MP(H): another member joined or left, or the physics host moved.
-        if self.group.as_mut().is_some_and(|g| g.take_changed()) {
-            self.membership_dirty = true;
-        }
         if matches!(self.state, InstanceState::Live) {
             self.update_public_threshold(now);
+        }
+        // MP(H): another member joined, left or changed area, or the physics host moved.
+        if let Some(link) = self.group.as_ref().filter(|_| matches!(self.state, InstanceState::Live)) {
+            link.share_region(self.region_view());
+        }
+        if self.group.as_mut().is_some_and(|g| g.take_changed()) {
+            self.membership_dirty = true;
         }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
             return None;
@@ -2516,6 +2524,18 @@ impl ActivityInstance {
             self.pah_region
         );
         Some(AhPush::new(self.ah_id, AhMessage::ReplicateMembership(m)))
+    }
+
+    /// This player's part of a shared instance's region table. A public instance has none.
+    fn region_view(&self) -> Option<crate::group::RegionView> {
+        let (region, _, token) = self.pah_region.filter(|_| !self.is_public_instance())?;
+        Some(crate::group::RegionView {
+            region,
+            token,
+            public: self.region_is_public(region),
+            threshold: matches!(self.public_threshold, Some((r, _, true)) if r == region),
+            sessions: self.public_sessions.clone(),
+        })
     }
 
     /// The next host incident to send, as udt 18 (`0x8080097D`, 716 bytes): `+0` the count (5 bits),
