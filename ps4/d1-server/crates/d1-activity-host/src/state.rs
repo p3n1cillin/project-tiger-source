@@ -622,6 +622,8 @@ pub struct ActivityInstance {
     incidents: Vec<(u32, Instant)>,
     /// The slice set the client last reported as current (udt 21), for [`StepWhen::OnSlice`].
     current_slice: Option<u32>,
+    /// The client's transition token when it arrived in `current_slice`.
+    current_slice_token: u8,
     /// The last udt-21 slice records logged (diagnostic, see `track_current_slice`).
     slice_records_seen: Option<(u32, u32, u32, u32, u8)>,
     /// Player-trigger reports (incident 3403) by name, and whether a step has used each.
@@ -966,6 +968,7 @@ impl ActivityInstance {
             mission_step_at: None,
             incidents: Vec::new(),
             current_slice: None,
+            current_slice_token: 0,
             slice_records_seen: None,
             trigger_reports: Vec::new(),
             interaction_drop_logged: false,
@@ -2551,6 +2554,7 @@ impl ActivityInstance {
         Some(crate::group::RegionView {
             region,
             token,
+            standing: self.current_slice.filter(|&s| s != region && self.current_slice_token != 0).map(|s| (s, self.current_slice_token)),
             public: self.region_is_public(region),
             threshold: matches!(self.public_threshold, Some((r, _, true)) if r == region),
             sessions: self.public_sessions.clone(),
@@ -3103,6 +3107,7 @@ impl ActivityInstance {
         tracing::info!("⭐ client is now in slice set {index} (hash {hash:#010x}, was {:?})", self.current_slice);
         if self.current_slice.is_some() { self.squad_live.reset(); }
         self.current_slice = Some(index);
+        self.current_slice_token = image.get(0x1F8).copied().unwrap_or(0);
         if matches!(self.slice_load, Some((target, _)) if target == index) {
             self.slice_load = None;
         }
