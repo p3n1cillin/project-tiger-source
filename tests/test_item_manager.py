@@ -504,6 +504,23 @@ class ManifestFetchTests(unittest.TestCase):
             with mock.patch.object(im, "MANIFEST", str(Path(tmp) / "none")), mock.patch.object(im, "WORK", tmp):
                 self.assertEqual(im.load_items()[content]["name"], "", "no manifest: numbers, no crash")
 
+    def test_a_classified_item_is_not_a_titan_item_unless_it_is_armour(self):
+        im = self.im
+        from unittest import mock
+        with open(os.path.join(im.SOCIAL, "items.tsv"), encoding="utf-8") as f:
+            class0 = {int(p[0]) for p in (l.split("\t") for l in f if l[:1].isdigit()) if p[3] == "0"}
+        with open(im.NAMES, encoding="utf-8") as f:
+            hashes = {int(r[1]): r[0] for r in (l.split("\t") for l in f if l.startswith("0x")) if int(r[1]) in class0}
+        armour = (6, 7, 8, 9, 10, 11)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(im, "MANIFEST", tmp), mock.patch.object(im, "WORK", tmp):
+            items = im.load_items()
+            for wanted, pick in (("Any", lambda b: b not in armour), ("Titan", lambda b: b in armour)):
+                content = next(c for c in hashes if pick(items[c]["bucket"]))
+                _fake_manifest(tmp, hashes[content], "Classified")
+                self.assertEqual(im.load_items()[content]["cls"], wanted)
+                _fake_manifest(tmp, hashes[content], "Test Rifle")
+                self.assertEqual(im.load_items()[content]["cls"], "Titan")
+
     def test_truncated_archive_does_not_crash_the_page(self):
         im = self.im
         from unittest import mock

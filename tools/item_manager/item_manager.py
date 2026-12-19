@@ -891,6 +891,10 @@ def load_items():
             m = manifest.get(int(h, 16), {}) if h else {}
             bucket = bucket_of(c, m.get("bucket_hash"))  # None: the game's bucket is not known
             first, count, scope = BUCKETS.get(bucket, (0, 0, -1))
+            # A "Classified" item's manifest entry is blanked, so its class 0 is no answer, not Titan. Armour and
+            # subclasses keep it: they do belong to one class, and which one is not known.
+            if (m.get("name") or name).lower() == "classified" and cls == 0 and bucket not in (6, 7, 8, 9, 10, 11):
+                cls = 3
             # Hosted: pictures are refused there, and asking for each one used up the relay's connection limit.
             icon, banner = ("", "") if HOSTED else (m.get("icon", ""), m.get("banner", ""))
             items[c] = {
