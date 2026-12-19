@@ -4,6 +4,7 @@
 import asyncio
 import importlib.util
 import re
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,15 +61,19 @@ async def scenario():
     return tcp, udp
 
 
-def test_both_directions_and_each_client_gets_its_own_replies():
-    tcp, udp = asyncio.run(asyncio.wait_for(scenario(), 20))
-    assert tcp == b"re:hello"
-    assert udp == [[b"re:0-0", b"re:0-1", b"re:0-2"], [b"re:1-0", b"re:1-1", b"re:1-2"]]
+class TwoClientsForward(unittest.TestCase):
+    def test_both_directions_and_each_client_gets_its_own_replies(self):
+        tcp, udp = asyncio.run(asyncio.wait_for(scenario(), 20))
+        assert tcp == b"re:hello"
+        assert udp == [[b"re:0-0", b"re:0-1", b"re:0-2"], [b"re:1-0", b"re:1-1", b"re:1-2"]]
+
+    def test_ports_are_the_relays_role_0(self):
+        text = (ROOT / "ps4/d1-server/crates/d1-relay/src/ports.rs").read_text(encoding="utf-8")
+        common = {int(p) for p in re.search(r"let common = \[([^\]]+)\]", text).group(1).split(",")}
+        role0 = common | {int(p) for p in re.findall(r"r0\.push\((\d+)\)", text)}
+        assert set(forward.TCP_PORTS) == role0
+        assert f"udp: vec!{list(forward.UDP_PORTS)}" in text
 
 
-def test_ports_are_the_relays_role_0():
-    text = (ROOT / "ps4/d1-server/crates/d1-relay/src/ports.rs").read_text(encoding="utf-8")
-    common = {int(p) for p in re.search(r"let common = \[([^\]]+)\]", text).group(1).split(",")}
-    role0 = common | {int(p) for p in re.findall(r"r0\.push\((\d+)\)", text)}
-    assert set(forward.TCP_PORTS) == role0
-    assert f"udp: vec!{list(forward.UDP_PORTS)}" in text
+if __name__ == "__main__":
+    unittest.main()
