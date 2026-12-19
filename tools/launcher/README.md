@@ -430,7 +430,9 @@ The emulator asks Windows to commit about 8.3 GB at once (7936 MB + 512 MB, plus
 changes anything, `d1l::commitPreflight` (`include/d1l/preflight.h`) compares that need plus a 512 MB margin with the free
 commit and with how far the page files can grow (the registry's `PagingFiles` list and the free space of their drives). It
 refuses, saying how much to free, only when it is known not to fit, and only once per launcher session: pressing Play
-again starts anyway (logged), so a wrong reading cannot lock a player out. When the page-file growth cannot be read it
+again starts anyway (logged), so a wrong reading cannot lock a player out. When the fit depends on the page file growing, the
+launcher also tries the allocation itself (a page-file-backed mapping of the need without the margin, closed at once); if Windows
+refuses it, that is the same refusal, with the Windows error in the log. When the page-file growth cannot be read it
 logs a line in the events log and starts anyway.
 
 ## Updates while you play, and client knobs from the server

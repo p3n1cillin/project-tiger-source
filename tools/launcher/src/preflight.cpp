@@ -117,7 +117,7 @@ Growth pageFileGrowth(bool listRead, const std::vector<PagingFile>& files, char 
 }
 
 Preflight commitPreflight(unsigned long long needMb, unsigned long long availCommitBytes, unsigned long long growableBytes, bool growthKnown,
-                          const std::string& drive) {
+                          const std::string& drive, const CommitProbe& probe) {
     Preflight r;
     const unsigned long long need = needMb * kMb;
     r.log = "memory check: needs " + formatBytes(need) + ", Windows can commit " + formatBytes(availCommitBytes) + " now" +
@@ -127,7 +127,19 @@ Preflight commitPreflight(unsigned long long needMb, unsigned long long availCom
         return r;
     }
     if (growthKnown && availCommitBytes + growableBytes >= need) {
-        r.log += " -> ok (needs the page file to grow)";
+        std::string err;
+        if (!probe || probe((needMb - kCommitMarginMb) * kMb, err)) {
+            r.log += probe ? " -> ok (needs the page file to grow; Windows granted the allocation)" : " -> ok (needs the page file to grow)";
+            return r;
+        }
+        // The page file looked big enough but Windows refused the allocation: what to free is what the free commit lacks.
+        r.verdict = Verdict::Refuse;
+        r.log += " -> refused, the allocation was refused (" + err + ")";
+        r.message = "The game needs about " + formatBytes(need) + " of memory it can reserve, and Windows can only give it " + formatBytes(availCommitBytes) + " right now. ";
+        if (!drive.empty())
+            r.message += "Free about " + formatBytes(roundUpBytes(need - availCommitBytes)) + " on " + drive + " (the drive with the page file), or close other programs, then press Play again.";
+        else
+            r.message += "Close other programs, or let Windows manage the page file size (or raise its maximum) in Windows' virtual memory settings, then press Play again.";
         return r;
     }
     const std::string needText = formatBytes(need);

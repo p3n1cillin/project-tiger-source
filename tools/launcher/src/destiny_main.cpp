@@ -1290,7 +1290,7 @@ void launch() {
             logEvent(L"memory check skipped: " + widen(c.error));
         } else {
             const std::string drive = c.growth.drive ? std::string(1, c.growth.drive) + ":" : std::string();
-            const d1l::Preflight p = d1l::commitPreflight(d1l::commitNeededMb(d1l::extraMemoryMb(config)), c.availBytes, c.growth.bytes, c.growth.known, drive);
+            const d1l::Preflight p = d1l::commitPreflight(d1l::commitNeededMb(d1l::extraMemoryMb(config)), c.availBytes, c.growth.bytes, c.growth.known, drive, d1_diag::probeCommit);
             logEvent(widen(p.log));
             // Refused once per launcher session at most: the Windows reads are untested on a real low-memory PC, so a second press of
             // Play starts anyway rather than a wrong reading locking the player out.
