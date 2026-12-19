@@ -2849,6 +2849,27 @@ impl ScriptBridge {
         Some(d1_oracle::sensor::SensorAuthority::join_grant(machine, bubbles))
     }
 
+    /// The player bundle each member after the first is linked by: the client waits on the loading
+    /// screen until a bundle names its own key (lab two21: only the first player's did). Member N's
+    /// is the record N after `players[0]`, with the flags and the armed state the first one holds.
+    fn name_later_players(&mut self) {
+        use crate::row_encoders as re;
+        let Some(run) = self.run.as_ref() else { return };
+        let (group, flags) = (run.activity.lifetime.group, run.activity_flags.clone());
+        let key = |slot: usize| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: re::MISSION_PLAYER_SUB + slot as i16 };
+        let armed = self.rows.get(&key(0)).and_then(|r| r.a.as_ref()).is_none_or(|(_, image)| bundle_armed(image));
+        for (slot, player) in self.players.iter().enumerate().take(PLAYER_BUNDLES).skip(1) {
+            let Some(id) = re::player_key_of_identity(&player.identity) else { continue };
+            let Some(mut row) = self.rows.get(&key(slot)).filter(|r| r.has_a && r.a.is_none()).cloned() else { continue };
+            let mut image = re::player_bundle_image(id, true);
+            set_bundle_armed(&mut image, armed);
+            re::set_player_flags(&mut image, &flags);
+            row.a = Some((re::TAG_PLAYER_BUNDLE, image));
+            self.rows.set(key(slot), row);
+            tracing::info!("⭐ script bridge: the player bundle {} names member {slot}", key(slot));
+        }
+    }
+
     /// The instance's teleport request to `region` finished (`state.rs`: state 1, then 3, then
     /// dropped). `state.rs` calls this when the client reports the slice set, or 30 s after the
     /// request when no such report is read (a slice set whose report carries no name hash).
@@ -3276,6 +3297,7 @@ impl ScriptBridge {
                 // The same world joined again: the client set its world up again, so every row
                 // goes out once more, with its current value.
                 tracing::info!("script bridge: {} joined again; the full list goes out again", activity.activity);
+                self.name_later_players();
                 self.rows.request_full();
                 return;
             }
@@ -4467,7 +4489,7 @@ impl ScriptBridge {
                 }
                 use crate::row_encoders as re;
                 let group = run.activity.lifetime.group;
-                for index in re::MISSION_PLAYER_SUB..re::MISSION_PLAYER_SUB + 16 {
+                for index in re::MISSION_PLAYER_SUB..re::MISSION_PLAYER_SUB + PLAYER_BUNDLES as i16 {
                     let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
                     let Some(mut row) = self.rows.get(&key).cloned() else { continue };
                     let Some((tag, image)) = row.a.as_mut() else { continue };
@@ -5249,6 +5271,9 @@ pub fn parse_unarmed_until(text: &str) -> HashMap<u16, i32> {
         })
         .collect()
 }
+
+/// How many player bundles a mission's world group has (`players[0]`..).
+const PLAYER_BUNDLES: usize = 16;
 
 /// The player bundle's field-0 bools `+8` and `+9` (`0x80800540`), which the live host raised
 /// together when the player took the rifle.
@@ -6229,6 +6254,25 @@ mod tests {
 
     fn flag(hash: u32, active: bool) -> SidecarMsg {
         SidecarMsg::ActivityFlag { hash, active }
+    }
+
+    /// Every member's game waits on its loading screen for a bundle that names it (lab two21).
+    #[test]
+    fn each_member_has_a_player_bundle_with_the_mission_flags() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.apply(flag(TEST_FLAG, true), t);
+        b.on_client_message(&join(8), 165, HOST, t);
+        b.on_client_message(&join(8), 165, HOST, t);
+        let rows = player_rows(&b);
+        assert_eq!(rows.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [5, 6], "one each, however often one joins");
+        for ((_, image), n) in rows.iter().zip([7u8, 8]) {
+            assert_eq!(image[0x40..0x48], [n; 8], "its own key");
+            assert!(bundle_armed(image));
+            assert_eq!((u32_at(image, 0x4C), u32_at(image, 0x50)), (1, TEST_FLAG));
+        }
     }
 
     #[test]
