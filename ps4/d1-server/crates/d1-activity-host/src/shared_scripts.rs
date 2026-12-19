@@ -20,6 +20,9 @@
 //!   queued for every member and taken by that member's connection, so every client sees the same
 //!   rows. A member who joins later gets the full list again: the bridge re-sends it on a
 //!   second join of the same world (`rows.request_full`), to everyone.
+//! * **A later arrival gets its own list.** A game drops a list that comes before its world is
+//!   built, so the first time a member reports its area, and no list for everyone is about to go
+//!   out, the full list goes to that member alone.
 //! * **Senses come from one member.** The squads' udt 6 senses describe one shared world, so only
 //!   the earliest member still present feeds them (else each would be counted once per member).
 //!   `[I]` which peer the live host trusted for them; the physics host is the likelier one.
@@ -42,6 +45,16 @@ struct Outbox {
     incidents: VecDeque<Vec<u8>>,
     region: Option<u32>,
     events: Vec<Event>,
+    /// This member's game has reported the area it is in.
+    arrived: bool,
+}
+
+/// Whether `msg` is a client's report (udt 21) that it is in an area: a named or public (empty-name
+/// hash) current slice set, as `State::track_current_slice` reads it.
+fn reports_an_area(msg: &ClientMessage) -> bool {
+    let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg else { return false };
+    let u = |o: usize| struct_image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    matches!((u(0xB8), u(0xBC)), (Some(index), Some(hash)) if hash != 0 && index & 0x3FF != 0x3FF)
 }
 
 struct Shared {
@@ -120,8 +133,18 @@ impl ScriptHandle {
 
     /// See [`ScriptBridge::on_client_message`]: every member's messages drive the one script.
     pub fn on_client_message(&self, msg: &ClientMessage, activity_index: u16, host_id: u64, now: Instant) {
+        let member = self.member;
         self.with(|s| {
             s.bridge.on_client_message(msg, activity_index, host_id, now);
+            let alone = s.outboxes.len() < 2;
+            if let Some(o) = s.outboxes.get_mut(&member).filter(|o| !o.arrived) {
+                if reports_an_area(msg) {
+                    o.arrived = true;
+                    if !alone {
+                        s.bridge.member_arrived(member);
+                    }
+                }
+            }
             s.collect();
         });
     }
@@ -166,7 +189,8 @@ impl ScriptHandle {
         let member = self.member;
         self.with(|s| {
             if let Some(frame) = s.bridge.sensor_due(now) {
-                for o in s.outboxes.values_mut() {
+                let only = s.bridge.take_frame_member();
+                for (_, o) in s.outboxes.iter_mut().filter(|(m, _)| only.is_none_or(|only| only == **m)) {
                     o.frames.push_back(frame.clone());
                 }
             }

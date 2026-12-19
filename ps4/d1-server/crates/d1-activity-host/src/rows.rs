@@ -323,20 +323,7 @@ impl RowTable {
         if self.full_wanted {
             self.full_wanted = false;
             self.dirty.clear();
-            self.in_flight = true;
-            let entries = self
-                .rows
-                .iter()
-                .filter(|(k, _)| self.send_unlisted || self.listed.contains(k))
-                .map(|(k, r)| (*k, r.clone()))
-                .collect();
-            return Some(FramePlan {
-                gen: self.gen,
-                full: true,
-                init: true,
-                authority: self.authority.clone(),
-                entries,
-            });
+            return Some(self.full_plan());
         }
         if !self.full_delivered || self.dirty.is_empty() {
             return None;
@@ -350,6 +337,28 @@ impl RowTable {
             authority: None,
             entries: keys.into_iter().filter_map(|k| Some((k, self.rows.get(&k)?.clone()))).collect(),
         })
+    }
+
+    /// The full list as it stands now, for one member of a shared instance: what the others are
+    /// owed is untouched. None while a frame is being encoded or a full list for everyone is due.
+    pub fn plan_copy(&mut self) -> Option<FramePlan> {
+        (!self.in_flight && !self.full_wanted).then(|| self.full_plan())
+    }
+
+    fn full_plan(&mut self) -> FramePlan {
+        self.in_flight = true;
+        let entries = self
+            .rows
+            .iter()
+            .filter(|(k, _)| self.send_unlisted || self.listed.contains(k))
+            .map(|(k, r)| (*k, r.clone()))
+            .collect();
+        FramePlan { gen: self.gen, full: true, init: true, authority: self.authority.clone(), entries }
+    }
+
+    /// Whether a full list for everyone is waiting to go out.
+    pub fn full_wanted(&self) -> bool {
+        self.full_wanted
     }
 
     /// The planned frame went out at `now`.
