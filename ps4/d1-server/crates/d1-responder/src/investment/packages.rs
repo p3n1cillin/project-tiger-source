@@ -101,6 +101,12 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     let t = crate::tables::tables();
     let v = u8::try_from(vendor).ok().and_then(|v| t.vendors.get(&v))
         .ok_or_else(|| Refusal::new(Status::Invalid, format!("no vendor row {vendor}")))?;
+    // An answer in a vendor's conversation that sells nothing (the reply's sale flag is 0 in the
+    // vendor's definition): the live server acknowledged it. shortcut: a gift it may carry (one did,
+    // live) is not given, until the item is known.
+    if sale == -1 {
+        return Ok(format!("vendor {} answer {a}/{b}: no sale", v.index));
+    }
     let Ok(sale) = u16::try_from(sale) else {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} interaction {a}/{b} with no sale: its table is open", v.index)));
     };
@@ -185,7 +191,10 @@ mod tests {
         let mut s = snapshot();
         interact(&mut s, 25, 2, 0, 242, &[0; 0xB8]).unwrap();
         assert_eq!(s.quantity(4563), 1);
-        assert_eq!(interact(&mut s, 22, 20, 0, -1, &[0; 0xB8]).unwrap_err().status, Status::Invalid);
+        let before = s.log.clone();
+        interact(&mut s, 22, 20, 0, -1, &[0; 0xB8]).expect("an answer without a sale is acknowledged");
+        assert_eq!(s.log, before, "and changes nothing");
+        assert_eq!(interact(&mut s, 22, 20, 0, -2, &[0; 0xB8]).unwrap_err().status, Status::Invalid);
         assert_eq!(interact(&mut s, 25, 0, 0, 374, &[0; 0xB8]).unwrap_err().status, Status::Invalid, "a priced sale is a 901");
     }
 }
