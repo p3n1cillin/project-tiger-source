@@ -581,8 +581,12 @@ const FIXTURE_IDS: Identity = Identity { account: 0xD100_0000_0000_0001, charact
 /// refuses an object whose own id is not the one it is served under
 /// (`investment_server_object_queuez_id_mismatch_in_header_and_rsat_payload`). An id is 64 plain bits at any bit
 /// offset. Not a decode and re-encode: that sends every absent field as zero (HUD opacity 0).
-pub fn with_ids(mut payload: Vec<u8>, id: Identity) -> Vec<u8> {
-    let swaps = [(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)];
+pub fn with_ids(payload: Vec<u8>, id: Identity) -> Vec<u8> {
+    swap_ids(payload, &[(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)])
+}
+
+/// [`with_ids`] for any (old, new) pairs.
+fn swap_ids(mut payload: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
     if swaps.iter().all(|(old, new)| old == new) {
         return payload;
     }
@@ -599,6 +603,19 @@ pub fn with_ids(mut payload: Vec<u8>, id: Identity) -> Vec<u8> {
         }
     }
     payload
+}
+
+/// [`swap_ids`] for an object image: the ids are 8-byte little-endian at any byte offset.
+fn swap_ids_le(mut image: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
+    let mut at = 0;
+    while at + 8 <= image.len() {
+        let v = u64::from_le_bytes(image[at..at + 8].try_into().unwrap());
+        match swaps.iter().find(|(old, new)| *old == v && old != new) {
+            Some((_, new)) => { image[at..at + 8].copy_from_slice(&new.to_le_bytes()); at += 8 }
+            None => at += 1,
+        }
+    }
+    image
 }
 
 fn seed_character(src: &Sources, id: Identity, seeded: &mut BTreeMap<String, String>) -> Character {
@@ -656,6 +673,69 @@ pub fn seed(src: &Sources, account: u64, character: u64, profile_soid: u64) -> R
         characters: BTreeMap::from([(soid_key(character), chr)]),
         history: Vec::new(),
         player: String::new(),
+    }
+}
+
+// ── starting a player from a copy of their Guardian (D1_STORE_IMPORT) ──────────────────────
+
+/// The record `D1_STORE_IMPORT` (TSV, `<player name>\t<their store folder>`, `#` comments) holds for the
+/// player filed in `dir` under `id`, with every identity in it replaced by `id`'s; None (after a warning)
+/// when there is none, so the caller seeds from the fixtures. Read-only on the source folder: the record
+/// is parsed from its bytes (no `read_json_recovering`, which moves a bad file aside). One character
+/// is kept: the one at the source's own `D1_CHARACTER_SOID`, else the first created or played, else the
+/// first; the source's others are not copied (each is keyed by an id the new player would not have).
+fn import_record(tsv: &Path, dir: &Path, id: Identity) -> Option<Record> {
+    let player = filed_player(dir, &id)?;
+    let folder = std::fs::read_to_string(tsv).ok()?.lines().filter_map(|l| {
+        let (name, folder) = l.split_once('\t')?;
+        (!l.starts_with('#') && name == player).then(|| PathBuf::from(folder.trim()))
+    }).next()?;
+    let imported = (|| -> anyhow::Result<Record> {
+        let mut files = std::fs::read_dir(&folder)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("account-") && n.ends_with(".json"))
+        }).collect::<Vec<_>>();
+        let own = Store::file_for(&folder, Identity::from_env().account);
+        let file = if files.len() == 1 { files.remove(0) } else if files.contains(&own) { own } else { anyhow::bail!("no single account record in the folder") };
+        let mut r = migrate(serde_json::from_slice(&std::fs::read(&file)?)?)?;
+        let own_key = soid_key(Identity::from_env().character);
+        let key = if r.characters.contains_key(&own_key) { own_key } else {
+            r.characters.iter().find(|(_, c)| c.created || c.has_progress()).or_else(|| r.characters.iter().next())
+                .map(|(k, _)| k.clone()).ok_or_else(|| anyhow::anyhow!("the record has no character"))?
+        };
+        let mut c = r.characters.remove(&key).unwrap();
+        let old = Identity { account: r.account_soid, character: u64::from_str_radix(key.trim_start_matches("0x"), 16)?, profile: c.profile_soid };
+        let swaps = [(old.account, id.account), (old.character, id.character), (old.profile, id.profile)];
+        let both = |b: Vec<u8>| swap_ids_le(swap_ids(b, &swaps), &swaps);
+        let opt = |b: &mut Option<Vec<u8>>| *b = b.take().map(both);
+        opt(&mut c.profile);
+        opt(&mut c.profile_object);
+        opt(&mut c.character);
+        opt(&mut c.character_user_data);
+        for i in &mut c.items {
+            i.element = both(std::mem::take(&mut i.element));
+        }
+        for card in &mut c.roster {
+            card.payload = both(std::mem::take(&mut card.payload));
+        }
+        c.profile_soid = id.profile;
+        opt(&mut r.account.payload);
+        opt(&mut r.account.account_user_data);
+        r.account_soid = id.account;
+        r.player = player.clone();
+        r.revision = 0;
+        r.history.clear();
+        r.characters = BTreeMap::from([(soid_key(id.character), c)]);
+        Ok(r)
+    })();
+    match imported {
+        Ok(r) => {
+            tracing::warn!("      💾 player store: '{player}' ({:#x}) starts from a copy of their Guardian (D1_STORE_IMPORT)", id.account);
+            Some(r)
+        }
+        Err(e) => {
+            tracing::warn!("      ⛔ player store: '{player}' not imported ({e:#}); seeding from the fixtures");
+            None
+        }
     }
 }
 
@@ -772,6 +852,13 @@ impl Store {
     /// Load the account's record, or seed it from `src` (and save) when there is none. A record
     /// without this character gets the character seeded beside the others.
     pub fn open(dir: &Path, account: u64, character: u64, profile_soid: u64, src: &Sources) -> anyhow::Result<Store> {
+        let import = std::env::var_os("D1_STORE_IMPORT").filter(|p| !p.is_empty()).map(PathBuf::from);
+        Self::open_importing(dir, account, character, profile_soid, src, import.as_deref())
+    }
+
+    /// [`Store::open`]; a player with no file yet, named in the `D1_STORE_IMPORT` TSV `import`, starts from
+    /// a copy of their record there instead of the fixtures ([`import_record`]).
+    pub fn open_importing(dir: &Path, account: u64, character: u64, profile_soid: u64, src: &Sources, import: Option<&Path>) -> anyhow::Result<Store> {
         std::fs::create_dir_all(dir)?;
         let path = Self::file_for(dir, account);
         let mut seeded = false;
@@ -791,7 +878,9 @@ impl Store {
             r
         } else {
             seeded = true;
-            seed(src, account, character, profile_soid)
+            import
+                .and_then(|tsv| import_record(tsv, dir, Identity { account, character, profile: profile_soid }))
+                .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
                             refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0 };
@@ -8749,6 +8838,95 @@ mod tests {
         drop(s);
         let s = Store::open_player(&d.0, "guardian2", first, &Sources::default()).unwrap();
         assert_eq!(s.identity(), b);
+    }
+
+    // ── D1_STORE_IMPORT ──
+
+    /// Synthetic: the old ids (plain big-endian bits at a 3-bit offset, and little-endian in an object image) in each payload.
+    fn packed(ids: [u64; 3]) -> Vec<u8> {
+        let mut b = vec![0xA5u8];
+        for id in ids {
+            b.extend(((0b101u128 << 125) | (u128::from(id) << 61)).to_be_bytes());
+        }
+        b
+    }
+    fn image(ids: [u64; 3]) -> Vec<u8> {
+        let mut b = vec![7u8, 8, 9];
+        ids.iter().for_each(|id| b.extend(id.to_le_bytes()));
+        b
+    }
+    fn has(hay: &[u8], id: u64) -> bool {
+        let mut w = 0u64;
+        (0..hay.len() * 8).any(|bit| {
+            w = w << 1 | u64::from(hay[bit / 8] >> (7 - bit % 8) & 1);
+            bit >= 63 && w == id
+        }) || hay.windows(8).any(|x| x == id.to_le_bytes())
+    }
+
+    #[test]
+    fn a_player_starts_from_a_copy_of_their_guardian() {
+        let old = [ACCT, CHR, PROF];
+        let src = tempdir("imp-src");
+        let mut s = Store::open(&src.0, ACCT, CHR, PROF, &Sources::default()).unwrap();
+        {
+            let c = s.chr_mut();
+            c.profile = Some(packed(old));
+            c.profile_object = Some(image(old));
+            c.character = Some(packed(old));
+            c.items = vec![Item { soid: 0xD100_0000_0000_0301, element: image(old), attributes: BTreeMap::new() }];
+            c.roster = vec![Card { name: "f0t1-a".into(), payload: image(old) }];
+            c.progress.insert("vanguard".into(), 7);
+            c.played = true;
+        }
+        s.record.account.payload = Some(packed(old));
+        s.save("synthetic").unwrap();
+        drop(s);
+        let before = std::fs::read(Store::file_for(&src.0, ACCT)).unwrap();
+        let files = || { let mut v: Vec<_> = std::fs::read_dir(&src.0).unwrap().map(|e| e.unwrap().file_name()).collect(); v.sort(); v };
+        let listing = files();
+
+        let dst = tempdir("imp-dst");
+        let first = Identity { account: ACCT, character: CHR, profile: PROF };
+        identity_for(&dst.0, "local", first).unwrap();
+        let id = identity_for(&dst.0, "friend", first).unwrap();
+        let tsv = dst.0.join("import.tsv");
+        std::fs::write(&tsv, format!("# players\n\nother\t{0}\nfriend\t{0}\n", src.0.display())).unwrap();
+        let open = |tsv: Option<&Path>| Store::open_importing(&dst.0, id.account, id.character, id.profile, &Sources::default(), tsv).unwrap();
+        let s = open(Some(&tsv));
+        let c = s.chr();
+        assert_eq!((s.record.account_soid, s.record.player.as_str(), c.profile_soid), (id.account, "friend", id.profile));
+        assert_eq!(s.record.characters.keys().collect::<Vec<_>>(), [&soid_key(id.character)]);
+        let swaps = [(ACCT, id.account), (CHR, id.character), (PROF, id.profile)];
+        assert_eq!(c.profile, Some(swap_ids(packed(old), &swaps)));
+        assert_eq!(c.profile_object, Some(image([id.account, id.character, id.profile])));
+        assert_eq!(c.items[0].element, image([id.account, id.character, id.profile]));
+        assert_eq!(c.roster[0].payload, image([id.account, id.character, id.profile]));
+        for p in [c.profile.as_ref(), c.character.as_ref(), s.record.account.payload.as_ref()].into_iter().flatten() {
+            assert!([ACCT, CHR, PROF].iter().all(|o| !has(p, *o)), "an old id is left in a packed payload");
+            assert!([id.account, id.character, id.profile].iter().all(|n| has(p, *n)));
+        }
+        assert_eq!((c.items[0].soid, c.progress.get("vanguard"), c.played), (0xD100_0000_0000_0301, Some(&7), true));
+        assert_eq!(std::fs::read(Store::file_for(&src.0, ACCT)).unwrap(), before, "the source is untouched");
+        assert_eq!(files(), listing, "nothing else is written there");
+        drop(s);
+        // A second open reads the saved file: no import (the source may even be gone).
+        std::fs::remove_dir_all(&src.0).unwrap();
+        assert_eq!(open(Some(&tsv)).chr().progress.get("vanguard"), Some(&7));
+    }
+
+    #[test]
+    fn without_an_import_the_player_is_seeded_from_the_fixtures() {
+        let dst = tempdir("imp-none");
+        let first = Identity { account: ACCT, character: CHR, profile: PROF };
+        identity_for(&dst.0, "local", first).unwrap();
+        let id = identity_for(&dst.0, "friend", first).unwrap();
+        let tsv = dst.0.join("import.tsv");
+        std::fs::write(&tsv, format!("friend\t{}\n", dst.0.join("missing").display())).unwrap();
+        for (n, t) in [("unset", None), ("missing folder", Some(tsv.as_path())), ("no tsv", Some(Path::new("nope.tsv")))] {
+            let _ = std::fs::remove_file(Store::file_for(&dst.0, id.account));
+            let s = Store::open_importing(&dst.0, id.account, id.character, id.profile, &Sources::default(), t).unwrap();
+            assert_eq!((s.identity(), s.chr().played, s.chr().progress.len()), (id, false, 0), "{n}");
+        }
     }
 
     // ── the trait ──
