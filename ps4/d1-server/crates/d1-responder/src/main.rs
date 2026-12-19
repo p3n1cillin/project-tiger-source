@@ -406,17 +406,20 @@ async fn oauth_token(
     (StatusCode::OK, Json(resp))
 }
 
-/// shadNet WebAPI friend list. Empty list is the honest answer: the fixture account has no friends.
+/// shadNet WebAPI friend list. Empty unless `D1_MP=1`: the fixture account has no friends.
 async fn friend_list(
     AxPath(npid): AxPath<String>,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
     headers: HeaderMap,
-) -> impl IntoResponse {
+) -> axum::response::Response {
     log_req("GET", &headers, &format!("/v1/users/{npid}/friendList"), &Bytes::new());
+    if let Some(r) = mp::friend_list(&npid, query.as_deref().unwrap_or("")) { return r; } // MP(H)
     info!("<-- 200 friendList (empty)");
     (
         StatusCode::OK,
         Json(json!({"friendList": [], "totalResults": 0, "size": 0, "start": 0})),
     )
+        .into_response()
 }
 
 

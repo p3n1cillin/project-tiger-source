@@ -120,7 +120,7 @@ if ($Arm -and $busy.Count) { Stop-Run 2 "d1-two-clients: a lab process is runnin
 
 # -- the plan ---------------------------------------------------------------------------------------
 $fullGame = Join-Path $PSScriptRoot 'd1-full-game.ps1'
-$serverSets = @("server:D1_MP=1", 'server:D1_STORE_DIR=${RUN}/player-store', "launch:MINUTES=$($OrbitTimeoutMinutes + $HoldMinutes + 15)", "launch:OPERATOR_INPUT=1") + $Set
+$serverSets = @("server:D1_MP=1", "server:D1_CREATE_IF_NEW=0", 'server:D1_STORE_DIR=${RUN}/player-store', "launch:MINUTES=$($OrbitTimeoutMinutes + $HoldMinutes + 15)", "launch:OPERATOR_INPUT=1") + $Set
 $plan = [ordered]@{
     schema = 1; tool = 'tools/ps4_setup/d1-two-clients.ps1'; name = $Name
     mode = if ($dry) { 'dry-run' } else { 'armed' }

@@ -884,11 +884,11 @@ if ($NoServers) {
         $winServers += $ahProc
     }
     # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315.
-    # The player store, its command file and the multiplayer services belong to the serving responder
-    # only: a second responder with D1_STORE would open the same record, poll the same control file
+    # The player store and its command file belong to the serving responder only: a second responder with D1_STORE would open the same record, poll the same control file
     # (taking the host's grants and checkpoints half the time) and overwrite the record at its next
     # save (integration review, 5 Nov, finding 2). The loopback responder starts without them.
-    $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_MP', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
+    # It keeps D1_MP: platform sessions, invitations, presence and friends all come to this address, and nowhere else.
+    $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
     $kept = @{}
     foreach ($k in $primaryOnly) {
         $v = [Environment]::GetEnvironmentVariable($k)

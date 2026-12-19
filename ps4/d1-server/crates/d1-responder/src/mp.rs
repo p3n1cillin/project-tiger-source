@@ -230,6 +230,15 @@ pub fn update_session(id: &str, body: &Bytes) -> Option<Response> {
     with(|s| (StatusCode::OK, Json(s.sessions.update(id, body))).into_response())
 }
 
+/// `GET /v1/users/{npid}/friendList`: `None` when MP is off.
+pub fn friend_list(npid: &str, query: &str) -> Option<Response> {
+    with(|s| {
+        let list = s.sessions.friend_list(npid, query);
+        info!("<-- 200 MP friendList: {} of {}", list["size"], list["totalResults"]);
+        (StatusCode::OK, Json(list)).into_response()
+    })
+}
+
 /// `PUT /v1/users/{npid}/presence/gameData`.
 pub fn put_game_data(npid: &str, body: &Bytes) -> Option<Response> {
     with(|s| {

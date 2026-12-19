@@ -27,8 +27,9 @@
 //! * The JSON reply bodies beyond `sessionId` and `invitationId` follow PSN's published shapes and
 //!   are `[I]`: the client's parsers for them were not disassembled.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use base64::Engine as _;
 use serde_json::{json, Value};
 
 /// The record a session carries (`0x4E` bytes, `ps4/design/peer-and-platform.md` §3.2).
@@ -181,8 +182,17 @@ pub struct PlatformSessions {
     invitations: BTreeMap<String, Invitation>,
     /// `PUT /v1/users/{npid}/presence/gameData`, per online id.
     game_data: BTreeMap<String, Vec<u8>>,
+    /// Every online id whose client has used this service.
+    seen: BTreeSet<String>,
     next_session: u64,
     next_invitation: u64,
+}
+
+/// The `gameData` text of a `{"gameData":"..."}` put.
+fn game_data_text(body: &[u8]) -> Option<String> {
+    let end = body.iter().rposition(|b| *b != 0)? + 1;
+    let v: Value = serde_json::from_slice(&body[..end]).ok()?;
+    v.get("gameData")?.as_str().map(str::to_owned)
 }
 
 /// The `n`th session id (1-based): the responder's original constant, then onwards.
@@ -350,7 +360,44 @@ impl PlatformSessions {
         Ok(inv.data.clone())
     }
 
+    /// `GET /v1/users/{npid}/friendList`: every other player this server has seen is a friend (ours: there is
+    /// no friends service). The keys are the ones the game's NP toolkit reads (its string table); `gameData`
+    /// is what that friend's own client last put, verbatim. A friend without one is listed as offline, and
+    /// not at all in the `incontext` list (players in this game).
+    pub fn friend_list(&mut self, npid: &str, query: &str) -> Value {
+        self.seen.insert(npid.to_owned());
+        let arg = |k: &str| query.split('&').find_map(|p| p.strip_prefix(k)?.strip_prefix('='));
+        let incontext = arg("presenceType") == Some("incontext");
+        let online_only = incontext || arg("filter") == Some("online");
+        let all: Vec<Value> = self
+            .seen
+            .iter()
+            .filter(|id| *id != npid)
+            .filter_map(|id| {
+                let data = self.game_data.get(id).and_then(|b| game_data_text(b));
+                if online_only && data.is_none() {
+                    return None;
+                }
+                let status = if data.is_some() { "online" } else { "offline" };
+                let mut info = json!({ "onlineStatus": status, "platform": "PS4" });
+                if let Some(d) = data {
+                    info["gameTitleInfo"] = json!({ "npTitleId": "CUSA00219_00", "titleName": "Destiny" });
+                    info["gameStatus"] = json!("");
+                    info["gameData"] = json!(d);
+                }
+                let presence = if incontext { json!({ "incontextInfoList": [info] }) } else { json!({ "primaryInfo": info }) };
+                let np_id = base64::engine::general_purpose::STANDARD.encode(format!("{id}@a1.us.np.playstation.net"));
+                Some(json!({ "onlineId": id, "region": "us", "npId": np_id, "presence": presence }))
+            })
+            .collect();
+        let start = arg("offset").and_then(|v| v.parse().ok()).unwrap_or(0usize);
+        let limit = arg("limit").and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
+        let list: Vec<&Value> = all.iter().skip(start).take(limit).collect();
+        json!({ "friendList": list, "start": start, "size": list.len(), "totalResults": all.len() })
+    }
+
     pub fn put_game_data(&mut self, npid: &str, body: &[u8]) {
+        self.seen.insert(npid.to_owned());
         self.game_data.insert(npid.to_owned(), body.to_vec());
     }
 
@@ -435,6 +482,25 @@ mod tests {
         assert!(s.leave(&a, "HostA").unwrap(), "the owner leaving last ends it");
         assert!(s.session(&a).is_none());
         assert!(s.invitations_for("Friend")["invitations"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn friends_are_the_other_players_with_their_own_game_data() {
+        const IN_GAME: &str = "friendStatus=friend&presenceType=incontext&filter=incontext&limit=100&offset=0";
+        const ALL: &str = "friendStatus=friend&fields=onlineId,region,npId&presenceType=primary&limit=100&offset=0";
+        let mut s = PlatformSessions::new();
+        assert_eq!(s.friend_list("A", ALL)["totalResults"], 0, "never yourself");
+        let b = s.friend_list("B", ALL);
+        assert_eq!(b["friendList"][0]["onlineId"], "A");
+        assert_eq!(b["friendList"][0]["presence"]["primaryInfo"]["onlineStatus"], "offline");
+        assert_eq!(s.friend_list("B", IN_GAME)["totalResults"], 0, "A has put nothing yet");
+        s.put_game_data("A", br#"{"gameData":"AAEC"}"#);
+        let b = s.friend_list("B", IN_GAME);
+        assert_eq!(b["friendList"][0]["presence"]["incontextInfoList"][0]["gameData"], "AAEC");
+        assert_eq!(s.friend_list("B", ALL)["friendList"][0]["presence"]["primaryInfo"]["onlineStatus"], "online");
+        s.clear_game_status("A");
+        assert_eq!(s.friend_list("B", IN_GAME)["totalResults"], 0);
+        assert_eq!(s.friend_list("B", "limit=100&offset=1")["size"], 0);
     }
 
     #[test]
