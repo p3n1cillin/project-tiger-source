@@ -988,6 +988,11 @@ pub mod replicate_membership {
     /// cache. Leaving this zero preserves the Activity Client membership but makes
     /// `FUN_00BA3D60` see no machine ids and emit no player-add record.
     pub const SIMULATION_OCCUPANCY_MASK: usize = 0x5028;
+    /// Field `[6]`, the third 20-bit leaf: **one bit per member that is in the world**. The
+    /// client's domain membership watcher (`0xBA32D0`) opens its simulation view to a peer for
+    /// entities only when the peer's bit is set (`0xBA3770` -> `0xBB3EA0`). Without it two games
+    /// connect, agree on a view and never send each other an object.
+    pub const IN_WORLD_MASK: usize = 0x5030;
 
     /// The struct image for a **solo fireteam: one member, the client itself**, built by echoing
     /// the identity and common properties prefix out of the `join_request` the client sent.

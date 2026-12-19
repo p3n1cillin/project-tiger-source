@@ -1952,6 +1952,7 @@ impl ActivityInstance {
                                 j.slot, j.physics_host, link.peers());
                             if host != self.ah_id {
                                 self.ah_id = host;
+                                self.session_id = format!("d1ah-{host:016x}");
                             }
                             group_host = Some(host);
                             group_slot = Some(j.slot);
@@ -3069,6 +3070,9 @@ impl ActivityInstance {
         let absent = hash == 0 || index == 0x3FF || (hash == 0x811C_9DC5 && index == 0);
         if absent {
             return;
+        }
+        if let Some(g) = &self.group {
+            g.arrived();
         }
         // A report naming the requested slice set after the request is the arrival, also when
         // it is the set already on record.

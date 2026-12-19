@@ -740,6 +740,8 @@ impl ReplicateMembership {
         d1_oracle::activity_host::replicate_membership::SIMULATION_OCCUPANCY_MASK;
     pub const OCCUPANCY_MASK: usize =
         d1_oracle::activity_host::replicate_membership::OCCUPANCY_MASK;
+    pub const IN_WORLD_MASK: usize =
+        d1_oracle::activity_host::replicate_membership::IN_WORLD_MASK;
 
     /// ⭐⭐ The peer-session host identity acknowledged by the Activity Host.
     ///

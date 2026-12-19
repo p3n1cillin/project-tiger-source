@@ -104,6 +104,8 @@ pub struct Member {
     pub identity: [u8; RM::IDENTITY_SIZE],
     pub properties: Vec<u8>,
     joined: u64,
+    /// It has reported the area it is in ([`GroupLink::arrived`]).
+    in_world: bool,
 }
 
 impl Member {
@@ -193,13 +195,14 @@ impl InstanceGroup {
         }
         let array = RM::MEMBERS..RM::MEMBERS + MEMBER_CAPACITY * RM::MEMBER_STRIDE;
         image[array].fill(0);
-        let mut mask = 0u32;
+        let (mut mask, mut in_world) = (0u32, 0u32);
         for m in self.members.values() {
             let base = RM::MEMBERS + m.slot * RM::MEMBER_STRIDE;
             image[base..base + RM::IDENTITY_SIZE].copy_from_slice(&m.identity);
             let p = base + RM::MEMBER_PROPERTIES;
             image[p..p + m.properties.len()].copy_from_slice(&m.properties);
             mask |= 1 << m.slot;
+            in_world |= u32::from(m.in_world) << m.slot;
         }
         // A held place is listed by identity only: the session host lets a peer start its own
         // join once it finds that identity here (`0x75A520`).
@@ -211,6 +214,7 @@ impl InstanceGroup {
         }
         image[RM::SIMULATION_OCCUPANCY_MASK..RM::SIMULATION_OCCUPANCY_MASK + 4].copy_from_slice(&mask.to_le_bytes());
         image[RM::OCCUPANCY_MASK..RM::OCCUPANCY_MASK + 4].copy_from_slice(&listed.to_le_bytes());
+        image[RM::IN_WORLD_MASK..RM::IN_WORLD_MASK + 4].copy_from_slice(&in_world.to_le_bytes());
         let ack = RM::ACKNOWLEDGED_SESSION_HOST;
         match self.physics_host.and_then(|s| self.members.get(&s)) {
             Some(h) => image[ack..ack + 8].copy_from_slice(&h.identity[..8]),
@@ -334,7 +338,7 @@ impl InstanceGroups {
                 g.next_join
             }
         };
-        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined });
+        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false });
         let migration = if g.physics_host.is_none() { Some(g.elect_earliest()) } else { None };
         g.generation += 1;
         Ok(Joined { slot, physics_host: g.physics_host, generation: g.generation, migration })
@@ -494,6 +498,19 @@ impl GroupLink {
         changed
     }
 
+    /// This member reported an area it is in. The live hosts set its bit in the membership's
+    /// in-world mask with their next update after that report (nine joins in four captured
+    /// sessions, 0.4 to 1.7 s later); the games send each other entities only then.
+    pub fn arrived(&self) {
+        let (Some(host), Some(slot)) = (self.host, self.slot) else { return };
+        let mut groups = self.lock();
+        let Some(g) = groups.groups.get_mut(&host) else { return };
+        if let Some(m) = g.members.get_mut(&slot).filter(|m| !m.in_world) {
+            m.in_world = true;
+            g.generation += 1;
+        }
+    }
+
     /// Share this member's area with the others, who re-publish when it changed.
     pub fn share_region(&self, view: Option<RegionView>) {
         let (Some(host), Some(slot)) = (self.host, self.slot) else { return };
@@ -601,6 +618,29 @@ mod tests {
         assert!(a.take_changed());
         assert!(!a.take_changed());
         assert_eq!(a.peers().len(), 2);
+    }
+
+    #[test]
+    fn a_member_is_in_the_world_once_it_reports_its_area() {
+        let groups = InstanceGroups::shared();
+        let (ra, rb) = (join_request(HOST, 0xA, 1), join_request(HOST, 0xB, 1));
+        let (mut a, mut b) = (GroupLink::new(groups.clone(), 1), GroupLink::new(groups.clone(), 2));
+        a.join(0, &ra).unwrap();
+        b.join(0, &rb).unwrap();
+        a.take_changed();
+        let mut image = solo_image(&ra);
+        a.arrived();
+        assert!(a.take_changed() && a.compose(&mut image));
+        assert_eq!(mask(&image, RM::IN_WORLD_MASK), 0b01);
+        a.arrived();
+        assert!(!a.take_changed(), "one report is enough");
+        b.arrived();
+        assert!(a.take_changed() && a.compose(&mut image));
+        assert_eq!(mask(&image, RM::IN_WORLD_MASK), 0b11);
+        // Joining again starts over.
+        b.join(0, &rb).unwrap();
+        assert!(a.compose(&mut image));
+        assert_eq!(mask(&image, RM::IN_WORLD_MASK), 0b01);
     }
 
     #[test]
