@@ -4174,6 +4174,10 @@ async fn main() -> Result<()> {
                                                                     info!("      -> echo rsp (0x00fb), seq {}", i.sequence);
                                                                     Some(d1_bap::reply_header(d1_bap::TYPE_ECHO_RESPONSE, i.sequence))
                                                                 }
+                                                                Ok(i) if i.msg_type == d1_bap::TYPE_UNSUBSCRIBE_REQUEST => {
+                                                                    info!("      -> unsubscribe rsp (0x000f), seq {}", i.sequence);
+                                                                    Some(d1_bap::reply_header(d1_bap::TYPE_UNSUBSCRIBE_RESPONSE, i.sequence))
+                                                                }
                                                                 // ---- the `profile_setup` conversation (§26.49) --------------------
                                                                 // Once investment_signin completes, the client opens three exchanges
                                                                 // we had never implemented, and hangs up when they go unanswered -
@@ -5542,7 +5546,10 @@ async fn main() -> Result<()> {
                                                                         continue;
                                                                     }
                                                                 };
-                                                                reset_loadout_version(class as u32);
+                                                                // Another player's cards are not a baseline of this one's.
+                                                                if !players::of_account(root).is_some_and(|o| o.account != acct) {
+                                                                    reset_loadout_version(class as u32);
+                                                                }
                                                                 warn!("      ⭐ FAMILY {class} ANSWER seq {server_seq} root {root:#018x} \
                                                                        ({}B body) - answering the SUBSCRIPTION, not pushing",
                                                                       fbody.len());
@@ -6202,6 +6209,16 @@ mod tests {
 
     /// The version numbering across one connection, as the responder drives it: a profile delta
     /// that goes out between the baseline and the availability ping must not be repeated by it.
+    /// Each player's game counts the updates of a family from its own baseline.
+    #[test]
+    fn loadout_versions_are_counted_per_player() {
+        let (a, b) = (Some(player_store::Identity::allocated(91)), Some(player_store::Identity::allocated(92)));
+        assert_eq!(players::run_as(a, || (next_loadout_version(0), next_loadout_version(0))), (1, 2));
+        assert_eq!(players::run_as(b, || next_loadout_version(0)), 1);
+        players::run_as(a, || reset_loadout_version(0));
+        assert_eq!((players::run_as(a, || next_loadout_version(0)), players::run_as(b, || next_loadout_version(0))), (1, 2));
+    }
+
     #[test]
     fn family4_delta_versions_stay_above_what_the_client_holds() {
         // working order: baseline v0, ping v1, profile v2, re-served full (v0), ping v1, profile v2, v3, v4
@@ -6763,15 +6780,16 @@ fn result_only_service(id: u16) -> bool {
     .contains(&id)
 }
 
-static LOADOUT_VERSIONS: [std::sync::atomic::AtomicU32; 4] = [
-    std::sync::atomic::AtomicU32::new(0),
-    std::sync::atomic::AtomicU32::new(0),
-    std::sync::atomic::AtomicU32::new(0),
-    std::sync::atomic::AtomicU32::new(0),
-];
+/// Per (account, family): with D1_MP=1 each player's game counts its own.
+static LOADOUT_VERSIONS: std::sync::Mutex<std::collections::BTreeMap<(u64, u32), u32>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 fn next_loadout_version(family: u32) -> u32 {
-    LOADOUT_VERSIONS.get(family as usize).map_or(1, |v| v.fetch_add(1, Ordering::SeqCst) + 1)
+    let account = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+    LOADOUT_VERSIONS.lock().map_or(1, |mut v| {
+        let n = v.entry((account, family)).or_default();
+        *n += 1;
+        *n
+    })
 }
 
 /// A family's baseline (or subscription answer) was sent again: the client's version for it starts
@@ -6779,8 +6797,8 @@ fn next_loadout_version(family: u32) -> u32 {
 /// Nov, 11:20-11:23) left the counter at 9 and the next loadout delta (version 10) was refused with
 /// `error.investment_server_object_queuez_version_out_of_order`, which removed the player from the game.
 fn reset_loadout_version(family: u32) {
-    if let Some(v) = LOADOUT_VERSIONS.get(family as usize) {
-        v.store(0, Ordering::SeqCst);
+    if let Ok(mut v) = LOADOUT_VERSIONS.lock() {
+        v.remove(&(env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001), family));
     }
 }
 

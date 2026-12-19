@@ -3016,31 +3016,8 @@ pub fn push_waiting() -> bool {
 pub fn take_loadout_push() -> Option<(Vec<u8>, u64, Vec<u8>)> {
     let pk = player_push_key();
     let (peer, key, character) = loadout_pushes().lock().ok()?.remove(&pk)?;
-    if !roster_cards_profile_soid_enabled() {
-        return Some((peer, key, character));
-    }
-    let profile = view(|s| s.chr().profile_soid).unwrap_or(0);
-    if profile == 0 || key == profile {
-        return Some((peer, key, character));
-    }
-    match rekey_peer_card(&peer, key, profile) {
-        Ok(p) => Some((p, profile, character)),
-        Err(e) => {
-            tracing::warn!("      ⛔ loadout push: the peer card was not rekeyed to {profile:#x} ({e:#}); pushed under {key:#x}");
-            Some((peer, key, character))
-        }
-    }
-}
-
-/// The peer card (`0x808017FD`) with its key (`+0x00`) changed from `key` to `profile`, read back.
-fn rekey_peer_card(peer: &[u8], key: u64, profile: u64) -> anyhow::Result<Vec<u8>> {
-    let oracle = crate::vendor::oracle_path();
-    let mut obj = crate::vendor::decode_object(&oracle, PEER_VIEW_TAG, peer, "rekey-push")?;
-    anyhow::ensure!(obj.len() >= 8 && obj[..8] == key.to_le_bytes(), "the peer card is not keyed {key:#x}");
-    obj[..8].copy_from_slice(&profile.to_le_bytes());
-    let encoded = crate::vendor::encode(&oracle, PEER_VIEW_TAG, &obj, &crate::vendor::unique_name("rekey-push"))?.0;
-    anyhow::ensure!(crate::vendor::decode_object(&oracle, PEER_VIEW_TAG, &encoded, "rekey-push-check")? == obj, "does not read back");
-    Ok(encoded)
+    let (key, peer) = card_as_served(&format!("f0t1-{key:016x}.bin"), key, peer);
+    Some((peer, key, character))
 }
 
 /// Explicit opt-in for live perk and derived armor stat rebuilds (`D1_LIVE_PERK_REBUILD=1`).
@@ -7701,21 +7678,6 @@ mod tests {
         queue_loadout_push(vec![1, 2, 3], 0x501, vec![4]).unwrap();
         assert_eq!(take_loadout_push(), Some((vec![1, 2, 3], 0x501, vec![4])), "knob off: pushed as queued");
         assert!(take_loadout_push().is_none(), "taken once");
-
-        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
-            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas); the rekey itself needs it");
-            return;
-        }
-        let peer = std::fs::read(fixtures().join("characters/rosters-f0-tutorial/f0t1-d100000000000501.bin")).unwrap();
-        let before = d1_rsat::decode(0x8080_17FD, &peer).expect("native decode").object;
-        let key = u64::from_le_bytes(before[..8].try_into().unwrap());
-        let profile = 0xD100_0000_0000_0201u64;
-        assert_ne!(key, profile);
-        let pushed = rekey_peer_card(&peer, key, profile).unwrap();
-        let after = d1_rsat::decode(0x8080_17FD, &pushed).expect("native decode").object;
-        assert_eq!(&after[..8], &profile.to_le_bytes(), "the key is the profile SOID");
-        assert_eq!(&after[8..], &before[8..], "nothing else changed");
-        assert!(rekey_peer_card(&peer, key ^ 1, profile).is_err(), "a card keyed otherwise is refused");
     }
 
     /// A pickup's card deltas carry the key the sign-in cards were served under, in the header and in
