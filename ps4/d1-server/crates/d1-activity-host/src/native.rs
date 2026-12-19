@@ -41,6 +41,19 @@ fn schemas() -> Result<&'static d1_rsat::Schemas, String> {
     d1_rsat::schemas().map_err(|e| e.to_string())
 }
 
+/// The peers an activity-host startup request (BAP 6's bitstream) holds places for.
+///
+/// `0x760DF0` lists every peer of the requesting session in the udt-8 struct: an i32 count at
+/// `+0x698`, then one 40-byte identity each, the record a membership member starts with.
+pub fn startup_reservations(bitstream: &[u8]) -> Result<Vec<crate::group::Identity>, String> {
+    let s = schemas()?;
+    let tag = d1_oracle::activity_host::startup_request_tag().map_err(|e| e.to_string())?;
+    let image = d1_rsat::Decoder::new(s).decode(tag, bitstream).map_err(|e| e.to_string())?.object;
+    Ok(crate::group::identities(&image, STARTUP_RESERVATIONS, STARTUP_RESERVATIONS + 8))
+}
+
+const STARTUP_RESERVATIONS: usize = 0x698;
+
 /// Say once per (udt, direction) that it is on the client's codec, and why.
 fn note_oracle(udt: u32, dir: &str, why: &str) {
     static SEEN: Mutex<BTreeSet<(u32, String)>> = Mutex::new(BTreeSet::new());
@@ -339,6 +352,26 @@ mod tests {
         let size = SchemaCodec::struct_size(21).unwrap();
         let seed: Vec<u8> = (0..size).map(|i| (i % 7) as u8 & 1).collect();
         assert_eq!(native.decode_seeded(21, &[0x00], &seed).unwrap(), seed);
+    }
+
+    /// The startup request's own schema carries the peer list where `0x760DF0` writes it.
+    #[test]
+    fn a_startup_request_names_the_peers_to_hold_places_for() {
+        if !eboot() {
+            return;
+        }
+        let tag = d1_oracle::activity_host::startup_request_tag().unwrap();
+        let s = schemas().unwrap();
+        let mut image = vec![0u8; s.get(tag).unwrap().struct_size as usize];
+        assert_eq!(image.len(), 0x9D8, "the size 0x29A0D0 sends");
+        image[STARTUP_RESERVATIONS] = 2;
+        let peers: Vec<crate::group::Identity> = [1u8, 2].map(|n| std::array::from_fn(|i| n * 16 + (i % 8) as u8)).to_vec();
+        for (i, p) in peers.iter().enumerate() {
+            let at = STARTUP_RESERVATIONS + 8 + i * p.len();
+            image[at..at + p.len()].copy_from_slice(p);
+        }
+        let wire = d1_rsat::Encoder::new(s).encode(tag, &image).unwrap().payload;
+        assert_eq!(startup_reservations(&wire).unwrap(), peers);
     }
 
     /// The audited lifetime frame natively is the frame the oracle builds, and its stamp offset is

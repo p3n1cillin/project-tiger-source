@@ -552,6 +552,20 @@ pub fn tag_for_udt(user_defined_type: u32) -> Result<u32> {
     }
 }
 
+/// The schema tag of BAP message 6's bitstream: the udt-8 `request_activity_host` struct, which the
+/// client rebuilds as message 6 and packs with its own descriptor (udt 8 itself carries none).
+pub fn startup_request_tag() -> Result<u32> {
+    static TAG: OnceLock<std::result::Result<u32, String>> = OnceLock::new();
+    TAG.get_or_init(|| {
+        let global = addrs().ah_startup_request.ok_or("this build's startup-request descriptor is not read")?;
+        let image = Image::open_default().map_err(|e| e.to_string())?;
+        let index = descriptors::index(&image).map_err(|e| e.to_string())?;
+        derive(&image, &index, 8, global, None).map(|s| s.tag).map_err(|e| e.to_string())
+    })
+    .clone()
+    .map_err(OracleError::Eboot)
+}
+
 /// The Activity-Host payload codec: one [`ObjectOracle`] per `user_defined_type`, built on demand.
 ///
 /// ⚠ **Not `Send`.** It owns a Unicorn instance. A server that wants one must give it a thread -

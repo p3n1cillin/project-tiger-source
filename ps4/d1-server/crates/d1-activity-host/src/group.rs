@@ -83,6 +83,18 @@ pub fn requested_host(join_request_image: &[u8]) -> Option<u64> {
     Some(u64::from_le_bytes(b.try_into().ok()?)).filter(|&h| h != 0)
 }
 
+/// A peer's 40-byte identity; its first 8 bytes are the machine id the client matches peers by.
+pub type Identity = [u8; RM::IDENTITY_SIZE];
+
+/// The identities of a `{i32 count; identity[20]}` list in a decoded struct.
+pub fn identities(image: &[u8], count_at: usize, list_at: usize) -> Vec<Identity> {
+    let count = image.get(count_at..count_at + 4).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()));
+    (0..count.clamp(0, MEMBER_CAPACITY as i32) as usize)
+        .filter_map(|i| image.get(list_at + i * RM::IDENTITY_SIZE..list_at + (i + 1) * RM::IDENTITY_SIZE))
+        .map(|b| b.try_into().unwrap())
+        .collect()
+}
+
 /// One member of a shared instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
@@ -119,6 +131,8 @@ pub struct Migration {
 #[derive(Debug, Clone, Default)]
 pub struct InstanceGroup {
     members: BTreeMap<usize, Member>,
+    /// Places held for peers the session host announced and that have not joined yet.
+    reserved: BTreeMap<usize, Identity>,
     physics_host: Option<usize>,
     generation: u64,
     next_join: u64,
@@ -146,6 +160,10 @@ impl InstanceGroup {
         self.generation
     }
 
+    fn free_slot(&self) -> Option<usize> {
+        (0..MEMBER_CAPACITY).find(|s| !self.members.contains_key(s) && !self.reserved.contains_key(s))
+    }
+
     fn elect_earliest(&mut self) -> Migration {
         let from = self.physics_host;
         self.physics_host = self.members.values().min_by_key(|m| m.joined).map(|m| m.slot);
@@ -169,8 +187,16 @@ impl InstanceGroup {
             image[p..p + m.properties.len()].copy_from_slice(&m.properties);
             mask |= 1 << m.slot;
         }
+        // A held place is listed by identity only: the session host lets a peer start its own
+        // join once it finds that identity here (`0x75A520`).
+        let mut listed = mask;
+        for (slot, id) in &self.reserved {
+            let base = RM::MEMBERS + slot * RM::MEMBER_STRIDE;
+            image[base..base + RM::IDENTITY_SIZE].copy_from_slice(id);
+            listed |= 1 << slot;
+        }
         image[RM::SIMULATION_OCCUPANCY_MASK..RM::SIMULATION_OCCUPANCY_MASK + 4].copy_from_slice(&mask.to_le_bytes());
-        image[RM::OCCUPANCY_MASK..RM::OCCUPANCY_MASK + 4].copy_from_slice(&mask.to_le_bytes());
+        image[RM::OCCUPANCY_MASK..RM::OCCUPANCY_MASK + 4].copy_from_slice(&listed.to_le_bytes());
         let ack = RM::ACKNOWLEDGED_SESSION_HOST;
         match self.physics_host.and_then(|s| self.members.get(&s)) {
             Some(h) => image[ack..ack + 8].copy_from_slice(&h.identity[..8]),
@@ -238,8 +264,15 @@ impl InstanceGroups {
         let g = self.groups.entry(host).or_default();
         let slot = match g.members.values().find(|m| m.conn == conn).map(|m| m.slot) {
             Some(s) => s,
-            None => (0..MEMBER_CAPACITY).find(|s| !g.members.contains_key(s)).ok_or(GroupError::Full { host })?,
+            None => g
+                .reserved
+                .iter()
+                .find(|(_, r)| r[..8] == id[..8])
+                .map(|(s, _)| *s)
+                .or_else(|| g.free_slot())
+                .ok_or(GroupError::Full { host })?,
         };
+        g.reserved.remove(&slot);
         let joined = match g.members.get(&slot) {
             Some(m) => m.joined,
             None => {
@@ -251,6 +284,31 @@ impl InstanceGroups {
         let migration = if g.physics_host.is_none() { Some(g.elect_earliest()) } else { None };
         g.generation += 1;
         Ok(Joined { slot, physics_host: g.physics_host, generation: g.generation, migration })
+    }
+
+    /// Hold a place for each of `peers` that has none. `fresh` (a new startup of `host`) first drops
+    /// the places an earlier startup held.
+    pub fn reserve(&mut self, host: u64, peers: &[Identity], fresh: bool) {
+        let g = self.groups.entry(host).or_default();
+        if fresh {
+            g.reserved.clear();
+        }
+        for id in peers {
+            let known = g.members.values().any(|m| m.identity[..8] == id[..8]) || g.reserved.values().any(|r| r[..8] == id[..8]);
+            if let Some(slot) = (!known).then(|| g.free_slot()).flatten() {
+                g.reserved.insert(slot, *id);
+                g.generation += 1;
+            }
+        }
+    }
+
+    /// Give up the place held for the machine id `peer`. A peer that joined keeps its slot.
+    pub fn release(&mut self, host: u64, peer: [u8; 8]) {
+        if let Some(g) = self.groups.get_mut(&host) {
+            let before = g.reserved.len();
+            g.reserved.retain(|_, r| r[..8] != peer);
+            g.generation += u64::from(g.reserved.len() != before);
+        }
     }
 
     /// `conn` left `host`. Returns the migration if it was the physics host. An emptied instance
@@ -345,6 +403,22 @@ impl GroupLink {
 
     pub fn host(&self) -> Option<u64> {
         self.host
+    }
+
+    /// The startup request for `host` announced these peers ([`InstanceGroups::reserve`]).
+    pub fn reserve_startup(&self, host: u64, peers: &[Identity]) {
+        self.lock().reserve(host, peers, true);
+    }
+
+    /// udt 12 `request_peer_reservation` (`{u32, u32, i32 count @8, identity[20] @0x10}`,
+    /// `0x29A760`) and udt 13 `release_peer_reservation` (the machine id at `+8`, `0x29A990`).
+    pub fn on_reservation_message(&self, udt: u32, image: &[u8]) {
+        let Some(host) = self.host else { return };
+        if udt == crate::protocol::UDT_REQUEST_PEER_RESERVATION {
+            self.lock().reserve(host, &identities(image, 8, 0x10), false);
+        } else if let Some(peer) = image.get(8..16) {
+            self.lock().release(host, peer.try_into().unwrap());
+        }
     }
 
     pub fn slot(&self) -> Option<usize> {
@@ -449,6 +523,39 @@ mod tests {
         assert!(a.take_changed());
         assert!(!a.take_changed());
         assert_eq!(a.peers().len(), 2);
+    }
+
+    #[test]
+    fn an_announced_peer_is_listed_before_it_joins_and_takes_its_place() {
+        let groups = InstanceGroups::shared();
+        let (ra, rb) = (join_request(HOST, 0xA, 1), join_request(HOST, 0xB, 1));
+        let id = |r: &[u8]| -> Identity { r[0x10..0x38].try_into().unwrap() };
+        let mut a = GroupLink::new(groups.clone(), 1);
+        a.reserve_startup(HOST, &[id(&ra), id(&rb)]);
+        assert_eq!(a.join(0, &ra).unwrap().1.slot, 0);
+        let mut image = solo_image(&ra);
+        assert!(a.compose(&mut image));
+        assert_eq!(mask(&image, RM::OCCUPANCY_MASK), 0b11, "B is listed");
+        assert_eq!(mask(&image, RM::SIMULATION_OCCUPANCY_MASK), 0b01, "and not simulated yet");
+        assert_eq!(member_account(&image, 1), 0xB);
+        // A stranger does not take B's place; B does.
+        let mut c = GroupLink::new(groups.clone(), 3);
+        assert_eq!(c.join(0, &join_request(HOST, 0xC, 2)).unwrap().1.slot, 2);
+        let mut b = GroupLink::new(groups.clone(), 2);
+        assert_eq!(b.join(0, &rb).unwrap().1.slot, 1);
+        // udt 12 holds another place, udt 13 gives it up again.
+        let d = id(&join_request(HOST, 0xD, 1));
+        let mut ask = vec![0u8; 0x330];
+        ask[8] = 1;
+        ask[0x10..0x38].copy_from_slice(&d);
+        a.on_reservation_message(12, &ask);
+        assert!(a.compose(&mut image));
+        assert_eq!(mask(&image, RM::OCCUPANCY_MASK), 0b1111);
+        let mut release = vec![0u8; 0x10];
+        release[8..].copy_from_slice(&d[..8]);
+        a.on_reservation_message(13, &release);
+        assert!(a.compose(&mut image));
+        assert_eq!(mask(&image, RM::OCCUPANCY_MASK), 0b111);
     }
 
     #[test]
