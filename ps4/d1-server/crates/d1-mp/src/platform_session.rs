@@ -373,27 +373,33 @@ impl PlatformSessions {
             .seen
             .iter()
             .filter(|id| *id != npid)
-            .filter_map(|id| {
-                let data = self.game_data.get(id).and_then(|b| game_data_text(b));
-                if online_only && data.is_none() {
-                    return None;
-                }
-                let status = if data.is_some() { "online" } else { "offline" };
-                let mut info = json!({ "onlineStatus": status, "platform": "PS4" });
-                if let Some(d) = data {
-                    info["gameTitleInfo"] = json!({ "npTitleId": "CUSA00219_00", "titleName": "Destiny" });
-                    info["gameStatus"] = json!("");
-                    info["gameData"] = json!(d);
-                }
-                let presence = if incontext { json!({ "incontextInfoList": [info] }) } else { json!({ "primaryInfo": info }) };
-                let np_id = base64::engine::general_purpose::STANDARD.encode(format!("{id}@a1.us.np.playstation.net"));
-                Some(json!({ "onlineId": id, "region": "us", "npId": np_id, "presence": presence }))
-            })
+            .filter(|id| !online_only || self.game_data.get(*id).is_some_and(|b| game_data_text(b).is_some()))
+            .map(|id| self.person(id, incontext))
             .collect();
         let start = arg("offset").and_then(|v| v.parse().ok()).unwrap_or(0usize);
         let limit = arg("limit").and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
         let list: Vec<&Value> = all.iter().skip(start).take(limit).collect();
         json!({ "friendList": list, "start": start, "size": list.len(), "totalResults": all.len() })
+    }
+
+    /// `GET /v1/users/{npid}/profile?fields=@default,presence,personalDetail`: a friend's roster entry asks for
+    /// it, presence included. `None` for a name that never connected.
+    pub fn profile(&self, npid: &str) -> Option<Value> {
+        self.seen.contains(npid).then(|| self.person(npid, false))
+    }
+
+    fn person(&self, id: &str, incontext: bool) -> Value {
+        let data = self.game_data.get(id).and_then(|b| game_data_text(b));
+        let status = if data.is_some() { "online" } else { "offline" };
+        let mut info = json!({ "onlineStatus": status, "platform": "PS4" });
+        if let Some(d) = data {
+            info["gameTitleInfo"] = json!({ "npTitleId": "CUSA00219_00", "titleName": "Destiny" });
+            info["gameStatus"] = json!("");
+            info["gameData"] = json!(d);
+        }
+        let presence = if incontext { json!({ "incontextInfoList": [info] }) } else { json!({ "primaryInfo": info }) };
+        let np_id = base64::engine::general_purpose::STANDARD.encode(format!("{id}@a1.us.np.playstation.net"));
+        json!({ "onlineId": id, "region": "us", "npId": np_id, "presence": presence })
     }
 
     pub fn put_game_data(&mut self, npid: &str, body: &[u8]) {
@@ -499,6 +505,8 @@ mod tests {
         let b = s.friend_list("B", IN_GAME);
         assert_eq!(b["friendList"][0]["presence"]["incontextInfoList"][0]["gameData"], "AAEC");
         assert_eq!(s.friend_list("B", ALL)["friendList"][0]["presence"]["primaryInfo"]["onlineStatus"], "online");
+        assert_eq!(s.profile("A").unwrap(), s.friend_list("B", ALL)["friendList"][0], "the profile says the same");
+        assert!(s.profile("Nobody").is_none());
         s.clear_game_status("A");
         assert_eq!(s.friend_list("B", IN_GAME)["totalResults"], 0);
         assert_eq!(s.friend_list("B", "limit=100&offset=1")["size"], 0);

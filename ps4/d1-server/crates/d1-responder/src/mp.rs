@@ -374,6 +374,17 @@ async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> 
     .unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
+async fn user_profile(AxPath(npid): AxPath<String>) -> Response {
+    with(|s| match s.sessions.profile(&npid) {
+        Some(p) => {
+            info!("<-- 200 MP profile of {npid}");
+            (StatusCode::OK, Json(p)).into_response()
+        }
+        None => not_found(format!("no profile for {npid}")),
+    })
+    .unwrap_or_else(|| not_found("MP is off".into()))
+}
+
 async fn user_sessions(AxPath(npid): AxPath<String>) -> Response {
     with(|s| (StatusCode::OK, Json(s.sessions.sessions_of(&npid))).into_response()).unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
@@ -401,6 +412,7 @@ pub fn add_routes<S: Clone + Send + Sync + 'static>(r: Router<S>) -> Router<S> {
         .route("/v1/sessions/{id}/members", post(join_session))
         .route("/v1/sessions/{id}/members/{npid}", axum::routing::delete(leave_session))
         .route("/v1/sessions/{id}/invitations", post(invite))
+        .route("/v1/users/{npid}/profile", get(user_profile))
         .route("/v1/users/{npid}/sessions", get(user_sessions))
         .route("/v1/users/{npid}/invitations", get(user_invitations))
         .route("/v1/users/{npid}/invitations/{inv}/invitationData", get(invitation_data))
