@@ -34,6 +34,23 @@ use serde_json::{json, Value};
 
 /// The record a session carries (`0x4E` bytes, `ps4/design/peer-and-platform.md` §3.2).
 pub const SESSION_DATA_LEN: usize = 0x4E;
+/// Where the record holds its session's id, packed.
+const SESSION_ID_AT: usize = 0x3C;
+
+/// `NNN-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` as the record holds it: the first four groups little-endian, the
+/// last two byte by byte.
+fn packed_session_id(id: &str) -> Option<[u8; SESSION_DATA_LEN - SESSION_ID_AT]> {
+    let g: Vec<&str> = id.split('-').collect();
+    let [n, a, b, c, d, e] = g[..] else { return None };
+    let mut out = Vec::new();
+    out.extend_from_slice(&u16::from_str_radix(n, 16).ok()?.to_le_bytes());
+    out.extend_from_slice(&u32::from_str_radix(a, 16).ok()?.to_le_bytes());
+    out.extend_from_slice(&u16::from_str_radix(b, 16).ok()?.to_le_bytes());
+    out.extend_from_slice(&u16::from_str_radix(c, 16).ok()?.to_le_bytes());
+    out.extend_from_slice(&u16::from_str_radix(d, 16).ok()?.to_be_bytes());
+    out.extend_from_slice(u64::from_str_radix(e, 16).ok()?.to_be_bytes().get(2..)?);
+    out.try_into().ok()
+}
 
 /// One part of a `multipart/mixed` body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -308,6 +325,15 @@ impl PlatformSessions {
         Ok(ended)
     }
 
+    /// The session `npid` is in now and its record, as the game itself would hold it: the creator cannot know the
+    /// id when it posts the record, so the id field is empty there and every reader fills it in (`0x2E9B10`).
+    pub fn party_of(&self, npid: &str) -> Option<(&Session, Vec<u8>)> {
+        let s = self.sessions.values().filter(|s| s.members.iter().any(|m| m == npid)).max_by_key(|s| s.created_ms)?;
+        let mut record = s.data.clone();
+        record.get_mut(SESSION_ID_AT..SESSION_DATA_LEN)?.copy_from_slice(&packed_session_id(&s.id)?);
+        (record.len() == SESSION_DATA_LEN).then_some((s, record))
+    }
+
     /// `GET /v1/sessions/{id}`. The keys are those of the sample reply in the game's own Web API self-test
     /// (`webapi_test_get_session`), as are the invitation's.
     pub fn describe(&self, id: &str) -> Result<Value, SessionError> {
@@ -500,6 +526,21 @@ mod tests {
             ("session-data", "application/octet-stream", &host_record(tag)),
         ]);
         s.create(owner, Some(CT), &body).unwrap().0
+    }
+
+    /// The record a reader gets names its session, packed as the game packs it.
+    #[test]
+    fn a_players_party_is_the_session_it_is_in() {
+        let mut s = PlatformSessions::new();
+        assert!(s.party_of("HostA").is_none());
+        let a = create(&mut s, "HostA", 0xAA);
+        s.join(&a, "Friend").unwrap();
+        let (party, record) = s.party_of("Friend").unwrap();
+        assert_eq!(party.id, a);
+        assert_eq!(record[..SESSION_ID_AT], host_record(0xAA)[..SESSION_ID_AT]);
+        assert_eq!(record[SESSION_ID_AT..], [0, 0, 0, 0, 0, 0xD1, 0, 0, 0, 0x40, 0x80, 0, 0, 0, 0, 0, 0, 1]);
+        s.leave(&a, "Friend").unwrap();
+        assert!(s.party_of("Friend").is_none());
     }
 
     #[test]

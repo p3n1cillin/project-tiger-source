@@ -339,6 +339,46 @@ async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response
     .unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
+/// The party objects' instance types and tags (56578): root `{account, party}`, body `{party, length, record, u64}`.
+const PARTY_ROOT: (u32, &str) = (0x3AE1_4227, "0x8080192C");
+const PARTY_BODY: (u32, &str) = (0xA795_2170, "0x80801899");
+
+/// The party family (7) of `account`: which party it is in and that party's session record. A player who accepts an
+/// invitation subscribes to the inviter's, and joins with what it says (`0x57AA70`); unanswered, the join ends in
+/// "You could not join the target Fireteam". A player in no party gets a root that names none.
+/// `None` when MP is off or the account is unknown. `shortcut: the body's last u64 is 0, its use is not known`
+pub fn party_family(account: u64) -> Option<Vec<(u32, u64, Vec<u8>)>> {
+    let (party, record) = with(|s| {
+        let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.as_str().to_owned();
+        Some(s.sessions.party_of(&npid).map_or((0, Vec::new()), |(p, r)| (party_soid(p), r)))
+    })??;
+    let encode = |(instance, tag): (u32, &str), soid: u64, object: &[u8]| {
+        crate::vendor::encode(&crate::vendor::oracle_path(), tag, object, &crate::vendor::unique_name("party"))
+            .map(|(payload, _)| (instance, soid, payload))
+            .map_err(|e| warn!("      ⚠ MP: party object {tag} of {account:#018x}: {e}"))
+            .ok()
+    };
+    let mut objects = vec![encode(PARTY_ROOT, account, &[account.to_le_bytes(), party.to_le_bytes()].concat())?];
+    if party != 0 {
+        objects.push(encode(PARTY_BODY, party, &party_body(party, &record))?);
+    }
+    Some(objects)
+}
+
+/// A party's id, from its session's number (`platform_session::session_id`): the same for every member.
+fn party_soid(s: &d1_mp::platform_session::Session) -> u64 {
+    let n = s.id.rsplit('-').next().and_then(|n| u64::from_str_radix(n, 16).ok()).unwrap_or(0);
+    0xD107_0000_0000_0000 | n
+}
+
+fn party_body(party: u64, record: &[u8]) -> Vec<u8> {
+    let mut o = vec![0u8; 0x98];
+    o[..8].copy_from_slice(&party.to_le_bytes());
+    o[8..12].copy_from_slice(&(record.len() as u32).to_le_bytes());
+    o[12..12 + record.len()].copy_from_slice(record);
+    o
+}
+
 /// How long an invitation stays valid, from the push to its `validUntil`. Ours.
 const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600);
 
@@ -507,6 +547,24 @@ mod tests {
         m[7] = 0xF7;
         m[1] = 0x17;
         assert!(sign_in_id(&m).is_none(), "a translation request");
+    }
+
+    /// The game's own codec reads both party objects back as they were built.
+    #[test]
+    fn the_party_objects_read_back_as_built() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| std::path::Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let record: Vec<u8> = (1..=0x4E).collect();
+        let body = party_body(0xD107_0000_0000_0001, &record);
+        let root = [0xD101_0000_0000_1001u64.to_le_bytes(), 0xD107_0000_0000_0001u64.to_le_bytes()].concat();
+        for ((_, tag), object) in [(PARTY_ROOT, root), (PARTY_BODY, body)] {
+            let t = u32::from_str_radix(tag.trim_start_matches("0x"), 16).unwrap();
+            let payload = d1_rsat::encode(t, &object).unwrap().payload;
+            let back = crate::vendor::decode_object("", tag, &payload, "party").unwrap();
+            assert_eq!(back[..object.len()], object, "{tag}");
+        }
     }
 
     #[test]

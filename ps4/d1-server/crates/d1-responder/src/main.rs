@@ -2811,14 +2811,22 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
         return None;
     }
     warn!("      ⭐ FAMILY {family} ROSTER BODY: {} object(s), root {root_soid:#018x}", items.len());
+    Some(family_body(family, root_soid, &items))
+}
+
+/// The party family: which fireteam an account is in ([`mp::party_family`]).
+const PARTY_FAMILY: u32 = 7;
+
+/// A family's first update: its objects as `(instance type, key, payload)`, the root first.
+fn family_body(family: u32, root_soid: u64, items: &[(u32, u64, Vec<u8>)]) -> Vec<u8> {
     let mut b = d1_bap::queuez_family_header_for(family, root_soid, items.len() as u32);
-    for (ty, key, payload) in &items {
+    for (ty, key, payload) in items {
         b.extend_from_slice(&ty.to_be_bytes());
         b.extend_from_slice(&key.to_be_bytes());
         b.extend_from_slice(&(payload.len() as u32).to_be_bytes());
         b.extend_from_slice(payload);
     }
-    Some(b)
+    b
 }
 
 
@@ -4392,6 +4400,7 @@ async fn main() -> Result<()> {
                                                                         .split(',')
                                                                         .filter_map(|v| v.trim().parse::<u32>().ok())
                                                                         .any(|f| f == class)
+                                                                        || (class == PARTY_FAMILY && mp::enabled())
                                                                     {
                                                                         // Ordering is NOT free: the ACK dequeues the in-flight
                                                                         // request, and a reply that arrives ahead of it makes
@@ -5503,6 +5512,9 @@ async fn main() -> Result<()> {
                                                                         2 => build_family2_body(root),
                                                                         _ => d1_bap::queuez_empty_family_body_for(class, root),
                                                                     }),
+                                                                    PARTY_FAMILY => mp::party_family(root)
+                                                                        .map(|o| family_body(class, root, &o))
+                                                                        .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
                                                                     _ => d1_bap::queuez_empty_family_body_for(class, root),
                                                                 };
                                                                 // R5: routed through the accept-set check rather than a
