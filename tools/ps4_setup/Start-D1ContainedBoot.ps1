@@ -820,6 +820,7 @@ if ($NoServers) {
     $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
     $winServers += $relayRun.Process
     $script:TogetherPeer = $relayRun.Peer
+    if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
     $receipt.hosted.relaySession = $relayRun.Session
     # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
     # outside that is stopped by its pid.
@@ -1097,7 +1098,7 @@ $receipt.guestIpOverride = $env:D1_GUEST_IP
 if ($Contained) { $env:D1_NET_CONTAINED = $ContainedHost; $env:D1_NET_HOSTS = $HostsEnv }
 else { Remove-Item -Path env:D1_NET_CONTAINED, env:D1_NET_HOSTS -ErrorAction SilentlyContinue }   # an emulator that is not confirmed contained never inherits them
 Set-D1NetLowPortEnv $(if ($Contained) { $LowPortOffset } else { 0 })
-if ($script:TogetherPeer) { $env:D1_NET_SELF = $script:TogetherPeer.Address }   # Play together: this tester's address in the shared set
+if ($script:TogetherPeer) { $env:D1_NET_SELF = $script:TogetherPeer.Address }   # Play together: this tester's address in the shared set, and (below) their name there
 Set-D1NetHostPortsEnv $(if ($Contained) { $HostPorts } else { '' })
 # The D1 emulator ignores keyboard and mouse while its window is unfocused (D1_FOCUS_INPUT_GATE, on by default), so typing
 # in another window can't skip a cutscene. Lab runs drive the game with key messages posted to the window (d1-pad.ps1 -Post),
@@ -1112,7 +1113,7 @@ if ($Tester -and -not $NoEmulator) {
     Write-D1BootProgress 'emulator config done'
     # users.json: user 1000 signs in to the local shadNet (a fresh emulator has it off). Lab mode never touches it.
     Write-D1BootProgress 'emulator users start'
-    $receipt.emulatorUsers = Update-D1EmulatorUsers (Join-Path $userDir 'users.json') -Npid $(if ($script:TogetherPeer) { $script:TogetherPeer.Player } else { $npid })
+    $receipt.emulatorUsers = Update-D1EmulatorUsers (Join-Path $userDir 'users.json') -Npid $npid
     Write-D1BootProgress 'emulator users done'
     # A fresh emulator otherwise stops at a modal "Save Migration" question before the game starts (D1Paths.ps1).
     Write-D1BootProgress 'emulator home start'
