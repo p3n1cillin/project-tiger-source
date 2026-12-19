@@ -242,7 +242,7 @@ const WOLVES = {
   regionNote: "Regions: a phase's region is the slice set named like its phase; slice 224 (`warp_ruins`) has no phase of its own.",
   replay: "`phase_baby_ruins` begins at 1 s, `phase_raid_bridge` 24, `phase_raid_bridge_boss` 92, `phase_raid_bridge_end` 117, `activity_complete` at about 120 s with 5 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s)",
   members: 55,
-  openValues: "- 3 s: the wait before the activity completes. Open value, ours.\n- Which objective each squad belongs to and which squads an objective counts are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which objective each squad belongs to and which squads an objective counts are ours.\n",
   openList: "Open: the slice each objective is first served in outside slice 128; what the spear captain's squad is; the conditions of every trigger; the squads no run of the capture shows change; the cinematics.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the headlands and warp ruins volumes.",

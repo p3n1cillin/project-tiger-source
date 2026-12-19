@@ -27,18 +27,22 @@ trigger_volume tv_transition
 player_trigger pt_transition bind(tv_transition)
 squad_member sq_boss__ultra_minotaur
 squad sq_transition_front
+squad sq_transition_back
+squad sq_btm_hill
+squad sq_mid_hill_snipers
+squad sq_top_hill_snipers
 objective obj_north_tides_m07
-squad sq_cloud_mid_hill
 squad sq_mid_hill01
 squad sq_mid_hill02
-squad sq_cloud_top_hill
+squad sq_cloud_mid_hill
 squad sq_top_hill01
 squad sq_top_hill02
+squad sq_cloud_top_hill
 squad sq_boss
-squad sq_cloud_adds
 squad sq_boss_goblins01
 squad sq_boss_goblins02
 squad sq_boss_goblins03
+squad sq_cloud_adds
 squad sq_boss_hobgoblin_left
 squad sq_boss_hobgoblin_right01
 squad sq_boss_hobgoblin_right02
@@ -123,39 +127,77 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The transition and bottom squads and the hill snipers are placed as the ascent begins; the mid hill comes in at the bottom stairs and the
+# top hill at the middle stairs.
 def begin_ascent():
     sc_ascent.wake()
 
-# The squads in the order one run of the live capture shows them activate; which trigger starts which hill is ours.
 script sc_ascent():
     arm_squad(sq_transition_front)
-    sq_transition_front.set_task("0x8B7E8CA0")  # ours (name match)
+    sq_transition_front.set_task("0xEE54CB7F")  # ours (name match)
     sq_transition_front.place()
+    arm_squad(sq_transition_back)
+    sq_transition_back.set_task("0xEE54CB7C")  # ours (name match)
+    sq_transition_back.place()
+    arm_squad(sq_btm_hill)
+    sq_btm_hill.set_task("0x6F36B7F0")  # ours (name match)
+    sq_btm_hill.place()
+    arm_squad(sq_mid_hill_snipers)
+    sq_mid_hill_snipers.set_task("0xBCB44F96")  # ours (name match)
+    sq_mid_hill_snipers.place()
+    arm_squad(sq_top_hill_snipers)
+    sq_top_hill_snipers.set_task("0x4A80488D")  # ours (name match)
+    sq_top_hill_snipers.place()
+    pt_btm_stairs.reset()
+    sleep_until(pt_btm_stairs.is_triggered())
+    place_squads([sq_cloud_mid_hill], [])
+    arm_squad(sq_mid_hill01)
+    sq_mid_hill01.set_task("0x8B7E8CA0")  # ours (name match)
+    sq_mid_hill01.place()
+    arm_squad(sq_mid_hill02)
+    sq_mid_hill02.set_task("0x7665576E")  # ours (name match)
+    sq_mid_hill02.place()
     pt_mid_stairs.reset()
     sleep_until(pt_mid_stairs.is_triggered())
-    place_squads([sq_cloud_mid_hill, sq_mid_hill01, sq_mid_hill02], [])
-    pt_top_hill.reset()
-    sleep_until(pt_top_hill.is_triggered())
-    place_squads([sq_cloud_top_hill, sq_top_hill01, sq_top_hill02], [])
+    place_squads([sq_cloud_top_hill], [])
+    arm_squad(sq_top_hill01)
+    sq_top_hill01.set_task("0xA048BB8A")  # ours (name match)
+    sq_top_hill01.place()
+    arm_squad(sq_top_hill02)
+    sq_top_hill02.set_task("0xA048BB8A")  # ours (name match)
+    sq_top_hill02.place()
 
 def begin_boss():
     sc_boss.wake()
 
+# The Gatelord is placed, its adds 14 s on (the invincible hop-on's share of that is not written) and the hobgoblins with their clouds a
+# second after; the drop through the gate is a plain placement here.
 script sc_boss():
     arm_squad(sq_boss)
-    sq_boss.set_task("0x5CFE4C22")  # ours (name match)
+    sq_boss.set_task("0xADF8425E")  # ours (name match)
     carry_mark(sq_boss)
     sq_boss.place()
-    place_squads([sq_cloud_adds, sq_boss_goblins01, sq_boss_goblins02, sq_boss_goblins03], [])
+    sleep(14)
+    place_squads([sq_cloud_adds], [])
+    arm_squad(sq_boss_goblins01)
+    sq_boss_goblins01.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins01.place()
+    arm_squad(sq_boss_goblins02)
+    sq_boss_goblins02.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins02.place()
+    arm_squad(sq_boss_goblins03)
+    sq_boss_goblins03.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins03.place()
+    sleep(1)
     place_squads([sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])
     arm_squad(sq_boss_hobgoblin_left)
-    sq_boss_hobgoblin_left.set_task("0x2B6F7E13")  # ours (name match)
+    sq_boss_hobgoblin_left.set_task("0xF4E785B1")  # ours (name match)
     sq_boss_hobgoblin_left.place()
     arm_squad(sq_boss_hobgoblin_right01)
-    sq_boss_hobgoblin_right01.set_task("0xEE54CB7F")  # ours (name match)
+    sq_boss_hobgoblin_right01.set_task("0x15766666")  # ours (name match)
     sq_boss_hobgoblin_right01.place()
     arm_squad(sq_boss_hobgoblin_right02)
-    sq_boss_hobgoblin_right02.set_task("0xEE54CB7C")  # ours (name match)
+    sq_boss_hobgoblin_right02.set_task("0xB342D187")  # ours (name match)
     sq_boss_hobgoblin_right02.place()
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
@@ -163,5 +205,10 @@ script sc_boss():
 def boss_cleared():
     return boss_done
 
-def arm_warpgate():
+# the gate goes two seconds after the Gatelord falls
+script sc_warpgate():
+    sleep(2)
     vex_mega_warpgate.arm()
+
+def arm_warpgate():
+    sc_warpgate.wake()

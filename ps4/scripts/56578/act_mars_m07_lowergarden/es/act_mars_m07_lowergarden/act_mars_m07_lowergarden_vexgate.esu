@@ -11,6 +11,7 @@
 # (act_mars_m07_lowergarden_squadwait.esu). Our name for the class.
 
 static_array<squad, 6> _squad
+objective _objective
 act_mars_m07_lowergarden_squadwait _w0
 act_mars_m07_lowergarden_squadwait _w1
 act_mars_m07_lowergarden_squadwait _w2
@@ -18,17 +19,30 @@ act_mars_m07_lowergarden_squadwait _w3
 act_mars_m07_lowergarden_squadwait _w4
 act_mars_m07_lowergarden_squadwait _w5
 
+# every squad is pointed at the pattern's objective and its task as the 56578 reference script does (the hydra, the 0xB4009D19 member's squad, then four minotaur squads); with no task a squad stands at its spawn
 def place_all():
+    _squad[0].set_objective(_objective)
+    _squad[0].set_task("hydra")
     _w0.mark()
     _squad[0].place()
+    _squad[1].set_objective(_objective)
+    _squad[1].set_task("0xB4009D19")
     _w1.mark()
     _squad[1].place()
+    _squad[2].set_objective(_objective)
+    _squad[2].set_task("minotaurs")
     _w2.mark()
     _squad[2].place()
+    _squad[3].set_objective(_objective)
+    _squad[3].set_task("minotaurs")
     _w3.mark()
     _squad[3].place()
+    _squad[4].set_objective(_objective)
+    _squad[4].set_task("minotaurs")
     _w4.mark()
     _squad[4].place()
+    _squad[5].set_objective(_objective)
+    _squad[5].set_task("minotaurs")
     _w5.mark()
     _squad[5].place()
 
@@ -59,11 +73,6 @@ def fallen():
     if not _w5.gone(_squad[5], "scp_vexcloud_gate._squad[5]", false, ""):
         ok = false
     return ok
-
-def reported_or_fallen():
-    a = reported()
-    b = fallen()
-    return a or b
 
 # one step of the clock (called once a second by the bundle); true while a carry-on is held back for want of any squad report
 def observe():

@@ -15,8 +15,32 @@
 # filter, the objectives' rows and the squad groups.
 
 @activity_bundle("enc_subway_m06")
+bool placed_sq_plat_wide_support1 = false
+bool placed_sq_plat_wide_support2 = false
+bool placed_sq_plat_wide_support3 = false
+bool placed_sq_plat_thin_support1 = false
+bool placed_sq_plat_thin_support2 = false
+bool placed_sq_plat_wide_cloud = false
+bool placed_sq_plat_wide_support4 = false
+bool placed_sq_warpgate1_support1 = false
+bool placed_sq_warpgate1_support3 = false
+bool placed_sq_warpgate2_support1 = false
+bool placed_sq_warpgate2_support2 = false
+bool placed_sq_warpgate2_support4 = false
+bool placed_sq_warpgate3_support1 = false
+bool placed_sq_warpgate4_major_anchor1 = false
+bool placed_sq_warpgate4_support1 = false
+bool placed_sq_warpgate5_support1 = false
+bool placed_sq_warpgate3_support2 = false
+bool placed_sq_warpgate4_support2 = false
+bool placed_sq_warpgate5_support2 = false
+bool placed_sq_warpgate1_support4 = false
+bool placed_sq_warpgate2_support3 = false
 bool gates_done = false
+bool placed_sq_warpgate5_support_infinite = false
 bool clear_done = false
+object_filter of_warpgate
+hop_on ho_warpgate_invincible
 trigger_volume tv_entry
 player_trigger pt_entry bind(tv_entry)
 trigger_volume tv_tracks_slope_enter
@@ -31,6 +55,10 @@ trigger_volume tv_warpgate3and4and5resident
 player_trigger pt_warpgate3and4and5resident bind(tv_warpgate3and4and5resident)
 trigger_volume tv_warpgate3and4and5
 player_trigger pt_warpgate3and4and5 bind(tv_warpgate3and4and5)
+objective obj_subway_m06_plat_wide
+objective obj_subway_m06_plat_thin
+objective obj_subway_m06_tracks_bend
+objective obj_subway_m06_maint
 squad sq_plat_wide_support1
 squad sq_plat_wide_support2
 squad sq_plat_wide_support3
@@ -52,7 +80,13 @@ squad sq_warpgate5_support1
 squad sq_warpgate3_support2
 squad sq_warpgate5_support2
 squad sq_warpgate4_support2
+squad_member sq_plat_wide_cloud__vex_cloud
 squad sq_warpgate5_support_infinite
+act_mars_m06_subway_warp_gate pf_warp_gate1
+act_mars_m06_subway_warp_gate pf_warp_gate2
+act_mars_m06_subway_warp_gate pf_warp_gate3
+act_mars_m06_subway_warp_gate pf_warp_gate4
+act_mars_m06_subway_warp_gate pf_warp_gate5
 act_mars_m06_subway_squadwait cw_0
 act_mars_m06_subway_squadwait cw_1
 act_mars_m06_subway_squadwait cw_2
@@ -76,18 +110,15 @@ act_mars_m06_subway_squadwait cw_19
 act_mars_m06_subway_squadwait cw_20
 act_mars_m06_subway_squadwait cw_21
 
-def arm_squad(sq):
-    pass
-
 # The wait on a squad (ours, see act_mars_m06_subway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_plat_wide_support1:
-        cw_0.mark()
-    if sq == sq_plat_wide_support2:
-        cw_1.mark()
-    if sq == sq_plat_wide_support3:
-        cw_2.mark()
     if sq == sq_plat_wide_support4:
+        cw_0.mark()
+    if sq == sq_plat_wide_support1:
+        cw_1.mark()
+    if sq == sq_plat_wide_support2:
+        cw_2.mark()
+    if sq == sq_plat_wide_support3:
         cw_3.mark()
     if sq == sq_plat_wide_cloud:
         cw_4.mark()
@@ -128,14 +159,14 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
-    if sq == sq_plat_wide_support1:
-        return cw_0.gone(sq_plat_wide_support1, "sq_plat_wide_support1", false, "")
-    if sq == sq_plat_wide_support2:
-        return cw_1.gone(sq_plat_wide_support2, "sq_plat_wide_support2", false, "")
-    if sq == sq_plat_wide_support3:
-        return cw_2.gone(sq_plat_wide_support3, "sq_plat_wide_support3", false, "")
     if sq == sq_plat_wide_support4:
-        return cw_3.gone(sq_plat_wide_support4, "sq_plat_wide_support4", false, "")
+        return cw_0.gone(sq_plat_wide_support4, "sq_plat_wide_support4", false, "")
+    if sq == sq_plat_wide_support1:
+        return cw_1.gone(sq_plat_wide_support1, "sq_plat_wide_support1", false, "")
+    if sq == sq_plat_wide_support2:
+        return cw_2.gone(sq_plat_wide_support2, "sq_plat_wide_support2", false, "")
+    if sq == sq_plat_wide_support3:
+        return cw_3.gone(sq_plat_wide_support3, "sq_plat_wide_support3", false, "")
     if sq == sq_plat_wide_cloud:
         return cw_4.gone(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "")
     if sq == sq_plat_thin_support1:
@@ -180,10 +211,10 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false, "") or held
-        held = cw_1.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false, "") or held
-        held = cw_2.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false, "") or held
-        held = cw_3.observe(sq_plat_wide_support4, "sq_plat_wide_support4", false, "") or held
+        held = cw_0.observe(sq_plat_wide_support4, "sq_plat_wide_support4", false, "") or held
+        held = cw_1.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false, "") or held
+        held = cw_2.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false, "") or held
+        held = cw_3.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false, "") or held
         held = cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "") or held
         held = cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false, "") or held
         held = cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false, "") or held
@@ -210,15 +241,11 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -256,41 +283,181 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_gates():
-    sc_gates.wake()
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_gates():
-    pt_entry.reset()
-    sleep_until(pt_entry.is_triggered())
-    place_squads([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4, sq_plat_wide_cloud], [])
-    pt_tracks_slope_enter.reset()
-    sleep_until(pt_tracks_slope_enter.is_triggered())
-    place_squads([sq_plat_thin_support1, sq_plat_thin_support2], [])
+def begin_gates():
+    for sq in [sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4]:
+        sq.set_objective(obj_subway_m06_plat_wide)
+    for sq in [sq_plat_thin_support1, sq_plat_thin_support2, sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4]:
+        sq.set_objective(obj_subway_m06_plat_thin)
+    for sq in [sq_warpgate2_support1, sq_warpgate2_support2, sq_warpgate2_support3, sq_warpgate2_support4]:
+        sq.set_objective(obj_subway_m06_tracks_bend)
+    for sq in [sq_warpgate3_support1, sq_warpgate3_support2, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate4_support2, sq_warpgate5_support1, sq_warpgate5_support2, sq_warpgate5_support_infinite]:
+        sq.set_objective(obj_subway_m06_maint)
+    # the gates stand from the start and cannot be hurt until the first gate's trigger (the 56578 reference script's order: the filter, then the five gates)
+    of_warpgate.add_combatant_type("vex_warpgate")
+    ho_warpgate_invincible.set_filter(of_warpgate)
+    pf_warp_gate1.place_gate()
+    pf_warp_gate2.place_gate()
+    pf_warp_gate3.place_gate()
+    pf_warp_gate4.place_gate()
+    pf_warp_gate5.place_gate()
+    lane_plat.wake()
+    lane_g1.wake()
+    lane_g2.wake()
+    lane_resident.wake()
+    lane_late.wake()
+    lane_done.wake()
+
+# The platforms and the gates as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the gates' own drops and the cloud's
+# flight are not written).
+script lane_plat():
+    sq_plat_wide_support1.set_task("0x36C31FD1")
+    carry_mark(sq_plat_wide_support1)
+    sq_plat_wide_support1.place()
+    placed_sq_plat_wide_support1 = true
+    sq_plat_wide_support2.set_task("0x20A42AC5")
+    carry_mark(sq_plat_wide_support2)
+    sq_plat_wide_support2.place()
+    placed_sq_plat_wide_support2 = true
+    sq_plat_wide_support3.set_task("0xC32A1969")
+    carry_mark(sq_plat_wide_support3)
+    sq_plat_wide_support3.place()
+    placed_sq_plat_wide_support3 = true
+    sq_plat_thin_support1.set_task("0xDE52224B")
+    carry_mark(sq_plat_thin_support1)
+    sq_plat_thin_support1.place()
+    placed_sq_plat_thin_support1 = true
+    sq_plat_thin_support2.set_task("0x5B2A550F")
+    carry_mark(sq_plat_thin_support2)
+    sq_plat_thin_support2.place()
+    placed_sq_plat_thin_support2 = true
+    carry_mark(sq_plat_wide_cloud)
+    sq_plat_wide_cloud.place()
+    placed_sq_plat_wide_cloud = true
+    sleep(1)
+    sq_plat_wide_support4.set_task("0x6AC57B9F")
+    sq_plat_wide_cloud__vex_cloud.drop_squad(sq_plat_wide_support4)
+    sleep_until(not sq_plat_wide_cloud__vex_cloud.is_dropping())
+    placed_sq_plat_wide_support4 = true
+    sq_plat_wide_cloud.remove()
+    sleep(2)
+    sq_plat_wide_support1.set_task("0x3A8CE58F")
+    sleep_until(placed_sq_plat_wide_support4 and squads_dead([sq_plat_wide_support4], []))
+    sq_plat_wide_support1.set_task("0xAC2C587F")
+    sleep_until(placed_sq_plat_wide_support3)
+    sleep_until(thinned(sq_plat_wide_support3, 2, 1))
+    sq_plat_wide_support3.set_task("0x3A8CE58F")
+    sleep_until(placed_sq_plat_thin_support2)
+    sleep_until(thinned(sq_plat_thin_support2, 2, 1))
+    sq_plat_wide_support2.set_task("0x185D9E52")
+    sq_plat_wide_support3.set_task("0x185D9E52")
+
+script lane_g1():
     pt_warpgate1.reset()
     sleep_until(pt_warpgate1.is_triggered())
-    place_squads([sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4], [])
+    sleep(1)
+    of_warpgate.remove(pf_warp_gate1._squad)
+    of_warpgate.remove(pf_warp_gate2._squad)
+    of_warpgate.remove(pf_warp_gate3._squad)
+    of_warpgate.remove(pf_warp_gate4._squad)
+    of_warpgate.remove(pf_warp_gate5._squad)
+    sq_warpgate1_support1.set_task("0xAC171CF7")
+    carry_mark(sq_warpgate1_support1)
+    sq_warpgate1_support1.place()
+    placed_sq_warpgate1_support1 = true
+    sq_warpgate1_support3.set_task("0xAC171CF7")
+    carry_mark(sq_warpgate1_support3)
+    sq_warpgate1_support3.place()
+    placed_sq_warpgate1_support3 = true
+    sleep_until(placed_sq_warpgate1_support1)
+    sleep_until(thinned(sq_warpgate1_support1, 3, 1))
+    sq_warpgate1_support1.set_task("0x80C9B1F0")
+    sq_warpgate1_support3.set_task("0x80C9B1F0")
+
+script lane_g2():
     pt_warpgate2.reset()
     sleep_until(pt_warpgate2.is_triggered())
-    place_squads([sq_warpgate2_support1, sq_warpgate2_support4], [])
-    place_squads([sq_warpgate2_support2, sq_warpgate2_support3], [])
+    sleep(1)
+    sq_warpgate2_support1.set_task("0x64B8747A")
+    carry_mark(sq_warpgate2_support1)
+    sq_warpgate2_support1.place()
+    placed_sq_warpgate2_support1 = true
+    sq_warpgate2_support2.set_task("0x64B8747A")
+    carry_mark(sq_warpgate2_support2)
+    sq_warpgate2_support2.place()
+    placed_sq_warpgate2_support2 = true
+    sq_warpgate2_support4.set_task("0xF23A76E1")
+    carry_mark(sq_warpgate2_support4)
+    sq_warpgate2_support4.place()
+    placed_sq_warpgate2_support4 = true
+    sleep_until(placed_sq_warpgate2_support4)
+    sleep_until(thinned(sq_warpgate2_support4, 3, 1))
+    sq_warpgate2_support1.set_task("0x7FC280D9")
+    sq_warpgate2_support2.set_task("0x7FC280D9")
+    sq_warpgate2_support4.set_task("0x4E9047FD")
+
+script lane_resident():
+    pt_warpgate3and4and5resident.reset()
+    sleep_until(pt_warpgate3and4and5resident.is_triggered())
+    sleep(1)
+    sq_warpgate3_support1.set_task("0x3D02BDC8")
+    carry_mark(sq_warpgate3_support1)
+    sq_warpgate3_support1.place()
+    placed_sq_warpgate3_support1 = true
+    sq_warpgate4_major_anchor1.set_task("0x54F2200A")
+    carry_mark(sq_warpgate4_major_anchor1)
+    sq_warpgate4_major_anchor1.place()
+    placed_sq_warpgate4_major_anchor1 = true
+    sq_warpgate4_support1.set_task("0x0AA58791")
+    carry_mark(sq_warpgate4_support1)
+    sq_warpgate4_support1.place()
+    placed_sq_warpgate4_support1 = true
+    sq_warpgate5_support1.set_task("0x5CC353D6")
+    carry_mark(sq_warpgate5_support1)
+    sq_warpgate5_support1.place()
+    placed_sq_warpgate5_support1 = true
+
+script lane_late():
     pt_warpgate3and4and5.reset()
     sleep_until(pt_warpgate3and4and5.is_triggered())
-    place_squads([sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1], [])
-    place_squads([sq_warpgate3_support2, sq_warpgate5_support2], [])
-    place_squads([sq_warpgate4_support2], [])
-    sleep_until(squads_dead([sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4, sq_plat_wide_cloud, sq_plat_thin_support1, sq_plat_thin_support2, sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4, sq_warpgate2_support1, sq_warpgate2_support4, sq_warpgate2_support2, sq_warpgate2_support3, sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1, sq_warpgate3_support2, sq_warpgate5_support2, sq_warpgate4_support2], []))
+    sleep(2)
+    sq_warpgate3_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate3_support2)
+    sq_warpgate3_support2.place()
+    placed_sq_warpgate3_support2 = true
+    sleep(1)
+    sq_warpgate4_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate4_support2)
+    sq_warpgate4_support2.place()
+    placed_sq_warpgate4_support2 = true
+    sq_warpgate5_support2.set_task("0x9D6DEEFC")
+    carry_mark(sq_warpgate5_support2)
+    sq_warpgate5_support2.place()
+    placed_sq_warpgate5_support2 = true
+
+# done once every squad the lanes placed is dead and the five gates are down (the objective counts the gates); the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
+script lane_done():
+    sleep_until(pt_warpgate3and4and5.is_triggered())
+    sleep(5)
+    sleep_until((not placed_sq_plat_wide_support1 or squads_dead([sq_plat_wide_support1], [])) and (not placed_sq_plat_wide_support2 or squads_dead([sq_plat_wide_support2], [])) and (not placed_sq_plat_wide_support3 or squads_dead([sq_plat_wide_support3], [])) and (not placed_sq_plat_wide_support4 or squads_dead([sq_plat_wide_support4], [])) and (not placed_sq_plat_wide_cloud or squads_dead([sq_plat_wide_cloud], [])) and (not placed_sq_plat_thin_support1 or squads_dead([sq_plat_thin_support1], [])) and (not placed_sq_plat_thin_support2 or squads_dead([sq_plat_thin_support2], [])) and (not placed_sq_warpgate1_support1 or squads_dead([sq_warpgate1_support1], [])) and (not placed_sq_warpgate1_support3 or squads_dead([sq_warpgate1_support3], [])) and (not placed_sq_warpgate1_support4 or squads_dead([sq_warpgate1_support4], [])) and (not placed_sq_warpgate2_support1 or squads_dead([sq_warpgate2_support1], [])) and (not placed_sq_warpgate2_support4 or squads_dead([sq_warpgate2_support4], [])) and (not placed_sq_warpgate2_support2 or squads_dead([sq_warpgate2_support2], [])) and (not placed_sq_warpgate2_support3 or squads_dead([sq_warpgate2_support3], [])) and (not placed_sq_warpgate3_support1 or squads_dead([sq_warpgate3_support1], [])) and (not placed_sq_warpgate4_major_anchor1 or squads_dead([sq_warpgate4_major_anchor1], [])) and (not placed_sq_warpgate4_support1 or squads_dead([sq_warpgate4_support1], [])) and (not placed_sq_warpgate5_support1 or squads_dead([sq_warpgate5_support1], [])) and (not placed_sq_warpgate3_support2 or squads_dead([sq_warpgate3_support2], [])) and (not placed_sq_warpgate5_support2 or squads_dead([sq_warpgate5_support2], [])) and (not placed_sq_warpgate4_support2 or squads_dead([sq_warpgate4_support2], [])))
+    sleep_until(pf_warp_gate1.destroyed() and pf_warp_gate2.destroyed() and pf_warp_gate3.destroyed() and pf_warp_gate4.destroyed() and pf_warp_gate5.destroyed())
     gates_done = true
 
 def gates_cleared():
     return gates_done
 
 def begin_clear():
-    sc_clear.wake()
+    lane_clear.wake()
 
-script sc_clear():
-    place_squads([sq_warpgate5_support_infinite], [])
-    sleep_until(squads_dead([sq_warpgate5_support_infinite], []))
+script lane_clear():
+    carry_mark(sq_warpgate5_support_infinite)
+    sq_warpgate5_support_infinite.place()
+    placed_sq_warpgate5_support_infinite = true
+    sleep_until(placed_sq_warpgate5_support_infinite and squads_dead([sq_warpgate5_support_infinite], []))
+    sleep(3)
     clear_done = true
 
 def clear_cleared():

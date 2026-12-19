@@ -291,7 +291,7 @@ for (const strike of STRIKES) {
       assert.deepEqual(synth.notes, [`synthesised a lifetime binder for bundle 0x${strike.binder.toString(16)}`], "only the world's group needs one");
       const session = await ActivitySession.create({
         activity: world,
-        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },
+        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", "destructible"]), seconds: ASSIST_SECONDS },
         bs,
         bundles,
         emit: () => undefined,

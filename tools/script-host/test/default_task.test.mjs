@@ -218,16 +218,24 @@ const DW = "act_cosmo_m1_dome_a";
 const skipDome = skipBs || (bundlesPathFor(DW, process.env) ? false : `no content export for ${DW} (set D1_BUNDLES_DIR)`);
 
 describe("The Dark Within on the content export", { skip: skipDome }, () => {
-  it("with both knobs on, the dome's squads (wizard included) carry no task and no objective", async () => {
+  // #1081: the wizard ran to the player. The script now tasks the basement and upper squads itself; the knobs must never replace one of its tasks.
+  it("with both knobs on, no squad the script tasked gets another task, and the wizard has its own", async () => {
     const bs = await loadBullshcript();
-    const r = await runWorld({ bs, bundlesDir: process.env.D1_BUNDLES_DIR, defaultObjective: "1", defaultTask: true, world: DW });
-    assert.equal(r.error, undefined);
-    const dome = r.messages
-      .filter((m) => m.type === "rows")
-      .flatMap((m) => m.changes)
-      .filter((c) => c.kind === "squad" && c.item.bundle >>> 0 === 0x41d61614 && (c.state.bodies ?? 0) > 0);
-    assert.ok(dome.some((c) => c.item.typeIndex === 43), "the wizard was placed");
-    assert.deepEqual(dome.filter((c) => c.state.task >= 0 || c.state.objective), []);
+    const run = async (on) => {
+      const r = await runWorld({ bs, bundlesDir: process.env.D1_BUNDLES_DIR, defaultObjective: on ? "1" : undefined, defaultTask: on, world: DW });
+      assert.equal(r.error, undefined);
+      const last = new Map();
+      for (const c of r.messages.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
+        if (c.kind === "squad" && c.item.bundle >>> 0 === 0x41d61614 && (c.state.bodies ?? 0) > 0) last.set(c.item.typeIndex, c.state.task);
+      }
+      return last;
+    };
+    const off = await run(false);
+    const on = await run(true);
+    assert.ok(off.get(43) >= 0, "the wizard was placed with the script's task");
+    const tasked = [...off].filter(([, task]) => task >= 0);
+    assert.ok(tasked.length >= 3, `the basement and upper squads carry the script's tasks (${tasked.length})`);
+    for (const [squad, task] of tasked) assert.equal(on.get(squad), task, `squad ${squad} keeps its script task with the knobs on`);
   });
 });
 
