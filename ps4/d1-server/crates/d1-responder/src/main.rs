@@ -2425,7 +2425,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                             extras.push((
                                                                                 d1_bap::FAMILY42_INSTANCE_TYPE,
                                                                                 acct,
-                                                                                d1_bap::FAMILY42_KEY_ONLY_PAYLOAD.to_vec(),
+                                                                                player_store::with_ids(d1_bap::FAMILY42_KEY_ONLY_PAYLOAD.to_vec(), player_store::Identity { account: acct, character: chr, profile: prof }),
                                                                             ));
                                                                         }
                                                                         // ⭐ D1_INVENTORY=<dir-or-file> - family 4/type 3 items.

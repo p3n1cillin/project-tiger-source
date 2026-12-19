@@ -574,11 +574,38 @@ pub fn parse_account_slots(spec: &str) -> BTreeMap<u16, (u16, u32)> {
     out
 }
 
-fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String, String>) -> Character {
+/// The ids the committed fixtures carry.
+const FIXTURE_IDS: Identity = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
+
+/// `payload` with the fixtures' account, character and profile ids replaced by `id`'s, each in place: the client
+/// refuses an object whose own id is not the one it is served under
+/// (`investment_server_object_queuez_id_mismatch_in_header_and_rsat_payload`). An id is 64 plain bits at any bit
+/// offset. Not a decode and re-encode: that sends every absent field as zero (HUD opacity 0).
+pub fn with_ids(mut payload: Vec<u8>, id: Identity) -> Vec<u8> {
+    let swaps = [(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)];
+    if swaps.iter().all(|(old, new)| old == new) {
+        return payload;
+    }
+    let (mut window, mut bit) = (0u64, 0usize);
+    while bit < payload.len() * 8 {
+        window = window << 1 | u64::from(payload[bit / 8] >> (7 - bit % 8) & 1);
+        bit += 1;
+        if let Some((_, new)) = swaps.iter().find(|(old, _)| bit >= 64 && *old == window) {
+            for k in 0..64 {
+                let (at, mask) = ((bit - 64 + k) / 8, 0x80u8 >> ((bit - 64 + k) % 8));
+                if new >> (63 - k) & 1 == 1 { payload[at] |= mask } else { payload[at] &= !mask }
+            }
+            window = 0;
+        }
+    }
+    payload
+}
+
+fn seed_character(src: &Sources, id: Identity, seeded: &mut BTreeMap<String, String>) -> Character {
     let read = |k: &str, p: &Option<String>, seeded: &mut BTreeMap<String, String>| {
         let p = p.as_ref()?;
         seeded.insert(k.into(), p.clone());
-        std::fs::read(p).ok()
+        std::fs::read(p).ok().map(|b| with_ids(b, id))
     };
     let profile = read("D1_PROFILE_FILE", &src.profile_file, seeded);
     let character = read("D1_CHARACTER_FILE", &src.character_file, seeded);
@@ -592,7 +619,7 @@ fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String
         read_roster_dir(d)
     }).unwrap_or_default().into_iter().map(|(name, payload)| Card { name, payload }).collect();
     Character {
-        profile_soid,
+        profile_soid: id.profile,
         profile_source: if profile.is_some() { "seed:D1_PROFILE_FILE".into() } else { "seed:none".into() },
         profile,
         character,
@@ -605,11 +632,12 @@ fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String
 /// A new record from the fixture knobs: what the store serves first is what they serve.
 pub fn seed(src: &Sources, account: u64, character: u64, profile_soid: u64) -> Record {
     let mut seeded = BTreeMap::new();
-    let chr = seed_character(src, profile_soid, &mut seeded);
+    let id = Identity { account, character, profile: profile_soid };
+    let chr = seed_character(src, id, &mut seeded);
     let mut acct = Account::default();
     if let Some(p) = &src.account_file {
         seeded.insert("D1_ACCOUNT_FILE".into(), p.clone());
-        acct.payload = std::fs::read(p).ok();
+        acct.payload = std::fs::read(p).ok().map(|b| with_ids(b, id));
     }
     if let Some(spec) = &src.unlock_flags {
         seeded.insert("D1_UNLOCK_FLAGS".into(), spec.clone());
@@ -769,7 +797,7 @@ impl Store {
                             refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0 };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
-            let chr = seed_character(src, profile_soid, &mut extra);
+            let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
             s.record.characters.insert(soid_key(character), chr);
             s.save(&format!("character {character:#x} seeded from the fixtures"))?;
         } else if seeded {
@@ -814,8 +842,8 @@ impl Store {
     /// look thread must still match.
     pub fn begin_created(&mut self, src: &Sources) -> u64 {
         if self.keep_earlier_guardian() {
-            let profile_soid = self.chr().profile_soid;
-            let fresh = seed_character(src, profile_soid, &mut BTreeMap::new());
+            let id = self.identity();
+            let fresh = seed_character(src, id, &mut BTreeMap::new());
             *self.chr_mut() = fresh;
         }
         self.pending_created = true;
@@ -886,10 +914,10 @@ impl Store {
     pub fn start_over(&mut self, src: &Sources) -> anyhow::Result<()> {
         self.pending_created = false;
         self.generation += 1; // a look thread still running is discarded
-        let profile_soid = self.chr().profile_soid;
+        let id = self.identity();
         self.record.characters.clear();
         let mut extra = BTreeMap::new();
-        self.record.characters.insert(soid_key(self.character), seed_character(src, profile_soid, &mut extra));
+        self.record.characters.insert(soid_key(self.character), seed_character(src, id, &mut extra));
         self.save("start-over: every character removed")?;
         self.save("start-over: cleared record kept as the previous copy")
     }
@@ -7738,6 +7766,33 @@ mod tests {
             }
             let rest = if contact { 16 } else { 8 };
             assert_eq!(&b[rest..], &a[rest..], "{name}: nothing else changed");
+        }
+    }
+
+    /// A second player's account and profile carry its own ids, every one of them, and nothing else changes.
+    #[test]
+    fn another_players_objects_carry_its_own_ids() {
+        let id = Identity::allocated(2);
+        let dir = fixtures();
+        for (tag, file, ids) in [
+            (crate::account_user_data::ACCOUNT_TAG, "vendor/account-currencies.bin", vec![(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)]),
+            (crate::character_user_data::PROFILE_TAG, "characters/profile-geared-385-director-c.bin", vec![(FIXTURE_IDS.profile, id.profile)]),
+        ] {
+            let before = std::fs::read(dir.join(file)).unwrap();
+            assert_eq!(with_ids(before.clone(), FIXTURE_IDS), before, "{file}: the first player's is the file");
+            let after = with_ids(before.clone(), id);
+            assert_eq!(after.len(), before.len());
+            if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+                eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+                continue;
+            }
+            let mut expected = d1_rsat::decode(tag, &before).unwrap().object;
+            for (old, new) in ids {
+                let at: Vec<usize> = (0..expected.len() - 7).step_by(8).filter(|o| expected[*o..o + 8] == old.to_le_bytes()).collect();
+                assert!(!at.is_empty(), "{file} carries {old:#x}");
+                at.into_iter().for_each(|o| expected[o..o + 8].copy_from_slice(&new.to_le_bytes()));
+            }
+            assert!(d1_rsat::decode(tag, &after).unwrap().object == expected, "{file}: only the ids changed");
         }
     }
 
