@@ -468,6 +468,21 @@ class SessionDryRun(unittest.TestCase):
         self.assertNotIn('D1_SERVERS', base.stdout)    # not handed on as an emulator knob
         self.assertNotIn('D1_RELAY_URL', base.stdout)
 
+    def test_together_is_orbit_on_the_shared_set_and_needs_our_servers(self):
+        self.key()
+        hosted = 'D1_SERVERS=hosted\nD1_RELAY_URL=wss://relay.example/ws\n'
+        r = self.dry('together', hosted)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('--session together', out)
+        self.assertIn('-RelaySession together', out)
+        base = self.dry('orbit', hosted)
+        uuid = lambda s: re.sub(r'[0-9a-f]{8}-[0-9a-f-]{27}', 'ID', s)   # the dry run's install id is new each time
+        self.assertEqual(uuid(stable(base.stdout)), re.sub(r'(--session |-Session |RelaySession |RELAY_SESSION *= *|would run \()together\b(?!\\)', r'\1orbit', uuid(stable(r.stdout))))   # nothing else differs from orbit
+        r = self.dry('together', 'D1_SERVERS=local\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('-Session together needs hosted servers', r.stdout + r.stderr)
+
     def test_an_unknown_mode_stops_before_launch(self):
         r = self.dry('orbit', 'D1_SERVERS=cloud\n')
         self.assertNotEqual(r.returncode, 0)

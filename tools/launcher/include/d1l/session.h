@@ -121,8 +121,9 @@ struct Command {
 // (the Missions & strikes list; only with the mission1 session on our servers). `playTrace` adds `-PlayTrace` (before -DryRun): the session sets
 // D1_PLAYTRACE for the emulator. The launcher passes it exactly while the tester terms are accepted (d1l/terms.h). A nonzero `itemsPort` adds
 // `-ItemsPort <n>` (after -PlayTrace): the local port the launcher chose for the item manager on our servers (the relay client's --items-port).
+// `together` (our servers, Play together): the Orbit session is then started as -Session together; no other session changes.
 Command sessionCommand(Session s, std::string_view pwsh, std::string_view script, std::string_view name,
-                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false, int itemsPort = 0);
+                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false, int itemsPort = 0, bool together = false);
 
 // A run name the lab scripts accept (letters, digits, '_' and '-'): "play-YYYYMMDD-HHMMSS".
 std::string runName(int year, int month, int day, int hour, int minute, int second);
@@ -149,6 +150,7 @@ struct LauncherSettings {
     bool teleport = false;            // D1_TELEPORT=1
     bool fps60 = false;               // D1_LAUNCHER_FPS60=1: the 60 Hz engine clock patch instead of the stock 30 Hz one (experimental, #662)
     bool startItems = false;          // D1_LAUNCHER_START_ITEMS=1: the item manager starts with the launcher (This PC only; off by default)
+    bool playTogether = false;        // D1_LAUNCHER_PLAY_TOGETHER=1: Play (orbit) on Our servers joins the shared set (relay session "together"; off by default)
     bool autoReports = true;          // D1_LAUNCHER_AUTO_REPORTS: automatic crash and run reports while the tester terms are accepted ("0" = off; on by default)
     bool discord = true;              // D1_LAUNCHER_DISCORD: Discord rich presence ("0" = off; on by default). A legacy D1_DISCORD=0 also reads as off
 };
@@ -159,6 +161,7 @@ constexpr const char* kKnobHeight = "D1_LAUNCHER_HEIGHT";
 constexpr const char* kKnobTowerNpcs = "D1_LAUNCHER_TOWER_NPCS";
 constexpr const char* kKnobFps60 = "D1_LAUNCHER_FPS60";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
+constexpr const char* kKnobPlayTogether = "D1_LAUNCHER_PLAY_TOGETHER";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
 
 // Why a knob's value cannot be used ("" = fine): D1_FPS (0 or 10-1000), D1_FPS_FLOOR (10-60), D1_FPS_FAST_GUARD

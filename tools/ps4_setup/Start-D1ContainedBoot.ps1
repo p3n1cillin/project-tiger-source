@@ -79,7 +79,7 @@ param(
     [string]$RelayInstallId = '',
     [string]$RelayRelease = '',
     # The session (orbit, mission1 or tower): the relay's --session, the same value as Start-D1Session.ps1's -Session.
-    [ValidateSet('', 'orbit', 'mission1', 'tower')][string]$RelaySession = '',
+    [ValidateSet('', 'orbit', 'mission1', 'tower', 'together')][string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity. Only with -RelaySession mission1.
     [ValidateRange(0, 65535)][int]$RelayActivity = 0,
     # A local port (the launcher's choice) for the relay client's --items-port: the item manager of Our servers. 0 = off. Needs -Hosted.
@@ -699,6 +699,7 @@ function Sync-D1RelayItems([string]$RunDir) {
 }
 function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0, [int]$ItemsPort = 0) {
     function Format-RelayArg([string]$v) { ConvertTo-D1ProcessArg $v }   # one quoting rule (D1Paths.ps1)
+    $D1TogetherUnsupported = "Our servers can't do Play together yet. Turn it off in Settings to play on your own."
     # The address $Url is on this command line and nowhere else. $LabAddr (the contained network's host side) is given only when the emulator has one.
     $relayWords = @('client', '--url', $Url, '--key-file', $KeyFile, '--install-id', $InstallId, '--release', $Release, '--session', $Session)
     if ($LabAddr) {
@@ -725,10 +726,18 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
     function Stop-Relay { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null } }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $reason = $null
+    $plainReason = $false
     do {
         $lines = Read-RelayLines
         $ready = @($lines | Where-Object { $_ -match '^d1-relay: ready session=(\S+) slot=\d+\s*$' }) | Select-Object -First 1
         if ($ready) {
+            # Play together: the relay says which address and Guardian name this tester has in the shared set, before `ready`. An older relay says nothing.
+            $peer = $null
+            if ($Session -eq 'together') {
+                $peerLine = @($lines | Where-Object { $_ -match '^d1-relay: peer address=' }) | Select-Object -First 1
+                if (-not $peerLine -or -not ($peerLine.Trim() -cmatch '^d1-relay: peer address=(10\.78\.0\.(?:[1-9]|1[0-2])) player=([A-Za-z0-9_-]{1,16})$')) { $reason = $D1TogetherUnsupported; $plainReason = $true; break }
+                $peer = [pscustomobject]@{ Address = $Matches[1]; Player = $Matches[2] }
+            }
             $null = $ready -match '^d1-relay: ready session=(\S+)'
             $relaySessionId = $Matches[1]
             [IO.File]::WriteAllText((Join-Path $RunDir 'relay-session.txt'), $relaySessionId + "`n")
@@ -738,7 +747,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
                 do { $items = Sync-D1RelayItems $RunDir; if ($null -ne $items) { break }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $itemsDeadline)
                 if ($null -eq $items) { [IO.File]::WriteAllText((Join-Path $RunDir 'relay-items.txt'), "none`n") }
             }
-            return [pscustomobject]@{ Process = $p; Session = $relaySessionId }
+            return [pscustomobject]@{ Process = $p; Session = $relaySessionId; Peer = $peer }
         }
         $bad = @($lines | Where-Object { $_ -match '^d1-relay: (refused: |cannot bind )' }) | Select-Object -First 1
         if ($bad) { $reason = $bad.Trim(); break }
@@ -751,11 +760,13 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
         if ((Get-Date) -gt $deadline) { $reason = "d1-relay was not ready after $TimeoutSeconds s"; break }
         Start-Sleep -Milliseconds 200
     } while ($true)
+    if ($Session -eq 'together' -and $reason -ceq 'd1-relay: refused: unknown session') { $reason = $D1TogetherUnsupported; $plainReason = $true }
     $reason = Get-D1BindHint $reason (Test-D1Wine)
     Stop-Relay
     # The same record a local stop leaves (Stop-WinServers): what was stopped, and how.
     "stopped $([DateTime]::UtcNow.ToString('o')): $($p.Id) alive=$(@(if (-not $p.HasExited) { $p.Id }) -join ' ') how=stopped by its pid after: $reason" |
         Set-Content -LiteralPath (Join-Path $RunDir 'servers-stopped.txt')
+    if ($plainReason) { throw $reason }
     throw "Hosted servers: $reason"
 }
 # Hosted servers on the contained network under Wine or Proton: ports 80 and 443 are listened on at +offset (0 elsewhere).
@@ -808,6 +819,8 @@ if ($NoServers) {
     if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
     $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
     $winServers += $relayRun.Process
+    $script:TogetherPeer = $relayRun.Peer
+    if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
     $receipt.hosted.relaySession = $relayRun.Session
     # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
     # outside that is stopped by its pid.
@@ -1085,6 +1098,7 @@ $receipt.guestIpOverride = $env:D1_GUEST_IP
 if ($Contained) { $env:D1_NET_CONTAINED = $ContainedHost; $env:D1_NET_HOSTS = $HostsEnv }
 else { Remove-Item -Path env:D1_NET_CONTAINED, env:D1_NET_HOSTS -ErrorAction SilentlyContinue }   # an emulator that is not confirmed contained never inherits them
 Set-D1NetLowPortEnv $(if ($Contained) { $LowPortOffset } else { 0 })
+if ($script:TogetherPeer) { $env:D1_NET_SELF = $script:TogetherPeer.Address }   # Play together: this tester's address in the shared set, and (below) their name there
 Set-D1NetHostPortsEnv $(if ($Contained) { $HostPorts } else { '' })
 # The D1 emulator ignores keyboard and mouse while its window is unfocused (D1_FOCUS_INPUT_GATE, on by default), so typing
 # in another window can't skip a cutscene. Lab runs drive the game with key messages posted to the window (d1-pad.ps1 -Post),

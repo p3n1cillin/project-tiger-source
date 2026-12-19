@@ -15,7 +15,8 @@
 //!   offending stream. The session as a whole may hold `session_cap` inbound bytes, beyond which
 //!   it is closed.
 
-use crate::frame::{Frame, MAX_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
+use crate::frame::{Frame, MAX_DATA, MAX_PEER_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
+use crate::peer::PeerLink;
 use crate::ports::Allowlist;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -301,6 +302,8 @@ pub struct Mux {
     /// Server: the fixed port OPEN_ITEMS connects to on the session's loopback address (None: the
     /// feature is off). Client: Some when the server advertised items (the value is unused).
     items: Option<u16>,
+    /// The shared set's player-to-player UDP (None: PEER frames are dropped).
+    peer: Option<PeerLink>,
     inbound: Arc<AtomicUsize>,
     state: Mutex<State>,
 }
@@ -330,6 +333,19 @@ impl Mux {
         limits: Limits,
         items: Option<u16>,
     ) -> Arc<Mux> {
+        Mux::with_peer(side, out, ports, label, limits, items, None)
+    }
+
+    /// As `with_items`, with the shared set's peer link.
+    pub fn with_peer(
+        side: Side,
+        out: OutQueue,
+        ports: Arc<Allowlist>,
+        label: String,
+        limits: Limits,
+        items: Option<u16>,
+        peer: Option<PeerLink>,
+    ) -> Arc<Mux> {
         Arc::new(Mux {
             side,
             out,
@@ -337,6 +353,7 @@ impl Mux {
             label,
             limits,
             items,
+            peer,
             inbound: Arc::new(AtomicUsize::new(0)),
             state: Mutex::new(State {
                 closed: false,
@@ -648,6 +665,14 @@ impl Mux {
         self.out.send(&Frame::Udp { id, role, port, data: data.to_vec() });
     }
 
+    /// Client: a datagram from this PC's game for player `dst`, sent from its port `sport` to `port`.
+    pub fn client_peer(&self, dst: u8, sport: u16, port: u16, data: &[u8]) {
+        if data.len() > MAX_PEER_DATA || self.out.queued() > HIGH_WATER {
+            return; // UDP is lossy: shed rather than wait
+        }
+        self.out.send(&Frame::Peer { peer: dst, sport, port, data: data.to_vec() });
+    }
+
     fn server_udp(self: &Arc<Self>, targets: &Targets, id: u32, role: u8, port: u16, data: Vec<u8>) {
         if !self.ports.udp_allowed(role, port) {
             tracing::debug!(session = %self.label, role, port, "UDP dropped: port not allowed");
@@ -821,6 +846,11 @@ impl Mux {
                     }
                 }
             }
+            (_, Frame::Peer { peer, sport, port, data }) => match (&self.side, &self.peer) {
+                (Side::Server(_), Some(PeerLink::Server { hub, n, token })) => hub.route(*n, *token, peer, sport, port, data),
+                (Side::Client, Some(PeerLink::Client(ps))) => ps.deliver(peer, sport, port, &data),
+                _ => {}
+            },
             (Side::Client, Frame::OpenTcp { .. }) => {
                 return Err(End::Protocol("OPEN_TCP sent to a client".into()))
             }

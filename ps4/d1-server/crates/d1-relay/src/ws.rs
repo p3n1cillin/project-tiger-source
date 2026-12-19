@@ -18,7 +18,10 @@ pub const MAX_MESSAGE: usize = 70_000;
 /// Largest handshake text frame.
 pub const MAX_HANDSHAKE: usize = 4096;
 /// The session names a tester may ask for; each has its own server settings.
-pub const SESSIONS: [&str; 3] = ["orbit", "mission1", "tower"];
+pub const SESSIONS: [&str; 4] = ["orbit", "mission1", "tower", SHARED_SESSION];
+/// The session every tester joins together: one server set (owned by this name, not by a tester)
+/// and a peer number per player.
+pub const SHARED_SESSION: &str = "together";
 
 pub enum WsIn {
     Text(String),
@@ -153,6 +156,12 @@ pub struct Ack {
     /// an older client ignores it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub items: bool,
+    /// This player's number in the shared set (1..=12); only the `together` session has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<u8>,
+    /// The online name this player has in the shared set, where every player needs their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
 }
 
 /// If the session future is cancelled (server shutdown), its tasks must not outlive it.
