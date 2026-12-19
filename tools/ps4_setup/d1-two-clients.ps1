@@ -229,7 +229,9 @@ try {
     # -- servers: one set -----------------------------------------------------------------------------
     $pre = New-Item -ItemType Directory -Force -Path $runRootDir
     # d1-full-game expands ${RUN} itself, so the store lands in the run folder it creates.
-    $setArgs = @($serverSets)
+    # One comma-joined argument: through pwsh -File an array arrives as separate words, and only the
+    # first binds to -Set (d1-full-game splits the entries again on the comma before each name=).
+    $setArgs = @($serverSets) -join ','
     $launchedAt = Get-Date
     $serversStarted = $true   # from here the servers may exist even if d1-full-game fails
     $out = & pwsh -NoProfile -File $fullGame -Only servers -Name $Name -Profile $Profile -RunRoot $runRootDir -Set $setArgs 2>&1 | ForEach-Object { "$_" }
