@@ -5030,6 +5030,12 @@ async fn main() -> Result<()> {
                                                                                 warn!("      ⭐ investment {id}: no handler, answered with the result composite (services.tsv)");
                                                                                 Some(d1_bap::investment_message_response_with_body(
                                                                                     i.sequence, id, st, &d1_bap::character_lifecycle::RESULT_OK_BODY))
+                                                                            } else if status_only_service(id) {
+                                                                                // Its whole response is one status. The padded default has no
+                                                                                // status in it, and the client signs out: 305 (Inspect Player).
+                                                                                warn!("      ⭐ investment {id}: no handler, answered with its status alone (services.tsv)");
+                                                                                Some(d1_bap::investment_message_response_with_body(
+                                                                                    i.sequence, id, st, &d1_bap::fetch_family_response_body(None)))
                                                                             } else {
                                                                                 Some(d1_bap::investment_message_response_padded(
                                                                                     i.sequence, id, st, pad))
@@ -6769,16 +6775,24 @@ fn loot_grant_for(nonce: u64) -> Option<(u64, Vec<u8>, Option<Vec<u8>>)> {
 /// one field), from the client's own service table (`fixtures/56578/rtti/services.tsv`).
 fn result_only_service(id: u16) -> bool {
     static IDS: std::sync::OnceLock<std::collections::BTreeSet<u16>> = std::sync::OnceLock::new();
-    IDS.get_or_init(|| {
-        include_str!("../../../../fixtures/56578/rtti/services.tsv")
-            .lines()
-            .filter_map(|l| {
-                let f: Vec<&str> = l.split('\t').collect();
-                (f.len() >= 8 && f[6] == "8" && f[7] == "f0@0x0:0x80801796").then(|| f[0].parse().ok()).flatten()
-            })
-            .collect()
-    })
-    .contains(&id)
+    IDS.get_or_init(|| services_answering("8", "f0@0x0:0x80801796")).contains(&id)
+}
+
+/// Investment services whose response is one 4-bit status alone (the shape 206 answers without a span).
+fn status_only_service(id: u16) -> bool {
+    static IDS: std::sync::OnceLock<std::collections::BTreeSet<u16>> = std::sync::OnceLock::new();
+    IDS.get_or_init(|| services_answering("1", "f0@0x0:i8(bits=4,p0=1)")).contains(&id)
+}
+
+/// The services whose response has this size and these fields, from the client's own service table.
+fn services_answering(size: &str, fields: &str) -> std::collections::BTreeSet<u16> {
+    include_str!("../../../../fixtures/56578/rtti/services.tsv")
+        .lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            (f.len() >= 8 && f[6] == size && f[7] == fields).then(|| f[0].parse().ok()).flatten()
+        })
+        .collect()
 }
 
 /// Per (account, family): with D1_MP=1 each player's game counts its own.
@@ -6888,6 +6902,14 @@ fn hex_env(var: &str) -> Vec<u8> {
 
 #[cfg(test)]
 mod character_lifecycle_dispatch_tests {
+    /// 305 (Inspect Player) answers one status; a reply without it signs the player out.
+    #[test]
+    fn a_service_that_answers_one_status_is_told_apart_from_a_result_composite() {
+        assert!(super::status_only_service(305) && !super::result_only_service(305));
+        assert!(super::result_only_service(406) && !super::status_only_service(406));
+        assert_eq!(d1_bap::fetch_family_response_body(None), [0x10], "status 0 is sent as 1, in the top four bits");
+    }
+
     use super::*;
 
     /// ⭐ **504 must NOT be double-handled.** It is on the proven route to orbit and has had its own
