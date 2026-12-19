@@ -3125,6 +3125,36 @@ pub fn peer_equipped_instance(index: usize) -> Option<u64> {
     Some(u64::from_le_bytes(obj.get(at..at + 8)?.try_into().ok()?))
 }
 
+/// Equipment entry holding the equipped shader.
+const SHADER_ENTRY: usize = 13;
+
+/// An armour piece's dyes under a shader: the shader's channels replace the piece's own, the piece's
+/// other channels stay, and channels only the shader lists are added (six slots at most).
+fn shader_over(own: &[(u8, u16)], shader: &[(u8, u16)]) -> Vec<(u8, u16)> {
+    let mut out: Vec<(u8, u16)> =
+        own.iter().map(|&(ch, d)| (ch, shader.iter().find(|s| s.0 == ch).map_or(d, |s| s.1))).collect();
+    out.extend(shader.iter().filter(|s| !own.iter().any(|o| o.0 == s.0)));
+    out.truncate(DYE_SLOTS);
+    out
+}
+
+/// Write each worn armour entry (1-5) of the two equipment lists (peer card, character object) with
+/// its own default dyes under the shader in entry 13 (no shader, or one without dyes: its own).
+fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8]) {
+    let content_of = |list: &[u8], i: usize| {
+        let c = u16::from_le_bytes([list[64 * i + 8], list[64 * i + 9]]);
+        (c != 0xFFFF).then_some(c)
+    };
+    let shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    for list in [peer_list, char_list] {
+        for i in 1..=5 {
+            if let Some(own) = content_of(list, i).and_then(|c| default_dyes(oracle, c)) {
+                write_entry_dyes(&mut list[64 * i..64 * i + 64], &shader_over(&own, &shader));
+            }
+        }
+    }
+}
+
 /// An equip in the game: the in-world loadout follows. The character screen reads the profile (the
 /// vendor state pushes it), but the Guardian in the world is rebuilt from the peer card's and the
 /// character object's equipment lists, which only a loot grant changed: so the game showed the new
@@ -3172,6 +3202,11 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     if let Some(d) = &dyes {
         write_entry_dyes(&mut peer_obj[p..p + 64], d);
         write_entry_dyes(&mut char_obj[c..c + 64], d);
+    }
+    // The equipped shader (entry 13) colours the worn armour (entries 1-5): a new shader recolours
+    // all five, new armour takes the shader's dyes.
+    if index == SHADER_ENTRY || (1..=5).contains(&index) {
+        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..]);
     }
     let mut table_note = String::new();
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
@@ -5574,8 +5609,8 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
-/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact.
-const WEAPON_BUCKETS: [u8; 4] = [0x02, 0x03, 0x04, 0x24];
+/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
+const WEAPON_BUCKETS: [u8; 7] = [0x02, 0x03, 0x04, 0x24, 0x0C, 0x0D, 0x1B];
 
 /// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
 /// It was off unless `1` until testers found a special or heavy weapon given by the item manager
@@ -7307,6 +7342,57 @@ mod tests {
     }
 
     #[test]
+    fn an_equipped_shader_colours_the_worn_armour() {
+        // 203 is armour {0: 549, 1: 550, 2: 551}; 3598 stands in for a shader {5: 6036, 6: 6037};
+        // 1 lists no dyes (fixture table).
+        let dyes_of = |list: &[u8], i: usize| -> Vec<(u8, u16)> {
+            (0..6)
+                .map(|k| (list[64 * i + 0x28 + 4 * k], u16::from_le_bytes([list[64 * i + 0x2A + 4 * k], list[64 * i + 0x2B + 4 * k]])))
+                .filter(|d| d.0 != 0xFF)
+                .collect()
+        };
+        let set = |list: &mut [u8], i: usize, content: u16| list[64 * i + 8..64 * i + 10].copy_from_slice(&content.to_le_bytes());
+        let mut peer = vec![0xFFu8; 64 * 20];
+        let mut card = peer.clone();
+        for l in [&mut peer, &mut card] {
+            set(l, 1, 203);
+        }
+        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card);
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)], "no shader: the armour's own");
+        // Equip a shader: its channels join the armour's own.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 3598);
+        }
+        run(&mut peer, &mut card);
+        let shaded = [(0, 549), (1, 550), (2, 551), (5, 6036), (6, 6037)];
+        assert_eq!(dyes_of(&peer, 1), shaded);
+        assert_eq!(dyes_of(&card, 1), shaded, "the character object too");
+        assert!(dyes_of(&peer, 2).is_empty(), "an empty entry is left alone");
+        // Change the armour: the new piece takes the shader's dyes.
+        for l in [&mut peer, &mut card] {
+            set(l, 2, 862);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 2), [(15, 2493), (5, 6036), (6, 6037)]);
+        // A shader that lists a channel replaces it; the others stay.
+        assert_eq!(super::shader_over(&[(0, 1), (1, 2)], &[(1, 9)]), [(0, 1), (1, 9)]);
+        // Remove the shader: the armour's own again.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 0xFFFF);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)]);
+        assert_eq!(dyes_of(&card, 2), [(15, 2493)]);
+        // A shader without dyes changes nothing either.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 1);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)]);
+    }
+
+    #[test]
     fn a_weapon_object_override_names_only_its_own_item() {
         assert_eq!(super::weapon_object_override("10=4, 20 = 7", 20), Some(7));
         assert_eq!(super::weapon_object_override("10=4,20=7", 30), None);
@@ -7586,7 +7672,7 @@ mod tests {
         assert_eq!(object[sub_at(615)], 0, "primary is empty: stays padlocked");
         assert_eq!(object[sub_at(614)], 0, "heavy is empty: stays padlocked");
         for sub in [1182usize, 609, 610, 613] {
-            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty or its sub is uncited: untouched");
+            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty: untouched");
         }
         assert!(!unlock_slots(&mut object), "a second pass changes nothing");
         assert!(!unlock_slots(&mut vec![0u8; 100]), "a short object is left alone");
@@ -7654,12 +7740,16 @@ mod tests {
         put(&mut object, 0x03, 200);
         put(&mut object, 0x04, 300);
         put(&mut object, 0x24, 400);
+        put(&mut object, 0x0C, 500);
+        put(&mut object, 0x0D, 600);
+        put(&mut object, 0x1B, 700);
         s.chr_mut().profile_object = Some(object.clone());
         s.chr_mut().summary = Some(summarize(&object, &s.curves));
         s.chr_mut().profile_stale = false;
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         let sent = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)], sent[sub_at(1182)]), (2, 2, 2, 2));
+        assert_eq!((sent[sub_at(610)], sent[sub_at(613)], sent[sub_at(609)]), (2, 2, 2), "ship, vehicle, shader");
         assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
