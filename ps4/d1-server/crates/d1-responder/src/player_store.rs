@@ -5449,15 +5449,23 @@ fn roster_cards_profile_soid_enabled() -> bool {
 /// The roster cards: the store's (carrying the equipped emblem), or `D1_ROSTER_DIR`'s. Without
 /// `D1_STORE=1` there is no store and the directory is read untouched. With
 /// `D1_ROSTER_CARDS_PROFILE_SOID=1` the store's cards are served under the profile SOID
-/// ([`cards_keyed_to_profile`]).
+/// ([`cards_keyed_to`]); a `D1_MP=1` player's always are, with the contacts under its own account.
 pub fn roster_cards() -> Option<Vec<(String, Vec<u8>)>> {
     if let Some((cards, profile)) = current_store().and_then(|m| m.lock().ok().map(|mut s| {
         let cards = cards_following_emblem(&mut s);
         (cards_following_level(&mut s, cards), s.chr().profile_soid)
     })) {
-        return Some(if roster_cards_profile_soid_enabled() { cards_keyed_to_profile(profile, cards) } else { cards });
+        let account = own_account();
+        return Some(if account.is_some() || roster_cards_profile_soid_enabled() { cards_keyed_to(profile, account, cards) } else { cards });
     }
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
+}
+
+/// The account to key a player's contact cards to: with `D1_MP=1`, a player other than the knobs' own. The
+/// stored cards carry the fixtures' account, and the client looks its cards up by the account it signed on
+/// with, so under the fixtures' key its nameplate stays empty (level 0, Light 0, no emblem).
+fn own_account() -> Option<u64> {
+    crate::players::current().filter(|i| *i != crate::players::primary()).map(|i| i.account)
 }
 
 /// [`roster_cards`] under their stored names and keys (not rekeyed to the profile SOID), for readers that
@@ -5523,14 +5531,15 @@ const CONTACT_LINK_AT: usize = 0x08;
 /// serve time only (the store keeps its cards). All or nothing: a card that does not decode or encode leaves
 /// every card as stored. Each result is kept per (cards, profile SOID), so the codec runs once per change.
 /// Behind `D1_ROSTER_CARDS_PROFILE_SOID=1`: one observation (10 Dec), unverified in game.
-fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+/// With `account` the contacts are also keyed to it ([`own_account`]).
+fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
     let old = cards.iter().find_map(|(n, _)| {
         n.strip_prefix("f0t1-").or_else(|| n.strip_prefix("f2t1-"))
             .and_then(|k| u64::from_str_radix(k.trim_end_matches(".bin"), 16).ok())
     });
     let Some(old) = old.filter(|o| profile != 0 && *o != profile) else { return cards };
-    let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile);
-    static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
+    let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile, account);
+    static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64, Option<u64>), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
     let done = DONE.get_or_init(Default::default);
     if let Some(hit) = done.lock().ok().and_then(|d| d.get(&sig).cloned()) {
         return hit;
@@ -5538,7 +5547,7 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
     let oracle = crate::vendor::oracle_path();
     let rekey = |name: &str, payload: &[u8]| -> anyhow::Result<(String, Vec<u8>)> {
         let (tag, at, new_name) = if name.starts_with("f0t0-") || name.starts_with("f2t0-") {
-            (CONTACT_TAG, CONTACT_LINK_AT, name.to_string())
+            (CONTACT_TAG, CONTACT_LINK_AT, account.map_or_else(|| name.to_string(), |a| format!("{}{a:016x}.bin", &name[..5])))
         } else if name.starts_with("f0t1-") || name.starts_with("f2t1-") {
             let tag = if name.starts_with("f0t1-") { PEER_VIEW_TAG } else { ROSTER_CARD_TAG };
             (tag, 0, format!("{}{profile:016x}.bin", &name[..5]))
@@ -5551,6 +5560,9 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
             return Ok((name.to_string(), payload.to_vec()));
         }
         obj[at..at + 8].copy_from_slice(&profile.to_le_bytes());
+        if let Some(a) = account.filter(|_| tag == CONTACT_TAG) {
+            obj[..8].copy_from_slice(&a.to_le_bytes());
+        }
         let encoded = crate::vendor::encode(&oracle, tag, &obj, &crate::vendor::unique_name("rekey-card"))?.0;
         let back = crate::vendor::decode_object(&oracle, tag, &encoded, "rekey-card-check")?;
         anyhow::ensure!(back == obj, "{name}: the re-encoded card does not read back");
@@ -5577,15 +5589,16 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
 /// mission-1 rifle's card deltas kept the fixtures' key, the client answered
 /// `error.investment_server_object_instance_not_found` and left the game ("pony"). Returns `(key, payload)`.
 pub fn card_as_served(name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
-    if !roster_cards_profile_soid_enabled() {
+    let account = own_account();
+    if account.is_none() && !roster_cards_profile_soid_enabled() {
         return (key, payload);
     }
     let profile = view(|s| s.chr().profile_soid).unwrap_or(0);
-    card_keyed_to(profile, name, key, payload)
+    card_keyed_to(profile, account, name, key, payload)
 }
 
-fn card_keyed_to(profile: u64, name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
-    let Some((name, payload)) = cards_keyed_to_profile(profile, vec![(name.to_string(), payload)]).pop() else { return (key, Vec::new()) };
+fn card_keyed_to(profile: u64, account: Option<u64>, name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
+    let Some((name, payload)) = cards_keyed_to(profile, account, vec![(name.to_string(), payload)]).pop() else { return (key, Vec::new()) };
     let served = name.split_once('-').and_then(|(_, k)| u64::from_str_radix(k.trim_end_matches(".bin"), 16).ok());
     (served.unwrap_or(key), payload)
 }
@@ -7689,15 +7702,42 @@ mod tests {
         let dir = fixtures().join("characters/rosters-f0-tutorial");
         let names = ["f0t1-d100000000000501.bin", "f2t1-d100000000000501.bin"];
         let cards: Vec<_> = names.iter().map(|n| (n.to_string(), std::fs::read(dir.join(n)).unwrap())).collect();
-        let served = cards_keyed_to_profile(profile, cards.clone());
+        let served = cards_keyed_to(profile, None, cards.clone());
         for ((name, payload), (served_name, _)) in cards.into_iter().zip(served) {
-            let (key, out) = card_keyed_to(profile, &name, old, payload.clone());
+            let (key, out) = card_keyed_to(profile, None, &name, old, payload.clone());
             assert_eq!(key, profile, "{name}");
             assert!(served_name.ends_with(&format!("{key:016x}.bin")), "{served_name}: the same key as at sign-in");
             let tag = if name.starts_with("f0") { 0x8080_17FD } else { u32::from_str_radix(&ROSTER_CARD_TAG[2..], 16).unwrap() };
             let (a, b) = (d1_rsat::decode(tag, &payload).unwrap().object, d1_rsat::decode(tag, &out).unwrap().object);
             assert_eq!(&b[..8], &profile.to_le_bytes(), "{name}: the card's own key");
             assert_eq!(&b[8..], &a[8..], "{name}: nothing else changed");
+        }
+    }
+
+    /// A second player's cards carry its own account and profile, and nothing else of them changes.
+    #[test]
+    fn another_players_contacts_are_keyed_to_its_own_account() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let (account, profile) = (0xD101_0000_0000_2001u64, 0xD101_0000_0000_2201u64);
+        let mut cards = read_roster_dir(fixtures().join("characters/rosters-f0-tutorial").to_str().unwrap()).unwrap();
+        cards.retain(|(n, _)| n.starts_with("f0") || n.starts_with("f2"));
+        let served = cards_keyed_to(profile, Some(account), cards.clone());
+        assert_eq!(served.len(), cards.len());
+        for ((name, before), (served_name, after)) in cards.iter().zip(&served) {
+            let contact = &name[3..4] == "0";
+            let tag = u32::from_str_radix(&if contact { CONTACT_TAG } else if name.starts_with("f0") { PEER_VIEW_TAG } else { ROSTER_CARD_TAG }[2..], 16).unwrap();
+            let (a, b) = (d1_rsat::decode(tag, before).unwrap().object, d1_rsat::decode(tag, after).unwrap().object);
+            let key = if contact { account } else { profile };
+            assert_eq!(served_name, &format!("{}{key:016x}.bin", &name[..5]));
+            assert_eq!(&b[..8], &key.to_le_bytes(), "{name}: its key");
+            if contact {
+                assert_eq!(&b[8..16], &profile.to_le_bytes(), "{name}: its link to the card");
+            }
+            let rest = if contact { 16 } else { 8 };
+            assert_eq!(&b[rest..], &a[rest..], "{name}: nothing else changed");
         }
     }
 

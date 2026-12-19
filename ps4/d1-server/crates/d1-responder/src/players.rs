@@ -4,7 +4,7 @@
 //! ⭐ Stream O3: **which player a piece of work is for**, so one responder serves several players
 //! (integration review, finding 4).
 //!
-//! With `D1_MP=1` every BAP connection signs on as its own player (`mp::translate`). Before this,
+//! With `D1_MP=1` every BAP connection signs on as its own player (`mp::note_request`). Before this,
 //! every connection was still served the knobs' SOIDs (`D1_ACCOUNT_SOID`, `D1_CHARACTER_SOID`,
 //! `D1_PROFILE_SOID`) and the one player store's profile, so two players were the same player to
 //! the client and to the grants. Now:
@@ -21,9 +21,9 @@
 //! * **Off by default.** With `D1_MP` unset nothing is registered, [`current`] is always `None`,
 //!   and every answer is the knobs' as before.
 //!
-//! `[I]`: a connection is known only once it signed on, at its first BAP 23 (the client translates
-//! itself first; no other message names its online id on this connection). Anything served before
-//! that is the knobs'. A second BAP connection of one client that never sends 23 is served the
+//! `[I]`: a connection is known only once it signed on, at its account sign-in (world
+//! server request 503, `mp::note_request`). Anything served before
+//! that is the knobs'. A second BAP connection of one client that never sends 503 is served the
 //! knobs too.
 
 use std::cell::Cell;
@@ -60,7 +60,7 @@ pub fn primary() -> Identity {
     Identity::from_env()
 }
 
-/// `conn` signed on as `identity` (`mp::translate`).
+/// `conn` signed on as `identity` (`mp::note_request`).
 pub fn register(conn: u64, identity: Identity) {
     if let Ok(mut r) = registry().lock() {
         r.insert(conn, identity);
@@ -80,6 +80,11 @@ pub fn forget(conn: u64) {
 /// The identity `conn` signed on as, if it did.
 pub fn of_connection(conn: u64) -> Option<Identity> {
     registry().lock().ok()?.get(&conn).copied()
+}
+
+/// The signed-on player whose account this is.
+pub fn of_account(account: u64) -> Option<Identity> {
+    registry().lock().ok()?.values().find(|i| i.account == account).copied()
 }
 
 /// The connections of the player with this identity (several when a client opens more than one).

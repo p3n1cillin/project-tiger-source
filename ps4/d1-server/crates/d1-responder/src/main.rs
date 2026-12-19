@@ -2759,7 +2759,11 @@ const ROSTER_INSTANCE_TYPES: &[((u32, u32), u32)] = &[
 fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     // ⭐ D1_STORE=1: the player store's cards (seeded from this directory, then the loot grants'), else
     // the directory itself, sorted by name.
-    let cards = player_store::roster_cards()?;
+    // With D1_MP=1 a client also subscribes to its friends' rosters: each gets that account's own cards.
+    let cards = match players::of_account(root_soid) {
+        Some(owner) => players::run_as(Some(owner), player_store::roster_cards)?,
+        None => player_store::roster_cards()?,
+    };
     let mut items: Vec<(u32, u64, Vec<u8>)> = Vec::new();
     for (name, raw) in cards {
         let name = name.as_str();
@@ -3090,6 +3094,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STARTING_KIT", "<unset>", "a starting-kit file, or content for the exported first default-gear list; grant policy remains unverified"),
     ("D1_CREATION_FLAGS", "<unset>", "content: a created Guardian's completion record (profile field [11]) is its class/race creation record's (subs 341, 673, 693, 706, 826 = 2; new-guardian-defaults.json) instead of the served save's"),
     ("D1_MP", "0", "MP(H): 1 = multiplayer services (identities, fireteams, the 42/43 matchmaking directory, PSN sessions); mp.rs, d1-mp"),
+    ("D1_SHADNET_PUSH", "<unset>", "with D1_MP=1: shadnet-server's --push-bind address; a sent invitation is pushed to the invitee's console through it. Unset: the invitee is not told"),
     ("D1_MM_CONFIG_FILE", "<unset>", "MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json)"),
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
@@ -4060,6 +4065,7 @@ async fn main() -> Result<()> {
                                                                     warn!("      ⛔ D1_BAP_DUMP_DIR {}: {e}", path.display());
                                                                 }
                                                             }
+                                                            mp::note_request(conn_index, &plain);
                                                             let inner_type = inner.as_ref().ok().map(|i| i.msg_type);
                                                             if let Some(t) = inner_type {
                                                                 social_hooks::note_clan_stub(t); // D1_CLAN_STUB=1: log only, the reply path is untouched
@@ -4251,7 +4257,7 @@ async fn main() -> Result<()> {
                                                                                          .to_string())
                                                                                      .collect::<Vec<_>>());
                                                                             // MP(H): each platform id its own account.
-                                                                            let entries: Vec<_> = mp::translate(conn_index, &ids)
+                                                                            let entries: Vec<_> = mp::translate(&ids)
                                                                                 .unwrap_or_else(|| ids.iter().map(|id| (*id, acct)).collect());
                                                                             warn!("      -> 0x0018 rsp: {} id(s) -> account SOID {acct:#018x}, \
                                                                                    seq {}", entries.len(), i.sequence);

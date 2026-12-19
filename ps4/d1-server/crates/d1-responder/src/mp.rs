@@ -139,25 +139,41 @@ impl Drop for ConnGuard {
     }
 }
 
-/// BAP 23: `None` when MP is off (the caller keeps its single-account answer).
-pub fn translate(conn: u64, ids: &[[u8; 36]]) -> Option<Vec<([u8; 36], u64)>> {
+/// The online id a world server request 503 (the account sign-in) carries: `000a`, the sequence, `01f7`,
+/// then the client's own id, NUL-padded to 36 bytes.
+fn sign_in_id(plain: &[u8]) -> Option<OnlineId> {
+    if plain.get(..2)? != [0x00, 0x0A] || plain.get(6..8)? != [0x01, 0xF7] {
+        return None;
+    }
+    OnlineId::from_padded(plain.get(8..44)?)
+}
+
+/// Sign the connection on as the player its 503 names. BAP 23 can't say who a connection is: a client with
+/// friends translates them too, and may do that before itself.
+pub fn note_request(conn: u64, plain: &[u8]) {
+    let Some(me) = sign_in_id(plain) else { return };
     with(|s| {
         let c = ConnectionId(conn);
-        if s.identity.session(c).is_none() {
-            if let Some(me) = ids.first().and_then(|p| OnlineId::from_padded(p)) {
-                match s.sign_on(c, &me, now_ms()) {
-                    Ok((account, fireteam)) => {
-                        // Stream O3: the connection's whole identity (account, character, profile),
-                        // so everything it is served is its own (players.rs).
-                        let id = crate::players::identity_for(me.as_str(), account.0);
-                        crate::players::register(conn, id);
-                        warn!("⭐ MP: connection #{conn} is '{me}', {account}, in {fireteam}: character {:#018x}, profile {:#018x}",
-                              id.character, id.profile);
-                    }
-                    Err(e) => warn!("⚠ MP: connection #{conn} could not sign on as '{me}': {e}"),
-                }
-            }
+        if s.identity.session(c).is_some() {
+            return;
         }
+        match s.sign_on(c, &me, now_ms()) {
+            Ok((account, fireteam)) => {
+                // Stream O3: the connection's whole identity (account, character, profile), so everything
+                // it is served is its own (players.rs).
+                let id = crate::players::identity_for(me.as_str(), account.0);
+                crate::players::register(conn, id);
+                warn!("⭐ MP: connection #{conn} is '{me}', {account}, in {fireteam}: character {:#018x}, profile {:#018x}",
+                      id.character, id.profile);
+            }
+            Err(e) => warn!("⚠ MP: connection #{conn} could not sign on as '{me}': {e}"),
+        }
+    });
+}
+
+/// BAP 23: `None` when MP is off (the caller keeps its single-account answer).
+pub fn translate(ids: &[[u8; 36]]) -> Option<Vec<([u8; 36], u64)>> {
+    with(|s| {
         let out = s.translate_accounts(ids);
         for (p, soid) in &out {
             info!("      MP: '{}' -> account {soid:#018x}", OnlineId::from_padded(p).map(|i| i.to_string()).unwrap_or_default());
@@ -192,13 +208,14 @@ pub fn matchmaking_reply(conn: u64, body: &[u8]) -> Option<Vec<u8>> {
     .flatten()
 }
 
-/// Who a WebAPI request is from: the bearer token shadNet issued (one per participant). `[U]`
-/// whether the client also names its online id; the URL does on the per-user routes.
+/// Who a WebAPI request is from: the bearer token shadNet issued. With `--identity-mode per-client` it
+/// ends in `@<online id>`; otherwise every player has the same one and it names nobody.
 fn requester(headers: &HeaderMap) -> String {
     headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.trim_start_matches("Bearer ").trim().to_owned())
+        .map(|v| v.trim_start_matches("Bearer ").trim())
+        .map(|v| v.rsplit_once('@').map_or(v, |(_, npid)| npid).to_owned())
         .unwrap_or_else(|| "?".into())
 }
 
@@ -317,13 +334,40 @@ async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response
     .unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
+/// How long an invitation stays valid, from the push to its `validUntil`. Ours.
+const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Tell the invitee's console: PSN's `sessionInvitation` push event, through shadNet (`D1_SHADNET_PUSH`, its
+/// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
+/// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
+fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
+    let Some(addr) = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty()) else {
+        warn!("      ⚠ MP: D1_SHADNET_PUSH is unset: {to} is not told about invitation {invitation}");
+        return;
+    };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
+    let frame = shadnet_wire::encode_web_api_push("sessionInvitation", "np:service:invitation", "{}", from, to,
+        &[("sessionId", session), ("invitationId", invitation), ("validUntil", &until)]);
+    let mut datagram = (to.len() as u32).to_le_bytes().to_vec();
+    datagram.extend_from_slice(to.as_bytes());
+    datagram.extend_from_slice(&frame);
+    match std::net::UdpSocket::bind("127.0.0.1:0").and_then(|s| s.send_to(&datagram, addr.trim())) {
+        Ok(_) => info!("      MP: told {to} about invitation {invitation}"),
+        Err(e) => warn!("      ⚠ MP: could not tell {to} about invitation {invitation}: {e}"),
+    }
+}
+
 async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> Response {
     let from = requester(&headers);
     let ct = content_type(&headers);
     with(|s| match s.sessions.invite(&id, &from, ct.as_deref(), &body) {
         Ok(ids) => {
             warn!("<-- 200 MP: invitation(s) {ids:?} for session {id}");
-            (StatusCode::OK, Json(serde_json::json!({"invitationId": ids.first()}))).into_response()
+            for (invitation, to) in &ids {
+                push_invitation(&id, invitation, &from, to);
+            }
+            (StatusCode::OK, Json(serde_json::json!({"invitationId": ids.first().map(|i| &i.0)}))).into_response()
         }
         Err(e) => not_found(e.to_string()),
     })
@@ -389,9 +433,33 @@ mod tests {
     }
 
     #[test]
+    fn a_web_api_request_is_from_the_player_its_token_names() {
+        let mut h = HeaderMap::new();
+        assert_eq!(requester(&h), "?");
+        h.insert("authorization", "Bearer d1-local-token@D1GuardianB".parse().unwrap());
+        assert_eq!(requester(&h), "D1GuardianB");
+        h.insert("authorization", "Bearer d1-local-token".parse().unwrap());
+        assert_eq!(requester(&h), "d1-local-token", "the shared token names nobody");
+    }
+
+    #[test]
+    fn the_account_sign_in_names_its_own_player() {
+        let mut m = vec![0x00, 0x0A, 0, 0, 0, 4, 0x01, 0xF7];
+        m.extend_from_slice(b"D1GuardianB");
+        m.resize(53, 0);
+        assert_eq!(sign_in_id(&m).unwrap().as_str(), "D1GuardianB");
+        assert!(sign_in_id(&m[..40]).is_none(), "cut short");
+        m[7] = 0xCE;
+        assert!(sign_in_id(&m).is_none(), "another world server request");
+        m[7] = 0xF7;
+        m[1] = 0x17;
+        assert!(sign_in_id(&m).is_none(), "a translation request");
+    }
+
+    #[test]
     fn every_hook_declines_when_mp_is_off() {
         assert!(!enabled());
-        assert!(translate(1, &[[0u8; 36]]).is_none());
+        assert!(translate(&[[0u8; 36]]).is_none());
         assert!(matchmaking_reply(1, &[]).is_none());
         assert!(create_session(&HeaderMap::new(), &Bytes::new()).is_none());
         assert!(update_session("x", &Bytes::new()).is_none());

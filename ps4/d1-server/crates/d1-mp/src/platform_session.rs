@@ -312,8 +312,8 @@ impl PlatformSessions {
     }
 
     /// `POST /v1/sessions/{id}/invitations`: an `invitation-request` JSON (`{"to": [online ids],
-    /// ...}`) and an `invitation-data` part. One invitation per invitee.
-    pub fn invite(&mut self, id: &str, from: &str, content_type: Option<&str>, body: &[u8]) -> Result<Vec<String>, SessionError> {
+    /// ...}`) and an `invitation-data` part. One invitation per invitee: `(invitation id, invitee)`.
+    pub fn invite(&mut self, id: &str, from: &str, content_type: Option<&str>, body: &[u8]) -> Result<Vec<(String, String)>, SessionError> {
         if !self.sessions.contains_key(id) {
             return Err(SessionError::NoSuchSession(id.into()));
         }
@@ -335,8 +335,8 @@ impl PlatformSessions {
         for t in to {
             let inv_id = format!("{:016X}", 0xD1A1_0000_0000_0000u64 | self.next_invitation);
             self.next_invitation += 1;
-            self.invitations.insert(inv_id.clone(), Invitation { id: inv_id.clone(), session: id.to_owned(), from: from.to_owned(), to: t, data: data.clone(), used: false });
-            ids.push(inv_id);
+            self.invitations.insert(inv_id.clone(), Invitation { id: inv_id.clone(), session: id.to_owned(), from: from.to_owned(), to: t.clone(), data: data.clone(), used: false });
+            ids.push((inv_id, t));
         }
         Ok(ids)
     }
@@ -468,11 +468,12 @@ mod tests {
         ]);
         let ids = s.invite(&a, "HostA", Some(CT), &body).unwrap();
         assert_eq!(ids.len(), 1);
+        assert_eq!(ids[0].1, "Friend");
         let listed = s.invitations_for("Friend");
         assert_eq!(listed["totalResults"], 1);
         assert_eq!(listed["invitations"][0]["sessionId"], a.as_str());
-        assert!(s.invitation_data("Stranger", &ids[0]).is_err(), "only the invitee reads it");
-        assert_eq!(s.invitation_data("Friend", &ids[0]).unwrap(), host_record(0xAA));
+        assert!(s.invitation_data("Stranger", &ids[0].0).is_err(), "only the invitee reads it");
+        assert_eq!(s.invitation_data("Friend", &ids[0].0).unwrap(), host_record(0xAA));
         assert_eq!(s.invitations_for("Friend")["invitations"][0]["usedFlag"], true);
         // The invitee joins the host's session.
         s.join(&a, "Friend").unwrap();

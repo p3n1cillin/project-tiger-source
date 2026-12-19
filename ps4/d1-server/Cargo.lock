@@ -1321,6 +1321,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "shadnet-wire",
  "tokio",
  "tracing",
  "tracing-subscriber",
