@@ -5609,8 +5609,8 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
-/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact.
-const WEAPON_BUCKETS: [u8; 4] = [0x02, 0x03, 0x04, 0x24];
+/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
+const WEAPON_BUCKETS: [u8; 7] = [0x02, 0x03, 0x04, 0x24, 0x0C, 0x0D, 0x1B];
 
 /// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
 /// It was off unless `1` until testers found a special or heavy weapon given by the item manager
@@ -7672,7 +7672,7 @@ mod tests {
         assert_eq!(object[sub_at(615)], 0, "primary is empty: stays padlocked");
         assert_eq!(object[sub_at(614)], 0, "heavy is empty: stays padlocked");
         for sub in [1182usize, 609, 610, 613] {
-            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty or its sub is uncited: untouched");
+            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty: untouched");
         }
         assert!(!unlock_slots(&mut object), "a second pass changes nothing");
         assert!(!unlock_slots(&mut vec![0u8; 100]), "a short object is left alone");
@@ -7740,12 +7740,16 @@ mod tests {
         put(&mut object, 0x03, 200);
         put(&mut object, 0x04, 300);
         put(&mut object, 0x24, 400);
+        put(&mut object, 0x0C, 500);
+        put(&mut object, 0x0D, 600);
+        put(&mut object, 0x1B, 700);
         s.chr_mut().profile_object = Some(object.clone());
         s.chr_mut().summary = Some(summarize(&object, &s.curves));
         s.chr_mut().profile_stale = false;
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         let sent = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)], sent[sub_at(1182)]), (2, 2, 2, 2));
+        assert_eq!((sent[sub_at(610)], sent[sub_at(613)], sent[sub_at(609)]), (2, 2, 2), "ship, vehicle, shader");
         assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
