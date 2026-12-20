@@ -51,7 +51,7 @@ const item = (m) => ({
 
 // Off unless asked: both change what reaches the client. D1_AH_SCRIPTS_MEMBER_STATES (the host also sends its member
 // reports then): seat/release generations and actor command tracking. D1_AH_SCRIPTS_PROGRESS: a direct counter
-// {min,max} goes out as {current,total}; that min/max means current/total is not yet seen in game.
+// {min,max} goes out as {current,total}, which full-game.env turns on (the HUD showed a counter with it on 56578).
 const memberStates = () => process.env.D1_AH_SCRIPTS_MEMBER_STATES === "1";
 const progressCounters = () => process.env.D1_AH_SCRIPTS_PROGRESS === "1";
 
