@@ -736,9 +736,15 @@ def load_manifest():
         banner = os.path.basename(d.get("secondaryIcon") or "")  # an emblem's full banner
         if banner == "missing_icon.png":  # Bungie's placeholder for items that have no banner
             banner = ""
+        # The English file leaves out names that are the same in every language (the shader Blacksmith);
+        # the base file has them, and "###..." where the game hides one.
+        base_name = d.get("itemName") or ""
+        if base_name.startswith("###"):
+            base_name = ""
         out[int(key)] = {
             "banner": banner,
-            "name": (t.get("itemName") or "").strip(), "type": t.get("itemTypeName") or "",
+            "name": (t.get("itemName") or base_name).strip(),
+            "type": t.get("itemTypeName") or d.get("itemTypeName") or "",
             "about": t.get("itemDescription") or "", "icon": icon,
             "damage": next((DAMAGE[x] for x in d.get("damageTypes") or [] if x in DAMAGE), ""),
             "stats": [[n, stats[n]] for n in SHOWN_STATS if n in stats],

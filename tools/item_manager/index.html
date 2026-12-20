@@ -1419,6 +1419,7 @@ $("fsortdir").onclick = () => {
   $("fsortdir").title = f.dir > 0 ? "Ascending (click to reverse)" : "Descending (click to reverse)";
   draw(true);
 };
+$("funnamed").onchange = () => { f.unnamed = $("funnamed").checked; draw(true); };
 $("fgroup").onchange = () => { f.group = $("fgroup").checked; draw(true); };
 $("fdedupe").onchange = () => { f.dedupe = $("fdedupe").checked; try { localStorage.setItem("d1im-dedupe", f.dedupe ? "1" : "0"); } catch (e) {} draw(true); };
 $("resetfilters").onclick = clearFilters;

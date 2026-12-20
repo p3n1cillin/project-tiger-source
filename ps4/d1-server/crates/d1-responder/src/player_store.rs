@@ -2705,6 +2705,13 @@ fn fixture_default_dyes(content: u16) -> Option<Vec<(u8, u16)>> {
     t.get(&content).map(|v| v.iter().filter_map(|(c, d)| Some((u8::try_from(*c).ok()?, u16::try_from(*d).ok()?))).collect())
 }
 
+/// Whether a shader leaves this channel of an item alone (the definition's locked dyes).
+fn dye_locked(content: u16, channel: u8) -> bool {
+    static T: OnceLock<std::collections::HashMap<u16, Vec<(u32, u32)>>> = OnceLock::new();
+    let t = T.get_or_init(|| item_pairs("item-locked-dyes.tsv"));
+    t.get(&content).is_some_and(|v| v.iter().any(|d| d.0 == channel as u32))
+}
+
 /// The committed art table in the art caches, read once (rows a codec lookup found stay). Whether it
 /// is loaded.
 fn art_table_loaded() -> bool {
@@ -2797,18 +2804,23 @@ const DYE_SLOTS: usize = 6;
 const DEFINITION_DYE_LIST: u32 = 0x8080_101C;
 
 /// The default dyes in an item definition's bytes; empty when it lists none.
+/// A definition can hold two of these lists, which never disagree on a channel: a shader's default and
+/// custom dyes (a third of the shaders name one dye in the first and all three in the second), or an
+/// armour piece's locked and default dyes. So a channel the first leaves out is taken from the next.
 pub fn definition_dyes(def: &[u8]) -> Vec<(u8, u16)> {
     let marker = DEFINITION_DYE_LIST.to_le_bytes();
-    let Some(at) = def.windows(4).position(|w| w == marker) else { return Vec::new() };
-    let Some(count) = at.checked_sub(8).and_then(|c| def.get(c..c + 4)).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else {
-        return Vec::new();
-    };
-    (0..(count as usize).min(DYE_SLOTS))
-        .filter_map(|k| {
+    let mut dyes: Vec<(u8, u16)> = Vec::new();
+    for at in (8..def.len().saturating_sub(3)).filter(|&i| def[i..i + 4] == marker) {
+        let count = u32::from_le_bytes(def[at - 8..at - 4].try_into().unwrap()) as usize;
+        for k in 0..count.min(DYE_SLOTS) {
             let e = at + 8 + 4 * k;
-            Some((*def.get(e)?, u16::from_le_bytes(def.get(e + 2..e + 4)?.try_into().ok()?)))
-        })
-        .collect()
+            let Some(b) = def.get(e..e + 4) else { break };
+            if dyes.len() < DYE_SLOTS && dyes.iter().all(|d| d.0 != b[0]) {
+                dyes.push((b[0], u16::from_le_bytes([b[2], b[3]])));
+            }
+        }
+    }
+    dyes
 }
 
 /// Write `dyes` into an entry's dye block; unused slots are channel 0xFF (never asked for).
@@ -3141,7 +3153,8 @@ fn shader_over(own: &[(u8, u16)], shader: &[(u8, u16)]) -> Vec<(u8, u16)> {
 }
 
 /// Write each worn armour entry (1-5) of the two equipment lists (peer card, character object) with
-/// its own default dyes under the shader in entry 13 (no shader, or one without dyes: its own).
+/// its own dyes under the shader in entry 13 (no shader, or one without dyes: its own). A locked dye
+/// keeps its colour.
 fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8]) {
     let content_of = |list: &[u8], i: usize| {
         let c = u16::from_le_bytes([list[64 * i + 8], list[64 * i + 9]]);
@@ -3150,7 +3163,10 @@ fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u
     let shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
     for list in [peer_list, char_list] {
         for i in 1..=5 {
-            if let Some(own) = content_of(list, i).and_then(|c| default_dyes(oracle, c)) {
+            let Some(content) = content_of(list, i) else { continue };
+            if let Some(own) = default_dyes(oracle, content) {
+                let mut shader = shader.clone();
+                shader.retain(|d| !dye_locked(content, d.0));
                 write_entry_dyes(&mut list[64 * i..64 * i + 64], &shader_over(&own, &shader));
             }
         }
@@ -7322,6 +7338,22 @@ mod tests {
     }
 
     #[test]
+    fn a_channel_the_first_dye_list_leaves_out_comes_from_the_second() {
+        let mut d = Vec::new();
+        for list in [&[(0u8, 10u16)][..], &[(0, 99), (1, 11), (2, 12)]] {
+            d.extend_from_slice(&(list.len() as u32).to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            d.extend_from_slice(&0x8080_101Cu32.to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            for &(ch, dye) in list {
+                d.extend_from_slice(&[ch, 0]);
+                d.extend_from_slice(&dye.to_le_bytes());
+            }
+        }
+        assert_eq!(super::definition_dyes(&d), [(0, 10), (1, 11), (2, 12)]);
+    }
+
+    #[test]
     fn a_definition_dye_list_is_read_and_written_into_six_slots() {
         // count 3, tag, 4 pad, then {channel, pad, u16 dye} x 3.
         let mut def = vec![0u8; 8];
@@ -7379,6 +7411,15 @@ mod tests {
         assert_eq!(dyes_of(&peer, 2), [(15, 2493), (5, 6036), (6, 6037)]);
         // A shader that lists a channel replaces it; the others stay.
         assert_eq!(super::shader_over(&[(0, 1), (1, 2)], &[(1, 9)]), [(0, 1), (1, 9)]);
+        // Glowhoo (2702) has one default dye and three custom ones: all three parts take its colour, but
+        // not the class item's locked one (6918, channel 1).
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 2702);
+            set(l, 5, 6918);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 5386), (1, 5387), (2, 5388)]);
+        assert_eq!(dyes_of(&peer, 5), [(1, 3125), (0, 5386), (2, 5388)]);
         // Remove the shader: the armour's own again.
         for l in [&mut peer, &mut card] {
             set(l, 13, 0xFFFF);
