@@ -2744,6 +2744,11 @@ impl ActivityInstance {
         if !path.exists() {
             return;
         }
+        // Every instance polls this file: fresh `sandbox` lines wait for the one running the mission.
+        let scripted = self.script_bridge.as_ref().is_some_and(|b| b.scripted());
+        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -3506,6 +3511,18 @@ fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
 /// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
 fn playlist_named(index: u16, knob: Option<&str>) -> bool {
     knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+}
+
+/// How long a `sandbox` line waits for the instance that runs the mission.
+const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
+
+/// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
+fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+    let sandbox = |l: &str| l.split_whitespace().next() == Some("sandbox");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
 }
 
 #[cfg(test)]
@@ -4967,6 +4984,20 @@ mod tests {
         let got = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("the line was taken");
         assert_eq!(got, "C:/Some Folder/D1 tester/list.txt");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_fresh_sandbox_lines_wait_for_the_missions_instance() {
+        let file = std::env::temp_dir().join(format!("d1ah-sandbox-wait-{}.txt", std::process::id()));
+        for (text, waits) in [("sandbox list\n", true), ("sandbox list\nincident 1 aa\n", false), ("", false)] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(only_fresh_sandbox_lines(&file), waits, "{text:?}");
+        }
+        std::fs::write(&file, "sandbox list\n").unwrap();
+        let old = std::time::SystemTime::now() - SANDBOX_LINE_WAIT * 2;
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(old).unwrap();
+        assert!(!only_fresh_sandbox_lines(&file), "an old line is taken, not kept for a later mission");
+        let _ = std::fs::remove_file(&file);
     }
 
     /// The control file is taken by rename: a line written after the take is read by the next poll,
