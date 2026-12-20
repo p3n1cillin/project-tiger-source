@@ -1809,6 +1809,12 @@ impl ScriptConfig {
         })
     }
 
+    /// A cinematic-only activity has no script to start it: with a `D1_AH_MISSION_STEPS` schedule it
+    /// plays that. Scripted, it held on its loading clouds (Hangar Stakes, native run tg13).
+    pub fn leave_scenes_to_steps(&mut self, has_steps: impl Fn(u16) -> bool) {
+        self.activities.retain(|i, a| a.end != EndKind::Cinematic || !has_steps(*i));
+    }
+
     /// `D1_AH_SCRIPTS=1` and its knobs (see the module doc and the note). `Ok(None)` when off.
     pub fn from_env(base: &d1_oracle::sensor::SensorPhaseUpdate) -> Result<Option<Self>, String> {
         let on = |k: &str| std::env::var(k).is_ok_and(|v| v.trim() == "1");
@@ -5940,6 +5946,17 @@ mod tests {
                     as Box<dyn SidecarLink>)
             }),
         )
+    }
+
+    #[test]
+    fn a_scene_with_a_step_schedule_is_not_scripted() {
+        let line = |i: u16, kind: &str| ScriptedActivity::parse(&format!("{i} w 0x4786c0e0 list.txt kind={kind}"), &base(), &|_| Ok(LIST.to_string())).unwrap();
+        let table = [(229, line(229, "cinematic")), (206, line(206, "cinematic")), (164, line(164, "gameplay"))];
+        let mut c = config_with(&Arc::new(Mutex::new(Shared::default())), HashMap::from(table), Duration::ZERO);
+        c.leave_scenes_to_steps(|i| i != 206);
+        let mut left: Vec<u16> = c.activities.keys().copied().collect();
+        left.sort();
+        assert_eq!(left, [164, 206], "a scene without steps and a mission keep their script");
     }
 
     fn config_with(shared: &Arc<Mutex<Shared>>, activities: HashMap<u16, ScriptedActivity>, start_delay: Duration) -> ScriptConfig {

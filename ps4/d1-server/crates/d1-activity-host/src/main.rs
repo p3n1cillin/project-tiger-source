@@ -1021,6 +1021,7 @@ fn main() -> anyhow::Result<()> {
                             if let Some(f) = grant_forwarder.clone() {
                                 c.rewards = std::sync::Arc::new(std::sync::Mutex::new(f));
                             }
+                            c.leave_scenes_to_steps(|i| mission_steps.contains_key(&i));
                             std::sync::Arc::new(c)
                         });
                     if let Some(c) = &script_config {
