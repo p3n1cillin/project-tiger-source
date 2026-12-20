@@ -548,7 +548,8 @@ export class ActivitySession {
         break;
       case "squad_alive": {
         const row = item(msg);
-        const count = Number(msg.count);
+        // A count of 0 does not hold while a named member of the squad last reported alive (named_members.mjs).
+        const count = this.namedMembers ? this.namedMembers.squadCount(row, Number(msg.count)) : Number(msg.count);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
         const wasAlive = this.squadReports.get(key) === true;
         // A squad with a live count is decided by its counts from now on, even if its state came first (squad_state below).
@@ -646,6 +647,9 @@ export class ActivitySession {
         // failed when Devil's Lair's captain and each of its shanks died (56578, emulator bec4647), and only then.
         if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
           r.reportActorBound(row, msg.failed, !msg.failed);
+        }
+        if (this.namedMembers && typeof msg.failed === "boolean") {
+          this.namedMembers.reportMember(row, Number.isInteger(msg.generation) && msg.generation > 0 && !msg.failed);
         }
         const command = this.actorCommands.get(this.api.itemKey(row.bundle, row.typeIndex));
         if (command && msg.generation === command.generation && msg.cookie === command.wireCookie
