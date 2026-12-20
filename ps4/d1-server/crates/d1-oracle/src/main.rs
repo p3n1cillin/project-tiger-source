@@ -226,6 +226,9 @@ enum VendorSalesCmd {
         /// Render and report without touching the file.
         #[arg(long)]
         dry_run: bool,
+        /// Also write the vendor quest offers (`vendor-quests.tsv`) here.
+        #[arg(long)]
+        quests_out: Option<PathBuf>,
     },
 }
 
@@ -2134,7 +2137,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
 fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
     use d1_oracle::vendor_sales as vs;
     match cmd {
-        VendorSalesCmd::Write { out, dry_run } => {
+        VendorSalesCmd::Write { out, dry_run, quests_out } => {
             let out = &resolve_repo_path(out);
             let mut c = d1_oracle::oodle::Content::open_default()?;
             let vendors = vs::read(&mut c)?;
@@ -2149,6 +2152,11 @@ fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
             }
             std::fs::write(out, &text)?;
             println!("wrote {}", out.display());
+            if let Some(q) = quests_out {
+                let rows = vs::read_quests(&mut c)?;
+                std::fs::write(q, vs::render_quests_tsv(&rows, "d1-oracle vendor-sales write --quests-out"))?;
+                println!("wrote {} ({} quest offers)", q.display(), rows.len());
+            }
             Ok(ExitCode::SUCCESS)
         }
     }
