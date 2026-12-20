@@ -502,6 +502,8 @@ pub struct ActivityInstance {
     ah_id: u64,
     /// This instance's claim on `ah_id` in the process-wide live-host set.
     live_host: LiveHost,
+    /// `D1_AH_PUBLIC_PLAYER_MIRROR` (see `PublicHost::player_rows_sensed`).
+    player_mirror: u8,
     session_id: String,
     state: InstanceState,
     entities: EntitySlotAllocator,
@@ -924,6 +926,7 @@ impl ActivityInstance {
         Self {
             ah_id,
             live_host: LiveHost::new(ah_id),
+            player_mirror: std::env::var("D1_AH_PUBLIC_PLAYER_MIRROR").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0),
             session_id: session_id.into(),
             state: InstanceState::Allocated,
             entities: EntitySlotAllocator::new(),
@@ -2816,6 +2819,9 @@ impl ActivityInstance {
     pub fn on_sense_update(&mut self, update: crate::sense::SenseUpdate) {
         if update.epoch == self.squad_live.epoch() {
             self.player_rows_sensed(&update.player_rows);
+            if let Some(p) = self.public.as_mut() {
+                p.player_rows_sensed(&update.player_rows, self.player_mirror);
+            }
         }
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
         if let Some(b) = self.script_bridge.as_mut().filter(|_| update.epoch == self.squad_live.epoch()) {
