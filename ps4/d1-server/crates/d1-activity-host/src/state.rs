@@ -3104,11 +3104,17 @@ impl ActivityInstance {
         // join, The Awoken's PRV17.17); rejecting every basis hash hid the private slice sets the
         // host teleports to, and the `%S` mission gates waited out their fallbacks.
         let absent = hash == 0 || index == 0x3FF || (hash == 0x811C_9DC5 && index == 0);
-        if absent {
+        // Slice set 0 itself (the Crucible maps) is reported like the unset record. There the trip is
+        // over once the target, with its transition token, has gone back to "none".
+        let in_slice_0 = index == 0 && seen.2 & 0x3FF == 0x3FF && seen.4 != 0;
+        if absent && !in_slice_0 {
             return;
         }
         if let Some(g) = &self.group {
             g.arrived();
+        }
+        if absent {
+            return;
         }
         // A report naming the requested slice set after the request is the arrival, also when
         // it is the set already on record.
@@ -4041,6 +4047,39 @@ mod tests {
 
         drop(b);
         assert!(LiveHost::has_ended(area), "nobody is left in it");
+    }
+
+    /// A Crucible map is slice set 0, whose current record looks unset: the trip is over once the
+    /// target has gone back to "none" with its token.
+    #[test]
+    fn a_member_arrives_in_slice_set_0_when_its_target_clears() {
+        use crate::messages::ReplicateMembership as RM;
+        let now = Instant::now();
+        let (groups, host) = (crate::group::InstanceGroups::shared(), 0xD1A0_0000_0000_0A01u64);
+        let mut link = crate::group::GroupLink::new(groups.clone(), 0);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&host.to_le_bytes());
+        link.join(host, &join).unwrap();
+        let mut i = ActivityInstance::new(host, "d1ah-pvp", now);
+        i.set_group(link);
+        let report = |target: u32, hash: u32, token: u8| {
+            let mut b = vec![0u8; 0x220];
+            b[0x158..0x15C].copy_from_slice(&target.to_le_bytes());
+            b[0x15C..0x160].copy_from_slice(&hash.to_le_bytes());
+            b[0x1F8] = token;
+            b
+        };
+        let in_world = || {
+            let mut image = vec![0u8; RM::STRUCT_SIZE];
+            assert!(groups.lock().unwrap().compose(host, &mut image));
+            image[RM::IN_WORLD_MASK]
+        };
+        for (target, hash, token) in [(0, 0, 0), (0, 0, 1), (u32::MAX, 0x811C_9DC5, 0)] {
+            i.track_current_slice(&report(target, hash, token));
+            assert_eq!(in_world(), 0, "not there yet");
+        }
+        i.track_current_slice(&report(u32::MAX, 0x811C_9DC5, 1));
+        assert_eq!((in_world(), i.current_slice), (1, None));
     }
 
     /// The live-host set: an id is ended only when its last instance drops, a second instance on
