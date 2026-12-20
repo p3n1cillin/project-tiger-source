@@ -3644,8 +3644,15 @@ impl ScriptBridge {
         }
     }
 
+    /// The joined player a kill chain names as the killer.
+    fn killer(&self, image: &[u8]) -> Option<&CharacterRef> {
+        let key = crate::state::kill_credit(image);
+        self.players.iter().find(|c| key.is_some() && crate::scoreboard_rows::native_identity(&c.identity) == key)
+    }
+
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
-    /// classification, for the player who sent it. Precision kills are not counted (no client incident found).
+    /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
+    /// for the player who sent it. Precision kills are not counted (no client incident found).
     fn count_reports(&mut self, image: &[u8], n: u32) {
         use crate::pvp_driver::{classify, Report};
         let names: Vec<u32> = (0..n.min(8) as usize)
@@ -3663,6 +3670,15 @@ impl ScriptBridge {
         if kills == 0 && deaths == 0 {
             return;
         }
+        if kills > 0 {
+            let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
+            if let (Some(killer), Some(run)) = (killer, self.run.as_mut()) {
+                run.score.entry(killer).or_default().0 += kills;
+            }
+        }
+        if deaths == 0 {
+            return;
+        }
         let joined = self.players.len();
         let only = self.players.first().filter(|_| joined == 1).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
         let Some(run) = self.run.as_mut() else { return };
@@ -3674,9 +3690,7 @@ impl ScriptBridge {
             }
             return;
         };
-        let score = run.score.entry(key).or_default();
-        score.0 += kills;
-        score.1 += deaths;
+        run.score.entry(key).or_default().1 += deaths;
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -6172,9 +6186,18 @@ mod tests {
         crate::incident_catalog::IncidentCatalog::parse(&text).expect("catalogue")
     }
 
-    /// A udt 18 reporting a whole chain of incidents.
+    /// A udt 18 reporting a whole chain of incidents, no player named as the killer.
     fn chain(indices: &[u32]) -> ClientMessage {
-        let mut image = crate::state::incident_image(indices[0], &[0u8; 8]);
+        chain_by(indices, 0)
+    }
+
+    /// [`chain`], naming the player `killer` at body bit 627.
+    fn chain_by(indices: &[u32], killer: u64) -> ClientMessage {
+        let mut body = [0u8; 100];
+        for k in (0..64).filter(|k| killer >> (63 - k) & 1 == 1) {
+            body[(627 + k) / 8] |= 0x80 >> ((627 + k) % 8);
+        }
+        let mut image = crate::state::incident_image(indices[0], &body);
         image[0..4].copy_from_slice(&(indices.len() as u32).to_le_bytes());
         for (k, t) in indices.iter().enumerate() {
             image[4 + 4 * k..8 + 4 * k].copy_from_slice(&t.to_le_bytes());
@@ -6240,6 +6263,24 @@ mod tests {
         assert!(b.rows().get(&RowKey { group: GROUP, kind: 0xF, index: 0 }).is_some_and(|r| r.a.is_none()));
     }
 
+    /// In a fireteam the physics host's client sends everyone's kill reports (20 December, hosted).
+    #[test]
+    fn a_kill_counts_for_the_player_it_names_not_for_its_sender() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, true);
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        b.players.push(CharacterRef { identity: vec![9; 40] });
+        b.set_reporter(Some([7; 8]));
+        for killer in [0x0707_0707_0707_0707, 0x0909_0909_0909_0909, 0x0909_0909_0909_0909] {
+            b.on_client_message(&chain_by(&[734, 1825], killer), 165, HOST, t);
+        }
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
+        let score = &b.run.as_ref().expect("a run").score;
+        assert_eq!((score.get(&[7; 8]), score.get(&[9; 8])), (Some(&(1, 1)), Some(&(2, 0))));
+    }
+
     #[test]
     fn the_scoreboard_row_carries_the_players_kills_and_deaths_at_the_completion() {
         use crate::scoreboard_rows as sr;
@@ -6247,8 +6288,10 @@ mod tests {
         let mut b = scoreboard_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
-        let kill = chain(&[734, 1825]);
-        play_reveal(&mut b, &mut t, &mut wire, &[kill.clone(), kill, chain(&[2079])]);
+        let kill = chain_by(&[734, 1825], 0x0707_0707_0707_0707);
+        // The last two: a kill no player made, and one by somebody who is not in the activity.
+        let others = [chain(&[734, 1825]), chain_by(&[734, 1825], 0x0909_0909_0909_0909)];
+        play_reveal(&mut b, &mut t, &mut wire, &[kill.clone(), kill, chain(&[2079]), others[0].clone(), others[1].clone()]);
         let sent = scoreboard_frames(&shared);
         assert!(!sent.is_empty(), "the row went out");
         let image = &sent[0].1;
@@ -6290,18 +6333,18 @@ mod tests {
         let mut b = scoreboard_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
-        play_reveal(&mut b, &mut t, &mut wire, &[chain(&[734, 1825])]);
+        play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
         assert_eq!(f32_at(&scoreboard_frames(&shared)[0].1, stat_at(0)), 1.0);
         // The run ended; the same activity joined again is a new run with zero counts.
         b.on_client_message(&join(7), 165, HOST, t);
         assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
-        // Two players joined: a report counts for the one who sent it, and not at all without one.
+        // Two players joined: a death counts for the one who reports it, and not at all without one.
         b.on_client_message(&join(8), 165, HOST, t);
-        b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
         assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
         b.set_reporter(Some([8; 8]));
-        b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (1, 0))])));
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (0, 1))])));
     }
 
     // ── D1_AH_SCRIPTS_INTERACTABLE: the activity flag and the placement ──

@@ -394,6 +394,15 @@ pub fn body_names(image: &[u8], id: u64) -> bool {
     (0..(len * 8).saturating_sub(63)).any(|at| body_bits(image, at, 64) == Some(id))
 }
 
+/// The player key ([`crate::row_encoders::player_key_of_identity`]) of the player a kill chain's body names as the
+/// killer, the u64 at body bit 627; `None` when no player made the kill. In a fireteam the physics host's
+/// client reports everyone's kills, so the sender (body bit 35) is not the killer. Measured on 515 chains
+/// of 26 hosted sessions (20 December): the sender's own id there in every solo kill.
+pub fn kill_credit(image: &[u8]) -> Option<[u8; 8]> {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    (len * 8 >= 627 + 64).then(|| body_bits(image, 627, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
+}
+
 /// The client's `interaction` incident (56578 index 3569, name hash `0xE882D22F`).
 pub const INCIDENT_INTERACTION: u32 = 3569;
 
