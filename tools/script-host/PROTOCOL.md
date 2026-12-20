@@ -93,6 +93,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `interaction` | `names[]` (hashes) | interaction incidents | |
 | `loot` | `materials[]` (hashes) | gather incidents | |
 | `hard_wipe` | none | the membership hard-wipe handshake completed | the running phase resets (`resetCurrentPhase`) |
+| `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `trigger NAME`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |
 | `snapshot` | none | debugging | answers `snapshot` with BullShcript's `debugSnapshot()` |
 | `end` | none | the instance closes | answers `bye`; the process exits |
 

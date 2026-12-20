@@ -1125,6 +1125,8 @@ fn main() -> anyhow::Result<()> {
             // fixed index. The table is `index<TAB>hash` per row (`d1-activitytable.py`).
             // The launched hashes D1_AH_ACTIVITY_REMAP publishes as another activity (run fg2i).
             let mut remapped_hashes: std::collections::HashSet<u32> = std::collections::HashSet::new();
+            // Index -> hash as the table has them: what a startup request's activity index is.
+            let mut launched_hashes: std::collections::HashMap<u16, u32> = std::collections::HashMap::new();
             let activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)> =
                 match (
                     std::env::var("D1_AH_ACTIVITY_FOLLOW_FILE").ok().filter(|s| !s.is_empty()),
@@ -1142,8 +1144,10 @@ fn main() -> anyhow::Result<()> {
                                 Some(x) => u32::from_str_radix(x, 16)?,
                                 None => h.parse::<u32>()?,
                             };
+                            let index = i.trim().parse::<u16>()?;
+                            launched_hashes.insert(index, hash);
                             // First index wins: a hash listed twice keeps its lowest index.
-                            map.entry(hash).or_insert(i.trim().parse::<u16>()?);
+                            map.entry(hash).or_insert(index);
                         }
                         // D1_AH_ACTIVITY_REMAP=from:to[,from:to]: publish index `to` when the client
                         // launched `from` (a diagnostic). The published index is the client's game mode,
@@ -1194,6 +1198,25 @@ fn main() -> anyhow::Result<()> {
                     (None, None) => None,
                     _ => anyhow::bail!("D1_AH_ACTIVITY_FOLLOW_FILE and D1_AH_ACTIVITY_TABLE go together"),
                 };
+
+            // D1_AH_STRIKE_PLAYLISTS=1: a launched strike playlist is served as one of its strikes.
+            let strike_playlists = if activity_follow.is_some() && d1_activity_host::noworld::strike_playlists_on() {
+                let worlds = std::env::var("D1_AH_WORLDS").map_err(|_| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS needs D1_AH_WORLDS"))?;
+                let table = match (std::env::var("D1_AH_PLAYLISTS"), std::env::var("D1_AH_ACTIVITY_FRAMEWORK")) {
+                    (Ok(p), _) if !p.is_empty() => std::path::PathBuf::from(p),
+                    (_, Ok(dir)) if std::path::Path::new(&dir).is_dir() => std::path::Path::new(&dir).join("matchmaking-playlists.tsv"),
+                    _ => "ps4/fixtures/56578/activities/matchmaking-playlists.tsv".into(),
+                };
+                let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
+                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
+                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                for (hash, members) in &p {
+                    tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
+                }
+                p
+            } else {
+                Default::default()
+            };
 
             // ── stream G ── D1_AH_PUBLIC_HOST=1: serve a connection whose join names a mission host
             // as that public region's own host (d1_activity_host::public_host), with the region
@@ -1312,6 +1335,8 @@ fn main() -> anyhow::Result<()> {
                     i.set_activity_index(activity_index);
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
+                        i.set_launched_hashes(launched_hashes.clone());
+                        i.set_strike_playlists(strike_playlists.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
                     i.set_activity_checksum(activity_checksum);

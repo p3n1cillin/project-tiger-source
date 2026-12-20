@@ -47,7 +47,7 @@ export class Sidecar {
   send(msg) {
     // Lua notes only when asked; stub calls and unanswered natives always.
     // The assist's lines (lab, synthetic) always go out so the host can count them.
-    const assisted = msg.type === "log" && typeof msg.text === "string" && /^(?:⚠ ASSIST|assist \(lab)/.test(msg.text);
+    const assisted = msg.type === "log" && typeof msg.text === "string" && /^(?:⚠ ASSIST|assist \(lab|sandbox: )/.test(msg.text);
     // The call trace goes out as its own message type, which the process prints on stderr and never puts on the wire.
     const traced = msg.type === "log" ? this.trace?.pick(msg.text) : undefined;
     if (traced !== undefined) this.write({ text: traced, type: "trace" });

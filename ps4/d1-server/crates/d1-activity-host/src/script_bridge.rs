@@ -214,6 +214,9 @@ pub enum HostMsg {
     /// `D1_AH_HARD_WIPE`: the membership hard-wipe handshake completed (tools/script-host PROTOCOL.md
     /// `hard_wipe`); the sidecar resets the running phase (`resetCurrentPhase`) and places its objects anew.
     HardWipe,
+    /// `D1_SANDBOX=1`: one `sandbox` control line for the running mission (`phase N`, `place SQUAD [COUNT]`, `clear SQUAD|all`,
+    /// `trigger NAME`, `list`), the words after `sandbox`; the sidecar checks them and logs why it refused one.
+    Sandbox { args: Vec<String> },
     End,
 }
 
@@ -244,6 +247,31 @@ pub fn player_monitor_knob() -> bool {
 /// `D1_AH_SENSE_SCHEMAS` with `2:0x808005D9` and `0x25:0x8080228D`). Off, they are decoded but not sent.
 pub fn member_states_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_MEMBER_STATES").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_SANDBOX` (only `1` is on): the control file's `sandbox` lines act on the running mission (#1150).
+pub fn sandbox_knob() -> bool {
+    std::env::var("D1_SANDBOX").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_SANDBOX` `scale`: a squad state's `roster` cells and `bodies` times `factor`, rounded. A cell with
+/// members keeps at least one, an empty one stays empty, and a cell never passes what the row holds (`i16`).
+fn scale_squad_state(state: &mut Value, factor: f64) {
+    let scale = |v: &Value| -> Option<Value> {
+        let n = v.as_i64()?;
+        let out = if n > 0 { ((n as f64 * factor).round() as i64).clamp(1, i64::from(i16::MAX)) } else { n };
+        Some(out.into())
+    };
+    if let Some(cells) = state.get_mut("roster").and_then(Value::as_array_mut) {
+        for c in cells {
+            if let Some(v) = scale(c) {
+                *c = v;
+            }
+        }
+    }
+    if let Some(v) = state.get("bodies").and_then(scale) {
+        state["bodies"] = v;
+    }
 }
 
 /// `D1_AH_SCRIPTS_READY_ON_SENSE` (only `1` is on).
@@ -2240,6 +2268,11 @@ pub struct ScriptBridge {
     incidents_out: VecDeque<Vec<u8>>,
     /// Completion chains whose body is being encoded, in submission order.
     bodies_pending: VecDeque<&'static [u32]>,
+    /// `D1_SANDBOX`: the member-count factor of `sandbox scale`, and (knob on) the factor each placed squad row took, by
+    /// placement (`placedAt`), so a later change to a row keeps the factor it was placed with.
+    sandbox_scale: f64,
+    sandbox_track: bool,
+    sandbox_placed: HashMap<(u32, i16), (Value, f64)>,
     region_out: Option<u32>,
     /// The start slice set the instance serves at the join (its membership's region record), set
     /// by the instance before it passes the join on ([`Self::set_served_start`]).
@@ -2504,6 +2537,9 @@ impl ScriptBridge {
             players: Vec::new(),
             incidents_out: VecDeque::new(),
             bodies_pending: VecDeque::new(),
+            sandbox_scale: 1.0,
+            sandbox_track: sandbox_knob(),
+            sandbox_placed: HashMap::new(),
             region_out: None,
             served_start: None,
             remapped_launch: None,
@@ -2831,6 +2867,45 @@ impl ScriptBridge {
     /// passing the join on; `None` when no remap served this join.
     pub fn set_remapped_launch(&mut self, hash: Option<u32>) {
         self.remapped_launch = hash;
+    }
+
+    /// `D1_SANDBOX`: one `sandbox` control line (the words after `sandbox`). `scale X` is the host's own
+    /// (squads placed from now on get their member counts times X); every other command goes to the
+    /// sidecar, which checks the names and numbers against the running mission and logs why it refused one.
+    pub fn sandbox(&mut self, args: &[&str]) {
+        match args {
+            ["scale", x] => match x.parse::<f64>() {
+                Ok(f) if f.is_finite() && (0.25..=4.0).contains(&f) => {
+                    self.sandbox_scale = f;
+                    tracing::info!("sandbox: squads placed from now on get {f}x their members");
+                }
+                _ => tracing::warn!("sandbox: scale {x:?} ignored: want a number from 0.25 to 4"),
+            },
+            ["scale", ..] => tracing::warn!("sandbox: scale takes one number, 0.25 to 4 (1 = off)"),
+            [] => tracing::warn!("sandbox: ignored an empty line (want phase, place, clear, trigger, scale or list)"),
+            _ => self.send(HostMsg::Sandbox { args: args.iter().map(|a| a.to_string()).collect() }),
+        }
+    }
+
+    /// `D1_SANDBOX`: a squad row's counts times the factor it was placed with (`sandbox scale`). A row keeps
+    /// the factor of its placement (`placedAt`); a new placement takes the current one. Empty cells stay empty,
+    /// a cell with members keeps at least one, and nothing goes past what the row's 16-bit cells hold.
+    fn sandbox_scaled(&mut self, c: &mut ItemChange) {
+        if !self.sandbox_track || c.kind != "squad" {
+            return;
+        }
+        let placed_at = c.state.get("placedAt").cloned().unwrap_or(Value::Null);
+        let key = (c.item.bundle, c.item.type_index);
+        let factor = match self.sandbox_placed.get(&key) {
+            Some((p, f)) if *p == placed_at => *f,
+            _ => {
+                self.sandbox_placed.insert(key, (placed_at, self.sandbox_scale));
+                self.sandbox_scale
+            }
+        };
+        if factor != 1.0 {
+            scale_squad_state(&mut c.state, factor);
+        }
     }
 
     /// The served world's bubble count, for the join grant (see [`Self::world_bubbles`]).
@@ -3644,8 +3719,15 @@ impl ScriptBridge {
         }
     }
 
+    /// The joined player a kill chain names as the killer.
+    fn killer(&self, image: &[u8]) -> Option<&CharacterRef> {
+        let key = crate::state::kill_credit(image);
+        self.players.iter().find(|c| key.is_some() && crate::scoreboard_rows::native_identity(&c.identity) == key)
+    }
+
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
-    /// classification, for the player who sent it. Precision kills are not counted (no client incident found).
+    /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
+    /// for the player who sent it. Precision kills are not counted (no client incident found).
     fn count_reports(&mut self, image: &[u8], n: u32) {
         use crate::pvp_driver::{classify, Report};
         let names: Vec<u32> = (0..n.min(8) as usize)
@@ -3663,6 +3745,15 @@ impl ScriptBridge {
         if kills == 0 && deaths == 0 {
             return;
         }
+        if kills > 0 {
+            let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
+            if let (Some(killer), Some(run)) = (killer, self.run.as_mut()) {
+                run.score.entry(killer).or_default().0 += kills;
+            }
+        }
+        if deaths == 0 {
+            return;
+        }
         let joined = self.players.len();
         let only = self.players.first().filter(|_| joined == 1).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
         let Some(run) = self.run.as_mut() else { return };
@@ -3674,9 +3765,7 @@ impl ScriptBridge {
             }
             return;
         };
-        let score = run.score.entry(key).or_default();
-        score.0 += kills;
-        score.1 += deaths;
+        run.score.entry(key).or_default().1 += deaths;
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -4721,7 +4810,8 @@ impl ScriptBridge {
         );
     }
 
-    fn apply_change(&mut self, c: ItemChange, now: Instant) {
+    fn apply_change(&mut self, mut c: ItemChange, now: Instant) {
+        self.sandbox_scaled(&mut c);
         if let Some(status) = self.status.as_mut() {
             status.observe_change(crate::status_file::Ref::new(c.item.bundle, c.item.type_id, c.item.type_index), &c.kind, &c.state);
         }
@@ -6172,9 +6262,18 @@ mod tests {
         crate::incident_catalog::IncidentCatalog::parse(&text).expect("catalogue")
     }
 
-    /// A udt 18 reporting a whole chain of incidents.
+    /// A udt 18 reporting a whole chain of incidents, no player named as the killer.
     fn chain(indices: &[u32]) -> ClientMessage {
-        let mut image = crate::state::incident_image(indices[0], &[0u8; 8]);
+        chain_by(indices, 0)
+    }
+
+    /// [`chain`], naming the player `killer` at body bit 627.
+    fn chain_by(indices: &[u32], killer: u64) -> ClientMessage {
+        let mut body = [0u8; 100];
+        for k in (0..64).filter(|k| killer >> (63 - k) & 1 == 1) {
+            body[(627 + k) / 8] |= 0x80 >> ((627 + k) % 8);
+        }
+        let mut image = crate::state::incident_image(indices[0], &body);
         image[0..4].copy_from_slice(&(indices.len() as u32).to_le_bytes());
         for (k, t) in indices.iter().enumerate() {
             image[4 + 4 * k..8 + 4 * k].copy_from_slice(&t.to_le_bytes());
@@ -6240,6 +6339,24 @@ mod tests {
         assert!(b.rows().get(&RowKey { group: GROUP, kind: 0xF, index: 0 }).is_some_and(|r| r.a.is_none()));
     }
 
+    /// In a fireteam the physics host's client sends everyone's kill reports (20 December, hosted).
+    #[test]
+    fn a_kill_counts_for_the_player_it_names_not_for_its_sender() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, true);
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        b.players.push(CharacterRef { identity: vec![9; 40] });
+        b.set_reporter(Some([7; 8]));
+        for killer in [0x0707_0707_0707_0707, 0x0909_0909_0909_0909, 0x0909_0909_0909_0909] {
+            b.on_client_message(&chain_by(&[734, 1825], killer), 165, HOST, t);
+        }
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
+        let score = &b.run.as_ref().expect("a run").score;
+        assert_eq!((score.get(&[7; 8]), score.get(&[9; 8])), (Some(&(1, 1)), Some(&(2, 0))));
+    }
+
     #[test]
     fn the_scoreboard_row_carries_the_players_kills_and_deaths_at_the_completion() {
         use crate::scoreboard_rows as sr;
@@ -6247,8 +6364,10 @@ mod tests {
         let mut b = scoreboard_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
-        let kill = chain(&[734, 1825]);
-        play_reveal(&mut b, &mut t, &mut wire, &[kill.clone(), kill, chain(&[2079])]);
+        let kill = chain_by(&[734, 1825], 0x0707_0707_0707_0707);
+        // The last two: a kill no player made, and one by somebody who is not in the activity.
+        let others = [chain(&[734, 1825]), chain_by(&[734, 1825], 0x0909_0909_0909_0909)];
+        play_reveal(&mut b, &mut t, &mut wire, &[kill.clone(), kill, chain(&[2079]), others[0].clone(), others[1].clone()]);
         let sent = scoreboard_frames(&shared);
         assert!(!sent.is_empty(), "the row went out");
         let image = &sent[0].1;
@@ -6290,18 +6409,18 @@ mod tests {
         let mut b = scoreboard_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
-        play_reveal(&mut b, &mut t, &mut wire, &[chain(&[734, 1825])]);
+        play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
         assert_eq!(f32_at(&scoreboard_frames(&shared)[0].1, stat_at(0)), 1.0);
         // The run ended; the same activity joined again is a new run with zero counts.
         b.on_client_message(&join(7), 165, HOST, t);
         assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
-        // Two players joined: a report counts for the one who sent it, and not at all without one.
+        // Two players joined: a death counts for the one who reports it, and not at all without one.
         b.on_client_message(&join(8), 165, HOST, t);
-        b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
         assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
         b.set_reporter(Some([8; 8]));
-        b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (1, 0))])));
+        b.on_client_message(&chain(&[2079]), 165, HOST, t);
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (0, 1))])));
     }
 
     // ── D1_AH_SCRIPTS_INTERACTABLE: the activity flag and the placement ──
@@ -8139,6 +8258,84 @@ mod tests {
         assert_eq!(s.rewards.len(), 0);
     }
 
+
+    // ── D1_SANDBOX (#1150) ──
+
+    #[test]
+    fn the_sandbox_message_is_one_json_line() {
+        let m = HostMsg::Sandbox { args: vec!["place".into(), "sq_a".into(), "3".into()] };
+        assert_eq!(host_line(&m), r#"{"type":"sandbox","args":["place","sq_a","3"]}"#);
+    }
+
+    #[test]
+    fn scale_rounds_keeps_one_and_stops_at_what_the_cells_hold() {
+        let mut s = serde_json::json!({"roster": [0, 1, 3, 20000], "bodies": 4});
+        scale_squad_state(&mut s, 0.25);
+        assert_eq!(s, serde_json::json!({"roster": [0, 1, 1, 5000], "bodies": 1}));
+        let mut s = serde_json::json!({"roster": [0, 1, 3, 20000], "bodies": 4});
+        scale_squad_state(&mut s, 4.0);
+        assert_eq!(s, serde_json::json!({"roster": [0, 4, 12, 32767], "bodies": 16}));
+        let mut none = serde_json::json!({"wave": 0});
+        scale_squad_state(&mut none, 2.0);
+        assert_eq!(none, serde_json::json!({"wave": 0}), "no counts, nothing to scale");
+    }
+
+    #[test]
+    fn a_squad_keeps_the_factor_it_was_placed_with() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let squad = |placed: i64, bodies: i64| change("squad", 4, 1, serde_json::json!({"wave": 0, "bodies": bodies, "placedAt": placed}));
+        let bodies = |c: &ItemChange| c.state["bodies"].as_i64().unwrap();
+        // Knob off: nothing is tracked, nothing changes, whatever `scale` was told.
+        b.sandbox_track = false;
+        b.sandbox(&["scale", "2"]);
+        let mut c = squad(10, 3);
+        b.sandbox_scaled(&mut c);
+        assert_eq!(bodies(&c), 3);
+        b.sandbox_track = true;
+        b.sandbox_placed.clear();
+        let mut first = squad(10, 3);
+        b.sandbox_scaled(&mut first);
+        assert_eq!(bodies(&first), 6, "placed under 2x");
+        b.sandbox(&["scale", "1"]);
+        let mut later = squad(10, 3);
+        b.sandbox_scaled(&mut later);
+        assert_eq!(bodies(&later), 6, "a later change to the same placement keeps its factor");
+        let mut again = squad(20, 3);
+        b.sandbox_scaled(&mut again);
+        assert_eq!(bodies(&again), 3, "a new placement takes the new factor");
+        let mut other = change("sequence", 4, 5, serde_json::json!({"bodies": 3}));
+        b.sandbox(&["scale", "4"]);
+        b.sandbox_scaled(&mut other);
+        assert_eq!(other.state["bodies"], 3, "only squads");
+    }
+
+    #[test]
+    fn sandbox_scale_is_checked_and_other_commands_go_to_the_sidecar() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(5), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        shared.lock().unwrap().sent.clear();
+        for bad in [&["scale"][..], &["scale", "0.1"], &["scale", "5"], &["scale", "x"], &["scale", "NaN"], &["scale", "1", "2"], &[]] {
+            b.sandbox(bad);
+        }
+        assert_eq!(b.sandbox_scale, 1.0, "bad input changes nothing");
+        b.sandbox(&["scale", "0.25"]);
+        assert_eq!(b.sandbox_scale, 0.25);
+        assert!(shared.lock().unwrap().sent.iter().all(|m| !matches!(m, HostMsg::Sandbox { .. })), "scale stays in the host");
+        b.sandbox(&["place", "sq_a", "3"]);
+        b.sandbox(&["nonsense"]);
+        let sent = shared.lock().unwrap().sent.clone();
+        assert_eq!(
+            sent.iter().filter(|m| matches!(m, HostMsg::Sandbox { .. })).collect::<Vec<_>>(),
+            [
+                &HostMsg::Sandbox { args: vec!["place".into(), "sq_a".into(), "3".into()] },
+                &HostMsg::Sandbox { args: vec!["nonsense".into()] },
+            ]
+        );
+    }
     #[test]
     fn squad_counts_go_to_the_sidecar_by_bundle() {
         let shared = Arc::new(Mutex::new(Shared::default()));

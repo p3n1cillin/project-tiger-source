@@ -394,6 +394,15 @@ pub fn body_names(image: &[u8], id: u64) -> bool {
     (0..(len * 8).saturating_sub(63)).any(|at| body_bits(image, at, 64) == Some(id))
 }
 
+/// The player key ([`crate::row_encoders::player_key_of_identity`]) of the player a kill chain's body names as the
+/// killer, the u64 at body bit 627; `None` when no player made the kill. In a fireteam the physics host's
+/// client reports everyone's kills, so the sender (body bit 35) is not the killer. Measured on 515 chains
+/// of 26 hosted sessions (20 December): the sender's own id there in every solo kill.
+pub fn kill_credit(image: &[u8]) -> Option<[u8; 8]> {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    (len * 8 >= 627 + 64).then(|| body_bits(image, 627, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
+}
+
 /// The client's `interaction` incident (56578 index 3569, name hash `0xE882D22F`).
 pub const INCIDENT_INTERACTION: u32 = 3569;
 
@@ -736,6 +745,12 @@ pub struct ActivityInstance {
     /// the responder from the kind-4 matchmaking key) and the build's activity table
     /// (hash -> index). Re-read on every join, so one Activity Host serves whatever was launched.
     activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)>,
+    /// Activity index -> hash as the game's table has them, before any remap.
+    launched_hashes: std::collections::HashMap<u16, u32>,
+    /// Strike playlist hash -> the activities it can be served as ([`crate::noworld::strike_playlists`]).
+    strike_playlists: std::collections::HashMap<u32, Vec<u16>>,
+    /// What this connection's join launched ([`Self::followed_activity_index`]).
+    followed: Option<(u32, u16)>,
     /// The launched hashes `D1_AH_ACTIVITY_REMAP` publishes as another activity (a lab stand-in).
     activity_remaps: std::collections::HashSet<u32>,
     /// This join's launched hash, when a remap served another activity in its place.
@@ -753,6 +768,8 @@ pub struct ActivityInstance {
     script_bridge: Option<crate::shared_scripts::ScriptHandle>,
     /// Stream O3: the bridge's configuration, to join a shared instance's bridge at the join.
     script_config: Option<std::sync::Arc<crate::script_bridge::ScriptConfig>>,
+    /// `D1_SANDBOX` is off and a `sandbox` control line came: said once.
+    sandbox_warned: bool,
     /// Stream O3: the listener's bridges by shared-instance host (`D1_AH_SHARED_INSTANCES=1`).
     shared_scripts: Option<std::sync::Arc<crate::shared_scripts::SharedScripts>>,
     /// ── stream G hook ── `D1_AH_PUBLIC_HOST=1`: the public-bubble host role
@@ -1027,6 +1044,9 @@ impl ActivityInstance {
             sensor_repeat: None,
             sensor_phase_file: None,
             activity_follow: None,
+            launched_hashes: Default::default(),
+            strike_playlists: Default::default(),
+            followed: None,
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
             launched_mode: None,
@@ -1034,6 +1054,7 @@ impl ActivityInstance {
             sensor_stamp: None,
             script_bridge: None,
             script_config: None,
+            sandbox_warned: false,
             shared_scripts: None,
             public: None,
             social_ambient: None,
@@ -1325,9 +1346,9 @@ impl ActivityInstance {
         self.drive_framework(msg);
         // ── stream R hook ── a Crucible match (pvp_wire.rs): the join and the client's incidents.
         if self.crucible.is_some() {
-            // The follow file is read only at the join, the one message it can matter for.
+            // What was launched matters only at the join.
             let joining = matches!(msg, ClientMessage::JoinRequest { .. });
-            let followed = if joining { self.followed_activity_index() } else { None };
+            let followed = if joining { self.followed } else { None };
             let index = followed.map_or(self.activity_index, |(_, i)| i);
             let (slot, physics) = self.group.as_ref().map_or((None, true), |g| (g.slot(), g.is_physics_host()));
             let host = self.ah_id;
@@ -1446,11 +1467,29 @@ impl ActivityInstance {
         self.activity_remaps = hashes;
     }
 
-    /// The `(hash, index)` the followed file names, if the table knows it.
-    fn followed_activity_index(&self) -> Option<(u32, u16)> {
+    /// The activity table's hash of each index, before any remap ([`Self::followed_activity_index`]).
+    pub fn set_launched_hashes(&mut self, hashes: std::collections::HashMap<u16, u32>) {
+        self.launched_hashes = hashes;
+    }
+
+    pub fn set_strike_playlists(&mut self, playlists: std::collections::HashMap<u32, Vec<u16>>) {
+        self.strike_playlists = playlists;
+    }
+
+    /// The `(hash, index)` launched on `host`, if the table knows it: the activity its startup request
+    /// named, else the followed file's. The file has one line for every player of the server, so on a
+    /// shared one it can name what somebody else launched since.
+    /// An open area's instance plays the strike of the mission it belongs to (`mission`).
+    fn followed_activity_index(&self, host: Option<u64>, mission: Option<u64>) -> Option<(u32, u16)> {
         let (path, table) = self.activity_follow.as_ref()?;
-        let text = std::fs::read_to_string(path).ok()?;
-        let hash: u32 = text.trim().parse().ok()?;
+        let started = host.zip(self.group.as_ref()).and_then(|(h, g)| g.launched_activity(h));
+        let hash = match started.and_then(|a| self.launched_hashes.get(&a)) {
+            Some(&hash) => hash,
+            None => std::fs::read_to_string(path).ok()?.trim().parse().ok()?,
+        };
+        if let Some(members) = self.strike_playlists.get(&hash) {
+            return crate::noworld::pick_member(members, mission.or(host).unwrap_or(self.ah_id)).map(|i| (hash, i));
+        }
         table.get(&hash).map(|&i| (hash, i))
     }
 
@@ -1919,7 +1958,12 @@ impl ActivityInstance {
             // ── rung: wait 4 join_result ───────────────────────────────────────────────────────
             ClientMessage::JoinRequest { struct_image } => {
                 self.squad_live.reset();
-                let followed = self.followed_activity_index();
+                let mission = match crate::public_host::role_of_join(struct_image) {
+                    crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
+                    _ => None,
+                };
+                let followed = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
+                self.followed = followed;
                 self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
                     if index != self.activity_index {
@@ -2381,7 +2425,7 @@ impl ActivityInstance {
                 }
                 // The launched hash when it has a definition; else the published activity's (the
                 // remapped index's hash: a lab launch of a stand-in has no definition of its own).
-                let launched = self.followed_activity_index().map(|(h, _)| h);
+                let launched = self.followed.map(|(h, _)| h);
                 let hash = [fw.activity_hash(launched, self.activity_index), fw.hash_of_index.get(&self.activity_index).copied()]
                     .into_iter()
                     .flatten()
@@ -2741,6 +2785,11 @@ impl ActivityInstance {
         if !path.exists() {
             return;
         }
+        // Every instance polls this file: fresh `sandbox` lines wait for the one running the mission.
+        let scripted = self.script_bridge.as_ref().is_some_and(|b| b.scripted());
+        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -2780,6 +2829,20 @@ impl ActivityInstance {
             // the mod's bots join the Crucible match and report their own incidents.
             let hex64 = |s: &str| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok();
             match f.as_slice() {
+                // `sandbox ...` (D1_SANDBOX=1, #1150): act on the running mission; off, say so once and change nothing.
+                ["sandbox", rest @ ..] => {
+                    if !crate::script_bridge::sandbox_knob() {
+                        if !std::mem::replace(&mut self.sandbox_warned, true) {
+                            tracing::warn!("control: ignored {line:?}: `sandbox` lines need D1_SANDBOX=1 (this warning comes once)");
+                        }
+                    } else if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
+                        tracing::info!("⭐ control: {line:?}");
+                        b.sandbox(rest);
+                    } else {
+                        tracing::warn!("control: ignored {line:?}: no scripted mission is running on this instance");
+                    }
+                    continue;
+                }
                 ["crucible-bot-join", id, ft] => {
                     match (hex64(id), hex64(ft), self.crucible.as_mut()) {
                         (Some(id), Some(ft), Some(c)) => c.bot_join(id, ft, Instant::now()),
@@ -3491,6 +3554,18 @@ fn playlist_named(index: u16, knob: Option<&str>) -> bool {
     knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
 }
 
+/// How long a `sandbox` line waits for the instance that runs the mission.
+const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
+
+/// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
+fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+    let sandbox = |l: &str| l.split_whitespace().next() == Some("sandbox");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3836,6 +3911,49 @@ mod tests {
         k.set_activity_follow(file.clone(), table);
         k.on_client_message(&join_request([0; 4]), now);
         assert_eq!(k.activity_index(), 416, "an unknown hash keeps the configured index");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// On a shared server the file names the last launch of anybody: a join takes what its own host's
+    /// startup request launched, with a remap applied.
+    #[test]
+    fn a_join_takes_the_activity_its_host_was_started_for() {
+        const HOST: u64 = 0xD1A0_0000_0000_0107;
+        let dir = std::env::temp_dir().join(format!("d1ah-launched-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("launched.txt");
+        std::fs::write(&file, format!("{}\n", 0x03D6_3CD2u32)).unwrap(); // somebody else's Rumble
+        let raw = std::collections::HashMap::from([(302u16, 0xFBFD_F050u32), (369, 0x03D6_3CD2)]);
+        for (strike, host, want) in [(302u16, HOST, 302u16), (303, HOST, 303), (302, HOST + 1, 369)] {
+            let groups = crate::group::InstanceGroups::shared();
+            let (mut i, now) = instance();
+            i.set_activity_index(416);
+            i.set_activity_follow(file.clone(), [(0xFBFD_F050u32, strike), (0x03D6_3CD2, 369)].into_iter().collect());
+            i.set_launched_hashes(raw.clone());
+            let link = crate::group::GroupLink::new(groups, 1);
+            link.launch(HOST, 302, 0xFFFF);
+            i.set_group(link);
+            let ClientMessage::JoinRequest { mut struct_image } = join_request([0; 4]) else { unreachable!() };
+            struct_image[crate::group::JOIN_REQUEST_AH_ID..crate::group::JOIN_REQUEST_AH_ID + 8].copy_from_slice(&host.to_le_bytes());
+            i.on_client_message(&ClientMessage::JoinRequest { struct_image }, now);
+            assert_eq!(i.activity_index(), want);
+        }
+        // A strike playlist: the mission and its open areas play the same strike.
+        let members = vec![302u16, 303, 304, 305];
+        for host in HOST..HOST + 8 {
+            let want = crate::noworld::pick_member(&members, host).unwrap();
+            for (joined, mission) in [(host, 0), (HOST + 100, host)] {
+                let (mut i, now) = instance();
+                i.set_activity_follow(file.clone(), Default::default());
+                i.set_strike_playlists([(0x03D6_3CD2u32, members.clone())].into_iter().collect());
+                let ClientMessage::JoinRequest { mut struct_image } = join_request([0; 4]) else { unreachable!() };
+                for (at, v) in [(crate::group::JOIN_REQUEST_AH_ID, joined), (crate::public_host::JOIN_MISSION_HOST, mission)] {
+                    struct_image[at..at + 8].copy_from_slice(&v.to_le_bytes());
+                }
+                i.on_client_message(&ClientMessage::JoinRequest { struct_image }, now);
+                assert_eq!(i.activity_index(), want);
+            }
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -4952,6 +5070,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn only_fresh_sandbox_lines_wait_for_the_missions_instance() {
+        let file = std::env::temp_dir().join(format!("d1ah-sandbox-wait-{}.txt", std::process::id()));
+        for (text, waits) in [("sandbox list\n", true), ("sandbox list\nincident 1 aa\n", false), ("", false)] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(only_fresh_sandbox_lines(&file), waits, "{text:?}");
+        }
+        std::fs::write(&file, "sandbox list\n").unwrap();
+        let old = std::time::SystemTime::now() - SANDBOX_LINE_WAIT * 2;
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(old).unwrap();
+        assert!(!only_fresh_sandbox_lines(&file), "an old line is taken, not kept for a later mission");
+        let _ = std::fs::remove_file(&file);
+    }
+
     /// The control file is taken by rename: a line written after the take is read by the next poll,
     /// not lost, and no `.taken` file is left behind.
     #[test]
@@ -4987,6 +5119,24 @@ mod tests {
         let _ = i.incident_due();
         assert!(!control.exists(), "taken once the interval passed");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
+    /// after it still run, and nothing reaches a script bridge.
+    #[test]
+    fn a_sandbox_line_is_ignored_with_the_knob_off() {
+        assert!(!crate::script_bridge::sandbox_knob(), "the test needs D1_SANDBOX unset");
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-sandbox-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        i.set_control_file(control.clone());
+        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\n").unwrap();
+        i.poll_control();
+        assert!(!control.exists());
+        assert!(i.sandbox_warned, "said once");
+        assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])], "the other lines still run");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

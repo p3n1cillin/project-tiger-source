@@ -37,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The last phase is inferred.** `phase_m4_uppercitadel_close` carries no objective row and the capture never shows it (no type-60 row is ever seen); it is placed last from its name. The first phase's order is the capture's.
 
-**What the capture does not show is open:** what the henge kill is made of (the only encounter group the capture serves is the Upper Citadel's, so the kill is a 10 s wait of ours), what completes the relic objective (also a 10 s wait of ours), the squad assignment (the overlook's squads for the clear objective, the chain room's for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
+**What the capture does not show is open:** what the henge kill waits on in the original (the capture serves no Hellmouth group: the kill is the Hellmouth bundle's two henge waves, placed and waited on by us, the second wave's major knight standing for the first Blade Prince, ours), what completes the relic objective (also a 10 s wait of ours), the squad assignment (the overlook's squads for the clear objective, the chain room's for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
 
 **No restored script was read for this folder.** Every flow below is read from row names and is labelled ours or inferred.
 
@@ -61,7 +61,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_m4_hellmouth_goto` | `accelerator` (8) | goto the Hellmouth | none | ready, then the goto bound to the phase's location row (`hellmouth`) |
-| 2 | `phase_m4_hellmouth` | `hellmouth` (16) | henge goto, henge kill | none | the henge goto (volume), then a 10 s wait (open value) |
+| 2 | `phase_m4_hellmouth` | `hellmouth` (16) | henge goto, henge kill | `enc_hellmouth_amb1` | the henge goto (volume), then the henge waves of `enc_hellmouth_amb1`, the kill done when both have fallen (the prince's wave is never carried on) |
 | 3 | `phase_m4_uppercitadel_goto` | `uppercitadel` (96) | goto the Upper Citadel | none | the goto bound to the phase's location row (`uppercitadel`) |
 | 4 | `phase_m4_uppercitadel` | `uppercitadel` (96) | trigger, clear, relic | `enc_uppercitadel_m4` | the trigger (volume), the overlook's squads, the sword placed and a 10 s wait (open value) |
 | 5 | `phase_m4_uppercitadel_darkness` | `uppercitadel` (96) | kill | `enc_uppercitadel_m4` | the chain room's squads and four waves |
@@ -78,7 +78,8 @@ The test also checks that every declared member (74 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s, twice: how long the henge kill and the relic objective wait before they are done (`phase_m4_hellmouth`, `phase_m4_uppercitadel`): nothing in the rows or the capture says what completes them. Open values, placeholders of ours.
+- 10 s: how long the relic objective waits before it is done (`phase_m4_uppercitadel`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
+- Which squad is the first Blade Prince (the major knight of the second henge wave) and the order of the two henge waves: ours.
 - The order of the squads inside the encounter and the volume each comes at are ours (the rows list neither).
 
 ## Not observable (open)
