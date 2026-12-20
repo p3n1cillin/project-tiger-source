@@ -2836,9 +2836,27 @@ fn inspect_enabled() -> bool {
     std::env::var("D1_INSPECT_CHARACTER").is_ok_and(|v| v.trim() == "1")
 }
 
+/// Equipment in the stat block: 20 x 64 B `{u64 item soid @0, u16 content index @8, ..}`, at char `+0xD48`.
+const INSPECT_EQUIP: usize = 0xD48;
+const INSPECT_SLOTS: usize = 20;
+/// `0x808047B7` at char `+0x828`: a u32 header, then from `+0x830` 20 x 32 B `{u16 content index @0,
+/// u64 soid @8, 3 x u32}` (the profile's inventory-slot shape).
+const INSPECT_SLOT_LIST: usize = 0x828;
+/// 20 x u64 equipped item soids at char `+0xAB0` (`0x808045DA`), in the equipment block's slot order.
+const INSPECT_SOIDS: usize = 0xAB0;
+/// The block's first stat table (16 x 8 B `{u8 key @0, u32 value @4}`); an unused entry's key is `0xFF`.
+const INSPECT_STATS: usize = INSPECT_CHAR_BLOCK + 0x808;
+/// `0xFFFF` is "empty" for a content index everywhere in the client.
+const INSPECT_EMPTY_INDEX: u16 = 0xFFFF;
+
+fn le64(b: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
+}
+
 /// The inspect character object: the peer view's `[0, 0x30)` (soid, identity, customization), its stat
-/// block and trailer re-laid at the offsets the inspect object carries them. None unless `peer` is the
-/// 2,632-byte peer view.
+/// block and trailer re-laid at the offsets the inspect object carries them, then the two item lists
+/// derived from the equipment block and the stat table's unused keys set to `0xFF`. None unless `peer`
+/// is the 2,632-byte peer view.
 fn inspect_character_image(peer: &[u8]) -> Option<Vec<u8>> {
     if peer.len() != INSPECT_PEER_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER
         || INSPECT_CHAR_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER != INSPECT_CHAR.1
@@ -2848,11 +2866,51 @@ fn inspect_character_image(peer: &[u8]) -> Option<Vec<u8>> {
     let mut o = vec![0u8; INSPECT_CHAR.1];
     o[..INSPECT_PEER_BLOCK].copy_from_slice(&peer[..INSPECT_PEER_BLOCK]);
     o[INSPECT_CHAR_BLOCK..].copy_from_slice(&peer[INSPECT_PEER_BLOCK..]);
+    for i in 0..16 {
+        let at = INSPECT_STATS + i * 8;
+        if o[at..at + 8].iter().all(|b| *b == 0) {
+            o[at] = 0xFF;
+        }
+    }
+    let mut held = 0u32;
+    for i in 0..INSPECT_SLOTS {
+        let eq = INSPECT_EQUIP + i * 64;
+        let (soid, index) = (le64(&o, eq), u16::from_le_bytes([o[eq + 8], o[eq + 9]]));
+        let slot = INSPECT_SLOT_LIST + 8 + i * 32;
+        o[slot..slot + 2].copy_from_slice(&INSPECT_EMPTY_INDEX.to_le_bytes());
+        if soid != 0 && index != INSPECT_EMPTY_INDEX {
+            o[slot..slot + 2].copy_from_slice(&index.to_le_bytes());
+            o[slot + 8..slot + 16].copy_from_slice(&soid.to_le_bytes());
+            o[INSPECT_SOIDS + i * 8..INSPECT_SOIDS + i * 8 + 8].copy_from_slice(&soid.to_le_bytes());
+            held += 1;
+        }
+    }
+    // [I] the header reads as a count (as the profile's slot list); the client's reader is not measured.
+    o[INSPECT_SLOT_LIST..INSPECT_SLOT_LIST + 4].copy_from_slice(&held.to_le_bytes());
     Some(o)
 }
 
-/// The family-1 answer for the player whose account is `root`: the root object, then the character.
-/// None (logged) when that player is not signed on or has no peer card.
+/// The equipped item soids of an inspect character image, in slot order.
+fn inspect_equipped(chr: &[u8]) -> Vec<u64> {
+    (0..INSPECT_SLOTS).map(|i| le64(chr, INSPECT_SOIDS + i * 8)).filter(|s| *s != 0).collect()
+}
+
+/// What the build log says about the image, to tell a run whether the values were non-zero.
+fn inspect_summary(chr: &[u8], items: usize) -> String {
+    let u32_at = |at: usize| u32::from_le_bytes(chr[at..at + 4].try_into().expect("4 bytes"));
+    let light = (0..16).map(|i| INSPECT_STATS + i * 8).find(|&at| chr[at] == 0).map(|at| u32_at(at + 4));
+    let emblem = INSPECT_EQUIP + 12 * 64 + 8;
+    format!(
+        "level {} light {light:?} identity {:02x?} emblem index {:#06x} items sent {items}",
+        u32_at(INSPECT_CHAR_BLOCK),
+        &chr[8..11],
+        u16::from_le_bytes([chr[emblem], chr[emblem + 1]])
+    )
+}
+
+/// The family-1 answer for the player whose account is `root`: the root object, the character, then
+/// one 1/3 object per equipped item the player's store holds. None (logged) when that player is not
+/// signed on or has no peer card.
 fn inspect_character_body(root: u64) -> Option<Vec<u8>> {
     let Some(owner) = players::of_account(root) else {
         warn!("      ⛔ inspect: no signed-on player for subscription root {root:#018x}; ACK only");
@@ -2863,15 +2921,25 @@ fn inspect_character_body(root: u64) -> Option<Vec<u8>> {
     let peer = vendor::decode_object("", "0x808017FD", card, "inspect-peer").ok()?;
     let mut chr = inspect_character_image(&peer)?;
     chr[..8].copy_from_slice(&owner.character.to_le_bytes());
+    let stored: Vec<(u64, Vec<u8>)> = players::run_as(Some(owner), || {
+        player_store::view(|s| s.chr().items.iter().map(|i| (i.soid, i.element.clone())).collect())
+    })
+    .unwrap_or_default();
+    // An equipped soid with no stored item is skipped.
+    let elements: Vec<(u64, Vec<u8>)> = inspect_equipped(&chr)
+        .into_iter()
+        .filter_map(|soid| stored.iter().find(|(k, _)| *k == soid).map(|(k, e)| (*k, rewards::item_instance::served_with_grid(e.clone()))))
+        .collect();
     let mut top = vec![0u8; INSPECT_ROOT.1];
     top[..8].copy_from_slice(&root.to_le_bytes());
     top[8..16].copy_from_slice(&owner.character.to_le_bytes());
     let wire = |(tag, _, _): (u32, usize, u32), image: &[u8]| d1_rsat::encode(tag, image).ok().map(|e| e.payload);
-    let items = [
+    let mut items = vec![
         (INSPECT_ROOT.2, owner.account, wire(INSPECT_ROOT, &top)?),
         (INSPECT_CHAR.2, owner.character, wire(INSPECT_CHAR, &chr)?),
     ];
-    warn!("      ⭐ FAMILY {INSPECT_FAMILY} INSPECT BODY: root {root:#018x}");
+    items.extend(elements.into_iter().map(|(soid, e)| (d1_bap::INVENTORY_INSTANCE_TYPE, soid, e)));
+    warn!("      ⭐ FAMILY {INSPECT_FAMILY} INSPECT BODY: root {root:#018x}, {}", inspect_summary(&chr, items.len() - 2));
     Some(family_body(INSPECT_FAMILY, root, &items))
 }
 
@@ -7203,8 +7271,26 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(o.len(), 5496);
         assert_eq!(o[..0x30], peer[..0x30]);
         assert_eq!(o[0xB60..0x1578], peer[0x30..]);
-        assert!(o[0x30..0xB60].iter().all(|b| *b == 0));
         assert!(inspect_character_image(&peer[1..]).is_none());
+        // two equipped items: the lists follow the equipment block, the rest stay empty
+        let mut peer = vec![0u8; 2632];
+        for i in 0..INSPECT_SLOTS {
+            let eq = 0x30 + 0x1E8 + i * 64;
+            peer[eq + 8..eq + 10].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        for (i, (soid, index)) in [(3usize, (0xD100_0000_0000_0A01u64, 7u16)), (12, (0xD100_0000_0000_0A02, 9))] {
+            let eq = 0x30 + 0x1E8 + i * 64;
+            peer[eq..eq + 8].copy_from_slice(&soid.to_le_bytes());
+            peer[eq + 8..eq + 10].copy_from_slice(&index.to_le_bytes());
+        }
+        let o = inspect_character_image(&peer).unwrap();
+        assert_eq!(u32::from_le_bytes(o[0x828..0x82C].try_into().unwrap()), 2);
+        assert_eq!(inspect_equipped(&o), [0xD100_0000_0000_0A01, 0xD100_0000_0000_0A02]);
+        assert_eq!(u16::from_le_bytes(o[0x830..0x832].try_into().unwrap()), 0xFFFF, "empty slot is 0xFFFF");
+        let s3 = 0x830 + 3 * 32;
+        assert_eq!(u16::from_le_bytes(o[s3..s3 + 2].try_into().unwrap()), 7);
+        assert_eq!(le64(&o, s3 + 8), 0xD100_0000_0000_0A01);
+        assert!(o[INSPECT_STATS..INSPECT_STATS + 128].chunks(8).all(|e| e[0] == 0xFF), "unused stat keys are 0xFF");
     }
 
     #[test]
@@ -7229,11 +7315,18 @@ mod character_lifecycle_dispatch_tests {
         let mut peer = vec![0u8; 2632];
         peer[..8].copy_from_slice(&0xD100_0000_0000_0101u64.to_le_bytes());
         peer[8..11].copy_from_slice(&[1, 0, 2]);
+        let eq = 0x30 + 0x1E8;
+        peer[eq..eq + 8].copy_from_slice(&0xD100_0000_0000_0A01u64.to_le_bytes());
+        for i in 0..INSPECT_SLOTS {
+            peer[eq + i * 64 + 8..eq + i * 64 + 10].copy_from_slice(&(if i == 0 { 5u16 } else { 0xFFFF }).to_le_bytes());
+        }
         let chr = inspect_character_image(&peer).unwrap();
         let mut top = vec![0u8; INSPECT_ROOT.1];
         top[..8].copy_from_slice(&0xD100_0000_0000_0001u64.to_le_bytes());
         top[8..16].copy_from_slice(&0xD100_0000_0000_0101u64.to_le_bytes());
-        let items: Vec<_> = [(INSPECT_ROOT, 1u64, &top), (INSPECT_CHAR, 0xD100_0000_0000_0101, &chr)]
+        // the two lists and the item object read back too (item 1/3 is the 184 B schema 0x80801732)
+        let item = vec![0u8; 184];
+        let items: Vec<_> = [(INSPECT_ROOT, 1u64, &top), (INSPECT_CHAR, 0xD100_0000_0000_0101, &chr), ((0x8080_1732, 184, d1_bap::INVENTORY_INSTANCE_TYPE), 0xD100_0000_0000_0A01, &item)]
             .into_iter()
             .map(|((tag, size, ty), key, image)| {
                 let wire = d1_rsat::encode(tag, image).unwrap().payload;
@@ -7245,8 +7338,13 @@ mod character_lifecycle_dispatch_tests {
             .collect();
         let body = family_body(INSPECT_FAMILY, 1, &items);
         let objs = d1_bap::queuez_span_objects(&body).unwrap();
-        assert_eq!(objs.len(), 2);
+        assert_eq!(objs.len(), 3);
         assert_eq!(objs[0].instance_type, 0x5369_56F0);
         assert_eq!(objs[1].instance_type, 0x91B5_E5A9);
+        assert_eq!(objs[2].instance_type, d1_bap::INVENTORY_INSTANCE_TYPE);
+        let back = d1_rsat::decode(INSPECT_CHAR.0, &items[1].2).unwrap().object;
+        assert_eq!(back[0x828..0x830 + 20 * 32], chr[0x828..0x830 + 20 * 32], "slot list");
+        assert_eq!(back[INSPECT_SOIDS..INSPECT_SOIDS + 160], chr[INSPECT_SOIDS..INSPECT_SOIDS + 160], "soid list");
+        assert!(inspect_summary(&chr, 1).contains("items sent 1"));
     }
 }
