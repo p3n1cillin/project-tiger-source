@@ -700,6 +700,8 @@ pub struct ActivityInstance {
     follow_private_target: bool,
     /// `D1_AH_SPAWN_TRANSITIONS` (see [`Self::set_spawn_transitions`]).
     spawn_transitions: bool,
+    /// The script phase (FNV-1 of its name) whose move is under way: some name a spawn point of their own.
+    spawn_phase: Option<u32>,
     /// The transition in flight: (the newest slice set the client targets, when the window opened).
     slice_load: Option<(u32, Instant)>,
     /// The mission step index that was due and is being held (it fires once the window closes).
@@ -1014,6 +1016,7 @@ impl ActivityInstance {
             hold_steps_cap: None,
             follow_private_target: false,
             spawn_transitions: false,
+            spawn_phase: None,
             slice_load: None,
             held_step: None,
             membership_dirty: false,
@@ -1519,6 +1522,7 @@ impl ActivityInstance {
         if let Some(b) = self.script_bridge.as_mut().filter(|b| b.scripted()) {
             let frame = b.sensor_due(now);
             if let Some(r) = b.take_region_request() {
+                self.spawn_phase = b.phase_name_hash();
                 self.script_teleport(r, now);
             }
             let payload = frame?;
@@ -2926,7 +2930,10 @@ impl ActivityInstance {
 
     fn area_spawn(&self, region: u32) -> u32 {
         self.spawn_transitions
-            .then(|| crate::spawn_transitions::area(&self.activity_name, region))
+            .then(|| {
+                let phase = self.spawn_phase.and_then(|p| crate::spawn_transitions::phase(&self.activity_name, p));
+                phase.or_else(|| crate::spawn_transitions::area(&self.activity_name, region))
+            })
             .flatten()
             .unwrap_or(crate::spawn_transitions::UNNAMED)
     }
@@ -3448,7 +3455,7 @@ impl ActivityInstance {
 
     /// Serve a start region (see [`ServedWorld::start_region`]); also moves the PAH region record.
     pub fn set_start_region(&mut self, region: u32) {
-        self.start_region = Some((region, self.start_spawn(region)));
+        self.start_region = Some((region, self.area_spawn(region)));
         if let Some((_, peer, token)) = self.pah_region {
             self.pah_region = Some((region, peer, token));
         }
@@ -3931,10 +3938,13 @@ mod tests {
         i.set_start_region(9);
         assert_eq!(i.start_region, Some((9, crate::spawn_transitions::UNNAMED)), "off by default");
         i.set_spawn_transitions(true);
-        i.set_start_region(9);
-        assert_eq!(i.start_region, crate::spawn_transitions::start("mission_pug").map(|h| (9, h)));
-        assert_eq!(Some(i.area_spawn(8)), crate::spawn_transitions::area("mission_pug", 8));
+        assert_eq!(Some(i.start_spawn(9)), crate::spawn_transitions::start("mission_pug"));
+        i.set_start_region(8);
+        assert_eq!(i.start_region, crate::spawn_transitions::area("mission_pug", 8).map(|h| (8, h)), "a move names its area's point");
         assert_eq!(i.area_spawn(0), crate::spawn_transitions::UNNAMED);
+        i.activity_name = "act_mars_m07_lowergarden".into();
+        i.spawn_phase = Some("phase_lowergarden_hopdown".bytes().fold(crate::spawn_transitions::UNNAMED, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b)));
+        assert_eq!(Some(i.area_spawn(104)), crate::spawn_transitions::phase(&i.activity_name, i.spawn_phase.unwrap()), "a script phase's own point");
     }
 
     /// D1_AH_FOLLOW_PRIVATE_TARGET: a private slice set's record has no name, so the client's

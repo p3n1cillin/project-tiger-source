@@ -1,5 +1,6 @@
 # The spawn point a mission's start or area move names (the client takes `default` without one). Hash = FNV-1 of the name; `-` = name not known.
 # evidence: capture = a retail capture of this world; name = the world's static area has a spawn point of the mission's own name (insertion-points.tsv)
+# slice_set `phase:NAME` = the point that script phase's own move names
 world	slice_set	hash	name	evidence
 act_cosmo_m0_highway	start	0xeaec2335	-	capture
 act_cosmo_m0_highway	24	0x68935472	-	capture
@@ -58,3 +59,4 @@ mission_darksnow	8	0x9ce8fecb	-	capture
 mission_darksnow	0	0xad82cd01	-	capture
 mission_pug	start	0x9f973f52	pug_start	name
 mission_pug	8	0x9f973f52	pug_start	name
+act_mars_m07_lowergarden	phase:phase_lowergarden_hopdown	0x8a3bdb29	m07_hopdown	name

@@ -36,6 +36,16 @@ pub fn start(world: &str) -> Option<u32> {
     table().get(&(world, "start")).copied()
 }
 
+/// The spawn point a script phase names for its move, by the FNV-1 of the phase's name. Two phases of one area can name
+/// different points (the Heart's arena in The Black Garden, after its cutscene).
+pub fn phase(world: &str, name_hash: u32) -> Option<u32> {
+    table().iter().find(|((w, p), _)| *w == world && p.starts_with("phase:") && fnv1(&p[6..]) == name_hash).map(|(_, h)| *h)
+}
+
+fn fnv1(name: &str) -> u32 {
+    name.bytes().fold(UNNAMED, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b))
+}
+
 /// The spawn point for a host move into slice set `region`.
 pub fn area(world: &str, region: u32) -> Option<u32> {
     table().get(&(world, region.to_string().as_str())).copied()
@@ -64,16 +74,33 @@ mod tests {
             } else {
                 set
             };
-            let s = rows(SETS).find(|s| s[0] == world && s[1] == set).unwrap_or_else(|| panic!("{world}: no slice set {set}"));
-            let p = rows(POINTS).find(|p| p[0] == s[7] && p[1] == s[8]).unwrap_or_else(|| panic!("{world} {set}: no spawn points"));
-            assert!(p[2].split(',').any(|h| h.starts_with(hash)), "{world} {set}: {hash} is not in {}", p[2]);
+            // A phase's area is its script's `@phase(name, area)`.
+            let area = set.strip_prefix("phase:").map(|p| script_area(world, p));
+            let holds = |s: &Vec<&str>| rows(POINTS).any(|p| p[0] == s[7] && p[1] == s[8] && p[2].split(',').any(|h| h.starts_with(hash)));
+            let mut sets = rows(SETS).filter(|s| s[0] == world && area.map_or(s[1] == set, |a| u32::from_str_radix(&s[5][2..], 16) == Ok(a)));
+            assert!(sets.any(|s| holds(&s)), "{world} {set}: {hash} is not a spawn point there");
             if name != "-" {
-                let fnv = name.bytes().fold(UNNAMED, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b));
-                assert_eq!(format!("0x{fnv:08x}"), hash, "{name}");
+                assert_eq!(format!("0x{:08x}", fnv1(name)), hash, "{name}");
             }
             n += 1;
         }
         assert_eq!(n, table().len(), "a malformed or doubled row");
+    }
+
+    /// The region hash of the area the script plays `phase` in.
+    fn script_area(world: &str, phase: &str) -> u32 {
+        let f = format!("{}/../../../scripts/56578/{world}/es/{world}/{world}.es", env!("CARGO_MANIFEST_DIR"));
+        let es = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("{f}: {e}"));
+        let line = es.lines().find(|l| l.starts_with(&format!("@phase(\"{phase}\""))).unwrap_or_else(|| panic!("{world}: no phase {phase}"));
+        let area = line.split('"').nth(3).unwrap_or_else(|| panic!("{line}"));
+        area.strip_prefix("0x").map_or_else(|| fnv1(area), |h| u32::from_str_radix(h, 16).unwrap())
+    }
+
+    #[test]
+    fn a_phase_names_its_own_spawn_point() {
+        let hopdown = fnv1("phase_lowergarden_hopdown");
+        assert_eq!(phase("act_mars_m07_lowergarden", hopdown), Some(fnv1("m07_hopdown")));
+        assert_eq!(phase("mission_pug", hopdown), None);
     }
 
     #[test]
