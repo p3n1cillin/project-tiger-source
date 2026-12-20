@@ -7,7 +7,10 @@
 2. Push who has a live set right now (/api/internal/presence): open sessions of the dashboard's metrics.db mapped to Guardian
    accounts through /srv/d1-relay/keys.json. A failed push changes nothing (the site counts a list older than 150 s as offline)."""
 import json, os, re, sqlite3, sys, time, urllib.request, grp
-BASE = 'https://d1reimagined.com/api/internal/'
+# The site's internal API root (ends in /api/internal/), from d1-friends-sync.service's EnvironmentFile.
+BASE = os.environ.get('D1_SITE_INTERNAL_API', '')
+if not BASE.endswith('/'):
+    sys.exit('d1-friends-sync: D1_SITE_INTERNAL_API is not set')
 TSV = '/srv/d1/private/friends.tsv'
 KEYS = '/srv/d1-relay/keys.json'
 DB = '/var/lib/d1-dashboard/metrics.db'
