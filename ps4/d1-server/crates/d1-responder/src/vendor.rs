@@ -1417,12 +1417,14 @@ const REPAIR_ATTEMPTS: u32 = 24;
 /// profile then equips for them is followed into the in-world loadout
 /// ([`crate::player_store::follow_equip`]) when the stored peer card does not already name it, so a
 /// follow that failed earlier is retried by the next run.
-pub fn repair_loadout_after_signon() {
+///
+/// Also run for `who` when the first ship is given, so it shows in orbit without a new sign-in.
+pub fn repair_loadout_after_signon(who: Option<crate::player_store::Identity>) {
     if !signon_loadout_repair_enabled() {
         return;
     }
-    std::thread::spawn(|| {
-        crate::players::run_as(None, || {
+    std::thread::spawn(move || {
+        crate::players::run_as(who, || {
             let mut why = String::new();
             for attempt in 0..REPAIR_ATTEMPTS {
                 if attempt > 0 {
@@ -2123,7 +2125,7 @@ mod tests {
         let _guard = KnobGuard(std::env::var_os("D1_SIGNON_LOADOUT_REPAIR"));
         std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", "0");
         assert!(!signon_loadout_repair_enabled());
-        repair_loadout_after_signon(); // returns without spawning: no store is needed
+        repair_loadout_after_signon(None); // returns without spawning: no store is needed
         std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", "1");
         assert!(signon_loadout_repair_enabled());
         std::env::remove_var("D1_SIGNON_LOADOUT_REPAIR");

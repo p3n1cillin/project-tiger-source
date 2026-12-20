@@ -2119,7 +2119,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     start_control(path);
                 }
                 start_periodic_save(cfg.save_every);
-                crate::vendor::repair_loadout_after_signon();
+                crate::vendor::repair_loadout_after_signon(None);
                 Some(Mutex::new(s))
             }
             Err(e) => {
@@ -6469,6 +6469,9 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             // The purchase's delivery and push, at no cost (the live client has it at its next push).
             let what = crate::vendor::give_item(*hash, *quantity)?;
             tracing::warn!("      ⭐ give {hash:#010x} x{quantity}: {what}");
+            if *hash == crate::rewards::ARCADIA_CLASS_JUMPSHIP {
+                crate::vendor::repair_loadout_after_signon(crate::players::current());
+            }
             return Ok(what);
         }
         Command::SubclassXp(n) => return set_subclass_xp(*n),
