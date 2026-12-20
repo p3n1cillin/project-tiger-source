@@ -2920,7 +2920,8 @@ fn inspect_character_body(root: u64) -> Option<Vec<u8>> {
     let (_, card) = cards.iter().find(|(n, _)| n.starts_with("f0t1-"))?;
     let peer = vendor::decode_object("", "0x808017FD", card, "inspect-peer").ok()?;
     let mut chr = inspect_character_image(&peer)?;
-    chr[..8].copy_from_slice(&owner.character.to_le_bytes());
+    // The screen looks the character up under the id the roster names it by: the profile id (`0x9A6063`).
+    chr[..8].copy_from_slice(&owner.profile.to_le_bytes());
     let stored: Vec<(u64, Vec<u8>)> = players::run_as(Some(owner), || {
         player_store::view(|s| s.chr().items.iter().map(|i| (i.soid, i.element.clone())).collect())
     })
@@ -2932,11 +2933,11 @@ fn inspect_character_body(root: u64) -> Option<Vec<u8>> {
         .collect();
     let mut top = vec![0u8; INSPECT_ROOT.1];
     top[..8].copy_from_slice(&root.to_le_bytes());
-    top[8..16].copy_from_slice(&owner.character.to_le_bytes());
+    top[8..16].copy_from_slice(&owner.profile.to_le_bytes());
     let wire = |(tag, _, _): (u32, usize, u32), image: &[u8]| d1_rsat::encode(tag, image).ok().map(|e| e.payload);
     let mut items = vec![
         (INSPECT_ROOT.2, owner.account, wire(INSPECT_ROOT, &top)?),
-        (INSPECT_CHAR.2, owner.character, wire(INSPECT_CHAR, &chr)?),
+        (INSPECT_CHAR.2, owner.profile, wire(INSPECT_CHAR, &chr)?),
     ];
     items.extend(elements.into_iter().map(|(soid, e)| (d1_bap::INVENTORY_INSTANCE_TYPE, soid, e)));
     warn!("      ⭐ FAMILY {INSPECT_FAMILY} INSPECT BODY: root {root:#018x}, {}", inspect_summary(&chr, items.len() - 2));
