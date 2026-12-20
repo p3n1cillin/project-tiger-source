@@ -1199,6 +1199,25 @@ fn main() -> anyhow::Result<()> {
                     _ => anyhow::bail!("D1_AH_ACTIVITY_FOLLOW_FILE and D1_AH_ACTIVITY_TABLE go together"),
                 };
 
+            // D1_AH_STRIKE_PLAYLISTS=1: a launched strike playlist is served as one of its strikes.
+            let strike_playlists = if activity_follow.is_some() && d1_activity_host::noworld::strike_playlists_on() {
+                let worlds = std::env::var("D1_AH_WORLDS").map_err(|_| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS needs D1_AH_WORLDS"))?;
+                let table = match (std::env::var("D1_AH_PLAYLISTS"), std::env::var("D1_AH_ACTIVITY_FRAMEWORK")) {
+                    (Ok(p), _) if !p.is_empty() => std::path::PathBuf::from(p),
+                    (_, Ok(dir)) if std::path::Path::new(&dir).is_dir() => std::path::Path::new(&dir).join("matchmaking-playlists.tsv"),
+                    _ => "ps4/fixtures/56578/activities/matchmaking-playlists.tsv".into(),
+                };
+                let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
+                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
+                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                for (hash, members) in &p {
+                    tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
+                }
+                p
+            } else {
+                Default::default()
+            };
+
             // ── stream G ── D1_AH_PUBLIC_HOST=1: serve a connection whose join names a mission host
             // as that public region's own host (d1_activity_host::public_host), with the region
             // lists in D1_AH_PUBLIC_TABLE (default ps4/fixtures/56578/public/public-table.txt).
@@ -1317,6 +1336,7 @@ fn main() -> anyhow::Result<()> {
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
                         i.set_launched_hashes(launched_hashes.clone());
+                        i.set_strike_playlists(strike_playlists.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
                     i.set_activity_checksum(activity_checksum);

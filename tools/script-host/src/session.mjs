@@ -13,6 +13,7 @@ import { Assist } from "./assist.mjs";
 import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
+import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -59,7 +60,9 @@ export class ActivitySession {
   //   tickHz?, seed?, phaseIndex?, emit(msg), strict? }
   static async create(options) {
     const Runtime = await sharedRuntimeClass(options.bs);
-    return new ActivitySession(options, Runtime);
+    const session = new ActivitySession(options, Runtime);
+    session.sandboxApi = await loadSandboxApi(options.bs);
+    return session;
   }
 
   constructor(options, Runtime) {
@@ -697,6 +700,10 @@ export class ActivitySession {
         this.earlyTriggers?.wiped();
         r.resetCurrentPhase();
         this.kills?.reset();
+        break;
+      case "sandbox":
+        // D1_SANDBOX: the host only sends it with the knob on; runSandbox checks every word and never throws.
+        runSandbox(this, Array.isArray(msg.args) ? msg.args : []);
         break;
       case "snapshot":
         this.out.push({ snapshot: r.debugSnapshot(), type: "snapshot" });

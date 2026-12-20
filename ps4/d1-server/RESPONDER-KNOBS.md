@@ -141,6 +141,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_AOT_STUB` | `0` | 1: at startup log `stub: Age of Triumph record book <row>` for the record-book progressions in the rewards tables (data only, challenge rules not built); age_of_triumph.rs |
 | `D1_CLAN_STUB` | `0` | 1: log `stub: clan request` for BAP clan messages (44/45); recognition only, no clan service, replies unchanged; social_hooks.rs |
 | `D1_SOCIAL_STOCK` | `0` | 1 (with D1_SOCIAL): refuse sales outside the vendor's current stock (the placeholder rotation) |
+| `D1_VENDOR_BUNDLE_QUANTITY` | `0` | 1 (with D1_SOCIAL): ordinary stack purchases deliver the manifest's bundle quantity |
 | `D1_DISMANTLE_YIELDS` | `<unset>` | a sourced dismantle yields table (content<TAB>content:quantity:bucket, ...); its rows win over the placeholder ones (integration review, finding 32) |
 | `D1_DISMANTLE_PLACEHOLDER` | `0` | 1 (with D1_SOCIAL): dismantles give the labelled PLACEHOLDER yields of inventory_ops::PLACEHOLDER_YIELDS |
 | `D1_VAULT_VENDOR` | `<content: 26>` | override the Vault's row in the client's vendor table (903/902 to it store and take) |
