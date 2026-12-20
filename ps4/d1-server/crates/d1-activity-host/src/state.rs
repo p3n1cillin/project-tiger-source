@@ -698,6 +698,8 @@ pub struct ActivityInstance {
     /// hash (every PRIVATE slice set) on a real index, as `track_current_slice` and
     /// `track_target_search` already read it.
     follow_private_target: bool,
+    /// `D1_AH_SPAWN_TRANSITIONS` (see [`Self::set_spawn_transitions`]).
+    spawn_transitions: bool,
     /// The transition in flight: (the newest slice set the client targets, when the window opened).
     slice_load: Option<(u32, Instant)>,
     /// The mission step index that was due and is being held (it fires once the window closes).
@@ -1011,6 +1013,7 @@ impl ActivityInstance {
             slice_bridge_told: false,
             hold_steps_cap: None,
             follow_private_target: false,
+            spawn_transitions: false,
             slice_load: None,
             held_step: None,
             membership_dirty: false,
@@ -1835,7 +1838,7 @@ impl ActivityInstance {
         // few seconds repeating the same receipt turns the run log into noise and hides the
         // warnings. The condition is the join/refresh discriminator we already track.
         if let Some((state, index, _)) = self.slice_request {
-            if let Err(e) = m.set_slice_request(state, index, 0x811C_9DC5) {
+            if let Err(e) = m.set_slice_request(state, index, self.area_spawn(index)) {
                 tracing::warn!("⚠ teleport request not written: {e}");
             }
         }
@@ -1963,7 +1966,7 @@ impl ActivityInstance {
                         tracing::info!("⭐ {}: the outpost's ambient life is served (social_ambient)", self.activity_name);
                     }
                     // The PAH region record must name the same region the client will wait on.
-                    self.start_region = w.start_region.map(|r| (r, 0x811C_9DC5));
+                    self.start_region = w.start_region.map(|r| (r, self.start_spawn(r)));
                     let region = w.start_region.unwrap_or(0);
                     if let Some((_, peer, token)) = self.pah_region {
                         self.pah_region = Some((region, peer, token));
@@ -2915,6 +2918,26 @@ impl ActivityInstance {
         self.follow_private_target = on;
     }
 
+    /// `D1_AH_SPAWN_TRANSITIONS=1`: the start region and the host's moves name the mission's spawn
+    /// point ([`crate::spawn_transitions`]). Off, or for an area without one: the empty name.
+    pub fn set_spawn_transitions(&mut self, on: bool) {
+        self.spawn_transitions = on;
+    }
+
+    fn area_spawn(&self, region: u32) -> u32 {
+        self.spawn_transitions
+            .then(|| crate::spawn_transitions::area(&self.activity_name, region))
+            .flatten()
+            .unwrap_or(crate::spawn_transitions::UNNAMED)
+    }
+
+    fn start_spawn(&self, region: u32) -> u32 {
+        self.spawn_transitions
+            .then(|| crate::spawn_transitions::start(&self.activity_name))
+            .flatten()
+            .unwrap_or_else(|| self.area_spawn(region))
+    }
+
     /// Move to the latest mission step that is due. Returns true when the step changed, so the
     /// caller sends its state now instead of waiting for the repeat interval.
     fn advance_mission(&mut self, now: Instant) -> bool {
@@ -3425,7 +3448,7 @@ impl ActivityInstance {
 
     /// Serve a start region (see [`ServedWorld::start_region`]); also moves the PAH region record.
     pub fn set_start_region(&mut self, region: u32) {
-        self.start_region = Some((region, 0x811C_9DC5));
+        self.start_region = Some((region, self.start_spawn(region)));
         if let Some((_, peer, token)) = self.pah_region {
             self.pah_region = Some((region, peer, token));
         }
@@ -3899,6 +3922,19 @@ mod tests {
         img[0x1F8] = 4;
         i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         assert_eq!(i.pah_region(), Some((24, 0, 4)), "a same-target retry follows the client's token");
+    }
+
+    #[test]
+    fn the_start_and_the_hosts_moves_name_the_missions_spawn_point() {
+        let (mut i, _) = instance();
+        i.activity_name = "mission_pug".into();
+        i.set_start_region(9);
+        assert_eq!(i.start_region, Some((9, crate::spawn_transitions::UNNAMED)), "off by default");
+        i.set_spawn_transitions(true);
+        i.set_start_region(9);
+        assert_eq!(i.start_region, crate::spawn_transitions::start("mission_pug").map(|h| (9, h)));
+        assert_eq!(Some(i.area_spawn(8)), crate::spawn_transitions::area("mission_pug", 8));
+        assert_eq!(i.area_spawn(0), crate::spawn_transitions::UNNAMED);
     }
 
     /// D1_AH_FOLLOW_PRIVATE_TARGET: a private slice set's record has no name, so the client's

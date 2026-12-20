@@ -1320,6 +1320,7 @@ fn main() -> anyhow::Result<()> {
                     // ⭐ D1_AH_FOLLOW_PRIVATE_TARGET=1: the region record follows a target into a private
                     // slice set (its record carries the empty-name hash on a real index).
                     i.set_follow_private_target(std::env::var("D1_AH_FOLLOW_PRIVATE_TARGET").is_ok_and(|v| v.trim() == "1"));
+                    i.set_spawn_transitions(std::env::var("D1_AH_SPAWN_TRANSITIONS").is_ok_and(|v| v.trim() == "1"));
                     if let Some((r, p, t)) = pah_region {
                         i.set_pah_region(r, p, t);
                     }
