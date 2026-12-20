@@ -130,9 +130,13 @@ pub fn on_pickup(store: &mut dyn RewardStore, character: CharacterId, engram_has
 }
 
 /// The engram item of `tier` for `bucket` that end-of-activity loot drops (the lowest hash of the
-/// matching engrams: which of several same-tier engrams a source used is not known).
+/// matching engrams: which of several same-tier engrams a source used is not known). Never an opened
+/// one ([`crate::tables::Tables::sealed_engrams`]): a Cryptarch does not take it.
 pub fn engram_for(tier: Tier, bucket: u32) -> Option<u32> {
-    tables().items.values().filter(|d| d.is_engram() && d.tier == tier && d.bucket == bucket && d.instanced).map(|d| d.hash).min()
+    let opened = |hash| crate::content::item_index(hash).is_some_and(|c| crate::tables::tables().sealed_engrams.contains_key(&c));
+    tables().items.values()
+        .filter(|d| d.is_engram() && d.tier == tier && d.bucket == bucket && d.instanced && !opened(d.hash))
+        .map(|d| d.hash).min()
 }
 
 #[cfg(test)]
@@ -154,6 +158,18 @@ mod tests {
         inst.id = id;
         s.put_item(CHARACTER, inst);
         id
+    }
+
+    /// A dropped engram is one a Cryptarch takes: the price of a decode sale.
+    #[test]
+    fn a_dropped_engram_can_be_decrypted() {
+        for slot in [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem] {
+            for tier in [Tier::Rare, Tier::Legendary] {
+                let hash = engram_for(tier, slot.bucket_hash()).expect("an engram");
+                let content = crate::content::item_index(hash).expect("in the item table");
+                assert!(crate::tables::tables().sealed_engrams.values().any(|s| *s == content), "{tier:?} {slot:?}: {content}");
+            }
+        }
     }
 
     /// Decrypt tier rules: the right bucket and class, never below the engram's tier, within the

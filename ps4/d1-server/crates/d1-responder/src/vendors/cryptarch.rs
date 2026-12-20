@@ -90,14 +90,26 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
         return refuse(Status::NoFunds, format!("no engram {engram} in bucket {eb:#x}"));
     };
     store::take(&mut work, owner, eb, engram, q.max(1)).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
-    let row = m.t.items.get(&sold.item).copied();
-    let tier = row.map(|r| r.tier).unwrap_or(0);
-    let bucket = sold.bucket;
+    let p = open(&mut work, m, &c, engram, sold.item, sold.bucket, Some((held.instance, eslot as u64)))?;
+    *s = work;
+    Ok(Purchase { what: format!("decoded at vendor {vendor} sale {sale}: {}", p.what), ..p })
+}
+
+/// What opening the sealed `engram` gives: `opened` (the manifest's "decrypt" item) names the tier, and the
+/// rolled item goes into `bucket`. `held` is the instance and slot of an engram that was held; None for
+/// one a Cryptarch sells, which opens as it is bought.
+pub fn open<S: PlayerStore + Clone>(
+    work: &mut S, m: &Market, c: &store::Character, engram: u16, opened: u16, bucket: u8, held: Option<(u64, u64)>,
+) -> Result<Purchase, Refusal> {
+    let chr = c.id;
+    let soid = work.mint_soid();
+    let (instance, eslot) = held.unwrap_or((soid, 0));
+    let tier = m.t.items.get(&opened).map(|r| r.tier).unwrap_or(0);
     let candidates = if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class) } else { pool(m.t, bucket, tier, c.class) };
     if candidates.is_empty() {
         return refuse(Status::UnknownError, format!("no tier-{tier} item for bucket {bucket:#x}, class {}", c.class));
     }
-    let seed = held.instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot as u64;
+    let seed = instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot;
     let content = candidates[super::pick(seed, candidates.len(), 1)[0]];
     // Our stand-in Light (the 1:1 decode rules are a later change); the element carries it under D1_DROP_LIGHT.
     let mut light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
@@ -108,13 +120,11 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
             light = guardian_decode_light(basis, tier, seed);
         }
     }
-    let item = Item::instanced(content, work.mint_soid(), light);
-    let slot = store::give(&mut work, Owner::Character(chr), bucket, item.clone(), 1)
+    let item = Item::instanced(content, soid, light);
+    let slot = store::give(work, Owner::Character(chr), bucket, item.clone(), 1)
         .map_err(|e| Refusal { status: Status::NoInventorySpace, why: e })?;
-    *s = work;
     Ok(Purchase {
-        what: format!("decoded engram {engram} at vendor {vendor} sale {sale}: {content} (tier {tier}, one of {} candidates) -> bucket {bucket:#x} slot {slot}",
-                      candidates.len()),
+        what: format!("engram {engram} opened into {content} (tier {tier}, one of {} candidates) -> bucket {bucket:#x} slot {slot}", candidates.len()),
         item, bucket, slot, receipt: None,
     })
 }
@@ -139,6 +149,21 @@ mod tests {
         assert_eq!((r.bucket, r.tier), (0x08, 6));
         assert!(r.class == 0 || r.class == 3, "a Titan's or any class's");
         assert_ne!(p.item.content, 4690, "the sold stand-in is replaced");
+    }
+
+    /// The Cryptarch's engrams for Legendary Marks open as they are bought: 4739 itself can never be decrypted.
+    #[test]
+    fn a_bought_engram_opens_at_once() {
+        let m = market();
+        let mut s = rich();
+        give(&mut s, Owner::Account, 0x23, Item::stack(4548, 0), 200).unwrap();
+        let before = count(&s, Owner::Account, 0x23, 4548);
+        let p = buy(&mut s, &m, CHR, 17, 46, Clock { unix: WEDNESDAY, stamp: 1 }, BuyOptions { check_stock: false, ..Default::default() }).unwrap();
+        assert_eq!(before - count(&s, Owner::Account, 0x23, 4548), 135, "the price is paid");
+        let r = crate::tables::tables().items[&p.item.content];
+        assert_eq!((r.bucket, r.tier), (0x03, 5), "a Legendary special weapon");
+        assert_ne!(r.item_type, 8, "not an engram");
+        assert_eq!(count(&s, Owner::Character(CHR), 0x03, 4739), 0);
     }
 
     #[test]

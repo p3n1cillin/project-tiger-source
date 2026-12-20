@@ -62,6 +62,22 @@ pub fn character<S: PlayerStore + ?Sized>(s: &S, chr: CharacterId) -> Result<sto
         .ok_or_else(|| Refusal { status: Status::UnknownError, why: format!("no character {chr:#x}") })
 }
 
+/// Take a sale's price.
+fn pay<S: PlayerStore + Clone>(work: &mut S, chr: CharacterId, costs: &[(u16, u32, u8)]) -> Result<(), Refusal> {
+    for &(ci, q, b) in costs {
+        if q == 0 {
+            continue;
+        }
+        let o = store::owner_of(b, chr);
+        let have = store::count(&*work, o, b, ci);
+        if have < u64::from(q) {
+            return refuse(Status::NoFunds, format!("{ci} (bucket {b:#x}): have {have}, price {q}"));
+        }
+        store::take(work, o, b, ci, q).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
+    }
+    Ok(())
+}
+
 pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, clock: Clock, opts: BuyOptions) -> Result<Purchase, Refusal> {
     let Some(sold) = m.sales.get(&(vendor, sale)).cloned() else {
         return refuse(Status::NotAvailable, format!("vendor {vendor} has no sale {sale}"));
@@ -89,19 +105,15 @@ pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vend
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::check(&work, m, chr, vendor, sale, &title, clock)?;
     }
+    if let Some(&engram) = m.t.sealed_engrams.get(&sold.item) {
+        pay(&mut work, chr, &sold.costs)?;
+        let p = cryptarch::open(&mut work, m, &c, engram, sold.item, sold.bucket, None)?;
+        *s = work;
+        return Ok(Purchase { what: format!("vendor {vendor} sale {sale}: bought for {:?}, {}", sold.costs, p.what), ..p });
+    }
     let row = m.t.items.get(&sold.item).copied();
     check_collection(&work, chr, sold.bucket, sold.item, sold.instanced, row.map(|r| r.item_type))?;
-    for &(ci, q, b) in &sold.costs {
-        if q == 0 {
-            continue;
-        }
-        let o = store::owner_of(b, chr);
-        let have = store::count(&work, o, b, ci);
-        if have < u64::from(q) {
-            return refuse(Status::NoFunds, format!("{ci} (bucket {b:#x}): have {have}, price {q}"));
-        }
-        store::take(&mut work, o, b, ci, q).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
-    }
+    pay(&mut work, chr, &sold.costs)?;
     if sold.bucket == store::TEMPORARY {
         // A "Collect" sale: the price is a finished bounty or quest item, and the item is a
         // temporary reward pseudo-item (bucket 0x13 holds one slot). Nothing is stored: the rewards
