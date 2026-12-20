@@ -209,10 +209,8 @@ impl PublicInstance {
         teams.values().map(|&(size, here)| (size as usize).saturating_sub(here)).sum::<usize>() + self.held.iter().map(|h| h.slots).sum::<usize>()
     }
 
-    /// A member arrived: it consumes the reservation it made, if any.
+    /// A member arrived ([`PublicRegistry::drop_holds`] drops the reservation it made).
     fn arrive(&mut self, who: Arrival) {
-        let account = account_of(&who.character).unwrap_or(0);
-        self.held.retain(|h| h.who != account);
         self.members.push(who);
         self.emptied = None;
     }
@@ -324,6 +322,11 @@ pub fn reservations_file_for(snapshot: &std::path::Path) -> std::path::PathBuf {
     std::path::PathBuf::from(s)
 }
 
+/// Whether the responder left reservations to apply.
+pub fn reservations_pending() -> bool {
+    std::env::var_os(INSTANCES_FILE_KNOB).filter(|p| !p.is_empty()).is_some_and(|p| reservations_file_for(std::path::Path::new(&p)).exists())
+}
+
 /// Apply the responder's reservations, then write the snapshot ([`INSTANCES_FILE_KNOB`]).
 pub fn sync_with_responder(registry: &mut PublicRegistry) {
     let Some(path) = std::env::var_os(INSTANCES_FILE_KNOB).filter(|p| !p.is_empty()).map(std::path::PathBuf::from) else { return };
@@ -363,8 +366,6 @@ pub struct PublicRegistry {
     /// the responder places a bubble search on the searcher's own destination: the bubble id is
     /// only a region.
     missions: BTreeMap<u64, Destination>,
-    /// Each account's fireteam id from its mission join (absent = none), for [`Self::attach`].
-    fireteams: BTreeMap<u64, u64>,
     next_id: u64,
     /// The clock origin for [`InstanceView::started_ms`].
     epoch: Instant,
@@ -373,7 +374,7 @@ pub struct PublicRegistry {
 impl PublicRegistry {
     /// Instance host ids are handed out from `first_id` (non-zero; 0 means "no activity host").
     pub fn new(first_id: u64) -> Self {
-        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), fireteams: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
+        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
     }
 
     pub fn get(&self, host_id: u64) -> Option<&PublicInstance> {
@@ -422,11 +423,12 @@ impl PublicRegistry {
             .find(|i| i.key == key && i.holds_fireteam(who.fireteam))
             .map(|i| i.host_id);
         let chosen = mate.or_else(|| self.placement_order(key, size as usize).first().copied());
-        match chosen {
+        let account = account_of(&who.character).unwrap_or(0);
+        let placed = match chosen {
             Some(host) => {
                 let i = self.instances.get_mut(&host).expect("chosen from the map");
                 i.arrive(who);
-                Ok(Placement { host_id: host, kind: JoinKind::Joins })
+                Placement { host_id: host, kind: JoinKind::Joins }
             }
             None => {
                 let host = self.next_id;
@@ -435,8 +437,17 @@ impl PublicRegistry {
                     host,
                     PublicInstance { host_id: host, key, started: now, members: vec![who], emptied: None, advertised: false, held: Vec::new() },
                 );
-                Ok(Placement { host_id: host, kind: JoinKind::Starts })
+                Placement { host_id: host, kind: JoinKind::Starts }
             }
+        };
+        self.drop_holds(account);
+        Ok(placed)
+    }
+
+    /// `who` arrived somewhere, so its search is done: drop its reservations everywhere.
+    fn drop_holds(&mut self, who: u64) {
+        for i in self.instances.values_mut() {
+            i.held.retain(|h| h.who != who);
         }
     }
 
@@ -458,14 +469,12 @@ impl PublicRegistry {
     /// knows every instance that is running. Returns how the character got in.
     pub fn attach(&mut self, host_id: u64, key: InstanceKey, character: impl Into<CharacterRef>, now: Instant) -> JoinKind {
         let character = character.into();
-        // The fireteam id comes from the player's mission join; its size is not in the join, so 1.
-        let fireteam = account_of(&character).and_then(|a| self.fireteams.get(&a).copied()).unwrap_or(0);
-        let me = Arrival { fireteam, ..Arrival::solo(character.clone()) };
         if let Some(i) = self.instances.get_mut(&host_id) {
             // The instance's first member is the one who started it.
             let starter = i.members.first().map(|m| &m.character) == Some(&character);
             if !i.members.iter().any(|m| m.character == character) {
-                i.arrive(me);
+                i.arrive(Arrival::solo(character.clone()));
+                self.drop_holds(account_of(&character).unwrap_or(0));
             }
             return if starter { JoinKind::Starts } else { JoinKind::Joins };
         }
@@ -474,11 +483,12 @@ impl PublicRegistry {
         }
         self.instances.insert(
             host_id,
-            PublicInstance { host_id, key, started: now, members: vec![me], emptied: None, advertised: false, held: Vec::new() },
+            PublicInstance { host_id, key, started: now, members: vec![Arrival::solo(character.clone())], emptied: None, advertised: false, held: Vec::new() },
         );
         if host_id >= self.next_id {
             self.next_id = host_id.wrapping_add(1).max(1);
         }
+        self.drop_holds(account_of(&character).unwrap_or(0));
         JoinKind::Starts
     }
 
@@ -539,10 +549,14 @@ impl PublicRegistry {
     }
 
     /// Drop reservations older than [`RESERVATION_TTL`].
-    pub fn expire_holds(&mut self, now: Instant) {
+    pub fn expire_holds(&mut self, now: Instant) -> usize {
+        let mut n = 0;
         for i in self.instances.values_mut() {
+            let before = i.held.len();
             i.held.retain(|h| now.saturating_duration_since(h.at) < RESERVATION_TTL);
+            n += before - i.held.len();
         }
+        n
     }
 
     /// The instances as the responder's matchmaker reads them: `{"instances": [{"host", "region",
@@ -552,17 +566,6 @@ impl PublicRegistry {
     pub fn note_mission(&mut self, character: &CharacterRef, destination: Destination) {
         if let Some(a) = account_of(character) {
             self.missions.insert(a, destination);
-        }
-    }
-
-    /// `character`'s mission join named `fireteam` (0 = none).
-    pub fn note_fireteam(&mut self, character: &CharacterRef, fireteam: u64) {
-        if let Some(a) = account_of(character) {
-            if fireteam == 0 {
-                self.fireteams.remove(&a);
-            } else {
-                self.fireteams.insert(a, fireteam);
-            }
         }
     }
 
@@ -588,6 +591,8 @@ impl PublicRegistry {
                     "social": social,
                     "players": i.player_count(),
                     "reserved": i.reserved(),
+                    // Per requester, so a searcher can discount its own hold (`reserved` still includes it).
+                    "holds": i.held.iter().map(|h| serde_json::json!({ "who": format!("{:#x}", h.who), "slots": h.slots })).collect::<Vec<_>>(),
                     "capacity": i.key.player_cap(),
                     "started_ms": i.started.saturating_duration_since(self.epoch).as_millis() as u64,
                     // Stream O3: who is in it, by account, so the responder answers a placed search
@@ -921,19 +926,5 @@ mod tests {
         assert_eq!(r.get(FIRST).unwrap().reserved(), 2);
         r.expire_holds(t0 + RESERVATION_TTL);
         assert_eq!(r.get(FIRST).unwrap().reserved(), 0);
-    }
-
-    #[test]
-    fn attach_keeps_the_joins_fireteam_so_mates_land_together() {
-        let now = Instant::now();
-        let mut r = PublicRegistry::new(FIRST);
-        r.note_fireteam(&acct(1), 0xF1);
-        r.note_fireteam(&acct(2), 0xF1);
-        r.attach(FIRST, STEPPES, acct(1), now);
-        r.attach(FIRST + 5, STEPPES, acct(7), now); // a second instance
-        r.attach(FIRST, STEPPES, acct(3), now);
-        r.attach(FIRST, STEPPES, acct(4), now); // FIRST holds 3, the other 1
-        let p = r.place(STEPPES, Arrival { character: acct(2), fireteam: 0xF1, fireteam_size: 1 }, now).unwrap();
-        assert_eq!(p.host_id, FIRST, "the mate's instance, though the other holds fewer");
     }
 }

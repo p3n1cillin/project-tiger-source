@@ -1203,10 +1203,12 @@ impl PublicHost {
     pub fn tick(&self, now: Instant) {
         let host = self.host_id;
         if let Ok(mut r) = self.registry.lock() {
-            r.expire_holds(now);
+            let expired = r.expire_holds(now);
             let gone = r.retire_idle(now, crate::public_registry::EMPTY_INSTANCE_LINGER);
             if !gone.is_empty() {
                 tracing::info!("public registry: retired {} empty instance(s): {gone:x?}", gone.len());
+            }
+            if expired > 0 || !gone.is_empty() || crate::public_registry::reservations_pending() {
                 crate::public_registry::sync_with_responder(&mut r);
             }
         }
@@ -1356,10 +1358,7 @@ impl PublicHost {
             HostRole::PublicInstance { kind, mission_host } => tracing::info!(
                 "⭐ public instance: the join names mission host {mission_host:#018x} ({kind:?}); serving no region                  records and no mission steps, and waiting for the client's slice set to pick the region's list"
             ),
-            HostRole::Mission { kind, fireteam } => {
-                if let Ok(mut r) = self.registry.lock() {
-                    r.note_fireteam(&self.identity, fireteam);
-                }
+            HostRole::Mission { kind, .. } => {
                 // Stream O3: the player's destination, for the responder's bubble placement.
                 if let Some(d) = Destination::from_world_name(world) {
                     if let Ok(mut r) = self.registry.lock() {
