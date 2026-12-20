@@ -526,7 +526,16 @@ def place_of(item):
     if t in QUESTS_TYPES or b in ("BUCKET_BOUNTIES", "BUCKET_MISSION", "BUCKET_TEMPORARY",
                                   "BUCKET_BOOK_SMALL", "BUCKET_BOOK_LARGE"):
         return "quests"
-    return "gear"
+    # No manifest entry to go by (an unnamed item): the game's own bucket still says what it is.
+    return BUCKET_PLACES.get(item.get("bucket"), "gear")
+
+
+BUCKET_PLACES = {
+    1: "consumables", 2: "weapons", 3: "weapons", 4: "weapons", 5: "consumables",
+    7: "armour", 8: "armour", 9: "armour", 10: "armour", 11: "armour",
+    12: "ships", 13: "sparrows", 14: "ghosts", 15: "quests", 25: "emblems", 26: "quests", 27: "shaders",
+    28: "emotes", 29: "ornaments", 30: "sparrows", 36: "artifacts", 37: "ornaments",
+}
 
 
 # Bucket -> index in the profile's 20 x u64 equipped array. This is the responder's measured

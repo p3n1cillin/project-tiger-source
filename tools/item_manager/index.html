@@ -711,7 +711,7 @@ function render(resetScroll) {
     const seen = new Map();
     deduped = [];
     for (const i of ordered) {
-      if (!i.name) { deduped.push(i); continue; }
+      if (!i.name || isClassified(i)) { deduped.push(i); continue; }
       const key = i.name + "\u0001" + (i.type || "");
       if (seen.has(key)) {
         const kept = seen.get(key);

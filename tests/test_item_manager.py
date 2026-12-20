@@ -22,6 +22,10 @@ class ItemManagerTests(unittest.TestCase):
 
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")
+        # An unnamed item has no type: the game's bucket decides.
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": 3}), "weapons")
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": 14}), "ghosts")
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": None}), "gear")
         self.assertEqual(self.im.place_of({"type": "Helmet", "name": "Mask of the Third Man"}), "armour")
         self.assertEqual(self.im.place_of({"type": "Mask", "name": "Skull Mask"}), "masks")
         self.assertEqual(self.im.place_of({"type": "Armor Shader", "name": "Chatterwhite"}), "shaders")
