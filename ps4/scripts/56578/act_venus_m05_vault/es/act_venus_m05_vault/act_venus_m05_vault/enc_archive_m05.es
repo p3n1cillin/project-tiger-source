@@ -28,7 +28,6 @@ act_venus_m05_vault_squadwait cw_2
 act_venus_m05_vault_squadwait cw_3
 act_venus_m05_vault_squadwait cw_4
 act_venus_m05_vault_squadwait cw_5
-act_venus_m05_vault_squadwait cw_6
 
 def arm_squad(sq):
     sq.set_objective(obj_archive_amb1)
@@ -41,14 +40,12 @@ def carry_mark(sq):
         cw_1.mark()
     if sq == sq_downstairs02:
         cw_2.mark()
-    if sq == sq_upper_sniper:
-        cw_3.mark()
     if sq == sq_anchor_vault01:
-        cw_4.mark()
+        cw_3.mark()
     if sq == sq_anchor_vault02:
-        cw_5.mark()
+        cw_4.mark()
     if sq == sq_back_mc:
-        cw_6.mark()
+        cw_5.mark()
     pass
 
 def squad_gone(sq):
@@ -58,14 +55,12 @@ def squad_gone(sq):
         return cw_1.gone(sq_downstairs01, "sq_downstairs01", false, "")
     if sq == sq_downstairs02:
         return cw_2.gone(sq_downstairs02, "sq_downstairs02", false, "")
-    if sq == sq_upper_sniper:
-        return cw_3.gone(sq_upper_sniper, "sq_upper_sniper", false, "")
     if sq == sq_anchor_vault01:
-        return cw_4.gone(sq_anchor_vault01, "sq_anchor_vault01", false, "")
+        return cw_3.gone(sq_anchor_vault01, "sq_anchor_vault01", false, "")
     if sq == sq_anchor_vault02:
-        return cw_5.gone(sq_anchor_vault02, "sq_anchor_vault02", false, "")
+        return cw_4.gone(sq_anchor_vault02, "sq_anchor_vault02", false, "")
     if sq == sq_back_mc:
-        return cw_6.gone(sq_back_mc, "sq_back_mc", false, "")
+        return cw_5.gone(sq_back_mc, "sq_back_mc", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -77,10 +72,9 @@ script carry_clock():
         held = cw_0.observe(sq_downstairs_shanks, "sq_downstairs_shanks", false, "") or held
         held = cw_1.observe(sq_downstairs01, "sq_downstairs01", false, "") or held
         held = cw_2.observe(sq_downstairs02, "sq_downstairs02", false, "") or held
-        held = cw_3.observe(sq_upper_sniper, "sq_upper_sniper", false, "") or held
-        held = cw_4.observe(sq_anchor_vault01, "sq_anchor_vault01", false, "") or held
-        held = cw_5.observe(sq_anchor_vault02, "sq_anchor_vault02", false, "") or held
-        held = cw_6.observe(sq_back_mc, "sq_back_mc", false, "") or held
+        held = cw_3.observe(sq_anchor_vault01, "sq_anchor_vault01", false, "") or held
+        held = cw_4.observe(sq_anchor_vault02, "sq_anchor_vault02", false, "") or held
+        held = cw_5.observe(sq_back_mc, "sq_back_mc", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -139,7 +133,8 @@ def begin_fight():
     sc_fight.wake()
 
 # The downstairs squads when the party is in the archive, then the upper sniper,
-# the vault's anchors and the back squad.
+# the vault's anchors and the back squad. The sniper is not waited for: it can stay
+# where the party cannot reach it.
 script sc_fight():
     pt_archive01.reset()
     sleep_until(pt_archive01.is_triggered())
@@ -149,7 +144,7 @@ script sc_fight():
     carry_mark(sq_downstairs_shanks)
     sq_downstairs_shanks.place()
     sleep_until(squads_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], []))
-    fight([sq_upper_sniper], [])
+    place_squads([sq_upper_sniper], [])
     fight([sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], [])
     fight_done = true
 

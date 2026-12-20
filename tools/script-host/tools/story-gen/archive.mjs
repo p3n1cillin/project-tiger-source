@@ -131,11 +131,12 @@ set_activity_complete()`,
     sc_fight.wake()
 
 # The downstairs squads when the party is in the archive, then the upper sniper,
-# the vault's anchors and the back squad.
+# the vault's anchors and the back squad. The sniper is not waited for: it can stay
+# where the party cannot reach it.
 script sc_fight():
     sleep_until(pt_archive01.is_triggered())
     ${e.F(/^sq_downstairs/)}
-    ${e.F("sq_upper_sniper")}
+    ${e.P("sq_upper_sniper")}
     ${e.F(/^sq_anchor_vault/, "sq_back_mc")}
     fight_done = true
 
