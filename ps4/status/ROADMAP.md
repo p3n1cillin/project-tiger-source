@@ -1,6 +1,6 @@
 # Roadmap: from here to the whole game
 
-Updated: 20 December 2026. **Update this file in the same pull request as any change that moves a
+Updated 20 December 2026. **Update this file in the same pull request as any change that moves a
 milestone.** [`docs/STATUS.md`](../../docs/STATUS.md) has the evidence, row by row.
 [`docs/COVERAGE.md`](../../docs/COVERAGE.md) lists every Year 3 system. [`TODO.md`](TODO.md) is the work queue.
 
