@@ -164,6 +164,8 @@ pub struct InstanceGroup {
     physics_host: Option<usize>,
     generation: u64,
     next_join: u64,
+    /// The activity its startup request launched and the one named beside it.
+    launched: Option<(u16, u16)>,
 }
 
 impl InstanceGroup {
@@ -481,6 +483,16 @@ impl GroupLink {
         self.lock().reserve(host, peers, true);
     }
 
+    /// What the startup request for `host` launched: an activity and the map named beside it.
+    pub fn launch(&self, host: u64, activity: u16, map: u16) {
+        self.lock().groups.entry(host).or_default().launched = Some((activity, map));
+    }
+
+    /// The map the startup request for `host` named beside `activity`.
+    pub fn launched_map(&self, host: u64, activity: u16) -> Option<u16> {
+        self.lock().get(host)?.launched.filter(|l| l.0 == activity).map(|l| l.1)
+    }
+
     /// udt 12 `request_peer_reservation` (`{u32, u32, i32 count @8, identity[20] @0x10}`,
     /// `0x29A760`) and udt 13 `release_peer_reservation` (the machine id at `+8`, `0x29A990`).
     pub fn on_reservation_message(&self, udt: u32, image: &[u8]) {
@@ -700,6 +712,9 @@ mod tests {
         let id = |r: &[u8]| -> Identity { r[0x10..0x38].try_into().unwrap() };
         let mut a = GroupLink::new(groups.clone(), 1);
         a.reserve_startup(HOST, &[id(&ra), id(&rb)]);
+        a.launch(HOST, 410, 131);
+        let other = GroupLink::new(groups.clone(), 9);
+        assert_eq!((other.launched_map(HOST, 410), other.launched_map(HOST, 401)), (Some(131), None), "every member learns the map");
         assert_eq!(a.join(0, &ra).unwrap().1.slot, 0);
         let mut image = solo_image(&ra);
         assert!(a.compose(&mut image));

@@ -733,6 +733,8 @@ pub struct ActivityInstance {
     activity_remaps: std::collections::HashSet<u32>,
     /// This join's launched hash, when a remap served another activity in its place.
     remapped_launch: Option<u32>,
+    /// The Private Match game type launched, when `activity_index` is the map it plays on.
+    launched_mode: Option<u16>,
     /// ⭐ `D1_AH_SENSOR_STAMP=1`: frame udt 5 as the live hosts did (see [`SensorStamp`]).
     /// `None` (default) keeps every frame as built: stamp 0, `init = 1`, no heartbeats.
     sensor_stamp: Option<SensorStamp>,
@@ -1018,6 +1020,7 @@ impl ActivityInstance {
             activity_follow: None,
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
+            launched_mode: None,
             sensor_last_sent: None,
             sensor_stamp: None,
             script_bridge: None,
@@ -1727,7 +1730,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.activity_index, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -1922,6 +1925,17 @@ impl ActivityInstance {
                         "activity follow: no known launched activity; publishing the configured index {}",
                         self.activity_index
                     );
+                }
+                // A Private Match: the launched game type has no world; the map chosen with it has.
+                let mode = self.activity_index;
+                let host = crate::group::requested_host(struct_image).unwrap_or(self.ah_id);
+                let map = self.group.as_ref().and_then(|g| g.launched_map(host, mode)).filter(|m| *m != mode);
+                self.launched_mode = map
+                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref()))
+                    .map(|_| mode);
+                if let (Some(_), Some(map)) = (self.launched_mode, map) {
+                    tracing::info!("⭐ private match: game type {mode} on map {map}");
+                    self.activity_index = map;
                 }
                 self.presence_gen = crate::discord_status::announce_activity(self.activity_index);
                 if let Some(w) = self.world_table.get(&self.activity_index).cloned() {
@@ -3420,9 +3434,14 @@ impl ActivityInstance {
 /// team list has no score (native run, 14 Dec). Which entry the live service named is open; 0 is
 /// the first. Unset, or the index not listed: the state is not touched.
 fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
-    if knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index)) {
+    if playlist_named(index, knob) {
         s.set_playlist(index, 0);
     }
+}
+
+/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
+fn playlist_named(index: u16, knob: Option<&str>) -> bool {
+    knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
 }
 
 #[cfg(test)]

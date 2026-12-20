@@ -41,20 +41,36 @@ fn schemas() -> Result<&'static d1_rsat::Schemas, String> {
     d1_rsat::schemas().map_err(|e| e.to_string())
 }
 
-/// The peers an activity-host startup request (BAP 6's bitstream) holds places for.
+/// An activity-host startup request (BAP 6's bitstream).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Startup {
+    /// The peers it holds places for.
+    pub peers: Vec<crate::group::Identity>,
+    /// The activity launched, and the one beside it. A Private Match launches its game type
+    /// (410 Skirmish) and names the chosen map here (131 The Anomaly).
+    pub activity: u16,
+    pub map: u16,
+}
+
+/// Read a startup request.
 ///
 /// `0x760DF0` lists every peer of the requesting session in the udt-8 struct: an i32 count at
 /// `+0x698`, then one 40-byte identity each, the record a membership member starts with.
-pub fn startup_reservations(bitstream: &[u8]) -> Result<Vec<crate::group::Identity>, String> {
+pub fn startup_request(bitstream: &[u8]) -> Result<Startup, String> {
     let s = schemas()?;
     let tag = d1_oracle::activity_host::startup_request_tag().map_err(|e| e.to_string())?;
     let image = d1_rsat::Decoder::new(s).decode(tag, bitstream).map_err(|e| e.to_string())?.object;
-    let set: Vec<String> = image[..STARTUP_RESERVATIONS].chunks(4).enumerate().filter(|(_, w)| w.iter().any(|b| *b != 0)).map(|(i, w)| format!("{:x}:{}", 4 * i, w.iter().rev().map(|b| format!("{b:02x}")).collect::<String>())).collect();
-    tracing::info!("startup request holds {}", set.join(" "));
-    Ok(crate::group::identities(&image, STARTUP_RESERVATIONS, STARTUP_RESERVATIONS + 8))
+    let index = |at: usize| image.get(at..at + 2).map_or(0xFFFF, |b| u16::from_le_bytes(b.try_into().unwrap()));
+    Ok(Startup {
+        peers: crate::group::identities(&image, STARTUP_RESERVATIONS, STARTUP_RESERVATIONS + 8),
+        activity: index(STARTUP_ACTIVITY),
+        map: index(STARTUP_MAP),
+    })
 }
 
 const STARTUP_RESERVATIONS: usize = 0x698;
+const STARTUP_ACTIVITY: usize = 0x0E;
+const STARTUP_MAP: usize = 0x12;
 
 /// Say once per (udt, direction) that it is on the client's codec, and why.
 fn note_oracle(udt: u32, dir: &str, why: &str) {
@@ -367,13 +383,14 @@ mod tests {
         let mut image = vec![0u8; s.get(tag).unwrap().struct_size as usize];
         assert_eq!(image.len(), 0x9D8, "the size 0x29A0D0 sends");
         image[STARTUP_RESERVATIONS] = 2;
+        (image[STARTUP_ACTIVITY], image[STARTUP_ACTIVITY + 1], image[STARTUP_MAP]) = (0x9A, 1, 131);
         let peers: Vec<crate::group::Identity> = [1u8, 2].map(|n| std::array::from_fn(|i| n * 16 + (i % 8) as u8)).to_vec();
         for (i, p) in peers.iter().enumerate() {
             let at = STARTUP_RESERVATIONS + 8 + i * p.len();
             image[at..at + p.len()].copy_from_slice(p);
         }
         let wire = d1_rsat::Encoder::new(s).encode(tag, &image).unwrap().payload;
-        assert_eq!(startup_reservations(&wire).unwrap(), peers);
+        assert_eq!(startup_request(&wire).unwrap(), Startup { peers, activity: 410, map: 131 });
     }
 
     /// The audited lifetime frame natively is the frame the oracle builds, and its stamp offset is

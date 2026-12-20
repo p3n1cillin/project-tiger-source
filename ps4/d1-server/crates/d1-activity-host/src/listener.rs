@@ -390,10 +390,11 @@ impl AhConnection {
                                 .answer_manager_request(&req)
                                 .map_err(|e| e.to_string())?;
                             if let Some(link) = self.instance.group() {
-                                match crate::native::startup_reservations(&req.bitstream) {
-                                    Ok(peers) => {
-                                        tracing::info!("startup request: places held for {} peer(s) on host {:#018x}", peers.len(), answer.1.ah_id);
-                                        link.reserve_startup(answer.1.ah_id, &peers);
+                                match crate::native::startup_request(&req.bitstream) {
+                                    Ok(s) => {
+                                        tracing::info!("startup request: activity {} map {}, places held for {} peer(s) on host {:#018x}", s.activity, s.map, s.peers.len(), answer.1.ah_id);
+                                        link.reserve_startup(answer.1.ah_id, &s.peers);
+                                        link.launch(answer.1.ah_id, s.activity, s.map);
                                     }
                                     Err(e) => tracing::warn!("startup request: reservations not read ({e})"),
                                 }
