@@ -1,4 +1,4 @@
-# Contributor checkpoint — 15 December 2026
+# Contributor checkpoint — 19 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -17,14 +17,17 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (15 December 2026)
+## What works today (19 December 2026)
 
 For testers, in plain words:
 
 - You can start the story missions from Missions & strikes in the launcher, on Our servers. Most of them load.
 - Two have been finished by a tester: Fist of Crota and The Wakening (The Wakening only by teleporting through doors that stay shut).
 - Most of the others stall at an early objective, or at the last one. The table below says where.
-- Eight missions used to crash as they loaded. Seven of them now start on Our servers without waypoint markers, and "go to" steps still finish. A tester's newest notes show Queen's Ransom and The Archive starting and exiting cleanly. The Coming War still crashes soon after the player starts walking.
+- Eight missions used to crash as they loaded. They start now, and from the next server update their waypoint markers are back (#1191). Seen in the game on 19 December for two of them (187 and The Coming War, hosted lab run, build 56578). A crash in The Coming War after a short walk was reported before this and has not been checked again.
+- Playing together (beta, 0.1.29): with the Play together switch on (Settings, Servers tab, on Our servers) players share one server, see each other in the roster, invite each other from the game's own menu and launch missions as a fireteam (#1180, #1187, #1189). Seen in the game on 19 December (build 56578, emulator 6b5caa71): two games, each through its own connection to the hosted server, both on one PC, played Restoration together. Not seen yet: two separate PCs, finishing a mission together, orbs, and meeting others in public areas or the Tower. Progress made there stays there.
+- Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
+- Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
 - On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty, Sparrows cannot be summoned, and the special and heavy weapon slots are locked.
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
@@ -108,7 +111,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a t
 | Enemies leaving their spawn (default task, #896) | Off | Cause seen in the lab on 14 December (build 56578, release 0.1.19, Our servers, lab key): a group whose row names no task stood still (0 to 7 m in seven minutes); with a default task the same eight groups moved 10 to 110 m. The choice of task is ours, not the original's. Most placed groups in strikes, patrols and many missions name no encounter at all and are not covered. |
 | Restoration start position (#876) | Live | Not yet seen in game. |
 | A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |
-| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) start without waypoint markers | Live, new sessions | Seen by testers: the notes show seven of them played to a stall, and the two newest notes (Queen's Ransom, The Archive, after the update) show them starting, with location objectives still advancing and a clean exit; the older notes for the others are not dated to the update. The Coming War still crashes after a short walk. The cause is found in the game's code: a field of the objective that the game reads as a map area number gets our server's own id, and the game looks up that area without checking it is loaded. A setting that sends no area number instead (#1073) is built and not yet tried in game. Our servers set `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` to those eight activities, and the play profile sets the same for This PC from the next release. |
+| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) have their waypoint markers again | From the next server update and 0.1.29 | Seen in the game for two of them: 187 and 235 loaded and stayed up with the markers sent (19 December, hosted, trial 0.1.29). The other six had the same cause (the path hint, left out since #1073) and are not yet checked one by one. The Coming War (235) was also reported crashing after a short walk; that walk is not checked. |
 
 ## Where the PS4 route stands
 

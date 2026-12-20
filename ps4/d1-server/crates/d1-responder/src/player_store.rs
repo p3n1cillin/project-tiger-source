@@ -574,11 +574,55 @@ pub fn parse_account_slots(spec: &str) -> BTreeMap<u16, (u16, u32)> {
     out
 }
 
-fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String, String>) -> Character {
+/// The ids the committed fixtures carry.
+const FIXTURE_IDS: Identity = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
+
+/// `payload` with the fixtures' account, character and profile ids replaced by `id`'s, each in place: the client
+/// refuses an object whose own id is not the one it is served under
+/// (`investment_server_object_queuez_id_mismatch_in_header_and_rsat_payload`). An id is 64 plain bits at any bit
+/// offset. Not a decode and re-encode: that sends every absent field as zero (HUD opacity 0).
+pub fn with_ids(payload: Vec<u8>, id: Identity) -> Vec<u8> {
+    swap_ids(payload, &[(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)])
+}
+
+/// [`with_ids`] for any (old, new) pairs.
+fn swap_ids(mut payload: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
+    if swaps.iter().all(|(old, new)| old == new) {
+        return payload;
+    }
+    let (mut window, mut bit) = (0u64, 0usize);
+    while bit < payload.len() * 8 {
+        window = window << 1 | u64::from(payload[bit / 8] >> (7 - bit % 8) & 1);
+        bit += 1;
+        if let Some((_, new)) = swaps.iter().find(|(old, _)| bit >= 64 && *old == window) {
+            for k in 0..64 {
+                let (at, mask) = ((bit - 64 + k) / 8, 0x80u8 >> ((bit - 64 + k) % 8));
+                if new >> (63 - k) & 1 == 1 { payload[at] |= mask } else { payload[at] &= !mask }
+            }
+            window = 0;
+        }
+    }
+    payload
+}
+
+/// [`swap_ids`] for an object image: the ids are 8-byte little-endian at any byte offset.
+fn swap_ids_le(mut image: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
+    let mut at = 0;
+    while at + 8 <= image.len() {
+        let v = u64::from_le_bytes(image[at..at + 8].try_into().unwrap());
+        match swaps.iter().find(|(old, new)| *old == v && old != new) {
+            Some((_, new)) => { image[at..at + 8].copy_from_slice(&new.to_le_bytes()); at += 8 }
+            None => at += 1,
+        }
+    }
+    image
+}
+
+fn seed_character(src: &Sources, id: Identity, seeded: &mut BTreeMap<String, String>) -> Character {
     let read = |k: &str, p: &Option<String>, seeded: &mut BTreeMap<String, String>| {
         let p = p.as_ref()?;
         seeded.insert(k.into(), p.clone());
-        std::fs::read(p).ok()
+        std::fs::read(p).ok().map(|b| with_ids(b, id))
     };
     let profile = read("D1_PROFILE_FILE", &src.profile_file, seeded);
     let character = read("D1_CHARACTER_FILE", &src.character_file, seeded);
@@ -592,7 +636,7 @@ fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String
         read_roster_dir(d)
     }).unwrap_or_default().into_iter().map(|(name, payload)| Card { name, payload }).collect();
     Character {
-        profile_soid,
+        profile_soid: id.profile,
         profile_source: if profile.is_some() { "seed:D1_PROFILE_FILE".into() } else { "seed:none".into() },
         profile,
         character,
@@ -605,11 +649,12 @@ fn seed_character(src: &Sources, profile_soid: u64, seeded: &mut BTreeMap<String
 /// A new record from the fixture knobs: what the store serves first is what they serve.
 pub fn seed(src: &Sources, account: u64, character: u64, profile_soid: u64) -> Record {
     let mut seeded = BTreeMap::new();
-    let chr = seed_character(src, profile_soid, &mut seeded);
+    let id = Identity { account, character, profile: profile_soid };
+    let chr = seed_character(src, id, &mut seeded);
     let mut acct = Account::default();
     if let Some(p) = &src.account_file {
         seeded.insert("D1_ACCOUNT_FILE".into(), p.clone());
-        acct.payload = std::fs::read(p).ok();
+        acct.payload = std::fs::read(p).ok().map(|b| with_ids(b, id));
     }
     if let Some(spec) = &src.unlock_flags {
         seeded.insert("D1_UNLOCK_FLAGS".into(), spec.clone());
@@ -628,6 +673,69 @@ pub fn seed(src: &Sources, account: u64, character: u64, profile_soid: u64) -> R
         characters: BTreeMap::from([(soid_key(character), chr)]),
         history: Vec::new(),
         player: String::new(),
+    }
+}
+
+// ── starting a player from a copy of their Guardian (D1_STORE_IMPORT) ──────────────────────
+
+/// The record `D1_STORE_IMPORT` (TSV, `<player name>\t<their store folder>`, `#` comments) holds for the
+/// player filed in `dir` under `id`, with every identity in it replaced by `id`'s; None (after a warning)
+/// when there is none, so the caller seeds from the fixtures. Read-only on the source folder: the record
+/// is parsed from its bytes (no `read_json_recovering`, which moves a bad file aside). One character
+/// is kept: the one at the source's own `D1_CHARACTER_SOID`, else the first created or played, else the
+/// first; the source's others are not copied (each is keyed by an id the new player would not have).
+fn import_record(tsv: &Path, dir: &Path, id: Identity) -> Option<Record> {
+    let player = filed_player(dir, &id)?;
+    let folder = std::fs::read_to_string(tsv).ok()?.lines().filter_map(|l| {
+        let (name, folder) = l.split_once('\t')?;
+        (!l.starts_with('#') && name == player).then(|| PathBuf::from(folder.trim()))
+    }).next()?;
+    let imported = (|| -> anyhow::Result<Record> {
+        let mut files = std::fs::read_dir(&folder)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("account-") && n.ends_with(".json"))
+        }).collect::<Vec<_>>();
+        let own = Store::file_for(&folder, Identity::from_env().account);
+        let file = if files.len() == 1 { files.remove(0) } else if files.contains(&own) { own } else { anyhow::bail!("no single account record in the folder") };
+        let mut r = migrate(serde_json::from_slice(&std::fs::read(&file)?)?)?;
+        let own_key = soid_key(Identity::from_env().character);
+        let key = if r.characters.contains_key(&own_key) { own_key } else {
+            r.characters.iter().find(|(_, c)| c.created || c.has_progress()).or_else(|| r.characters.iter().next())
+                .map(|(k, _)| k.clone()).ok_or_else(|| anyhow::anyhow!("the record has no character"))?
+        };
+        let mut c = r.characters.remove(&key).unwrap();
+        let old = Identity { account: r.account_soid, character: u64::from_str_radix(key.trim_start_matches("0x"), 16)?, profile: c.profile_soid };
+        let swaps = [(old.account, id.account), (old.character, id.character), (old.profile, id.profile)];
+        let both = |b: Vec<u8>| swap_ids_le(swap_ids(b, &swaps), &swaps);
+        let opt = |b: &mut Option<Vec<u8>>| *b = b.take().map(both);
+        opt(&mut c.profile);
+        opt(&mut c.profile_object);
+        opt(&mut c.character);
+        opt(&mut c.character_user_data);
+        for i in &mut c.items {
+            i.element = both(std::mem::take(&mut i.element));
+        }
+        for card in &mut c.roster {
+            card.payload = both(std::mem::take(&mut card.payload));
+        }
+        c.profile_soid = id.profile;
+        opt(&mut r.account.payload);
+        opt(&mut r.account.account_user_data);
+        r.account_soid = id.account;
+        r.player = player.clone();
+        r.revision = 0;
+        r.history.clear();
+        r.characters = BTreeMap::from([(soid_key(id.character), c)]);
+        Ok(r)
+    })();
+    match imported {
+        Ok(r) => {
+            tracing::warn!("      💾 player store: '{player}' ({:#x}) starts from a copy of their Guardian (D1_STORE_IMPORT)", id.account);
+            Some(r)
+        }
+        Err(e) => {
+            tracing::warn!("      ⛔ player store: '{player}' not imported ({e:#}); seeding from the fixtures");
+            None
+        }
     }
 }
 
@@ -744,6 +852,13 @@ impl Store {
     /// Load the account's record, or seed it from `src` (and save) when there is none. A record
     /// without this character gets the character seeded beside the others.
     pub fn open(dir: &Path, account: u64, character: u64, profile_soid: u64, src: &Sources) -> anyhow::Result<Store> {
+        let import = std::env::var_os("D1_STORE_IMPORT").filter(|p| !p.is_empty()).map(PathBuf::from);
+        Self::open_importing(dir, account, character, profile_soid, src, import.as_deref())
+    }
+
+    /// [`Store::open`]; a player with no file yet, named in the `D1_STORE_IMPORT` TSV `import`, starts from
+    /// a copy of their record there instead of the fixtures ([`import_record`]).
+    pub fn open_importing(dir: &Path, account: u64, character: u64, profile_soid: u64, src: &Sources, import: Option<&Path>) -> anyhow::Result<Store> {
         std::fs::create_dir_all(dir)?;
         let path = Self::file_for(dir, account);
         let mut seeded = false;
@@ -763,13 +878,15 @@ impl Store {
             r
         } else {
             seeded = true;
-            seed(src, account, character, profile_soid)
+            import
+                .and_then(|tsv| import_record(tsv, dir, Identity { account, character, profile: profile_soid }))
+                .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
                             refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0 };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
-            let chr = seed_character(src, profile_soid, &mut extra);
+            let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
             s.record.characters.insert(soid_key(character), chr);
             s.save(&format!("character {character:#x} seeded from the fixtures"))?;
         } else if seeded {
@@ -814,8 +931,8 @@ impl Store {
     /// look thread must still match.
     pub fn begin_created(&mut self, src: &Sources) -> u64 {
         if self.keep_earlier_guardian() {
-            let profile_soid = self.chr().profile_soid;
-            let fresh = seed_character(src, profile_soid, &mut BTreeMap::new());
+            let id = self.identity();
+            let fresh = seed_character(src, id, &mut BTreeMap::new());
             *self.chr_mut() = fresh;
         }
         self.pending_created = true;
@@ -886,10 +1003,10 @@ impl Store {
     pub fn start_over(&mut self, src: &Sources) -> anyhow::Result<()> {
         self.pending_created = false;
         self.generation += 1; // a look thread still running is discarded
-        let profile_soid = self.chr().profile_soid;
+        let id = self.identity();
         self.record.characters.clear();
         let mut extra = BTreeMap::new();
-        self.record.characters.insert(soid_key(self.character), seed_character(src, profile_soid, &mut extra));
+        self.record.characters.insert(soid_key(self.character), seed_character(src, id, &mut extra));
         self.save("start-over: every character removed")?;
         self.save("start-over: cleared record kept as the previous copy")
     }
@@ -1962,6 +2079,15 @@ fn global() -> Option<&'static Mutex<Store>> {
                         Err(e) => tracing::warn!("      ⛔ D1_STORE_SEED_COMPLETED: activity {index} not completed ({e:#})"),
                     }
                 }
+                // The Director's Tower node needs the arrival cinematic's completion (165, sub 41).
+                // A player who left before its end, or whose session never ran it, had the Tower
+                // locked for good: the client does not launch the cinematic again.
+                if arrival_unrecorded(&s.chr().completions) {
+                    match seed_completion(&mut s, TOWER_ARRIVAL) {
+                        Ok(w) => tracing::warn!("      💾 the Tower is open to a Guardian past A Guardian Rises: {w}"),
+                        Err(e) => tracing::warn!("      ⛔ the Tower arrival is not recorded ({e:#}): the Tower stays locked"),
+                    }
+                }
                 // Reputation granted while the profile was undecoded, or a record from before the
                 // profile carried it, is folded in first; then a changed object is re-encoded.
                 // At sign-on only the served bytes exist: decode them for this (p1b/p2).
@@ -2002,7 +2128,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     start_control(path);
                 }
                 start_periodic_save(cfg.save_every);
-                crate::vendor::repair_loadout_after_signon();
+                crate::vendor::repair_loadout_after_signon(None);
                 Some(Mutex::new(s))
             }
             Err(e) => {
@@ -2011,6 +2137,14 @@ fn global() -> Option<&'static Mutex<Store>> {
             }
         }
     }).as_ref()
+}
+
+/// The Tower arrival cinematic that follows A Guardian Rises (164).
+const TOWER_ARRIVAL: u16 = 165;
+
+/// Whether A Guardian Rises is completed and the cinematic after it is not.
+fn arrival_unrecorded<T>(completions: &BTreeMap<u16, T>) -> bool {
+    completions.contains_key(&164) && !completions.contains_key(&TOWER_ARRIVAL)
 }
 
 /// `D1_STORE_SEED_COMPLETED=164[,…]`: the activity indices to seed completed (lab only).
@@ -2588,6 +2722,13 @@ fn fixture_default_dyes(content: u16) -> Option<Vec<(u8, u16)>> {
     t.get(&content).map(|v| v.iter().filter_map(|(c, d)| Some((u8::try_from(*c).ok()?, u16::try_from(*d).ok()?))).collect())
 }
 
+/// Whether a shader leaves this channel of an item alone (the definition's locked dyes).
+fn dye_locked(content: u16, channel: u8) -> bool {
+    static T: OnceLock<std::collections::HashMap<u16, Vec<(u32, u32)>>> = OnceLock::new();
+    let t = T.get_or_init(|| item_pairs("item-locked-dyes.tsv"));
+    t.get(&content).is_some_and(|v| v.iter().any(|d| d.0 == channel as u32))
+}
+
 /// The committed art table in the art caches, read once (rows a codec lookup found stay). Whether it
 /// is loaded.
 fn art_table_loaded() -> bool {
@@ -2680,18 +2821,23 @@ const DYE_SLOTS: usize = 6;
 const DEFINITION_DYE_LIST: u32 = 0x8080_101C;
 
 /// The default dyes in an item definition's bytes; empty when it lists none.
+/// A definition can hold two of these lists, which never disagree on a channel: a shader's default and
+/// custom dyes (a third of the shaders name one dye in the first and all three in the second), or an
+/// armour piece's locked and default dyes. So a channel the first leaves out is taken from the next.
 pub fn definition_dyes(def: &[u8]) -> Vec<(u8, u16)> {
     let marker = DEFINITION_DYE_LIST.to_le_bytes();
-    let Some(at) = def.windows(4).position(|w| w == marker) else { return Vec::new() };
-    let Some(count) = at.checked_sub(8).and_then(|c| def.get(c..c + 4)).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else {
-        return Vec::new();
-    };
-    (0..(count as usize).min(DYE_SLOTS))
-        .filter_map(|k| {
+    let mut dyes: Vec<(u8, u16)> = Vec::new();
+    for at in (8..def.len().saturating_sub(3)).filter(|&i| def[i..i + 4] == marker) {
+        let count = u32::from_le_bytes(def[at - 8..at - 4].try_into().unwrap()) as usize;
+        for k in 0..count.min(DYE_SLOTS) {
             let e = at + 8 + 4 * k;
-            Some((*def.get(e)?, u16::from_le_bytes(def.get(e + 2..e + 4)?.try_into().ok()?)))
-        })
-        .collect()
+            let Some(b) = def.get(e..e + 4) else { break };
+            if dyes.len() < DYE_SLOTS && dyes.iter().all(|d| d.0 != b[0]) {
+                dyes.push((b[0], u16::from_le_bytes([b[2], b[3]])));
+            }
+        }
+    }
+    dyes
 }
 
 /// Write `dyes` into an entry's dye block; unused slots are channel 0xFF (never asked for).
@@ -2972,6 +3118,7 @@ fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Re
         .lock()
         .map_err(|_| anyhow::anyhow!("poisoned"))?
         .insert(pk, (peer, key, character));
+    crate::players::card_changed();
     Ok(())
 }
 
@@ -2982,37 +3129,15 @@ pub fn push_waiting() -> bool {
         || account_push_file().is_some_and(|p| p.exists())
         || loadout_pushes().lock().is_ok_and(|p| p.contains_key(&pk))
         || crate::investment::starter_quest::waiting()
+        || crate::players::card_due()
 }
 
 /// The loadout an equip changed for the current player, taken once for the connection to push.
 pub fn take_loadout_push() -> Option<(Vec<u8>, u64, Vec<u8>)> {
     let pk = player_push_key();
     let (peer, key, character) = loadout_pushes().lock().ok()?.remove(&pk)?;
-    if !roster_cards_profile_soid_enabled() {
-        return Some((peer, key, character));
-    }
-    let profile = view(|s| s.chr().profile_soid).unwrap_or(0);
-    if profile == 0 || key == profile {
-        return Some((peer, key, character));
-    }
-    match rekey_peer_card(&peer, key, profile) {
-        Ok(p) => Some((p, profile, character)),
-        Err(e) => {
-            tracing::warn!("      ⛔ loadout push: the peer card was not rekeyed to {profile:#x} ({e:#}); pushed under {key:#x}");
-            Some((peer, key, character))
-        }
-    }
-}
-
-/// The peer card (`0x808017FD`) with its key (`+0x00`) changed from `key` to `profile`, read back.
-fn rekey_peer_card(peer: &[u8], key: u64, profile: u64) -> anyhow::Result<Vec<u8>> {
-    let oracle = crate::vendor::oracle_path();
-    let mut obj = crate::vendor::decode_object(&oracle, PEER_VIEW_TAG, peer, "rekey-push")?;
-    anyhow::ensure!(obj.len() >= 8 && obj[..8] == key.to_le_bytes(), "the peer card is not keyed {key:#x}");
-    obj[..8].copy_from_slice(&profile.to_le_bytes());
-    let encoded = crate::vendor::encode(&oracle, PEER_VIEW_TAG, &obj, &crate::vendor::unique_name("rekey-push"))?.0;
-    anyhow::ensure!(crate::vendor::decode_object(&oracle, PEER_VIEW_TAG, &encoded, "rekey-push-check")? == obj, "does not read back");
-    Ok(encoded)
+    let (key, peer) = card_as_served(&format!("f0t1-{key:016x}.bin"), key, peer);
+    Some((peer, key, character))
 }
 
 /// Explicit opt-in for live perk and derived armor stat rebuilds (`D1_LIVE_PERK_REBUILD=1`).
@@ -3029,6 +3154,40 @@ pub fn peer_equipped_instance(index: usize) -> Option<u64> {
     let obj = decoded(&crate::vendor::oracle_path(), PEER_TAG, &payload).ok()?;
     let at = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * index + PEER_ELEMENT_SOID;
     Some(u64::from_le_bytes(obj.get(at..at + 8)?.try_into().ok()?))
+}
+
+/// Equipment entry holding the equipped shader.
+const SHADER_ENTRY: usize = 13;
+
+/// An armour piece's dyes under a shader: the shader's channels replace the piece's own, the piece's
+/// other channels stay, and channels only the shader lists are added (six slots at most).
+fn shader_over(own: &[(u8, u16)], shader: &[(u8, u16)]) -> Vec<(u8, u16)> {
+    let mut out: Vec<(u8, u16)> =
+        own.iter().map(|&(ch, d)| (ch, shader.iter().find(|s| s.0 == ch).map_or(d, |s| s.1))).collect();
+    out.extend(shader.iter().filter(|s| !own.iter().any(|o| o.0 == s.0)));
+    out.truncate(DYE_SLOTS);
+    out
+}
+
+/// Write each worn armour entry (1-5) of the two equipment lists (peer card, character object) with
+/// its own dyes under the shader in entry 13 (no shader, or one without dyes: its own). A locked dye
+/// keeps its colour.
+fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8]) {
+    let content_of = |list: &[u8], i: usize| {
+        let c = u16::from_le_bytes([list[64 * i + 8], list[64 * i + 9]]);
+        (c != 0xFFFF).then_some(c)
+    };
+    let shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    for list in [peer_list, char_list] {
+        for i in 1..=5 {
+            let Some(content) = content_of(list, i) else { continue };
+            if let Some(own) = default_dyes(oracle, content) {
+                let mut shader = shader.clone();
+                shader.retain(|d| !dye_locked(content, d.0));
+                write_entry_dyes(&mut list[64 * i..64 * i + 64], &shader_over(&own, &shader));
+            }
+        }
+    }
 }
 
 /// An equip in the game: the in-world loadout follows. The character screen reads the profile (the
@@ -3078,6 +3237,11 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
     if let Some(d) = &dyes {
         write_entry_dyes(&mut peer_obj[p..p + 64], d);
         write_entry_dyes(&mut char_obj[c..c + 64], d);
+    }
+    // The equipped shader (entry 13) colours the worn armour (entries 1-5): a new shader recolours
+    // all five, new armour takes the shader's dyes.
+    if index == SHADER_ENTRY || (1..=5).contains(&index) {
+        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..]);
     }
     let mut table_note = String::new();
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
@@ -5473,15 +5637,23 @@ fn roster_cards_profile_soid_enabled() -> bool {
 /// The roster cards: the store's (carrying the equipped emblem), or `D1_ROSTER_DIR`'s. Without
 /// `D1_STORE=1` there is no store and the directory is read untouched. With
 /// `D1_ROSTER_CARDS_PROFILE_SOID=1` the store's cards are served under the profile SOID
-/// ([`cards_keyed_to_profile`]).
+/// ([`cards_keyed_to`]); a `D1_MP=1` player's always are, with the contacts under its own account.
 pub fn roster_cards() -> Option<Vec<(String, Vec<u8>)>> {
     if let Some((cards, profile)) = current_store().and_then(|m| m.lock().ok().map(|mut s| {
         let cards = cards_following_emblem(&mut s);
         (cards_following_level(&mut s, cards), s.chr().profile_soid)
     })) {
-        return Some(if roster_cards_profile_soid_enabled() { cards_keyed_to_profile(profile, cards) } else { cards });
+        let account = own_account();
+        return Some(if account.is_some() || roster_cards_profile_soid_enabled() { cards_keyed_to(profile, account, cards) } else { cards });
     }
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
+}
+
+/// The account to key a player's contact cards to: with `D1_MP=1`, a player other than the knobs' own. The
+/// stored cards carry the fixtures' account, and the client looks its cards up by the account it signed on
+/// with, so under the fixtures' key its nameplate stays empty (level 0, Light 0, no emblem).
+fn own_account() -> Option<u64> {
+    crate::players::current().filter(|i| *i != crate::players::primary()).map(|i| i.account)
 }
 
 /// [`roster_cards`] under their stored names and keys (not rekeyed to the profile SOID), for readers that
@@ -5496,8 +5668,8 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
-/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact.
-const WEAPON_BUCKETS: [u8; 4] = [0x02, 0x03, 0x04, 0x24];
+/// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
+const WEAPON_BUCKETS: [u8; 7] = [0x02, 0x03, 0x04, 0x24, 0x0C, 0x0D, 0x1B];
 
 /// `D1_UNLOCK_SLOTS`: on unless the value is `0` (the game's own rule: a held weapon opens its slot).
 /// It was off unless `1` until testers found a special or heavy weapon given by the item manager
@@ -5547,14 +5719,15 @@ const CONTACT_LINK_AT: usize = 0x08;
 /// serve time only (the store keeps its cards). All or nothing: a card that does not decode or encode leaves
 /// every card as stored. Each result is kept per (cards, profile SOID), so the codec runs once per change.
 /// Behind `D1_ROSTER_CARDS_PROFILE_SOID=1`: one observation (10 Dec), unverified in game.
-fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+/// With `account` the contacts are also keyed to it ([`own_account`]).
+fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
     let old = cards.iter().find_map(|(n, _)| {
         n.strip_prefix("f0t1-").or_else(|| n.strip_prefix("f2t1-"))
             .and_then(|k| u64::from_str_radix(k.trim_end_matches(".bin"), 16).ok())
     });
     let Some(old) = old.filter(|o| profile != 0 && *o != profile) else { return cards };
-    let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile);
-    static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
+    let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile, account);
+    static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64, Option<u64>), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
     let done = DONE.get_or_init(Default::default);
     if let Some(hit) = done.lock().ok().and_then(|d| d.get(&sig).cloned()) {
         return hit;
@@ -5562,7 +5735,7 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
     let oracle = crate::vendor::oracle_path();
     let rekey = |name: &str, payload: &[u8]| -> anyhow::Result<(String, Vec<u8>)> {
         let (tag, at, new_name) = if name.starts_with("f0t0-") || name.starts_with("f2t0-") {
-            (CONTACT_TAG, CONTACT_LINK_AT, name.to_string())
+            (CONTACT_TAG, CONTACT_LINK_AT, account.map_or_else(|| name.to_string(), |a| format!("{}{a:016x}.bin", &name[..5])))
         } else if name.starts_with("f0t1-") || name.starts_with("f2t1-") {
             let tag = if name.starts_with("f0t1-") { PEER_VIEW_TAG } else { ROSTER_CARD_TAG };
             (tag, 0, format!("{}{profile:016x}.bin", &name[..5]))
@@ -5575,6 +5748,9 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
             return Ok((name.to_string(), payload.to_vec()));
         }
         obj[at..at + 8].copy_from_slice(&profile.to_le_bytes());
+        if let Some(a) = account.filter(|_| tag == CONTACT_TAG) {
+            obj[..8].copy_from_slice(&a.to_le_bytes());
+        }
         let encoded = crate::vendor::encode(&oracle, tag, &obj, &crate::vendor::unique_name("rekey-card"))?.0;
         let back = crate::vendor::decode_object(&oracle, tag, &encoded, "rekey-card-check")?;
         anyhow::ensure!(back == obj, "{name}: the re-encoded card does not read back");
@@ -5601,15 +5777,16 @@ fn cards_keyed_to_profile(profile: u64, cards: Vec<(String, Vec<u8>)>) -> Vec<(S
 /// mission-1 rifle's card deltas kept the fixtures' key, the client answered
 /// `error.investment_server_object_instance_not_found` and left the game ("pony"). Returns `(key, payload)`.
 pub fn card_as_served(name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
-    if !roster_cards_profile_soid_enabled() {
+    let account = own_account();
+    if account.is_none() && !roster_cards_profile_soid_enabled() {
         return (key, payload);
     }
     let profile = view(|s| s.chr().profile_soid).unwrap_or(0);
-    card_keyed_to(profile, name, key, payload)
+    card_keyed_to(profile, account, name, key, payload)
 }
 
-fn card_keyed_to(profile: u64, name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
-    let Some((name, payload)) = cards_keyed_to_profile(profile, vec![(name.to_string(), payload)]).pop() else { return (key, Vec::new()) };
+fn card_keyed_to(profile: u64, account: Option<u64>, name: &str, key: u64, payload: Vec<u8>) -> (u64, Vec<u8>) {
+    let Some((name, payload)) = cards_keyed_to(profile, account, vec![(name.to_string(), payload)]).pop() else { return (key, Vec::new()) };
     let served = name.split_once('-').and_then(|(_, k)| u64::from_str_radix(k.trim_end_matches(".bin"), 16).ok());
     (served.unwrap_or(key), payload)
 }
@@ -6351,6 +6528,9 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             // The purchase's delivery and push, at no cost (the live client has it at its next push).
             let what = crate::vendor::give_item(*hash, *quantity)?;
             tracing::warn!("      ⭐ give {hash:#010x} x{quantity}: {what}");
+            if *hash == crate::rewards::ARCADIA_CLASS_JUMPSHIP {
+                crate::vendor::repair_loadout_after_signon(crate::players::current());
+            }
             return Ok(what);
         }
         Command::SubclassXp(n) => return set_subclass_xp(*n),
@@ -7202,6 +7382,22 @@ mod tests {
     }
 
     #[test]
+    fn a_channel_the_first_dye_list_leaves_out_comes_from_the_second() {
+        let mut d = Vec::new();
+        for list in [&[(0u8, 10u16)][..], &[(0, 99), (1, 11), (2, 12)]] {
+            d.extend_from_slice(&(list.len() as u32).to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            d.extend_from_slice(&0x8080_101Cu32.to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            for &(ch, dye) in list {
+                d.extend_from_slice(&[ch, 0]);
+                d.extend_from_slice(&dye.to_le_bytes());
+            }
+        }
+        assert_eq!(super::definition_dyes(&d), [(0, 10), (1, 11), (2, 12)]);
+    }
+
+    #[test]
     fn a_definition_dye_list_is_read_and_written_into_six_slots() {
         // count 3, tag, 4 pad, then {channel, pad, u16 dye} x 3.
         let mut def = vec![0u8; 8];
@@ -7221,6 +7417,66 @@ mod tests {
         assert_eq!(&entry[0x28..0x2C], &[0, 0, 0x25, 0x02]);
         assert_eq!(&entry[0x34..0x38], &[0xFF, 0, 0xFF, 0xFF], "unused slots are never asked for");
         assert_eq!(&entry[..0x28], &[0u8; 0x28], "nothing before the dyes is touched");
+    }
+
+    #[test]
+    fn an_equipped_shader_colours_the_worn_armour() {
+        // 203 is armour {0: 549, 1: 550, 2: 551}; 3598 stands in for a shader {5: 6036, 6: 6037};
+        // 1 lists no dyes (fixture table).
+        let dyes_of = |list: &[u8], i: usize| -> Vec<(u8, u16)> {
+            (0..6)
+                .map(|k| (list[64 * i + 0x28 + 4 * k], u16::from_le_bytes([list[64 * i + 0x2A + 4 * k], list[64 * i + 0x2B + 4 * k]])))
+                .filter(|d| d.0 != 0xFF)
+                .collect()
+        };
+        let set = |list: &mut [u8], i: usize, content: u16| list[64 * i + 8..64 * i + 10].copy_from_slice(&content.to_le_bytes());
+        let mut peer = vec![0xFFu8; 64 * 20];
+        let mut card = peer.clone();
+        for l in [&mut peer, &mut card] {
+            set(l, 1, 203);
+        }
+        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card);
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)], "no shader: the armour's own");
+        // Equip a shader: its channels join the armour's own.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 3598);
+        }
+        run(&mut peer, &mut card);
+        let shaded = [(0, 549), (1, 550), (2, 551), (5, 6036), (6, 6037)];
+        assert_eq!(dyes_of(&peer, 1), shaded);
+        assert_eq!(dyes_of(&card, 1), shaded, "the character object too");
+        assert!(dyes_of(&peer, 2).is_empty(), "an empty entry is left alone");
+        // Change the armour: the new piece takes the shader's dyes.
+        for l in [&mut peer, &mut card] {
+            set(l, 2, 862);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 2), [(15, 2493), (5, 6036), (6, 6037)]);
+        // A shader that lists a channel replaces it; the others stay.
+        assert_eq!(super::shader_over(&[(0, 1), (1, 2)], &[(1, 9)]), [(0, 1), (1, 9)]);
+        // Glowhoo (2702) has one default dye and three custom ones: all three parts take its colour, but
+        // not the class item's locked one (6918, channel 1).
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 2702);
+            set(l, 5, 6918);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 5386), (1, 5387), (2, 5388)]);
+        assert_eq!(dyes_of(&peer, 5), [(1, 3125), (0, 5386), (2, 5388)]);
+        // Remove the shader: the armour's own again.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 0xFFFF);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)]);
+        assert_eq!(dyes_of(&card, 2), [(15, 2493)]);
+        // A shader without dyes changes nothing either.
+        for l in [&mut peer, &mut card] {
+            set(l, 13, 1);
+        }
+        run(&mut peer, &mut card);
+        assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)]);
     }
 
     #[test]
@@ -7503,7 +7759,7 @@ mod tests {
         assert_eq!(object[sub_at(615)], 0, "primary is empty: stays padlocked");
         assert_eq!(object[sub_at(614)], 0, "heavy is empty: stays padlocked");
         for sub in [1182usize, 609, 610, 613] {
-            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty or its sub is uncited: untouched");
+            assert_eq!(object[sub_at(sub)], 0, "sub {sub}: its bucket is empty: untouched");
         }
         assert!(!unlock_slots(&mut object), "a second pass changes nothing");
         assert!(!unlock_slots(&mut vec![0u8; 100]), "a short object is left alone");
@@ -7571,12 +7827,16 @@ mod tests {
         put(&mut object, 0x03, 200);
         put(&mut object, 0x04, 300);
         put(&mut object, 0x24, 400);
+        put(&mut object, 0x0C, 500);
+        put(&mut object, 0x0D, 600);
+        put(&mut object, 0x1B, 700);
         s.chr_mut().profile_object = Some(object.clone());
         s.chr_mut().summary = Some(summarize(&object, &s.curves));
         s.chr_mut().profile_stale = false;
         assert!(s.unlock_slots_at_signon(|_| panic!("an object needs no decode")));
         let sent = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((sent[sub_at(615)], sent[sub_at(616)], sent[sub_at(614)], sent[sub_at(1182)]), (2, 2, 2, 2));
+        assert_eq!((sent[sub_at(610)], sent[sub_at(613)], sent[sub_at(609)]), (2, 2, 2), "ship, vehicle, shader");
         assert!(s.chr().profile_stale, "flagged for the re-encode that is sent");
     }
 
@@ -7684,21 +7944,6 @@ mod tests {
         queue_loadout_push(vec![1, 2, 3], 0x501, vec![4]).unwrap();
         assert_eq!(take_loadout_push(), Some((vec![1, 2, 3], 0x501, vec![4])), "knob off: pushed as queued");
         assert!(take_loadout_push().is_none(), "taken once");
-
-        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
-            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas); the rekey itself needs it");
-            return;
-        }
-        let peer = std::fs::read(fixtures().join("characters/rosters-f0-tutorial/f0t1-d100000000000501.bin")).unwrap();
-        let before = d1_rsat::decode(0x8080_17FD, &peer).expect("native decode").object;
-        let key = u64::from_le_bytes(before[..8].try_into().unwrap());
-        let profile = 0xD100_0000_0000_0201u64;
-        assert_ne!(key, profile);
-        let pushed = rekey_peer_card(&peer, key, profile).unwrap();
-        let after = d1_rsat::decode(0x8080_17FD, &pushed).expect("native decode").object;
-        assert_eq!(&after[..8], &profile.to_le_bytes(), "the key is the profile SOID");
-        assert_eq!(&after[8..], &before[8..], "nothing else changed");
-        assert!(rekey_peer_card(&peer, key ^ 1, profile).is_err(), "a card keyed otherwise is refused");
     }
 
     /// A pickup's card deltas carry the key the sign-in cards were served under, in the header and in
@@ -7713,15 +7958,69 @@ mod tests {
         let dir = fixtures().join("characters/rosters-f0-tutorial");
         let names = ["f0t1-d100000000000501.bin", "f2t1-d100000000000501.bin"];
         let cards: Vec<_> = names.iter().map(|n| (n.to_string(), std::fs::read(dir.join(n)).unwrap())).collect();
-        let served = cards_keyed_to_profile(profile, cards.clone());
+        let served = cards_keyed_to(profile, None, cards.clone());
         for ((name, payload), (served_name, _)) in cards.into_iter().zip(served) {
-            let (key, out) = card_keyed_to(profile, &name, old, payload.clone());
+            let (key, out) = card_keyed_to(profile, None, &name, old, payload.clone());
             assert_eq!(key, profile, "{name}");
             assert!(served_name.ends_with(&format!("{key:016x}.bin")), "{served_name}: the same key as at sign-in");
             let tag = if name.starts_with("f0") { 0x8080_17FD } else { u32::from_str_radix(&ROSTER_CARD_TAG[2..], 16).unwrap() };
             let (a, b) = (d1_rsat::decode(tag, &payload).unwrap().object, d1_rsat::decode(tag, &out).unwrap().object);
             assert_eq!(&b[..8], &profile.to_le_bytes(), "{name}: the card's own key");
             assert_eq!(&b[8..], &a[8..], "{name}: nothing else changed");
+        }
+    }
+
+    /// A second player's cards carry its own account and profile, and nothing else of them changes.
+    #[test]
+    fn another_players_contacts_are_keyed_to_its_own_account() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let (account, profile) = (0xD101_0000_0000_2001u64, 0xD101_0000_0000_2201u64);
+        let mut cards = read_roster_dir(fixtures().join("characters/rosters-f0-tutorial").to_str().unwrap()).unwrap();
+        cards.retain(|(n, _)| n.starts_with("f0") || n.starts_with("f2"));
+        let served = cards_keyed_to(profile, Some(account), cards.clone());
+        assert_eq!(served.len(), cards.len());
+        for ((name, before), (served_name, after)) in cards.iter().zip(&served) {
+            let contact = &name[3..4] == "0";
+            let tag = u32::from_str_radix(&if contact { CONTACT_TAG } else if name.starts_with("f0") { PEER_VIEW_TAG } else { ROSTER_CARD_TAG }[2..], 16).unwrap();
+            let (a, b) = (d1_rsat::decode(tag, before).unwrap().object, d1_rsat::decode(tag, after).unwrap().object);
+            let key = if contact { account } else { profile };
+            assert_eq!(served_name, &format!("{}{key:016x}.bin", &name[..5]));
+            assert_eq!(&b[..8], &key.to_le_bytes(), "{name}: its key");
+            if contact {
+                assert_eq!(&b[8..16], &profile.to_le_bytes(), "{name}: its link to the card");
+            }
+            let rest = if contact { 16 } else { 8 };
+            assert_eq!(&b[rest..], &a[rest..], "{name}: nothing else changed");
+        }
+    }
+
+    /// A second player's account and profile carry its own ids, every one of them, and nothing else changes.
+    #[test]
+    fn another_players_objects_carry_its_own_ids() {
+        let id = Identity::allocated(2);
+        let dir = fixtures();
+        for (tag, file, ids) in [
+            (crate::account_user_data::ACCOUNT_TAG, "vendor/account-currencies.bin", vec![(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)]),
+            (crate::character_user_data::PROFILE_TAG, "characters/profile-geared-385-director-c.bin", vec![(FIXTURE_IDS.profile, id.profile)]),
+        ] {
+            let before = std::fs::read(dir.join(file)).unwrap();
+            assert_eq!(with_ids(before.clone(), FIXTURE_IDS), before, "{file}: the first player's is the file");
+            let after = with_ids(before.clone(), id);
+            assert_eq!(after.len(), before.len());
+            if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+                eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+                continue;
+            }
+            let mut expected = d1_rsat::decode(tag, &before).unwrap().object;
+            for (old, new) in ids {
+                let at: Vec<usize> = (0..expected.len() - 7).step_by(8).filter(|o| expected[*o..o + 8] == old.to_le_bytes()).collect();
+                assert!(!at.is_empty(), "{file} carries {old:#x}");
+                at.into_iter().for_each(|o| expected[o..o + 8].copy_from_slice(&new.to_le_bytes()));
+            }
+            assert!(d1_rsat::decode(tag, &after).unwrap().object == expected, "{file}: only the ids changed");
         }
     }
 
@@ -8718,6 +9017,95 @@ mod tests {
         assert_eq!(s.identity(), b);
     }
 
+    // ── D1_STORE_IMPORT ──
+
+    /// Synthetic: the old ids (plain big-endian bits at a 3-bit offset, and little-endian in an object image) in each payload.
+    fn packed(ids: [u64; 3]) -> Vec<u8> {
+        let mut b = vec![0xA5u8];
+        for id in ids {
+            b.extend(((0b101u128 << 125) | (u128::from(id) << 61)).to_be_bytes());
+        }
+        b
+    }
+    fn image(ids: [u64; 3]) -> Vec<u8> {
+        let mut b = vec![7u8, 8, 9];
+        ids.iter().for_each(|id| b.extend(id.to_le_bytes()));
+        b
+    }
+    fn has(hay: &[u8], id: u64) -> bool {
+        let mut w = 0u64;
+        (0..hay.len() * 8).any(|bit| {
+            w = w << 1 | u64::from(hay[bit / 8] >> (7 - bit % 8) & 1);
+            bit >= 63 && w == id
+        }) || hay.windows(8).any(|x| x == id.to_le_bytes())
+    }
+
+    #[test]
+    fn a_player_starts_from_a_copy_of_their_guardian() {
+        let old = [ACCT, CHR, PROF];
+        let src = tempdir("imp-src");
+        let mut s = Store::open(&src.0, ACCT, CHR, PROF, &Sources::default()).unwrap();
+        {
+            let c = s.chr_mut();
+            c.profile = Some(packed(old));
+            c.profile_object = Some(image(old));
+            c.character = Some(packed(old));
+            c.items = vec![Item { soid: 0xD100_0000_0000_0301, element: image(old), attributes: BTreeMap::new() }];
+            c.roster = vec![Card { name: "f0t1-a".into(), payload: image(old) }];
+            c.progress.insert("vanguard".into(), 7);
+            c.played = true;
+        }
+        s.record.account.payload = Some(packed(old));
+        s.save("synthetic").unwrap();
+        drop(s);
+        let before = std::fs::read(Store::file_for(&src.0, ACCT)).unwrap();
+        let files = || { let mut v: Vec<_> = std::fs::read_dir(&src.0).unwrap().map(|e| e.unwrap().file_name()).collect(); v.sort(); v };
+        let listing = files();
+
+        let dst = tempdir("imp-dst");
+        let first = Identity { account: ACCT, character: CHR, profile: PROF };
+        identity_for(&dst.0, "local", first).unwrap();
+        let id = identity_for(&dst.0, "friend", first).unwrap();
+        let tsv = dst.0.join("import.tsv");
+        std::fs::write(&tsv, format!("# players\n\nother\t{0}\nfriend\t{0}\n", src.0.display())).unwrap();
+        let open = |tsv: Option<&Path>| Store::open_importing(&dst.0, id.account, id.character, id.profile, &Sources::default(), tsv).unwrap();
+        let s = open(Some(&tsv));
+        let c = s.chr();
+        assert_eq!((s.record.account_soid, s.record.player.as_str(), c.profile_soid), (id.account, "friend", id.profile));
+        assert_eq!(s.record.characters.keys().collect::<Vec<_>>(), [&soid_key(id.character)]);
+        let swaps = [(ACCT, id.account), (CHR, id.character), (PROF, id.profile)];
+        assert_eq!(c.profile, Some(swap_ids(packed(old), &swaps)));
+        assert_eq!(c.profile_object, Some(image([id.account, id.character, id.profile])));
+        assert_eq!(c.items[0].element, image([id.account, id.character, id.profile]));
+        assert_eq!(c.roster[0].payload, image([id.account, id.character, id.profile]));
+        for p in [c.profile.as_ref(), c.character.as_ref(), s.record.account.payload.as_ref()].into_iter().flatten() {
+            assert!([ACCT, CHR, PROF].iter().all(|o| !has(p, *o)), "an old id is left in a packed payload");
+            assert!([id.account, id.character, id.profile].iter().all(|n| has(p, *n)));
+        }
+        assert_eq!((c.items[0].soid, c.progress.get("vanguard"), c.played), (0xD100_0000_0000_0301, Some(&7), true));
+        assert_eq!(std::fs::read(Store::file_for(&src.0, ACCT)).unwrap(), before, "the source is untouched");
+        assert_eq!(files(), listing, "nothing else is written there");
+        drop(s);
+        // A second open reads the saved file: no import (the source may even be gone).
+        std::fs::remove_dir_all(&src.0).unwrap();
+        assert_eq!(open(Some(&tsv)).chr().progress.get("vanguard"), Some(&7));
+    }
+
+    #[test]
+    fn without_an_import_the_player_is_seeded_from_the_fixtures() {
+        let dst = tempdir("imp-none");
+        let first = Identity { account: ACCT, character: CHR, profile: PROF };
+        identity_for(&dst.0, "local", first).unwrap();
+        let id = identity_for(&dst.0, "friend", first).unwrap();
+        let tsv = dst.0.join("import.tsv");
+        std::fs::write(&tsv, format!("friend\t{}\n", dst.0.join("missing").display())).unwrap();
+        for (n, t) in [("unset", None), ("missing folder", Some(tsv.as_path())), ("no tsv", Some(Path::new("nope.tsv")))] {
+            let _ = std::fs::remove_file(Store::file_for(&dst.0, id.account));
+            let s = Store::open_importing(&dst.0, id.account, id.character, id.profile, &Sources::default(), t).unwrap();
+            assert_eq!((s.identity(), s.chr().played, s.chr().progress.len()), (id, false, 0), "{n}");
+        }
+    }
+
     // ── the trait ──
 
     /// What the other streams do through [`PlayerStore`], on the in-memory store.
@@ -8811,6 +9199,13 @@ mod tests {
 
     /// Run fg2j: a completion is this run's when it comes at or after the activity's start; the
     /// stand-in's completion aside never moves field [6]; the seed completes 164 aside, once.
+    #[test]
+    fn a_guardian_past_the_first_mission_gets_the_tower_arrival_once() {
+        assert!(!arrival_unrecorded(&BTreeMap::<u16, ()>::new()), "a new Guardian plays the mission first");
+        assert!(arrival_unrecorded(&BTreeMap::from([(164, ()), (166, ())])));
+        assert!(!arrival_unrecorded(&BTreeMap::from([(164, ()), (165, ())])));
+    }
+
     #[test]
     fn completions_are_per_activity_and_per_run() {
         let mut s = Store::in_memory(Identity::from_env(), &Sources::default());

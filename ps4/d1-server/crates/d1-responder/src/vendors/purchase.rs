@@ -201,6 +201,10 @@ pub(crate) fn weapon_slot_sub(bucket: u8) -> Option<(u16, &'static str)> {
         0x03 => Some((616, "special")),
         0x04 => Some((614, "heavy")),
         0x24 => Some((1182, "artifact")), // flag 4998 -> sub 1182 in the live client's flag table (d1-flagtable.py, 17 Dec)
+        // Each pushed alone to a live 56578 client: the padlock it opened (19 Dec, run twr2).
+        0x0C => Some((610, "ship")),
+        0x0D => Some((613, "vehicle")),
+        0x1B => Some((609, "shader")),
         _ => None,
     }
 }

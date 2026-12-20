@@ -422,10 +422,15 @@ std::string nowName() {
     return d1l::runName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
 }
 
+// Play together (Settings): on Our servers only, read when a start is built (Settings may have changed since the launcher opened).
+bool playTogetherNow() {
+    return app.hosted && d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).playTogether;
+}
+
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
     const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort);
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow());
 }
 
 struct ProcessEntry {
@@ -1124,7 +1129,7 @@ std::wstring dryRunChecks(d1l::Session s, std::wstring root, std::wstring pwsh) 
     // The session's own dry run lists every input it needs and says MISSING or NOT READY for the ones it lacks.
     logEvent(L"dry run started");
     const d1l::Command dry = d1l::sessionCommand(s, narrow(pwsh), narrow(root + kScriptRel), nowName(),
-                                                 exists(settingsFile()) ? narrow(settingsFile()) : std::string(), true, app.activity, termsInForce());
+                                                 exists(settingsFile()) ? narrow(settingsFile()) : std::string(), true, app.activity, termsInForce(), 0, playTogetherNow());
     // On the hosted servers the script's own dry run is given the address too (its environment alone), as the real start is.
     std::wstring hostedEnv = app.hosted ? d1_hosted::childEnvironment(app.relayUrl, app.account.name) : std::wstring();
     const bool dryFinished = d1lw::runCapture(widen(dry.line()), root, 240000, out, code, nullptr, app.hosted ? &hostedEnv : nullptr);

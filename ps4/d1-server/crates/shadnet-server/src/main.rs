@@ -97,6 +97,11 @@ struct ServeArgs {
     /// How to answer Login/GetToken when more than one participant connects.
     #[arg(long, value_enum, default_value_t = IdentityModeArg::Fixed)]
     identity_mode: IdentityModeArg,
+    /// UDP address the session WebAPI (d1-responder, `D1_SHADNET_PUSH`) sends push events to, as
+    /// `[u32 LE length][npid][frame]`; the frame goes to that player. Not a player-facing port: keep it on
+    /// loopback.
+    #[arg(long)]
+    push_bind: Option<SocketAddr>,
 
     /// Host-order UDP port published for every room member.
     ///
@@ -257,6 +262,24 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         let udp_bind = SocketAddr::new(args.bind.ip(), args.bind.port().wrapping_add(1));
         let st = state.clone();
         tokio::spawn(async move { shadnet_server::signaling::serve(udp_bind, st).await });
+    }
+
+    if let Some(addr) = args.push_bind {
+        anyhow::ensure!(addr.ip().is_loopback(), "--push-bind must be a loopback address");
+        let socket = tokio::net::UdpSocket::bind(addr).await.with_context(|| format!("failed to bind push {addr}"))?;
+        let st = state.clone();
+        tokio::spawn(async move {
+            let mut buf = vec![0u8; 65536];
+            loop {
+                let Ok((n, _)) = socket.recv_from(&mut buf).await else { continue };
+                let Some(npid) = shadnet_wire::extract_blob(&buf[..n], 0).and_then(|b| std::str::from_utf8(b).ok()) else {
+                    warn!(bytes = n, "push event without a recipient - dropped");
+                    continue;
+                };
+                let sent = st.push_to(npid, buf[4 + npid.len()..n].to_vec());
+                info!(to = npid, sent, "web api push event");
+            }
+        });
     }
 
     loop {

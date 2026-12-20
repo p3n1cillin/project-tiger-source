@@ -63,7 +63,7 @@ ITEM_KNOBS = ('D1_FIXTURES', 'D1_ORACLE_WORKDIR', 'D1_TALENT_NODE_TOOL', 'D1_PYT
 class Render(unittest.TestCase):
     def test_the_three_sessions_exist(self):
         found = sorted(p.stem for p in SESSIONS.glob('*.env') if p.stem != 'base')
-        self.assertEqual(found, sorted(SESSION_NAMES))
+        self.assertEqual(found, sorted(SESSION_NAMES + ('together',)))  # together only makes the shared set offered; it renders as orbit
 
     def test_every_session_renders_to_key_value_lines(self):
         for session in SESSION_NAMES:

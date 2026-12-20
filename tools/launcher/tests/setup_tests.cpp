@@ -534,6 +534,9 @@ int main() {
         EXPECT(fixActionFor(rename) == FixAction::RenameUpdate && fixActionFor(plain) == FixAction::ChooseFolder);
         EXPECT(fixActionLabel(FixAction::RenameUpdate) == "Rename update folder");
         EXPECT(plainProblem(rename).find("new name") != std::string::npos && plainProblem(plain) == plainProblem("param_sfo"));
+        const CheckResult hurt{"packages", false, "2 of 9 game package files are damaged: a, b", ""};
+        const CheckResult none{"packages", false, "no .pkg files in x", ""};
+        EXPECT(plainProblem(hurt).find("damaged") != std::string::npos && plainProblem(none) == plainProblem("packages"));
         const std::vector<CheckResult> renameChecks = {{"game", true, "", ""}, rename};
         GuidedProgress gp;
         gp.checked = true;
@@ -688,22 +691,23 @@ int main() {
         EXPECT(networkSetupNote(4, "", false).find("Save bug report") != std::string::npos);
     }
     // sku_config.txt: the game checks only the two header words (01 00 00 00 00 00 00 00) and the signature. A missing file or a wrong header REFUSES the
-    // start; another size than the one tested copy's 440 bytes, or a file that could not be read, is a WARNING that never blocks. No hash anywhere.
+    // start; a size the format can't have, or a file that could not be read, is a WARNING that never blocks. No hash anywhere.
     {
         const std::string head = std::string("\x01\0\0\0\0\0\0\0", 8);
         EXPECT(skuConfigHeaderGood(head) && skuConfigHeaderGood(head + "tail") && !skuConfigHeaderGood(head.substr(0, 7)) && !skuConfigHeaderGood(""));
         EXPECT(!skuConfigHeaderGood(std::string("\x02\0\0\0\0\0\0\0", 8)) && !skuConfigHeaderGood(std::string("\x01\0\0\0\x01\0\0\0", 8)));
-        EXPECT(skuConfigGood(true, 440, head) && !skuConfigGood(true, 441, head) && !skuConfigGood(true, 439, head) && !skuConfigGood(false, 440, head));
+        EXPECT(skuConfigGood(true, 440, head) && skuConfigGood(true, 424, head) && !skuConfigGood(true, 441, head) && !skuConfigGood(true, 439, head) && !skuConfigGood(false, 440, head));
         EXPECT(std::string(kSkuConfigDamagedText) ==
                "sku_config.txt in your game folder is damaged or missing (the game checks its signature and closes itself about 6 seconds in). "
-               "Copy it again from your own dump in binary mode; a good copy is 440 bytes.");
+               "Copy it again from your own dump in binary mode.");
         EXPECT(std::string(kSkuConfigSizeText) ==
-               "sku_config.txt is a different size from the copy we tested (440 bytes). If the game closes itself about 6 seconds in, copy it again from your own "
+               "sku_config.txt has a size the game's format can't have. If the game closes itself about 6 seconds in, copy it again from your own "
                "dump in binary mode.");
 
         // good: ok, nothing to read about it
         const CheckResult ok = skuConfigCheck(true, true, 440, head);
         EXPECT(ok.ok && ok.id == kSkuFileCheckId);
+        EXPECT(skuConfigCheck(true, true, 424, head).ok);  // a European copy: one block shorter
         // missing: refuses
         const CheckResult missing = skuConfigCheck(false, true, 0, "");
         EXPECT(!missing.ok && missing.id == "sku_file" && missing.detail == kSkuConfigDamagedText && !isWarningCheckId(missing.id));

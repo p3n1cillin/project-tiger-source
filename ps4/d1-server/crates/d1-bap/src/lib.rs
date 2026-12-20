@@ -591,6 +591,10 @@ pub const TYPE_QUEUEZ_SUBSCRIPTION_LOST: u16 = 0x007c;
 pub const TYPE_SERVER_CHALLENGE: u16 = 0x001c;
 /// See [`TYPE_SERVER_CHALLENGE`].
 pub const TYPE_SERVER_CHALLENGE_ANSWER: u16 = 0x001d;
+/// `c->b unsubscribe_request`: a family and root the client no longer follows. Reply `0x000f`, header class 2, no body.
+/// Unanswered it stands at the head of the client's queue, and everything behind it waits.
+pub const TYPE_UNSUBSCRIBE_REQUEST: u16 = 0x000e;
+pub const TYPE_UNSUBSCRIBE_RESPONSE: u16 = 0x000f;
 /// `b->c echo req` - BAP keepalive. Reply `0x00fb`, header class 2, zero payload.
 pub const TYPE_ECHO_REQUEST: u16 = 0x00fa;
 /// `b->c echo rsp`.

@@ -65,7 +65,7 @@ if [[ $action == stop ]]; then
     [[ $(d1h_proc_start "$p" 2>/dev/null) == "$st" ]] && kill -KILL -- "-$p" 2>/dev/null || true
     rm -f "$ENV_DIR/$slot.pid"
   fi
-  rm -f "$ENV_DIR/$slot.env"
+  rm -f "$ENV_DIR/$slot.env" "$ENV_DIR/$slot.players.tsv"
   exit 0
 fi
 
@@ -139,13 +139,23 @@ touch "$D1R_STORE_DIR/.last-play"
 } > "$ENV_DIR/$slot.env.tmp"
 mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
 
+# Playing together: who each player is and where their own Guardian is kept (names are the relay's: account name, else tester id).
+# Read only by this set; their own stores are only read. Accounts made while it runs get theirs at its next start.
+if [[ $D1R_SESSION == together ]]; then
+  python3 -I "$D1H_SLOTS_DIR/d1-together-players" "$STORE_ROOT" "${D1H_KEYS_FILE:-$STORE_ROOT/../keys.json}" > "$ENV_DIR/$slot.players.tmp"
+  [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.players.tmp"
+  chmod 640 "$ENV_DIR/$slot.players.tmp"
+  mv "$ENV_DIR/$slot.players.tmp" "$ENV_DIR/$slot.players.tsv"
+fi
 if [[ $sup == systemd ]]; then
-  # Activity sets (strikes, raids: a script sidecar beside the activity host) get 3.5G; the rest keep the unit's 2G/2.5G.
+  # Activity sets (strikes, raids: a script sidecar beside the activity host) get 6G; the rest keep the unit's 4G/5G.
   # --runtime: set on every start, gone at reboot, so a slot never keeps the last set's limit.
-  if [[ -n $D1R_ACTIVITY ]]; then
-    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=3G MemoryMax=3584M
+  if [[ $D1R_SESSION == together ]]; then   # every player of the shared set is in this one
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=6G MemoryMax=7G
+  elif [[ -n $D1R_ACTIVITY ]]; then
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=5G MemoryMax=6G
   else
-    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=2G MemoryMax=2560M
+    systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=4G MemoryMax=5G
   fi
   systemctl reset-failed "d1set@$slot.service" 2>/dev/null || true
   systemctl start --no-block "d1set@$slot.service"

@@ -251,6 +251,19 @@ watcher is the only judge of a set with open sessions. A handshake for a running
 session probes it once; if that fails the set is stopped and started again within the same handshake.
 Sets without `--launch-cmd` are never probed.
 
+### Playing together (`--session together`)
+
+Every tester who asks for the `together` session joins one shared server set (hook tester and store
+`together`; the log folder is the first session's). Each gets a number 1..=12 (`peer` in the Ack; the same
+tester and install gets the same one back; a full set answers "server full"). The client then prints
+`d1-relay: peer address=10.78.0.N player=NAME` before `ready` (the game must sign in as NAME: the account's name,
+else the tester id, with `-2` for the same key on a second PC), and binds `127.78.0.M:{2001,2002,3074}` for every other
+player M. A datagram the game sends there travels as a PEER frame (type 0x11: `u8 peer | u16 sport | u16 port |
+data`; the server writes the sender's number, drops anything off those ports, to self, to nobody, over 2048
+bytes, or while the receiver's queue is over the high-water mark) and leaves the receiving PC from the
+stand-in socket of the sender to the game. Staff end of a tester never stops the shared set. `--peer-net 127.79`
+(hidden, lab) moves the block to run two games on one PC.
+
 ### Staff end (`--admin-listen`, `--admin-token-file`)
 
 `--admin-listen ADDR:PORT` (off by default) opens a separate HTTP listener for staff, together with

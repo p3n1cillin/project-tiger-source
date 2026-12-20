@@ -812,10 +812,13 @@ fn main() -> anyhow::Result<()> {
                                 .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
                             let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3]))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
+                            let mut world_params = params.clone();
+                            if world_params.authority.is_none() {
+                                world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
+                            }
                             let build = |team: i32| {
-                                let mut p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
+                                let p = d1_activity_host::sensor_list::params_for_list(&world_params, group, team, &list)
                                     .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", f[3]))?;
-                                p.authority = p.authority.or_else(|| d1_activity_host::generated::sensor_authority(Some(index)));
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
@@ -832,7 +835,7 @@ fn main() -> anyhow::Result<()> {
                                 public_regions: Vec::new(),
                                 team0,
                                 team_minus1,
-                                personal: None,
+                                personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
                             });
                         }
                     }
@@ -995,6 +998,7 @@ fn main() -> anyhow::Result<()> {
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
+                            let personal = d1_activity_host::generated::named_frames(&step_params, group, &list);
                             tracing::info!(
                                 "⭐ mission step: index {index} {when:?} -> {} ({} sensor clients){}",
                                 f[3],
@@ -1005,6 +1009,7 @@ fn main() -> anyhow::Result<()> {
                                 when,
                                 team0,
                                 team_minus1,
+                                personal,
                                 region,
                                 incident,
                                 complete,
@@ -1021,6 +1026,7 @@ fn main() -> anyhow::Result<()> {
                             if let Some(f) = grant_forwarder.clone() {
                                 c.rewards = std::sync::Arc::new(std::sync::Mutex::new(f));
                             }
+                            c.leave_scenes_to_steps(|i| mission_steps.contains_key(&i));
                             std::sync::Arc::new(c)
                         });
                     if let Some(c) = &script_config {
@@ -1314,6 +1320,7 @@ fn main() -> anyhow::Result<()> {
                     // ⭐ D1_AH_FOLLOW_PRIVATE_TARGET=1: the region record follows a target into a private
                     // slice set (its record carries the empty-name hash on a real index).
                     i.set_follow_private_target(std::env::var("D1_AH_FOLLOW_PRIVATE_TARGET").is_ok_and(|v| v.trim() == "1"));
+                    i.set_spawn_transitions(std::env::var("D1_AH_SPAWN_TRANSITIONS").is_ok_and(|v| v.trim() == "1"));
                     if let Some((r, p, t)) = pah_region {
                         i.set_pah_region(r, p, t);
                     }

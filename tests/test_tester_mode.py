@@ -741,6 +741,26 @@ exit $LASTEXITCODE
         payload_file.write_bytes(payload)
         return stub, payload_file
 
+    def test_packages_check_reports_damaged_files_and_caches_only_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            stub = Path(tmp) / 'stub-verify.ps1'
+            stub.write_text("Add-Content -LiteralPath $env:D1_STUB_LOG -Value 'run'\n"
+                            "if ($env:D1_STUB_DAMAGED) { 'DAMAGED a.pkg'; 'DAMAGED b.pkg'; 'DAMAGED c.pkg'; 'DAMAGED d.pkg'; exit 1 }\n"
+                            "'packages: 1 checked, 0 damaged'; exit 0\n", encoding='utf-8')
+            log = Path(tmp) / 'runs.txt'
+            log.write_text('')
+            env = lay.env(D1_STUB_LOG=str(log), D1_STUB_DAMAGED='1')
+            c = self.checks(self.run_setup(lay, '-Json', '-PkgExe', str(stub), env=env))['packages']
+            self.assertFalse(c['ok'])
+            self.assertIn('are damaged: a.pkg, b.pkg, c.pkg...', c['detail'])
+            self.assertIn('checksums', c['fix'])
+            env = lay.env(D1_STUB_LOG=str(log))
+            for _ in range(2):
+                c = self.checks(self.run_setup(lay, '-Json', '-PkgExe', str(stub), env=env))['packages']
+                self.assertTrue(c['ok'], c)
+            self.assertEqual(len(log.read_text().split()), 2, 'the failure ran again, the pass ran once and was cached')
+
     def test_make_manifest_keeps_a_pinned_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp, manifest=None, elf=None)

@@ -336,10 +336,15 @@ pub const PUBLIC_PLAYER_RECORDS: usize = 16;
 #[derive(Debug, Clone)]
 struct SlotRecord {
     image: Vec<u8>,
+    /// What the member's client last reported of it (B), when that is passed on.
+    sensed: Option<Vec<u8>>,
     version: u64,
     /// A member holds the slot (false: the record went back to its default when it left).
     present: bool,
 }
+
+/// A member's record for the others: its slot, the A image and, when passed on, its client's B.
+type MemberRecord = (usize, Vec<u8>, Option<Vec<u8>>);
 
 #[derive(Debug, Default)]
 struct HostRecords {
@@ -362,14 +367,14 @@ pub type SharedRecords = Arc<Mutex<PublicRecords>>;
 
 impl PublicRecords {
     /// Put `image` into record `slot` of `host`'s list. True when it changed.
-    fn set(&mut self, host: u64, slot: usize, image: Vec<u8>) -> bool {
+    fn set(&mut self, host: u64, slot: usize, image: Vec<u8>, sensed: Option<Vec<u8>>) -> bool {
         let h = self.hosts.entry(host).or_default();
-        if h.slots.get(&slot).is_some_and(|r| r.present && r.image == image) {
+        if h.slots.get(&slot).is_some_and(|r| r.present && r.image == image && r.sensed == sensed) {
             return false;
         }
         self.next_version += 1;
         let version = self.next_version;
-        self.hosts.entry(host).or_default().slots.insert(slot, SlotRecord { image, version, present: true });
+        self.hosts.entry(host).or_default().slots.insert(slot, SlotRecord { image, sensed, version, present: true });
         true
     }
 
@@ -387,7 +392,7 @@ impl PublicRecords {
         let version = self.next_version;
         let Some(h) = self.hosts.get_mut(&host) else { return false };
         let image = crate::row_encoders::player_bundle_image([0; 8], false);
-        h.slots.insert(slot, SlotRecord { image, version, present: false });
+        h.slots.insert(slot, SlotRecord { image, sensed: None, version, present: false });
         if h.slots.values().all(|r| !r.present) {
             self.hosts.remove(&host);
         }
@@ -396,26 +401,26 @@ impl PublicRecords {
 
     /// Every record a member holds except `own`'s: what a joiner's full list carries. Marks every
     /// record (the defaults too) as seen.
-    fn snapshot(&self, host: u64, own: Option<usize>, seen: &mut BTreeMap<usize, u64>) -> Vec<(usize, Vec<u8>)> {
+    fn snapshot(&self, host: u64, own: Option<usize>, seen: &mut BTreeMap<usize, u64>) -> Vec<MemberRecord> {
         let Some(h) = self.hosts.get(&host) else { return Vec::new() };
         let mut out = Vec::new();
         for (&slot, r) in &h.slots {
             seen.insert(slot, r.version);
             if r.present && Some(slot) != own {
-                out.push((slot, r.image.clone()));
+                out.push((slot, r.image.clone(), r.sensed.clone()));
             }
         }
         out
     }
 
     /// The records other than `own`'s that changed since `seen`, marked seen.
-    fn changed(&self, host: u64, own: Option<usize>, seen: &mut BTreeMap<usize, u64>) -> Vec<(usize, Vec<u8>)> {
+    fn changed(&self, host: u64, own: Option<usize>, seen: &mut BTreeMap<usize, u64>) -> Vec<MemberRecord> {
         let Some(h) = self.hosts.get(&host) else { return Vec::new() };
         let mut out = Vec::new();
         for (&slot, r) in &h.slots {
             if Some(slot) != own && seen.get(&slot).is_none_or(|&v| v < r.version) {
                 seen.insert(slot, r.version);
-                out.push((slot, r.image.clone()));
+                out.push((slot, r.image.clone(), r.sensed.clone()));
             }
         }
         out
@@ -445,11 +450,15 @@ fn is_player_record(c: &SensorClientRef, slot: usize) -> bool {
     c.name_hash == re::PUBLIC_PLAYERS_GROUP && c.name_i8 == re::KIND_PLAYER_BUNDLE && c.name_sub as usize == slot && c.has_a
 }
 
-/// Lay other members' player records over a joiner's list (their current A; B stays the list's).
-pub fn overlay_member_records(clients: &mut [SensorClientRef], others: &[(usize, Vec<u8>)]) {
-    for (slot, image) in others {
+/// Lay other members' player records over a joiner's list (their current A; B stays the list's
+/// unless it is passed on).
+fn overlay_member_records(clients: &mut [SensorClientRef], others: &[MemberRecord]) {
+    for (slot, image, sensed) in others {
         if let Some(c) = clients.iter_mut().find(|c| is_player_record(c, *slot)) {
             c.a_value = Some((crate::row_encoders::TAG_PLAYER_BUNDLE, image.clone()));
+            if let Some(b) = sensed {
+                c.b_value = Some((crate::row_encoders::TAG_PLAYER_BUNDLE_SENSED, b.clone()));
+            }
         }
     }
 }
@@ -564,6 +573,8 @@ pub struct PublicRows {
     flags_pending: bool,
     /// The client's own player row: the players group's record at its membership peer slot.
     player: Option<RowKey>,
+    /// The client's own report of it (B), kept only to pass on (`D1_AH_PUBLIC_PLAYER_MIRROR=2`).
+    sensed: Option<Vec<u8>>,
     logged: BTreeSet<RowKey>,
     /// `D1_AH_PUBLIC_GROW`: routed rows the served list did not name when they arrived; they are
     /// taken again when a grown list names them.
@@ -734,6 +745,23 @@ impl PublicRows {
         self.dirty.clear();
     }
 
+    /// `D1_AH_PUBLIC_PLAYER_MIRROR`: the client reported its own player row; its record follows.
+    /// `pass_on`: keep the report too, for the other members.
+    fn sensed_own(&mut self, rows: &[crate::script_bridge::PlayerRowSense], pass_on: bool) {
+        let Some(key) = self.player else { return };
+        let Some(b) = rows.iter().rev().find(|r| (r.group, r.index) == (key.group, key.index)) else { return };
+        if pass_on {
+            self.sensed = Some(b.image.clone());
+        }
+        let Some((_, image)) = self.values.get_mut(&key).and_then(|r| r.a.as_mut()) else { return };
+        let before = image.clone();
+        crate::row_encoders::mirror_player_state(image, &b.image);
+        if *image != before {
+            tracing::info!("⭐ the client's player row {key} now says {:02x?} {:02x?} (D1_AH_PUBLIC_PLAYER_MIRROR)", &image[..4], &image[8..0x0D]);
+            self.dirty.insert(key);
+        }
+    }
+
     /// The client's own player record's A image as this connection holds it (flags applied).
     fn own_image(&self) -> Option<Vec<u8>> {
         let row = self.values.get(&self.player?)?;
@@ -818,6 +846,11 @@ pub struct PublicHost {
     records: SharedRecords,
     /// This connection's membership peer slot in the shared instance (None: not shared, slot 0).
     peer_slot: Option<usize>,
+    /// Another member of the shared instance runs its world, so this client is not granted it: a
+    /// game spawns what it is granted, whoever else has it too (`crate::shared_scripts`).
+    guest: bool,
+    /// The grant this client gets if the one who runs the world leaves.
+    grant_held_back: Option<d1_oracle::sensor::SensorAuthority>,
     /// The record versions this connection has sent or been given, by slot.
     seen: BTreeMap<usize, u64>,
     /// Whether this connection has joined the shared records (it sends and takes record deltas).
@@ -872,6 +905,8 @@ impl PublicHost {
             routed: PublicRows { on: crate::script_bridge::interactable_knob(), ..PublicRows::default() },
             records: Arc::new(Mutex::new(PublicRecords::default())),
             peer_slot: None,
+            guest: false,
+            grant_held_back: None,
             seen: BTreeMap::new(),
             record_held: false,
             slot_overflow_logged: false,
@@ -886,6 +921,26 @@ impl PublicHost {
     /// (`group::GroupLink::slot`). Without shared instances it stays unset and the slot is 0.
     pub fn set_peer_slot(&mut self, slot: Option<usize>) {
         self.peer_slot = slot;
+    }
+
+    /// Whether another member runs this instance's world. Set before the join.
+    pub fn set_guest(&mut self, guest: bool) {
+        self.guest = guest;
+        self.grant_held_back = None;
+    }
+
+    /// The member who ran the world left and this one is elected: its grant, as a frame of
+    /// authority alone (the caller stamps it, `init = 0`). Once.
+    pub fn take_over(&mut self) -> Option<Result<Vec<u8>, String>> {
+        if !self.guest {
+            return None;
+        }
+        let grant = self.grant_held_back.take()?;
+        self.guest = false;
+        if let Some(b) = self.last_built.as_mut() {
+            b.authority = Some(grant.clone());
+        }
+        Some(self.personal.as_ref().ok_or("no encoder on this public host".to_string()).and_then(|encode| encode(Some(grant), &[])))
     }
 
     /// Put this connection's record back to the default and tell the shared list, once: a leave
@@ -912,7 +967,7 @@ impl PublicHost {
         }
         if let Some(image) = self.routed.own_image() {
             if let Ok(mut r) = self.records.lock() {
-                r.set(self.host_id, slot, image);
+                r.set(self.host_id, slot, image, self.routed.sensed.clone());
             }
         }
     }
@@ -927,12 +982,12 @@ impl PublicHost {
             Err(_) => return Vec::new(),
         };
         let mut out = Vec::new();
-        for (slot, image) in changed {
+        for (slot, image, sensed) in changed {
             let Some(template) = list.iter().find(|c| is_player_record(c, slot)) else { continue };
             let named = image.get(0x40..0x48).is_some_and(|k| k.iter().any(|b| *b != 0));
             let mut c = template.clone();
             c.a_value = Some((crate::row_encoders::TAG_PLAYER_BUNDLE, image));
-            c.b_value = None;
+            c.b_value = sensed.map(|b| (crate::row_encoders::TAG_PLAYER_BUNDLE_SENSED, b));
             tracing::info!(
                 "⭐ public instance {:#018x}: player record {slot} {} (A-only delta to the member at peer slot {own})",
                 self.host_id,
@@ -1243,6 +1298,19 @@ impl PublicHost {
         self.role
     }
 
+    /// See [`PublicRows::sensed_own`]: `D1_AH_PUBLIC_PLAYER_MIRROR` 1 keeps the record current, 2
+    /// also passes the client's report on to the other members.
+    pub fn player_rows_sensed(&mut self, rows: &[crate::script_bridge::PlayerRowSense], mirror: u8) {
+        if mirror > 0 && self.is_public_instance() {
+            self.routed.sensed_own(rows, mirror > 1);
+        }
+    }
+
+    /// This connection's player key, from its join.
+    pub fn player_key(&self) -> Option<[u8; 8]> {
+        crate::row_encoders::player_key_of_identity(&self.identity.identity)
+    }
+
     /// The mission host this public instance's join named.
     pub fn mission_host(&self) -> Option<u64> {
         match self.role {
@@ -1328,6 +1396,12 @@ impl PublicHost {
         let authority = crate::row_encoders::machine_of_identity(&identity)
             .zip(bubbles)
             .map(|(m, n)| d1_oracle::sensor::SensorAuthority::join_grant(m, n));
+        let authority = if self.guest {
+            self.grant_held_back = authority;
+            None
+        } else {
+            authority
+        };
         let record = record_slot_of(self.peer_slot, host_id, &mut self.slot_overflow_logged);
         let slot = self.peer_slot.unwrap_or(0).min(i16::MAX as usize) as i16;
         let mut clients = personal_clients(list, &identity, slot);
@@ -1343,7 +1417,7 @@ impl PublicHost {
             let others = r.snapshot(host_id, record, &mut self.seen);
             overlay_member_records(&mut clients, &others);
             if let (Some(own), Some(image)) = (record, own_image) {
-                r.set(host_id, own, image);
+                r.set(host_id, own, image, self.routed.sensed.clone());
                 tracing::info!(
                     "⭐ public instance {host_id:#018x}: player record {own} names the client (peer slot {own}); {} other member record(s) in its list",
                     others.len()
@@ -1361,7 +1435,7 @@ impl PublicHost {
                 }
                 tracing::info!(
                     "⭐ public instance {host_id:#018x}: the client's own frame: {}, and its player record (F32)",
-                    if authority.is_some() { "the join grant" } else { "no grant (no bubble count)" }
+                    if authority.is_some() { "the join grant" } else if self.guest { "no grant (another member runs the world)" } else { "no grant (no bubble count)" }
                 );
                 Some(frame)
             }
@@ -1929,6 +2003,29 @@ mod tests {
         assert_eq!((named(record(&fc, 0)), named(record(&fc, 1))), (ka, kc));
         let d = a.take_routed_delta();
         assert_eq!((d.len(), d[0].name_sub, named(&d[0])), (1, 1, kc));
+    }
+
+    #[test]
+    fn only_the_member_who_runs_the_world_is_granted_it() {
+        let key = InstanceKey::Bubble { destination: Destination::Earth, region: 56 };
+        let list = PublicRegionList::parse(key, "t", "0xeaaf16e2 0xc 0 1 1\n0xeaaf16e2 0xc 1 1 1\n");
+        let granted: Arc<Mutex<Vec<(bool, usize)>>> = Arc::default();
+        let g = granted.clone();
+        let encode: PersonalEncoder = Arc::new(move |authority, clients| {
+            g.lock().unwrap().push((authority.is_some(), clients.len()));
+            Ok(vec![0x56])
+        });
+        let template = host_with(&[(key, Ok(vec![0x56]))]).with_personal_frames(&[list.clone()], encode);
+        let (mut a, mut b) = (template.clone(), template);
+        for (p, guest) in [(&mut a, false), (&mut b, true)] {
+            p.set_guest(guest);
+            p.identity.identity = vec![7; 40];
+            assert!(p.personal_frame(&list.clients, 0xD1A0_0000_0000_0A00, Some(22)).is_some());
+        }
+        assert_eq!(*granted.lock().unwrap(), [(true, 2), (false, 2)]);
+        assert!(a.take_over().is_none(), "it has the world already");
+        assert!(b.take_over().is_some_and(|f| f.is_ok()) && b.take_over().is_none(), "once");
+        assert_eq!(granted.lock().unwrap().last(), Some(&(true, 0)), "a frame of authority alone");
     }
 
     // ---- D1_AH_PUBLIC_AMBIENT (offline: a fake sidecar, no client) ----

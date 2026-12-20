@@ -22,6 +22,10 @@ class ItemManagerTests(unittest.TestCase):
 
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")
+        # An unnamed item has no type: the game's bucket decides.
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": 3}), "weapons")
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": 14}), "ghosts")
+        self.assertEqual(self.im.place_of({"type": "", "name": "", "bucket": None}), "gear")
         self.assertEqual(self.im.place_of({"type": "Helmet", "name": "Mask of the Third Man"}), "armour")
         self.assertEqual(self.im.place_of({"type": "Mask", "name": "Skull Mask"}), "masks")
         self.assertEqual(self.im.place_of({"type": "Armor Shader", "name": "Chatterwhite"}), "shaders")
@@ -395,14 +399,16 @@ class ReleaseLayoutTests(unittest.TestCase):
                              str(game / "eboot.bin"))
 
 
-def _fake_manifest(folder, item_hash, name, icon="/common/destiny_content/icons/abc123.jpg"):
+def _fake_manifest(folder, item_hash, name, icon="/common/destiny_content/icons/abc123.jpg",
+                   base_name=""):
     """A tiny stand-in for DIM's two archives with one item (the real ones are never in the repository)."""
     import gzip
     import json
     os.makedirs(folder, exist_ok=True)
     key = str(int(item_hash, 16))
     # bucketTypeHash below is a fixture value, not a real bucket.
-    base = {"DestinyInventoryItemDefinition": {key: {"hasIcon": True, "icon": icon, "bucketTypeHash": 1498876634}},
+    base = {"DestinyInventoryItemDefinition": {key: {"hasIcon": True, "icon": icon, "bucketTypeHash": 1498876634,
+                                                    "itemName": base_name}},
             "DestinyInventoryBucketDefinition": {}}
     text = {"DestinyInventoryItemDefinition": {key: {"itemName": name, "itemTypeName": "Auto Rifle",
                                                     "itemDescription": "A test rifle."}},
@@ -501,6 +507,10 @@ class ManifestFetchTests(unittest.TestCase):
                 self.assertEqual(items[content]["about"], "A test rifle.")
                 with mock.patch.object(im, "HOSTED", True):   # pictures are refused there: no row may ask for one
                     self.assertEqual(im.load_items()[content]["icon_file"], "")
+                # A name that is the same in every language is only in the base file; a hidden one is "###...".
+                for base_name, shown in (("Blacksmith", "Blacksmith"), ("###Destiny.CLASSIFIED###", "")):
+                    _fake_manifest(tmp, item_hash, "", base_name=base_name)
+                    self.assertEqual(im.load_items()[content]["name"], shown)
             with mock.patch.object(im, "MANIFEST", str(Path(tmp) / "none")), mock.patch.object(im, "WORK", tmp):
                 self.assertEqual(im.load_items()[content]["name"], "", "no manifest: numbers, no crash")
 

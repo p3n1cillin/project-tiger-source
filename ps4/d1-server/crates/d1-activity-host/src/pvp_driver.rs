@@ -114,7 +114,8 @@ pub fn classify(names: &[u32]) -> Vec<Report> {
     use incidents::*;
     let has = |h: u32| names.contains(&h);
     let mut out = Vec::new();
-    if has(SUICIDE) {
+    // A kill and the reporter's own death in one chain is a fall or their own grenade.
+    if has(SUICIDE) || (has(PLAYER_DIED) && (has(KILL) || has(ANY_KILL)) && !has(BETRAYAL)) {
         out.push(Report::Suicide);
     } else if has(BETRAYAL) {
         out.push(Report::Betrayal);
@@ -424,6 +425,7 @@ pub struct MatchDriver {
     members: BTreeMap<CharacterId, Member>,
     now: Millis,
     lifetime: i8,
+    playing_since: Option<Millis>,
     results_at: Option<Millis>,
     postgame_at: Option<Millis>,
     kills: VecDeque<PendingKill>,
@@ -469,6 +471,7 @@ impl MatchDriver {
             members: BTreeMap::new(),
             now,
             lifetime: 0,
+            playing_since: None,
             results_at: None,
             postgame_at: None,
             kills: VecDeque::new(),
@@ -547,6 +550,11 @@ impl MatchDriver {
         self.lifetime == 8
     }
 
+    /// When play started: every client's clock counts from here.
+    pub fn playing_since(&self) -> Option<Millis> {
+        self.playing_since
+    }
+
     pub fn physics_host(&self) -> Option<CharacterId> {
         self.physics_host
     }
@@ -572,6 +580,9 @@ impl MatchDriver {
         }
         tracing::info!("⭐ crucible: host {:#018x} lifetime {} -> {state}", self.setup.host, self.lifetime);
         self.lifetime = state;
+        if state == 3 {
+            self.playing_since.get_or_insert(self.now);
+        }
         let p = self.lifetime_publish(state);
         self.published.push(p);
     }
@@ -646,6 +657,19 @@ impl MatchDriver {
         if let Some(m) = self.members.get_mut(&id) {
             m.team = self.m.team_of(id).or(team);
         }
+        self.apply(fx);
+        self.publish_board();
+    }
+
+    /// The team a member's own game says they are on (picked in the lobby): the match follows it.
+    pub fn set_team(&mut self, id: CharacterId, team: i32) {
+        if self.mode.is_ffa() || !(0..i32::from(self.mode.teams)).contains(&team) {
+            return;
+        }
+        let Some(m) = self.members.get_mut(&id).filter(|m| m.present && m.team != Some(team)) else { return };
+        tracing::info!("crucible: {id:#x}'s game puts them on team {team} (was {:?})", m.team);
+        m.team = Some(team);
+        let fx = self.m.handle(MatchEvent::Join { player: id, team: Some(team) });
         self.apply(fx);
         self.publish_board();
     }
@@ -917,6 +941,12 @@ impl MatchRegistry {
     /// from the formed match if one names the host, else `playlist` (the launch's). A join after a
     /// finished match (8) starts the next one on the same host (a rematch).
     pub fn join(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, now: Millis) -> Result<(), String> {
+        self.join_as(host, map, playlist, member, false, now)
+    }
+
+    /// [`Self::join`]; `private` when the launch is a Private Match, which starts with whoever is
+    /// in it. Teams are the lobby's own, as each game reports them ([`MatchDriver::set_team`]).
+    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
         if self.matches.get(&host).is_some_and(|d| d.over()) {
             self.matches.remove(&host);
         }
@@ -927,7 +957,7 @@ impl MatchRegistry {
                     host,
                     map,
                     playlist: playlist.ok_or_else(|| format!("host {host:#018x}: no formed match and no playlist for map {map:#010x}"))?,
-                    expected_players: None,
+                    expected_players: private.then_some(1),
                     fireteams: Vec::new(),
                 },
             };
@@ -941,6 +971,16 @@ impl MatchRegistry {
     pub fn report(&mut self, host: u64, reporter: CharacterId, names: &[u32], now: Millis) {
         if let Some(d) = self.matches.get_mut(&host) {
             d.report(reporter, names, now);
+        }
+    }
+
+    /// `victim`'s own game says they died by `killer`'s hand: a kill, or a betrayal on one team.
+    pub fn death(&mut self, host: u64, victim: CharacterId, killer: CharacterId, now: Millis) {
+        if let Some(d) = self.matches.get_mut(&host) {
+            let team = |id| d.member(id).and_then(|m| m.team);
+            let friendly = !d.mode.is_ffa() && team(killer) == team(victim);
+            d.report(killer, &[if friendly { incidents::BETRAYAL } else { incidents::KILL }], now);
+            d.report(victim, &[incidents::PLAYER_DIED], now);
         }
     }
 
@@ -1067,6 +1107,7 @@ pub(crate) mod tests {
         assert_eq!(classify(&[ANY_KILL, KILL, 0x9B60_AB3F, 0xA3B5_012E]), vec![Report::Kill]);
         assert_eq!(classify(&[PLAYER_DIED]), vec![Report::Died]);
         assert_eq!(classify(&[ANY_KILL, SUICIDE, PLAYER_DIED]), vec![Report::Suicide, Report::Died]);
+        assert_eq!(classify(&[ANY_KILL, KILL, PLAYER_DIED]), vec![Report::Suicide, Report::Died], "nobody scores a misadventure");
         assert_eq!(classify(&[ANY_KILL, KILL, BETRAYAL]), vec![Report::Betrayal]);
         assert_eq!(classify(&[ZONE_CAPTURED[0], ZONE_CAPTURED[1], ZONE_CAPTURED[2]]), vec![Report::ZoneCaptured]);
         assert_eq!(classify(&[ASSIST_DAMAGE]), vec![Report::Assist]);

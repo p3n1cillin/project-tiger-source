@@ -400,6 +400,23 @@ pub fn encode_notification(kind: Notification, proto: &[u8]) -> Vec<u8> {
     framed(PacketType::Notification, kind as u16, 0, &length_prefixed(proto))
 }
 
+/// Build a `WebApiPushEvent`: the one notification whose fields follow the header directly, with no outer
+/// length and no protobuf (shadPS4 `client.cpp`, `case NotificationType::WebApiPushEvent`).
+#[allow(clippy::too_many_arguments)]
+pub fn encode_web_api_push(service: &str, data_type: &str, data: &str, from: &str, to: &str, extended: &[(&str, &str)]) -> Vec<u8> {
+    let mut p = length_prefixed(service.as_bytes());
+    p.extend_from_slice(&0u32.to_le_bytes()); // npServiceLabel
+    for field in [data_type, data, from, to] {
+        p.extend_from_slice(&length_prefixed(field.as_bytes()));
+    }
+    p.extend_from_slice(&(extended.len() as u32).to_le_bytes());
+    for (k, v) in extended {
+        p.extend_from_slice(&length_prefixed(k.as_bytes()));
+        p.extend_from_slice(&length_prefixed(v.as_bytes()));
+    }
+    framed(PacketType::Notification, Notification::WebApiPushEvent as u16, 0, &p)
+}
+
 /// Build the `ServerInfo` handshake - **the server must send this first, before the client says
 /// anything.** shadPS4 blocks on it right after `connect()` and drops the socket if it doesn't
 /// arrive within `SHAD_CONNECT_TIMEOUT_MS`, so a server that waits to be spoken to never gets a

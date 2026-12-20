@@ -93,7 +93,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_GAME` | the base dump folder (holds `eboot.bin`, `sce_sys`, `packages`) |
 | `D1_UPDATE` | the update folder (default: `$D1_GAME-UPDATE`) |
 | `D1_SRC` | this repository (or the release folder that holds `tools/` and `ps4/`) |
-| `D1_EMU` | the folder holding the built `shadps4` |
+| `D1_EMU` | the folder holding the built `shadps4` (with only `D1_EMU_BIN` set, `$D1_DATA/emulator` is used) |
 | `D1_DATA` | generated files and run folders (default `${XDG_DATA_HOME:-~/.local/share}/D1Reimagined`) |
 | `D1_SERVER_BIN` | the server programs, if not `$D1_SRC/ps4/d1-server/target/release` |
 | `D1_EMU_BIN` | the emulator program, if not `$D1_EMU/shadps4`: a program or a `.AppImage` (unpacked once into `$D1_DATA/appimage/`) |
@@ -124,8 +124,17 @@ A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the 
 ```sh
 ./linux/d1-linux.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./linux/d1-linux.sh config           # once
-./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
+./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower, hosted together
 ```
+
+`hosted together` is Play together (beta), the Windows launcher's `Start-D1Session.ps1 -Session together`: Orbit in the shared server set,
+where the testers invite each other from the game's own roster. You start there with a copy of your Guardian; what you earn there stays there.
+The relay client runs with `--session together` and says, before `ready`, which address and Guardian name you have in the set
+(`d1-relay: peer address=10.78.0.<1-12> player=<NAME>`). The script hands the address to the emulator as `D1_NET_SELF` and signs in
+with that name; neither is printed. If the line is missing or not that shape, or the relay does not know the session, the start stops with
+"Our servers can't do Play together yet. Turn it off in Settings to play on your own." It needs the emulator build that ships with 0.1.29.
+In the launcher it is Settings > Servers > Play together (beta) (`D1_LAUNCHER_PLAY_TOGETHER`, off by default, Our servers only): with it on,
+Play on Orbit starts `together`; the missions, strikes and the Tower are unchanged. This is offline-tested only (see the PR).
 
 `hosted tower` is the Windows launcher's Tower session: on our servers the Tower is Mission 1's own start (the hosted set plays
 a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North). The Windows launcher gives the relay `--session tower`

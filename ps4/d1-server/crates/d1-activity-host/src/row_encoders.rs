@@ -213,6 +213,19 @@ pub const NONE_HASH: u32 = 0x811C_9DC5;
 /// for `0x4786C0E0/0xC/5`; generated worlds and the public lists had none (run fg6d, F32).
 pub const TAG_PLAYER_BUNDLE: u32 = 0x8080_22A5;
 pub const KIND_PLAYER_BUNDLE: u8 = 12;
+/// Its B value (what the client reports): the same 0x78-byte layout (`schemas.tsv`).
+pub const TAG_PLAYER_BUNDLE_SENSED: u32 = 0x8080_2C30;
+
+/// Copy what a client reported of its own player (B) into the record the host serves of it (A), as
+/// the live hosts did after the client's reports: the area it stands in, whether it may spawn and
+/// has, and the bytes after them (56578 `0x4098E0` writes them in B).
+pub fn mirror_player_state(a: &mut [u8], b: &[u8]) {
+    if a.len() == PLAYER_BUNDLE_LEN && b.len() == PLAYER_BUNDLE_LEN {
+        a[0..4].copy_from_slice(&b[0..4]);
+        a[8..0x0D].copy_from_slice(&b[8..0x0D]);
+        a[0x48] = a[0x48] & !1 | b[9] & 1;
+    }
+}
 pub const PLAYER_BUNDLE_LEN: usize = 0x78;
 /// The mission host's player bundle: `players[0]` is sub 5 of the world group (live, and A
 /// Guardian Rises' hand lists).
@@ -1421,6 +1434,22 @@ mod tests {
 
     use super::*;
     use serde_json::json;
+
+    /// A player's record takes the area and spawn state its client reported, and nothing else.
+    #[test]
+    fn a_players_report_is_mirrored_into_its_record() {
+        let mut a = player_bundle_image([7; 8], false);
+        let before = a.clone();
+        let mut b = vec![0x55u8; PLAYER_BUNDLE_LEN]; // synthetic
+        b[0..4].copy_from_slice(&7i32.to_le_bytes());
+        b[8..0x0D].copy_from_slice(&[1, 1, 1, 2, 3]);
+        mirror_player_state(&mut a, &b);
+        assert_eq!((&a[0..4], &a[8..0x0D], a[0x48]), (&b[0..4], &b[8..0x0D], 1));
+        let rest = |v: &[u8]| [&v[4..8], &v[0x0D..0x48], &v[0x49..]].concat();
+        assert_eq!(rest(&a), rest(&before));
+        mirror_player_state(&mut a, &b[..8]);
+        assert_eq!(a[0], 7, "a short report changes nothing");
+    }
 
     /// The mission form reproduces A Guardian Rises' working hand row for `0x4786C0E0/0xC/5`
     /// from a join identity naming the lab player (key `0xD100000000000201` at identity `+0x18`,

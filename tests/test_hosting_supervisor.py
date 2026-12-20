@@ -660,7 +660,9 @@ class SetRunDryRun(unittest.TestCase):
             self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_AH_SCRIPTS_SKIP']), ('1', '164'))
             for k in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_SENSOR_AUTHORITY'):
                 self.assertEqual(env[k], mission1[k], k)
-            self.assertEqual(env['D1_AH_MISSION_STEPS'], mission1['D1_AH_MISSION_STEPS'] + ';' + cines)
+            self.assertEqual(env['D1_AH_MISSION_STEPS'], mission1['D1_AH_MISSION_STEPS'])
+            self.assertEqual(mission1['D1_AH_MISSION_STEPS'].split(';')[1:], cines.split(';'),
+                             'the Tower arrival after the mission runs in a new Guardian\'s first session too')
             self.assertTrue(env['D1_INVENTORY'].endswith('/characters/inventory'), 'the saved Guardian keeps orbit\'s own')
             self.assertIn('orbit: script overlay', log)
             self.assertIn('d1-postgame-watch', out)

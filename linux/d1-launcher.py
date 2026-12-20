@@ -226,7 +226,7 @@ def check_src(path):
 
 def check_emu(path, binary=""):
     if binary.startswith("/"):
-        return Path(binary).is_file()
+        return Path(binary).is_file() and os.access(binary, os.X_OK)
     return bool(path) and (Path(path) / (binary or "shadps4")).is_file()
 
 
@@ -591,6 +591,7 @@ FRIENDLY = [
     (r"still say 'unknown key'|refused: unknown key|Check your tester key", "The servers do not recognise this key.",
      "Get a new key with /tester-key in Discord and paste it on the Setup page."),
     (r"cannot bind", "The connection needs ports 80 and 443.", "Run Setup > Ports 80 and 443, then press Play again."),
+    (r"can't do Play together yet", "Our servers can't do Play together yet.", "Turn Play together off in Settings > Servers to play on your own."),
     (r"a game or relay is already running", "A game is already running.", "Close it (or press Stop) and wait a few seconds."),
     (r"emulator did not confirm its contained network|exited before it confirmed", "The emulator did not start properly.",
      "Open Diagnostics, copy the bug report and send it to the project. The emulator's own log is in the run folder."),
@@ -2679,6 +2680,14 @@ def read_activities(src):
     return out
 
 
+def play_session(session, hosted, env):
+    """The session d1-linux.sh hosted starts. Play together (beta, Our servers only) turns an Orbit start into the shared set's `together`
+    session; the missions, strikes and the Tower are unchanged. With the setting off the start is exactly as before."""
+    if hosted and session == "orbit" and env.get("D1_LAUNCHER_PLAY_TOGETHER") == "1":
+        return "together"
+    return session
+
+
 def activity_problem(activities, hosted, index):
     """The Windows launcher's rule (activityProblem): '' when the activity can be started."""
     if not hosted:
@@ -3273,6 +3282,10 @@ class Launcher(QMainWindow):
             hl.addStretch()
             self.rb_hosted.setChecked(True)
             label_row(form, "Servers", holder, "This PC runs the servers on this computer (an offline test). The item manager needs it.")
+            self.f["D1_LAUNCHER_PLAY_TOGETHER"] = Switch()
+            self.together_row = toggle_row("Play together (beta)", "Join the shared server, where you can invite other testers from the game's own roster. "
+                                           "You start there with a copy of your Guardian. What you earn there stays there. Our servers only; "
+                                           "applies to Orbit. Off by default.", self.f["D1_LAUNCHER_PLAY_TOGETHER"])
             self.rb_local.toggled.connect(self.on_mode)
             self.session = QComboBox()
             self.session.addItem("Automatic (recommended)", "auto")
@@ -3323,9 +3336,11 @@ class Launcher(QMainWindow):
             ll.addStretch()
             label_row(form, "New Guardian (This PC)", lh, "Keeps the old Guardian aside; the game's character creation opens at the next sign-in.")
             cl.addLayout(form)
+            cl.addWidget(self.together_row)
+            self.together_row.setVisible(self.rb_hosted.isChecked())
 
         def advanced(cl):
-            def path_row(form, key, label):
+            def path_row(form, key, label, file_filter=None):
                 e = QLineEdit()
                 ok = QLabel("")
                 ok.setMinimumWidth(110)
@@ -3336,7 +3351,10 @@ class Launcher(QMainWindow):
                 h.addWidget(b)
 
                 def pick():
-                    d = QFileDialog.getExistingDirectory(self, label, e.text() or str(Path.home()))
+                    if file_filter:                  # a file (the emulator's AppImage), not a folder
+                        d, _f = QFileDialog.getOpenFileName(self, label, e.text() or str(Path.home()), file_filter)
+                    else:
+                        d = QFileDialog.getExistingDirectory(self, label, e.text() or str(Path.home()))
                     if d:
                         e.setText(d)
                 b.clicked.connect(pick)
@@ -3367,6 +3385,7 @@ class Launcher(QMainWindow):
             form.setVerticalSpacing(12)
             path_row(form, "D1_SRC", "Project Tiger source folder")
             path_row(form, "D1_EMU", "Emulator build folder")
+            path_row(form, "D1_EMU_BIN", "Emulator program (blank: shadps4 in that folder), e.g. a shadPS4 AppImage", "Programs (*)")
             b = QPushButton("Find the source and emulator folders for me")
             b.clicked.connect(self.autodetect)
             form.addRow("", b)
@@ -3625,10 +3644,12 @@ class Launcher(QMainWindow):
 
     def validate_paths(self):
         game, upd, src, emu = (self.f[k].text().strip() for k in ("D1_GAME", "D1_UPDATE", "D1_SRC", "D1_EMU"))
+        emu_bin = self.f["D1_EMU_BIN"].text().strip()
         results = {"D1_GAME": (check_game(game), "OK" if check_game(game) else "no eboot.bin here"),
                    "D1_UPDATE": (check_update(upd, game), "OK" if upd else "(none)") if check_update(upd, game) else (False, "not found"),
                    "D1_SRC": (check_src(src), "OK" if check_src(src) else "not the source folder"),
-                   "D1_EMU": (check_emu(emu, read_env().get("D1_EMU_BIN", "")), "OK" if check_emu(emu, read_env().get("D1_EMU_BIN", "")) else "no shadps4 here")}
+                   "D1_EMU": (check_emu(emu, emu_bin), "OK" if check_emu(emu, emu_bin) else "no shadps4 here"),
+                   "D1_EMU_BIN": (not emu_bin or check_emu(emu, emu_bin), "OK" if emu_bin and check_emu(emu, emu_bin) else ("(none)" if not emu_bin else ("not executable: run chmod +x on it" if emu_bin.startswith("/") and Path(emu_bin).is_file() else "not found")))}
         self.play_game.setText(game)
         self.play_game_ok.setText(("✔ OK" if check_game(game) else ("✘ no eboot.bin here" if game else "")))
         self.play_game_ok.setStyleSheet("color: %s" % ("#1f7a3a" if check_game(game) else "#b3261e"))
@@ -3741,6 +3762,7 @@ class Launcher(QMainWindow):
 
     def on_mode(self):
         local = self.rb_local.isChecked()
+        self.together_row.setVisible(not local)       # Play together is on Our servers only
         self.refresh_items_button()
         self.act_btn.setEnabled(not local)
         self.act_btn.setToolTip("Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid." if local else
@@ -4441,6 +4463,7 @@ class Launcher(QMainWindow):
         if hosted and activity:
             items.append((f"Play: project's servers, {session} activity {activity}", self.script_cmd("hosted", session, str(activity))))
         elif hosted:
+            session = play_session(session, True, read_env())
             items.append((f"Play: project's servers, {session}", self.script_cmd("hosted", session)))
         else:
             items.append((f"Play: local servers, {session}", self.script_cmd("run", session)))

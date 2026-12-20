@@ -468,6 +468,21 @@ class SessionDryRun(unittest.TestCase):
         self.assertNotIn('D1_SERVERS', base.stdout)    # not handed on as an emulator knob
         self.assertNotIn('D1_RELAY_URL', base.stdout)
 
+    def test_together_is_orbit_on_the_shared_set_and_needs_our_servers(self):
+        self.key()
+        hosted = 'D1_SERVERS=hosted\nD1_RELAY_URL=wss://relay.example/ws\n'
+        r = self.dry('together', hosted)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('--session together', out)
+        self.assertIn('-RelaySession together', out)
+        base = self.dry('orbit', hosted)
+        uuid = lambda s: re.sub(r'[0-9a-f]{8}-[0-9a-f-]{27}', 'ID', s)   # the dry run's install id is new each time
+        self.assertEqual(uuid(stable(base.stdout)), re.sub(r'(--session |-Session |RelaySession |RELAY_SESSION *= *|would run \()together\b(?!\\)', r'\1orbit', uuid(stable(r.stdout))))   # nothing else differs from orbit
+        r = self.dry('together', 'D1_SERVERS=local\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('-Session together needs hosted servers', r.stdout + r.stderr)
+
     def test_an_unknown_mode_stops_before_launch(self):
         r = self.dry('orbit', 'D1_SERVERS=cloud\n')
         self.assertNotEqual(r.returncode, 0)
@@ -727,7 +742,7 @@ class ListenerScope(unittest.TestCase):
             drv = Path(tmp) / 'driver.ps1'
             drv.write_text(EXTRACT + r'''
 function L($a, $p) { [pscustomobject]@{ LocalAddress = $a; LocalPort = $p; OwningProcess = 4242 } }
-function Get-NetUDPEndpoint { param($ErrorAction) @(L '10.77.0.2' 3075) }
+function Get-NetUDPEndpoint { param($ErrorAction) @((L '10.77.0.2' 3075), (L '127.78.0.12' 3074)) }
 $tcp = @((L '127.0.0.1' 31313), (L '10.77.0.2' 443))
 $ok = Get-D1ListenerScope @(4242) '10.77.0.2' $tcp
 "OK outside=$($ok.Outside.Count) lines=$($ok.Lines -join ';')"
@@ -736,7 +751,7 @@ $bad = Get-D1ListenerScope @(4242) '10.77.0.2' @($tcp + (L '0.0.0.0' 80))
 ''', encoding='utf-8')
             r = run_pwsh(['-File', str(drv)], {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Get-D1ListenerScope,Get-D1UdpEndpoint,Test-D1Cmdlet'})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('OK outside=0 lines=tcp 127.0.0.1:31313;tcp 10.77.0.2:443;udp 10.77.0.2:3075', r.stdout)
+        self.assertIn('OK outside=0 lines=tcp 127.0.0.1:31313;tcp 10.77.0.2:443;udp 10.77.0.2:3075;udp 127.78.0.12:3074', r.stdout)
         self.assertIn('BAD outside=0.0.0.0:80', r.stdout)
 
 

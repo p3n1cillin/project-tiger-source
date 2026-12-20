@@ -515,7 +515,7 @@ void refreshReleasePaths() {
 }
 
 // The launcher's own check of sku_config.txt (the setup script has only the text-mode warning): in the chosen game folder (the update folder's copy
-// when the dump has one, else the base folder's, as the script picks it) the file must be there, 440 bytes, and start with 01 00 00 00 00 00 00 00
+// when the dump has one, else the base folder's, as the script picks it) the file must be there, of a possible size, and start with 01 00 00 00 00 00 00 00
 // (d1l::skuConfigCheck). Added as one more row of the check results when the game folder is set and is a usable dump; sizes and 8 bytes are read,
 // never kept.
 void appendSkuCheck(std::vector<d1l::CheckResult>& checks) {

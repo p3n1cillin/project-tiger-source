@@ -49,6 +49,36 @@ fn sales() -> &'static std::collections::HashMap<(u8, u16), crate::vendor::Sale>
     S.get_or_init(|| crate::vendor::parse_sales(include_str!("../../../../../fixtures/56578/vendor/vendor-sales.tsv")))
 }
 
+/// The vendor's quest offers (`vendor-quests.tsv`): `(vendor, interaction)` -> questline item hash.
+fn offers() -> &'static std::collections::HashMap<(u8, i16), u32> {
+    static S: std::sync::OnceLock<std::collections::HashMap<(u8, i16), u32>> = std::sync::OnceLock::new();
+    S.get_or_init(|| {
+        include_str!("../../../../../fixtures/56578/vendor/vendor-quests.tsv").lines()
+            .filter(|l| !l.starts_with('#') && !l.starts_with("vendor"))
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                let (v, a, h) = (f.next()?.parse().ok()?, f.next()?.parse().ok()?, f.next()?);
+                Some(((v, a), u32::from_str_radix(h.trim_start_matches("0x"), 16).ok()?))
+            })
+            .collect()
+    })
+}
+
+/// Accepting a quest in a vendor's conversation: the questline's first step, once.
+fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]) -> Result<String, Refusal> {
+    use super::starter_quest as q;
+    if let Some((instance, step)) = q::held_line(s, line) {
+        return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} already held (step {step}, {instance:#x}); nothing given"));
+    }
+    let content = match q::line_step(line, 0) {
+        Ok(c) => c,
+        Err(e) => return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} not given: {e}")),
+    };
+    let soid = q::new_step(s, content, template).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    super::bounties::live_order(&mut s.log);
+    Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} step 0 ({content}) given as {soid:#x}"))
+}
+
 /// What a package gives: `(content, amount)` stacks and gear items (content indices).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Contents {
@@ -101,6 +131,15 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     let t = crate::tables::tables();
     let v = u8::try_from(vendor).ok().and_then(|v| t.vendors.get(&v))
         .ok_or_else(|| Refusal::new(Status::Invalid, format!("no vendor row {vendor}")))?;
+    // An answer in a vendor's conversation that sells nothing (the reply's sale flag is 0 in the
+    // vendor's definition): the live server acknowledged it. shortcut: a gift it may carry (one did,
+    // live) is not given, until the item is known.
+    if sale == -1 {
+        if let Some(&line) = offers().get(&(v.index, a)) {
+            return accept_quest(s, v.index, a, line, template);
+        }
+        return Ok(format!("vendor {} answer {a}/{b}: no sale", v.index));
+    }
     let Ok(sale) = u16::try_from(sale) else {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} interaction {a}/{b} with no sale: its table is open", v.index)));
     };
@@ -181,11 +220,30 @@ mod tests {
     }
 
     #[test]
+    fn accepting_a_vendor_quest_gives_its_first_step_once() {
+        let mut s = snapshot();
+        let step = crate::content::item_index(368_163_321).expect("variations on a theme, step 0");
+        let line = crate::rewards::tables::tables().quests[&368_163_321].questline;
+        let what = interact(&mut s, 9, 55, 0, -1, &[0; 0xB8]).unwrap();
+        assert!(what.contains("given as"), "{what}");
+        assert!(s.elements.len() == 1 && super::super::starter_quest::line_step(line, 0) == Ok(step), "{what}");
+        assert!(super::super::starter_quest::held_line(&s, line).is_some(), "{what}");
+        let before = s.log.clone();
+        let again = interact(&mut s, 9, 55, 0, -1, &[0; 0xB8]).unwrap();
+        assert!(again.contains("already held"), "{again}");
+        assert_eq!(s.log, before);
+        assert!(interact(&mut s, 9, 500, 0, -1, &[0; 0xB8]).unwrap().contains("no sale"));
+    }
+
+    #[test]
     fn a_turn_in_gives_its_sale_and_unknown_selectors_are_refused() {
         let mut s = snapshot();
         interact(&mut s, 25, 2, 0, 242, &[0; 0xB8]).unwrap();
         assert_eq!(s.quantity(4563), 1);
-        assert_eq!(interact(&mut s, 22, 20, 0, -1, &[0; 0xB8]).unwrap_err().status, Status::Invalid);
+        let before = s.log.clone();
+        interact(&mut s, 22, 20, 0, -1, &[0; 0xB8]).expect("an answer without a sale is acknowledged");
+        assert_eq!(s.log, before, "and changes nothing");
+        assert_eq!(interact(&mut s, 22, 20, 0, -2, &[0; 0xB8]).unwrap_err().status, Status::Invalid);
         assert_eq!(interact(&mut s, 25, 0, 0, 374, &[0; 0xB8]).unwrap_err().status, Status::Invalid, "a priced sale is a 901");
     }
 }

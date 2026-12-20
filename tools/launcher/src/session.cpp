@@ -224,10 +224,10 @@ std::string Command::line() const {
 }
 
 Command sessionCommand(Session s, std::string_view pwsh, std::string_view script, std::string_view name,
-                       std::string_view settingsFile, bool dryRun, int activity, bool playTrace, int itemsPort) {
+                       std::string_view settingsFile, bool dryRun, int activity, bool playTrace, int itemsPort, bool together) {
     Command c;
     c.words = {std::string(pwsh), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", std::string(script),
-               "-Session", sessionId(s), "-Name", std::string(name)};
+               "-Session", together && s == Session::Orbit ? "together" : sessionId(s), "-Name", std::string(name)};
     if (!settingsFile.empty()) {
         c.words.push_back("-Settings");
         c.words.emplace_back(settingsFile);
@@ -397,6 +397,7 @@ LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& kno
     { const char* t = get(knobs, kKnobTowerNpcs); s.towerNpcs = !(t && std::string_view(t) == "0"); }
     s.fps60 = isOn(knobs, kKnobFps60);
     s.startItems = isOn(knobs, kKnobStartItems);
+    s.playTogether = isOn(knobs, kKnobPlayTogether);
     s.autoReports = autoReportsEnabled(knobs);
     {
         const char* a = get(knobs, kKnobDiscord);
@@ -433,6 +434,7 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k[kKnobTowerNpcs] = s.towerNpcs ? "" : "0";
     k[kKnobFps60] = flag(s.fps60);
     k[kKnobStartItems] = flag(s.startItems);
+    k[kKnobPlayTogether] = flag(s.playTogether);
     // On is the default and is written as an empty value (read as on); "0" is the player's choice to turn it off.
     k[kKnobAutoReports] = s.autoReports ? "" : "0";
     k[kKnobDiscord] = s.discord ? "" : "0";

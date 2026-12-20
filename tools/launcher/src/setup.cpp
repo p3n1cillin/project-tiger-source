@@ -600,7 +600,7 @@ bool skuConfigHeaderGood(std::string_view firstBytes) {
 }
 
 bool skuConfigGood(bool exists, unsigned long long size, std::string_view firstBytes) {
-    return exists && size == kSkuConfigSize && skuConfigHeaderGood(firstBytes);
+    return exists && skuConfigSizeGood(size) && skuConfigHeaderGood(firstBytes);
 }
 
 CheckResult skuConfigCheck(bool exists, bool readable, unsigned long long size, std::string_view firstBytes) {
@@ -615,13 +615,13 @@ CheckResult skuConfigCheck(bool exists, bool readable, unsigned long long size, 
         c.detail = kSkuConfigUnreadableText;
         return c;
     }
-    if (size != kSkuConfigSize) {  // the header is right; the size is only what one tested copy had: a note, not a refusal
+    if (!skuConfigSizeGood(size)) {  // the header is right: a note, not a refusal
         c.id = kSkuSizeCheckId;
         c.detail = kSkuConfigSizeText;
         return c;
     }
     c.ok = true;
-    c.detail = "sku_config.txt is 440 bytes with the expected start";
+    c.detail = "sku_config.txt has a possible size and the expected start";
     return c;
 }
 
@@ -886,6 +886,8 @@ FixAction fixActionFor(const CheckResult& c) { return needsUpdateRename(c) ? Fix
 
 std::string plainProblem(const CheckResult& c) {
     if (needsUpdateRename(c)) return "Your game update folder needs a new name before the emulator will use it.";
+    if (c.id == "packages" && c.detail.find("damaged") != std::string::npos)
+        return "Some of the game's package files are damaged (their contents do not match their own checksums), so the game would stop while loading. Copy or dump the game again.";
     return plainProblem(c.id);
 }
 

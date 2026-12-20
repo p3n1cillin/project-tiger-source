@@ -64,10 +64,13 @@ if [[ $D1R_SESSION == mission1 ]] && d1h_flag pick-orbit.on \
   log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
   D1R_SESSION=orbit; D1R_ACTIVITY=
 fi
+# Playing together: one orbit set for everybody who picks the relay's `together` session. Its store is its own
+# (D1H_STORE_ROOT/together); each player starts there from a copy of their own Guardian (D1_STORE_IMPORT, the list d1-slot writes).
+together=0; [[ $D1R_SESSION == together ]] && { together=1; D1R_SESSION=orbit; }
 # The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
 # the prologue not done) plays it first, as a plain mission1 set (creation, then A Guardian Rises), never the shared
 # fixture Guardian in orbit.
-if [[ $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag pick-orbit.on \
+if [[ $together == 0 && $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag pick-orbit.on \
    && ! ogate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then
   log "orbit: ${ogate#held: }, so this set plays A Guardian Rises first (mission1)"
   D1R_SESSION=mission1; D1R_ACTIVITY=
@@ -144,7 +147,8 @@ fi
 #   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
-if d1h_flag store-lab.on && [[ $D1R_SESSION == orbit || $D1R_SESSION == tower ]] \
+if [[ $together == 1 ]]; then :
+elif d1h_flag store-lab.on && [[ $D1R_SESSION == orbit || $D1R_SESSION == tower ]] \
    && { [[ $dev == 1 ]] || d1h_flag "store-saved-$D1R_SESSION.on"; }; then
   if sgate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then storemode=saved
     log "store: saved Guardian in $D1R_SESSION ($sgate)"
@@ -166,16 +170,14 @@ if [[ -n $storemode ]]; then
   create=D1_CREATE_IF_NEW=1; [[ $storemode == saved && ! ( $D1R_SESSION == orbit && $ngo == 1 ) ]] && create=
   if [[ $D1R_SESSION == orbit && $ngo == 1 ]]; then
     # A Guardian made here starts from the new-Guardian fixtures and plays 164 on the mission1 step list; every other
-    # activity keeps the script bridge, and the orbit session's own step lists (the cutscenes) stay behind 164's. The
+    # activity keeps the script bridge; mission1's step lists include orbit's (the cutscenes). The
     # post-game watcher acts only while 164 is the running activity.
-    cines=$(grep -E '^D1_AH_MISSION_STEPS=' "$RUN/server-environment.txt" | cut -d= -f2-)
     fx=$CUR/repo/ps4/fixtures/56578
     printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
       > "$RUN/new-guardian.env"
     python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
       CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
-      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' \
-      | sed "s#^D1_AH_MISSION_STEPS=.*#&${cines:+;$cines}#" >> "$RUN/new-guardian.env"
+      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' >> "$RUN/new-guardian.env"
     merge_env "$RUN/new-guardian.env"
     log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
   fi
@@ -236,6 +238,14 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
       log "pick $D1R_ACTIVITY: mission-gear.on is set but this release has no mission-gear fixtures; tutorial Guardian"
     fi
   fi
+fi
+if [[ $together == 1 ]]; then
+  # The set's own player name comes first in the store and takes the fixtures' identity; nobody signs in with it.
+  printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" D1_STORE_PLAYER=together-host "D1_STORE_CONTROL=$RUN/store-control.txt" \
+    "D1_STORE_IMPORT=$D1H_ENV_DIR/$slot.players.tsv" D1_MP=1 D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 \
+    D1_SOCIAL=1 D1_SOCIAL_STOCK=0 "D1_SHADNET_PUSH=$D1R_LOOP_ADDR:31316" > "$RUN/together.env"
+  merge_env "$RUN/together.env"
+  log "together: the shared set, store=$D1R_STORE_DIR"
 fi
 # Dev override (dev keys only, D1H_DEV_ENV_FILE): D1_* lines in that file replace (or add) those keys in the rendered
 # server environment, e.g. D1_ORACLE=<another build>. Absent or empty: no change.
@@ -342,11 +352,17 @@ NPID_ARGS=()
 # --npid=NAME, not --npid NAME: a name that starts with a dash is otherwise read as a flag.
 [[ -n ${D1R_ACCOUNT:-} && -n ${D1R_NPID:-} ]] && NPID_ARGS=("--npid=$D1R_NPID")
 log "identity: npid=${D1R_NPID:-D1Guardian (default)} store_player=$(grep -s -o -E '^D1_STORE_PLAYER=.*' "$RUN/server-environment.txt" | cut -d= -f2- || true)${D1R_ACCOUNT:+ account=$D1R_ACCOUNT} charselect=${CHARSEL:-0}"
-start shadnet "$CUR/bin/shadnet-server" --bind "$D1R_LOOP_ADDR:31313" "${NPID_ARGS[@]}"
+# Together: every player keeps the name their game signs in with, invitations are pushed to their games, and the one responder
+# answers the friends and session pages too (the loopback responder has no players).
+SHADNET_ARGS=("${NPID_ARGS[@]}"); WEBAPI=()
+if [[ $together == 1 ]]; then
+  SHADNET_ARGS=(--identity-mode per-client --push-bind "$D1R_LOOP_ADDR:31316"); WEBAPI=(--webapi-bind "$D1R_LOOP_ADDR:31315")
+fi
+start shadnet "$CUR/bin/shadnet-server" --bind "$D1R_LOOP_ADDR:31313" "${SHADNET_ARGS[@]}"
 [[ $RESP_BIN != "$CUR/bin/d1-responder" ]] && log "responder: dev build $RESP_BIN"
-start responder "$RESP_BIN" --bind "$D1R_LAB_ADDR" "${CERT[@]}" "${NPID_ARGS[@]}"
+start responder "$RESP_BIN" --bind "$D1R_LAB_ADDR" "${CERT[@]}" "${NPID_ARGS[@]}" "${WEBAPI[@]}"
 # The loopback responder: the same environment without the knobs only the primary may hold.
-start responder-loopback env -u D1_STORE -u D1_STORE_DIR -u D1_STORE_PLAYER -u D1_STORE_CONTROL -u D1_CREATE_IF_NEW -u D1_CHARACTER_SELECT -u D1_MP -u D1_REWARDS \
+[[ $together == 1 ]] || start responder-loopback env -u D1_STORE -u D1_STORE_DIR -u D1_STORE_PLAYER -u D1_STORE_CONTROL -u D1_CREATE_IF_NEW -u D1_CHARACTER_SELECT -u D1_MP -u D1_REWARDS \
   -u D1_AH_PUBLIC_INSTANCES_FILE "$RESP_BIN" --bind "$D1R_LOOP_ADDR" "${CERT[@]}" "${NPID_ARGS[@]}"
 
 # mission1 and tower: the post-game watcher (tools/ps4_setup/d1-postgame-watch.py of the release, the Linux port of

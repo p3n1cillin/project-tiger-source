@@ -44,6 +44,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_BAP_SEQ` | `<hello seq + 1>` | secure-hello response sequence |
 | `D1_SUB_ACK` | `1` | answer 0x000C. echo = ACK + echoed body. ⚠ 0 is a 500 at the deadline under FIFO, not silence |
 | `D1_ANSWER_FAMILIES` | `<unset>` | families to answer with a body on their subscription, e.g. 0,2 |
+| `D1_INSPECT_CHARACTER` | `<unset>` | 1 = answer the family-1 subscription the client opens on Inspect with that player's character (root + character object); a player not signed on gets the ACK only. Needs D1_EBOOT, D1_MP and the player store. Unset/0 = ACK only, as before |
 | `D1_ROSTER_DIR` | `<unset>` | ⭐ family-2 roster fixtures from `d1-oracle roster build` (f<fam>t<type>-<key>.bin). Default OFF; FAMILY 2 ONLY - a family-0 object substitutes the rich fill and BLANKS the plate |
 | `D1_RESEND_FAMILIES` | `<unset>` | ⛔ re-send family answers as BASELINES - at state 3 that PURGES to the keep-list (0x56B2D0). Use D1_FAMILY4_INVALIDATE for family 4 |
 | `D1_ACK_PROFILE_SETUP` | `1` | answer 0x0015 (UPO) and 0x0020 (user message). ⚠ 0 becomes a 500 under FIFO |
@@ -92,7 +93,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_VEHICLE_OBJECT` | `<unset>` | Object record for an equipped sparrow whose definition names none (equipment entry 10) |
 | `D1_WEAPON_OBJECT_OVERRIDES` | `<unset>` | content=object,...: weapon object records used instead of the art table's on a live equip |
 | `D1_DISCORD_STATUS_FILE` | `<unset>` | Path of the Discord presence status file (JSON: details, state, image keys, start, updated). The responder writes it at sign-on (orbit); the activity host writes the activity it serves. Unset = off |
-| `D1_UNLOCK_SLOTS` | `<unset>` | on unless 0: at sign-in, open a weapon slot (profile completion sub 615 primary, 616 special, 614 heavy, 1182 artifact) when the stored inventory holds an item in that bucket (0x02, 0x03, 0x04, 0x24), as a pickup does (#776), so a store saved before that rule no longer keeps a held special or heavy weapon behind a padlock. An empty bucket stays padlocked. Needs the player store. 0 = off (it was off unless 1 before this change: a special or heavy weapon given by the item manager stayed padlocked) |
+| `D1_UNLOCK_SLOTS` | `<unset>` | on unless 0: at sign-in, open a weapon slot (profile completion sub 615 primary, 616 special, 614 heavy, 1182 artifact, 610 ship, 613 vehicle, 609 shader) when the stored inventory holds an item in that bucket (0x02, 0x03, 0x04, 0x24), as a pickup does (#776), so a store saved before that rule no longer keeps a held special or heavy weapon behind a padlock. An empty bucket stays padlocked. Needs the player store. 0 = off (it was off unless 1 before this change: a special or heavy weapon given by the item manager stayed padlocked) |
 | `D1_ITEM_LEVEL_CAP` | `<unset>` | 1 = opt-in cap on an item's value (level plus quality bonus): a dropped or infused item above it becomes exactly it. Any positive level enables it (60 holds Attack/Defense at 400). The game's own curves continue past 60 (stat-curves.json: 70 gives 500, 80 gives 600), so the cap is our choice, not a game limit. Unset/0 = off, items are as the game gives them |
 | `D1_ROSTER_CARDS_PROFILE_SOID` | `<unset>` | 1 = serve the roster cards (peer view 0/1, roster card 2/1) under the character's profile SOID, with the contacts linked to it, and push an equip's peer card under it too. The character screen's nameplate looked the peer view up by the profile SOID and found nothing under the fixtures' link key. Based on one observation (10 Dec), unverified in game. Needs D1_EBOOT and the player store. Unset/0 = cards as stored, as before |
 | `D1_CHARACTER_USER_DATA` | `<unset>` | 1 = keep the character user data the client saves with investment 702 (what the inventory remembers, such as the items already looked at; player store) and write it into the profile's field [7] at sign-in. Needs D1_EBOOT and the player store. Unset/0 = off, as before |
@@ -150,6 +151,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_STARTING_KIT` | `<unset>` | a starting-kit file, or content for the exported first default-gear list; grant policy remains unverified |
 | `D1_CREATION_FLAGS` | `<unset>` | content: a created Guardian's completion record (profile field [11]) is its class/race creation record's (subs 341, 673, 693, 706, 826 = 2; new-guardian-defaults.json) instead of the served save's |
 | `D1_MP` | `0` | MP(H): 1 = multiplayer services (identities, fireteams, the 42/43 matchmaking directory, PSN sessions); mp.rs, d1-mp |
+| `D1_SHADNET_PUSH` | `<unset>` | with D1_MP=1: shadnet-server's --push-bind address; a sent invitation is pushed to the invitee's console through it. Unset: the invitee is not told |
 | `D1_MM_CONFIG_FILE` | `<unset>` | MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json) |
 | `D1_MP_ACCOUNTS` | `<unset>` | MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,... |
 | `D1_MP_FIRETEAM_CAP` | `3` | MP(H): the fireteam cap with no activity selected |
@@ -160,13 +162,14 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_DROP_LIGHT` | `<unset>` | 1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070) |
 | `D1_DECODE_AT_GUARDIAN_LIGHT` | `<unset>` | 1 = the Cryptarch decodes an engram at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in) |
 | `D1_ENGRAM_SOURCES` | `<unset>` | 1 = a Cryptarch decode gives only items sharing a manifest sourceHash with the engram (an engram with none: items with a source some engram has, or none; so no raid-only item), and the item is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid. |
-| `D1_STACK_ITEM_USE` | `<unset>` | 1 = a 402 on a stack item (no instance; action 1) takes one from that stack and pushes the change: a consumable's use, e.g. Heavy Ammo Synthesis (needs the player store). Unset = as before (answered, nothing changes) |
+| `D1_STACK_ITEM_USE` | `<unset>` | 1 = a 402 on a stack item (no instance) takes one from that stack and pushes the change: a consumable's use, e.g. Heavy Ammo Synthesis (needs the player store). Unset = as before (answered, nothing changes) |
 | `D1_VENDOR_SALES` | `<unset>` | vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile |
 | `D1_VENDOR_PROFILE_OBJ` | `<unset>` | the served profile as a decoded C object (purchases add items to it) |
 | `D1_VENDOR_ITEM_TEMPLATE` | `<unset>` | a decoded 0x80801732 item element, the template for bought instances |
 | `D1_VENDOR_ACCOUNT_SLOTS` | `<unset>` | slot:content:quantity,... - the account slots D1_ACCOUNT_FILE serves (e.g. 308:869:25000 = Glimmer) |
 | `D1_STORE` | `<unset>` | 💾 1 = persist the account and character (seeded from the knobs above on first sign-on, then served from it). Unset = off, as before |
 | `D1_STORE_DIR` | `<%LOCALAPPDATA%/d1reimagined/player-store>` | 💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo) |
+| `D1_STORE_IMPORT` | `<unset>` | 💾 TSV `player name<TAB>their store folder`: a player with no record here yet starts from a copy of their Guardian there |
 | `D1_STORE_SEED_COMPLETED` | `<unset>` | ⚠ LAB ONLY: activity indices (164,…) completed aside in the profile served at sign-on when the record has no completion of them, so the client launches the next story activity itself (run fg2j) |
 | `D1_STORE_PLAYER` | `local` | 💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs) |
 | `D1_STORE_SAVE_SECS` | `300` | 💾 the periodic save (important events save at once) |

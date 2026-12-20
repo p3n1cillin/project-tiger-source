@@ -59,6 +59,9 @@ enum Mode {
         /// Listen on 127.0.0.1:<port> for the item manager (needs a server that offers it). Default: off.
         #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
         items_port: Option<u16>,
+        /// First two octets of the game-to-game addresses (lab: two games on one PC). Loopback only.
+        #[arg(long, hide = true, default_value = "127.78")]
+        peer_net: String,
     },
     /// Accept relay sessions and connect them to each tester's server set.
     Server {
@@ -157,12 +160,13 @@ fn main() {
 async fn real_main(cli: Cli) -> anyhow::Result<i32> {
     match cli.mode {
         Mode::Client {
-            url, key_file, install_id, release, session, launcher_version, lab_addr, loop_addr, ports, port_offset, low_port_offset, loop_ports, activity, items_port,
+            url, key_file, install_id, release, session, launcher_version, lab_addr, loop_addr, ports, port_offset, low_port_offset, loop_ports, activity, items_port, peer_net,
         } => {
             if !client::url_allowed(&url) {
                 anyhow::bail!("--url: plain ws:// is only for this PC's own address (127.0.0.1, localhost or [::1]); use wss://");
             }
             let allow = load_ports(&ports)?;
+            let peer_net = client::parse_peer_net(&peer_net).map_err(anyhow::Error::msg)?;
             let key = match (key_file, std::env::var("D1_RELAY_KEY")) {
                 (Some(p), _) => std::fs::read_to_string(p)?,
                 (None, Ok(k)) => k,
@@ -184,6 +188,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 loop_ports,
                 activity,
                 items_port,
+                peer_net,
             };
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {
