@@ -3696,7 +3696,7 @@ impl ScriptBridge {
 
     /// One udt 18 chain from a PvE activity's client: its kills (the Crucible driver's
     /// classification: a chain with `player_died` is the player's own death, not a kill) go to the
-    /// rewards for the sender's character (`D1_KILL_XP`, in the forwarder). A Crucible activity has
+    /// rewards for the character of the player it names as the killer (`D1_KILL_XP`, in the forwarder). A Crucible activity has
     /// no scripted run here: `on_incidents` returned already.
     fn enemy_kills(&mut self, image: &[u8], n: u32) {
         use crate::pvp_driver::{classify, Report};
@@ -3708,18 +3708,10 @@ impl ScriptBridge {
         if kills == 0 {
             return;
         }
-        let sender = match (self.players.as_slice(), self.reporter) {
-            ([only], _) => Some(only),
-            (all, Some(key)) => all.iter().find(|c| c.identity.get(..8) == Some(&key[..])),
-            _ => None,
-        };
-        let Some(sender) = sender.cloned() else {
-            tracing::info!("script bridge: a kill report with {} players joined names no sender; no kill XP", self.players.len());
-            return;
-        };
+        let Some(killer) = self.killer(image).cloned() else { return };
         if let Ok(mut rewards) = self.config.rewards.lock() {
-            if let Err(e) = rewards.enemy_killed(&sender, kills) {
-                tracing::warn!("kill XP for {sender:?}: {e}");
+            if let Err(e) = rewards.enemy_killed(&killer, kills) {
+                tracing::warn!("kill XP for {killer:?}: {e}");
             }
         }
     }
@@ -6289,12 +6281,12 @@ mod tests {
     }
 
     #[test]
-    fn an_enemy_kill_chain_reports_one_kill_for_its_sender_and_a_death_none() {
+    fn an_enemy_kill_chain_reports_one_kill_for_its_killer_and_a_death_none() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut b = scoreboard_bridge(&shared, false);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
-        play_reveal(&mut b, &mut t, &mut wire, &[chain(&[734, 1825]), chain(&[734, 1825, 2079]), chain(&[2079]), chain(&[734, 1825])]);
+        play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707), chain_by(&[734, 1825, 2079], 0x0707_0707_0707_0707), chain(&[2079]), chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
         let key = u64::from_le_bytes([7; 8]);
         assert_eq!(shared.lock().unwrap().kills, vec![(key, 1), (key, 1)], "two kill chains; the death chains pay nothing");
     }
@@ -6306,7 +6298,7 @@ mod tests {
         let mut b = scoreboard_bridge(&shared, false);
         let t = Instant::now();
         b.on_client_message(&join(7), 999, HOST, t);
-        b.on_client_message(&chain(&[734, 1825]), 999, HOST, t);
+        b.on_client_message(&chain_by(&[734, 1825], 0x0707_0707_0707_0707), 999, HOST, t);
         assert!(shared.lock().unwrap().kills.is_empty());
     }
 
