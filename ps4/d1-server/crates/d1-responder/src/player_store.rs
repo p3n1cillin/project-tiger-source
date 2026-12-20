@@ -2079,6 +2079,15 @@ fn global() -> Option<&'static Mutex<Store>> {
                         Err(e) => tracing::warn!("      ⛔ D1_STORE_SEED_COMPLETED: activity {index} not completed ({e:#})"),
                     }
                 }
+                // The Director's Tower node needs the arrival cinematic's completion (165, sub 41).
+                // A player who left before its end, or whose session never ran it, had the Tower
+                // locked for good: the client does not launch the cinematic again.
+                if arrival_unrecorded(&s.chr().completions) {
+                    match seed_completion(&mut s, TOWER_ARRIVAL) {
+                        Ok(w) => tracing::warn!("      💾 the Tower is open to a Guardian past A Guardian Rises: {w}"),
+                        Err(e) => tracing::warn!("      ⛔ the Tower arrival is not recorded ({e:#}): the Tower stays locked"),
+                    }
+                }
                 // Reputation granted while the profile was undecoded, or a record from before the
                 // profile carried it, is folded in first; then a changed object is re-encoded.
                 // At sign-on only the served bytes exist: decode them for this (p1b/p2).
@@ -2128,6 +2137,14 @@ fn global() -> Option<&'static Mutex<Store>> {
             }
         }
     }).as_ref()
+}
+
+/// The Tower arrival cinematic that follows A Guardian Rises (164).
+const TOWER_ARRIVAL: u16 = 165;
+
+/// Whether A Guardian Rises is completed and the cinematic after it is not.
+fn arrival_unrecorded<T>(completions: &BTreeMap<u16, T>) -> bool {
+    completions.contains_key(&164) && !completions.contains_key(&TOWER_ARRIVAL)
 }
 
 /// `D1_STORE_SEED_COMPLETED=164[,…]`: the activity indices to seed completed (lab only).
@@ -9117,6 +9134,13 @@ mod tests {
 
     /// Run fg2j: a completion is this run's when it comes at or after the activity's start; the
     /// stand-in's completion aside never moves field [6]; the seed completes 164 aside, once.
+    #[test]
+    fn a_guardian_past_the_first_mission_gets_the_tower_arrival_once() {
+        assert!(!arrival_unrecorded(&BTreeMap::<u16, ()>::new()), "a new Guardian plays the mission first");
+        assert!(arrival_unrecorded(&BTreeMap::from([(164, ()), (166, ())])));
+        assert!(!arrival_unrecorded(&BTreeMap::from([(164, ()), (165, ())])));
+    }
+
     #[test]
     fn completions_are_per_activity_and_per_run() {
         let mut s = Store::in_memory(Identity::from_env(), &Sources::default());

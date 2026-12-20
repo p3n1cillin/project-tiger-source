@@ -170,16 +170,14 @@ if [[ -n $storemode ]]; then
   create=D1_CREATE_IF_NEW=1; [[ $storemode == saved && ! ( $D1R_SESSION == orbit && $ngo == 1 ) ]] && create=
   if [[ $D1R_SESSION == orbit && $ngo == 1 ]]; then
     # A Guardian made here starts from the new-Guardian fixtures and plays 164 on the mission1 step list; every other
-    # activity keeps the script bridge, and the orbit session's own step lists (the cutscenes) stay behind 164's. The
+    # activity keeps the script bridge; mission1's step lists include orbit's (the cutscenes). The
     # post-game watcher acts only while 164 is the running activity.
-    cines=$(grep -E '^D1_AH_MISSION_STEPS=' "$RUN/server-environment.txt" | cut -d= -f2-)
     fx=$CUR/repo/ps4/fixtures/56578
     printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
       > "$RUN/new-guardian.env"
     python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
       CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
-      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' \
-      | sed "s#^D1_AH_MISSION_STEPS=.*#&${cines:+;$cines}#" >> "$RUN/new-guardian.env"
+      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' >> "$RUN/new-guardian.env"
     merge_env "$RUN/new-guardian.env"
     log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
   fi
