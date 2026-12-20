@@ -369,6 +369,10 @@ impl ScriptHandle {
         })
     }
 
+    pub fn phase_name_hash(&self) -> Option<u32> {
+        self.with(|s| s.bridge.phase_name_hash())
+    }
+
     pub fn take_incident(&self) -> Option<Vec<u8>> {
         let member = self.member;
         self.with(|s| {

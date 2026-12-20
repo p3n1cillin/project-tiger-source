@@ -1979,8 +1979,9 @@ fn character_lifecycle_reply(id: u16, args: &[u8], wire_body: &[u8]) -> Option<V
         }
         cl::DELETE_CHARACTER => {
             let soid = cl::character_soid_argument(args);
-            warn!("      ⭐ DELETE CHARACTER: soid={soid:#018x?} - acknowledging; \
-                   the roster is NOT changed (we do not model deletion state)");
+            let deleted = soid.is_some_and(player_store::delete_character);
+            warn!("      ⭐ DELETE CHARACTER: soid={soid:#018x?} - {}",
+                  if deleted { "removed; creation is offered" } else { "acknowledged, nothing to remove" });
             Some(cl::delete_character_response_body())
         }
         cl::SIGNOUT_CHARACTER => {
@@ -4712,11 +4713,14 @@ async fn main() -> Result<()> {
                                                                         plain.get(8..).unwrap_or(&[]),
                                                                         plain.get(6..).unwrap_or(&[]),
                                                                     ) {
+                                                                        // (502 likewise: the Guardian is gone and the list is empty.)
                                                                         // ⭐ 501 answered: the client just made a Guardian and we
                                                                         // gave it a SOID. Now it needs to SEE it - flip the
                                                                         // zero-character account off and re-arm the push so the
                                                                         // next trigger delivers roster + character.
-                                                                        if id == d1_bap::character_lifecycle::CREATE_CHARACTER {
+                                                                        if id == d1_bap::character_lifecycle::CREATE_CHARACTER
+                                                                            || id == d1_bap::character_lifecycle::DELETE_CHARACTER
+                                                                        {
                                                                             pushed_character = false;
                                                                             // ⭐ P2: the next family-4 baseline restarts the
                                                                             // version sequence, so the recorded span and the
@@ -4724,7 +4728,7 @@ async fn main() -> Result<()> {
                                                                             family4_span = None;
                                                                             family4_invalidated = false;
                                                                             select.on_501();
-                                                                            warn!("      ⭐ 501 answered - account now reports 1 character; family push re-armed");
+                                                                            warn!("      ⭐ {id} answered - the character list changed; family push re-armed");
                                                                         }
                                                                         if id == d1_bap::character_lifecycle::SIGNOUT_CHARACTER {
                                                                             select.on_505(player_store::client_signs_out_itself());

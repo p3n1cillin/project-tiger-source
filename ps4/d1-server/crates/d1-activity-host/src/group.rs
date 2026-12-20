@@ -488,6 +488,11 @@ impl GroupLink {
         self.lock().groups.entry(host).or_default().launched = Some((activity, map));
     }
 
+    /// The activity the startup request for `host` launched.
+    pub fn launched_activity(&self, host: u64) -> Option<u16> {
+        self.lock().get(host)?.launched.map(|l| l.0)
+    }
+
     /// The map the startup request for `host` named beside `activity`.
     pub fn launched_map(&self, host: u64, activity: u16) -> Option<u16> {
         self.lock().get(host)?.launched.filter(|l| l.0 == activity).map(|l| l.1)

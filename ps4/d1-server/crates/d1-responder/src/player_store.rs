@@ -930,7 +930,10 @@ impl Store {
     /// fixtures, as a first one does (17 Dec: it wore the old one's gear). Returns the generation the
     /// look thread must still match.
     pub fn begin_created(&mut self, src: &Sources) -> u64 {
-        if self.keep_earlier_guardian() {
+        if self.keep_earlier_guardian().unwrap_or_else(|e| {
+            tracing::warn!("      ⛔ player store: the earlier Guardian was not kept ({e:#})");
+            true
+        }) {
             let id = self.identity();
             let fresh = seed_character(src, id, &mut BTreeMap::new());
             *self.chr_mut() = fresh;
@@ -949,20 +952,19 @@ impl Store {
     }
 
     /// Before a new Guardian replaces one that was played: the whole record goes to
-    /// `<record>.earlier-<unix>`, so it can be restored by hand. Returns whether there was one.
+    /// `<record>.earlier-<unix>`, so it can be restored by hand. Returns whether there was one,
+    /// or an error when it could not be kept.
     /// shortcut: one Guardian per account, until the store serves the three slots of the character screen.
-    fn keep_earlier_guardian(&self) -> bool {
+    fn keep_earlier_guardian(&self) -> anyhow::Result<bool> {
         if !self.record.characters.values().any(|c| c.created || c.has_progress()) {
-            return false;
+            return Ok(false);
         }
         if let Some(path) = &self.path {
             let copy = sidecar(path, &format!("earlier-{}", unix_now()));
-            match serde_json::to_vec_pretty(&self.record).map_err(anyhow::Error::from).and_then(|b| atomic_write(&copy, &b)) {
-                Ok(()) => tracing::warn!("      💾 player store: the earlier Guardian is kept as {}", copy.display()),
-                Err(e) => tracing::warn!("      ⛔ player store: the earlier Guardian was not kept ({e:#})"),
-            }
+            atomic_write(&copy, &serde_json::to_vec_pretty(&self.record)?)?;
+            tracing::warn!("      💾 player store: the earlier Guardian is kept as {}", copy.display());
         }
-        true
+        Ok(true)
     }
 
     /// The Guardian just created replaces the one this record held: its missions and level go with it.
@@ -2454,6 +2456,30 @@ pub fn push_profile(what: &str) -> anyhow::Result<()> {
         encoded
     };
     write_push(&encoded)
+}
+
+/// Push items made or changed in the session, one per push, each with the profile as it is then. The
+/// client has only the items of its sign-on: an equipped one it was never sent crashes it when an
+/// activity starts (#670), which a new Guardian's emblem did.
+fn push_items(items: &[(u64, Vec<u8>)]) -> anyhow::Result<()> {
+    for (soid, element) in items {
+        let Some(profile) = view(|s| s.chr().profile.clone()).flatten() else { return Ok(()) };
+        write_push_with_item(&profile, Some((*soid, element)))?;
+        wait_for_push_taken();
+        // The reader takes the push file first, then the item beside it.
+        if let Some(item) = profile_push_file().map(|p| p.with_extension("item")) {
+            for _ in 0..20 {
+                if !item.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        if profile_push_file().is_some_and(|p| p.exists()) {
+            anyhow::bail!("the client took no push for item {soid:#x}; the rest go out at its next sign-on");
+        }
+    }
+    Ok(())
 }
 
 /// Equipment entries (20 x 64 B: SOID, content index, pattern, art, dyes) in the peer view and in
@@ -4880,6 +4906,33 @@ pub fn begin_created() -> Option<u64> {
     (s.character_soid() != 0).then(|| s.begin_created(&Sources::for_created()))
 }
 
+/// 502 `login_delete_character` for this connection's player: the Guardian leaves the record (a copy
+/// of it is kept, as when a new one replaces it) and creation is offered again. False when nothing
+/// was deleted: creation is not offered here, or `soid` is not the store's character.
+pub fn delete_character(soid: u64) -> bool {
+    if !create_if_new() || soid == 0 {
+        return false;
+    }
+    let Some(m) = current_store() else { return false };
+    let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
+    if s.character_soid() != soid {
+        tracing::warn!("      ⛔ delete character {soid:#018x}: not this player's character, nothing changed");
+        return false;
+    }
+    if let Err(e) = s.keep_earlier_guardian() {
+        tracing::warn!("      ⛔ delete character {soid:#018x}: no copy could be kept ({e:#}), nothing changed");
+        return false;
+    }
+    if let Err(e) = s.start_over(&Sources::from_env()) {
+        tracing::warn!("      ⛔ delete character {soid:#018x}: the record was not saved ({e:#})");
+    }
+    drop(s);
+    if !crate::players::current_is_other() {
+        crate::reset_created_state();
+    }
+    true
+}
+
 /// A 501 whose look cannot be written: persist the pending mark now.
 pub fn persist_created() {
     if !create_if_new() {
@@ -5173,7 +5226,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             Ok(std::mem::take(&mut events))
         });
         if profile_edited {
-            if let Err(e) = push_profile("created look") {
+            if let Err(e) = push_profile("created look").and_then(|()| push_items(&new_items)) {
                 tracing::warn!("      ⛔ player store: the created look's profile push failed ({e:#})");
             }
         }
@@ -6059,16 +6112,25 @@ pub fn pickup_already_had() -> bool {
     created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
 }
 
+/// Whether these eight bytes are the SOID of an object of ours (the `0xD100_...` range).
+fn is_item_soid(word: &[u8]) -> bool {
+    word.len() == 8 && word[4..] == 0xD100_0000u32.to_le_bytes()
+}
+
 /// The pickup's change to a profile object, applied to the character's current one: every byte the
 /// grant's profile (`after`) changes from the profile it was built against (`base`) is set in
-/// `current`, unless the store has changed that byte itself, which it keeps. Returns the object and
-/// how many bytes were applied and kept.
+/// `current`, unless the store has changed that byte itself, which it keeps. An item's SOID is one
+/// value: it is taken or kept whole, as a mix of two names no item and the client crashes looking it
+/// up (#670). Returns the object and how many bytes were applied and kept.
 pub fn apply_pickup(current: &[u8], base: &[u8], after: &[u8]) -> (Vec<u8>, usize, usize) {
     let mut out = current.to_vec();
     let (mut applied, mut kept) = (0, 0);
-    for i in 0..base.len().min(after.len()).min(current.len()) {
+    let len = base.len().min(after.len()).min(current.len());
+    for i in 0..len {
         if base[i] != after[i] {
-            if current[i] == base[i] {
+            let word = i & !7..((i & !7) + 8).min(len);
+            let soid = [current, after].iter().any(|o| is_item_soid(&o[word.clone()]));
+            if current[i] == base[i] && (!soid || current[word.clone()] == base[word]) {
                 out[i] = after[i];
                 applied += 1;
             } else {
@@ -6661,17 +6723,30 @@ const OFF_PROGRESS_POINTS: usize = 0x38;
 const OFF_PROGRESSION_ORDINAL: usize = 0x44;
 const EMPTY_INDEX: u16 = 0xFFFF;
 
+/// The progression (the client's index) a subclass levels on: its talent grid's, by content index.
+fn subclass_progression(content: u16) -> Option<u16> {
+    let t = crate::rewards::tables::tables();
+    let grid = t.items.get(&crate::content::item_hash(content)?)?.talent_grid;
+    crate::content::progression_index(t.grids.get(&grid)?.progression)
+}
+
 fn set_element_subclass_xp(el: &mut [u8], n: u32) -> anyhow::Result<u16> {
     anyhow::ensure!(el.len() >= OFF_PROGRESSION_ORDINAL + 2, "short element");
-    let index = u16::from_le_bytes(el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].try_into().unwrap());
-    anyhow::ensure!(index != EMPTY_INDEX, "the subclass item has no progression index");
+    let mut index = u16::from_le_bytes(el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].try_into().unwrap());
+    if index == EMPTY_INDEX {
+        // An item stored without it (an older one, or one whose grid the tool could not set): its
+        // definition's grid names the progression.
+        index = subclass_progression(u16::from_le_bytes([el[0x24], el[0x25]]))
+            .ok_or_else(|| anyhow::anyhow!("the subclass item has no progression index"))?;
+        el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].copy_from_slice(&index.to_le_bytes());
+    }
     el[OFF_PROGRESS_POINTS..OFF_PROGRESS_POINTS + 4].copy_from_slice(&n.to_le_bytes());
     Ok(index)
 }
 
 /// `subclass-xp N`: the equipped subclass item's progression (element +0x38, struct 0x8080176B
 /// {u32 progress, u32 daily, u32 weekly, u16 index @+0x44}) set to N, and the item pushed with the
-/// profile. The item's progression index must already be set (0xFFFF is refused).
+/// profile.
 fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
@@ -7588,6 +7663,47 @@ mod tests {
         let (obj, applied, kept) = apply_pickup(&current, &base, &after);
         assert_eq!(obj, vec![0x0E, 0x0E, 0, 0, 9, 7]);
         assert_eq!((applied, kept), (3, 1), "byte 5 is the store's own and the grant's change there is not applied");
+    }
+
+    /// A created Guardian's items reach the client, each with its own push (#670).
+    #[test]
+    fn every_created_item_is_pushed_once() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("created-items");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile = Some(vec![7; 64]);
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let reader = std::thread::spawn(move || {
+            let mut got = Vec::new();
+            for _ in 0..400 {
+                if std::fs::rename(&push, push.with_extension("sent")).is_ok() {
+                    std::thread::sleep(std::time::Duration::from_millis(120)); // a slow reader
+                    got.push((std::fs::read_to_string(push.with_extension("soid")).unwrap(), std::fs::read(push.with_extension("item")).unwrap()));
+                    std::fs::remove_file(push.with_extension("item")).unwrap();
+                    if got.len() == 2 {
+                        break;
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            got
+        });
+        let sent = push_items(&[(0xD100_0000_0000_0602, vec![1]), (0xD100_0000_0000_0603, vec![2])]);
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        sent.unwrap();
+        assert_eq!(reader.join().unwrap(), vec![("0xd100000000000602".into(), vec![1]), ("0xd100000000000603".into(), vec![2])]);
+    }
+
+    #[test]
+    fn a_pickup_never_mixes_two_item_soids() {
+        let (own, granted) = (0xD100_0000_0001_0014u64.to_le_bytes(), 0xD100_0000_0000_0401u64.to_le_bytes());
+        let (obj, ..) = apply_pickup(&own, &[0; 8], &granted);
+        assert_eq!(obj, own, "the store's item stays whole");
+        let (obj, ..) = apply_pickup(&[0; 8], &[0; 8], &granted);
+        assert_eq!(obj, granted, "a free place takes the grant's item");
     }
 
     use super::*;
@@ -8689,6 +8805,20 @@ mod tests {
         assert!(set_element_subclass_xp(&mut short, 1).is_err());
     }
 
+    /// An item stored without its progression levels on its own subclass's.
+    #[test]
+    fn a_subclass_without_a_progression_takes_its_definitions() {
+        assert!(!subclass_table().is_empty());
+        for &content in subclass_table().keys() {
+            let own = subclass_progression(content).unwrap_or_else(|| panic!("subclass {content}"));
+            let mut el = vec![0u8; 0x50];
+            el[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+            el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].copy_from_slice(&EMPTY_INDEX.to_le_bytes());
+            assert_eq!(set_element_subclass_xp(&mut el, 700).unwrap(), own, "subclass {content}");
+            assert_eq!(u16::from_le_bytes([el[OFF_PROGRESSION_ORDINAL], el[OFF_PROGRESSION_ORDINAL + 1]]), own);
+        }
+    }
+
     /// Stream O: `ps4/profiles/full-game.env`'s `[server]` knobs (#320) through the responder's
     /// parsers. The store, its command file and rewards resolve on, the state file is the one the
     /// activity host reads (`checkpoints::state_file_for`), and every `[server]` knob the responder
@@ -9541,6 +9671,14 @@ mod tests {
         mark_created();
         assert!(!crate::serves_no_characters(CHR), "a created account is not");
         assert!(m.lock().unwrap().any_created());
+        // 502 removes only this player's own character, and creation is offered again.
+        assert!(!delete_character(CHR + 1) && !crate::serves_no_characters(CHR));
+        // When no copy can be kept (its folder is a file here), nothing is deleted.
+        std::fs::write(d.0.join("file"), b"x").unwrap();
+        let path = m.lock().unwrap().path.replace(d.0.join("file").join("record.json"));
+        assert!(!delete_character(CHR) && !crate::serves_no_characters(CHR) && m.lock().unwrap().any_created());
+        m.lock().unwrap().path = path;
+        assert!(delete_character(CHR) && crate::serves_no_characters(CHR));
         // The process statics do not override the record: after start-over it is offered again.
         crate::CHARACTER_CREATED.store(true, std::sync::atomic::Ordering::Relaxed);
         m.lock().unwrap().start_over(&src).unwrap();

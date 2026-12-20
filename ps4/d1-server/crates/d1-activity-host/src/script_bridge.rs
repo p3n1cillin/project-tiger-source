@@ -2807,6 +2807,11 @@ impl ScriptBridge {
         self.region_out.take()
     }
 
+    /// The running phase's name (FNV-1), for the spawn point its move names.
+    pub fn phase_name_hash(&self) -> Option<u32> {
+        self.run.as_ref()?.mission_phase.map(|p| p.name_hash)
+    }
+
     /// Lab/tests: replaces the knob's table (`D1_AH_SCRIPTS_START_PHASE`).
     pub fn set_start_phase(&mut self, table: HashMap<u16, u32>) {
         self.start_phase = table;
