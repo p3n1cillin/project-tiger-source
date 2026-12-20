@@ -44,6 +44,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_BAP_SEQ` | `<hello seq + 1>` | secure-hello response sequence |
 | `D1_SUB_ACK` | `1` | answer 0x000C. echo = ACK + echoed body. ⚠ 0 is a 500 at the deadline under FIFO, not silence |
 | `D1_ANSWER_FAMILIES` | `<unset>` | families to answer with a body on their subscription, e.g. 0,2 |
+| `D1_INSPECT_CHARACTER` | `<unset>` | 1 = answer the family-1 subscription the client opens on Inspect with that player's character (root + character object); a player not signed on gets the ACK only. Needs D1_EBOOT, D1_MP and the player store. Unset/0 = ACK only, as before |
 | `D1_ROSTER_DIR` | `<unset>` | ⭐ family-2 roster fixtures from `d1-oracle roster build` (f<fam>t<type>-<key>.bin). Default OFF; FAMILY 2 ONLY - a family-0 object substitutes the rich fill and BLANKS the plate |
 | `D1_RESEND_FAMILIES` | `<unset>` | ⛔ re-send family answers as BASELINES - at state 3 that PURGES to the keep-list (0x56B2D0). Use D1_FAMILY4_INVALIDATE for family 4 |
 | `D1_ACK_PROFILE_SETUP` | `1` | answer 0x0015 (UPO) and 0x0020 (user message). ⚠ 0 becomes a 500 under FIFO |
