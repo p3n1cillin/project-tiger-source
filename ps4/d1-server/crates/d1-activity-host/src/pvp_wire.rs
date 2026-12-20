@@ -228,6 +228,8 @@ pub struct CrucibleConn {
     retry_at: Option<Instant>,
     /// when the match's play (lifetime 3) began, for the HUD clock.
     play_at: Option<Instant>,
+    /// when the match itself says play began (this connection may hear of it later).
+    play_began: Option<Instant>,
     /// the last scoreboard state, sent again with the clock when play starts.
     last_board: Option<crate::pvp::ScoreboardState>,
     /// the match's map and playlist, for bots joining it.
@@ -270,6 +272,7 @@ impl CrucibleConn {
             retry_at: None,
             full_resend_at: None,
             play_at: None,
+            play_began: None,
             last_board: None,
             match_map: None,
             joined_world: None,
@@ -396,6 +399,7 @@ impl CrucibleConn {
                     .filter_map(|k| struct_image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
                     .filter_map(|t| self.config.catalog.name_hash(t))
                     .collect();
+                tracing::info!("crucible: {me:#x} reports {names:#010x?}");
                 if let Ok(mut r) = self.config.registry.lock() {
                     r.report(host, me, &names, ms);
                 }
@@ -471,12 +475,14 @@ impl CrucibleConn {
                 name_player(&mut self.rows, group, m);
             }
         }
+        self.play_began = d.playing_since().map(|ms| self.config.epoch + Duration::from_millis(ms));
         let serial = d.serial();
         let new: Vec<Publish> = match self.cursor {
             Some((s, at)) if s == serial => d.published()[at.min(d.published().len())..].to_vec(),
             // A new match, or this connection's first look: the current state, as one group.
             _ => {
                 self.queue.clear();
+                self.play_at = None;
                 self.queue.push_back(d.current());
                 self.cursor = Some((serial, d.published().len()));
                 Vec::new()
@@ -505,7 +511,7 @@ impl CrucibleConn {
             match p {
                 Publish::Lifetime { state, score_to_win } => {
                     if state == 3 && self.play_at.is_none() {
-                        self.play_at = Some(Instant::now());
+                        self.play_at = self.play_began.or_else(|| Some(Instant::now()));
                         if let (Some(key), Some(s)) = (self.scoreboard, self.last_board.clone()) {
                             let ids = &self.identities;
                             let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
@@ -642,6 +648,11 @@ fn player_row(rows: &RowTable, group: u32, slot: Option<usize>) -> Option<RowKey
     Some(RowKey { group, kind: KIND_PLAYER_BUNDLE, index: first + slot.unwrap_or(0) as i16 })
 }
 
+/// The player bundle's A `+0x49` (i8, beside the key): the side the Guardian's body spawns on.
+/// 56578 compares two bodies' sides to tell friend from enemy; 0, every mission player's, is one
+/// side for all, and the Crucible's are [`scoreboard_rows::CRUCIBLE_TEAM_BASE`] + the team.
+const PLAYER_SIDE: usize = 0x49;
+
 /// Name one member on their player bundle, the record the client waits for before it spawns them:
 /// [`player_row`] at the member's slot, with the member's match team at A `+0x38`. Every client is sent every member's record; one who left is put back to
 /// the default. A list whose own group has no such record is left alone.
@@ -661,6 +672,7 @@ fn name_player(rows: &mut RowTable, group: u32, m: &Member) {
     let mut image = re::player_bundle_image(player, true);
     let team = forced_team().or(m.team).unwrap_or(slot as i32);
     image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
+    image[PLAYER_SIDE] = (scoreboard_rows::CRUCIBLE_TEAM_BASE + team as i8) as u8;
     row.has_a = true;
     row.a = Some((re::TAG_PLAYER_BUNDLE, image));
     if rows.set(key, row) {
@@ -1450,6 +1462,7 @@ mod tests {
         conns[0].pull(b.at(100));
         let served = conns[0].rows.get(&row(8)).and_then(|r| r.a.clone()).unwrap().1;
         assert_eq!(i32_at(&served, 0x38), other, "every client is served it");
+        assert_eq!(i32::from(served[PLAYER_SIDE]), 16 + other, "their body spawns on that side");
     }
 
     #[test]
