@@ -1270,6 +1270,11 @@ impl PublicHost {
         self.role
     }
 
+    /// This connection's player key, from its join.
+    pub fn player_key(&self) -> Option<[u8; 8]> {
+        crate::row_encoders::player_key_of_identity(&self.identity.identity)
+    }
+
     /// The mission host this public instance's join named.
     pub fn mission_host(&self) -> Option<u64> {
         match self.role {

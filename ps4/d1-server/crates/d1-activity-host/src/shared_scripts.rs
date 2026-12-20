@@ -160,6 +160,8 @@ struct Shared {
     bridge: ScriptBridge,
     outboxes: BTreeMap<u64, Outbox>,
     next: u64,
+    /// Each member's player key, from its join.
+    players: BTreeMap<u64, [u8; 8]>,
     areas: Areas,
     /// Two or more members shared the instance: the areas are granted by member.
     split: bool,
@@ -236,7 +238,7 @@ impl std::fmt::Debug for ScriptHandle {
 impl ScriptHandle {
     /// A bridge of its own: the instance has one member.
     pub fn solo(bridge: ScriptBridge) -> Self {
-        let shared = Arc::new(Mutex::new(Shared { bridge, outboxes: BTreeMap::new(), next: 0, areas: Areas::default(), split: false }));
+        let shared = Arc::new(Mutex::new(Shared { bridge, outboxes: BTreeMap::new(), next: 0, players: BTreeMap::new(), areas: Areas::default(), split: false }));
         Self::attach(shared)
     }
 
@@ -274,6 +276,12 @@ impl ScriptHandle {
     pub fn on_client_message(&self, msg: &ClientMessage, activity_index: u16, host_id: u64, now: Instant) {
         let member = self.member;
         self.with(|s| {
+            if let ClientMessage::JoinRequest { struct_image } = msg {
+                if let Some(key) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..).and_then(crate::row_encoders::player_key_of_identity) {
+                    s.players.insert(member, key);
+                }
+            }
+            s.bridge.set_reporter(s.players.get(&member).copied());
             s.bridge.on_client_message(msg, activity_index, host_id, now);
             if let ClientMessage::JoinRequest { struct_image } = msg {
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {

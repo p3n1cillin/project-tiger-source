@@ -222,7 +222,8 @@ pub type InteractionQueue = Arc<Mutex<VecDeque<u32>>>;
 
 /// Whole udt 18 struct images a public instance's connection reported, waiting for the mission
 /// bridge its join named (`D1_AH_SCRIPTS_PUBLIC_INCIDENTS`).
-pub type IncidentQueue = Arc<Mutex<VecDeque<Vec<u8>>>>;
+/// Each entry is the udt 18 struct image and the player key of the member who sent it.
+pub type IncidentQueue = Arc<Mutex<VecDeque<(Vec<u8>, Option<[u8; 8]>)>>>;
 
 /// The udt 6 squad and player-monitor counts a public instance's connection reported, waiting for
 /// the mission bridge its join named (`D1_AH_SCRIPTS_PUBLIC_SENSE`).
@@ -309,7 +310,7 @@ pub struct InteractionLinks {
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: the same link for "this player is ready".
     ready: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<(String, u64)>>>>>,
     /// `D1_AH_SCRIPTS_PUBLIC_INCIDENTS`: the same link for whole incident images.
-    incidents: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<Vec<u8>>>>>>,
+    incidents: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<(Vec<u8>, Option<[u8; 8]>)>>>>>,
     /// `D1_AH_SCRIPTS_PUBLIC_SENSE`: the same link for udt 6 counts.
     senses: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<(Vec<crate::sense::SquadCount>, Vec<SquadSense>)>>>>>,
 }
@@ -404,13 +405,13 @@ impl InteractionLinks {
         }
     }
 
-    /// Queue a whole udt 18 struct `image` a public instance received for `mission_host`'s bridge;
-    /// false if no live bridge is registered under it.
-    pub fn deliver_incidents(&self, mission_host: u64, image: &[u8]) -> bool {
+    /// Queue a whole udt 18 struct `image` a public instance received from the player `from` for
+    /// `mission_host`'s bridge; false if no live bridge is registered under it.
+    pub fn deliver_incidents(&self, mission_host: u64, image: &[u8], from: Option<[u8; 8]>) -> bool {
         let mut m = self.incidents.lock().unwrap_or_else(|e| e.into_inner());
         match m.get(&mission_host).and_then(std::sync::Weak::upgrade) {
             Some(q) => {
-                q.lock().unwrap_or_else(|e| e.into_inner()).push_back(image.to_vec());
+                q.lock().unwrap_or_else(|e| e.into_inner()).push_back((image.to_vec(), from));
                 true
             }
             None => {
@@ -2036,8 +2037,8 @@ struct Run {
     special_weapon_granted: bool,
     /// `D1_AH_SCRIPTS_SCOREBOARD`: kills and deaths the client reported this run (precision kills
     /// are not counted: no client incident for them is known).
-    score_kills: u32,
-    score_deaths: u32,
+    /// Kills and deaths by player key.
+    score: HashMap<[u8; 8], (u32, u32)>,
     /// The reports were not attributable to one player (logged once).
     score_unattributed_logged: bool,
     /// The scoreboard row was set at this time (the lifetime-7 spacing warning reads it).
@@ -2262,6 +2263,8 @@ pub struct ScriptBridge {
     /// `D1_AH_SCRIPTS_SKIP_STOP`: see [`skip_stop_knob`].
     skip_stop: bool,
     incident_link: Option<(u64, IncidentQueue)>,
+    /// The player key of the member whose message is being handled (None: not known).
+    reporter: Option<[u8; 8]>,
     /// `D1_AH_SCRIPTS_PUBLIC_SENSE`: counts public instances report reach this bridge.
     public_sense: bool,
     sense_link: Option<(u64, SenseQueue)>,
@@ -2508,6 +2511,7 @@ impl ScriptBridge {
             relist_private_slices: relist_private_slices_knob(),
             skip_stop: skip_stop_knob(),
             incident_link: None,
+            reporter: None,
             public_sense: on(public_sense_knob()),
             sense_link: None,
             frames_sent: 0,
@@ -3387,8 +3391,7 @@ impl ScriptBridge {
             reported_slice: None,
             loot_announced: Default::default(),
             special_weapon_granted: false,
-            score_kills: 0,
-            score_deaths: 0,
+            score: HashMap::new(),
             score_unattributed_logged: false,
             score_sent_at: None,
             device_arming: Vec::new(),
@@ -3440,6 +3443,11 @@ impl ScriptBridge {
         if run.started && !run.ended {
             self.reward(&mut run, ActivityOutcome::Abandoned);
         }
+    }
+
+    /// The player whose message comes next (see `count_reports`).
+    pub fn set_reporter(&mut self, key: Option<[u8; 8]>) {
+        self.reporter = key;
     }
 
     /// `via_public`: the image came from a public instance's connection
@@ -3591,11 +3599,12 @@ impl ScriptBridge {
             interaction_links().insert_incidents(self.host_id, &queue);
             self.incident_link = Some((self.host_id, queue));
         }
-        let images: Vec<Vec<u8>> = match self.incident_link.as_ref() {
+        let images: Vec<(Vec<u8>, Option<[u8; 8]>)> = match self.incident_link.as_ref() {
             Some((_, q)) => q.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect(),
             None => return,
         };
-        for image in images {
+        for (image, from) in images {
+            self.reporter = from;
             self.on_incidents(&image, true, now);
         }
     }
@@ -3625,8 +3634,7 @@ impl ScriptBridge {
     }
 
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
-    /// classification. The bridge cannot tell which player sent a report, so it is counted only
-    /// with exactly one player joined. Precision kills are not counted (no client incident found).
+    /// classification, for the player who sent it. Precision kills are not counted (no client incident found).
     fn count_reports(&mut self, image: &[u8], n: u32) {
         use crate::pvp_driver::{classify, Report};
         let names: Vec<u32> = (0..n.min(8) as usize)
@@ -3645,17 +3653,19 @@ impl ScriptBridge {
             return;
         }
         let joined = self.players.len();
+        let only = self.players.first().filter(|_| joined == 1).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
         let Some(run) = self.run.as_mut() else { return };
-        if joined != 1 {
+        let Some(key) = only.or(self.reporter) else {
             if !std::mem::replace(&mut run.score_unattributed_logged, true) {
                 tracing::info!(
-                    "script bridge: scoreboard: a kill/death report with {joined} players joined cannot be attributed; not counted (D1_AH_SCRIPTS_SCOREBOARD)"
+                    "script bridge: scoreboard: a kill/death report with {joined} players joined names no sender; not counted (D1_AH_SCRIPTS_SCOREBOARD)"
                 );
             }
             return;
-        }
-        run.score_kills += kills;
-        run.score_deaths += deaths;
+        };
+        let score = run.score.entry(key).or_default();
+        score.0 += kills;
+        score.1 += deaths;
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -4671,13 +4681,13 @@ impl ScriptBridge {
             notifications: Vec::new(),
             players: players
                 .iter()
-                .map(|c| PlayerStatsEntry {
-                    character_key: player_key(c),
-                    stats: vec![
-                        StatEntry { name_hash: kills, value: f64::from(run.score_kills) },
-                        StatEntry { name_hash: deaths, value: f64::from(run.score_deaths) },
-                    ],
-                    team: None,
+                .map(|c| {
+                    let (k, d) = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
+                    PlayerStatsEntry {
+                        character_key: player_key(c),
+                        stats: vec![StatEntry { name_hash: kills, value: f64::from(k) }, StatEntry { name_hash: deaths, value: f64::from(d) }],
+                        team: None,
+                    }
                 })
                 .collect(),
             teams: Vec::new(),
@@ -4694,10 +4704,9 @@ impl ScriptBridge {
         }
         run.score_sent_at = Some(now);
         tracing::info!(
-            "⭐ script bridge: scoreboard: {} player(s), kills {}, deaths {} (D1_AH_SCRIPTS_SCOREBOARD; precision kills not counted)",
+            "⭐ script bridge: scoreboard: {} player(s), kills and deaths {:?} (D1_AH_SCRIPTS_SCOREBOARD; precision kills not counted)",
             players.len(),
-            run.score_kills,
-            run.score_deaths
+            run.score.values().collect::<Vec<_>>()
         );
     }
 
@@ -6263,11 +6272,14 @@ mod tests {
         assert_eq!(f32_at(&scoreboard_frames(&shared)[0].1, stat_at(0)), 1.0);
         // The run ended; the same activity joined again is a new run with zero counts.
         b.on_client_message(&join(7), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| (r.score_kills, r.score_deaths)), Some((0, 0)));
-        // Two players joined: a report cannot be attributed and is not counted.
+        assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
+        // Two players joined: a report counts for the one who sent it, and not at all without one.
         b.on_client_message(&join(8), 165, HOST, t);
         b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| (r.score_kills, r.score_deaths)), Some((0, 0)));
+        assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
+        b.set_reporter(Some([8; 8]));
+        b.on_client_message(&chain(&[734, 1825]), 165, HOST, t);
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (1, 0))])));
     }
 
     // ── D1_AH_SCRIPTS_INTERACTABLE: the activity flag and the placement ──
@@ -8491,10 +8503,10 @@ mod tests {
         let t = Instant::now();
         b.on_client_message(&join(1), 165, MISSION, t);
         let image = image_of(incident(566, None));
-        assert!(interaction_links().deliver_incidents(MISSION, &image));
+        assert!(interaction_links().deliver_incidents(MISSION, &image, None));
         drop(b);
-        assert!(!interaction_links().deliver_incidents(MISSION, &image), "the bridge stopped");
-        assert!(!interaction_links().deliver_incidents(0xD1A0_0000_0000_7EB2, &image), "an unknown mission host");
+        assert!(!interaction_links().deliver_incidents(MISSION, &image, None), "the bridge stopped");
+        assert!(!interaction_links().deliver_incidents(0xD1A0_0000_0000_7EB2, &image, None), "an unknown mission host");
     }
 
     /// A 3403 trigger delivered through the link reaches the scripts like the bridge's own
@@ -8511,7 +8523,7 @@ mod tests {
         shared.lock().unwrap().sent.clear();
         // The same values as the translation test's 3403 (synthetic).
         let image = image_of(incident(3403, Some((0x992B_B471, 0x1D, 34))));
-        assert!(interaction_links().deliver_incidents(MISSION, &image));
+        assert!(interaction_links().deliver_incidents(MISSION, &image, None));
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         let s = shared.lock().unwrap();
         assert!(
@@ -8543,7 +8555,7 @@ mod tests {
         }
         // 0x1357_9BDF is a synthetic hash (the same as the state test's).
         let image = crate::state::incident_image(crate::state::INCIDENT_INTERACTION, &body);
-        assert!(interaction_links().deliver_incidents(MISSION, &image));
+        assert!(interaction_links().deliver_incidents(MISSION, &image, None));
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         assert!(interactions(&shared).is_empty(), "not via the incident link");
         b.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: image }, 165, MISSION, t);
@@ -8559,7 +8571,7 @@ mod tests {
         b.set_public_incidents(false);
         let t = Instant::now();
         b.on_client_message(&join(1), 165, MISSION, t);
-        assert!(!interaction_links().deliver_incidents(MISSION, &image_of(incident(566, None))));
+        assert!(!interaction_links().deliver_incidents(MISSION, &image_of(incident(566, None)), None));
     }
 
     /// A public instance's squad count through the sense link reaches the scripts like the

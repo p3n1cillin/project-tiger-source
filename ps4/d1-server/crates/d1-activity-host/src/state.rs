@@ -1124,8 +1124,9 @@ impl ActivityInstance {
     /// received goes once to the mission bridge its join named (process-wide link), which runs it as
     /// its own connection's incidents (interactions excepted: [`Self::forward_interaction`]).
     fn forward_incidents(&mut self, image: &[u8], types: &[u32]) {
-        let Some(mh) = self.public.as_ref().and_then(|p| p.mission_host()) else { return };
-        if crate::script_bridge::interaction_links().deliver_incidents(mh, image) {
+        let Some(p) = self.public.as_ref() else { return };
+        let (Some(mh), from) = (p.mission_host(), p.player_key()) else { return };
+        if crate::script_bridge::interaction_links().deliver_incidents(mh, image, from) {
             tracing::info!("⭐ public instance {:#x}: incidents {types:?} → mission host {mh:#x}", self.ah_id);
         } else if !self.incidents_drop_logged {
             self.incidents_drop_logged = true;
@@ -5059,7 +5060,7 @@ mod tests {
         let msg = ClientMessage::Other { user_defined_type: 18, struct_image: image.clone() };
         let (mut i, now) = public_instance(true);
         i.on_client_message(&msg, now);
-        assert_eq!(queue.lock().unwrap().drain(..).collect::<Vec<_>>(), vec![image], "once, whole");
+        assert_eq!(queue.lock().unwrap().drain(..).map(|(i, _)| i).collect::<Vec<_>>(), vec![image], "once, whole");
         let (mut j, now) = public_instance(false);
         j.on_client_message(&msg, now);
         assert!(queue.lock().unwrap().is_empty(), "knob off: nothing");
