@@ -13,6 +13,7 @@
 #include <mutex>
 
 #include "d1l/session.h"
+#include "d1l/ui_bridge.h"
 #include "win_util.h"
 
 #ifndef D1L_VERSION
@@ -178,6 +179,11 @@ d1l::LocalRelay localRelay() {
     return d1l::localRelayFromEnvFile(text, ok ? d1l::EnvFile::Read : d1l::EnvFile::Unreadable);
 }
 
+std::string testRelay() {
+    const std::wstring appdata = d1lw::envVar(L"APPDATA");
+    return appdata.empty() ? std::string() : d1l::testRelayFromEnvText(d1lw::readFile(appdata + L"\\d1reimagined\\launcher.env"));
+}
+
 bool localServersChosen() { return servers(true) == d1l::Servers::Hosted && localRelay().state != d1l::LocalRelay::State::Off; }
 
 bool saveServers(d1l::Servers mode, std::string& error) {
@@ -286,6 +292,15 @@ d1l::LinkPoll pollLink(const std::string& poll) {
 bool openLink(const std::string& link) {
     if (!d1l::linkUrlOk(link)) return false;
     return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", widen(link).c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+}
+
+std::string friendsMessage(const std::string& key, const std::string& op, const std::string& name) {
+    const bool get = op == "refresh";
+    HttpAnswer a = siteRequest(get ? L"GET" : L"POST", (std::string(d1l::kFriendsEndpoint) + (get ? "" : "/" + op)).c_str(), key,
+                               get ? std::string() : d1l::friendsRequestBody(name));
+    std::string message = d1l::encodeFriendsMessage(a.status, a.body);
+    wipe(a.body);
+    return message;
 }
 
 d1l::AccountAnswer fetchAccount(const std::string& key) {

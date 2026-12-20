@@ -35,11 +35,16 @@ struct InitSnapshot {
     Servers serversMode = Servers::Hosted;
 };
 
-enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal };
+enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, TestTool };
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
-    std::string target;  // for OpenExternal ("discord" | "logs-folder" | "data-folder")
+    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
+                         // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove"
+    std::string session; // Play on "test" only: "orbit" | "mission1" | "tower" (Our servers and This PC always start the shared set / Orbit)
+    int activity = 0;      // Play on "test" with session mission1: the activity index (1-65535), 0 for none
+    bool enabled = false;  // TestTool "teleport": the new state of the toggle
+    std::string name;    // Friends (not refresh): a valid Guardian name (accountNameOk)
     std::string error;   // non-empty when Invalid
 };
 
@@ -56,6 +61,20 @@ std::string sanitizeBridgeText(std::string_view raw);
 // Serialize HostMessage envelopes as UTF-8 JSON for CoreWebView2::PostWebMessageAsJson.
 std::string encodeInitMessage(const InitSnapshot& init);
 std::string encodeUpdateStateMessage(const UpdateSnapshot& state);
+
+// The home screen's info panels. An empty string is "not available": the UI says so and nothing is invented.
+struct InfoSnapshot {
+    std::string rotation, players, status, news;
+    bool teleport = false;  // D1_TELEPORT in the launcher settings (Test tools toggle)
+};
+std::string encodeInfoMessage(const InfoSnapshot& info);
+
+// The friends answer as a "state/friends" message: HTTP `status` and `body` of GET/POST <site>/api/friends (status 0: no connection). A 200 with
+// the documented shape gives {friends:[{name,online}],incoming:[],outgoing:[],error:""}; anything else gives {error:"<text>"} only (the UI keeps
+// the lists it has). Names that are not valid Guardian names are dropped; the error text is cleaned (cleanServerMessage) and redacted.
+std::string encodeFriendsMessage(int status, std::string_view body);
+// The JSON body of a friends POST: {"name":"<name>"}.
+std::string friendsRequestBody(std::string_view name);
 
 // Format byte count concisely ("12.4 MB", "850 KB", etc.) for bridge payloads.
 std::string formatBridgeBytes(std::uint64_t bytes);

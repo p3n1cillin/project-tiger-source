@@ -30,3 +30,15 @@ describe("parseHostMessage", () => {
     expect(parseHostMessage({ type: "init", payload: { serversMode: "hosted" } })).toBeNull();
   });
 });
+
+describe("home messages", () => {
+  it("accepts info and friends answers, keeps the error-only form, and rejects bad shapes", () => {
+    const info = { rotation: "", players: "", status: "", news: "x", teleport: true };
+    expect(parseHostMessage({ type: "state/info", payload: info })).toEqual({ type: "state/info", payload: info });
+    expect(parseHostMessage({ type: "state/info", payload: { ...info, teleport: "yes" } })).toBeNull();
+    const ok = { friends: [{ name: "Ada", online: true }], incoming: ["Bob"], outgoing: [], error: "" };
+    expect(parseHostMessage({ type: "state/friends", payload: ok })).toEqual({ type: "state/friends", payload: ok });
+    expect(parseHostMessage({ type: "state/friends", payload: { error: "No." } })).toEqual({ type: "state/friends", payload: { error: "No." } });
+    expect(parseHostMessage({ type: "state/friends", payload: { ...ok, friends: [{ name: 1 }] } })).toBeNull();
+  });
+});

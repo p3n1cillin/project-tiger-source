@@ -411,6 +411,29 @@ LocalRelay localRelayFromEnvFile(std::string_view text, EnvFile file) {
     return parseLocalRelay(value);
 }
 
+std::string testRelayFromEnvText(std::string_view text) {
+    const auto trimmed = [](std::string_view s) {
+        while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r')) s.remove_prefix(1);
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.remove_suffix(1);
+        return s;
+    };
+    if (text.size() >= 3 && text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
+    std::string value;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        std::size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) end = text.size();
+        const std::string_view line = trimmed(text.substr(pos, end - pos));
+        pos = end + 1;
+        if (line.size() > 0 && line.front() != '#') {
+            const std::size_t eq = line.find('=');
+            if (eq != std::string_view::npos && trimmed(line.substr(0, eq)) == kKnobTestRelay) value = std::string(trimmed(line.substr(eq + 1)));  // the last line wins
+        }
+        if (end == text.size()) break;
+    }
+    return relayUrlOk(value) ? value : std::string();
+}
+
 std::string localServersRejectedBanner(std::string_view reason) {
     return "Servers: D1_LOCAL_RELAY_URL in launcher.env is not a local address (" + std::string(reason) +
            "). Play will not start until it is fixed or removed.";

@@ -91,6 +91,50 @@ int main() {
         EXPECT(parseClientAction("[]").type == ActionType::Invalid);
     }
 
+    // 5. Home: play modes, info panels, friends.
+    {
+        auto a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test"}})");
+        EXPECT(a.type == ActionType::Play && a.target == "test");
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower"}})");
+        EXPECT(a.type == ActionType::Play && a.session == "tower");
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":168}})");
+        EXPECT(a.type == ActionType::Play && a.activity == 168);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower","activity":5}})").type == ActionType::Invalid);
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"ours","session":"tower"}})");
+        EXPECT(a.type == ActionType::Play && a.session.empty());
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"x"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"x"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"home/play"})").type == ActionType::Invalid);
+
+        const std::string info = encodeInfoMessage({"", "", "", "Servers restart soon wss://h.example/x"});
+        EXPECT(has(info, "state/info") && has(info, "[redacted]") && !has(info, "wss://"));
+
+        a = parseClientAction(R"({"type":"tools/teleport","payload":{"enabled":true}})");
+        EXPECT(a.type == ActionType::TestTool && a.target == "teleport" && a.enabled);
+        EXPECT(parseClientAction(R"({"type":"tools/open-items"})").target == "items");
+        EXPECT(parseClientAction(R"({"type":"tools/teleport"})").type == ActionType::Invalid);
+        EXPECT(has(encodeInfoMessage({"", "", "", "", true}), R"("teleport":true)"));
+        a = parseClientAction(R"({"type":"friends/action","payload":{"op":"request","name":"Ada"}})");
+        EXPECT(a.type == ActionType::Friends && a.target == "request" && a.name == "Ada");
+        EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"refresh"}})").type == ActionType::Friends);
+        EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"remove"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"nuke","name":"Ada"}})").type == ActionType::Invalid);
+
+        const std::string ok = encodeFriendsMessage(200, R"({"friends":[{"name":"Ada","online":true},{"name":"!!","online":true}],"incoming":["Bob"],"outgoing":[]})");
+        EXPECT(has(ok, R"("friends":[{"name":"Ada","online":true}])") && has(ok, R"("incoming":["Bob"])") && has(ok, R"("error":"")"));
+        EXPECT(has(encodeFriendsMessage(404, R"({"error":"No such Guardian."})"), "No such Guardian."));
+        EXPECT(has(encodeFriendsMessage(0, ""), "no connection"));
+        EXPECT(has(encodeFriendsMessage(200, "{}"), "does not understand"));
+        EXPECT(friendsRequestBody("Ada") == R"({"name":"Ada"})");
+    }
+
+    // 6. The test server address from launcher.env.
+    {
+        EXPECT(testRelayFromEnvText("D1_SERVERS=hosted\nD1_TEST_RELAY_URL=wss://test.example/ws\n") == "wss://test.example/ws");
+        EXPECT(testRelayFromEnvText("D1_TEST_RELAY_URL=http://x\n").empty());
+        EXPECT(testRelayFromEnvText("D1_SERVERS=hosted\n").empty());
+    }
+
     if (failures) return 1;
     std::printf("bridge_tests: all checks passed\n");
     return 0;
