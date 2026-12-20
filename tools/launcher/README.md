@@ -596,6 +596,7 @@ With `D1L_WEBVIEW_UI` the launcher shows a React home screen while it sits at Ho
 where WebView2 is missing). Three choices: **Our servers** and **Our servers, hosted on this PC** (one Play button each: the Orbit start, which
 on Our servers is the shared set `-Session together`; the game's own menus do the routing) and **Test server** (Orbit, Missions and strikes
 with an optional activity number, or the Tower, plus a Test tools box: F10 test teleport = `D1_TELEPORT` and Open item manager). The test
-server's address is `D1_TEST_RELAY_URL=wss://...` in `launcher.env` (no request to the website; the session gets `D1_LAUNCHER_SERVERS=test`).
+server is Our servers' relay with a solo session (its own Guardian, never the shared set), or `D1_TEST_RELAY_URL=wss://...` in
+`launcher.env` when set (no request to the website). Either way the session gets `D1_LAUNCHER_SERVERS=test`.
 Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
 Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.

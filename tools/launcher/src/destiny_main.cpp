@@ -1501,11 +1501,11 @@ void start(d1l::Session s, int activity = 0) {
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
-    if (app.testPlay && (!app.hosted || d1_hosted::testRelay().empty())) {  // never a silent fall back to Our servers or This PC
+    if (app.testPlay && !app.hosted) {  // never a silent fall back to This PC
         app.testPlay = false;
         app.hosted = false;
-        logEvent(L"Play pressed: not started, the test server address is not set");
-        d1ui::modalShow("The test server is not set up", "Add D1_TEST_RELAY_URL=<address> to launcher.env (in the d1reimagined folder of your settings) in a tester release, then try again.",
+        logEvent(L"Play pressed: not started, the test server needs the hosted servers");
+        d1ui::modalShow("The test server is not available", "The test server runs on Our servers: choose Our servers in Settings, then try again.",
                         {{"OK", 1, true}});
         invalidate();
         return;
@@ -1585,7 +1585,9 @@ void start(d1l::Session s, int activity = 0) {
 
 // Asks for the relay address, off the UI thread. A Cancel makes this request's answer count for nothing (the generation moves on).
 void requestAddress() {
-    if (app.testPlay) {  // the test server's address is in launcher.env: no request to the website; the answer is posted as if it had come
+    // The test server: launcher.env D1_TEST_RELAY_URL when set (no request to the website; the answer is posted as if it had
+    // come); otherwise Our servers' relay, asked for as usual, with the test session's own Guardian (a solo session, never together).
+    if (app.testPlay && !d1_hosted::testRelay().empty()) {
         const unsigned gen = ++app.relayGen;
         d1l::RelayAnswer answer;
         answer.result = d1l::RelayResult::Ok;
