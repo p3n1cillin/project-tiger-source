@@ -650,6 +650,19 @@ impl MatchDriver {
         self.publish_board();
     }
 
+    /// The team a member's own game says they are on (picked in the lobby): the match follows it.
+    pub fn set_team(&mut self, id: CharacterId, team: i32) {
+        if self.mode.is_ffa() || !(0..i32::from(self.mode.teams)).contains(&team) {
+            return;
+        }
+        let Some(m) = self.members.get_mut(&id).filter(|m| m.present && m.team != Some(team)) else { return };
+        tracing::info!("crucible: {id:#x}'s game puts them on team {team} (was {:?})", m.team);
+        m.team = Some(team);
+        let fx = self.m.handle(MatchEvent::Join { player: id, team: Some(team) });
+        self.apply(fx);
+        self.publish_board();
+    }
+
     /// A player left (its connection closed). A match in play may end by forfeit.
     pub fn leave(&mut self, id: CharacterId, now: Millis) {
         self.advance_clock(now);
@@ -921,7 +934,7 @@ impl MatchRegistry {
     }
 
     /// [`Self::join`]; `private` when the launch is a Private Match, which starts with whoever is
-    /// in it and splits its one fireteam over the teams.
+    /// in it. Teams are the lobby's own, as each game reports them ([`MatchDriver::set_team`]).
     pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
         if self.matches.get(&host).is_some_and(|d| d.over()) {
             self.matches.remove(&host);
@@ -940,8 +953,6 @@ impl MatchRegistry {
             let d = MatchDriver::new(setup, Arc::clone(&self.shared), now)?;
             self.matches.insert(host, d);
         }
-        // ⚠ The lobby's own team choice does not reach this host yet: an even split stands in.
-        let member = if private { Member { fireteam: 0, ..member } } else { member };
         self.matches.get_mut(&host).expect("just made").join(member, now);
         Ok(())
     }

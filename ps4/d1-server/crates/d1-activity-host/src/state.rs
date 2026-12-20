@@ -2831,6 +2831,9 @@ impl ActivityInstance {
             if let Some(p) = self.public.as_mut() {
                 p.player_rows_sensed(&update.player_rows, self.player_mirror);
             }
+            if let Some(c) = self.crucible.as_ref() {
+                c.player_rows_sensed(&update.player_rows);
+            }
         }
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
         if let Some(b) = self.script_bridge.as_mut().filter(|_| update.epoch == self.squad_live.epoch()) {

@@ -413,6 +413,20 @@ impl CrucibleConn {
         }
     }
 
+    /// This member's own game reported its player bundle (udt 6). `+0x38` is the team the game has
+    /// the player on (56578 `0x409C06` writes it there), and the client spawns them only once the
+    /// record it is served names the same one.
+    pub fn player_rows_sensed(&self, rows: &[crate::script_bridge::PlayerRowSense]) {
+        let (Some(host), Some(me), Some(a)) = (self.host, self.me, self.activity.as_ref()) else { return };
+        let Ok(mut r) = self.config.registry.lock() else { return };
+        let Some(d) = r.get_mut(host) else { return };
+        let Some(key) = d.member(me).and_then(|m| player_row(&self.rows, a.world.lifetime.group, m.slot)) else { return };
+        let team = rows.iter().rev().find(|s| (s.group, s.index) == (key.group, key.index)).and_then(|s| s.image.get(0x38..0x3C));
+        if let Some(team) = team {
+            d.set_team(me, i32::from_le_bytes(team.try_into().unwrap()));
+        }
+    }
+
     fn poll_matches_file(&self) {
         let Some((path, offset)) = &self.config.matches_file else { return };
         let (Ok(mut off), Ok(mut r)) = (offset.lock(), self.config.registry.lock()) else { return };
@@ -621,17 +635,21 @@ fn forced_team() -> Option<i32> {
     std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok()?.trim().parse().ok()
 }
 
+/// The record of the player at `slot`: `group`'s kind-12 rows in order, the lowest sub being slot 0.
+fn player_row(rows: &RowTable, group: u32, slot: Option<usize>) -> Option<RowKey> {
+    use crate::row_encoders::KIND_PLAYER_BUNDLE;
+    let first = rows.rows().map(|(k, _)| k).filter(|k| k.group == group && k.kind == KIND_PLAYER_BUNDLE).map(|k| k.index).min()?;
+    Some(RowKey { group, kind: KIND_PLAYER_BUNDLE, index: first + slot.unwrap_or(0) as i16 })
+}
+
 /// Name one member on their player bundle, the record the client waits for before it spawns them:
-/// `group`'s kind-12 record at the member's slot (the lowest sub is slot 0), with the member's
-/// match team at A `+0x38`. Every client is sent every member's record; one who left is put back to
+/// [`player_row`] at the member's slot, with the member's match team at A `+0x38`. Every client is sent every member's record; one who left is put back to
 /// the default. A list whose own group has no such record is left alone.
 /// ⚠ A free-for-all member has no match team and is given their slot as one: a stand-in.
 fn name_player(rows: &mut RowTable, group: u32, m: &Member) {
     use crate::row_encoders as re;
     let slot = m.slot.unwrap_or(0);
-    let bundle = |k: &&RowKey| k.group == group && k.kind == re::KIND_PLAYER_BUNDLE;
-    let Some(first) = rows.rows().map(|(k, _)| k).filter(bundle).map(|k| k.index).min() else { return };
-    let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: first + slot as i16 };
+    let Some(key) = player_row(rows, group, m.slot) else { return };
     let (Some(player), Some(mut row)) = (re::player_key_of_identity(&m.character.identity), rows.get(&key).cloned()) else { return };
     let named = row.a.as_ref().is_some_and(|(_, v)| v.get(0x40..0x48) == Some(&player[..]));
     if !m.present {
@@ -1402,6 +1420,36 @@ mod tests {
         c.match_clock_row();
         assert_eq!(c.rows.rows().count(), rows, "no timer row is invented");
         assert!(c.rows.rows().all(|(k, _)| k.kind != crate::row_encoders::KIND_TIMER));
+    }
+
+    #[test]
+    fn a_player_is_on_the_team_their_own_game_reports() {
+        use crate::{row_encoders as re, script_bridge::PlayerRowSense};
+        let b = Bench::new("control", None, DriverConfig::default());
+        let mut conns = [b.conn(0), b.conn(1)];
+        let row = |index| RowKey { group: GROUP, kind: re::KIND_PLAYER_BUNDLE, index };
+        for (n, c) in conns.iter_mut().enumerate() {
+            c.on_client_message(&join_request(&identity(n as u64 + 1, 11), 11), HOST, 470, Some(n), n == 0, b.at(0));
+            let rows = [7, 8].map(|i| (row(i), Row { has_a: true, has_b: true, a: None, b: None }));
+            c.rows.load_world(rows.to_vec(), None);
+        }
+        let team = |n| b.registry.lock().unwrap().get(HOST).unwrap().member(crate::pvp_driver::tests::id(n)).unwrap().team;
+        assert_eq!(team(1), team(2), "one fireteam");
+        let other = 1 - team(2).unwrap();
+        let says = |index, t: i32| {
+            let mut image = vec![0u8; re::PLAYER_BUNDLE_LEN];
+            image[0x38..0x3C].copy_from_slice(&t.to_le_bytes());
+            PlayerRowSense { group: GROUP, index, image }
+        };
+        conns[1].player_rows_sensed(&[says(7, other)]);
+        assert_eq!(team(1), team(2), "another player's record says nothing about this one");
+        conns[1].player_rows_sensed(&[says(8, -1)]);
+        assert_eq!(team(1), team(2), "no team yet");
+        conns[1].player_rows_sensed(&[says(8, other)]);
+        assert_eq!((team(1), team(2)), (Some(1 - other), Some(other)));
+        conns[0].pull(b.at(100));
+        let served = conns[0].rows.get(&row(8)).and_then(|r| r.a.clone()).unwrap().1;
+        assert_eq!(i32_at(&served, 0x38), other, "every client is served it");
     }
 
     #[test]
