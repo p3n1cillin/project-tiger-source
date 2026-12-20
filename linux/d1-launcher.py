@@ -226,7 +226,7 @@ def check_src(path):
 
 def check_emu(path, binary=""):
     if binary.startswith("/"):
-        return Path(binary).is_file()
+        return Path(binary).is_file() and os.access(binary, os.X_OK)
     return bool(path) and (Path(path) / (binary or "shadps4")).is_file()
 
 
@@ -3340,7 +3340,7 @@ class Launcher(QMainWindow):
             self.together_row.setVisible(self.rb_hosted.isChecked())
 
         def advanced(cl):
-            def path_row(form, key, label):
+            def path_row(form, key, label, file_filter=None):
                 e = QLineEdit()
                 ok = QLabel("")
                 ok.setMinimumWidth(110)
@@ -3351,7 +3351,10 @@ class Launcher(QMainWindow):
                 h.addWidget(b)
 
                 def pick():
-                    d = QFileDialog.getExistingDirectory(self, label, e.text() or str(Path.home()))
+                    if file_filter:                  # a file (the emulator's AppImage), not a folder
+                        d, _f = QFileDialog.getOpenFileName(self, label, e.text() or str(Path.home()), file_filter)
+                    else:
+                        d = QFileDialog.getExistingDirectory(self, label, e.text() or str(Path.home()))
                     if d:
                         e.setText(d)
                 b.clicked.connect(pick)
@@ -3382,6 +3385,7 @@ class Launcher(QMainWindow):
             form.setVerticalSpacing(12)
             path_row(form, "D1_SRC", "Project Tiger source folder")
             path_row(form, "D1_EMU", "Emulator build folder")
+            path_row(form, "D1_EMU_BIN", "Emulator program (blank: shadps4 in that folder), e.g. a shadPS4 AppImage", "Programs (*)")
             b = QPushButton("Find the source and emulator folders for me")
             b.clicked.connect(self.autodetect)
             form.addRow("", b)
@@ -3640,10 +3644,12 @@ class Launcher(QMainWindow):
 
     def validate_paths(self):
         game, upd, src, emu = (self.f[k].text().strip() for k in ("D1_GAME", "D1_UPDATE", "D1_SRC", "D1_EMU"))
+        emu_bin = self.f["D1_EMU_BIN"].text().strip()
         results = {"D1_GAME": (check_game(game), "OK" if check_game(game) else "no eboot.bin here"),
                    "D1_UPDATE": (check_update(upd, game), "OK" if upd else "(none)") if check_update(upd, game) else (False, "not found"),
                    "D1_SRC": (check_src(src), "OK" if check_src(src) else "not the source folder"),
-                   "D1_EMU": (check_emu(emu, read_env().get("D1_EMU_BIN", "")), "OK" if check_emu(emu, read_env().get("D1_EMU_BIN", "")) else "no shadps4 here")}
+                   "D1_EMU": (check_emu(emu, emu_bin), "OK" if check_emu(emu, emu_bin) else "no shadps4 here"),
+                   "D1_EMU_BIN": (not emu_bin or check_emu(emu, emu_bin), "OK" if emu_bin and check_emu(emu, emu_bin) else ("(none)" if not emu_bin else ("not executable: run chmod +x on it" if emu_bin.startswith("/") and Path(emu_bin).is_file() else "not found")))}
         self.play_game.setText(game)
         self.play_game_ok.setText(("✔ OK" if check_game(game) else ("✘ no eboot.bin here" if game else "")))
         self.play_game_ok.setStyleSheet("color: %s" % ("#1f7a3a" if check_game(game) else "#b3261e"))

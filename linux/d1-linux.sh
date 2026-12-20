@@ -92,6 +92,8 @@ for _v in D1_GAME D1_UPDATE D1_SRC D1_EMU D1_EMU_BIN D1_SERVER_BIN D1_DATA; do
     [[ -n "${!_v:-}" && "${!_v}" != "-UPDATE" ]] && printf -v "$_v" '%s' "$(realpath -m -- "${!_v}")"
 done
 unset _v
+# Only an emulator program (an AppImage) and no folder: the emulator still needs a working folder, so use one under the data folder.
+[[ -n "${D1_EMU_BIN:-}" && -z "${D1_EMU:-}" ]] && { D1_EMU="$D1_DATA/emulator"; mkdir -p "$D1_EMU"; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MACOS="$HERE/../macos"      # the Python helpers and mission1.env are shared with the macOS runner, by path
 ELF="$D1_DATA/eboot-56578.elf"

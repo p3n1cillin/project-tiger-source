@@ -93,7 +93,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_GAME` | the base dump folder (holds `eboot.bin`, `sce_sys`, `packages`) |
 | `D1_UPDATE` | the update folder (default: `$D1_GAME-UPDATE`) |
 | `D1_SRC` | this repository (or the release folder that holds `tools/` and `ps4/`) |
-| `D1_EMU` | the folder holding the built `shadps4` |
+| `D1_EMU` | the folder holding the built `shadps4` (with only `D1_EMU_BIN` set, `$D1_DATA/emulator` is used) |
 | `D1_DATA` | generated files and run folders (default `${XDG_DATA_HOME:-~/.local/share}/D1Reimagined`) |
 | `D1_SERVER_BIN` | the server programs, if not `$D1_SRC/ps4/d1-server/target/release` |
 | `D1_EMU_BIN` | the emulator program, if not `$D1_EMU/shadps4`: a program or a `.AppImage` (unpacked once into `$D1_DATA/appimage/`) |
