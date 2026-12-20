@@ -92,7 +92,7 @@ mod tests {
         let f = format!("{}/../../../scripts/56578/{world}/es/{world}/{world}.es", env!("CARGO_MANIFEST_DIR"));
         let es = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("{f}: {e}"));
         let line = es.lines().find(|l| l.starts_with(&format!("@phase(\"{phase}\""))).unwrap_or_else(|| panic!("{world}: no phase {phase}"));
-        let area = line.split('"').nth(3).unwrap_or_else(|| panic!("{line}"));
+        let area = line.split([',', ')']).nth(1).unwrap_or_else(|| panic!("{line}")).trim().trim_matches('"');
         area.strip_prefix("0x").map_or_else(|| fnv1(area), |h| u32::from_str_radix(h, 16).unwrap())
     }
 
