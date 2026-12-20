@@ -145,6 +145,7 @@ fi
 #   pick-orbit.on           a pick by a Guardian who has finished A Guardian Rises starts in orbit instead (above)
 #   new-guardian-orbit.on   an orbit set of a saved Guardian can make a new one, and plain mission1 starts there (above)
 #   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
+#   together-new.on         the shared set makes a new Guardian for a player who has none, who plays A Guardian Rises first (#1255)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
 if [[ $together == 1 ]]; then :
@@ -166,19 +167,22 @@ if [[ -n $storemode && $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_
   pickstoreoff=1
   log "store: off for pick $D1R_ACTIVITY (shared Guardian until a saved Guardian can launch a pick)"
 fi
+# A Guardian made in an orbit set starts from the new-Guardian fixtures and plays 164 on the mission1 step list; every
+# other activity keeps the script bridge; mission1's step lists include orbit's (the cutscenes). The post-game watcher
+# acts only while 164 is the running activity.
+new_guardian_env() {
+  local fx=$CUR/repo/ps4/fixtures/56578
+  printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
+    > "$RUN/new-guardian.env"
+  python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
+    CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
+    | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' >> "$RUN/new-guardian.env"
+  merge_env "$RUN/new-guardian.env"
+}
 if [[ -n $storemode ]]; then
   create=D1_CREATE_IF_NEW=1; [[ $storemode == saved && ! ( $D1R_SESSION == orbit && $ngo == 1 ) ]] && create=
   if [[ $D1R_SESSION == orbit && $ngo == 1 ]]; then
-    # A Guardian made here starts from the new-Guardian fixtures and plays 164 on the mission1 step list; every other
-    # activity keeps the script bridge; mission1's step lists include orbit's (the cutscenes). The
-    # post-game watcher acts only while 164 is the running activity.
-    fx=$CUR/repo/ps4/fixtures/56578
-    printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
-      > "$RUN/new-guardian.env"
-    python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
-      CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
-      | grep -E '^D1_(LOOT_GRANT|LOOT_GRANT_ROSTER|AH_MISSION_STEPS|AH_SENSOR_AUTHORITY)=' >> "$RUN/new-guardian.env"
-    merge_env "$RUN/new-guardian.env"
+    new_guardian_env
     log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
   fi
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
@@ -246,6 +250,15 @@ if [[ $together == 1 ]]; then
     D1_SOCIAL=1 D1_SOCIAL_STOCK=0 "D1_SHADNET_PUSH=$D1R_LOOP_ADDR:31316" > "$RUN/together.env"
   merge_env "$RUN/together.env"
   log "together: the shared set, store=$D1R_STORE_DIR"
+  # #1255 together-new.on: Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
+  # A Guardian Rises first, as an orbit set with new-guardian-orbit.on does; a returning player stops at character select.
+  if d1h_flag together-new.on; then
+    printf '%s\n' D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 > "$RUN/together-new.env"
+    merge_env "$RUN/together-new.env"
+    new_guardian_env
+    CHARSEL=1
+    log "together: a new Guardian can be made here and plays A Guardian Rises first"
+  fi
 fi
 # Dev override (dev keys only, D1H_DEV_ENV_FILE): D1_* lines in that file replace (or add) those keys in the rendered
 # server environment, e.g. D1_ORACLE=<another build>. Absent or empty: no change.
