@@ -736,6 +736,10 @@ pub struct ActivityInstance {
     /// the responder from the kind-4 matchmaking key) and the build's activity table
     /// (hash -> index). Re-read on every join, so one Activity Host serves whatever was launched.
     activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)>,
+    /// Activity index -> hash as the game's table has them, before any remap.
+    launched_hashes: std::collections::HashMap<u16, u32>,
+    /// What this connection's join launched ([`Self::followed_activity_index`]).
+    followed: Option<(u32, u16)>,
     /// The launched hashes `D1_AH_ACTIVITY_REMAP` publishes as another activity (a lab stand-in).
     activity_remaps: std::collections::HashSet<u32>,
     /// This join's launched hash, when a remap served another activity in its place.
@@ -1027,6 +1031,8 @@ impl ActivityInstance {
             sensor_repeat: None,
             sensor_phase_file: None,
             activity_follow: None,
+            launched_hashes: Default::default(),
+            followed: None,
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
             launched_mode: None,
@@ -1325,9 +1331,9 @@ impl ActivityInstance {
         self.drive_framework(msg);
         // ── stream R hook ── a Crucible match (pvp_wire.rs): the join and the client's incidents.
         if self.crucible.is_some() {
-            // The follow file is read only at the join, the one message it can matter for.
+            // What was launched matters only at the join.
             let joining = matches!(msg, ClientMessage::JoinRequest { .. });
-            let followed = if joining { self.followed_activity_index() } else { None };
+            let followed = if joining { self.followed } else { None };
             let index = followed.map_or(self.activity_index, |(_, i)| i);
             let (slot, physics) = self.group.as_ref().map_or((None, true), |g| (g.slot(), g.is_physics_host()));
             let host = self.ah_id;
@@ -1446,11 +1452,21 @@ impl ActivityInstance {
         self.activity_remaps = hashes;
     }
 
-    /// The `(hash, index)` the followed file names, if the table knows it.
-    fn followed_activity_index(&self) -> Option<(u32, u16)> {
+    /// The activity table's hash of each index, before any remap ([`Self::followed_activity_index`]).
+    pub fn set_launched_hashes(&mut self, hashes: std::collections::HashMap<u16, u32>) {
+        self.launched_hashes = hashes;
+    }
+
+    /// The `(hash, index)` launched on `host`, if the table knows it: the activity its startup request
+    /// named, else the followed file's. The file has one line for every player of the server, so on a
+    /// shared one it can name what somebody else launched since.
+    fn followed_activity_index(&self, host: Option<u64>) -> Option<(u32, u16)> {
         let (path, table) = self.activity_follow.as_ref()?;
-        let text = std::fs::read_to_string(path).ok()?;
-        let hash: u32 = text.trim().parse().ok()?;
+        let started = host.zip(self.group.as_ref()).and_then(|(h, g)| g.launched_activity(h));
+        let hash = match started.and_then(|a| self.launched_hashes.get(&a)) {
+            Some(&hash) => hash,
+            None => std::fs::read_to_string(path).ok()?.trim().parse().ok()?,
+        };
         table.get(&hash).map(|&i| (hash, i))
     }
 
@@ -1919,7 +1935,8 @@ impl ActivityInstance {
             // ── rung: wait 4 join_result ───────────────────────────────────────────────────────
             ClientMessage::JoinRequest { struct_image } => {
                 self.squad_live.reset();
-                let followed = self.followed_activity_index();
+                let followed = self.followed_activity_index(crate::group::requested_host(struct_image));
+                self.followed = followed;
                 self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
                     if index != self.activity_index {
@@ -2381,7 +2398,7 @@ impl ActivityInstance {
                 }
                 // The launched hash when it has a definition; else the published activity's (the
                 // remapped index's hash: a lab launch of a stand-in has no definition of its own).
-                let launched = self.followed_activity_index().map(|(h, _)| h);
+                let launched = self.followed.map(|(h, _)| h);
                 let hash = [fw.activity_hash(launched, self.activity_index), fw.hash_of_index.get(&self.activity_index).copied()]
                     .into_iter()
                     .flatten()
@@ -3836,6 +3853,33 @@ mod tests {
         k.set_activity_follow(file.clone(), table);
         k.on_client_message(&join_request([0; 4]), now);
         assert_eq!(k.activity_index(), 416, "an unknown hash keeps the configured index");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// On a shared server the file names the last launch of anybody: a join takes what its own host's
+    /// startup request launched, with a remap applied.
+    #[test]
+    fn a_join_takes_the_activity_its_host_was_started_for() {
+        const HOST: u64 = 0xD1A0_0000_0000_0107;
+        let dir = std::env::temp_dir().join(format!("d1ah-launched-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("launched.txt");
+        std::fs::write(&file, format!("{}\n", 0x03D6_3CD2u32)).unwrap(); // somebody else's Rumble
+        let raw = std::collections::HashMap::from([(302u16, 0xFBFD_F050u32), (369, 0x03D6_3CD2)]);
+        for (strike, host, want) in [(302u16, HOST, 302u16), (303, HOST, 303), (302, HOST + 1, 369)] {
+            let groups = crate::group::InstanceGroups::shared();
+            let (mut i, now) = instance();
+            i.set_activity_index(416);
+            i.set_activity_follow(file.clone(), [(0xFBFD_F050u32, strike), (0x03D6_3CD2, 369)].into_iter().collect());
+            i.set_launched_hashes(raw.clone());
+            let link = crate::group::GroupLink::new(groups, 1);
+            link.launch(HOST, 302, 0xFFFF);
+            i.set_group(link);
+            let ClientMessage::JoinRequest { mut struct_image } = join_request([0; 4]) else { unreachable!() };
+            struct_image[crate::group::JOIN_REQUEST_AH_ID..crate::group::JOIN_REQUEST_AH_ID + 8].copy_from_slice(&host.to_le_bytes());
+            i.on_client_message(&ClientMessage::JoinRequest { struct_image }, now);
+            assert_eq!(i.activity_index(), want);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
