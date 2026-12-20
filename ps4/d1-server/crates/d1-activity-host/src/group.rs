@@ -524,7 +524,7 @@ impl GroupLink {
 
     /// udt 22 `client_identity_update`: this member's identity again. A game joins a shared area
     /// before its fireteam id is known (zero in the join) and sends it here. The session host's
-    /// player watcher (`0xBA6830`) takes back a fireteam member only once that id, at properties
+    /// player watcher (56578 `0xBA6830`) takes back a fireteam member only once that id, at properties
     /// `+0xA0`, is set (`0x75F210`); until then the member stays "left" there.
     pub fn on_identity_update(&self, image: &[u8]) {
         let (Some(host), Some(slot), Some(id)) = (self.host, self.slot, image.get(..RM::IDENTITY_SIZE)) else { return };

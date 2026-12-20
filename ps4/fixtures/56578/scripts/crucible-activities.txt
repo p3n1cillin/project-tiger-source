@@ -1,4 +1,4 @@
-# The Crucible maps (D1_AH_CRUCIBLE_ACTIVITIES): every map in ps4/fixtures/56578/worlds/ the client's own
+# The Crucible maps (D1_AH_CRUCIBLE_ACTIVITIES) of build 56578.17.04.12.1251.evil: every map in worlds/ the client's own
 # activity table names. Identifiers only. A Private Match game type (400-423) has no line: it plays on
 # the world it is served, whose line is found by name.
 # The Anomaly

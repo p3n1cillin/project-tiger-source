@@ -1927,8 +1927,12 @@ impl ActivityInstance {
                     );
                 }
                 // A Private Match: the launched game type has no world; the map chosen with it has.
-                let mode = self.activity_index;
                 let host = crate::group::requested_host(struct_image).unwrap_or(self.ah_id);
+                // joining again, `activity_index` is already the map
+                let mode = self
+                    .launched_mode
+                    .filter(|m| self.group.as_ref().and_then(|g| g.launched_map(host, *m)) == Some(self.activity_index))
+                    .unwrap_or(self.activity_index);
                 let map = self.group.as_ref().and_then(|g| g.launched_map(host, mode)).filter(|m| *m != mode);
                 self.launched_mode = map
                     .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref()))
