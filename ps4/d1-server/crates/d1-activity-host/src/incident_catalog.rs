@@ -163,6 +163,14 @@ impl IncidentCatalog {
         Ok(c)
     }
 
+    /// The tables this server was built with, for a run that names no file (a released server has no checkout).
+    pub fn built_in() -> Result<Self, String> {
+        let mut c = Self::parse(include_str!("../../../../fixtures/56578/incidents-56578.tsv"))?;
+        c.add_legacy(include_str!("../../../../fixtures/56578/incidents-51539-to-56578.tsv"))?;
+        c.verify_known()?;
+        Ok(c)
+    }
+
     /// Refuse a table that disagrees with an identity the bridge acts on.
     pub fn verify_known(&self) -> Result<(), String> {
         for k in known::ALL {

@@ -182,9 +182,10 @@ impl CrucibleConfig {
                 "⚠ D1_AH_CRUCIBLE_SCORE_TO_WIN without D1_RSAT_NATIVE=1: the client's codec has no int typed value registered, so a lifetime with score_to_win would not encode"
             );
         }
-        let catalog_path = var("D1_AH_SCRIPTS_INCIDENTS")
-            .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/incidents-56578.tsv").to_string());
-        let catalog = crate::incident_catalog::IncidentCatalog::load(std::path::Path::new(catalog_path.trim()))?;
+        let catalog = match var("D1_AH_SCRIPTS_INCIDENTS") {
+            Some(path) => crate::incident_catalog::IncidentCatalog::load(std::path::Path::new(path.trim()))?,
+            None => crate::incident_catalog::IncidentCatalog::built_in()?,
+        };
         let shared = crate::pvp_driver::Shared::new(data, config, rewards);
         Ok(Some(Self {
             registry: crate::pvp_driver::MatchRegistry::shared(shared),
