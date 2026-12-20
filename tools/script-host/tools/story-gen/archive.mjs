@@ -44,7 +44,7 @@ pf_po_enter_bubble.finish()`,
       name: "phase_archive_objective01",
       region: "archive",
       short: "kill the Fallen, open the door",
-      comment: `the Archive's interior. Two objectives in the capture's order: kill the Fallen (the downstairs squads, the upper sniper and the vault's anchors, in the encounter's bundle) and open the door (the open-door interaction, an object with an interactable bound to it). The vault door object (o_vault_door) changes in the capture when the door is opened: the script creates it and moves it to device position 1 once the open-door interaction has been used (stand-in, ours: the position is the sibling missions' value for a door that is open; what the original moves, and how far, is not in our data). The script clears the interaction's flag (disarm) once it has seen the use, so the Ghost's scan ends. The phase's two action points are not written.`,
+      comment: `the Archive's interior. Two objectives in the capture's order: kill the Fallen (wait for the downstairs squads, the vault's anchors and the back squad; place the upper sniper without gating progress on it, our stand-in for a sniper the party may be unable to reach) and open the door (the open-door interaction, an object with an interactable bound to it). The vault door object (o_vault_door) changes in the capture when the door is opened: the script creates it and moves it to device position 1 once the open-door interaction has been used (stand-in, ours: the position is the sibling missions' value for a door that is open; what the original moves, and how far, is not in our data). The script clears the interaction's flag (disarm) once it has seen the use, so the Ghost's scan ends. The phase's two action points are not written.`,
       objectives: ["pf_po_kill_fallen", "pf_po_open_door"],
       instances: [[`${W}_interact`, "pf_ia_open_door"]],
       decls: [["object", "o_vault_door"]],
@@ -131,8 +131,8 @@ set_activity_complete()`,
     sc_fight.wake()
 
 # The downstairs squads when the party is in the archive, then the upper sniper,
-# the vault's anchors and the back squad. The sniper is not waited for: it can stay
-# where the party cannot reach it.
+# the vault's anchors and the back squad. Our stand-in: the sniper still spawns,
+# but an inaccessible sniper does not hold the objective.
 script sc_fight():
     sleep_until(pt_archive01.is_triggered())
     ${e.F(/^sq_downstairs/)}

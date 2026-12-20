@@ -133,8 +133,8 @@ def begin_fight():
     sc_fight.wake()
 
 # The downstairs squads when the party is in the archive, then the upper sniper,
-# the vault's anchors and the back squad. The sniper is not waited for: it can stay
-# where the party cannot reach it.
+# the vault's anchors and the back squad. Our stand-in: the sniper still spawns,
+# but an inaccessible sniper does not hold the objective.
 script sc_fight():
     pt_archive01.reset()
     sleep_until(pt_archive01.is_triggered())
