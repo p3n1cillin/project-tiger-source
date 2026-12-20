@@ -510,6 +510,21 @@ impl GroupLink {
         changed
     }
 
+    /// udt 22 `client_identity_update`: this member's identity again. A game joins a shared area
+    /// before its fireteam id is known (zero in the join) and sends it here. The session host's
+    /// player watcher (`0xBA6830`) takes back a fireteam member only once that id, at properties
+    /// `+0xA0`, is set (`0x75F210`); until then the member stays "left" there.
+    pub fn on_identity_update(&self, image: &[u8]) {
+        let (Some(host), Some(slot), Some(id)) = (self.host, self.slot, image.get(..RM::IDENTITY_SIZE)) else { return };
+        let mut groups = self.lock();
+        let Some(g) = groups.groups.get_mut(&host) else { return };
+        if let Some(m) = g.members.get_mut(&slot).filter(|m| m.identity[..8] == id[..8] && m.identity != *id) {
+            m.identity.copy_from_slice(id);
+            m.properties[0xA0..0xA8].copy_from_slice(&id[0x20..0x28]);
+            g.generation += 1;
+        }
+    }
+
     /// This member reported an area it is in. The live hosts set its bit in the membership's
     /// in-world mask with their next update after that report (nine joins in four captured
     /// sessions, 0.4 to 1.7 s later); the games send each other entities only then.
@@ -630,6 +645,29 @@ mod tests {
         assert!(a.take_changed());
         assert!(!a.take_changed());
         assert_eq!(a.peers().len(), 2);
+    }
+
+    #[test]
+    fn an_identity_update_fills_in_the_fireteam_id_for_everyone() {
+        let groups = InstanceGroups::shared();
+        let (ra, rb) = (join_request(HOST, 0xA, 0), join_request(HOST, 0xB, 0));
+        let (mut a, mut b) = (GroupLink::new(groups.clone(), 1), GroupLink::new(groups.clone(), 2));
+        a.join(0, &ra).unwrap();
+        b.join(0, &rb).unwrap();
+        a.take_changed();
+        let update = join_request(HOST, 0xB, 0xF17E)[0x10..0x38].to_vec();
+        b.on_identity_update(&update);
+        let mut image = solo_image(&ra);
+        assert!(a.take_changed() && a.compose(&mut image));
+        let member = &image[RM::MEMBERS + RM::MEMBER_STRIDE..];
+        assert_eq!(member[..RM::IDENTITY_SIZE], update[..]);
+        let fo = RM::MEMBER_PROPERTIES + 0xA0;
+        assert_eq!(member[fo..fo + 8], 0xF17E_u64.to_le_bytes());
+        // Sent again, short, or naming another machine: nothing changes.
+        b.on_identity_update(&update);
+        b.on_identity_update(&update[..8]);
+        b.on_identity_update(&join_request(HOST, 0xC, 1)[0x10..0x38]);
+        assert!(!a.take_changed());
     }
 
     #[test]

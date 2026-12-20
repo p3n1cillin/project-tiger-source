@@ -2243,6 +2243,13 @@ impl ActivityInstance {
                 Vec::new()
             }
 
+            ClientMessage::ClientIdentityUpdate { struct_image } if self.group.is_some() => {
+                if let Some(link) = &self.group {
+                    link.on_identity_update(struct_image);
+                }
+                Vec::new()
+            }
+
             // ⭐ `udt 21 client_authoritative_data_update` - the client telling us **its own**
             // authoritative state (Aldridge's model: a client holds limited authority over its own
             // biped). `FUN_0029CC20` sends it and `FUN_002987E0`'s success branch does nothing but
