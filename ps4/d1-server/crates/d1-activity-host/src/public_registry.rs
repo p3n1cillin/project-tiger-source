@@ -446,10 +446,6 @@ impl PublicRegistry {
 
     /// `who` arrived somewhere, so its search is done: drop its reservations everywhere.
     fn drop_holds(&mut self, who: u64) {
-        // Account 0 is "unknown": its holds belong to nobody in particular, so an arrival never clears them.
-        if who == 0 {
-            return;
-        }
         for i in self.instances.values_mut() {
             i.held.retain(|h| h.who != who);
         }
