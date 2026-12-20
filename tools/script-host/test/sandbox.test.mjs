@@ -62,6 +62,14 @@ describe("sandbox commands on synthetic scripts", { skip }, () => {
     assert.match(logs(sandbox(s, "clear", "all")).join(), /cleared 0 placed squads/);
   });
 
+  it("kill reports a placed squad going down, as its client would", async () => {
+    const s = await start();
+    sandbox(s, "place", "sq_guard");
+    assert.match(logs(sandbox(s, "kill", "sq_guard")).join(), /killed .*sq_guard/);
+    assert.equal(s.squadReports.size, 1, "the squad counts as reported");
+    assert.equal(s.squadDown.size, 1, "and as down");
+  });
+
   it("phase moves the running mission to another phase", async () => {
     const s = await start();
     const out = sandbox(s, "phase", "1");
@@ -80,7 +88,7 @@ describe("sandbox commands on synthetic scripts", { skip }, () => {
     const s = await start();
     const bad = [
       ["phase", "7"], ["phase", "x"], ["phase"], ["place", "nope"], ["place"], ["place", "sq_guard", "0"],
-      ["place", "sq_guard", "-1"], ["place", "sq_guard", "x"], ["place", "sq_guard", "1", "2"], ["clear", "nope"], ["clear"],
+      ["place", "sq_guard", "-1"], ["place", "sq_guard", "x"], ["place", "sq_guard", "1", "2"], ["clear", "nope"], ["clear"], ["kill"],
       ["trigger", "nope"], ["trigger"], ["frobnicate"], [],
     ];
     for (const args of bad) {
