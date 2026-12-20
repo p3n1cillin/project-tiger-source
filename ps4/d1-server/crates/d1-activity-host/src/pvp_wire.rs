@@ -399,9 +399,17 @@ impl CrucibleConn {
                     .filter_map(|k| struct_image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
                     .filter_map(|t| self.config.catalog.name_hash(t))
                     .collect();
-                tracing::info!("crucible: {me:#x} reports {names:#010x?}");
                 if let Ok(mut r) = self.config.registry.lock() {
-                    r.report(host, me, &names, ms);
+                    // The dying player's game reports the kill, with both players in its body.
+                    let died = names.contains(&crate::pvp_driver::incidents::PLAYER_DIED);
+                    let killer = r.get(host).filter(|_| died).and_then(|d| d.members().map(|m| m.id()).find(|id| *id != me && crate::state::body_names(struct_image, *id)));
+                    match killer {
+                        Some(killer) => {
+                            tracing::info!("crucible: {me:#x} was killed by {killer:#x}");
+                            r.death(host, me, killer, ms);
+                        }
+                        None => r.report(host, me, &names, ms),
+                    }
                 }
             }
             _ => {}
@@ -926,6 +934,18 @@ mod tests {
             image[4 + 4 * k..8 + 4 * k].copy_from_slice(&i.to_le_bytes());
         }
         ClientMessage::Other { user_defined_type: 18, struct_image: image }
+    }
+
+    /// [`incident`] with `players` named in its body, from an odd bit as the live bodies do.
+    fn incident_naming(indices: &[u32], players: &[u64]) -> ClientMessage {
+        let ClientMessage::Other { user_defined_type, mut struct_image } = incident(indices) else { unreachable!() };
+        struct_image[0xD4..0xD8].copy_from_slice(&100u32.to_le_bytes());
+        for (i, p) in players.iter().enumerate() {
+            for (k, b) in (u128::from(*p) << 61).to_be_bytes().iter().enumerate() {
+                struct_image[0xD8 + 20 * i + k] = *b;
+            }
+        }
+        ClientMessage::Other { user_defined_type, struct_image }
     }
 
     const KILL_CHAIN: [u32; 2] = [734, 1825];
@@ -1463,6 +1483,31 @@ mod tests {
         let served = conns[0].rows.get(&row(8)).and_then(|r| r.a.clone()).unwrap().1;
         assert_eq!(i32_at(&served, 0x38), other, "every client is served it");
         assert_eq!(i32::from(served[PLAYER_SIDE]), 16 + other, "their body spawns on that side");
+    }
+
+    /// The victim's own report names both players: the other one scores. One naming nobody else is a
+    /// misadventure and scores nothing.
+    #[test]
+    fn the_victims_report_credits_the_killer_it_names() {
+        let b = Bench::new("control", None, DriverConfig::default());
+        let mut conns = [b.conn(0), b.conn(1)];
+        let (one, two) = (crate::pvp_driver::tests::id(1), crate::pvp_driver::tests::id(2));
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(2), fireteams: vec![11, 22] });
+        for (n, c) in conns.iter_mut().enumerate() {
+            let fireteam = 11 * (n as u64 + 1);
+            c.on_client_message(&join_request(&identity(n as u64 + 1, fireteam), fireteam), HOST, 470, Some(n), n == 0, b.at(0));
+        }
+        run(&b, &mut conns, 0, 10_500);
+        let (one_at, two_at) = (0, 1);
+        let stat = |at: usize, name| {
+            let board = b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
+            board.players[at].stats.iter().find(|s| s.name_hash == crate::pvp::fnv1(name)).map_or(0.0, |s| s.value)
+        };
+        let chain = [KILL_CHAIN[0], KILL_CHAIN[1], DIED[0]];
+        conns[1].on_client_message(&incident_naming(&chain, &[two, one, two]), HOST, 470, Some(1), false, b.at(11_000));
+        assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 1.0));
+        conns[1].on_client_message(&incident_naming(&chain, &[two, two]), HOST, 470, Some(1), false, b.at(12_000));
+        assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 2.0));
     }
 
     #[test]

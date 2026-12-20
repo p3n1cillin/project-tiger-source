@@ -385,6 +385,12 @@ fn body_bits(image: &[u8], at: usize, n: usize) -> Option<u64> {
     Some(v)
 }
 
+/// Whether an incident image's body names the player `id` (a u64 at any bit, MSB first).
+pub fn body_names(image: &[u8], id: u64) -> bool {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize).min(500);
+    (0..(len * 8).saturating_sub(63)).any(|at| body_bits(image, at, 64) == Some(id))
+}
+
 /// The client's `interaction` incident (56578 index 3569, name hash `0xE882D22F`).
 pub const INCIDENT_INTERACTION: u32 = 3569;
 

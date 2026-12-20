@@ -49,6 +49,8 @@ pub fn startup_reservations(bitstream: &[u8]) -> Result<Vec<crate::group::Identi
     let s = schemas()?;
     let tag = d1_oracle::activity_host::startup_request_tag().map_err(|e| e.to_string())?;
     let image = d1_rsat::Decoder::new(s).decode(tag, bitstream).map_err(|e| e.to_string())?.object;
+    let set: Vec<String> = image[..STARTUP_RESERVATIONS].chunks(4).enumerate().filter(|(_, w)| w.iter().any(|b| *b != 0)).map(|(i, w)| format!("{:x}:{}", 4 * i, w.iter().rev().map(|b| format!("{b:02x}")).collect::<String>())).collect();
+    tracing::info!("startup request holds {}", set.join(" "));
     Ok(crate::group::identities(&image, STARTUP_RESERVATIONS, STARTUP_RESERVATIONS + 8))
 }
 

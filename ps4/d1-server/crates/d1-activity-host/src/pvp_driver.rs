@@ -974,6 +974,16 @@ impl MatchRegistry {
         }
     }
 
+    /// `victim`'s own game says they died by `killer`'s hand: a kill, or a betrayal on one team.
+    pub fn death(&mut self, host: u64, victim: CharacterId, killer: CharacterId, now: Millis) {
+        if let Some(d) = self.matches.get_mut(&host) {
+            let team = |id| d.member(id).and_then(|m| m.team);
+            let friendly = !d.mode.is_ffa() && team(killer) == team(victim);
+            d.report(killer, &[if friendly { incidents::BETRAYAL } else { incidents::KILL }], now);
+            d.report(victim, &[incidents::PLAYER_DIED], now);
+        }
+    }
+
     pub fn leave(&mut self, host: u64, who: CharacterId, now: Millis) {
         if let Some(d) = self.matches.get_mut(&host) {
             d.leave(who, now);
