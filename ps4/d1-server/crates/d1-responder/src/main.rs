@@ -2819,6 +2819,62 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     Some(family_body(family, root_soid, &items))
 }
 
+/// The family the client subscribes to when it opens Inspect on another player.
+const INSPECT_FAMILY: u32 = 1;
+/// Root object (tag, struct size, instance type) and character object of that family, read from the client.
+const INSPECT_ROOT: (u32, usize, u32) = (0x8080_191C, 2048, 0x5369_56F0);
+const INSPECT_CHAR: (u32, usize, u32) = (0x8080_17A5, 5496, 0x91B5_E5A9);
+/// Where the peer view (0x808017FD) and the inspect character keep their stat block, and the block's size.
+const INSPECT_PEER_BLOCK: usize = 0x30;
+const INSPECT_CHAR_BLOCK: usize = 0xB60;
+const INSPECT_BLOCK: usize = 0xA08;
+/// The 16 bytes after the block (the tag-0x80801923 trailer and its pad) run to the end of the object.
+const INSPECT_TRAILER: usize = 0x10;
+
+/// `D1_INSPECT_CHARACTER=1`: answer an Inspect subscription with the player's character.
+fn inspect_enabled() -> bool {
+    std::env::var("D1_INSPECT_CHARACTER").is_ok_and(|v| v.trim() == "1")
+}
+
+/// The inspect character object: the peer view's `[0, 0x30)` (soid, identity, customization), its stat
+/// block and trailer re-laid at the offsets the inspect object carries them. None unless `peer` is the
+/// 2,632-byte peer view.
+fn inspect_character_image(peer: &[u8]) -> Option<Vec<u8>> {
+    if peer.len() != INSPECT_PEER_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER
+        || INSPECT_CHAR_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER != INSPECT_CHAR.1
+    {
+        return None;
+    }
+    let mut o = vec![0u8; INSPECT_CHAR.1];
+    o[..INSPECT_PEER_BLOCK].copy_from_slice(&peer[..INSPECT_PEER_BLOCK]);
+    o[INSPECT_CHAR_BLOCK..].copy_from_slice(&peer[INSPECT_PEER_BLOCK..]);
+    Some(o)
+}
+
+/// The family-1 answer for the player whose account is `root`: the root object, then the character.
+/// None (logged) when that player is not signed on or has no peer card.
+fn inspect_character_body(root: u64) -> Option<Vec<u8>> {
+    let Some(owner) = players::of_account(root) else {
+        warn!("      ⛔ inspect: no signed-on player for subscription root {root:#018x}; ACK only");
+        return None;
+    };
+    let cards = players::run_as(Some(owner), player_store::roster_cards)?;
+    let (_, card) = cards.iter().find(|(n, _)| n.starts_with("f0t1-"))?;
+    let peer = vendor::decode_object("", "0x808017FD", card, "inspect-peer").ok()?;
+    let mut chr = inspect_character_image(&peer)?;
+    chr[..8].copy_from_slice(&owner.character.to_le_bytes());
+    let mut top = vec![0u8; INSPECT_ROOT.1];
+    top[..8].copy_from_slice(&root.to_le_bytes());
+    top[8..16].copy_from_slice(&owner.character.to_le_bytes());
+    let wire = |(tag, _, _): (u32, usize, u32), image: &[u8]| d1_rsat::encode(tag, image).ok().map(|e| e.payload);
+    let items = [
+        (INSPECT_ROOT.2, owner.account, wire(INSPECT_ROOT, &top)?),
+        (INSPECT_CHAR.2, owner.character, wire(INSPECT_CHAR, &chr)?),
+    ];
+    warn!("      ⭐ FAMILY {INSPECT_FAMILY} INSPECT BODY: root {root:#018x}");
+    Some(family_body(INSPECT_FAMILY, root, &items))
+}
+
 /// The silo id sign-on names (field 5).
 fn signon_silo() -> u64 {
     std::env::var("D1_SIGNON_SILO").ok().and_then(|v| v.parse().ok()).unwrap_or(12345)
@@ -3008,6 +3064,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_BAP_SEQ", "<hello seq + 1>", "secure-hello response sequence"),
     ("D1_SUB_ACK", "1", "answer 0x000C. echo = ACK + echoed body. ⚠ 0 is a 500 at the deadline under FIFO, not silence"),
     ("D1_ANSWER_FAMILIES", "<unset>", "families to answer with a body on their subscription, e.g. 0,2"),
+    ("D1_INSPECT_CHARACTER", "<unset>", "1 = answer the family-1 subscription the client opens on Inspect with that player's character (root + character object); a player not signed on gets the ACK only. Needs D1_EBOOT, D1_MP and the player store. Unset/0 = ACK only, as before"),
     ("D1_ROSTER_DIR", "<unset>", "⭐ family-2 roster fixtures from `d1-oracle roster build` (f<fam>t<type>-<key>.bin). Default OFF; FAMILY 2 ONLY - a family-0 object substitutes the rich fill and BLANKS the plate"),
     // ⚠ CORRECTED 2026-08-10. This row used to read "a repeated baseline is REJECTED", which is
     // wrong in a way that matters: the historical rejections were families 0/2 and a family-4 push
@@ -4419,6 +4476,7 @@ async fn main() -> Result<()> {
                                                                         .filter_map(|v| v.trim().parse::<u32>().ok())
                                                                         .any(|f| f == class)
                                                                         || (class == PARTY_FAMILY && mp::enabled())
+                                                                        || (class == INSPECT_FAMILY && inspect_enabled())
                                                                     {
                                                                         // Ordering is NOT free: the ACK dequeues the in-flight
                                                                         // request, and a reply that arrives ahead of it makes
@@ -5539,6 +5597,11 @@ async fn main() -> Result<()> {
                                                                     PARTY_FAMILY => mp::party_family(root)
                                                                         .map(|o| family_body(class, root, &o))
                                                                         .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
+                                                                    // Unknown player: no body, the ACK stands alone as before.
+                                                                    INSPECT_FAMILY => match inspect_character_body(root) {
+                                                                        Some(b) => b,
+                                                                        None => continue,
+                                                                    },
                                                                     _ => d1_bap::queuez_empty_family_body_for(class, root),
                                                                 };
                                                                 // R5: routed through the accept-set check rather than a
@@ -7131,5 +7194,59 @@ mod character_lifecycle_dispatch_tests {
         sel.on_501();
         assert!(!sel.pending && !sel.select_due && sel.family4_full_span.is_none());
         select_reset();
+    }
+
+    #[test]
+    fn inspect_character_keeps_the_peer_blocks_where_the_client_reads_them() {
+        let peer: Vec<u8> = (0..2632u32).map(|i| (i % 251) as u8 | 1).collect();
+        let o = inspect_character_image(&peer).expect("peer view");
+        assert_eq!(o.len(), 5496);
+        assert_eq!(o[..0x30], peer[..0x30]);
+        assert_eq!(o[0xB60..0x1578], peer[0x30..]);
+        assert!(o[0x30..0xB60].iter().all(|b| *b == 0));
+        assert!(inspect_character_image(&peer[1..]).is_none());
+    }
+
+    #[test]
+    fn inspect_answers_only_when_on_and_for_a_known_player() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_INSPECT_CHARACTER");
+        assert!(!inspect_enabled());
+        std::env::set_var("D1_INSPECT_CHARACTER", "1");
+        assert!(inspect_enabled());
+        assert!(inspect_character_body(0xD1FF_0000_0000_0042).is_none(), "unknown player: no body");
+        std::env::set_var("D1_INSPECT_CHARACTER", "");
+        assert!(!inspect_enabled());
+        std::env::remove_var("D1_INSPECT_CHARACTER");
+    }
+
+    #[test]
+    fn inspect_objects_round_trip_through_the_codec() {
+        if d1_rsat::schemas().is_err() {
+            eprintln!("SKIP: the selected executable is absent; set D1_EBOOT to an owned image");
+            return;
+        }
+        let mut peer = vec![0u8; 2632];
+        peer[..8].copy_from_slice(&0xD100_0000_0000_0101u64.to_le_bytes());
+        peer[8..11].copy_from_slice(&[1, 0, 2]);
+        let chr = inspect_character_image(&peer).unwrap();
+        let mut top = vec![0u8; INSPECT_ROOT.1];
+        top[..8].copy_from_slice(&0xD100_0000_0000_0001u64.to_le_bytes());
+        top[8..16].copy_from_slice(&0xD100_0000_0000_0101u64.to_le_bytes());
+        let items: Vec<_> = [(INSPECT_ROOT, 1u64, &top), (INSPECT_CHAR, 0xD100_0000_0000_0101, &chr)]
+            .into_iter()
+            .map(|((tag, size, ty), key, image)| {
+                let wire = d1_rsat::encode(tag, image).unwrap().payload;
+                let back = d1_rsat::decode(tag, &wire).unwrap().object;
+                assert_eq!(back.len(), size, "{tag:#x} struct size");
+                assert_eq!(back[..image.len()], image[..], "{tag:#x} round trip");
+                (ty, key, wire)
+            })
+            .collect();
+        let body = family_body(INSPECT_FAMILY, 1, &items);
+        let objs = d1_bap::queuez_span_objects(&body).unwrap();
+        assert_eq!(objs.len(), 2);
+        assert_eq!(objs[0].instance_type, 0x5369_56F0);
+        assert_eq!(objs[1].instance_type, 0x91B5_E5A9);
     }
 }
