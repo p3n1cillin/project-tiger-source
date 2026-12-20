@@ -278,6 +278,9 @@ class FakeRelay(unittest.TestCase):
         self.assertIn("$(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset", text)
         self.assertIn('$_.LocalPort -eq (443 + $LowPortOffset)', text)
         self.assertEqual(text.count('20000'), 1)
+        # Windows: a program already on 80 or 443 (the system's HTTP service) moves them too, named in the log
+        self.assertIn('$heldLow = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443 })', text)
+        self.assertIn('Get-D1LowPortOffset -Force', text)
 
     def test_an_empty_release_is_passed_as_an_empty_argument(self):
         self.start('ready', release='')
