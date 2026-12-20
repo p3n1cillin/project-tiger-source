@@ -738,6 +738,8 @@ pub struct ActivityInstance {
     activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)>,
     /// Activity index -> hash as the game's table has them, before any remap.
     launched_hashes: std::collections::HashMap<u16, u32>,
+    /// Strike playlist hash -> the activities it can be served as ([`crate::noworld::strike_playlists`]).
+    strike_playlists: std::collections::HashMap<u32, Vec<u16>>,
     /// What this connection's join launched ([`Self::followed_activity_index`]).
     followed: Option<(u32, u16)>,
     /// The launched hashes `D1_AH_ACTIVITY_REMAP` publishes as another activity (a lab stand-in).
@@ -1032,6 +1034,7 @@ impl ActivityInstance {
             sensor_phase_file: None,
             activity_follow: None,
             launched_hashes: Default::default(),
+            strike_playlists: Default::default(),
             followed: None,
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
@@ -1457,16 +1460,24 @@ impl ActivityInstance {
         self.launched_hashes = hashes;
     }
 
+    pub fn set_strike_playlists(&mut self, playlists: std::collections::HashMap<u32, Vec<u16>>) {
+        self.strike_playlists = playlists;
+    }
+
     /// The `(hash, index)` launched on `host`, if the table knows it: the activity its startup request
     /// named, else the followed file's. The file has one line for every player of the server, so on a
     /// shared one it can name what somebody else launched since.
-    fn followed_activity_index(&self, host: Option<u64>) -> Option<(u32, u16)> {
+    /// An open area's instance plays the strike of the mission it belongs to (`mission`).
+    fn followed_activity_index(&self, host: Option<u64>, mission: Option<u64>) -> Option<(u32, u16)> {
         let (path, table) = self.activity_follow.as_ref()?;
         let started = host.zip(self.group.as_ref()).and_then(|(h, g)| g.launched_activity(h));
         let hash = match started.and_then(|a| self.launched_hashes.get(&a)) {
             Some(&hash) => hash,
             None => std::fs::read_to_string(path).ok()?.trim().parse().ok()?,
         };
+        if let Some(members) = self.strike_playlists.get(&hash) {
+            return crate::noworld::pick_member(members, mission.or(host).unwrap_or(self.ah_id)).map(|i| (hash, i));
+        }
         table.get(&hash).map(|&i| (hash, i))
     }
 
@@ -1935,7 +1946,11 @@ impl ActivityInstance {
             // ── rung: wait 4 join_result ───────────────────────────────────────────────────────
             ClientMessage::JoinRequest { struct_image } => {
                 self.squad_live.reset();
-                let followed = self.followed_activity_index(crate::group::requested_host(struct_image));
+                let mission = match crate::public_host::role_of_join(struct_image) {
+                    crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
+                    _ => None,
+                };
+                let followed = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
                 self.followed = followed;
                 self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
@@ -3879,6 +3894,22 @@ mod tests {
             struct_image[crate::group::JOIN_REQUEST_AH_ID..crate::group::JOIN_REQUEST_AH_ID + 8].copy_from_slice(&host.to_le_bytes());
             i.on_client_message(&ClientMessage::JoinRequest { struct_image }, now);
             assert_eq!(i.activity_index(), want);
+        }
+        // A strike playlist: the mission and its open areas play the same strike.
+        let members = vec![302u16, 303, 304, 305];
+        for host in HOST..HOST + 8 {
+            let want = crate::noworld::pick_member(&members, host).unwrap();
+            for (joined, mission) in [(host, 0), (HOST + 100, host)] {
+                let (mut i, now) = instance();
+                i.set_activity_follow(file.clone(), Default::default());
+                i.set_strike_playlists([(0x03D6_3CD2u32, members.clone())].into_iter().collect());
+                let ClientMessage::JoinRequest { mut struct_image } = join_request([0; 4]) else { unreachable!() };
+                for (at, v) in [(crate::group::JOIN_REQUEST_AH_ID, joined), (crate::public_host::JOIN_MISSION_HOST, mission)] {
+                    struct_image[at..at + 8].copy_from_slice(&v.to_le_bytes());
+                }
+                i.on_client_message(&ClientMessage::JoinRequest { struct_image }, now);
+                assert_eq!(i.activity_index(), want);
+            }
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
