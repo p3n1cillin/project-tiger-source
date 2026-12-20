@@ -768,6 +768,8 @@ pub struct ActivityInstance {
     script_bridge: Option<crate::shared_scripts::ScriptHandle>,
     /// Stream O3: the bridge's configuration, to join a shared instance's bridge at the join.
     script_config: Option<std::sync::Arc<crate::script_bridge::ScriptConfig>>,
+    /// `D1_SANDBOX` is off and a `sandbox` control line came: said once.
+    sandbox_warned: bool,
     /// Stream O3: the listener's bridges by shared-instance host (`D1_AH_SHARED_INSTANCES=1`).
     shared_scripts: Option<std::sync::Arc<crate::shared_scripts::SharedScripts>>,
     /// ── stream G hook ── `D1_AH_PUBLIC_HOST=1`: the public-bubble host role
@@ -1052,6 +1054,7 @@ impl ActivityInstance {
             sensor_stamp: None,
             script_bridge: None,
             script_config: None,
+            sandbox_warned: false,
             shared_scripts: None,
             public: None,
             social_ambient: None,
@@ -2782,6 +2785,11 @@ impl ActivityInstance {
         if !path.exists() {
             return;
         }
+        // Every instance polls this file: fresh `sandbox` lines wait for the one running the mission.
+        let scripted = self.script_bridge.as_ref().is_some_and(|b| b.scripted());
+        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -2821,6 +2829,20 @@ impl ActivityInstance {
             // the mod's bots join the Crucible match and report their own incidents.
             let hex64 = |s: &str| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok();
             match f.as_slice() {
+                // `sandbox ...` (D1_SANDBOX=1, #1150): act on the running mission; off, say so once and change nothing.
+                ["sandbox", rest @ ..] => {
+                    if !crate::script_bridge::sandbox_knob() {
+                        if !std::mem::replace(&mut self.sandbox_warned, true) {
+                            tracing::warn!("control: ignored {line:?}: `sandbox` lines need D1_SANDBOX=1 (this warning comes once)");
+                        }
+                    } else if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
+                        tracing::info!("⭐ control: {line:?}");
+                        b.sandbox(rest);
+                    } else {
+                        tracing::warn!("control: ignored {line:?}: no scripted mission is running on this instance");
+                    }
+                    continue;
+                }
                 ["crucible-bot-join", id, ft] => {
                     match (hex64(id), hex64(ft), self.crucible.as_mut()) {
                         (Some(id), Some(ft), Some(c)) => c.bot_join(id, ft, Instant::now()),
@@ -3530,6 +3552,18 @@ fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
 /// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
 fn playlist_named(index: u16, knob: Option<&str>) -> bool {
     knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+}
+
+/// How long a `sandbox` line waits for the instance that runs the mission.
+const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
+
+/// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
+fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+    let sandbox = |l: &str| l.split_whitespace().next() == Some("sandbox");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
 }
 
 #[cfg(test)]
@@ -5036,6 +5070,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn only_fresh_sandbox_lines_wait_for_the_missions_instance() {
+        let file = std::env::temp_dir().join(format!("d1ah-sandbox-wait-{}.txt", std::process::id()));
+        for (text, waits) in [("sandbox list\n", true), ("sandbox list\nincident 1 aa\n", false), ("", false)] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(only_fresh_sandbox_lines(&file), waits, "{text:?}");
+        }
+        std::fs::write(&file, "sandbox list\n").unwrap();
+        let old = std::time::SystemTime::now() - SANDBOX_LINE_WAIT * 2;
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(old).unwrap();
+        assert!(!only_fresh_sandbox_lines(&file), "an old line is taken, not kept for a later mission");
+        let _ = std::fs::remove_file(&file);
+    }
+
     /// The control file is taken by rename: a line written after the take is read by the next poll,
     /// not lost, and no `.taken` file is left behind.
     #[test]
@@ -5071,6 +5119,24 @@ mod tests {
         let _ = i.incident_due();
         assert!(!control.exists(), "taken once the interval passed");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
+    /// after it still run, and nothing reaches a script bridge.
+    #[test]
+    fn a_sandbox_line_is_ignored_with_the_knob_off() {
+        assert!(!crate::script_bridge::sandbox_knob(), "the test needs D1_SANDBOX unset");
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-sandbox-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        i.set_control_file(control.clone());
+        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\n").unwrap();
+        i.poll_control();
+        assert!(!control.exists());
+        assert!(i.sandbox_warned, "said once");
+        assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])], "the other lines still run");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
