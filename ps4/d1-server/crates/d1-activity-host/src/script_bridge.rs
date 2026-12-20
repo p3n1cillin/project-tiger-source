@@ -3466,6 +3466,7 @@ impl ScriptBridge {
         if self.scoreboard {
             self.count_reports(image, n);
         }
+        self.enemy_kills(image, n);
         if self.hard_wipe {
             let ids: Vec<u32> = (0..n.min(8) as usize)
                 .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
@@ -3672,6 +3673,36 @@ impl ScriptBridge {
         let score = run.score.entry(key).or_default();
         score.0 += kills;
         score.1 += deaths;
+    }
+
+    /// One udt 18 chain from a PvE activity's client: its kills (the Crucible driver's
+    /// classification: a chain with `player_died` is the player's own death, not a kill) go to the
+    /// rewards for the sender's character (`D1_KILL_XP`, in the forwarder). A Crucible activity has
+    /// no scripted run here: `on_incidents` returned already.
+    fn enemy_kills(&mut self, image: &[u8], n: u32) {
+        use crate::pvp_driver::{classify, Report};
+        let names: Vec<u32> = (0..n.min(8) as usize)
+            .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
+            .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
+            .collect();
+        let kills = classify(&names).iter().filter(|r| matches!(r, Report::Kill)).count() as u32;
+        if kills == 0 {
+            return;
+        }
+        let sender = match (self.players.as_slice(), self.reporter) {
+            ([only], _) => Some(only),
+            (all, Some(key)) => all.iter().find(|c| c.identity.get(..8) == Some(&key[..])),
+            _ => None,
+        };
+        let Some(sender) = sender.cloned() else {
+            tracing::info!("script bridge: a kill report with {} players joined names no sender; no kill XP", self.players.len());
+            return;
+        };
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.enemy_killed(&sender, kills) {
+                tracing::warn!("kill XP for {sender:?}: {e}");
+            }
+        }
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -5729,6 +5760,8 @@ mod tests {
         completions: Vec<(u64, u32, usize)>,
         /// `(kind, activity hash, frames planned)`: "aside", "started", "ended".
         lifecycle: Vec<(&'static str, u32, usize)>,
+        /// `(character key, kills)` from `enemy_killed`.
+        kills: Vec<(u64, u32)>,
         launches: u32,
         /// The fake sidecar sets pregame and the cinematic hold in its answer to `start`.
         combined_start: bool,
@@ -5877,6 +5910,10 @@ mod tests {
             let mut s = self.0.lock().unwrap();
             let at = s.frames.len();
             s.lifecycle.push(("ended", hash, at));
+            Ok(())
+        }
+        fn enemy_killed(&mut self, c: &CharacterRef, count: u32) -> Result<(), String> {
+            self.0.lock().unwrap().kills.push((c.key(), count));
             Ok(())
         }
     }
@@ -6221,6 +6258,28 @@ mod tests {
 
     fn stat_at(col: usize) -> usize {
         crate::scoreboard_rows::PLAYER_ROWS + crate::scoreboard_rows::ROW_STATS + 4 * col
+    }
+
+    #[test]
+    fn an_enemy_kill_chain_reports_one_kill_for_its_sender_and_a_death_none() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, false);
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        play_reveal(&mut b, &mut t, &mut wire, &[chain(&[734, 1825]), chain(&[734, 1825, 2079]), chain(&[2079]), chain(&[734, 1825])]);
+        let key = u64::from_le_bytes([7; 8]);
+        assert_eq!(shared.lock().unwrap().kills, vec![(key, 1), (key, 1)], "two kill chains; the death chains pay nothing");
+    }
+
+    #[test]
+    fn a_kill_chain_with_no_scripted_run_reports_nothing() {
+        // The Crucible's case: the activity is not one the bridge runs, so there is no run.
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, false);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 999, HOST, t);
+        b.on_client_message(&chain(&[734, 1825]), 999, HOST, t);
+        assert!(shared.lock().unwrap().kills.is_empty());
     }
 
     #[test]
