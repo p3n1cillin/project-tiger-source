@@ -176,7 +176,15 @@ pub fn note_request(conn: u64, plain: &[u8]) {
 /// BAP 23: `None` when MP is off (the caller keeps its single-account answer).
 pub fn translate(ids: &[[u8; 36]]) -> Option<Vec<([u8; 36], u64)>> {
     with(|s| {
-        let out = s.translate_accounts(ids);
+        // A friend named by the start of the `npId` is that friend, not a new account. The reply keeps the
+        // name that was asked for.
+        let out: Vec<_> = ids
+            .iter()
+            .filter_map(|p| {
+                let name = OnlineId::from_padded(p).and_then(|i| s.sessions.resolve(i.as_str()).map(d1_bap::platform_identifier));
+                s.translate_accounts(&[name.unwrap_or(*p)]).first().map(|(_, soid)| (*p, *soid))
+            })
+            .collect();
         for (p, soid) in &out {
             info!("      MP: '{}' -> account {soid:#018x}", OnlineId::from_padded(p).map(|i| i.to_string()).unwrap_or_default());
         }

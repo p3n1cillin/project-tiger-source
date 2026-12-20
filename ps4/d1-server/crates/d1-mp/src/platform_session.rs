@@ -463,7 +463,18 @@ impl PlatformSessions {
     /// `GET /v1/users/{npid}/profile?fields=@default,presence,personalDetail`: a friend's roster entry asks for
     /// it, presence included. `None` for a name that never connected.
     pub fn profile(&self, npid: &str) -> Option<Value> {
-        self.seen.contains(npid).then(|| self.person(npid, false))
+        let id = self.resolve(npid)?;
+        Some(self.person(id, false))
+    }
+
+    /// The player `name` stands for: an online id, or what the game makes of a friend's `npId`. It takes
+    /// the first 16 characters of that field as the online id (hosted logs, 20 December), which are the
+    /// start of our base64.
+    pub fn resolve(&self, name: &str) -> Option<&str> {
+        self.seen
+            .get(name)
+            .or_else(|| self.seen.iter().find(|id| name.len() == 16 && np_id(id).starts_with(name)))
+            .map(String::as_str)
     }
 
     fn person(&self, id: &str, incontext: bool) -> Value {
@@ -476,8 +487,7 @@ impl PlatformSessions {
             info["gameData"] = json!(d);
         }
         let presence = if incontext { json!({ "incontextInfoList": [info] }) } else { json!({ "primaryInfo": info }) };
-        let np_id = base64::engine::general_purpose::STANDARD.encode(format!("{id}@a1.us.np.playstation.net"));
-        json!({ "onlineId": id, "region": "us", "npId": np_id, "presence": presence })
+        json!({ "onlineId": id, "region": "us", "npId": np_id(id), "presence": presence })
     }
 
     pub fn put_game_data(&mut self, npid: &str, body: &[u8]) {
@@ -494,9 +504,27 @@ impl PlatformSessions {
     }
 }
 
+/// A player's `npId` in the web API's form.
+fn np_id(id: &str) -> String {
+    base64::engine::general_purpose::STANDARD.encode(format!("{id}@a1.us.np.playstation.net"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_friend_is_found_by_the_start_of_the_np_id() {
+        let mut s = PlatformSessions::new();
+        for id in ["Explorer", "A_Sixteen_Letter", "B"] {
+            s.put_game_data(id, b"{}");
+            let cut = &np_id(id)[..16];
+            assert_eq!(s.resolve(cut), Some(id));
+            assert_eq!(s.profile(cut), s.profile(id));
+        }
+        assert_eq!(s.resolve("Nobody"), None);
+        assert_eq!(s.resolve(""), None);
+    }
 
     const CT: &str = "multipart/mixed; boundary=BUNGIEr0x0rz";
 
