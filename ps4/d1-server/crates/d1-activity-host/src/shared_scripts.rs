@@ -327,6 +327,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.player_row_sense(key, rows, now));
     }
 
+    /// See [`ScriptBridge::sandbox`] (`D1_SANDBOX`).
+    pub fn sandbox(&self, args: &[&str]) {
+        self.with(|s| s.bridge.sandbox(args));
+    }
+
     /// See [`ScriptBridge::set_remapped_launch`].
     pub fn set_remapped_launch(&self, hash: Option<u32>) {
         self.with(|s| s.bridge.set_remapped_launch(hash));

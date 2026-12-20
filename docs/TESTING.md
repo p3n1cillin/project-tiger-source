@@ -475,3 +475,23 @@ Each of `d1-responder`, `d1-activity-host`, `shadnet-server` and `d1-oracle` pri
 `<binary> <version> <git short commit>[-dirty]` for `--version`. The commit is read at build time;
 set `D1_BUILD_COMMIT` to override it when building from a checkout without git history, and it
 reads `unknown` when git is absent.
+
+## Sandbox commands for a running mission (lab)
+
+With `D1_SANDBOX=1` (off by default, never in a profile) and `D1_AH_CONTROL_FILE` set, lines written to the
+control file change a scripted mission that is running, at once. The host takes the file about four times a
+second; write each command on its own line. With the knob off a `sandbox` line is ignored with one warning.
+
+| Line | What it does |
+|---|---|
+| `sandbox list` | Logs the mission's phases (number and name) and its squad and player trigger names. |
+| `sandbox phase N` | Goes to phase N now, as the scripts' own phase start does; the running phase's tasks stop. |
+| `sandbox place SQUAD [COUNT]` | Places the squad, optionally with COUNT members (1 or more, at most what the squad row holds, 32767). |
+| `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
+| `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
+| `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
+
+`SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.
+A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
+`cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
+rows is shown only by a lab run.

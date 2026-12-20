@@ -753,6 +753,8 @@ pub struct ActivityInstance {
     script_bridge: Option<crate::shared_scripts::ScriptHandle>,
     /// Stream O3: the bridge's configuration, to join a shared instance's bridge at the join.
     script_config: Option<std::sync::Arc<crate::script_bridge::ScriptConfig>>,
+    /// `D1_SANDBOX` is off and a `sandbox` control line came: said once.
+    sandbox_warned: bool,
     /// Stream O3: the listener's bridges by shared-instance host (`D1_AH_SHARED_INSTANCES=1`).
     shared_scripts: Option<std::sync::Arc<crate::shared_scripts::SharedScripts>>,
     /// ── stream G hook ── `D1_AH_PUBLIC_HOST=1`: the public-bubble host role
@@ -1034,6 +1036,7 @@ impl ActivityInstance {
             sensor_stamp: None,
             script_bridge: None,
             script_config: None,
+            sandbox_warned: false,
             shared_scripts: None,
             public: None,
             social_ambient: None,
@@ -2780,6 +2783,20 @@ impl ActivityInstance {
             // the mod's bots join the Crucible match and report their own incidents.
             let hex64 = |s: &str| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok();
             match f.as_slice() {
+                // `sandbox ...` (D1_SANDBOX=1, #1150): act on the running mission; off, say so once and change nothing.
+                ["sandbox", rest @ ..] => {
+                    if !crate::script_bridge::sandbox_knob() {
+                        if !std::mem::replace(&mut self.sandbox_warned, true) {
+                            tracing::warn!("control: ignored {line:?}: `sandbox` lines need D1_SANDBOX=1 (this warning comes once)");
+                        }
+                    } else if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
+                        tracing::info!("⭐ control: {line:?}");
+                        b.sandbox(rest);
+                    } else {
+                        tracing::warn!("control: ignored {line:?}: no scripted mission is running on this instance");
+                    }
+                    continue;
+                }
                 ["crucible-bot-join", id, ft] => {
                     match (hex64(id), hex64(ft), self.crucible.as_mut()) {
                         (Some(id), Some(ft), Some(c)) => c.bot_join(id, ft, Instant::now()),
@@ -4987,6 +5004,24 @@ mod tests {
         let _ = i.incident_due();
         assert!(!control.exists(), "taken once the interval passed");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
+    /// after it still run, and nothing reaches a script bridge.
+    #[test]
+    fn a_sandbox_line_is_ignored_with_the_knob_off() {
+        assert!(!crate::script_bridge::sandbox_knob(), "the test needs D1_SANDBOX unset");
+        let (mut i, _) = instance();
+        let dir = std::env::temp_dir().join(format!("d1ah-control-sandbox-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        i.set_control_file(control.clone());
+        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\n").unwrap();
+        i.poll_control();
+        assert!(!control.exists());
+        assert!(i.sandbox_warned, "said once");
+        assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])], "the other lines still run");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
