@@ -67,6 +67,10 @@ pub const PUBLIC_BUBBLE_PLAYER_CAP: usize = 6;
 /// instances outlived their players' visits; how long Bungie kept an empty one is not known.
 pub const EMPTY_INSTANCE_LINGER: Duration = Duration::from_secs(300);
 
+/// ⚠ **PLACEHOLDER** (a stand-in, not the original's value): how long a matchmaker's reservation
+/// holds a slot before it is dropped. A client search retries every few seconds.
+pub const RESERVATION_TTL: Duration = Duration::from_secs(30);
+
 /// The airlock timeline, seconds before the bubble swap (GDC 2015, 10:16-13:21).
 pub const SWAP_PRECACHE_S: f32 = 15.0;
 pub const SWAP_MATCHMAKE_S: f32 = 10.0;
@@ -171,9 +175,17 @@ pub struct PublicInstance {
     emptied: Option<Instant>,
     /// Whether the mission host has advertised it (the client reported it back, udt 21).
     pub advertised: bool,
-    /// Slots a matchmaker holds for players on their way ([`PublicRegistry::reserve_slots`]); each
-    /// arriving member takes one.
-    held: usize,
+    /// Slots a matchmaker holds for players on their way ([`PublicRegistry::reserve_slots`]), one
+    /// per requester; the requester's arrival consumes it, and it expires ([`RESERVATION_TTL`]).
+    held: Vec<Hold>,
+}
+
+/// One requester's reservation: its account (0 = unknown), the slots, and when it was made.
+#[derive(Debug, Clone)]
+struct Hold {
+    who: u64,
+    slots: usize,
+    at: Instant,
 }
 
 impl PublicInstance {
@@ -194,14 +206,15 @@ impl PublicInstance {
             e.0 = e.0.max(m.fireteam_size);
             e.1 += 1;
         }
-        teams.values().map(|&(size, here)| (size as usize).saturating_sub(here)).sum::<usize>() + self.held
+        teams.values().map(|&(size, here)| (size as usize).saturating_sub(here)).sum::<usize>() + self.held.iter().map(|h| h.slots).sum::<usize>()
     }
 
-    /// A member arrived: it takes one held slot, if any.
+    /// A member arrived: it consumes the reservation it made, if any.
     fn arrive(&mut self, who: Arrival) {
+        let account = account_of(&who.character).unwrap_or(0);
+        self.held.retain(|h| h.who != account);
         self.members.push(who);
         self.emptied = None;
-        self.held = self.held.saturating_sub(1);
     }
 
     /// Members plus reservations.
@@ -266,7 +279,7 @@ impl DestinationInstances<'_> {
     }
 
     pub fn reserve(&mut self, host: u64, slots: usize) -> bool {
-        self.registry.reserve_slots(host, slots)
+        self.registry.reserve_slots(host, slots, 0, Instant::now())
     }
 }
 
@@ -350,6 +363,8 @@ pub struct PublicRegistry {
     /// the responder places a bubble search on the searcher's own destination: the bubble id is
     /// only a region.
     missions: BTreeMap<u64, Destination>,
+    /// Each account's fireteam id from its mission join (absent = none), for [`Self::attach`].
+    fireteams: BTreeMap<u64, u64>,
     next_id: u64,
     /// The clock origin for [`InstanceView::started_ms`].
     epoch: Instant,
@@ -358,7 +373,7 @@ pub struct PublicRegistry {
 impl PublicRegistry {
     /// Instance host ids are handed out from `first_id` (non-zero; 0 means "no activity host").
     pub fn new(first_id: u64) -> Self {
-        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
+        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), fireteams: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
     }
 
     pub fn get(&self, host_id: u64) -> Option<&PublicInstance> {
@@ -418,7 +433,7 @@ impl PublicRegistry {
                 self.next_id = self.next_id.wrapping_add(1).max(1);
                 self.instances.insert(
                     host,
-                    PublicInstance { host_id: host, key, started: now, members: vec![who], emptied: None, advertised: false, held: 0 },
+                    PublicInstance { host_id: host, key, started: now, members: vec![who], emptied: None, advertised: false, held: Vec::new() },
                 );
                 Ok(Placement { host_id: host, kind: JoinKind::Starts })
             }
@@ -432,7 +447,7 @@ impl PublicRegistry {
     pub fn placement_order(&self, key: InstanceKey, slots: usize) -> Vec<u64> {
         let cap = key.player_cap();
         let mut v: Vec<&PublicInstance> =
-            self.instances.values().filter(|i| i.key == key && i.occupancy() + slots.max(1) <= cap).collect();
+            self.instances.values().filter(|i| i.key == key && i.occupancy() > 0 && i.occupancy() + slots.max(1) <= cap).collect();
         v.sort_by_key(|i| (i.occupancy(), i.host_id));
         v.into_iter().map(|i| i.host_id).collect()
     }
@@ -443,11 +458,14 @@ impl PublicRegistry {
     /// knows every instance that is running. Returns how the character got in.
     pub fn attach(&mut self, host_id: u64, key: InstanceKey, character: impl Into<CharacterRef>, now: Instant) -> JoinKind {
         let character = character.into();
+        // The fireteam id comes from the player's mission join; its size is not in the join, so 1.
+        let fireteam = account_of(&character).and_then(|a| self.fireteams.get(&a).copied()).unwrap_or(0);
+        let me = Arrival { fireteam, ..Arrival::solo(character.clone()) };
         if let Some(i) = self.instances.get_mut(&host_id) {
             // The instance's first member is the one who started it.
             let starter = i.members.first().map(|m| &m.character) == Some(&character);
             if !i.members.iter().any(|m| m.character == character) {
-                i.arrive(Arrival::solo(character));
+                i.arrive(me);
             }
             return if starter { JoinKind::Starts } else { JoinKind::Joins };
         }
@@ -456,7 +474,7 @@ impl PublicRegistry {
         }
         self.instances.insert(
             host_id,
-            PublicInstance { host_id, key, started: now, members: vec![Arrival::solo(character)], emptied: None, advertised: false, held: 0 },
+            PublicInstance { host_id, key, started: now, members: vec![me], emptied: None, advertised: false, held: Vec::new() },
         );
         if host_id >= self.next_id {
             self.next_id = host_id.wrapping_add(1).max(1);
@@ -493,6 +511,7 @@ impl PublicRegistry {
     /// instance at `key`, in the shape the matchmaker places by.
     pub fn instance_views(&self, key: InstanceKey) -> Vec<InstanceView> {
         self.instances_at(key)
+            .filter(|i| i.occupancy() > 0) // an empty instance is never a Join target
             .map(|i| InstanceView {
                 host: i.host_id,
                 players: i.player_count(),
@@ -505,13 +524,25 @@ impl PublicRegistry {
 
     /// ⭐ For stream H's matchmaker (`d1_mp::matchmaking::PublicInstances::reserve`): hold `slots`
     /// in `host` for an arriving fireteam. `false` if the instance is gone or has no room.
-    pub fn reserve_slots(&mut self, host: u64, slots: usize) -> bool {
-        let Some(i) = self.instances.get_mut(&host) else { return false };
-        if i.occupancy() + slots > i.key.player_cap() {
+    pub fn reserve_slots(&mut self, host: u64, slots: usize, who: u64, now: Instant) -> bool {
+        let Some(i) = self.instances.get(&host) else { return false };
+        // The requester's earlier hold here is replaced, not added to.
+        let mine: usize = i.held.iter().filter(|h| h.who == who).map(|h| h.slots).sum();
+        if i.occupancy() - mine + slots > i.key.player_cap() {
             return false;
         }
-        i.held += slots;
+        for i in self.instances.values_mut() {
+            i.held.retain(|h| h.who != who);
+        }
+        self.instances.get_mut(&host).expect("checked above").held.push(Hold { who, slots, at: now });
         true
+    }
+
+    /// Drop reservations older than [`RESERVATION_TTL`].
+    pub fn expire_holds(&mut self, now: Instant) {
+        for i in self.instances.values_mut() {
+            i.held.retain(|h| now.saturating_duration_since(h.at) < RESERVATION_TTL);
+        }
     }
 
     /// The instances as the responder's matchmaker reads them: `{"instances": [{"host", "region",
@@ -524,6 +555,17 @@ impl PublicRegistry {
         }
     }
 
+    /// `character`'s mission join named `fireteam` (0 = none).
+    pub fn note_fireteam(&mut self, character: &CharacterRef, fireteam: u64) {
+        if let Some(a) = account_of(character) {
+            if fireteam == 0 {
+                self.fireteams.remove(&a);
+            } else {
+                self.fireteams.insert(a, fireteam);
+            }
+        }
+    }
+
     /// The destination `account`'s mission host is on, if one joined.
     pub fn mission_destination(&self, account: u64) -> Option<Destination> {
         self.missions.get(&account).copied()
@@ -533,6 +575,7 @@ impl PublicRegistry {
         let rows: Vec<serde_json::Value> = self
             .instances
             .values()
+            .filter(|i| i.occupancy() > 0)
             .map(|i| {
                 let (region, destination, social) = match i.key {
                     InstanceKey::Bubble { destination, region } => (Some(region), Some(format!("{destination:?}")), None),
@@ -567,12 +610,15 @@ impl PublicRegistry {
         for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let f: Vec<&str> = line.split_whitespace().collect();
             let parsed = match f.as_slice() {
-                ["reserve", host, slots] => u64::from_str_radix(host.trim_start_matches("0x"), 16).ok().zip(slots.parse::<usize>().ok()),
+                ["reserve", host, slots, rest @ ..] if rest.len() <= 1 => {
+                    let who = rest.first().map_or(Some(0), |w| u64::from_str_radix(w.trim_start_matches("0x"), 16).ok());
+                    u64::from_str_radix(host.trim_start_matches("0x"), 16).ok().zip(slots.parse::<usize>().ok()).zip(who)
+                }
                 _ => None,
             };
             match parsed {
-                Some((host, slots)) if self.reserve_slots(host, slots) => n += 1,
-                Some((host, _)) => tracing::warn!("public registry: {line:?}: instance {host:#018x} is gone or full"),
+                Some(((host, slots), who)) if self.reserve_slots(host, slots, who, Instant::now()) => n += 1,
+                Some(((host, _), _)) => tracing::warn!("public registry: {line:?}: instance {host:#018x} is gone or full"),
                 None => tracing::warn!("public registry: {line:?} is not `reserve HOST SLOTS`"),
             }
         }
@@ -627,9 +673,9 @@ mod tests {
         assert!(!reservations_file_for(&path).exists(), "taken");
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v["instances"][0]["reserved"].as_u64(), Some(3));
-        // An arriving member takes a held slot.
+        // An arrival consumes the hold of its own requester (here both unnamed).
         r.attach(FIRST, STEPPES, 2u64, now);
-        assert_eq!(r.get(FIRST).unwrap().occupancy(), 4);
+        assert_eq!(r.get(FIRST).unwrap().occupancy(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -792,14 +838,14 @@ mod tests {
         let [v] = d.views(0x8001_0038).try_into().unwrap();
         assert_eq!((v.host, v.players, v.reserved, v.capacity), (FIRST, 1, 1, 6));
         assert!(d.views(0x8001_0030).is_empty(), "region 48 has none");
-        // Hold three for an arriving fireteam: 1 + 1 + 3 = 5; four more would not fit.
+        // Hold three for an arriving fireteam: 1 + 1 + 3 = 5; five more would not fit.
         assert!(d.reserve(FIRST, 3));
-        assert!(!d.reserve(FIRST, 2));
+        assert!(!d.reserve(FIRST, 5));
         assert!(!d.reserve(FIRST + 9, 1), "no such instance");
-        // Each arrival takes a held slot.
+        // An arrival consumes the hold of its own requester (here both unnamed).
         r.attach(FIRST, STEPPES, 50, now);
         let i = r.get(FIRST).unwrap();
-        assert_eq!((i.player_count(), i.reserved()), (2, 3));
+        assert_eq!((i.player_count(), i.reserved()), (2, 1));
     }
 
     /// Stream O: H's `place_in_public` places through this registry by its own rule.
@@ -839,5 +885,55 @@ mod tests {
             assert_eq!(r.place(tower, Arrival::solo(c), now).unwrap().host_id, FIRST);
         }
         assert_eq!(r.place(tower, Arrival::solo(99), now).unwrap().kind, JoinKind::Starts);
+    }
+
+    /// A 40-byte identity of account `a` (at +0x10).
+    fn acct(a: u8) -> CharacterRef {
+        let mut id = vec![0u8; 40];
+        id[0x10] = a;
+        CharacterRef { identity: id }
+    }
+
+    #[test]
+    fn an_emptied_instance_retires_and_is_never_offered() {
+        let t0 = Instant::now();
+        let mut r = PublicRegistry::new(FIRST);
+        r.place(STEPPES, Arrival::solo(1), t0).unwrap();
+        r.leave(1u64, t0);
+        assert!(r.placement_order(STEPPES, 1).is_empty() && r.instance_views(STEPPES).is_empty());
+        assert!(r.retire_idle(t0 + Duration::from_secs(299), EMPTY_INSTANCE_LINGER).is_empty());
+        assert_eq!(r.retire_idle(t0 + Duration::from_secs(301), EMPTY_INSTANCE_LINGER), vec![FIRST]);
+    }
+
+    #[test]
+    fn one_requester_holds_one_reservation_and_it_expires() {
+        let t0 = Instant::now();
+        let mut r = PublicRegistry::new(FIRST);
+        r.place(STEPPES, Arrival::solo(1), t0).unwrap();
+        for _ in 0..10 {
+            assert!(r.reserve_slots(FIRST, 2, 0xA, t0));
+        }
+        assert_eq!(r.get(FIRST).unwrap().reserved(), 2);
+        assert!(r.reserve_slots(FIRST, 2, 0xB, t0));
+        assert_eq!(r.get(FIRST).unwrap().reserved(), 4);
+        // The requester's own arrival consumes its hold.
+        r.place(STEPPES, Arrival::solo(acct(0xB)), t0).unwrap();
+        assert_eq!(r.get(FIRST).unwrap().reserved(), 2);
+        r.expire_holds(t0 + RESERVATION_TTL);
+        assert_eq!(r.get(FIRST).unwrap().reserved(), 0);
+    }
+
+    #[test]
+    fn attach_keeps_the_joins_fireteam_so_mates_land_together() {
+        let now = Instant::now();
+        let mut r = PublicRegistry::new(FIRST);
+        r.note_fireteam(&acct(1), 0xF1);
+        r.note_fireteam(&acct(2), 0xF1);
+        r.attach(FIRST, STEPPES, acct(1), now);
+        r.attach(FIRST + 5, STEPPES, acct(7), now); // a second instance
+        r.attach(FIRST, STEPPES, acct(3), now);
+        r.attach(FIRST, STEPPES, acct(4), now); // FIRST holds 3, the other 1
+        let p = r.place(STEPPES, Arrival { character: acct(2), fireteam: 0xF1, fireteam_size: 1 }, now).unwrap();
+        assert_eq!(p.host_id, FIRST, "the mate's instance, though the other holds fewer");
     }
 }

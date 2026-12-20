@@ -58,13 +58,15 @@ pub struct FilePublicInstances {
     /// Place only among this destination's instances (the searcher's), when set.
     pub destination: Option<String>,
     reserve: PathBuf,
+    /// The searcher's account (0 = unknown): its reservation replaces its earlier one at the host.
+    requester: u64,
 }
 
 impl FilePublicInstances {
     /// Read the snapshot at `path` (an unreadable or missing file is no instances).
     pub fn read(path: &Path) -> Self {
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        Self { instances: parse_snapshot(&text), missions: parse_missions(&text), destination: None, reserve: reservations_file_for(path) }
+        Self { instances: parse_snapshot(&text), missions: parse_missions(&text), destination: None, reserve: reservations_file_for(path), requester: 0 }
     }
 
     /// The destination the host last saw `account` on a mission host in.
@@ -142,7 +144,10 @@ impl PublicInstances for FilePublicInstances {
         if i.instance.room() < slots {
             return false;
         }
-        let line = format!("reserve {host:#x} {slots}\n");
+        let line = match self.requester {
+            0 => format!("reserve {host:#x} {slots}\n"),
+            who => format!("reserve {host:#x} {slots} {who:#x}\n"),
+        };
         let wrote = std::fs::OpenOptions::new().create(true).append(true).open(&self.reserve).and_then(|mut f| {
             use std::io::Write;
             f.write_all(line.as_bytes())
@@ -174,6 +179,7 @@ pub fn on_bubble_search_by(bubble: u32, slots: usize, account: Option<u64>) -> O
 
 /// The placement and the accounts that answer it, on `feed`.
 pub fn place_feed(feed: &mut FilePublicInstances, bubble: u32, slots: usize, account: Option<u64>) -> (PublicPlacement, Vec<u64>) {
+    feed.requester = account.unwrap_or(0);
     feed.destination = account.and_then(|a| feed.destination_of(a)).map(str::to_string);
     let placement = place_in_public(bubble, slots, feed);
     let owners = match placement {
