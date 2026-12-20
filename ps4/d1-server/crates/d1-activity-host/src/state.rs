@@ -267,6 +267,9 @@ pub struct MissionStep {
     pub when: StepWhen,
     pub team0: Vec<u8>,
     pub team_minus1: Vec<u8>,
+    /// Rebuilds both frames with the joined player's key in the list's player bundle. `None`: the
+    /// list values no bundle.
+    pub personal: Option<PersonalFrames>,
     pub region: Option<u32>,
     /// ⭐ An incident the host sends when the step fires (`incident=TYPE:BODYHEX` on the steps
     /// line): udt 18 is also AH → client. E.g. 1504, the world-loot drop that announces the
@@ -2610,13 +2613,18 @@ impl ActivityInstance {
         crate::completion::envelope(crate::completion::chain(c.end), &e.payload, e.bits as u32)
     }
 
+    /// The 40-byte identity of the join request, once a player has joined.
+    fn joined_identity(&self) -> Option<&[u8]> {
+        use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        self.join_request_image.as_ref()?.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)
+    }
+
     /// Run `f` on the rewards forwarder for the joined player (the identity of its join
     /// request), as the script bridge does for each player. Nothing when the forwarder is off
     /// (D1_REWARDS, D1_STORE, D1_STORE_CONTROL) or no player has joined.
     fn with_joined_rewards(&self, what: &str, f: impl FnOnce(&mut (dyn crate::rewards::ActivityRewards + Send), &crate::rewards::CharacterRef) -> Result<(), String>) {
-        use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
         let Some(rewards) = crate::activity_driver::Framework::get().and_then(|f| f.rewards.clone()) else { return };
-        let Some(id) = self.join_request_image.as_ref().and_then(|img| img.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)) else { return };
+        let Some(id) = self.joined_identity() else { return };
         let c = crate::rewards::CharacterRef { identity: id.to_vec() };
         let result = match rewards.lock() {
             Ok(mut r) => f(&mut *r, &c),
@@ -2828,11 +2836,10 @@ impl ActivityInstance {
     /// mission host's connection the bridge follows them; on a public instance's, the second,
     /// changed one goes to the mission bridge its join named (process-wide link).
     fn player_rows_sensed(&mut self, rows: &[crate::script_bridge::PlayerRowSense]) {
-        use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
         if !self.ready_on_sense || rows.is_empty() {
             return;
         }
-        let Some(id) = self.join_request_image.as_ref().and_then(|img| img.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)) else { return };
+        let Some(id) = self.joined_identity() else { return };
         let key = crate::script_bridge::player_key(&crate::rewards::CharacterRef { identity: id.to_vec() });
         if let Some(mh) = self.public.as_ref().and_then(|p| p.mission_host()) {
             if self.public_row_sense.observe(rows, None) == crate::script_bridge::RowSense::Changed {
@@ -3023,7 +3030,13 @@ impl ActivityInstance {
                 self.with_joined_rewards("end", |r, who| r.activity_ended(who, c.hashes.activity));
             }
         }
-        self.sensor_payload = Some(if team0 { step.team0 } else { step.team_minus1 });
+        let (t0, tm1) = step
+            .personal
+            .as_ref()
+            .zip(self.joined_identity())
+            .and_then(|(p, id)| (p.0)(id))
+            .unwrap_or((step.team0, step.team_minus1));
+        self.sensor_payload = Some(if team0 { t0 } else { tm1 });
         self.frames_installed += 1;
         if let Some(r) = step.region {
             // The host teleport: ask the group to move to slice set `r` and table its region.
@@ -3842,6 +3855,7 @@ mod tests {
             when: StepWhen::At(Duration::from_secs(at)),
             team0: vec![b],
             team_minus1: vec![b],
+            personal: None,
             region,
             incident: None,
             complete: None, lifetime: None,
@@ -4282,7 +4296,7 @@ mod tests {
         assert_eq!(StepWhen::parse("+5"), Some(StepWhen::AfterPrevious(Duration::from_secs(5))));
         assert_eq!(StepWhen::parse("120"), Some(StepWhen::At(Duration::from_secs(120))));
         let (mut i, now) = instance();
-        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], region: None, incident: None, complete: None, lifetime: None };
+        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], personal: None, region: None, incident: None, complete: None, lifetime: None };
         let on891 = StepWhen::parse("@891|70").unwrap();
         let mut steps = std::collections::HashMap::new();
         steps.insert(i.activity_index(), vec![step(StepWhen::At(Duration::ZERO), 1), step(on891.clone(), 2), step(on891, 3)]);
@@ -4319,7 +4333,7 @@ mod tests {
     fn kill_gate_holds_past_deadline_until_the_full_current_cohort_is_zero() {
         use crate::sense::{SquadCount, SenseUpdate};
         let (mut i, now) = instance();
-        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], region: None, incident: None, complete: None, lifetime: None };
+        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], personal: None, region: None, incident: None, complete: None, lifetime: None };
         let mut steps = std::collections::HashMap::new();
         steps.insert(i.activity_index(), vec![step(StepWhen::At(Duration::ZERO), 1),
             step(StepWhen::parse("!0x062dd95d:5,6|10").unwrap(), 2)]);
@@ -4380,7 +4394,7 @@ mod tests {
         i.on_client_message(&join_request([1, 2, 3, 4]), now);
         let mut steps = std::collections::HashMap::new();
         steps.insert(i.activity_index(), vec![MissionStep {
-            when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: None, incident: None, complete: Some(c), lifetime: None,
+            when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], personal: None, region: None, incident: None, complete: Some(c), lifetime: None,
         }]);
         i.set_mission_steps(steps);
         let body = i.completion_body(c).expect("a joined player");
@@ -4433,7 +4447,7 @@ mod tests {
         let mut steps = std::collections::HashMap::new();
         steps.insert(
             i.activity_index(),
-            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], personal: None, region: Some(112), incident: None, complete: None, lifetime: None }],
         );
         i.set_mission_steps(steps);
         assert!(i.advance_mission(now));
@@ -4475,7 +4489,7 @@ mod tests {
         let mut steps = std::collections::HashMap::new();
         steps.insert(
             i.activity_index(),
-            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], personal: None, region: Some(112), incident: None, complete: None, lifetime: None }],
         );
         i.set_mission_steps(steps);
         assert!(i.advance_mission(now));
@@ -4501,7 +4515,7 @@ mod tests {
         let mut steps = std::collections::HashMap::new();
         steps.insert(
             i.activity_index(),
-            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], personal: None, region: Some(112), incident: None, complete: None, lifetime: None }],
         );
         i.set_mission_steps(steps);
         assert!(i.advance_mission(now));
@@ -4532,7 +4546,7 @@ mod tests {
         let mut steps = std::collections::HashMap::new();
         steps.insert(
             i.activity_index(),
-            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], region: Some(112), incident: None, complete: None, lifetime: None }],
+            vec![MissionStep { when: StepWhen::At(Duration::ZERO), team0: vec![1], team_minus1: vec![1], personal: None, region: Some(112), incident: None, complete: None, lifetime: None }],
         );
         i.set_mission_steps(steps);
         assert!(i.advance_mission(now));
@@ -4555,7 +4569,7 @@ mod tests {
         let (mut i, now) = instance();
         i.set_pah_region(10, 0, 1);
         i.set_hold_steps_in_slice_load(on.then_some(Duration::from_secs(60)));
-        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], region: None, incident: None, complete: None, lifetime: None };
+        let step = |when, b: u8| MissionStep { when, team0: vec![b], team_minus1: vec![b], personal: None, region: None, incident: None, complete: None, lifetime: None };
         let mut list = vec![step(StepWhen::At(Duration::ZERO), 0)];
         list.extend(whens.iter().enumerate().map(|(k, w)| step(w.clone(), k as u8 + 1)));
         let mut steps = std::collections::HashMap::new();

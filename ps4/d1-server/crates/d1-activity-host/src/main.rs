@@ -995,6 +995,19 @@ fn main() -> anyhow::Result<()> {
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
+                            let mut probe = d1_activity_host::sensor_list::params_for_list(&step_params, group, 0, &list)?;
+                            let personal = d1_activity_host::generated::rename_player_bundles(&mut probe, [0; 8]).then(|| {
+                                let (base, list) = (step_params.clone(), list.clone());
+                                d1_activity_host::state::PersonalFrames(std::sync::Arc::new(move |identity: &[u8]| {
+                                    let key = d1_activity_host::row_encoders::player_key_of_identity(identity)?;
+                                    let build = |team: i32| {
+                                        let mut p = d1_activity_host::sensor_list::params_for_list(&base, group, team, &list).ok()?;
+                                        d1_activity_host::generated::rename_player_bundles(&mut p, key);
+                                        d1_activity_host::codec::SchemaCodec::build_sensor(&p).ok()
+                                    };
+                                    Some((build(0)?, build(-1)?))
+                                }))
+                            });
                             tracing::info!(
                                 "⭐ mission step: index {index} {when:?} -> {} ({} sensor clients){}",
                                 f[3],
@@ -1005,6 +1018,7 @@ fn main() -> anyhow::Result<()> {
                                 when,
                                 team0,
                                 team_minus1,
+                                personal,
                                 region,
                                 incident,
                                 complete,
