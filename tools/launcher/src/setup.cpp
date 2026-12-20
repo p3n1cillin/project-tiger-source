@@ -600,7 +600,7 @@ bool skuConfigHeaderGood(std::string_view firstBytes) {
 }
 
 bool skuConfigGood(bool exists, unsigned long long size, std::string_view firstBytes) {
-    return exists && size == kSkuConfigSize && skuConfigHeaderGood(firstBytes);
+    return exists && skuConfigSizeGood(size) && skuConfigHeaderGood(firstBytes);
 }
 
 CheckResult skuConfigCheck(bool exists, bool readable, unsigned long long size, std::string_view firstBytes) {
@@ -615,13 +615,13 @@ CheckResult skuConfigCheck(bool exists, bool readable, unsigned long long size, 
         c.detail = kSkuConfigUnreadableText;
         return c;
     }
-    if (size != kSkuConfigSize) {  // the header is right; the size is only what one tested copy had: a note, not a refusal
+    if (!skuConfigSizeGood(size)) {  // the header is right: a note, not a refusal
         c.id = kSkuSizeCheckId;
         c.detail = kSkuConfigSizeText;
         return c;
     }
     c.ok = true;
-    c.detail = "sku_config.txt is 440 bytes with the expected start";
+    c.detail = "sku_config.txt has a possible size and the expected start";
     return c;
 }
 
