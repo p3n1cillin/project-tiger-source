@@ -135,11 +135,11 @@ fn stack_use_knob() -> bool {
     std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
 }
 
-/// A 402 with the turn-in action on a STACK item (no instance: `{instanced 0, instance 0, content}`) is the use of a
-/// consumable, e.g. Heavy Ammo Synthesis (the client's request in a native run, 17 Dec: content 714, action 1). Stock
+/// A 402 on a STACK item (no instance: `{instanced 0, instance 0, content, n}`) is the use of a consumable, e.g. Heavy
+/// Ammo Synthesis. `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
 /// answers it through the dismantle path, which needs an instance: OK, and nothing changes. Off: as before.
-fn stack_use(item: &ops::ItemSelector, on: bool) -> bool {
-    on && !item.instanced && item.instance == 0 && item.index >= 0
+fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
+    on && !item.instanced && item.instance == 0 && item.index >= 0 && n > 0
 }
 
 /// One of `item`'s content taken from its stack; refused (nothing changes) when the stack is empty.
@@ -153,11 +153,11 @@ fn use_one(after: &mut snapshot::Snapshot, item: &ops::ItemSelector) -> Result<S
 fn job(service: u16, body: &[u8]) -> Option<Job> {
     if service == 402 {
         let (item, action) = ops::decode_item_action(body)?;
+        if stack_use(&item, action, stack_use_knob()) {
+            return Some(Job::Consume(item));
+        }
         if action != bounties::TURN_IN {
             return None;
-        }
-        if stack_use(&item, stack_use_knob()) {
-            return Some(Job::Consume(item));
         }
         // Only a bounty: gear's 402 stays the dismantle (`vendor::on_item_action`).
         let content = crate::player_store::view(|s| {
@@ -250,9 +250,12 @@ mod tests {
     fn a_stack_items_use_takes_one_only_with_the_knob() {
         let stack = ops::ItemSelector { instanced: false, instance: 0, index: 714 };
         let gear = ops::ItemSelector { instanced: true, instance: 0x401, index: -1 };
-        assert!(stack_use(&stack, true));
-        assert!(!stack_use(&stack, false), "off: as before");
-        assert!(!stack_use(&gear, true), "an instance stays the dismantle path");
+        for held in [1, 4, 5] {
+            assert!(stack_use(&stack, held, true), "the last field is the count held, not an action");
+        }
+        assert!(!stack_use(&stack, 0, true));
+        assert!(!stack_use(&stack, 1, false), "off: as before");
+        assert!(!stack_use(&gear, 1, true), "an instance stays the dismantle path");
         let mut s = snapshot();
         assert!(use_one(&mut s, &stack).is_err(), "an empty stack refuses");
         s.give(714, 3, 99).unwrap();
