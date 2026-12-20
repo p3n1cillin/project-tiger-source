@@ -156,8 +156,9 @@ def main():
             fm = 0
             for fi in x.get('failureIndexes') or []:
                 fm |= 1 << fi
+            qty = x.get('quantityPurchased', 1)
             rules.append((vi, k, x['categoryIndex'], x.get('refundPolicy', 0), x.get('refundLimit', 0),
-                          x.get('requiredLevel', 0), fm))
+                          x.get('requiredLevel', 0), fm, *((qty,) if qty > 1 else ())))
         cstr = VS.get(str(vh), {}).get('categories') or []
         for ci, c in enumerate(v['categories']):
             title = ((cstr[ci] if ci < len(cstr) else None) or {}).get('displayTitle') or ''
@@ -175,8 +176,8 @@ def main():
     write(a.out, 'vendor-sale-rules.tsv',
           [f'sources: {src_manifest}, sales[] joined by position to the client vendor table (checked by content)',
            'refund_policy: 0 NotRefundable, 1 DeletesItem, 2 RevokesLicense; refund_limit in minutes;',
-           'failure_mask: bit n = failureStrings[n] of the vendor applies.'],
-          ['vendor', 'sale', 'category', 'refund_policy', 'refund_limit', 'required_level', 'failure_mask'], rules)
+           'failure_mask: bit n = failureStrings[n] of the vendor applies; optional quantity = quantityPurchased (default 1).'],
+          ['vendor', 'sale', 'category', 'refund_policy', 'refund_limit', 'required_level', 'failure_mask', 'quantity'], rules)
     write(a.out, 'vendor-categories.tsv',
           [f'sources: {src_manifest} (categories[], displayTitle)',
            'quantity: quantityAvailable, how many of the category\'s sales one refresh offers (0 = no limit).'],
