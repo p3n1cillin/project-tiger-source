@@ -725,6 +725,25 @@ pub fn rename_player_bundles(params: &mut d1_oracle::sensor::SensorPhaseUpdate, 
     named
 }
 
+/// The `personal` builder of a hand list (a `D1_AH_WORLD_TABLE` world or a mission step): its frames
+/// with the joining player named ([`rename_player_bundles`]). `None`: the list values no bundle.
+pub fn named_frames(base: &d1_oracle::sensor::SensorPhaseUpdate, group: u32, list: &str) -> Option<crate::state::PersonalFrames> {
+    let mut probe = crate::sensor_list::params_for_list(base, group, 0, list).ok()?;
+    if !rename_player_bundles(&mut probe, [0; 8]) {
+        return None;
+    }
+    let (base, list) = (base.clone(), list.to_string());
+    Some(crate::state::PersonalFrames(std::sync::Arc::new(move |identity: &[u8]| {
+        let key = crate::row_encoders::player_key_of_identity(identity)?;
+        let build = |team: i32| {
+            let mut p = crate::sensor_list::params_for_list(&base, group, team, &list).ok()?;
+            rename_player_bundles(&mut p, key);
+            crate::codec::SchemaCodec::build_sensor(&p).ok()
+        };
+        Some((build(0)?, build(-1)?))
+    })))
+}
+
 /// The `personal` builder of one generated world (`ServedWorld::personal`): `None` when `enabled`
 /// is false (the knob, `player_bundle_enabled()`: the frames are then exactly the startup ones) or
 /// when the world's list has no player bundle record (logged once at info). Otherwise a closure

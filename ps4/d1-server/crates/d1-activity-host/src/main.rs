@@ -812,10 +812,13 @@ fn main() -> anyhow::Result<()> {
                                 .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
                             let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3]))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
+                            let mut world_params = params.clone();
+                            if world_params.authority.is_none() {
+                                world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
+                            }
                             let build = |team: i32| {
-                                let mut p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
+                                let p = d1_activity_host::sensor_list::params_for_list(&world_params, group, team, &list)
                                     .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", f[3]))?;
-                                p.authority = p.authority.or_else(|| d1_activity_host::generated::sensor_authority(Some(index)));
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
@@ -832,7 +835,7 @@ fn main() -> anyhow::Result<()> {
                                 public_regions: Vec::new(),
                                 team0,
                                 team_minus1,
-                                personal: None,
+                                personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
                             });
                         }
                     }
@@ -995,19 +998,7 @@ fn main() -> anyhow::Result<()> {
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
-                            let mut probe = d1_activity_host::sensor_list::params_for_list(&step_params, group, 0, &list)?;
-                            let personal = d1_activity_host::generated::rename_player_bundles(&mut probe, [0; 8]).then(|| {
-                                let (base, list) = (step_params.clone(), list.clone());
-                                d1_activity_host::state::PersonalFrames(std::sync::Arc::new(move |identity: &[u8]| {
-                                    let key = d1_activity_host::row_encoders::player_key_of_identity(identity)?;
-                                    let build = |team: i32| {
-                                        let mut p = d1_activity_host::sensor_list::params_for_list(&base, group, team, &list).ok()?;
-                                        d1_activity_host::generated::rename_player_bundles(&mut p, key);
-                                        d1_activity_host::codec::SchemaCodec::build_sensor(&p).ok()
-                                    };
-                                    Some((build(0)?, build(-1)?))
-                                }))
-                            });
+                            let personal = d1_activity_host::generated::named_frames(&step_params, group, &list);
                             tracing::info!(
                                 "⭐ mission step: index {index} {when:?} -> {} ({} sensor clients){}",
                                 f[3],
