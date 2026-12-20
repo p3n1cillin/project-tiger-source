@@ -154,6 +154,8 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_MP` | `0` | MP(H): 1 = multiplayer services (identities, fireteams, the 42/43 matchmaking directory, PSN sessions); mp.rs, d1-mp |
 | `D1_SHADNET_PUSH` | `<unset>` | with D1_MP=1: shadnet-server's --push-bind address; a sent invitation is pushed to the invitee's console through it. Unset: the invitee is not told |
 | `D1_MM_CONFIG_FILE` | `<unset>` | MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json) |
+| `D1_MM_MIN_PLAYERS` | `<unset>` | MP(H) test servers: lets a matchmade activity start with fewer players (the client's min player count, 1..16, never raised); not the original's value |
+| `D1_MM_START_WAIT_S` | `<unset>` | MP(H) test servers: lets a matchmade activity start with fewer players (the client's lockdown wait in seconds, 0..600); not the original's value |
 | `D1_MP_ACCOUNTS` | `<unset>` | MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,... |
 | `D1_MP_FIRETEAM_CAP` | `3` | MP(H): the fireteam cap with no activity selected |
 | `D1_MP_FRIENDS` | `<unset>` | MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set |
