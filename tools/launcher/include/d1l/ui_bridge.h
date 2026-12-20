@@ -69,6 +69,18 @@ struct InfoSnapshot {
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 
+// The site's public info endpoints (same origin as /api/notice), polled at most once a minute. siteApiUrl is "" for an address that may not
+// be fetched (update.h urlAllowed).
+constexpr const char* kPlayersOnlinePath = "/api/players-online";
+constexpr const char* kRotationPath = "/api/rotation";
+constexpr std::size_t kInfoMaxBytes = 16 * 1024;
+std::string siteApiUrl(std::string_view releaseUrl, std::string_view path);
+// {"online":N,"in_activity":null|N} -> "N players online"; "" when the answer is not that shape (a missing/invalid "online").
+std::string playersOnlineText(std::string_view json);
+// {"week_start":"<iso>","items":[{"kind","name"}]} -> "Kind: Name; Kind: Name"; with no items "Rotation not published yet (week of YYYY-MM-DD)"
+// (the date part is left out when week_start has no leading date). "" when the answer is not that shape.
+std::string rotationText(std::string_view json);
+
 // The friends answer as a "state/friends" message: HTTP `status` and `body` of GET/POST <site>/api/friends (status 0: no connection). A 200 with
 // the documented shape gives {friends:[{name,online}],incoming:[],outgoing:[],error:""}; anything else gives {error:"<text>"} only (the UI keeps
 // the lists it has). Names that are not valid Guardian names are dropped; the error text is cleaned (cleanServerMessage) and redacted.

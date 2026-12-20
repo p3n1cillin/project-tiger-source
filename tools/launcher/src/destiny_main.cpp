@@ -622,6 +622,54 @@ bool fetchNoticeBounded(const std::string& url, std::string& body) {
     return true;
 }
 
+// The public info the home shows (/api/players-online, /api/rotation), fetched once a minute on a thread of its own, like the notice. Empty text
+// is "not available"; the status says Online once players-online has answered, Unreachable when it did not, and is empty before the first try.
+struct InfoBoard {
+    std::mutex m;
+    std::string players, rotation, status;
+};
+InfoBoard& infoBoard() {
+    static InfoBoard* const board = new InfoBoard;  // never destroyed: the poll thread may outlive main
+    return *board;
+}
+
+void startInfoPoll() {
+    if (noticeOff()) return;
+    std::string releaseUrl = d1l::kLatestReleaseUrl;
+    if (const std::wstring over = d1lw::envVar(widen(d1l::kApiOverrideEnv).c_str()); !over.empty()) releaseUrl = narrow(over);
+    const std::string playersUrl = d1l::siteApiUrl(releaseUrl, d1l::kPlayersOnlinePath);
+    const std::string rotationUrl = d1l::siteApiUrl(releaseUrl, d1l::kRotationPath);
+    if (playersUrl.empty() || rotationUrl.empty()) return;
+    try {
+        std::thread([playersUrl, rotationUrl] {
+            for (;;) {
+                try {
+                    std::string players, rotation, status;
+                    if (localView().state != d1l::LocalRelay::State::Off) {  // not Our servers' data while the tester plays on their own relay
+                        status.clear();
+                    } else {
+                        std::string body;
+                        status = "Unreachable";
+                        if (fetchNoticeBounded(playersUrl, body)) {
+                            players = d1l::playersOnlineText(body);
+                            if (!players.empty()) status = "Online";
+                        }
+                        body.clear();
+                        if (fetchNoticeBounded(rotationUrl, body)) rotation = d1l::rotationText(body);
+                    }
+                    std::lock_guard<std::mutex> g(infoBoard().m);
+                    infoBoard().players = std::move(players);
+                    infoBoard().rotation = std::move(rotation);
+                    infoBoard().status = std::move(status);
+                } catch (...) {
+                }
+                for (int i = 0; i < d1l::kNoticePollSeconds * 4; ++i) Sleep(250);
+            }
+        }).detach();
+    } catch (...) {
+    }
+}
+
 void startNoticePoll() {
     if (noticeOff()) return;
     std::string releaseUrl = d1l::kLatestReleaseUrl;
@@ -1462,6 +1510,11 @@ void start(d1l::Session s, int activity = 0) {
         invalidate();
         return;
     }
+    if (app.hosted && !app.testPlay) {  // Our servers are multiplayer only: every start there is the shared set (Orbit becomes -Session together), never a solo mission or Tower
+        if (s != d1l::Session::Orbit || activity != 0) logEvent(L"Play pressed: Our servers start the shared set (a solo session was asked for)");
+        s = d1l::Session::Orbit;
+        activity = 0;
+    }
     if (const std::string problem = d1l::activityProblem(app.activities, s, app.hosted, activity); !problem.empty()) {
         logEvent(L"Play pressed: not started, activity " + std::to_wstring(activity) + L": " + widen(problem));
         d1ui::modalShow("This activity cannot start", problem + ".", {{"OK", 1, true}});
@@ -2227,6 +2280,12 @@ d1l::UpdateSnapshot webUpdateSnapshot() {
 // The home's info panels. Only the notice has an endpoint today (/api/notice); the rest stays "" (shown as not available).
 d1l::InfoSnapshot webInfo() {
     d1l::InfoSnapshot info;
+    {
+        std::lock_guard<std::mutex> g(infoBoard().m);
+        info.players = infoBoard().players;
+        info.rotation = infoBoard().rotation;
+        info.status = infoBoard().status;
+    }
     info.teleport = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).teleport;
     if (const d1l::Notice n = noticeBoard().get(); n.present && !noticeOff() && localView().state == d1l::LocalRelay::State::Off) {
         info.news = d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
@@ -3146,6 +3205,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     loadActivities();
     startMissionStatusFetch();
     startNoticePoll();
+    startInfoPoll();
     loadWhatWorks();
     loadTerms();
     selectLastSessionTile();

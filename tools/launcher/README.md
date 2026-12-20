@@ -68,11 +68,11 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    crash: no error dialog and no crash-report offer (`d1l::nextRetry`). Cancel during a countdown returns to Home at once.
 6. **Settings > Servers** (tester release): "Our servers (recommended)" or "This PC", written as `D1_SERVERS` in `launcher.env`;
    "This PC" needs the one-time network setup and prepared game data (the steps below). The tab also has **Change key**.
-   On Our servers the tab also has **Play together (beta)** (`D1_LAUNCHER_PLAY_TOGETHER=1`, off by default): Play (orbit) then starts the
-   session `together`, the shared server set where testers invite each other from the game's own roster. The relay client's `d1-relay: peer
-   address=10.78.0.<n> player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start
-   with "Our servers can't do Play together yet. Turn it off in Settings to play on your own." Missions and the Tower are unchanged, and the
-   item manager shows its normal "not available" state there.
+   Our servers are multiplayer only, as the original game is: every Play on Our servers (Home tiles, `--orbit` / `--mission1` / `--tower`,
+   the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
+   roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices. The relay client's `d1-relay: peer address=10.78.0.<n>
+   player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start with "Our
+   servers can't do Play together yet."
 
 ## First run on this PC's own servers (local mode)
 
@@ -597,5 +597,5 @@ where WebView2 is missing). Three choices: **Our servers** and **Our servers, ho
 on Our servers is the shared set `-Session together`; the game's own menus do the routing) and **Test server** (Orbit, Missions and strikes
 with an optional activity number, or the Tower, plus a Test tools box: F10 test teleport = `D1_TELEPORT` and Open item manager). The test
 server's address is `D1_TEST_RELAY_URL=wss://...` in `launcher.env` (no request to the website; the session gets `D1_LAUNCHER_SERVERS=test`).
-Side panels: this week's rotation, players online and server status say "Not available" (no endpoint yet); News shows the `/api/notice` line.
+Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
 Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.

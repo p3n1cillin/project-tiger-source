@@ -128,6 +128,19 @@ int main() {
         EXPECT(friendsRequestBody("Ada") == R"({"name":"Ada"})");
     }
 
+    // 5b. The public info endpoints.
+    {
+        EXPECT(siteApiUrl("https://d1reimagined.com/api/releases/latest", kPlayersOnlinePath) == "https://d1reimagined.com/api/players-online");
+        EXPECT(siteApiUrl("nonsense", kRotationPath).empty());
+        EXPECT(playersOnlineText(R"({"online":3,"in_activity":null})") == "3 players online");
+        EXPECT(playersOnlineText(R"({"online":1})") == "1 player online");
+        EXPECT(playersOnlineText(R"({"online":"3"})").empty() && playersOnlineText("nope").empty() && playersOnlineText(R"({"online":-1})").empty());
+        EXPECT(rotationText(R"({"week_start":"2026-12-15T09:00:00Z","items":[{"kind":"Weekly","name":"Nightfall X"},{"kind":"","name":"Y"}]})") == "Weekly: Nightfall X; Y");
+        EXPECT(rotationText(R"({"week_start":"2026-12-15T09:00:00Z","items":[]})") == "Rotation not published yet (week of 2026-12-15)");
+        EXPECT(rotationText(R"({"items":[]})") == "Rotation not published yet");
+        EXPECT(rotationText(R"({"week_start":"x"})").empty());
+    }
+
     // 6. The test server address from launcher.env.
     {
         EXPECT(testRelayFromEnvText("D1_SERVERS=hosted\nD1_TEST_RELAY_URL=wss://test.example/ws\n") == "wss://test.example/ws");

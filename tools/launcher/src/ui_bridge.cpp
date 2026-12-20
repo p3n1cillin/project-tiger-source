@@ -8,6 +8,7 @@
 
 #include "d1l/account.h"
 #include "d1l/json.h"
+#include "update.h"
 
 namespace d1l {
 namespace {
@@ -177,6 +178,55 @@ std::string encodeUpdateStateMessage(const UpdateSnapshot& st) {
     msg["type"] = Json::string("state/update");
     msg["payload"] = std::move(payload);
     return msg.dump(0);
+}
+
+std::string siteApiUrl(std::string_view releaseUrl, std::string_view path) {
+    const std::size_t scheme = releaseUrl.find("://");
+    if (scheme == std::string_view::npos) return {};
+    const std::size_t end = releaseUrl.find_first_of("/?#", scheme + 3);
+    const std::string url = std::string(releaseUrl.substr(0, end)) + std::string(path);
+    return urlAllowed(url) ? url : std::string();
+}
+
+std::string playersOnlineText(std::string_view body) {
+    Json doc;
+    std::string err;
+    if (body.size() > kInfoMaxBytes || !Json::parse(body, doc, err) || !doc.isObject()) return {};
+    const Json* online = doc.find("online");
+    if (!online || online->type() != Json::Type::Number) return {};
+    const long long n = online->asInt(-1);
+    if (n < 0 || n > 1000000) return {};
+    return std::to_string(n) + (n == 1 ? " player online" : " players online");
+}
+
+std::string rotationText(std::string_view body) {
+    Json doc;
+    std::string err;
+    if (body.size() > kInfoMaxBytes || !Json::parse(body, doc, err) || !doc.isObject()) return {};
+    const Json* items = doc.find("items");
+    if (!items || items->type() != Json::Type::Array) return {};
+    std::string out;
+    for (const Json& item : items->items()) {
+        const Json* kind = item.find("kind");
+        const Json* name = item.find("name");
+        if (!name || !name->isString()) continue;
+        const std::string n = cleanServerMessage(name->asString());
+        if (n.empty()) continue;
+        if (!out.empty()) out += "; ";
+        const std::string k = kind && kind->isString() ? cleanServerMessage(kind->asString()) : std::string();
+        out += k.empty() ? n : k + ": " + n;
+    }
+    if (!out.empty()) return out;
+    std::string text = "Rotation not published yet";
+    const Json* week = doc.find("week_start");
+    if (week && week->isString()) {
+        const std::string& w = week->asString();
+        const auto digit = [&](std::size_t i) { return i < w.size() && w[i] >= '0' && w[i] <= '9'; };
+        if (w.size() >= 10 && digit(0) && digit(1) && digit(2) && digit(3) && w[4] == '-' && digit(5) && digit(6) && w[7] == '-' && digit(8) && digit(9)) {
+            text += " (week of " + w.substr(0, 10) + ")";
+        }
+    }
+    return text;
 }
 
 std::string encodeInfoMessage(const InfoSnapshot& info) {

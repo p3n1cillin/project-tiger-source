@@ -201,11 +201,6 @@ int main() {
     si.startItems = true;
     EXPECT(settingsToKnobs(si).at("D1_LAUNCHER_START_ITEMS") == "1" && settingsFromKnobs(settingsToKnobs(si)).startItems);
     EXPECT(!settingsFromKnobs({{"D1_LAUNCHER_START_ITEMS", "0"}}).startItems);
-    // "Play together (beta)": off by default (an empty value), "1" when on, read back.
-    EXPECT(!settingsFromKnobs({}).playTogether && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_PLAY_TOGETHER").empty());
-    LauncherSettings pt;
-    pt.playTogether = true;
-    EXPECT(settingsToKnobs(pt).at("D1_LAUNCHER_PLAY_TOGETHER") == "1" && settingsFromKnobs(settingsToKnobs(pt)).playTogether);
     // "Automatic reports" and "Show what I'm playing in Discord": on by default (empty value), "0" when off, read back; an older D1_DISCORD=0 reads as off.
     EXPECT(settingsFromKnobs({}).autoReports && settingsFromKnobs({}).discord);
     EXPECT(settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_AUTO_REPORTS").empty() && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_DISCORD").empty());
