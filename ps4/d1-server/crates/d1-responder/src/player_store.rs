@@ -3089,6 +3089,7 @@ fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Re
         .lock()
         .map_err(|_| anyhow::anyhow!("poisoned"))?
         .insert(pk, (peer, key, character));
+    crate::players::card_changed();
     Ok(())
 }
 
@@ -3099,6 +3100,7 @@ pub fn push_waiting() -> bool {
         || account_push_file().is_some_and(|p| p.exists())
         || loadout_pushes().lock().is_ok_and(|p| p.contains_key(&pk))
         || crate::investment::starter_quest::waiting()
+        || crate::players::card_due()
 }
 
 /// The loadout an equip changed for the current player, taken once for the connection to push.

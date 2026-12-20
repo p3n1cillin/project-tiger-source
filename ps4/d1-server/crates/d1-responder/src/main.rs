@@ -1252,6 +1252,39 @@ async fn deliver_pushes(
             }
         }
     }
+    // Another player's gear changed: the games that follow its peer card get the new one.
+    while let Some((account, version)) = players::take_due_card() {
+        let Some(owner) = players::of_account(account) else { continue };
+        let Some(b) = peer_card_delta(account, owner, version) else { continue };
+        match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
+            Ok(push) => {
+                let sn = nonces.peek(d1_bap::Direction::ServerToClient);
+                if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
+                    nonces.advance(d1_bap::Direction::ServerToClient);
+                    if sock.write_all(&f).await.is_ok() {
+                        warn!("      ⭐⭐ PEER CARD PUSH: {account:#018x}'s gear, family 0 delta version {version} ({}B), seq {server_seq}", b.len());
+                        *server_seq += 1;
+                    }
+                }
+            }
+            Err(e) => warn!("      [conv] ⛔ peer card delta REFUSED by the push accept-set: {e}"),
+        }
+    }
+}
+
+/// `owner`'s stored peer card (0/1) as a family-0 delta for a game that follows it.
+fn peer_card_delta(account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
+    let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (0, 1))?;
+    let (key, card) = players::run_as(Some(owner), player_store::roster_cards)?.into_iter().find_map(|(name, card)| {
+        let key = name.strip_prefix("f0t1-")?.strip_suffix(".bin")?;
+        Some((u64::from_str_radix(key, 16).ok()?, card))
+    })?;
+    let mut b = d1_bap::queuez_family_header_versioned(0, account, 1, version, d1_bap::QUEUEZ_FLAG_DELTA);
+    b.extend_from_slice(&instance.to_be_bytes());
+    b.extend_from_slice(&key.to_be_bytes());
+    b.extend_from_slice(&(card.len() as u32).to_be_bytes());
+    b.extend_from_slice(&card);
+    Some(b)
 }
 
 /// Write everything the correlation table says may legally leave, in the one legal order.
@@ -4303,6 +4336,10 @@ async fn main() -> Result<()> {
                                                                 }
                                                                 Ok(i) if i.msg_type == d1_bap::TYPE_UNSUBSCRIBE_REQUEST => {
                                                                     info!("      -> unsubscribe rsp (0x000f), seq {}", i.sequence);
+                                                                    // the 9-byte body of a subscription: family, root
+                                                                    if let Some([0, root @ ..]) = plain.get(6..15) {
+                                                                        players::unfollow_card(root.try_into().map_or(0, u64::from_be_bytes));
+                                                                    }
                                                                     Some(d1_bap::reply_header(d1_bap::TYPE_UNSUBSCRIBE_RESPONSE, i.sequence))
                                                                 }
                                                                 // ---- the `profile_setup` conversation (§26.49) --------------------
@@ -5688,6 +5725,9 @@ async fn main() -> Result<()> {
                                                                 // Another player's cards are not a baseline of this one's.
                                                                 if !players::of_account(root).is_some_and(|o| o.account != acct) {
                                                                     reset_loadout_version(class as u32);
+                                                                }
+                                                                if class == 0 {
+                                                                    players::follow_card(root);
                                                                 }
                                                                 warn!("      ⭐ FAMILY {class} ANSWER seq {server_seq} root {root:#018x} \
                                                                        ({}B body) - answering the SUBSCRIPTION, not pushing",
