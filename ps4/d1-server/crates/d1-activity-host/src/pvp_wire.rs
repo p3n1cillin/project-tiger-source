@@ -33,7 +33,7 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | The spawn team (player bundle A `+0x38`) the joining player's bundle is valued with; unset: 0 |
+//! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
 //! | `D1_AH_WORLD_PERIOD_MS` | (main.rs) Also the rate of the match clock and the timer row; unset: 30 world ticks a second |
 
@@ -235,6 +235,8 @@ pub struct CrucibleConn {
     /// the world this connection was served and the activity it launched (state.rs sets both at the join).
     pub joined_world: Option<String>,
     pub launched_hash: Option<u32>,
+    /// the served world's bubble count, for the physics host's authority grant (state.rs, at the join).
+    pub world_bubbles: Option<usize>,
     /// the session's udt-5 stamp tick and when it was read.
     pub session_stamp: Option<(u32, Instant)>,
     /// when the full list goes out again (see `sensor_due`).
@@ -272,6 +274,7 @@ impl CrucibleConn {
             match_map: None,
             joined_world: None,
             launched_hash: None,
+            world_bubbles: None,
             session_stamp: None,
             cursor: None,
             queue: VecDeque::new(),
@@ -338,7 +341,7 @@ impl CrucibleConn {
                 let playlist = launched_mode.or(line.as_ref().and_then(|l| l.playlist)).or(self.config.playlist);
                 self.poll_matches_file();
                 let joined = self.config.registry.lock().map_err(|_| "the match registry is poisoned".to_string()).and_then(|mut r| {
-                    r.join(host, map, playlist, member, ms)?;
+                    r.join_as(host, map, playlist, member, launched_mode.is_some(), ms)?;
                     if physics_host {
                         if let Some(d) = r.get_mut(host) {
                             d.set_physics_host(Some(me));
@@ -363,9 +366,12 @@ impl CrucibleConn {
                         }
                         let mut rows = a.world.rows.clone();
                         rows.retain(|(k, _)| *k != a.world.lifetime);
-                        value_player_bundle(&mut rows, a.world.lifetime.group, id, player_team());
                         rows.push((a.world.lifetime, self.lifetime_row(a.world.lifetime_state, None)));
-                        self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority));
+                        self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority).or_else(|| {
+                            // The elected host runs the map; a guest is sent no grant.
+                            let machine = crate::row_encoders::machine_of_identity(id).filter(|_| physics_host)?;
+                            Some(d1_oracle::sensor::SensorAuthority::join_grant(machine, self.world_bubbles?))
+                        }));
                         self.full_resend_at = Some(now + FULL_RESEND_EVERY);
                         self.activity = Some(a);
                     }
@@ -444,6 +450,11 @@ impl CrucibleConn {
         for m in d.members() {
             if let Some(id) = scoreboard_rows::native_identity(&m.character.identity) {
                 self.identities.insert(m.id().to_string(), id);
+            }
+        }
+        if let Some(group) = self.activity.as_ref().map(|a| a.world.lifetime.group) {
+            for m in d.members() {
+                name_player(&mut self.rows, group, m);
             }
         }
         let serial = d.serial();
@@ -605,35 +616,38 @@ fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
     crate::generated::sensor_authority(None)
 }
 
-/// `D1_AH_CRUCIBLE_PLAYER_TEAM`: the spawn team the joining player's bundle carries (unset: 0).
-fn player_team() -> i32 {
-    std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
+/// `D1_AH_CRUCIBLE_PLAYER_TEAM`: one spawn team for every player, for a lab run.
+fn forced_team() -> Option<i32> {
+    std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok()?.trim().parse().ok()
 }
 
-/// Value the joining player's bundle in the Crucible world's list, as
-/// [`crate::generated::apply_player_bundle`] does for a generated world's plain frame: the
-/// mission-form image for the join's key, spawn `team` at A `+0x38`, on `group`'s kind-12 record
-/// with the lowest sub. Unlike the generated worlds there is no fallback to the global group: a
-/// list whose own group has no bundle record is left alone, and so is a record that already
-/// has a value. True when valued.
-fn value_player_bundle(rows: &mut [(RowKey, Row)], group: u32, id: &[u8], team: i32) -> bool {
+/// Name one member on their player bundle, the record the client waits for before it spawns them:
+/// `group`'s kind-12 record at the member's slot (the lowest sub is slot 0), with the member's
+/// match team at A `+0x38`. Every client is sent every member's record; one who left is put back to
+/// the default. A list whose own group has no such record is left alone.
+/// ⚠ A free-for-all member has no match team and is given their slot as one: a stand-in.
+fn name_player(rows: &mut RowTable, group: u32, m: &Member) {
     use crate::row_encoders as re;
-    let Some(key) = re::player_key_of_identity(id) else { return false };
-    let Some(i) = rows.iter().enumerate().filter(|(_, (k, _))| k.group == group && k.kind == re::KIND_PLAYER_BUNDLE).min_by_key(|(_, (k, _))| k.index).map(|(i, _)| i) else {
-        tracing::warn!("crucible: group {group:#x} has no player bundle record (kind 12): the bundle is not valued");
-        return false;
-    };
-    let (k, r) = &mut rows[i];
-    if r.a.is_some() {
-        tracing::info!("crucible: player bundle {k} already has a value: left as it is");
-        return false;
+    let slot = m.slot.unwrap_or(0);
+    let bundle = |k: &&RowKey| k.group == group && k.kind == re::KIND_PLAYER_BUNDLE;
+    let Some(first) = rows.rows().map(|(k, _)| k).filter(bundle).map(|k| k.index).min() else { return };
+    let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: first + slot as i16 };
+    let (Some(player), Some(mut row)) = (re::player_key_of_identity(&m.character.identity), rows.get(&key).cloned()) else { return };
+    let named = row.a.as_ref().is_some_and(|(_, v)| v.get(0x40..0x48) == Some(&player[..]));
+    if !m.present {
+        if named {
+            rows.reset(key);
+        }
+        return;
     }
-    let mut image = re::player_bundle_image(key, true);
+    let mut image = re::player_bundle_image(player, true);
+    let team = forced_team().or(m.team).unwrap_or(slot as i32);
     image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
-    r.has_a = true;
-    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
-    tracing::info!("crucible: player bundle {k} valued for the joining player (team {team})");
-    true
+    row.has_a = true;
+    row.a = Some((re::TAG_PLAYER_BUNDLE, image));
+    if rows.set(key, row) {
+        tracing::info!("crucible: player bundle {key} names the player at slot {slot} (team {team})");
+    }
 }
 
 /// The match clock's value: world ticks since play started and the host id, once both are known.
@@ -1390,42 +1404,29 @@ mod tests {
         assert!(c.rows.rows().all(|(k, _)| k.kind != crate::row_encoders::KIND_TIMER));
     }
 
-    fn bundle_rows(group: u32, valued: bool) -> Vec<(RowKey, Row)> {
-        use crate::row_encoders as re;
-        let row = |a: Option<(u32, Vec<u8>)>| Row { has_a: a.is_some(), has_b: false, a, b: None };
-        vec![
-            (RowKey { group: 0x4786_C0E0, kind: re::KIND_PLAYER_BUNDLE, index: 5 }, row(None)),
-            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 9 }, row(None)),
-            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 7 }, row(valued.then(|| (re::TAG_PLAYER_BUNDLE, vec![7u8; 0x78])))),
-        ]
-    }
-
     #[test]
-    fn the_player_bundle_goes_on_the_worlds_own_lowest_record() {
+    fn every_member_is_named_on_the_record_at_their_slot() {
         use crate::row_encoders as re;
-        let mut id = vec![0u8; 40];
-        id[0x18..0x20].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
-        let mut rows = bundle_rows(0xC2DA_CAF7, false);
-        assert!(value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 1));
-        let (_, a) = rows[2].1.a.clone().unwrap();
-        assert_eq!(a, { let mut w = re::player_bundle_image([8, 7, 6, 5, 4, 3, 2, 1], true); w[0x38..0x3C].copy_from_slice(&1i32.to_le_bytes()); w });
-        assert!(rows[0].1.a.is_none() && rows[1].1.a.is_none(), "no other record is touched");
+        const GROUP: u32 = 0xC2DA_CAF7;
+        let key = |group, index| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
+        let empty = || Row { has_a: true, has_b: false, a: None, b: None };
+        let mut t = RowTable::new(0);
+        t.load_world([key(0x4786_C0E0, 5), key(GROUP, 8), key(GROUP, 7)].map(|k| (k, empty())).to_vec(), None);
+        let member = |n: u8, slot, team| {
+            let mut identity = vec![0u8; 40];
+            identity[0x18..0x20].copy_from_slice(&[n, 2, 3, 4, 5, 6, 7, 8]);
+            Member { team, ..Member::new(CharacterRef { identity }, slot, 0) }
+        };
+        let read = |t: &RowTable, i| t.get(&key(GROUP, i)).and_then(|r| r.a.clone()).map(|(_, v)| (v[0x47], i32_at(&v, 0x38)));
+        let (a, mut b) = (member(1, Some(0), Some(0)), member(9, Some(1), Some(1)));
+        name_player(&mut t, GROUP, &a);
+        name_player(&mut t, GROUP, &b);
+        assert_eq!((read(&t, 7), read(&t, 8)), (Some((1, 0)), Some((9, 1))));
+        assert!(t.get(&key(0x4786_C0E0, 5)).unwrap().a.is_none(), "another group's record is not touched");
+        b.present = false;
+        name_player(&mut t, GROUP, &b);
+        assert_ne!(read(&t, 8), Some((9, 1)), "a member who left is not named any more");
+        name_player(&mut t, GROUP, &member(3, Some(9), None)); // more players than records: nothing to name
+        assert_eq!(t.rows().count(), 3);
     }
-
-    #[test]
-    fn the_player_bundle_never_falls_back_or_overwrites() {
-        let mut id = vec![0u8; 40];
-        id[0x18..0x20].copy_from_slice(&[1; 8]);
-        // the world's group has no bundle record: the global group's is not used
-        let mut rows = bundle_rows(0xC2DA_CAF7, false);
-        let before = rows.clone();
-        assert!(!value_player_bundle(&mut rows, 0x1234_5678, &id, 0));
-        assert_eq!(rows, before);
-        // the lowest record already has a value: left as it is
-        let mut rows = bundle_rows(0xC2DA_CAF7, true);
-        let before = rows.clone();
-        assert!(!value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 0));
-        assert_eq!(rows, before);
-    }
-
 }

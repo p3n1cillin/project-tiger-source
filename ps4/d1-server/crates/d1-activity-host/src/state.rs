@@ -1313,11 +1313,13 @@ impl ActivityInstance {
             let index = followed.map_or(self.activity_index, |(_, i)| i);
             let (slot, physics) = self.group.as_ref().map_or((None, true), |g| (g.slot(), g.is_physics_host()));
             let host = self.ah_id;
+            let bubbles = Some(self.bubble_count as usize).filter(|&n| n > 0);
             let world_served = if joining { Some(self.activity_name.clone()) } else { None };
             if let Some(c) = self.crucible.as_mut() {
                 if let Some(world) = world_served {
                     // the served world and the launched activity, for a Private Match mode
                     c.joined_world = Some(world);
+                    c.world_bubbles = bubbles;
                     c.launched_hash = followed.map(|(h, _)| h);
                 }
                 c.on_client_message(msg, host, index, slot, physics, now);

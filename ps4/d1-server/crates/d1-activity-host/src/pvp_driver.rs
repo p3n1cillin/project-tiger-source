@@ -917,6 +917,12 @@ impl MatchRegistry {
     /// from the formed match if one names the host, else `playlist` (the launch's). A join after a
     /// finished match (8) starts the next one on the same host (a rematch).
     pub fn join(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, now: Millis) -> Result<(), String> {
+        self.join_as(host, map, playlist, member, false, now)
+    }
+
+    /// [`Self::join`]; `private` when the launch is a Private Match, which starts with whoever is
+    /// in it and splits its one fireteam over the teams.
+    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
         if self.matches.get(&host).is_some_and(|d| d.over()) {
             self.matches.remove(&host);
         }
@@ -927,13 +933,15 @@ impl MatchRegistry {
                     host,
                     map,
                     playlist: playlist.ok_or_else(|| format!("host {host:#018x}: no formed match and no playlist for map {map:#010x}"))?,
-                    expected_players: None,
+                    expected_players: private.then_some(1),
                     fireteams: Vec::new(),
                 },
             };
             let d = MatchDriver::new(setup, Arc::clone(&self.shared), now)?;
             self.matches.insert(host, d);
         }
+        // ⚠ The lobby's own team choice does not reach this host yet: an even split stands in.
+        let member = if private { Member { fireteam: 0, ..member } } else { member };
         self.matches.get_mut(&host).expect("just made").join(member, now);
         Ok(())
     }
