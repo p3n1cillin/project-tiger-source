@@ -6642,17 +6642,30 @@ const OFF_PROGRESS_POINTS: usize = 0x38;
 const OFF_PROGRESSION_ORDINAL: usize = 0x44;
 const EMPTY_INDEX: u16 = 0xFFFF;
 
+/// The progression (the client's index) a subclass levels on: its talent grid's, by content index.
+fn subclass_progression(content: u16) -> Option<u16> {
+    let t = crate::rewards::tables::tables();
+    let grid = t.items.get(&crate::content::item_hash(content)?)?.talent_grid;
+    crate::content::progression_index(t.grids.get(&grid)?.progression)
+}
+
 fn set_element_subclass_xp(el: &mut [u8], n: u32) -> anyhow::Result<u16> {
     anyhow::ensure!(el.len() >= OFF_PROGRESSION_ORDINAL + 2, "short element");
-    let index = u16::from_le_bytes(el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].try_into().unwrap());
-    anyhow::ensure!(index != EMPTY_INDEX, "the subclass item has no progression index");
+    let mut index = u16::from_le_bytes(el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].try_into().unwrap());
+    if index == EMPTY_INDEX {
+        // An item stored without it (an older one, or one whose grid the tool could not set): its
+        // definition's grid names the progression.
+        index = subclass_progression(u16::from_le_bytes([el[0x24], el[0x25]]))
+            .ok_or_else(|| anyhow::anyhow!("the subclass item has no progression index"))?;
+        el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].copy_from_slice(&index.to_le_bytes());
+    }
     el[OFF_PROGRESS_POINTS..OFF_PROGRESS_POINTS + 4].copy_from_slice(&n.to_le_bytes());
     Ok(index)
 }
 
 /// `subclass-xp N`: the equipped subclass item's progression (element +0x38, struct 0x8080176B
 /// {u32 progress, u32 daily, u32 weekly, u16 index @+0x44}) set to N, and the item pushed with the
-/// profile. The item's progression index must already be set (0xFFFF is refused).
+/// profile.
 fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
@@ -8506,6 +8519,20 @@ mod tests {
 
         let mut short = vec![0u8; 0x45];
         assert!(set_element_subclass_xp(&mut short, 1).is_err());
+    }
+
+    /// An item stored without its progression levels on its own subclass's.
+    #[test]
+    fn a_subclass_without_a_progression_takes_its_definitions() {
+        assert!(!subclass_table().is_empty());
+        for &content in subclass_table().keys() {
+            let own = subclass_progression(content).unwrap_or_else(|| panic!("subclass {content}"));
+            let mut el = vec![0u8; 0x50];
+            el[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+            el[OFF_PROGRESSION_ORDINAL..OFF_PROGRESSION_ORDINAL + 2].copy_from_slice(&EMPTY_INDEX.to_le_bytes());
+            assert_eq!(set_element_subclass_xp(&mut el, 700).unwrap(), own, "subclass {content}");
+            assert_eq!(u16::from_le_bytes([el[OFF_PROGRESSION_ORDINAL], el[OFF_PROGRESSION_ORDINAL + 1]]), own);
+        }
     }
 
     /// Stream O: `ps4/profiles/full-game.env`'s `[server]` knobs (#320) through the responder's
