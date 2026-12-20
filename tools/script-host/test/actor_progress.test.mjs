@@ -98,3 +98,25 @@ it("forwards valid direct objective counters in the 56578 encoder's shape", {
   assert.deepEqual(send({ state: 2, progress: { min: 1, max: 3 } }), { state: 2, progress: { min: 1, max: 3 } }, "knob off: sent as before");
   process.env.D1_AH_SCRIPTS_PROGRESS = "1";
 });
+
+it("gives is_bound() a named member's own state report", {
+  skip: findBullshcript() ? false : "no built BullShcript checkout",
+}, async () => {
+  const bs = await loadBullshcript();
+  const s = await ActivitySession.create({
+    activity: "test_cine", bs, emit: () => undefined, incidents: new IncidentTable(),
+    scripts: new ScriptSet(bs.api, SYNTHETIC_FILES),
+  });
+  s.handle({ type: "start" });
+  const item = { bundle: 7, typeIndex: 4 };
+  const bound = () => s.runtime.world.at(bs.api.itemKey(item.bundle, item.typeIndex))?.actorBound;
+  const send = (generation, failed) => s.handle({
+    type: "actor_state", bundle: item.bundle, type_index: item.typeIndex, generation, cookie: 0, failed, pc: 0,
+  });
+  send(0, false);
+  assert.equal(bound(), undefined, "generation 0: the member was never placed");
+  send(1, false);
+  assert.deepEqual(bound(), { flag7: false, flag8: true });
+  send(1, true);
+  assert.deepEqual(bound(), { flag7: true, flag8: false });
+});

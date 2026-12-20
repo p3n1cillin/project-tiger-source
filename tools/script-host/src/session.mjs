@@ -15,6 +15,7 @@ import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_a
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
+import { NamedMembers } from "./named_members.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -54,6 +55,8 @@ const item = (m) => ({
 // {min,max} goes out as {current,total}, which full-game.env turns on (the HUD showed a counter with it on 56578).
 const memberStates = () => process.env.D1_AH_SCRIPTS_MEMBER_STATES === "1";
 const progressCounters = () => process.env.D1_AH_SCRIPTS_PROGRESS === "1";
+// D1_AH_SCRIPTS_NAMED_SQUADS: squads and their named members as named_members.mjs says (content names needed).
+const namedSquads = () => process.env.D1_AH_SCRIPTS_NAMED_SQUADS === "1";
 
 export class ActivitySession {
   // options: { bs, scripts, incidents, activity, bundles?, extraBundles?,
@@ -125,6 +128,8 @@ export class ActivitySession {
       this.standIn = true;
       this.bundleNotes = made.notes;
     }
+    this.namedMembers = namedSquads() && !this.standIn ? new NamedMembers(this.bundles, this.types) : undefined;
+    if (this.namedMembers) this.bundleNotes.push(`named members: ${this.namedMembers.size} members of squads in the content`);
     const scriptByTag = new Map();
     for (const tag of this.bundles) {
       const file = scripts.scriptForBundle(tag.bundle, this.activity.destination);
@@ -426,6 +431,9 @@ export class ActivitySession {
   // Item changes become one `rows` message; then the derived signals.
   collect() {
     if (this.changes.length > 0) {
+      if (this.namedMembers) {
+        for (const line of this.namedMembers.apply(this.changes)) this.log(line);
+      }
       const changes = this.changes.map((change) => {
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {
           const { progress: { min, max }, ...state } = change.state;
@@ -633,6 +641,12 @@ export class ActivitySession {
         break;
       case "actor_state": {
         const row = item(msg);
+        // A named member's own report is also its bound state for is_bound(), which reads only actor_bound, a
+        // report the host does not send: failed set = no unit (flag7), not set = bound (flag8). The client set
+        // failed when Devil's Lair's captain and each of its shanks died (56578, emulator bec4647), and only then.
+        if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
+          r.reportActorBound(row, msg.failed, !msg.failed);
+        }
         const command = this.actorCommands.get(this.api.itemKey(row.bundle, row.typeIndex));
         if (command && msg.generation === command.generation && msg.cookie === command.wireCookie
             && msg.failed === false && Number.isInteger(msg.pc) && msg.pc >= 0 && msg.pc <= command.length
