@@ -7198,11 +7198,31 @@ fn start_control(path: PathBuf) {
     });
 }
 
+/// One player's kills in the same read are paid together: every payment re-encodes the profile and pushes the items.
+fn merge_kills<'a>(commands: impl Iterator<Item = (&'a str, anyhow::Result<Command>)>) -> Vec<(&'a str, anyhow::Result<Command>)> {
+    let mut out: Vec<(&str, anyhow::Result<Command>)> = Vec::new();
+    for (line, command) in commands {
+        if let Ok(Command::Kill(who, n)) = &command {
+            let earlier = out.iter_mut().find_map(|(_, c)| match c {
+                Ok(Command::Kill(w, total)) if w == who => Some(total),
+                _ => None,
+            });
+            if let Some(total) = earlier {
+                *total = total.saturating_add(*n);
+                continue;
+            }
+        }
+        out.push((line, command));
+    }
+    out
+}
+
 fn control_loop(path: PathBuf) {
     loop {
         if let Some(text) = take_commands(&path) {
-            for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-                match parse_command(line).and_then(run_command) {
+            let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+            for (line, command) in merge_kills(lines.map(|l| (l, parse_command(l)))) {
+                match command.and_then(run_command) {
                     Ok(w) => tracing::warn!("      💾 control {line:?}: {w}"),
                     Err(e) => tracing::warn!("      ⛔ control {line:?}: {e:#}"),
                 }
@@ -8396,6 +8416,19 @@ mod tests {
         for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn one_players_kills_in_a_read_are_paid_together() {
+        use crate::rewards::remote::GrantTarget;
+        let lines = ["kill 0xd100000000000101", "xp 5", "kill 0xd100000000000102", "kill 0xd100000000000101 count=3", "kill"];
+        let merged = merge_kills(lines.into_iter().map(|l| (l, parse_command(l))));
+        let kills: Vec<_> = merged.iter().filter_map(|(_, c)| match c {
+            Ok(Command::Kill(GrantTarget::Key(k), n)) => Some((*k, *n)),
+            _ => None,
+        }).collect();
+        assert_eq!(kills, vec![(0xD100_0000_0000_0101, 4), (0xD100_0000_0000_0102, 1)]);
+        assert_eq!(merged.len(), 4, "the other commands and the bad line stay");
     }
 
     #[test]
