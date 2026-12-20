@@ -1125,6 +1125,8 @@ fn main() -> anyhow::Result<()> {
             // fixed index. The table is `index<TAB>hash` per row (`d1-activitytable.py`).
             // The launched hashes D1_AH_ACTIVITY_REMAP publishes as another activity (run fg2i).
             let mut remapped_hashes: std::collections::HashSet<u32> = std::collections::HashSet::new();
+            // Index -> hash as the table has them: what a startup request's activity index is.
+            let mut launched_hashes: std::collections::HashMap<u16, u32> = std::collections::HashMap::new();
             let activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)> =
                 match (
                     std::env::var("D1_AH_ACTIVITY_FOLLOW_FILE").ok().filter(|s| !s.is_empty()),
@@ -1142,8 +1144,10 @@ fn main() -> anyhow::Result<()> {
                                 Some(x) => u32::from_str_radix(x, 16)?,
                                 None => h.parse::<u32>()?,
                             };
+                            let index = i.trim().parse::<u16>()?;
+                            launched_hashes.insert(index, hash);
                             // First index wins: a hash listed twice keeps its lowest index.
-                            map.entry(hash).or_insert(i.trim().parse::<u16>()?);
+                            map.entry(hash).or_insert(index);
                         }
                         // D1_AH_ACTIVITY_REMAP=from:to[,from:to]: publish index `to` when the client
                         // launched `from` (a diagnostic). The published index is the client's game mode,
@@ -1312,6 +1316,7 @@ fn main() -> anyhow::Result<()> {
                     i.set_activity_index(activity_index);
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
+                        i.set_launched_hashes(launched_hashes.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
                     i.set_activity_checksum(activity_checksum);

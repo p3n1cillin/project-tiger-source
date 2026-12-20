@@ -383,6 +383,25 @@ make a full decrypted copy of your own game again, including the `sce_module` fo
 (the game may still start), a file that could not be read just now (in use, a cloud placeholder) is the warning `modules_unread` and is not held against the dump,
 None of the warnings stops **Play**.
 
+A copy without `sce_sys\param.sfo` is not found, whether the game was bought on disc or digitally: the launcher
+reads the title and the update from that file. A folder without it is incomplete and cannot be used as it is. We
+cannot help with getting the game's data.
+
+## Windows or antivirus warnings
+
+The programs in the release are not code-signed, so Windows and antivirus programs can warn about them or block them.
+
+- **Check the download first.** In PowerShell, in the folder of the ZIP, run `Get-FileHash .\ProjectTiger-tester-<version>.zip`
+  and compare the result with `SHA256SUMS.txt` on the same GitHub release. If they differ, delete the ZIP and download
+  it again from the release page.
+- **"Windows protected your PC" (SmartScreen).** When the hash matches, choose **More info**, then **Run anyway**.
+- **Your antivirus removes or blocks a file.** When the hash matches, restore that file in your antivirus program, and send
+  us the file's name and the name of the detection. Do not turn the antivirus off.
+- **"Access is denied" for `d1-relay.exe`, or Smart App Control blocks a program.** Smart App Control blocks unsigned
+  programs and has no exception for a single one. It is under **Windows Security > App & browser control > Smart App
+  Control settings**. Turning it off lowers the protection of the whole PC, and some versions of Windows cannot turn it
+  on again without a reset. We do not ask you to do that; the alternative is a PC where it is already off.
+
 ## Reporting a problem
 
 **Save bug report** (on the home screen and in the Setup window) writes `ProjectTiger-report-<time>.zip` to your Desktop and
