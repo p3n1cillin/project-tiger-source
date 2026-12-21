@@ -7833,9 +7833,10 @@ mod tests {
         let d = tempdir("grant-own-store");
         let s = open(&d.0, &lab_sources());
         TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
-        let e = grant_equipment(&[1, 2, 3]).map(|_| ()).unwrap_err();
+        let got = grant_equipment(&[1, 2, 3]).map(|_| ());
         TEST_STORE.with(|t| t.set(None));
-        assert!(!e.to_string().contains("the store is off"), "it used the responder's own store: {e:#}");
+        // Fails later without the private game inputs, and succeeds with them.
+        assert!(!got.is_err_and(|e| e.to_string().contains("the store is off")), "it used the responder's own store");
     }
 
     /// A created Guardian's items reach the client, each with its own push (#670).
