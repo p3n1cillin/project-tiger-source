@@ -10,6 +10,14 @@
 #include <WebView2.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <urlmon.h>
+#include <wincrypt.h>
+#include <softpub.h>
+#include <wintrust.h>
+
+#pragma comment(lib, "urlmon.lib")
+#pragma comment(lib, "wintrust.lib")
+#pragma comment(lib, "crypt32.lib")
 
 #include <atomic>
 #include <cwchar>
@@ -116,6 +124,67 @@ bool loadAssetBytes(HINSTANCE instance, const std::wstring& relative, std::vecto
     if (relative == L"assets/app.css") return loadRcData(instance, IDR_UI_APP_CSS, out);
     if (relative == L"assets/mark.png") return loadRcData(instance, IDR_MARK_PNG, out);
     return false;
+}
+
+constexpr wchar_t kBootstrapperUrl[] = L"https://go.microsoft.com/fwlink/p/?LinkId=2124703";  // Microsoft's Evergreen bootstrapper
+
+bool runtimeInstalled() {
+    LPWSTR version = nullptr;
+    const bool ok = SUCCEEDED(GetAvailableCoreWebView2BrowserVersionString(nullptr, &version)) && version;
+    if (version) CoTaskMemFree(version);
+    return ok;
+}
+
+// True when WinVerifyTrust accepts the file's Authenticode signature and chain and the signer is Microsoft Corporation.
+bool signedByMicrosoft(const std::wstring& file) {
+    WINTRUST_FILE_INFO info{};
+    info.cbStruct = sizeof(info);
+    info.pcwszFilePath = file.c_str();
+    WINTRUST_DATA data{};
+    data.cbStruct = sizeof(data);
+    data.dwUIChoice = WTD_UI_NONE;
+    data.fdwRevocationChecks = WTD_REVOKE_NONE;
+    data.dwUnionChoice = WTD_CHOICE_FILE;
+    data.pFile = &info;
+    data.dwStateAction = WTD_STATEACTION_VERIFY;
+    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    bool ok = WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &data) == ERROR_SUCCESS;
+    if (ok) {
+        wchar_t name[128]{};
+        CRYPT_PROVIDER_DATA* provider = WTHelperProvDataFromStateData(data.hWVTStateData);
+        CRYPT_PROVIDER_SGNR* signer = provider ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0) : nullptr;
+        CRYPT_PROVIDER_CERT* cert = signer ? WTHelperGetProvCertFromChain(signer, 0) : nullptr;
+        ok = cert && cert->pCert &&
+             CertGetNameStringW(cert->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, name, 128) > 1 &&
+             wcscmp(name, L"Microsoft Corporation") == 0;
+    }
+    data.dwStateAction = WTD_STATEACTION_CLOSE;
+    WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &data);
+    return ok;
+}
+
+// Downloads Microsoft's bootstrapper into a folder of its own, runs it only if it is signed by Microsoft, and waits for it.
+// Any failure leaves the runtime missing, and the caller's message box says so.
+void installRuntime() {
+    wchar_t temp[MAX_PATH]{};
+    if (GetTempPathW(MAX_PATH, temp) == 0) return;
+    const std::wstring dir = std::wstring(temp) + L"Destiny-WebView2-" + std::to_wstring(GetCurrentProcessId());
+    if (!CreateDirectoryW(dir.c_str(), nullptr)) return;
+    const std::wstring file = dir + L"\\MicrosoftEdgeWebview2Setup.exe";
+    if (URLDownloadToFileW(nullptr, kBootstrapperUrl, file.c_str(), 0, nullptr) == S_OK && signedByMicrosoft(file)) {
+        std::wstring command = L"\"" + file + L"\" /silent /install";
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &startup,
+                           &process)) {
+            WaitForSingleObject(process.hProcess, 5 * 60 * 1000);
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+        }
+    }
+    DeleteFileW(file.c_str());
+    RemoveDirectoryW(dir.c_str());
 }
 
 void showMissingRuntimeDialog(HWND hwnd) {
@@ -292,6 +361,7 @@ bool WebViewHost::create(HWND hwnd, HINSTANCE instance, WebMessageCallback onMes
         return S_OK;
     });
 
+    if (!runtimeInstalled()) installRuntime();  // the message box below stays as the fallback when that fails
     const HRESULT result = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, dataFolder.empty() ? nullptr : dataFolder.c_str(), nullptr, envHandler);
     envHandler->Release();
