@@ -320,7 +320,9 @@ class SessionScript(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_native_option_takes_the_60hz_client_patch_only_when_the_launcher_says_it_runs_d1native(self):
         self.assertNotIn("60hz", self._dry("tower", "D1_LAUNCHER_NATIVE=1\n"))  # the setting alone: the launcher may have fallen back to the emulator
-        self.assertIn("-lab-orbit-60hz.xml", self._dry("tower", "", extra_env={"D1_LAUNCHER_NATIVE": "1"}))
+        self.assertIn("-lab-orbit-60hz.xml", self._dry("tower", "", extra_env={"D1_LAUNCHER_NATIVE": "1", "D1_SHADPS4": str(ROOT / "bin" / "native")}))
+        # the variable of the player's own shell alone changes nothing
+        self.assertNotIn("60hz", self._dry("tower", "", extra_env={"D1_LAUNCHER_NATIVE": "1"}))
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_frame_rate_above_30_switch_picks_the_60hz_client_patch(self):

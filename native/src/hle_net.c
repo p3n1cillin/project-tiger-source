@@ -160,6 +160,16 @@ static socklen_t to_host_addr(const u8* g, struct sockaddr_in* h) {
         h->sin_addr.s_addr = htonl(g_peer_host | (ip & 0xFFFF));
     return sizeof *h;
 }
+#ifdef _WIN32
+// Contained (D1_NET_REDIRECT set, the launcher's native option): the game reaches the relay on loopback and nothing else, so a numeric
+// address that is not on this PC is refused as the emulator's contained network does (names already all resolve to the relay).
+static int contained_refuses(const struct sockaddr_in* h) {
+    const char* rd = getenv("D1_NET_REDIRECT");
+    return rd && *rd && (ntohl(h->sin_addr.s_addr) >> 24) != 127;
+}
+#else
+#define contained_refuses(h) 0
+#endif
 static void to_guest_addr(const struct sockaddr_in* h, u8* g, u32* glen) {
     if (!g) return;
     u8 tmp[16] = {16, 2};
@@ -233,6 +243,7 @@ HLE(libSceNet)
 s32 sceNetConnect(s32 s, const u8* addr, u32 len) {
     struct sockaddr_in h;
     to_host_addr(addr, &h);
+    if (contained_refuses(&h)) return net_fail(ECONNREFUSED);
     char ip[32];
     inet_ntop(AF_INET, &h.sin_addr, ip, sizeof ip);
     int r = connect(s, (struct sockaddr*)&h, sizeof h);
@@ -265,6 +276,7 @@ s32 sceNetSendto(s32 s, const void* buf, u64 n, s32 flags, const u8* addr, u32 a
     ssize_t r;
     if (addr) {
         to_host_addr(addr, &h);
+        if (contained_refuses(&h)) return net_fail(ECONNREFUSED);
         r = sendto(s, buf, n, map_msg_flags(flags), (struct sockaddr*)&h, sizeof h);
     } else {
         r = send(s, buf, n, map_msg_flags(flags));
@@ -286,7 +298,7 @@ HLE(libSceNet)
 s32 sceNetSendmsg(s32 s, const GMsghdr* m, s32 flags) {
     struct sockaddr_in h;
     struct msghdr hm = {0};
-    if (m->name) { to_host_addr(m->name, &h); hm.msg_name = &h; hm.msg_namelen = sizeof h; }
+    if (m->name) { to_host_addr(m->name, &h); if (contained_refuses(&h)) return net_fail(ECONNREFUSED); hm.msg_name = &h; hm.msg_namelen = sizeof h; }
     hm.msg_iov = (struct iovec*)m->iov; // same layout: pointer + 64-bit length
     hm.msg_iovlen = m->iovlen;
     ssize_t r = sendmsg(s, &hm, map_msg_flags(flags));
@@ -1170,6 +1182,7 @@ s64 px_sendto(int s, const void* b, u64 n, int f, const u8* a, u32 l) {
     if (a) {
         struct sockaddr_in h;
         to_host_addr(a, &h);
+        if (contained_refuses(&h)) return px_fail(ECONNREFUSED);
         r = sendto(s, b, n, map_msg_flags(f), (struct sockaddr*)&h, sizeof h);
     } else {
         r = send(s, b, n, map_msg_flags(f));

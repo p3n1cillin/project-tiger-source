@@ -27,7 +27,14 @@ F10 opens a settings panel. Known problems: native 1440p (use FSR instead), some
 the picture, and the minimap / some HUD textures.
 
 On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the title screen through
-Vulkan, and reaches Orbit on Our servers through the relay. Not yet wired into the launcher.
+Vulkan, and reaches Orbit on Our servers through the relay. The Windows launcher runs it with Settings >
+"Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
+`libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
+The Linux launcher (`linux/d1-launcher.py`) has no such toggle yet: `native/Play-Native.sh` is the Linux route.
+Contained network on Windows: with `D1_NET_CONTAINED` (set by the launcher's boot) every host name resolves to the relay and a numeric
+address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names go to the relay), and `D1_NET_LOW_PORT_OFFSET` is not
+supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
+`D1_PLAYER_NAME` is now also the Guardian name for direct runs (after `D1_USER_NAME`), on Linux too.
 
 ## Tested on, and what it needs
 

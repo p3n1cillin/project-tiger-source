@@ -74,6 +74,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# This start runs d1native (Settings "Run without the emulator"): the launcher sets D1_LAUNCHER_NATIVE=1 and D1_SHADPS4=<release>\bin\native for it, and
+# only both together count, so a variable of the player's own shell does not change a start.
+$nativeRun = $env:D1_LAUNCHER_NATIVE -eq '1' -and $env:D1_SHADPS4 -and ([IO.Path]::GetFullPath($env:D1_SHADPS4).TrimEnd('\') -ieq (Join-Path $Repo 'bin\native'))
 $Setup = Join-Path $Repo 'tools\ps4_setup'
 . (Join-Path $Setup 'D1Paths.ps1')
 
@@ -439,9 +442,9 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
     if ($testStore) { $set += "server:D1_STORE_DIR=$testStore" }
     if ($knobs.Contains('D1_DISCORD_STATUS_FILE') -and $statusFilePath -and -not $Hosted) { $set += "server:D1_DISCORD_STATUS_FILE=$statusFilePath" }   # hosted sessions start no local servers
     # Settings "Frame rate above 30": the 60 Hz engine clock patch ([launch] CLIENT_PATCH; ${REPO} is expanded by d1-full-game.ps1).
-    # D1_LAUNCHER_NATIVE=1 in this environment (the launcher sets it only when the start really runs d1native): it always takes this patch, which
+    # A native start ($nativeRun) always takes this patch, which
     # carries the unsigned-manifest flag Our servers need (without it the game stops at the configuration-files error) and the clock d1native sets the rate on.
-    if (($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') -or $env:D1_LAUNCHER_NATIVE -eq '1') { $set += 'launch:CLIENT_PATCH=${REPO}/ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml' }
+    if (($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') -or $nativeRun) { $set += 'launch:CLIENT_PATCH=${REPO}/ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml' }
     if ($Hosted) {
         $set += @('launch:HOSTED=1', "launch:RELAY_KEY_FILE=$($relay.KeyFile)",
             "launch:RELAY_INSTALL_ID=$($relay.InstallId)", "launch:RELAY_RELEASE=$($relay.Release)", "launch:RELAY_SESSION=$($relay.Session)")
@@ -689,7 +692,7 @@ if ($Hosted) {
     if ($relay.Release) { $agr += @('-RelayRelease', $relay.Release) }
 }
 # Settings "Frame rate above 30": the 60 Hz engine clock patch instead of d1-lab-served.ps1's default (the stock 30 Hz one).
-$fps60 = ($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') -or $env:D1_LAUNCHER_NATIVE -eq '1'
+$fps60 = ($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') -or $nativeRun
 if ($fps60) { $agr += @('-ClientPatch', (Join-Path $Repo 'ps4\patches\CUSA00219-56578-lab-orbit-60hz.xml')) }
 if (Test-D1TesterMode) { $agr += '-NoAutoSkip' }   # tester sessions: cutscenes play and the player skips (the lab keeps auto-skipping)
 $watch = @($pwsh, '-NoProfile', '-File', (Join-Path $SetupRun 'd1-agr-postgame-watch.ps1'), '-Name', $Name)

@@ -770,6 +770,25 @@ d1_ingame::Paths inGameReportPaths() {
     return p;
 }
 
+// "Run without the emulator": bin\native of this start ("" = the emulator). The two variables below reach only the processes of that start: D1_SHADPS4 says
+// where the emulator is (d1native stands under its file name there) and D1_LAUNCHER_NATIVE is the start script's word for "this start runs d1native".
+std::wstring g_nativeDir;
+struct ScopedNativeEnv {  // this process' environment for the length of one check (the scripts it runs read it); put back by the destructor
+    std::wstring old;
+    bool on = !g_nativeDir.empty();
+    ScopedNativeEnv() {
+        if (!on) return;
+        old = d1lw::envVar(L"D1_SHADPS4");
+        SetEnvironmentVariableW(L"D1_SHADPS4", g_nativeDir.c_str());
+        SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", L"1");
+    }
+    ~ScopedNativeEnv() {
+        if (!on) return;
+        SetEnvironmentVariableW(L"D1_SHADPS4", old.empty() ? nullptr : old.c_str());
+        SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", nullptr);
+    }
+};
+
 // The environment block for the start script: this process' environment with the additions of d1l::sessionEnvAdditions (D1_NOTICE_FILE, D1_MARK_FILE,
 // D1_LAUNCHER_SERVERS; never set empty), and when hosted the Guardian name and the relay address as before. This process' own environment is not changed.
 std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const std::string& playerName) {
@@ -793,6 +812,10 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
     if (hosted) {
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
         current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
+    }
+    if (!g_nativeDir.empty()) {
+        current = d1l::withEnvEntry(current, L"D1_SHADPS4", g_nativeDir);
+        current = d1l::withEnvEntry(current, L"D1_LAUNCHER_NATIVE", L"1");
     }
     for (std::size_t i = 0; i + 1 < add.size(); ++i) current = d1l::withEnvEntry(current, widen(add[i].first), widen(add[i].second));
     // The last entry (D1_LAUNCHER_SERVERS) is never empty and goes through the block builder, which sorts the block.
@@ -1096,15 +1119,9 @@ std::vector<std::wstring> ownRunning(const std::vector<ProcessEntry>& all, std::
 // "Run without the emulator (experimental)": on the hosted servers, with the release's native files (bin\native: d1native under the emulator's file
 // name, SDL3.dll beside it), the emulator folder is bin\native. Everything else (the relay, the Guardian name, the patch, the window, the log) is the
 // emulator's own start; Start-D1ContainedBoot.ps1 runs the file the same way. D1_SHADPS4 is set for this process (and so for the scripts it
-// starts) only while the option holds, and put back otherwise. Without the files, or on This PC, Play uses the emulator and says so.
-bool g_nativeEnvSet = false;
-std::wstring g_nativeEnvOld;
+// starts) only in the environment of what the start runs (ScopedNativeEnv, sessionEnvironment); this process' own is never left changed. Without the files, or on This PC, Play uses the emulator and says so.
 void chooseGameRunner(const std::wstring& root) {
-    if (g_nativeEnvSet) {
-        SetEnvironmentVariableW(L"D1_SHADPS4", g_nativeEnvOld.empty() ? nullptr : g_nativeEnvOld.c_str());
-        SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", nullptr);
-        g_nativeEnvSet = false;
-    }
+    g_nativeDir.clear();
     if (!d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).native) return;
     const std::wstring dir = root + L"\\bin\\native";
     if (!app.hosted || !exists(dir + L"\\shadPS4.exe") || !exists(dir + L"\\SDL3.dll")) {
@@ -1113,10 +1130,7 @@ void chooseGameRunner(const std::wstring& root) {
         app.gameWarning = L"Run without the emulator is on, but " + why + L". Playing with the emulator.";
         return;
     }
-    g_nativeEnvOld = d1lw::envVar(L"D1_SHADPS4");
-    SetEnvironmentVariableW(L"D1_SHADPS4", dir.c_str());
-    SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", L"1");  // the start script's word for "this start runs d1native"
-    g_nativeEnvSet = true;
+    g_nativeDir = dir;
     logEvent(L"Run without the emulator: Play starts the native game runner (bin\\native)");
 }
 
@@ -1139,7 +1153,12 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     DWORD code = 0;
     // The lab's own resolver: D1_ROOT (or %APPDATA%\\d1reimagined\\paths.json) names the lab folder.
     const std::wstring paths = L"\"" + pwsh + L"\" -NoProfile -ExecutionPolicy Bypass -File \"" + root + L"\\tools\\ps4_setup\\D1Paths.ps1\" ShadPS4";
-    if (!d1lw::runCapture(paths, root, 60000, out, code) || code != 0) {
+    bool pathsOk;
+    {
+        ScopedNativeEnv native;  // D1Paths.ps1 reads D1_SHADPS4
+        pathsOk = d1lw::runCapture(paths, root, 60000, out, code);
+    }
+    if (!pathsOk || code != 0) {
         const std::string tail = d1l::lastLines(out, 6);
         return needsSetup(L"The D1 folders are not set up.\n\nSet the environment variable D1_ROOT to your lab folder, or create "
                L"%APPDATA%\\d1reimagined\\paths.json (see \"Local paths\" in ps4\\README.md and tools\\ps4_setup\\README.md).\n\n" +
@@ -1211,6 +1230,7 @@ std::wstring dryRunChecks(d1l::Session s, std::wstring root, std::wstring pwsh) 
     const d1l::Command dry = d1l::sessionCommand(s, narrow(pwsh), narrow(root + kScriptRel), nowName(),
                                                  exists(settingsFile()) ? narrow(settingsFile()) : std::string(), true, app.activity, termsInForce(), 0, playTogetherNow());
     // On the hosted servers the script's own dry run is given the address too (its environment alone), as the real start is.
+    ScopedNativeEnv native;  // in the environment block below, and put back when this check ends
     std::wstring hostedEnv = app.hosted ? d1_hosted::childEnvironment(app.relayUrl, app.account.name) : std::wstring();
     const bool dryFinished = d1lw::runCapture(widen(dry.line()), root, 240000, out, code, nullptr, app.hosted ? &hostedEnv : nullptr);
     if (!hostedEnv.empty()) SecureZeroMemory(hostedEnv.data(), hostedEnv.size() * sizeof(wchar_t));
