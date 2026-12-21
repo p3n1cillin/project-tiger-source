@@ -1,6 +1,6 @@
 # d1native
 
-A standalone Linux loader for the Destiny 1 PS4 executable (`eboot.bin`, v1.33). It's a
+A standalone loader (Linux, and Windows in progress) for the Destiny 1 PS4 executable (`eboot.bin`, v1.33). It's a
 personal research tool and the first step of a native port. No emulator is involved, and
 nothing from the game is included: it runs your own copy of the game.
 
@@ -25,6 +25,9 @@ upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (wit
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
 F10 opens a settings panel. Known problems: native 1440p (use FSR instead), some squares in
 the picture, and the minimap / some HUD textures.
+
+On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the title screen through
+Vulkan, and reaches Orbit on Our servers through the relay. Not yet wired into the launcher.
 
 ## Tested on, and what it needs
 
