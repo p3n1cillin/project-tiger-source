@@ -29,6 +29,9 @@ struct KeyEntry {
     name: Option<serde_json::Value>,
     #[serde(default)]
     start: Option<serde_json::Value>,
+    /// `public` or `tester`; absent or null means `tester`.
+    #[serde(default)]
+    tier: Option<serde_json::Value>,
 }
 
 /// The tester's game account, passed to their server set (`D1R_NPID`, `D1R_ACCOUNT`, `D1R_START`).
@@ -47,6 +50,8 @@ pub struct Account {
 pub struct KeyHit {
     pub tester: String,
     pub account: Option<Account>,
+    /// tier=public: a keyless Our servers player (orbit and together only, one session).
+    pub public: bool,
 }
 
 pub fn valid_account_id(a: &str) -> bool {
@@ -155,6 +160,15 @@ fn parse(bytes: &[u8]) -> anyhow::Result<Vec<(String, KeyHit)>> {
             tracing::warn!("keys file: skipping an entry with an invalid tester id");
             continue;
         }
+        let public = match &e.tier {
+            None | Some(serde_json::Value::Null) => false,
+            Some(serde_json::Value::String(t)) if t == "tester" => false,
+            Some(serde_json::Value::String(t)) if t == "public" => true,
+            _ => {
+                tracing::warn!("keys file: skipping an entry with an unknown tier");
+                continue;
+            }
+        };
         let mut account = parse_account(&e);
         // One Guardian name, one account: a name already held by another account (case aside) is refused
         // for this key, which keeps working without the account.
@@ -182,6 +196,7 @@ fn parse(bytes: &[u8]) -> anyhow::Result<Vec<(String, KeyHit)>> {
             KeyHit {
                 tester: e.tester,
                 account,
+                public,
             },
         ));
     }
@@ -365,6 +380,19 @@ mod tests {
         assert_eq!(ks.lookup("k1"), None);
         assert_eq!(ks.lookup("k2").as_deref(), Some("bobby"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn tier_parses_and_unknown_fields_are_tolerated() {
+        let body = r#"{"keys":[
+            {"key_sha256":"a1","tester":"alice"},
+            {"key_sha256":"a2","tester":"bobby","tier":"tester","future":{"x":1}},
+            {"key_sha256":"a3","tester":"carol","tier":"public","extra":7},
+            {"key_sha256":"a4","tester":"dave","tier":"admin"},
+            {"key_sha256":"a5","tester":"erin","tier":5}]}"#;
+        let v = parse(body.as_bytes()).unwrap();
+        let got: Vec<(&str, bool)> = v.iter().map(|(_, h)| (h.tester.as_str(), h.public)).collect();
+        assert_eq!(got, [("alice", false), ("bobby", false), ("carol", true)]);
     }
 
     fn parse_one(extra: &str) -> Option<Account> {

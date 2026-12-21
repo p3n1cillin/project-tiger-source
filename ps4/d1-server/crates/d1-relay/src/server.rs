@@ -284,10 +284,12 @@ impl Registry {
         tester: &str,
         install: &str,
         shared: bool,
+        public: bool,
     ) -> Option<(SessionToken, oneshot::Receiver<End>)> {
         let mut g = self.live.lock().unwrap();
         let v = g.entry(tester.to_string()).or_default();
-        if v.len() >= self.max_per_tester {
+        // a public key holds one session, whatever the configured cap
+        if v.len() >= if public { 1 } else { self.max_per_tester } {
             return None;
         }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
@@ -654,6 +656,42 @@ async fn refuse(sink: &mut BoxSink, error: &str) {
     let _ = sink.send(WsOut::Close(1000)).await;
 }
 
+/// A tier=public key may start orbit or together only, with no chosen activity.
+fn not_on_our_servers(public: bool, session: &str, activity: Option<u16>) -> bool {
+    public && (!matches!(session, "orbit" | SHARED_SESSION) || activity.is_some())
+}
+
+#[cfg(test)]
+mod tier_tests {
+    use super::*;
+
+    #[test]
+    fn public_keys_get_orbit_and_together_only() {
+        for (sess, act, refused) in [
+            ("orbit", None, false),
+            ("together", None, false),
+            ("mission1", None, true),
+            ("tower", None, true),
+            ("orbit", Some(164), true),
+            ("mission1", Some(164), true),
+            ("lab-test", None, true),
+        ] {
+            assert_eq!(not_on_our_servers(true, sess, act), refused, "{sess} {act:?}");
+            assert!(!not_on_our_servers(false, sess, act), "tester {sess} {act:?}");
+        }
+    }
+
+    #[test]
+    fn public_key_holds_one_session_a_tester_keeps_the_cap() {
+        let r = Arc::new(Registry::new(2));
+        let _a = r.register("pub", "i1", false, true).unwrap();
+        assert!(r.register("pub", "i2", false, true).is_none(), "second public session");
+        let _b = r.register("tst", "i1", false, false).unwrap();
+        let _c = r.register("tst", "i2", false, false).unwrap();
+        assert!(r.register("tst", "i3", false, false).is_none(), "tester cap unchanged");
+    }
+}
+
 async fn session(s: Arc<ServerState>, sock: WebSocket) {
     let (mut sink, mut stream) = adapt(sock);
     let first = tokio::time::timeout(HANDSHAKE_TIMEOUT, stream.next()).await;
@@ -680,7 +718,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         tracing::info!(%install, "handshake refused: unknown key");
         return refuse(&mut sink, "unknown key").await;
     };
-    let (tester, account) = (hit.tester, hit.account);
+    let (tester, account, public) = (hit.tester, hit.account, hit.public);
     // the shared set is named by this; a tester of that name would share it with everyone
     if tester == SHARED_SESSION {
         return refuse(&mut sink, "unknown key").await;
@@ -688,6 +726,9 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     let shared = hello.session == SHARED_SESSION;
     if !SESSIONS.contains(&hello.session.as_str()) {
         return refuse(&mut sink, "unknown session").await;
+    }
+    if not_on_our_servers(public, &hello.session, hello.activity) {
+        return refuse(&mut sink, "not available on Our servers").await;
     }
     if let Some(a) = hello.activity {
         if hello.session != "mission1" {
@@ -701,7 +742,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     for w in s.sessions.supersede(&tester, &hello.install_id) {
         let _ = tokio::time::timeout(SUPERSEDE_WAIT, w).await;
     }
-    let Some((token, kill_rx)) = s.sessions.register(&tester, &hello.install_id, shared) else {
+    let Some((token, kill_rx)) = s.sessions.register(&tester, &hello.install_id, shared, public) else {
         tracing::info!(%tester, %install, "handshake refused: too many sessions");
         return refuse(&mut sink, "too many sessions").await;
     };
@@ -721,7 +762,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     // Detached, so a shutdown cannot abandon a half-started set.
     let lease = match s
         .sets
-        .acquire_detached(set_tester, set_account, &session_id, &hello.session, hello.activity)
+        .acquire_detached(public, set_tester, set_account, &session_id, &hello.session, hello.activity)
         .await
     {
         Ok(Ok(l)) => l,

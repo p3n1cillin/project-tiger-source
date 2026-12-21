@@ -78,6 +78,13 @@ if [[ -e $SESSIONS_DIR/$D1R_SESSION.lab-only ]] && ! d1h_is_dev "$D1R_TESTER"; t
   echo "d1-slot: The $D1R_SESSION isn't open yet on our servers (dev keys only); refused tester $D1R_TESTER" >&2
   exit 3
 fi
+# A tier=public key (a keyless Our servers player) may start orbit or together only, and no chosen activity. Missing = tester.
+D1R_TIER=${D1R_TIER:-tester}
+[[ $D1R_TIER == tester || $D1R_TIER == public ]] || die "D1R_TIER must be tester or public"
+if [[ $D1R_TIER == public ]] && { [[ $D1R_SESSION != orbit && $D1R_SESSION != together ]] || [[ -n ${D1R_ACTIVITY:-} ]]; }; then
+  echo "d1-slot: not available on Our servers; refused public tester $D1R_TESTER" >&2
+  exit 3
+fi
 [[ ${D1R_LAB_ADDR:-} == "127.77.$slot.2" ]] || die "D1R_LAB_ADDR must be 127.77.$slot.2"
 [[ ${D1R_LOOP_ADDR:-} == "127.77.$slot.1" ]] || die "D1R_LOOP_ADDR must be 127.77.$slot.1"
 # A key with an account (the keys feed) brings D1R_ACCOUNT, D1R_NPID and D1R_START, all three or none, and the relay

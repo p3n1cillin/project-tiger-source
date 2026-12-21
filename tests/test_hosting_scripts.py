@@ -147,6 +147,20 @@ class SlotDryRun(unittest.TestCase):
                        D1R_STORE_DIR='/nowhere/store/a0123456789ab')
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_a_public_tier_gets_orbit_and_together_only(self):
+        self.assertEqual(self.start(D1R_TIER='public').returncode, 0)
+        self.assertEqual(self.start(D1R_TIER='tester', D1R_SESSION='mission1').returncode, 0)
+        r = self.start(D1R_TIER='public', D1R_SESSION='together', D1R_TESTER='together',
+                       D1R_STORE_DIR='/nowhere/store/together', D1R_LOG_DIR='/nowhere/logs/together/s1')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for what, change in {'mission1': dict(D1R_SESSION='mission1'), 'tower': dict(D1R_SESSION='tower'),
+                             'activity': dict(D1R_ACTIVITY='168')}.items():
+            with self.subTest(what):
+                r = self.start(D1R_TIER='public', **change)
+                self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+                self.assertIn('not available on Our servers', r.stderr)
+        self.assertEqual(self.start(D1R_TIER='vip').returncode, 2)
+
     def test_usage_errors(self):
         self.assertEqual(sh('./d1-slot', env=self.GOOD).returncode, 2)
         self.assertEqual(sh('./d1-slot', 'restart', env=self.GOOD).returncode, 2)

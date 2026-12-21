@@ -892,6 +892,43 @@ async fn revoked_key_ends_the_live_session() {
     assert!(ended, "session survived key revocation");
 }
 
+// ---- tier=public keys ----
+
+/// A rig whose only key is `KEY` as a public-tier tester.
+async fn public_rig() -> Rig {
+    let r = rig_with(ServerLimits { max_sessions_per_tester: 4, ..Default::default() }).await;
+    std::fs::write(
+        &r.keys_path,
+        format!(r#"{{"keys":[{{"key_sha256":"{}","tester":"alice","tier":"public","future":1}}]}}"#, sha256_hex(KEY)),
+    )
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(1300)).await; // past the lookup throttle
+    r
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn public_key_is_refused_outside_orbit_and_together() {
+    let r = public_rig().await;
+    for session in ["mission1", "tower"] {
+        let (mut s, mut st) = raw_connect(&r.url).await;
+        let a = raw_hello_as(&mut s, &mut st, KEY, session).await;
+        assert_eq!((a["ok"].clone(), a["error"].clone()), (false.into(), "not available on Our servers".into()), "{session}");
+    }
+    let (mut s, mut st) = raw_connect(&r.url).await;
+    assert_eq!(raw_hello(&mut s, &mut st, KEY).await["ok"], true, "orbit is allowed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn public_key_holds_one_session() {
+    let r = public_rig().await;
+    let (mut s1, mut r1) = raw_connect(&r.url).await;
+    assert_eq!(raw_hello(&mut s1, &mut r1, KEY).await["ok"], true);
+    let (mut s2, mut r2) = raw_connect(&r.url).await;
+    let a = raw_hello_full(&mut s2, &mut r2, KEY, "orbit", "other-install").await;
+    assert_eq!(a["ok"], false);
+    assert_eq!(a["error"], "too many sessions");
+}
+
 // ---- tester sessions ----
 
 #[tokio::test(flavor = "multi_thread")]

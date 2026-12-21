@@ -197,6 +197,7 @@ normal key behaves exactly as a hosted tester does. Set them in `<home>/hosting.
 | `D1H_ACTIVITY_HOST_ENV_FILE` | extra `D1_*` lines for the activity host only; `${RUN}` and `${LOGS}` expand to the set's folders |
 | `D1H_SCRIPTS_OVERRIDE_DIR` | `<world>/` folders that replace the release's scripts for that world (everyone, once `<world>/.testers` exists) |
 | `.lab-only` marker | a file `sessions/<name>.lab-only` makes that session start for dev keys only (exit 3, the relay reports it) |
+| `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts orbit or together only, one session per tester, no activity: anything else exits 3 and the relay answers "not available on Our servers". Missing or `tester` changes nothing |
 
 ### Rollout flags
 
