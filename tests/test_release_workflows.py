@@ -121,6 +121,14 @@ class RollingGate(unittest.TestCase):
             self.assertIn(needle, build)
         self.assertIn("sha256sum -c SHA256SUMS.txt", job_block(self.text, "publish"))
 
+    def test_rolling_build_never_takes_githubs_latest(self):
+        # The site publishes a rolling build after its checks and marks it Latest then; before that, GitHub's Latest
+        # page must not offer it (testers installed an unreleased build from there, #1357).
+        publish = job_block(self.text, "publish")
+        self.assertIn("--latest=false", publish)
+        self.assertNotRegex(publish, r"--latest(?!=false)")
+        self.assertNotIn("--prerelease", publish)   # linux-release.yml skips pre-releases
+
     def test_only_publish_can_write(self):
         self.assertEqual(re.findall(r"(?m)^permissions:\n  contents: read\n", self.text), ["permissions:\n  contents: read\n"])
         for job in ("plan", "build"):
