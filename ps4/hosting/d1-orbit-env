@@ -9,7 +9,8 @@ strike, story mission or raid launched from the Director starts that world's own
   - the sensor phase, sensor clients, world table and distinct host ids (orbit.env has them already; set explicitly so
     a template change cannot drop them)
   - D1_SCRIPTS_DIR_FOR = world=folder for EVERY world folder under ps4/scripts/56578 (the project's own scripts only);
-    D1_SCRIPTS_DIR stays unset, as the picker sets run (their folder is the world's own)
+    D1_SCRIPTS_DIR stays unset, as the picker sets run (their folder is the world's own); a world in the private override
+    (D1H_SCRIPTS_OVERRIDE_DIR/<world>/, dev keys, or everyone with <world>/.testers) replaces or adds its folder
   - never D1_AH_SCRIPTS_ASSIST (testers play it themselves); no D1_AH_ACTIVITY_REMAP (the Director picks the activity)
   - D1_AH_SCRIPTS_ACTIVITIES = RUN/activities-repo.txt: the release's scripts/activities.txt cut to the rows whose
     world (column 2) has a folder under ps4/scripts/56578 (a world with no folder and D1_SCRIPTS_DIR empty gets the
@@ -48,6 +49,16 @@ def main():
         if not re.fullmatch(r'[A-Za-z0-9_]{1,64}', w):
             o.die(WHO, f'odd world folder name {w!r}')
         worlds.append(f'{w}={d}')
+    # The private override (D1H_SCRIPTS_OVERRIDE_DIR/<world>/, as d1-activity-env): it replaces or adds that world's folder
+    # for dev keys, and for everyone once <world>/.testers exists. Nothing from it is in the repo.
+    override = os.environ.get('D1H_SCRIPTS_OVERRIDE_DIR', '')
+    if override and os.path.isdir(override):
+        dev = o.is_dev(os.environ.get('D1R_TESTER', ''))
+        for w in sorted(os.listdir(override)):
+            d = os.path.join(override, w)
+            if (os.path.isdir(d) and re.fullmatch(r'[A-Za-z0-9_]{1,64}', w)
+                    and (dev or os.path.exists(os.path.join(d, '.testers')))):
+                worlds = [x for x in worlds if x.split('=', 1)[0] != w] + [f'{w}={d}']
     if not worlds:
         o.die(WHO, f'no world folders under {root}')
 
