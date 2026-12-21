@@ -129,6 +129,11 @@ class RollingGate(unittest.TestCase):
         self.assertNotRegex(publish, r"--latest(?!=false)")
         self.assertNotIn("--prerelease", publish)   # linux-release.yml skips pre-releases
 
+    def test_release_launcher_has_the_webview_home(self):
+        build = job_block(self.text, "build")
+        self.assertIn("build.ps1 -Version $env:VERSION -WebViewUi", build)   # #1365: else no Test server choice
+        self.assertIn("actions/setup-node@", build)
+
     def test_only_publish_can_write(self):
         self.assertEqual(re.findall(r"(?m)^permissions:\n  contents: read\n", self.text), ["permissions:\n  contents: read\n"])
         for job in ("plan", "build"):

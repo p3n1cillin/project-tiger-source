@@ -230,10 +230,15 @@ jobs:
           foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay') {
             Copy-Item -LiteralPath "target/release/$b.exe" -Destination ../../ci-servers/
           }
+      # The home screen is the WebView2 UI (tools/launcher/ui, built with npm by build.ps1): without -WebViewUi the
+      # launcher has only the fallback home, which has no Test server choice (#1365; 0.1.33 and 0.1.34 shipped so).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - name: Build the launcher, stamped with the version
         shell: pwsh
         run: |
-          pwsh tools/launcher/build.ps1 -Version $env:VERSION
+          pwsh tools/launcher/build.ps1 -Version $env:VERSION -WebViewUi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item tools/launcher/build/Release/bin/Destiny.exe ci-Destiny.exe
       - name: Fetch the emulator build of that commit
