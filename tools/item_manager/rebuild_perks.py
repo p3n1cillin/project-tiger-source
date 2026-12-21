@@ -255,6 +255,41 @@ def derive_item_stats(
     return totals
 
 
+def subclass_stats(tg, spec: str) -> dict[int, int]:
+    """Armor (2), Agility (3), Recovery (4) from the subclass grid: each active node's 0x80801787
+    entries for those keys add fmin (roll_slot 255, fmin == fmax == 1.0 in content), so +1 per node.
+    """
+    g, active, roll_bytes = parse_spec(spec)
+    totals = {2: 0, 3: 0, 4: 0}
+    if g == 0xFFFF or not active:
+        return totals
+    _, d, nodes = tg.read_grid(g)
+    random_idx = 0
+    for n in nodes:
+        s0, s1 = n["steps"], n["end"]
+        steps_cnt = 1
+        stat_lists = []
+        for p in range(s0, s1 - 8, 4):
+            t = struct.unpack_from("<I", d, p)[0]
+            if t == TAG_STEP_LIST and p >= 8:
+                steps_cnt = int(struct.unpack_from("<Q", d, p - 8)[0])
+            elif t == TAG_STAT_LIST and p >= 8:
+                cnt = int(struct.unpack_from("<Q", d, p - 8)[0])
+                stat_lists.append([struct.unpack_from("<IffI", d, p + 8 + k * 16) for k in range(cnt)])
+        step_idx = 0
+        if steps_cnt > 1:
+            step_idx = roll_bytes[random_idx % 8] % steps_cnt
+            random_idx += 1
+        if n["index"] not in active or not stat_lists:
+            continue
+        for _, fmin, fmax, packed in stat_lists[step_idx] if step_idx < len(stat_lists) else stat_lists[0]:
+            key, roll_slot = packed & 0xFF, (packed >> 8) & 0xFF
+            if key in totals:
+                weight = fmin + (fmax - fmin) * (roll_bytes[roll_slot] / 255.0) if roll_slot < 8 else fmin
+                totals[key] += int(round(weight))
+    return totals
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--subclass", default=None)
@@ -294,6 +329,8 @@ def main() -> int:
             derived_items.append(int(spec.split(":")[0], 0))
             for k, v in got.items():
                 agg[k] = agg.get(k, 0) + v
+        if args.subclass:
+            agg.update(subclass_stats(tg, args.subclass))
         char_stats = {str(k): int(v) for k, v in agg.items()}
 
     out = {

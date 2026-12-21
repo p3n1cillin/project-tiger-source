@@ -163,3 +163,6 @@ script sc_fight():
 
 def fight_cleared():
     return fight_done
+
+def party_arrived():
+    return pt_hive_faction_spawn.is_triggered() or pt_servitor_spawn.is_triggered()

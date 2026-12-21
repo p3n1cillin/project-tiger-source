@@ -62,7 +62,28 @@ pub fn character<S: PlayerStore + ?Sized>(s: &S, chr: CharacterId) -> Result<sto
         .ok_or_else(|| Refusal { status: Status::UnknownError, why: format!("no character {chr:#x}") })
 }
 
+/// Take a sale's price.
+fn pay<S: PlayerStore + Clone>(work: &mut S, chr: CharacterId, costs: &[(u16, u32, u8)]) -> Result<(), Refusal> {
+    for &(ci, q, b) in costs {
+        if q == 0 {
+            continue;
+        }
+        let o = store::owner_of(b, chr);
+        let have = store::count(&*work, o, b, ci);
+        if have < u64::from(q) {
+            return refuse(Status::NoFunds, format!("{ci} (bucket {b:#x}): have {have}, price {q}"));
+        }
+        store::take(work, o, b, ci, q).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
+    }
+    Ok(())
+}
+
 pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, clock: Clock, opts: BuyOptions) -> Result<Purchase, Refusal> {
+    let bundle_quantity = std::env::var("D1_VENDOR_BUNDLE_QUANTITY").as_deref() == Ok("1");
+    buy_with_quantity(s, m, chr, vendor, sale, clock, opts, bundle_quantity)
+}
+
+fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, clock: Clock, opts: BuyOptions, bundle_quantity: bool) -> Result<Purchase, Refusal> {
     let Some(sold) = m.sales.get(&(vendor, sale)).cloned() else {
         return refuse(Status::NotAvailable, format!("vendor {vendor} has no sale {sale}"));
     };
@@ -89,19 +110,15 @@ pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vend
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::check(&work, m, chr, vendor, sale, &title, clock)?;
     }
+    if let Some(&engram) = m.t.sealed_engrams.get(&sold.item) {
+        pay(&mut work, chr, &sold.costs)?;
+        let p = cryptarch::open(&mut work, m, &c, engram, sold.item, sold.bucket, None)?;
+        *s = work;
+        return Ok(Purchase { what: format!("vendor {vendor} sale {sale}: bought for {:?}, {}", sold.costs, p.what), ..p });
+    }
     let row = m.t.items.get(&sold.item).copied();
     check_collection(&work, chr, sold.bucket, sold.item, sold.instanced, row.map(|r| r.item_type))?;
-    for &(ci, q, b) in &sold.costs {
-        if q == 0 {
-            continue;
-        }
-        let o = store::owner_of(b, chr);
-        let have = store::count(&work, o, b, ci);
-        if have < u64::from(q) {
-            return refuse(Status::NoFunds, format!("{ci} (bucket {b:#x}): have {have}, price {q}"));
-        }
-        store::take(&mut work, o, b, ci, q).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
-    }
+    pay(&mut work, chr, &sold.costs)?;
     if sold.bucket == store::TEMPORARY {
         // A "Collect" sale: the price is a finished bounty or quest item, and the item is a
         // temporary reward pseudo-item (bucket 0x13 holds one slot). Nothing is stored: the rewards
@@ -124,7 +141,11 @@ pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vend
                              what: format!("vendor {vendor} sale {sale}: handed in {:?}; rewards {granted}", sold.costs) });
     }
     let max = row.map(|r| r.max_stack).unwrap_or(0);
-    let (item, slot) = deliver(&mut work, chr, sold.item, sold.instanced, sold.bucket, 1, max)?;
+    let quantity = if bundle_quantity && !sold.instanced { rule.map_or(1, |r| r.quantity.max(1)) } else { 1 };
+    if max != 0 && quantity > max {
+        return refuse(Status::NoInventorySpace, format!("sale quantity {quantity} exceeds the stack cap {max}"));
+    }
+    let (item, slot) = deliver(&mut work, chr, sold.item, sold.instanced, sold.bucket, quantity, max)?;
     let receipt = match rule {
         Some(r) if r.refund_policy != 0 => {
             let window = opts.refund_window.unwrap_or(u64::from(r.refund_limit) * 60);
@@ -147,6 +168,23 @@ pub fn buy<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vend
                       if receipt.is_some() { "; refundable" } else { "" }),
         item, bucket: sold.bucket, slot, receipt,
     })
+}
+
+#[cfg(test)]
+#[test]
+fn material_exchange_delivers_the_manifest_bundle_for_one_price() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, WEDNESDAY};
+    let m = market();
+    let sold = &m.sales[&(16, 36)];
+    let (currency, price, bucket) = sold.costs[0];
+    let owner = store::owner_of(bucket, CHR);
+    let mut s = rich();
+    let before = store::count(&s, owner, bucket, currency);
+    let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+    let p = buy_with_quantity(&mut s, &m, CHR, 16, 36, clock, BuyOptions::default(), true).unwrap();
+    assert_eq!(p.item.quantity, 20);
+    assert_eq!(store::count(&s, owner, bucket, currency), before - u64::from(price));
 }
 
 /// The one-at-a-time rules a new item meets, shared by a purchase and `give`: a bounty or quest
@@ -201,6 +239,10 @@ pub(crate) fn weapon_slot_sub(bucket: u8) -> Option<(u16, &'static str)> {
         0x03 => Some((616, "special")),
         0x04 => Some((614, "heavy")),
         0x24 => Some((1182, "artifact")), // flag 4998 -> sub 1182 in the live client's flag table (d1-flagtable.py, 17 Dec)
+        // Each pushed alone to a live 56578 client: the padlock it opened (19 Dec, run twr2).
+        0x0C => Some((610, "ship")),
+        0x0D => Some((613, "vehicle")),
+        0x1B => Some((609, "shader")),
         _ => None,
     }
 }

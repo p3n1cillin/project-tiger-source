@@ -82,12 +82,9 @@ impl Framework {
     }
 }
 
-/// The client's activity table, index -> hash (`D1_AH_ACTIVITY_TABLE`, else this checkout's
-/// `characters/activity-table.tsv`, the table the checkpoint store reads).
+/// The client's activity table, index -> hash, the table the checkpoint store reads.
 pub fn activity_table_from_env() -> HashMap<u16, u32> {
-    let table = std::env::var("D1_AH_ACTIVITY_TABLE")
-        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/characters/activity-table.tsv").to_string());
-    let by_hash = crate::checkpoints::read_activity_table(&std::fs::read_to_string(&table).unwrap_or_default());
+    let by_hash = crate::checkpoints::activity_table_from_env().unwrap_or_default();
     let mut m = HashMap::new();
     for (h, i) in by_hash {
         m.entry(i).or_insert(h);

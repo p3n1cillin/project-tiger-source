@@ -56,7 +56,11 @@ struct Preflight {
 };
 // Decides. Refuse only when it is known not to fit: availBytes + growableBytes < needMb. When the growth is not known and the free commit
 // alone is too small, Warn (the emulator may still start). `drive` names the page-file drive for the message ("C:"), may be empty.
+// Only when the fit depends on the page file growing, `probe(bytes, error)` (if given) tries the allocation itself: bytes = the need without
+// the margin; false = Windows refused it (`error` goes in the log) and the result is Refuse, asking to free the part missing from the free
+// commit now (never 0).
+using CommitProbe = std::function<bool(unsigned long long bytes, std::string& error)>;
 Preflight commitPreflight(unsigned long long needMb, unsigned long long availCommitBytes, unsigned long long growableBytes, bool growthKnown,
-                          const std::string& drive = std::string());
+                          const std::string& drive = std::string(), const CommitProbe& probe = CommitProbe());
 
 }  // namespace d1l

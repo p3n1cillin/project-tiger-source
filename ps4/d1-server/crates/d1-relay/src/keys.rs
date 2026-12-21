@@ -155,7 +155,17 @@ fn parse(bytes: &[u8]) -> anyhow::Result<Vec<(String, KeyHit)>> {
             tracing::warn!("keys file: skipping an entry with an invalid tester id");
             continue;
         }
-        let account = parse_account(&e);
+        let mut account = parse_account(&e);
+        // One Guardian name, one account: a name already held by another account (case aside) is refused
+        // for this key, which keeps working without the account.
+        if let Some(a) = &account {
+            let taken = entries.iter().filter_map(|(_, h): &(String, KeyHit)| h.account.as_ref())
+                .any(|o| o.name.eq_ignore_ascii_case(&a.name) && o.account != a.account);
+            if taken {
+                tracing::warn!(tester = %e.tester, "keys file: the Guardian name is already another account's; this key gets no account");
+                account = None;
+            }
+        }
         if account.is_none() && (e.account.is_some() || e.name.is_some() || e.start.is_some()) {
             let any = e.account.is_some()
                 || e.name.is_some()
@@ -363,6 +373,18 @@ mod tests {
         assert_eq!(v.len(), 1, "the key stays usable");
         assert_eq!(v[0].1.tester, "alice");
         v[0].1.account.clone()
+    }
+
+    #[test]
+    fn a_guardian_name_belongs_to_one_account() {
+        let body = r#"{"keys":[
+            {"key_sha256":"a1","tester":"alice","account":"a000000000001","name":"Ghost","start":"fresh"},
+            {"key_sha256":"a2","tester":"alice","account":"a000000000001","name":"Ghost","start":"fresh"},
+            {"key_sha256":"b1","tester":"bob","account":"a000000000002","name":"gHOST","start":"fresh"}]}"#;
+        let v = parse(body.as_bytes()).unwrap();
+        assert_eq!(v.len(), 3, "every key stays usable");
+        assert!(v[0].1.account.is_some() && v[1].1.account.is_some(), "the same account may hold several keys");
+        assert_eq!(v[2].1.account, None, "another account may not take the name");
     }
 
     #[test]

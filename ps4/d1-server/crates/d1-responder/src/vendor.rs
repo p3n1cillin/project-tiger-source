@@ -1134,6 +1134,8 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
 }
 
 fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: crate::vendors::purchase::BuyOptions) -> anyhow::Result<String> {
+    let t = crate::tables::tables();
+    let opens = t.decode_sales.contains_key(&(vendor, sale)) || st.sales.get(&(vendor, sale)).is_some_and(|s| t.sealed_engrams.contains_key(&s.item));
     let p = with_wire_store(st, |w, sales| {
         let m = crate::social_hooks::market(sales);
         let chr = w.character.id;
@@ -1144,6 +1146,14 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
     } else {
         None
     };
+    // A decoded item comes with its perks (the grid's auto-unlocked nodes) under D1_ENGRAM_SOURCES.
+    let sidecar = sidecar.map(|(soid, wire)| {
+        if crate::vendors::cryptarch::engram_sources_on() && opens {
+            (soid, crate::rewards::item_instance::with_grid(wire))
+        } else {
+            (soid, wire)
+        }
+    });
     publish(st, sidecar, &format!("purchase: {}", p.what), None)?;
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
@@ -1409,12 +1419,14 @@ const REPAIR_ATTEMPTS: u32 = 24;
 /// profile then equips for them is followed into the in-world loadout
 /// ([`crate::player_store::follow_equip`]) when the stored peer card does not already name it, so a
 /// follow that failed earlier is retried by the next run.
-pub fn repair_loadout_after_signon() {
+///
+/// Also run for `who` when the first ship is given, so it shows in orbit without a new sign-in.
+pub fn repair_loadout_after_signon(who: Option<crate::player_store::Identity>) {
     if !signon_loadout_repair_enabled() {
         return;
     }
-    std::thread::spawn(|| {
-        crate::players::run_as(None, || {
+    std::thread::spawn(move || {
+        crate::players::run_as(who, || {
             let mut why = String::new();
             for attempt in 0..REPAIR_ATTEMPTS {
                 if attempt > 0 {
@@ -1481,6 +1493,18 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
         }
         tracing::warn!("      ⭐⭐ {what}; profile push written");
     }
+    // Opened engrams handed out until December 2026 become the sealed ones, which a Cryptarch takes.
+    for (at, soid, sealed) in opened_engrams(&st.profile) {
+        let before = Snapshot::of(st);
+        st.profile[at..at + 2].copy_from_slice(&sealed.to_le_bytes());
+        let done = item_sidecar(&st.template, soid, sealed, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))
+            .and_then(|sc| publish(st, Some(sc), &format!("sign-on repair: engram {soid:#x} sealed again ({sealed})"), None));
+        if let Err(e) = done {
+            before.restore(st);
+            return Err(e);
+        }
+        tracing::warn!("      ⭐⭐ SIGN-ON REPAIR ENGRAM: {soid:#x} is content {sealed} now, which a Cryptarch takes");
+    }
     let profile = st.profile.clone();
     drop(guard);
     // Outside the locks: which entries the stored peer card does not name yet.
@@ -1488,6 +1512,19 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     Ok(if follow.is_empty() { Outcome::Nothing } else { Outcome::Done(follow) })
 }
 
+
+/// The held opened engrams ([`crate::tables::Tables::sealed_engrams`]): `(offset of the slot, instance, the sealed engram)`.
+fn opened_engrams(profile: &[u8]) -> Vec<(usize, u64, u16)> {
+    (0..340usize)
+        .filter_map(|s| {
+            let at = crate::store::PROFILE_SLOTS + 32 * s;
+            let x = profile.get(at..at + 16)?;
+            let soid = u64::from_le_bytes(x[8..16].try_into().ok()?);
+            let sealed = *crate::tables::tables().sealed_engrams.get(&u16::from_le_bytes([x[0], x[1]]))?;
+            (soid != 0).then_some((at, soid, sealed))
+        })
+        .collect()
+}
 
 /// The activity index of A Guardian Rises (hash 0x6e0dae89) in the record's completions.
 const SIGNON_BACKFILL_ACTIVITY: u16 = 164;
@@ -2115,7 +2152,7 @@ mod tests {
         let _guard = KnobGuard(std::env::var_os("D1_SIGNON_LOADOUT_REPAIR"));
         std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", "0");
         assert!(!signon_loadout_repair_enabled());
-        repair_loadout_after_signon(); // returns without spawning: no store is needed
+        repair_loadout_after_signon(None); // returns without spawning: no store is needed
         std::env::set_var("D1_SIGNON_LOADOUT_REPAIR", "1");
         assert!(signon_loadout_repair_enabled());
         std::env::remove_var("D1_SIGNON_LOADOUT_REPAIR");

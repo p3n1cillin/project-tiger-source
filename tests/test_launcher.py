@@ -223,7 +223,7 @@ class SessionScript(unittest.TestCase):
 
     def test_the_settings_window_writes_no_line_for_the_default_frame_rate(self):
         src = (LAUNCHER / "src" / "destiny_settings.cpp").read_text(encoding="utf-8")
-        self.assertRegex(src, r'if \(v\.fps < 0\) knobs\.erase\("D1_FPS"\)')
+        self.assertRegex(src, r'if \(v\.fps == -1\) knobs\.erase\("D1_FPS"\)')
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_the_settings_discord_switch_turns_the_presence_off(self):

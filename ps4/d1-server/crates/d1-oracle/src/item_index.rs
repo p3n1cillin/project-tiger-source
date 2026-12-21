@@ -118,6 +118,7 @@ pub const FIXTURE_56578_PATH: &str = "ps4/fixtures/56578/items/item-content-inde
 /// The committed derived tables for build 56578, under `<fixtures root>/56578/items/`.
 pub const FIXTURE_ART_NAME: &str = "item-art-arrangement.tsv";
 pub const FIXTURE_DYES_NAME: &str = "item-default-dyes.tsv";
+pub const FIXTURE_LOCKED_DYES_NAME: &str = "item-locked-dyes.tsv";
 pub const FIXTURE_WEAPON_STATS_NAME: &str = "weapon-base-stats.tsv";
 
 /// Where a committed 56578 item fixture lives: `$D1_FIXTURES` (the fixtures root, i.e. the folder

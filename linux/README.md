@@ -93,7 +93,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_GAME` | the base dump folder (holds `eboot.bin`, `sce_sys`, `packages`) |
 | `D1_UPDATE` | the update folder (default: `$D1_GAME-UPDATE`) |
 | `D1_SRC` | this repository (or the release folder that holds `tools/` and `ps4/`) |
-| `D1_EMU` | the folder holding the built `shadps4` |
+| `D1_EMU` | the folder holding the built `shadps4` (with only `D1_EMU_BIN` set, `$D1_DATA/emulator` is used) |
 | `D1_DATA` | generated files and run folders (default `${XDG_DATA_HOME:-~/.local/share}/D1Reimagined`) |
 | `D1_SERVER_BIN` | the server programs, if not `$D1_SRC/ps4/d1-server/target/release` |
 | `D1_EMU_BIN` | the emulator program, if not `$D1_EMU/shadps4`: a program or a `.AppImage` (unpacked once into `$D1_DATA/appimage/`) |
@@ -102,6 +102,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_FPS`, `D1_FULLSCREEN`, `D1_OVERLAY`, `D1_FPS_FAST_GUARD`, `D1_FPS_FLOOR`, `D1_MOUSE_*`, `D1_KBM_PROMPTS`, `D1_PC_LAYOUT`, `D1_PAD_KEEP_KEYBOARD` | passed on to the emulator when set (what `d1-launcher.py` writes; `D1_LINUX_EMU_ENV` does the same by hand) |
 | `D1_FPS60` | `1`: the 60 Hz engine clock client patch instead of the stock 30 Hz one (the launcher's "Frame rate above 30 (experimental)"; the first mission's Breach to Divide transition can crash above 30, issue 662) |
 | `D1_LINUX_EMU_ENV` | extra emulator knobs for one run, e.g. `"D1_FPS=30"` |
+| `SDL_VIDEODRIVER` | the emulator window's video driver. On a Wayland desktop with the NVIDIA driver (and XWayland running) a start sets `x11` itself, because the window can fail there ("Failed to create swapchain: ErrorSurfaceLostKHR"); set it yourself (e.g. `wayland`) to choose |
 | `D1_LINUX_NET` | `auto` (default: lab for `run`, contained for `hosted` when the emulator has it), `contained` or `lab`; see below |
 | `D1_PLAYER_NAME` | your Guardian's name (3 to 16 letters, digits, `_` or `-`; default `D1Guardian`): `config` and every start put it in `users.json` as the name the emulator signs in with. The launcher passes the name of your account on the project's servers for hosted runs |
 
@@ -124,8 +125,17 @@ A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the 
 ```sh
 ./linux/d1-linux.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./linux/d1-linux.sh config           # once
-./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
+./linux/d1-linux.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower, hosted together
 ```
+
+`hosted together` is Play together (beta), the Windows launcher's `Start-D1Session.ps1 -Session together`: Orbit in the shared server set,
+where the testers invite each other from the game's own roster. You start there with a copy of your Guardian; what you earn there stays there.
+The relay client runs with `--session together` and says, before `ready`, which address and Guardian name you have in the set
+(`d1-relay: peer address=10.78.0.<1-12> player=<NAME>`). The script hands the address to the emulator as `D1_NET_SELF` and signs in
+with that name; neither is printed. If the line is missing or not that shape, or the relay does not know the session, the start stops with
+"Our servers can't do Play together yet. Turn it off in Settings to play on your own." It needs the emulator build that ships with 0.1.29.
+In the launcher it is Settings > Servers > Play together (beta) (`D1_LAUNCHER_PLAY_TOGETHER`, off by default, Our servers only): with it on,
+Play on Orbit starts `together`; the missions, strikes and the Tower are unchanged. This is offline-tested only (see the PR).
 
 `hosted tower` is the Windows launcher's Tower session: on our servers the Tower is Mission 1's own start (the hosted set plays
 a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North). The Windows launcher gives the relay `--session tower`

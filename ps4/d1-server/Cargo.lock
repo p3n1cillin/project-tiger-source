@@ -1233,6 +1233,7 @@ dependencies = [
 name = "d1-mp"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "d1-bap",
  "serde",
  "serde_json",
@@ -1320,6 +1321,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "shadnet-wire",
  "tokio",
  "tracing",
  "tracing-subscriber",

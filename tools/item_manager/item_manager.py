@@ -526,7 +526,16 @@ def place_of(item):
     if t in QUESTS_TYPES or b in ("BUCKET_BOUNTIES", "BUCKET_MISSION", "BUCKET_TEMPORARY",
                                   "BUCKET_BOOK_SMALL", "BUCKET_BOOK_LARGE"):
         return "quests"
-    return "gear"
+    # No manifest entry to go by (an unnamed item): the game's own bucket still says what it is.
+    return BUCKET_PLACES.get(item.get("bucket"), "gear")
+
+
+BUCKET_PLACES = {
+    1: "consumables", 2: "weapons", 3: "weapons", 4: "weapons", 5: "consumables",
+    7: "armour", 8: "armour", 9: "armour", 10: "armour", 11: "armour",
+    12: "ships", 13: "sparrows", 14: "ghosts", 15: "quests", 25: "emblems", 26: "quests", 27: "shaders",
+    28: "emotes", 29: "ornaments", 30: "sparrows", 36: "artifacts", 37: "ornaments",
+}
 
 
 # Bucket -> index in the profile's 20 x u64 equipped array. This is the responder's measured
@@ -736,9 +745,15 @@ def load_manifest():
         banner = os.path.basename(d.get("secondaryIcon") or "")  # an emblem's full banner
         if banner == "missing_icon.png":  # Bungie's placeholder for items that have no banner
             banner = ""
+        # The English file leaves out names that are the same in every language (the shader Blacksmith);
+        # the base file has them, and "###..." where the game hides one.
+        base_name = d.get("itemName") or ""
+        if base_name.startswith("###"):
+            base_name = ""
         out[int(key)] = {
             "banner": banner,
-            "name": (t.get("itemName") or "").strip(), "type": t.get("itemTypeName") or "",
+            "name": (t.get("itemName") or base_name).strip(),
+            "type": t.get("itemTypeName") or d.get("itemTypeName") or "",
             "about": t.get("itemDescription") or "", "icon": icon,
             "damage": next((DAMAGE[x] for x in d.get("damageTypes") or [] if x in DAMAGE), ""),
             "stats": [[n, stats[n]] for n in SHOWN_STATS if n in stats],
@@ -891,6 +906,10 @@ def load_items():
             m = manifest.get(int(h, 16), {}) if h else {}
             bucket = bucket_of(c, m.get("bucket_hash"))  # None: the game's bucket is not known
             first, count, scope = BUCKETS.get(bucket, (0, 0, -1))
+            # A "Classified" item's manifest entry is blanked, so its class 0 is no answer, not Titan. Armour and
+            # subclasses keep it: they do belong to one class, and which one is not known.
+            if (m.get("name") or name).lower() == "classified" and cls == 0 and bucket not in (6, 7, 8, 9, 10, 11):
+                cls = 3
             # Hosted: pictures are refused there, and asking for each one used up the relay's connection limit.
             icon, banner = ("", "") if HOSTED else (m.get("icon", ""), m.get("banner", ""))
             items[c] = {

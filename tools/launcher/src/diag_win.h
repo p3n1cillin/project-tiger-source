@@ -52,6 +52,8 @@ struct CommitReading {
     std::string error;
 };
 CommitReading readCommit();
+// Asks Windows for `bytes` of page-file-backed commit (a mapping, closed at once, nothing mapped or touched). False with the Windows error.
+bool probeCommit(unsigned long long bytes, std::string& error);
 // system.txt, ready to put in a report (not yet redacted).
 std::string systemText(const Inputs& in);
 // windows-events.txt: the Application log's records of our programs and the System log's display-driver resets, last 14 days. `roots`

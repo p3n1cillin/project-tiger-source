@@ -60,20 +60,25 @@ pub const STEP_ENDS: [(u32, u32, u16); 3] =
 pub fn step_content(class: u32, step: u32) -> Result<u16, String> {
     let root = ROOTS.iter().find(|r| r.0 == class).ok_or_else(|| format!("class {class} has no starter questline"))?.1;
     let line = crate::content::item_hash(root).ok_or_else(|| format!("questline root {root} has no item hash"))?;
+    line_step(line, step)
+}
+
+/// The content index of step `step` of the questline whose item hash is `line`.
+pub(super) fn line_step(line: u32, step: u32) -> Result<u16, String> {
     let def = crate::rewards::tables::tables().quests.values()
         .find(|q| q.questline == line && q.position == step as i32)
         .ok_or_else(|| format!("questline {line} lists no step at position {step}"))?;
     crate::content::item_index(def.hash).ok_or_else(|| format!("step {} (hash {}) has no content index", step, def.hash))
 }
 
-/// Every step of the questline that exists, by position, with its content index when it has one.
-fn questline(class: u32) -> Vec<u16> {
-    (0..16).map_while(|n| step_content(class, n).ok()).collect()
+/// Every step of the questline `line` that exists, by position, with its content index when it has one.
+fn line_steps(line: u32) -> Vec<u16> {
+    (0..16).map_while(|n| line_step(line, n).ok()).collect()
 }
 
-/// An item of `class`'s starter questline the character holds: `(instance, step)`.
-pub fn held(s: &Snapshot, class: u32) -> Option<(u64, u32)> {
-    let steps = questline(class);
+/// An item of questline `line` the character holds: `(instance, step)`.
+pub(super) fn held_line(s: &Snapshot, line: u32) -> Option<(u64, u32)> {
+    let steps = line_steps(line);
     let (first, count, _) = crate::vendor::bucket(0x25)?;
     (first..first + count).filter_map(|slot| {
         let (content, instance, ..) = s.profile_slot(slot);
@@ -82,7 +87,13 @@ pub fn held(s: &Snapshot, class: u32) -> Option<(u64, u32)> {
     }).next()
 }
 
-fn new_step(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<u64, String> {
+/// An item of `class`'s starter questline the character holds: `(instance, step)`.
+pub fn held(s: &Snapshot, class: u32) -> Option<(u64, u32)> {
+    let root = ROOTS.iter().find(|r| r.0 == class)?.1;
+    held_line(s, crate::content::item_hash(root)?)
+}
+
+pub(super) fn new_step(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<u64, String> {
     let soid = s.minted.first().copied().unwrap_or(0);
     let element = crate::rewards::item_instance::quest_step_element(template, soid, content).map_err(|e| format!("{e:#}"))?;
     s.give_instance(content, element)
@@ -314,7 +325,7 @@ mod tests {
     fn each_class_resolves_its_steps_from_the_manifest_and_agrees_with_the_turn_in_table() {
         let t = crate::tables::tables();
         for (class, root) in ROOTS {
-            let steps = questline(class);
+            let steps = ROOTS.iter().find(|r| r.0 == class).and_then(|r| crate::content::item_hash(r.1)).map(line_steps).unwrap_or_default();
             assert_eq!(steps.len(), 7, "class {class}");
             for pair in steps.windows(2) {
                 assert_eq!(t.bounties[&pair[0]].next, Some(pair[1]), "class {class}: the 402 turn-in's next step");

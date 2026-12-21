@@ -208,6 +208,11 @@ pub trait ActivityRewards {
     fn tutorial_special_weapon(&mut self, _character: &CharacterRef) -> Result<(), String> {
         Ok(())
     }
+    /// `count` enemies the character killed (one udt 18 chain from its own client, PvE only): the
+    /// store pays `D1_KILL_XP` for each. The default does nothing.
+    fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// The rewards a host reports with until stream O's forwarder is plugged in: each grant is

@@ -59,6 +59,15 @@ def first_used():
 
 def disarm_first():
     obj_placement_m0_5_o1.disarm()
+    sc_first_console.wake()
+
+# The console's own position ends its use: 1 releases the player's Ghost, without which the next console
+# cannot be used. Positions and times after the use: the Restoration capture.
+script sc_first_console():
+    sleep(28.5)
+    obj_placement_m0_5_o1._object.set_device_position(1)
+    sleep(8)
+    obj_placement_m0_5_o1._object.set_device_position(0)
 
 def arm_second():
     obj_placement_m0_5_o2.arm()
@@ -70,3 +79,12 @@ def disarm_second():
     obj_placement_m0_5_o2.disarm()
     # The live server sends the map marker only after the second scan (Restoration capture, 1 s after the use).
     o_m0_5_map_marker.create()
+    sc_second_console.wake()
+
+script sc_second_console():
+    sleep(1.1)
+    obj_placement_m0_5_o2._object.set_device_position(0.1)
+    sleep(9.5)
+    obj_placement_m0_5_o2._object.set_device_position(1)
+    sleep(15)
+    obj_placement_m0_5_o2._object.set_device_position(0)
