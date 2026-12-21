@@ -566,6 +566,12 @@ class SetRunDryRun(unittest.TestCase):
         text = (logs / 'server-environment.txt').read_text(encoding='utf-8')
         return dict(l.split('=', 1) for l in text.splitlines()), (logs / 'set.log').read_text(encoding='utf-8'), r.stdout
 
+    def test_together_imports_each_players_guardian_unless_fresh(self):
+        env, _, _ = self.run_set('together')
+        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
+        env, _, _ = self.run_set('together', flags=['together-fresh.on'])
+        self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
+
     def test_mission1_with_the_store_flag_gets_the_full_store(self):
         env, log, out = self.run_set('mission1', flags=['store-lab.on'])
         self.assertEqual(env['D1_STORE'], '1')

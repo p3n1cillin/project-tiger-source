@@ -327,6 +327,9 @@ if [[ $together == 1 ]]; then
   # friends.on: the roster lists each player's friends (the website's list, written by d1-friends-sync), not everyone. Off
   # until players can add friends from the launcher, or every roster would be empty.
   if d1h_flag friends.on && [[ -f $D1H_PRIVATE/friends.tsv ]]; then printf '%s\n' "D1_MP_FRIENDS=$D1H_PRIVATE/friends.tsv" >> "$RUN/together.env"; fi
+  # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
+  # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
+  if d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
   merge_env "$RUN/together.env"
   log "together: the shared set, store=$D1R_STORE_DIR"
   # #1255 together-new.on: Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
