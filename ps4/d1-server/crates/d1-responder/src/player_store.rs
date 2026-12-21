@@ -2263,6 +2263,9 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             tracing::warn!("      💾 player store: '{player}' ({:#x}) opened beside the responder's own player (D1_MP=1)", id.account);
             let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
             map.insert(id.account, m);
+            // The sign-on loadout repair global() runs for the responder's own player (a held,
+            // unequipped ship or primary). It runs on its own thread, after this lock is released.
+            crate::vendor::repair_loadout_after_signon(Some(*id));
             Some(m)
         }
         Err(e) => {
@@ -6304,6 +6307,9 @@ pub enum Command {
     /// activity (`activity_complete`); `complete` for the player the target names, now (run fg2h).
     /// `aside` (the lab's remap stand-in, run fg2i) keeps field [6] on the served activity.
     Completed(crate::rewards::remote::GrantTarget, u32, bool),
+    /// `kill CHARACTER [count=N]`: the activity host reports N (1..=100) enemy kills by the player;
+    /// the store pays `D1_KILL_XP` for each to the character and its equipped items, and pushes.
+    Kill(crate::rewards::remote::GrantTarget, u32),
     /// `started CHARACTER ACTIVITY_HASH`: the activity host served the activity at the join; field
     /// [6] names it, completed 0, as the live host's profile push at the join did (run fg2j).
     Started(crate::rewards::remote::GrantTarget, u32),
@@ -6354,6 +6360,17 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
                 .filter(|_| f.len() == 4)
                 .ok_or_else(|| anyhow::anyhow!("{line:?}: lockout takes N ENCOUNTER week=W"))?;
             Command::Lockout(num(1)? as u16, f[2].to_string(), week)
+        }
+        Some("kill") => {
+            let (who, count) = match f.as_slice() {
+                [_, who] => (who, 1),
+                [_, who, c] => {
+                    let n = c.strip_prefix("count=").and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=100).contains(n));
+                    (who, n.ok_or_else(|| anyhow::anyhow!("{line:?}: count is 1 to 100"))?)
+                }
+                _ => anyhow::bail!("{line:?}: kill takes CHARACTER [count=N]"),
+            };
+            Command::Kill(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, count)
         }
         Some("grant") => Command::Grant(crate::rewards::remote::parse(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
         Some("handoff") => Command::HandOff(crate::rewards::remote::parse_handoff(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
@@ -6449,6 +6466,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
         Command::StartOver => None,
         Command::Grant(g) => target_store(&g.target).ok().map(|(m, _)| m),
         Command::HandOff(h) => target_store(&h.target).ok().map(|(m, _)| m),
+        Command::Kill(t, _) => target_store(t).ok().map(|(m, _)| m),
         Command::Completed(t, ..) | Command::Started(t, ..) | Command::Ended(t, ..) => target_store(t).ok().map(|(m, _)| m),
         _ => current_store(),
     }
@@ -6506,6 +6524,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             return Ok(format!("lockout {a}: {encounter} paid in week {week}"));
         }
         Command::Grant(g) => return grant_for_player(g),
+        Command::Kill(target, count) => {
+            let (m, who) = target_store(target)?;
+            return crate::players::run_as(who, || run_kill(m, *count));
+        }
         Command::HandOff(h) => {
             let (m, who) = target_store(&h.target)?;
             return crate::players::run_as(who, || run_handoff(m, h));
@@ -6744,6 +6766,83 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
     write_push_with_item(&payload, Some((instance, &element)))?;
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
+}
+
+/// `D1_KILL_XP`: the XP one enemy kill is worth. Off (unset, empty, 0) and above 10000 are refused.
+fn kill_xp() -> anyhow::Result<u32> {
+    let n = std::env::var("D1_KILL_XP").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(0);
+    anyhow::ensure!(n > 0, "D1_KILL_XP is off: the kill is not paid");
+    anyhow::ensure!(n <= 10_000, "D1_KILL_XP {n} is above 10000: refused");
+    Ok(n)
+}
+
+/// `total` XP to the character (the level curve, then prestige) and, at `grid.xp_share`, to each
+/// of the decoded `elements` that has a talent grid; the others are dropped from the list. No I/O:
+/// the caller pushes.
+fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32) -> anyhow::Result<progression::XpGrant> {
+    use crate::investment::snapshot::element as el;
+    let g = PlayerStore::add_xp(s, total)?;
+    let share = (u64::from(total) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
+    elements.retain_mut(|(_, e)| {
+        if el::u16_at(e, el::GRID) == 0xFFFF {
+            return false;
+        }
+        let xp = el::u32_at(e, el::XP).saturating_add(share);
+        el::set_i32(e, el::XP, xp as i32);
+        true
+    });
+    Ok(g)
+}
+
+/// A `kill` from the activity host: `D1_KILL_XP` x `count` to the character and its equipped items
+/// (the subclass included when it has a grid), then the profile and the items pushed.
+fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
+    use crate::investment::snapshot::element as el;
+    let total = kill_xp()?.saturating_mul(count);
+    let oracle = crate::vendor::oracle_path();
+    let (object, payload, level_before) = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        (s.chr().profile_object.clone(), s.chr().profile.clone(), store_level(&s))
+    };
+    let obj = match (object, &payload) {
+        (Some(o), _) => o,
+        (None, Some(p)) => crate::vendor::decode_object(&oracle, "0x80801743", p, "kill-xp-in")?,
+        (None, None) => anyhow::bail!("no served profile to pay"),
+    };
+    let held: Vec<(u64, Vec<u8>)> = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        (0..progression::layout::EQUIPPED_COUNT)
+            .map(|i| u64::from_le_bytes(obj[progression::layout::EQUIPPED + 8 * i..][..8].try_into().unwrap()))
+            .filter(|id| *id != 0)
+            .filter_map(|id| s.chr().items.iter().find(|i| i.soid == id).map(|i| (id, i.element.clone())))
+            .collect()
+    };
+    let mut elements = Vec::new();
+    for (id, encoded) in held {
+        match crate::vendor::decode_object(&oracle, "0x80801732", &encoded, "kill-xp-el") {
+            Ok(e) if e.len() > el::GRID + 2 => elements.push((id, e)),
+            _ => tracing::warn!("      ⛔ kill XP: item {id:#x} did not decode; it gets none"),
+        }
+    }
+    let what = {
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        if s.chr().profile_object.is_none() {
+            s.chr_mut().profile_object = Some(obj);
+        }
+        let g = apply_kill_xp(&mut s, &mut elements, total)?;
+        let what = format!("kill XP +{total} ({count} kill(s)): level {} -> {}, prestige {} -> {}, {} item(s)",
+                           g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len());
+        what
+    };
+    push_store_state(m, false, true, &elements, &what)?;
+    // The client shows the level of its cards, which are otherwise sent at sign-in only.
+    let level = view(store_level).flatten().unwrap_or(0);
+    if level_before.is_some_and(|b| b != level) {
+        if let Err(e) = set_card_level(level) {
+            return Ok(format!("{what}; the cards' level not changed ({e:#})"));
+        }
+    }
+    Ok(what)
 }
 
 /// XP the Guardian earned outside a store command (a bounty's), given to the equipped subclass and
@@ -7177,11 +7276,31 @@ fn start_control(path: PathBuf) {
     });
 }
 
+/// One player's kills in the same read are paid together: every payment re-encodes the profile and pushes the items.
+fn merge_kills<'a>(commands: impl Iterator<Item = (&'a str, anyhow::Result<Command>)>) -> Vec<(&'a str, anyhow::Result<Command>)> {
+    let mut out: Vec<(&str, anyhow::Result<Command>)> = Vec::new();
+    for (line, command) in commands {
+        if let Ok(Command::Kill(who, n)) = &command {
+            let earlier = out.iter_mut().find_map(|(_, c)| match c {
+                Ok(Command::Kill(w, total)) if w == who => Some(total),
+                _ => None,
+            });
+            if let Some(total) = earlier {
+                *total = total.saturating_add(*n);
+                continue;
+            }
+        }
+        out.push((line, command));
+    }
+    out
+}
+
 fn control_loop(path: PathBuf) {
     loop {
         if let Some(text) = take_commands(&path) {
-            for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-                match parse_command(line).and_then(run_command) {
+            let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+            for (line, command) in merge_kills(lines.map(|l| (l, parse_command(l)))) {
+                match command.and_then(run_command) {
                     Ok(w) => tracing::warn!("      💾 control {line:?}: {w}"),
                     Err(e) => tracing::warn!("      ⛔ control {line:?}: {e:#}"),
                 }
@@ -8406,6 +8525,71 @@ mod tests {
         assert_eq!(parse_command("checkpoint 164 the divide").unwrap(), Command::Checkpoint(164, "the divide".into()));
         assert!(parse_command("teleport 3").is_err());
         assert!(edit_profile(&mut o, &Command::Checkpoint(1, String::new()), &s).is_err());
+    }
+
+    #[test]
+    fn a_kill_line_parses_with_a_count_of_1_to_100() {
+        use crate::rewards::remote::GrantTarget;
+        assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), 1));
+        assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), 100));
+        for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn one_players_kills_in_a_read_are_paid_together() {
+        use crate::rewards::remote::GrantTarget;
+        let lines = ["kill 0xd100000000000101", "xp 5", "kill 0xd100000000000102", "kill 0xd100000000000101 count=3", "kill"];
+        let merged = merge_kills(lines.into_iter().map(|l| (l, parse_command(l))));
+        let kills: Vec<_> = merged.iter().filter_map(|(_, c)| match c {
+            Ok(Command::Kill(GrantTarget::Key(k), n)) => Some((*k, *n)),
+            _ => None,
+        }).collect();
+        assert_eq!(kills, vec![(0xD100_0000_0000_0101, 4), (0xD100_0000_0000_0102, 1)]);
+        assert_eq!(merged.len(), 4, "the other commands and the bad line stay");
+    }
+
+    #[test]
+    fn kill_xp_is_off_unset_or_zero_and_refused_above_10000() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let was = std::env::var("D1_KILL_XP").ok();
+        for off in ["", "0", "x"] {
+            std::env::set_var("D1_KILL_XP", off);
+            assert!(kill_xp().is_err(), "{off:?}");
+        }
+        std::env::remove_var("D1_KILL_XP");
+        assert!(kill_xp().is_err());
+        std::env::set_var("D1_KILL_XP", "10001");
+        assert!(kill_xp().is_err());
+        std::env::set_var("D1_KILL_XP", "20");
+        assert_eq!(kill_xp().unwrap(), 20);
+        match was {
+            Some(v) => std::env::set_var("D1_KILL_XP", v),
+            None => std::env::remove_var("D1_KILL_XP"),
+        }
+    }
+
+    #[test]
+    fn a_kill_pays_the_character_and_its_gridded_items_and_levels_up() {
+        use crate::investment::snapshot::element as el;
+        let d = tempdir("kill-xp");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile_object = Some(profile_object());
+        let mut gridded = vec![0u8; el::BYTES];
+        gridded[el::GRID..el::GRID + 2].copy_from_slice(&7u16.to_le_bytes());
+        el::set_i32(&mut gridded, el::XP, 100);
+        let mut plain = vec![0u8; el::BYTES];
+        plain[el::GRID..el::GRID + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        let mut els = vec![(1, gridded), (2, plain)];
+        let level_before = summarize(s.chr().profile_object.as_ref().unwrap(), &s.curves).level;
+        let g = apply_kill_xp(&mut s, &mut els, 20 * 100).unwrap();
+        assert_eq!(g.level_before, level_before);
+        assert!(g.level_after > level_before, "2000 XP levels a new Guardian up: {g:?}");
+        assert_eq!(summarize(s.chr().profile_object.as_ref().unwrap(), &s.curves).xp, 2000);
+        assert!(s.chr().profile_stale, "the push re-encodes it");
+        assert_eq!(els.len(), 1, "an item with no grid gets nothing and is not pushed");
+        assert_eq!((els[0].0, el::u32_at(&els[0].1, el::XP)), (1, 2100), "the full XP, at grid.xp_share");
     }
 
     #[test]

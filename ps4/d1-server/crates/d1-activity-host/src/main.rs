@@ -1210,6 +1210,16 @@ fn main() -> anyhow::Result<()> {
                 let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
                 let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
                     .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                // The story lists sit next to the playlist table: sets do not run from the repository root.
+                let story_file = table.with_file_name("story-playlists.tsv");
+                let story = if story_file.is_file() {
+                    d1_activity_host::noworld::story_playlists_from(std::path::Path::new(&worlds), &story_file, &scripts)
+                        .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS (story): {e:#}"))?
+                } else {
+                    tracing::warn!("D1_AH_STRIKE_PLAYLISTS: no {}; the Weekly Story playlists are not served", story_file.display());
+                    Default::default()
+                };
+                let p: std::collections::HashMap<u32, Vec<u16>> = p.into_iter().chain(story).collect();
                 for (hash, members) in &p {
                     tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
                 }

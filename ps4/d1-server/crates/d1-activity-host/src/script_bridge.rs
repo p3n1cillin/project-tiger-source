@@ -814,6 +814,11 @@ impl Drop for ProcessLink {
 
 // ── configuration ────────────────────────────────────────────────────────────────────────────────
 
+/// The hash a run's grant goes under: the launched playlist's, else the served activity's.
+fn grant_hash(playlist: Option<u32>, served: u32) -> u32 {
+    playlist.filter(|h| *h != 0 && *h != served).unwrap_or(served)
+}
+
 /// One scripted activity (a line of `D1_AH_SCRIPTS_ACTIVITIES`).
 #[derive(Clone, Debug)]
 pub struct ScriptedActivity {
@@ -2280,6 +2285,9 @@ pub struct ScriptBridge {
     /// The activity the client launched, when `D1_AH_ACTIVITY_REMAP` served another in its place
     /// ([`Self::set_remapped_launch`]).
     remapped_launch: Option<u32>,
+    /// The strike or story playlist the client launched, when this join serves one of its members
+    /// ([`Self::set_launched_playlist`]).
+    launched_playlist: Option<u32>,
     /// The served world's bubble count, set by the instance before it passes the join on
     /// ([`Self::set_world_bubbles`]): the join grant gives the client blocks `0..bubbles` and 64.
     world_bubbles: Option<usize>,
@@ -2543,6 +2551,7 @@ impl ScriptBridge {
             region_out: None,
             served_start: None,
             remapped_launch: None,
+            launched_playlist: None,
             world_bubbles: None,
             host_id: 0,
             interaction_link: None,
@@ -2867,6 +2876,14 @@ impl ScriptBridge {
     /// passing the join on; `None` when no remap served this join.
     pub fn set_remapped_launch(&mut self, hash: Option<u32>) {
         self.remapped_launch = hash;
+    }
+
+    /// The playlist hash the client launched when the instance serves one of its members (a strike
+    /// playlist, the Weekly Story). The grant is the playlist's: its manifest reward list (marks, the
+    /// weekly bonus) is the one the client shows. The member is completed as served and the playlist
+    /// aside. Call before passing the join on; `None` for a direct launch.
+    pub fn set_launched_playlist(&mut self, hash: Option<u32>) {
+        self.launched_playlist = hash;
     }
 
     /// `D1_SANDBOX`: one `sandbox` control line (the words after `sandbox`). `scale X` is the host's own
@@ -3546,6 +3563,7 @@ impl ScriptBridge {
         if self.scoreboard {
             self.count_reports(image, n);
         }
+        self.enemy_kills(image, n);
         if self.hard_wipe {
             let ids: Vec<u32> = (0..n.min(8) as usize)
                 .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
@@ -3766,6 +3784,28 @@ impl ScriptBridge {
             return;
         };
         run.score.entry(key).or_default().1 += deaths;
+    }
+
+    /// One udt 18 chain from a PvE activity's client: its kills (the Crucible driver's
+    /// classification: a chain with `player_died` is the player's own death, not a kill) go to the
+    /// rewards for the character of the player it names as the killer (`D1_KILL_XP`, in the forwarder). A Crucible activity has
+    /// no scripted run here: `on_incidents` returned already.
+    fn enemy_kills(&mut self, image: &[u8], n: u32) {
+        use crate::pvp_driver::{classify, Report};
+        let names: Vec<u32> = (0..n.min(8) as usize)
+            .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
+            .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
+            .collect();
+        let kills = classify(&names).iter().filter(|r| matches!(r, Report::Kill)).count() as u32;
+        if kills == 0 {
+            return;
+        }
+        let Some(killer) = self.killer(image).cloned() else { return };
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.enemy_killed(&killer, kills) {
+                tracing::warn!("kill XP for {killer:?}: {e}");
+            }
+        }
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -4642,6 +4682,7 @@ impl ScriptBridge {
                 // ⚠ Lab only: a remap served this activity for another the client launched; the
                 // client's current activity is that one, so it is completed too (run fg2i).
                 let stood_in = self.remapped_launch.filter(|h| *h != 0 && *h != run.activity.hash);
+                let playlist = Some(grant_hash(self.launched_playlist, run.activity.hash)).filter(|h| *h != run.activity.hash && Some(*h) != stood_in);
                 if let Some(h) = stood_in {
                     tracing::warn!(
                         "⚠ script bridge: the remap stood in for {h:#010x} (D1_AH_ACTIVITY_REMAP): completing it too, \
@@ -4657,7 +4698,7 @@ impl ScriptBridge {
                             }
                         }
                         // Aside (run fg2j): the profile's current activity stays the served one.
-                        if let Some(h) = stood_in {
+                        for h in stood_in.into_iter().chain(playlist) {
                             if let Err(e) = rewards.activity_completed_aside(c, h) {
                                 tracing::warn!("completion aside of {h:#010x} for {c:?}: {e}");
                             }
@@ -4987,13 +5028,20 @@ impl ScriptBridge {
             return;
         }
         run.rewarded = true;
+        let grant_hash = grant_hash(self.launched_playlist, run.activity.hash);
         let Ok(mut rewards) = self.config.rewards.lock() else {
             tracing::warn!("rewards for {}: the rewards service lock is poisoned", run.activity.activity);
             return;
         };
         for c in &self.players {
-            if let Err(e) = rewards.grant_activity_rewards(c, run.activity.hash, &outcome) {
+            if let Err(e) = rewards.grant_activity_rewards(c, grant_hash, &outcome) {
                 tracing::warn!("rewards for {c:?}: {e}");
+                // A playlist the rewards service does not know still grants its member.
+                if grant_hash != run.activity.hash {
+                    if let Err(e) = rewards.grant_activity_rewards(c, run.activity.hash, &outcome) {
+                        tracing::warn!("rewards for {c:?} under the member {:#010x}: {e}", run.activity.hash);
+                    }
+                }
             }
             // The arc: a completed activity hands off to the next one its row names.
             if let (ActivityOutcome::Completed, Some((index, hash))) = (outcome, run.activity.next) {
@@ -5824,6 +5872,8 @@ mod tests {
         completions: Vec<(u64, u32, usize)>,
         /// `(kind, activity hash, frames planned)`: "aside", "started", "ended".
         lifecycle: Vec<(&'static str, u32, usize)>,
+        /// `(character key, kills)` from `enemy_killed`.
+        kills: Vec<(u64, u32)>,
         launches: u32,
         /// The fake sidecar sets pregame and the cinematic hold in its answer to `start`.
         combined_start: bool,
@@ -5972,6 +6022,10 @@ mod tests {
             let mut s = self.0.lock().unwrap();
             let at = s.frames.len();
             s.lifecycle.push(("ended", hash, at));
+            Ok(())
+        }
+        fn enemy_killed(&mut self, c: &CharacterRef, count: u32) -> Result<(), String> {
+            self.0.lock().unwrap().kills.push((c.key(), count));
             Ok(())
         }
     }
@@ -6325,6 +6379,28 @@ mod tests {
 
     fn stat_at(col: usize) -> usize {
         crate::scoreboard_rows::PLAYER_ROWS + crate::scoreboard_rows::ROW_STATS + 4 * col
+    }
+
+    #[test]
+    fn an_enemy_kill_chain_reports_one_kill_for_its_killer_and_a_death_none() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, false);
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707), chain_by(&[734, 1825, 2079], 0x0707_0707_0707_0707), chain(&[2079]), chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
+        let key = u64::from_le_bytes([7; 8]);
+        assert_eq!(shared.lock().unwrap().kills, vec![(key, 1), (key, 1)], "two kill chains; the death chains pay nothing");
+    }
+
+    #[test]
+    fn a_kill_chain_with_no_scripted_run_reports_nothing() {
+        // The Crucible's case: the activity is not one the bridge runs, so there is no run.
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, false);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 999, HOST, t);
+        b.on_client_message(&chain_by(&[734, 1825], 0x0707_0707_0707_0707), 999, HOST, t);
+        assert!(shared.lock().unwrap().kills.is_empty());
     }
 
     #[test]
@@ -7826,6 +7902,36 @@ mod tests {
             assert_eq!(kinds, ["started", "ended"], "the join's start, the 8's end");
             assert_eq!(s.rewards.iter().map(|r| r.1).collect::<Vec<_>>(), [0x6EAF_0959], "the grant: 165 only");
             assert_eq!(s.hand_offs.iter().map(|h| (h.1, h.2)).collect::<Vec<_>>(), [(0x6EAF_0959, 0)], "the hand-off: 165 to the Tower");
+        }
+    }
+
+    /// #1285: a join that serves a member of a launched playlist (the Weekly Story, a strike
+    /// playlist) completes the member as served, the playlist aside, and grants the playlist's
+    /// rewards; the hand-off stays the member's. A direct launch grants the member.
+    #[test]
+    fn a_launched_playlist_gets_the_grant_and_the_member_the_completion() {
+        const PLAYLIST: u32 = 0x1234_5678;
+        for playlist in [Some(PLAYLIST), None, Some(0x6EAF_0959)] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            b.set_served_start(Some(25));
+            b.set_launched_playlist(playlist);
+            let mut t = Instant::now();
+            b.on_client_message(&join(5), 165, HOST, t);
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.teleport_finished(26, t);
+            run_for(&mut b, &mut t, 6.0, &mut Vec::new());
+            b.on_client_message(&incident(891, None), 165, HOST, t);
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            let s = shared.lock().unwrap();
+            assert_eq!(s.completions.iter().map(|c| c.1).collect::<Vec<_>>(), [0x6EAF_0959], "the served member is completed");
+            let asides: Vec<u32> = s.lifecycle.iter().filter(|l| l.0 == "aside").map(|l| l.1).collect();
+            let want = if playlist == Some(PLAYLIST) { PLAYLIST } else { 0x6EAF_0959 };
+            assert_eq!(asides, if want == PLAYLIST { vec![PLAYLIST] } else { vec![] }, "the playlist aside");
+            assert_eq!(s.rewards.iter().map(|r| r.1).collect::<Vec<_>>(), [want], "the grant");
+            assert_eq!(s.hand_offs.iter().map(|h| (h.1, h.2)).collect::<Vec<_>>(), [(0x6EAF_0959, 0)], "the hand-off stays the member's");
         }
     }
 

@@ -207,6 +207,25 @@ pub struct PlatformSessions {
     next_invitation: u64,
 }
 
+/// `D1_MP_FRIENDS`: a TSV of accepted friend pairs, `<name>\t<name>` (`#` comments), that Our servers' friends
+/// list keeps. Unset: every player of this server set is a friend. A file that cannot be read lists nobody.
+fn are_friends(a: &str, b: &str) -> bool {
+    let Some(path) = std::env::var_os("D1_MP_FRIENDS").filter(|p| !p.is_empty()) else { return true };
+    std::fs::read_to_string(path).is_ok_and(|t| friends_in(&t, a, b))
+}
+
+/// Whether `text` pairs online ids `a` and `b`. An id may carry the shared set's `-2`, `-3` for a tester's other PCs.
+fn friends_in(text: &str, a: &str, b: &str) -> bool {
+    let is = |name: &str, id: &str| {
+        name.eq_ignore_ascii_case(id)
+            || id.rsplit_once('-').is_some_and(|(base, n)| n.parse::<u8>().is_ok() && name.eq_ignore_ascii_case(base))
+    };
+    text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).any(|(x, y)| {
+        let (x, y) = (x.trim(), y.trim());
+        (is(x, a) && is(y, b)) || (is(x, b) && is(y, a))
+    })
+}
+
 /// The `gameData` text of a `{"gameData":"..."}` put.
 fn game_data_text(body: &[u8]) -> Option<String> {
     let end = body.iter().rposition(|b| *b != 0)? + 1;
@@ -445,7 +464,7 @@ impl PlatformSessions {
         let all: Vec<Value> = self
             .seen
             .iter()
-            .filter(|id| *id != npid)
+            .filter(|id| *id != npid && are_friends(npid, id))
             .filter(|id| !online_only || self.game_data.get(*id).is_some_and(|b| game_data_text(b).is_some()))
             .map(|id| self.person(id, incontext))
             .collect();
@@ -457,7 +476,7 @@ impl PlatformSessions {
 
     /// Everyone who has `npid` in their friend list: the players of this server set.
     pub fn friends_of<'a>(&'a self, npid: &'a str) -> impl Iterator<Item = &'a str> {
-        self.seen.iter().map(String::as_str).filter(move |id| *id != npid)
+        self.seen.iter().map(String::as_str).filter(move |id| *id != npid && are_friends(npid, id))
     }
 
     /// `GET /v1/users/{npid}/profile?fields=@default,presence,personalDetail`: a friend's roster entry asks for
@@ -675,5 +694,13 @@ mod tests {
         s.clear_game_status("A");
         assert_eq!(s.game_data("A"), None);
         assert_eq!(s.game_data("B"), Some(&b"tower"[..]));
+    }
+
+    #[test]
+    fn friends_are_the_pairs_the_list_holds() {
+        let t = "# pairs\nGhost\tHunter-X\n";
+        assert!(friends_in(t, "ghost", "Hunter-X") && friends_in(t, "Hunter-X", "Ghost"));
+        assert!(friends_in(t, "Ghost-2", "Hunter-X"), "a tester's second PC is the same Guardian");
+        assert!(!friends_in(t, "Ghost", "Warlock") && !friends_in(t, "Hunter", "Ghost"));
     }
 }

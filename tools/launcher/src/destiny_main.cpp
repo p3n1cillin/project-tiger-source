@@ -1326,10 +1326,15 @@ void prepareClientKnobs() {
     const std::wstring root = d1l_wizard::testerMode() ? d1lw::ownExeDir() : std::wstring();
     const std::string own = readFile(file);
     const auto applied = d1_update::clientKnobsForStart(root, own, readFile(app.root + kAllowRel), logEvent);
-    if (applied.empty()) return;
+    // "Match my monitor": the primary monitor's current refresh rate, so the session script reads a number.
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    const int hz = EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) ? static_cast<int>(dm.dmDisplayFrequency) : 0;
+    const std::string text = d1l::resolveMonitorFps(d1l::settingsWithRemote(own, applied), hz);
+    if (applied.empty() && text == own) return;
     const std::wstring out = file.substr(0, file.size() - std::wstring(L"launcher.env").size()) + L"launcher.session.env";
     CreateDirectoryW(out.substr(0, out.find_last_of(L'\\')).c_str(), nullptr);  // the folder may not exist before the first Settings save
-    if (!d1lw::writeFile(out, d1l::settingsWithRemote(own, applied))) {
+    if (!d1lw::writeFile(out, text)) {
         logEvent(L"client knobs: the session settings file could not be written; starting without them");
         return;
     }

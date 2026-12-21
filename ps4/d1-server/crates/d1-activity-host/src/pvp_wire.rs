@@ -646,7 +646,7 @@ fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
 }
 
 /// `D1_AH_CRUCIBLE_PLAYER_TEAM`: one spawn team for every player, for a lab run.
-fn forced_team() -> Option<i32> {
+pub(crate) fn forced_team() -> Option<i32> {
     std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok()?.trim().parse().ok()
 }
 
@@ -679,7 +679,7 @@ fn name_player(rows: &mut RowTable, group: u32, m: &Member) {
         return;
     }
     let mut image = re::player_bundle_image(player, true);
-    let team = forced_team().or(m.team).unwrap_or(slot as i32);
+    let team = m.side();
     image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
     image[PLAYER_SIDE] = (scoreboard_rows::CRUCIBLE_TEAM_BASE + team as i8) as u8;
     row.has_a = true;

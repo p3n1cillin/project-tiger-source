@@ -37,17 +37,32 @@ pub fn pool(t: &Tables, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
     v
 }
 
+fn guide_pool(engram: u16, tier: u8, class: u8) -> Option<Vec<u16>> {
+    let hash = crate::content::item_hash(engram)?;
+    let slot = crate::rewards::tables::tables().items.get(&hash)?.bucket;
+    let tier = d1_loadout::model::Tier::from_tier_type(u32::from(tier));
+    let mut v: Vec<u16> = crate::rewards::engrams::guide_pool(hash, tier, slot, u32::from(class))?
+        .into_iter().filter_map(crate::content::item_index).collect();
+    v.sort_unstable();
+    v.dedup();
+    Some(v)
+}
+
 /// `D1_ENGRAM_SOURCES`: on with `1` (unset, empty or `0`: off).
 pub fn engram_sources_on() -> bool {
     std::env::var("D1_ENGRAM_SOURCES").is_ok_and(|v| v.trim() == "1")
 }
 
-/// [`pool`] limited to what the engram could give in the original (`D1_ENGRAM_SOURCES`): the items
+/// [`pool`] limited to what the engram could give in the original (`D1_ENGRAM_SOURCES`): the Cryptarch Guide's
+/// list for a Legendary or Exotic engram ([`crate::rewards::engrams::guide_pool`]). For the others, the items
 /// sharing a manifest source (sourceHashes) with the engram. An engram with no sources, or whose sources
 /// no item of that bucket, tier and class shares (the generic engrams), keeps the items with a source some
 /// engram has (so no raid-only item) or no source at all; only if that leaves nothing does the plain
 /// [`pool`] stay.
 pub fn pool_for_engram(t: &Tables, engram: u16, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
+    if let Some(v) = guide_pool(engram, tier, class) {
+        return v;
+    }
     let all = pool(t, bucket, tier, class);
     if let Some(es) = t.sources.get(&engram) {
         let own: Vec<u16> = all.iter().copied().filter(|c| t.sources.get(c).is_some_and(|s| s.iter().any(|h| es.contains(h)))).collect();
@@ -90,14 +105,26 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
         return refuse(Status::NoFunds, format!("no engram {engram} in bucket {eb:#x}"));
     };
     store::take(&mut work, owner, eb, engram, q.max(1)).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
-    let row = m.t.items.get(&sold.item).copied();
-    let tier = row.map(|r| r.tier).unwrap_or(0);
-    let bucket = sold.bucket;
+    let p = open(&mut work, m, &c, engram, sold.item, sold.bucket, Some((held.instance, eslot as u64)))?;
+    *s = work;
+    Ok(Purchase { what: format!("decoded at vendor {vendor} sale {sale}: {}", p.what), ..p })
+}
+
+/// What opening the sealed `engram` gives: `opened` (the manifest's "decrypt" item) names the tier, and the
+/// rolled item goes into `bucket`. `held` is the instance and slot of an engram that was held; None for
+/// one a Cryptarch sells, which opens as it is bought.
+pub fn open<S: PlayerStore + Clone>(
+    work: &mut S, m: &Market, c: &store::Character, engram: u16, opened: u16, bucket: u8, held: Option<(u64, u64)>,
+) -> Result<Purchase, Refusal> {
+    let chr = c.id;
+    let soid = work.mint_soid();
+    let (instance, eslot) = held.unwrap_or((soid, 0));
+    let tier = m.t.items.get(&opened).map(|r| r.tier).unwrap_or(0);
     let candidates = if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class) } else { pool(m.t, bucket, tier, c.class) };
     if candidates.is_empty() {
         return refuse(Status::UnknownError, format!("no tier-{tier} item for bucket {bucket:#x}, class {}", c.class));
     }
-    let seed = held.instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot as u64;
+    let seed = instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot;
     let content = candidates[super::pick(seed, candidates.len(), 1)[0]];
     // Our stand-in Light (the 1:1 decode rules are a later change); the element carries it under D1_DROP_LIGHT.
     let mut light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
@@ -108,13 +135,11 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
             light = guardian_decode_light(basis, tier, seed);
         }
     }
-    let item = Item::instanced(content, work.mint_soid(), light);
-    let slot = store::give(&mut work, Owner::Character(chr), bucket, item.clone(), 1)
+    let item = Item::instanced(content, soid, light);
+    let slot = store::give(work, Owner::Character(chr), bucket, item.clone(), 1)
         .map_err(|e| Refusal { status: Status::NoInventorySpace, why: e })?;
-    *s = work;
     Ok(Purchase {
-        what: format!("decoded engram {engram} at vendor {vendor} sale {sale}: {content} (tier {tier}, one of {} candidates) -> bucket {bucket:#x} slot {slot}",
-                      candidates.len()),
+        what: format!("engram {engram} opened into {content} (tier {tier}, one of {} candidates) -> bucket {bucket:#x} slot {slot}", candidates.len()),
         item, bucket, slot, receipt: None,
     })
 }
@@ -139,6 +164,21 @@ mod tests {
         assert_eq!((r.bucket, r.tier), (0x08, 6));
         assert!(r.class == 0 || r.class == 3, "a Titan's or any class's");
         assert_ne!(p.item.content, 4690, "the sold stand-in is replaced");
+    }
+
+    /// The Cryptarch's engrams for Legendary Marks open as they are bought: 4739 itself can never be decrypted.
+    #[test]
+    fn a_bought_engram_opens_at_once() {
+        let m = market();
+        let mut s = rich();
+        give(&mut s, Owner::Account, 0x23, Item::stack(4548, 0), 200).unwrap();
+        let before = count(&s, Owner::Account, 0x23, 4548);
+        let p = buy(&mut s, &m, CHR, 17, 46, Clock { unix: WEDNESDAY, stamp: 1 }, BuyOptions { check_stock: false, ..Default::default() }).unwrap();
+        assert_eq!(before - count(&s, Owner::Account, 0x23, 4548), 135, "the price is paid");
+        let r = crate::tables::tables().items[&p.item.content];
+        assert_eq!((r.bucket, r.tier), (0x03, 5), "a Legendary special weapon");
+        assert_ne!(r.item_type, 8, "not an engram");
+        assert_eq!(count(&s, Owner::Character(CHR), 0x03, 4739), 0);
     }
 
     #[test]
@@ -196,13 +236,39 @@ mod tests {
         assert!(empty * 4 < t.decode_sales.len(), "{empty} of {} decode sales have no pool", t.decode_sales.len());
     }
 
+    /// Legacy and Sublime engrams (their content indexes, from the manifest) open their own boxes, and an Exotic
+    /// class item engram nothing (a tester decoded the Mark of Oblivion, 20 December).
+    #[test]
+    fn named_engrams_open_their_own_pools_and_exotic_class_items_never_come() {
+        let t = crate::tables::tables();
+        let pools = &crate::rewards::tables::tables().engram_pools;
+        let mut named = 0;
+        for p in pools.iter().filter(|p| !p.engrams.is_empty()) {
+            for engram in p.engrams.iter().filter_map(|h| crate::content::item_index(*h)) {
+                let r = &t.items[&engram];
+                for class in 0..3 {
+                    for c in pool_for_engram(t, engram, r.bucket, r.tier, class) {
+                        assert!(p.items.contains(&crate::content::item_hash(c).unwrap()), "{} gave {c}", p.slug);
+                        named += 1;
+                    }
+                }
+            }
+        }
+        assert!(named > 0);
+        let marks = d1_loadout::model::Slot::ClassItem.bucket_hash();
+        let exotic = crate::rewards::tables::tables().items.values().filter(|d| d.is_engram() && d.bucket == marks && d.tier == d1_loadout::model::Tier::Exotic);
+        for e in exotic.filter_map(|d| crate::content::item_index(d.hash)) {
+            assert!((0..3).all(|c| pool_for_engram(t, e, t.items[&e].bucket, 6, c).is_empty()));
+        }
+    }
+
     /// A Legendary primary-weapon engram (manifest hash 197430987, from the manifest, a test target).
     #[test]
-    fn a_legendary_primary_engram_decodes_only_into_its_sources_with_a_grid() {
+    fn a_legendary_primary_engram_decodes_only_into_the_guides_pool_with_a_grid() {
         use crate::rewards::item_instance::{fill_absent_grid, ExportedIndex, ELEMENT_BYTES};
         let t = crate::tables::tables();
         let engram = crate::content::item_index(197430987).expect("the engram is in the item table");
-        let es = t.sources.get(&engram).expect("the engram has sources");
+        let guide = &crate::rewards::tables::tables().engram_pools.iter().find(|p| p.slug == "legendary-primary-engram").expect("its pool").items;
         let crota = crate::content::item_index(437329200);
         for class in 0..3 {
             let old = pool(t, 2, 5, class);
@@ -210,7 +276,7 @@ mod tests {
             assert!(!new.is_empty() && new.len() < old.len(), "class {class}: {} of {}", new.len(), old.len());
             assert!(crota.is_none_or(|c| !new.contains(&c)), "Word of Crota is not an engram drop");
             for c in &new {
-                assert!(t.sources.get(c).is_some_and(|s| s.iter().any(|h| es.contains(h))), "{c} shares no source");
+                assert!(crate::content::item_hash(*c).is_some_and(|h| guide.contains(&h)), "{c} is not in the guide's pool");
                 let mut e = vec![0u8; ELEMENT_BYTES];
                 e[0x24..0x26].copy_from_slice(&c.to_le_bytes());
                 e[0x44..0x46].copy_from_slice(&0xFFFFu16.to_le_bytes());

@@ -246,15 +246,33 @@ SILVER_DUST_BOXES = {'dusty-iron-engram', 'triad-engram', 'arena-engram', 'exodu
                      'unity-engram', 'icy-engram'}
 
 
+# The item type names of the engrams of each armour and weapon slot (manifest itemTypeName).
+ENGRAM_TYPES = {
+    'Helmet Engram': 3448274439, 'Gauntlet Engram': 3551918588, 'Body Armor Engram': 14239492,
+    'Leg Armor Engram': 20886954, 'Class Item Engram': 1585787867, 'Primary Weapon Engram': 1498876634,
+    'Special Weapon Engram': 2465295065, 'Heavy Weapon Engram': 953998645,
+}
+
+
 def engram_pools(data):
     """Community decrypt pools: `<tier>-<slot>-engram` pages (and their legacy- variants), and the
     Silver Dust engrams' contents as tier-0, bucket-0 rows."""
     box = json.load(open(os.path.join(data, 'rewardBoxData.json'), encoding='utf-8'))
+    items = json.load(open(os.path.join(data, 'd1_manifest', 'DestinyInventoryItemDefinition.clean.json'), encoding='utf-8'))
+    items = items.values() if isinstance(items, dict) else items
+    # The engrams with a pool of their own, by name; every other engram opens its tier's and slot's pool.
+    named = {}
+    for v in items:
+        bucket = ENGRAM_TYPES.get(v.get('itemTypeName'))
+        if bucket and v.get('itemName') in ('Legacy Engram', 'Sublime Engram'):
+            named.setdefault(v['itemName'], []).append((bucket, int(v['itemHash'])))
     rows = []
     for slug, page in box.items():
         mm = re.fullmatch(r'(legacy-)?(legendary|exotic)-(.+)-engram', slug)
         if slug in SILVER_DUST_BOXES:
             tier, bucket, legacy = 0, 0, 0
+        elif slug == 'sublime-engrams':
+            tier, bucket, legacy = 5, 0, 0
         elif mm and mm.group(3) in ENGRAM_SLOTS:
             tier = 5 if mm.group(2) == 'legendary' else 6
             bucket, legacy = ENGRAM_SLOTS[mm.group(3)], int(bool(mm.group(1)))
@@ -267,7 +285,9 @@ def engram_pools(data):
                 for s in disp.get('sets') or []:
                     hashes.update(int(h) for h in s.get('setItems') or [] if h and h != '0')
                 hashes.update(int(h) for h in disp.get('items') or [] if h and h != '0')
-        rows.append((slug, tier, bucket, legacy, joined(sorted(hashes))))
+        own = [h for b, h in named.get('Sublime Engram', [])] if slug == 'sublime-engrams' else \
+            [h for b, h in named.get('Legacy Engram', []) if legacy and tier == 6 and b == bucket]
+        rows.append((slug, tier, bucket, legacy, joined(sorted(hashes)), joined(sorted(own))))
     rows.sort()
     return rows
 
@@ -344,7 +364,7 @@ def main():
         csrc = ('COMMUNITY STAND-IN: nruble/cryptarch-guide (GPL-3.0) rewardBoxData.json sha256 '
                 + sha256(os.path.join(a.cryptarch, 'rewardBoxData.json')))
         write(a.out, 'engram_pools.tsv', [csrc, gen.replace('Bungie data', 'community data'),
-                                          'slug\ttier\tbucket\tlegacy\titems'], engram_pools(a.cryptarch))
+                                          'slug\ttier\tbucket\tlegacy\titems\tengrams (the only ones that open this pool; - = the rule by tier and slot)'], engram_pools(a.cryptarch))
         msrc = ('COMMUNITY STAND-IN: nruble/cryptarch-guide (GPL-3.0) activityPageData.json sha256 '
                 + sha256(os.path.join(a.cryptarch, 'activityPageData.json')))
         write(a.out, 'mark_limits.tsv', [msrc, gen.replace('Bungie data', 'community data'),

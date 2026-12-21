@@ -507,6 +507,7 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox phase N` | Goes to phase N now, as the scripts' own phase start does; the running phase's tasks stop. |
 | `sandbox place SQUAD [COUNT]` | Places the squad, optionally with COUNT members (1 or more, at most what the squad row holds, 32767). |
 | `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
+| `sandbox kill SQUAD` | Reports the squad going down, as its client does when the party kills it, so the script's waits on it move on. A squad the client can see keeps reporting its own count, which wins. |
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
