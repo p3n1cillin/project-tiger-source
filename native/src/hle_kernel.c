@@ -266,7 +266,7 @@ static void ws_report(void) {
     if (g_ws_on <= 0) return;
     pthread_mutex_lock(&g_ws_m);
     WsSite* t = g_ws;
-    for (int k = 0; k < 10; k++) {
+    for (int k = 0; k < 40; k++) {
         int b = -1;
         for (int i = 0; i < 256; i++) if (t[i].n && (b < 0 || t[i].ns > t[b].ns)) b = i;
         if (b < 0) break;

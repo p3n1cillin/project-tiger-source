@@ -156,6 +156,9 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
 #endif
 
 // D1_WAIT_STATS: d1_ws_now() is 0 when off; d1_ws_add(what, site, t0) books the time since t0 (hle_kernel.c)
+u64 d1_ftl_now(void);        // D1_FRAME_TIMELINE: 0 when off (hle_gpu.c)
+void d1_ftl_gpu_time(u64 tv, u64 ns);  // a batch took ns on the GPU (draw.c)
+void d1_ftl_qsubmit(u64 tl);  // a batch went to the Vulkan queue (draw.c)
 u64 d1_ws_now(void);
 void d1_ws_add(const char* what, u64 ra, u64 t0);
 

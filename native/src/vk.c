@@ -625,6 +625,11 @@ static int win_init(void) {
     vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
     for (u32 i = 0; i < npm; i++) if (pm[i] == VK_PRESENT_MODE_IMMEDIATE_KHR) vk.present_mode = pm[i];
     for (u32 i = 0; i < npm; i++) if (pm[i] == VK_PRESENT_MODE_MAILBOX_KHR) vk.present_mode = pm[i];
+    {   // D1_PRESENT=immediate|fifo|mailbox picks one (an A/B test); a mode the window doesn't offer is ignored
+        const char* e = getenv("D1_PRESENT");
+        VkPresentModeKHR want = !e ? vk.present_mode : e[0] == 'i' ? VK_PRESENT_MODE_IMMEDIATE_KHR : e[0] == 'f' ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_MAILBOX_KHR;
+        for (u32 i = 0; i < npm; i++) if (pm[i] == want) vk.present_mode = want;
+    }
     if (make_swapchain() < 0) return -1;
 
     VkCommandPoolCreateInfo cpi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, vk.qfam};

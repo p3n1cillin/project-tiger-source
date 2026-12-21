@@ -321,6 +321,7 @@ static void slot_retire(Slot* sl) {
         u64 ts[2];
         if (vkGetQueryPoolResults(D.dev, sl->qp, 0, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && ts[1] > ts[0])
             D.gpu_ns += (u64)((ts[1] - ts[0]) * D.ts_period);
+        d1_ftl_gpu_time(sl->tl, (u64)((ts[1] - ts[0]) * D.ts_period));
     }
     if (r) { d1_log("[draw] the GPU did not finish a batch (%d); rendering stops", r); D.ok = 0; }
     vkResetFences(D.dev, 1, &sl->fence);
@@ -642,6 +643,7 @@ static void flush_locked_mode_(int wait) {
         VkResult r = vkQueueSubmit(d1vk_queue(), 1, &si, sl->fence);
         if (!r && D.tl) D.tl_val = tv;
         sl->tl = tv;
+        d1_ftl_qsubmit(tv);
         pthread_mutex_unlock(d1vk_lock());
         if (r) { d1_log("[draw] submit failed: %d (rendering stops)", r); D.ok = 0; }
         else sl->pending = 1;
