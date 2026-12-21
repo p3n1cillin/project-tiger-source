@@ -596,9 +596,9 @@ pub(crate) fn account_inventory(slots: &BTreeMap<u16, (u16, u32)>, instances: &B
 /// [`publish`] and the player store's own account push (`player_store::push_account`, stream O2:
 /// the store on, the vendor state off) both build it here.
 pub(crate) fn account_payload(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> anyhow::Result<Vec<u8>> {
-    // The same wallet encodes to the same payload: keep the last one (a codec run is seconds).
+    // The same player's same wallet encodes to the same payload: keep the last one (a codec run is seconds).
     static LAST: Mutex<Option<(String, Vec<u8>)>> = Mutex::new(None);
-    let key = format!("{slots:?}|{instances:?}|{refunds:?}");
+    let key = account_key(slots, instances, refunds);
     if let Some((k, payload)) = LAST.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.as_ref() {
         if *k == key {
             return Ok(payload.clone());
@@ -609,11 +609,24 @@ pub(crate) fn account_payload(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, i
     Ok(payload)
 }
 
+/// The payload's account, character and profile SOIDs.
+fn account_ids() -> [u64; 3] {
+    [
+        crate::env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001),
+        crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101),
+        crate::env_soid("D1_PROFILE_SOID", 0xD100_0000_0000_0201),
+    ]
+}
+
+/// Everything [`account_payload`] encodes. The ids are part of it: new players hold the same wallet, and
+/// a client that is sent another player's account drops the connection at every sign-in.
+fn account_key(slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> String {
+    format!("{:x?}|{slots:?}|{instances:?}|{refunds:?}", account_ids())
+}
+
 fn account_payload_uncached(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> anyhow::Result<Vec<u8>> {
     let (bits, n) = encode(oracle, "0x80800fe6", &account_inventory(slots, instances), &unique_name("account-inventory"))?;
-    let acct = crate::env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
-    let chr = crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101);
-    let prof = crate::env_soid("D1_PROFILE_SOID", 0xD100_0000_0000_0201);
+    let [acct, chr, prof] = account_ids();
     let refunds = if refunds.is_empty() {
         None
     } else {
@@ -1593,6 +1606,15 @@ mod tests {
         drop(DoneOnDrop(a, second));
         drop(DoneOnDrop(a, first));
         assert_eq!(equips(a, |e| e.done), second, "a late older one does not move it back");
+    }
+
+    #[test]
+    fn two_players_with_the_same_wallet_do_not_share_an_account_payload() {
+        let who = |n: u64| crate::player_store::Identity { account: 0xD101_0000_0000_0001 + n, character: 0xD101_0000_0000_0101 + n, profile: 0xD101_0000_0000_0201 + n };
+        let slots = BTreeMap::from([(308, (869, 25_000))]);
+        let key = |n| crate::players::run_as(Some(who(n)), || account_key(&slots, &BTreeMap::new(), &[]));
+        assert_eq!(key(0x4000), key(0x4000));
+        assert_ne!(key(0x4000), key(0x6000));
     }
 
     #[test]

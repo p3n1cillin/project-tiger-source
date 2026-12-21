@@ -585,6 +585,27 @@ pub fn with_ids(payload: Vec<u8>, id: Identity) -> Vec<u8> {
     swap_ids(payload, &[(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)])
 }
 
+/// `payload` with `id`'s SOIDs when it is another player's account, else None. A cache once saved one
+/// player's account payload in the record of another with the same wallet; only the SOIDs differ.
+fn reowned_account(payload: &[u8], id: Identity) -> Option<Vec<u8>> {
+    let (mut window, mut other) = (0u64, None);
+    for bit in 0..payload.len() * 8 {
+        window = window << 1 | u64::from(payload[bit / 8] >> (7 - bit % 8) & 1);
+        if bit < 63 {
+            continue;
+        }
+        if window == id.account {
+            return None;
+        }
+        // Accounts are 0xD101_0000_nnnn_n001 (filed players) or the first player's; character and profile are at +0x100 and +0x200.
+        if other.is_none() && (window >> 32 == 0xD101_0000 && window & 0xFFF == 1 || window == FIXTURE_IDS.account) {
+            other = Some(window);
+        }
+    }
+    let other = other?;
+    Some(swap_ids(payload.to_vec(), &[(other, id.account), (other + 0x100, id.character), (other + 0x200, id.profile)]))
+}
+
 /// [`with_ids`] for any (old, new) pairs.
 fn swap_ids(mut payload: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
     if swaps.iter().all(|(old, new)| old == new) {
@@ -892,6 +913,15 @@ impl Store {
         } else if seeded {
             s.save("seeded from the fixtures")?;
         }
+        let own = Identity { account, character, profile: profile_soid };
+        if let Some(p) = s.record.account.payload.as_deref().and_then(|p| reowned_account(p, own)) {
+            tracing::warn!("      💾 player store: {account:#x} held another player's account payload; its ids are this player's again");
+            s.record.account.payload = Some(p);
+            // A failed save must not keep the player out: the repaired payload is served either way.
+            if let Err(e) = s.save("account payload: another player's ids replaced") {
+                tracing::warn!("      ⛔ player store: the repaired account was not saved ({e:#})");
+            }
+        }
         Ok(s)
     }
 
@@ -918,6 +948,12 @@ impl Store {
     /// progress ([`Character::has_progress`]).
     pub fn any_created(&self) -> bool {
         self.pending_created || self.record.characters.values().any(|c| c.created || c.has_progress())
+    }
+
+    /// Whether creation is still open (under `D1_CREATE_IF_NEW`): nobody is created, or a 501's look
+    /// is not saved yet. A zero key is never offered creation ([`offers_creation`]).
+    pub fn creation_open(&self) -> bool {
+        self.character != 0 && (self.pending_created || !self.any_created())
     }
 
     pub fn generation(&self) -> u64 {
@@ -2256,9 +2292,11 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
         Ok(mut s) => {
             // D1_LIGHT_FROM_GEAR: another player's first serve is cleared too (as global() does).
             let oracle = crate::vendor::oracle_path();
-            if s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other"))) {
+            let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
+            let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
+            if light || slots {
                 if let Err(e) = reencode(&mut s) {
-                    tracing::warn!("      ⛔ player store: re-encoding '{player}' without the Light override failed ({e:#}); serving the last encoding");
+                    tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
                 }
             }
             if s.record.player != player {
@@ -2466,6 +2504,30 @@ pub fn push_profile(what: &str) -> anyhow::Result<()> {
     write_push(&encoded)
 }
 
+/// Created looks being saved and sent, in any connection of this process.
+static LOOKS_SENDING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Held from a created look's save to its last push: a profile edit pushed in between could be
+/// overwritten by the look's next one ([`look_sending`]).
+struct LookSending;
+
+impl LookSending {
+    fn begin() -> Self {
+        LOOKS_SENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        LookSending
+    }
+}
+
+impl Drop for LookSending {
+    fn drop(&mut self) {
+        LOOKS_SENDING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+pub fn look_sending() -> bool {
+    LOOKS_SENDING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
 /// Push items made or changed in the session, one per push, each with the profile as it is then. The
 /// client has only the items of its sign-on: an equipped one it was never sent crashes it when an
 /// activity starts (#670), which a new Guardian's emblem did.
@@ -2491,9 +2553,10 @@ const EQUIPMENT_BYTES: usize = 20 * 64;
 /// grant card's (`grant`, the tutorial Titan with the reward): a Titan takes the grant's list; any
 /// other class keeps its own gear and subclass and takes only the weapon entries (equipped ordinals
 /// 6, 7 and 8), with the art arrangement of its class where the table has one. The grant card's
-/// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock.
-pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8) -> Vec<u8> {
-    if class == 0 || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
+/// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock. A Titan
+/// that keeps its own card (`own`, [`pickup_keeps_own_cards`]) takes only the weapons too.
+pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8, own: bool) -> Vec<u8> {
+    if (class == 0 && !own) || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
         return grant.to_vec();
     }
     let mut list = current.to_vec();
@@ -2535,7 +2598,7 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     write_peer_level(&mut peer_obj, store_level(&s), store_gear_light(&s));
     let class = peer_obj.get(0x0A).copied().unwrap_or(0);
-    let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class);
+    let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class, pickup_keeps_own_cards(create_if_new(), s.chr().created));
     peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES].copy_from_slice(&list);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_card_level(&mut char_obj, store_level(&s), store_gear_light(&s));
@@ -2810,6 +2873,19 @@ fn clear_empty_weapon_objects(peer_obj: &mut [u8]) -> usize {
     n
 }
 
+/// An equipped vehicle whose card names object record 0 (the Ghost) takes its definition's record.
+fn fill_vehicle_object(peer_obj: &mut [u8]) -> bool {
+    let Some(class) = peer_obj.get(0x0A).copied() else { return false };
+    let at = PEER_EQUIPMENT_AT + 64 * VEHICLE_ENTRY;
+    let Some(e) = peer_obj.get_mut(at + 8..at + 12) else { return false };
+    let content = u16::from_le_bytes([e[0], e[1]]);
+    if content == 0 || content == 0xFFFF || e[2..] != [0, 0] { return false }
+    art_table_loaded();
+    let object = art_cache().lock().ok().and_then(|c| c.get(&(content, class)).map(|a| a.1)).unwrap_or(0xFFFF);
+    e[2..].copy_from_slice(&object.to_le_bytes());
+    true
+}
+
 /// Content -> its definition's content tag (the art table's `world_tag`), from the lookups made.
 fn world_tag_cache() -> &'static Mutex<std::collections::HashMap<u16, u32>> {
     static C: OnceLock<Mutex<std::collections::HashMap<u16, u32>>> = OnceLock::new();
@@ -2819,7 +2895,7 @@ fn world_tag_cache() -> &'static Mutex<std::collections::HashMap<u16, u32>> {
 /// The vehicle's equipment entry (the sparrow).
 pub const VEHICLE_ENTRY: usize = 10;
 
-/// A sparrow's definition has no weapon object (its client record is shorter than `+0x1C8`), and
+/// A vehicle's definition may give no weapon object (some Sparrows' do, 6386's gives 189), and
 /// `+0x0A = 0` names record 0 of the object table: tag `0x80A7E218`, not a vehicle. Summoning it then
 /// built that object, asked it for a vehicle component (`0x3090D0`), got NULL and crashed at
 /// `0x7423DF` (the D1_SPARROW_PROBE capture, 14 Nov: request `+0x30 = 0x80A7E218`). `0xFFFF` is out of
@@ -5269,6 +5345,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             }
         }
         let mut profile_edited = false;
+        let _sending = LookSending::begin();
         with("created look", |s| {
             // `D1_CREATE_IF_NEW`: the created mark goes into this save, whether or not the look
             // above succeeded (a failed look is logged, and the character stays created). A
@@ -5679,6 +5756,9 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
         let cleared = clear_empty_weapon_objects(&mut obj);
         if cleared > 0 {
             tracing::info!("      ⭐ empty hands: {cleared} empty weapon entries of {name} named the Ghost; cleared");
+        }
+        if fill_vehicle_object(&mut obj) {
+            tracing::info!("      ⭐ vehicle: the equipped vehicle of {name} named the Ghost; its definition's object written");
         }
         let filled = fill_empty_weapon_tables(&mut obj);
         if filled > 0 {
@@ -7502,6 +7582,24 @@ mod hex64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_record_with_another_players_account_payload_is_repaired_when_it_opens() {
+        let d = tempdir("reowned-account");
+        let id = |n: u64| Identity { account: 0xD101_0000_0000_0001 + n, character: 0xD101_0000_0000_0101 + n, profile: 0xD101_0000_0000_0201 + n };
+        let payload = |i: Identity| d1_bap::account_rsat_with_fields(i.account, &[i.character], i.profile, &[]);
+        let (own, other) = (id(0x4000), id(0x6000));
+        assert_ne!(payload(own), payload(other));
+        for (stored, saves) in [(payload(other), 1), (payload(FIXTURE_IDS), 1), (payload(own), 0)] {
+            let mut s = Store::open(&d.0, own.account, own.character, own.profile, &lab_sources()).unwrap();
+            s.record.account.payload = Some(stored);
+            s.save("test").unwrap();
+            let before = s.record.revision;
+            let s = Store::open(&d.0, own.account, own.character, own.profile, &lab_sources()).unwrap();
+            assert_eq!(s.record.account.payload, Some(payload(own)));
+            assert_eq!(s.record.revision, before + saves);
+        }
+    }
+
     /// The starter quest's swap hook sees every command that records an activity completed.
     #[test]
     fn every_completion_command_reaches_the_starter_quest_hook() {
@@ -7801,9 +7899,10 @@ mod tests {
         let d = tempdir("grant-own-store");
         let s = open(&d.0, &lab_sources());
         TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
-        let e = grant_equipment(&[1, 2, 3]).map(|_| ()).unwrap_err();
+        let got = grant_equipment(&[1, 2, 3]).map(|_| ());
         TEST_STORE.with(|t| t.set(None));
-        assert!(!e.to_string().contains("the store is off"), "it used the responder's own store: {e:#}");
+        // Fails later without the private game inputs, and succeeds with them.
+        assert!(!got.is_err_and(|e| e.to_string().contains("the store is off")), "it used the responder's own store");
     }
 
     /// A created Guardian's items reach the client, each with its own push (#670).
@@ -9732,20 +9831,20 @@ mod tests {
     #[test]
     fn an_as_line_targets_one_characters_store() {
         use crate::rewards::remote::GrantTarget;
-        const WHO: u64 = 0xD101_0000_0000_6101;
+        const WHO: u64 = 0xD101_0000_0AAA_A101;
         let want = |c| Command::As(GrantTarget::Key(WHO), Box::new(c));
-        assert_eq!(parse_command("as 0xd101000000006101 xp 900").unwrap(), want(Command::Xp(900)));
-        assert_eq!(parse_command("as 0xd101000000006101 complete 164").unwrap(), want(Command::Complete(164)));
-        assert_eq!(parse_command("as 0xd101000000006101 activity 164").unwrap(), want(Command::Activity(164)));
-        assert_eq!(parse_command("as 0xd101000000006101 give 2390487995").unwrap(), want(Command::Give(2_390_487_995, 1)));
-        assert!(parse_command("as 0xd101000000006101").is_err(), "no command");
-        assert!(parse_command("as 0xd101000000006101 as 0x1 xp 1").is_err(), "no nesting");
+        assert_eq!(parse_command("as 0xd10100000aaaa101 xp 900").unwrap(), want(Command::Xp(900)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 complete 164").unwrap(), want(Command::Complete(164)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 activity 164").unwrap(), want(Command::Activity(164)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 give 2390487995").unwrap(), want(Command::Give(2_390_487_995, 1)));
+        assert!(parse_command("as 0xd10100000aaaa101").is_err(), "no command");
+        assert!(parse_command("as 0xd10100000aaaa101 as 0x1 xp 1").is_err(), "no nesting");
         assert!(parse_command("as zz xp 1").is_err(), "a bad target");
         // The host's store (here the test store) is not edited by a line for somebody this responder does not have.
         let d = tempdir("as-unknown");
         let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
         TEST_STORE.with(|t| t.set(Some(m)));
-        let refused = run_command(parse_command("as 0xd101000000006101 checkpoint 164 step").unwrap());
+        let refused = run_command(parse_command("as 0xd10100000aaaa101 checkpoint 164 step").unwrap());
         TEST_STORE.with(|t| t.set(None));
         assert!(refused.is_err());
         assert!(!m.lock().unwrap().chr().played, "the host's store was not touched");
@@ -10229,6 +10328,44 @@ content_index	stats
         assert_eq!(clear_empty_weapon_objects(&mut peer), 1);
         assert_eq!(peer, want, "only the empty entry's object changes");
         assert_eq!(clear_empty_weapon_objects(&mut peer), 0);
+    }
+
+    #[test]
+    fn an_equipped_vehicle_naming_the_ghost_takes_its_definitions_object() {
+        let mut peer = vec![0u8; PEER_STRUCT];
+        let e = PEER_EQUIPMENT_AT + 64 * VEHICLE_ENTRY + 8;
+        peer[e..e + 2].copy_from_slice(&6386u16.to_le_bytes());
+        assert!(fill_vehicle_object(&mut peer));
+        assert_eq!(peer[e + 2..e + 4], 189u16.to_le_bytes());
+        assert!(!fill_vehicle_object(&mut peer), "filled once");
+        for entry in [[0xF2, 0x18, 7, 0], [0xFF, 0xFF, 0, 0], [0, 0, 0, 0]] {
+            peer[e..e + 4].copy_from_slice(&entry);
+            assert!(!fill_vehicle_object(&mut peer));
+            assert_eq!(peer[e..e + 4], entry, "an object already set, or no vehicle: left as it is");
+        }
+    }
+
+    #[test]
+    fn another_players_held_vehicle_opens_its_slot_at_signon() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_UNLOCK_SLOTS");
+        let d = tempdir("unlock-other");
+        let id = Identity { account: 0xD101_0000_0AAA_0001, character: 0xD101_0000_0AAA_0101, profile: 0xD101_0000_0AAA_0201 };
+        let id = identity_for(&d.0, "friend", id).unwrap();
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        for s in 0..layout::ITEM_SLOT_COUNT {
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * s;
+            object[e..e + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * 143; // the vehicle bucket
+        object[e..e + 2].copy_from_slice(&6386u16.to_le_bytes());
+        let mut s = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        s.chr_mut().profile_object = Some(object);
+        s.save("a held vehicle behind a padlock").unwrap();
+        let m = open_other(&d.0, &id).expect("a filed player's record opens");
+        let sent = m.lock().unwrap().chr().profile_object.clone().unwrap();
+        assert_eq!(sent[crate::store::PROFILE_COMPLETIONS + 613], 2);
     }
 
     #[test]
@@ -10809,12 +10946,12 @@ content_index	stats
         entry(&mut grant, 0, 710);
         entry(&mut grant, 1, 1065);
         entry(&mut grant, 6, 3598);
-        let merged = grant_list_for_class(&hunter, &grant, 1);
+        let merged = grant_list_for_class(&hunter, &grant, 1, false);
         let content = |l: &[u8], o: usize| u16::from_le_bytes([l[64 * o + 8], l[64 * o + 9]]);
         assert_eq!(content(&merged, 0), 709, "the subclass stays the Hunter's");
         assert_eq!(content(&merged, 1), 16, "the helmet stays the Hunter's");
         assert_eq!(content(&merged, 6), 3598, "the rifle arrives");
-        assert_eq!(grant_list_for_class(&hunter, &grant, 0), grant, "a Titan takes the grant's list");
+        assert_eq!(grant_list_for_class(&hunter, &grant, 0, false), grant, "a shared Titan takes the grant's list");
     }
 
     /// Each class's own kit (the retail starting kit plus its starting subclass) lands on the card the
@@ -11262,11 +11399,17 @@ content_index	stats
             own[64 * o + 8..64 * o + 10].copy_from_slice(&(100 + o as u16).to_le_bytes());
             grant[64 * o + 8..64 * o + 10].copy_from_slice(&(200 + o as u16).to_le_bytes());
         }
-        let merged = grant_list_for_class(&own, &grant, 2);
+        let merged = grant_list_for_class(&own, &grant, 2, false);
         let content = |o: usize| u16::from_le_bytes([merged[64 * o + 8], merged[64 * o + 9]]);
         assert_eq!((content(0), content(1), content(5)), (100, 101, 105));
         assert_eq!((content(6), content(7), content(8), content(9)), (206, 207, 208, 109));
-        assert_eq!(grant_list_for_class(&own, &grant, 0xFF), grant);
-        assert_eq!(grant_list_for_class(&own[..64], &grant, 1), grant);
+        assert_eq!(grant_list_for_class(&own, &grant, 0xFF, true), grant);
+        assert_eq!(grant_list_for_class(&own[..64], &grant, 1, false), grant);
+        // A created Titan keeps its armour and takes the weapons; any other Titan takes the whole list.
+        let titan = grant_list_for_class(&own, &grant, 0, true);
+        let content = |o: usize| u16::from_le_bytes([titan[64 * o + 8], titan[64 * o + 9]]);
+        assert_eq!((content(0), content(1), content(5), content(9)), (100, 101, 105, 109));
+        assert_eq!((content(6), content(7), content(8)), (206, 207, 208));
+        assert_eq!(grant_list_for_class(&own, &grant, 0, false), grant);
     }
 }

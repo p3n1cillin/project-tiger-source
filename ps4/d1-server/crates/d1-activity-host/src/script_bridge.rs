@@ -1361,6 +1361,26 @@ fn cine_arm(prev: i8, next: i8, here: Option<u32>, host_moved: Option<u32>, move
 /// Builds the row codec for a bridge (on the codec's own thread).
 pub type CodecMaker = Arc<dyn Fn() -> CodecWorker + Send + Sync>;
 
+/// The enemy kills one udt 18 chain reports (the Crucible driver's classification: a chain with
+/// `player_died` is the player's own death, not a kill).
+pub(crate) fn kill_count(incidents: &IncidentCatalog, image: &[u8], n: u32) -> u32 {
+    use crate::pvp_driver::{classify, Report};
+    let names: Vec<u32> = (0..n.min(8) as usize)
+        .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
+        .filter_map(|b| incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
+        .collect();
+    classify(&names).iter().filter(|r| matches!(r, Report::Kill)).count() as u32
+}
+
+/// Hand `kills` to the rewards for `killer` (`D1_KILL_XP`, in the forwarder).
+pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, kills: u32) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.enemy_killed(killer, kills) {
+            tracing::warn!("kill XP for {killer:?}: {e}");
+        }
+    }
+}
+
 /// Everything `D1_AH_SCRIPTS` configures. Built once at startup; shared by every instance.
 pub struct ScriptConfig {
     pub sidecar: Vec<String>,
@@ -3791,21 +3811,12 @@ impl ScriptBridge {
     /// rewards for the character of the player it names as the killer (`D1_KILL_XP`, in the forwarder). A Crucible activity has
     /// no scripted run here: `on_incidents` returned already.
     fn enemy_kills(&mut self, image: &[u8], n: u32) {
-        use crate::pvp_driver::{classify, Report};
-        let names: Vec<u32> = (0..n.min(8) as usize)
-            .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
-            .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
-            .collect();
-        let kills = classify(&names).iter().filter(|r| matches!(r, Report::Kill)).count() as u32;
+        let kills = kill_count(&self.config.incidents, image, n);
         if kills == 0 {
             return;
         }
-        let Some(killer) = self.killer(image).cloned() else { return };
-        if let Ok(mut rewards) = self.config.rewards.lock() {
-            if let Err(e) = rewards.enemy_killed(&killer, kills) {
-                tracing::warn!("kill XP for {killer:?}: {e}");
-            }
-        }
+        let Some(killer) = self.killer(image) else { return };
+        pay_kills(&self.config.rewards, killer, kills);
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -5597,7 +5608,7 @@ pub(crate) mod ambient_test_support {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     /// F52: the device rules table parses, and a prop's command goes from at rest to armed.
     #[test]
     fn device_rules_parse_and_the_command_arms_channel_2() {
@@ -6134,6 +6145,11 @@ mod tests {
             device_rules: Vec::new(),
             assist: None,
         }
+    }
+
+    /// A config with no scripted activity, for another module's tests of its rewards.
+    pub(crate) fn test_config(rewards: Arc<Mutex<dyn ActivityRewards + Send>>) -> ScriptConfig {
+        ScriptConfig { rewards, ..config_with(&Arc::default(), HashMap::new(), Duration::ZERO) }
     }
 
     fn bridge(shared: &Arc<Mutex<Shared>>, die_after_start: bool) -> ScriptBridge {
