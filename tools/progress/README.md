@@ -8,9 +8,9 @@
 |---|---|
 | `overall.svg` | Activities and systems as two stacked bars, by state |
 | `by-kind.svg` | One stacked bar per activity kind |
-| `block-map.svg` | One square per activity row, grouped by kind, ordered by activity index |
+| `block-map.svg` | One square per activity (rows grouped by kind and name), grouped by kind, ordered by activity index |
 | `systems.svg` | One tile per system row |
-| `history.svg` | Activities by state over the history rows |
+| `history.svg` | Activities by state over the history rows in the current `unit` |
 
 Python standard library only. The output is byte-deterministic (no clock), so a test can compare it with the
 committed files.
@@ -22,7 +22,7 @@ python tools/progress/d1-progress.py --record --source '#PR' [--date YYYY-MM-DD]
 ```
 
 `--record` appends a history row when the register's counts differ from the last row. If the last row has the
-same date it is replaced.
+same date it is replaced. Activities are counted once each (register rows grouped by kind and name); history rows carry a `unit` column, `rows` for the older per-row counts.
 
 ## Workflow
 
