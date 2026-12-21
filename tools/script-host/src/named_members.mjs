@@ -19,6 +19,15 @@
 //     the script has neither placed nor held back (a member the script sent placed: false, as the boss battle does
 //     with its boss until the adds are down, waits for its own place()).
 //
+// With D1_AH_SCRIPTS_SQUAD_COUNTS=1 as well (session.mjs), a named-member squad's count follows its members' own
+// reports. Devil's Lair's sq_bossbattle_boss01 read 0 just after the fight's first set_task while __servitor's own
+// report (actor_state) said alive before and after, and the script ends the strike on alive_count() == 0: it ended
+// with Sepiks standing. So a squad's count of 0 goes in as the number of its named members last reported alive
+// (generation > 0, not failed), when there are any (squadCount). The client's 0 can also come a moment BEFORE the
+// member's own death report (the Walker's squad, sq_tank): then nothing would send the 0 again and the door after
+// the Walker stayed shut. So when a member goes down and its squad's last count from the client was 0, the squad's
+// count goes in again (reportMember's answer), now without that member.
+//
 // A squad with unnamed cells as well (sq_objective_fallen03c: three cells, one __captain_major) is left as its script
 // placed it. Names and cells come from the content export (rows' name and cells); with no names nothing changes.
 
@@ -54,6 +63,33 @@ export class NamedMembers {
     this.actorTypeId = types.Actor;
     this.state = new Map(); // squad key -> { item, state, memberPlaced }
     this.actorSet = new Map(); // actor key -> the script's last placed (true/false), or "ours"
+    this.memberAlive = new Map(); // actor key -> the client's last member report: alive or not
+    this.clientCount = new Map(); // squad key -> the client's own last count (before squadCount), this placement
+  }
+
+  // The client's own report on a named member (actor_state): alive = a unit, generation > 0, not failed. Returns the
+  // squad ({bundle, typeIndex}) whose count goes in again: the member went down after its squad's client count of 0.
+  reportMember(item, alive) {
+    const key = keyOf(item);
+    const was = this.memberAlive.get(key);
+    this.memberAlive.set(key, alive);
+    const squadKey = this.squadOf.get(key);
+    if (was !== true || alive || squadKey === undefined || this.clientCount.get(squadKey) !== 0) return undefined;
+    return { bundle: item.bundle >>> 0, typeIndex: Number(squadKey.split(":")[1]) };
+  }
+
+  // A new placement of a squad: its last client count is from the wave before.
+  placed(item) {
+    this.clientCount.delete(keyOf(item));
+  }
+
+  // A squad's reported count as the scripts read it: 0 holds only when none of its named members is reported alive.
+  squadCount(item, count) {
+    this.clientCount.set(keyOf(item), count);
+    if (count !== 0) return count;
+    const sq = this.squads.get(keyOf(item));
+    if (!sq) return count;
+    return sq.members.filter((m) => this.memberAlive.get(`${item.bundle >>> 0}:${m}`) === true).length;
   }
 
   get size() {

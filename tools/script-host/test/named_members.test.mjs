@@ -76,6 +76,36 @@ describe("named members", () => {
     assert.equal(changes.length, 2);
   });
 
+  it("keeps a squad counted while its named member reports alive", () => {
+    const n = new NamedMembers(content, types);
+    const sq = { bundle: B, typeIndex: 6 };
+    assert.equal(n.squadCount(sq, 0), 0, "no member report: 0 holds");
+    n.reportMember({ bundle: B, typeIndex: 7 }, true);
+    assert.equal(n.squadCount(sq, 0), 1, "the boss reports alive: the squad is not empty");
+    assert.equal(n.squadCount(sq, 2), 2, "a count above 0 is the client's");
+    n.reportMember({ bundle: B, typeIndex: 7 }, false);
+    assert.equal(n.squadCount(sq, 0), 0, "the boss is down: 0 holds");
+    assert.equal(n.squadCount({ bundle: B, typeIndex: 10 }, 0), 0, "a squad without members is as reported");
+  });
+
+  it("names the squad whose 0 came before its member's own death report", () => {
+    const n = new NamedMembers(content, types);
+    const sq = { bundle: B, typeIndex: 6 };
+    const boss = { bundle: B, typeIndex: 7 };
+    n.reportMember(boss, true);
+    assert.equal(n.squadCount(sq, 0), 1, "the client's 0 while the boss stands is held");
+    assert.deepEqual(n.reportMember(boss, false), { bundle: B, typeIndex: 6 }, "the boss goes down after it: counted again");
+    assert.equal(n.squadCount(sq, 0), 0, "and now 0 holds");
+    assert.equal(n.reportMember(boss, false), undefined, "a second down report changes nothing");
+    n.reportMember(boss, true);
+    n.squadCount(sq, 1);
+    assert.equal(n.reportMember(boss, false), undefined, "the client's last count was 1: its own 0 will follow");
+    n.reportMember(boss, true);
+    n.squadCount(sq, 0);
+    n.placed(sq);
+    assert.equal(n.reportMember(boss, false), undefined, "a new placement forgets the wave before's 0");
+  });
+
   it("does nothing without row names", () => {
     const n = new NamedMembers([{ bundle: B, rows: [{ typeId: 1, typeIndex: 1 }] }], types);
     const changes = [squad(1, { bodies: 1, wave: 0 })];
