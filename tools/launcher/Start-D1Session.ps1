@@ -162,6 +162,11 @@ if ($Settings -and (Test-Path -LiteralPath $Settings -PathType Leaf)) {
         if ($key.StartsWith('D1_LAUNCHER_')) { $own[$key] = $value } else { $knobs[$key] = $value }
     }
 }
+# Test features live on the Test server only: Our servers and This PC are the original game, so a test-only knob saved in launcher.env
+# (the F10 teleport) does not reach their emulator. The launcher says which place this is in D1_LAUNCHER_SERVERS.
+$testOnlyKnobs = @('D1_TELEPORT')
+$testServer = $env:D1_LAUNCHER_SERVERS -in 'test', 'test-this-pc'
+if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs.Remove($k) } }
 # Launcher sessions always have the D1 Video controls (the F10 panel), at 1920x1080 too, whatever launcher.env says: older Settings
 # saves wrote D1_VIDEO=0 at that size. The lab profiles (lab-base.env) keep them off; this script's sessions are the launcher's.
 # The emulator takes D1_FPS over a frame rate saved in config.json, and the launcher writes the render size for the session.
@@ -208,6 +213,8 @@ function Resolve-Profile([string]$Wanted) {
 # Where the servers run (see the hosted-servers block below for the rule). Decided here because the Tower on our servers is Mission 1's
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
+# The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
+$testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path $env:LOCALAPPDATA 'd1reimagined\player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
 if ($Session -eq 'together' -and -not $Hosted) { throw "-Session together needs hosted servers (our servers): Play together is not on This PC." }
@@ -428,6 +435,7 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
     # Only a settings override is passed on. The default is the profile's own ${RUN}/discord-status.json (an output the run folder
     # holds, which the readiness check does not demand to exist); an absolute default in a staging folder that is not made yet made
     # the check refuse the start: "MISSING D1_DISCORD_STATUS_FILE".
+    if ($testStore) { $set += "server:D1_STORE_DIR=$testStore" }
     if ($knobs.Contains('D1_DISCORD_STATUS_FILE') -and $statusFilePath -and -not $Hosted) { $set += "server:D1_DISCORD_STATUS_FILE=$statusFilePath" }   # hosted sessions start no local servers
     # Settings "Frame rate above 30": the 60 Hz engine clock patch ([launch] CLIENT_PATCH; ${REPO} is expanded by d1-full-game.ps1).
     if ($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') { $set += 'launch:CLIENT_PATCH=${REPO}/ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml' }
@@ -689,6 +697,7 @@ foreach ($e in $profileKnobs.GetEnumerator()) { $env_[$e.Key] = $e.Value }
 # #474 Discord presence: the emulator and servers use the same default or settings override (an empty value disables the file).
 $env_['D1_DISCORD_STATUS_FILE'] = $statusFilePath
 foreach ($e in $knobs.GetEnumerator()) { $env_[$e.Key] = $e.Value }
+if ($testStore) { $env_['D1_STORE_DIR'] = $testStore }
 # The tester terms are accepted: the play trace, in the session's folder (d1-agr-run.ps1 makes it before the boot starts the emulator).
 if ($PlayTrace) { $env_['D1_PLAYTRACE'] = Join-Path (Get-Loc Staging) "$Name\playtrace.txt" }
 

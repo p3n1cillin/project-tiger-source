@@ -50,6 +50,13 @@ int main() {
     EXPECT(std::strstr(itemsButton(false, false, true).tip, "Python") != nullptr);
     EXPECT(!itemsButton(false, true, false).enabled);
     EXPECT(std::strstr(itemsButton(false, true, false).tip, "missing") != nullptr);
+    // The item manager is part of the Test server: Our servers and This PC get the tip, whatever else is true; both Test servers keep the button.
+    for (const bool test : {false, true}) {
+        const ItemsButton thisPc = testServerOnly(test, itemsButton(false, true, true));
+        EXPECT(thisPc.enabled == test);
+        EXPECT(test || std::strcmp(thisPc.tip, "The item manager is part of the Test server.") == 0);
+        EXPECT(testServerOnly(test, hostedItemsButton(true, true)).enabled == test);
+    }
     EXPECT(itemsButton(true, false, false).enabled == false);  // our servers wins: the tooltip says why first
 
     // Our servers: the url has exactly the shape the emulator accepts; relay-items.txt is a port number or "none".

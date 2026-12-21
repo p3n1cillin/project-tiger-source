@@ -22,13 +22,16 @@ const panels: { key: "rotation" | "players" | "status" | "news"; title: string }
 const selectClass =
   "h-8 rounded-md border border-border bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-function Choice({ title, text, onPlay, children }: { title: string; text: string; onPlay: () => void; children?: React.ReactNode }) {
+function Choice({ title, text, onPlay, extra, children }: { title: string; text: string; onPlay: () => void; extra?: { label: string; onPlay: () => void }; children?: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-card p-5">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{text}</p>
       {children}
-      <Button aria-label={`Play: ${title}`} onClick={onPlay}>Play</Button>
+      <div className="flex flex-wrap gap-3">
+        <Button aria-label={`Play: ${title}`} onClick={onPlay}>Play</Button>
+        {extra ? <Button aria-label={`Play: ${extra.label}`} variant="outline" onClick={extra.onPlay}>Play on This PC</Button> : null}
+      </div>
     </div>
   );
 }
@@ -40,7 +43,7 @@ export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreen
     const n = Number.parseInt(activity, 10);
     onAction({
       type: "home/play",
-      payload: mode !== "test" ? { mode } : session === "mission1" && n > 0 ? { mode, session, activity: n } : { mode, session },
+      payload: mode !== "test" && mode !== "test-this-pc" ? { mode } : session === "mission1" && n > 0 ? { mode, session, activity: n } : { mode, session },
     });
   };
   return (
@@ -50,7 +53,12 @@ export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreen
         <section aria-label="Ways to play" className="flex flex-col gap-4">
           <Choice title="Our servers" text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
           <Choice title="Our servers, hosted on this PC" text="The same game, run entirely on this PC." onPlay={() => play("this-pc")} />
-          <Choice title="Test server" text="For testing new builds. It has its own Guardian." onPlay={() => play("test")}>
+          <Choice
+            title="Test server"
+            text="For testing new builds. It has its own Guardian. Every test feature is here and nowhere else."
+            onPlay={() => play("test")}
+            extra={{ label: "Test server on This PC", onPlay: () => play("test-this-pc") }}
+          >
             <div className="mb-4 flex flex-wrap items-center gap-4 text-sm text-muted">
               <label className="flex items-center gap-2">
                 Session

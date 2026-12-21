@@ -286,7 +286,7 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
             if (next("Save bug report", "Save bug report", ButtonKind::Outline, false)) act.kind = HomeKind::BugReport;
             if (next("Send report", "Send report\xE2\x80\xA6", ButtonKind::Outline, false)) act.kind = HomeKind::SendReport;
             // ITEMS-BUTTON (items_launch.h): the item manager for This PC; on our servers it works once the server offers it (the relay client's local port).
-            const d1l::ItemsButton items = d1items::button(m.hosted);
+            const d1l::ItemsButton items = d1items::button(m.hosted, false);  // the ImGui home has no Test server choice
             const char* itemsLabel = m.hosted ? "Items" : "Items (This PC)";
             const float iw = std::max(S(120), buttonWidth(itemsLabel, mh));
             if (button("Items", ImVec2(bx, by), ImVec2(iw, mh), itemsLabel, ButtonKind::Outline, items.enabled).pressed) d1items::open();
@@ -381,7 +381,7 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     y += spinner + S(36);
     // The row: Cancel (or End session), then Save bug report and Items when offered, centred together.
     const float bw = S(160), rw = S(200), iw = S(140), gap = S(12);
-    const d1l::ItemsButton items = d1items::button(true);  // ITEMS-BUTTON: the home row's Items on Our servers, the same d1items::open()
+    const d1l::ItemsButton items = d1items::button(true, true);  // ITEMS-BUTTON (offered on a Test server Play only): the home row's Items on Our servers, the same d1items::open()
     float total = bw;
     if (saveReport) total += gap + rw;
     if (offerItems) total += gap + iw;

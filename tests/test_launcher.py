@@ -143,8 +143,11 @@ class SessionScript(unittest.TestCase):
                              env={**os.environ, "D1_SCRIPT": script})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    def _dry(self, session, settings_text):
+    def _dry(self, session, settings_text, servers=None):
         env = dict(os.environ)
+        env.pop("D1_LAUNCHER_SERVERS", None)
+        if servers:
+            env["D1_LAUNCHER_SERVERS"] = servers
         with tempfile.TemporaryDirectory() as lab:
             env["D1_ROOT"] = lab
             settings = Path(lab) / "launcher.env"
@@ -155,6 +158,16 @@ class SessionScript(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertFalse(Path(lab, "d1preservation-main").exists(), "a dry run wrote into the lab folder")
             return out.stdout
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_test_only_knobs_reach_the_test_servers_only(self):
+        # Our servers and This PC are the original game: a saved D1_TELEPORT is dropped there, kept on both Test servers.
+        for servers, kept in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True)):
+            out = self._dry("orbit", "D1_TELEPORT=1\n", servers)
+            self.assertEqual(any(line.split()[-3:] == ["D1_TELEPORT", "=", "1"] for line in out.splitlines()), kept, servers)
+        # the Test server on This PC keeps its own Guardian store; the others use the shared one
+        for servers, own in (("this-pc", False), ("test", False), ("test-this-pc", True)):
+            self.assertEqual("player-store-test" in self._dry("orbit", "", servers), own, servers)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_a_geared_profile_built_by_an_older_script_is_built_again(self):

@@ -136,8 +136,8 @@ std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted
                                                             {kMarkFileEnv, std::string(markFile)},
                                                             {kReportRequestEnv, std::string(reportRequest)},
                                                             {kReportResultEnv, std::string(reportResult)}};
-    if (hosted) out.emplace_back(kItemsUrlEnv, std::string(itemsUrl));
-    out.emplace_back(kLauncherServersEnv, hosted ? (testServer ? "test" : "ours") : "this-pc");
+    if (hosted) out.emplace_back(kItemsUrlEnv, testServer ? std::string(itemsUrl) : std::string());  // the item manager is a Test server feature: Our servers pass none
+    out.emplace_back(kLauncherServersEnv, hosted ? (testServer ? "test" : "ours") : (testServer ? "test-this-pc" : "this-pc"));
     return out;
 }
 

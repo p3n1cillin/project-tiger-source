@@ -394,11 +394,11 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                               {"##fps60", "Frame rate above 30 (experimental)",
                                "Uses the 60 Hz game clock so the in-game frame-rate setting can go above 30. Known issue: a crash in the first mission between the Breach and the Divide (#662).",
                                &s.fps60},
-                              {"##startitems", "Start the item manager with the launcher",
-                               "On This PC, when the Items button is available, the item manager starts and opens in your browser each time the launcher starts.",
+                              {"##startitems", "Start the item manager with the launcher (Test server only)",
+                               "On a Test server Play on This PC, the item manager starts and opens in your browser when you press Play.",
                                &s.startItems},
-                              {"##teleport", "F10 test teleport (testing only)",
-                               "Adds a Teleport forward button to the in-game F10 panel, for getting past stuck doors and checking load zones. Testing only.", &s.teleport}};
+                              {"##teleport", "F10 test teleport (Test server only)",
+                               "Adds a Teleport forward button to the in-game F10 panel, for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
     for (const Toggle& t : toggles) {
         toggle(t.id, ImVec2(x, y), rowW, t.label, t.hint, *t.value);
         y += toggleHeight(t.hint, rowW) + S(4);
