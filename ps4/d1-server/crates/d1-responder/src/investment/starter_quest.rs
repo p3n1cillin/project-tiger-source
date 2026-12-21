@@ -182,13 +182,13 @@ fn creation_open() -> bool {
     create_if_new() && view(Store::creation_open).unwrap_or(false)
 }
 
-/// A profile edit is still on its way to the client, unencoded or in the push file. The created look's
-/// lacks the quest item and would overwrite a grant pushed ahead of it.
-/// shortcut: between the look's item pushes there is a moment with neither; a flag held by the look
-/// thread would close it.
+/// A profile edit is still on its way to the client, unencoded, in the push file or in a created look
+/// that is being sent. The look's lacks the quest item and would overwrite a grant pushed ahead of it.
 fn profile_in_flight() -> bool {
     create_if_new()
-        && (view(|s| s.chr().profile_stale).unwrap_or(false) || profile_push_file().is_some_and(|p| p.exists()))
+        && (crate::player_store::look_sending()
+            || view(|s| s.chr().profile_stale).unwrap_or(false)
+            || profile_push_file().is_some_and(|p| p.exists()))
 }
 
 /// Whether a push is waiting, or the sign-on grant still has to run (the connection's idle push).

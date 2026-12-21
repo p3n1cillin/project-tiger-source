@@ -2472,6 +2472,30 @@ pub fn push_profile(what: &str) -> anyhow::Result<()> {
     write_push(&encoded)
 }
 
+/// Created looks being saved and sent, in any connection of this process.
+static LOOKS_SENDING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Held from a created look's save to its last push: a profile edit pushed in between could be
+/// overwritten by the look's next one ([`look_sending`]).
+struct LookSending;
+
+impl LookSending {
+    fn begin() -> Self {
+        LOOKS_SENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        LookSending
+    }
+}
+
+impl Drop for LookSending {
+    fn drop(&mut self) {
+        LOOKS_SENDING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+pub fn look_sending() -> bool {
+    LOOKS_SENDING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
 /// Push items made or changed in the session, one per push, each with the profile as it is then. The
 /// client has only the items of its sign-on: an equipped one it was never sent crashes it when an
 /// activity starts (#670), which a new Guardian's emblem did.
@@ -5276,6 +5300,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             }
         }
         let mut profile_edited = false;
+        let _sending = LookSending::begin();
         with("created look", |s| {
             // `D1_CREATE_IF_NEW`: the created mark goes into this save, whether or not the look
             // above succeeded (a failed look is logged, and the character stays created). A
