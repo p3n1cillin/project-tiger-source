@@ -170,5 +170,68 @@ class Watch(unittest.TestCase):
         self.assertIn('MISSING xp0', self.log())
 
 
+    # ---- D1_MP: several players in one set, each connection its own instance ----
+
+    def mp_logs(self, order):
+        """An activity-host.log of connections 5 and 7 interleaved (`order` lists the connection per cue, cue by
+        cue), their accounts, and the responder's own lines filing each account's character."""
+        host = ['the host starts']
+        for conn, acct in ((5, 0xd101000000006001), (7, 0xd10100000000e001)):
+            host.append(f'conn{{s={conn} p=?}}: state: connection {conn} is account {acct:#018x}')
+        for cue in CUES:
+            for conn in order:
+                host.append(f'conn{{s={conn} p=?}}: state: {cue}')
+        (self.logs / 'activity-host.log').write_text('\n'.join(host) + '\n')
+        (self.logs / 'responder.log').write_text(
+            "WARN conn{s=0 p=? p=A}: MP: connection #0 is 'A', account 0xd101000000006001, in fireteam 0xf17e000000000002: character 0xd101000000006101, profile 0xd101000000006201\n"
+            "WARN conn{s=1 p=? p=B}: MP: connection #1 is 'B', account 0xd10100000000e001, in fireteam 0xf17e000000000003: character 0xd10100000000e101, profile 0xd10100000000e201\n")
+
+    def test_mp_each_connection_gets_its_own_targeted_batches_and_its_own_lists(self):
+        self.mp_logs([5, 7])
+        w = self.watcher(True, control=True); w.mp_fixed = True
+        self.assertEqual(w.run_loop(), 0)
+        a, b = '0xd101000000006101', '0xd10100000000e101'
+        # Each player's stages run once, on their own character; none is untargeted.
+        self.assertEqual(self.taken, [[f'as {a} activity 164', f'as {a} xp 0'], [f'as {b} activity 164', f'as {b} xp 0'],
+                                      [f'as {a} xp 900'], [f'as {b} xp 900'],
+                                      [f'as {a} complete 164', f'as {a} give 2390487995'],
+                                      [f'as {b} complete 164', f'as {b} give 2390487995']])
+        # ...and the lists go to the connection that finished, scoreboard then phase 7, each time.
+        self.assertEqual([p.split()[0] for p in self.published], ['clients@5', 'clients@5', 'clients@7', 'clients@7'])
+        self.assertTrue(self.published[0].endswith('scoreboard-arcadia-ratio30.draft.txt'))
+        self.assertTrue(self.published[1].endswith('agr-postgame-phase7.draft.txt'))
+        self.assertTrue(all(not t.startswith(('activity', 'xp', 'complete', 'give')) for batch in self.taken for t in batch))
+
+    def test_mp_one_finishing_instance_runs_its_stages_once_for_its_own_connection(self):
+        self.mp_logs([5])
+        w = self.watcher(True, control=True); w.mp_fixed = True
+        self.assertEqual(w.run_loop(), 0)
+        self.assertEqual(len(self.published), 2)
+        self.assertEqual({p.split()[0] for p in self.published}, {'clients@5'})
+        self.assertEqual(self.taken[-1], ['as 0xd101000000006101 complete 164', 'as 0xd101000000006101 give 2390487995'])
+
+    def test_mp_a_character_the_logs_do_not_name_gets_no_store_line_and_never_the_hosts(self):
+        self.mp_logs([5])
+        (self.logs / 'responder.log').write_text('nothing here\n')
+        w = self.watcher(True, control=True); w.mp_fixed = True
+        self.assertEqual(w.run_loop(), 0)
+        self.assertEqual(self.taken, [])
+        self.assertIn('no character known for this connection', self.log())
+        self.assertEqual(len(self.published), 2)  # the lists still reach the connection
+
+    def test_mp_off_ignores_the_connection_numbers_as_before(self):
+        self.mp_logs([5, 7])
+        w = self.watcher(True, control=True)
+        self.assertEqual(w.run_loop(), 0)
+        self.assertEqual(self.taken[0], ['activity 164', 'xp 0'])
+        self.assertTrue(all(p.startswith('clients 0x4786c0e0') for p in self.published))
+
+    def test_d1_mp_is_read_from_the_same_sources_as_the_store(self):
+        self.assertFalse(watch.mp_setting(str(self.run_dir), str(self.logs), {}))
+        self.assertTrue(watch.mp_setting(str(self.run_dir), str(self.logs), {'D1_MP': '1'}))
+        (self.logs / 'server-environment.txt').write_text('D1_MP=1\n')
+        self.assertTrue(watch.mp_setting(str(self.run_dir), str(self.logs), {}))
+
+
 if __name__ == '__main__':
     unittest.main()

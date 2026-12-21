@@ -678,6 +678,8 @@ pub struct ActivityInstance {
     /// ⭐ `D1_AH_CONTROL_FILE`: lines `incident TYPE BODYHEX` queue host incidents on demand
     /// (the file is consumed: read, then deleted). A diagnostic lever, like the 01.24 control file.
     control_file: Option<std::path::PathBuf>,
+    /// This connection's number (the `s=` of its log lines): what `clients@<n>` control lines name.
+    conn_id: Option<u64>,
     /// When `incident_due` last probed the control file (see [`CONTROL_POLL_EVERY`]).
     last_control_poll: Option<Instant>,
     /// Builds the frame for a `clients GROUP PATH` control line.
@@ -1022,6 +1024,7 @@ impl ActivityInstance {
             pending_incidents: Vec::new(),
             pending_envelopes: Vec::new(),
             control_file: None,
+            conn_id: None,
             last_control_poll: None,
             control_builder: None,
             control_builds: Vec::new(),
@@ -2056,6 +2059,10 @@ impl ActivityInstance {
                         Ok((host, j)) => {
                             tracing::info!("⭐ shared instance {host:#018x}: slot {}, physics host {:?}, peers {:?}",
                                 j.slot, j.physics_host, link.peers());
+                            // The post-game watcher maps this connection (`s=`) to its player's store through the account.
+                            if let Some(p) = link.peers().into_iter().find(|p| Some(p.1) == self.conn_id) {
+                                tracing::info!("⭐ connection {} is account {:#018x}", p.1, p.2);
+                            }
                             if host != self.ah_id {
                                 // Claims the id: the host lives on while any member is in it.
                                 self.set_ah_id(host);
@@ -2751,6 +2758,11 @@ impl ActivityInstance {
         self.control_file = Some(path);
     }
 
+    /// Name this instance's connection for `clients@<n>` control lines (the `s=` of its log lines).
+    pub fn set_conn_id(&mut self, n: u64) {
+        self.conn_id = Some(n);
+    }
+
     /// Let `clients GROUP PATH` control lines publish a sensor-client list at once (the same frame a
     /// mission step builds), for trying states without a new run.
     pub fn set_control_builder(&mut self, b: ControlBuilder) {
@@ -2792,6 +2804,10 @@ impl ActivityInstance {
         if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
             return;
         }
+        // A `clients@<n>` line for another connection stays for that one (for as long as it is fresh).
+        if only_clients_for_others(path, self.conn_id) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -2803,12 +2819,18 @@ impl ActivityInstance {
             let f: Vec<&str> = line.split_whitespace().collect();
             // `clients GROUP PATH`: the path is the rest of the line, so a folder with a blank in it (a drive without
             // 8.3 names) arrives whole; the post-game watcher writes the long path there.
-            let clients = line.trim().strip_prefix("clients").filter(|r| r.starts_with(char::is_whitespace)).and_then(|r| {
+            let clients = split_clients(line.trim()).and_then(|(sel, r)| {
                 let (g, file) = r.trim_start().split_once(char::is_whitespace)?;
                 let file = file.trim();
-                (!file.is_empty()).then_some((g, file))
+                (!file.is_empty()).then_some((sel, g, file))
             });
-            if let Some((g, file)) = clients {
+            if let Some((sel, g, file)) = clients {
+                if let Some(sel) = sel {
+                    if self.conn_id.is_none() || sel.parse::<u64>().ok() != self.conn_id {
+                        tracing::warn!("control: dropped {line:?}: it names connection {sel}, not this one ({:?})", self.conn_id);
+                        continue;
+                    }
+                }
                 let group = u32::from_str_radix(g.trim_start_matches("0x"), 16).ok();
                 match (group, self.control_builder.clone()) {
                     (Some(_), Some(_)) if self.control_builds.len() >= MAX_CONTROL_BUILDS => {
@@ -3560,6 +3582,27 @@ fn playlist_named(index: u16, knob: Option<&str>) -> bool {
 const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
+/// `clients[@<n>] REST` as (the selector, REST); None for any other line.
+fn split_clients(line: &str) -> Option<(Option<&str>, &str)> {
+    let r = line.strip_prefix("clients")?;
+    if let Some(r) = r.strip_prefix('@') {
+        let end = r.find(char::is_whitespace)?;
+        return Some((Some(&r[..end]), &r[end..]));
+    }
+    r.starts_with(char::is_whitespace).then_some((None, r))
+}
+
+/// `path` holds only `clients@<n>` lines naming another connection than `me`, written in the last
+/// [`SANDBOX_LINE_WAIT`]: they are left for that connection (an older one is taken and dropped, so
+/// a connection that has gone cannot block the file).
+fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+    let other = |l: &str| split_clients(l.trim()).and_then(|(s, _)| s).is_some_and(|s| me.is_none() || s.parse::<u64>().ok() != me);
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
+}
+
 fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
     let fresh = std::fs::metadata(path)
         .and_then(|m| m.modified())
@@ -5047,6 +5090,41 @@ mod tests {
         }
         assert_eq!(i.sensor_payload.as_deref(), Some(&[0xE0, 11][..]));
         assert!(i.control_builds.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `clients@<n>` reaches only connection n: another connection leaves the file whole, the named one builds.
+    #[test]
+    fn a_clients_line_with_a_selector_reaches_only_that_connection() {
+        let dir = std::env::temp_dir().join(format!("d1ah-control-sel-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        let builder = || ControlBuilder(std::sync::Arc::new(|group, _, _| Ok(vec![(group & 0xFF) as u8])));
+        let (mut a, _) = instance();
+        let (mut b, _) = instance();
+        for (i, n) in [(&mut a, 7u64), (&mut b, 8)] {
+            i.set_control_file(control.clone());
+            i.set_control_builder(builder());
+            i.set_conn_id(n);
+        }
+        std::fs::write(&control, "clients@8 0x4786c0e0 F:/list.txt\n").unwrap();
+        a.poll_control();
+        assert!(control.exists(), "connection 7 leaves connection 8's line in the file");
+        assert!(a.control_builds.is_empty());
+        b.poll_control();
+        assert!(!control.exists());
+        assert_eq!(b.control_builds.len(), 1, "connection 8 builds it");
+        // A line without a selector is still taken by whichever polls first.
+        std::fs::write(&control, "clients 0x4786c0e0 F:/list.txt\n").unwrap();
+        a.poll_control();
+        assert_eq!(a.control_builds.len(), 1);
+        // An old line for a connection that has gone is taken and dropped, not kept for ever.
+        std::fs::write(&control, "clients@99 0x4786c0e0 F:/list.txt\n").unwrap();
+        let old = std::time::SystemTime::now() - SANDBOX_LINE_WAIT * 2;
+        std::fs::File::options().write(true).open(&control).unwrap().set_modified(old).unwrap();
+        a.poll_control();
+        assert!(!control.exists());
+        assert_eq!(a.control_builds.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -941,6 +941,7 @@ pub async fn serve(
     let factory = Arc::new(move || {
         let mut instance = factory();
         let n = connections.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        instance.set_conn_id(n);
         if distinct_ids && n > 0 {
             let id = instance.ah_id().wrapping_add(n);
             tracing::info!("⭐ connection {n} presents activity host {id:#018x} (D1_AH_DISTINCT_HOST_IDS)");
