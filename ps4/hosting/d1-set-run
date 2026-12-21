@@ -427,7 +427,7 @@ fi
 # frames got "currant"). The local launcher waits for the activity host the same way.
 if [[ ${D1_ACTIVITY_HOST:-0} == 1 ]]; then
   [[ $AH_BIN != "$CUR/bin/d1-activity-host" ]] && log "activity-host: dev build $AH_BIN"
-  [[ ${#AH_ENV[@]} -gt 0 ]] && log "activity-host: dev env ${AH_ENV[*]}"
+  [[ ${#AH_ENV[@]} -gt 0 ]] && log "activity-host: env ${AH_ENV[*]}"
   start activity-host "${AH_DUMP[@]}" "$AH_BIN" serve --bind "$D1R_LAB_ADDR:4110" "${AH_ARGS[@]}"
   ah_pid=${pids[-1]}
   for ((i = 0; i < 290; i++)); do
