@@ -4012,9 +4012,11 @@ async fn main() -> Result<()> {
                                 // (the activity host we advertise in messages 7/17 points here),
                                 // and only connection 0 owns the QueueZ character/family delivery.
                                 let conn_index = BAP_CONNECTIONS.fetch_add(1, Ordering::SeqCst);
-                                warn!("=== BAP TCP CONNECT #{conn_index} from {peer} ===");
+                                // One span per connection: every line it logs carries `s=<conn> p=<player>` (`p` is filled at sign-in, mp.rs).
+                                let conn_span = tracing::info_span!("conn", s = conn_index, p = %"?");
+                                conn_span.in_scope(|| warn!("=== BAP TCP CONNECT #{conn_index} from {peer} ==="));
                                 // Stream O3: the task carries its connection, so every id it serves is its player's (players.rs).
-                                tokio::spawn(players::CONNECTION.scope(conn_index, async move {
+                                tokio::spawn(tracing::Instrument::instrument(players::CONNECTION.scope(conn_index, async move {
                                     let _mp_guard = mp::ConnGuard(conn_index); // MP(H): sign-off on close
                                     let _save_guard = SaveOnClose; // drops first: the player's record is saved on every way out
                                     use tokio::io::AsyncReadExt;
@@ -6326,7 +6328,7 @@ async fn main() -> Result<()> {
                                             Ok(Err(e)) => { warn!("    BAP TCP read error: {e}"); return }
                                         }
                                     }
-                                }));
+                                }), conn_span));
                             }
                             Err(e) => { warn!("bap tcp accept: {e}"); return }
                         }
