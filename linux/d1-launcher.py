@@ -3264,7 +3264,7 @@ class Launcher(QMainWindow):
         self.ui_up = True
         if os.environ.get("D1_LAUNCHER_SELFTEST") == "1":      # the setup check: the page is up and talking to us
             print("launcher selftest: ui/ready received", flush=True)
-            QApplication.exit(0)
+            os._exit(0)                                        # no Qt teardown: a web page still loading can abort it
         self.ui_send(bridge.init_message(version_text(v) if v else "", self.release_text(), REL is not None, "local" if self.rb_local.isChecked() else "hosted"))
         self.ui_push()
 
@@ -5061,7 +5061,7 @@ def main():
         if w.web is None:
             print("launcher selftest: no web UI: " + w.web_note, flush=True)
             sys.exit(1)
-        QTimer.singleShot(60000, lambda: (print("launcher selftest: no ui/ready in 60 s", flush=True), QApplication.exit(1)))
+        QTimer.singleShot(60000, lambda: (print("launcher selftest: no ui/ready in 60 s", flush=True), os._exit(1)))
     sys.exit(app.exec())
 
 
