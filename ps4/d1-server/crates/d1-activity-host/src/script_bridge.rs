@@ -2886,7 +2886,6 @@ impl ScriptBridge {
         self.launched_playlist = hash;
     }
 
-
     /// `D1_SANDBOX`: one `sandbox` control line (the words after `sandbox`). `scale X` is the host's own
     /// (squads placed from now on get their member counts times X); every other command goes to the
     /// sidecar, which checks the names and numbers against the running mission and logs why it refused one.
@@ -5037,6 +5036,12 @@ impl ScriptBridge {
         for c in &self.players {
             if let Err(e) = rewards.grant_activity_rewards(c, grant_hash, &outcome) {
                 tracing::warn!("rewards for {c:?}: {e}");
+                // A playlist the rewards service does not know still grants its member.
+                if grant_hash != run.activity.hash {
+                    if let Err(e) = rewards.grant_activity_rewards(c, run.activity.hash, &outcome) {
+                        tracing::warn!("rewards for {c:?} under the member {:#010x}: {e}", run.activity.hash);
+                    }
+                }
             }
             // The arc: a completed activity hands off to the next one its row names.
             if let (ActivityOutcome::Completed, Some((index, hash))) = (outcome, run.activity.next) {
