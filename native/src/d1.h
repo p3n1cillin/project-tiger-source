@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native - standalone Linux loader for the Destiny 1 (PS4, v1.33) executable.
+// Personal research tool. Uses your own copy of the game; nothing from the game is included.
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdatomic.h>
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef int8_t s8;
+typedef int16_t s16;
+typedef int32_t s32;
+typedef int64_t s64;
+
+// PS4 code is SysV x86-64. On Windows the host is Win64, so everything the game calls (the HLE
+// functions, the stub paths in stub.S, d1_call_guest) and everything that calls into the game is
+// declared sysv_abi: gcc then handles rsi/rdi/xmm6-15 and the shadow space at each crossing.
+#ifdef _WIN32
+#define PS4_SYSV_ABI __attribute__((sysv_abi))
+#else
+#define PS4_SYSV_ABI
+#endif
+// Marks a function as an implementation of a PS4 library function. gen_hle.py scans for
+// "HLE(lib)" or "HLE(lib, ps4name)" on the line before a definition.
+#define HLE(...) PS4_SYSV_ABI
+
+// ---- logging ----
+extern int g_verbose;
+void d1_log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+#define D1_LOG_RING 40
+const char* d1_log_recent(int i); // i = 0 oldest .. D1_LOG_RING-1 newest
+// Logs the first call of an implemented function (and every call with D1_VERBOSE=2).
+#define TRACE()                                                                                \
+    do {                                                                                       \
+        static atomic_int _seen;                                                               \
+        if (g_verbose >= 2 || !atomic_exchange(&_seen, 1))                                     \
+            d1_log("[hle] %s", __func__);                                                      \
+    } while (0)
+
+// ---- modules ----
+#define MAX_MODULES 8
+typedef struct Module {
+    char name[64];
+    int id;      // 0-based index
+    int tls_modid; // 1-based TLS module id
+    u64 base;
+    u64 size;
+    u8* file;
+    size_t file_size;
+    // dynamic info (pointers into file)
+    const char* strtab;
+    const u8* symtab;
+    u64 symtab_size;
+    const u8* rela;
+    u64 rela_size;
+    const u8* jmprel;
+    u64 jmprel_size;
+    u64 init_addr, fini_addr;
+    u64 entry;
+    u64 procparam; // absolute, 0 if none
+    // TLS
+    u64 tls_vaddr, tls_filesz, tls_memsz, tls_align, tls_offset;
+    // eh_frame_hdr
+    u64 eh_hdr, eh_hdr_size;
+    // library / module name tables (id -> name)
+    char* import_libs[128];
+    char* import_mods[128];
+    char* export_libs[64];
+    struct { u64 addr; u64 size; int prot; } segs[4];
+    int nsegs;
+} Module;
+
+extern Module g_modules[MAX_MODULES];
+extern int g_num_modules;
+Module* d1_module_by_addr(u64 addr);
+u8* d1_near_alloc(u64 near, u32 n);
+void d1_code_poke(u64 addr, const void* bytes, u32 n);
+int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
+int d1_null_guard(u64 va, const u8* span, u32 site_len, int reg, const u8* normal, u32 nlen, u64 normal_va,
+                  const u8* skip_code, u32 slen, u64 skip_va, u64* counter);
+void d1_guards_install(void);       // d1guard.c
+void d1_guards_poll(void);
+void d1_rate_boot(void);
+void d1_mem_hugepage_report(void);  // hle_kernel.c
+int d1_vk_device_early(void);       // vk.c
+int d1vk_dmem_back(u64 va, u64 len, int prot);           // d1rate.c: frame rate, run before the game starts
+
+int d1_flip_immediate(void);       // d1rate.c: present flips as they arrive
+
+// ---- threads / TLS ----
+typedef struct Tcb {
+    struct Tcb* self;
+    u64* dtv;
+    void* thread;
+    void* spare[2];
+    u64 canary;
+    void* fiber;
+} Tcb;
+
+typedef struct GThread GThread;
+Tcb* d1_tcb_create(void);
+void d1_tcb_set(Tcb* tcb);
+Tcb* d1_tcb_get(void);
+GThread* d1_thread_adopt_main(const char* name);
+
+// ---- generated tables ----
+typedef struct { const char* nid; const char* name; } NidName;
+typedef struct { const char* nid; const char* lib; const char* name; void* fn; u32 calls; u32 data; } HleEntry;
+void d1_hle_trace_mark(const char* why); // D1_HLE_TRACE=1: report the HLE calls that start after this moment
+
+// calls a guest function on a terminal frame (see stub.S)
+PS4_SYSV_ABI u64 d1_call_guest(void* fn, u64 a0, u64 a1, u64 a2);
+
+// ---- event queues / memory (hle_kernel.c) ----
+typedef struct GEqueue GEqueue;
+int d1_eq_add(GEqueue* q, u64 ident, s16 filter, void* udata, u64 data);
+void d1_eq_trigger(u64 ident, s16 filter, u64 data, int display);
+int d1_mem_valid(u64 addr, u64 len);
+// Direct memory: each map is private process memory, imported into Vulkan; the GPU page table
+// covers guest addresses below D1_GPU_VA_LIMIT in 16 KiB pages.
+#define D1_GPU_PAGE_SHIFT 14
+#define D1_GPU_PAGE (1ull << D1_GPU_PAGE_SHIFT)
+#define D1_GPU_PAGES (1u << 21)
+#define D1_GPU_VA_LIMIT ((u64)D1_GPU_PAGES << D1_GPU_PAGE_SHIFT)  // 32 GiB
+const u32* d1_gpu_pages(u64* gen);  // physical page + 1 for each guest page, 0 = unmapped
+int d1_gpu_regions(u64* gen, u64 (*out)[4], int max);  // current direct maps: {address, length, driver backing id, offset in it}
+u64 d1_dmem_extent(void);  // bytes of direct memory handed out so far
+u64 d1_dmem_size(void);
+#define FILTER_VIDEO_OUT ((s16)-13)
+#define FILTER_GRAPHICS ((s16)-14)
+
+// ---- input / status ----
+typedef struct { u32 buttons; u8 lx, ly, rx, ry, l2, r2; } PadState;
+void d1_input_get(PadState* out);
+int d1_input_loop(volatile int* game_running);
+int d1_input_window_pixels(u32* w, u32* h);
+void d1_status_note_file(const char* path);
+const char* d1_status_line(void);
+int d1_thread_count(void);
+const char* d1_thread_name(void);
+u64 d1_flip_count(void);
+
+// ---- Windows host layer (win32.c) ----
+#ifdef _WIN32
+u32 d1w_tls_slot(void);           // the Win32 TLS slot holding each thread's PS4 TCB
+void d1w_tcb_set(Tcb* tcb);
+Tcb* d1w_tcb_get(void);
+void d1w_install_crash_handler(void);
+void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code);  // loader.c
+#endif
+
+// ---- misc ----
+u64 d1_tsc_freq(void);
+const char* d1_user_name(void); // the Guardian name to sign in as (see hle_system.c)
+
+// shadNet (shadnet.c): PSN's stand-in on the project's servers
+#define D1_PUSH_MAX_EXTD 16
+typedef struct { char key[33]; char value[160]; } D1PushExtd;
+typedef struct {
+    char service[64];         // npServiceName, "" for a basic push
+    u32 label;                // npServiceLabel
+    char type[65];            // the data type, "np:service:..."
+    const char* data;         // the event body (valid during d1_webapi_push only)
+    u32 data_len;
+    char from[17], to[17];    // online ids, "" when not sent
+    int nextd;
+    D1PushExtd extd[D1_PUSH_MAX_EXTD];
+    u64 from_account, to_account;
+} D1Push;
+void d1_shadnet_start(void);
+int d1_shadnet_token(char* out, size_t cap); // 1 with the web API token while signed in
+void d1_shadnet_status(char* out, size_t cap);
+void d1_webapi_push(const D1Push* ev);      // hle_net.c: queue a push for the game (any thread)
+void d1_sysevent_push(u32 type, const void* param, size_t n); // hle_system.c: a system service event
+// fireteam invitations (hle_net.c)
+typedef struct { char invitation[61], session[46], from[17]; u64 from_account; s64 valid_until_ms; } D1Invite;
+int d1_invites(D1Invite* out, int max);      // pending, newest last
+int d1_invite_accept(const char* invitation); // tells the game (SESSION_INVITATION); 0 when unknown
+void d1_invite_decline(const char* invitation);
+PS4_SYSV_ABI int d1_invite_send(const char* session, const char* const* to, int n, const char* message); // 1 when sent // sysv: it calls the sysv HLE functions (gcc cannot mix the two in one frame here)
+// Play together (hle_net.c): this game's own address among the players, 0 without one
+u32 d1_net_self(void);
+const char* d1_nid_name(const char* nid);
+void d1_exit_summary(int code) __attribute__((noreturn));
+extern const char* g_app0;   // the game folder
+extern const char* g_base;   // optional base-game directory (when the update is a separate folder)
+extern const char* g_userdir; // writable dir for /data, /temp0, /download0, savedata
+extern u64 g_procparam;
+extern void* g_heap_api;
+
+// ---- errors ----
+#define ORBIS_OK 0
+#define KERR(bsd) ((s32)(0x80020000u | (u32)(bsd)))
+int d1_errno_to_bsd(int e);
+// FreeBSD errno numbers that differ from Linux
+#define BSD_EPERM 1
+#define BSD_ENOENT 2
+#define BSD_ESRCH 3
+#define BSD_EINTR 4
+#define BSD_EIO 5
+#define BSD_EBADF 9
+#define BSD_EDEADLK 11
+#define BSD_ENOMEM 12
+#define BSD_EACCES 13
+#define BSD_EFAULT 14
+#define BSD_EBUSY 16
+#define BSD_EEXIST 17
+#define BSD_ENOTDIR 20
+#define BSD_EISDIR 21
+#define BSD_EINVAL 22
+#define BSD_ENOSPC 28
+#define BSD_EAGAIN 35
+#define BSD_ENOTEMPTY 66
+#define BSD_ETIMEDOUT 60
+#define BSD_ENOSYS 78
+#define BSD_ECANCELED 85
+
+int* d1_guest_errno(void);
+
+// Vulkan (vk.c) and the window's Vulkan hooks (input.c)
+int d1_vk_enabled(void);
+int d1_vk_init(void* window);
+int d1_vk_ready(void);
+int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch);
+const char* const* d1_window_vk_extensions(u32* n);
+int d1_window_vk_surface(void* instance, void* surface_out);
+
+// renderer front end (render.c)
+void d1_render_draw(const u32* ctx, const u32* sh, const u32* uc, const void* drawinfo);
+void d1_render_flush(void);         // finish the GPU work recorded so far
+void d1_render_gpu_write(u64 addr, u64 len);  // the command stream writes guest memory
+int d1_render_cp_write(u64 addr, const void* src, u64 len);  // 1: the renderer queued the write itself
+int d1_render_ce_dump(u64 addr, const void* src, u64 len); // 1: a private copy was kept for the draws
+int d1_render_label_write(u64 addr, const void* src, u64 len); // same, for fence labels (always queued while draws are pending)
+int d1_render_dma(u64 dst, u64 src, u64 n, int fill, u32 val);  // DMA_DATA as a GPU copy; 0: do it the old way
+void d1_render_dma_read(u64 a, void* out, u64 len);  // guest memory as it will be after pending DMA copies
+int d1_render_dma_overlap(u64 a, u64 len);
+void d1_render_flush_why(int why);  // 1 interrupt, 2 end of submission, 3 DMA copy
+void d1_render_dispatch(const u32* sh, u32 gx, u32 gy, u32 gz, int indirect);
+void d1_render_tex_census(const u32* sh);
+void d1_render_frame(void);
+void d1_render_summary(void);
+int d1_video_display_index(u64 addr);
+
+// frame capture (gpu_capture.c)
+enum { CAP_DCB, CAP_CCB, CAP_COMPUTE };
+int d1_capture_active(void);
+void d1_capture_request(void);
+void d1_capture_begin_stream(const u32* cb, u64 ndw, int kind, int depth);
+void d1_capture_packet(int kind, u32 op, const u32* body, u32 nbody);
+void d1_capture_frame_boundary(u32 buf_idx);
+void d1_capture_note_display(s32 start, void* const* addrs, s32 n, const void* attr);
+void d1_capture_init(void);

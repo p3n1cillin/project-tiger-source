@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native: Vulkan internals shared by vk.c (device, window, memory) and draw.c (draws).
+#pragma once
+#define VK_NO_PROTOTYPES
+#include <pthread.h>
+#include <vulkan/vulkan.h>
+
+#include "d1.h"
+
+#define FUNCS(X)                                                                                  \
+    X(vkCreateInstance) X(vkEnumeratePhysicalDevices) X(vkGetPhysicalDeviceProperties)            \
+    X(vkGetPhysicalDeviceProperties2) X(vkGetPhysicalDeviceQueueFamilyProperties)                 \
+    X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR)          \
+    X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR)          \
+    X(vkGetPhysicalDeviceMemoryProperties) X(vkGetPhysicalDeviceMemoryProperties2) X(vkEnumerateDeviceExtensionProperties)                \
+    X(vkGetPhysicalDeviceFeatures2) X(vkCreateDevice) X(vkGetDeviceQueue) X(vkCreateSwapchainKHR) \
+    X(vkDestroySwapchainKHR) X(vkGetSwapchainImagesKHR) X(vkAcquireNextImageKHR)                  \
+    X(vkQueuePresentKHR) X(vkCreateCommandPool) X(vkAllocateCommandBuffers)                       \
+    X(vkBeginCommandBuffer) X(vkEndCommandBuffer) X(vkCmdPipelineBarrier)                         \
+    X(vkCmdCopyBufferToImage) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkQueueSubmit)          \
+    X(vkCreateFence) X(vkWaitForFences) X(vkResetFences) X(vkCreateSemaphore)                     \
+    X(vkDestroySemaphore) X(vkCreateImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory)    \
+    X(vkFreeMemory) X(vkBindImageMemory) X(vkCreateBuffer) X(vkDestroyBuffer)                     \
+    X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkGetMemoryHostPointerPropertiesEXT) X(vkGetMemoryFdKHR) \
+    X(vkGetBufferDeviceAddress) X(vkDeviceWaitIdle) X(vkResetCommandBuffer) X(vkMapMemory) X(vkUnmapMemory)        \
+    X(vkCmdUpdateBuffer) X(vkCmdFillBuffer) X(vkCmdCopyBuffer) X(vkCmdBeginRendering) X(vkCmdEndRendering) X(vkCreateGraphicsPipelines)    \
+    X(vkCmdCopyImage) X(vkCreatePipelineCache) X(vkGetPipelineCacheData) X(vkCreatePipelineLayout) X(vkCreateDescriptorSetLayout) X(vkCreateDescriptorPool)           \
+    X(vkAllocateDescriptorSets) X(vkResetDescriptorPool) X(vkUpdateDescriptorSets)               \
+    X(vkCmdBindDescriptorSets) X(vkCmdBindPipeline) X(vkCmdBindIndexBuffer) X(vkCmdDraw)         \
+    X(vkCmdDrawIndexed) X(vkCmdPushConstants) X(vkCmdSetViewport) X(vkCmdSetScissor)             \
+    X(vkCmdSetCullMode) X(vkCmdSetFrontFace) X(vkCmdSetDepthTestEnable) X(vkCmdSetDepthWriteEnable) \
+    X(vkCmdSetStencilTestEnable) X(vkCmdSetStencilOp) X(vkCmdSetStencilCompareMask) X(vkCmdSetStencilWriteMask) X(vkCmdSetStencilReference) X(vkCmdSetDepthBias) \
+    X(vkCmdSetDepthCompareOp) X(vkCreateComputePipelines) X(vkCmdDispatch) X(vkCmdSetDepthBoundsTestEnable) X(vkCmdSetDepthBounds) X(vkCmdSetPrimitiveTopology) X(vkCmdSetPrimitiveRestartEnable) X(vkCreateShaderModule)              \
+    X(vkCreateImageView) X(vkCreateSampler) X(vkDestroyImage) X(vkDestroyImageView)             \
+    X(vkResetCommandPool) X(vkGetPhysicalDeviceFormatProperties) X(vkDestroyPipeline)            \
+    X(vkCmdClearDepthStencilImage) X(vkCmdClearAttachments) X(vkCmdCopyImageToBuffer) X(vkCreateQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkWaitSemaphores) X(vkGetSemaphoreCounterValue)
+
+
+#define X(n) extern PFN_##n n;
+FUNCS(X)
+#undef X
+
+VkDevice d1vk_device(void);
+int d1vk_has_timeline(void);
+int d1vk_depth_bounds(void);  // the depth bounds test is available
+int d1vk_cache_control(void);  // pipelines can be asked for "only if already compiled"
+VkPhysicalDevice d1vk_physical(void);
+VkQueue d1vk_queue(void);
+u32 d1vk_queue_family(void);
+pthread_mutex_t* d1vk_lock(void);  // held around every queue submission
+u32 d1vk_find_mem(u32 bits, VkMemoryPropertyFlags want);
+u64 d1vk_mem_table(void);          // device address of the GPU page table
+void d1vk_sync_memory(void);       // import new game mappings, refresh the page table
+int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off);
+
+// draw.c
+int d1_draw_init(void);
+// the finished image for a display buffer address, if the renderer drew one
+// The display image lookup takes the draw lock and keeps it: release with d1_draw_unlock() after
+// the work using the image is submitted. Lock order everywhere: draw lock, then the queue lock.
+int d1_draw_display_image(u64 addr, VkImage* img, VkImageView* view, u32* w, u32* h);
+void d1_draw_lock(void);
+void d1vk_set_extra_map(u64 va, u64 len, u64 dev);
+int d1vk_extra_ok(void);
+int d1vk_bias_clamp(void);
+void d1_draw_unlock(void);
+void d1_draw_stats(void);
