@@ -23,14 +23,14 @@ const panels: { key: "rotation" | "players" | "status" | "news"; title: string }
 const selectClass =
   "h-8 rounded-md border border-border bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-function Choice({ title, text, onPlay, extra, children }: { title: string; text: string; onPlay: () => void; extra?: { label: string; onPlay: () => void }; children?: React.ReactNode }) {
+function Choice({ title, text, playLabel = "Play", onPlay, extra, children }: { title: string; text: string; playLabel?: string; onPlay: () => void; extra?: { label: string; onPlay: () => void }; children?: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-card p-5">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{text}</p>
       {children}
       <div className="flex flex-wrap gap-3">
-        <Button aria-label={`Play: ${title}`} onClick={onPlay}>Play</Button>
+        <Button aria-label={`Play: ${title}`} onClick={onPlay}>{playLabel}</Button>
         {extra ? <Button aria-label={`Play: ${extra.label}`} variant="outline" onClick={extra.onPlay}>Play on This PC</Button> : null}
       </div>
     </div>
@@ -47,14 +47,14 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
       payload: mode !== "test" && mode !== "test-this-pc" ? { mode } : session === "mission1" && n > 0 ? { mode, session, activity: n } : { mode, session },
     });
   };
+  const playLabel = testerMode && info.setupNext ? info.setupNext : "Play";  // a pending Setup step is what Play does (the host runs it)
   const open = (target: HomeTarget) => onAction({ type: "home/open", payload: { target } });
   const tools: { target: HomeTarget; label: string; tester: boolean }[] = [
     { target: "settings", label: "Options", tester: false },
-    { target: "setup", label: "Setup", tester: true },
+    { target: "setup", label: info.setup || "Setup", tester: true },
     { target: "report-send", label: "Send report", tester: true },
     { target: "report-save", label: "Save report", tester: true },
     { target: "known-issues", label: "Known issues", tester: false },
-    { target: "updates", label: "Check for updates", tester: true },
   ];
   return (
     <main className="min-h-screen bg-background p-6 text-foreground">
@@ -63,13 +63,18 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
         {tools.filter((t) => testerMode || !t.tester).map((t) => (
           <Button key={t.target} size="sm" variant="outline" onClick={() => open(t.target)}>{t.label}</Button>
         ))}
+        {testerMode && info.setupState ? <span className="self-center text-sm text-muted">{info.setupState}</span> : null}
       </nav>
+      {testerMode && info.setupNext ? (
+        <p className="mb-6 text-sm">Next: {info.setupNext}. {info.setupHint}</p>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Ways to play" className="flex flex-col gap-4">
-          <Choice title="Our servers" text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
-          <Choice title="Our servers, hosted on this PC" text="The same game, run entirely on this PC." onPlay={() => play("this-pc")} />
+          <Choice title="Our servers" playLabel={playLabel} text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
+          <Choice title="Our servers, hosted on this PC" playLabel={playLabel} text="The same game, run entirely on this PC." onPlay={() => play("this-pc")} />
           <Choice
             title="Test server"
+            playLabel={playLabel}
             text="For testing new builds. It has its own Guardian. Every test feature is here and nowhere else."
             onPlay={() => play("test")}
             extra={{ label: "Test server on This PC", onPlay: () => play("test-this-pc") }}
@@ -110,7 +115,8 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
                 <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
               </div>
             </fieldset>
-            <Button size="sm" variant="outline" className="mb-4" onClick={() => open("activities")}>Missions &amp; strikes</Button>
+            <Button size="sm" variant="outline" disabled={info.activitiesWhy !== ""} aria-describedby={info.activitiesWhy ? "activities-why" : undefined} onClick={() => open("activities")}>Missions &amp; strikes</Button>
+            <p id="activities-why" className={info.activitiesWhy ? "mb-4 mt-1 text-xs text-muted" : "sr-only"}>{info.activitiesWhy}</p>
           </Choice>
         </section>
         <aside aria-label="Information" className="flex flex-col gap-3">

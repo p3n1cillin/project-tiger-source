@@ -9,7 +9,7 @@ import type { InfoState } from "@/bridge/messages";
 
 afterEach(cleanup);
 
-const info: InfoState = { rotation: "", players: "", status: "", news: "Servers restart soon", teleport: false, language: 1 };
+const info: InfoState = { rotation: "", players: "", status: "", news: "Servers restart soon", teleport: false, language: 1, setup: "Setup 5 of 5", setupState: "Setup complete", setupNext: "", setupHint: "", activitiesWhy: "" };
 const friends: FriendsView = {
   loaded: true,
   friends: [{ name: "Ada", online: true }],
@@ -51,16 +51,33 @@ describe("Home buttons", () => {
   it("each opens its screen through home/open, and a non-tester release has only Options and Known issues", () => {
     const onAction = vi.fn();
     render(<HomeScreen info={info} friends={noFriends} releaseLabel="" onAction={onAction} />);
-    for (const name of ["Options", "Setup", "Send report", "Save report", "Known issues", "Check for updates", "Missions & strikes"]) {
+    for (const name of ["Options", "Setup 5 of 5", "Send report", "Save report", "Known issues", "Missions & strikes"]) {
       fireEvent.click(screen.getByRole("button", { name }));
     }
     expect(onAction.mock.calls.map(([a]) => a.payload.target)).toEqual(
-      ["settings", "setup", "report-send", "report-save", "known-issues", "updates", "activities"]);
+      ["settings", "setup", "report-send", "report-save", "known-issues", "activities"]);
     cleanup();
     render(<HomeScreen info={info} friends={noFriends} releaseLabel="" testerMode={false} onAction={onAction} />);
-    expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Setup 5 of 5" })).toBeNull();
     expect(screen.getByRole("button", { name: "Options" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Known issues" })).toBeTruthy();
+  });
+});
+
+describe("Setup state and Missions & strikes", () => {
+  it("shows the Setup state, a pending step as what Play does, and why Missions & strikes is off", () => {
+    const onAction = vi.fn();
+    const needed = { ...info, setup: "Setup 3 of 5", setupState: "Setup needed", setupNext: "Find the game", setupHint: "Point Destiny at your dump.", activitiesWhy: "Our servers only." };
+    render(<HomeScreen info={needed} friends={noFriends} releaseLabel="" onAction={onAction} />);
+    expect(screen.getByRole("button", { name: "Setup 3 of 5" })).toBeTruthy();
+    expect(screen.getByText("Setup needed")).toBeTruthy();
+    expect(screen.getByText(/Next: Find the game\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Play: Our servers" }).textContent).toBe("Find the game");
+    const missions = screen.getByRole("button", { name: "Missions & strikes" }) as HTMLButtonElement;
+    expect(missions.disabled).toBe(true);
+    expect(screen.getByText("Our servers only.")).toBeTruthy();
+    fireEvent.click(missions);
+    expect(onAction).not.toHaveBeenCalled();
   });
 });
 

@@ -238,6 +238,11 @@ std::string encodeInfoMessage(const InfoSnapshot& info) {
     payload["news"] = Json::string(sanitizeBridgeText(info.news));
     payload["teleport"] = Json::boolean(info.teleport);
     payload["language"] = Json::number(info.language);
+    payload["setup"] = Json::string(sanitizeBridgeText(info.setup));
+    payload["setupState"] = Json::string(sanitizeBridgeText(info.setupState));
+    payload["setupNext"] = Json::string(sanitizeBridgeText(info.setupNext));
+    payload["setupHint"] = Json::string(sanitizeBridgeText(info.setupHint));
+    payload["activitiesWhy"] = Json::string(sanitizeBridgeText(info.activitiesWhy));
     Json msg = Json::object();
     msg["type"] = Json::string("state/info");
     msg["payload"] = std::move(payload);
@@ -379,7 +384,7 @@ BridgeAction parseClientAction(std::string_view jsonText) {
             return act;
         }
         const std::string& t = target->asString();
-        if (t != "settings" && t != "setup" && t != "report-send" && t != "report-save" && t != "activities" && t != "known-issues" && t != "updates") {
+        if (t != "settings" && t != "setup" && t != "report-send" && t != "report-save" && t != "activities" && t != "known-issues") {
             act.error = "unknown home target";
             return act;
         }

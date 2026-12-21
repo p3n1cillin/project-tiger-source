@@ -40,7 +40,7 @@ enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
     std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
-                         // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues" | "updates";
+                         // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
                          // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove"
     std::string session; // Play on "test" only: "orbit" | "mission1" | "tower" (Our servers and This PC always start the shared set / Orbit)
     int activity = 0;      // Play on "test" with session mission1: the activity index (1-65535), 0 for none
@@ -69,6 +69,11 @@ struct InfoSnapshot {
     std::string rotation, players, status, news;
     bool teleport = false;  // D1_TELEPORT in the launcher settings (Test tools toggle)
     int language = 1;       // D1_LAUNCHER_LANGUAGE in the launcher settings: the game language id (1 = English when none is saved)
+    std::string setup;          // the Setup button's text ("Setup", or "Setup  N of N" once the checks ran); "" outside a tester release
+    std::string setupState;     // the Setup status pill's text ("Setup needed", "Ready: our servers"...); ""
+    std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
+    std::string setupHint;      // that step's hint
+    std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 

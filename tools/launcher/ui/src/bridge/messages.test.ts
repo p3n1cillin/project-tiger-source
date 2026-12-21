@@ -33,10 +33,11 @@ describe("parseHostMessage", () => {
 
 describe("home messages", () => {
   it("accepts info and friends answers, keeps the error-only form, and rejects bad shapes", () => {
-    const info = { rotation: "", players: "", status: "", news: "x", teleport: true, language: 5 };
+    const info = { rotation: "", players: "", status: "", news: "x", teleport: true, language: 5, setup: "Setup", setupState: "", setupNext: "", setupHint: "", activitiesWhy: "" };
     expect(parseHostMessage({ type: "state/info", payload: info })).toEqual({ type: "state/info", payload: info });
     expect(parseHostMessage({ type: "state/info", payload: { ...info, teleport: "yes" } })).toBeNull();
     expect(parseHostMessage({ type: "state/info", payload: { ...info, language: "it" } })).toBeNull();
+    expect(parseHostMessage({ type: "state/info", payload: { ...info, setupNext: 1 } })).toBeNull();
     const ok = { friends: [{ name: "Ada", online: true }], incoming: ["Bob"], outgoing: [], error: "" };
     expect(parseHostMessage({ type: "state/friends", payload: ok })).toEqual({ type: "state/friends", payload: ok });
     expect(parseHostMessage({ type: "state/friends", payload: { error: "No." } })).toEqual({ type: "state/friends", payload: { error: "No." } });
@@ -45,7 +46,7 @@ describe("home messages", () => {
 });
 
 describe("home/open targets", () => {
-  it("are exactly the seven the hosts accept", () => {
-    expect([...HOME_TARGETS]).toEqual(["settings", "setup", "report-send", "report-save", "activities", "known-issues", "updates"]);
+  it("are exactly the six the hosts accept", () => {
+    expect([...HOME_TARGETS]).toEqual(["settings", "setup", "report-send", "report-save", "activities", "known-issues"]);
   });
 });

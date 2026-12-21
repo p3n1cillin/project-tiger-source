@@ -3216,6 +3216,7 @@ class Launcher(QMainWindow):
 
     def set_ui_mode(self, mode):
         self.ui_mode = mode
+        self.ui_push()      # Missions & strikes is on or off with the mode
         os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
         for a in self.test_actions:
             a.setVisible(not bridge.test_refused(mode))
@@ -3253,7 +3254,9 @@ class Launcher(QMainWindow):
         i = self.ui_info
         env = read_env()
         lang = env.get("D1_LAUNCHER_LANGUAGE", "")
-        return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1)
+        why = "Missions & strikes belong to the Test server. Press Play on the Test server first." if bridge.test_refused(self.ui_mode) else ""
+        return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
+                                   setup="Setup", activities_why=why)
 
     def ui_update_message(self):
         return bridge.update_message(**self.ui_update["args"])
@@ -3329,8 +3332,7 @@ class Launcher(QMainWindow):
         if target == "activities" and not self.test_allowed():
             return
         {"settings": lambda: self.go(2), "setup": lambda: self.go(1), "report-send": self.on_send_report, "report-save": self.copy_report,
-         "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)),
-         "updates": self.on_check_update}[target]()
+         "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL))}[target]()
 
     # tools/open-items
     def ui_tools_open_items(self, act):

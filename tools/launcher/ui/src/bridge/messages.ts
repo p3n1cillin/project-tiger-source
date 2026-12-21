@@ -30,6 +30,11 @@ export interface InfoState {
   status: string;
   news: string;
   teleport: boolean;  // D1_TELEPORT in the launcher settings (Test tools)
+  setup: string;          // the Setup button's text; "" outside a tester release (no Setup, Send report or Save report buttons)
+  setupState: string;     // the Setup pill ("Setup needed", "Ready: our servers"...)
+  setupNext: string;      // the Setup step Play runs first; "" when Play starts the game
+  setupHint: string;
+  activitiesWhy: string;  // why Missions & strikes is off; "" when it is on
   language: number;   // the game language (PS4 system language id) the launcher writes to the emulator for each session; 1 = English
 }
 
@@ -57,7 +62,7 @@ export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 // The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
-export const HOME_TARGETS = ["settings", "setup", "report-send", "report-save", "activities", "known-issues", "updates"] as const;
+export const HOME_TARGETS = ["settings", "setup", "report-send", "report-save", "activities", "known-issues"] as const;
 export type HomeTarget = (typeof HOME_TARGETS)[number];
 
 export type HostMessage =
@@ -82,7 +87,7 @@ const phases = new Set<UpdatePhase>(["checking", "updating", "failed", "restarti
 const steps = new Set<UpdateStep>(["download", "verify", "unpack", "install", "restart"]);
 const stringFields = ["version", "releaseLabel"] as const;
 const updateStrings = ["target", "failure", "title", "detail"] as const;
-const infoStrings = ["rotation", "players", "status", "news"] as const;
+const infoStrings = ["rotation", "players", "status", "news", "setup", "setupState", "setupNext", "setupHint", "activitiesWhy"] as const;
 const updateNumbers = ["done", "total", "progressPct"] as const;
 
 function record(value: unknown): Record<string, unknown> | null {
