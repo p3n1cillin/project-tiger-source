@@ -7,7 +7,7 @@ param(
     [string]$HostsList = (Join-Path $PSScriptRoot 'd1-hosts.txt'),
     [string]$Distro = 'Ubuntu-24.04',
     [string]$ServerScript = (Join-Path $PSScriptRoot 'wsl-servers-loopback.sh'),
-    [int]$Minutes = 8,  # 0 = no limit: the run ends when the emulator ends or OUT\stop appears  # 0 = no limit: the run ends when the emulator ends or OUT\stop appears
+    [int]$Minutes = 8,  # 0 = no limit: the run ends when the emulator ends or OUT\stop appears
     [int]$TitleDelaySeconds = 60,
     [int]$TitleTaps = 3,
     [int]$TapIntervalSeconds = 12,
@@ -164,7 +164,7 @@ function Get-D1EmulatorEndedText([int]$Seconds, [object]$Code) {
     "The game's emulator closed $Seconds s after it started (exit code 0x$(Get-D1ExitHex ([int]$Code))$(if ($m -ne '-') { ": $m" })). It did not open a window."
 }
 $script:EmuExitLog = $null; $script:EmuStartedUtc = $null; $script:EmuWindowSeen = $false
-$script:EmuExitWritten = $false; $script:EmuStoppedByUs = $false; $script:EmuTimeLimit = $false; $script:EmuTimeLimit = $false; $script:EmuExitInfo = $null
+$script:EmuExitWritten = $false; $script:EmuStoppedByUs = $false; $script:EmuTimeLimit = $false; $script:EmuExitInfo = $null
 # Notes whether the emulator has a window yet (a polled fact: a window that opens and closes between two polls is not seen).
 function Update-D1EmulatorWindow {
     if ($script:EmuWindowSeen -or -not $emu) { return }
