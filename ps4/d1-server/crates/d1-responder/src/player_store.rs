@@ -2521,7 +2521,7 @@ pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8) -> Vec<u8> 
 /// The character's own list is what re-equips the live player: with only the peer cards pushed the
 /// rifle reached the HUD and stayed out of hand until the Ghost was summoned and put away.
 pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
-    let m = global().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let oracle = crate::vendor::oracle_path();
     let source = decoded(&oracle, PEER_TAG, grant_peer)?;
     let list = source
@@ -4029,7 +4029,7 @@ fn ornaments_enabled() -> bool {
 /// The ornament a node chose, onto the stored peer view and character object (the equipped entry of
 /// `instance`). Returns the encoded (peer, character) to push, or None when the item is not equipped.
 fn ornament_equipment(instance: u64, plug: Option<u16>) -> anyhow::Result<Option<(Vec<u8>, Vec<u8>, String)>> {
-    let m = global().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let oracle = crate::vendor::oracle_path();
     let mode = std::env::var("D1_ORNAMENT_MODE").unwrap_or_else(|_| "replace".into());
     let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -7666,6 +7666,19 @@ mod tests {
         let (obj, applied, kept) = apply_pickup(&current, &base, &after);
         assert_eq!(obj, vec![0x0E, 0x0E, 0, 0, 9, 7]);
         assert_eq!((applied, kept), (3, 1), "byte 5 is the store's own and the grant's change there is not applied");
+    }
+
+    /// A pickup's equipment lands on the current player's own store, not the responder's own
+    /// player's, so another player's character update carries its own key (porcupine, #1372).
+    #[test]
+    fn a_pickups_equipment_reads_the_current_players_store() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("grant-own-store");
+        let s = open(&d.0, &lab_sources());
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
+        let e = grant_equipment(&[1, 2, 3]).map(|_| ()).unwrap_err();
+        TEST_STORE.with(|t| t.set(None));
+        assert!(!e.to_string().contains("the store is off"), "it used the responder's own store: {e:#}");
     }
 
     /// A created Guardian's items reach the client, each with its own push (#670).
