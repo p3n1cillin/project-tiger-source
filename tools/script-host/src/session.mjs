@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
 import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
+import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
@@ -442,6 +443,9 @@ export class ActivitySession {
             state.progress = { current: min, total: max };
           }
           return { ...change, state };
+        }
+        if (change.kind === "actor") {
+          return namedCommandAtoms(change);
         }
         if (change.kind !== "lifetime") {
           return change;
