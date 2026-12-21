@@ -156,18 +156,20 @@ void envAdditions() {
     EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv") ==
            (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "ours"}}));
     EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv", "http://127.0.0.1:50123") ==
-           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_ITEMS_URL", "http://127.0.0.1:50123"}, {"D1_LAUNCHER_SERVERS", "ours"}}));
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "ours"}}));  // Our servers: no item manager
+    EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv", "http://127.0.0.1:50123", "", "", true)[4].second == "http://127.0.0.1:50123");
     EXPECT(d1l::sessionEnvAdditions(true, false, "N.txt", "M.tsv", "", "", "", true).back().second == "test");
-    EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "", "", "", true).back().second == "this-pc");
-    // This PC: the variable is not touched, whatever address is given
+    EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "", "", "", true).back().second == "test-this-pc");
+    EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "http://127.0.0.1:50123", "", "", true)[4].second == "http://127.0.0.1:50123");
+    // This PC: the variable is removed too (never the shell's), whatever address is given
     EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "http://127.0.0.1:50123") ==
-           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
     EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv") ==
-           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", ""}, {"D1_REPORT_RESULT", ""}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
     // the off switch and an unknown data folder: the variable is dropped (empty value), never set empty; the servers one is always last and set
     EXPECT(d1l::sessionEnvAdditions(false, true, "N.txt", "M.tsv")[0].second.empty());
     EXPECT(d1l::sessionEnvAdditions(false, false, "N.txt", "M.tsv", "", "Q.json", "R.json") ==
-           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", "Q.json"}, {"D1_REPORT_RESULT", "R.json"}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
+           (Pairs{{"D1_NOTICE_FILE", "N.txt"}, {"D1_MARK_FILE", "M.tsv"}, {"D1_REPORT_REQUEST", "Q.json"}, {"D1_REPORT_RESULT", "R.json"}, {"D1_ITEMS_URL", ""}, {"D1_LAUNCHER_SERVERS", "this-pc"}}));
     const Pairs none = d1l::sessionEnvAdditions(true, false, "", "");
     EXPECT(none.size() == 6 && none[0].second.empty() && none[1].second.empty() && none[2].second.empty() && none[3].second.empty() && none[4].first == "D1_ITEMS_URL" && none[4].second.empty() &&
            none[5].first == "D1_LAUNCHER_SERVERS" && !none[5].second.empty());

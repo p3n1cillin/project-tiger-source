@@ -274,8 +274,7 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
   three newest. Running sets keep the release they started with. The host builds each merged commit, stages it
   (`D1H_RELEASE_STAGE=1`), runs a **canary** (`d1-canary`: the binaries run, the tower environment's activity host listens on
   `127.77.99.2:4110` without a panic, and the scripts of three key activities load), then flips; it watches the next
-  three sets and rolls back on a panic. The polling, the CI check and the rollback watch are the host's
-  (`d1-autodeploy`), not part of this folder.
+  three sets and rolls back on a panic. The polling, the CI check and the rollback watch are `deploy/d1-autodeploy`.
 - **The keys.** The hosted relay's keys file is a feed from the project's website (keys with accounts, names and start
   modes); `up` writes one fixed key. Retention (`d1-retention`, daily by timer): logs 30 days, stores 90 days after the
   last play.
@@ -320,23 +319,29 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
    `ExecStart`, install it, and restart the relay in a quiet moment: restarting it ends every running set (the set units are
    bound to it). Sets started before the restart have no item manager; a launcher whose relay does not offer items keeps its
    Items button greyed. To turn it off again: remove `items.on`, re-render, restart the relay.
-6. The deploy job (`d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
+6. The deploy job (`deploy/d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
    `d1-canary <staged release>`. The tester-key feed puller (`d1-keys-pull` and its timer) also stays host-side: `up` writes one
    fixed key instead.
 
 ## Left out on purpose
 
-Experiments and one-off switches of the hosted server were not ported. Nothing is lost silently:
+The hosted server's lab experiments are in `d1-set-run` behind flag files (all off without them, and dev keys only):
+`orbit-agr-steps.lab`, `store-pick-lab.on`, `store-activity-clear.on`, `lab-direct-pick.on`, `ah-frames-lab.on`,
+`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit`, `mission-gear` and
+`new-guardian-orbit`, the `.recomplete-pending` and `.restore-activity164` marker files of a store, and the candidate
+`d1-activity-env.next` overlay. Two helper scripts they call are not in this folder yet, so those two experiments do
+nothing without them: `d1-store-new` (agr-steps) and `d1-recomplete-watch` (the pick-uncomplete experiment).
 
-- a candidate overlay and a candidate post-game watcher tried on lab keys only (the `.next` variants);
-- orbit's "agr-steps" experiment and its `d1-store-new`: a new Guardian in orbit playing A Guardian Rises on the hand-played steps;
-- the pick-uncomplete experiment (`d1-recomplete-watch`, `store-pick-lab.on`): took A Guardian Rises' completion out of a saved
-  store for one set and put it back after launch;
-- `.recomplete-pending`: the file that experiment left in a store when its set died first, so the next store-on set queued the
-  completion back;
-- `.restore-activity164`: a one-time flag that gave a store whose current activity had been cleared its `activity 164` back;
-- `store-activity-clear.on`: cleared a saved Guardian's current activity at sign-on in orbit (it emptied the Director);
-- per-tester pick extras (`pick-arm-extra.env` and its tester list);
-- the frame-dump flag (use `D1H_ACTIVITY_HOST_ENV_FILE`), the lab binary files and lab environment files (now the `D1H_*`
-  dev switches), and the rule naming one tester id as a lab key (now `D1H_DEV_TESTERS`);
-- `d1-keys-pull` and `d1-autodeploy` (host-side, above).
+Not ported: the candidate post-game watcher (`d1-postgame-watch.next`; the watcher now ships in the release), the lab
+binary and environment files of the hosted server (use the `D1H_*` dev switches), and the rule naming one tester id as a
+lab key (use `D1H_DEV_TESTERS`).
+
+## Deploy (`deploy/`)
+
+Host-side scripts of the hosted server, kept here so the host can deploy this folder from `main`:
+
+- `d1-autodeploy`: every few minutes, builds the newest green commit on `main`, stages it, runs a headless canary, syncs
+  `sessions/*.env`, flips `current`, then watches the next three sets and rolls back on a panic.
+  `/etc/d1-autodeploy.mode` is `dry`, `live` or `off`.
+- `d1-deploy`: the same build and publish by hand, for one commit (`--dry-run` only resolves it).
+- `d1-rollback`: points `current` at the previous release (or the one named); running sets are untouched.

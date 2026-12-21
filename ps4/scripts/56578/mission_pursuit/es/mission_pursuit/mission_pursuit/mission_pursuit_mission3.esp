@@ -21,8 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_a4930efa.begin_den()
     ledge_trigger_volume_objective.announce()
     sleep_until(ledge_trigger_volume_objective.reached())
     ledge_trigger_volume_objective.finish()
-    bundle_a4930efa.begin_ledge()
-    sleep_until(bundle_a4930efa.ledge_cleared())

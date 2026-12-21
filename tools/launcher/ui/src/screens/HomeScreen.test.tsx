@@ -35,10 +35,12 @@ describe("HomeScreen", () => {
     fireEvent.change(screen.getByLabelText("Session"), { target: { value: "mission1" } });
     fireEvent.change(screen.getByLabelText("Activity number"), { target: { value: "168" } });
     fireEvent.click(screen.getByRole("button", { name: "Play: Test server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play: Test server on This PC" }));
     fireEvent.click(screen.getByLabelText("F10 test teleport"));
     fireEvent.click(screen.getByRole("button", { name: "Open item manager" }));
     expect(onAction.mock.calls.map(([a]) => a)).toEqual([
       { type: "home/play", payload: { mode: "test", session: "mission1", activity: 168 } },
+      { type: "home/play", payload: { mode: "test-this-pc", session: "mission1", activity: 168 } },
       { type: "tools/teleport", payload: { enabled: true } },
       { type: "tools/open-items" },
     ]);

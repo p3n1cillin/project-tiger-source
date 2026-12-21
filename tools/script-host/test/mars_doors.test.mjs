@@ -33,31 +33,31 @@ describe("script text", () => {
     const order = [
       "sleep(6)", "o_garage_holo_control.create()", "sleep(14)", "o_sparrow_terminal_cage.create()", "o_garage_holo_control.set_device_position(1)",
       "sleep(3)", "o_sparrow_terminal_cage.set_device_position(1)", "sleep_until(sp_placement_control.used())", "o_door.set_device_position(1)", "o_lights.set_device_position(1)",
-    ].map((s) => p.indexOf(s, p.indexOf("script sc_garage_control")));
+    ].map((s) => p.indexOf(s, p.indexOf("script lane_garage")));
     assert.ok(order.every((i) => i >= 0), "every step is there");
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     const c = text(M01, "enc_checkpoint_m01.es");
-    assert.match(c, /script sc_ghost_cage\(\):\n {4}sleep\(11\)\n {4}o_checkpoint_ghost_cage\.create\(\)\n {4}sleep\(4\)\n {4}o_checkpoint_ghost_cage\.set_device_position\(1\)/);
+    assert.match(c, /script lane_cage\(\):\n {4}sleep\(11\)\n {4}o_checkpoint_ghost_cage\.create\(\)\n {4}sleep\(4\)\n {4}o_checkpoint_ghost_cage\.set_device_position\(1\)/);
   });
   it("The Garden's Spire creates its doors at 0 and sets them as the waves and the button go", () => {
     const g = text(M05, "enc_gatehouse_m05.es");
-    const w = g.slice(g.indexOf("script sc_gatehouse_waves():"), g.indexOf("def begin_ambush_door"));
+    const w = g.slice(g.indexOf("script lane_waves():"), g.indexOf("def begin_ambush_door"));
     const at = (s) => {
       const i = w.indexOf(s);
       assert.ok(i >= 0, `has ${s}`);
       return i;
     };
     const order = [
-      "place_squads([sq_wave_1_a, sq_wave_1_b]", "mc_door_left.set_device_position(1)", "mc_door_right.set_device_position(1)", "mc_door_a.create()", "mc_door_b.create()",
-      "o_device_invis_ambush.set_device_position(1)", "place_squads([sq_wave_2_a, sq_wave_2_b]", "mc_door_left.set_device_position(0)", "mc_door_right.set_device_position(0)",
+      "sq_wave_1_a.place()", "mc_door_left.set_device_position(1)", "mc_door_right.set_device_position(1)", "mc_door_a.create()", "mc_door_b.create()",
+      "o_device_invis_ambush.set_device_position(1)", "sq_wave_2_a.place()", "mc_door_left.set_device_position(0)", "mc_door_right.set_device_position(0)",
     ].map(at);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    assert.match(g, /script sc_ambush_door\(\):\n {4}sleep\(0\.7\)\n {4}ambush_door\.set_device_position\(1\)/);
+    assert.match(g, /script lane_ambush\(\):\n {4}sleep\(0\.7\)\n(?: {4}.*\n)* {4}ambush_door\.set_device_position\(1\)/);
     assert.match(text(M05, "act_mars_m05_warbase_mission5.esp"), /sleep_until\(pf_placement_button_door\.used\(\)\)\n {4}pf_placement_button_door\.disarm\(\)\n {4}enc_gatehouse_m05\.begin_ambush_door\(\)\n {4}sleep_until\(enc_gatehouse_m05\.ambush_door_opened\(\)\)/);
   });
   it("The Black Garden opens the upper garden's door after the boss and the heart's door 27 s after the key's lasers", () => {
     const u = text(M07, "enc_uppergarden_m07.es");
-    assert.match(u, /sleep_until\(squads_dead\(\[sq_boss\], \[\]\)\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
+    assert.match(u, /sleep_until\(hydra_down\(\)\)\n {4}sleep\(1\)\n {4}o_door_lowergarden\.set_device_position\(1\)/);
     // the kill ends 3 s after that door, not when the later stair and bottom squads are dead (a tester stalled after the boss)
     assert.match(u, /set_device_position\(1\)\n(?: {4}#.*\n)* {4}sleep\(3\)\n {4}pit_door_done = true/);
     assert.match(u, /def upper_cleared\(\):\n {4}return pit_door_done\n/);
@@ -139,7 +139,7 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
     const logs = await replay(M01, 900);
     const e = deviceEvents(logs);
     // the door and lights stand shut once the dunes are reached, before the control appears
-    const t0 = threadStart(logs, "sc_garage_control");
+    const t0 = threadStart(logs, "lane_garage");
     assert.ok(one(e, "o_door", "make") <= t0 && one(e, "o_lights", "make") <= t0, "shut before the control thread starts");
     // the control 6 s after the thread starts, the cage 14 s after that with the control at 1, the cage at 1 3 s later
     near(one(e, "o_garage_holo_control", "make"), t0 + 6, "the control appears 6 s in");
@@ -153,7 +153,7 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
     assert.ok(door >= cage, "after the cage");
     assert.ok(door < incoming(logs, "phase_plains_base.sp_objective_kill"), "before the kill objective is announced");
     // the Ghost's cage: 11 s after the console is used it is created, 4 s later it is at 1, before the loot objective ends
-    const used = threadStart(logs, "sc_ghost_cage");
+    const used = threadStart(logs, "lane_cage");
     near(one(e, "o_checkpoint_ghost_cage", "make"), used + 11, "the Ghost's cage appears 11 s after the console");
     near(one(e, "o_checkpoint_ghost_cage", "pos", 1), used + 15, "the Ghost's cage goes to 1 4 s later");
     assert.ok(used >= complete(logs, "phase_checkpoint.sp_objective_console"), "the cage follows the console");
@@ -169,7 +169,7 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
     for (const t of starts) near(t, starts[0], "created together");
     assert.ok(starts[0] <= incoming(logs, "phase_6_gatehouse.pf_trigger_wall") + 0.5, "shut before the wall objective");
     // the first wave: the side doors and the device to 1, two more doors appear
-    const w1 = threadStart(logs, "sc_gatehouse_waves");
+    const w1 = threadStart(logs, "lane_waves");
     for (const n of ["mc_door_left", "mc_door_right", "o_device_invis_ambush"]) near(one(e, n, "pos", 1), w1, `${n} goes to 1 as wave 1 is placed`);
     near(one(e, "mc_door_a", "make"), w1, "mc_door_a appears with wave 1");
     near(one(e, "mc_door_b", "make"), w1, "mc_door_b appears with wave 1");
@@ -181,7 +181,7 @@ describe("The Garden's Spire's doors on the content export", { skip }, () => {
     // the ambush door: 0.7 s after the button is used, the two extra doors go, before the way to the warbase
     const ambush = one(e, "ambush_door", "pos", 1);
     near(one(e, "mc_door_a", "gone"), ambush, "the extra doors go with it");
-    near(ambush, threadStart(logs, "sc_ambush_door") + 0.7, "0.7 s after the button");
+    near(ambush, threadStart(logs, "lane_ambush") + 0.7, "0.7 s after the button");
     assert.ok(ambush > w2, "after the waves");
     assert.ok(ambush < incoming(logs, "phase_7_warbase_goto.pf_objective_goto"), "before the way to the warbase");
     assert.ok(ambush < complete(logs, "phase_6_gatehouse.pf_objective_button_door"), "before the button objective is done");
@@ -203,7 +203,7 @@ describe("The Black Garden's doors on the content export", { skip }, () => {
     const logs = await replay(M07, 2500);
     const e = deviceEvents(logs);
     // the upper garden's door: created shut with the phase, 1 s after the boss is dead, before the lower garden's goto
-    const dead = logs.find((l) => /sc_pit_door:\d+ squads_dead\(\[sq_boss\]/.test(l.text)).t;
+    const dead = logs.find((l) => /lane_pit:\d+ hydra_down\(\)/.test(l.text)).t;
     const door = one(e, "o_door_lowergarden", "pos", 1);
     near(door, dead + 1, "1 s after the boss");
     assert.ok(one(e, "o_door_lowergarden", "make") < dead, "shut before the boss dies");

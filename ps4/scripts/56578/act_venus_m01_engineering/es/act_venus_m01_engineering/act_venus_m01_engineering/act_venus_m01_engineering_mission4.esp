@@ -3,16 +3,16 @@
 #
 # es\act_venus_m01_engineering\act_venus_m01_engineering\act_venus_m01_engineering_mission4.esp
 #
-# Phase 4, phase_entrance_vex_conflux: The 56578 reference completes the scan on interaction,
-# plays two lines, starts the fight with the second, and announces Kill the Vex before waiting for
-# conflux clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex
-# until use. Sequential gates are ours: the encounter's clearance rules are not in our data. We
-# use the captured order, with march and middle for conflux and three defence groups for entrance
-# (ours). Open value, ours: clouds still spawn but never gate. In one observation (session ending
-# 0041), sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive
-# report to filter brief dips. Allow 60 s per placement for the first positive, including
-# zero-only reports. Require a real defence fall to finish (ours, so silence alone cannot win).
-# The 15 s limits (ours) only bound objective lines.
+# Phase 4, phase_entrance_vex_conflux: The scan completes on interaction, two lines play, the
+# fight starts with the second, and Kill the Vex is announced before the wait for conflux
+# clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use.
+# Sequential gates are ours: the encounter's clearance rules are not in our data. We use the
+# captured order, with march and middle for conflux and three defence groups for entrance (ours).
+# Open value, ours: clouds still spawn but never gate. In one observation (session ending 0041),
+# sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive report to
+# filter brief dips. Allow 60 s per placement for the first positive, including zero-only reports.
+# Require a real defence fall to finish (ours, so silence alone cannot win). The 15 s limits
+# (ours) only bound objective lines.
 
 @hard_wipe()
 act_venus_m01_engineering_objective_nav pf_vex_block
@@ -93,15 +93,16 @@ script main():
     else:
         print("venus: released pf_vex_block completion line at 15 s limit")
     print("venus: waiting md_vn01_020_60")
-    bundle_529d4bdc.md_vn01_020_60.start()
-    sleep_until(bundle_529d4bdc.md_vn01_020_60.is_done())
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_020_60)
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_020_60)
     print("venus: released md_vn01_020_60 done")
     print("venus: waiting md_vn01_020_70")
-    bundle_529d4bdc.md_vn01_020_70.start()
+    bundle_529d4bdc.line_starts(bundle_529d4bdc.md_vn01_020_70)
     enc_entrance_m01.place_march1()
     print("venus: waiting march1 for sq_march01")
     wait_march1.restart()
-    sleep_until(bundle_529d4bdc.md_vn01_020_70.is_done())
+    bundle_529d4bdc.music_step(7)
+    bundle_529d4bdc.line_ends(bundle_529d4bdc.md_vn01_020_70)
     print("venus: released md_vn01_020_70 done")
     print("venus: waiting pf_kill_vex incoming line")
     pf_kill_vex.announce()

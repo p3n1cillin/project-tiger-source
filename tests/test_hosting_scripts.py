@@ -387,7 +387,7 @@ class Hygiene(unittest.TestCase):
                 a = m.group(0)
                 if not (a.startswith(('127.', '10.77.0.')) or a == '0.0.0.0'):
                     found.append(f'{rel}: address {a}')
-            if re.search(r'https?://(?!127\.0\.0\.1|localhost|sh\.rustup\.rs|github\.com/Blam)', text):
+            if re.search(r'https?://(?!127\.0\.0\.1|localhost|sh\.rustup\.rs|github\.com/Blam|api\.github\.com/repos/\$REPO/)', text):
                 found.append(f'{rel}: a URL')
         self.assertEqual(found, [])
 

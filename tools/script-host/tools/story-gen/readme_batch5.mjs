@@ -131,7 +131,7 @@ const EXCLUSION = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_plains_cinematic` begins at 0 s, `phase_plains_intro` 21, `phase_plains_base` 107, `phase_checkpoint` 126, `phase_checkpoint_boss` 173, `phase_valley` 197, `activity_complete` at about 234 s with 16 assists",
   members: 81,
-  openValues: "- 10 s: the monitor objective: nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the vent, control and console placements need are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- 10 s: the monitor objective: nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the vent, control and console placements need are ours.\n",
   openList: "Open: what completes the monitor; the loot; what the placements do in the world; the squads that run does not show change.",
   notWritten: [
     "The mission's music sequences (the bundle `0x11b7a83e`), the alarm and ambience sequences and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
@@ -180,7 +180,7 @@ const SPIRE = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_1_rubicon_goto` begins at 0 s, `phase_3_mesa_goto` 23, `phase_4_mesa` 46, `phase_5_gatehouse_goto` 58, `phase_6_gatehouse` 80, `phase_7_warbase_goto` 215, `phase_7_5_warbase` 238, `phase_8_warbase` 302, `phase_warbase_complete` 409, `activity_complete` at about 412 s with 20 assists",
   members: 111,
-  openValues: "- 10 s: the mesa button (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the buttons do are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 10 s: the mesa button (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the buttons do are ours.\n",
   openList: "Open: what completes the mesa button; the invulnerability hop-on (`ho_ultra_invuln`: no verb of its type is known); the squads that run does not show change.",
   notWritten: [
     "The mission's music sequences (the bundle `0x3d68033c`), the alarm and wave announcement sequences and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
@@ -228,7 +228,7 @@ const TIDE = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_m06_battleground_goto` begins at 0 s, `phase_m06_battleground` 23, `phase_m06_lobby_goto` 36, `phase_m06_lobby_s` 58, `phase_m06_lobby_n` 80, `phase_m06_subway_goto` 104, `phase_m06_subway` 127, `phase_m06_subway_close` 279, `activity_complete` at about 304 s with 17 assists",
   members: 109,
-  openValues: "- 10 s: the battleground interaction (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what completes the warp gate kill are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- 10 s: the battleground interaction (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what completes the warp gate kill are ours.\n",
   openList: "Open: what completes the battleground interaction; the warp gates' own squads and the warp gate hop-on; what the closing interaction does in the world; the squads that run does not show change.",
   notWritten: [
     "The mission's sequences (the bundle `0x04e6ac69`) and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
@@ -279,7 +279,7 @@ const GARDEN = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run; the three final kills never show active there, so their region is the lower garden's by inference.",
   replay: "`phase_plains` begins at 0 s, `phase_valley` 4, `phase_catacombs` 72, `phase_uppergarden` 96, `phase_lowergarden` 248, `phase_lowergarden_cinematic` 413, `phase_lowergarden_hopdown` 433, `phase_lowergarden_darkness` 534, `phase_lowergarden_climax` 576, `phase_lowergarden_final` 598, `activity_complete` at about 601 s with 38 assists",
   members: 194,
-  openValues: "- 3 s (twice): the first phase's wait and the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, which wave and heart squad belongs to which final kill, and how the phase's heart squads relate to the bundle's are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 3 s (twice): the first phase's wait and the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, which wave and heart squad belongs to which final kill, and how the phase's heart squads relate to the bundle's are ours.\n",
   openList: "Open: what the glyph placements and the heart do in the world; when the three final kills activate; the squads that run does not show change.",
   notWritten: [
     "The mission's music sequences (the bundle `0xe44359c7`), the vex announcement sequences and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),

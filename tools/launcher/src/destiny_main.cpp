@@ -1504,7 +1504,7 @@ void start(d1l::Session s, int activity = 0) {
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
-    if (app.testPlay && !app.hosted) {  // never a silent fall back to This PC
+    if (app.testPlay && !app.hosted && d1_hosted::servers(true) == d1l::Servers::Hosted) {  // the hosted test server is not available here: never a silent fall back to This PC
         app.testPlay = false;
         app.hosted = false;
         logEvent(L"Play pressed: not started, the test server needs the hosted servers");
@@ -1533,7 +1533,7 @@ void start(d1l::Session s, int activity = 0) {
     GetSystemTimeAsFileTime(&playTime);
     facts.startedFileTime = (static_cast<ULONGLONG>(playTime.dwHighDateTime) << 32) | playTime.dwLowDateTime;
     facts.startedUtc = d1_events::nowUtcIso();
-    facts.mode = app.testPlay ? "test server" : app.hosted ? "our servers" : "This PC";
+    facts.mode = app.testPlay ? (app.hosted ? "test server" : "test server on This PC") : app.hosted ? "our servers" : "This PC";
     facts.session = d1l::sessionWithActivity(s, app.activity);
     facts.lastOutcome = "the start was requested";
     app.firstStoryWritten = d1l_settings::firstPlaythroughDone() || s != d1l::Session::Mission1 || activity != 0;  // watch the log only for the first story
@@ -2375,7 +2375,7 @@ void webUiMessage(const std::string& json) {
             knobs["D1_TELEPORT"] = action.enabled ? "1" : "0";
             const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
             logEvent(ok ? L"test tools: F10 test teleport changed" : L"test tools: could not save the F10 test teleport setting");
-        } else if (const d1l::ItemsButton button = d1items::button(false); button.enabled) {
+        } else if (const d1l::ItemsButton button = d1items::button(false, true); button.enabled) {
             d1items::open();
         } else {
             d1ui::modalShow("Items is not available here", button.tip, {{"OK", 1, true}});
@@ -2390,21 +2390,28 @@ void webUiMessage(const std::string& json) {
         // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
         // server keeps the three sessions and an activity.
         std::string error;
-        if (!d1_hosted::saveServers(action.target == "this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
+        if (!d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
             d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
             invalidate();
             break;
         }
         d1l_wizard::reloadServers();
         d1l::Session session = d1l::Session::Orbit;
-        if (action.target == "test") {
+        const bool testTarget = action.target == "test" || action.target == "test-this-pc";
+        if (testTarget) {
             app.testRequested = true;
             if (action.session == "mission1") session = d1l::Session::Mission1;
             if (action.session == "tower") session = d1l::Session::Tower;
         }
-        const int activity = action.target == "test" && session == d1l::Session::Mission1 ? action.activity : 0;
+        const int activity = testTarget && session == d1l::Session::Mission1 ? action.activity : 0;
         app.session = session;
         app.activity = activity;
+        // "Start the item manager with the launcher" (Settings) applies to a Test server Play only: the item manager is a Test server feature.
+        if (testTarget && d1l::startItemsWithLauncher(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).startItems,
+                                                      d1items::button(action.target == "test", true))) {
+            logEvent(d1items::autoStart() ? L"item manager: started with the Test server Play (Settings)"
+                                          : L"item manager: could not start with the Test server Play (the bundled Python did not run)");
+        }
         syncWebHome();  // hides the home: the Play's own screens are the ImGui ones
         start(session, activity);
         app.testRequested = false;
@@ -2609,7 +2616,7 @@ void renderFrame() {
         const bool offerReport = d1l_wizard::testerMode() && app.phase == Phase::Starting;
         const bool endable = app.phase == Phase::Playing;  // every route: the launcher stays on the taskbar while the game runs
         if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel",
-                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted)) {
+                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted && app.testPlay)) {
             if (endable) {
                 app.endSessionAsked = true;  // done after the frame: it stops processes and changes the screen
             } else {
@@ -3210,14 +3217,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     logEvent(L"release: " + widen(app.releaseLabel) + (d1l_wizard::testerMode() ? L" (tester release)" : L" (developer checkout)") + L", window ready, " +
              (d1_hosted::servers(d1l_wizard::testerMode()) == d1l::Servers::Hosted ? L"servers: ours" : L"servers: This PC"));
     if (d1_hosted::underWine()) logEvent(L"Wine detected");
-    {  // "Start the item manager with the launcher" (Settings): the Items button's own start, only where that button is on (This PC)
-        const bool ourServers = d1_hosted::servers(d1l_wizard::testerMode()) == d1l::Servers::Hosted;
-        const bool setting = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).startItems;
-        if (d1l::startItemsWithLauncher(setting, d1items::button(ourServers))) {
-            logEvent(d1items::autoStart() ? L"item manager: started with the launcher (Settings)"
-                                          : L"item manager: could not start with the launcher (the bundled Python did not run)");
-        }
-    }
     loadActivities();
     startMissionStatusFetch();
     startNoticePoll();

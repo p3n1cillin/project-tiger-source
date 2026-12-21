@@ -33,14 +33,12 @@ describe("script text", () => {
     assert.match(t, /^trigger_volume tv_obj$/m);
     assert.match(t, /^player_trigger pt_obj bind\(tv_obj\)$/m);
     assert.match(t, /def kill_gate_open\(\):\n    return kill_done or pt_obj\.is_triggered\(\)/);
-    assert.match(t.replace(/\n# /g, " "), /Stand-in \(ours\): the kill is over when the load is dead or a player has reached the objective volume/);
+    assert.match(t.replace(/\n# /g, " "), /Stand-in \(ours\): the kill is over when the guards are dead or a player has reached the objective volume/);
   });
-  it("the defence squad is placed with the scan, before the scan is waited on", () => {
+  it("the defence squad is placed on its task in the defence timeline, before the scan is waited on", () => {
     const t = read(`${ENC}.es`);
-    const i = t.indexOf("def begin_interact():");
-    const body = t.slice(i, t.indexOf("def console_scanned"));
-    assert.ok(body.indexOf("sc_rear.wake()") > body.indexOf("o_m3_console_scan.create()"));
-    assert.match(body, /script sc_rear\(\):\n    fight\(\[sq_m3_rear\], \[\]\)/);
+    const body = t.slice(t.indexOf("script scan_run():"), t.indexOf("def spec_ops_up"));
+    assert.ok(body.indexOf('field(sq_m3_rear, "0x4EA73E1E")') > body.indexOf("o_m3_console_cage.create()"));
     const p = read(`${W}_mission4.esp`);
     assert.ok(p.indexOf(`${ENC}.begin_interact()`) < p.indexOf("sleep_until(pf_obj_strength_interact_place.used())"));
   });
@@ -85,8 +83,8 @@ describe("The World's Grave on the content export", { skip }, () => {
     const at = (e) => events.indexOf(e);
     assert.ok(at("placed:sq_m3_guard_rear") > 0, "the load is placed");
     assert.ok(at("phase:phase_strength_b") > at("placed:sq_m3_guard_rear"), "the scan phase begins after the load is placed, with the load still standing");
-    assert.ok(at("device:o_m3_console_scan:0") > at("phase:phase_strength_b"), "the scan console is armed with the scan phase");
-    assert.ok(at("placed:sq_m3_rear") > at("phase:phase_strength_b"), "the defence squad is placed while the scan runs");
+    assert.ok(at("device:o_m3_console_scan:0.30000001192092896") > at("phase:phase_strength_b"), "the scan console starts moving with the scan");
+    assert.ok(at("placed:sq_m3_rear") > at("device:o_m3_console_scan:0.30000001192092896"), "the defence squad is placed while the scan runs");
     assert.ok(at("device:o_m3_console_scan:1") > at("placed:sq_m3_rear"), "the scan is done after the defence squad is placed");
   });
 });

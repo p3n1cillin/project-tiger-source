@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The World's Grave (act_moon_m3_lowercitadel, activity 176): the defence ends when the console's scan finishes (its device
-// position reaches 1, as in the 56578 reference), not when sq_m3_rear falls. The scan's length (90 s) is ours: the encounter's scan
-// script is not in our data. The text tests need nothing private; the replay needs the content export (D1_BUNDLES_DIR) and skips
+// position reaches 1, as in the 56578 reference), not when sq_m3_rear falls. The scan's length is the reference's timeline (77 s from the use, 76 from the
+// console's first move). The text tests need nothing private; the replay needs the content export (D1_BUNDLES_DIR) and skips
 // without it. Offline: synthetic squad reports and the lab assist. Not seen in game.
 
 import assert from "node:assert/strict";
@@ -35,7 +35,7 @@ describe("script text", () => {
     const t = read(`${ENC}.es`);
     assert.match(t, /def scan_done\(\):\n    return o_m3_console_scan\.get_device_position\(\) >= 1/);
     assert.ok(!t.includes("rear_done"), "no flag set by the rear squad");
-    assert.match(t.replace(/\n# /g, " "), /the scan's length \(90 s\) is not in our data/);
+    assert.ok(!t.includes("SCAN_SECONDS") && !t.includes("grave: scan"), "no stand-in clock");
     assert.match(readFileSync(join(SCRIPTS, W, "es", W, `${W}_interact.esu`), "utf8"), /def arm\(\):\n    _use\.clear\(\)\n    _object\.create\(\)/);
     assert.ok(!/set_activity_complete/.test(read(`${W}_mission5.esp`).replace(/#.*$/gm, "")), "the last phase does not complete the activity");
   });
@@ -88,7 +88,7 @@ describe("The World's Grave defence on the content export", { skip }, () => {
     take(session.handle({ key: "0", type: "player_spawned" }));
     step(30);
     assert.ok(rear, "sq_m3_rear is placed with the scan");
-    const scanStart = events.find((e) => e[1] === "scan:0")[0];
+    const scanStart = events.find((e) => e[1] === `scan:${Math.fround(0.3)}`)[0];
     take(session.handle({ bundle: rear.item.bundle, count: rear.n, type: "squad_alive", type_index: rear.item.typeIndex }));
     for (let n = rear.n; n > 0; n -= 1) {
       take(session.handle({ id: 1825, type: "incident" }));
@@ -103,10 +103,8 @@ describe("The World's Grave defence on the content export", { skip }, () => {
     assert.ok(done, "the mission completes once the scan has finished");
     const full = events.find((e) => e[1] === "scan:1");
     assert.ok(full && done[0] >= full[0], "the completion follows the console reaching 1");
-    assert.ok(full[0] - scanStart >= 80 && full[0] - scanStart <= 100, `the scan lasts about 90 s (${full[0] - scanStart})`);
+    assert.ok(full[0] - scanStart >= 70 && full[0] - scanStart <= 82, `the scan lasts about 76 s (${full[0] - scanStart})`);
     assert.ok(full[0] > killedAt, "the scan ended after the squad's death");
-    const logs = events.filter((e) => e[1].includes("grave:")).map((e) => e[1]);
-    assert.equal(logs.length, 4, logs.join(" / "));
-    console.log(`# replay: scan:0 ${scanStart.toFixed(0)} s, rear dead ${killedAt.toFixed(0)} s, scan:1 ${full[0].toFixed(0)} s, complete ${done[0].toFixed(0)} s; ${logs.length} grave log lines`);
+    console.log(`# replay: scan:0.3 ${scanStart.toFixed(0)} s, rear dead ${killedAt.toFixed(0)} s, scan:1 ${full[0].toFixed(0)} s, complete ${done[0].toFixed(0)} s`);
   });
 });

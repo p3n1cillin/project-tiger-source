@@ -1,4 +1,4 @@
-# Full-game coverage matrix (12 November 2026)
+# Full-game coverage matrix (updated 21 December 2026)
 
 One row per player-facing system of Destiny 1 as it stood in Year 3 (Rise of Iron), against what
 this project serves for PS4 build 56578. It is the reference for the integrated native test and
@@ -126,7 +126,7 @@ exists but stream K's replay did not cover the world.
 | The Silent Fang | 220, 221, 614 | story | `quest_infidel` | cross-checked | written | 3/4, no end | none |
 | The Archon-Slayer | 222 | quest | `quest_nightcrawler` | generated | authored (story batch 13) | offline only, with the lab assist | phases 0 to 2 and the script's completion in game with the lab assist; results screen not seen (qb12c, 10 Dec) |
 | Wolves' Gambit | 223, 224, 615 | story | `quest_safari` | cross-checked | written | 3/5, no end | completes with lab assist only (not a played mission) (mw223d, 4 Dec) |
-| Tenebrous Tunnels | 225 | quest | `quest_apollo` | generated | none (start-only stub) | – | none |
+| Tenebrous Tunnels | 225 | quest | `quest_apollo` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Shadows at Twilight | 226 | quest (solo) | `pvp_city_defense_carbon` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (qb11c, 10 Dec) |
 | Entropy's Pinnacle | 227, 228, 535 | quest | `quest_catalyst` | generated | none (start-only stub) | – | none |
 | Hangar Stakes | 229 | credits | `cine_hangar` | cross-checked | written | 1/1, ends | whole in game, launched by the client from the Director and ended on its own cinematic incidents, no lab assist in its part of the run (one run, dc166c, 6 Dec; build 56578, emulator fork d1 5fc3a74b) |
@@ -142,13 +142,13 @@ exists but stream K's replay did not cover the world.
 | Bound by Fire | 248 | quest (solo) | `mission_marathon_titan` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bottle the Arc | 249 | quest (solo) | `mission_marathon_warlock` | generated | authored (story batch 11) | offline only, with the lab assist | refused at the permission gate (flag 2516, qb11b, 10 Dec) |
 | Fear's Embrace | 250, 251, 252 | quest | `mission_microwave` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (250 only: qb11a, 10 Dec) |
-| Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | none (start-only stub) | – | none |
+| Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Enemy of My Enemy | 254, 255, 540, 596 | story | `mission_omen` | cross-checked | none | – | none |
 | A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | none (start-only stub) | – | none |
-| A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | none (start-only stub) | – | none |
+| A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Paradox | 259, 260, 542 | story | `mission_paradox` | generated | none (start-only stub) | – | none |
 | Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | none (start-only stub) | – | none |
-| The First Firewall | 263 | quest | `quest_radium` | generated | none (start-only stub) | – | none |
+| The First Firewall | 263 | quest | `quest_radium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A March of Fire | 264 | quest (solo) | `quest_rock` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Lost | 265 | quest (solo) | `quest_scissors` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Kings of Decay | 266, 267, 544 | quest | `quest_sightline` | generated | none (start-only stub) | – | none |
@@ -494,15 +494,17 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / offline only | 13 | 13-14, 16, 161, 381, 619-626 |
 | social / partial | 3 | 0-1, 39 |
 | social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / partial | 38 | 164, 166, 168, 170, 172, 174, 176, 178, 180, 182, 184, 187, 189, 191, 193, 196, 198, 200, 202, 204, 207, 209, 211, 214, 216, 218, 220, 223, 235, 241, 275, 277, 387, 389, 391, 393, 395, 606 |
-| story / offline only | 115 | 169, 171, 173, 175, 177, 179, 181, 183, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 208, 210, 212, 215, 217, 219, 221, 224, 236, 238-240, 242, 254-255, 259-260, 268-274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-605, 607-618 |
+| story / works in game | 25 | 166, 168-170, 172, 174, 176, 178, 180, 182-183, 187, 191, 193, 198, 207, 209, 211-212, 216, 220, 235, 270, 275, 277 |
+| story / partial | 17 | 164, 184, 189, 196, 200, 202, 204, 214, 218, 223, 241, 387, 389, 391, 393, 395, 606 |
+| story / offline only | 111 | 171, 173, 175, 177, 179, 181, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 208, 210, 215, 217, 219, 221, 224, 236, 238-240, 242, 254-255, 259-260, 268-269, 271-274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / partial | 18 | 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
+| strike / works in game | 3 | 80-81, 291 |
+| strike / partial | 15 | 78-79, 82-86, 90-92, 288, 294, 297, 555, 561 |
 | strike / offline only | 191 | 17-26, 41-70, 72-77, 87-89, 289-290, 292-293, 295-296, 300, 302-310, 340-341, 426-456, 462-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
 | strike-playlist / offline only | 33 | 280-287, 298-299, 301, 311-331, 342 |
 
-Activity counts: works in game 4, partial 78, offline only 433, stub 138, missing 0. Total 653.
+Activity counts: works in game 32, partial 54, offline only 429, stub 138, missing 0. Total 653.
 
 
 ## Summary counts

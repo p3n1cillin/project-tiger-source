@@ -19,7 +19,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_b38f4748.begin_stronghold()
+    sleep(2)  # the 56578 reference script: 1 s, the takeoff, 1 s, then the objective
     enter_base_trigger_volume_objective.announce()
-    bundle_b38f4748.place_stronghold()
     sleep_until(enter_base_trigger_volume_objective.reached())
+    sleep(3)
     enter_base_trigger_volume_objective.finish()

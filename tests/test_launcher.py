@@ -143,8 +143,12 @@ class SessionScript(unittest.TestCase):
                              env={**os.environ, "D1_SCRIPT": script})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    def _dry(self, session, settings_text):
+    def _dry(self, session, settings_text, servers=None, extra_env=None):
         env = dict(os.environ)
+        env.pop("D1_LAUNCHER_SERVERS", None)
+        env.update(extra_env or {})
+        if servers:
+            env["D1_LAUNCHER_SERVERS"] = servers
         with tempfile.TemporaryDirectory() as lab:
             env["D1_ROOT"] = lab
             settings = Path(lab) / "launcher.env"
@@ -155,6 +159,21 @@ class SessionScript(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertFalse(Path(lab, "d1preservation-main").exists(), "a dry run wrote into the lab folder")
             return out.stdout
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_test_only_knobs_reach_the_test_servers_only(self):
+        # Our servers and This PC are the original game: D1_TELEPORT, saved in launcher.env or carried by the shell, is dropped there on every
+        # session path; both Test servers keep the saved one. The Test server on This PC has its own Guardian store, on every path.
+        def has(out, key, value):
+            return any(line.split()[-3:] == [key, "=", value] or line.split()[-2:] == [key, value] for line in out.splitlines())
+        for session in ("orbit", "mission1", "tower"):
+            for servers, test in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True)):
+                where = f"{session} {servers}"
+                out = self._dry(session, "D1_TELEPORT=1\n", servers, {"D1_TELEPORT": "1"})
+                self.assertEqual(has(out, "D1_TELEPORT", "1"), test, where)
+                out = self._dry(session, "", servers, {"D1_TELEPORT": "1"})
+                self.assertEqual(has(out, "D1_TELEPORT", "1"), False, where + " (shell only)")
+                self.assertEqual("player-store-test" in out, servers == "test-this-pc", where)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_a_geared_profile_built_by_an_older_script_is_built_again(self):

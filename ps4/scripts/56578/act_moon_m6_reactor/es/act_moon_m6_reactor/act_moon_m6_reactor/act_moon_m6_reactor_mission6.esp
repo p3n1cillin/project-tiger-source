@@ -8,7 +8,7 @@
 # objective is done after a wait. What destroys the core is not observed and not in the rows: the
 # 10 s wait is an open value, a placeholder of ours. The mission then ends: the lifetime ends the
 # game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts
-# were not read for this folder).
+# have nothing for this phase).
 
 act_moon_m6_reactor_objective sp_objective_destroy
 encounter_handle enc_reactor_m6

@@ -14,6 +14,7 @@ quest_safari_squadwait cw_2
 quest_safari_squadwait cw_3
 quest_safari_squadwait cw_4
 quest_safari_squadwait cw_5
+objective _objective
 bool last_fight = false
 
 # The wait on each squad is the world's shared one (quest_safari_squadwait.esu, ours: a squad the client reported alive is fallen once its count has held at 0
@@ -63,3 +64,7 @@ def dead():
     if not cw_5.gone(_squad[5], "quest_safari_prefab6._squad[5]", last_fight, "in the last fight of this world, before its end"):
         ok = false
     return ok
+
+def arm(i, task):
+    _squad[i].set_objective(_objective)
+    _squad[i].set_task(task)

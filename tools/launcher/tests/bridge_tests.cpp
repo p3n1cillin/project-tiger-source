@@ -95,6 +95,8 @@ int main() {
     {
         auto a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test"}})");
         EXPECT(a.type == ActionType::Play && a.target == "test");
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test-this-pc","session":"tower"}})");
+        EXPECT(a.type == ActionType::Play && a.target == "test-this-pc" && a.session == "tower");
         a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower"}})");
         EXPECT(a.type == ActionType::Play && a.session == "tower");
         a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":168}})");

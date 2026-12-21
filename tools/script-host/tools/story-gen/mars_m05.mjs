@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
+import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m05_warbase";
 const RUB = "enc_rubicon_amb1";
@@ -161,10 +162,9 @@ pf_objective_button_c.finish()`,
       region: "warbase",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last button). The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last button). The phase completes the activity at once (the 56578 reference script's last mission does). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
       objectives: [],
-      body: `sleep(3)  # open value: ours
-set_activity_complete()`,
+      body: `set_activity_complete()`,
     },
   ],
   encounters: [
@@ -190,20 +190,14 @@ script sc_rubicon():
         e.bools.push("waves_done = false", "ambush_door_done = false");
         e.obj("o_device_invis_ambush", "ambush_door", "mc_door_left", "mc_door_right", "mc_door_a", "mc_door_b");
         e.trig("pt_bubble");
-        const all = WAVES.flat();
-        // what the 56578 reference script does as each wave is placed (its values and order; the waits between the waves are not written)
-        const ON_PLACE = [
-          `    mc_door_left.set_device_position(1)
-    mc_door_right.set_device_position(1)
-    mc_door_a.create()
-    mc_door_b.create()
-    o_device_invis_ambush.set_device_position(1)`,
-          `    mc_door_left.set_device_position(0)
-    mc_door_right.set_device_position(0)`,
-        ];
-        const steps = WAVES.map((w, i) => `    ${e.P(...w)}${ON_PLACE[i] ? "\n" + ON_PLACE[i] : ""}\n    sleep_until(${e.D(...w)})`).join("\n");
-        return `# the doors stand at device position 0 from the start (the 56578 reference script creates them at startup)
+        e.decl("objective", "obj_gatehouse_m05");
+        e.sq(...WAVES.flat());
+        return `${PRELUDE}
+
+# every squad of the bundle is pointed at its objective as the doors are made
 def place_doors():
+    for sq in ${e.list(WAVES.flat())}:
+        sq.set_objective(obj_gatehouse_m05)
     mc_door_left.create()
     mc_door_left.set_device_position(0)
     mc_door_right.create()
@@ -214,25 +208,28 @@ def place_doors():
     o_device_invis_ambush.set_device_position(0)
 
 def begin_waves():
-    sc_gatehouse_waves.wake()
+    ${beats(e, [["wake", "lane_waves"]])}
 
-# The groups in the order one run of the live capture shows them activate; each is placed once the one before is dead (ours). The side doors go to 1
-# as the first wave is placed and back to 0 as the second is placed (the 56578 reference script's values).
-script sc_gatehouse_waves():
-${steps}
-    waves_done = true
+# Three waves as a lane of beats (see beats.mjs): each is placed once the one before is down, with the side doors and the gaps between them (the 56578
+# reference script's tasks, values and order). The first squad of the first two waves is told to press on once it is down to one member.
+${lane(e, "lane_waves", [
+  ["place", ["sq_wave_1_a", "0xD15FEA85"], ["sq_wave_1_b", "0xD15FEA85"]],
+  ["prop", "mc_door_left", 1], ["prop", "mc_door_right", 1], ["prop", "mc_door_a", "create"], ["prop", "mc_door_b", "create"], ["prop", "o_device_invis_ambush", 1], 2,
+  ["thin", "sq_wave_1_a", 2, 1], ["tasks", ["sq_wave_1_a", "0xFD3EEAFD"]], ["down", ...WAVES[0]], 5,
+  ["place", ["sq_wave_2_a", "0xFD3EEAFE"], ["sq_wave_2_b", "0xFD3EEAFE"]], ["prop", "mc_door_left", 0], ["prop", "mc_door_right", 0], 2,
+  ["thin", "sq_wave_2_a", 2, 1], ["tasks", ["sq_wave_2_a", "0x73A5C503"]], ["down", ...WAVES[1]], 4,
+  ["place", ["sq_wave_3_a", "0x73A5C500"], ["sq_wave_3_b", "0x73A5C500"]], 18,
+  ["tasks", ["sq_wave_3_a", "0xB9BB1408"], ["sq_wave_3_b", "0xB9BB1408"]], ["down", ...WAVES[2]], 4, ["flag", "waves_done"],
+])}
 
-# the ambush door opens 0.7 s after the door button has been used, and the two doors the first wave created go (the 56578 reference script's timing;
-# the reference places the mini-boss then, ours has it with the waves)
+# The door button opens the way: the mini-boss and its backup come 0.7 s later and the ambush door goes to 1, with the two doors the first wave made removed.
 def begin_ambush_door():
-    sc_ambush_door.wake()
+    ${beats(e, [["wake", "lane_ambush"]])}
 
-script sc_ambush_door():
-    sleep(0.7)
-    ambush_door.set_device_position(1)
-    mc_door_a.delete_object()
-    mc_door_b.delete_object()
-    ambush_door_done = true
+${lane(e, "lane_ambush", [
+  0.7, ["place", ["sq_miniboss", "0xFD3EEAFF"], ["sq_miniboss_backup", "0xFD3EEAFF"]],
+  ["prop", "ambush_door", 1], ["prop", "mc_door_a", "delete"], ["prop", "mc_door_b", "delete"], ["flag", "ambush_door_done"],
+])}
 
 def ambush_door_opened():
     return ambush_door_done
@@ -248,34 +245,43 @@ def waves_cleared():
         e.bools.push("bridge_done = false", "boss_done = false");
         e.trig("pt_hardpoint", "pt_bridge_spawn", "pt_bridge_spawn_close", "pt_preboss", "pt_boss", "pt_bridge_approach", "pt_legionary_sq2", "pt_phalanx_trench");
         const bridge = [...BRIDGE_FIRST, ...BRIDGE_LATER];
-        return `def begin_bridge():
-    sc_bridge_approach.wake()
+        e.decl("objective", "obj_warbase_ch3");
+        e.sq(...bridge, ...BOSS_STEPS.flat());
+        return `${PRELUDE}
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_bridge_approach():
-    sleep_until(pt_bridge_spawn.is_triggered())
-    ${e.P(...BRIDGE_FIRST)}
-    sleep_until(pt_bridge_approach.is_triggered())
-    ${e.P(...BRIDGE_LATER.slice(0, 1))}
-    ${e.P(...BRIDGE_LATER.slice(1, 2))}
-    ${e.P(...BRIDGE_LATER.slice(2, 3))}
-    ${e.P(...BRIDGE_LATER.slice(3))}
-    sleep_until(${e.D(...bridge)})
-    bridge_done = true
+# the squads of the bundle are pointed at its objective; the bridge's front squads come when the party is close to the bridge
+def begin_bridge():
+    for sq in ${e.list([...bridge, ...BOSS_STEPS.flat()])}:
+        sq.set_objective(obj_warbase_ch3)
+    ${beats(e, [["wake", "lane_front"], ["wake", "lane_rear"], ["wake", "lane_preboss"]])}
+
+# The bridge as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the dropship is only placed, its flight is not written).
+${lane(e, "lane_front", [
+  ["trig", "pt_bridge_spawn_close"], 1,
+  ["place", ["sq_bridge_a_a", "0xAA177D62"], ["sq_bridge_b_a", "0xAA177D61"], ["sq_lastline", "0x14D4C3BE"], "sq_dropship"], 2,
+  ["down", "sq_bridge_a_a"], 2, ["place", ["sq_bridge_a_b", "0xAA177D62"]], 1, ["place", ["sq_lastline_top_a", "0x4970B3CA"]],
+  ["down", ...bridge], ["flag", "bridge_done"],
+])}
+
+${lane(e, "lane_rear", [
+  ["trig", "pt_bridge_spawn_close"], 3, ["down", "sq_bridge_b_a"], ["place", ["sq_bridge_b_b", "0xAA177D61"]], 2,
+  ["down", "sq_bridge_b_b"], 1, ["place", ["sq_bridge_b_c", "0xAA177D61"]],
+])}
+
+${lane(e, "lane_preboss", [["trig", "pt_preboss"], 1.4, ["place", ["sq_preboss1", "0x9AFB7BE3"], ["sq_preboss2", "0x9AFB7BE3"]]])}
 
 def bridge_cleared():
     return bridge_done
 
+# The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
+# squad, the boss and its reinforcement 5 s later, then the two dropships with the waves they carry (the waves and the reinforcement are the capture's).
 def begin_boss():
-    sc_boss.wake()
+    ${beats(e, [["wake", "lane_boss"]])}
 
-script sc_boss():
-    sleep_until(pt_preboss.is_triggered())
-    ${e.P(...BOSS_STEPS[0])}
-    sleep_until(pt_boss.is_triggered())
-${BOSS_STEPS.slice(1).map((s) => `    ${e.P(...s)}`).join("\n")}
-    sleep_until(${e.D("sq_boss")})
-    boss_done = true
+${lane(e, "lane_boss", [
+  39.7, ["place", "sq_boss_intro"], 5, ["place", "sq_boss", "sq_boss_reinforce"], 10, ["place", "sq_dropship_c2", "sq_boss_wave_a"], 3,
+  ["place", "sq_dropship_c1", "sq_boss_wave_b"], ["down", "sq_boss"], ["flag", "boss_done"],
+])}
 
 def boss_cleared():
     return boss_done`;
@@ -283,5 +289,12 @@ def boss_cleared():
     },
   ],
 };
+
+// A placement line is written place(squad, task) in the bodies above and expands here to the task and the placement.
+const expand = (text) => text.replace(/^( *)place\((\w+), ("[^"]*")\)$/gm, "$1$2.set_task($3)\n$1$2.place()");
+for (const enc of spec.encounters) {
+  const body = enc.body;
+  enc.body = (e) => expand(body(e));
+}
 
 if (process.argv[1]?.endsWith("mars_m05.mjs")) console.log(JSON.stringify(build(spec)));

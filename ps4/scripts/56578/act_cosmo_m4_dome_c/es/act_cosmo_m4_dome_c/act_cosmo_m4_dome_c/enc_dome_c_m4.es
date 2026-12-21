@@ -23,19 +23,29 @@
 # (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_c_m4")
-bool corridors_done = false
-bool assault_done = false
 object o_auto_door02
 object o_hei_satellite_event_a01
 object o_hei_satellite_event_a02
 object o_terminal_invis_device
+player_monitor pm_refresh_corridor01
+player_monitor pm_corridor01c_spawn
+player_monitor pm_corridor01d_spawn
+player_monitor pm_refresh_corridor02
+player_monitor pm_refresh_outdoor_enc01
+player_monitor pm_outdoor_enc_start
+player_monitor pm_outdoor_enc_wave02
+player_monitor pm_refresh_guards01
+objective obj_dome_c_m4_fallen
+objective obj_dome_c_m4_hive
+sequence seq_hive_wave_announce
 squad sq_fallen_corridor01a
+squad sq_fallen_corridor01b
 squad sq_fallen_corridor01c1
+squad sq_fallen_corridor01c2
 squad sq_fallen_corridor01d
 squad sq_fallen_corridor02a
 squad sq_fallen_corridor02b
 squad sq_fallen_landing01
-squad sq_fallen_corridor01b
 squad sq_fallen_flank01
 squad sq_fallen_raised01
 squad sq_fallen_controlentrance01
@@ -46,15 +56,21 @@ squad sq_fallen_ctrlambush02
 squad sq_fallen_ctrlambush03
 squad sq_hive_assault_thrall_first1
 squad sq_hive_assault_thrall_first2
-squad sq_hive_assault_heavy01a
+squad sq_hive_assault_thrall_first3
 squad sq_hive_assault_trooper02a
 squad sq_hive_assault_trooper02b
-squad sq_hive_assault_heavy02a
-static_array<squad, 5> sq_hive_assault_thrall
+squad sq_hive_assault_trooper02c
 squad sq_hive_assault_trooper03a
 squad sq_hive_assault_trooper03b
 squad sq_hive_assault_trooper03c
+squad sq_hive_assault_trooper03d
+squad sq_hive_assault_heavy01a
+squad sq_hive_assault_heavy01b
+squad sq_hive_assault_heavy02a
+squad sq_hive_assault_heavy02b
 squad sq_hive_assault_heavy03a
+squad sq_hive_assault_heavy03b
+static_array<squad, 5> sq_hive_assault_thrall
 act_cosmo_m4_dome_c_interact obj_placement_m4_o2
 act_cosmo_m4_dome_c_interact obj_placement_m4_finish
 act_cosmo_m4_dome_c_squadwait cw_0
@@ -65,139 +81,44 @@ act_cosmo_m4_dome_c_squadwait cw_4
 act_cosmo_m4_dome_c_squadwait cw_5
 act_cosmo_m4_dome_c_squadwait cw_6
 act_cosmo_m4_dome_c_squadwait cw_7
-act_cosmo_m4_dome_c_squadwait cw_8
-act_cosmo_m4_dome_c_squadwait cw_9
-act_cosmo_m4_dome_c_squadwait cw_10
-act_cosmo_m4_dome_c_squadwait cw_11
-act_cosmo_m4_dome_c_squadwait cw_12
-act_cosmo_m4_dome_c_squadwait cw_13
-act_cosmo_m4_dome_c_squadwait cw_14
-act_cosmo_m4_dome_c_squadwait cw_15
-act_cosmo_m4_dome_c_squadwait cw_16
-act_cosmo_m4_dome_c_squadwait cw_17
-act_cosmo_m4_dome_c_squadwait cw_18
-act_cosmo_m4_dome_c_squadwait cw_19
-act_cosmo_m4_dome_c_squadwait cw_20
-act_cosmo_m4_dome_c_squadwait cw_21
-act_cosmo_m4_dome_c_squadwait cw_22
-act_cosmo_m4_dome_c_squadwait cw_23
-act_cosmo_m4_dome_c_squadwait cw_24
-act_cosmo_m4_dome_c_squadwait cw_25
-act_cosmo_m4_dome_c_squadwait cw_26
 
 # The wait on a squad (ours, see act_cosmo_m4_dome_c_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_fallen_corridor01a:
-        cw_0.mark()
-    if sq == sq_fallen_corridor01c1:
-        cw_1.mark()
-    if sq == sq_fallen_corridor01d:
-        cw_2.mark()
-    if sq == sq_fallen_corridor02a:
-        cw_3.mark()
-    if sq == sq_fallen_corridor02b:
-        cw_4.mark()
-    if sq == sq_fallen_landing01:
-        cw_5.mark()
-    if sq == sq_fallen_corridor01b:
-        cw_6.mark()
     if sq == sq_fallen_flank01:
-        cw_7.mark()
-    if sq == sq_fallen_raised01:
-        cw_8.mark()
-    if sq == sq_fallen_controlentrance01:
-        cw_9.mark()
-    if sq == sq_fallen_controlentrance_shanks:
-        cw_10.mark()
-    if sq == sq_fallen_controlentrance_guards:
-        cw_11.mark()
-    if sq == sq_fallen_ctrlambush01:
-        cw_12.mark()
-    if sq == sq_fallen_ctrlambush02:
-        cw_13.mark()
-    if sq == sq_fallen_ctrlambush03:
-        cw_14.mark()
-    if sq == sq_hive_assault_thrall_first1:
-        cw_15.mark()
+        cw_0.mark()
     if sq == sq_hive_assault_thrall_first2:
-        cw_16.mark()
-    if sq == sq_hive_assault_heavy01a:
-        cw_17.mark()
-    if sq == sq_hive_assault_thrall[0]:
-        cw_18.mark()
+        cw_1.mark()
     if sq == sq_hive_assault_trooper02a:
-        cw_19.mark()
+        cw_2.mark()
     if sq == sq_hive_assault_trooper02b:
-        cw_20.mark()
-    if sq == sq_hive_assault_heavy02a:
-        cw_21.mark()
-    if sq == sq_hive_assault_thrall[1]:
-        cw_22.mark()
+        cw_3.mark()
     if sq == sq_hive_assault_trooper03a:
-        cw_23.mark()
+        cw_4.mark()
     if sq == sq_hive_assault_trooper03b:
-        cw_24.mark()
+        cw_5.mark()
     if sq == sq_hive_assault_trooper03c:
-        cw_25.mark()
+        cw_6.mark()
     if sq == sq_hive_assault_heavy03a:
-        cw_26.mark()
+        cw_7.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_fallen_corridor01a:
-        return cw_0.gone(sq_fallen_corridor01a, "sq_fallen_corridor01a", false, "")
-    if sq == sq_fallen_corridor01c1:
-        return cw_1.gone(sq_fallen_corridor01c1, "sq_fallen_corridor01c1", false, "")
-    if sq == sq_fallen_corridor01d:
-        return cw_2.gone(sq_fallen_corridor01d, "sq_fallen_corridor01d", false, "")
-    if sq == sq_fallen_corridor02a:
-        return cw_3.gone(sq_fallen_corridor02a, "sq_fallen_corridor02a", false, "")
-    if sq == sq_fallen_corridor02b:
-        return cw_4.gone(sq_fallen_corridor02b, "sq_fallen_corridor02b", false, "")
-    if sq == sq_fallen_landing01:
-        return cw_5.gone(sq_fallen_landing01, "sq_fallen_landing01", false, "")
-    if sq == sq_fallen_corridor01b:
-        return cw_6.gone(sq_fallen_corridor01b, "sq_fallen_corridor01b", false, "")
     if sq == sq_fallen_flank01:
-        return cw_7.gone(sq_fallen_flank01, "sq_fallen_flank01", false, "")
-    if sq == sq_fallen_raised01:
-        return cw_8.gone(sq_fallen_raised01, "sq_fallen_raised01", false, "")
-    if sq == sq_fallen_controlentrance01:
-        return cw_9.gone(sq_fallen_controlentrance01, "sq_fallen_controlentrance01", false, "")
-    if sq == sq_fallen_controlentrance_shanks:
-        return cw_10.gone(sq_fallen_controlentrance_shanks, "sq_fallen_controlentrance_shanks", false, "")
-    if sq == sq_fallen_controlentrance_guards:
-        return cw_11.gone(sq_fallen_controlentrance_guards, "sq_fallen_controlentrance_guards", false, "")
-    if sq == sq_fallen_ctrlambush01:
-        return cw_12.gone(sq_fallen_ctrlambush01, "sq_fallen_ctrlambush01", false, "")
-    if sq == sq_fallen_ctrlambush02:
-        return cw_13.gone(sq_fallen_ctrlambush02, "sq_fallen_ctrlambush02", false, "")
-    if sq == sq_fallen_ctrlambush03:
-        return cw_14.gone(sq_fallen_ctrlambush03, "sq_fallen_ctrlambush03", false, "")
-    if sq == sq_hive_assault_thrall_first1:
-        return cw_15.gone(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_fallen_flank01, "sq_fallen_flank01", false, "")
     if sq == sq_hive_assault_thrall_first2:
-        return cw_16.gone(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", true, "in the last fight of this world, before its end")
-    if sq == sq_hive_assault_heavy01a:
-        return cw_17.gone(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", true, "in the last fight of this world, before its end")
-    if sq == sq_hive_assault_thrall[0]:
-        return cw_18.gone(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", true, "in the last fight of this world, before its end")
+        return cw_1.gone(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", false, "")
     if sq == sq_hive_assault_trooper02a:
-        return cw_19.gone(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", true, "in the last fight of this world, before its end")
+        return cw_2.gone(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", false, "")
     if sq == sq_hive_assault_trooper02b:
-        return cw_20.gone(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", true, "in the last fight of this world, before its end")
-    if sq == sq_hive_assault_heavy02a:
-        return cw_21.gone(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", true, "in the last fight of this world, before its end")
-    if sq == sq_hive_assault_thrall[1]:
-        return cw_22.gone(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", false, "")
     if sq == sq_hive_assault_trooper03a:
-        return cw_23.gone(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper03b:
-        return cw_24.gone(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end")
+        return cw_5.gone(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_trooper03c:
-        return cw_25.gone(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end")
     if sq == sq_hive_assault_heavy03a:
-        return cw_26.gone(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -206,33 +127,14 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_fallen_corridor01a, "sq_fallen_corridor01a", false, "") or held
-        held = cw_1.observe(sq_fallen_corridor01c1, "sq_fallen_corridor01c1", false, "") or held
-        held = cw_2.observe(sq_fallen_corridor01d, "sq_fallen_corridor01d", false, "") or held
-        held = cw_3.observe(sq_fallen_corridor02a, "sq_fallen_corridor02a", false, "") or held
-        held = cw_4.observe(sq_fallen_corridor02b, "sq_fallen_corridor02b", false, "") or held
-        held = cw_5.observe(sq_fallen_landing01, "sq_fallen_landing01", false, "") or held
-        held = cw_6.observe(sq_fallen_corridor01b, "sq_fallen_corridor01b", false, "") or held
-        held = cw_7.observe(sq_fallen_flank01, "sq_fallen_flank01", false, "") or held
-        held = cw_8.observe(sq_fallen_raised01, "sq_fallen_raised01", false, "") or held
-        held = cw_9.observe(sq_fallen_controlentrance01, "sq_fallen_controlentrance01", false, "") or held
-        held = cw_10.observe(sq_fallen_controlentrance_shanks, "sq_fallen_controlentrance_shanks", false, "") or held
-        held = cw_11.observe(sq_fallen_controlentrance_guards, "sq_fallen_controlentrance_guards", false, "") or held
-        held = cw_12.observe(sq_fallen_ctrlambush01, "sq_fallen_ctrlambush01", false, "") or held
-        held = cw_13.observe(sq_fallen_ctrlambush02, "sq_fallen_ctrlambush02", false, "") or held
-        held = cw_14.observe(sq_fallen_ctrlambush03, "sq_fallen_ctrlambush03", false, "") or held
-        held = cw_15.observe(sq_hive_assault_thrall_first1, "sq_hive_assault_thrall_first1", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(sq_hive_assault_heavy01a, "sq_hive_assault_heavy01a", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(sq_hive_assault_thrall[0], "sq_hive_assault_thrall[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_hive_assault_heavy02a, "sq_hive_assault_heavy02a", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_hive_assault_thrall[1], "sq_hive_assault_thrall[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_23.observe(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end") or held
-        held = cw_24.observe(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end") or held
-        held = cw_25.observe(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end") or held
-        held = cw_26.observe(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_fallen_flank01, "sq_fallen_flank01", false, "") or held
+        held = cw_1.observe(sq_hive_assault_thrall_first2, "sq_hive_assault_thrall_first2", false, "") or held
+        held = cw_2.observe(sq_hive_assault_trooper02a, "sq_hive_assault_trooper02a", false, "") or held
+        held = cw_3.observe(sq_hive_assault_trooper02b, "sq_hive_assault_trooper02b", false, "") or held
+        held = cw_4.observe(sq_hive_assault_trooper03a, "sq_hive_assault_trooper03a", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(sq_hive_assault_trooper03b, "sq_hive_assault_trooper03b", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_hive_assault_trooper03c, "sq_hive_assault_trooper03c", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_hive_assault_heavy03a, "sq_hive_assault_heavy03a", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -283,24 +185,83 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is
-# ours (the reference does it at the bundle's startup, and the party meets this door before the control level's phase)
+# Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed or moved on; without a task a
+# placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. Not written: the
+# Fallen skiff and the Hive ships (command scripts), so a squad the reference drops from a ship is placed at that moment instead.
+# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is ours (the
+# reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
     o_auto_door02.create()
     o_auto_door02.set_device_position(1)
+    for sq in [sq_fallen_corridor01a, sq_fallen_corridor01b, sq_fallen_corridor01c1, sq_fallen_corridor01c2, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b, sq_fallen_landing01, sq_fallen_flank01, sq_fallen_raised01, sq_fallen_controlentrance01, sq_fallen_controlentrance_shanks, sq_fallen_controlentrance_guards, sq_fallen_ctrlambush01, sq_fallen_ctrlambush02, sq_fallen_ctrlambush03]:
+        sq.set_objective(obj_dome_c_m4_fallen)
+    for sq in [sq_hive_assault_thrall[0], sq_hive_assault_thrall[1], sq_hive_assault_thrall_first1, sq_hive_assault_thrall_first2, sq_hive_assault_thrall_first3, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper02c, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_trooper03d, sq_hive_assault_heavy01a, sq_hive_assault_heavy01b, sq_hive_assault_heavy02a, sq_hive_assault_heavy02b, sq_hive_assault_heavy03a, sq_hive_assault_heavy03b]:
+        sq.set_objective(obj_dome_c_m4_hive)
+    sq_fallen_corridor01a.set_task("0x3063824D")
+    sq_fallen_corridor01b.set_task("0x2B7C851A")
+    sq_fallen_corridor02a.set_task("0x2B7C8519")
+    sq_fallen_corridor02b.set_task("0x3C7C73C1")
+    sq_fallen_corridor01a.place()
+    sq_fallen_corridor01b.place()
+    sq_fallen_corridor02a.place()
+    sq_fallen_corridor02b.place()
 
 def begin_corridors():
-    sc_control_fights.wake()
+    run_corridors.wake()
 
-script sc_control_fights():
-    fight([sq_fallen_corridor01a, sq_fallen_corridor01c1, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b], [])
-    fight([sq_fallen_landing01, sq_fallen_corridor01b, sq_fallen_flank01, sq_fallen_raised01], [])
-    fight([sq_fallen_controlentrance01, sq_fallen_controlentrance_shanks, sq_fallen_controlentrance_guards], [])
-    fight([sq_fallen_ctrlambush01, sq_fallen_ctrlambush02, sq_fallen_ctrlambush03], [])
-    corridors_done = true
-
-def corridors_cleared():
-    return corridors_done
+# The Fallen of the corridors, the landing, the guards and the ambush. The landing squad is placed where the skiff would set it down.
+script run_corridors():
+    sleep(6)
+    sq_fallen_corridor01a.set_task("0x2B7C851F")
+    sleep_until(pm_refresh_corridor01.test_any_inside() or pm_corridor01d_spawn.test_any_inside() or pm_refresh_corridor02.test_any_inside() or pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside())
+    sq_fallen_corridor01a.set_task("0x3063824D")
+    sleep_until(pm_corridor01c_spawn.test_any_inside() or pm_corridor01d_spawn.test_any_inside() or pm_refresh_corridor02.test_any_inside() or pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside())
+    sq_fallen_corridor01c1.set_task("0xE8837089")
+    sq_fallen_corridor01d.set_task("0x79A61F55")
+    sq_fallen_corridor01c1.place()
+    sq_fallen_corridor01d.place()
+    sleep_until((sq_fallen_corridor02a.was_reported_alive() and sq_fallen_corridor02a.alive_count() == 0) or pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside())
+    sq_fallen_corridor02a.set_task("0x7AA620AB")
+    sq_fallen_corridor02b.set_task("0x7AA620AB")
+    sleep_until(pm_refresh_outdoor_enc01.test_any_inside() or pm_outdoor_enc_start.test_any_inside())
+    sq_fallen_corridor01a.set_task("0x2B7C851E")
+    sq_fallen_corridor01b.set_task("0x2B7C851E")
+    sq_fallen_corridor01c1.set_task("0x2B7C851E")
+    sq_fallen_corridor01d.set_task("0x2B7C851E")
+    sq_fallen_corridor02a.set_task("0x2B7C851E")
+    sq_fallen_corridor02b.set_task("0x2B7C851E")
+    sq_fallen_flank01.set_task("0x56D1F80B")
+    sq_fallen_raised01.set_task("0x3FB06BC8")
+    sq_fallen_landing01.set_task("0xA422EB12")
+    carry_mark(sq_fallen_flank01)
+    sq_fallen_flank01.place()
+    sq_fallen_raised01.place()
+    sq_fallen_landing01.place()
+    sleep(5)
+    sleep_until(sq_fallen_flank01.was_reported_alive() and sq_fallen_flank01.alive_count() <= 1)
+    sq_fallen_landing01.set_task("0xA37293E5")
+    sq_fallen_flank01.set_task("0xA37293E5")
+    sleep_until(squads_dead([sq_fallen_flank01], []))
+    sleep(6)
+    sq_fallen_landing01.set_task("0xF88C44FE")
+    sq_fallen_flank01.set_task("0xF88C44FE")
+    sq_fallen_raised01.set_task("0xF88C44FE")
+    sq_fallen_controlentrance01.set_task("0x69B0C736")
+    sq_fallen_controlentrance_shanks.set_task("0xAE2A5D00")
+    sq_fallen_controlentrance_guards.set_task("0xE62C9256")
+    sq_fallen_controlentrance01.place()
+    sq_fallen_controlentrance_shanks.place()
+    sq_fallen_controlentrance_guards.place()
+    sleep_until(pm_refresh_guards01.test_any_inside())
+    sq_fallen_controlentrance01.set_task("0x2B7C8518")
+    sq_fallen_ctrlambush01.set_task("0x796C857D")
+    sq_fallen_ctrlambush03.set_task("0x796C857D")
+    sq_fallen_ctrlambush02.set_task("0x796C857D")
+    sq_fallen_ctrlambush01.place()
+    sq_fallen_ctrlambush03.place()
+    sq_fallen_ctrlambush02.place()
+    sleep(5)
+    sq_fallen_controlentrance01.set_task("0xE62C9256")
 
 def arm_o2():
     obj_placement_m4_o2.arm()
@@ -324,7 +285,7 @@ def begin_assault():
     o_hei_satellite_event_a02.create()
     o_terminal_invis_device.create()
     sc_satellites.wake()
-    sc_hive_assault_run.wake()
+    run_hive_waves.wake()
 
 # the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference script's values and
 # 3 s; the reference writes the first 1 once the terminal device exists, which is here)
@@ -335,14 +296,68 @@ script sc_satellites():
     sleep(3)  # the 56578 reference script's timing
     o_hei_satellite_event_a02.set_device_position(1)
 
-script sc_hive_assault_run():
-    fight([sq_hive_assault_thrall_first1, sq_hive_assault_thrall_first2, sq_hive_assault_heavy01a], [])
-    fight([sq_hive_assault_thrall[0], sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_heavy02a], [])
-    fight([sq_hive_assault_thrall[1], sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a], [])
-    assault_done = true
+# The three Hive waves, each squad placed where its ship would drop it, with the reference's gaps and tasks. The first step is the party's arrival at
+# the second monitor; the later waits are on squads that have been reported alive and have fallen.
+script run_hive_waves():
+    sleep_until(pm_outdoor_enc_wave02.test_any_inside())
+    sleep(14)
+    sq_hive_assault_thrall_first1.set_task("0x35D0A469")
+    sq_hive_assault_thrall_first2.set_task("0x35D0A469")
+    sq_hive_assault_thrall_first1.place()
+    carry_mark(sq_hive_assault_thrall_first2)
+    sq_hive_assault_thrall_first2.place()
+    seq_hive_wave_announce.start()
+    sleep(5)
+    sq_hive_assault_heavy01a.set_task("0x56D7ABC2")
+    sq_hive_assault_heavy01a.place()
+    sleep(3)
+    sleep_until(squads_dead([sq_hive_assault_thrall_first2], []))
+    sleep(21)
+    sq_hive_assault_thrall[0].set_task("0x35D0A469")
+    sq_hive_assault_thrall[0].place()
+    sleep(5)
+    sq_hive_assault_trooper02a.set_task("0x5669B0C8")
+    carry_mark(sq_hive_assault_trooper02a)
+    sq_hive_assault_trooper02a.place()
+    sleep(3)
+    sq_hive_assault_trooper02b.set_task("0x5669B0C8")
+    carry_mark(sq_hive_assault_trooper02b)
+    sq_hive_assault_trooper02b.place()
+    sleep(4)
+    sq_hive_assault_heavy02a.set_task("0x2B7C851C")
+    sq_hive_assault_heavy02a.place()
+    sleep(3)
+    sleep_until(squads_dead([sq_hive_assault_trooper02a, sq_hive_assault_trooper02b], []))
+    sleep(1)
+    sq_hive_assault_thrall[1].set_task("0x35D0A469")
+    sq_hive_assault_thrall[1].place()
+    sq_hive_assault_trooper02a.set_task("0x2B7C851F")
+    sq_hive_assault_trooper02b.set_task("0x2B7C851F")
+    sq_hive_assault_heavy01a.set_task("0x2B7C851F")
+    sleep(12)
+    sq_hive_assault_trooper03a.set_task("0xA422EB12")
+    carry_mark(sq_hive_assault_trooper03a)
+    sq_hive_assault_trooper03a.place()
+    sleep(3)
+    sq_hive_assault_trooper03b.set_task("0xA422EB12")
+    carry_mark(sq_hive_assault_trooper03b)
+    sq_hive_assault_trooper03b.place()
+    sleep(3)
+    sq_hive_assault_trooper03c.set_task("0xA422EB12")
+    carry_mark(sq_hive_assault_trooper03c)
+    sq_hive_assault_trooper03c.place()
+    sleep(5)
+    sq_hive_assault_heavy03a.set_task("0x2B7C851D")
+    carry_mark(sq_hive_assault_heavy03a)
+    sq_hive_assault_heavy03a.place()
+    sleep(14)
+    sq_hive_assault_trooper03a.set_task("0x2B7C851F")
+    sq_hive_assault_trooper03b.set_task("0x2B7C851F")
+    sq_hive_assault_trooper03c.set_task("0x2B7C851F")
 
+# the phase ends once the last wave (the Knight included) has been reported and has fallen
 def assault_cleared():
-    return assault_done
+    return squads_dead([sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a], [])
 
 def arm_finish():
     obj_placement_m4_finish.arm()
