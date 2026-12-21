@@ -1,6 +1,8 @@
 # Daily: the progress map follows what testers finish on Our servers.
-# Reads the hosted completions table (counts per activity, no player data) from the URL in the repository
-# variable COMPLETIONS_URL, moves every activity that testers played to its script's completion to "works in
+# Reads the hosted completions table (counts per activity, no player data) and the testers' mission notes table
+# (counts per mission, from the notes behind #mission-status) from the URLs in the repository variables
+# COMPLETIONS_URL and MISSION_NOTES_URL,
+# moves every activity that testers played to its script's completion (or whose notes all pass) to "works in
 # game" (tools/progress/d1-coverage-hosted.py; never demotes), regenerates the charts and opens a PR that
 # merges itself once the required checks pass. A PR opened with this token starts no workflows, so the job
 # starts CI and the conventions check itself, as rolling-release does for its gate.
@@ -28,6 +30,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       URL: ${{ vars.COMPLETIONS_URL }}
+      NOTES_URL: ${{ vars.MISSION_NOTES_URL }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,7 +39,7 @@ jobs:
         id: up
         run: |
           if [ -z "$URL" ]; then echo "::notice::COMPLETIONS_URL is not set; nothing to do"; exit 0; fi
-          python3 -I tools/progress/d1-coverage-hosted.py "$URL"
+          python3 -I tools/progress/d1-coverage-hosted.py "$URL" ${NOTES_URL:+"$NOTES_URL"}
           today="$(date -u +%F)"
           python3 -I tools/progress/d1-progress.py --record --source "Our servers" --date "$today"
           python3 -I tools/progress/d1-progress.py

@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Move activities that testers finished on Our servers to "works in game" in the coverage register.
+"""Move activities that testers finished or checked on Our servers up the coverage register.
 
 Usage:
-  python tools/progress/d1-coverage-hosted.py <completions.tsv | https URL>
+  python tools/progress/d1-coverage-hosted.py <completions.tsv | https URL> [<mission-notes.tsv | https URL>]
 
 Input: the hosted completions table (columns activity, world, runs_started, completions, first_date, last_date),
 counts only, published daily by the VPS. An activity with completions > 0 has had its script reach completion in
 a tester's game on Our servers. Such a row becomes "works in game"; a row this tool promoted earlier gets its counts
 refreshed. No row is ever demoted. Then docs/COVERAGE.md section 21.2 (groups) and the activity counts line are
 rewritten to match. Run tools/progress/d1-progress.py afterwards for the charts. Standard library only.
+
+Optional second input: the testers' mission notes table (columns world, build, date, passed, failed), counts only,
+from the mission notes that feed the #mission-status board. A note maps to the lowest activity index with that world
+(ps4/fixtures/56578/worlds/activities.tsv). All checks passed makes the row "works in game"; some passed makes it at
+least "partial". Rows the completions table already proved are left alone, and no row is ever demoted.
 """
 import collections
 import re
@@ -22,6 +27,8 @@ TSV = ROOT / "ps4/status/coverage.tsv"
 DOC = ROOT / "docs/COVERAGE.md"
 STATES = ["works in game", "partial", "offline only", "stub", "missing"]
 MARK = "testers played it to the script's completion on Our servers"
+NOTE = "testers' mission notes"
+WORLDS = ROOT / "ps4/fixtures/56578/worlds/activities.tsv"
 DATE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 MONTHS ="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -31,16 +38,36 @@ def day(iso):
     return f"{int(d)} {MONTHS[int(m) - 1]} {y}"
 
 
+def fetch(src):
+    if not src.startswith("https://"):
+        return Path(src).read_text(encoding="utf8")
+    req = urllib.request.Request(src, headers={"User-Agent": "project-tiger-progress"})
+    try:
+        return urllib.request.urlopen(req, timeout=60).read().decode("utf8")
+    except urllib.error.HTTPError as e:  # 404/503 until the first write: nothing to do yet
+        print(f"no table at {src} yet (HTTP {e.code}); skipped")
+        return ""
+
+
+def read_notes(src):
+    first = {}
+    for ln in WORLDS.read_text(encoding="utf8").splitlines():
+        f = ln.split("\t")
+        if len(f) > 4 and f[0].isdigit() and f[4] not in first:
+            first[f[4]] = f[0]
+    notes = {}
+    for ln in fetch(src).splitlines():
+        f = ln.split("\t")
+        if len(f) < 5 or not (f[3].isdigit() and f[4].isdigit()) or not DATE.match(f[2]) or f[0] not in first:
+            continue
+        idx = first[f[0]]
+        if idx not in notes or f[2] >= notes[idx][3]:
+            notes[idx] = (int(f[3]), int(f[4]), f[1], f[2])
+    return notes
+
+
 def read_completions(src):
-    if src.startswith("https://"):
-        req = urllib.request.Request(src, headers={"User-Agent": "project-tiger-progress"})
-        try:
-            text = urllib.request.urlopen(req, timeout=60).read().decode("utf8")
-        except urllib.error.HTTPError as e:  # 404/503 until the first daily write: nothing to do yet
-            print(f"no table at {src} yet (HTTP {e.code}); nothing changed")
-            return {}
-    else:
-        text = Path(src).read_text(encoding="utf8")
+    text = fetch(src)
     done = {}
     for ln in text.splitlines():
         f = ln.split("\t")
@@ -64,7 +91,8 @@ def ranges(ids):
     return ", ".join(parts)
 
 
-def update(done):
+def update(done, notes=None):
+    notes = notes or {}
     lines = TSV.read_text(encoding="utf8").split("\n")
     hdr, out, acts, changed = None, [], [], 0
     for ln in lines:
@@ -84,6 +112,17 @@ def update(done):
                 r.update(state="works in game", evidence=ev,
                          next_step="check each phase against the original; fix what testers report")
                 changed += 1
+        elif r["scope"] == "activity" and r["id"] in notes and not r["evidence"].startswith(MARK):
+            ok, bad, build, when = notes[r["id"]]
+            want = "works in game" if ok and not bad else "partial" if ok else None
+            mine = r["evidence"].startswith(NOTE)
+            if want and (mine or STATES.index(want) < STATES.index(r["state"])):
+                if mine and STATES.index(r["state"]) < STATES.index(want):
+                    want = r["state"]  # never demote
+                ev = f"{NOTE}: {ok} check(s) pass, {bad} fail (build {build}, {day(when)})"
+                if (r["state"], r["evidence"]) != (want, ev):
+                    r.update(state=want, evidence=ev, next_step="fix what the notes list as failing; check each phase against the original")
+                    changed += 1
         out.append("\t".join(r[h] for h in hdr))
         if r["scope"] == "activity":
             acts.append(r)
@@ -110,7 +149,7 @@ def update(done):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    changed, want = update(read_completions(sys.argv[1]))
+    changed, want = update(read_completions(sys.argv[1]), read_notes(sys.argv[2]) if len(sys.argv) == 3 else {})
     print(f"{changed} row(s) changed; activities: {want}")

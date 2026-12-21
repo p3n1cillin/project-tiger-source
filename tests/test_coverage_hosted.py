@@ -41,6 +41,26 @@ class CoverageHosted(unittest.TestCase):
         self.assertIn("works in game " + str(sum(1 for x in self.rows().values() if x["scope"] == "activity" and x["state"] == "works in game")),
                       cov.DOC.read_text(encoding="utf8"))
 
+    def test_mission_notes(self):
+        rows = self.rows()
+        worlds = {}
+        for ln in (ROOT / "ps4/fixtures/56578/worlds/activities.tsv").read_text(encoding="utf8").splitlines():
+            f = ln.split("\t")
+            if len(f) > 4 and f[0].isdigit():
+                worlds.setdefault(f[4], f[0])
+        stub = [(w, i) for w, i in worlds.items() if rows.get(("activity", i), {}).get("state") in ("stub", "offline only")][:2]
+        (w1, i1), (w2, i2) = stub
+        src = self.tmp / "n.tsv"
+        src.write_text(f"world\tbuild\tdate\tpassed\tfailed\n{w1}\t0.1.20\t2026-12-18\t3\t0\n{w2}\t0.1.20\t2026-12-18\t2\t4\n"
+                       "no_such_world\t0.1.20\t2026-12-18\t5\t0\n", encoding="utf8")
+        changed, _ = cov.update({}, cov.read_notes(str(src)))
+        self.assertEqual(changed, 2)
+        self.assertEqual(self.rows()[("activity", i1)]["state"], "works in game")
+        self.assertEqual(self.rows()[("activity", i2)]["state"], "partial")
+        src.write_text(f"world\tbuild\tdate\tpassed\tfailed\n{w1}\t0.1.21\t2026-12-19\t1\t2\n", encoding="utf8")
+        cov.update({}, cov.read_notes(str(src)))
+        self.assertEqual(self.rows()[("activity", i1)]["state"], "works in game")  # a later note never demotes
+
     def test_never_demotes(self):
         work = [k[1] for k, r in self.rows().items() if k[0] == "activity" and r["state"] == "works in game"]
         src = self.tmp / "c.tsv"
