@@ -3284,6 +3284,8 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP", "0", "MP(H): 1 = multiplayer services (identities, fireteams, the 42/43 matchmaking directory, PSN sessions); mp.rs, d1-mp"),
     ("D1_SHADNET_PUSH", "<unset>", "with D1_MP=1: shadnet-server's --push-bind address; a sent invitation is pushed to the invitee's console through it. Unset: the invitee is not told"),
     ("D1_MM_CONFIG_FILE", "<unset>", "MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json)"),
+    ("D1_MM_MIN_PLAYERS", "<unset>", "MP(H) test servers: lets a matchmade activity start with fewer players (the client's min player count, 1..16, never raised); not the original's value"),
+    ("D1_MM_START_WAIT_S", "<unset>", "MP(H) test servers: lets a matchmade activity start with fewer players (the client's lockdown wait in seconds, 0..600); not the original's value"),
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
@@ -4010,9 +4012,11 @@ async fn main() -> Result<()> {
                                 // (the activity host we advertise in messages 7/17 points here),
                                 // and only connection 0 owns the QueueZ character/family delivery.
                                 let conn_index = BAP_CONNECTIONS.fetch_add(1, Ordering::SeqCst);
-                                warn!("=== BAP TCP CONNECT #{conn_index} from {peer} ===");
+                                // One span per connection: every line it logs carries `s=<conn> p=<player>` (`p` is filled at sign-in, mp.rs).
+                                let conn_span = tracing::info_span!("conn", s = conn_index, p = %"?");
+                                conn_span.in_scope(|| warn!("=== BAP TCP CONNECT #{conn_index} from {peer} ==="));
                                 // Stream O3: the task carries its connection, so every id it serves is its player's (players.rs).
-                                tokio::spawn(players::CONNECTION.scope(conn_index, async move {
+                                tokio::spawn(tracing::Instrument::instrument(players::CONNECTION.scope(conn_index, async move {
                                     let _mp_guard = mp::ConnGuard(conn_index); // MP(H): sign-off on close
                                     let _save_guard = SaveOnClose; // drops first: the player's record is saved on every way out
                                     use tokio::io::AsyncReadExt;
@@ -6324,7 +6328,7 @@ async fn main() -> Result<()> {
                                             Ok(Err(e)) => { warn!("    BAP TCP read error: {e}"); return }
                                         }
                                     }
-                                }));
+                                }), conn_span));
                             }
                             Err(e) => { warn!("bap tcp accept: {e}"); return }
                         }

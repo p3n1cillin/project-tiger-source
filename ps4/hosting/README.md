@@ -181,6 +181,7 @@ run). The project's own mission scripts (`ps4/scripts/56578/<world>`) ship in th
    `overlay.err.log` (why an overlay was refused), `postgame-watch.log` (what the post-game watcher did) and
    `postgame-watch.err.log` (its output and errors). The run folder with the certificate and the
    control files is `<home>/root/run/slot<N>/`.
+   Connection lines in `responder.log` and `activity-host.log` carry `conn{s=<connection number> p=<player name, or ? before sign-in>}:` (the activity host never learns names, so its `p` stays `?`), so one grep for a name or `s=N` pulls a player's story.
 
 To preview a template change without any server: `python3 ps4/hosting/d1-render-env mission1 RUN=/x/run STAGING=/x/s LOGS=/x/l STORE=/x/st REPO=/x/repo FIXTURES=/x/repo/ps4/fixtures/56578 BIN=/x/bin PRIVATE=/x/p`.
 

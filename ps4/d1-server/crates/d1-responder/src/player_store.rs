@@ -2263,6 +2263,9 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             tracing::warn!("      💾 player store: '{player}' ({:#x}) opened beside the responder's own player (D1_MP=1)", id.account);
             let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
             map.insert(id.account, m);
+            // The sign-on loadout repair global() runs for the responder's own player (a held,
+            // unequipped ship or primary). It runs on its own thread, after this lock is released.
+            crate::vendor::repair_loadout_after_signon(Some(*id));
             Some(m)
         }
         Err(e) => {

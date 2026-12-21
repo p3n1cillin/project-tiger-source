@@ -45,6 +45,14 @@ class ArmourAbilityOptions(unittest.TestCase):
         self.assertEqual(slots[0]["options"], ["0x29ff1dc5", "0x686a9475", "0x0ded366d", "0x43111bfd"])
         self.assertEqual(slots[1]["options"], [])
 
+    def test_subclass_stats_count_active_nodes_only(self):
+        # Three nodes each carry a key-2 entry (roll_slot 255, 1.0); node 2 is inactive, so Armor is 2
+        # and Agility/Recovery, absent from the active nodes, stay 0.
+        blob = struct.pack("<QII", 1, self.rp.TAG_STAT_LIST, 0) + struct.pack("<IffI", 0, 1.0, 1.0, 2 | 255 << 8)
+        nodes = [{"index": i, "steps": i * len(blob), "end": (i + 1) * len(blob)} for i in range(3)]
+        self.tg.read_grid = lambda g: (0, blob * 3, nodes)
+        self.assertEqual(self.rp.subclass_stats(self.tg, "7:0,1"), {2: 2, 3: 0, 4: 0})
+
     def test_inactive_nodes_add_nothing(self):
         self.grid([(0x0DED366D, 5)])
         self.assertEqual(self.rp.ability_options_for_spec(self.tg, "7"), [])

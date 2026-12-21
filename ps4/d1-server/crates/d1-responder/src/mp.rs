@@ -165,6 +165,7 @@ pub fn note_request(conn: u64, plain: &[u8]) {
                 // it is served is its own (players.rs).
                 let id = crate::players::identity_for(me.as_str(), account.0);
                 crate::players::register(conn, id);
+                tracing::Span::current().record("p", tracing::field::display(&me)); // the connection span's player tag
                 warn!("⭐ MP: connection #{conn} is '{me}', {account}, in {fireteam}: character {:#018x}, profile {:#018x}",
                       id.character, id.profile);
             }
