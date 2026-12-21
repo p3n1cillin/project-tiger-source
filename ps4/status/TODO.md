@@ -10,7 +10,7 @@ Updated: 20 December 2026
 > - [ ] Strangers do not meet in the Tower (#1246); keep the fireteam privacy setting between sessions (#1242).
 
 The queue below is the supplied upstream **11 August 2026** research checkpoint.
-For this installation's **12 October 2026** state and contribution priorities,
+For the current state and contribution priorities,
 read [the current contributor checkpoint](../../docs/STATUS.md). The exact
 01.29 executable is missing here; these historical native observations are not
 a local boot acceptance result.

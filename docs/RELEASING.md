@@ -12,6 +12,10 @@
   release per 6 hours. The decision is `tools/release/rolling_plan.py` (tests: `tests/test_rolling_plan.py`). The
   commits are read from the release notes (rolling releases write them there) and only for older releases from the
   `RELEASE.txt` inside the zip.
+- **CI gate.** A release is built only for a `main` commit whose `ci.yml` run concluded success (job `ci-gate`).
+  The order is: plan, CI gate, Windows zip, then `linux-release.yml` and `macos-release.yml` attach the Linux and
+  macOS zips to the same tag. All three zips come from one commit and one emulator commit, so every platform gets the
+  same launcher and the same fixes.
 - **What.** The launcher (`tools/launcher/build.ps1 -Version`), the six servers (`cargo build --release`), the emulator
   from the fork's `d1-latest` release, then `tools/release/New-TesterRelease.ps1` and `SHA256SUMS.txt`. Any failed
   step means nothing is published. Build-time downloads (the pinned PowerShell and Python zips, whose SHA-256 the
@@ -25,8 +29,8 @@
   Linux and macOS zips to the same tag when they arrive.
 - **macOS.** `macos-release.yml` takes `shadps4-d1-macos.zip` from the emulator release `d1-<commit>`, else `d1-latest`,
   and fails if that release is not of the base zip's emulator commit or has no such asset. It has no other fallback.
-  `d1-latest` currently carries the win64 and linux-appimage zips but no macOS one, so the macOS run fails until the
-  fork publishes `shadps4-d1-macos.zip`; the Windows and Linux zips are not affected.
+  The fork's `d1-latest` carries the win64, linux-appimage and macOS zips, so all three platforms get the same
+  emulator commit. If a macOS asset is missing the macOS run fails; the Windows and Linux zips are not affected.
 - **Reaching testers.** CI uploads only to GitHub. Ops on the VPS side picks up a new `rolling` GitHub release, scans it
   and publishes it for the launcher; a tester's launcher then sees it at its next start (usually within about
   10 minutes of the release appearing).
@@ -35,6 +39,9 @@
 
 If the fork's `d1-latest` moves while the workflow runs, the build fails on purpose; the next run (6 hours later, or a
 manual one) takes the new build.
+
+The newest release is always at <https://github.com/p3n1cillin/project-tiger-source/releases/latest>; no
+document names it.
 
 ## By hand
 

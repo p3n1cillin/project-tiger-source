@@ -315,7 +315,7 @@ and start again.
 
 ## Linux
 
-The Linux tester release (0.1.14 on) ships `Play-Linux.sh` and `d1-launcher.py`, a small launcher over `linux/d1-linux.sh`, which runs the game with a native Linux build of our shadPS4 fork,
+The Linux tester release (since 0.1.14) ships `Play-Linux.sh` and `d1-launcher.py`, a small launcher over `linux/d1-linux.sh`, which runs the game with a native Linux build of our shadPS4 fork,
 either on **This PC** (`run`) or on **our servers** (`hosted`, with your tester key). It is a first version, checked only
 statically so far: [linux/README.md](../linux/README.md) has the emulator build steps for Fedora and Ubuntu, the server
 programs, the settings and what is not proven yet. Mouse look on Linux needs an emulator build that includes the Linux mouse
