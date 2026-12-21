@@ -38,7 +38,7 @@ sleep_until(bookened_cine_220_lnd.done())`,
       name: "phase_intro_to_gondola",
       region: "peak",
       short: "go to the gondola",
-      comment: `the walk to the gondola. One objective, obj_goto_gondola (no trigger of its own); done when the phase's gondola trigger (pt_gondola) has fired (inferred from the names; trigger firing is never on the wire, so in game this wait would stall if the trigger never fires). The phase's shank squad and four study dreg squads are placed as the objective starts and its gondola defence squad once the approach trigger has fired (ours: inferred from the names). The phase's other triggers (intro, broken, fallback and the two dialogue triggers) are declared and not waited on. The gondola's AI objective and the gondola power box are not written.`,
+      comment: `the walk to the gondola. One objective, obj_goto_gondola (no trigger of its own); done when the phase's gondola trigger (pt_gondola) or its broken-gondola trigger (pt_gondola_broken) has fired, or the gondola defence squad is dead (ours: inferred from the names; hosted runs on 18-20 Dec reported the approach trigger at the gondola, the broken trigger only once and pt_gondola never, so a wait on pt_gondola alone stalled every run). The phase's shank squad and four study dreg squads are placed as the objective starts and its gondola defence squad once the approach trigger has fired (ours: inferred from the names). The phase's other triggers (intro, fallback and the two dialogue triggers) are declared and not waited on. The gondola's AI objective and the gondola power box are not written.`,
       objectives: ["obj_goto_gondola"],
       decls: sq("sq_intro_shanks", "sq_study_dreg01", "sq_study_dreg02", "sq_study_dreg03", "sq_study_dreg04", "sq_gondola_defense"),
       trigs: ["pt_gondola", "pt_intro", "pt_gondola_approach", "pt_gondola_broken", "pt_fallback", "pt_intro_dialog_030_10", "pt_intro_dialog_040_10"],
@@ -47,7 +47,7 @@ sleep_until(bookened_cine_220_lnd.done())`,
 place_group(${G("sq_intro_shanks", "sq_study_dreg01", "sq_study_dreg02", "sq_study_dreg03", "sq_study_dreg04")})
 sleep_until(pt_gondola_approach.is_triggered())
 place_group(${G("sq_gondola_defense")})
-sleep_until(pt_gondola.is_triggered())
+sleep_until(pt_gondola.is_triggered() or pt_gondola_broken.is_triggered() or group_dead(${G("sq_gondola_defense")}))
 obj_goto_gondola.finish()`,
     },
     {
