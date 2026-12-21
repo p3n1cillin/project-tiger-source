@@ -13,6 +13,7 @@ rewritten to match. Run tools/progress/d1-progress.py afterwards for the charts.
 import collections
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -33,7 +34,11 @@ def day(iso):
 def read_completions(src):
     if src.startswith("https://"):
         req = urllib.request.Request(src, headers={"User-Agent": "project-tiger-progress"})
-        text = urllib.request.urlopen(req, timeout=60).read().decode("utf8")
+        try:
+            text = urllib.request.urlopen(req, timeout=60).read().decode("utf8")
+        except urllib.error.HTTPError as e:  # 404/503 until the first daily write: nothing to do yet
+            print(f"no table at {src} yet (HTTP {e.code}); nothing changed")
+            return {}
     else:
         text = Path(src).read_text(encoding="utf8")
     done = {}
