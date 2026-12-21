@@ -2256,9 +2256,11 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
         Ok(mut s) => {
             // D1_LIGHT_FROM_GEAR: another player's first serve is cleared too (as global() does).
             let oracle = crate::vendor::oracle_path();
-            if s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other"))) {
+            let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
+            let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
+            if light || slots {
                 if let Err(e) = reencode(&mut s) {
-                    tracing::warn!("      ⛔ player store: re-encoding '{player}' without the Light override failed ({e:#}); serving the last encoding");
+                    tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
                 }
             }
             if s.record.player != player {
@@ -2810,6 +2812,19 @@ fn clear_empty_weapon_objects(peer_obj: &mut [u8]) -> usize {
     n
 }
 
+/// An equipped vehicle whose card names object record 0 (the Ghost) takes its definition's record.
+fn fill_vehicle_object(peer_obj: &mut [u8]) -> bool {
+    let Some(class) = peer_obj.get(0x0A).copied() else { return false };
+    let at = PEER_EQUIPMENT_AT + 64 * VEHICLE_ENTRY;
+    let Some(e) = peer_obj.get_mut(at + 8..at + 12) else { return false };
+    let content = u16::from_le_bytes([e[0], e[1]]);
+    if content == 0 || content == 0xFFFF || e[2..] != [0, 0] { return false }
+    art_table_loaded();
+    let object = art_cache().lock().ok().and_then(|c| c.get(&(content, class)).map(|a| a.1)).unwrap_or(0xFFFF);
+    e[2..].copy_from_slice(&object.to_le_bytes());
+    true
+}
+
 /// Content -> its definition's content tag (the art table's `world_tag`), from the lookups made.
 fn world_tag_cache() -> &'static Mutex<std::collections::HashMap<u16, u32>> {
     static C: OnceLock<Mutex<std::collections::HashMap<u16, u32>>> = OnceLock::new();
@@ -2819,7 +2834,7 @@ fn world_tag_cache() -> &'static Mutex<std::collections::HashMap<u16, u32>> {
 /// The vehicle's equipment entry (the sparrow).
 pub const VEHICLE_ENTRY: usize = 10;
 
-/// A sparrow's definition has no weapon object (its client record is shorter than `+0x1C8`), and
+/// A vehicle's definition may give no weapon object (some Sparrows' do, 6386's gives 189), and
 /// `+0x0A = 0` names record 0 of the object table: tag `0x80A7E218`, not a vehicle. Summoning it then
 /// built that object, asked it for a vehicle component (`0x3090D0`), got NULL and crashed at
 /// `0x7423DF` (the D1_SPARROW_PROBE capture, 14 Nov: request `+0x30 = 0x80A7E218`). `0xFFFF` is out of
@@ -5679,6 +5694,9 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
         let cleared = clear_empty_weapon_objects(&mut obj);
         if cleared > 0 {
             tracing::info!("      ⭐ empty hands: {cleared} empty weapon entries of {name} named the Ghost; cleared");
+        }
+        if fill_vehicle_object(&mut obj) {
+            tracing::info!("      ⭐ vehicle: the equipped vehicle of {name} named the Ghost; its definition's object written");
         }
         let filled = fill_empty_weapon_tables(&mut obj);
         if filled > 0 {
@@ -10229,6 +10247,44 @@ content_index	stats
         assert_eq!(clear_empty_weapon_objects(&mut peer), 1);
         assert_eq!(peer, want, "only the empty entry's object changes");
         assert_eq!(clear_empty_weapon_objects(&mut peer), 0);
+    }
+
+    #[test]
+    fn an_equipped_vehicle_naming_the_ghost_takes_its_definitions_object() {
+        let mut peer = vec![0u8; PEER_STRUCT];
+        let e = PEER_EQUIPMENT_AT + 64 * VEHICLE_ENTRY + 8;
+        peer[e..e + 2].copy_from_slice(&6386u16.to_le_bytes());
+        assert!(fill_vehicle_object(&mut peer));
+        assert_eq!(peer[e + 2..e + 4], 189u16.to_le_bytes());
+        assert!(!fill_vehicle_object(&mut peer), "filled once");
+        for entry in [[0xF2, 0x18, 7, 0], [0xFF, 0xFF, 0, 0], [0, 0, 0, 0]] {
+            peer[e..e + 4].copy_from_slice(&entry);
+            assert!(!fill_vehicle_object(&mut peer));
+            assert_eq!(peer[e..e + 4], entry, "an object already set, or no vehicle: left as it is");
+        }
+    }
+
+    #[test]
+    fn another_players_held_vehicle_opens_its_slot_at_signon() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_UNLOCK_SLOTS");
+        let d = tempdir("unlock-other");
+        let id = Identity { account: 0xD101_0000_0AAA_0001, character: 0xD101_0000_0AAA_0101, profile: 0xD101_0000_0AAA_0201 };
+        let id = identity_for(&d.0, "friend", id).unwrap();
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        for s in 0..layout::ITEM_SLOT_COUNT {
+            let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * s;
+            object[e..e + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * 143; // the vehicle bucket
+        object[e..e + 2].copy_from_slice(&6386u16.to_le_bytes());
+        let mut s = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
+        s.chr_mut().summary = Some(summarize(&object, &s.curves));
+        s.chr_mut().profile_object = Some(object);
+        s.save("a held vehicle behind a padlock").unwrap();
+        let m = open_other(&d.0, &id).expect("a filed player's record opens");
+        let sent = m.lock().unwrap().chr().profile_object.clone().unwrap();
+        assert_eq!(sent[crate::store::PROFILE_COMPLETIONS + 613], 2);
     }
 
     #[test]
