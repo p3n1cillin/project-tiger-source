@@ -138,6 +138,8 @@ pub struct EngramPool {
     pub bucket: u32,
     pub legacy: bool,
     pub items: Vec<u32>,
+    /// The engrams that open this pool and no other does; empty = the engrams of its tier and bucket.
+    pub engrams: Vec<u32>,
 }
 
 /// COMMUNITY STAND-IN: a Legendary Mark grant and its limit, by the guide's activity page.
@@ -406,13 +408,14 @@ fn parse_all() -> Tables {
         .map(|v| num("grimoire.tsv", 0, v.trim()))
         .expect("grimoire.tsv: no manifest total header");
 
-    let engram_pools = rows("engram_pools.tsv", ENGRAM_POOLS, 5)
+    let engram_pools = rows("engram_pools.tsv", ENGRAM_POOLS, 6)
         .map(|(n, f)| EngramPool {
             slug: f[0].to_string(),
             tier: Tier::from_tier_type(num("engram_pools.tsv", n, f[1])),
             bucket: num("engram_pools.tsv", n, f[2]),
             legacy: f[3] == "1",
             items: list("engram_pools.tsv", n, f[4], ','),
+            engrams: list("engram_pools.tsv", n, f[5], ','),
         })
         .collect();
 

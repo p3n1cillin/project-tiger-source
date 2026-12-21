@@ -14,33 +14,74 @@ use std::collections::BTreeMap;
 use crate::art_arrangement as art;
 use crate::error::Result;
 use crate::item_index::{
-    self as ii, FIXTURE_ART_NAME, FIXTURE_DYES_NAME, FIXTURE_WEAPON_STATS_NAME,
+    self as ii, FIXTURE_ART_NAME, FIXTURE_DYES_NAME, FIXTURE_LOCKED_DYES_NAME,
+    FIXTURE_WEAPON_STATS_NAME,
 };
 use crate::oodle::Content;
 
 /// The definition's default-dye list class tag; the count sits 8 bytes before the tag, then one
 /// `{u8 channel, u8 pad, u16 dye}` per dye.
 const DEFINITION_DYE_LIST: u32 = 0x8080_101C;
+/// The definition's art-arrangement list class tag.
+const DEFINITION_ART_LIST: u32 = 0x8080_101A;
 /// An equipment element holds six dye slots.
 const DYE_SLOTS: usize = 6;
 
 /// The default dyes `(channel, dye)` in an item definition's bytes; empty when it lists none.
+/// A definition can hold two of these lists, which never disagree on a channel: a shader's default and
+/// custom dyes (a third of the shaders name one dye in the first and all three in the second), or an
+/// armour piece's locked and default dyes. So a channel the first leaves out is taken from the next.
 pub fn definition_dyes(def: &[u8]) -> Vec<(u8, u16)> {
-    let marker = DEFINITION_DYE_LIST.to_le_bytes();
-    let Some(at) = def.windows(4).position(|w| w == marker) else { return Vec::new() };
-    let Some(count) = at
-        .checked_sub(8)
-        .and_then(|c| def.get(c..c + 4))
-        .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-    else {
+    let mut dyes: Vec<(u8, u16)> = Vec::new();
+    for (_, list) in dye_lists(def) {
+        for d in list {
+            if dyes.len() < DYE_SLOTS && dyes.iter().all(|o| o.0 != d.0) {
+                dyes.push(d);
+            }
+        }
+    }
+    dyes
+}
+
+/// The dyes a shader leaves alone. A definition names its lists in fields 16 bytes apart: the art
+/// arrangements, one not read here, the locked dyes, then the default dyes.
+pub fn locked_dyes(def: &[u8]) -> Vec<(u8, u16)> {
+    let Some(art) = tags(def, DEFINITION_ART_LIST).find_map(|at| list_field(def, at)) else {
         return Vec::new();
     };
-    (0..(count as usize).min(DYE_SLOTS))
-        .filter_map(|k| {
-            let e = at + 8 + 4 * k;
-            Some((*def.get(e)?, u16::from_le_bytes(def.get(e + 2..e + 4)?.try_into().ok()?)))
+    dye_lists(def)
+        .into_iter()
+        .find(|(field, _)| field.is_some_and(|f| f == art + 0x20))
+        .map(|(_, list)| list)
+        .unwrap_or_default()
+}
+
+/// Every dye list in an item definition's bytes, in order, with the offset of the field naming it.
+fn dye_lists(def: &[u8]) -> Vec<(Option<usize>, Vec<(u8, u16)>)> {
+    tags(def, DEFINITION_DYE_LIST)
+        .map(|at| {
+            let count = u32::from_le_bytes(def[at - 8..at - 4].try_into().unwrap()) as usize;
+            let list = def[(at + 8).min(def.len())..]
+                .chunks_exact(4)
+                .take(count.min(DYE_SLOTS))
+                .map(|e| (e[0], u16::from_le_bytes([e[2], e[3]])))
+                .collect();
+            (list_field(def, at), list)
         })
         .collect()
+}
+
+/// Where a list's class tag occurs.
+fn tags(def: &[u8], tag: u32) -> impl Iterator<Item = usize> + '_ {
+    (8..def.len().saturating_sub(3)).filter(move |&at| def[at..at + 4] == tag.to_le_bytes())
+}
+
+/// The `{u64 count, i64 offset}` field whose offset, from its own position, leads to the list tagged at `at`.
+fn list_field(def: &[u8], at: usize) -> Option<usize> {
+    (0..at.saturating_sub(16)).step_by(4).find(|&f| {
+        def[f..f + 8] == def[at - 8..at]
+            && def[f + 8..f + 16] == ((at - 8 - (f + 8)) as i64).to_le_bytes()
+    })
 }
 
 fn pairs(v: impl IntoIterator<Item = (u32, u32)>) -> String {
@@ -54,6 +95,7 @@ pub fn export(content: &mut Content, index: &ii::IndexTable) -> Result<BTreeMap<
     let sha16 = art::index_tsv_sha16(&index.path)?;
     let mut art_rows = Vec::new();
     let mut dyes = String::new();
+    let mut locked = String::new();
     let mut stats = String::new();
     let (mut resolved, mut skipped, mut with_stats) = (0usize, 0usize, 0usize);
     for (ci, hash, tag) in index.rows_by_index() {
@@ -75,6 +117,11 @@ pub fn export(content: &mut Content, index: &ii::IndexTable) -> Result<BTreeMap<
             "{ci}\t{}\n",
             pairs(definition_dyes(&bytes).into_iter().map(|(c, d)| (c as u32, d as u32)))
         ));
+        let keep = locked_dyes(&bytes);
+        if !keep.is_empty() {
+            let keep = pairs(keep.into_iter().map(|(c, d)| (c as u32, d as u32)));
+            locked.push_str(&format!("{ci}\t{keep}\n"));
+        }
         if !base.is_empty() {
             with_stats += 1;
             stats.push_str(&format!("{ci}\t{}\n", pairs(base)));
@@ -105,9 +152,16 @@ pub fn export(content: &mut Content, index: &ii::IndexTable) -> Result<BTreeMap<
         format!("{}{prov}{}", &art_text[..at], &art_text[at..]),
     );
     out.insert(
+        FIXTURE_LOCKED_DYES_NAME.to_string(),
+        header(
+            "the dyes in item-default-dyes.tsv a shader leaves alone; items that have some",
+            "content_index\tdyes\n",
+        ) + &locked,
+    );
+    out.insert(
         FIXTURE_DYES_NAME.to_string(),
         header(
-            "item default dyes: definition list 0x8080101C, 'channel:dye' pairs, '-' = lists none",
+            "item dyes: definition lists 0x8080101C, 'channel:dye' pairs, '-' = lists none",
             "content_index\tdyes\n",
         ) + &dyes,
     );
@@ -142,6 +196,46 @@ mod tests {
         d[28..32].copy_from_slice(&[5, 0, 0x78, 0x56]);
         assert_eq!(definition_dyes(&d), vec![(3, 0x1234), (5, 0x5678)]);
         assert!(definition_dyes(&[0u8; 32]).is_empty());
+    }
+
+    #[test]
+    fn a_channel_the_first_dye_list_leaves_out_comes_from_the_second() {
+        let mut d = Vec::new();
+        for list in [&[(0u8, 10u16)][..], &[(0, 99), (1, 11), (2, 12)]] {
+            d.extend_from_slice(&(list.len() as u32).to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            d.extend_from_slice(&0x8080_101Cu32.to_le_bytes());
+            d.extend_from_slice(&[0; 4]);
+            for &(ch, dye) in list {
+                d.extend_from_slice(&[ch, 0]);
+                d.extend_from_slice(&dye.to_le_bytes());
+            }
+        }
+        assert_eq!(definition_dyes(&d), [(0, 10), (1, 11), (2, 12)]);
+    }
+
+    #[test]
+    fn the_locked_dyes_are_the_list_two_fields_after_the_art_list() {
+        // Fields art, unread, locked, default at 0, 16, 32, 48; then two lists, one element each.
+        let build = |dye_field: usize| {
+            let mut d = vec![0u8; 64];
+            for (field, tag, element) in
+                [(dye_field, DEFINITION_DYE_LIST, [1u8, 0, 11, 0]), (0, DEFINITION_ART_LIST, [0xFF, 0, 9, 0])]
+            {
+                let list = d.len();
+                d[field] = 1;
+                d[field + 8] = (list - (field + 8)) as u8;
+                d.extend_from_slice(&1u64.to_le_bytes());
+                d.extend_from_slice(&tag.to_le_bytes());
+                d.extend_from_slice(&[0; 4]);
+                d.extend_from_slice(&element);
+                d.extend_from_slice(&[0; 4]);
+            }
+            d
+        };
+        assert_eq!(locked_dyes(&build(32)), [(1, 11)]);
+        assert!(locked_dyes(&build(48)).is_empty(), "default dyes");
+        assert_eq!(definition_dyes(&build(32)), [(1, 11)]);
     }
 
     #[test]

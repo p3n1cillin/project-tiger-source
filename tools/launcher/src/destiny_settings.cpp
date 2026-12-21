@@ -47,8 +47,8 @@ struct Mode {
     const char* label;
 };
 const Mode kModes[] = {{"", "Emulator default"}, {"off", "Windowed"}, {"borderless", "Borderless"}, {"exclusive", "Exclusive"}};
-// D1_FPS: -1 = unset (the session's default, 60), 0 = uncapped.
-const int kRates[] = {-1, 30, 60, 90, 100, 120, 144, 165, 240, 0};
+// D1_FPS: -2 = match the monitor (refresh - 3), -1 = unset (the session's default, 60), 0 = uncapped.
+const int kRates[] = {-1, d1l::kFpsMatchMonitor, 30, 60, 90, 100, 120, 144, 165, 240, 0};
 const char* const kGuards[] = {"Off", "Quick guard", "Keep game speed"};
 
 constexpr size_t kField = 32;
@@ -76,7 +76,7 @@ struct State {
     std::string loadedLook, loadedAim;
     bool loadedInvert = false;
     char floorFps[kField] = "", lookSens[kField] = "", aimSens[kField] = "";
-    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, startItems = false, autoReports = true, discord = true;
+    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, startItems = false, playTogether = false, autoReports = true, discord = true;
     std::map<std::string, std::string> keys;   // action id -> key name
     std::map<std::string, std::string> knobs;  // the file as read: keys the window does not own are kept
     int capturing = -1;                        // index into bindActions(), or -1
@@ -153,6 +153,7 @@ void applyValues(const d1l::LauncherSettings& v) {
     s.teleport = v.teleport;
     s.fps60 = v.fps60;
     s.startItems = v.startItems;
+    s.playTogether = v.playTogether;
     s.autoReports = v.autoReports;
     s.discord = v.discord;
     s.prompts = v.kbmPrompts;
@@ -219,6 +220,7 @@ std::string save() {
     v.teleport = s.teleport;
     v.fps60 = s.fps60;
     v.startItems = s.startItems;
+    v.playTogether = s.playTogether;
     v.autoReports = s.autoReports;
     v.discord = s.discord;
     v.lookSens = look;
@@ -245,7 +247,7 @@ std::string save() {
     for (const auto& [k, val] : d1l::settingsToKnobs(v)) knobs[k] = val;
     if (knobs.count("D1_DISCORD") && knobs["D1_DISCORD"].empty()) knobs.erase("D1_DISCORD");  // an empty line would read as "set" in the session script
     // "Default" frame rate writes no D1_FPS line: an empty one would unset the session profile's own default (60).
-    if (v.fps < 0) knobs.erase("D1_FPS");
+    if (v.fps == -1) knobs.erase("D1_FPS");
     // Which servers (a tester release only): written whichever is chosen, so the choice stays when a later release changes the default.
     if (s.tester) {
         knobs[d1l::kKnobServers] = d1l::serversKnobValue(s.servers == 0 ? d1l::Servers::Hosted : d1l::Servers::Local);
@@ -366,7 +368,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     std::vector<std::string> sizes, modes, rates, guards;
     for (const Resolution& r : kResolutions) sizes.push_back(r.label);
     for (const Mode& m : kModes) modes.push_back(m.label);
-    for (const int r : kRates) rates.push_back(r < 0 ? "Default" : r == 0 ? "Uncapped" : std::to_string(r));
+    for (const int r : kRates) rates.push_back(r == -1 ? "Default" : r == d1l::kFpsMatchMonitor ? "Match my monitor" : r == 0 ? "Uncapped" : std::to_string(r));
     for (const char* g : kGuards) guards.push_back(g);
     float right = x + S(480);  // how far right the rows reach: the toggles' width, or a longer row of chips
     chipRow("##res", dl, x, y, "Render size", sizes, s.resolution, -1, &right);
@@ -467,6 +469,11 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
     drawTextMid(dl, fonts.inter400, ds::caption, x + S(kLabelW), y, colour::muted,
                 wine ? d1l::kThisPcNeedsWindows : "\"This PC\" needs the one-time network setup and prepared game data.");
     y += S(44);
+    if (s.servers == 0) {  // only on Our servers
+        const char* hint = "Join the shared server, where you can invite other testers from the game's own roster. You start there with a copy of your Guardian. What you earn there stays there.";
+        toggle("##playtogether", ImVec2(x, y), S(620), "Play together (beta)", hint, s.playTogether);
+        y += toggleHeight(hint, S(620)) + S(12);
+    }
     // The key: its masked text, and the button that opens the key box. The box is a value, not a field (valueBox): pressing it opens the key box too.
     const float h = S(kRowH), cy = y + h * 0.5f;
     drawTextMid(dl, fonts.inter600, ds::body - 1, x, cy, colour::text, "Tester key");

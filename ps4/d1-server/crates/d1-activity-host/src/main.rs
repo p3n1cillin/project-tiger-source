@@ -812,10 +812,13 @@ fn main() -> anyhow::Result<()> {
                                 .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
                             let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3]))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
+                            let mut world_params = params.clone();
+                            if world_params.authority.is_none() {
+                                world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
+                            }
                             let build = |team: i32| {
-                                let mut p = d1_activity_host::sensor_list::params_for_list(&params, group, team, &list)
+                                let p = d1_activity_host::sensor_list::params_for_list(&world_params, group, team, &list)
                                     .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", f[3]))?;
-                                p.authority = p.authority.or_else(|| d1_activity_host::generated::sensor_authority(Some(index)));
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
@@ -832,7 +835,7 @@ fn main() -> anyhow::Result<()> {
                                 public_regions: Vec::new(),
                                 team0,
                                 team_minus1,
-                                personal: None,
+                                personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
                             });
                         }
                     }
@@ -995,6 +998,7 @@ fn main() -> anyhow::Result<()> {
                                 Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
                             };
                             let (team0, team_minus1) = (build(0)?, build(-1)?);
+                            let personal = d1_activity_host::generated::named_frames(&step_params, group, &list);
                             tracing::info!(
                                 "⭐ mission step: index {index} {when:?} -> {} ({} sensor clients){}",
                                 f[3],
@@ -1005,6 +1009,7 @@ fn main() -> anyhow::Result<()> {
                                 when,
                                 team0,
                                 team_minus1,
+                                personal,
                                 region,
                                 incident,
                                 complete,
@@ -1021,6 +1026,7 @@ fn main() -> anyhow::Result<()> {
                             if let Some(f) = grant_forwarder.clone() {
                                 c.rewards = std::sync::Arc::new(std::sync::Mutex::new(f));
                             }
+                            c.leave_scenes_to_steps(|i| mission_steps.contains_key(&i));
                             std::sync::Arc::new(c)
                         });
                     if let Some(c) = &script_config {
@@ -1119,6 +1125,8 @@ fn main() -> anyhow::Result<()> {
             // fixed index. The table is `index<TAB>hash` per row (`d1-activitytable.py`).
             // The launched hashes D1_AH_ACTIVITY_REMAP publishes as another activity (run fg2i).
             let mut remapped_hashes: std::collections::HashSet<u32> = std::collections::HashSet::new();
+            // Index -> hash as the table has them: what a startup request's activity index is.
+            let mut launched_hashes: std::collections::HashMap<u16, u32> = std::collections::HashMap::new();
             let activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)> =
                 match (
                     std::env::var("D1_AH_ACTIVITY_FOLLOW_FILE").ok().filter(|s| !s.is_empty()),
@@ -1136,8 +1144,10 @@ fn main() -> anyhow::Result<()> {
                                 Some(x) => u32::from_str_radix(x, 16)?,
                                 None => h.parse::<u32>()?,
                             };
+                            let index = i.trim().parse::<u16>()?;
+                            launched_hashes.insert(index, hash);
                             // First index wins: a hash listed twice keeps its lowest index.
-                            map.entry(hash).or_insert(i.trim().parse::<u16>()?);
+                            map.entry(hash).or_insert(index);
                         }
                         // D1_AH_ACTIVITY_REMAP=from:to[,from:to]: publish index `to` when the client
                         // launched `from` (a diagnostic). The published index is the client's game mode,
@@ -1188,6 +1198,35 @@ fn main() -> anyhow::Result<()> {
                     (None, None) => None,
                     _ => anyhow::bail!("D1_AH_ACTIVITY_FOLLOW_FILE and D1_AH_ACTIVITY_TABLE go together"),
                 };
+
+            // D1_AH_STRIKE_PLAYLISTS=1: a launched strike playlist is served as one of its strikes.
+            let strike_playlists = if activity_follow.is_some() && d1_activity_host::noworld::strike_playlists_on() {
+                let worlds = std::env::var("D1_AH_WORLDS").map_err(|_| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS needs D1_AH_WORLDS"))?;
+                let table = match (std::env::var("D1_AH_PLAYLISTS"), std::env::var("D1_AH_ACTIVITY_FRAMEWORK")) {
+                    (Ok(p), _) if !p.is_empty() => std::path::PathBuf::from(p),
+                    (_, Ok(dir)) if std::path::Path::new(&dir).is_dir() => std::path::Path::new(&dir).join("matchmaking-playlists.tsv"),
+                    _ => "ps4/fixtures/56578/activities/matchmaking-playlists.tsv".into(),
+                };
+                let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
+                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
+                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                // The story lists sit next to the playlist table: sets do not run from the repository root.
+                let story_file = table.with_file_name("story-playlists.tsv");
+                let story = if story_file.is_file() {
+                    d1_activity_host::noworld::story_playlists_from(std::path::Path::new(&worlds), &story_file, &scripts)
+                        .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS (story): {e:#}"))?
+                } else {
+                    tracing::warn!("D1_AH_STRIKE_PLAYLISTS: no {}; the Weekly Story playlists are not served", story_file.display());
+                    Default::default()
+                };
+                let p: std::collections::HashMap<u32, Vec<u16>> = p.into_iter().chain(story).collect();
+                for (hash, members) in &p {
+                    tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
+                }
+                p
+            } else {
+                Default::default()
+            };
 
             // ── stream G ── D1_AH_PUBLIC_HOST=1: serve a connection whose join names a mission host
             // as that public region's own host (d1_activity_host::public_host), with the region
@@ -1306,6 +1345,8 @@ fn main() -> anyhow::Result<()> {
                     i.set_activity_index(activity_index);
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
+                        i.set_launched_hashes(launched_hashes.clone());
+                        i.set_strike_playlists(strike_playlists.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
                     i.set_activity_checksum(activity_checksum);
@@ -1314,6 +1355,7 @@ fn main() -> anyhow::Result<()> {
                     // ⭐ D1_AH_FOLLOW_PRIVATE_TARGET=1: the region record follows a target into a private
                     // slice set (its record carries the empty-name hash on a real index).
                     i.set_follow_private_target(std::env::var("D1_AH_FOLLOW_PRIVATE_TARGET").is_ok_and(|v| v.trim() == "1"));
+                    i.set_spawn_transitions(std::env::var("D1_AH_SPAWN_TRANSITIONS").is_ok_and(|v| v.trim() == "1"));
                     if let Some((r, p, t)) = pah_region {
                         i.set_pah_region(r, p, t);
                     }

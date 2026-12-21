@@ -189,6 +189,10 @@ impl Sets {
     /// slot. Returns (sessions ended, a set was stopped). While it runs the set is marked dying, so
     /// no new session can use it.
     pub async fn end_tester(&self, tester: &str, ender: &dyn SessionEnder, why: End) -> (usize, bool) {
+        // the shared set belongs to nobody: staff end a tester, never the set under the others
+        if tester == crate::ws::SHARED_SESSION {
+            return (0, false);
+        }
         match self {
             Sets::Static { .. } => (end_and_wait(ender, tester, why).await, false),
             Sets::Managed(m) => m.end_tester(tester, ender, why).await,
@@ -848,6 +852,19 @@ mod env_tests {
         assert_eq!(get(&env, "D1R_ACTIVITY"), Some("164"));
         let env = hook_env(&cfg(), "alice", None, 3, "mission1", "s1", ip, ip, None);
         assert_eq!(get(&env, "D1R_ACTIVITY"), Some(""));
+    }
+
+    #[test]
+    fn env_for_the_shared_set_is_keyed_by_its_name() {
+        let ip: IpAddr = "127.0.0.2".parse().unwrap();
+        let env = hook_env(&cfg(), "together", None, 2, "together", "s1", ip, ip, None);
+        assert_eq!(get(&env, "D1R_TESTER"), Some("together"));
+        assert_eq!(get(&env, "D1R_SESSION"), Some("together"));
+        assert_eq!(get(&env, "D1R_STORE_DIR").map(PathBuf::from), Some(PathBuf::from("store").join("together")));
+        assert_eq!(
+            get(&env, "D1R_LOG_DIR").map(PathBuf::from),
+            Some(PathBuf::from("logs").join("together").join("s1"))
+        );
     }
 
     #[test]

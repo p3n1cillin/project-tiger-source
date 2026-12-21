@@ -232,17 +232,20 @@ impl ServerState {
                     IdentityMode::PerClient => Identity {
                         npid: npid.clone(),
                         user_id,
-                        token: if user_id == base.user_id {
-                            base.token.clone()
-                        } else {
-                            format!("{}-{}", base.token, user_id)
-                        },
+                        // The WebAPI sees only this token, so it names its player.
+                        token: format!("{}@{npid}", base.token),
                         avatar_url: base.avatar_url.clone(),
                     },
                 }
             })
             .clone();
         Ok((npid, identity))
+    }
+
+    /// Send `frame` to the live connection of `npid`; false when that player is not connected.
+    pub fn push_to(&self, npid: &str, frame: Vec<u8>) -> bool {
+        let conn = self.by_npid.lock().unwrap().get(npid).copied();
+        conn.and_then(|c| self.session(c)).is_some_and(|s| s.outbox.send(frame).is_ok())
     }
 
     /// Tear a connection down: drop its session, release its npid, and leave its room.
@@ -404,6 +407,21 @@ mod tests {
         assert_eq!(ida.npid, "PlayerA");
         assert_eq!(idb.npid, "PlayerB");
         assert_ne!(ida.token, idb.token);
+        assert!(idb.token.ends_with("@PlayerB"), "the token names its player");
+    }
+
+    #[test]
+    fn a_push_reaches_only_the_player_it_is_for() {
+        let state = ServerState::new(cfg(IdentityMode::PerClient));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let conn = state.alloc_conn_id();
+        state.register(SessionHandle { conn_id: conn, npid: String::new(), peer: "127.0.0.1:2".parse().unwrap(), ctx_id: None, outbox: tx });
+        assert!(!state.push_to("PlayerA", vec![1]), "not signed in yet");
+        state.login(conn, "PlayerA").unwrap();
+        assert!(!state.push_to("PlayerB", vec![1]));
+        assert!(state.push_to("PlayerA", vec![1, 2]));
+        assert_eq!(rx.try_recv().unwrap(), vec![1, 2]);
+        assert!(rx.try_recv().is_err());
     }
 
     #[test]

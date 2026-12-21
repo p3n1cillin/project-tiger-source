@@ -712,6 +712,38 @@ pub fn apply_player_bundle(params: &mut d1_oracle::sensor::SensorPhaseUpdate, ke
 }
 
 
+/// Put the joining player's `key` in every player bundle a hand list already values: the scene lists
+/// were made with the single-player identity, and a scene waits for the player its bundle names.
+pub fn rename_player_bundles(params: &mut d1_oracle::sensor::SensorPhaseUpdate, key: [u8; 8]) -> bool {
+    let mut named = false;
+    for (tag, image) in params.clients.iter_mut().filter_map(|c| c.a_value.as_mut()) {
+        if *tag == crate::row_encoders::TAG_PLAYER_BUNDLE && image.len() >= 0x48 {
+            image[0x40..0x48].copy_from_slice(&key);
+            named = true;
+        }
+    }
+    named
+}
+
+/// The `personal` builder of a hand list (a `D1_AH_WORLD_TABLE` world or a mission step): its frames
+/// with the joining player named ([`rename_player_bundles`]). `None`: the list values no bundle.
+pub fn named_frames(base: &d1_oracle::sensor::SensorPhaseUpdate, group: u32, list: &str) -> Option<crate::state::PersonalFrames> {
+    let mut probe = crate::sensor_list::params_for_list(base, group, 0, list).ok()?;
+    if !rename_player_bundles(&mut probe, [0; 8]) {
+        return None;
+    }
+    let (base, list) = (base.clone(), list.to_string());
+    Some(crate::state::PersonalFrames(std::sync::Arc::new(move |identity: &[u8]| {
+        let key = crate::row_encoders::player_key_of_identity(identity)?;
+        let build = |team: i32| {
+            let mut p = crate::sensor_list::params_for_list(&base, group, team, &list).ok()?;
+            rename_player_bundles(&mut p, key);
+            crate::codec::SchemaCodec::build_sensor(&p).ok()
+        };
+        Some((build(0)?, build(-1)?))
+    })))
+}
+
 /// The `personal` builder of one generated world (`ServedWorld::personal`): `None` when `enabled`
 /// is false (the knob, `player_bundle_enabled()`: the frames are then exactly the startup ones) or
 /// when the world's list has no player bundle record (logged once at info). Otherwise a closure
@@ -1071,6 +1103,28 @@ mod tests {
         // The Tower's lifetime group: activities.tsv row 2 (city_tower_queen), committed worlds tables.
         assert_eq!(plan.group, 0x40ae_bf90);
         (crate::sensor_list::params_for_list(&launch_base(), plan.group, team, &plan.list).unwrap(), plan.group)
+    }
+
+    /// On the shared server each player has their own key, and a scene waits for the player its
+    /// list names (Hangar Stakes held on its clouds, 20 December).
+    #[test]
+    fn a_scene_list_names_the_player_who_joined() {
+        let list = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/mission/cine_hangar-play.txt")).unwrap();
+        let mut p = crate::sensor_list::params_for_list(&launch_base(), 0x4786_C0E0, -1, &list).unwrap();
+        let mut identity = lab_identity();
+        identity[0x18..0x20].copy_from_slice(&0xD101_0000_0000_2001u64.to_le_bytes());
+        let key = crate::row_encoders::player_key_of_identity(&identity).unwrap();
+        let bundles = |p: &d1_oracle::sensor::SensorPhaseUpdate| -> Vec<Vec<u8>> {
+            let values = p.clients.iter().filter_map(|c| c.a_value.clone());
+            values.filter(|(t, _)| *t == crate::row_encoders::TAG_PLAYER_BUNDLE).map(|(_, i)| i).collect()
+        };
+        let before = bundles(&p);
+        assert!(rename_player_bundles(&mut p, key));
+        let after = bundles(&p);
+        assert_eq!((before.len(), after.len()), (1, 1));
+        assert_ne!(before[0][0x40..0x48], key);
+        assert_eq!(after[0][0x40..0x48], key);
+        assert_eq!((&before[0][..0x40], &before[0][0x48..]), (&after[0][..0x40], &after[0][0x48..]), "only the key changes");
     }
 
     #[test]

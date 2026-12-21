@@ -56,6 +56,9 @@ class P { static int Main(string[] a) {
   if (mode == "full") { Console.WriteLine("d1-relay: refused: server full"); return 3; }
   if (mode == "key") { Console.WriteLine("d1-relay: refused: unknown key"); return 3; }
   if (mode == "other") { Console.WriteLine("d1-relay: refused: tester key not accepted"); return 3; }
+  if (mode == "unknownsession") { Console.WriteLine("d1-relay: refused: unknown session"); return 3; }
+  string peer = Environment.GetEnvironmentVariable("FAKE_PEER");
+  if (!string.IsNullOrEmpty(peer)) Console.WriteLine(peer);
   Console.WriteLine("d1-relay: ready session=s-4242 slot=3");
   Thread.Sleep(120000); return 0; } }
 '''
@@ -76,7 +79,7 @@ class P { [STAThread] static int Main(string[] a) {
   string seen = Environment.GetEnvironmentVariable("FAKE_EMU_SEEN");
   if (!string.IsNullOrEmpty(seen)) {
     string t = "pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + "\n";
-    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE" })
+    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF" })
       t += k + "=" + (Environment.GetEnvironmentVariable(k) ?? "<unset>") + "\n";
     File.WriteAllText(seen, t);
   }
@@ -660,6 +663,46 @@ class BootProgressStatic(unittest.TestCase):
             self.assertIn(step, text[:launch], step)
         self.assertIn("'emulator start failed'", text)
         self.assertIn('ConnectAsync($target, 443 + $LowPortOffset).Wait(5000)', text)
+
+
+class PlayTogether(BootBase):
+    """Session 'together': the relay's peer line gives the game its address (D1_NET_SELF) and its Guardian name (users.json)."""
+    PEER = 'd1-relay: peer address=10.78.0.7 player=Peer-One_2'
+    NOT_YET = "Our servers can't do Play together yet. Turn it off in Settings to play on your own."
+
+    def users(self):
+        return json.loads((self.lay.emu / 'user' / 'users.json').read_text(encoding='utf-8-sig'))['Users']['user'][0]['shadnet_npid']
+
+    def test_the_peer_line_is_parsed_and_passed_on(self):
+        r, out = self.boot(self.emu_capable, session='together', extra_env={'FAKE_PEER': self.PEER})
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('--session together ', self.args_file.read_text())
+        self.assertIn('D1_NET_SELF=10.78.0.7', self.seen.read_text())
+        self.assertEqual(self.users(), 'Peer-One_2')
+
+    def test_other_sessions_never_set_the_address_or_change_the_name(self):
+        r, out = self.boot(self.emu_capable, extra_env={'FAKE_PEER': self.PEER, 'D1_PLAYER_NAME': 'Usual-Name'})
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('D1_NET_SELF=<unset>', self.seen.read_text())
+        self.assertEqual(self.users(), 'Usual-Name')
+
+    def test_a_missing_or_malformed_peer_line_stops_the_start(self):
+        for peer in ('', 'd1-relay: peer address=10.78.0.13 player=abc', 'd1-relay: peer address=10.78.0.3 player=bad name',
+                     'd1-relay: peer address=10.78.0.3 player=' + 'a' * 17, 'd1-relay: peer address=10.78.1.3 player=abc'):
+            with self.subTest(peer=peer):
+                self.setUp()
+                r, out = self.boot(self.emu_capable, session='together', extra_env={'FAKE_PEER': peer})
+                self.assertNotEqual(r.returncode, 0, out)
+                self.assertIn(self.NOT_YET, out)
+                self.assertFalse(self.seen.exists(), 'the emulator started')
+                self.assertFalse(alive(int((self.out / 'relay.pid').read_text())))
+
+    def test_unknown_session_says_the_same_for_together_only(self):
+        r, out = self.boot(self.emu_capable, session='together', relay_mode='unknownsession')
+        self.assertIn(self.NOT_YET, out)
+        self.setUp()
+        r, out = self.boot(self.emu_capable, relay_mode='unknownsession')
+        self.assertIn('Hosted servers: d1-relay: refused: unknown session', out)
 
 
 class Refusals(BootBase):

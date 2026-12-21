@@ -190,7 +190,7 @@ class ActivityHostSession(unittest.TestCase):
     def test_on_rule_steps_an_object_when_the_client_reports(self):
         c = self.start("--ah-heartbeat", "0.1:-1", "--ah-baselines", "0x10/3/0,0x10/3/1",
                        "--ah-on", '15/^41=>0@0x10:3:1:0x80809002={"0": 2}')
-        start, pushes = self.run_client(c, 2.0, reports=[(0.6, b"\x41")])
+        start, pushes = self.run_client(c, 3.2, reports=[(0.6, b"\x41")])
         sims = [(t - start, objects_in(self.schema, d)) for t, s, d in pushes if s == b.AH_SIMULATION]
         before = [o[(0x10, 3, 1)] for t, o in sims if t < 0.55]
         after = [o[(0x10, 3, 1)] for t, o in sims if t > 1.1]

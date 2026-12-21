@@ -565,6 +565,16 @@ int gameOnlineOnlyCount(const std::wstring& game) {
 
 std::string systemText(const Inputs& in) { return d1l::formatSystemText(gatherSystemFacts(in)); }
 
+bool probeCommit(unsigned long long bytes, std::string& error) {
+    HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, static_cast<DWORD>(bytes >> 32), static_cast<DWORD>(bytes), nullptr);
+    if (!h) {
+        error = "Windows error " + std::to_string(GetLastError());
+        return false;
+    }
+    CloseHandle(h);
+    return true;
+}
+
 CommitReading readCommit() {
     CommitReading r;
     MEMORYSTATUSEX m{};

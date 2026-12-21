@@ -270,6 +270,11 @@ pub fn served_with_grid(wire: Vec<u8>) -> Vec<u8> {
     if !grids_on_serve() {
         return wire;
     }
+    with_grid(wire)
+}
+
+/// [`served_with_grid`] without the knob (`D1_ENGRAM_SOURCES` gives a decoded item its grid).
+pub fn with_grid(wire: Vec<u8>) -> Vec<u8> {
     match fill_wire(&wire) {
         Ok(Some((filled, open))) => {
             tracing::warn!("      D1_ITEM_GRIDS_ON_SERVE: item given its grid ({} -> {} B); open: {}", wire.len(), filled.len(), open.join(", "));

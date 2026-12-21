@@ -383,6 +383,25 @@ make a full decrypted copy of your own game again, including the `sce_module` fo
 (the game may still start), a file that could not be read just now (in use, a cloud placeholder) is the warning `modules_unread` and is not held against the dump,
 None of the warnings stops **Play**.
 
+A copy without `sce_sys\param.sfo` is not found, whether the game was bought on disc or digitally: the launcher
+reads the title and the update from that file. A folder without it is incomplete and cannot be used as it is. We
+cannot help with getting the game's data.
+
+## Windows or antivirus warnings
+
+The programs in the release are not code-signed, so Windows and antivirus programs can warn about them or block them.
+
+- **Check the download first.** In PowerShell, in the folder of the ZIP, run `Get-FileHash .\ProjectTiger-tester-<version>.zip`
+  and compare the result with `SHA256SUMS.txt` on the same GitHub release. If they differ, delete the ZIP and download
+  it again from the release page.
+- **"Windows protected your PC" (SmartScreen).** When the hash matches, choose **More info**, then **Run anyway**.
+- **Your antivirus removes or blocks a file.** When the hash matches, restore that file in your antivirus program, and send
+  us the file's name and the name of the detection. Do not turn the antivirus off.
+- **"Access is denied" for `d1-relay.exe`, or Smart App Control blocks a program.** Smart App Control blocks unsigned
+  programs and has no exception for a single one. It is under **Windows Security > App & browser control > Smart App
+  Control settings**. Turning it off lowers the protection of the whole PC, and some versions of Windows cannot turn it
+  on again without a reset. We do not ask you to do that; the alternative is a PC where it is already off.
+
 ## Reporting a problem
 
 **Save bug report** (on the home screen and in the Setup window) writes `ProjectTiger-report-<time>.zip` to your Desktop and
@@ -475,3 +494,24 @@ Each of `d1-responder`, `d1-activity-host`, `shadnet-server` and `d1-oracle` pri
 `<binary> <version> <git short commit>[-dirty]` for `--version`. The commit is read at build time;
 set `D1_BUILD_COMMIT` to override it when building from a checkout without git history, and it
 reads `unknown` when git is absent.
+
+## Sandbox commands for a running mission (lab)
+
+With `D1_SANDBOX=1` (off by default, never in a profile) and `D1_AH_CONTROL_FILE` set, lines written to the
+control file change a scripted mission that is running, at once. The host takes the file about four times a
+second; write each command on its own line. With the knob off a `sandbox` line is ignored with one warning.
+
+| Line | What it does |
+|---|---|
+| `sandbox list` | Logs the mission's phases (number and name) and its squad and player trigger names. |
+| `sandbox phase N` | Goes to phase N now, as the scripts' own phase start does; the running phase's tasks stop. |
+| `sandbox place SQUAD [COUNT]` | Places the squad, optionally with COUNT members (1 or more, at most what the squad row holds, 32767). |
+| `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
+| `sandbox kill SQUAD` | Reports the squad going down, as its client does when the party kills it, so the script's waits on it move on. A squad the client can see keeps reporting its own count, which wins. |
+| `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
+| `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
+
+`SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.
+A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
+`cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
+rows is shown only by a lab run.

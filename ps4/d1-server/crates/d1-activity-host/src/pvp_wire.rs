@@ -33,7 +33,7 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | The spawn team (player bundle A `+0x38`) the joining player's bundle is valued with; unset: 0 |
+//! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
 //! | `D1_AH_WORLD_PERIOD_MS` | (main.rs) Also the rate of the match clock and the timer row; unset: 30 world ticks a second |
 
@@ -182,9 +182,10 @@ impl CrucibleConfig {
                 "⚠ D1_AH_CRUCIBLE_SCORE_TO_WIN without D1_RSAT_NATIVE=1: the client's codec has no int typed value registered, so a lifetime with score_to_win would not encode"
             );
         }
-        let catalog_path = var("D1_AH_SCRIPTS_INCIDENTS")
-            .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/incidents-56578.tsv").to_string());
-        let catalog = crate::incident_catalog::IncidentCatalog::load(std::path::Path::new(catalog_path.trim()))?;
+        let catalog = match var("D1_AH_SCRIPTS_INCIDENTS") {
+            Some(path) => crate::incident_catalog::IncidentCatalog::load(std::path::Path::new(path.trim()))?,
+            None => crate::incident_catalog::IncidentCatalog::built_in()?,
+        };
         let shared = crate::pvp_driver::Shared::new(data, config, rewards);
         Ok(Some(Self {
             registry: crate::pvp_driver::MatchRegistry::shared(shared),
@@ -228,6 +229,8 @@ pub struct CrucibleConn {
     retry_at: Option<Instant>,
     /// when the match's play (lifetime 3) began, for the HUD clock.
     play_at: Option<Instant>,
+    /// when the match itself says play began (this connection may hear of it later).
+    play_began: Option<Instant>,
     /// the last scoreboard state, sent again with the clock when play starts.
     last_board: Option<crate::pvp::ScoreboardState>,
     /// the match's map and playlist, for bots joining it.
@@ -235,6 +238,8 @@ pub struct CrucibleConn {
     /// the world this connection was served and the activity it launched (state.rs sets both at the join).
     pub joined_world: Option<String>,
     pub launched_hash: Option<u32>,
+    /// the served world's bubble count, for the physics host's authority grant (state.rs, at the join).
+    pub world_bubbles: Option<usize>,
     /// the session's udt-5 stamp tick and when it was read.
     pub session_stamp: Option<(u32, Instant)>,
     /// when the full list goes out again (see `sensor_due`).
@@ -268,10 +273,12 @@ impl CrucibleConn {
             retry_at: None,
             full_resend_at: None,
             play_at: None,
+            play_began: None,
             last_board: None,
             match_map: None,
             joined_world: None,
             launched_hash: None,
+            world_bubbles: None,
             session_stamp: None,
             cursor: None,
             queue: VecDeque::new(),
@@ -338,7 +345,7 @@ impl CrucibleConn {
                 let playlist = launched_mode.or(line.as_ref().and_then(|l| l.playlist)).or(self.config.playlist);
                 self.poll_matches_file();
                 let joined = self.config.registry.lock().map_err(|_| "the match registry is poisoned".to_string()).and_then(|mut r| {
-                    r.join(host, map, playlist, member, ms)?;
+                    r.join_as(host, map, playlist, member, launched_mode.is_some(), ms)?;
                     if physics_host {
                         if let Some(d) = r.get_mut(host) {
                             d.set_physics_host(Some(me));
@@ -363,9 +370,12 @@ impl CrucibleConn {
                         }
                         let mut rows = a.world.rows.clone();
                         rows.retain(|(k, _)| *k != a.world.lifetime);
-                        value_player_bundle(&mut rows, a.world.lifetime.group, id, player_team());
                         rows.push((a.world.lifetime, self.lifetime_row(a.world.lifetime_state, None)));
-                        self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority));
+                        self.rows.load_world(rows, a.world.authority.clone().or_else(launch_authority).or_else(|| {
+                            // The elected host runs the map; a guest is sent no grant.
+                            let machine = crate::row_encoders::machine_of_identity(id).filter(|_| physics_host)?;
+                            Some(d1_oracle::sensor::SensorAuthority::join_grant(machine, self.world_bubbles?))
+                        }));
                         self.full_resend_at = Some(now + FULL_RESEND_EVERY);
                         self.activity = Some(a);
                     }
@@ -391,7 +401,16 @@ impl CrucibleConn {
                     .filter_map(|t| self.config.catalog.name_hash(t))
                     .collect();
                 if let Ok(mut r) = self.config.registry.lock() {
-                    r.report(host, me, &names, ms);
+                    // The dying player's game reports the kill, with both players in its body.
+                    let died = names.contains(&crate::pvp_driver::incidents::PLAYER_DIED);
+                    let killer = r.get(host).filter(|_| died).and_then(|d| d.members().map(|m| m.id()).find(|id| *id != me && crate::state::body_names(struct_image, *id)));
+                    match killer {
+                        Some(killer) => {
+                            tracing::info!("crucible: {me:#x} was killed by {killer:#x}");
+                            r.death(host, me, killer, ms);
+                        }
+                        None => r.report(host, me, &names, ms),
+                    }
                 }
             }
             _ => {}
@@ -404,6 +423,20 @@ impl CrucibleConn {
                     d.set_physics_host(None);
                 }
             }
+        }
+    }
+
+    /// This member's own game reported its player bundle (udt 6). `+0x38` is the team the game has
+    /// the player on (56578 `0x409C06` writes it there), and the client spawns them only once the
+    /// record it is served names the same one.
+    pub fn player_rows_sensed(&self, rows: &[crate::script_bridge::PlayerRowSense]) {
+        let (Some(host), Some(me), Some(a)) = (self.host, self.me, self.activity.as_ref()) else { return };
+        let Ok(mut r) = self.config.registry.lock() else { return };
+        let Some(d) = r.get_mut(host) else { return };
+        let Some(key) = d.member(me).and_then(|m| player_row(&self.rows, a.world.lifetime.group, m.slot)) else { return };
+        let team = rows.iter().rev().find(|s| (s.group, s.index) == (key.group, key.index)).and_then(|s| s.image.get(0x38..0x3C));
+        if let Some(team) = team {
+            d.set_team(me, i32::from_le_bytes(team.try_into().unwrap()));
         }
     }
 
@@ -446,12 +479,19 @@ impl CrucibleConn {
                 self.identities.insert(m.id().to_string(), id);
             }
         }
+        if let Some(group) = self.activity.as_ref().map(|a| a.world.lifetime.group) {
+            for m in d.members() {
+                name_player(&mut self.rows, group, m);
+            }
+        }
+        self.play_began = d.playing_since().map(|ms| self.config.epoch + Duration::from_millis(ms));
         let serial = d.serial();
         let new: Vec<Publish> = match self.cursor {
             Some((s, at)) if s == serial => d.published()[at.min(d.published().len())..].to_vec(),
             // A new match, or this connection's first look: the current state, as one group.
             _ => {
                 self.queue.clear();
+                self.play_at = None;
                 self.queue.push_back(d.current());
                 self.cursor = Some((serial, d.published().len()));
                 Vec::new()
@@ -480,7 +520,7 @@ impl CrucibleConn {
             match p {
                 Publish::Lifetime { state, score_to_win } => {
                     if state == 3 && self.play_at.is_none() {
-                        self.play_at = Some(Instant::now());
+                        self.play_at = self.play_began.or_else(|| Some(Instant::now()));
                         if let (Some(key), Some(s)) = (self.scoreboard, self.last_board.clone()) {
                             let ids = &self.identities;
                             let mut image = scoreboard_rows::image(&s, &self.config.columns, &|k| ids.get(k).copied());
@@ -605,35 +645,48 @@ fn launch_authority() -> Option<d1_oracle::sensor::SensorAuthority> {
     crate::generated::sensor_authority(None)
 }
 
-/// `D1_AH_CRUCIBLE_PLAYER_TEAM`: the spawn team the joining player's bundle carries (unset: 0).
-fn player_team() -> i32 {
-    std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
+/// `D1_AH_CRUCIBLE_PLAYER_TEAM`: one spawn team for every player, for a lab run.
+pub(crate) fn forced_team() -> Option<i32> {
+    std::env::var("D1_AH_CRUCIBLE_PLAYER_TEAM").ok()?.trim().parse().ok()
 }
 
-/// Value the joining player's bundle in the Crucible world's list, as
-/// [`crate::generated::apply_player_bundle`] does for a generated world's plain frame: the
-/// mission-form image for the join's key, spawn `team` at A `+0x38`, on `group`'s kind-12 record
-/// with the lowest sub. Unlike the generated worlds there is no fallback to the global group: a
-/// list whose own group has no bundle record is left alone, and so is a record that already
-/// has a value. True when valued.
-fn value_player_bundle(rows: &mut [(RowKey, Row)], group: u32, id: &[u8], team: i32) -> bool {
+/// The record of the player at `slot`: `group`'s kind-12 rows in order, the lowest sub being slot 0.
+fn player_row(rows: &RowTable, group: u32, slot: Option<usize>) -> Option<RowKey> {
+    use crate::row_encoders::KIND_PLAYER_BUNDLE;
+    let first = rows.rows().map(|(k, _)| k).filter(|k| k.group == group && k.kind == KIND_PLAYER_BUNDLE).map(|k| k.index).min()?;
+    Some(RowKey { group, kind: KIND_PLAYER_BUNDLE, index: first + slot.unwrap_or(0) as i16 })
+}
+
+/// The player bundle's A `+0x49` (i8, beside the key): the side the Guardian's body spawns on.
+/// 56578 compares two bodies' sides to tell friend from enemy; 0, every mission player's, is one
+/// side for all, and the Crucible's are [`scoreboard_rows::CRUCIBLE_TEAM_BASE`] + the team.
+const PLAYER_SIDE: usize = 0x49;
+
+/// Name one member on their player bundle, the record the client waits for before it spawns them:
+/// [`player_row`] at the member's slot, with the member's match team at A `+0x38`. Every client is sent every member's record; one who left is put back to
+/// the default. A list whose own group has no such record is left alone.
+/// ⚠ A free-for-all member has no match team and is given their slot as one: a stand-in.
+fn name_player(rows: &mut RowTable, group: u32, m: &Member) {
     use crate::row_encoders as re;
-    let Some(key) = re::player_key_of_identity(id) else { return false };
-    let Some(i) = rows.iter().enumerate().filter(|(_, (k, _))| k.group == group && k.kind == re::KIND_PLAYER_BUNDLE).min_by_key(|(_, (k, _))| k.index).map(|(i, _)| i) else {
-        tracing::warn!("crucible: group {group:#x} has no player bundle record (kind 12): the bundle is not valued");
-        return false;
-    };
-    let (k, r) = &mut rows[i];
-    if r.a.is_some() {
-        tracing::info!("crucible: player bundle {k} already has a value: left as it is");
-        return false;
+    let slot = m.slot.unwrap_or(0);
+    let Some(key) = player_row(rows, group, m.slot) else { return };
+    let (Some(player), Some(mut row)) = (re::player_key_of_identity(&m.character.identity), rows.get(&key).cloned()) else { return };
+    let named = row.a.as_ref().is_some_and(|(_, v)| v.get(0x40..0x48) == Some(&player[..]));
+    if !m.present {
+        if named {
+            rows.reset(key);
+        }
+        return;
     }
-    let mut image = re::player_bundle_image(key, true);
+    let mut image = re::player_bundle_image(player, true);
+    let team = m.side();
     image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
-    r.has_a = true;
-    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
-    tracing::info!("crucible: player bundle {k} valued for the joining player (team {team})");
-    true
+    image[PLAYER_SIDE] = (scoreboard_rows::CRUCIBLE_TEAM_BASE + team as i8) as u8;
+    row.has_a = true;
+    row.a = Some((re::TAG_PLAYER_BUNDLE, image));
+    if rows.set(key, row) {
+        tracing::info!("crucible: player bundle {key} names the player at slot {slot} (team {team})");
+    }
 }
 
 /// The match clock's value: world ticks since play started and the host id, once both are known.
@@ -882,6 +935,18 @@ mod tests {
             image[4 + 4 * k..8 + 4 * k].copy_from_slice(&i.to_le_bytes());
         }
         ClientMessage::Other { user_defined_type: 18, struct_image: image }
+    }
+
+    /// [`incident`] with `players` named in its body, from an odd bit as the live bodies do.
+    fn incident_naming(indices: &[u32], players: &[u64]) -> ClientMessage {
+        let ClientMessage::Other { user_defined_type, mut struct_image } = incident(indices) else { unreachable!() };
+        struct_image[0xD4..0xD8].copy_from_slice(&100u32.to_le_bytes());
+        for (i, p) in players.iter().enumerate() {
+            for (k, b) in (u128::from(*p) << 61).to_be_bytes().iter().enumerate() {
+                struct_image[0xD8 + 20 * i + k] = *b;
+            }
+        }
+        ClientMessage::Other { user_defined_type, struct_image }
     }
 
     const KILL_CHAIN: [u32; 2] = [734, 1825];
@@ -1390,42 +1455,85 @@ mod tests {
         assert!(c.rows.rows().all(|(k, _)| k.kind != crate::row_encoders::KIND_TIMER));
     }
 
-    fn bundle_rows(group: u32, valued: bool) -> Vec<(RowKey, Row)> {
-        use crate::row_encoders as re;
-        let row = |a: Option<(u32, Vec<u8>)>| Row { has_a: a.is_some(), has_b: false, a, b: None };
-        vec![
-            (RowKey { group: 0x4786_C0E0, kind: re::KIND_PLAYER_BUNDLE, index: 5 }, row(None)),
-            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 9 }, row(None)),
-            (RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: 7 }, row(valued.then(|| (re::TAG_PLAYER_BUNDLE, vec![7u8; 0x78])))),
-        ]
+    #[test]
+    fn a_player_is_on_the_team_their_own_game_reports() {
+        use crate::{row_encoders as re, script_bridge::PlayerRowSense};
+        let b = Bench::new("control", None, DriverConfig::default());
+        let mut conns = [b.conn(0), b.conn(1)];
+        let row = |index| RowKey { group: GROUP, kind: re::KIND_PLAYER_BUNDLE, index };
+        for (n, c) in conns.iter_mut().enumerate() {
+            c.on_client_message(&join_request(&identity(n as u64 + 1, 11), 11), HOST, 470, Some(n), n == 0, b.at(0));
+            let rows = [7, 8].map(|i| (row(i), Row { has_a: true, has_b: true, a: None, b: None }));
+            c.rows.load_world(rows.to_vec(), None);
+        }
+        let team = |n| b.registry.lock().unwrap().get(HOST).unwrap().member(crate::pvp_driver::tests::id(n)).unwrap().team;
+        assert_eq!(team(1), team(2), "one fireteam");
+        let other = 1 - team(2).unwrap();
+        let says = |index, t: i32| {
+            let mut image = vec![0u8; re::PLAYER_BUNDLE_LEN];
+            image[0x38..0x3C].copy_from_slice(&t.to_le_bytes());
+            PlayerRowSense { group: GROUP, index, image }
+        };
+        conns[1].player_rows_sensed(&[says(7, other)]);
+        assert_eq!(team(1), team(2), "another player's record says nothing about this one");
+        conns[1].player_rows_sensed(&[says(8, -1)]);
+        assert_eq!(team(1), team(2), "no team yet");
+        conns[1].player_rows_sensed(&[says(8, other)]);
+        assert_eq!((team(1), team(2)), (Some(1 - other), Some(other)));
+        conns[0].pull(b.at(100));
+        let served = conns[0].rows.get(&row(8)).and_then(|r| r.a.clone()).unwrap().1;
+        assert_eq!(i32_at(&served, 0x38), other, "every client is served it");
+        assert_eq!(i32::from(served[PLAYER_SIDE]), 16 + other, "their body spawns on that side");
+    }
+
+    /// The victim's own report names both players: the other one scores. One naming nobody else is a
+    /// misadventure and scores nothing.
+    #[test]
+    fn the_victims_report_credits_the_killer_it_names() {
+        let b = Bench::new("control", None, DriverConfig::default());
+        let mut conns = [b.conn(0), b.conn(1)];
+        let (one, two) = (crate::pvp_driver::tests::id(1), crate::pvp_driver::tests::id(2));
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(2), fireteams: vec![11, 22] });
+        for (n, c) in conns.iter_mut().enumerate() {
+            let fireteam = 11 * (n as u64 + 1);
+            c.on_client_message(&join_request(&identity(n as u64 + 1, fireteam), fireteam), HOST, 470, Some(n), n == 0, b.at(0));
+        }
+        run(&b, &mut conns, 0, 10_500);
+        let (one_at, two_at) = (0, 1);
+        let stat = |at: usize, name| {
+            let board = b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
+            board.players[at].stats.iter().find(|s| s.name_hash == crate::pvp::fnv1(name)).map_or(0.0, |s| s.value)
+        };
+        let chain = [KILL_CHAIN[0], KILL_CHAIN[1], DIED[0]];
+        conns[1].on_client_message(&incident_naming(&chain, &[two, one, two]), HOST, 470, Some(1), false, b.at(11_000));
+        assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 1.0));
+        conns[1].on_client_message(&incident_naming(&chain, &[two, two]), HOST, 470, Some(1), false, b.at(12_000));
+        assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 2.0));
     }
 
     #[test]
-    fn the_player_bundle_goes_on_the_worlds_own_lowest_record() {
+    fn every_member_is_named_on_the_record_at_their_slot() {
         use crate::row_encoders as re;
-        let mut id = vec![0u8; 40];
-        id[0x18..0x20].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
-        let mut rows = bundle_rows(0xC2DA_CAF7, false);
-        assert!(value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 1));
-        let (_, a) = rows[2].1.a.clone().unwrap();
-        assert_eq!(a, { let mut w = re::player_bundle_image([8, 7, 6, 5, 4, 3, 2, 1], true); w[0x38..0x3C].copy_from_slice(&1i32.to_le_bytes()); w });
-        assert!(rows[0].1.a.is_none() && rows[1].1.a.is_none(), "no other record is touched");
+        const GROUP: u32 = 0xC2DA_CAF7;
+        let key = |group, index| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
+        let empty = || Row { has_a: true, has_b: false, a: None, b: None };
+        let mut t = RowTable::new(0);
+        t.load_world([key(0x4786_C0E0, 5), key(GROUP, 8), key(GROUP, 7)].map(|k| (k, empty())).to_vec(), None);
+        let member = |n: u8, slot, team| {
+            let mut identity = vec![0u8; 40];
+            identity[0x18..0x20].copy_from_slice(&[n, 2, 3, 4, 5, 6, 7, 8]);
+            Member { team, ..Member::new(CharacterRef { identity }, slot, 0) }
+        };
+        let read = |t: &RowTable, i| t.get(&key(GROUP, i)).and_then(|r| r.a.clone()).map(|(_, v)| (v[0x47], i32_at(&v, 0x38)));
+        let (a, mut b) = (member(1, Some(0), Some(0)), member(9, Some(1), Some(1)));
+        name_player(&mut t, GROUP, &a);
+        name_player(&mut t, GROUP, &b);
+        assert_eq!((read(&t, 7), read(&t, 8)), (Some((1, 0)), Some((9, 1))));
+        assert!(t.get(&key(0x4786_C0E0, 5)).unwrap().a.is_none(), "another group's record is not touched");
+        b.present = false;
+        name_player(&mut t, GROUP, &b);
+        assert_ne!(read(&t, 8), Some((9, 1)), "a member who left is not named any more");
+        name_player(&mut t, GROUP, &member(3, Some(9), None)); // more players than records: nothing to name
+        assert_eq!(t.rows().count(), 3);
     }
-
-    #[test]
-    fn the_player_bundle_never_falls_back_or_overwrites() {
-        let mut id = vec![0u8; 40];
-        id[0x18..0x20].copy_from_slice(&[1; 8]);
-        // the world's group has no bundle record: the global group's is not used
-        let mut rows = bundle_rows(0xC2DA_CAF7, false);
-        let before = rows.clone();
-        assert!(!value_player_bundle(&mut rows, 0x1234_5678, &id, 0));
-        assert_eq!(rows, before);
-        // the lowest record already has a value: left as it is
-        let mut rows = bundle_rows(0xC2DA_CAF7, true);
-        let before = rows.clone();
-        assert!(!value_player_bundle(&mut rows, 0xC2DA_CAF7, &id, 0));
-        assert_eq!(rows, before);
-    }
-
 }

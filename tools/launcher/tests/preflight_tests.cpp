@@ -113,6 +113,15 @@ int main() {
         EXPECT(p.verdict == Verdict::Warn && !p.message.empty() && has(p.log, "not known"));
         p = commitPreflight(need, 0, 0, false, "C:");
         EXPECT(p.verdict == Verdict::Warn);
+        // the page file looks big enough: the probe decides, with the need minus the margin
+        unsigned long long asked = 0;
+        p = commitPreflight(need, 5 * GB, 20 * GB, true, "C:", [&](unsigned long long b, std::string&) { asked = b; return true; });
+        EXPECT(p.verdict == Verdict::Ok && has(p.log, "granted") && asked == (need - kCommitMarginMb) * MB);
+        p = commitPreflight(need, 8 * GB, 20 * GB, true, "C:", [](unsigned long long, std::string& e) { e = "Windows error 1450"; return false; });
+        EXPECT(p.verdict == Verdict::Refuse && has(p.log, "1450") && has(p.message, "Free about "));
+        // never asked when the need already fits
+        p = commitPreflight(need, 12 * GB, 0, true, "C:", [](unsigned long long, std::string&) { return false; });
+        EXPECT(p.verdict == Verdict::Ok);
     }
 
     if (failures) {

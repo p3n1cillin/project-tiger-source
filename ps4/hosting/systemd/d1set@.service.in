@@ -14,10 +14,11 @@ KillMode=control-group
 TimeoutStopSec=15
 Restart=no
 # The memory and CPU limits below are the hosted server's current settings, adjustable, not a measured requirement
-# (at the time they were set, mission1's activity host held about 1.1 GB in play and a 1 GB limit throttled it).
+# (at the time they were set, mission1's activity host held about 1.1 GB in play and a 1 GB limit throttled it;
+# a long session of many missions reached the later 2.5 GB limit and was killed).
 # d1-slot raises the memory limits for activity sets (the script sidecar runs beside the activity host).
-MemoryHigh=2G
-MemoryMax=2560M
+MemoryHigh=4G
+MemoryMax=5G
 MemorySwapMax=0
 # No hard 1-CPU cap: the activity host's warm-up is single-threaded but long. Burst to the whole machine, and
 # share fairly between sets under load.

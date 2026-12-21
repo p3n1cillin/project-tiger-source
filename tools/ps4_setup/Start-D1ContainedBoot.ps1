@@ -79,7 +79,7 @@ param(
     [string]$RelayInstallId = '',
     [string]$RelayRelease = '',
     # The session (orbit, mission1 or tower): the relay's --session, the same value as Start-D1Session.ps1's -Session.
-    [ValidateSet('', 'orbit', 'mission1', 'tower')][string]$RelaySession = '',
+    [ValidateSet('', 'orbit', 'mission1', 'tower', 'together')][string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity. Only with -RelaySession mission1.
     [ValidateRange(0, 65535)][int]$RelayActivity = 0,
     # A local port (the launcher's choice) for the relay client's --items-port: the item manager of Our servers. 0 = off. Needs -Hosted.
@@ -632,7 +632,8 @@ function Get-D1ListenerScope([int[]]$ProcessIds, [string]$LabAddress, $Listen = 
     $udp = @(Get-D1UdpEndpoint $ProcessIds)
     [pscustomobject]@{
         Lines = @($Listen | ForEach-Object { "tcp $($_.LocalAddress):$($_.LocalPort)" }) + @($udp | ForEach-Object { "udp $($_.LocalAddress):$($_.LocalPort)" })
-        Outside = @($Listen + $udp | Where-Object { $_.LocalAddress -notin @('127.0.0.1', $LabAddress) })
+        # 127.78.0.x: Play together, one address on this PC per fellow player (loopback as well).
+        Outside = @($Listen + $udp | Where-Object { $_.LocalAddress -notin @('127.0.0.1', $LabAddress) -and $_.LocalAddress -notlike '127.78.0.*' })
     }
 }
 # Linux refuses ports below 1024 to an ordinary program, so under Wine or Proton the relay (--low-port-offset) and the emulator
@@ -699,6 +700,7 @@ function Sync-D1RelayItems([string]$RunDir) {
 }
 function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0, [int]$ItemsPort = 0) {
     function Format-RelayArg([string]$v) { ConvertTo-D1ProcessArg $v }   # one quoting rule (D1Paths.ps1)
+    $D1TogetherUnsupported = "Our servers can't do Play together yet. Turn it off in Settings to play on your own."
     # The address $Url is on this command line and nowhere else. $LabAddr (the contained network's host side) is given only when the emulator has one.
     $relayWords = @('client', '--url', $Url, '--key-file', $KeyFile, '--install-id', $InstallId, '--release', $Release, '--session', $Session)
     if ($LabAddr) {
@@ -725,10 +727,18 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
     function Stop-Relay { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null } }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $reason = $null
+    $plainReason = $false
     do {
         $lines = Read-RelayLines
         $ready = @($lines | Where-Object { $_ -match '^d1-relay: ready session=(\S+) slot=\d+\s*$' }) | Select-Object -First 1
         if ($ready) {
+            # Play together: the relay says which address and Guardian name this tester has in the shared set, before `ready`. An older relay says nothing.
+            $peer = $null
+            if ($Session -eq 'together') {
+                $peerLine = @($lines | Where-Object { $_ -match '^d1-relay: peer address=' }) | Select-Object -First 1
+                if (-not $peerLine -or -not ($peerLine.Trim() -cmatch '^d1-relay: peer address=(10\.78\.0\.(?:[1-9]|1[0-2])) player=([A-Za-z0-9_-]{1,16})$')) { $reason = $D1TogetherUnsupported; $plainReason = $true; break }
+                $peer = [pscustomobject]@{ Address = $Matches[1]; Player = $Matches[2] }
+            }
             $null = $ready -match '^d1-relay: ready session=(\S+)'
             $relaySessionId = $Matches[1]
             [IO.File]::WriteAllText((Join-Path $RunDir 'relay-session.txt'), $relaySessionId + "`n")
@@ -738,7 +748,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
                 do { $items = Sync-D1RelayItems $RunDir; if ($null -ne $items) { break }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $itemsDeadline)
                 if ($null -eq $items) { [IO.File]::WriteAllText((Join-Path $RunDir 'relay-items.txt'), "none`n") }
             }
-            return [pscustomobject]@{ Process = $p; Session = $relaySessionId }
+            return [pscustomobject]@{ Process = $p; Session = $relaySessionId; Peer = $peer }
         }
         $bad = @($lines | Where-Object { $_ -match '^d1-relay: (refused: |cannot bind )' }) | Select-Object -First 1
         if ($bad) { $reason = $bad.Trim(); break }
@@ -751,11 +761,13 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
         if ((Get-Date) -gt $deadline) { $reason = "d1-relay was not ready after $TimeoutSeconds s"; break }
         Start-Sleep -Milliseconds 200
     } while ($true)
+    if ($Session -eq 'together' -and $reason -ceq 'd1-relay: refused: unknown session') { $reason = $D1TogetherUnsupported; $plainReason = $true }
     $reason = Get-D1BindHint $reason (Test-D1Wine)
     Stop-Relay
     # The same record a local stop leaves (Stop-WinServers): what was stopped, and how.
     "stopped $([DateTime]::UtcNow.ToString('o')): $($p.Id) alive=$(@(if (-not $p.HasExited) { $p.Id }) -join ' ') how=stopped by its pid after: $reason" |
         Set-Content -LiteralPath (Join-Path $RunDir 'servers-stopped.txt')
+    if ($plainReason) { throw $reason }
     throw "Hosted servers: $reason"
 }
 # Hosted servers on the contained network under Wine or Proton: ports 80 and 443 are listened on at +offset (0 elsewhere).
@@ -808,6 +820,8 @@ if ($NoServers) {
     if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
     $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
     $winServers += $relayRun.Process
+    $script:TogetherPeer = $relayRun.Peer
+    if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
     $receipt.hosted.relaySession = $relayRun.Session
     # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
     # outside that is stopped by its pid.
@@ -871,9 +885,18 @@ if ($NoServers) {
     $serverEnv.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } | Set-Content -LiteralPath (Join-Path $out 'server-environment.txt')
     # Quoted: Start-Process joins an argument list with blanks, and the run folder can have one (a user folder, no 8.3 name).
     $cert = @('--cert', (ConvertTo-D1ProcessArg (Join-Path $out 'tls.crt')), '--key', (ConvertTo-D1ProcessArg (Join-Path $out 'tls.key')))
-    $winServers += Start-Process -FilePath (Join-Path $bin 'shadnet-server.exe') -ArgumentList @('--bind', '127.0.0.1:31313') -PassThru -WindowStyle Hidden `
+    $shadnetArgs = @('--bind', '127.0.0.1:31313')
+    if ($serverEnv['D1_MP'] -eq '1') {
+        # Each player its own identity, and a way for the responder to push an invitation to a player.
+        $shadnetArgs += '--identity-mode', 'per-client', '--push-bind', '127.0.0.1:31316'
+        $env:D1_SHADNET_PUSH = '127.0.0.1:31316'
+    }
+    # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315. With D1_MP=1 the serving responder answers it too: the players'
+    # sessions, invitations and presence must be where the games ask for each other's party. Otherwise a second responder does (below).
+    $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', '127.0.0.1:31315' })
+    $winServers += Start-Process -FilePath (Join-Path $bin 'shadnet-server.exe') -ArgumentList $shadnetArgs -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $out 'shadnet.log') -RedirectStandardError (Join-Path $out 'shadnet.err.log')
-    $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', $LabIp, '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
+    $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', $LabIp, '--npid', $npid) + $cert + $webApi) -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $out 'responder.log') -RedirectStandardError (Join-Path $out 'responder.err.log')
     $ahProc = $null
     if ($ActivityHost) {
@@ -883,22 +906,22 @@ if ($NoServers) {
             -RedirectStandardOutput (Join-Path $out 'activity-host.log') -RedirectStandardError (Join-Path $out 'activity-host.err.log')
         $winServers += $ahProc
     }
-    # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315.
-    # The player store, its command file and the multiplayer services belong to the serving responder
-    # only: a second responder with D1_STORE would open the same record, poll the same control file
-    # (taking the host's grants and checkpoints half the time) and overwrite the record at its next
-    # save (integration review, 5 Nov, finding 2). The loopback responder starts without them.
-    $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_MP', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
-    $kept = @{}
-    foreach ($k in $primaryOnly) {
-        $v = [Environment]::GetEnvironmentVariable($k)
-        if ($null -ne $v) { $kept[$k] = $v; Remove-Item -Path "env:$k" }
-    }
-    try {
-        $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', '127.0.0.1', '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
-            -RedirectStandardOutput (Join-Path $out 'responder-loopback.log') -RedirectStandardError (Join-Path $out 'responder-loopback.err.log')
-    } finally {
-        foreach ($k in $kept.Keys) { Set-Item -Path "env:$k" -Value $kept[$k] }
+    if (-not $webApi) {
+        # The player store and its command file belong to the serving responder only: a second responder with D1_STORE would open the same record, poll the same control file
+        # (taking the host's grants and checkpoints half the time) and overwrite the record at its next
+        # save (integration review, 5 Nov, finding 2). The loopback responder starts without them.
+        $primaryOnly = @('D1_STORE', 'D1_STORE_DIR', 'D1_STORE_PLAYER', 'D1_STORE_CONTROL', 'D1_REWARDS', 'D1_AH_PUBLIC_INSTANCES_FILE')
+        $kept = @{}
+        foreach ($k in $primaryOnly) {
+            $v = [Environment]::GetEnvironmentVariable($k)
+            if ($null -ne $v) { $kept[$k] = $v; Remove-Item -Path "env:$k" }
+        }
+        try {
+            $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', '127.0.0.1', '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $out 'responder-loopback.log') -RedirectStandardError (Join-Path $out 'responder-loopback.err.log')
+        } finally {
+            foreach ($k in $kept.Keys) { Set-Item -Path "env:$k" -Value $kept[$k] }
+        }
     }
     # The client waits for each reply, and shows "Contacting Destiny Servers" when one is slow. At orbit
     # load the emulator takes every core, and at normal priority a trivial reply waited 0.9-1.4 s
@@ -1076,6 +1099,7 @@ $receipt.guestIpOverride = $env:D1_GUEST_IP
 if ($Contained) { $env:D1_NET_CONTAINED = $ContainedHost; $env:D1_NET_HOSTS = $HostsEnv }
 else { Remove-Item -Path env:D1_NET_CONTAINED, env:D1_NET_HOSTS -ErrorAction SilentlyContinue }   # an emulator that is not confirmed contained never inherits them
 Set-D1NetLowPortEnv $(if ($Contained) { $LowPortOffset } else { 0 })
+if ($script:TogetherPeer) { $env:D1_NET_SELF = $script:TogetherPeer.Address }   # Play together: this tester's address in the shared set, and (below) their name there
 Set-D1NetHostPortsEnv $(if ($Contained) { $HostPorts } else { '' })
 # The D1 emulator ignores keyboard and mouse while its window is unfocused (D1_FOCUS_INPUT_GATE, on by default), so typing
 # in another window can't skip a cutscene. Lab runs drive the game with key messages posted to the window (d1-pad.ps1 -Post),

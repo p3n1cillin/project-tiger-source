@@ -661,7 +661,7 @@ int main() {
         EXPECT(fatalLinesText("").empty() && fatalLinesText(other + other).empty());
 
         const std::string one = fatalLinesText(other + sku + other);
-        EXPECT(has(one, "sku_config.txt in your game folder is damaged or missing (the game checks its signature and closes itself about 6 seconds in).") && has(one, "a good copy is 440 bytes.") && !has(one, "processor"));
+        EXPECT(has(one, "sku_config.txt in your game folder is damaged or missing (the game checks its signature and closes itself about 6 seconds in).") && has(one, "in binary mode.") && !has(one, "processor"));
         EXPECT(has(one, "log line: [Lib.Kernel] <Error> networking:sku_manager: failed to validate signature") && !has(one, "stopped itself after an error"));
 
         const std::string two = fatalLinesText(other + ud2);

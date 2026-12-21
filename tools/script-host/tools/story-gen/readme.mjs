@@ -205,7 +205,7 @@ const SWORD = {
 
 **The last phase is inferred.** \`phase_m4_uppercitadel_close\` carries no objective row and the capture never shows it (no type-60 row is ever seen); it is placed last from its name. The first phase's order is the capture's.
 
-**What the capture does not show is open:** what the henge kill is made of (the only encounter group the capture serves is the Upper Citadel's, so the kill is a 10 s wait of ours), what completes the relic objective (also a 10 s wait of ours), the squad assignment (the overlook's squads for the clear objective, the chain room's for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
+**What the capture does not show is open:** what the henge kill waits on in the original (the capture serves no Hellmouth group: the kill is the Hellmouth bundle's two henge waves, placed and waited on by us, the second wave's major knight standing for the first Blade Prince, ours), what completes the relic objective (also a 10 s wait of ours), the squad assignment (the overlook's squads for the clear objective, the chain room's for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
 
 **No restored script was read for this folder.** Every flow below is read from row names and is labelled ours or inferred.`,
   names: "the phase bundle, the audio bundle and the one encounter matched; 3 of the world's 27 bundles have a name in all (the other encounter-sized bundles of the Moon's public slices were not matched by the names tried)",
@@ -218,7 +218,7 @@ const SWORD = {
   orderLabel: "`capture` except the last phase, which is inferred (above)",
   phases: [
     ["1", "`phase_m4_hellmouth_goto`", "`accelerator` (8)", "goto the Hellmouth", "none", "ready, then the goto bound to the phase's location row (`hellmouth`)"],
-    ["2", "`phase_m4_hellmouth`", "`hellmouth` (16)", "henge goto, henge kill", "none", "the henge goto (volume), then a 10 s wait (open value)"],
+    ["2", "`phase_m4_hellmouth`", "`hellmouth` (16)", "henge goto, henge kill", "`enc_hellmouth_amb1`", "the henge goto (volume), then the henge waves of `enc_hellmouth_amb1`, the kill done when both have fallen (the prince's wave is never carried on)"],
     ["3", "`phase_m4_uppercitadel_goto`", "`uppercitadel` (96)", "goto the Upper Citadel", "none", "the goto bound to the phase's location row (`uppercitadel`)"],
     ["4", "`phase_m4_uppercitadel`", "`uppercitadel` (96)", "trigger, clear, relic", "`enc_uppercitadel_m4`", "the trigger (volume), the overlook's squads, the sword placed and a 10 s wait (open value)"],
     ["5", "`phase_m4_uppercitadel_darkness`", "`uppercitadel` (96)", "kill", "`enc_uppercitadel_m4`", "the chain room's squads and four waves"],
@@ -227,7 +227,7 @@ const SWORD = {
   regionNote: "Regions: a phase's `@phase` region is the slice its name carries, `accelerator` for the first phase (the start, slice 8). A goto objective is active in the slice before its destination in the capture (the Upper Citadel goto in 16); the script does not model that.",
   replay: "`phase_m4_hellmouth_goto` begins at 0 s, `phase_m4_hellmouth` 23, `phase_m4_uppercitadel_goto` 58, `phase_m4_uppercitadel` 80, `phase_m4_uppercitadel_darkness` 140, `phase_m4_uppercitadel_close` 289, `activity_complete` at about 292 s with 12 assists",
   members: 74,
-  openValues: "- 10 s, twice: how long the henge kill and the relic objective wait before they are done (`phase_m4_hellmouth`, `phase_m4_uppercitadel`): nothing in the rows or the capture says what completes them. Open values, placeholders of ours.\n- The order of the squads inside the encounter and the volume each comes at are ours (the rows list neither).\n",
+  openValues: "- 10 s: how long the relic objective waits before it is done (`phase_m4_uppercitadel`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- Which squad is the first Blade Prince (the major knight of the second henge wave) and the order of the two henge waves: ours.\n- The order of the squads inside the encounter and the volume each comes at are ours (the rows list neither).\n",
   unobserved: "`phase_m4_uppercitadel_close` does",
   notWritten: [
     "The mission's dialogue and music sequences (the audio bundle's `seq_d_*` and `seq_m_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.",

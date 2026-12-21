@@ -422,10 +422,15 @@ std::string nowName() {
     return d1l::runName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
 }
 
+// Play together (Settings): on Our servers only, read when a start is built (Settings may have changed since the launcher opened).
+bool playTogetherNow() {
+    return app.hosted && d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).playTogether;
+}
+
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
     const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort);
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow());
 }
 
 struct ProcessEntry {
@@ -1124,7 +1129,7 @@ std::wstring dryRunChecks(d1l::Session s, std::wstring root, std::wstring pwsh) 
     // The session's own dry run lists every input it needs and says MISSING or NOT READY for the ones it lacks.
     logEvent(L"dry run started");
     const d1l::Command dry = d1l::sessionCommand(s, narrow(pwsh), narrow(root + kScriptRel), nowName(),
-                                                 exists(settingsFile()) ? narrow(settingsFile()) : std::string(), true, app.activity, termsInForce());
+                                                 exists(settingsFile()) ? narrow(settingsFile()) : std::string(), true, app.activity, termsInForce(), 0, playTogetherNow());
     // On the hosted servers the script's own dry run is given the address too (its environment alone), as the real start is.
     std::wstring hostedEnv = app.hosted ? d1_hosted::childEnvironment(app.relayUrl, app.account.name) : std::wstring();
     const bool dryFinished = d1lw::runCapture(widen(dry.line()), root, 240000, out, code, nullptr, app.hosted ? &hostedEnv : nullptr);
@@ -1267,10 +1272,15 @@ void prepareClientKnobs() {
     const std::wstring root = d1l_wizard::testerMode() ? d1lw::ownExeDir() : std::wstring();
     const std::string own = readFile(file);
     const auto applied = d1_update::clientKnobsForStart(root, own, readFile(app.root + kAllowRel), logEvent);
-    if (applied.empty()) return;
+    // "Match my monitor": the primary monitor's current refresh rate, so the session script reads a number.
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    const int hz = EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) ? static_cast<int>(dm.dmDisplayFrequency) : 0;
+    const std::string text = d1l::resolveMonitorFps(d1l::settingsWithRemote(own, applied), hz);
+    if (applied.empty() && text == own) return;
     const std::wstring out = file.substr(0, file.size() - std::wstring(L"launcher.env").size()) + L"launcher.session.env";
     CreateDirectoryW(out.substr(0, out.find_last_of(L'\\')).c_str(), nullptr);  // the folder may not exist before the first Settings save
-    if (!d1lw::writeFile(out, d1l::settingsWithRemote(own, applied))) {
+    if (!d1lw::writeFile(out, text)) {
         logEvent(L"client knobs: the session settings file could not be written; starting without them");
         return;
     }
@@ -1290,7 +1300,7 @@ void launch() {
             logEvent(L"memory check skipped: " + widen(c.error));
         } else {
             const std::string drive = c.growth.drive ? std::string(1, c.growth.drive) + ":" : std::string();
-            const d1l::Preflight p = d1l::commitPreflight(d1l::commitNeededMb(d1l::extraMemoryMb(config)), c.availBytes, c.growth.bytes, c.growth.known, drive);
+            const d1l::Preflight p = d1l::commitPreflight(d1l::commitNeededMb(d1l::extraMemoryMb(config)), c.availBytes, c.growth.bytes, c.growth.known, drive, d1_diag::probeCommit);
             logEvent(widen(p.log));
             // Refused once per launcher session at most: the Windows reads are untested on a real low-memory PC, so a second press of
             // Play starts anyway rather than a wrong reading locking the player out.

@@ -57,6 +57,7 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-render-env` | renders a session's environment from `sessions/` |
 | `d1-activity-env`, `d1-orbit-env`, `d1h_overlay.py` | the script-bridge overlays |
 | `d1-pick-gate` | may a picked activity apply to this store? |
+| `d1-together-players` | the shared set's player list (name, store folder), written by `d1-slot` |
 | `d1-release` | assembles the release copy a set runs from |
 | `d1-tower-areas` | the Tower's all-areas world tables (from the repo's own fixtures) |
 | `d1-geared-profile` | orbit's geared profile (needs your eboot) |
@@ -180,6 +181,7 @@ run). The project's own mission scripts (`ps4/scripts/56578/<world>`) ship in th
    `overlay.err.log` (why an overlay was refused), `postgame-watch.log` (what the post-game watcher did) and
    `postgame-watch.err.log` (its output and errors). The run folder with the certificate and the
    control files is `<home>/root/run/slot<N>/`.
+   Connection lines in `responder.log` and `activity-host.log` carry `conn{s=<connection number> p=<player name, or ? before sign-in>}:` (the activity host never learns names, so its `p` stays `?`), so one grep for a name or `s=N` pulls a player's story.
 
 To preview a template change without any server: `python3 ps4/hosting/d1-render-env mission1 RUN=/x/run STAGING=/x/s LOGS=/x/l STORE=/x/st REPO=/x/repo FIXTURES=/x/repo/ps4/fixtures/56578 BIN=/x/bin PRIVATE=/x/p`.
 
@@ -234,6 +236,14 @@ read-only for the service user only if you make it so (`d1-release` as root does
 a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
+
+### Playing together
+
+The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
+runs it as an orbit set with its own store (`D1H_STORE_ROOT/together`), the shared-instance and social knobs, and ShadNet in
+per-client identity mode with invitations pushed to the games. At each start `d1-slot` lists every key's player name and store
+folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
+set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
 
 ## Settings
 

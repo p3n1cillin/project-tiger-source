@@ -126,11 +126,11 @@
 # Shield Brothers (Strike, world generated)
 74 strike_overlord 0xf29221f5 @generated start=152 hash=0x152bedd1 type=0x224e8c03 type2=0x224e8c03 place=0x23938e94
 # Dust Palace (Strike, world generated)
-75 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x494032b9 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+75 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x494032b9 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # Cerberus Vae III (Strike, world generated)
-76 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x6e03eeee type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+76 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x6e03eeee type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # The Undying Mind (Strike, world generated)
-77 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0xb2367e7f type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+77 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0xb2367e7f type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # The Devils' Lair (Strike, world generated)
 78 cosmo_portal_1 0x4786c0e0 @generated start=160 hash=0xcc01ce00 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # The Will of Crota (Strike, world generated)
@@ -152,19 +152,19 @@
 # Blighted Chalice (Strike, world generated)
 87 strike_kingpin 0x4786c0e0 @generated start=112 hash=0x75aaf5c8 type=0x224e8c03 type2=0x224e8c03 place=0xba7b60b2
 # Winter's Run (Strike, world generated)
-88 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xaa934392 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
+88 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xaa934392 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # Echo Chamber (Strike, world generated)
 89 strike_tracker 0x4786c0e0 @generated start=224 hash=0xbc7afc7a type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # The Wretched Eye (Strike, world generated)
-90 strike_oath 0x4786c0e0 @generated start=0 hash=0x3148876e type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
+90 strike_oath 0x4786c0e0 @generated start=24 hash=0x3148876e type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # Sepiks Perfected (Strike, world generated)
-91 strike_starfish 0xf29221f5 @generated start=0 hash=0xe61f08e8 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
+91 strike_starfish 0xf29221f5 @generated start=112 hash=0xe61f08e8 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # The Abomination Heist (Strike, world generated)
 92 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0xf648fc81 type=0x224e8c03 type2=0x224e8c03 place=0xba7b60b2
 # King's Fall (ACTIVITY_TYPE_RAID, world generated)
-160 raid_epiphany 0x4786c0e0 @generated start=0 hash=0x6753fa21 type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
+160 raid_epiphany 0x4786c0e0 @generated start=72 hash=0x6753fa21 type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
 # King's Fall (ACTIVITY_TYPE_RAID, world generated)
-161 raid_epiphany 0x4786c0e0 @generated start=0 hash=0xd2ad6ded type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
+161 raid_epiphany 0x4786c0e0 @generated start=72 hash=0xd2ad6ded type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
 # A Guardian Rises (ACTIVITY_TYPE_STORY, world cross-checked)
 164 act_cosmo_m0_highway 0x4786c0e0 @generated start=113 hash=0x6e0dae89 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # A Guardian Rises (STORY_CINEMATIC, world cross-checked)
@@ -264,7 +264,7 @@
 # The Wakening (ACTIVITY_TYPE_STORY, world generated)
 212 act_moon_m7_selection 0x4786c0e0 @generated start=8 hash=0x1b1fb7e0 type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # Ritual of Sacrifice (QUEST, world generated)
-213 quest_screw_dlc01 0x4786c0e0 @generated start=24 hash=0x66365eb8 type=0x6b5d0665 type2=0x6b5d0665 place=0xba7b60b2
+213 quest_screw_dlc01 0x4786c0e0 @generated start=88 hash=0x66365eb8 type=0x6b5d0665 type2=0x6b5d0665 place=0xba7b60b2
 # A Kell Rising (ACTIVITY_TYPE_STORY, world cross-checked)
 214 mission_pursuit 0x4786c0e0 @generated start=8 hash=0xaec1f80e type=0x648999f4 type2=0x648999f4 place=0xe6bbd7c8
 # A Kell Rising (ACTIVITY_TYPE_STORY, world generated)
@@ -282,7 +282,7 @@
 # The Silent Fang (ACTIVITY_TYPE_STORY, world generated)
 221 quest_infidel 0x4786c0e0 @generated start=96 hash=0x9369a39d type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Archon-Slayer (QUEST, world generated)
-222 quest_nightcrawler 0x4786c0e0 @generated start=24 hash=0xb4541f42 type=0x6b5d0665 type2=0x6b5d0665 place=0xba7b60b2
+222 quest_nightcrawler 0x4786c0e0 @generated start=112 hash=0xb4541f42 type=0x6b5d0665 type2=0x6b5d0665 place=0xba7b60b2
 # Wolves' Gambit (ACTIVITY_TYPE_STORY, world cross-checked)
 223 quest_safari 0x4786c0e0 @generated start=80 hash=0xd5230014 type=0x648999f4 type2=0x648999f4 place=0xe6bbd7c8
 # Wolves' Gambit (ACTIVITY_TYPE_STORY, world generated)
@@ -424,13 +424,13 @@
 # Echo Chamber (ACTIVITY_TYPE_STRIKE, world cross-checked)
 297 strike_tracker 0x4786c0e0 @generated start=224 hash=0x4328fcca type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
 # Dust Palace (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-298 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0xa218af73 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+298 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0xa218af73 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # Cerberus Vae III (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-299 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0xdadaa926 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+299 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0xdadaa926 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_STRIKE, world generated)
-300 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0xf9988d64 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
+300 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0xf9988d64 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-301 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x31b3e49d type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+301 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x31b3e49d type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # The Devils' Lair (ACTIVITY_TYPE_STRIKE, world cross-checked)
 302 cosmo_portal_1 0x4786c0e0 @generated start=160 hash=0xfbfdf050 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # The Will of Crota (ACTIVITY_TYPE_STRIKE, world cross-checked)
@@ -478,17 +478,17 @@
 # Echo Chamber (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
 325 strike_tracker 0x4786c0e0 @generated start=224 hash=0x9ce51d2b type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
 # Dust Palace (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-326 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x0961959c type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+326 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x0961959c type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # Cerberus Vae III (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-327 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x823334e3 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+327 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x823334e3 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-328 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x13c299a2 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
+328 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x13c299a2 type=0xac34f818 type2=0xac34f818 place=0xa776c5b6
 # The Shadow Thief (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
 329 strike_vampire 0xf29221f5 @generated start=24 hash=0x8df84c41 type=0xac34f818 type2=0xac34f818 place=0xba7b60b2
 # Blighted Chalice (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
 330 strike_kingpin 0x4786c0e0 @generated start=112 hash=0x7b8b5941 type=0xac34f818 type2=0xac34f818 place=0xba7b60b2
 # Winter's Run (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-331 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0x8258ae75 type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
+331 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0x8258ae75 type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
 # Prison of Elders (ARENA, world generated; no script of its own: runs the world's default @activity (another level's flow))
 335 arena_champion 0x24c67333 @generated start=8 hash=0x5c784b7b type=0x288be48a type2=0x288be48a place=0x95c17d0f
 # Prison of Elders: Taken (ARENA, world generated; no script: a start-only stub)
@@ -504,11 +504,11 @@
 # Blighted Chalice (ACTIVITY_TYPE_STRIKE, world generated)
 341 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xacb681d8 type=0xf502dd07 type2=0xf502dd07 place=0xba7b60b2
 # Winter's Run (ACTIVITY_TYPE_STRIKE_PLAYLIST, world generated)
-342 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xb9fa7e3e type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
+342 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xb9fa7e3e type=0xac34f818 type2=0xac34f818 place=0xe6bbd7c8
 # Wrath of the Machine (ACTIVITY_TYPE_RAID, world generated)
-380 raid_promise 0x24c67333 @generated start=0 hash=0x0f8af752 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
+380 raid_promise 0x24c67333 @generated start=168 hash=0x0f8af752 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
 # Wrath of the Machine (ACTIVITY_TYPE_RAID, world generated)
-381 raid_promise 0x24c67333 @generated start=0 hash=0x52bb19d0 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
+381 raid_promise 0x24c67333 @generated start=168 hash=0x52bb19d0 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
 # - (STORY_CINEMATIC, world generated; no script: a start-only stub)
 382 cinematic_peace 0x4786c0e0 @generated start=0 hash=0xa938696a kind=cinematic type=0x648999f4 type2=0x4d78882e place=0xdf617463
 # - (STORY_CINEMATIC, world generated; no script: a start-only stub)
@@ -518,33 +518,33 @@
 # King of the Mountain (ACTIVITY_TYPE_STORY, world generated)
 388 mission_pug 0x4786c0e0 @generated start=9 hash=0x10a30d52 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
-389 mission_beagle 0x4786c0e0 @generated start=0 hash=0xbff1ca66 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+389 mission_beagle 0x4786c0e0 @generated start=88 hash=0xbff1ca66 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
-390 mission_beagle 0x4786c0e0 @generated start=0 hash=0x983a7534 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+390 mission_beagle 0x4786c0e0 @generated start=88 hash=0x983a7534 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Plaguelands (ACTIVITY_TYPE_STORY, world generated)
-391 mission_hound 0x4786c0e0 @generated start=0 hash=0x91d27fae type=0x648999f4 type2=0x648999f4 place=0xdf617463
+391 mission_hound 0x4786c0e0 @generated start=112 hash=0x91d27fae type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Plaguelands (ACTIVITY_TYPE_STORY, world generated)
-392 mission_hound 0x4786c0e0 @generated start=0 hash=0x0cfe824c type=0x648999f4 type2=0x648999f4 place=0xdf617463
+392 mission_hound 0x4786c0e0 @generated start=112 hash=0x0cfe824c type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # Download Complete (ACTIVITY_TYPE_STORY, world generated)
-393 mission_pitbull 0x4786c0e0 @generated start=0 hash=0x6a480e60 type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
+393 mission_pitbull 0x4786c0e0 @generated start=40 hash=0x6a480e60 type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
 # Download Complete (ACTIVITY_TYPE_STORY, world generated)
-394 mission_pitbull 0x4786c0e0 @generated start=0 hash=0xe13119ca type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
+394 mission_pitbull 0x4786c0e0 @generated start=40 hash=0xe13119ca type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
 # The Iron Tomb (ACTIVITY_TYPE_STORY, world generated)
-395 mission_mutt 0x4786c0e0 @generated start=0 hash=0x096a9722 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+395 mission_mutt 0x4786c0e0 @generated start=40 hash=0x096a9722 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Iron Tomb (ACTIVITY_TYPE_STORY, world generated)
-396 mission_mutt 0x4786c0e0 @generated start=0 hash=0x19af39e0 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+396 mission_mutt 0x4786c0e0 @generated start=40 hash=0x19af39e0 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Wretched Eye (ACTIVITY_TYPE_STRIKE, world generated)
-426 strike_oath 0x4786c0e0 @generated start=0 hash=0xb8e131b2 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+426 strike_oath 0x4786c0e0 @generated start=24 hash=0xb8e131b2 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # The Wretched Eye (Strike, world generated)
-427 strike_oath 0x4786c0e0 @generated start=0 hash=0x9ecc94c2 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+427 strike_oath 0x4786c0e0 @generated start=24 hash=0x9ecc94c2 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # The Wretched Eye (ACTIVITY_TYPE_STRIKE, world generated)
-428 strike_oath 0x4786c0e0 @generated start=0 hash=0xf47550b0 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+428 strike_oath 0x4786c0e0 @generated start=24 hash=0xf47550b0 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # Sepiks Perfected (ACTIVITY_TYPE_STRIKE, world generated)
-429 strike_starfish 0xf29221f5 @generated start=0 hash=0xcb0da88c type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+429 strike_starfish 0xf29221f5 @generated start=112 hash=0xcb0da88c type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # Sepiks Perfected (Strike, world generated)
-430 strike_starfish 0xf29221f5 @generated start=0 hash=0x1cbaff48 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+430 strike_starfish 0xf29221f5 @generated start=112 hash=0x1cbaff48 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # Sepiks Perfected (ACTIVITY_TYPE_STRIKE, world generated)
-431 strike_starfish 0xf29221f5 @generated start=0 hash=0x8e8461c6 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+431 strike_starfish 0xf29221f5 @generated start=112 hash=0x8e8461c6 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # The Abomination Heist (ACTIVITY_TYPE_STRIKE, world generated)
 432 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0x1841e965 type=0xf502dd07 type2=0xf502dd07 place=0xba7b60b2
 # The Abomination Heist (Strike, world generated)
@@ -576,29 +576,29 @@
 # The Shadow Thief (ACTIVITY_TYPE_STRIKE, world generated)
 446 strike_vampire 0xf29221f5 @generated start=24 hash=0x8d8e1806 type=0xf502dd07 type2=0xf502dd07 place=0xba7b60b2
 # Dust Palace (Strike, world generated)
-447 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x0b9487ff type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+447 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x0b9487ff type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # Dust Palace (ACTIVITY_TYPE_STRIKE, world generated)
-448 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0xca52b829 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
+448 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0xca52b829 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
 # Cerberus Vae III (Strike, world generated)
-449 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x67b76e22 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+449 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x67b76e22 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # Cerberus Vae III (ACTIVITY_TYPE_STRIKE, world generated)
-450 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0xeaf62110 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
+450 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0xeaf62110 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
 # The Undying Mind (Strike, world generated)
-451 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x725eed89 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+451 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x725eed89 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_STRIKE, world generated)
-452 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x09e2abb3 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
+452 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x09e2abb3 type=0xf502dd07 type2=0xf502dd07 place=0xa776c5b6
 # Blighted Chalice (Strike, world generated)
 453 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xc749d1a8 type=0x8d8d4498 type2=0x8d8d4498 place=0xba7b60b2
 # Blighted Chalice (ACTIVITY_TYPE_STRIKE, world generated)
 454 strike_kingpin 0x4786c0e0 @generated start=112 hash=0x85d13126 type=0xf502dd07 type2=0xf502dd07 place=0xba7b60b2
 # Winter's Run (Strike, world generated)
-455 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xe842eb0e type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
+455 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xe842eb0e type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
 # Winter's Run (ACTIVITY_TYPE_STRIKE, world generated)
-456 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xca94d794 type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
+456 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xca94d794 type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
 # Bad Blood (QUEST, world generated)
-457 mission_word 0x4786c0e0 @generated start=0 hash=0x1e5d00f1 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
+457 mission_word 0x4786c0e0 @generated start=8 hash=0x1e5d00f1 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # A Khvostov Rising (QUEST, world generated)
-458 mission_memory 0x4786c0e0 @generated start=0 hash=0x85cf1f3c type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
+458 mission_memory 0x4786c0e0 @generated start=80 hash=0x85cf1f3c type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # A Symbol of Honor (QUEST, world generated)
 459 mission_research 0x4786c0e0 @generated start=0 hash=0xa350e5b6 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # Beauty in Delivery (QUEST, world generated)
@@ -610,11 +610,11 @@
 # Shield Brothers (Strike, world generated)
 464 strike_overlord 0xf29221f5 @generated start=152 hash=0x17044d35 type=0x224e8c03 type2=0x224e8c03 place=0x23938e94
 # Dust Palace (Strike, world generated)
-465 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x9f1899ed type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+465 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x9f1899ed type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # Cerberus Vae III (Strike, world generated)
-466 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0xb544b582 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+466 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0xb544b582 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # The Undying Mind (Strike, world generated)
-467 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x3d0205c3 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
+467 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x3d0205c3 type=0x224e8c03 type2=0x224e8c03 place=0xa776c5b6
 # The Devils' Lair (Strike, world generated)
 468 cosmo_portal_1 0x4786c0e0 @generated start=160 hash=0x894a6b4c type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # The Will of Crota (Strike, world generated)
@@ -636,13 +636,13 @@
 # Blighted Chalice (Strike, world generated)
 477 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xa0a761dc type=0x224e8c03 type2=0x224e8c03 place=0xba7b60b2
 # Winter's Run (Strike, world generated)
-478 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xdf091676 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
+478 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xdf091676 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # Echo Chamber (Strike, world generated)
 479 strike_tracker 0x4786c0e0 @generated start=224 hash=0x267ff846 type=0x224e8c03 type2=0x224e8c03 place=0xe6bbd7c8
 # The Wretched Eye (Strike, world generated)
-480 strike_oath 0x4786c0e0 @generated start=0 hash=0xd3e6bb02 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
+480 strike_oath 0x4786c0e0 @generated start=24 hash=0xd3e6bb02 type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # Sepiks Perfected (Strike, world generated)
-481 strike_starfish 0xf29221f5 @generated start=0 hash=0x3e47a9fc type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
+481 strike_starfish 0xf29221f5 @generated start=112 hash=0x3e47a9fc type=0x224e8c03 type2=0x224e8c03 place=0xdf617463
 # The Abomination Heist (Strike, world generated)
 482 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0x62efe275 type=0x224e8c03 type2=0x224e8c03 place=0xba7b60b2
 # Fallen S.A.B.E.R. (ACTIVITY_TYPE_NIGHTFALL, world generated)
@@ -652,11 +652,11 @@
 # Shield Brothers (ACTIVITY_TYPE_NIGHTFALL, world generated)
 486 strike_overlord 0xf29221f5 @generated start=152 hash=0x5d5c5b85 type=0x148adb33 type2=0x148adb33 place=0x23938e94
 # Dust Palace (ACTIVITY_TYPE_NIGHTFALL, world generated)
-487 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x0c0cd45d type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+487 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x0c0cd45d type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # Cerberus Vae III (ACTIVITY_TYPE_NIGHTFALL, world generated)
-488 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x9c750d32 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+488 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x9c750d32 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_NIGHTFALL, world generated)
-489 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x91475c73 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+489 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x91475c73 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # The Devils' Lair (ACTIVITY_TYPE_NIGHTFALL, world generated)
 490 cosmo_portal_1 0x4786c0e0 @generated start=160 hash=0xb7746e3c type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Will of Crota (ACTIVITY_TYPE_NIGHTFALL, world generated)
@@ -678,13 +678,13 @@
 # Blighted Chalice (ACTIVITY_TYPE_NIGHTFALL, world generated)
 499 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xbab6abcc type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # Winter's Run (ACTIVITY_TYPE_NIGHTFALL, world generated)
-500 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0x0c7a54e6 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
+500 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0x0c7a54e6 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # Echo Chamber (ACTIVITY_TYPE_NIGHTFALL, world generated)
 501 strike_tracker 0x4786c0e0 @generated start=224 hash=0xcadc5836 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # The Wretched Eye (ACTIVITY_TYPE_NIGHTFALL, world generated)
-502 strike_oath 0x4786c0e0 @generated start=0 hash=0x4f43c012 type=0x148adb33 type2=0x148adb33 place=0xdf617463
+502 strike_oath 0x4786c0e0 @generated start=24 hash=0x4f43c012 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # Sepiks Perfected (ACTIVITY_TYPE_NIGHTFALL, world generated)
-503 strike_starfish 0xf29221f5 @generated start=0 hash=0x846759ec type=0x148adb33 type2=0x148adb33 place=0xdf617463
+503 strike_starfish 0xf29221f5 @generated start=112 hash=0x846759ec type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Abomination Heist (ACTIVITY_TYPE_NIGHTFALL, world generated)
 504 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0x3ab23c85 type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # The Will of Crota (Strike, world generated)
@@ -698,21 +698,21 @@
 # Echo Chamber (Strike, world generated)
 510 strike_tracker 0x4786c0e0 @generated start=224 hash=0x62205d5f type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
 # Dust Palace (Strike, world generated)
-511 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0xfd7bdb98 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+511 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0xfd7bdb98 type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # Cerberus Vae III (Strike, world generated)
-512 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x8edb60df type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+512 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x8edb60df type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # The Undying Mind (Strike, world generated)
-513 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0x3c90b5ce type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
+513 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0x3c90b5ce type=0x8d8d4498 type2=0x8d8d4498 place=0xa776c5b6
 # The Shadow Thief (Strike, world generated)
 514 strike_vampire 0xf29221f5 @generated start=24 hash=0xd587e05d type=0x8d8d4498 type2=0x8d8d4498 place=0xba7b60b2
 # Blighted Chalice (Strike, world generated)
 515 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xc90c912d type=0x8d8d4498 type2=0x8d8d4498 place=0xba7b60b2
 # Winter's Run (Strike, world generated)
-516 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0xdb245fb1 type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
+516 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0xdb245fb1 type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
 # The Wretched Eye (Strike, world generated)
-517 strike_oath 0x4786c0e0 @generated start=0 hash=0x81e06b41 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+517 strike_oath 0x4786c0e0 @generated start=24 hash=0x81e06b41 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # Sepiks Perfected (Strike, world generated)
-518 strike_starfish 0xf29221f5 @generated start=0 hash=0x87331a7f type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+518 strike_starfish 0xf29221f5 @generated start=112 hash=0x87331a7f type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # The Abomination Heist (Strike, world generated)
 519 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0x55527e02 type=0x8d8d4498 type2=0x8d8d4498 place=0xba7b60b2
 # The Last Array (ACTIVITY_TYPE_STORY, world generated)
@@ -782,29 +782,29 @@
 # The Shadow Thief (ACTIVITY_TYPE_STRIKE, world generated)
 557 strike_oyster 0xf29221f5 @generated start=24 hash=0xb5771394 type=0xf502dd07 type2=0xf502dd07 place=0xba7b60b2
 # The Nexus (ACTIVITY_TYPE_STRIKE, world generated)
-558 strike_lobster 0xf29221f5 @generated start=0 hash=0xd5067d71 type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
+558 strike_lobster 0xf29221f5 @generated start=120 hash=0xd5067d71 type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
 # The Nexus (Strike, world generated)
-559 strike_lobster 0xf29221f5 @generated start=0 hash=0x0e787bfb type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
+559 strike_lobster 0xf29221f5 @generated start=120 hash=0x0e787bfb type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
 # The Nexus (ACTIVITY_TYPE_STRIKE, world generated)
-560 strike_lobster 0xf29221f5 @generated start=0 hash=0xcb9b417d type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
+560 strike_lobster 0xf29221f5 @generated start=120 hash=0xcb9b417d type=0xf502dd07 type2=0xf502dd07 place=0xe6bbd7c8
 # The Will of Crota (ACTIVITY_TYPE_STRIKE, world generated)
-561 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0xa1fe3482 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+561 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0xa1fe3482 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # The Will of Crota (Strike, world generated)
-562 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0xfb3e5c72 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+562 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0xfb3e5c72 type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # The Will of Crota (ACTIVITY_TYPE_STRIKE, world generated)
-563 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0xe27544c0 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
+563 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0xe27544c0 type=0xf502dd07 type2=0xf502dd07 place=0xdf617463
 # The Shadow Thief (ACTIVITY_TYPE_NIGHTFALL, world generated)
 564 strike_oyster 0xf29221f5 @generated start=24 hash=0xfd912996 type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # The Nexus (ACTIVITY_TYPE_NIGHTFALL, world generated)
-565 strike_lobster 0xf29221f5 @generated start=0 hash=0x45b061c1 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
+565 strike_lobster 0xf29221f5 @generated start=120 hash=0x45b061c1 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # The Will of Crota (ACTIVITY_TYPE_NIGHTFALL, world generated)
-566 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0x5abe52d2 type=0x148adb33 type2=0x148adb33 place=0xdf617463
+566 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0x5abe52d2 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Shadow Thief (Strike, world generated)
 567 strike_oyster 0xf29221f5 @generated start=24 hash=0x6c4402c9 type=0x8d8d4498 type2=0x8d8d4498 place=0xba7b60b2
 # The Nexus (Strike, world generated)
-568 strike_lobster 0xf29221f5 @generated start=0 hash=0xa6d7368c type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
+568 strike_lobster 0xf29221f5 @generated start=120 hash=0xa6d7368c type=0x8d8d4498 type2=0x8d8d4498 place=0xe6bbd7c8
 # The Will of Crota (Strike, world generated)
-569 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0xdace87cf type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
+569 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0xdace87cf type=0x8d8d4498 type2=0x8d8d4498 place=0xdf617463
 # The Last Array (ACTIVITY_TYPE_STORY, world generated)
 578 act_cosmo_m4_dome_c 0x4786c0e0 @generated start=48 hash=0x080b9e45 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Sword of Crota (ACTIVITY_TYPE_STORY, world generated)
@@ -854,13 +854,13 @@
 # King of the Mountain (ACTIVITY_TYPE_STORY, world generated)
 601 mission_pug 0x4786c0e0 @generated start=9 hash=0x00a10294 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Walls Come Down (ACTIVITY_TYPE_STORY, world generated)
-602 mission_beagle 0x4786c0e0 @generated start=0 hash=0x007aeaf6 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+602 mission_beagle 0x4786c0e0 @generated start=88 hash=0x007aeaf6 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Plaguelands (ACTIVITY_TYPE_STORY, world generated)
-603 mission_hound 0x4786c0e0 @generated start=0 hash=0x4d411d52 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+603 mission_hound 0x4786c0e0 @generated start=112 hash=0x4d411d52 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # Download Complete (ACTIVITY_TYPE_STORY, world generated)
-604 mission_pitbull 0x4786c0e0 @generated start=0 hash=0xb386c864 type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
+604 mission_pitbull 0x4786c0e0 @generated start=40 hash=0xb386c864 type=0x648999f4 type2=0x648999f4 place=0xa776c5b6
 # The Iron Tomb (ACTIVITY_TYPE_STORY, world generated)
-605 mission_mutt 0x4786c0e0 @generated start=0 hash=0x42ec4fd2 type=0x648999f4 type2=0x648999f4 place=0xdf617463
+605 mission_mutt 0x4786c0e0 @generated start=40 hash=0x42ec4fd2 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # Restoration (ACTIVITY_TYPE_STORY, world generated)
 606 act_cosmo_m0_5_hangar 0x4786c0e0 @generated start=56 hash=0x720526ed type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # The Dark Within (ACTIVITY_TYPE_STORY, world generated)
@@ -874,7 +874,7 @@
 # Fist of Crota (ACTIVITY_TYPE_STORY, world generated)
 611 quest_bonzo_dlc01 0x4786c0e0 @generated start=16 hash=0xdf88df28 type=0x648999f4 type2=0x648999f4 place=0xdf617463
 # Ritual of Sacrifice (ACTIVITY_TYPE_STORY, world generated)
-612 quest_screw_dlc01 0x4786c0e0 @generated start=24 hash=0xc7660915 type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
+612 quest_screw_dlc01 0x4786c0e0 @generated start=88 hash=0xc7660915 type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # A Kell Rising (ACTIVITY_TYPE_STORY, world generated)
 613 mission_pursuit 0x4786c0e0 @generated start=8 hash=0x20cb2e43 type=0x648999f4 type2=0x648999f4 place=0xe6bbd7c8
 # The Silent Fang (ACTIVITY_TYPE_STORY, world generated)
@@ -892,17 +892,17 @@
 # Crota's End (RAID_MOON1, world generated)
 620 moon_raid_1 0x24c67333 @generated start=16 hash=0x8a903625 type=0x31ef6850 type2=0x31ef6850 place=0xba7b60b2
 # King's Fall (ACTIVITY_TYPE_RAID, world generated)
-621 raid_epiphany 0x4786c0e0 @generated start=0 hash=0x3c98ff0b type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
+621 raid_epiphany 0x4786c0e0 @generated start=72 hash=0x3c98ff0b type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
 # Wrath of the Machine (ACTIVITY_TYPE_RAID, world generated)
-622 raid_promise 0x24c67333 @generated start=0 hash=0x19a3bc56 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
+622 raid_promise 0x24c67333 @generated start=168 hash=0x19a3bc56 type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
 # Vault of Glass (ACTIVITY_TYPE_RAID, world generated)
 623 venus_raid_1 0x4786c0e0 @generated start=224 hash=0x33133b22 type=0x79cbded5 type2=0x79cbded5 place=0xe6bbd7c8
 # Crota's End (RAID_MOON1, world generated)
 624 moon_raid_1 0x24c67333 @generated start=16 hash=0xee787c8a type=0x31ef6850 type2=0x31ef6850 place=0xba7b60b2
 # King's Fall (ACTIVITY_TYPE_RAID, world generated)
-625 raid_epiphany 0x4786c0e0 @generated start=0 hash=0xed28f628 type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
+625 raid_epiphany 0x4786c0e0 @generated start=72 hash=0xed28f628 type=0x79cbded5 type2=0x79cbded5 place=0x23938e94
 # Wrath of the Machine (ACTIVITY_TYPE_RAID, world generated)
-626 raid_promise 0x24c67333 @generated start=0 hash=0xc80c4bbf type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
+626 raid_promise 0x24c67333 @generated start=168 hash=0xc80c4bbf type=0x79cbded5 type2=0x79cbded5 place=0xdf617463
 # Fallen S.A.B.E.R. (ACTIVITY_TYPE_NIGHTFALL, world generated)
 628 strike_reliquary 0xf29221f5 @generated start=88 hash=0xf9392a87 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Sunless Cell (ACTIVITY_TYPE_NIGHTFALL, world generated)
@@ -910,11 +910,11 @@
 # Shield Brothers (ACTIVITY_TYPE_NIGHTFALL, world generated)
 630 strike_overlord 0xf29221f5 @generated start=152 hash=0xc3613d78 type=0x148adb33 type2=0x148adb33 place=0x23938e94
 # Dust Palace (ACTIVITY_TYPE_NIGHTFALL, world generated)
-631 mars_portal_1_com01 0x4786c0e0 @generated start=0 hash=0x109d97c6 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+631 mars_portal_1_com01 0x4786c0e0 @generated start=48 hash=0x109d97c6 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # Cerberus Vae III (ACTIVITY_TYPE_NIGHTFALL, world generated)
-632 mars_portal_2_com01 0x4786c0e0 @generated start=0 hash=0x23ffd531 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+632 mars_portal_2_com01 0x4786c0e0 @generated start=112 hash=0x23ffd531 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # The Undying Mind (ACTIVITY_TYPE_NIGHTFALL, world generated)
-633 mars_portal_3_com01 0xf29221f5 @generated start=0 hash=0xbdff06b0 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
+633 mars_portal_3_com01 0xf29221f5 @generated start=88 hash=0xbdff06b0 type=0x148adb33 type2=0x148adb33 place=0xa776c5b6
 # The Devils' Lair (ACTIVITY_TYPE_NIGHTFALL, world generated)
 634 cosmo_portal_1 0x4786c0e0 @generated start=160 hash=0x5356fa31 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Will of Crota (ACTIVITY_TYPE_NIGHTFALL, world generated)
@@ -936,21 +936,21 @@
 # Blighted Chalice (ACTIVITY_TYPE_NIGHTFALL, world generated)
 643 strike_kingpin 0x4786c0e0 @generated start=112 hash=0xc9b5f003 type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # Winter's Run (ACTIVITY_TYPE_NIGHTFALL, world generated)
-644 venus_portal_2_redux 0x4786c0e0 @generated start=0 hash=0x724e51b3 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
+644 venus_portal_2_redux 0x4786c0e0 @generated start=24 hash=0x724e51b3 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # Echo Chamber (ACTIVITY_TYPE_NIGHTFALL, world generated)
 645 strike_tracker 0x4786c0e0 @generated start=224 hash=0x7d782e65 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # The Wretched Eye (ACTIVITY_TYPE_NIGHTFALL, world generated)
-646 strike_oath 0x4786c0e0 @generated start=0 hash=0xb4a78e87 type=0x148adb33 type2=0x148adb33 place=0xdf617463
+646 strike_oath 0x4786c0e0 @generated start=24 hash=0xb4a78e87 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # Sepiks Perfected (ACTIVITY_TYPE_NIGHTFALL, world generated)
-647 strike_starfish 0xf29221f5 @generated start=0 hash=0x30eab551 type=0x148adb33 type2=0x148adb33 place=0xdf617463
+647 strike_starfish 0xf29221f5 @generated start=112 hash=0x30eab551 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 # The Abomination Heist (ACTIVITY_TYPE_NIGHTFALL, world generated)
 648 strike_turtle_dlc03 0xf29221f5 @generated start=24 hash=0xbe8d466c type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # The Shadow Thief (ACTIVITY_TYPE_NIGHTFALL, world generated)
 649 strike_oyster 0xf29221f5 @generated start=24 hash=0x187567f3 type=0x148adb33 type2=0x148adb33 place=0xba7b60b2
 # The Nexus (ACTIVITY_TYPE_NIGHTFALL, world generated)
-650 strike_lobster 0xf29221f5 @generated start=0 hash=0x0209ee76 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
+650 strike_lobster 0xf29221f5 @generated start=120 hash=0x0209ee76 type=0x148adb33 type2=0x148adb33 place=0xe6bbd7c8
 # The Will of Crota (ACTIVITY_TYPE_NIGHTFALL, world generated)
-651 strike_dolphin_dlc03 0xf29221f5 @generated start=0 hash=0xc144c4a1 type=0x148adb33 type2=0x148adb33 place=0xdf617463
+651 strike_dolphin_dlc03 0xf29221f5 @generated start=88 hash=0xc144c4a1 type=0x148adb33 type2=0x148adb33 place=0xdf617463
 #
 # Without a world (not served by the bridge until the world tables bind them):
 #   71 Vanguard Nightfall (Strike): no world in the world tables (playlist: launches another activity)

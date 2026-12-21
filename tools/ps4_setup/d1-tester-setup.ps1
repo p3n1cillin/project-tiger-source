@@ -301,8 +301,41 @@ $pkgDir = if ($haveGame) { Join-Path $baseDir 'packages' } else { $null }
 $pkgs = @(if ($pkgDir -and (Test-Path -LiteralPath $pkgDir -PathType Container)) { Get-ChildItem -LiteralPath $pkgDir -Filter '*.pkg' -File -ErrorAction SilentlyContinue })
 $updPkgDir = if ($haveGame -and $dump -and $dump.Kind -eq 'split' -and $dump.Update) { Join-Path $dump.Update 'packages' } else { $null }
 $updPkgs = @(if ($updPkgDir -and (Test-Path -LiteralPath $updPkgDir -PathType Container)) { Get-ChildItem -LiteralPath $updPkgDir -Filter '*.pkg' -File -ErrorAction SilentlyContinue })
-Add-Check 'packages' (($pkgs.Count + $updPkgs.Count) -gt 0) $(if ($updPkgDir -and ($pkgs.Count -or $updPkgs.Count)) { "$($pkgs.Count) in base + $($updPkgs.Count) in update (split dump; $pkgDir$(if ($updPkgs.Count) { " and $updPkgDir" }))" } elseif ($pkgs.Count) { "$($pkgs.Count) package file(s) in $pkgDir" } elseif ($pkgDir) { "no .pkg files in $pkgDir" } else { 'no D1_GAME folder' }) `
+# The count says nothing about damaged contents (the game later stops with error -65). d1-pkg checks each file's own checksums on its header tables and
+# a first, middle and last block (--sample); a pass is remembered beside the manifest, keyed by the files' count, total size and newest write time.
+$pkgNote = ''
+$pkgDamaged = @()
+$allPkgs = @($pkgs) + @($updPkgs)
+$pkgTool = if ($PkgExe) { $PkgExe } elseif ($serverBin) { Join-Path $serverBin "d1-pkg$Exe" } else { $null }
+if ($allPkgs.Count -gt 0 -and $pkgTool -and (Test-Path -LiteralPath $pkgTool -PathType Leaf)) {
+    $pkgKey = '{0}|{1}|{2}' -f $allPkgs.Count, ($allPkgs | Measure-Object Length -Sum).Sum, ($allPkgs | ForEach-Object { $_.LastWriteTimeUtc.Ticks } | Measure-Object -Maximum).Maximum
+    $pkgCache = if ($manifestPath) { Join-Path (Split-Path $manifestPath -Parent) 'package-check.json' } else { $null }
+    $cached = $false
+    if ($pkgCache -and (Test-Path -LiteralPath $pkgCache -PathType Leaf)) { try { $cached = (Get-Content -LiteralPath $pkgCache -Raw | ConvertFrom-Json).passed -eq $pkgKey } catch { } }
+    if ($cached) { $pkgNote = '; contents checked before, nothing changed since' }
+    else {
+        $dirArgs = @('--dir', $pkgDir); if ($updPkgs.Count) { $dirArgs += @('--dir', $updPkgDir) }
+        $pkgOut = $null; $pkgCode = $null
+        try { $pkgOut = @(& $pkgTool @dirArgs verify --sample 2>&1 | ForEach-Object { "$_" }); $pkgCode = $LASTEXITCODE } catch { }
+        $pkgDamaged = @($pkgOut | Where-Object { $_ -match '^DAMAGED ' } | ForEach-Object { $_.Substring(8).Trim() })
+        if ($pkgDamaged.Count -eq 0) {
+            if ($null -eq $pkgCode -or $pkgCode -ne 0) { $pkgNote = '; contents not checked (this d1-pkg could not run the check)' }
+            else {
+                $pkgNote = '; contents checked against their own checksums'
+                if ($pkgCache) { try { [IO.File]::WriteAllText($pkgCache, (@{ passed = $pkgKey } | ConvertTo-Json)) } catch { } }
+            }
+        }
+    }
+}
+elseif ($allPkgs.Count -gt 0) { $pkgNote = '; contents not checked (d1-pkg not found)' }
+if ($pkgDamaged.Count -gt 0) {
+    Add-Check 'packages' $false "$($pkgDamaged.Count) of $($allPkgs.Count) game package files are damaged: $((@($pkgDamaged | Select-Object -First 3)) -join ', ')$(if ($pkgDamaged.Count -gt 3) { '...' })" `
+        'Copy or dump the game again: these files do not match their own checksums.'
+}
+else {
+Add-Check 'packages' (($pkgs.Count + $updPkgs.Count) -gt 0) "$(if ($updPkgDir -and ($pkgs.Count -or $updPkgs.Count)) { "$($pkgs.Count) in base + $($updPkgs.Count) in update (split dump; $pkgDir$(if ($updPkgs.Count) { " and $updPkgDir" }))" } elseif ($pkgs.Count) { "$($pkgs.Count) package file(s) in $pkgDir" } elseif ($pkgDir) { "no .pkg files in $pkgDir" } else { 'no D1_GAME folder' })$pkgNote" `
     'The dump must include its packages folder (the game''s .pkg content files) beside eboot.bin.'
+}
 
 # -- modules ------------------------------------------------------------------------------------------
 # The game loads its libraries (sce_module\*.prx) from /app0. A copy that is not fully decrypted, or is damaged, makes the emulator stop a few seconds
