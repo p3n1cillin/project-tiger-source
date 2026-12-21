@@ -315,6 +315,19 @@ class FakeRelease(unittest.TestCase):
         finally:
             (self.override / 'act_a' / '.testers').unlink()
 
+    def test_orbit_overlay_takes_the_override_like_activity_sets(self):
+        def dirs(**env):
+            r, out = self.overlay('d1-orbit-env', str(self.rendered), D1H_SCRIPTS_OVERRIDE_DIR=str(self.override), **env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return dict(x.split('=', 1) for x in out['D1_SCRIPTS_DIR_FOR'].split(';'))
+        self.assertNotIn('override', dirs(D1H_DEV_TESTERS='tdev*', D1R_TESTER='together')['act_a'])
+        self.assertIn('override', dirs(D1H_DEV_TESTERS='tdev*', D1R_TESTER='tdev1')['act_a'])
+        (self.override / 'act_a' / '.testers').write_text('', encoding='utf-8')
+        try:
+            self.assertIn('override', dirs(D1R_TESTER='together')['act_a'], 'a .testers flag opens it to the shared set')
+        finally:
+            (self.override / 'act_a' / '.testers').unlink()
+
     def test_orbit_overlay(self):
         r, out = self.overlay('d1-orbit-env', str(self.rendered))
         self.assertEqual(r.returncode, 0, r.stderr)
