@@ -177,6 +177,25 @@ const STRIKES = [
     regions: { transit: [192], lobby: [96], subway: [176], catacombs: [32], uppergarden: [200] },
     minMembers: 10,
   },
+  {
+    world: "quest_nitrogen",
+    binder: 0x4786c0e0,
+    title: "Blood in the Garden",
+    phaseBundle: "quest_nitrogen",
+    start: ["uppergarden", "nitrogen_lower_garden_goto_phase"],
+    startSlice: 200,
+    phases: [
+      ["nitrogen_lower_garden_goto_phase", "uppergarden"],
+      ["nitrogen_lower_garden_main_phase", "lowergarden"],
+    ],
+    objectives: [
+      "nitrogen_lower_garden_goto_phase.nitrogen_goto_lower_garden_objective",
+      "nitrogen_lower_garden_main_phase.nitrogen_main_lower_garden_objective",
+    ],
+    encounters: { bundle_1e92ac86: 0x1e92ac86 },
+    regions: { uppergarden: [200], lowergarden: [104] },
+    minMembers: 10,
+  },
 ];
 
 
