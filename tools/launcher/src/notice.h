@@ -79,7 +79,7 @@ std::string newestMarkFile(const std::vector<std::string>& names);
 
 // What the launcher adds to the session environment for the emulator, as name/value pairs in order. An empty value means "remove the variable
 // from the block" (never set it empty): D1_NOTICE_FILE is dropped when the feature is off or `noticeFile` is unknown, D1_MARK_FILE when `markFile`
-// is unknown; D1_REPORT_REQUEST and D1_REPORT_RESULT follow it, dropped the same way when `reportRequest` / `reportResult` is empty. D1_ITEMS_URL is there only when `hosted` (This PC leaves any value of the shell alone): `itemsUrl` when given and `testServer` (the item manager is a Test server feature), else removed.
+// is unknown; D1_REPORT_REQUEST and D1_REPORT_RESULT follow it, dropped the same way when `reportRequest` / `reportResult` is empty. D1_ITEMS_URL is always there: `itemsUrl` when given and `testServer` (the item manager is a Test server feature), else removed (a value of the shell is not passed on).
 // D1_LAUNCHER_SERVERS ("ours", "this-pc", or "test" / "test-this-pc" when `testServer`) is always there and last.
 std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
                                                                           std::string_view itemsUrl = {}, std::string_view reportRequest = {},

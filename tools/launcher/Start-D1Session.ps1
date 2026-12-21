@@ -166,7 +166,8 @@ if ($Settings -and (Test-Path -LiteralPath $Settings -PathType Leaf)) {
 # (the F10 teleport) does not reach their emulator. The launcher says which place this is in D1_LAUNCHER_SERVERS.
 $testOnlyKnobs = @('D1_TELEPORT')
 $testServer = $env:D1_LAUNCHER_SERVERS -in 'test', 'test-this-pc'
-if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs.Remove($k) } }
+# An empty value unsets: the knob is also removed from an emulator environment the launcher or the user's shell already carries.
+if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs[$k] = '' } }
 # Launcher sessions always have the D1 Video controls (the F10 panel), at 1920x1080 too, whatever launcher.env says: older Settings
 # saves wrote D1_VIDEO=0 at that size. The lab profiles (lab-base.env) keep them off; this script's sessions are the launcher's.
 # The emulator takes D1_FPS over a frame rate saved in config.json, and the launcher writes the render size for the session.

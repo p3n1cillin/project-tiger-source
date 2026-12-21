@@ -143,9 +143,10 @@ class SessionScript(unittest.TestCase):
                              env={**os.environ, "D1_SCRIPT": script})
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    def _dry(self, session, settings_text, servers=None):
+    def _dry(self, session, settings_text, servers=None, extra_env=None):
         env = dict(os.environ)
         env.pop("D1_LAUNCHER_SERVERS", None)
+        env.update(extra_env or {})
         if servers:
             env["D1_LAUNCHER_SERVERS"] = servers
         with tempfile.TemporaryDirectory() as lab:
@@ -161,13 +162,18 @@ class SessionScript(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_test_only_knobs_reach_the_test_servers_only(self):
-        # Our servers and This PC are the original game: a saved D1_TELEPORT is dropped there, kept on both Test servers.
-        for servers, kept in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True)):
-            out = self._dry("orbit", "D1_TELEPORT=1\n", servers)
-            self.assertEqual(any(line.split()[-3:] == ["D1_TELEPORT", "=", "1"] for line in out.splitlines()), kept, servers)
-        # the Test server on This PC keeps its own Guardian store; the others use the shared one
-        for servers, own in (("this-pc", False), ("test", False), ("test-this-pc", True)):
-            self.assertEqual("player-store-test" in self._dry("orbit", "", servers), own, servers)
+        # Our servers and This PC are the original game: D1_TELEPORT, saved in launcher.env or carried by the shell, is dropped there on every
+        # session path; both Test servers keep the saved one. The Test server on This PC has its own Guardian store, on every path.
+        def has(out, key, value):
+            return any(line.split()[-3:] == [key, "=", value] or line.split()[-2:] == [key, value] for line in out.splitlines())
+        for session in ("orbit", "mission1", "tower"):
+            for servers, test in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True)):
+                where = f"{session} {servers}"
+                out = self._dry(session, "D1_TELEPORT=1\n", servers, {"D1_TELEPORT": "1"})
+                self.assertEqual(has(out, "D1_TELEPORT", "1"), test, where)
+                out = self._dry(session, "", servers, {"D1_TELEPORT": "1"})
+                self.assertEqual(has(out, "D1_TELEPORT", "1"), False, where + " (shell only)")
+                self.assertEqual("player-store-test" in out, servers == "test-this-pc", where)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_a_geared_profile_built_by_an_older_script_is_built_again(self):
