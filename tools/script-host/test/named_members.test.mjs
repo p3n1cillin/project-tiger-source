@@ -106,6 +106,14 @@ describe("named members", () => {
     assert.equal(n.reportMember(boss, false), undefined, "a new placement forgets the wave before's 0");
   });
 
+  it("a new placement drops the wave before's alive reports", () => {
+    const n = new NamedMembers(content, types);
+    const sq = { bundle: B, typeIndex: 6 };
+    n.reportMember({ bundle: B, typeIndex: 7 }, true);
+    n.placed(sq);
+    assert.equal(n.squadCount(sq, 0), 0, "a stale alive report does not hold the 0");
+  });
+
   it("does nothing without row names", () => {
     const n = new NamedMembers([{ bundle: B, rows: [{ typeId: 1, typeIndex: 1 }] }], types);
     const changes = [squad(1, { bodies: 1, wave: 0 })];

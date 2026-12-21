@@ -5,7 +5,8 @@
 //
 // A named member is an Actor row named <squad>__<member> beside its Squad row in the same bundle (sq_tank__tank,
 // sq_bossbattle_boss01__servitor, sq_objective_fallen01d__shank01). Two things go wrong without this, both seen in
-// Devil's Lair on 56578 (the restored scripts, emulator bec4647):
+// Devil's Lair on 56578 (the restored scripts, emulator bec4647); the third behaviour, squadCount(), is
+// D1_AH_SCRIPTS_SQUAD_COUNTS=1 (below):
 //
 //   - A squad whose script places only its members (place_shanks(): each __shankNN.place(), never the squad) leaves
 //     the squad row never placed, and the host serves a never-placed squad as the client's default (row_encoders.rs
@@ -78,9 +79,11 @@ export class NamedMembers {
     return { bundle: item.bundle >>> 0, typeIndex: Number(squadKey.split(":")[1]) };
   }
 
-  // A new placement of a squad: its last client count is from the wave before.
+  // A new placement of a squad: its last client count and its members' alive reports are from the wave before. A
+  // stale alive=true would otherwise hold the squad's 0 off for good (squadCount) and block alive_count() == 0.
   placed(item) {
     this.clientCount.delete(keyOf(item));
+    for (const m of this.squads.get(keyOf(item))?.members ?? []) this.memberAlive.delete(`${item.bundle >>> 0}:${m}`);
   }
 
   // A squad's reported count as the scripts read it: 0 holds only when none of its named members is reported alive.
