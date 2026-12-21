@@ -16,7 +16,7 @@
 // set_flag (5) and ability (9) have no 56578 layout in the host yet: each goes as a sleep of 0 s, so the script keeps
 // its atom count and the client's reported pc still counts the script's own atoms (session.mjs actorCommands).
 //
-// Seen in game: Devil's Lair on the restored scripts (56578, emulator bec4647): the Walker's skiff flew in on its
+// Seen in game: Devil's Lair (56578, emulator bec4647): the Walker's skiff flew in on its
 // entry path, dropped the Walker and flew out on its exit path, the client's reports stepping through both scripts.
 
 const named = (a) => {
