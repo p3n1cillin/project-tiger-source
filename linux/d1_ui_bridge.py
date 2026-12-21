@@ -86,7 +86,7 @@ def parse_action(text):
             return None, "unknown friends op"
         if p["op"] != "refresh" and not name_ok(p.get("name")):
             return None, "friends/action requires a valid payload.name"
-    return {"type": kind, **p}, ""
+    return {**p, "type": kind}, ""
 
 
 def test_refused(mode):
@@ -218,6 +218,7 @@ def find_dist(here):
 # channel is up are queued. The page gets parsed objects as event.data, as WebView2 gives them.
 SHIM = """
 (function () {
+  if (location.origin !== "__ORIGIN__") return;     // only our own loopback server's page gets the bridge (the launcher fills the origin in)
   var queue = [], listeners = [], host = null;
   window.chrome = window.chrome || {};
   window.chrome.webview = {

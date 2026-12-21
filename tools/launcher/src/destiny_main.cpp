@@ -2361,7 +2361,7 @@ void webUiMessage(const std::string& json) {
     case d1l::ActionType::SetLanguage: {  // the Settings' game language: D1_LAUNCHER_LANGUAGE, written to the emulator's config for each session
         const std::wstring file = settingsFile();
         auto knobs = d1l::parseKnobs(readFile(file));
-        knobs[kKnobLanguage] = std::to_string(action.language);
+        knobs[d1l::kKnobLanguage] = std::to_string(action.language);
         const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
         logEvent(ok ? L"settings: game language changed" : L"settings: could not save the game language");
         postWebUiState();

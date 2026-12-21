@@ -425,14 +425,28 @@ client_patch() {
 
 # Starts the emulator (background; its pid is $EMU_PID) with the profile's knobs. $1 = run folder, $2 = a file of KEY=VALUE lines.
 # The launcher's game language (D1_LAUNCHER_LANGUAGE: a PS4 system language id): General.console_language of the emulator's config.json, set
-# before each start. Nothing set: the file stays as it is. A config.json that does not parse is left alone.
+# before each start, only when it differs. Written through a temporary file in the same folder (config.json.bak is kept once). Nothing set, or a
+# config.json that does not parse or whose General is not an object: the file stays as it is.
 apply_language() {
     [[ "${D1_LAUNCHER_LANGUAGE:-}" =~ ^(0|1|2|3|4|5|17)$ && -f "$EMU_USER/config.json" ]] || return 0
     python3 -I - "$EMU_USER/config.json" "$D1_LAUNCHER_LANGUAGE" <<'PY' || say "game language: config.json was left as it is"
-import json, sys, pathlib
-p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text(encoding="utf-8-sig"))
-cfg.setdefault("General", {})["console_language"] = int(sys.argv[2])
-p.write_text(json.dumps(cfg, indent=4) + "\n", encoding="utf-8")
+import json, os, shutil, sys, tempfile
+path, lang = sys.argv[1], int(sys.argv[2])
+with open(path, encoding="utf-8-sig") as f:
+    cfg = json.load(f)
+gen = cfg.setdefault("General", {})
+if not isinstance(cfg, dict) or not isinstance(gen, dict):
+    sys.exit(1)
+if gen.get("console_language") == lang:
+    sys.exit(0)
+gen["console_language"] = lang
+if not os.path.exists(path + ".bak"):
+    shutil.copy2(path, path + ".bak")
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".config.", suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=4, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
 PY
 }
 
@@ -448,6 +462,7 @@ start_emulator() {
           [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
           if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
       done < "$envfile"
+      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       # The launcher's Settings, as plain variables in linux.env (an empty one is skipped)
       local n
       for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \

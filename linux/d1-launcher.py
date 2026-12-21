@@ -95,8 +95,10 @@ try:                                                        # the Windows launch
     from PyQt6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
 
     class UiPage(QWebEnginePage):
+        port = 0                                            # our own loopback server's port (build_web_home sets it)
+
         def acceptNavigationRequest(self, url, nav_type, is_main_frame):
-            return url.host() == "127.0.0.1"                # the page never leaves its own loopback origin
+            return url.host() == "127.0.0.1" and url.port() == self.port    # the page never leaves its own loopback origin
 
     class UiChannel(QObject):
         """The one object the page sees (QWebChannel "host"): post() takes its actions, message() carries ours."""
@@ -3171,11 +3173,12 @@ class Launcher(QMainWindow):
         js.open(QIODevice.OpenModeFlag.ReadOnly)
         script = QWebEngineScript()
         script.setName("d1-bridge")
-        script.setSourceCode(bytes(js.readAll()).decode("utf-8") + bridge.SHIM)
+        script.setSourceCode(bytes(js.readAll()).decode("utf-8") + bridge.SHIM.replace("__ORIGIN__", f"http://127.0.0.1:{port}"))
         script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
         script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
         self.web = QWebEngineView(self)
         page = UiPage(self.web)
+        page.port = port
         page.scripts().insert(script)
         self.ui_channel = UiChannel(self)
         channel = QWebChannel(page)
@@ -3213,6 +3216,7 @@ class Launcher(QMainWindow):
 
     def set_ui_mode(self, mode):
         self.ui_mode = mode
+        os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
         for a in self.test_actions:
             a.setVisible(not bridge.test_refused(mode))
         if mode == "test-this-pc":          # its own Guardian: the This PC store folder with a suffix (d1-linux.sh reads it)
@@ -3225,7 +3229,11 @@ class Launcher(QMainWindow):
         if act is None:
             self.say("web UI ignored an action: " + why)
             return
-        getattr(self, bridge.HANDLERS[act["type"]])(act)
+        handler = bridge.HANDLERS.get(act["type"])
+        if handler is None:
+            self.say("web UI ignored an action: no handler for " + str(act["type"])[:40])
+            return
+        getattr(self, handler)(act)
 
     def ui_send(self, text):
         if self.web is not None and self.ui_up:
@@ -3558,7 +3566,7 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             self.f["D1_TELEPORT"] = Switch()
-            cl.addWidget(toggle_row("F10 test teleport (testing only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
+            cl.addWidget(toggle_row("F10 test teleport (Test server only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
                                     "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"]))
             cl.addWidget(hint_label("The game was made for 30 fps. A higher target uses the emulator's engine clock: \"Quick guard\" is recommended if the game "
                                     "runs in slow motion below your target, and \"Keep game speed\" keeps game time at real time. 1920 × 1080 is "

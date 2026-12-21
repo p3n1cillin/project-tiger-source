@@ -205,7 +205,18 @@ class Host(unittest.TestCase):
         L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours"})
         w.on_play.assert_not_called()
 
-    def test_language_is_the_launcher_knob_and_only_shipped_ids_are_accepted(self):
+    def test_the_payload_cannot_overwrite_the_validated_type_and_an_unknown_type_is_a_no_op(self):
+        act, why = B.parse_action(json.dumps({"type": "window/close", "payload": {"type": "tools/open-items"}}))
+        self.assertEqual((act["type"], why), ("window/close", ""))
+        w = self.fake()
+        with patch.object(B, "parse_action", return_value=({"type": "nope"}, "")):
+            L.Launcher.ui_receive(w, "{}")
+        w.say.assert_called_once()
+
+    def test_the_bridge_only_runs_on_our_own_loopback_origin(self):
+        self.assertIn('location.origin !== "__ORIGIN__"', B.SHIM)
+
+    def test_the_language_is_the_launcher_knob_and_only_shipped_ids_are_accepted(self):
         for good in (0, 1, 2, 3, 4, 5, 17):
             self.assertEqual(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": good}}))[1], "", good)
         for bad in (6, -1, "5", True, None):

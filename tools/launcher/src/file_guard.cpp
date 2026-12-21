@@ -264,7 +264,11 @@ std::string withConsoleLanguage(std::string_view text, int language, bool& chang
     Json root;
     if (!parseObject(text, root, error)) return {};
     const Json* general = root.find("General");
-    const Json* have = general && general->isObject() ? general->find("console_language") : nullptr;
+    if (general && !general->isObject()) {
+        error = "config.json has a General section that is not an object";
+        return {};
+    }
+    const Json* have = general ? general->find("console_language") : nullptr;
     if (have && have->type() == Json::Type::Number && have->asInt(-1) == language) return std::string(text);
     root["General"]["console_language"] = Json::number(language);
     changed = true;

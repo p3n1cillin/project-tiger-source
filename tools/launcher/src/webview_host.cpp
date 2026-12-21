@@ -20,6 +20,9 @@
 #pragma comment(lib, "crypt32.lib")
 
 #include <atomic>
+#include <chrono>
+#include <memory>
+#include <thread>
 #include <cwchar>
 #include <filesystem>
 #include <fstream>
@@ -163,28 +166,88 @@ bool signedByMicrosoft(const std::wstring& file) {
     return ok;
 }
 
+// Installing the runtime happens on a worker thread; the UI thread keeps a small window up and pumps messages until it is done.
+struct InstallState {
+    std::atomic<bool> abandoned{false};   // the UI side gave up waiting: the worker cleans up and runs nothing more
+    std::atomic<bool> downloaded{false};
+    std::atomic<bool> done{false};
+};
+
 // Downloads Microsoft's bootstrapper into a folder of its own, runs it only if it is signed by Microsoft, and waits for it.
-// Any failure leaves the runtime missing, and the caller's message box says so.
-void installRuntime() {
+void installWorker(std::shared_ptr<InstallState> state) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     wchar_t temp[MAX_PATH]{};
-    if (GetTempPathW(MAX_PATH, temp) == 0) return;
-    const std::wstring dir = std::wstring(temp) + L"Destiny-WebView2-" + std::to_wstring(GetCurrentProcessId());
-    if (!CreateDirectoryW(dir.c_str(), nullptr)) return;
-    const std::wstring file = dir + L"\\MicrosoftEdgeWebview2Setup.exe";
-    if (URLDownloadToFileW(nullptr, kBootstrapperUrl, file.c_str(), 0, nullptr) == S_OK && signedByMicrosoft(file)) {
-        std::wstring command = L"\"" + file + L"\" /silent /install";
-        STARTUPINFOW startup{};
-        startup.cb = sizeof(startup);
-        PROCESS_INFORMATION process{};
-        if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &startup,
-                           &process)) {
-            WaitForSingleObject(process.hProcess, 5 * 60 * 1000);
-            CloseHandle(process.hThread);
-            CloseHandle(process.hProcess);
+    const std::wstring dir = GetTempPathW(MAX_PATH, temp) ? std::wstring(temp) + L"Destiny-WebView2-" + std::to_wstring(GetCurrentProcessId()) : L"";
+    if (!dir.empty() && CreateDirectoryW(dir.c_str(), nullptr)) {
+        const std::wstring file = dir + L"\\MicrosoftEdgeWebview2Setup.exe";
+        if (URLDownloadToFileW(nullptr, kBootstrapperUrl, file.c_str(), 0, nullptr) == S_OK) {
+            state->downloaded = true;
+            if (!state->abandoned && signedByMicrosoft(file)) {
+                std::wstring command = L"\"" + file + L"\" /silent /install";
+                STARTUPINFOW startup{};
+                startup.cb = sizeof(startup);
+                PROCESS_INFORMATION process{};
+                if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &startup,
+                                   &process)) {
+                    WaitForSingleObject(process.hProcess, 5 * 60 * 1000);
+                    CloseHandle(process.hThread);
+                    CloseHandle(process.hProcess);
+                }
+            }
+        }
+        DeleteFileW(file.c_str());
+        RemoveDirectoryW(dir.c_str());
+    }
+    state->done = true;
+    CoUninitialize();
+}
+
+// True when the runtime is there afterwards. The download gets 120 s; the whole install 6 minutes.
+bool installRuntime() {
+    auto state = std::make_shared<InstallState>();
+    std::thread(installWorker, state).detach();
+    const int width = 520, height = 70;
+    HWND notice = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"STATIC", L"\nInstalling Microsoft Edge WebView2, needed for the launcher...",
+                                  WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER, (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
+                                  (GetSystemMetrics(SM_CYSCREEN) - height) / 2, width, height, nullptr, nullptr, nullptr, nullptr);
+    const ULONGLONG start = GetTickCount64();
+    while (!state->done) {
+        const ULONGLONG waited = GetTickCount64() - start;
+        if ((!state->downloaded && waited > 120 * 1000) || waited > 6 * 60 * 1000) {
+            state->abandoned = true;
+            break;
+        }
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 200, QS_ALLINPUT);
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
         }
     }
-    DeleteFileW(file.c_str());
-    RemoveDirectoryW(dir.c_str());
+    if (notice) DestroyWindow(notice);
+    return state->done && runtimeInstalled();
+}
+
+// A failed or declined install is remembered for 7 days (a stamp beside the WebView2 data): the launcher uses its ImGui screens meanwhile.
+std::filesystem::path declinedStamp() {
+    const std::wstring folder = userDataFolder();
+    return folder.empty() ? std::filesystem::path() : std::filesystem::path(folder).parent_path() / L"webview2-install-declined.txt";
+}
+
+bool declinedRecently() {
+    const auto stamp = declinedStamp();
+    std::error_code ec;
+    if (stamp.empty()) return false;
+    const auto written = std::filesystem::last_write_time(stamp, ec);
+    return !ec && std::filesystem::file_time_type::clock::now() - written < std::chrono::hours(24 * 7);
+}
+
+void rememberDeclined() {
+    const auto stamp = declinedStamp();
+    if (stamp.empty()) return;
+    std::error_code ec;
+    std::filesystem::create_directories(stamp.parent_path(), ec);
+    std::ofstream(stamp) << "the WebView2 runtime could not be installed; the launcher's ImGui screens are used for 7 days\n";
 }
 
 void showMissingRuntimeDialog(HWND hwnd) {
@@ -221,6 +284,19 @@ bool WebViewHost::create(HWND hwnd, HINSTANCE instance, WebMessageCallback onMes
     ready_ = false;
 
     const std::wstring dataFolder = userDataFolder();
+    if (!runtimeInstalled()) {
+        // Play installs it by itself; when that fails (or was declined at the permission prompt) the ImGui screens are used and nothing asks again for 7 days.
+        if (declinedRecently()) {
+            impl->failed = true;
+            return false;
+        }
+        if (!installRuntime()) {
+            rememberDeclined();
+            impl->failed = true;
+            showMissingRuntimeDialog(hwnd);
+            return false;
+        }
+    }
     using EnvHandler = ComHandler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT,
                                   ICoreWebView2Environment*>;
     auto* envHandler = new EnvHandler([impl](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
@@ -361,7 +437,6 @@ bool WebViewHost::create(HWND hwnd, HINSTANCE instance, WebMessageCallback onMes
         return S_OK;
     });
 
-    if (!runtimeInstalled()) installRuntime();  // the message box below stays as the fallback when that fails
     const HRESULT result = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, dataFolder.empty() ? nullptr : dataFolder.c_str(), nullptr, envHandler);
     envHandler->Release();

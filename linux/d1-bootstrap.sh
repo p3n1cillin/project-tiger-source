@@ -96,6 +96,8 @@ system_libs() {
 }
 
 # ---- 1. Python
+# shortcut: the Qt wheels are pinned by version, not by hash; add --require-hashes with a hashed requirements file when a release needs it.
+# (A python3 that cannot run, such as macOS's Xcode stub, or is older than 3.10, fails this check and is skipped.)
 good_py() { "$1" -c 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; }
 fetch() { # url file
     if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 3 -o "$2" "$1"
@@ -107,7 +109,9 @@ pick_python() {
     PY=""
     if [[ "${D1_BOOTSTRAP_PBS:-}" != 1 ]]; then
         for c in python3 python3.13 python3.12 python3.11 python3.10; do
-            if command -v "$c" >/dev/null 2>&1 && good_py "$c"; then PY="$(command -v "$c")"; return; fi
+            command -v "$c" >/dev/null 2>&1 || continue
+            [[ "$OS" == Darwin && "$(command -v "$c")" == /usr/bin/python3 ]] && ! xcode-select -p >/dev/null 2>&1 && continue   # the stub would open an install prompt
+            good_py "$(command -v "$c")" && { PY="$(command -v "$c")"; return; }
         done
     fi
     local dir="$DATA/python-$PBS_PY+$PBS_TAG"
@@ -119,7 +123,8 @@ pick_python() {
         rm -rf "$tmp"; mkdir -p "$tmp"
         fetch "https://github.com/astral-sh/python-build-standalone/releases/download/$PBS_TAG/${file//+/%2B}" "$tmp/$file" || die "the Python download failed (needs curl or wget, and a connection)"
         [[ "$(sha256 "$tmp/$file")" == "$want" ]] || { rm -rf "$tmp"; die "the downloaded Python does not match its pinned SHA-256: not using it"; }
-        rm -rf "$dir"; mkdir -p "$dir"; tar -xzf "$tmp/$file" -C "$dir" || die "could not unpack Python"
+        mkdir "$tmp/unpacked" && tar -xzf "$tmp/$file" -C "$tmp/unpacked" || die "could not unpack Python"
+        rm -rf "$dir"; mv "$tmp/unpacked" "$dir" || die "could not install Python"      # moved into place only once it unpacked whole
         rm -rf "$tmp"
     fi
     PY="$dir/python/bin/python3"

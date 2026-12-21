@@ -40,3 +40,15 @@ class Bootstrap(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Gating(unittest.TestCase):
+    def test_both_runners_drop_the_teleport_outside_the_test_modes_and_write_the_language_atomically(self):
+        for name in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn('[[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT', text, name)
+            self.assertIn("os.replace(tmp, path)", text, name)
+            self.assertIn('gen.get("console_language") == lang', text, name)
+
+    def test_the_python_is_unpacked_aside_and_moved_into_place(self):
+        self.assertIn('mv "$tmp/unpacked" "$dir"', BOOT)
