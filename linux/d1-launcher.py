@@ -4623,7 +4623,11 @@ class Launcher(QMainWindow):
     def on_send_report(self):
         run = self.selected_run() if hasattr(self, "runs") and self.runs.count() else None
         runs = self.run_dirs()
-        dlg = SendReportDialog(self, runs, run or (self.last_run_folder if self.last_run_folder in [str(r) for r in runs] else None))
+        run = run or (self.last_run_folder if self.last_run_folder in [str(r) for r in runs] else None)
+        # The last Play's own output (the start script's lines) goes with a report of that run: a start that stops before the
+        # emulator writes any log leaves nothing else that says why.
+        mine = bool(self.play_output) and (run is None or str(run) == str(getattr(self, "play_run_folder", "") or ""))
+        dlg = SendReportDialog(self, runs, run, launcher_log=self.play_output if mine else "")
         dlg.exec()
 
     def report_failed_play(self, code):
