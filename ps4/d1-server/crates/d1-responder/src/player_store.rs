@@ -917,7 +917,10 @@ impl Store {
         if let Some(p) = s.record.account.payload.as_deref().and_then(|p| reowned_account(p, own)) {
             tracing::warn!("      💾 player store: {account:#x} held another player's account payload; its ids are this player's again");
             s.record.account.payload = Some(p);
-            s.save("account payload: another player's ids replaced")?;
+            // A failed save must not keep the player out: the repaired payload is served either way.
+            if let Err(e) = s.save("account payload: another player's ids replaced") {
+                tracing::warn!("      ⛔ player store: the repaired account was not saved ({e:#})");
+            }
         }
         Ok(s)
     }
@@ -7529,7 +7532,6 @@ mod hex64 {
 
 #[cfg(test)]
 mod tests {
-    /// The starter quest's swap hook sees every command that records an activity completed.
     #[test]
     fn a_record_with_another_players_account_payload_is_repaired_when_it_opens() {
         let d = tempdir("reowned-account");
@@ -7548,6 +7550,7 @@ mod tests {
         }
     }
 
+    /// The starter quest's swap hook sees every command that records an activity completed.
     #[test]
     fn every_completion_command_reaches_the_starter_quest_hook() {
         for cmd in [Command::Complete(164), Command::CompleteAside(164), Command::Recomplete(164)] {
