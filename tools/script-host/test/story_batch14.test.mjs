@@ -150,6 +150,33 @@ const STRIKES = [
     regions: { "0x6d64aa42": [8], mesa: [112] },
     minMembers: 10,
   },
+  {
+    world: "quest_apollo",
+    binder: 0x4786c0e0,
+    title: "Tenebrous Tunnels",
+    phaseBundle: "quest_apollo",
+    start: ["transit", "transit_phase"],
+    startSlice: 192,
+    phases: [
+      ["transit_phase", "transit"],
+      ["lobby_a_phase", "lobby"],
+      ["lobby_b_phase", "lobby"],
+      ["subway_phase", "subway"],
+      ["catacombs_phase", "catacombs"],
+      ["uppergarden_phase", "uppergarden"],
+      ["uppergarden_scan_phase", "uppergarden"],
+    ],
+    objectives: [
+      "transit_phase.track_taken_objective",
+      "catacombs_phase.chase_shade_objective",
+      "uppergarden_phase.kill_taken_objective",
+      "uppergarden_scan_phase.scan_gate_objective",
+    ],
+    bare: ["track_taken_objective", "chase_shade_objective", "kill_taken_objective", "scan_gate_objective"],
+    encounters: { bundle_4e9dfa65: 0x4e9dfa65, bundle_c9515940: 0xc9515940, bundle_d2857cbb: 0xd2857cbb, bundle_19c643d9: 0x19c643d9, bundle_fa1c069f: 0xfa1c069f },
+    regions: { transit: [192], lobby: [96], subway: [176], catacombs: [32], uppergarden: [200] },
+    minMembers: 10,
+  },
 ];
 
 

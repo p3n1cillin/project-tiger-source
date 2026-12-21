@@ -310,6 +310,50 @@ const KNOCK = {
   ],
 };
 
+const APOLLO = {
+  world: "quest_apollo",
+  title: "Tenebrous Tunnels",
+  activity: "225",
+  spec: "apollo.mjs",
+  classes: "the warp gate class and the objective classes",
+  encCount: "five",
+  capture: CAPTURE,
+  captureLabel: CAPTURE_LABEL,
+  startNote: "The world has 29 slice sets, each a region of its own; the five the phases use are `transit` (192, the capture's start slice), `lobby` (96), `subway` (176), `catacombs` (32) and `uppergarden` (200). The world table already starts the activity in slice set 192.\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phases** are the seven type-60 rows (`transit_phase`, `lobby_a_phase`, `lobby_b_phase`, `subway_phase`, `catacombs_phase`, `uppergarden_phase`, `uppergarden_scan_phase`); the order is ours, read from the names and the story's geography (the export lists them in no order). The four objectives' rows carry no phase prefix, so which phase announces which is ours: `track_taken_objective` in transit, `chase_shade_objective` in the catacombs, `kill_taken_objective` in the upper garden and `scan_gate_objective` in the scan.\n\n**The squads** are the five encounter bundles' (one per region, each served in its own slice set only): `0x4e9dfa65` (transit: three squads), `0xc9515940` (lobby: two encounters), `0xd2857cbb` (subway: ten squads), `0x19c643d9` (catacombs: the Shade and twelve chase squads) and `0xfa1c069f` (upper garden: the Shade, the boss, turrets, three waves and the warp gate's squad). The groups and their order are ours. Where a phase has a trigger, the wait is the trigger OR the phase's squads dead (ours), so no goto wait stalls on a trigger that never fires; the scan has no trigger or other evidence and is held for 10 s (open value, ours).",
+  names: "The phase bundle is the world's own name (`quest_apollo`: the FNV-1 of that name is the bundle's group id); no name was found for the five encounter bundles, so each is a file named for its group id. The regions are named for the phase rows and equal the region hashes of their slice sets.",
+  bundles: [
+    ["`quest_apollo`", "`0x1364ecdd`", "the phase rows (type 60), the four objectives, the phase triggers and volumes, nav points and dialogue sequences (50 rows)"],
+    ["`bundle_4e9dfa65`", "`0x4e9dfa65`", "slice set 192: transit, 3 squads (14 rows)"],
+    ["`bundle_c9515940`", "`0xc9515940`", "slice set 96: lobby, 15 squads, a polyp, two triggers (75 rows)"],
+    ["`bundle_d2857cbb`", "`0xd2857cbb`", "slice set 176: subway, 10 squads, a trigger (112 rows)"],
+    ["`bundle_19c643d9`", "`0x19c643d9`", "slice set 32: catacombs, the Shade and 12 squads, six triggers (84 rows)"],
+    ["`bundle_fa1c069f`", "`0xfa1c069f`", "slice set 200: upper garden, the Shade, the boss, turrets, three waves, the warp gate (91 rows)"],
+  ],
+  regionCheck: "The regions `transit` (192), `lobby` (96), `subway` (176), `catacombs` (32) and `uppergarden` (200) equal the region hashes of those slice sets.",
+  orderLabel: "the phase names and the regions' geography",
+  phases: [
+    ["1", "`transit_phase`", "`transit` (192, the start)", "`track_taken_objective`", "`bundle_4e9dfa65`", "ready; the forward squads, then the rear squad; the trigger `lobby_trigger` or the squads dead"],
+    ["2", "`lobby_a_phase`", "`lobby` (96)", "none", "`bundle_c9515940`", "the first encounter; `end_trigger` (bound to `end_volume`) or the squads dead"],
+    ["3", "`lobby_b_phase`", "`lobby`", "none", "`bundle_c9515940`", "the second encounter; `subway_trigger` or the squads dead"],
+    ["4", "`subway_phase`", "`subway` (176)", "none", "`bundle_d2857cbb`", "the lead thrall, primary and anchor, thrall squads; the two catacombs triggers or the squads dead"],
+    ["5", "`catacombs_phase`", "`catacombs` (32)", "`chase_shade_objective`", "`bundle_19c643d9`", "the Shade and five chase groups, each after the one before is dead (ours)"],
+    ["6", "`uppergarden_phase`", "`uppergarden` (200)", "`kill_taken_objective`", "`bundle_fa1c069f`", "the Shade and turrets, three waves, the boss"],
+    ["7", "`uppergarden_scan_phase`", "`uppergarden`", "`scan_gate_objective`", "`bundle_fa1c069f`", "the warp gate's squad; a 10 s hold and a 3 s wait (open values, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+  ],
+  regionNote: "Regions: the world has 29 slice sets; the phases use five of them.",
+  replay: "`lobby_a_phase` begins at 23 s, `lobby_b_phase` 44, `subway_phase` 64, `catacombs_phase` 85, `uppergarden_phase` 193, `uppergarden_scan_phase` 279, `activity_complete` at about 294 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
+  members: 84,
+  openValues: "- 10 s: the hold of the scan objective, whose end the rows do not give. Open value, ours.\n- 3 s: the pause before the end. Open value, ours.\n- The order and grouping of the squads, which objective belongs to which phase and what each trigger does are ours.\n",
+  openList: "Open: everything about the order and the groups (the way to confirm it is a lab run); what completes the gate scan; the conditions of every trigger.",
+  notWritten: [
+    "The dialogue sequences and the music, the objectives' own incoming and completion lines beyond waiting on them, the nav points, the ghost link of the scan.",
+    "The lobby's polyp, the Taken effect objects, the AI objectives, the squad groups and utility prefabs, the Shade's teleport points and trigger, the chase and thrall triggers, the kill volumes and the background blights.",
+    "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
+    COMMON_NOT_WRITTEN,
+  ],
+};
+
 export function readmesBatch14() {
-  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK]) write(path.join(OUT, m.world, "README.md"), readme(m));
+  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK, APOLLO]) write(path.join(OUT, m.world, "README.md"), readme(m));
 }
