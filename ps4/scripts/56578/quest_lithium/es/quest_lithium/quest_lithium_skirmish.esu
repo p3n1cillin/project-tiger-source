@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\quest_lithium\quest_lithium_skirmish.esu
+#
+# A quest encounter prefab as the bundle keeps it (rows <name>.primary_squads[i],
+# <name>.secondary_squads[i], <name>.anchor_squads[i], <name>.primary_squads_b[i],
+# <name>.secondary_squads_b[i], <name>.anchor_squads_b[i]): squads of the wave. The script places
+# them and waits for them; the prefab's spawner squads, dropships, firing areas and objective are
+# not written. Our name for the class.
+
+static_array<squad, 1> primary_squads
+static_array<squad, 1> secondary_squads
+static_array<squad, 1> anchor_squads
+static_array<squad, 1> primary_squads_b
+static_array<squad, 1> secondary_squads_b
+static_array<squad, 1> anchor_squads_b
+
+def place_all():
+    for sq in primary_squads:
+        sq.place()
+    for sq in secondary_squads:
+        sq.place()
+    for sq in anchor_squads:
+        sq.place()
+    for sq in primary_squads_b:
+        sq.place()
+    for sq in secondary_squads_b:
+        sq.place()
+    for sq in anchor_squads_b:
+        sq.place()
+
+def dead():
+    for sq in primary_squads:
+        if sq.alive_count() > 0:
+            return false
+    for sq in secondary_squads:
+        if sq.alive_count() > 0:
+            return false
+    for sq in anchor_squads:
+        if sq.alive_count() > 0:
+            return false
+    for sq in primary_squads_b:
+        if sq.alive_count() > 0:
+            return false
+    for sq in secondary_squads_b:
+        if sq.alive_count() > 0:
+            return false
+    for sq in anchor_squads_b:
+        if sq.alive_count() > 0:
+            return false
+    return true

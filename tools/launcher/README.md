@@ -68,13 +68,11 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    crash: no error dialog and no crash-report offer (`d1l::nextRetry`). Cancel during a countdown returns to Home at once.
 6. **Settings > Servers** (tester release): "Our servers (recommended)" or "This PC", written as `D1_SERVERS` in `launcher.env`;
    "This PC" needs the one-time network setup and prepared game data (the steps below). The tab also has **Change key**.
-   On Our servers the tab also has **Play together (beta)** (`D1_LAUNCHER_PLAY_TOGETHER=1`, off by default): Play (orbit) then starts the
-   session `together`, the shared server set where testers invite each other from the game's own roster. The relay client's `d1-relay: peer
-   address=10.78.0.<n> player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start
-   with "Our servers can't do Play together yet. Turn it off in Settings to play on your own." Missions and the Tower are unchanged, and the
-   item manager shows its normal "not available" state there.
-   Decided on 20 December, in progress (#1255), not built yet: the Play together switch goes away. One Play button serves "Our servers" and
-   "Our servers, hosted on this PC" (multiplayer only, one shared set, one Guardian), and a test-server entry carries tester features with its own Guardian.
+   Our servers are multiplayer only, as the original game is: every Play on Our servers (Home tiles, `--orbit` / `--mission1` / `--tower`,
+   the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
+   roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices. The relay client's `d1-relay: peer address=10.78.0.<n>
+   player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start with "Our
+   servers can't do Play together yet."
 
 ## First run on this PC's own servers (local mode)
 
@@ -502,7 +500,7 @@ v1
 <message>
 ```
 
-The session also gets `D1_LAUNCHER_SERVERS` (`ours` or `this-pc`) and `D1_MARK_FILE` (`marks-<UTC yyyymmdd-hhmmss>.tsv` in `%LOCALAPPDATA%\d1reimagined`, the
+The session also gets `D1_LAUNCHER_SERVERS` (`ours`, `this-pc` or `test`) and `D1_MARK_FILE` (`marks-<UTC yyyymmdd-hhmmss>.tsv` in `%LOCALAPPDATA%\d1reimagined`, the
 folder the bug report reads the launcher's logs from); a bug report includes the newest such file when it is under 256 KiB. To try it offline, serve a
 static file over https and set `D1_NOTICE_URL` to its address.
 
@@ -591,3 +589,14 @@ in-game button needs a restart of the session.
 | `build.ps1`, `CMakeLists.txt`, `tests/` | the build and its tests (`launcher_tests`, `guard_tests`, `setup_tests`, `report_tests`, `diag_tests`, `upload_tests`, `hosted_tests`) |
 | `include/d1l/hosted.h`, `src/hosted.cpp`, `src/hosted_win.cpp` | the hosted servers: the mode rule, the tester key, the address request and its answer parser, the 75 and 76 retries, the child environment block (portable core, tested by `hosted_tests`) and the Windows side (key file, WinHTTP) |
 | `DESIGN-WEBVIEW2-UI.md` | architecture, JS/C++ bridge, build/CI, and licence plan for the `0.1.9` WebView2 React UI redesign |
+
+## Home screen (WebView2 build)
+
+With `D1L_WEBVIEW_UI` the launcher shows a React home screen while it sits at Home (every other screen stays ImGui, which is also the whole UI
+where WebView2 is missing). Three choices: **Our servers** and **Our servers, hosted on this PC** (one Play button each: the Orbit start, which
+on Our servers is the shared set `-Session together`; the game's own menus do the routing) and **Test server** (Orbit, Missions and strikes
+with an optional activity number, or the Tower, plus a Test tools box: F10 test teleport = `D1_TELEPORT` and Open item manager). The test
+server is Our servers' relay with a solo session (its own Guardian, never the shared set), or `D1_TEST_RELAY_URL=wss://...` in
+`launcher.env` when set (no request to the website). Either way the session gets `D1_LAUNCHER_SERVERS=test`.
+Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
+Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.

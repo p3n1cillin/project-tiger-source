@@ -58,9 +58,7 @@
 #include "d1l/terms.h"
 #include "d1l/upload.h"
 #include "d1l/what_works.h"
-#ifdef D1L_WEBVIEW_UI
-#include "d1l/ui_bridge.h"
-#endif
+#include "d1l/ui_bridge.h"  // portable (d1l_core); the info poll uses it in both UIs
 #include "account_ui.h"
 #include "activity_picker.h"
 #include "mission_status.h"
@@ -107,6 +105,7 @@ constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND i
 constexpr UINT_PTR kTimer = 1;
 constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
+constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
 
 // Waiting: the servers said "full" (exit 75) or "new key" (exit 76): a countdown, then the script is started again.
@@ -166,6 +165,8 @@ struct App {
     bool openCrashReport = false;  // that button was pressed: open the dialog after the frame
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
+    bool testRequested = false;    // the web home chose "Test server": the next start() is a test start
+    bool testPlay = false;         // this start plays on the test server (launcher.env D1_TEST_RELAY_URL), its own session choices, no shared set
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
@@ -232,6 +233,8 @@ struct App {
     d1ui::TermsView termsView;
 #ifdef D1L_WEBVIEW_UI
     std::unique_ptr<d1ui::WebViewHost> webUi;
+    std::string webInfoSent;     // the last state/info posted ("" while the home is not shown)
+    bool webHomeFailed = false;  // WebView2 is missing or broke: the ImGui home stays
 #endif
 } app;
 
@@ -424,7 +427,8 @@ std::string nowName() {
 
 // Play together (Settings): on Our servers only, read when a start is built (Settings may have changed since the launcher opened).
 bool playTogetherNow() {
-    return app.hosted && d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).playTogether;
+    // Our servers are multiplayer only: every hosted Orbit start is the shared set. The test server keeps the solo sessions.
+    return app.hosted && !app.testPlay;
 }
 
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
@@ -616,6 +620,54 @@ bool fetchNoticeBounded(const std::string& url, std::string& body) {
     return true;
 }
 
+// The public info the home shows (/api/players-online, /api/rotation), fetched once a minute on a thread of its own, like the notice. Empty text
+// is "not available"; the status says Online once players-online has answered, Unreachable when it did not, and is empty before the first try.
+struct InfoBoard {
+    std::mutex m;
+    std::string players, rotation, status;
+};
+InfoBoard& infoBoard() {
+    static InfoBoard* const board = new InfoBoard;  // never destroyed: the poll thread may outlive main
+    return *board;
+}
+
+void startInfoPoll() {
+    if (noticeOff()) return;
+    std::string releaseUrl = d1l::kLatestReleaseUrl;
+    if (const std::wstring over = d1lw::envVar(widen(d1l::kApiOverrideEnv).c_str()); !over.empty()) releaseUrl = narrow(over);
+    const std::string playersUrl = d1l::siteApiUrl(releaseUrl, d1l::kPlayersOnlinePath);
+    const std::string rotationUrl = d1l::siteApiUrl(releaseUrl, d1l::kRotationPath);
+    if (playersUrl.empty() || rotationUrl.empty()) return;
+    try {
+        std::thread([playersUrl, rotationUrl] {
+            for (;;) {
+                try {
+                    std::string players, rotation, status;
+                    if (localView().state != d1l::LocalRelay::State::Off) {  // not Our servers' data while the tester plays on their own relay
+                        status.clear();
+                    } else {
+                        std::string body;
+                        status = "Unreachable";
+                        if (fetchNoticeBounded(playersUrl, body)) {
+                            players = d1l::playersOnlineText(body);
+                            if (!players.empty()) status = "Online";
+                        }
+                        body.clear();
+                        if (fetchNoticeBounded(rotationUrl, body)) rotation = d1l::rotationText(body);
+                    }
+                    std::lock_guard<std::mutex> g(infoBoard().m);
+                    infoBoard().players = std::move(players);
+                    infoBoard().rotation = std::move(rotation);
+                    infoBoard().status = std::move(status);
+                } catch (...) {
+                }
+                for (int i = 0; i < d1l::kNoticePollSeconds * 4; ++i) Sleep(250);
+            }
+        }).detach();
+    } catch (...) {
+    }
+}
+
 void startNoticePoll() {
     if (noticeOff()) return;
     std::string releaseUrl = d1l::kLatestReleaseUrl;
@@ -737,7 +789,7 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
     const std::wstring markFile = folder.empty() ? std::wstring() : folder + L"\\" + widen(d1l::markFileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond));
     const d1_ingame::Paths report = inGameReportPaths();
     const auto add = d1l::sessionEnvAdditions(hosted, noticeOff(), narrow(noticeFilePath()), narrow(markFile), d1items::hostedUrl(), narrow(report.request),
-                                              narrow(report.result));
+                                              narrow(report.result), app.testPlay);
     if (hosted) {
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
         current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
@@ -1450,6 +1502,22 @@ void start(d1l::Session s, int activity = 0) {
     }
     app.hosted = d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted;
     app.localPlay = false;
+    app.testPlay = app.testRequested;
+    app.testRequested = false;
+    if (app.testPlay && !app.hosted) {  // never a silent fall back to This PC
+        app.testPlay = false;
+        app.hosted = false;
+        logEvent(L"Play pressed: not started, the test server needs the hosted servers");
+        d1ui::modalShow("The test server is not available", "The test server runs on Our servers: choose Our servers in Settings, then try again.",
+                        {{"OK", 1, true}});
+        invalidate();
+        return;
+    }
+    if (app.hosted && !app.testPlay) {  // Our servers are multiplayer only: every start there is the shared set (Orbit becomes -Session together), never a solo mission or Tower
+        if (s != d1l::Session::Orbit || activity != 0) logEvent(L"Play pressed: Our servers start the shared set (a solo session was asked for)");
+        s = d1l::Session::Orbit;
+        activity = 0;
+    }
     if (const std::string problem = d1l::activityProblem(app.activities, s, app.hosted, activity); !problem.empty()) {
         logEvent(L"Play pressed: not started, activity " + std::to_wstring(activity) + L": " + widen(problem));
         d1ui::modalShow("This activity cannot start", problem + ".", {{"OK", 1, true}});
@@ -1465,7 +1533,7 @@ void start(d1l::Session s, int activity = 0) {
     GetSystemTimeAsFileTime(&playTime);
     facts.startedFileTime = (static_cast<ULONGLONG>(playTime.dwHighDateTime) << 32) | playTime.dwLowDateTime;
     facts.startedUtc = d1_events::nowUtcIso();
-    facts.mode = app.hosted ? "our servers" : "This PC";
+    facts.mode = app.testPlay ? "test server" : app.hosted ? "our servers" : "This PC";
     facts.session = d1l::sessionWithActivity(s, app.activity);
     facts.lastOutcome = "the start was requested";
     app.firstStoryWritten = d1l_settings::firstPlaythroughDone() || s != d1l::Session::Mission1 || activity != 0;  // watch the log only for the first story
@@ -1483,7 +1551,7 @@ void start(d1l::Session s, int activity = 0) {
     logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.hosted ? L", our servers" : L", This PC"));
     d1l::LocalRelay local;  // D1_LOCAL_RELAY_URL: Play goes to the tester's own relay, no request to the website for an address
     if (app.hosted) {
-        local = d1_hosted::localRelay();
+        if (!app.testPlay) local = d1_hosted::localRelay();
         if (local.state == d1l::LocalRelay::State::Rejected) {  // never a silent fall back to the hosted relay
             app.hosted = false;
             logEvent(L"Play pressed: not started, D1_LOCAL_RELAY_URL is not a local address: " + widen(local.reason));
@@ -1520,6 +1588,25 @@ void start(d1l::Session s, int activity = 0) {
 
 // Asks for the relay address, off the UI thread. A Cancel makes this request's answer count for nothing (the generation moves on).
 void requestAddress() {
+    // The test server: launcher.env D1_TEST_RELAY_URL when set (no request to the website; the answer is posted as if it had
+    // come); otherwise Our servers' relay, asked for as usual, with the test session's own Guardian (a solo session, never together).
+    if (app.testPlay && !d1_hosted::testRelay().empty()) {
+        const unsigned gen = ++app.relayGen;
+        d1l::RelayAnswer answer;
+        answer.result = d1l::RelayResult::Ok;
+        answer.url = d1_hosted::testRelay();
+        app.relayStage = true;
+        app.phase = Phase::Checking;
+        showChoice(false);
+        setStatus(L"Connecting to the test server\x2026", describe(app.session));
+        {
+            std::lock_guard<std::mutex> g(app.relayLock);
+            app.relayAnswer = std::move(answer);
+            app.relayAnswerGen = gen;
+        }
+        PostMessageW(app.window, kMsgRelay, gen, 0);
+        return;
+    }
     std::string key = d1_hosted::loadKey();
     if (key.empty()) {
         app.hosted = false;
@@ -1590,6 +1677,10 @@ void requestAddress();
 
 // Before the address: who is this? On the hosted servers the Play first asks for the account; a failed answer never blocks the Play.
 void requestAccount() {
+    if (app.testPlay) {  // the test server has its own Guardian, kept by its server: no account request to the website
+        requestAddress();
+        return;
+    }
     if (d1_hosted::loadKey().empty()) {  // requestAddress opens the key box
         requestAddress();
         return;
@@ -2191,12 +2282,62 @@ d1l::UpdateSnapshot webUpdateSnapshot() {
     return d1l::snapshotFromUpdate(phase, step, state.done, state.total, state.target, state.failure);
 }
 
+// The home's info panels. Only the notice has an endpoint today (/api/notice); the rest stays "" (shown as not available).
+d1l::InfoSnapshot webInfo() {
+    d1l::InfoSnapshot info;
+    {
+        std::lock_guard<std::mutex> g(infoBoard().m);
+        info.players = infoBoard().players;
+        info.rotation = infoBoard().rotation;
+        info.status = infoBoard().status;
+    }
+    info.teleport = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).teleport;
+    if (const d1l::Notice n = noticeBoard().get(); n.present && !noticeOff() && localView().state == d1l::LocalRelay::State::Off) {
+        info.news = d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
+    }
+    return info;
+}
+
+std::mutex friendsLock;
+std::string friendsReply;  // the newest state/friends message of the worker thread (friendsLock)
+
+// One friends request on a worker thread; the answer is posted to the web UI from the UI thread (kMsgFriends).
+void friendsRequest(const std::string& op, const std::string& name) {
+    const HWND window = app.window;
+    std::string key = d1_hosted::loadKey();
+    if (key.empty()) {
+        if (app.webUi) app.webUi->postMessageJson(d1l::encodeFriendsMessage(0, "") );
+        return;
+    }
+    try {
+        std::thread([window, op, name, key = std::move(key)]() mutable {
+            std::string message = d1_hosted::friendsMessage(key, op, name);
+            d1_hosted::wipe(key);
+            {
+                std::lock_guard<std::mutex> g(friendsLock);
+                friendsReply = std::move(message);
+            }
+            PostMessageW(window, kMsgFriends, 0, 0);
+        }).detach();
+    } catch (...) {
+    }
+}
+
 void postWebUiState() {
     if (!app.webUi) return;
     app.webUi->postMessageJson(d1l::encodeInitMessage(
         {D1L_VERSION, app.releaseLabel, d1l_wizard::testerMode(), d1_hosted::servers(d1l_wizard::testerMode())}));
-    app.webUi->postMessageJson(d1l::encodeUpdateStateMessage(webUpdateSnapshot()));
+    // The UI shows the update screen after a state/update and the home after a state/info.
+    if (app.phase == Phase::Updating) {
+        app.webUi->postMessageJson(d1l::encodeUpdateStateMessage(webUpdateSnapshot()));
+    } else {
+        app.webInfoSent = d1l::encodeInfoMessage(webInfo());
+        app.webUi->postMessageJson(app.webInfoSent);
+    }
 }
+
+bool webHomeShown();
+void syncWebHome();
 
 void webUiMessage(const std::string& json) {
     if (!app.webUi) return;
@@ -2215,11 +2356,84 @@ void webUiMessage(const std::string& json) {
     case d1l::ActionType::WindowClose:
         PostMessageW(app.window, WM_CLOSE, 0, 0);
         break;
-    case d1l::ActionType::OpenExternal:
-    case d1l::ActionType::Invalid:
-        logEvent(L"Web UI ignored an action that is not available on the Update screen");
+    case d1l::ActionType::TestTool:
+        if (app.phase != Phase::Choose || !webHomeShown()) break;
+        if (action.target == "teleport") {  // the same knob as Settings' "F10 test teleport"
+            const std::wstring file = settingsFile();
+            auto knobs = d1l::parseKnobs(readFile(file));
+            knobs["D1_TELEPORT"] = action.enabled ? "1" : "0";
+            const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
+            logEvent(ok ? L"test tools: F10 test teleport changed" : L"test tools: could not save the F10 test teleport setting");
+        } else if (const d1l::ItemsButton button = d1items::button(false); button.enabled) {
+            d1items::open();
+        } else {
+            d1ui::modalShow("Items is not available here", button.tip, {{"OK", 1, true}});
+            invalidate();
+        }
+        break;
+    case d1l::ActionType::Friends:
+        friendsRequest(action.target, action.name);
+        break;
+    case d1l::ActionType::Play: {
+        if (app.phase != Phase::Choose || !webHomeShown()) break;
+        // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
+        // server keeps the three sessions and an activity.
+        std::string error;
+        if (!d1_hosted::saveServers(action.target == "this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
+            d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
+            invalidate();
+            break;
+        }
+        d1l_wizard::reloadServers();
+        d1l::Session session = d1l::Session::Orbit;
+        if (action.target == "test") {
+            app.testRequested = true;
+            if (action.session == "mission1") session = d1l::Session::Mission1;
+            if (action.session == "tower") session = d1l::Session::Tower;
+        }
+        const int activity = action.target == "test" && session == d1l::Session::Mission1 ? action.activity : 0;
+        app.session = session;
+        app.activity = activity;
+        syncWebHome();  // hides the home: the Play's own screens are the ImGui ones
+        start(session, activity);
+        app.testRequested = false;
+        syncWebHome();
         break;
     }
+    case d1l::ActionType::OpenExternal:
+    case d1l::ActionType::Invalid:
+        logEvent(L"Web UI ignored an action that is not available");
+        break;
+    }
+}
+
+// The three-choice home (React) is shown while the launcher sits at Home with nothing over it; every other screen stays the ImGui one,
+// which is also the whole UI where WebView2 is missing.
+bool webHomeShown() { return app.webUi && app.webUi->isVisible() && app.phase == Phase::Choose; }
+
+void syncWebHome() {
+    if (app.webHomeFailed || app.phase == Phase::Updating) return;
+    const bool want = app.phase == Phase::Choose && !app.termsGate && !app.termsReadOnly && !d1ui::modalOpen() && !d1_upload::isOpen() &&
+                      !d1l_wizard::isOpen() && !d1l_settings::isOpen() && !d1l_account::isOpen();
+    if (want && !app.webUi) {
+        app.webUi = std::make_unique<d1ui::WebViewHost>();
+        if (!app.webUi->create(app.window, GetModuleHandleW(nullptr), webUiMessage)) {
+            app.webHomeFailed = true;
+            app.webUi.reset();
+            return;
+        }
+    }
+    if (!app.webUi || app.webUi->failed()) {
+        app.webHomeFailed = app.webHomeFailed || (app.webUi && app.webUi->failed());
+        if (app.webHomeFailed && app.webUi) app.webUi->setVisible(false);
+        return;
+    }
+    if (want != app.webUi->isVisible()) app.webUi->setVisible(want);
+    if (!want) {
+        app.webInfoSent.clear();
+        return;
+    }
+    if (app.webInfoSent.empty() || app.webInfoSent != d1l::encodeInfoMessage(webInfo())) postWebUiState();  // first time at Home, or the notice changed
 }
 
 void showWebUiUpdate(HINSTANCE instance) {
@@ -2234,7 +2448,6 @@ void showWebUiUpdate(HINSTANCE instance) {
 
 void enterNormalStart() {
 #ifdef D1L_WEBVIEW_UI
-    if (app.webUi) app.webUi->setVisible(false);
 #endif
     app.phase = Phase::Choose;
     if (app.deferredAutostart) {
@@ -2601,6 +2814,17 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         relayDone(static_cast<unsigned>(wp));
         invalidate();
         return 0;
+#ifdef D1L_WEBVIEW_UI
+    case kMsgFriends: {
+        std::string message;
+        {
+            std::lock_guard<std::mutex> g(friendsLock);
+            message.swap(friendsReply);
+        }
+        if (app.webUi && !message.empty()) app.webUi->postMessageJson(message);
+        return 0;
+    }
+#endif
     case kMsgAccount:
         accountDone(static_cast<unsigned>(wp), lp != 0);
         invalidate();
@@ -2986,6 +3210,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     loadActivities();
     startMissionStatusFetch();
     startNoticePoll();
+    startInfoPoll();
     loadWhatWorks();
     loadTerms();
     selectLastSessionTile();
@@ -3034,6 +3259,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             DispatchMessageW(&msg);
         }
         if (quit || !app.window) break;
+#ifdef D1L_WEBVIEW_UI
+        syncWebHome();
+#endif
         const bool settingsOpen = d1l_settings::isOpen();
         if (app.wasSettingsOpen && !settingsOpen) {
             syncAutoReportsSwitch();

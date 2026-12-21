@@ -6,8 +6,10 @@
 # Phase 3, phase_raid_bridge: the bridge. Three objectives: the vault goto, the trough goto and
 # kill_captain_generic_objective (volumes with their own triggers: done when the trigger has fired
 # is inferred from the row names, and trigger firing is never on the wire, so in game these waits
-# stall if a trigger never fires). The bridge bundle's intro table (bundle_f300fb1f) is started
-# first: it places the ambush a second after the outer volume is crossed. The kill-captain
+# stall if a trigger never fires; the trough wait also ends when the intro wave and snipe are dead
+# (ours: a hosted run on 21 Dec reported the vault trigger and never the bridge's trough trigger,
+# so the trigger alone stalled the phase)). The bridge bundle's intro table (bundle_f300fb1f) is
+# started first: it places the ambush a second after the outer volume is crossed. The kill-captain
 # objective runs the guard table: the oracle nodes are not written, so the objective is done once
 # the guards are dead (ours), and the captains are the next phase's.
 
@@ -26,7 +28,7 @@ script main():
     sleep_until(vault_trigger_volume_objective.reached())
     vault_trigger_volume_objective.finish()
     trough_trigger_volume_objective.announce()
-    sleep_until(trough_trigger_volume_objective.reached())
+    sleep_until(trough_trigger_volume_objective.reached() or bundle_f300fb1f.is_intro_cleared())
     trough_trigger_volume_objective.finish()
     kill_captain_generic_objective.announce()
     bundle_f300fb1f.begin_oracles()

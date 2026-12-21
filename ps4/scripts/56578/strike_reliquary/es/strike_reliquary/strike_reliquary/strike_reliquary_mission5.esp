@@ -24,5 +24,6 @@ script complete(): pass
 script main():
     trigger_volume_objective_crypt.announce()
     enc_crypt_reliquary.begin_fodder()
-    sleep_until(trigger_volume_objective_crypt.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(trigger_volume_objective_crypt.reached() or enc_crypt_reliquary.fodder_cleared())
     trigger_volume_objective_crypt.finish()

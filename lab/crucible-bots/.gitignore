@@ -14,3 +14,7 @@ backups/
 *.pickle
 *.npy
 *.npz
+# Strike routes (bodylab/routes.py) and the recorder's walks: your own runs, never in the repository.
+bodylab/routes.json
+bodylab/routes-cache.json
+training/

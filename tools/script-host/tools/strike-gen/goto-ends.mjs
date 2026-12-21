@@ -12,6 +12,9 @@
 //      earlier fight stays fired. (`hoistSceneArms`, every .es of these worlds.) Phase mains listed in `HOIST_MAIN` do the same.
 //   3. A trigger that is only polled (a `def` returning is_triggered()) and is reset nowhere is armed where its encounter begins
 //      (`POLLED_ARMS`): a trigger nobody armed is never reported.
+//   4. A place wait that has an encounter beside it also ends when that encounter's own clear flag is set (`OR_CLEAR`, the same fallback
+//      as the King of the Mountain gondola fix): a place the client never reports (a trigger behind a door nothing opens) no longer holds
+//      the phase for good when the squads of the encounter are dead. Ours; a wait that already waits on that clear is left as it is.
 // Phases tied to a kill, defend, carry or door objective, boss phases, and phases that hold several objectives are not touched.
 
 const RULE = `# Ends at its place (ours: inferred from the objective ending in a trigger row and from tester runs, where
@@ -25,7 +28,7 @@ const W = (world, n) => `${world}/es/${world}/${world}/${world}_mission${n}.esp`
 const GOTO_ENDS = {
   [W("strike_pandora", 1)]: {
     drop: ["    sleep_until(enc_block_pandora.block_cleared())\n"],
-    swap: [["ends once they are dead and the party is at the block", "ends when the party is at the block (it does not wait for them)"]],
+    swap: [["ends once they are dead and the party is at the block", "ends when the party is at the block or they are dead"]],
   },
   [W("strike_overlord", 1)]: { drop: ["    sleep_until(enc_hold_overlord.bay_cleared())\n"] },
   [W("strike_overlord", 4)]: { drop: ["    sleep_until(enc_deck_overlord.deck_cleared())\n"] },
@@ -39,6 +42,32 @@ const GOTO_ENDS = {
     drop: ["    sleep_until(enc_crypt_reliquary.fodder_cleared())\n", "    pt_catwalkentry.reset()\n    sleep_until(pt_catwalkentry.is_triggered())\n"],
   },
 };
+
+// place waits that also end on the encounter's clear flag: phase suffix -> [wait, clear]. Applied after GOTO_ENDS. kingpin is not listed.
+const OR_CLEAR = {
+  [W("strike_dolphin_dlc03", 5)]: [["pt_array.is_triggered()", "enc_dolphin_array_dlc03.array_cleared()"]],
+  [W("strike_dolphin_dlc03", 7)]: [["obj_r1_s2_strike2_phase05_m1_1.reached()", "enc_dolphin_dome_hive_dlc03.hillside_cleared()"]],
+  [W("strike_lobster", 1)]: [["engineering_bubble_objective.reached()", "enc_engineering_lobster.floors_cleared()"]],
+  [W("strike_lobster", 3)]: [["trigger_volume_dig_site.reached()", "enc_dig_site_lobster.approach_cleared()"]],
+  [W("strike_overlord", 1)]: [["pf_enter_hold.reached()", "enc_hold_overlord.bay_cleared()"]],
+  [W("strike_overlord", 4)]: [["pf_enter_deck.reached()", "enc_deck_overlord.deck_cleared()"]],
+  [W("strike_oyster", 3)]: [["eye_trigger_volume_objective.reached()", "bundle_f35bc347.eye_cleared()"]],
+  [W("strike_oyster", 4)]: [["bay_trigger_volume_objective.reached()", "bundle_f35bc347.bay_cleared()"]],
+  [W("strike_oyster", 6)]: [["depot_trigger_volume_objective.reached()", "bundle_f35bc347.chase_cleared()"]],
+  [W("strike_pandora", 1)]: [["pf_objective_block.reached()", "enc_block_pandora.block_cleared()"]],
+  [W("strike_reliquary", 5)]: [["trigger_volume_objective_crypt.reached()", "enc_crypt_reliquary.fodder_cleared()"]],
+  [W("strike_starfish", 2)]: [
+    ["obj_s1_phase01_m1.reached()", "enc_refinery_starfish.trash_cleared()"],
+    ["pt_wake_playfight01.is_triggered()", "enc_refinery_starfish.trash_cleared()"],
+  ],
+  [W("strike_tracker", 3)]: [["pf_obj_goto_northerntides.reached()", "strike_tracker_northerntides.approach_cleared()"]],
+  [W("strike_turtle_dlc03", 3)]: [["pf_tv_lowercitadel_entrance.reached()", "enc_turtle_lowercitadel_dlc03.lower_cleared()"]],
+  [W("strike_turtle_dlc03", 4)]: [
+    ["pf_tv_follow_to_wormway.reached()", "enc_turtle_wormway_dlc03.fallen_cleared()"],
+    ["pf_tv_push_through_hall.reached()", "enc_turtle_wormway_dlc03.fallen_cleared()"],
+  ],
+};
+const OR_NOTE = "    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.\n";
 
 // phase mains that arm their later triggers first (the waits stay where they are)
 const HOIST_MAIN = {
@@ -124,6 +153,11 @@ export function strikeRules(file, text) {
     }
     once(out, "script main():\n", rel);
     out = out.replace("script main():\n", `${RULE}script main():\n`);
+  }
+  for (const [trig, clear] of OR_CLEAR[rel] ?? []) {
+    const old = `    sleep_until(${trig})\n`;
+    once(out, old, rel);
+    out = out.replace(old, () => `${OR_NOTE}    sleep_until(${trig} or ${clear})\n`);
   }
   const hm = HOIST_MAIN[rel];
   if (hm) {

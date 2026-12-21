@@ -13,5 +13,7 @@
  "director_score_limit": 50,
  "director_rematch_seconds": 25,
  "overlay": false,
- "fps": 30
+ "fps": 30,
+ "pve_bots": false,
+ "team_gap": false
 }

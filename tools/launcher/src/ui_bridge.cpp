@@ -6,7 +6,9 @@
 
 #include <cstdio>
 
+#include "d1l/account.h"
 #include "d1l/json.h"
+#include "update.h"
 
 namespace d1l {
 namespace {
@@ -178,6 +180,122 @@ std::string encodeUpdateStateMessage(const UpdateSnapshot& st) {
     return msg.dump(0);
 }
 
+std::string siteApiUrl(std::string_view releaseUrl, std::string_view path) {
+    const std::size_t scheme = releaseUrl.find("://");
+    if (scheme == std::string_view::npos) return {};
+    const std::size_t end = releaseUrl.find_first_of("/?#", scheme + 3);
+    const std::string url = std::string(releaseUrl.substr(0, end)) + std::string(path);
+    return urlAllowed(url) ? url : std::string();
+}
+
+std::string playersOnlineText(std::string_view body) {
+    Json doc;
+    std::string err;
+    if (body.size() > kInfoMaxBytes || !Json::parse(body, doc, err) || !doc.isObject()) return {};
+    const Json* online = doc.find("online");
+    if (!online || online->type() != Json::Type::Number) return {};
+    const long long n = online->asInt(-1);
+    if (n < 0 || n > 1000000) return {};
+    return std::to_string(n) + (n == 1 ? " player online" : " players online");
+}
+
+std::string rotationText(std::string_view body) {
+    Json doc;
+    std::string err;
+    if (body.size() > kInfoMaxBytes || !Json::parse(body, doc, err) || !doc.isObject()) return {};
+    const Json* items = doc.find("items");
+    if (!items || items->type() != Json::Type::Array) return {};
+    std::string out;
+    for (const Json& item : items->items()) {
+        const Json* kind = item.find("kind");
+        const Json* name = item.find("name");
+        if (!name || !name->isString()) continue;
+        const std::string n = cleanServerMessage(name->asString());
+        if (n.empty()) continue;
+        if (!out.empty()) out += "; ";
+        const std::string k = kind && kind->isString() ? cleanServerMessage(kind->asString()) : std::string();
+        out += k.empty() ? n : k + ": " + n;
+    }
+    if (!out.empty()) return out;
+    std::string text = "Rotation not published yet";
+    const Json* week = doc.find("week_start");
+    if (week && week->isString()) {
+        const std::string& w = week->asString();
+        const auto digit = [&](std::size_t i) { return i < w.size() && w[i] >= '0' && w[i] <= '9'; };
+        if (w.size() >= 10 && digit(0) && digit(1) && digit(2) && digit(3) && w[4] == '-' && digit(5) && digit(6) && w[7] == '-' && digit(8) && digit(9)) {
+            text += " (week of " + w.substr(0, 10) + ")";
+        }
+    }
+    return text;
+}
+
+std::string encodeInfoMessage(const InfoSnapshot& info) {
+    Json payload = Json::object();
+    payload["rotation"] = Json::string(sanitizeBridgeText(info.rotation));
+    payload["players"] = Json::string(sanitizeBridgeText(info.players));
+    payload["status"] = Json::string(sanitizeBridgeText(info.status));
+    payload["news"] = Json::string(sanitizeBridgeText(info.news));
+    payload["teleport"] = Json::boolean(info.teleport);
+    Json msg = Json::object();
+    msg["type"] = Json::string("state/info");
+    msg["payload"] = std::move(payload);
+    return msg.dump(0);
+}
+
+namespace {
+// ["a","b"] from the valid Guardian names of a JSON array of strings; false when `v` is not an array.
+bool nameList(const Json* v, std::string& out) {
+    if (!v || v->type() != Json::Type::Array) return false;
+    out = "[";
+    for (const Json& item : v->items()) {
+        if (!item.isString() || !accountNameOk(item.asString())) continue;
+        if (out.size() > 1) out += ",";
+        out += Json::string(item.asString()).dump(0);
+    }
+    out += "]";
+    return true;
+}
+}  // namespace
+
+std::string encodeFriendsMessage(int status, std::string_view body) {
+    std::string error;
+    std::string friends = "[", incoming, outgoing;
+    Json doc;
+    std::string err;
+    const bool parsed = body.size() <= kRelayBodyMax && Json::parse(body, doc, err) && doc.isObject();
+    if (status == 200 && parsed) {
+        const Json* list = doc.find("friends");
+        if (list && list->type() == Json::Type::Array && nameList(doc.find("incoming"), incoming) && nameList(doc.find("outgoing"), outgoing)) {
+            for (const Json& f : list->items()) {
+                const Json* name = f.find("name");
+                if (!name || !name->isString() || !accountNameOk(name->asString())) continue;
+                const Json* online = f.find("online");
+                if (friends.size() > 1) friends += ",";
+                friends += "{\"name\":" + Json::string(name->asString()).dump(0) + ",\"online\":" + (online && online->asBool() ? "true" : "false") + "}";
+            }
+            friends += "]";
+            return "{\"type\":\"state/friends\",\"payload\":{\"friends\":" + friends + ",\"incoming\":" + incoming + ",\"outgoing\":" + outgoing +
+                   ",\"error\":\"\"}}";
+        }
+        error = "Friends gave an answer Destiny does not understand.";
+    } else if (status == 0) {
+        error = "Friends are not available right now (no connection).";
+    } else if (parsed && doc.find("error") && doc.find("error")->isString() && status >= 400 && status < 500) {
+        error = sanitizeBridgeText(doc.find("error")->asString());
+    }
+    if (error.empty()) error = "Friends are not available right now (status " + std::to_string(status) + ").";
+    Json payload = Json::object();
+    payload["error"] = Json::string(error);
+    Json msg = Json::object();
+    msg["type"] = Json::string("state/friends");
+    msg["payload"] = std::move(payload);
+    return msg.dump(0);
+}
+
+std::string friendsRequestBody(std::string_view name) {
+    return "{\"name\":" + Json::string(std::string(name)).dump(0) + "}";
+}
+
 BridgeAction parseClientAction(std::string_view jsonText) {
     BridgeAction act;
     Json doc;
@@ -218,6 +336,76 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         }
         act.type = ActionType::OpenExternal;
         act.target = t;
+        return act;
+    }
+    if (kind == "home/play") {
+        const Json* payload = doc.find("payload");
+        const Json* mode = payload ? payload->find("mode") : nullptr;
+        if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test")) {
+            act.error = "home/play requires payload.mode of ours, this-pc or test";
+            return act;
+        }
+        act.type = ActionType::Play;
+        act.target = mode->asString();
+        const Json* session = payload->find("session");
+        if (act.target == "test" && session && session->isString()) {
+            const std::string& s = session->asString();
+            if (s != "orbit" && s != "mission1" && s != "tower") {
+                act.type = ActionType::Invalid;
+                act.error = "unknown session";
+                return act;
+            }
+            act.session = s;
+            const Json* activity = payload->find("activity");
+            if (activity && activity->type() == Json::Type::Number) {
+                const long long n = activity->asInt(0);
+                if (n < 0 || n > 65535 || s != "mission1") {
+                    act.type = ActionType::Invalid;
+                    act.error = "activity must be 0-65535 and goes with mission1";
+                    return act;
+                }
+                act.activity = static_cast<int>(n);
+            }
+        }
+        return act;
+    }
+    if (kind == "tools/teleport" || kind == "tools/open-items") {
+        const Json* payload = doc.find("payload");
+        const Json* enabled = payload ? payload->find("enabled") : nullptr;
+        act.type = ActionType::TestTool;
+        act.target = kind == "tools/teleport" ? "teleport" : "items";
+        if (act.target == "teleport") {
+            if (!enabled || enabled->type() != Json::Type::Bool) {
+                act.type = ActionType::Invalid;
+                act.error = "tools/teleport requires payload.enabled";
+                return act;
+            }
+            act.enabled = enabled->asBool();
+        }
+        return act;
+    }
+    if (kind == "friends/action") {
+        const Json* payload = doc.find("payload");
+        const Json* op = payload ? payload->find("op") : nullptr;
+        const Json* name = payload ? payload->find("name") : nullptr;
+        if (!op || !op->isString()) {
+            act.error = "friends/action requires payload.op";
+            return act;
+        }
+        const std::string& o = op->asString();
+        if (o != "refresh" && o != "request" && o != "accept" && o != "decline" && o != "remove") {
+            act.error = "unknown friends op";
+            return act;
+        }
+        if (o != "refresh") {
+            if (!name || !name->isString() || !accountNameOk(name->asString())) {
+                act.error = "friends/action requires a valid payload.name";
+                return act;
+            }
+            act.name = name->asString();
+        }
+        act.type = ActionType::Friends;
+        act.target = o;
         return act;
     }
     act.error = "unknown action type: " + kind;

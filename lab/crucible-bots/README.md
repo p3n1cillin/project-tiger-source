@@ -134,8 +134,33 @@ Optional lab files, each set by an environment variable and skipped when unset:
 When the script arms an interaction for the local Guardian, `brain.py` starts a helper, `useat.py`, which is not in this
 folder yet; without it the brain logs that and does nothing.
 
-Known open (Devil's Lair): bots run into the laser mesh, do not fight the Walker, and fall under the map
-when the strike moves into the ship's area.
+### Matchmade activities and PvE fill (`matchbots.py`, `session.py`, `routes.py`)
+
+Both parts below are off unless mod.json turns them on: `"pve_bots": true` (bots, `brainsrun.py` and `recorder.py`
+in PvE worlds) and `"team_gap": true` (memory writes: the team byte, every 0.25 s while it holds). With neither set,
+`matchbots.py` does what it did before: Crucible matches only, and no writes outside them.
+
+`matchbots.py` can also fill matchmade playlists and PvE activities. `session.py` reads which activity the client launched
+(the run folder's `launched-activity.txt`, else the activity host's own log line) and what kind it is (the world
+table's activity types, then the world's name). In a strike, Nightfall or raid the bots play on your team and follow a
+route from `routes.py`: `routes.json` beside it (`{"<world>": "RUN[:T0:T1][+...]"}`, by hand), else the longest walk in
+that world among your own recordings (`training/runs/*/track.csv`). Recordings and routes stay on your own PC.
+
+A two-team playlist started with one player stops at team selection (the activity host logs "1 players is outside
+the 2 to 12 range"); `matchbots.py` then holds the player's team byte at 0 through the project's `d1-teams.py` layout
+until the bots join (mod.json `team_gap`, off by default; `team_gap_after_s`). The pick's range (2 to 12) is the
+mode's own, not the matchmaking minimum (6 in the captured Crucible configuration), so the test server's lower minimum
+(#1263, `D1_MM_MIN_PLAYERS`) is not expected to replace it; not yet tried with #1263 in game.
+
+How the bots follow a route (`brain.py`): each bot keeps its own place on the path and moves only along it, never across
+a wall to a later leg; it aims a short way ahead, never past a bend or a point the game's rays saw behind a wall, and
+walks straight there. The nav-mesh planner only takes a bot back to the path. A bot pressed against a wall backs off and
+replans; one more than 40 points behind the front with no enemy seen for 10 s is put back near the front (lab cheat,
+`teacher.py`). They sprint when travelling, jump only where the path rises, and deploy their Ghost at an armed console.
+`routesim.py` runs `Brain.step()` offline against a mock wall, to compare changes without the game.
+
+Known open (Devil's Lair): the Ghost deploy is not drawn for bots; bot sparrows; a super's tether can catch a teammate
+(the object's team component is not set for bot casts: logged, not fixed).
 
 `bodylab.py` without `--attach` would boot into the map through a script that needs the lab's enemy
 content patch. That patch is built from game data, so it is not in the repository.
@@ -176,6 +201,8 @@ a row says otherwise.
 | Path | Role |
 |---|---|
 | `bodylab/matchbots.py`, `bodylab/pmmap.py` | Private Match companion: game type → bot count; the lobby's map and limits |
+| `bodylab/session.py`, `bodylab/routes.py` | The live session, the launched activity and its kind; a strike's route from your recordings |
+| `bodylab/teacher.py`, `bodylab/routesim.py` | Watches the bots on a route (put-back of a bot far behind); offline route simulator |
 | `bodylab/bodylab.py` | Command console (`--do "cmd;cmd"`): `bots N`, `localize`, `brains SECS` and probes |
 | `bodylab/phantom.py` | Add, dress and spawn bot players |
 | `bodylab/actions.py` | The action-override cave |

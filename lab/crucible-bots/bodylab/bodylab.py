@@ -156,7 +156,7 @@ def set_specs(game, want):
 def spawn(game, gen, count, row=None):
     local, cl = game.clients()
     run, control = lab.run_folder()
-    lines = [f'# crucible-bots body lab: gen {gen} count {count} row {row}']
+    lines = [f'# matchmaking-bots body lab: gen {gen} count {count} row {row}']
     picked = []
     for c in cl:
         line = f'{c["h"]:#010x} {c["kind"]:#x} {c["sub"]} {int(c["A"] != 0xFFFFFFFF)} {int(c["B"] != 0xFFFFFFFF)}'
@@ -177,7 +177,7 @@ def spawn(game, gen, count, row=None):
 def despawn(game):
     local, cl = game.clients()
     run, control = lab.run_folder()
-    lines = ['# crucible-bots body lab: every squad row without a wave (despawn)']
+    lines = ['# matchmaking-bots body lab: every squad row without a wave (despawn)']
     for c in cl:
         lines.append(f'{c["h"]:#010x} {c["kind"]:#x} {c["sub"]} {int(c["A"] != 0xFFFFFFFF)} {int(c["B"] != 0xFFFFFFFF)}')
     lst = os.path.join(run, 'crucible-bots-bodylab.txt')
@@ -621,9 +621,15 @@ def main():
                         pts_ = sorted((s_[:3] for s_ in sm_.spawns), key=lambda q: math.dist(q[:2], me_[:2]) if isinstance(me_, list) else 0)
                         half_ = len(pts_) // 2
                         mine_, theirs_ = pts_[:half_], pts_[half_:]
+                        # never your own spot (a bot was once built on you), and each side's spots in turn
+                        if isinstance(me_, list):
+                            mine_ = [q for q in mine_ if math.dist(q[:2], me_[:2]) >= 6] or mine_
+                        k_ = {0: 0, 1: 0}
                         for i2_ in range(1, n_ + 1):
-                            side_ = mine_ if _br.team_of(i2_) == 0 else theirs_
-                            spots_[i2_] = side_[(i2_ // 2) % len(side_)]
+                            tm_ = 0 if _br.team_of(i2_) == 0 else 1
+                            side_ = mine_ if tm_ == 0 else theirs_
+                            spots_[i2_] = side_[k_[tm_] % len(side_)]
+                            k_[tm_] += 1
                         # 05:45: the spawn map is Rusted Lands'. In any other world (a strike) its points are
                         # meaningless and a body built at one would fall out of the world: only use spots near you
                         if isinstance(me_, list) and min(math.dist(q[:2], me_[:2]) for q in pts_) > 120:
@@ -631,6 +637,42 @@ def main():
                             spots_ = {}
                 except Exception as exc_:  # noqa: BLE001
                     say(f'bots: no spawn spots ({exc_}); placing near you')
+                # with no learned spawns on a
+                # map (First Light) every bot was built ON you, 11 bodies in one spot. Spread them: the map's learned
+                # floor (spawnmap floor points) first, your team near you and theirs far, 4 m apart and 6 m from you;
+                # else a ring around you.
+                if not spots_:
+                    try:
+                        me_ = phantom.players(game)['players'][0].get('position')
+                        import spawnmap as _sm, brain as _br
+                        # only in a Crucible match (CB_TEAM_MODE, matchbots): PvE bots are your fireteam and stay by you
+                        fl_ = [v[:3] for v in _sm.SpawnMap().floor.values()] if isinstance(me_, list) and os.environ.get('CB_TEAM_MODE') else []
+                        fl_ = [q for q in fl_ if 6 <= math.dist(q[:2], me_[:2]) <= 150 and abs(q[2] - me_[2]) < 12]
+                        fl_.sort(key=lambda q: math.dist(q[:2], me_[:2]))
+                        def pick_(cands, k):
+                            out = []
+                            for q in cands:
+                                if all(math.dist(q[:2], o[:2]) >= 4 for o in out):
+                                    out.append(q)
+                                if len(out) >= k:
+                                    break
+                            return out
+                        n0_ = sum(1 for i2_ in range(1, n_ + 1) if _br.team_of(i2_) == 0)
+                        mine_ = pick_(fl_, n0_)
+                        theirs_ = pick_(list(reversed(fl_)), n_ - n0_)
+                        if len(mine_) >= n0_ and len(theirs_) >= n_ - n0_:
+                            a_, b_ = iter(mine_), iter(theirs_)
+                            for i2_ in range(1, n_ + 1):
+                                spots_[i2_] = list(next(a_) if _br.team_of(i2_) == 0 else next(b_))
+                            say(f'bots: spread over the learned floor ({len(fl_)} points), not on you')
+                        elif isinstance(me_, list):
+                            r_ = max(3.5, 0.55 * n_)          # about 3 m between bots
+                            for i2_ in range(1, n_ + 1):
+                                ang_ = 2 * math.pi * i2_ / n_
+                                spots_[i2_] = [me_[0] + r_ * math.cos(ang_), me_[1] + r_ * math.sin(ang_), me_[2] + 0.3]
+                            say(f'bots: no learned floor on this map yet: a ring {r_:.1f} m around you, not on you')
+                    except Exception as exc_:  # noqa: BLE001
+                        say(f'bots: could not spread the bots ({exc_}); placing near you')
                 for i_ in range(1, n_ + 1):
                     st_ = phantom.players(game)
                     rec_ = next((r for r in st_['players'] if r['i'] == i_), None)

@@ -135,9 +135,9 @@ exists but stream K's replay did not cover the world.
 | Dread Patrol | 237 | quest | `quest_deadflower` | cross-checked | none | – | none |
 | Summoner's Circle | 240 | story | `mission_destroyer` | generated | written (the project's own script) | – | none |
 | Cayde's Stash | 241, 242, 538, 595 | story | `mission_elevator` | cross-checked | written | 4/5, no end | completes with lab assist only (not a played mission) (cs1, 4 Dec, permission flags seeded in the lab store) |
-| Shadow Call | 243 | quest (solo) | `quest_helium` | generated | none (start-only stub) | – | none |
+| Shadow Call | 243 | quest (solo) | `quest_helium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | The Prime's Path | 244, 245, 539 | quest | `quest_hydrogen` | generated | none (start-only stub) | – | none |
-| Knock Knock | 246 | quest | `quest_lithium` | generated | none (start-only stub) | – | none |
+| Knock Knock | 246 | quest | `quest_lithium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Found | 247 | quest (solo) | `mission_marathon_hunter` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bound by Fire | 248 | quest (solo) | `mission_marathon_titan` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bottle the Arc | 249 | quest (solo) | `mission_marathon_warlock` | generated | authored (story batch 11) | offline only, with the lab assist | refused at the permission gate (flag 2516, qb11b, 10 Dec) |

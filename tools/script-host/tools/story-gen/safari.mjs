@@ -49,7 +49,7 @@ trough_trigger_volume_objective.finish()`,
       name: "phase_raid_bridge",
       region: "raid_bridge",
       short: "the vault, the trough, kill the captain",
-      comment: `the bridge. Three objectives: the vault goto, the trough goto and kill_captain_generic_objective (volumes with their own triggers: done when the trigger has fired is inferred from the row names, and trigger firing is never on the wire, so in game these waits stall if a trigger never fires). The bridge bundle's intro table (${BRIDGE}) is started first: it places the ambush a second after the outer volume is crossed. The kill-captain objective runs the guard table: the oracle nodes are not written, so the objective is done once the guards are dead (ours), and the captains are the next phase's.`,
+      comment: `the bridge. Three objectives: the vault goto, the trough goto and kill_captain_generic_objective (volumes with their own triggers: done when the trigger has fired is inferred from the row names, and trigger firing is never on the wire, so in game these waits stall if a trigger never fires; the trough wait also ends when the intro wave and snipe are dead (ours: a hosted run on 21 Dec reported the vault trigger and never the bridge's trough trigger, so the trigger alone stalled the phase)). The bridge bundle's intro table (${BRIDGE}) is started first: it places the ambush a second after the outer volume is crossed. The kill-captain objective runs the guard table: the oracle nodes are not written, so the objective is done once the guards are dead (ours), and the captains are the next phase's.`,
       objectives: ["vault_trigger_volume_objective", "trough_trigger_volume_objective", "kill_captain_generic_objective"],
       encs: [BRIDGE],
       body: `${BRIDGE}.begin_intro()
@@ -57,7 +57,7 @@ vault_trigger_volume_objective.announce()
 sleep_until(vault_trigger_volume_objective.reached())
 vault_trigger_volume_objective.finish()
 trough_trigger_volume_objective.announce()
-sleep_until(trough_trigger_volume_objective.reached())
+sleep_until(trough_trigger_volume_objective.reached() or ${BRIDGE}.is_intro_cleared())
 trough_trigger_volume_objective.finish()
 kill_captain_generic_objective.announce()
 ${BRIDGE}.begin_oracles()
@@ -109,7 +109,8 @@ set_activity_complete()`,
           entry: "begin_intro",
           objective: MAIN,
           lanes: [[{ on: "pt_outer" }, 1, "enc_intro_wave.place_all()", "enc_intro_snipe.place_all()",
-            armAmbush("enc_intro_wave", ["task_1", "task_3", "task_5", "task_7", "task_9", "task_11"]), armAmbush("enc_intro_snipe", ["task", "task_2"])]],
+            armAmbush("enc_intro_wave", ["task_1", "task_3", "task_5", "task_7", "task_9", "task_11"]), armAmbush("enc_intro_snipe", ["task", "task_2"]),
+            "sleep_until(enc_intro_wave.dead() and enc_intro_snipe.dead())", { mark: "intro_cleared" }]],
         });
         // the guards land in pairs: the gaps are the ones the oracle nodes would give (the nodes are not written)
         const oracles = flow(e, {

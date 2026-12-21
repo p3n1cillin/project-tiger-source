@@ -98,3 +98,61 @@ it("forwards valid direct objective counters in the 56578 encoder's shape", {
   assert.deepEqual(send({ state: 2, progress: { min: 1, max: 3 } }), { state: 2, progress: { min: 1, max: 3 } }, "knob off: sent as before");
   process.env.D1_AH_SCRIPTS_PROGRESS = "1";
 });
+
+it("gives is_bound() a named member's own state report", {
+  skip: findBullshcript() ? false : "no built BullShcript checkout",
+}, async () => {
+  const bs = await loadBullshcript();
+  const s = await ActivitySession.create({
+    activity: "test_cine", bs, emit: () => undefined, incidents: new IncidentTable(),
+    scripts: new ScriptSet(bs.api, SYNTHETIC_FILES),
+  });
+  s.handle({ type: "start" });
+  const item = { bundle: 7, typeIndex: 4 };
+  const bound = () => s.runtime.world.at(bs.api.itemKey(item.bundle, item.typeIndex))?.actorBound;
+  const send = (generation, failed) => s.handle({
+    type: "actor_state", bundle: item.bundle, type_index: item.typeIndex, generation, cookie: 0, failed, pc: 0,
+  });
+  send(0, false);
+  assert.equal(bound(), undefined, "generation 0: the member was never placed");
+  send(1, false);
+  assert.deepEqual(bound(), { flag7: false, flag8: true });
+  send(1, true);
+  assert.deepEqual(bound(), { flag7: true, flag8: false });
+});
+
+it("takes a state 1 after 2 or 3 as a count of 0 when the placement had no count (D1_AH_SCRIPTS_SQUAD_COUNTS)", {
+  skip: findBullshcript() ? false : "no built BullShcript checkout",
+}, async () => {
+  process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = "1";
+  try {
+    const bs = await loadBullshcript();
+    const s = await ActivitySession.create({
+      activity: "test_cine", bs, emit: () => undefined, incidents: new IncidentTable(),
+      scripts: new ScriptSet(bs.api, SYNTHETIC_FILES),
+    });
+    s.handle({ type: "start" });
+    const sq = { bundle: 7, typeIndex: 9 };
+    const key = bs.api.itemKey(sq.bundle, sq.typeIndex);
+    const alive = () => s.runtime.world.at(key)?.squadAlive;
+    const state = (st) => s.handle({ type: "squad_state", bundle: sq.bundle, type_index: sq.typeIndex, state: st });
+    // a squad placed again after counting down in the wave before (its record still holds that 0)
+    s.handle({ type: "squad_alive", bundle: sq.bundle, type_index: sq.typeIndex, count: 0 });
+    s.sincePlaced.set(key, { placedAt: 2, up: false, counted: false });
+    s.runtime.world.at(key).squadAlive = 4;
+    state(1);
+    assert.equal(alive(), 4, "a state 1 before any 2 or 3 says nothing");
+    state(2);
+    state(3);
+    state(1);
+    assert.equal(alive(), 0, "up, then state 1, no count this placement: 0");
+    // with a count this placement, the counts decide
+    s.sincePlaced.set(key, { placedAt: 3, up: false, counted: false });
+    s.handle({ type: "squad_alive", bundle: sq.bundle, type_index: sq.typeIndex, count: 2 });
+    state(2);
+    state(1);
+    assert.equal(alive(), 2, "a counted placement ignores the state");
+  } finally {
+    delete process.env.D1_AH_SCRIPTS_SQUAD_COUNTS;
+  }
+});

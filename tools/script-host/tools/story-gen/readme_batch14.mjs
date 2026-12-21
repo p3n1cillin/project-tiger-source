@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The READMEs of the fourteenth batch of story missions (A March of Fire, A Ranger Lost and A Khvostov Rising).
-// None of the three has a live capture. The replay figures are the test's own output (offline, script seconds).
+// The READMEs of the fourteenth batch of story missions (A March of Fire, A Ranger Lost, A Khvostov Rising, Shadow Call and Knock Knock).
+// None of the five has a live capture of its objectives (Shadow Call and Knock Knock have one that backs only the start slice). The replay figures are the test's own output (offline, script seconds).
 import path from "node:path";
 import { OUT, write } from "../strike-gen/lib.mjs";
 
@@ -26,11 +26,11 @@ written the way the strikes were (#506, \`tools/script-host/tools/strike-gen\`) 
 Offline results only: the replay below is a unit test (\`tools/script-host/test/story_batch14.test.mjs\`) on the content export, with no emulator, no
 client and no player. Nothing here says the mission works in game.
 
-## There is no capture behind this script
+${m.capture ?? `## There is no capture behind this script
 
 **No live capture of this world exists** (no run of the live capture, Xbox 360, build 51539, covers it). So nothing is taken from one: the order of the phases and objectives,
 the start slice, the squad assignments and every wait below are inferred from the row names, the bundle structure and the slice sets (the way #530 did for King of the Mountain,
-The Plaguelands and The Iron Tomb), and the way to confirm them is a lab run.
+The Plaguelands and The Iron Tomb), and the way to confirm them is a lab run.`}
 
 ${m.startNote}
 
@@ -53,7 +53,7 @@ not in this folder. The script host writes the binder in memory from the rows (\
 
 Labels: **row** = a row of the 56578 content export (a name, a type, an index); **inferred** = a reading of ours from the row names, the bundle structure and the slice sets the bundles are served in, with the way to confirm it (a lab run);
 **ours** = an arrangement we chose; **open value** = a number that no row or source gives, a placeholder of ours (each is marked \`# open value: ours\` in the script).
-Nothing is labelled capture: there is none.
+${m.captureLabel ?? "Nothing is labelled capture: there is none."}
 
 ${m.provenance}
 
@@ -233,6 +233,83 @@ const KHVOSTOV = {
   ],
 };
 
+const CAPTURE = `## What the capture backs
+
+There is one live capture of this world (Xbox 360, build 51539, batch 2026-11b); it backs only the world's identity and its start slice (slice set 8: \`ps4/fixtures/56578/worlds/activities.tsv\`, \`start=8\`, source \`capture\`). No objective timeline was taken from it (Xbox 360 layouts do not decode with the 56578 schema, and none was tried): the order of the phases and objectives, the squad assignments and every wait below are inferred from the row names, the bundle structure and the slice sets, and the way to confirm them is a lab run.`;
+const CAPTURE_LABEL = "The start slice is labelled capture (the world table's, from the live capture); nothing else is.";
+
+const HELIUM = {
+  world: "quest_helium",
+  title: "Shadow Call",
+  activity: "243",
+  spec: "helium.mjs",
+  classes: "the objective class",
+  encCount: "one",
+  capture: CAPTURE,
+  captureLabel: CAPTURE_LABEL,
+  startNote: "The world has 22 slice sets; the one phase is played in slice set 8, the capture's start slice, whose region hash (`0x69f9e3f6`) has no name we found, so the script writes the hash. The world table already starts the activity there.\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phase** is the one type-60 row (`helium_ball_main_phase`) and its objective `helium_main_ball_objective` (rows: the objective, an incoming and a completion line, no trigger). The phase is the whole mission.\n\n**The squads** are the ball bundle's (`0x45b25feb`, served in slice set 8 only: 19 Taken and Hive squads, the two bosses among them). Which squad belongs to which floor and the order of the six groups are ours (inferred from the names); each group is placed once the one before is dead. None of the bundle's floor triggers is waited on, so the phase cannot stall on a trigger that never fires.",
+  names: "The phase bundle is the world's own name (`quest_helium`: the FNV-1 of that name is the bundle's group id); no name was found for the encounter bundle, so it is a file named for its group id. The region of slice set 8 has no name we found: the script writes its hash.",
+  bundles: [
+    ["`quest_helium`", "`0x683d842a`", "the phase row (type 60), the objective, the gantry arm object and the marked-void hop-on (8 rows)"],
+    ["(`0xbe7daf71`)", "`0xbe7daf71`", "three dialogue sequences (cdm_hel_*); not written"],
+    ["`bundle_45b25feb`", "`0x45b25feb`", "slice set 8: the ball, 19 squads, the floor triggers and their volumes, firing areas (158 rows)"],
+  ],
+  regionCheck: "The region `0x69f9e3f6` is the region hash of slice set 8 (no name found).",
+  orderLabel: "one phase, six squad groups in the order of the names",
+  phases: [
+    ["1", "`helium_ball_main_phase`", "`0x69f9e3f6` (8, the start)", "`helium_main_ball_objective`", "`bundle_45b25feb`", "ready; the six groups, each after the one before is dead (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+  ],
+  regionNote: "Regions: the world has 22 slice sets; the phase uses one of them.",
+  replay: "`activity_complete` at about 130 s with 6 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
+  members: 23,
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The groups of squads, their order and which squads are the bosses are ours.\n",
+  openList: "Open: everything about the order and the groups (the way to confirm it is a lab run); what the floor triggers do; what completes the objective in the real mission.",
+  notWritten: [
+    "The dialogue bundle and the music, the objective's own incoming and completion lines beyond waiting on them.",
+    "The gantry arm object, the marked-void hop-on, the bundle's chest and spawn objects, the Taken effect device, the Hive announce sequence, the floor triggers and volumes, the boss cell member, the seven wizard prefabs, the four thrall squad groups, the AI objective, the ball location, the action point and the kill volume.",
+    "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
+    COMMON_NOT_WRITTEN,
+  ],
+};
+
+const KNOCK = {
+  world: "quest_lithium",
+  title: "Knock Knock",
+  activity: "246",
+  spec: "lithium.mjs",
+  classes: "the three quest wave classes and the objective classes",
+  encCount: "one",
+  capture: CAPTURE,
+  captureLabel: CAPTURE_LABEL,
+  startNote: "The world has 29 slice sets. The first two phases are played in slice set 8, the capture's start slice (region hash `0x6d64aa42`, no name found: the script writes the hash); the third in `mesa` (112). Which region a goto phase is played in is not in the rows: ours.\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phases** are the three type-60 rows (`lithium_rubicon_goto_phase`, `lithium_mesa_goto_phase`, `lithium_mesa_main_phase`); the order is ours, read from the names (the export lists them main, mesa goto, rubicon goto).\n\n**The squads** are the mesa bundle's (`0x75bb76f0`, served in slice set 112 only: the boss `sq_spider_boss` and four waves of the quest encounter, dotted rows `quest_encounter_*.<array>[i]`). The waves go one after the other and the boss is placed once the phase's boss trigger has fired or the waves are dead, whichever is first (ours). The rubicon bundle (slice set 160, its own encounter and boss) is not placed: no phase row names it.",
+  names: "The phase bundle is the world's own name (`quest_lithium`: the FNV-1 of that name is the bundle's group id); no name was found for the mesa bundle, so it is a file named for its group id. The region `mesa` is the region hash of slice set 112; slice set 8's has no name we found.",
+  bundles: [
+    ["`quest_lithium`", "`0xe879375c`", "the phase rows (type 60), the three objectives, their triggers, volumes and nav points, the boss trigger and the mesa monitor (29 rows)"],
+    ["(`0x525631ef`)", "`0x525631ef`", "five sequences (msm_lit_*); not written"],
+    ["`bundle_75bb76f0`", "`0x75bb76f0`", "slice set 112: the mesa, the boss, four quest waves, spawners, dropships, door lock, firing areas (134 rows)"],
+  ],
+  regionCheck: "The region `mesa` equals the region hash of slice set 112, and `0x6d64aa42` that of slice set 8.",
+  orderLabel: "the phase names (not the export's row order)",
+  phases: [
+    ["1", "`lithium_rubicon_goto_phase`", "`0x6d64aa42` (8, the start)", "`lithium_goto_rubicon_objective`", "none", "ready; the objective's trigger and volume (inferred)"],
+    ["2", "`lithium_mesa_goto_phase`", "`0x6d64aa42` (8)", "`lithium_goto_mesa_objective`", "none", "the objective's trigger and volume (inferred)"],
+    ["3", "`lithium_mesa_main_phase`", "`mesa` (112)", "`lithium_main_mesa_objective`", "`bundle_75bb76f0`", "the four waves in order, then the boss on `pt_boss_trig_phase` or the waves dead (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+  ],
+  regionNote: "Regions: the world has 29 slice sets; the phases use two of them.",
+  replay: "`lithium_mesa_goto_phase` begins at 23 s, `lithium_mesa_main_phase` 46, `activity_complete` at about 93 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
+  members: 34,
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the waves, the boss trigger's role and where the goto phases are played are ours.\n",
+  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the two goto triggers and the boss trigger do; what completes the mesa in the real mission; whether the Rubicon encounter belongs to this mission.",
+  notWritten: [
+    "The sequences bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the nav points beyond announcing them.",
+    "The rubicon bundle (slice set 160: its encounter, boss and shared prefab), the waves' spawner squads, the three dropship spawners, the door lock and its trigger, the AI objective, the mesa monitor, location and action point.",
+    "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
+    COMMON_NOT_WRITTEN,
+  ],
+};
+
 export function readmesBatch14() {
-  for (const m of [ROCK, RANGER_LOST, KHVOSTOV]) write(path.join(OUT, m.world, "README.md"), readme(m));
+  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK]) write(path.join(OUT, m.world, "README.md"), readme(m));
 }

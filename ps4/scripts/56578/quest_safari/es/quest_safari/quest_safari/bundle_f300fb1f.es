@@ -17,6 +17,7 @@
 # does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf300fb1f)
+bool intro_cleared = false
 bool oracles_cleared = false
 bool captains_cleared = false
 trigger_volume tv_outer
@@ -217,6 +218,11 @@ script begin_intro_0():
     enc_intro_wave.arm(5, "0x8F0587DF")
     enc_intro_snipe.arm(0, "0xA422EB12")
     enc_intro_snipe.arm(1, "0x2B7C8519")
+    sleep_until(enc_intro_wave.dead() and enc_intro_snipe.dead())
+    intro_cleared = true
+
+def is_intro_cleared():
+    return intro_cleared
 
 def begin_oracles():
     begin_oracles_0.wake()

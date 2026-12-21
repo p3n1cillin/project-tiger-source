@@ -2680,10 +2680,12 @@ def read_activities(src):
     return out
 
 
-def play_session(session, hosted, env):
+def play_session(session, hosted, env, known_account=False):
     """The session d1-linux.sh hosted starts. Play together (beta, Our servers only) turns an Orbit start into the shared set's `together`
-    session; the missions, strikes and the Tower are unchanged. With the setting off the start is exactly as before."""
-    if hosted and session == "orbit" and env.get("D1_LAUNCHER_PLAY_TOGETHER") == "1":
+    session; the missions, strikes and the Tower are unchanged. With the setting off the start is exactly as before.
+    known_account: the servers already had an account for this key while this PC has no first-story marker (a second PC); its
+    automatic Mission 1 start is an Orbit one for Play together, or it would land on a set of its own."""
+    if hosted and env.get("D1_LAUNCHER_PLAY_TOGETHER") == "1" and (session == "orbit" or (session == "mission1" and known_account)):
         return "together"
     return session
 
@@ -4209,6 +4211,7 @@ class Launcher(QMainWindow):
         r = ans["result"]
         if r == "ok":
             self.set_account(ans["account"])
+            self.known_account = self.qs.value("play_start") == "auto" and not first_done()
             self.start_play(True, session)
         elif r == "no_account":
             dlg = AccountDialog(self, True)
@@ -4463,7 +4466,8 @@ class Launcher(QMainWindow):
         if hosted and activity:
             items.append((f"Play: project's servers, {session} activity {activity}", self.script_cmd("hosted", session, str(activity))))
         elif hosted:
-            session = play_session(session, True, read_env())
+            session = play_session(session, True, read_env(), getattr(self, "known_account", False))
+            self.known_account = False
             items.append((f"Play: project's servers, {session}", self.script_cmd("hosted", session)))
         else:
             items.append((f"Play: local servers, {session}", self.script_cmd("run", session)))
@@ -4619,7 +4623,11 @@ class Launcher(QMainWindow):
     def on_send_report(self):
         run = self.selected_run() if hasattr(self, "runs") and self.runs.count() else None
         runs = self.run_dirs()
-        dlg = SendReportDialog(self, runs, run or (self.last_run_folder if self.last_run_folder in [str(r) for r in runs] else None))
+        run = run or (self.last_run_folder if self.last_run_folder in [str(r) for r in runs] else None)
+        # The last Play's own output (the start script's lines) goes with a report of that run: a start that stops before the
+        # emulator writes any log leaves nothing else that says why.
+        mine = bool(self.play_output) and (run is None or str(run) == str(getattr(self, "play_run_folder", "") or ""))
+        dlg = SendReportDialog(self, runs, run, launcher_log=self.play_output if mine else "")
         dlg.exec()
 
     def report_failed_play(self, code):

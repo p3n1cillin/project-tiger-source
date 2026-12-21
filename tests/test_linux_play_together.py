@@ -110,6 +110,14 @@ class LauncherSetting(unittest.TestCase):
             self.assertEqual(play("orbit", True, env), "orbit")
         self.assertEqual(play("orbit", False, on), "orbit")    # This PC has no shared set
 
+    def test_a_second_pcs_first_start_joins_the_shared_set_when_the_account_exists(self):
+        play = launcher_function("play_session")
+        on = {"D1_LAUNCHER_PLAY_TOGETHER": "1"}
+        self.assertEqual(play("mission1", True, on, True), "together")
+        self.assertEqual(play("mission1", True, on, False), "mission1")   # a new account plays the first story
+        self.assertEqual(play("mission1", True, {}, True), "mission1")    # the setting off: unchanged
+        self.assertEqual(play("mission1", False, on, True), "mission1")   # This PC
+
     def test_the_launcher_offers_it_on_our_servers_only_and_explains_a_refusal(self):
         text = LAUNCHER.read_text(encoding="utf-8")
         self.assertIn('self.f["D1_LAUNCHER_PLAY_TOGETHER"] = Switch()', text)

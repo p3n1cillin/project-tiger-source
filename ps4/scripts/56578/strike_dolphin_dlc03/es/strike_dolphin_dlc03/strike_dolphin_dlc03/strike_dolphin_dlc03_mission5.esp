@@ -25,5 +25,6 @@ def user_import():
 script main():
     enc_dolphin_array_dlc03.begin_array()
     pt_array.reset()
-    sleep_until(pt_array.is_triggered())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pt_array.is_triggered() or enc_dolphin_array_dlc03.array_cleared())
     sleep_until(enc_dolphin_array_dlc03.array_cleared())

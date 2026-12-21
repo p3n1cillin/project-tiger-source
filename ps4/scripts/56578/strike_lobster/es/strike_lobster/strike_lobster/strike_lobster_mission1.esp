@@ -40,7 +40,8 @@ script main():
     pt_engineering_entrance01.reset()
     sleep_until(pt_engineering_entrance01.is_triggered())
     enc_engineering_lobster.begin_floors()
-    sleep_until(engineering_bubble_objective.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(engineering_bubble_objective.reached() or enc_engineering_lobster.floors_cleared())
     engineering_bubble_objective.finish()
     kill_squad_engineering.announce()
     enc_engineering_lobster.begin_objective()

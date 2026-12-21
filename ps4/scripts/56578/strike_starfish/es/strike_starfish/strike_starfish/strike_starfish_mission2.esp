@@ -28,11 +28,13 @@ script main():
     pt_wake_trash01.reset()
     sleep_until(pt_wake_trash01.is_triggered())
     enc_refinery_starfish.begin_trash()
-    sleep_until(obj_s1_phase01_m1.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(obj_s1_phase01_m1.reached() or enc_refinery_starfish.trash_cleared())
     obj_s1_phase01_m1.finish()
     obj_s1_phase01_m2.announce()
     pt_wake_playfight01.reset()
-    sleep_until(pt_wake_playfight01.is_triggered())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pt_wake_playfight01.is_triggered() or enc_refinery_starfish.trash_cleared())
     enc_refinery_starfish.begin_playfight()
     sleep_until(enc_refinery_starfish.trash_cleared())
     sleep_until(enc_refinery_starfish.playfight_cleared())

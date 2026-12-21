@@ -141,6 +141,15 @@ std::string localServersLabel(std::string_view hostPort);
 // The Play error for a rejected value: "D1_LOCAL_RELAY_URL in launcher.env is not a local address: <reason>".
 std::string localRelayRejectedText(std::string_view reason);
 
+// --- the test server (D1_TEST_RELAY_URL) -------------------------------------------------------------------------------------
+// launcher.env D1_TEST_RELAY_URL=wss://... is the separate endpoint of the "Test server" choice: Play connects like Our servers but to this
+// address, with no request to the website for one. Never hardcoded; "" when missing, empty or not a valid relay address (relayUrlOk).
+constexpr const char* kKnobTestRelay = "D1_TEST_RELAY_URL";
+std::string testRelayFromEnvText(std::string_view envText);
+
+// --- friends (GET/POST <site>/api/friends, the tester key as the Bearer token) ----------------------------------------------------
+constexpr const char* kFriendsEndpoint = "https://d1reimagined.com/api/friends";
+
 // A Retry-After header (seconds) as whole minutes, rounded up, at least 1; 0 for no number (a date, empty, too long).
 int retryAfterMinutesOf(std::string_view header);
 
