@@ -44,11 +44,13 @@ jobs:
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
             # Only the progress automation's PRs, checked on their own branch head.
-            pr="$(gh pr view "$NUMBER" --json headRefName,headRefOid,title,author)"
+            pr="$(gh pr view "$NUMBER" --json headRefName,headRefOid,title,author,files)"
             ref="$(jq -r .headRefName <<<"$pr")"
             if [ "$ref" != "$GITHUB_REF_NAME" ] || [[ "$ref" != auto/progress-* ]]; then echo "dispatch is only for auto/progress-* PRs, on their own branch"; exit 1; fi
             HEAD_SHA="$(jq -r .headRefOid <<<"$pr")"; TITLE="$(jq -r .title <<<"$pr")"; AUTHOR="$(jq -r .author.login <<<"$pr")"
             if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then echo "the branch moved since the dispatch"; exit 1; fi
+            case "$AUTHOR" in app/github-actions|github-actions\[bot\]) ;; *) echo "dispatch is only for the progress workflow's own PRs"; exit 1 ;; esac
+            if jq -r '.files[].path' <<<"$pr" | grep -vE '^(ps4/status/(coverage|progress-history)\.tsv|docs/COVERAGE\.md|docs/PROGRESS\.md|docs/progress/[^/]+\.svg)$'; then echo "files outside the progress outputs"; exit 1; fi
           fi
           git fetch --no-tags origin "+refs/pull/$NUMBER/head:refs/pr/head"
           python3 -I .github/scripts/check_pr.py --base HEAD --head "$HEAD_SHA" --title "$TITLE" --author "$AUTHOR" --owner "$OWNER"

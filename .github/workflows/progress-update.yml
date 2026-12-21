@@ -41,28 +41,27 @@ jobs:
           python3 -I tools/progress/d1-progress.py --record --source "Our servers" --date "$today"
           python3 -I tools/progress/d1-progress.py
           if git diff --quiet; then echo "No change."; exit 0; fi
-          python3 -m pytest -q tests/test_coverage_register.py tests/test_progress_charts.py tests/test_coverage_hosted.py
+          python3 -m unittest -q tests.test_coverage_register tests.test_progress_charts tests.test_coverage_hosted
           echo "date=$today" >> "$GITHUB_OUTPUT"
       - name: Open the PR and start its checks
         if: steps.up.outputs.date != ''
         env:
           DAY: ${{ steps.up.outputs.date }}
         run: |
-          branch="auto/progress-$DAY"
+          branch="auto/progress-$DAY-$GITHUB_RUN_ID"
           title="status: progress from Our servers, $DAY"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git commit -qam "$title"
+          git add -A ps4/status docs
+          git commit -qm "$title"
           git push -f origin "$branch"
-          if ! gh pr view "$branch" > /dev/null 2>&1; then
-            printf '%s\n' "## What" \
-              "Daily update of the coverage register and the progress charts from the hosted completions table: every activity that testers played to its script's completion on Our servers is now works in game. Made by .github/workflows/progress-update.yml." \
-              "" "## Tested" "pytest coverage register, progress charts, coverage hosted." \
-              "" "## Seen in the game" "By testers on Our servers (hosted logs, private)." \
-              "" "## Checklist" "- [x] No game material" "- [x] AI-assisted: no (automation)" > body.md
-            gh pr create --base main --head "$branch" --title "$title" --body-file body.md
-          fi
+          printf '%s\n' "## What" \
+            "Daily update of the coverage register and the progress charts from the hosted completions table: every activity that testers played to its script's completion on Our servers is now works in game. Made by .github/workflows/progress-update.yml." \
+            "" "## Tested" "pytest coverage register, progress charts, coverage hosted." \
+            "" "## Seen in the game" "By testers on Our servers (hosted logs, private)." \
+            "" "## Checklist" "- [x] No game material" "- [x] AI-assisted: no (automation)" > body.md
+          gh pr create --base main --head "$branch" --title "$title" --body-file body.md
           pr="$(gh pr view "$branch" --json number --jq .number)"
           gh workflow run ci.yml --ref "$branch"
           gh workflow run conventions.yml --ref "$branch" -f pr="$pr"

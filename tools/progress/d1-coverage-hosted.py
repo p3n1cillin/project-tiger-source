@@ -21,7 +21,8 @@ TSV = ROOT / "ps4/status/coverage.tsv"
 DOC = ROOT / "docs/COVERAGE.md"
 STATES = ["works in game", "partial", "offline only", "stub", "missing"]
 MARK = "testers played it to the script's completion on Our servers"
-MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+DATE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+MONTHS ="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 def day(iso):
@@ -38,7 +39,8 @@ def read_completions(src):
     done = {}
     for ln in text.splitlines():
         f = ln.split("\t")
-        if ln.startswith("#") or len(f) < 6 or not f[0].isdigit():
+        if ln.startswith("#") or len(f) < 6 or not (f[0].isdigit() and f[2].isdigit() and f[3].isdigit()) \
+                or not all(DATE.match(x) for x in f[4:6]):
             continue
         runs, comp = int(f[2]), int(f[3])
         if comp > 0:
