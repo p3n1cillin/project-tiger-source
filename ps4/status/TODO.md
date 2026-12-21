@@ -1,5 +1,14 @@
 # TODO - the cross-cutting queue
 
+Updated: 20 December 2026
+
+> **20 December 2026 (PS4, build 56578).** Details and claim levels are in [docs/STATUS.md](../../docs/STATUS.md).
+> - Decided, in progress (#1255): Our servers are multiplayer only with one shared set and one Guardian; a separate test server carries tester features with its own Guardian; the launcher moves to one Play button for "Our servers" and "Our servers, hosted on this PC", plus a test-server entry.
+> - [x] Kill credit goes to the player who made the kill (#1252, closes #1250); a join gets the activity it launched (#1247); friends found by shortened name (#1248); a purchase delivers the whole bundle (#1253); a strike playlist plays one of its strikes (#1251, closes #1249). Offline tests; not yet seen with several players.
+> - [x] Sandbox commands for a running mission (#1244, `D1_SANDBOX=1`, lab only).
+> - [ ] Open and unmerged: engram pools (#1220), kill XP (#1254).
+> - [ ] Strangers do not meet in the Tower (#1246); keep the fireteam privacy setting between sessions (#1242).
+
 The queue below is the supplied upstream **11 August 2026** research checkpoint.
 For this installation's **12 October 2026** state and contribution priorities,
 read [the current contributor checkpoint](../../docs/STATUS.md). The exact
@@ -10,8 +19,8 @@ a local boot acceptance result.
 > - Merged since the last release: saved Guardians get ship and primary weapon at sign-in (#1041; ship seen in the game on 15 December, primary weapon only in a server log); Setup checks the game's modules and stops without `libc.prx` or `libSceFios2.prx` (#1042, #1047); the local servers kit `ps4/hosting/` and the launcher's `D1_LOCAL_RELAY_URL` (#1043 to #1046; kit run under Linux, no game client; launcher unit tests only); the item manager's hosted mode, Items button and per-session manager (#1035, #1040, #1044; offline only, not switched on at Our servers); The Sword of Crota's last-fight wait (#1048; offline replays).
 > - [x] Restoration waits for the player instead of timers (#1049 merged; offline replays).
 > - [ ] Verify the second scan and hangar in a full Restoration run after #1140.
-> - [ ] The rolling release did not publish on 15 December: its CI gate could not start CI (#1050, in review).
-> - [ ] Moon mission in `act_moon_m3_lowercitadel` can complete when one rear squad falls (fix in progress).
+> - [x] The rolling release did not publish on 15 December: its CI gate could not start CI (fixed, #1050 merged).
+> - [x] Moon mission in `act_moon_m3_lowercitadel` can complete when one rear squad falls (fix merged, #1053; not yet seen in game).
 > - [x] Script host distinguishes squads the client never reported from those it reported alive (#1052).
 > - [ ] Audit the remaining mission waits and run them against client reports.
 > - [ ] Wipe handling for 56578: after "every player dead" nothing restarts the encounter (`D1_AH_HARD_WIPE` off, contract from another build, untested).

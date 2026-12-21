@@ -102,6 +102,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_FPS`, `D1_FULLSCREEN`, `D1_OVERLAY`, `D1_FPS_FAST_GUARD`, `D1_FPS_FLOOR`, `D1_MOUSE_*`, `D1_KBM_PROMPTS`, `D1_PC_LAYOUT`, `D1_PAD_KEEP_KEYBOARD` | passed on to the emulator when set (what `d1-launcher.py` writes; `D1_LINUX_EMU_ENV` does the same by hand) |
 | `D1_FPS60` | `1`: the 60 Hz engine clock client patch instead of the stock 30 Hz one (the launcher's "Frame rate above 30 (experimental)"; the first mission's Breach to Divide transition can crash above 30, issue 662) |
 | `D1_LINUX_EMU_ENV` | extra emulator knobs for one run, e.g. `"D1_FPS=30"` |
+| `SDL_VIDEODRIVER` | the emulator window's video driver. On a Wayland desktop with the NVIDIA driver (and XWayland running) a start sets `x11` itself, because the window can fail there ("Failed to create swapchain: ErrorSurfaceLostKHR"); set it yourself (e.g. `wayland`) to choose |
 | `D1_LINUX_NET` | `auto` (default: lab for `run`, contained for `hosted` when the emulator has it), `contained` or `lab`; see below |
 | `D1_PLAYER_NAME` | your Guardian's name (3 to 16 letters, digits, `_` or `-`; default `D1Guardian`): `config` and every start put it in `users.json` as the name the emulator signs in with. The launcher passes the name of your account on the project's servers for hosted runs |
 

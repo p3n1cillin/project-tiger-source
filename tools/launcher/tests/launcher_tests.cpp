@@ -353,6 +353,18 @@ int main() {
         EXPECT(windowFailureText("", "", "disk full", "log.txt", true, true, {}).find("crash report") != std::string::npos);
     }
 
+    {
+        using namespace d1l;
+        EXPECT(monitorFpsCap(100) == 97 && monitorFpsCap(144) == 141 && monitorFpsCap(60) == 57 && monitorFpsCap(0) == -1 && monitorFpsCap(1) == -1);
+        EXPECT(monitorFpsCap(20) == 30 && monitorFpsCap(5000) == 1000);
+        EXPECT(resolveMonitorFps("D1_FPS=monitor\nD1_OVERLAY=1\n", 100) == "D1_OVERLAY=1\nD1_FPS=97\n");
+        EXPECT(resolveMonitorFps("D1_FPS=monitor\n", 0).empty() && resolveMonitorFps("D1_FPS=60\n", 100) == "D1_FPS=60\n");
+        LauncherSettings m;
+        m.fps = kFpsMatchMonitor;
+        EXPECT(settingsToKnobs(m).at("D1_FPS") == "monitor" && settingsFromKnobs(settingsToKnobs(m)).fps == kFpsMatchMonitor);
+        EXPECT(parseKnobs("D1_FPS=monitor\n").count("D1_FPS") == 1);
+    }
+
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

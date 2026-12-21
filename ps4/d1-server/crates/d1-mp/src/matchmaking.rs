@@ -185,14 +185,42 @@ fn json_tree(v: &serde_json::Value) -> Result<Vec<ProtoTree>, ConfigError> {
         .collect()
 }
 
+/// Set varint `field`, replacing it or inserting it in field order.
+fn set_varint(items: &mut Vec<ProtoTree>, field: u32, value: u64) {
+    let num = |t: &ProtoTree| match t {
+        ProtoTree::Varint(f, _) | ProtoTree::Fixed32(f, _) | ProtoTree::Message(f, _) => *f,
+    };
+    match items.iter().position(|t| num(t) >= field) {
+        Some(i) if num(&items[i]) == field => items[i] = ProtoTree::Varint(field, value),
+        Some(i) => items.insert(i, ProtoTree::Varint(field, value)),
+        None => items.push(ProtoTree::Varint(field, value)),
+    }
+}
+
 impl ConfigTable {
     /// Read the fixture format (`ps4/fixtures/56578/matchmaking/configurations.json`).
     pub fn from_json(text: &str) -> Result<Self, ConfigError> {
+        Self::from_json_with(text, None, None)
+    }
+
+    /// As `from_json`, for test servers: `min_players` lowers f4.1.2 (never raises it; added if
+    /// missing) and `start_wait_s` sets f4.1.3, in every configuration.
+    pub fn from_json_with(text: &str, min_players: Option<u32>, start_wait_s: Option<u32>) -> Result<Self, ConfigError> {
         let v: serde_json::Value = serde_json::from_str(text).map_err(|e| ConfigError(e.to_string()))?;
         let list = v.get("configurations").and_then(|c| c.as_array()).ok_or_else(|| ConfigError("no \"configurations\" list".into()))?;
         let mut t = Self::default();
         for c in list {
-            let body = ProtoTree::encode_all(&json_tree(c.get("f4").ok_or_else(|| ConfigError("a configuration without \"f4\"".into()))?)?);
+            let mut tree = json_tree(c.get("f4").ok_or_else(|| ConfigError("a configuration without \"f4\"".into()))?)?;
+            if let Some(ProtoTree::Message(_, f41)) = tree.iter_mut().find(|t| matches!(t, ProtoTree::Message(1, _))) {
+                let current = f41.iter().find_map(|t| if let ProtoTree::Varint(2, n) = t { Some(*n) } else { None });
+                if let Some(m) = min_players {
+                    set_varint(f41, 2, current.map_or(u64::from(m), |n| n.min(u64::from(m))));
+                }
+                if let Some(w) = start_wait_s {
+                    set_varint(f41, 3, u64::from(w));
+                }
+            }
+            let body = ProtoTree::encode_all(&tree);
             if c.get("default").and_then(serde_json::Value::as_bool) == Some(true) {
                 t.default = Some(body.clone());
             }
@@ -989,6 +1017,23 @@ mod tests {
         let mut bare = Directory::new();
         let r = bare.handle(A, &req(0xF502_DD07), &[], 1, 0).unwrap();
         assert_eq!(MatchmakingCoreResponse::decode(&r.body).unwrap().configuration, Some(vec![0x0A, 0x00]));
+    }
+
+    #[test]
+    fn test_server_overrides_lower_the_minimum_and_set_the_wait() {
+        let text = include_str!("../../../../fixtures/56578/matchmaking/configurations.json");
+        let default = |t: &ConfigTable| t.for_content(0x1234).unwrap().to_vec();
+        let base = default(&ConfigTable::from_json(text).unwrap());
+        assert_eq!(default(&ConfigTable::from_json_with(text, None, None).unwrap()), base, "off: identical bytes");
+        assert_eq!(default(&ConfigTable::from_json_with(text, Some(9), None).unwrap()), base, "above the captured min: unchanged");
+        let lowered = default(&ConfigTable::from_json_with(text, Some(4), Some(20)).unwrap());
+        // Captured default: min 6 (field 2), wait 30 (field 3).
+        let has = |b: &[u8], pat: &[u8]| b.windows(pat.len()).any(|w| w == pat);
+        assert!(has(&base, &[0x10, 6, 0x18, 30]));
+        assert!(has(&lowered, &[0x10, 4, 0x18, 20]));
+        // A missing min is added, in field order.
+        let t = ConfigTable::from_json_with(r#"{"configurations":[{"default":true,"f4":[[1,[[1,5]]]]}]}"#, Some(2), Some(7)).unwrap();
+        assert!(has(t.for_content(1).unwrap(), &[0x08, 5, 0x10, 2, 0x18, 7]));
     }
 
     fn inst(host: u64, players: usize, reserved: usize, started_ms: u64) -> PublicInstance {
