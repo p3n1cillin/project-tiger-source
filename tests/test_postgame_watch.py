@@ -175,22 +175,25 @@ class Watch(unittest.TestCase):
     def mp_logs(self, order):
         """An activity-host.log of connections 5 and 7 interleaved (`order` lists the connection per cue, cue by
         cue), their accounts, and the responder's own lines filing each account's character."""
+        # The servers' own format: colour codes inside the span too, as the live logs have them.
+        span = lambda n, who='': (f'\x1b[2m2026-01-01T00:00:00Z\x1b[0m \x1b[32m INFO\x1b[0m \x1b[1mconn\x1b[0m\x1b[1m{{\x1b[0m'
+                                  f'\x1b[3ms\x1b[0m\x1b[2m=\x1b[0m{n} \x1b[3mp\x1b[0m\x1b[2m=\x1b[0m?{who}\x1b[1m}}\x1b[0m\x1b[2m:\x1b[0m')
         host = ['the host starts']
-        for conn, acct in ((5, 0xd101000000006001), (7, 0xd10100000000e001)):
-            host.append(f'conn{{s={conn} p=?}}: state: connection {conn} is account {acct:#018x}')
+        for conn, acct in ((5, 0xd10100000aaaa001), (7, 0xd10100000bbbb001)):
+            host.append(f'{span(conn)} state: connection {conn} is account {acct:#018x}')
         for cue in CUES:
             for conn in order:
-                host.append(f'conn{{s={conn} p=?}}: state: {cue}')
+                host.append(f'{span(conn)} state: {cue}')
         (self.logs / 'activity-host.log').write_text('\n'.join(host) + '\n')
         (self.logs / 'responder.log').write_text(
-            "WARN conn{s=0 p=? p=A}: MP: connection #0 is 'A', account 0xd101000000006001, in fireteam 0xf17e000000000002: character 0xd101000000006101, profile 0xd101000000006201\n"
-            "WARN conn{s=1 p=? p=B}: MP: connection #1 is 'B', account 0xd10100000000e001, in fireteam 0xf17e000000000003: character 0xd10100000000e101, profile 0xd10100000000e201\n")
+            span(0, " p=A") + " MP: connection #0 is 'A', account 0xd10100000aaaa001, in fireteam 0xf17e000000000002: character 0xd10100000aaaa101, profile 0xd10100000aaaa201\n"
+            + span(1, " p=B") + " MP: connection #1 is 'B', account 0xd10100000bbbb001, in fireteam 0xf17e000000000003: character 0xd10100000bbbb101, profile 0xd10100000bbbb201\n")
 
     def test_mp_each_connection_gets_its_own_targeted_batches_and_its_own_lists(self):
         self.mp_logs([5, 7])
         w = self.watcher(True, control=True); w.mp_fixed = True
         self.assertEqual(w.run_loop(), 0)
-        a, b = '0xd101000000006101', '0xd10100000000e101'
+        a, b = '0xd10100000aaaa101', '0xd10100000bbbb101'
         # Each player's stages run once, on their own character; none is untargeted.
         self.assertEqual(self.taken, [[f'as {a} activity 164', f'as {a} xp 0'], [f'as {b} activity 164', f'as {b} xp 0'],
                                       [f'as {a} xp 900'], [f'as {b} xp 900'],
@@ -208,7 +211,7 @@ class Watch(unittest.TestCase):
         self.assertEqual(w.run_loop(), 0)
         self.assertEqual(len(self.published), 2)
         self.assertEqual({p.split()[0] for p in self.published}, {'clients@5'})
-        self.assertEqual(self.taken[-1], ['as 0xd101000000006101 complete 164', 'as 0xd101000000006101 give 2390487995'])
+        self.assertEqual(self.taken[-1], ['as 0xd10100000aaaa101 complete 164', 'as 0xd10100000aaaa101 give 2390487995'])
 
     def test_mp_a_character_the_logs_do_not_name_gets_no_store_line_and_never_the_hosts(self):
         self.mp_logs([5])

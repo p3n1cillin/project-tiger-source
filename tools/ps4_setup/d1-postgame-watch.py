@@ -35,6 +35,8 @@ import os, re, shutil, sys, time
 
 ARCADIA_HASH = 2390487995  # the Arcadia's item hash, as the brief's `give` line names it
 ACTIVITY = 164             # A Guardian Rises (index)
+# The servers colour their logs, inside the `conn{s=N}` span too.
+COLOURS = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def read_env_file(path):
@@ -118,6 +120,7 @@ class Watcher:
         try:
             with open(os.path.join(self.logs, 'responder.log'), encoding='utf-8', errors='replace') as f:
                 for line in f:
+                    line = COLOURS.sub('', line)
                     m = re.search(r'MP: connection #\d+ is .*?, account (0x[0-9a-f]+), in .*?: character (0x[0-9a-f]+)', line)
                     if m and int(m[1], 16) == account:
                         found = m[2]  # the last one: the player's latest sign-on
@@ -275,6 +278,7 @@ class Watcher:
                         else:
                             carry = text
             for line in lines:
+                line = COLOURS.sub('', line)
                 conn = None
                 if mp:
                     c = re.search(r'conn\{s=(\d+)', line)
