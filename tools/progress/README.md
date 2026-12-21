@@ -33,3 +33,12 @@ After editing `ps4/status/coverage.tsv`:
 3. Commit the register, `progress-history.tsv`, `docs/PROGRESS.md` and `docs/progress/` together.
 
 `tests/test_progress_charts.py` fails when the outputs or the last history row drift from the register.
+
+## Daily update from Our servers
+
+`.github/workflows/progress-update.yml` runs every day. It reads the hosted completions table (counts per activity,
+no player data) from the repository variable `COMPLETIONS_URL`. `d1-coverage-hosted.py` then moves every activity
+that testers played to its script's completion on Our servers to "works in game", and never demotes one. The job
+regenerates the charts and opens an `auto/progress-<date>` PR, which merges itself once the required checks pass.
+Run it by hand with `python tools/progress/d1-coverage-hosted.py <file or URL>`, then the two `d1-progress.py`
+steps above.
