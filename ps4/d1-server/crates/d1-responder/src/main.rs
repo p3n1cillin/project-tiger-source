@@ -3250,6 +3250,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ACCOUNT_FILE", "<unset>", "oracle-encoded account object, served with D1_PROFILE_FILE (e.g. currencies in field [6])"),
     ("D1_PUSH_ON_IDLE", "1", "Deliver profile/account/loadout pushes as soon as the connection is idle (0 = wait for the 5 s echo)"),
     ("D1_QUEST_STARTER", "<unset>", "1 = a new Guardian holds their class's starter quest at step 0 (Escape the Cosmodrome) from the first sign-on (our stand-in for the original's grant), and A Guardian Rises' completion swaps it for step 1; needs D1_STORE=1"),
+    ("D1_QUEST_VALUES", "<unset>", "1 = 503 and 205 carry the played character's starter-quest progress, so the class vendor offers step 1's turn-in, and that 904 swaps step 1 for step 2; needs D1_STORE=1"),
     ("D1_ITEM_LOCK", "1", "Keep an item lock (406) in the store; 0 = accept it without keeping it (the lock is lost)"),
     ("D1_ORACLE_SERVE", "1", "Run one d1-oracle process for every codec call instead of one per call (0 = one per call)"),
     ("D1_ORACLE_WORKDIR", "<unset>", "Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats)"),
@@ -3454,7 +3455,8 @@ fn served_503_body() -> Vec<u8> {
         return raw;
     }
     if let Some((b503, _)) = unlock_flag_override() {
-        return splice_503_soid(b503, env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001));
+        let b503 = splice_503_soid(b503, env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001));
+        return with_quest_values(b503, d1_bap::with_unlock_values_503);
     }
     // `D1_503_FIELDS="0:64,0xD1..:64"` - comma-separated `value:bits`, each emitted as
     // `present=1 || value`. Lets us bisect which fields the action graph needs without
@@ -3477,10 +3479,25 @@ fn served_503_body() -> Vec<u8> {
         return d1_bap::investment_503_fields(&fields);
     }
     // ⭐ THE DEFAULT: ten unlock flags at value 2, with the run's own account SOID spliced in.
-    d1_bap::with_unlock_clock_503(
+    let b503 = d1_bap::with_unlock_clock_503(
         &d1_bap::investment_503_unlocks_raw_for(env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001)),
         unlock_clock(),
-    )
+    );
+    with_quest_values(b503, d1_bap::with_unlock_values_503)
+}
+
+/// `D1_QUEST_VALUES`: the playing character's quest progress, last (the splice follows the flags).
+fn with_quest_values(body: Vec<u8>, splice: fn(&[u8], &[(u16, u32)]) -> Option<Vec<u8>>) -> Vec<u8> {
+    let values = investment::starter_quest::unlock_values();
+    if values.is_empty() {
+        return body;
+    }
+    let Some(out) = splice(&body, &values) else {
+        warn!("      ⛔ D1_QUEST_VALUES: {values:?} could not be added - served without");
+        return body;
+    };
+    warn!("      ⭐ D1_QUEST_VALUES: serving unlock values {values:?}");
+    out
 }
 
 /// The 205 response body this responder actually sends. Same contract as [`served_503_body`].
@@ -3491,9 +3508,10 @@ fn served_205_body() -> Vec<u8> {
         return raw;
     }
     if let Some((_, b205)) = unlock_flag_override() {
-        return b205;
+        return with_quest_values(b205, d1_bap::with_unlock_values_205);
     }
-    d1_bap::with_unlock_clock_205(d1_bap::investment_205_unlocks_body(), unlock_clock())
+    let b205 = d1_bap::with_unlock_clock_205(d1_bap::investment_205_unlocks_body(), unlock_clock());
+    with_quest_values(b205, d1_bap::with_unlock_values_205)
 }
 
 /// `D1_UNLOCK_CLOCK`: unset, empty or `0` = off; `now` = the Unix seconds (UTC) read once at the first serve and frozen for the process, so 503 and 205 never straddle a second; a long-running responder needs a restart to advance it;

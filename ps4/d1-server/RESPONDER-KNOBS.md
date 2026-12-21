@@ -78,6 +78,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_ACCOUNT_FILE` | `<unset>` | oracle-encoded account object, served with D1_PROFILE_FILE (e.g. currencies in field [6]) |
 | `D1_PUSH_ON_IDLE` | `1` | Deliver profile/account/loadout pushes as soon as the connection is idle (0 = wait for the 5 s echo) |
 | `D1_QUEST_STARTER` | `<unset>` | 1 = a new Guardian holds their class's starter quest at step 0 (Escape the Cosmodrome) from the first sign-on (our stand-in for the original's grant), and A Guardian Rises' completion swaps it for step 1; needs D1_STORE=1 |
+| `D1_QUEST_VALUES` | `<unset>` | 1 = 503 and 205 carry the played character's starter-quest progress, so the class vendor offers step 1's turn-in, and that 904 swaps step 1 for step 2; needs D1_STORE=1 |
 | `D1_ITEM_LOCK` | `1` | Keep an item lock (406) in the store; 0 = accept it without keeping it (the lock is lost) |
 | `D1_ORACLE_SERVE` | `1` | Run one d1-oracle process for every codec call instead of one per call (0 = one per call) |
 | `D1_ORACLE_WORKDIR` | `<unset>` | Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats) |
