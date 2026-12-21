@@ -3580,6 +3580,10 @@ fn playlist_named(index: u16, knob: Option<&str>) -> bool {
 
 /// How long a `sandbox` line waits for the instance that runs the mission.
 const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
+/// How long a `clients@<n>` line waits for connection n. A connection polls its control file only
+/// while frames arrive, and one on a long load or end screen can go quiet for a while; the watcher
+/// itself waits 120 s for the file to be taken.
+const CLIENTS_LINE_WAIT: Duration = Duration::from_secs(90);
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
 /// `clients[@<n>] REST` as (the selector, REST); None for any other line.
@@ -3593,12 +3597,12 @@ fn split_clients(line: &str) -> Option<(Option<&str>, &str)> {
 }
 
 /// `path` holds only `clients@<n>` lines naming another connection than `me`, written in the last
-/// [`SANDBOX_LINE_WAIT`]: they are left for that connection (an older one is taken and dropped, so
+/// [`CLIENTS_LINE_WAIT`]: they are left for that connection (an older one is taken and dropped, so
 /// a connection that has gone cannot block the file).
 fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
     let fresh = std::fs::metadata(path)
         .and_then(|m| m.modified())
-        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
     let other = |l: &str| split_clients(l.trim()).and_then(|(s, _)| s).is_some_and(|s| me.is_none() || s.parse::<u64>().ok() != me);
     fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
 }
@@ -5120,7 +5124,7 @@ mod tests {
         assert_eq!(a.control_builds.len(), 1);
         // An old line for a connection that has gone is taken and dropped, not kept for ever.
         std::fs::write(&control, "clients@99 0x4786c0e0 F:/list.txt\n").unwrap();
-        let old = std::time::SystemTime::now() - SANDBOX_LINE_WAIT * 2;
+        let old = std::time::SystemTime::now() - CLIENTS_LINE_WAIT * 2;
         std::fs::File::options().write(true).open(&control).unwrap().set_modified(old).unwrap();
         a.poll_control();
         assert!(!control.exists());
