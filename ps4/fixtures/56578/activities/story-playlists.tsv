@@ -1,0 +1,14 @@
+# HAND-AUTHORED, no generator in the repo. The five Weekly Story playlists name no members in our data; the
+# public cryptarch guide names each list's campaign (Earth and Moon = A Guardian Rises, Mars and Venus = A
+# Stranger's Call, Dark Champions = The Dark Below + House of Wolves, The Taken War = The Taken King, The Iron
+# Lords = Rise of Iron) and says a launch starts one of its story missions. Members are that campaign's
+# ACTIVITY_TYPE_STORY rows with a world in worlds/activities.tsv, the lowest-index row per world, grouped by
+# world family (act_cosmo/act_moon, act_venus/act_mars, quest_*_dlc01 + the House of Wolves worlds, the other
+# mission_* worlds, the Rise of Iron worlds); the TTK-block mission_destroyer/paradox/toaster are left out as
+# unconfirmed. Loaded with D1_AH_STRIKE_PLAYLISTS=1 (noworld::story_playlists).
+# hash	name	member hashes (comma separated)
+0x0175695b	Earth and Moon	0x6e0dae89,0xb9fccac3,0xb9fccac2,0xb9fccac1,0xb9fccac7,0xdd37b124,0xdd37b126,0xdd37b121,0xdd37b120,0xdd37b123,0xb9fccac5,0xdd37b122
+0x01756958	Mars and Venus	0xcaa57e48,0xcaa57e4b,0xcaa57e4c,0xcaa57e4f,0xcaa57e4e,0x53ad8484,0x53ad8486,0x53ad8480,0x53ad8483,0x53ad8482
+0x173ba7d1	Dark Champions	0xcf0e39ac,0xaec1f80e,0xa64dc3f8,0x60391bdf,0x22915411,0xd5230014,0xc7660915
+0x4298416e	The Taken War	0x8c78c021,0x4f2ca5ee,0xf3a68342,0xece80ead,0x953d15fb,0xc280b997,0xbe2a2b4d,0xfcc4b6bb,0x062b2eb8
+0x195e5ac9	The Iron Lords	0xbff1ca66,0x91d27fae,0x6a480e60,0x096a9722

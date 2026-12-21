@@ -1210,6 +1210,13 @@ fn main() -> anyhow::Result<()> {
                 let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
                 let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
                     .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                let story = d1_activity_host::noworld::story_playlists_from(
+                    std::path::Path::new(&worlds),
+                    std::path::Path::new("ps4/fixtures/56578/activities/story-playlists.tsv"),
+                    &scripts,
+                )
+                .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS (story): {e:#}"))?;
+                let p: std::collections::HashMap<u32, Vec<u16>> = p.into_iter().chain(story).collect();
                 for (hash, members) in &p {
                     tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
                 }
