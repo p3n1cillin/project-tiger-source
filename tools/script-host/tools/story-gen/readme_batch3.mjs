@@ -16,7 +16,7 @@ function readme(m) {
 
 BullShcript source for the story mission ${title} (world \`${world}\`; activity ${activity} and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. ${m.origin ?? "It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder."} The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way the earlier story missions were (#515, #519, #520); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
@@ -225,6 +225,8 @@ const LAST_ARRAY = {
 
 const DARK_BEYOND = {
   world: "act_moon_m1_launchtubes",
+  origin: "It is not Bungie's script: the repo holds no script for this world; the restored sets were read for the values, order and timings named in the paragraph on the community source below, and nothing of their structure, wording or code is copied.",
+  sources: "**One community source:** the accelerator's and the launch tubes' squad tasks, the two dropships' paths, abilities and hop counts, the delays between the steps and the phases' waits (the 56578 script) follow the reference scripts (credited in CREDITS.md; see THIRD_PARTY.md) as values, order and timings in our own words; the structure, the helper scripts and the wording are ours, and the ships of the four Moon worlds fly through one shared helper (`moon_ship.mjs`). Those timings come from one retail capture. Where the reference has a wait on a volume or on a squad it is uncapped here too; the one exception is the wait for the west dropship to be seen, which keeps a 120 s safety net of ours. The patrol, court and gate-thrall squads are only tasked, never placed, because the reference places none of them; the helipad, tube and end squads are placed in the order of the live capture (ours: the reference does not script them). Every other flow below is read from row names and is labelled ours or inferred.",
   title: "The Dark Beyond",
   activity: 174,
   spec: "dark_beyond.mjs",
@@ -259,7 +261,7 @@ const DARK_BEYOND = {
   regionNote: "Regions: a phase's region is the slice its first objective is active in (the terminal objective is active in 8 until 48 is entered); the introduction, accelerator and terminal phases are in `accelerator`, the walk in `moonbase`, the rest in `launchtubes`.",
   replay: "`phase_intro_cin` begins at 0 s, `phase_1_accelerator` 21, `phase_moonbase` 133, `phase_goto_launchtubes` 145, `phase_3_launchtubes` 169, `phase_door_launchtubes` 215, `phase_4_launchtubes` 239, `phase_5_launchtubes` 260, `phase_launchtubes_complete` 345, `activity_complete` at about 370 s with 17 assists",
   members: 102,
-  openValues: "- 10 s: how long the moonbase terminal objective waits (`phase_moonbase`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes (`phase_launchtubes_complete`). Open value, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
+  openValues: "- 75 s, then 1 s and 2 s: the reference waits up to 75 s for the moonbase terminal's use (`phase_moonbase`); the use is not wired here, so the whole 75 s is waited (ours), then the reference's 1 s and 2 s.\n- 3 s: the wait before the activity completes (`phase_launchtubes_complete`). Open value, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
   openList: "Open: the two cinematic phases' places; what completes the terminal objective and each button; what `pt_guardian_down`, `pt_wizard` and the trigger groups gate; the wizard spawn; the sequences.",
   notWritten: [
     "The mission's dialogue and music sequences, the cinematics' contents and the objectives' own incoming and completion lines beyond waiting on them.",

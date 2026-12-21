@@ -6,11 +6,14 @@
 # Phase 2, phase_lowercitadel: the Lower Citadel. Two objectives in the order one run of the live
 # capture shows them, both active in slice 40: the ultra trigger (a volume with its own trigger)
 # and the loot. The loot's own rows (its loot row, its squad binding) are not written and what
-# completes the objective is not observed: ours, it is done once the encounter's combat squads
-# (enc_lowercitadel_amb1: the drops, the wave squads and the arena, placed in the order one run of
-# the live capture shows them activate) are dead; the cutter and the transports are placed too but
-# not waited on (they leave on dropship paths we do not script).
+# completes the objective is not observed: ours, it is done once the arena's ultra and its minions
+# are dead (the reference's loot objective is bound to the arena squad and clears on the pickup).
+# The encounter (enc_lowercitadel_amb1) is woken as the phase starts: the reference loads it with
+# the bubble, and its drops, waves and halls each go in at their own trigger volume, on the tasks
+# the reference names; the arena goes in as the loot objective starts (the reference waits for the
+# loot flag).
 
+@hard_wipe()
 act_moon_m3_lowercitadel_goto_nav pf_obj_ultra_trigger
 act_moon_m3_lowercitadel_objective_nav pf_objective_loot
 encounter_handle enc_lowercitadel_amb1
@@ -20,10 +23,12 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_lowercitadel_amb1.begin_bubble()
     pf_obj_ultra_trigger.announce()
     sleep_until(pf_obj_ultra_trigger.reached())
     pf_obj_ultra_trigger.finish()
     pf_objective_loot.announce()
     enc_lowercitadel_amb1.begin_citadel()
-    sleep_until(enc_lowercitadel_amb1.citadel_cleared())
+    sleep_until(enc_lowercitadel_amb1.arena_cleared())
     pf_objective_loot.finish()
+    sleep(2)

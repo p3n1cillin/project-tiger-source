@@ -3,6 +3,13 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
+import { FERRY, FIELD, atVolume } from "./moon_m3.mjs";
+import { DROP_FROM, SHIP_RUNTIME } from "./moon_ship.mjs";
+
+const waveWork = (e) => `field(sq_wisdom_wave1, "0xDE76F79F")
+sleep_until(${e.D("sq_wisdom_wave1")})
+sleep(1)
+field(sq_wisdom_wave2, "0xDE76F79F")`;
 
 export const W = "act_moon_m6_reactor";
 const UC = "enc_uppercitadel_m6";
@@ -28,6 +35,7 @@ export const spec = {
   world: W,
   phaseBundle: W,
   start: ["hellmouth", "phase_hellmouth"],
+  generic: true, // the Lower Citadel body sets tasks itself; the other bundles keep the generic door and squad rules
   pad: 28,
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the reactor's button.")], [`${W}_specops`, SPECOPS]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README).`,
@@ -64,7 +72,7 @@ sp_objective_kill.finish()`,
       name: "phase_wisdom",
       region: "wisdom",
       short: "goto Wisdom, exit",
-      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Wisdom side of the Lower Citadel's ambush (the bundle enc_lowercitadel_amb1, slice set 40: the Wisdom transport, hall, waves and drop) is placed as the goto starts, in slice 40 where the capture has the party (ours: that these squads belong here is not observed). The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
+      comment: `the Hall of Wisdom. Two objectives in the capture's order: goto (its trigger has no volume row and is bound to the phase's location row, wisdom; active in slice 40 and then 104) and exit (a volume with its own trigger). The Wisdom side of the Lower Citadel's ambush (the bundle enc_lowercitadel_amb1, slice set 40: the Wisdom transport, hall, waves and drop) is woken as the goto starts, in slice 40 where the capture has the party (ours: that these squads belong here is not observed): each group goes in at its own volume on the task the 56578 reference names, not together. The Fallen of the way (hub, ledge, bridge anchor and neck) are placed once the party has gone to Wisdom; the slope's dregs and the reactor's squads, which the capture serves only between Wisdom and the reactor, are placed after the exit is done. The phase's monitor pm_wisdom is declared; its fallen trigger (pt_wisdom_fallen) is a row outside any phase and is not written.`,
       objectives: ["sp_objective_goto", "sp_objective_exit"],
       areas: { sp_objective_goto: "wisdom" },
       decls: [["location", "wisdom"]],
@@ -116,7 +124,7 @@ sp_objective_boss.finish()`,
       region: "reactor",
       short: "destroy the reactor, the end",
       outro: true,
-      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done after a wait. What destroys the core is not observed and not in the rows: the 10 s wait is an open value, a placeholder of ours. The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done after a wait. What destroys the core is not observed and not in the rows: the 10 s wait is an open value, a placeholder of ours. The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts have nothing for this phase).`,
       objectives: ["sp_objective_destroy"],
       encs: [RE],
       body: `sp_objective_destroy.announce()
@@ -131,14 +139,40 @@ set_activity_complete()`,
     {
       bundle: LOW,
       id: 0x651ac41f,
-      header: `The Lower Citadel's ambush: the bundle ${LOW} (slice set 40; the FNV-1 of the name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). Written, ours: the squads of its Wisdom side (the Wisdom transport sq_wisdom_trans, the Wisdom hall sq_hall_wisdom, the two Wisdom waves sq_wisdom_wave1 and sq_wisdom_wave2 and the Wisdom drop sq_drop_wisdom), placed together and not waited on (the capture of this mission does not show them, and what places them is not in the rows; the transport leaves on a dropship path that is not scripted). Not written: the Strength side, the wormway, the arena and its minions, the cutters, the dynamic objects, the squad groups (the rows list no children) and the kill volumes.`,
+      header: `The Lower Citadel's ambush: the bundle ${LOW} (slice set 40; the FNV-1 of the name is the group id 0x651ac41f; act_moon_m3_lowercitadel scripts the same bundle in full). The squads of its Wisdom side take their tasks, volumes and order from the 56578 reference script's encounter of it (an older build's: 56578 has none; every task named is a task of the export): the Wisdom transport (pt_strike_front), the two Wisdom waves (pt_wisdom_wave, the second a second after the first is dead), the Wisdom hall (pt_wisdom_hall), and the Wisdom cutter with its Knights (pt_dropship_wisdom), each a second after its volume. The volumes are read from the phase start (the reference loads the bundle with the bubble). Not written: the Strength side, the wormway, the arena and its minions, the dynamic objects and the squad groups.`,
+      extraDecls: ["c_command_script __cs"],
       body(e) {
-        return `def begin_wisdom_side():
-    sc_wisdom_side.wake()
+        e.bools.push("dropped_wisdom = false");
+        e.sq("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom", "sq_drop_wisdom_cutter");
+        e.member("sq_drop_wisdom_cutter__pilot");
+        e.decl("control_point_set", "cps_drop_wisdom_entry_path");
+        e.decl("control_point_set", "cps_drop_wisdom_exit_path");
+        e.trig("pt_dropship_wisdom", "pt_strike_front", "pt_wisdom_wave", "pt_wisdom_hall");
+        return `${FIELD}
 
-# Stand-in (ours): placed together, not waited on.
-script sc_wisdom_side():
-    ${e.P("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom")}`;
+${SHIP_RUNTIME}
+
+${DROP_FROM}
+
+${FERRY("wisdom", "0x288BE48A")}
+
+def begin_wisdom_side():
+    at_drop.wake()
+    at_front.wake()
+    at_wave.wake()
+    at_hall.wake()
+
+script at_drop():
+${atVolume("pt_dropship_wisdom", "ferry_wisdom()")}
+
+script at_front():
+${atVolume("pt_strike_front", 'field(sq_wisdom_trans, "0x3C18FBCE")')}
+
+script at_wave():
+${atVolume("pt_wisdom_wave", waveWork(e))}
+
+script at_hall():
+${atVolume("pt_wisdom_hall", 'field(sq_hall_wisdom, "0xDE76F79F")')}`;
       },
     },
     {

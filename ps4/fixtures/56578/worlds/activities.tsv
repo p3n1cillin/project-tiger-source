@@ -258,7 +258,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 255	0xbec09a19	Enemy of My Enemy	ACTIVITY_TYPE_STORY	mission_omen	8	capture of 254	0	0	0x4786c0e0	generated	client's activity definition names it
 256	0x64834dbc	A New Den	QUEST	quest_oxygen	208	capture	1	0	0x4786c0e0	cross-checked	live capture batch 2026-11b (51539); client's activity definition agrees
 257	0x224a73f6	A New Den	QUEST	quest_oxygen	208	capture of 256	1	0	0x4786c0e0	generated	client's activity definition names it
-258	0xc5994c42	A Spark in Shadow	QUEST_SOLO	quest_paper	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
+258	0xc5994c42	A Spark in Shadow	QUEST_SOLO	quest_paper	97	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
 259	0x999ad287	Paradox	ACTIVITY_TYPE_STORY	mission_paradox	224	capture	0	0	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539); client's activity definition agrees
 260	0x884b2e37	Paradox	ACTIVITY_TYPE_STORY	mission_paradox	224	capture	0	0	0x4786c0e0	cross-checked	live capture batch 2026-11b (51539); client's activity definition agrees
 261	0xcc05aeb6	Blighted Coven	QUEST	quest_peekaboo	56	capture	0	8	0x4786c0e0	cross-checked	live capture batch 2026-11b (51539); client's activity definition agrees

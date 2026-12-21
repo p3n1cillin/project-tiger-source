@@ -348,7 +348,7 @@
 # A New Den (QUEST, world generated; no script: a start-only stub)
 257 quest_oxygen 0x4786c0e0 @generated start=208 hash=0x224a73f6 type=0x6b5d0665 type2=0x6b5d0665 place=0xa776c5b6
 # A Spark in Shadow (QUEST_SOLO, world generated; no script: a start-only stub)
-258 quest_paper 0x4786c0e0 @generated start=0 hash=0xc5994c42 type=0xabbfb255 type2=0xabbfb255 place=0xa776c5b6
+258 quest_paper 0x4786c0e0 @generated start=97 hash=0xc5994c42 type=0xabbfb255 type2=0xabbfb255 place=0xa776c5b6
 # Paradox (ACTIVITY_TYPE_STORY, world cross-checked)
 259 mission_paradox 0x4786c0e0 @generated start=224 hash=0x999ad287 type=0x648999f4 type2=0x648999f4 place=0xe6bbd7c8
 # Paradox (ACTIVITY_TYPE_STORY, world cross-checked)

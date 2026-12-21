@@ -176,6 +176,8 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
+        // the host's command-script builder (the field __cs, a cutter's flight): no row
+        if (type === "c_command_script") continue;
         // a value (a hash) is no row, and an incident listener is host-side bookkeeping (BullShcript's own rule: no row in any bundle)
         if (type === "string_hash" || /(?:^|\.)_incident_listener$/.test(name)) continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
@@ -275,10 +277,9 @@ for (const strike of STRIKES) {
         const root = bundles.bundles.find((b) => b.bundle === (bs.api.fnv1(strike.phaseBundle) >>> 0));
         const trigger = root.rows.find((r) => r.name === "phase_lowercitadel.pf_obj_ultra_trigger._player_trigger");
         const encounter = bundles.bundles.find((b) => b.bundle === strike.encounters.enc_lowercitadel_amb1);
-        const waited = new Set([
-          "sq_drop_wisdom", "sq_drop_strength", "sq_arena",
-          "sq_arena_minions", "sq_arena_minions_2", "sq_strength_wave2",
-        ]);
+        // The arena only (the 56578 reference): the ultra and its first minions go in as the loot objective starts, the second minions once the first are dead.
+        // The drops and waves go in at their own volumes, which this replay does not cross.
+        const waited = new Set(["sq_arena", "sq_arena_minions", "sq_arena_minions_2"]);
         const phasesWith = async (killsFromAlive) => {
           const session = await ActivitySession.create({
             activity: world, bs, bundles, emit: () => undefined,
@@ -297,25 +298,26 @@ for (const strike of STRIKES) {
           advance(20);
           send({ bundle: root.bundle, type: "trigger", type_index: trigger.typeIndex });
           advance(30);
-          const squadRows = new Map(encounter.rows.filter((r) => waited.has(r.name)).map((r) => [r.typeIndex, r.name]));
-          const placed = new Map(messages.filter((m) => m.type === "rows").flatMap((m) => m.changes)
-            .filter((c) => c.kind === "squad" && c.item.bundle === encounter.bundle &&
-              squadRows.has(c.item.typeIndex) && c.state.placedAt !== undefined)
-            .map((c) => [c.item.typeIndex, c.state.bodies]));
-          assert.equal(placed.size, waited.size, "all combat squads have been placed");
-          const alive = (type_index, count) => send({ bundle: encounter.bundle, count, type: "squad_alive", type_index });
-          for (const [index, count] of placed) {
-            assert.ok(count > 0);
-            alive(index, count);
+          const squadRows = new Map(encounter.rows.filter((r) => waited.has(r.name)).map((r) => [r.name, r.typeIndex]));
+          const placedBodies = (name) => messages.filter((m) => m.type === "rows").flatMap((m) => m.changes)
+            .filter((c) => c.kind === "squad" && c.item.bundle === encounter.bundle && c.item.typeIndex === squadRows.get(name) && c.state.placedAt !== undefined)
+            .map((c) => c.state.bodies).at(-1);
+          const alive = (name, count) => send({ bundle: encounter.bundle, count, type: "squad_alive", type_index: squadRows.get(name) });
+          for (const name of ["sq_arena", "sq_arena_minions"]) {
+            assert.ok(placedBodies(name) > 0, `${name} has been placed`);
+            alive(name, placedBodies(name));
           }
+          assert.equal(placedBodies("sq_arena_minions_2"), undefined, "the second minions wait for the first");
           advance(2);
-          const last = [...placed.keys()].at(-1);
-          for (const index of placed.keys()) {
-            if (index !== last) alive(index, 0);
-          }
+          alive("sq_arena_minions", 0);
+          advance(8);
+          assert.ok(placedBodies("sq_arena_minions_2") > 0, "the second minions go in once the first are dead");
+          alive("sq_arena_minions_2", placedBodies("sq_arena_minions_2"));
+          advance(2);
+          alive("sq_arena", 0);
           advance(20);
           assert.deepEqual(phases(), ["phase_lowercitadel"], "one combat squad still stands");
-          alive(last, 0);
+          alive("sq_arena_minions_2", 0);
           advance(30);
           return phases();
         };

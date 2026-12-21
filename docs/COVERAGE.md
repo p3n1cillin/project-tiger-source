@@ -126,7 +126,7 @@ exists but stream K's replay did not cover the world.
 | The Silent Fang | 220, 221, 614 | story | `quest_infidel` | cross-checked | written | 3/4, no end | none |
 | The Archon-Slayer | 222 | quest | `quest_nightcrawler` | generated | authored (story batch 13) | offline only, with the lab assist | phases 0 to 2 and the script's completion in game with the lab assist; results screen not seen (qb12c, 10 Dec) |
 | Wolves' Gambit | 223, 224, 615 | story | `quest_safari` | cross-checked | written | 3/5, no end | completes with lab assist only (not a played mission) (mw223d, 4 Dec) |
-| Tenebrous Tunnels | 225 | quest | `quest_apollo` | generated | none (start-only stub) | – | none |
+| Tenebrous Tunnels | 225 | quest | `quest_apollo` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Shadows at Twilight | 226 | quest (solo) | `pvp_city_defense_carbon` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (qb11c, 10 Dec) |
 | Entropy's Pinnacle | 227, 228, 535 | quest | `quest_catalyst` | generated | none (start-only stub) | – | none |
 | Hangar Stakes | 229 | credits | `cine_hangar` | cross-checked | written | 1/1, ends | whole in game, launched by the client from the Director and ended on its own cinematic incidents, no lab assist in its part of the run (one run, dc166c, 6 Dec; build 56578, emulator fork d1 5fc3a74b) |
@@ -142,13 +142,13 @@ exists but stream K's replay did not cover the world.
 | Bound by Fire | 248 | quest (solo) | `mission_marathon_titan` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bottle the Arc | 249 | quest (solo) | `mission_marathon_warlock` | generated | authored (story batch 11) | offline only, with the lab assist | refused at the permission gate (flag 2516, qb11b, 10 Dec) |
 | Fear's Embrace | 250, 251, 252 | quest | `mission_microwave` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (250 only: qb11a, 10 Dec) |
-| Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | none (start-only stub) | – | none |
+| Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Enemy of My Enemy | 254, 255, 540, 596 | story | `mission_omen` | cross-checked | none | – | none |
 | A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | none (start-only stub) | – | none |
-| A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | none (start-only stub) | – | none |
+| A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Paradox | 259, 260, 542 | story | `mission_paradox` | generated | none (start-only stub) | – | none |
 | Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | none (start-only stub) | – | none |
-| The First Firewall | 263 | quest | `quest_radium` | generated | none (start-only stub) | – | none |
+| The First Firewall | 263 | quest | `quest_radium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A March of Fire | 264 | quest (solo) | `quest_rock` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Lost | 265 | quest (solo) | `quest_scissors` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Kings of Decay | 266, 267, 544 | quest | `quest_sightline` | generated | none (start-only stub) | – | none |

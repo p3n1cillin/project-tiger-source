@@ -11,9 +11,9 @@
 # the objective cleared, the shard sequence (the chamber bundle: the anomaly rises, the aura,
 # shard and darkness are deleted), the last line, the ascent music, and the activity completes.
 # Each pause is an open value from one capture run; the lines are waited on by their is_done().
-# The lifetime then ends the game after the results (30 follows the #506 scripts' usage,
-# unverified; the restored scripts were not read for this folder). Using the button needs
-# D1_AH_SCRIPTS_INTERACTABLE on the activity host.
+# The lifetime then ends the game after the results (30 is the 56578 reference's value, the one
+# the #506 scripts use too). Using the button needs D1_AH_SCRIPTS_INTERACTABLE on the activity
+# host.
 
 act_moon_m5_strength_button_nav pf_objective_button_a
 act_moon_m5_strength_interact pf_placement_button_a

@@ -25,11 +25,9 @@ const SECONDS = 7200;
 // Worlds whose last kill wait has no squad the shared rule can hold:
 //  - act_cosmo_m1_dome_a: the last kill wait is wizard_dead(), a direct count read (alive_count() == 0) of one squad after wizard_seen(); it is not a
 //    squads_dead()/fight() wait, so it has no wait instance (the count is read as it is).
-//  - act_moon_m5_strength: its last fight waits on the ogre with its own helper (sleep_until_boss_dead(): reported alive, no cap, then fallen), which
-//    is never carried on by its own code and is not part of the kit.
 //  - mission_pug: every squad of its last fight (sq_worshippers_final, sq_sepiks_final ...) has no member archetype in the export, so no body is ever
 //    placed and nothing can be reported: the rule leaves them on the plain count (released at once, as before).
-const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "act_moon_m5_strength", "mission_pug"]);
+const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "mission_pug"]);
 
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => /\.(es|esu|esp)$/.test(f));
 const worlds = existsSync(SCRIPTS)
