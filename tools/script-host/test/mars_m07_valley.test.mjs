@@ -136,14 +136,12 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
     assert.ok(rr.phases.includes("phase_catacombs"));
   });
 
-  it("passes the kill on the limit with no squad reported, and the phase goes on once the gate's volume is reported", async () => {
+  it("holds the kill while no squad is reported: no clock of ours ends it", async () => {
     const rr = await replay();
     for (let tick = 1; tick <= 400 * rr.session.tickHz && !rr.phases.includes("phase_catacombs"); tick++) rr.tickOnce(tick);
     assert.equal(sixGate(rr.placed).length, 6, "the defenders were placed");
-    assert.ok(rr.seen.gateAt !== undefined, "the gate objective began although no squad was ever reported");
-    const lastPlaced = Math.max(...sixGate(rr.placed).map((n) => rr.placed.get(n)));
-    assert.ok(rr.seen.gateAt >= lastPlaced + 90, `not before the 90 s limit (placed ${lastPlaced}, gate ${rr.seen.gateAt})`);
-    assert.ok(rr.phases.includes("phase_valley") && rr.phases.includes("phase_catacombs"), `the valley phase ended on the gate (${rr.phases.join(", ")})`);
+    assert.equal(rr.seen.gateAt, undefined, "the gate objective did not begin: no squad was ever reported");
+    assert.ok(!rr.phases.includes("phase_catacombs"));
     assert.deepEqual(rr.logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), []);
   });
 });

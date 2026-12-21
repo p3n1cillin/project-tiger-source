@@ -4,7 +4,7 @@
 
 BullShcript source for the story mission Shrine of Oryx (world `act_moon_m6_reactor`; activity 182 and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, objective order and slice sequence taken from the live capture (Xbox 360, build 51539) of this same world. It is not
-Bungie's script and nothing here is copied from the restored scripts (the restored sets hold only a start-only stub for this world; they were not read for this folder). The activity
+Bungie's script and nothing here is copied from the restored scripts (the restored 56578 set holds only a start-only stub for this world; the restored 41375 script of the Lower Citadel's ambush was read for the values named in the paragraph on the community source below). The activity
 host starts it with its own start-only stub otherwise. It is the mission's own folder: load it with `D1_SCRIPTS_DIR_FOR=act_moon_m6_reactor=<this folder>`. It is written the way the strikes were (#506, `tools/script-host/tools/strike-gen`); the generator is `tools/script-host/tools/story-gen`.
 
 Offline results only: the replay below is a unit test (`tools/script-host/test/story_oryx_archive.test.mjs`) on the content export, with no emulator, no
@@ -37,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The first phase is inferred.** `phase_hellmouth` carries no objective row; its dialogue rows (`seq_dialog_hellmouth_intro`, `seq_dialog_hellmouth_uppercitadel_transition`) and the transition volume `tv_hellmouth_uppercitadel_transition` suggest the intro, so it is placed first. The five other phases are in the capture's order. The bundle lists the phases in no order.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source:** the Wisdom side of the Lower Citadel's ambush (the Wisdom transport, hall, two waves and the cutter's drop: their tasks, volumes, delays and order) follows the 41375 reference script (credited in CREDITS.md; see THIRD_PARTY.md), as values, order and timings in our own words; the cutter flies through the Moon's one shared ship helper (`moon_ship.mjs`). Its waits are uncapped as the reference's are. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 

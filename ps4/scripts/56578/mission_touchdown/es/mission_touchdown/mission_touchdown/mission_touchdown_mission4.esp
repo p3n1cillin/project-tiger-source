@@ -14,6 +14,7 @@ mission_touchdown_goto_nav investigate_cabal
 mission_touchdown_objective_nav deploy_link
 location breech
 encounter_handle bundle_9e7d3c02
+encounter_handle bundle_0c6ea3a4
 
 script init(): pass
 
@@ -22,8 +23,13 @@ script complete(): pass
 script main():
     investigate_cabal.announce()
     bundle_9e7d3c02.place_breech()
+    bundle_9e7d3c02.begin_retreat()
+    bundle_0c6ea3a4.begin_breech()
     sleep_until(investigate_cabal.reached())
+    sleep(3)
     investigate_cabal.finish()
+    bundle_0c6ea3a4.begin_assault()
     deploy_link.announce()
     sleep(10)  # open value: ours, nothing observed says what deploys the link
     deploy_link.finish()
+    bundle_0c6ea3a4.link_deployed()

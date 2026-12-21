@@ -176,7 +176,7 @@ describe("the BullShcript shape creditRowKill relies on", { skip: skipBs }, () =
   });
 });
 
-// The World's Grave (act_moon_m3_lowercitadel), the Strength fight: sc_kill waits on squads_dead([...16 squads...]) and two of them,
+// The World's Grave (act_moon_m3_lowercitadel), the Strength fight: sc_kill waits on squads_dead([sq_m3_guard_front, sq_m3_guard_rear]) and the two of them
 // sq_m3_guard_front and sq_m3_guard_rear, carry one import identifier. The reports below are synthetic: every placed squad's count
 // is sent, then each member of each squad dies as a kill incident (1825) followed by the count dropping by one.
 const WORLD = "act_moon_m3_lowercitadel";
@@ -223,6 +223,8 @@ async function replay({ rowCredit }) {
   for (let i = 0; i < 25 * s.tickHz; i += 1) step();
   const alive = (p, n) => take(s.handle({ bundle: p.item.bundle, count: n, type: "squad_alive", type_index: p.item.typeIndex }));
   for (const p of placed.values()) alive(p, p.n);
+  // the shared wait samples the counts once a second: the client reports a squad standing for a moment before its members fall
+  for (let i = 0; i < 3 * s.tickHz; i += 1) step();
   for (const p of placed.values()) {
     for (let n = p.n; n > 0; n -= 1) {
       take(s.handle({ id: 1825, type: "incident" }));
@@ -242,7 +244,7 @@ async function replay({ rowCredit }) {
 describe("a shared-ident wait on the content export (The World's Grave, Strength)", { skip: skipReplay }, () => {
   it("with the row credit the kill step ends and the next phase starts; without it the squads' own reports end the wait", async () => {
     const fixed = await replay({ rowCredit: true });
-    assert.ok(fixed.placed.size >= 16, `the fight placed its squads (${fixed.placed.size})`);
+    assert.ok(fixed.placed.size >= 2, `the fight placed its guard squads (${fixed.placed.size})`);
     assert.deepEqual(fixed.phases.slice(0, 2), ["phase_strength", "phase_strength_b"], "kill_cleared() came true: phase_strength ended");
     assert.ok(!fixed.logs.some((t) => /ASSIST.*kill_gate_open/.test(t)), "the kill ended on the deaths, not on the objective trigger's assist");
     const lines = fixed.logs.filter((t) => /credited to the row \(ident 0x[0-9a-f]+ shared by \d+ rows\)/.test(t));

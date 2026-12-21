@@ -19,6 +19,18 @@
 @activity_bundle("enc_plains_m01")
 bool plains_done = false
 bool garage_done = false
+bool placed_sq_dropship_base = false
+bool placed_sq_base_legionary_a = false
+bool placed_sq_base_legionary_b = false
+bool placed_sq_base_legionary_c = false
+bool placed_sq_base_phalanx = false
+bool placed_sq_backup_legionary_a = false
+bool placed_sq_backup_legionary_b = false
+bool placed_sq_dropship_sand = false
+bool placed_sq_anchor_centurion = false
+bool placed_sq_sand_legionary_a = false
+bool placed_sq_sand_legionary_b = false
+bool placed_sq_sand_legionary_c = false
 object o_door
 object o_lights
 object o_garage_holo_control
@@ -29,7 +41,7 @@ trigger_volume tv_base_mid
 player_trigger pt_base_mid bind(tv_base_mid)
 trigger_volume tv_door
 player_trigger pt_door bind(tv_door)
-squad sq_dropship_base
+objective obj_plains_m01
 squad sq_base_legionary_a
 squad sq_base_legionary_b
 squad sq_base_legionary_c
@@ -41,6 +53,7 @@ squad sq_anchor_centurion
 squad sq_sand_legionary_a
 squad sq_sand_legionary_b
 squad sq_sand_legionary_c
+squad sq_dropship_base
 act_mars_m01_valley_interact sp_placement_vent
 act_mars_m01_valley_interact sp_placement_control
 act_mars_m01_valley_squadwait cw_0
@@ -177,23 +190,82 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_plains():
-    sc_plains.wake()
+# A squad down by n of its size (ours: counted only once the client reported it alive).
+def thinned(sq, size, n):
+    return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# The squads in the order one run of the live capture shows them activate; the triggers are read from the names (ours).
-script sc_plains():
-    place_squads([sq_dropship_base], [])
-    pt_plains.reset()
-    sleep_until(pt_plains.is_triggered())
-    place_squads([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx], [])
+def begin_plains():
+    for sq in [sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]:
+        sq.set_objective(obj_plains_m01)
+
+def begin_base():
+    lane_waves.wake()
+
+# The base waves as a lane of beats (see beats.mjs): tasks, gaps and the trigger are the 56578 reference script's values; the squads stand on the ground
+# (ours: the dropships' flight is not written).
+script lane_waves():
+    carry_mark(sq_dropship_base)
+    sq_dropship_base.place()
+    placed_sq_dropship_base = true
+    sleep(5)
+    sq_base_legionary_a.set_task("base_phalanx_fight")
+    carry_mark(sq_base_legionary_a)
+    sq_base_legionary_a.place()
+    placed_sq_base_legionary_a = true
+    sq_base_legionary_b.set_task("base_phalanx_fight")
+    carry_mark(sq_base_legionary_b)
+    sq_base_legionary_b.place()
+    placed_sq_base_legionary_b = true
+    sq_base_legionary_c.set_task("base_phalanx_fight")
+    carry_mark(sq_base_legionary_c)
+    sq_base_legionary_c.place()
+    placed_sq_base_legionary_c = true
+    sleep(3)
+    sq_base_phalanx.set_task("base_phalanx")
+    carry_mark(sq_base_phalanx)
+    sq_base_phalanx.place()
+    placed_sq_base_phalanx = true
+    sleep(3)
+    sq_backup_legionary_a.set_task("backup")
+    carry_mark(sq_backup_legionary_a)
+    sq_backup_legionary_a.place()
+    placed_sq_backup_legionary_a = true
+    sq_backup_legionary_b.set_task("backup")
+    carry_mark(sq_backup_legionary_b)
+    sq_backup_legionary_b.place()
+    placed_sq_backup_legionary_b = true
     pt_base_mid.reset()
     sleep_until(pt_base_mid.is_triggered())
-    place_squads([sq_backup_legionary_a, sq_backup_legionary_b], [])
-    pt_door.reset()
-    sleep_until(pt_door.is_triggered())
-    place_squads([sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c], [])
-    sleep_until(squads_dead([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_dropship_sand, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c, sq_dropship_base], []))
+    carry_mark(sq_dropship_sand)
+    sq_dropship_sand.place()
+    placed_sq_dropship_sand = true
+    sleep(7)
+    sq_anchor_centurion.set_task("anchor")
+    carry_mark(sq_anchor_centurion)
+    sq_anchor_centurion.place()
+    placed_sq_anchor_centurion = true
+    sleep(3)
+    sq_sand_legionary_a.set_task("backup_advance")
+    carry_mark(sq_sand_legionary_a)
+    sq_sand_legionary_a.place()
+    placed_sq_sand_legionary_a = true
+    sq_sand_legionary_b.set_task("backup_advance")
+    carry_mark(sq_sand_legionary_b)
+    sq_sand_legionary_b.place()
+    placed_sq_sand_legionary_b = true
+    sq_sand_legionary_c.set_task("backup_advance")
+    carry_mark(sq_sand_legionary_c)
+    sq_sand_legionary_c.place()
+    placed_sq_sand_legionary_c = true
+    lane_charge.wake()
+    sleep_until(placed_sq_base_legionary_a and squads_dead([sq_base_legionary_a], []) and placed_sq_base_legionary_b and squads_dead([sq_base_legionary_b], []) and placed_sq_base_legionary_c and squads_dead([sq_base_legionary_c], []) and placed_sq_base_phalanx and squads_dead([sq_base_phalanx], []) and placed_sq_backup_legionary_a and squads_dead([sq_backup_legionary_a], []) and placed_sq_backup_legionary_b and squads_dead([sq_backup_legionary_b], []) and placed_sq_dropship_sand and squads_dead([sq_dropship_sand], []) and placed_sq_anchor_centurion and squads_dead([sq_anchor_centurion], []) and placed_sq_sand_legionary_a and squads_dead([sq_sand_legionary_a], []) and placed_sq_sand_legionary_b and squads_dead([sq_sand_legionary_b], []) and placed_sq_sand_legionary_c and squads_dead([sq_sand_legionary_c], []) and placed_sq_dropship_base and squads_dead([sq_dropship_base], []))
     plains_done = true
+
+script lane_charge():
+    sleep_until(placed_sq_anchor_centurion and squads_dead([sq_anchor_centurion], []))
+    sq_sand_legionary_a.set_task("0x034BA9A5")
+    sq_sand_legionary_b.set_task("0x034BA9A5")
+    sq_sand_legionary_c.set_task("0x034BA9A5")
 
 def plains_cleared():
     return plains_done
@@ -205,12 +277,12 @@ def place_garage():
     o_lights.create()
 
 def begin_garage_control():
-    sc_garage_control.wake()
+    lane_garage.wake()
 
 # the garage control and its cage, then the door and the lights. The values, the order and the 6, 14 and 3 s are the 56578 reference script's; the
 # reference then waits for the cage to be destroyed before it opens the door, which nothing here does, so the door opens once the control placement has
 # been used (ours: the party cannot go on without it)
-script sc_garage_control():
+script lane_garage():
     sleep(6)
     o_garage_holo_control.create()
     sleep(14)

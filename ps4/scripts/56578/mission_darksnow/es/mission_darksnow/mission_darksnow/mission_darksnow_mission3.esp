@@ -19,7 +19,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_0e747941.begin_base()
+    sleep(2)
     investigate_base_trigger_volume_objective.announce()
-    bundle_0e747941.place_entry()
     sleep_until(investigate_base_trigger_volume_objective.reached())
+    sleep(3)
     investigate_base_trigger_volume_objective.finish()

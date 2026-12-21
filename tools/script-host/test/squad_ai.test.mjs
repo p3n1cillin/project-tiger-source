@@ -36,8 +36,8 @@ const CASES = [
   [OR, "enc_uppercitadel_m6.es", "obj_uppercitadel_m6"],
   [OR, "enc_wisdom_m6.es", "obj_wisdom_m6", false], // no kill there is waited on
   [OR, "enc_reactor_m6.es", "obj_reactor_m6"],
-  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1", false],
-  [CN, "enc_strength_m5.es", "obj_strength_m5"],
+  [OR, "enc_lowercitadel_amb1.es", "obj_lowercitadel_amb1"], // the Wisdom wave is waited on through the shared wait
+  [CN, "enc_strength_m5.es", "obj_strength_m5", false], // the reference's own tasks and no kill waited on
 ];
 
 describe("script text", () => {
@@ -94,9 +94,10 @@ describe("tasks against the content export", { skip }, () => {
       assert.ok(row, `${obj} is a row of ${bundle}`);
       const names = new Set((row.tasks ?? []).map((t) => (t.name >>> 0).toString(16).toUpperCase().padStart(8, "0")));
       const t = read(world, file);
-      for (const m of t.matchAll(/^ *(?:sq|(\w+))\.set_task\("0x([0-9A-F]{8})"\)/gm)) {
+      for (const m of t.matchAll(/^ *(?:sq|(\w+))\.set_task\("0x([0-9A-F]{8})"\)(.*)$/gm)) {
         assert.ok(names.has(m[2]), `${file}: ${m[2]} is a task of ${obj}`);
-        if (m[1]) {
+        // only the stand-in's own choice is the name match; a task the 56578 reference names is the reference's
+        if (m[1] && m[3].includes("name match")) {
           const stem = m[1].replace(/\[\d+\]$/, "").replace(/^sq_/, "");
           assert.equal((fnv1(stem) >>> 0).toString(16).toUpperCase().padStart(8, "0"), m[2], `${m[1]} matches by name`);
         }

@@ -15,6 +15,9 @@
 @activity_bundle("enc_dome_a_m4")
 bool upper_done = false
 object o_door01
+player_monitor pm_players_domea_upper02
+objective obj_dome_a_hive_m4
+objective obj_dome_a_fallen_m4
 squad sq_hive_upper01
 squad sq_hive_upper02
 squad sq_hive_upper03
@@ -128,16 +131,57 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1)
+# The gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1). Each side's squads are pointed at
+# their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
+# it spawned).
 def open_gate():
+    sq_fallen_upper_anchors01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_back01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_front01.set_objective(obj_dome_a_fallen_m4)
+    sq_fallen_upper_sniper01.set_objective(obj_dome_a_fallen_m4)
+    sq_hive_upper01.set_objective(obj_dome_a_hive_m4)
+    sq_hive_upper02.set_objective(obj_dome_a_hive_m4)
+    sq_hive_upper03.set_objective(obj_dome_a_hive_m4)
     o_door01.create()
     o_door01.set_device_position(1)
 
 def begin_upper():
-    sc_upper.wake()
+    run_upper_floor.wake()
 
-script sc_upper():
-    fight([sq_hive_upper01, sq_hive_upper02, sq_hive_upper03, sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01], [])
+script run_upper_floor():
+    sleep_until(pm_players_domea_upper02.test_any_inside())
+    sq_hive_upper01.set_task("0x185D6C4D")
+    sq_hive_upper02.set_task("0x2B7C851F")
+    sq_fallen_upper_front01.set_task("0xA422EB12")
+    sq_fallen_upper_back01.set_task("0x2B7C851A")
+    sq_fallen_upper_sniper01.set_task("0x2B7C851E")
+    sq_fallen_upper_anchors01.set_task("0xE52F741B")
+    carry_mark(sq_hive_upper01)
+    sq_hive_upper01.place()
+    carry_mark(sq_hive_upper02)
+    sq_hive_upper02.place()
+    carry_mark(sq_fallen_upper_front01)
+    sq_fallen_upper_front01.place()
+    carry_mark(sq_fallen_upper_back01)
+    sq_fallen_upper_back01.place()
+    carry_mark(sq_fallen_upper_sniper01)
+    sq_fallen_upper_sniper01.place()
+    carry_mark(sq_fallen_upper_anchors01)
+    sq_fallen_upper_anchors01.place()
+    sq_hive_upper03.set_task("0x2B7C8513")
+    sleep(17)
+    sq_fallen_upper_front01.set_task("0x2B7C851F")
+    sq_hive_upper03.set_task("0x2B7C8513")
+    carry_mark(sq_hive_upper03)
+    sq_hive_upper03.place()
+    sq_hive_upper01.set_task("0xA422EB12")
+    sq_hive_upper02.set_task("0xA422EB12")
+    sq_hive_upper03.set_task("0xA422EB12")
+    sleep(21)
+    sq_fallen_upper_front01.set_task("0xE52F741B")
+    sq_fallen_upper_back01.set_task("0xE52F741B")
+    sq_fallen_upper_sniper01.set_task("0xE52F741B")
+    sleep_until(squads_dead([sq_hive_upper01, sq_hive_upper02, sq_hive_upper03, sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01], []))
     upper_done = true
 
 def upper_cleared():

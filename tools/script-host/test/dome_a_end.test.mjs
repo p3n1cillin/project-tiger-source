@@ -40,7 +40,7 @@ describe("The Dark Within's ending", () => {
   it("the encounter declares the trigger with its volume and places the last rush squads after the wizard dies", () => {
     const e = text("enc_dome_a_m1.es");
     assert.match(e, /player_trigger pt_upper_rush02_spawn bind\(tv_upper_rush02_spawn\)/);
-    const u = e.slice(e.indexOf("script sc_upper():"), e.indexOf("def wizard_seen"));
+    const u = e.slice(e.indexOf("script run_upper():"), e.indexOf("def wizard_seen"));
     inOrder(u, ["sq_hive_upper_wizard01]", "sleep_until(squads_dead([sq_hive_upper_wizard01], []))", "place_squads([sq_hive_upper_rush02, sq_hive_upper_back02]"]);
     assert.match(e, /def wizard_seen\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) > 0/);
     assert.match(e, /def wizard_dead\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) == 0/);

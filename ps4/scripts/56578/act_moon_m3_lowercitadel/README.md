@@ -4,7 +4,7 @@
 
 BullShcript source for the story mission The World's Grave (world `act_moon_m3_lowercitadel`; activity 176 and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were read for the values, order and timings named in the paragraph on the community source below, and nothing of their structure, wording or code is copied. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with `D1_SCRIPTS_DIR_FOR=act_moon_m3_lowercitadel=<this folder>`. It is written the way the strikes were (#506,
 `tools/script-host/tools/strike-gen`) and the way the other story missions were (#515, #519); the generator is `tools/script-host/tools/story-gen` (`moon_m3.mjs`).
 
@@ -41,7 +41,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The bridge's thrall, then wizard, squads (slice 104); the Lower Citadel's eight steps in the order that run shows (the Wisdom drop's cutter with its pilot, the Strength transport, the Wisdom drop, the Strength drop, the arena with its minions, the Wisdom transport, the second arena minions, the second Strength wave; slice 40); and the Strength bundle's squads on the entry to 88 (the cave, guards, stairs, pushes and the first two exploders), with its four objects and `sq_m3_rear` during the interaction and the defence. Where and when each is placed, and what must die, is ours.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source:** the Strength chamber's squads, tasks, delays and the scan's timeline (the 56578 script), and the Hall of Wisdom's and the Lower Citadel's squads, tasks, volumes and order (the older 41375 script, the only one of the two that has them) follow the reference scripts (credited in CREDITS.md; see THIRD_PARTY.md) as values, order and timings in our own words; the structure, the helper scripts and the wording are ours, and the ships of the four Moon worlds fly through one shared helper (`moon_ship.mjs`). Those timings come from one retail capture. Where the reference has a wait on a volume or on a squad it is uncapped here too. Stand-ins (ours): the task of the strength cutter's Knights (the reference writes the name `deck`, which is not one of the bundle's nine tasks in the export, so they take the task the reference gives the strength side's waves and hall, `0xE60B0F71`), and the kill objective's end by the objective volume `pt_obj`. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -79,9 +79,9 @@ The test also checks that every declared member (65 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 90 s: how long the defence's scan takes (the console moves from 0 to 1 in steps of 5 s). Open value, ours: the encounter's scan script is not in our data; the 56578 reference's Ghost line comes 38 s into the defence, so the scan lasts longer than that, and the live capture gives no timings. This is the one place a clock ends an objective, because the original defence is a timed scan; no squad is waited on. The script logs `grave: scan started`, a line every 30 s with the position, and `grave: scan complete`.
+- The defence is the reference's timed scan: its steps, waves and gaps are the 56578 script's, the console reaches 1 about 77 s after the use and the objective ends when it does (the reference's own end condition, a device position); no squad is waited on.
 - The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
-- `o_m3_doors` is opened with the four gates (a route door by its row; ours). The scan console `o_m3_console_scan` is created at rest (device position 0) with the interaction and moved from 0 to 1 by the scan script once a player has used the placement object (ours: which actor of the original the Ghost scans is not in our data).
+- `o_m3_doors` is opened with the four gates (a route door by its row; ours). The scan console `o_m3_console_scan` is created with the interaction and moved by the scan script once a player has used the placement object, through the reference's own positions (0.3, then 1).
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture shows them activate and says no more).
 
 ## Not observable (open)

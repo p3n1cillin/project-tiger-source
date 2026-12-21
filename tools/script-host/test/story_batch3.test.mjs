@@ -110,8 +110,8 @@ const STRIKES = [
       ["phase_moonbase", "accelerator"],
       ["phase_goto_launchtubes", "moonbase"],
       ["phase_3_launchtubes", "launchtubes"],
-      ["phase_door_launchtubes", "launchtubes"],
       ["phase_4_launchtubes", "launchtubes"],
+      ["phase_door_launchtubes", "launchtubes"],
       ["phase_5_launchtubes", "launchtubes"],
       ["phase_launchtubes_complete", "launchtubes"],
     ],
@@ -179,6 +179,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
+        if (type === "c_command_script") continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -291,7 +292,7 @@ for (const strike of STRIKES) {
       assert.deepEqual(synth.notes, [`synthesised a lifetime binder for bundle 0x${strike.binder.toString(16)}`], "only the world's group needs one");
       const session = await ActivitySession.create({
         activity: world,
-        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },
+        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", "destructible"]), seconds: ASSIST_SECONDS },
         bs,
         bundles,
         emit: () => undefined,

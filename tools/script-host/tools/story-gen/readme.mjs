@@ -96,13 +96,14 @@ const ORYX = {
   activity: 182,
   extraClass: "the reactor prefab",
   captureRuns: "",
+  restored: "the restored 56578 set holds only a start-only stub for this world; the restored 41375 script of the Lower Citadel's ambush was read for the values named in the paragraph on the community source below",
   provenance: `**The start slice is \`capture\`: slice set 16 (\`hellmouth\`).** The activity table's \`private_start\` for this world is 24; one run of the live capture never shows it and starts in slice 16 (the table's public start agrees); the fixture is not edited and the script starts in \`hellmouth\`.
 
 **The slice sequence is \`capture\`:** one run of the live capture shows 16, 96, 40, 104, 72 (\`hellmouth\`, \`uppercitadel\`, \`lowercitadel\`, \`wisdom\`, \`reactor\`). The objective order in that run is \`capture\`: the first goto is active in 16 and is done after the party enters 96; the wisdom goto is active in 40 and then 104; the reactor goto is served on 72. The trigger rows served on each entry agree with the phases they belong to. The group \`fea07b4b\` (\`sq_slope_dreg_*\`) is served only during the stretch from Wisdom to the reactor; the script places the slope's dregs after the exit objective for that reason (inferred). In the boss fight the knight ultra's intro (\`per_knight_ultra_intro\`) turns on at the start of the boss and \`ho_invincible_boss\` shortly after (\`capture\`): neither is written (no verb for them is known here).
 
 **The first phase is inferred.** \`phase_hellmouth\` carries no objective row; its dialogue rows (\`seq_dialog_hellmouth_intro\`, \`seq_dialog_hellmouth_uppercitadel_transition\`) and the transition volume \`tv_hellmouth_uppercitadel_transition\` suggest the intro, so it is placed first. The five other phases are in the capture's order. The bundle lists the phases in no order.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.`,
+**One community source:** the Wisdom side of the Lower Citadel's ambush (the Wisdom transport, hall, two waves and the cutter's drop: their tasks, volumes, delays and order) follows the 41375 reference script (credited in CREDITS.md; see THIRD_PARTY.md), as values, order and timings in our own words; the cutter flies through the Moon's one shared ship helper (\`moon_ship.mjs\`). Its waits are uncapped as the reference's are. Every other flow below is read from row names and is labelled ours or inferred.`,
   names: "the phase bundle, the audio bundle, three encounters and the ambient, loot and materials bundles of the slice sets matched; 15 of the world's 28 bundles have a name in all, the rest are empty, public or object bundles that hold no phase row or squad of this mission",
   bundles: [
     ["`act_moon_m6_reactor`", "`0x32f2a74a`", "the six phase rows (type 60), their objectives, triggers and volumes (72 rows)"],
@@ -370,7 +371,7 @@ const BURIED = {
   regionNote: "Regions: a phase's `@phase` region is the slice its name carries, `plains` for the first phase (the start, slice 144). The goto phases are active in the slice before their destination in the capture; the script does not model that.",
   replay: "`phase_m03_downtown_goto` begins at 0 s, `phase_m03_downtown` 23, `phase_m03_atrium_goto` 58, `phase_m03_atrium` 80, `phase_m03_penthouse_goto` 103, `phase_m03_penthouse` 127, `phase_m03_penthouse_darkness` 150, `phase_m03_penthouse_close` 280, `activity_complete` at about 305 s with 31 assists",
   members: 103,
-  openValues: "- 10 s: how long the downtown interact objective waits before it is done (`phase_m03_downtown`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- The order of the squads inside the encounters and the volume each comes at are ours (the rows list neither).\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps of the Buried City's office, atrium and penthouse come from the reference script of the 2014 build (v41375), not from the 56578 build's (whose scripts for these steps are not available to us); values and order only, the code and words are ours. The tasks are checked against the 56578 content export (each is a task of its objective row). Not seen in game yet.\n- 10 s: how long the downtown interact objective waits before it is done (`phase_m03_downtown`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- The order of the squads inside the encounters and the volume each comes at are ours (the rows list neither).\n",
   unobserved: "the close phase, beyond its interaction, does",
   notWritten: [
     "The mission's dialogue and music sequences (the audio bundle's `seq_d_*`, `seq_m_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.",

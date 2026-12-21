@@ -164,7 +164,7 @@ impl Services {
             let min = ranged("D1_MM_MIN_PLAYERS", 1, 16);
             let wait = ranged("D1_MM_START_WAIT_S", 0, 600);
             if min.is_some() || wait.is_some() {
-                eprintln!("matchmaking test overrides: min players {min:?}, start wait {wait:?} s");
+                println!("matchmaking test overrides: min players {min:?}, start wait {wait:?} s");
             }
             s.directory.configurations = ConfigTable::from_json_with(&text, min, wait).map_err(|e| MpError::Config(e.to_string()))?;
         }
