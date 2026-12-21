@@ -7,8 +7,8 @@
 //! action 10) fills them from its `+0x60` (the vendor row), `+0x70`, `+0x72` and `+0x54` (the sale
 //! index, as for a 901). The live Tower capture (#328) sent `{13, 5, 0, 114}` (Dead Orbit's
 //! package), `{11, 19, 0, 211}` (the Warlock Vanguard's rank-up package), `{25, 2, 0, 242}` (the
-//! Gunsmith's weapon-test turn-in) and `{22, 20, 0, -1}` (a Shipwright freebie). `a` and `b`'s
-//! table is open; they are logged, not used.
+//! Gunsmith's weapon-test turn-in) and `{22, 20, 0, -1}` (a Shipwright freebie). `a` is the
+//! interaction and `b` the reply picked in it: a quest offer has two, and a decline sent 1 (#1392).
 //!
 //! **The sale** is the vendor's own (`vendor-sales.tsv`): Dead Orbit's 114 and the Warlock
 //! Vanguard's 211 are their faction's **Package** item (client bucket `0x13`, free; in the
@@ -136,6 +136,10 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     // live) is not given, until the item is known.
     if sale == -1 {
         if let Some(&line) = offers().get(&(v.index, a)) {
+            // The offer's first reply accepts; any other gives nothing.
+            if b != 0 {
+                return Ok(format!("vendor {} interaction {a}: questline {line:#x} declined (reply {b}); nothing given", v.index));
+            }
             return accept_quest(s, v.index, a, line, template);
         }
         return Ok(format!("vendor {} answer {a}/{b}: no sale", v.index));
@@ -224,6 +228,8 @@ mod tests {
         let mut s = snapshot();
         let step = crate::content::item_index(368_163_321).expect("variations on a theme, step 0");
         let line = crate::rewards::tables::tables().quests[&368_163_321].questline;
+        let declined = interact(&mut s, 9, 55, 1, -1, &[0; 0xB8]).unwrap();
+        assert!(declined.contains("declined") && s.elements.is_empty(), "{declined}");
         let what = interact(&mut s, 9, 55, 0, -1, &[0; 0xB8]).unwrap();
         assert!(what.contains("given as"), "{what}");
         assert!(s.elements.len() == 1 && super::super::starter_quest::line_step(line, 0) == Ok(step), "{what}");
