@@ -5126,9 +5126,10 @@ mod tests {
         std::fs::write(&control, "clients@99 0x4786c0e0 F:/list.txt\n").unwrap();
         let old = std::time::SystemTime::now() - CLIENTS_LINE_WAIT * 2;
         std::fs::File::options().write(true).open(&control).unwrap().set_modified(old).unwrap();
+        let builds = a.control_builds.len(); // the earlier build may finish (and leave) meanwhile
         a.poll_control();
         assert!(!control.exists());
-        assert_eq!(a.control_builds.len(), 1);
+        assert!(a.control_builds.len() <= builds, "the old line is dropped, not built");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
