@@ -5,7 +5,7 @@
 #                      changed since the last release's source commit. At most one release per 6 h.
 #   workflow_dispatch: dry_run=true (the default) builds the zip and uploads it as a workflow artifact, publishing nothing,
 #                      whether or not anything changed.
-# The release is a normal one (not draft, not pre-release). Its body first says "rolling-pending"; once the Linux and macOS
+# The release is a normal one (not draft, not pre-release, and not marked "Latest" on GitHub: the site publishes it after its checks, and the launcher follows the site). Its body first says "rolling-pending"; once the Linux and macOS
 # zip workflows have been started it is edited to start with "rolling", the line ops looks for. Releases made with the
 # workflow token do not start other workflows, so linux-release and macos-release are started here by workflow_dispatch.
 # Build-time downloads (the pinned PowerShell and Python zips, whose SHA-256 New-TesterRelease checks; chocolatey packages;
@@ -329,7 +329,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS.txt
           gh release create "$TAG" "ProjectTiger-tester-$VERSION.zip" SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --title "$TAG" --notes-file notes.md --latest
+            --title "$TAG" --notes-file notes.md --latest=false
       - name: Start the Linux and macOS zips for the new release
         run: |
           # no macOS emulator build on d1-latest: the macOS zip workflow would only fail, so it is not started and the notes say so
