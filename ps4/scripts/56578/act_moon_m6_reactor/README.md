@@ -37,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The first phase is inferred.** `phase_hellmouth` carries no objective row; its dialogue rows (`seq_dialog_hellmouth_intro`, `seq_dialog_hellmouth_uppercitadel_transition`) and the transition volume `tv_hellmouth_uppercitadel_transition` suggest the intro, so it is placed first. The five other phases are in the capture's order. The bundle lists the phases in no order.
 
-**One community source:** the Wisdom side of the Lower Citadel's ambush (the Wisdom transport, hall, two waves and the cutter's drop: their tasks, volumes, delays and order) follows Blam Network's restored 41375 mission script (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md), as values, order and timings in our own words; the cutter flies through the Moon's one shared ship helper (`moon_ship.mjs`). Its waits are uncapped as the reference's are. Every other flow below is read from row names and is labelled ours or inferred.
+**One community source:** the Wisdom side of the Lower Citadel's ambush (the Wisdom transport, hall, two waves and the cutter's drop: their tasks, volumes, delays and order) follows the 41375 reference script (credited in CREDITS.md; see THIRD_PARTY.md), as values, order and timings in our own words; the cutter flies through the Moon's one shared ship helper (`moon_ship.mjs`). Its waits are uncapped as the reference's are. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
