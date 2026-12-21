@@ -585,6 +585,27 @@ pub fn with_ids(payload: Vec<u8>, id: Identity) -> Vec<u8> {
     swap_ids(payload, &[(FIXTURE_IDS.account, id.account), (FIXTURE_IDS.character, id.character), (FIXTURE_IDS.profile, id.profile)])
 }
 
+/// `payload` with `id`'s SOIDs when it is another player's account, else None. A cache once saved one
+/// player's account payload in the record of another with the same wallet; only the SOIDs differ.
+fn reowned_account(payload: &[u8], id: Identity) -> Option<Vec<u8>> {
+    let (mut window, mut other) = (0u64, None);
+    for bit in 0..payload.len() * 8 {
+        window = window << 1 | u64::from(payload[bit / 8] >> (7 - bit % 8) & 1);
+        if bit < 63 {
+            continue;
+        }
+        if window == id.account {
+            return None;
+        }
+        // Accounts are 0xD101_0000_nnnn_n001 (filed players) or the first player's; character and profile are at +0x100 and +0x200.
+        if other.is_none() && (window >> 32 == 0xD101_0000 && window & 0xFFF == 1 || window == FIXTURE_IDS.account) {
+            other = Some(window);
+        }
+    }
+    let other = other?;
+    Some(swap_ids(payload.to_vec(), &[(other, id.account), (other + 0x100, id.character), (other + 0x200, id.profile)]))
+}
+
 /// [`with_ids`] for any (old, new) pairs.
 fn swap_ids(mut payload: Vec<u8>, swaps: &[(u64, u64)]) -> Vec<u8> {
     if swaps.iter().all(|(old, new)| old == new) {
@@ -891,6 +912,12 @@ impl Store {
             s.save(&format!("character {character:#x} seeded from the fixtures"))?;
         } else if seeded {
             s.save("seeded from the fixtures")?;
+        }
+        let own = Identity { account, character, profile: profile_soid };
+        if let Some(p) = s.record.account.payload.as_deref().and_then(|p| reowned_account(p, own)) {
+            tracing::warn!("      💾 player store: {account:#x} held another player's account payload; its ids are this player's again");
+            s.record.account.payload = Some(p);
+            s.save("account payload: another player's ids replaced")?;
         }
         Ok(s)
     }
@@ -7503,6 +7530,24 @@ mod hex64 {
 #[cfg(test)]
 mod tests {
     /// The starter quest's swap hook sees every command that records an activity completed.
+    #[test]
+    fn a_record_with_another_players_account_payload_is_repaired_when_it_opens() {
+        let d = tempdir("reowned-account");
+        let id = |n: u64| Identity { account: 0xD101_0000_0000_0001 + n, character: 0xD101_0000_0000_0101 + n, profile: 0xD101_0000_0000_0201 + n };
+        let payload = |i: Identity| d1_bap::account_rsat_with_fields(i.account, &[i.character], i.profile, &[]);
+        let (own, other) = (id(0x4000), id(0x6000));
+        assert_ne!(payload(own), payload(other));
+        for (stored, saves) in [(payload(other), 1), (payload(FIXTURE_IDS), 1), (payload(own), 0)] {
+            let mut s = Store::open(&d.0, own.account, own.character, own.profile, &lab_sources()).unwrap();
+            s.record.account.payload = Some(stored);
+            s.save("test").unwrap();
+            let before = s.record.revision;
+            let s = Store::open(&d.0, own.account, own.character, own.profile, &lab_sources()).unwrap();
+            assert_eq!(s.record.account.payload, Some(payload(own)));
+            assert_eq!(s.record.revision, before + saves);
+        }
+    }
+
     #[test]
     fn every_completion_command_reaches_the_starter_quest_hook() {
         for cmd in [Command::Complete(164), Command::CompleteAside(164), Command::Recomplete(164)] {
