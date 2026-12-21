@@ -1529,8 +1529,8 @@ void d1_webapi_push(const D1Push* ev) {
 
 // PushPeerAddress: the online id (16 + terminator + 3) and s32 platform
 typedef struct { char id[16]; char term; char pad[3]; s32 platform; } PeerAddr;
-typedef void (*BasicPushFn)(s32, s32, const PeerAddr*, const PeerAddr*, const char*, const char*, u64, void*);
-typedef void (*ServicePushFn)(s32, s32, const char*, u32, const PeerAddr*, const PeerAddr*, const char*, const char*, u64, void*);
+typedef void (PS4_SYSV_ABI *BasicPushFn)(s32, s32, const PeerAddr*, const PeerAddr*, const char*, const char*, u64, void*);
+typedef void (PS4_SYSV_ABI *ServicePushFn)(s32, s32, const char*, u32, const PeerAddr*, const PeerAddr*, const char*, const char*, u64, void*);
 
 static int filter_matches(const PushFilter* f, const D1Push* ev) {
     int has_service = ev->service[0] != 0;
@@ -1544,8 +1544,33 @@ static int filter_matches(const PushFilter* f, const D1Push* ev) {
     return 0;
 }
 
+// D1_TEST_PUSH=1 (lab): 40 s after the game registers a push callback, hand it a friend and then a presence push as
+// if a friend had come online, to exercise the callbacks when nobody else is on the server.
+static void test_push(void) {
+    static time_t first;
+    static int stage;
+    if (stage >= 2 || !getenv("D1_TEST_PUSH")) return;
+    if (!first) {
+        pthread_mutex_lock(&push_lock);
+        for (int i = 0; i < MAX_PUSH_CBS; i++) if (push_cbs[i].used) first = time(NULL);
+        pthread_mutex_unlock(&push_lock);
+        return;
+    }
+    if (time(NULL) - first < 40 + 10 * stage) return;
+    D1Push ev;
+    memset(&ev, 0, sizeof ev);
+    snprintf(ev.type, sizeof ev.type, "%s", stage ? "np:service:presence:onlineStatus" : "np:service:friendlist:friend");
+    snprintf(ev.from, sizeof ev.from, "TestFriend");
+    ev.data = "{}";
+    ev.data_len = 2;
+    stage++;
+    d1_log("[webapi] test push %s", ev.type);
+    d1_webapi_push(&ev);
+}
+
 // on the game's thread (sceNpCheckCallback)
 static void drain_pushes(void) {
+    test_push();
     for (;;) {
         pthread_mutex_lock(&push_lock);
         PushItem* it = push_head;
