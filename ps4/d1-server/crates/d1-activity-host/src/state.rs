@@ -1168,30 +1168,37 @@ impl ActivityInstance {
         self.step_kills = on;
     }
 
-    /// `D1_AH_STEP_KILLS` (#1389): a kill chain on an activity with no script-bridge run (the mission
-    /// steps drive it) pays the instance's own member, through the rewards the bridge's config holds.
+    /// `D1_AH_STEP_KILLS` (#1389): a kill chain on an activity the mission steps drive pays the instance's own
+    /// member, through the rewards the bridge's config holds. A Crucible match has no script-bridge run either,
+    /// so the activity must have steps.
     fn step_kills(&self, image: &[u8], n: u32) {
-        if !self.step_kills || self.script_bridge.as_ref().is_some_and(|b| b.scripted()) {
+        if !self.step_kills
+            || !self.mission_steps.contains_key(&self.activity_index)
+            || self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+        {
             return;
         }
         let Some(cfg) = self.script_config.as_ref() else { return };
         self.step_kills_with(&cfg.incidents, &*cfg.rewards, image, n);
     }
 
+    /// Only a kill the report credits to this instance's own player ([`kill_credit`], the bridge's rule).
+    /// shortcut: a fireteam member's kill reported by another client is not paid, upgrade when step-driven
+    /// missions are played in a fireteam.
     fn step_kills_with(&self, incidents: &crate::incident_catalog::IncidentCatalog, rewards: &std::sync::Mutex<dyn crate::rewards::ActivityRewards + Send>, image: &[u8], n: u32) {
         let kills = crate::script_bridge::kill_count(incidents, image, n);
         if kills == 0 {
             return;
         }
-        let who = self.joined_identity().filter(|id| match self.group.as_ref() {
-            None => true,
-            // In a shared instance the member is the peer whose connection is this one.
-            Some(link) => link.peers().iter().any(|p| Some(p.1) == self.conn_id && id.get(0x10..0x18).is_some_and(|a| a == p.2.to_le_bytes())),
-        });
-        let Some(id) = who else {
-            tracing::warn!("⛔ step kills: {kills} kill(s) on connection {:?} name no player of this instance; no kill XP (D1_AH_STEP_KILLS)", self.conn_id);
+        let Some(id) = self.joined_identity() else {
+            tracing::warn!("⛔ step kills: {kills} kill(s) on connection {:?} before a player joined; no kill XP (D1_AH_STEP_KILLS)", self.conn_id);
             return;
         };
+        let killer = kill_credit(image);
+        if killer.is_none() || killer != crate::row_encoders::player_key_of_identity(id) {
+            tracing::info!("step kills: {kills} kill(s) credited to {}; no kill XP here", if killer.is_some() { "another player" } else { "no player" });
+            return;
+        }
         tracing::info!("⭐ step kills: {kills} kill(s) go to the instance's own player (D1_AH_STEP_KILLS)");
         crate::script_bridge::pay_kills(rewards, &crate::rewards::CharacterRef { identity: id.to_vec() }, kills);
     }
@@ -3656,7 +3663,7 @@ fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
 mod tests {
     use super::*;
 
-    /// #1389: a kill chain on a step-driven instance pays its own player once, only with the knob on.
+    /// #1389: a kill chain on a step-driven instance pays its own player, for its own kills only.
     #[test]
     fn step_kills_pay_the_instances_own_player_only_with_the_knob() {
         use crate::pvp_driver::incidents;
@@ -3671,8 +3678,13 @@ mod tests {
             }
         }
         let cat = crate::incident_catalog::IncidentCatalog::built_in().expect("catalogue");
-        let chain = |names: &[u32]| {
-            let mut img = incident_image(0, &[0u8; 100]);
+        const OWN: u64 = 0x0707_0707_0707_0707; // the joined identity below
+        let chain = |names: &[u32], killer: u64| {
+            let mut body = [0u8; 100];
+            for k in (0..64).filter(|k| killer >> (63 - k) & 1 == 1) {
+                body[(627 + k) / 8] |= 0x80 >> ((627 + k) % 8);
+            }
+            let mut img = incident_image(0, &body);
             img[0..4].copy_from_slice(&(names.len() as u32).to_le_bytes());
             for (k, h) in names.iter().enumerate() {
                 let t = cat.index_of(*h).expect("incident in the catalogue");
@@ -3688,17 +3700,32 @@ mod tests {
         join[8..16].copy_from_slice(&0xD1A0_0000_0089_0001u64.to_le_bytes());
         join[0x20..0x40].fill(7);
         // No player has joined: nothing is written.
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL]), 1);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN), 1);
         assert!(log.lock().unwrap().is_empty(), "no player, no kill line");
         i.on_client_message(&ClientMessage::JoinRequest { struct_image: join }, now);
         let id = i.joined_identity().expect("joined").to_vec();
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL]), 1);
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL, incidents::PLAYER_DIED]), 2);
-        assert_eq!(*log.lock().unwrap(), vec![(id, 1)], "one kill for the joined player; a death chain pays nothing");
-        // The knob gates the live path: off, step_kills reaches no rewards at all (no script config here).
-        i.set_step_kills(false);
-        i.step_kills(&chain(&[incidents::KILL]), 1);
-        assert_eq!(log.lock().unwrap().len(), 1);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN), 1);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL, incidents::PLAYER_DIED], OWN), 2);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN + 1), 1);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], 0), 1);
+        assert_eq!(*log.lock().unwrap(), vec![(id.clone(), 1)], "a death chain, another player's kill and nobody's kill pay nothing");
+        // The live path, from the wire message: only with the knob on and on an activity with mission steps (a
+        // Crucible match has none, and no script-bridge run either).
+        let mut cfg = crate::script_bridge::tests::test_config(std::sync::Arc::new(std::sync::Mutex::new(Rec(log.clone()))));
+        cfg.incidents = cat.clone();
+        i.script_config = Some(std::sync::Arc::new(cfg));
+        i.activity_index = 164;
+        let kill = ClientMessage::Other { user_defined_type: 18, struct_image: chain(&[incidents::KILL], OWN) };
+        let mut paid = |knob: bool, steps_for: u16| {
+            i.set_step_kills(knob);
+            i.set_mission_steps(std::collections::HashMap::from([(steps_for, Vec::new())]));
+            let before = log.lock().unwrap().len();
+            i.on_client_message(&kill, now);
+            log.lock().unwrap().len() - before
+        };
+        assert_eq!(paid(true, 164), 1);
+        assert_eq!(paid(false, 164), 0, "the knob is off");
+        assert_eq!(paid(true, 165), 0, "no steps for this activity");
     }
 
     #[test]

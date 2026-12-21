@@ -9732,20 +9732,20 @@ mod tests {
     #[test]
     fn an_as_line_targets_one_characters_store() {
         use crate::rewards::remote::GrantTarget;
-        const WHO: u64 = 0xD101_0000_0000_6101;
+        const WHO: u64 = 0xD101_0000_0AAA_A101;
         let want = |c| Command::As(GrantTarget::Key(WHO), Box::new(c));
-        assert_eq!(parse_command("as 0xd101000000006101 xp 900").unwrap(), want(Command::Xp(900)));
-        assert_eq!(parse_command("as 0xd101000000006101 complete 164").unwrap(), want(Command::Complete(164)));
-        assert_eq!(parse_command("as 0xd101000000006101 activity 164").unwrap(), want(Command::Activity(164)));
-        assert_eq!(parse_command("as 0xd101000000006101 give 2390487995").unwrap(), want(Command::Give(2_390_487_995, 1)));
-        assert!(parse_command("as 0xd101000000006101").is_err(), "no command");
-        assert!(parse_command("as 0xd101000000006101 as 0x1 xp 1").is_err(), "no nesting");
+        assert_eq!(parse_command("as 0xd10100000aaaa101 xp 900").unwrap(), want(Command::Xp(900)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 complete 164").unwrap(), want(Command::Complete(164)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 activity 164").unwrap(), want(Command::Activity(164)));
+        assert_eq!(parse_command("as 0xd10100000aaaa101 give 2390487995").unwrap(), want(Command::Give(2_390_487_995, 1)));
+        assert!(parse_command("as 0xd10100000aaaa101").is_err(), "no command");
+        assert!(parse_command("as 0xd10100000aaaa101 as 0x1 xp 1").is_err(), "no nesting");
         assert!(parse_command("as zz xp 1").is_err(), "a bad target");
         // The host's store (here the test store) is not edited by a line for somebody this responder does not have.
         let d = tempdir("as-unknown");
         let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
         TEST_STORE.with(|t| t.set(Some(m)));
-        let refused = run_command(parse_command("as 0xd101000000006101 checkpoint 164 step").unwrap());
+        let refused = run_command(parse_command("as 0xd10100000aaaa101 checkpoint 164 step").unwrap());
         TEST_STORE.with(|t| t.set(None));
         assert!(refused.is_err());
         assert!(!m.lock().unwrap().chr().played, "the host's store was not touched");

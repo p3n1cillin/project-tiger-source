@@ -5608,7 +5608,7 @@ pub(crate) mod ambient_test_support {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     /// F52: the device rules table parses, and a prop's command goes from at rest to armed.
     #[test]
     fn device_rules_parse_and_the_command_arms_channel_2() {
@@ -6145,6 +6145,11 @@ mod tests {
             device_rules: Vec::new(),
             assist: None,
         }
+    }
+
+    /// A config with no scripted activity, for another module's tests of its rewards.
+    pub(crate) fn test_config(rewards: Arc<Mutex<dyn ActivityRewards + Send>>) -> ScriptConfig {
+        ScriptConfig { rewards, ..config_with(&Arc::default(), HashMap::new(), Duration::ZERO) }
     }
 
     fn bridge(shared: &Arc<Mutex<Shared>>, die_after_start: bool) -> ScriptBridge {
