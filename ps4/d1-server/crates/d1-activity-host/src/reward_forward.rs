@@ -141,6 +141,22 @@ pub fn target_of(character: &crate::rewards::CharacterRef) -> GrantTarget {
     }
 }
 
+/// `D1_KILL_XP`: XP per enemy kill; unset, empty or 0 is off. The responder reads it too.
+pub const KILL_XP_KNOB: &str = "D1_KILL_XP";
+
+pub fn kill_xp_on(var: impl Fn(&str) -> Option<String>) -> bool {
+    var(KILL_XP_KNOB).and_then(|v| v.trim().parse::<u32>().ok()).is_some_and(|n| n > 0)
+}
+
+/// `kill CHARACTER [count=N]`: the responder pays `D1_KILL_XP` for N (1..=100) enemy kills.
+pub fn kill_line(target: &GrantTarget, count: u32) -> Result<String, String> {
+    if !(1..=100).contains(&count) {
+        return Err(format!("a kill line takes 1 to 100 kills, got {count}"));
+    }
+    let who = target_word(target)?;
+    Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") })
+}
+
 pub fn handoff_line(target: &GrantTarget, next_index: u16, from_hash: u32, next_hash: u32) -> Result<String, String> {
     Ok(format!("handoff {} {next_index} from={from_hash:#010x} hash={next_hash:#010x}", target_word(target)?))
 }
@@ -254,6 +270,8 @@ pub fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
 pub struct GrantForwarder {
     path: PathBuf,
     tx: Arc<Mutex<Sender<String>>>,
+    /// `D1_KILL_XP` is on: enemy kills are forwarded.
+    kill_xp: bool,
 }
 
 impl std::fmt::Debug for GrantForwarder {
@@ -279,7 +297,7 @@ impl GrantForwarder {
                 }
             })
             .expect("spawn the grant writer");
-        Self { path, tx: Arc::new(Mutex::new(tx)) }
+        Self { path, tx: Arc::new(Mutex::new(tx)), kill_xp: kill_xp_on(|k| std::env::var(k).ok()) }
     }
 
     /// `D1_REWARDS=1` with the store on (`D1_STORE=1`) and its command file (`D1_STORE_CONTROL`):
@@ -322,6 +340,12 @@ impl GrantForwarder {
             GrantOutcome::Completed,
             GrantDetails { page, items: items.to_vec(), source: Some(source), ..GrantDetails::default() },
         )
+    }
+
+    /// Tests: replaces the `D1_KILL_XP` knob.
+    pub fn with_kill_xp(mut self, on: bool) -> Self {
+        self.kill_xp = on;
+        self
     }
 
     pub fn path(&self) -> &Path {
@@ -424,6 +448,12 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         tracing::info!("rewards: the loot cache: {character:?}'s class special weapon (F49)");
         self.send(special_weapon_line(&target_of(character))?)
     }
+    fn enemy_killed(&mut self, character: &crate::rewards::CharacterRef, count: u32) -> Result<(), String> {
+        if !self.kill_xp {
+            return Ok(());
+        }
+        self.send(kill_line(&target_of(character), count.clamp(1, 100))?)
+    }
 }
 
 /// F49: the loot cache's grant, `grant CHARACTER 0x00000000 completed source=chest
@@ -524,6 +554,29 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         std::fs::read_to_string(path).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_kill_is_one_line_and_only_with_the_knob() {
+        let dir = std::env::temp_dir().join(format!("d1-kill-fwd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store-control.txt");
+        let _ = std::fs::remove_file(&path);
+        let c = CharacterRef { identity: identity() };
+        let mut off = GrantForwarder::new(&path).with_kill_xp(false);
+        off.enemy_killed(&c, 1).unwrap();
+        let mut on = GrantForwarder::new(&path).with_kill_xp(true);
+        on.enemy_killed(&c, 1).unwrap();
+        on.enemy_killed(&c, 3).unwrap();
+        let text = wait_for(&path, 2);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "knob off writes nothing: {text}");
+        assert!(lines[0].starts_with("kill id:") && !lines[0].contains("count="), "{}", lines[0]);
+        assert!(lines[1].starts_with("kill id:") && lines[1].ends_with(" count=3"), "{}", lines[1]);
+        assert!(kill_line(&GrantTarget::Key(1), 0).is_err() && kill_line(&GrantTarget::Key(1), 101).is_err());
+        let vars = |v: &'static str| move |k: &str| (k == KILL_XP_KNOB).then(|| v.to_string());
+        assert!(kill_xp_on(vars("20")) && !kill_xp_on(vars("0")) && !kill_xp_on(vars("")) && !kill_xp_on(vars("x")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

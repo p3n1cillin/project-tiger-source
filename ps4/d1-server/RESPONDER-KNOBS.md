@@ -141,6 +141,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_AOT_STUB` | `0` | 1: at startup log `stub: Age of Triumph record book <row>` for the record-book progressions in the rewards tables (data only, challenge rules not built); age_of_triumph.rs |
 | `D1_CLAN_STUB` | `0` | 1: log `stub: clan request` for BAP clan messages (44/45); recognition only, no clan service, replies unchanged; social_hooks.rs |
 | `D1_SOCIAL_STOCK` | `0` | 1 (with D1_SOCIAL): refuse sales outside the vendor's current stock (the placeholder rotation) |
+| `D1_VENDOR_BUNDLE_QUANTITY` | `0` | 1 (with D1_SOCIAL): ordinary stack purchases deliver the manifest's bundle quantity |
 | `D1_DISMANTLE_YIELDS` | `<unset>` | a sourced dismantle yields table (content<TAB>content:quantity:bucket, ...); its rows win over the placeholder ones (integration review, finding 32) |
 | `D1_DISMANTLE_PLACEHOLDER` | `0` | 1 (with D1_SOCIAL): dismantles give the labelled PLACEHOLDER yields of inventory_ops::PLACEHOLDER_YIELDS |
 | `D1_VAULT_VENDOR` | `<content: 26>` | override the Vault's row in the client's vendor table (903/902 to it store and take) |
@@ -153,8 +154,11 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_MP` | `0` | MP(H): 1 = multiplayer services (identities, fireteams, the 42/43 matchmaking directory, PSN sessions); mp.rs, d1-mp |
 | `D1_SHADNET_PUSH` | `<unset>` | with D1_MP=1: shadnet-server's --push-bind address; a sent invitation is pushed to the invitee's console through it. Unset: the invitee is not told |
 | `D1_MM_CONFIG_FILE` | `<unset>` | MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json) |
+| `D1_MM_MIN_PLAYERS` | `<unset>` | MP(H) test servers: lets a matchmade activity start with fewer players (the client's min player count, 1..16, never raised); not the original's value |
+| `D1_MM_START_WAIT_S` | `<unset>` | MP(H) test servers: lets a matchmade activity start with fewer players (the client's lockdown wait in seconds, 0..600); not the original's value |
 | `D1_MP_ACCOUNTS` | `<unset>` | MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,... |
 | `D1_MP_FIRETEAM_CAP` | `3` | MP(H): the fireteam cap with no activity selected |
+| `D1_MP_FRIENDS` | `<unset>` | MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set |
 | `D1_MP_RECONNECT_GRACE_MS` | `120000` | MP(H): how long a disconnected member keeps their fireteam slot |
 | `D1_AH_ACTIVITY_FRAMEWORK` | `<unset>` | stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists |
 | `D1_AH_PUBLIC_INSTANCES_FILE` | `<unset>` | stream O2 (with D1_MP=1): the activity host's public-instance snapshot; slot-1 bubble searches place a fireteam there and hold its slots (public_feed.rs) |
@@ -175,6 +179,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_STORE_SAVE_SECS` | `300` | 💾 the periodic save (important events save at once) |
 | `D1_CREATE_IF_NEW` | `<unset>` | 💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered only while the record has no created Guardian; the 501 returns D1_CHARACTER_SOID and marks it created (saved at once); later sign-ons serve it and never offer creation or rewrite its creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again |
 | `D1_STORE_CONTROL` | `<unset>` | 💾 a command file the store polls: activity N \| xp N \| complete N \| checkpoint N STEP \| checkpoint N - \| lockout N ENCOUNTER week=W \| grant CHARACTER HASH OUTCOME (D1_REWARDS=1) \| handoff CHARACTER N \| completed CHARACTER HASH [aside] \| started CHARACTER HASH \| ended CHARACTER HASH \| reputation NAME N \| give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) \| start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) \| unlock +N -N; the store writes <file>.state.json back |
+| `D1_KILL_XP` | `<unset>` | XP per enemy kill, pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays N x this. Unset, empty or 0 = off; above 10000 is refused. 20 is a stand-in (kill.xp): the commonest amount of six live captures |
 | `D1_REFUND_WINDOW` | `<1800; with D1_STORE=1 the manifest's>` | seconds a refundable vendor purchase stays refundable (the length only: with D1_STORE=1 the manifest says which, Eververse/Silver Dust items, 900 by default; with it off every purchase; the same with D1_SOCIAL on and off) |
 | `D1_REFUND_POLICIES` | `<repo table>` | override ps4/fixtures/56578/progression/refund-policies.tsv (which vendors refund, and for how long) |
 | `D1_PROGRESSION_CURVES` | `<repo table>` | override ps4/fixtures/56578/progression/progression-curves.tsv (XP and rank curves) |

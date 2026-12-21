@@ -384,6 +384,12 @@ impl Member {
     pub fn id(&self) -> CharacterId {
         crate::activity_driver::character_id(&self.character)
     }
+
+    /// The team the client puts this player on: the lab's forced team, the match's, else their slot
+    /// (so each free-for-all player is a team of one).
+    pub fn side(&self) -> i32 {
+        crate::pvp_wire::forced_team().or(self.team).unwrap_or(self.slot.unwrap_or(0) as i32)
+    }
 }
 
 /// What the driver publishes for every connection of the instance to put on its udt 5, in order.
@@ -603,7 +609,8 @@ impl MatchDriver {
                 p.stats = vec![StatEntry { name_hash: pvp::score_hash(), value: 0.0 }];
             }
         }
-        for t in 0..i32::from(self.mode.teams) {
+        let ffa_teams = self.members.values().filter(|_| self.mode.is_ffa()).map(Member::side);
+        for t in (0..i32::from(self.mode.teams)).chain(ffa_teams) {
             if !s.teams.iter().any(|e| e.team == t) {
                 s.teams.push(TeamStatsEntry { stats: vec![StatEntry { name_hash: pvp::score_hash(), value: 0.0 }], team: t });
             }
@@ -615,6 +622,8 @@ impl MatchDriver {
     fn publish_board(&mut self) {
         let b = self.scoreboard();
         if self.last_board.as_ref() != Some(&b) {
+            let top = b.players.iter().flat_map(|p| &p.stats).map(|s| s.value).fold(0.0, f64::max);
+            tracing::info!("scoreboard: players={} teams={} top={top}", b.players.len(), b.teams.len());
             self.last_board = Some(b.clone());
             self.published.push(Publish::Scoreboard(b));
         }
@@ -645,6 +654,7 @@ impl MatchDriver {
             tracing::info!("crucible: {id:#x} is back in host {:#018x}", self.setup.host);
             let fx = self.m.handle(MatchEvent::Join { player: id, team: m.team });
             self.apply(fx);
+            self.score_ffa_teams();
             self.publish_board();
             return;
         }
@@ -658,7 +668,17 @@ impl MatchDriver {
             m.team = self.m.team_of(id).or(team);
         }
         self.apply(fx);
+        self.score_ffa_teams();
         self.publish_board();
+    }
+
+    /// Free-for-all players have no match team; they score on the team the client shows them on.
+    fn score_ffa_teams(&mut self) {
+        if self.mode.is_ffa() {
+            for m in self.members.values() {
+                self.m.set_score_team(m.id(), m.side());
+            }
+        }
     }
 
     /// The team a member's own game says they are on (picked in the lobby): the match follows it.
@@ -1113,6 +1133,32 @@ pub(crate) mod tests {
         assert_eq!(classify(&[ASSIST_DAMAGE]), vec![Report::Assist]);
         assert_eq!(classify(&[PLAYER_RESURRECTED]), vec![Report::Revived]);
         assert!(classify(&[0x1234_5678]).is_empty());
+    }
+
+    #[test]
+    fn a_free_for_all_kill_scores_on_the_killers_own_team_row() {
+        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+        let d = data();
+        let mut m = MatchDriver::new(
+            MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "rumble", None), expected_players: Some(3), fireteams: vec![] },
+            shared(&rewards),
+            0,
+        )
+        .unwrap();
+        for n in 1..=3u64 {
+            m.join(Member::new(identity(n, 0), Some(n as usize - 1), 0), 0);
+        }
+        m.tick(10_000);
+        use incidents::*;
+        m.report(id(2), &[ANY_KILL, KILL], 10_100);
+        m.report(id(3), &[PLAYER_DIED], 10_300);
+        let sb = m.scoreboard();
+        let score = |t: i32| sb.teams.iter().find(|e| e.team == t).map(|e| e.stats[0].value);
+        assert_eq!((score(0), score(1), score(2)), (Some(0.0), Some(100.0), Some(0.0)), "{sb:?}");
+        let ids = |_: &str| Some([0u8; 8]);
+        let img = crate::scoreboard_rows::image(&sb, &crate::scoreboard_rows::Columns::default(), &ids);
+        let at = crate::scoreboard_rows::TEAM_COUNT;
+        assert_eq!(i32::from_le_bytes(img[at..at + 4].try_into().unwrap()), 3);
     }
 
     #[test]

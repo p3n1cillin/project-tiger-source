@@ -808,6 +808,12 @@ fn next_frame_len(buf: &[u8], max_payload: usize) -> Result<Option<usize>, usize
     Ok((buf.len() >= total).then_some(total))
 }
 
+/// One span per AH connection: every line it logs carries `s=<n> p=<player>`. The host never learns a player name (only keys), so `p` stays `?`.
+fn conn_span() -> tracing::Span {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    tracing::info_span!("conn", s = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed), p = %"?")
+}
+
 async fn drive(
     mut sock: tokio::net::TcpStream,
     peer: String,
@@ -974,11 +980,11 @@ pub async fn serve(
                 let (sock, peer) = listener.accept().await?;
                 let codec = codec.clone();
                 let factory = factory.clone();
-                tokio::spawn(async move {
+                tokio::spawn(tracing::Instrument::instrument(async move {
                     if let Err(e) = drive(sock, peer.to_string(), factory(), codec).await {
                         tracing::warn!("AH connection from {peer} ended: {e}");
                     }
-                });
+                }, conn_span()));
             }
         }
         AhBind::Handoff(mut rx) => {
@@ -987,11 +993,11 @@ pub async fn serve(
                 let peer = sock.peer_addr().map(|a| a.to_string()).unwrap_or_default();
                 let codec = codec.clone();
                 let factory = factory.clone();
-                tokio::spawn(async move {
+                tokio::spawn(tracing::Instrument::instrument(async move {
                     if let Err(e) = drive(sock, peer.clone(), factory(), codec).await {
                         tracing::warn!("handed-off AH connection {peer} ended: {e}");
                     }
-                });
+                }, conn_span()));
             }
             Ok(())
         }
@@ -1002,6 +1008,29 @@ pub async fn serve(
 mod tests {
     use super::*;
     use crate::codec::{RawStructCodec, SchemaCodec};
+
+    #[test]
+    fn connection_lines_carry_the_session_and_player_tag() {
+        use std::io::Write;
+        static OUT: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+        struct Sink;
+        impl Write for Sink {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                OUT.lock().unwrap().extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+        }
+        let sub = tracing_subscriber::fmt().with_target(false).without_time().with_ansi(false).with_writer(|| Sink).finish();
+        tracing::subscriber::with_default(sub, || {
+            let span = conn_span();
+            let _g = span.enter();
+            span.record("p", tracing::field::display("Sethry_123"));
+            tracing::warn!("closed: signed off");
+        });
+        let line = String::from_utf8(OUT.lock().unwrap().clone()).unwrap();
+        assert!(line.contains("s=") && line.contains("p=Sethry_123") && line.contains("closed: signed off"), "{line}");
+    }
 
     fn conn(codec: Arc<dyn AhWireCodec>) -> AhConnection {
         AhConnection::new(ActivityInstance::new(0xD1A0_0001, "d1ah-test", Instant::now()), codec)

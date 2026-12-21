@@ -446,6 +446,11 @@ start_emulator() {
       fi
       # The test teleport is a button in the in-game F10 panel (the D1 Video controls): the Windows launcher always switches that panel on.
       [[ "${D1_TELEPORT:-}" == 1 ]] && export D1_VIDEO=1
+      # On a Wayland desktop with the NVIDIA driver the emulator's window can fail ("Failed to create swapchain:
+      # ErrorSurfaceLostKHR"); X11 (XWayland) works. The tester's own SDL_VIDEODRIVER, or D1_LINUX_EMU_ENV, wins.
+      if [[ -z "${SDL_VIDEODRIVER:-}" && "${XDG_SESSION_TYPE:-}" == wayland && -n "${DISPLAY:-}" && -d /proc/driver/nvidia ]]; then
+          export SDL_VIDEODRIVER=x11
+      fi
       for kv in ${D1_LINUX_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       export D1_GUEST_IP="$LAB_IP"
       if [[ "$NET" == contained ]]; then

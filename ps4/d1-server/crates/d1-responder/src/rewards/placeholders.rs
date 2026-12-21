@@ -43,6 +43,12 @@ pub const DISMANTLE_MARKS_ARMOR: u32 = 3;
 /// `grid.xp_share`: per mille of the character's XP each equipped grid item gains.
 pub const XP_SHARE_PER_MILLE: u32 = 1000;
 
+/// `kill.xp`: the XP one enemy kill pays (`D1_KILL_XP`, set to this in the full-game profile).
+/// ⚠ STAND-IN: the commonest amount of 1008 kills in six live captures (build 51539): 20 (353 kills),
+/// 35 (104), 55 (36), probably minor, major and ultra enemies. The enemy's rank is not readable from
+/// the kill chain yet, so every kill pays the same.
+pub const KILL_XP: u32 = 20;
+
 /// `grid.node_cost`: what activating a weapon or armour talent node (801) costs, as `(item hash,
 /// amount)`. ⚠ STAND-IN from ONE live 801 (the 5 November Tower capture, #328): **500 Glimmer and 10
 /// Weapon Parts**, plus 10 of a material the capture does not name (not charged here). It replaced
@@ -70,6 +76,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.node_cost", "weapon/armour node: NODE_GLIMMER_COST = 500 Glimmer + NODE_MATERIAL_COST = 10 Weapon Parts / Armor Materials (one live 801); subclass free"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
+    ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; the enemy's rank is not read)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];

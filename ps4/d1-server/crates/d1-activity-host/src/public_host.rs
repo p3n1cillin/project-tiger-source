@@ -1202,6 +1202,16 @@ impl PublicHost {
     /// instance may call it, and a second call at the same time does nothing more.
     pub fn tick(&self, now: Instant) {
         let host = self.host_id;
+        if let Ok(mut r) = self.registry.lock() {
+            let expired = r.expire_holds(now);
+            let gone = r.retire_idle(now, crate::public_registry::EMPTY_INSTANCE_LINGER);
+            if !gone.is_empty() {
+                tracing::info!("public registry: retired {} empty instance(s): {gone:x?}", gone.len());
+            }
+            if expired > 0 || !gone.is_empty() || crate::public_registry::reservations_pending() {
+                crate::public_registry::sync_with_responder(&mut r);
+            }
+        }
         // D1_AH_PUBLIC_AMBIENT: the ambient run's clock; its own frames are not the instance's.
         if self.ambient.is_some() {
             let run = self.ambient_runs.lock().ok().and_then(|r| r.runs.get(&host).cloned());

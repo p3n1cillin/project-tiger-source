@@ -337,6 +337,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.set_remapped_launch(hash));
     }
 
+    /// See [`ScriptBridge::set_launched_playlist`].
+    pub fn set_launched_playlist(&self, hash: Option<u32>) {
+        self.with(|s| s.bridge.set_launched_playlist(hash));
+    }
+
     /// See [`ScriptBridge::set_world_bubbles`].
     pub fn set_world_bubbles(&self, bubbles: Option<usize>) {
         self.with(|s| s.bridge.set_world_bubbles(bubbles));

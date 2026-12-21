@@ -97,6 +97,19 @@ export function runSandbox(session, args) {
         if (squads.length > 0 || rest[0] === "all") say(`cleared ${rest[0] === "all" ? `${squads.length} placed squads` : rest[0]}`);
         return undefined;
       }
+      case "kill": {
+        // As if the party killed the squad: its client reports none left in combat (a test shortcut; the
+        // script's own waits then run as after a fight).
+        if (rest.length !== 1) return say("kill wants a squad name");
+        const row = find(session, session.types.Squad, rest[0], "squad", say);
+        if (!row) return undefined;
+        // The client's own report of a squad going down: alive at its placed size (at least 1), then 0.
+        const at = { bundle: row.bundle, type_index: row.typeIndex };
+        const placed = r.itemState.squad({ bundle: row.bundle, typeId: row.typeId, typeIndex: row.typeIndex }).bodies ?? 0;
+        session.handle({ type: "squad_alive", ...at, count: Math.max(1, placed) });
+        session.handle({ type: "squad_alive", ...at, count: 0 });
+        return say(`killed ${row.name}`);
+      }
       case "trigger": {
         if (rest.length !== 1) return say("trigger wants a player trigger name");
         const row = find(session, session.types.PlayerTrigger, rest[0], "player trigger", say);
@@ -117,7 +130,7 @@ export function runSandbox(session, args) {
         return undefined;
       }
       default:
-        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, trigger, scale or list)`);
+        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, kill, trigger, scale or list)`);
     }
   } catch (error) {
     return say(`${args.join(" ")} failed: ${error?.message ?? error}`);

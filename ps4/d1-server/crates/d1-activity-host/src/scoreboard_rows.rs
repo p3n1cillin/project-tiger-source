@@ -136,13 +136,19 @@ pub struct Columns {
 }
 
 impl Default for Columns {
-    /// Definition `0x80AA3EE6`'s 23 player stats as far as they are named (kills 0, precision
-    /// kills 18, deaths 22); the team score in team slot 0 (**stand-in**); no global stats.
+    /// Definition `0x80AA3EE6`'s 23 player stats, in the order of its stat array (`+0x40`), named
+    /// by their hashes. The `*_ratio` slots are the definition's derived stats (a counter over
+    /// kills). Slot 20 counts the same incident as `deaths` (`player_died`), so it is filled from
+    /// the host's `deaths`. A stat the host does not track is sent as 0. The team score in team
+    /// slot 0 is a **stand-in**; no global stats.
     fn default() -> Self {
-        let mut player = vec![None; 23];
-        player[0] = Some(fnv1("kills"));
-        player[18] = Some(fnv1("precision_kills"));
-        player[22] = Some(fnv1("deaths"));
+        const PLAYER: [&str; 23] = [
+            "kills", "assists", "orbs_gathered", "melee_kills", "precision_kill_ratio", "melee_kill_ratio",
+            "super_kills", "super_kill_ratio", "grenade_kills", "grenade_kill_ratio", "primary_kills",
+            "primary_kill_ratio", "special_kills", "special_kill_ratio", "heavy_kills", "heavy_kill_ratio",
+            "close_calls", "rescues", "precision_kills", "resurrections", "deaths", "orbs_created", "deaths",
+        ];
+        let player = PLAYER.iter().map(|n| Some(fnv1(n))).collect();
         Self { player, team: vec![Some(fnv1("score"))], global: Vec::new() }
     }
 }
@@ -502,5 +508,22 @@ mod tests {
         assert_eq!(id, [0xD1, 0, 0, 0, 0, 0, 0x02, 0x01]);
         assert_eq!(Some(id), crate::row_encoders::player_key_of_identity(&identity));
         assert_eq!(native_identity(&identity[..0x1F]), None, "a short identity names nobody");
+    }
+
+    #[test]
+    fn the_player_columns_carry_the_definitions_stat_hashes_in_order() {
+        // Definition 0x80AA3EE6's stat array (+0x40), read from the 56578 content.
+        let want: [u32; 23] = [
+            0x232708fc, 0xdad09fcf, 0xb184cd9c, 0xafb554ad, 0x8f6f8162, 0xc4dd4512, 0xe30c1684, 0x4cdadc39, 0xd044ef93,
+            0x54e5f1d4, 0xd0c749b3, 0x3ae1f134, 0x0dc48030, 0xda2ecc05, 0xf1367c24, 0xe1c8c219, 0x208fb8e1, 0x98a3d131,
+            0x0ea6079d, 0x5a4ac67f, 0x66d62ad4, 0xab04a796, 0xcfc7f8d0,
+        ];
+        let got = Columns::default().player;
+        for (i, (g, w)) in got.iter().zip(want).enumerate() {
+            // Slot 20 is a second deaths counter, filled from the host's `deaths`.
+            let w = if i == 20 { 0xcfc7f8d0 } else { w };
+            assert_eq!(*g, Some(w), "slot {i}");
+        }
+        assert_eq!(got.len(), 23);
     }
 }
