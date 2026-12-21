@@ -377,6 +377,13 @@ bool validSensitivity(const std::string& v) {
     return end && *end == '\0' && d > 0.0 && d <= 100.0;
 }
 
+bool languageOk(int id) {
+    for (const int ok : {0, 1, 2, 3, 4, 5, 17}) {
+        if (id == ok) return true;
+    }
+    return false;
+}
+
 LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& knobs) {
     LauncherSettings s;
     if (const char* f = get(knobs, "D1_FULLSCREEN")) s.fullscreen = f;
@@ -391,6 +398,7 @@ LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& kno
     if (const char* v = get(knobs, "D1_MOUSE_ADS_SENS")) s.adsSens = v;
     s.invertY = isOn(knobs, "D1_MOUSE_INVERT_Y");
     s.teleport = isOn(knobs, "D1_TELEPORT");
+    if (const char* v = get(knobs, kKnobLanguage); v && *v && std::atoi(v) >= 0 && languageOk(std::atoi(v))) s.language = std::atoi(v);
     if (const char* v = get(knobs, kKnobWidth); v && knobProblem(kKnobWidth, v).empty()) s.width = std::atoi(v);
     if (const char* v = get(knobs, kKnobHeight); v && knobProblem(kKnobHeight, v).empty()) s.height = std::atoi(v);
     // On unless the file says "0" (#1091): a file from before wrote an empty value for the old default.
@@ -429,6 +437,7 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k["D1_MOUSE_ADS_SENS"] = s.adsSens;
     k["D1_MOUSE_INVERT_Y"] = flag(s.invertY);
     k["D1_TELEPORT"] = flag(s.teleport);
+    k[kKnobLanguage] = s.language >= 0 ? std::to_string(s.language) : "";
     k[kKnobWidth] = std::to_string(s.width);
     k[kKnobHeight] = std::to_string(s.height);
     k[kKnobTowerNpcs] = s.towerNpcs ? "" : "0";

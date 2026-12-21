@@ -257,6 +257,24 @@ std::string withPanelSettings(std::string_view text, std::string_view extras, bo
     return root.dump() + "\n";
 }
 
+// General.console_language (the emulator's game language), when it differs from `language`.
+std::string withConsoleLanguage(std::string_view text, int language, bool& changed, std::string& error) {
+    changed = false;
+    error.clear();
+    Json root;
+    if (!parseObject(text, root, error)) return {};
+    const Json* general = root.find("General");
+    if (general && !general->isObject()) {
+        error = "config.json has a General section that is not an object";
+        return {};
+    }
+    const Json* have = general ? general->find("console_language") : nullptr;
+    if (have && have->type() == Json::Type::Number && have->asInt(-1) == language) return std::string(text);
+    root["General"]["console_language"] = Json::number(language);
+    changed = true;
+    return root.dump() + "\n";
+}
+
 FileGuard::FileGuard(std::filesystem::path file) : file_(std::move(file)) {}
 
 std::filesystem::path FileGuard::backupPath() const { return sidecar(file_, ".d1launcher-backup"); }
@@ -336,7 +354,7 @@ bool FileGuard::apply(std::string_view newBytes, std::string& error) {
 
 bool FileGuard::applyVideoSize(int width, int height, std::string& error) { return applyVideo(width, height, {}, error); }
 
-bool FileGuard::applyVideo(int width, int height, std::string_view extras, std::string& error) {
+bool FileGuard::applyVideo(int width, int height, std::string_view extras, std::string& error, int language) {
     error.clear();
     std::string current;
     std::error_code ec;
@@ -355,7 +373,12 @@ bool FileGuard::applyVideo(int width, int height, std::string_view extras, std::
         edited = withPanelSettings(edited, extras, merged, error);
         if (!error.empty()) return false;
     }
-    if (!changed && !merged) return false;
+    bool langChanged = false;
+    if (language >= 0) {
+        edited = withConsoleLanguage(edited, language, langChanged, error);
+        if (!error.empty()) return false;
+    }
+    if (!changed && !merged && !langChanged) return false;
     return apply(edited, error);
 }
 

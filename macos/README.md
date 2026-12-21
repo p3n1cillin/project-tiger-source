@@ -87,3 +87,11 @@ Which network `hosted` uses is `D1_MAC_NET` (`auto`, `contained`, `lab`):
 On a full set `hosted` exits with 75 (wait and start again); an unknown key exits with 76. Press X at the title. Closing the game or Ctrl-C stops the relay and the root relays.
 
 Not yet proven on a Mac: all of the above was written from the Linux runner and the relay's own sources and checked offline only (`tests/test_macos_tools.py`). The contained network on macOS and the `socat` path have not been run.
+
+## The launcher window
+
+`Play-macOS.command` opens the same launcher as Windows and Linux: `d1-launcher.py` (the one file in `linux/`, copied to `macos/` in the zip) shows the
+React screen of the Windows launcher from `macos/ui/` and drives `d1-mac.sh`. The first start installs what it needs by itself
+(`macos/d1-bootstrap.sh`: a Python 3.10 or newer, else a pinned python-build-standalone build checked against a SHA-256; a venv in
+`~/Library/Application Support/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine`; Rosetta 2 on Apple Silicon); if that fails the starter says why and shows its text menu instead. The launcher reads and writes `~/.config/d1reimagined/mac.env`, the file `d1-mac.sh` reads (set the game folder on the launcher's Setup page, or keep using the menu).
+Not yet run on a Mac.

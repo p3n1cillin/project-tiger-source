@@ -424,17 +424,45 @@ client_patch() {
 }
 
 # Starts the emulator (background; its pid is $EMU_PID) with the profile's knobs. $1 = run folder, $2 = a file of KEY=VALUE lines.
+# The launcher's game language (D1_LAUNCHER_LANGUAGE: a PS4 system language id): General.console_language of the emulator's config.json, set
+# before each start, only when it differs. Written through a temporary file in the same folder (config.json.bak is kept once). Nothing set, or a
+# config.json that does not parse or whose General is not an object: the file stays as it is.
+apply_language() {
+    [[ "${D1_LAUNCHER_LANGUAGE:-}" =~ ^(0|1|2|3|4|5|17)$ && -f "$EMU_USER/config.json" ]] || return 0
+    python3 -I - "$EMU_USER/config.json" "$D1_LAUNCHER_LANGUAGE" <<'PY' || say "game language: config.json was left as it is"
+import json, os, shutil, sys, tempfile
+path, lang = sys.argv[1], int(sys.argv[2])
+with open(path, encoding="utf-8-sig") as f:
+    cfg = json.load(f)
+gen = cfg.setdefault("General", {})
+if not isinstance(cfg, dict) or not isinstance(gen, dict):
+    sys.exit(1)
+if gen.get("console_language") == lang:
+    sys.exit(0)
+gen["console_language"] = lang
+if not os.path.exists(path + ".bak"):
+    shutil.copy2(path, path + ".bak")
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".config.", suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=4, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+}
+
 start_emulator() {
     local run="$1" envfile="$2" patch
     patch="$(client_patch)"
     set_npid
     touch "$run/emu-started"
+    apply_language
     ( cd "$D1_EMU"
       local kv k v
       while IFS= read -r kv; do
           [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
           if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
       done < "$envfile"
+      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       # The launcher's Settings, as plain variables in linux.env (an empty one is skipped)
       local n
       for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \
@@ -623,6 +651,8 @@ EOF
     fi
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
+    # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added
+    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$HOME/.d1reimagined/player-store}$D1_STORE_SUFFIX"
     # The Mission 1 session has no player store (the ready-made tutorial Guardian is served from files); creation needs the store, so
     # that session gets the same store knobs as the Orbit session (ps4/profiles/full-game.env). Its tutorial files seed the store's
     # first sign-on, then the created look and the class's starting kit are applied over them.
@@ -922,7 +952,7 @@ cmd_store_dir() {
     done < "$tmp/profile/server.env"
     rm -rf "$tmp"
     (( found )) || dir="${D1_STORE_DIR:-}"
-    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}"
+    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
 }
 
 # Exit 0 when a This PC session is running, from any source (this script's pid file, or the servers' ports taken by something), else 1.

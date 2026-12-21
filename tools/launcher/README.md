@@ -239,7 +239,9 @@ pwsh tools/launcher/build.ps1 -Test -WebViewUi
 That command requires Node.js on `PATH`. It runs `npm ci`, the TypeScript check and Vitest tests in `ui/`, embeds the
 production HTML/JS/CSS as resources, and downloads the pinned Microsoft.Web.WebView2 SDK into the ignored
 `.generated/` directory. `-UiDist <folder>` uses prebuilt assets instead; `D1L_WEBVIEW2_SDK` or `-WebView2Sdk`
-selects an existing SDK package. The default build remains the existing ImGui UI. In the WebView2 build only the
+selects an existing SDK package. When the WebView2 runtime is missing at start, the launcher downloads Microsoft's Evergreen bootstrapper
+(`go.microsoft.com/fwlink/p/?LinkId=2124703`), runs it with `/silent /install` only if WinVerifyTrust accepts its signature and the signer is Microsoft
+Corporation, and tries again; the message box remains the fallback. The default build remains the existing ImGui UI. In the WebView2 build only the
 mandatory Update screen changes; all other screens and the Update screen fallback remain ImGui.
 
 `Destiny.exe` finds the repository by looking up from its own folder for `tools/launcher/Start-D1Session.ps1`,
@@ -603,5 +605,8 @@ on Our servers is the shared set `-Session together`; the game's own menus do th
 with an optional activity number, or the Tower, plus a Test tools box: F10 test teleport = `D1_TELEPORT` and Open item manager). The test
 server is Our servers' relay with a solo session (its own Guardian, never the shared set), or `D1_TEST_RELAY_URL=wss://...` in
 `launcher.env` when set (no request to the website). Either way the session gets `D1_LAUNCHER_SERVERS=test`.
+A **Game language** list (English, Français, Español, Deutsch, Italiano, Japanese, Português (Brasil)) is `D1_LAUNCHER_LANGUAGE` in `launcher.env`
+(PS4 system language ids 1, 2, 3, 4, 5, 0, 17); each session writes it to `General.console_language` of the emulator's `user\config.json` and puts the file back,
+like the render size. Nothing saved leaves the emulator's own setting. The game shows the language only if the copy of the game includes it.
 Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
 Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.

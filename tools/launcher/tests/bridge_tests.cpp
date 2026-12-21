@@ -116,6 +116,13 @@ int main() {
         EXPECT(parseClientAction(R"({"type":"tools/open-items"})").target == "items");
         EXPECT(parseClientAction(R"({"type":"tools/teleport"})").type == ActionType::Invalid);
         EXPECT(has(encodeInfoMessage({"", "", "", "", true}), R"("teleport":true)"));
+        a = parseClientAction(R"({"type":"settings/set-language","payload":{"id":5}})");
+        EXPECT(a.type == ActionType::SetLanguage && a.language == 5);
+        EXPECT(parseClientAction(R"({"type":"settings/set-language","payload":{"id":0}})").type == ActionType::SetLanguage);
+        EXPECT(parseClientAction(R"({"type":"settings/set-language","payload":{"id":99}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"settings/set-language","payload":{"id":"5"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"settings/set-language"})").type == ActionType::Invalid);
+        EXPECT(has(encodeInfoMessage({"", "", "", "", false, 17}), R"("language":17)"));
         a = parseClientAction(R"({"type":"friends/action","payload":{"op":"request","name":"Ada"}})");
         EXPECT(a.type == ActionType::Friends && a.target == "request" && a.name == "Ada");
         EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"refresh"}})").type == ActionType::Friends);

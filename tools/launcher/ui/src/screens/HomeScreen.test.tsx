@@ -9,7 +9,7 @@ import type { InfoState } from "@/bridge/messages";
 
 afterEach(cleanup);
 
-const info: InfoState = { rotation: "", players: "", status: "", news: "Servers restart soon", teleport: false };
+const info: InfoState = { rotation: "", players: "", status: "", news: "Servers restart soon", teleport: false, language: 1 };
 const friends: FriendsView = {
   loaded: true,
   friends: [{ name: "Ada", online: true }],
@@ -44,6 +44,20 @@ describe("HomeScreen", () => {
       { type: "tools/teleport", payload: { enabled: true } },
       { type: "tools/open-items" },
     ]);
+  });
+});
+
+describe("Language", () => {
+  it("shows the current language in its own name, offers the shipped ones, and sends the chosen id", () => {
+    const onAction = vi.fn();
+    render(<HomeScreen info={{ ...info, language: 5 }} friends={noFriends} releaseLabel="" onAction={onAction} />);
+    const select = screen.getByLabelText("Language") as HTMLSelectElement;
+    expect(select.value).toBe("5");
+    expect(Array.from(select.options).map((o) => o.text)).toEqual(
+      ["English", "Français", "Español", "Deutsch", "Italiano", "日本語", "Português (Brasil)"]);
+    fireEvent.change(select, { target: { value: "17" } });
+    expect(onAction).toHaveBeenCalledWith({ type: "settings/set-language", payload: { id: 17 } });
+    expect(screen.getByText(/only if your copy of the game includes it/)).toBeTruthy();
   });
 });
 

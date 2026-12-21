@@ -414,6 +414,7 @@ EOF
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}). Starting the game; press X at the title."
+    apply_language
 
     ( cd "$D1_EMU"
       while IFS= read -r kv; do
@@ -684,16 +685,44 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
 }
 
 # Starts the emulator (background; its pid is $EMU_PID) with the profile's knobs. $1 = run folder, $2 = a file of KEY=VALUE lines.
+# The launcher's game language (D1_LAUNCHER_LANGUAGE: a PS4 system language id): General.console_language of the emulator's config.json, set
+# before each start, only when it differs. Written through a temporary file in the same folder (config.json.bak is kept once). Nothing set, or a
+# config.json that does not parse or whose General is not an object: the file stays as it is.
+apply_language() {
+    [[ "${D1_LAUNCHER_LANGUAGE:-}" =~ ^(0|1|2|3|4|5|17)$ && -f "$EMU_USER/config.json" ]] || return 0
+    python3 -I - "$EMU_USER/config.json" "$D1_LAUNCHER_LANGUAGE" <<'PY' || say "game language: config.json was left as it is"
+import json, os, shutil, sys, tempfile
+path, lang = sys.argv[1], int(sys.argv[2])
+with open(path, encoding="utf-8-sig") as f:
+    cfg = json.load(f)
+gen = cfg.setdefault("General", {})
+if not isinstance(cfg, dict) or not isinstance(gen, dict):
+    sys.exit(1)
+if gen.get("console_language") == lang:
+    sys.exit(0)
+gen["console_language"] = lang
+if not os.path.exists(path + ".bak"):
+    shutil.copy2(path, path + ".bak")
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".config.", suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=4, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+}
+
 start_emulator_hosted() {
     local run="$1" envfile="$2"
     set_npid
     touch "$run/emu-started"
+    apply_language
     ( cd "$D1_EMU"
       local kv k v
       while IFS= read -r kv; do
           [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
           if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
       done < "$envfile"
+      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       if [[ -n "${D1_MAC_VK_ICD:-}" ]]; then export VK_DRIVER_FILES="$D1_MAC_VK_ICD" VK_ICD_FILENAMES="$D1_MAC_VK_ICD"; fi

@@ -35,7 +35,7 @@ struct InitSnapshot {
     Servers serversMode = Servers::Hosted;
 };
 
-enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, TestTool };
+enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, TestTool, SetLanguage };
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
@@ -44,6 +44,7 @@ struct BridgeAction {
     std::string session; // Play on "test" only: "orbit" | "mission1" | "tower" (Our servers and This PC always start the shared set / Orbit)
     int activity = 0;      // Play on "test" with session mission1: the activity index (1-65535), 0 for none
     bool enabled = false;  // TestTool "teleport": the new state of the toggle
+    int language = 1;      // SetLanguage: a PS4 system language id (kLanguageIds)
     std::string name;    // Friends (not refresh): a valid Guardian name (accountNameOk)
     std::string error;   // non-empty when Invalid
 };
@@ -66,6 +67,7 @@ std::string encodeUpdateStateMessage(const UpdateSnapshot& state);
 struct InfoSnapshot {
     std::string rotation, players, status, news;
     bool teleport = false;  // D1_TELEPORT in the launcher settings (Test tools toggle)
+    int language = 1;       // D1_LAUNCHER_LANGUAGE in the launcher settings: the game language id (1 = English when none is saved)
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 

@@ -39,14 +39,20 @@ from pathlib import Path
 
 VERSION = "0.2"
 HERE = Path(__file__).resolve().parent
-# Release mode: the launcher sits in <release>/linux/ of the Linux zip, which carries its own servers
-# (bin/linux/servers) and emulator (bin/linux/shadPS4.AppImage). Nothing needs building or locating.
-REL = HERE.parent if (HERE.name == "linux" and (HERE.parent / "RELEASE.txt").is_file() and (HERE.parent / "bin" / "linux").is_dir()) else None
+sys.path.insert(0, str(HERE))
+import d1_ui_bridge as bridge  # noqa: E402  (the web UI's bridge, no Qt)
+# One launcher for Linux and macOS: PLAT picks the runner script, the settings file and the release folders.
+MAC = sys.platform == "darwin"
+PLAT = "macos" if MAC else "linux"
+SCRIPT_NAME = "d1-mac.sh" if MAC else "d1-linux.sh"
+# Release mode: the launcher sits in <release>/linux/ (or macos/) of the release zip, which carries its own servers
+# (bin/<PLAT>/servers) and emulator (bin/linux/shadPS4.AppImage, bin/macos/shadps4). Nothing needs building or locating.
+REL = HERE.parent if (HERE.name == PLAT and (HERE.parent / "RELEASE.txt").is_file() and (HERE.parent / "bin" / PLAT).is_dir()) else None
 CONF_DIR = Path.home() / ".config" / "d1reimagined"
-CONF = CONF_DIR / "linux.env"
-KEYFILE = CONF_DIR / "tester-key.txt"
+CONF = CONF_DIR / ("mac.env" if MAC else "linux.env")
+KEYFILE = next((f for f in (CONF_DIR / "tester-key.txt", CONF_DIR / "tester-key") if f.is_file()), CONF_DIR / "tester-key.txt")   # Play-macOS.command wrote the second
 LAB_IP = "10.77.0.2"
-HOSTS_MARK = "# >>> D1 local redirects (d1-linux.sh)"
+HOSTS_MARK = f"# >>> D1 local redirects ({SCRIPT_NAME})"
 SERVER_BINS = ("shadnet-server", "d1-responder", "d1-activity-host", "d1-relay")
 
 
@@ -82,6 +88,33 @@ from PyQt6.QtWidgets import (  # noqa: E402
     QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
     QPushButton, QRadioButton, QScrollArea, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
+try:                                                        # the Windows launcher's React UI, in Qt's web engine (PyQt6-WebEngine)
+    from PyQt6.QtCore import QFile, QIODevice, pyqtSlot  # noqa: E402
+    from PyQt6.QtWebChannel import QWebChannel  # noqa: E402
+    from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineScript  # noqa: E402
+    from PyQt6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
+
+    class UiPage(QWebEnginePage):
+        port = 0                                            # our own loopback server's port (build_web_home sets it)
+
+        def acceptNavigationRequest(self, url, nav_type, is_main_frame):
+            return url.host() == "127.0.0.1" and url.port() == self.port    # the page never leaves its own loopback origin
+
+    class UiChannel(QObject):
+        """The one object the page sees (QWebChannel "host"): post() takes its actions, message() carries ours."""
+        message = pyqtSignal(str)
+
+        def __init__(self, owner):
+            super().__init__(owner)
+            self.owner = owner
+
+        @pyqtSlot(str)
+        def post(self, text):
+            self.owner.ui_receive(text)
+except (ImportError, TypeError):                      # TypeError: the tests load this file with stand-in Qt modules
+    QWebEngineView = None
+WEB_MISSING = ("The Windows launcher's screen needs PyQt6-WebEngine (Fedora: python3-pyqt6-webengine; Debian or Ubuntu: python3-pyqt6.qtwebengine; "
+               "anywhere: pip install PyQt6-WebEngine). This older window works until it is installed.")
 
 
 # ---------------------------------------------------------------- settings file (linux.env)
@@ -102,12 +135,12 @@ def read_env():
         own = vals.get("D1_USE_OWN") == "1"      # developers: keep their own source and emulator
         put = vals.setdefault if own else vals.__setitem__
         put("D1_SRC", str(REL))
-        put("D1_EMU", str(REL / "bin" / "linux"))
+        put("D1_EMU", str(REL / "bin" / PLAT))
         app = REL / "bin" / "linux" / "shadPS4.AppImage"
-        if app.is_file():
+        if app.is_file() and not MAC:
             put("D1_EMU_BIN", str(app))
-        if (REL / "bin" / "linux" / "servers").is_dir():
-            put("D1_SERVER_BIN", str(REL / "bin" / "linux" / "servers"))
+        if (REL / "bin" / PLAT / "servers").is_dir():
+            put("D1_SERVER_BIN", str(REL / "bin" / PLAT / "servers"))
     return vals
 
 
@@ -132,7 +165,8 @@ def write_env(updates):
 
 def data_dir(env=None):
     env = env if env is not None else read_env()
-    return Path(env.get("D1_DATA") or Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "D1Reimagined")
+    default = Path.home() / "Library" / "Application Support" / "D1Reimagined" if MAC else Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "D1Reimagined"
+    return Path(env.get("D1_DATA") or default)
 
 
 def valid_key_text(text):
@@ -148,6 +182,8 @@ def valid_key_text(text):
 
 # ---------------------------------------------------------------- system tools
 def pkg_manager():
+    if MAC:
+        return None                        # Homebrew is the tester's own; the launcher installs nothing there
     for m in ("dnf", "apt-get", "pacman"):
         if shutil.which(m):
             return m
@@ -186,9 +222,9 @@ def missing_tools(kind="run", lite=False):
     """Names of missing tools for kind 'run' (needed to play) or 'build' (needed to compile the servers).
     lite: the project's servers with an emulator that has its own network need only curl and pgrep."""
     if kind == "run":
-        return [t for t in (("curl", "pgrep") if lite else TOOL_PKGS) if not which(t)]
+        return [t for t in (("curl", "pgrep") if lite or MAC else TOOL_PKGS) if not which(t)]
     out = [t for t in ("cargo", "protoc") if not which(t)]
-    if not has_libatomic():
+    if not MAC and not has_libatomic():
         out.append("libatomic")
     return out
 
@@ -252,8 +288,8 @@ def prepared(env, hosted=False):
 
 def lab_up():
     try:
-        out = subprocess.run(["ip", "-4", "addr", "show", "dev", "lo"], capture_output=True, text=True, timeout=3).stdout
-        return f"inet {LAB_IP}/" in out
+        out = subprocess.run(["ifconfig", "lo0"] if MAC else ["ip", "-4", "addr", "show", "dev", "lo"], capture_output=True, text=True, timeout=3).stdout
+        return f"inet {LAB_IP} " in out if MAC else f"inet {LAB_IP}/" in out
     except Exception:
         return False
 
@@ -267,6 +303,8 @@ def hosts_set():
 
 def ports_ok():
     """Ports 80 and 443 open to ordinary programs (net-up sets the sysctl)."""
+    if MAC:
+        return True                        # macOS lets any program bind ports 80 and 443
     try:
         return int(Path("/proc/sys/net/ipv4/ip_unprivileged_port_start").read_text().strip()) <= 80
     except (OSError, ValueError):
@@ -279,7 +317,7 @@ _contained_cache = {}
 def emu_contained(env):
     """(carries the contained network, can move ports 80/443), as d1-linux.sh will see it. An AppImage is read once the script
     has unpacked it; until then the CI-built one (which has both) is assumed."""
-    net = env.get("D1_LINUX_NET", "auto")
+    net = env.get("D1_MAC_NET" if MAC else "D1_LINUX_NET", "auto")
     if net == "lab":
         return (False, False)
     b = env.get("D1_EMU_BIN") or ""
@@ -465,6 +503,37 @@ def account_request(method, key, name="", start=""):
     except (urllib.error.URLError, OSError, ValueError):
         return parse_account(0, b"", "", method == "PUT")
     return parse_account(status, raw, ra, method == "PUT")
+
+
+def read_test_relay():
+    """D1_TEST_RELAY_URL of launcher.env: the test server's own address, as on Windows; "" when missing or not a wss:// address. Never logged."""
+    try:
+        text = (CONF_DIR / "launcher.env").read_text(encoding="utf-8-sig")
+    except OSError:
+        return ""
+    value = ""
+    for line in text.splitlines():
+        k, eq, v = line.strip().partition("=")
+        if eq and k.strip() == "D1_TEST_RELAY_URL":
+            value = v.strip()
+    return value if re.fullmatch(r"wss://[^\s\"'\\/][^\s\"'\\]{0,500}", value) else ""
+
+
+def friends_call(key, op, name=""):
+    """GET (refresh) or POST <op> of the project's friends API with the tester key; (HTTP status, body), (0, b"") with no answer."""
+    get = op == "refresh"
+    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"}
+    if not get:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(bridge.FRIENDS_URL + ("" if get else "/" + op), data=None if get else json.dumps({"name": name}).encode(),
+                                 method="GET" if get else "POST", headers=headers)
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=15) as r:
+            return r.status, r.read(BODY_MAX + 1)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(BODY_MAX + 1)
+    except (urllib.error.URLError, OSError, ValueError):
+        return 0, b""
 
 
 def read_account_cache():
@@ -977,7 +1046,7 @@ def url_allowed(url):
 
 def linux_zip_names(v):
     t = version_text(v)
-    return [f"ProjectTiger-linux-{t}.zip", f"D1Reimagined-linux-{t}.zip"]
+    return [f"ProjectTiger-{PLAT}-{t}.zip", f"D1Reimagined-{PLAT}-{t}.zip"]
 
 
 def parse_latest_release(text):
@@ -1045,7 +1114,7 @@ def rel_path_ok(rel):
     if any(p in ("", ".", "..") or p != p.rstrip(" .") for p in parts):
         return None
     low = [p.lower() for p in parts]
-    if low[0] in (".update", STAGING) or low[:3] == ["bin", "linux", "user"] or low[-1] in USER_FILE_NAMES:
+    if low[0] in (".update", STAGING) or low[:3] == ["bin", PLAT, "user"] or low[-1] in USER_FILE_NAMES:
         return None
     return "/".join(parts)
 
@@ -1152,6 +1221,25 @@ def fetch_latest_text():
         raise UpdateError(f"the project's server could not be reached ({e.__class__.__name__})")
 
 
+def fetch_info():
+    """The home's public info panels (players online, this week's rotation) from the site of the releases address; "" is not available."""
+    base = os.environ.get(UPDATE_ENV) or UPDATE_URL
+    out = {"players": "", "rotation": "", "status": "Unreachable"}
+
+    def get(path):
+        url = bridge.site_api_url(base, path, url_allowed)
+        try:
+            with http_open(url, "application/json", 8, same_host=True) as r:
+                return r.read(bridge.INFO_MAX + 1).decode("utf-8", "replace")
+        except (UpdateError, OSError, ValueError):
+            return ""
+    out["players"] = bridge.players_text(get(bridge.PLAYERS_PATH))
+    out["rotation"] = bridge.rotation_text(get(bridge.ROTATION_PATH))
+    if out["players"]:
+        out["status"] = "Online"
+    return out
+
+
 def fetch_latest():
     """Ask for the newest release; returns the release info (see parse_latest_release)."""
     return parse_latest_release(fetch_latest_text())
@@ -1231,8 +1319,8 @@ def extract_release(zip_path, dest, expect_version, cancelled=lambda: False):
             entries.append((i, rel, mode))
             total += i.file_size
         names = [r for _, r, _ in entries]
-        if "RELEASE.txt" not in names or "linux/d1-launcher.py" not in names or "linux/d1-linux.sh" not in names:
-            raise UpdateError("the download is not a Linux release of the project")
+        if "RELEASE.txt" not in names or f"{PLAT}/d1-launcher.py" not in names or f"{PLAT}/{SCRIPT_NAME}" not in names:
+            raise UpdateError(f"the download is not a {PLAT} release of the project")
         free = shutil.disk_usage(dest.parent if dest.parent.exists() else Path("/")).free
         if free < total + 200 * 1024 * 1024:
             raise UpdateError(f"not enough free space ({total // 1_000_000} MB are needed to unpack the release)")
@@ -1858,6 +1946,21 @@ class StageThread(QThread):
             self.done.emit("", str(e))
         except Exception as e:
             self.done.emit("", f"{e.__class__.__name__}: {e}")
+
+
+class CallThread(QThread):
+    """fn(*args) on a worker thread; done carries its result (None when it raised)."""
+    done = pyqtSignal(object)
+
+    def __init__(self, parent, fn, *args):
+        super().__init__(parent)
+        self.fn, self.args = fn, args
+
+    def run(self):
+        try:
+            self.done.emit(self.fn(*self.args))
+        except Exception:
+            self.done.emit(None)
 
 
 class UpdateThread(QThread):
@@ -2699,6 +2802,8 @@ def activity_problem(activities, hosted, index):
     return ""
 
 
+TEST_ONLY_MENU = ("Missions && strikes",)     # Launcher menu entries that belong to the Test server only
+
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
     def __init__(self):
@@ -2709,7 +2814,7 @@ class Launcher(QMainWindow):
                 ver = " " + (REL / "RELEASE.txt").read_text().splitlines()[0].replace("Project Tiger tester release", "").strip()
             except (OSError, IndexError):
                 pass
-        self.setWindowTitle(f"Project Tiger{ver} - Linux")
+        self.setWindowTitle(f"Project Tiger{ver} - {'macOS' if MAC else 'Linux'}")
         self.resize(1200, 780)
         self.qs = QSettings("d1reimagined", "linux-launcher")
         self.script = self.find_script()
@@ -2770,7 +2875,9 @@ class Launcher(QMainWindow):
         # the pages, one at a time (the Windows launcher's screens): 0 home, 1 setup, 2 settings, 3 diagnostics, 4 missions & strikes
         self.tabs = QTabWidget()
         self.tabs.tabBar().hide()
-        self.tabs.addTab(self.build_play_tab(), "Play")
+        self.play_page = self.build_play_tab()           # the widget Home; its controls also hold the Play state the web home drives
+        self.build_web_home()
+        self.tabs.addTab(self.web or self.play_page, "Play")
         self.tabs.addTab(self.build_setup_tab(), "Setup")
         self.tabs.addTab(self.build_settings_tab(), "Settings")
         self.tabs.addTab(self.build_diag_tab(), "Help / Diagnostics")
@@ -2806,14 +2913,18 @@ class Launcher(QMainWindow):
         self.load_settings()
         self.restore_choices()
         self.refresh_all()
+        self.build_menu()
         if not self.script:
-            self.set_banner("d1-linux.sh was not found next to this program. Put d1-launcher.py in the same folder as d1-linux.sh.", "bad")
+            self.set_banner(f"{SCRIPT_NAME} was not found next to this program. Put d1-launcher.py in the same folder as {SCRIPT_NAME}.", "bad")
         elif self.first_run():
             self.tabs.setCurrentIndex(1)
             self.set_banner("Welcome. Open Setup to choose your game folder and paste your tester key, then press Play. "
                             "Play does the one-time setup for you.", "info")
         else:
             self.set_banner("Ready.", "ok")
+        if self.web_note:
+            self.say(self.web_note)
+            self.set_banner(self.web_note, "warn")
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh_all)
         self.timer.start(5000)
@@ -2854,7 +2965,7 @@ class Launcher(QMainWindow):
         forced = os.environ.get("D1_GUI_SCRIPT")
         if forced and Path(forced).is_file():
             return Path(forced)
-        for c in (HERE / "d1-linux.sh", HERE / "macos" / "d1-linux.sh"):
+        for c in (HERE / SCRIPT_NAME, HERE / "macos" / SCRIPT_NAME):
             if c.is_file():
                 return c
         return None
@@ -2887,7 +2998,7 @@ class Launcher(QMainWindow):
 
     def on_enter(self):
         """Enter plays from the home screen, as in the Windows launcher."""
-        if self.tabs.currentIndex() == 0 and self.play_btn.isEnabled() and not isinstance(QApplication.focusWidget(), QLineEdit):
+        if self.web is None and self.tabs.currentIndex() == 0 and self.play_btn.isEnabled() and not isinstance(QApplication.focusWidget(), QLineEdit):
             self.on_play()
 
     def on_escape(self):
@@ -3041,7 +3152,228 @@ class Launcher(QMainWindow):
             m = re.search(r"tester release\s+(\S+)", (REL / "RELEASE.txt").read_text().splitlines()[0], re.I) if REL else None
         except (OSError, IndexError):
             m = None
-        return f"Tester release {m[1]}" if m else "Linux"
+        return f"Tester release {m[1]}" if m else ("macOS" if MAC else "Linux")
+
+    # ---------------------------------------------------------------- the Windows launcher's home (tools/launcher/ui), same bridge messages
+    def build_web_home(self):
+        """self.web: the built React UI in a QWebEngineView with window.chrome.webview over QWebChannel; None (and web_note says why) when
+        PyQt6-WebEngine or the built UI is missing, and the widget home is used."""
+        self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
+        self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
+        self.ui_info = {"players": "", "rotation": "", "status": ""}
+        if QWebEngineView is None:
+            self.web_note = WEB_MISSING
+            return
+        dist = bridge.find_dist(HERE)
+        if dist is None:
+            self.web_note = "The built launcher screen (the ui folder next to this program) was not found, so this older window is used."
+            return
+        self.web_server, port = bridge.serve_dist(dist)
+        js = QFile(":/qtwebchannel/qwebchannel.js")
+        js.open(QIODevice.OpenModeFlag.ReadOnly)
+        script = QWebEngineScript()
+        script.setName("d1-bridge")
+        script.setSourceCode(bytes(js.readAll()).decode("utf-8") + bridge.SHIM.replace("__ORIGIN__", f"http://127.0.0.1:{port}"))
+        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        self.web = QWebEngineView(self)
+        page = UiPage(self.web)
+        page.port = port
+        page.scripts().insert(script)
+        self.ui_channel = UiChannel(self)
+        channel = QWebChannel(page)
+        channel.registerObject("host", self.ui_channel)
+        page.setWebChannel(channel)
+        page.setBackgroundColor(QColor(10, 10, 14))
+        self.web.setPage(page)
+        self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.web.load(QUrl(f"http://127.0.0.1:{port}/"))
+        self.info_timer = QTimer(self)
+        self.info_timer.timeout.connect(self.ui_poll_info)
+        self.info_timer.start(60000)
+        QTimer.singleShot(1000, self.ui_poll_info)
+
+    def build_menu(self):
+        """The Windows home has no buttons for the other screens (they open by themselves when Play needs them); here a menu reaches them."""
+        if self.web is None:
+            return
+        menu = self.menuBar().addMenu("&Launcher")
+        for text, fn in (("Home", lambda: self.go(0)), ("Setup", lambda: self.go(1)), ("Settings", lambda: self.go(2)),
+                         ("Diagnostics", lambda: self.go(3)), ("Missions && strikes", self.open_activities), ("Send report...", self.on_send_report),
+                         ("Copy report", self.copy_report), ("Check for updates", self.on_check_update),
+                         ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
+            act = menu.addAction(text)
+            act.triggered.connect(lambda _checked=False, f=fn, t=text: f() if t not in TEST_ONLY_MENU or self.test_allowed() else None)
+            if text in TEST_ONLY_MENU:
+                self.test_actions.append(act)
+
+    def test_allowed(self):
+        """Test-only features (session picker, activities, teleport, item manager, lab toggles): not while a Play mode is the chosen one."""
+        if bridge.test_refused(self.ui_mode):
+            self.say("web UI refused a test-only action: it is for the Test server")
+            return False
+        return True
+
+    def set_ui_mode(self, mode):
+        self.ui_mode = mode
+        os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
+        for a in self.test_actions:
+            a.setVisible(not bridge.test_refused(mode))
+        if mode == "test-this-pc":          # its own Guardian: the This PC store folder with a suffix (d1-linux.sh reads it)
+            os.environ["D1_STORE_SUFFIX"] = "-test"
+        else:
+            os.environ.pop("D1_STORE_SUFFIX", None)
+
+    def ui_receive(self, text):
+        act, why = bridge.parse_action(text)
+        if act is None:
+            self.say("web UI ignored an action: " + why)
+            return
+        handler = bridge.HANDLERS.get(act["type"])
+        if handler is None:
+            self.say("web UI ignored an action: no handler for " + str(act["type"])[:40])
+            return
+        getattr(self, handler)(act)
+
+    def ui_send(self, text):
+        if self.web is not None and self.ui_up:
+            self.ui_channel.message.emit(text)
+
+    def ui_call(self, fn, args, then):
+        th = CallThread(self, fn, *args)
+        self.calls.append(th)
+
+        def finish(result):
+            self.calls.remove(th)
+            then(result)
+        th.done.connect(finish)
+        th.start()
+
+    def ui_info_message(self):
+        i = self.ui_info
+        env = read_env()
+        lang = env.get("D1_LAUNCHER_LANGUAGE", "")
+        return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1)
+
+    def ui_update_message(self):
+        return bridge.update_message(**self.ui_update["args"])
+
+    def ui_push(self):
+        self.ui_send(self.ui_update_message() if self.ui_update else self.ui_info_message())
+
+    def ui_poll_info(self):
+        if update_check_disabled():
+            return
+        self.ui_call(fetch_info, (), lambda r: (self.ui_info.update(r) if r else None, self.ui_push()))
+
+    # the ClientActions (bridge.HANDLERS): ui/ready
+    def ui_ready(self, act):
+        v = installed_version()
+        self.ui_up = True
+        if os.environ.get("D1_LAUNCHER_SELFTEST") == "1":      # the setup check: the page is up and talking to us
+            print("launcher selftest: ui/ready received", flush=True)
+            os._exit(0)                                        # no Qt teardown: a web page still loading can abort it
+        self.ui_send(bridge.init_message(version_text(v) if v else "", self.release_text(), REL is not None, "local" if self.rb_local.isChecked() else "hosted"))
+        self.ui_push()
+
+    # update/retry
+    def ui_update_retry(self, act):
+        if self.ui_update and self.ui_update["args"]["phase"] == "failed":
+            self.ui_update_start(self.ui_update["info"])
+
+    # home/play: ours and this-pc are one Play of Orbit on the two servers; test is the test server with its session
+    def ui_home_play(self, act):
+        if self.proc is not None or self.ui_update:
+            return
+        mode = act["mode"]
+        test = mode in bridge.TEST_MODES
+        local = mode in bridge.LOCAL_MODES
+        session, activity = (act.get("session", "orbit"), act.get("activity", 0)) if test else ("orbit", 0)
+        if activity and local:      # Windows' answer too: This PC cannot start an activity (they come with the local Our servers stack)
+            problem = activity_problem(self.activities, False, activity)
+            QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
+            return
+        self.set_ui_mode(mode)
+        if local:
+            self.rb_local.setChecked(True)
+        else:
+            self.rb_hosted.setChecked(True)
+        self.qs.setValue("servers", "local" if local else "hosted")
+        self.test_relay = read_test_relay() if mode == "test" else ""
+        self.on_mode()
+        if activity and mode == "test" and session == "mission1":      # activities start on a hosted server only
+            self.play_activity(activity)
+            return
+        for i in range(self.session.count()):
+            if self.session.itemData(i) == session:
+                self.session.setCurrentIndex(i)
+        self.on_play()
+
+    # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
+    def ui_set_language(self, act):
+        write_env({"D1_LAUNCHER_LANGUAGE": str(act["id"])})
+        self.ui_push()
+
+    # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
+    def ui_tools_teleport(self, act):
+        if not self.test_allowed():
+            return
+        write_env({"D1_TELEPORT": "1" if act["enabled"] else "0"})
+        if "D1_TELEPORT" in self.f:
+            self.f["D1_TELEPORT"].setChecked(act["enabled"])
+        self.ui_push()
+
+    # tools/open-items
+    def ui_tools_open_items(self, act):
+        if not self.test_allowed():
+            return
+        self.on_items()
+
+    # friends/action: the answer is the state/friends message; no key means "not available"
+    def ui_friends_action(self, act):
+        key = read_key()
+        if not key:
+            self.ui_send(bridge.friends_message(0, b""))
+            return
+        self.ui_call(friends_call, (key, act["op"], act.get("name", "")), lambda r: self.ui_send(bridge.friends_message(*(r or (0, b"")))))
+
+    # window/close
+    def ui_window_close(self, act):
+        self.close()
+
+    # open/external: the folders; the Discord invite is not published anywhere the launcher can read, so it is "not available" as on Windows
+    def ui_open_external(self, act):
+        folder = {"logs-folder": self.runs_dir(), "data-folder": data_dir()}.get(act["target"])
+        if folder is None:
+            self.say("web UI ignored an action that is not available")
+            return
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    # the update screen: the launcher updates itself like the Windows one, with the page showing the steps
+    def ui_update_start(self, info):
+        steps = (("Download", "download"), ("Checking the release", "download"), ("Unpacking", "unpack"), ("Checking every file", "verify"), ("Installing", "install"))
+        target = version_text(info["version"])
+
+        def show(phase, step="download", pct=None, failure=""):
+            self.ui_update = {"info": info, "args": {"phase": phase, "step": step, "target": target, "failure": failure, "pct": pct}}
+            self.tabs.setCurrentIndex(0)
+            self.ui_push()
+
+        def progress(text, pct):
+            show("updating", next((s for p, s in steps if text.startswith(p)), "download"), pct if text.startswith("Download") and pct >= 0 else None)
+
+        def done(error):
+            if error:
+                show("failed", failure=error[0].upper() + error[1:] + ".")
+                return
+            show("restarting", "restart")
+            QTimer.singleShot(800, self.restart_launcher)
+        show("updating")
+        th = UpdateThread(self, info, REL)
+        th.progress.connect(progress)
+        th.done.connect(done)
+        th.start()
 
     def build_setup_tab(self):
         w = QWidget()
@@ -3238,7 +3570,7 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             self.f["D1_TELEPORT"] = Switch()
-            cl.addWidget(toggle_row("F10 test teleport (testing only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
+            cl.addWidget(toggle_row("F10 test teleport (Test server only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
                                     "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"]))
             cl.addWidget(hint_label("The game was made for 30 fps. A higher target uses the emulator's engine clock: \"Quick guard\" is recommended if the game "
                                     "runs in slow motion below your target, and \"Keep game speed\" keeps game time at real time. 1920 × 1080 is "
@@ -3861,7 +4193,7 @@ class Launcher(QMainWindow):
     # ---------------------------------------------------------------- running things
     def enqueue(self, items, on_done=None):
         if not self.script:
-            QMessageBox.warning(self, "d1-linux.sh", "d1-linux.sh was not found next to this program.")
+            QMessageBox.warning(self, SCRIPT_NAME, f"{SCRIPT_NAME} was not found next to this program.")
             return
         if self.proc is not None:
             QMessageBox.information(self, "Busy", "Something is already running. Stop it first.")
@@ -3896,6 +4228,10 @@ class Launcher(QMainWindow):
         if label.startswith("Play"):          # knobs the project's server serves (a client fix switch): only those the tester did not set
             for k, v in client_knobs_for_start(self.say).items():
                 env.insert(k, v)
+        if self.test_relay and label.startswith("Play: project's servers"):    # the Test server choice: its own address, no request to the site
+            env.insert("D1_LAUNCHER_RELAY_URL", self.test_relay)
+        if label.startswith("Play"):
+            self.test_relay = ""
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
         env.remove("D1_LAUNCHER_ITEMS_PORT")
@@ -4561,6 +4897,8 @@ class Launcher(QMainWindow):
             self.update_info = info
             self.update_btn.setText("Update to " + version_text(info["version"]))
             self.update_btn.show()
+            if self.web is not None and self.proc is None and self.items_proc is None and not self.ui_update:
+                self.ui_update_start(info)
             return
         self.update_info = None
         self.update_btn.hide()
@@ -4586,7 +4924,7 @@ class Launcher(QMainWindow):
             return
         size = f"about {info['zip_size'] / 1e6:.0f} MB" if info["zip_size"] else "a large file"
         if QMessageBox.question(self, "Update", f"Update Project Tiger from {version_text(installed_version() or (0, 0, 0))} to {version_text(info['version'])}?\n\n"
-                                f"The launcher downloads the Linux release ({size}), checks it, and replaces the release's own files. "
+                                f"The launcher downloads the {PLAT} release ({size}), checks it, and replaces the release's own files. "
                                 "Your settings, your tester key and your game folder are kept. The launcher then restarts.") != QMessageBox.StandardButton.Yes:
             return
         dlg = UpdateDialog(self, info, REL)
@@ -4731,6 +5069,11 @@ def main():
     app = QApplication(sys.argv)
     w = Launcher()
     w.show()
+    if os.environ.get("D1_LAUNCHER_SELFTEST") == "1":      # exit 0 on ui/ready, 1 if the page never gets there
+        if w.web is None:
+            print("launcher selftest: no web UI: " + w.web_note, flush=True)
+            sys.exit(1)
+        QTimer.singleShot(60000, lambda: (print("launcher selftest: no ui/ready in 60 s", flush=True), os._exit(1)))
     sys.exit(app.exec())
 
 

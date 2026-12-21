@@ -1,0 +1,308 @@
+# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The Windows launcher's React UI on Linux and macOS (linux/d1-launcher.py, linux/d1_ui_bridge.py), offline.
+
+The bridge contract is tools/launcher/ui/src/bridge/messages.ts: this reads it, so a new ClientAction or a changed message shape
+that the Python host does not follow fails here. PyQt6 is not needed (the launcher module is loaded with stand-in Qt classes);
+nothing opens a window, a socket to the network or a game.
+"""
+import json
+import re
+import sys
+import unittest
+import urllib.request
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(ROOT / "linux"))
+from test_launcher_live_updates import load  # noqa: E402
+import d1_ui_bridge as B  # noqa: E402
+
+TS = (ROOT / "tools" / "launcher" / "ui" / "src" / "bridge" / "messages.ts").read_text(encoding="utf-8")
+L = load()
+
+
+def ts_union(name):
+    body = re.search(rf"export type {name} =\n((?:  \|.*\n)+)", TS).group(1)
+    return re.findall(r'\{ type: "([^"]+)"', body)
+
+
+def ts_fields(name):
+    body = re.search(rf"export interface {name} \{{(.*?)\n\}}", TS, re.S).group(1)
+    return set(re.findall(r"^\s*(\w+)\??:", body, re.M))
+
+
+class Contract(unittest.TestCase):
+    def test_every_client_action_has_a_handler_on_the_launcher(self):
+        actions = ts_union("ClientAction")
+        self.assertGreaterEqual(len(actions), 8)
+        self.assertEqual(set(actions), set(B.HANDLERS), "messages.ts and d1_ui_bridge.HANDLERS differ")
+        for kind, method in B.HANDLERS.items():
+            self.assertTrue(callable(getattr(L.Launcher, method, None)), f"{kind}: Launcher.{method} is missing")
+
+    def test_host_messages_have_the_fields_messages_ts_declares(self):
+        self.assertEqual(set(ts_union("HostMessage")), {"init", "state/update", "state/info", "state/friends"})
+        got = {
+            "InitState": json.loads(B.init_message("1.2.3", "Tester release 1.2.3", True, "hosted"))["payload"],
+            "UpdateState": json.loads(B.update_message("updating", "download", 5, 10, "1.2.4"))["payload"],
+            "InfoState": json.loads(B.info_message("a", "b", "c", "d", True))["payload"],
+        }
+        for name, payload in got.items():
+            self.assertEqual(set(payload), ts_fields(name), name)
+        friends = json.loads(B.friends_message(200, b'{"friends":[],"incoming":[],"outgoing":[]}'))["payload"]
+        self.assertEqual(set(friends), ts_fields("FriendsUpdate"))
+
+    def test_the_ts_enums_are_the_ones_the_host_accepts(self):
+        for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS)):
+            self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1))), set(py), ts)
+        self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(r'target: ("discord".*?)\}', TS).group(1))), set(B.EXTERNAL))
+
+
+class Actions(unittest.TestCase):
+    def ok(self, **a):
+        act, why = B.parse_action(json.dumps(a))
+        self.assertEqual(why, "")
+        return act
+
+    def bad(self, **a):
+        act, why = B.parse_action(json.dumps(a))
+        self.assertIsNone(act)
+        return why
+
+    def test_play(self):
+        self.assertEqual(self.ok(type="home/play", payload={"mode": "ours"})["mode"], "ours")
+        self.assertEqual(self.ok(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 12})["activity"], 12)
+        self.bad(type="home/play", payload={"mode": "other"})
+        self.bad(type="home/play", payload={"mode": "test", "session": "orbit", "activity": 3})
+        self.bad(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 70000})
+        self.bad(type="home/play", payload={"mode": "test", "session": "nope"})
+
+    def test_tools_friends_external_and_the_rest(self):
+        self.ok(type="tools/teleport", payload={"enabled": False})
+        self.bad(type="tools/teleport", payload={"enabled": "yes"})
+        self.ok(type="friends/action", payload={"op": "refresh"})
+        self.ok(type="friends/action", payload={"op": "request", "name": "Emerald_9"})
+        self.bad(type="friends/action", payload={"op": "request", "name": "x"})
+        self.bad(type="friends/action", payload={"op": "request"})
+        self.bad(type="friends/action", payload={"op": "block", "name": "Emerald_9"})
+        self.ok(type="open/external", payload={"target": "logs-folder"})
+        self.bad(type="open/external", payload={"target": "https://example.invalid"})
+        for t in ("ui/ready", "update/retry", "window/close", "tools/open-items"):
+            self.ok(type=t)
+        self.assertIn("unknown action", self.bad(type="evil/run"))
+        self.assertIsNone(B.parse_action("not json")[0])
+
+
+class Messages(unittest.TestCase):
+    def test_secrets_never_reach_the_page(self):
+        self.assertEqual(B.sanitize("connect to wss://relay.example/x"), "[redacted]")
+        self.assertEqual(B.sanitize("key d1t_ABCDEF"), "[redacted]")
+        self.assertEqual(json.loads(B.update_message("failed", failure="wss://r.example"))["payload"]["failure"], "[redacted]")
+
+    def test_update_wording_and_progress(self):
+        p = json.loads(B.update_message("updating", "download", 50, 200, "0.2.0"))["payload"]
+        self.assertEqual((p["progressPct"], p["title"]), (25, "Updating to 0.2.0..."))
+        self.assertIn("50 B of 200 B", p["detail"])
+        self.assertEqual(json.loads(B.update_message("restarting", "restart"))["payload"]["progressPct"], 100)
+        self.assertEqual(json.loads(B.update_message("failed", failure=""))["payload"]["detail"], "The update could not finish. Try again or close Destiny.")
+
+    def test_info_texts(self):
+        self.assertEqual(B.players_text('{"online": 1}'), "1 player online")
+        self.assertEqual(B.players_text('{"online": 7}'), "7 players online")
+        self.assertEqual(B.players_text('{"online": -1}'), "")
+        self.assertEqual(B.players_text("x"), "")
+        self.assertEqual(B.rotation_text('{"items":[{"kind":"Strike","name":"A"},{"name":"B"}]}'), "Strike: A; B")
+        self.assertEqual(B.rotation_text('{"week_start":"2026-12-15T00:00","items":[]}'), "Rotation not published yet (week of 2026-12-15)")
+        self.assertEqual(B.site_api_url("https://example.invalid/a/b?c", "/api/x", lambda u: True), "https://example.invalid/api/x")
+        self.assertEqual(B.site_api_url("https://example.invalid/a", "/api/x", lambda u: False), "")
+
+    def test_friends_answers(self):
+        body = json.dumps({"friends": [{"name": "Emerald_9", "online": True}, {"name": "x", "online": True}], "incoming": ["Bob_12", "no way"], "outgoing": []})
+        p = json.loads(B.friends_message(200, body.encode()))["payload"]
+        self.assertEqual((p["friends"], p["incoming"], p["outgoing"], p["error"]), ([{"name": "Emerald_9", "online": True}], ["Bob_12"], [], ""))
+        self.assertEqual(set(json.loads(B.friends_message(0, b""))["payload"]), {"error"})
+        self.assertIn("no connection", json.loads(B.friends_message(0, b""))["payload"]["error"])
+        self.assertEqual(json.loads(B.friends_message(404, b'{"error":"No such Guardian"}'))["payload"]["error"], "No such Guardian")
+        self.assertIn("status 500", json.loads(B.friends_message(500, b"{}"))["payload"]["error"])
+        self.assertIn("not understand", json.loads(B.friends_message(200, b'{"friends":1}'))["payload"]["error"])
+
+
+class Host(unittest.TestCase):
+    """Each ClientAction handler of the launcher, on a stand-in window."""
+
+    def fake(self, **kw):
+        w = MagicMock()
+        w.proc, w.ui_update, w.web, w.ui_up = None, None, object(), True
+        w.__dict__.update(kw)
+        return w
+
+    def test_ui_ready_sends_init_then_the_info(self):
+        w = self.fake()
+        w.rb_local.isChecked.return_value = True
+        w.release_text.return_value = "Tester release 1.2.3"
+        w.ui_info_message.return_value = "INFO"
+        with patch.object(L, "installed_version", return_value=(1, 2, 3)):
+            L.Launcher.ui_ready(w, {})
+        init = json.loads(w.ui_send.call_args_list[0].args[0])
+        self.assertEqual((init["type"], init["payload"]["serversMode"], init["payload"]["version"]), ("init", "local", "1.2.3"))
+        w.ui_push.assert_called_once()
+
+    def test_play_ours_this_pc_and_test(self):
+        for mode, local in (("ours", False), ("this-pc", True)):
+            w = self.fake()
+            w.session.count.return_value = 0
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": mode})
+            (w.rb_local if local else w.rb_hosted).setChecked.assert_called_once_with(True)
+            w.on_play.assert_called_once()
+        w = self.fake()
+        w.session.count.return_value = 0
+        with patch.object(L, "read_test_relay", return_value="wss://test.example/r"):
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test", "session": "mission1", "activity": 9})
+        self.assertEqual(w.test_relay, "wss://test.example/r")
+        w.play_activity.assert_called_once_with(9)
+        w.on_play.assert_not_called()
+
+    def test_test_this_pc_is_local_with_its_own_guardian_and_the_play_modes_are_not(self):
+        import os
+        w = self.fake()
+        w.session.count.return_value = 0
+        L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test-this-pc", "session": "tower"})
+        w.rb_local.setChecked.assert_called_once_with(True)
+        w.set_ui_mode.assert_called_once_with("test-this-pc")
+        self.assertEqual(B.parse_action(json.dumps({"type": "home/play", "payload": {"mode": "test-this-pc", "session": "tower"}}))[1], "")
+        for mode, suffix in (("test-this-pc", "-test"), ("ours", None), ("this-pc", None), ("test", None)):
+            w = self.fake()
+            L.Launcher.set_ui_mode(w, mode)
+            self.assertEqual(os.environ.get("D1_STORE_SUFFIX"), suffix)
+        os.environ.pop("D1_STORE_SUFFIX", None)
+
+    def test_test_only_actions_are_refused_in_the_play_modes_and_allowed_in_the_test_modes(self):
+        for mode, allowed in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True), (None, True)):
+            w = self.fake(f={})
+            w.ui_mode = mode
+            w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+            with patch.object(L, "write_env") as we:
+                L.Launcher.ui_tools_teleport(w, {"enabled": True})
+                L.Launcher.ui_tools_open_items(w, {})
+            self.assertEqual((we.called, w.on_items.called), (allowed, allowed), mode)
+        w = self.fake()
+        w.ui_mode, w.test_actions = "ours", [MagicMock()]
+        L.Launcher.set_ui_mode(w, "this-pc")
+        w.test_actions[0].setVisible.assert_called_with(False)
+        L.Launcher.set_ui_mode(w, "test")
+        w.test_actions[0].setVisible.assert_called_with(True)
+        # a session or an activity in a Play mode is dropped: it plays Orbit
+        w = self.fake()
+        w.session.count.return_value = 0
+        L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours", "session": "mission1", "activity": 9})
+        w.play_activity.assert_not_called()
+
+    def test_a_numbered_activity_on_test_this_pc_is_refused_with_the_windows_message(self):
+        w = self.fake()
+        w.activities = []
+        w.session.count.return_value = 0
+        with patch.object(L, "QMessageBox") as box:
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test-this-pc", "session": "mission1", "activity": 9})
+        self.assertIn("This PC cannot start them", box.information.call_args.args[2])
+        w.on_play.assert_not_called()
+        w.play_activity.assert_not_called()
+
+    def test_play_is_ignored_while_something_runs(self):
+        w = self.fake(proc=object())
+        L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours"})
+        w.on_play.assert_not_called()
+
+    def test_the_payload_cannot_overwrite_the_validated_type_and_an_unknown_type_is_a_no_op(self):
+        act, why = B.parse_action(json.dumps({"type": "window/close", "payload": {"type": "tools/open-items"}}))
+        self.assertEqual((act["type"], why), ("window/close", ""))
+        w = self.fake()
+        with patch.object(B, "parse_action", return_value=({"type": "nope"}, "")):
+            L.Launcher.ui_receive(w, "{}")
+        w.say.assert_called_once()
+
+    def test_the_bridge_only_runs_on_our_own_loopback_origin(self):
+        self.assertIn('location.origin !== "__ORIGIN__"', B.SHIM)
+
+    def test_the_language_is_the_launcher_knob_and_only_shipped_ids_are_accepted(self):
+        for good in (0, 1, 2, 3, 4, 5, 17):
+            self.assertEqual(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": good}}))[1], "", good)
+        for bad in (6, -1, "5", True, None):
+            self.assertIsNone(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": bad}}))[0], bad)
+        w = self.fake()
+        with patch.object(L, "write_env") as we:
+            L.Launcher.ui_set_language(w, {"id": 5})
+        we.assert_called_once_with({"D1_LAUNCHER_LANGUAGE": "5"})
+        self.assertEqual(json.loads(B.info_message(language=5))["payload"]["language"], 5)
+        self.assertEqual(json.loads(B.info_message(language=99))["payload"]["language"], 1)
+
+    def test_teleport_is_the_settings_knob(self):
+        w = self.fake(f={})
+        with patch.object(L, "write_env") as we:
+            L.Launcher.ui_tools_teleport(w, {"enabled": True})
+        we.assert_called_once_with({"D1_TELEPORT": "1"})
+        w.ui_push.assert_called_once()
+
+    def test_items_close_retry_and_external(self):
+        w = self.fake()
+        L.Launcher.ui_tools_open_items(w, {})
+        w.on_items.assert_called_once()
+        L.Launcher.ui_window_close(w, {})
+        w.close.assert_called_once()
+        w = self.fake(ui_update={"info": {"v": 1}, "args": {"phase": "failed"}})
+        L.Launcher.ui_update_retry(w, {})
+        w.ui_update_start.assert_called_once_with({"v": 1})
+        w = self.fake(ui_update={"info": {}, "args": {"phase": "updating"}})
+        L.Launcher.ui_update_retry(w, {})
+        w.ui_update_start.assert_not_called()
+        w = self.fake()
+        with patch.object(L, "QDesktopServices") as ds:
+            L.Launcher.ui_open_external(w, {"target": "discord"})
+            ds.openUrl.assert_not_called()
+
+    def test_friends_without_a_key_is_not_available_and_with_one_calls_the_server(self):
+        w = self.fake()
+        with patch.object(L, "read_key", return_value=""):
+            L.Launcher.ui_friends_action(w, {"op": "refresh"})
+        self.assertIn("no connection", json.loads(w.ui_send.call_args.args[0])["payload"]["error"])
+        w = self.fake()
+        with patch.object(L, "read_key", return_value="KEY"):
+            L.Launcher.ui_friends_action(w, {"op": "request", "name": "Emerald_9"})
+        self.assertEqual(w.ui_call.call_args.args[:2], (L.friends_call, ("KEY", "request", "Emerald_9")))
+
+    def test_a_message_goes_through_the_dispatch_table(self):
+        w = self.fake()
+        w.ui_window_close = MagicMock()
+        L.Launcher.ui_receive(w, json.dumps({"type": "window/close"}))
+        w.ui_window_close.assert_called_once()
+        L.Launcher.ui_receive(w, json.dumps({"type": "nope"}))
+        w.say.assert_called()
+
+
+class Platform(unittest.TestCase):
+    def test_macos_drives_d1_mac_sh(self):
+        with patch.object(sys, "platform", "darwin"):
+            m = load()
+        self.assertEqual((m.PLAT, m.SCRIPT_NAME, m.CONF.name), ("macos", "d1-mac.sh", "mac.env"))
+        self.assertEqual(m.linux_zip_names((1, 2, 3))[0], "ProjectTiger-macos-1.2.3.zip")
+        self.assertEqual(L.linux_zip_names((1, 2, 3))[0], f"ProjectTiger-{L.PLAT}-1.2.3.zip")
+
+    def test_the_built_ui_is_served_over_loopback(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "index.html").write_text("<html>ui</html>")
+            (Path(tmp) / "assets").mkdir()
+            (Path(tmp) / "assets" / "app.js").write_text("x=1")
+            self.assertEqual(B.find_dist(Path(tmp).parent / "nothing-here"), None)
+            srv, port = B.serve_dist(tmp)
+            try:
+                self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{port}/").read(), b"<html>ui</html>")
+                self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{port}/assets/app.js").read(), b"x=1")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

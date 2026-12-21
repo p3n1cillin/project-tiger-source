@@ -1333,7 +1333,7 @@ bool applySessionFiles(std::wstring& problem) {
         if (t.wantsSize) {
             // The chosen size, 1920 x 1080 included: a size the F10 panel saved earlier must not win. config.json is left
             // alone when it already has that size (or no D1Video at the default size), else saved, edited and put back.
-            if (!guard->applyVideo(v.width, v.height, panelExtras, error) && !error.empty()) {
+            if (!guard->applyVideo(v.width, v.height, panelExtras, error, v.language) && !error.empty()) {
                 if (v.width == 1920 && v.height == 1080 && !guard->active()) {
                     // At the default size a config.json the launcher cannot read or parse (empty, cut short, edited by hand) is
                     // left as it is and the game starts, as it did before the size was applied at 1920 x 1080 too.
@@ -2339,7 +2339,9 @@ d1l::InfoSnapshot webInfo() {
         info.rotation = infoBoard().rotation;
         info.status = infoBoard().status;
     }
-    info.teleport = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).teleport;
+    const d1l::LauncherSettings saved = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile())));
+    info.teleport = saved.teleport;
+    info.language = saved.language >= 0 ? saved.language : 1;
     if (const d1l::Notice n = noticeBoard().get(); n.present && !noticeOff() && localView().state == d1l::LocalRelay::State::Off) {
         info.news = d1l::noticeBannerText(n, unixNow(), localTimeText(n.start));
     }
@@ -2404,6 +2406,15 @@ void webUiMessage(const std::string& json) {
     case d1l::ActionType::WindowClose:
         PostMessageW(app.window, WM_CLOSE, 0, 0);
         break;
+    case d1l::ActionType::SetLanguage: {  // the Settings' game language: D1_LAUNCHER_LANGUAGE, written to the emulator's config for each session
+        const std::wstring file = settingsFile();
+        auto knobs = d1l::parseKnobs(readFile(file));
+        knobs[d1l::kKnobLanguage] = std::to_string(action.language);
+        const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
+        logEvent(ok ? L"settings: game language changed" : L"settings: could not save the game language");
+        postWebUiState();
+        break;
+    }
     case d1l::ActionType::TestTool:
         if (app.phase != Phase::Choose || !webHomeShown()) break;
         if (action.target == "teleport") {  // the same knob as Settings' "F10 test teleport"

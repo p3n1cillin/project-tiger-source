@@ -301,3 +301,21 @@ commit, your distribution and GPU, and the run folder's `emulator.log` with game
 
 `net-down` (if you used `net-up`). The files the script wrote are in `$D1_DATA`; `config` left backups beside `config.json`
 and `users.json` (`*.d1-backup-*`). Your dump was never changed.
+
+## The same launcher screen as Windows
+
+`d1-launcher.py` shows the React screen of the Windows launcher (`tools/launcher/ui`, built with `npm ci && npm run build`) in Qt's web
+engine: the same three ways to play (Our servers, Our servers hosted on this PC, Test server), the same info panels, friends and test tools.
+Click **Play** (`Play-Linux.sh`): the first start installs what it needs by itself (`linux/d1-bootstrap.sh`). It uses a Python 3.10 or newer if the system
+has one, else downloads a pinned python-build-standalone build (checked against a SHA-256 in the script); makes a venv in
+`${XDG_DATA_HOME:-~/.local/share}/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine` (kept on later starts, redone only when the pins change); and installs
+the system libraries the web engine and the emulator load (NSS, libxkbcommon, a Vulkan loader and so on) through the distro's package manager (apt, dnf, pacman
+or zypper) after one permission prompt (pkexec, or sudo in a terminal). With no prompt available or a package manager it does not know, it prints the package
+list and carries on. The emulator's AppImage unpacks itself (`APPIMAGE_EXTRACT_AND_RUN=1`), so FUSE is not needed. `D1_LAUNCHER_SELFTEST=1 ./Play-Linux.sh`
+exits 0 once the page reports `ui/ready` (1 after 60 s). The release zip carries the built files in `linux/ui/` (a source checkout uses `tools/launcher/ui/dist`);
+`d1_ui_bridge.py` is the host side of the page's bridge (`tools/launcher/ui/src/bridge/messages.ts`), served from `127.0.0.1` and open to nothing else.
+Without PyQt6-WebEngine, or without the built files, the older widget window opens and says what to install.
+The game language (Settings: English, French, Spanish, German, Italian, Japanese, Portuguese (Brazil)) is `D1_LAUNCHER_LANGUAGE` in `linux.env`; each start writes it to the emulator's `General.console_language`.
+Test-only features (the session picker, Missions && strikes, F10 teleport, the item manager) work only after a Test server Play (`test` or `test-this-pc`, the latter being This PC's servers with its own Guardian in the store folder plus `-test`); Our servers and This PC refuse them. Setup, Settings, Diagnostics and the
+report screens stay Qt pages: reach them from the **Launcher** menu. Offline checks: `tests/test_launcher_web_ui.py`. The macOS launcher is this same file
+(`macos/d1-launcher.py` in the macOS zip), driving `d1-mac.sh`.

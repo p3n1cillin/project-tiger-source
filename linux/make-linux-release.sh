@@ -8,35 +8,38 @@
 #   --base      the normal (Windows) release. Everything in it is kept except the Windows-only parts.
 #   --servers   Linux builds of d1-activity-host, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
 #   --appimage  the shadPS4 AppImage built from project-tiger-shadps4 (branch d1)
-#   --linux-src folder with d1-linux.sh and d1-launcher.py (default: the folder this script is in)
+#   --linux-src folder with d1-linux.sh, d1-launcher.py and d1_ui_bridge.py (default: the folder this script is in)
+#   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
+#               launcher shows. Required unless --allow-missing; it goes to linux/ui/.
 #   --emulator-commit the fork commit the AppImage was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "Linux build" line
 #   --emulator-note   free text for a "Linux emulator" line (e.g. which release the AppImage came from)
 #   --allow-missing   build a skeleton without servers or AppImage (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
-# Added: linux/ (d1-linux.sh, d1-launcher.py), bin/linux/servers/, bin/linux/shadPS4.AppImage,
+# Added: linux/ (d1-linux.sh, d1-launcher.py, d1_ui_bridge.py, ui/), bin/linux/servers/, bin/linux/shadPS4.AppImage,
 #        Play-Linux.sh, LINUX-RELEASE.md. RELEASE.txt gains a "Linux build" line (line 1 stays as it was,
 #        because d1-linux.sh reads the release version from it). SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-22)
+# (help: lines 4-24)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; allow=0; enote=""; ecommit=""
+base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; ui=""; allow=0; enote=""; ecommit=""
 while [[ $# -gt 0 ]]; do
-    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit)
+    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit|--ui-dist)
         [[ $# -ge 2 ]] || { echo "make-linux-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
     case "$1" in
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --appimage) appimage="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --linux-src) lsrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
-        --emulator-commit) ecommit="$2"; shift 2 ;;
-        -h|--help) sed -n '4,22p' "$0"; exit 0 ;;
+        --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;;
+        -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
 die() { echo "make-linux-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
-for f in d1-linux.sh d1-launcher.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
+for f in d1-linux.sh d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
+[[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
 if [[ $allow -eq 0 ]]; then
     [[ -d "$servers" ]] || die "--servers <dir> is required"
@@ -75,6 +78,9 @@ bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg
 mkdir -p "$dst/linux" "$dst/bin/linux/servers"
 install -m 755 "$lsrc/d1-linux.sh" "$dst/linux/d1-linux.sh"
 install -m 644 "$lsrc/d1-launcher.py" "$dst/linux/d1-launcher.py"
+install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/linux/d1_ui_bridge.py"
+install -m 755 "$lsrc/d1-bootstrap.sh" "$dst/linux/d1-bootstrap.sh"
+if [[ -f "$ui/index.html" ]]; then mkdir -p "$dst/linux/ui" && cp -R "$ui/." "$dst/linux/ui/"; fi
 if [[ $allow -eq 0 ]]; then
     find "$dst/bin/linux" -name 'PLACEHOLDER.txt' -delete
     for b in "${need_bins[@]}"; do install -m 755 "$servers/$b" "$dst/bin/linux/servers/$b"; done
@@ -85,9 +91,12 @@ else
 fi
 cat > "$dst/Play-Linux.sh" <<'PLAY'
 #!/usr/bin/env bash
-# Starts the Project Tiger launcher on Linux. Needs python3 and PyQt6 (the launcher says what is missing).
+# Starts the Project Tiger launcher on Linux. The first start installs what it needs (Python, PyQt6, system libraries) by itself.
 cd "$(dirname "$0")" || exit 1
-exec python3 linux/d1-launcher.py "$@"
+bash linux/d1-bootstrap.sh linux/d1-launcher.py "$@"
+rc=$?
+[[ $rc -ne 0 && -t 0 ]] && read -r -p "Press Return to close. " _
+exit $rc
 PLAY
 chmod 755 "$dst/Play-Linux.sh"
 # what this script adds must hold no tester key (the base's own test fixtures use obviously fake ones)
