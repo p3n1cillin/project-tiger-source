@@ -196,6 +196,31 @@ const STRIKES = [
     regions: { uppergarden: [200], lowergarden: [104] },
     minMembers: 10,
   },
+  {
+    world: "quest_paper",
+    binder: 0x4786c0e0,
+    title: "A Spark in Shadow",
+    phaseBundle: "quest_paper",
+    start: ["lobby", "opening_cri_phase"],
+    startSlice: 97,
+    startState: "opening_cri_phase",
+    phases: [
+      ["opening_cri_phase", "lobby"],
+      ["goto_lobby_phase", "lobby"],
+      ["goto_subway_phase", "lobby"],
+      ["subway_action_phase", "subway"],
+      ["subway_boss_phase", "subway"],
+    ],
+    objectives: [
+      "goto_lobby_phase.pf_obj_goto_lobby",
+      "goto_subway_phase.pf_obj_goto_subway",
+      "subway_action_phase.pf_obj_find_vekron",
+      "subway_boss_phase.pf_obj_kill_vekron",
+    ],
+    encounters: { bundle_65f8d907: 0x65f8d907, bundle_d1806916: 0xd1806916 },
+    regions: { lobby: [96, 97], subway: [176] },
+    minMembers: 10,
+  },
 ];
 
 

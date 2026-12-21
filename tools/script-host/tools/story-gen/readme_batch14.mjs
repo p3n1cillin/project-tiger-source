@@ -389,6 +389,43 @@ const NITROGEN = {
   ],
 };
 
+const SPARK = {
+  world: "quest_paper",
+  title: "A Spark in Shadow",
+  activity: "258",
+  spec: "paper.mjs",
+  classes: "the cutscene class, the warp gate class and the objective classes",
+  encCount: "two",
+  startNote: "The world has 30 slice sets; the script starts in `lobby`, the region of slice set 97, whose state hash is the FNV-1 of `opening_cri_phase` (inferred: a state belongs to the mission phase it is named for). The world table starts the activity there (`ps4/fixtures/56578/scripts/activities.txt`, activity 258: `start=97`, source `first phase state`; it was slice set 0, a stand-in). The subway phases are played in `subway` (176).\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phases** are the five type-60 rows (`opening_cri_phase`, `goto_lobby_phase`, `goto_subway_phase`, `subway_action_phase`, `subway_boss_phase`); the order is ours, read from the names (the export lists subway_action before goto_subway). The lobby fight is placed in the goto_subway phase because the phase's sequence is `_seq_disciples_spawn` (ours).\n\n**The squads** are the two encounter bundles' (`0x65f8d907`, served in slice set 96: the lobby's front and main squads; `0xd1806916`, served in 176: the subway's two encounters and a warp gate) and the boss's squads, which are rows of the phase bundle. Where a phase has a trigger, the wait is the trigger OR the phase's squads dead (ours), so no goto wait stalls on a trigger that never fires. The boss fight has no trigger wait: its squads are placed as the phase starts (ours).",
+  names: "The phase bundle is the world's own name (`quest_paper`: the FNV-1 of that name is the bundle's group id); no name was found for the two encounter bundles, so each is a file named for its group id. The regions `lobby` and `subway` equal the region hashes of slice sets 96 and 97, and 176.",
+  bundles: [
+    ["`quest_paper`", "`0x941b9b76`", "the phase rows (type 60), the four objectives, the cinematic, the phase triggers, the boss's squads and arc objects (130 rows)"],
+    ["`bundle_65f8d907`", "`0x65f8d907`", "slice set 96: the lobby, 21 squads, five monitors, firing areas (107 rows)"],
+    ["`bundle_d1806916`", "`0xd1806916`", "slice set 176: the subway, 15 squads, a warp gate, three monitors (67 rows)"],
+  ],
+  regionCheck: "The regions `lobby` (slice sets 96 and 97) and `subway` (176) equal the region hashes of those slice sets.",
+  orderLabel: "the phase names (not the export's row order)",
+  phases: [
+    ["1", "`opening_cri_phase`", "`lobby` (96 and 97; 97 is the start)", "none", "none", "ready; the opening cinematic `pf_135c_mag`"],
+    ["2", "`goto_lobby_phase`", "`lobby`", "`pf_obj_goto_lobby`", "`bundle_65f8d907`", "the front squads; `pt_lobby` (bound to the lobby location) or the squads dead"],
+    ["3", "`goto_subway_phase`", "`lobby`", "`pf_obj_goto_subway`", "`bundle_65f8d907`", "the main fight in groups; `pt_subway` (bound to the subway location) or the squads dead"],
+    ["4", "`subway_action_phase`", "`subway` (176)", "`pf_obj_find_vekron`", "`bundle_d1806916`", "the two encounters and the warp gate; `pt_complete_subway_action_phase` (bound to its volume) or the squads dead"],
+    ["5", "`subway_boss_phase`", "`subway`", "`pf_obj_kill_vekron`", "none (the phase's own rows)", "Vekron, his fodder, the minotaur and the clouds placed together; the boss's fall; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+  ],
+  regionNote: "Regions: the world has 30 slice sets; the phases use two of them.",
+  replay: "`goto_lobby_phase` begins at 21 s, `goto_subway_phase` 58, `subway_action_phase` 80, `subway_boss_phase` 103, `activity_complete` at about 148 s with 13 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
+  members: 67,
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- 30 s: how long the boss is waited on to stand before its fall is (the shared helper). Ours.\n- The order and grouping of the squads, which phase holds the lobby fight and what each trigger does are ours.\n",
+  openList: "Open: everything about the order and the groups (the way to confirm it is a lab run); what the boss start trigger does; the conditions of every trigger.",
+  notWritten: [
+    "The music, the objectives' own incoming and completion lines beyond waiting on them, the phases' sequences and action points.",
+    "The lobby's vex gate and arc effect objects, the AI objectives, the monitors and volumes of both bundles, the squad groups and pilots, the boss phase's arc objects, teleport checks and AI sequence, the invincible warp gate object and its filter.",
+    "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
+    COMMON_NOT_WRITTEN,
+  ],
+};
+
 export function readmesBatch14() {
-  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK, APOLLO, NITROGEN]) write(path.join(OUT, m.world, "README.md"), readme(m));
+  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK, APOLLO, NITROGEN, SPARK]) write(path.join(OUT, m.world, "README.md"), readme(m));
 }
