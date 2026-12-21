@@ -58,9 +58,7 @@
 #include "d1l/terms.h"
 #include "d1l/upload.h"
 #include "d1l/what_works.h"
-#ifdef D1L_WEBVIEW_UI
-#include "d1l/ui_bridge.h"
-#endif
+#include "d1l/ui_bridge.h"  // portable (d1l_core); the info poll uses it in both UIs
 #include "account_ui.h"
 #include "activity_picker.h"
 #include "mission_status.h"
