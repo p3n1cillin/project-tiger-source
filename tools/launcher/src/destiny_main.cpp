@@ -3096,6 +3096,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (_wcsicmp(argv[i], L"--orbit") == 0) { picked.push_back(d1l::Session::Orbit); autostart = kIdOrbit; }
             if (_wcsicmp(argv[i], L"--mission1") == 0) { picked.push_back(d1l::Session::Mission1); autostart = kIdMission; }
             if (_wcsicmp(argv[i], L"--tower") == 0) { picked.push_back(d1l::Session::Tower); autostart = kIdTower; }
+            if (_wcsicmp(argv[i], L"--test") == 0) app.testRequested = true;  // the --orbit/--mission1/--tower/--activity start goes to the Test server
             if (_wcsicmp(argv[i], L"--activity") == 0) {  // digits only: "168abc" and a missing value are usage errors
                 int n = 0;
                 if (i + 1 < argc && d1l::parseActivityIndex(narrow(argv[i + 1]), n)) cliActivity = n;
