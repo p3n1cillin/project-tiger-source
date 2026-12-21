@@ -64,6 +64,7 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-store-unlock-sync` | brings a saved account's unlock flags to the session's list, through the store's control file (backup first) |
 | `d1-canary` | the headless check a staged release passes |
 | `d1-retention`, `systemd/`, `install-systemd` | the hosted server's units, retention timer and sudoers rule |
+| `d1-keys-pull`, `d1-recycle-idle` (+ `systemd/` timers) | hosted server only: the tester keys from the website into the relay's keys file every minute (a failed fetch keeps the last good file); sets still on an older release restart once empty (after 04:00Z: a 10-minute notice in #tester-chat first). Not installed by `install-systemd` and not used by `up`. |
 | `sessions/*.env`, `activities.allow` | the session templates and the activity allowlist |
 | `d1h-common.sh`, `hosting.env.example` | the settings (`D1H_*`) every script reads |
 | `Containerfile`, `compose.yaml` | the container route (not yet run) |
