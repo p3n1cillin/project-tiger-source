@@ -879,18 +879,35 @@ fn quick_instance(req: &[u8], profile: &[u8]) -> Option<u64> {
     .then_some(instance)
 }
 
-/// The newest 403 taken: an equip that a newer one overtook while it waited is applied to the
-/// profile but not pushed, so rapid swaps push once (the newest), not each in turn.
-static LATEST_EQUIP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// The newest 403 already applied: an older one that reaches the state after it is dropped, so a
-/// late equip never puts back the weapon the player swapped away from.
-static DONE_EQUIP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// One player's 403s: the newest taken and the newest applied. An equip that a newer one overtook while
+/// it waited is applied to the profile but not pushed, so rapid swaps push once (the newest), not each in
+/// turn. An older one that reaches the state after a newer was applied is dropped, so a late equip never
+/// puts back the weapon the player swapped away from.
+#[derive(Clone, Copy, Default)]
+struct Equips {
+    latest: u64,
+    done: u64,
+}
 
-/// Marks an equip applied however its handler ends.
-struct DoneOnDrop(u64);
+/// `f` on `account`'s [`Equips`]: one player's swaps never overtake another's.
+fn equips<T>(account: u64, f: impl FnOnce(&mut Equips) -> T) -> T {
+    static EQUIPS: Mutex<BTreeMap<u64, Equips>> = Mutex::new(BTreeMap::new());
+    f(EQUIPS.lock().unwrap_or_else(|e| e.into_inner()).entry(account).or_default())
+}
+
+/// Takes the next ticket for an equip of `account`.
+fn take_equip(account: u64) -> u64 {
+    equips(account, |e| {
+        e.latest += 1;
+        e.latest
+    })
+}
+
+/// Marks an equip (account, ticket) applied however its handler ends.
+struct DoneOnDrop(u64, u64);
 impl Drop for DoneOnDrop {
     fn drop(&mut self) {
-        DONE_EQUIP.fetch_max(self.0, std::sync::atomic::Ordering::SeqCst);
+        equips(self.0, |e| e.done = e.done.max(self.1));
     }
 }
 
@@ -899,7 +916,8 @@ pub fn on_equip(req: Vec<u8>) {
     if off() {
         return;
     }
-    let ticket = LATEST_EQUIP.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let account = crate::env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+    let ticket = take_equip(account);
     spawn_as_player(move || {
         // A profile push already waiting for the client (e.g. the item manager's grant) goes first:
         // reading the store before it lands would push a profile without it after it (a grant that
@@ -911,12 +929,12 @@ pub fn on_equip(req: Vec<u8>) {
             tracing::warn!("      ⛔ vendor op NOT applied: {e:#}");
             return;
         }
-        let superseded = || LATEST_EQUIP.load(std::sync::atomic::Ordering::SeqCst) != ticket;
-        if DONE_EQUIP.load(std::sync::atomic::Ordering::SeqCst) > ticket {
+        let superseded = || equips(account, |e| e.latest) != ticket;
+        if equips(account, |e| e.done) > ticket {
             tracing::warn!("      equip #{ticket} dropped: a newer equip was applied first");
             return;
         }
-        let _done = DoneOnDrop(ticket);
+        let _done = DoneOnDrop(account, ticket);
         let result = (|| -> anyhow::Result<(String, u64)> {
             let instance = match quick_instance(&req, &st.profile) {
                 Some(i) => i,
@@ -1563,6 +1581,20 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_players_equip_does_not_overtake_anothers() {
+        let (a, b) = (0xD101_0000_0EE0_1001, 0xD101_0000_0EE0_2001);
+        let first = take_equip(a);
+        let other = take_equip(b);
+        drop(DoneOnDrop(b, other));
+        assert_eq!(equips(a, |e| (e.latest, e.done)), (first, 0), "b's equip leaves a's the newest, and not done");
+        let second = take_equip(a);
+        assert_ne!(equips(a, |e| e.latest), first, "a's own newer equip overtakes");
+        drop(DoneOnDrop(a, second));
+        drop(DoneOnDrop(a, first));
+        assert_eq!(equips(a, |e| e.done), second, "a late older one does not move it back");
+    }
+
     #[test]
     fn a_created_item_carries_its_light_only_with_the_knob() {
         let mut tpl = vec![0u8; 0xB8];
