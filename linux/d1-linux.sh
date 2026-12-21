@@ -623,6 +623,8 @@ EOF
     fi
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
+    # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added
+    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$HOME/.d1reimagined/player-store}$D1_STORE_SUFFIX"
     # The Mission 1 session has no player store (the ready-made tutorial Guardian is served from files); creation needs the store, so
     # that session gets the same store knobs as the Orbit session (ps4/profiles/full-game.env). Its tutorial files seed the store's
     # first sign-on, then the created look and the class's starting kit are applied over them.
@@ -922,7 +924,7 @@ cmd_store_dir() {
     done < "$tmp/profile/server.env"
     rm -rf "$tmp"
     (( found )) || dir="${D1_STORE_DIR:-}"
-    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}"
+    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
 }
 
 # Exit 0 when a This PC session is running, from any source (this script's pid file, or the servers' ports taken by something), else 1.

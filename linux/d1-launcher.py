@@ -2800,6 +2800,8 @@ def activity_problem(activities, hosted, index):
     return ""
 
 
+TEST_ONLY_MENU = ("Missions && strikes",)     # Launcher menu entries that belong to the Test server only
+
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
     def __init__(self):
@@ -3155,6 +3157,7 @@ class Launcher(QMainWindow):
         """self.web: the built React UI in a QWebEngineView with window.chrome.webview over QWebChannel; None (and web_note says why) when
         PyQt6-WebEngine or the built UI is missing, and the widget home is used."""
         self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
+        self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
         self.ui_info = {"players": "", "rotation": "", "status": ""}
         if QWebEngineView is None:
             self.web_note = WEB_MISSING
@@ -3196,7 +3199,26 @@ class Launcher(QMainWindow):
                          ("Diagnostics", lambda: self.go(3)), ("Missions && strikes", self.open_activities), ("Send report...", self.on_send_report),
                          ("Copy report", self.copy_report), ("Check for updates", self.on_check_update),
                          ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
-            menu.addAction(text).triggered.connect(lambda _checked=False, f=fn: f())
+            act = menu.addAction(text)
+            act.triggered.connect(lambda _checked=False, f=fn, t=text: f() if t not in TEST_ONLY_MENU or self.test_allowed() else None)
+            if text in TEST_ONLY_MENU:
+                self.test_actions.append(act)
+
+    def test_allowed(self):
+        """Test-only features (session picker, activities, teleport, item manager, lab toggles): not while a Play mode is the chosen one."""
+        if bridge.test_refused(self.ui_mode):
+            self.say("web UI refused a test-only action: it is for the Test server")
+            return False
+        return True
+
+    def set_ui_mode(self, mode):
+        self.ui_mode = mode
+        for a in self.test_actions:
+            a.setVisible(not bridge.test_refused(mode))
+        if mode == "test-this-pc":          # its own Guardian: the This PC store folder with a suffix (d1-linux.sh reads it)
+            os.environ["D1_STORE_SUFFIX"] = "-test"
+        else:
+            os.environ.pop("D1_STORE_SUFFIX", None)
 
     def ui_receive(self, text):
         act, why = bridge.parse_action(text)
@@ -3253,15 +3275,19 @@ class Launcher(QMainWindow):
     def ui_home_play(self, act):
         if self.proc is not None or self.ui_update:
             return
-        mode, session, activity = act["mode"], act.get("session", "orbit") if act["mode"] == "test" else "orbit", act.get("activity", 0)
-        if mode == "this-pc":
+        mode = act["mode"]
+        test = mode in bridge.TEST_MODES
+        local = mode in bridge.LOCAL_MODES
+        session, activity = (act.get("session", "orbit"), act.get("activity", 0)) if test else ("orbit", 0)
+        self.set_ui_mode(mode)
+        if local:
             self.rb_local.setChecked(True)
         else:
             self.rb_hosted.setChecked(True)
-        self.qs.setValue("servers", "local" if mode == "this-pc" else "hosted")
+        self.qs.setValue("servers", "local" if local else "hosted")
         self.test_relay = read_test_relay() if mode == "test" else ""
         self.on_mode()
-        if activity and mode == "test" and session == "mission1":
+        if activity and mode == "test" and session == "mission1":      # activities start on a hosted server only
             self.play_activity(activity)
             return
         for i in range(self.session.count()):
@@ -3271,6 +3297,8 @@ class Launcher(QMainWindow):
 
     # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
+        if not self.test_allowed():
+            return
         write_env({"D1_TELEPORT": "1" if act["enabled"] else "0"})
         if "D1_TELEPORT" in self.f:
             self.f["D1_TELEPORT"].setChecked(act["enabled"])
@@ -3278,6 +3306,8 @@ class Launcher(QMainWindow):
 
     # tools/open-items
     def ui_tools_open_items(self, act):
+        if not self.test_allowed():
+            return
         self.on_items()
 
     # friends/action: the answer is the state/friends message; no key means "not available"

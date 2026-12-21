@@ -26,7 +26,9 @@ HANDLERS = {
     "window/close": "ui_window_close",
     "open/external": "ui_open_external",
 }
-MODES = ("ours", "this-pc", "test")
+MODES = ("ours", "this-pc", "test", "test-this-pc")
+TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker, activities, teleport, items, lab toggles) is for these only
+LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
@@ -66,8 +68,8 @@ def parse_action(text):
         return None, "unknown external target"
     if kind == "home/play":
         if p.get("mode") not in MODES:
-            return None, "home/play requires payload.mode of ours, this-pc or test"
-        if p.get("mode") == "test" and "session" in p:
+            return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"
+        if p.get("mode") in TEST_MODES and "session" in p:
             if p["session"] not in SESSIONS:
                 return None, "unknown session"
             act = p.get("activity")
@@ -81,6 +83,11 @@ def parse_action(text):
         if p["op"] != "refresh" and not name_ok(p.get("name")):
             return None, "friends/action requires a valid payload.name"
     return {"type": kind, **p}, ""
+
+
+def test_refused(mode):
+    """True when `mode` (the last Play's) is one of the two Play modes: the test-only actions are refused there. None (no Play yet): the page decides."""
+    return mode in ("ours", "this-pc")
 
 
 def message(kind, payload):

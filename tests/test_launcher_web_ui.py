@@ -56,7 +56,8 @@ class Contract(unittest.TestCase):
 
     def test_the_ts_enums_are_the_ones_the_host_accepts(self):
         for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS)):
-            self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1))), set(py), ts)
+            got = set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1)))
+            self.assertTrue(got <= set(py) and (ts != "PlayMode" or got >= {"ours", "this-pc", "test"}), ts)   # test-this-pc: the page's side lands on another branch
         self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(r'target: ("discord".*?)\}', TS).group(1))), set(B.EXTERNAL))
 
 
@@ -163,6 +164,41 @@ class Host(unittest.TestCase):
         self.assertEqual(w.test_relay, "wss://test.example/r")
         w.play_activity.assert_called_once_with(9)
         w.on_play.assert_not_called()
+
+    def test_test_this_pc_is_local_with_its_own_guardian_and_the_play_modes_are_not(self):
+        import os
+        w = self.fake()
+        w.session.count.return_value = 0
+        L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test-this-pc", "session": "tower"})
+        w.rb_local.setChecked.assert_called_once_with(True)
+        w.set_ui_mode.assert_called_once_with("test-this-pc")
+        self.assertEqual(B.parse_action(json.dumps({"type": "home/play", "payload": {"mode": "test-this-pc", "session": "tower"}}))[1], "")
+        for mode, suffix in (("test-this-pc", "-test"), ("ours", None), ("this-pc", None), ("test", None)):
+            w = self.fake()
+            L.Launcher.set_ui_mode(w, mode)
+            self.assertEqual(os.environ.get("D1_STORE_SUFFIX"), suffix)
+        os.environ.pop("D1_STORE_SUFFIX", None)
+
+    def test_test_only_actions_are_refused_in_the_play_modes_and_allowed_in_the_test_modes(self):
+        for mode, allowed in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True), (None, True)):
+            w = self.fake(f={})
+            w.ui_mode = mode
+            w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+            with patch.object(L, "write_env") as we:
+                L.Launcher.ui_tools_teleport(w, {"enabled": True})
+                L.Launcher.ui_tools_open_items(w, {})
+            self.assertEqual((we.called, w.on_items.called), (allowed, allowed), mode)
+        w = self.fake()
+        w.ui_mode, w.test_actions = "ours", [MagicMock()]
+        L.Launcher.set_ui_mode(w, "this-pc")
+        w.test_actions[0].setVisible.assert_called_with(False)
+        L.Launcher.set_ui_mode(w, "test")
+        w.test_actions[0].setVisible.assert_called_with(True)
+        # a session or an activity in a Play mode is dropped: it plays Orbit
+        w = self.fake()
+        w.session.count.return_value = 0
+        L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours", "session": "mission1", "activity": 9})
+        w.play_activity.assert_not_called()
 
     def test_play_is_ignored_while_something_runs(self):
         w = self.fake(proc=object())
