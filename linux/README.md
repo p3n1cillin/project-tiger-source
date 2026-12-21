@@ -301,3 +301,14 @@ commit, your distribution and GPU, and the run folder's `emulator.log` with game
 
 `net-down` (if you used `net-up`). The files the script wrote are in `$D1_DATA`; `config` left backups beside `config.json`
 and `users.json` (`*.d1-backup-*`). Your dump was never changed.
+
+## The same launcher screen as Windows
+
+`d1-launcher.py` shows the React screen of the Windows launcher (`tools/launcher/ui`, built with `npm ci && npm run build`) in Qt's web
+engine: the same three ways to play (Our servers, Our servers hosted on this PC, Test server), the same info panels, friends and test tools.
+It needs `PyQt6` and `PyQt6-WebEngine` (Fedora `python3-pyqt6-webengine`, Debian or Ubuntu `python3-pyqt6.qtwebengine`, or
+`pip install PyQt6 PyQt6-WebEngine`). The release zip carries the built files in `linux/ui/` (a source checkout uses `tools/launcher/ui/dist`);
+`d1_ui_bridge.py` is the host side of the page's bridge (`tools/launcher/ui/src/bridge/messages.ts`), served from `127.0.0.1` and open to nothing else.
+Without PyQt6-WebEngine, or without the built files, the older widget window opens and says what to install. Setup, Settings, Diagnostics and the
+report screens stay Qt pages: reach them from the **Launcher** menu. Offline checks: `tests/test_launcher_web_ui.py`. The macOS launcher is this same file
+(`macos/d1-launcher.py` in the macOS zip), driving `d1-mac.sh`.

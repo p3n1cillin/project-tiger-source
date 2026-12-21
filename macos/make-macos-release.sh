@@ -12,6 +12,10 @@
 #   --macos-src folder with d1-mac.sh, d1-profile.py, d1-self-to-elf.py, mission1.env, README.md, MACOS-RELEASE.md and
 #               Play-macOS.command (default: the folder this script is in). They replace the base's own macos/ files,
 #               so an older base still gets the current runner.
+#   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
+#               launcher shows. Required unless --allow-missing; it goes to macos/ui/.
+#   --launcher-src folder with d1-launcher.py and d1_ui_bridge.py, the one launcher Linux and macOS share (default: ../linux of this script).
+#               They go to macos/.
 #   --moltenvk  folder with MoltenVK's libMoltenVK.dylib and MoltenVK_icd.json (and LICENSE, VERSION.txt if present): the Vulkan
 #               driver d1-mac.sh uses on an Intel Mac. It goes to bin/macos/moltenvk/. Optional here; the workflow always gives it.
 #   --emulator-commit the fork commit the emulator was built from; it must be the one the base's RELEASE.txt names
@@ -24,25 +28,27 @@
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-24)
+# (help: lines 4-28)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; emu=""; mvk=""; out=""; msrc="$HERE"; allow=0; enote=""; ecommit=""
+base=""; servers=""; emu=""; mvk=""; out=""; msrc="$HERE"; lsrc="$HERE/../linux"; ui=""; allow=0; enote=""; ecommit=""
 while [[ $# -gt 0 ]]; do
-    case "$1" in --base|--servers|--emulator|--moltenvk|--out|--macos-src|--emulator-note|--emulator-commit)
+    case "$1" in --base|--servers|--emulator|--moltenvk|--out|--macos-src|--emulator-note|--emulator-commit|--ui-dist|--launcher-src)
         [[ $# -ge 2 ]] || { echo "make-macos-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
     case "$1" in
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --emulator) emu="$2"; shift 2 ;;
         --moltenvk) mvk="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --macos-src) msrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
-        --emulator-commit) ecommit="$2"; shift 2 ;;
-        -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
+        --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;; --launcher-src) lsrc="$2"; shift 2 ;;
+        -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
 die() { echo "make-macos-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
 for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env Play-macOS.command; do [[ -f "$msrc/$f" ]] || die "missing $msrc/$f"; done
+for f in d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
+[[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
 emubin=""
 if [[ $allow -eq 0 ]]; then
@@ -91,6 +97,10 @@ for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env README.md Play-m
     case "$f" in *.sh|*.command|*.py) mode=755 ;; *) mode=644 ;; esac
     install -m $mode "$msrc/$f" "$dst/macos/$f"
 done
+# the launcher is the Linux one: one program, one UI (it picks d1-mac.sh itself)
+install -m 755 "$lsrc/d1-launcher.py" "$dst/macos/d1-launcher.py"
+install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/macos/d1_ui_bridge.py"
+if [[ -f "$ui/index.html" ]]; then mkdir -p "$dst/macos/ui" && cp -R "$ui/." "$dst/macos/ui/"; fi
 if [[ $allow -eq 0 ]]; then
     for b in "${need_bins[@]}"; do install -m 755 "$servers/$b" "$dst/bin/macos/servers/$b"; done
     # the emulator: the folder that holds shadps4, as it is (the Vulkan driver files sit beside the program)

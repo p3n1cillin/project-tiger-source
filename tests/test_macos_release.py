@@ -119,6 +119,13 @@ class BuildTests(unittest.TestCase):
     def run_make(self, work: Path, *extra: str):
         return subprocess.run([self.bash, str(MAKE), *extra], capture_output=True, text=True, cwd=work, stdin=subprocess.DEVNULL)
 
+    def make_ui(self, work: Path) -> str:
+        ui = work / "ui-dist"
+        (ui / "assets").mkdir(parents=True)
+        (ui / "index.html").write_text("<html></html>")
+        (ui / "assets" / "app.js").write_text("x")
+        return str(ui)
+
     def make_base(self, work: Path) -> Path:
         base = work / "base"
         (base / "bin" / "servers").mkdir(parents=True)
@@ -166,7 +173,7 @@ class BuildTests(unittest.TestCase):
             emu.mkdir(parents=True)
             (emu / "shadps4").write_text("emu")
             (emu / "libvulkan.dylib").write_text("vk")
-            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(work / "emu")]
+            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(work / "emu"), "--ui-dist", self.make_ui(work)]
             bad = self.run_make(work, *args, "--emulator-commit", "ffffffffff", "--out", str(work / "bad.zip"))
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("not the release's emulator commit", bad.stderr)
@@ -175,7 +182,8 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(ok.returncode, 0, ok.stderr)
             names = subprocess.run(["unzip", "-Z1", str(out)], capture_output=True, text=True).stdout.split()
             top = "ProjectTiger-macos-9.9.9/"
-            for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command"):
+            for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command",
+                      "macos/d1-launcher.py", "macos/d1_ui_bridge.py", "macos/ui/index.html", "macos/ui/assets/app.js"):
                 self.assertIn(top + n, names)
             rel = subprocess.run(["unzip", "-p", str(out), top + "RELEASE.txt"], capture_output=True, text=True).stdout.splitlines()
             self.assertEqual(rel[0], "Project Tiger tester release 9.9.9")
@@ -196,7 +204,7 @@ class BuildTests(unittest.TestCase):
             mvk.mkdir()
             (mvk / "libMoltenVK.dylib").write_text("vk")
             (mvk / "MoltenVK_icd.json").write_text("{}")
-            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(emu)]
+            args = ["--base", str(base), "--servers", str(servers), "--emulator", str(emu), "--ui-dist", self.make_ui(work)]
             bad = self.run_make(work, *args, "--moltenvk", str(work / "nope"), "--out", str(work / "bad.zip"))
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("missing", bad.stderr)
@@ -207,6 +215,20 @@ class BuildTests(unittest.TestCase):
             top = "ProjectTiger-macos-9.9.9/"
             for n in ("bin/macos/moltenvk/libMoltenVK.dylib", "bin/macos/moltenvk/MoltenVK_icd.json"):
                 self.assertIn(top + n, names)
+
+    def test_a_full_build_needs_the_built_ui(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            base = self.make_base(work)
+            servers = work / "servers"
+            servers.mkdir()
+            for b in SERVERS:
+                (servers / b).write_text("bin")
+            (work / "emu").mkdir()
+            (work / "emu" / "shadps4").write_text("emu")
+            r = self.run_make(work, "--base", str(base), "--servers", str(servers), "--emulator", str(work / "emu"), "--out", str(work / "o.zip"))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--ui-dist", r.stderr)
 
     def test_refuses_game_data(self):
         with tempfile.TemporaryDirectory() as tmp:

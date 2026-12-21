@@ -61,6 +61,17 @@ jobs:
         with: { ref: "${{ inputs.release_tag || github.event.release.tag_name }}" }
       - name: Tools
         run: (sudo apt-get -o Acquire::Retries=3 update || echo "::warning::apt-get update reported an error; installing from the index that was fetched") && sudo apt-get -o Acquire::Retries=3 install -y protobuf-compiler libatomic1 uuid-dev pkg-config zip unzip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/launcher/ui/package-lock.json
+      - name: Build the launcher UI (the React screen the Windows launcher shows)
+        working-directory: tools/launcher/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
       - uses: dtolnay/rust-toolchain@stable
       - name: Build the servers
         working-directory: ps4/d1-server
@@ -126,7 +137,7 @@ jobs:
           EMU_TAG: ${{ steps.emu.outputs.tag }}
         run: |
           bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
-            --appimage shadPS4.AppImage --linux-src linux --emulator-commit "$COMMIT" \
+            --appimage shadPS4.AppImage --linux-src linux --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
             --emulator-note "AppImage from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
           sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
@@ -136,7 +147,8 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS-linux.txt
           unzip -q "ProjectTiger-linux-$VERSION.zip" -d out && d=$(ls -d out/*/)
-          bash -n "$d/linux/d1-linux.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py"
+          bash -n "$d/linux/d1-linux.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py" "$d/linux/d1_ui_bridge.py"
+          test -f "$d/linux/ui/index.html"
           test -x "$d/bin/linux/shadPS4.AppImage" && test -x "$d/bin/linux/servers/d1-relay"
           grep -q "^Linux build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
           (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)

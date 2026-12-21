@@ -30,6 +30,16 @@ else
     fi
 fi
 
+# The same launcher window as Windows and Linux (the React screen in Qt's web engine); the text menu below is the fallback without it.
+LAUNCHER="$ROOT/macos/d1-launcher.py"; [[ -f "$LAUNCHER" ]] || LAUNCHER="$ROOT/d1-launcher.py"
+if [[ -f "$LAUNCHER" ]]; then
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import PyQt6.QtWidgets, PyQt6.QtWebEngineWidgets' 2>/dev/null; then
+        exec python3 "$LAUNCHER" "$@"
+    fi
+    say "The launcher window needs Python 3 with PyQt6 and PyQt6-WebEngine:  python3 -m pip install --user PyQt6 PyQt6-WebEngine"
+    say "Until then this text menu does the same things."
+fi
+
 have_game() { grep -q '^D1_GAME=' "$CONF" 2>/dev/null || [[ -n "${D1_GAME:-}" ]]; }
 set_game() {
     say "Drag your decrypted Destiny dump folder (the one holding eboot.bin and sce_sys) into this window, then press Return."
