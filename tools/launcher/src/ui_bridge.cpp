@@ -371,6 +371,22 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         }
         return act;
     }
+    if (kind == "home/open") {
+        const Json* payload = doc.find("payload");
+        const Json* target = payload ? payload->find("target") : nullptr;
+        if (!target || !target->isString()) {
+            act.error = "home/open requires payload.target";
+            return act;
+        }
+        const std::string& t = target->asString();
+        if (t != "settings" && t != "setup" && t != "report-send" && t != "report-save" && t != "activities" && t != "known-issues" && t != "updates") {
+            act.error = "unknown home target";
+            return act;
+        }
+        act.type = ActionType::HomeOpen;
+        act.target = t;
+        return act;
+    }
     if (kind == "settings/set-language") {
         const Json* payload = doc.find("payload");
         const Json* id = payload ? payload->find("id") : nullptr;

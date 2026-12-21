@@ -47,6 +47,23 @@ describe("HomeScreen", () => {
   });
 });
 
+describe("Home buttons", () => {
+  it("each opens its screen through home/open, and a non-tester release has only Options and Known issues", () => {
+    const onAction = vi.fn();
+    render(<HomeScreen info={info} friends={noFriends} releaseLabel="" onAction={onAction} />);
+    for (const name of ["Options", "Setup", "Send report", "Save report", "Known issues", "Check for updates", "Missions & strikes"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+    expect(onAction.mock.calls.map(([a]) => a.payload.target)).toEqual(
+      ["settings", "setup", "report-send", "report-save", "known-issues", "updates", "activities"]);
+    cleanup();
+    render(<HomeScreen info={info} friends={noFriends} releaseLabel="" testerMode={false} onAction={onAction} />);
+    expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Options" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Known issues" })).toBeTruthy();
+  });
+});
+
 describe("Language", () => {
   it("shows the current language in its own name, offers the shipped ones, and sends the chosen id", () => {
     const onAction = vi.fn();

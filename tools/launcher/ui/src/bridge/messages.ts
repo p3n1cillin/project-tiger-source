@@ -56,6 +56,9 @@ export interface FriendsUpdate {
 export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
+// The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
+export const HOME_TARGETS = ["settings", "setup", "report-send", "report-save", "activities", "known-issues", "updates"] as const;
+export type HomeTarget = (typeof HOME_TARGETS)[number];
 
 export type HostMessage =
   | { type: "init"; payload: InitState }
@@ -67,6 +70,7 @@ export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession; activity?: number } }
+  | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }

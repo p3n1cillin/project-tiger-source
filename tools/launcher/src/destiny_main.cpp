@@ -210,6 +210,7 @@ struct App {
     d1ui::PickerState picker;
     d1ui::PickerAct pickerPending;
     bool retryUpdateAsked = false;
+    std::vector<std::string> launchArgs;  // this run's arguments, for a manual "Check for updates" from the web home
     bool updatingRestart = false;
     bool autoReportSent = false;
     std::wstring reportNote;         // "Report sent (R-...)": shown on Home until reportNoteUntil (GetTickCount64)
@@ -2388,6 +2389,8 @@ void postWebUiState() {
 
 bool webHomeShown();
 void syncWebHome();
+void showWebUiUpdate(HINSTANCE instance);
+void enterNormalStart();
 
 void webUiMessage(const std::string& json) {
     if (!app.webUi) return;
@@ -2430,6 +2433,43 @@ void webUiMessage(const std::string& json) {
             invalidate();
         }
         break;
+    case d1l::ActionType::HomeOpen: {  // the old home's buttons: each sets the same HomeAct the ImGui button did (run after the frame), or checks for updates
+        if (app.phase != Phase::Choose || !webHomeShown()) break;
+        const std::string& t = action.target;
+        const bool tester = d1l_wizard::testerMode();
+        if (t == "updates") {  // the start-up check again: the update screen, then Home (or the restart into the new release)
+            const std::wstring root = d1lw::ownExeDir();
+            d1l::Version installed;
+            if (!tester || root.empty() || !d1l::installedVersion(readFile(root + L"\\RELEASE.txt"), installed)) {
+                d1ui::modalShow("Check for updates", "This is not a release folder, so the launcher does not update it.", {{"OK", 1, true}});
+                invalidate();
+                break;
+            }
+            app.phase = Phase::Updating;
+            app.deferredAutostart = 0;
+            app.webInfoSent.clear();  // so the home is sent again when the check ends
+            showWebUiUpdate(GetModuleHandleW(nullptr));
+            d1_update::start({app.window, root, installed, app.launchArgs, logEvent});
+            break;
+        }
+        d1ui::HomeAct act;
+        if (t == "settings") act.kind = d1ui::HomeKind::OpenSettings;
+        else if (t == "known-issues") act.kind = d1ui::HomeKind::KnownIssues;
+        else if (!tester) break;  // Setup and the reports are a tester release's buttons
+        else if (t == "setup") act.kind = d1ui::HomeKind::OpenSetup;
+        else if (t == "report-send") act.kind = d1ui::HomeKind::SendReport;
+        else if (t == "report-save") act.kind = d1ui::HomeKind::BugReport;
+        else if (t == "activities") {  // test-only, and on Our servers only, as the ImGui home's button is
+            if (d1_hosted::servers(true) != d1l::Servers::Hosted) {
+                logEvent(L"Web UI refused a test-only action: Missions & strikes needs the Test server on Our servers");
+                break;
+            }
+            act.kind = d1ui::HomeKind::PickActivity;
+        }
+        app.pending = act;
+        invalidate();
+        break;
+    }
     case d1l::ActionType::Friends:
         friendsRequest(action.target, action.name);
         break;
@@ -2480,7 +2520,7 @@ bool webHomeShown() { return app.webUi && app.webUi->isVisible() && app.phase ==
 void syncWebHome() {
     if (app.webHomeFailed || app.phase == Phase::Updating) return;
     const bool want = app.phase == Phase::Choose && !app.termsGate && !app.termsReadOnly && !d1ui::modalOpen() && !d1_upload::isOpen() &&
-                      !d1l_wizard::isOpen() && !d1l_settings::isOpen() && !d1l_account::isOpen();
+                      !d1l_wizard::isOpen() && !d1l_settings::isOpen() && !d1l_account::isOpen() && !app.pickerOpen;
     if (want && !app.webUi) {
         app.webUi = std::make_unique<d1ui::WebViewHost>();
         if (!app.webUi->create(app.window, GetModuleHandleW(nullptr), webUiMessage)) {
@@ -3210,6 +3250,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 1;
     }
     const std::wstring installRoot = d1lw::ownExeDir();
+    app.launchArgs = rawArgs;
     if (!hadUpdatedFrom && !installRoot.empty()) {
         d1_update::recoverInterruptedSwap(installRoot, logEvent);
         if (app.root.empty()) app.root = findRoot();

@@ -3323,6 +3323,15 @@ class Launcher(QMainWindow):
             self.f["D1_TELEPORT"].setChecked(act["enabled"])
         self.ui_push()
 
+    # home/open: the screens the old home's buttons opened (the Launcher menu's entries); Missions & strikes is test-only
+    def ui_home_open(self, act):
+        target = act["target"]
+        if target == "activities" and not self.test_allowed():
+            return
+        {"settings": lambda: self.go(2), "setup": lambda: self.go(1), "report-send": self.on_send_report, "report-save": self.copy_report,
+         "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)),
+         "updates": self.on_check_update}[target]()
+
     # tools/open-items
     def ui_tools_open_items(self, act):
         if not self.test_allowed():

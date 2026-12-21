@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from "vitest";
-import { parseHostMessage } from "./messages";
+import { HOME_TARGETS, parseHostMessage } from "./messages";
 
 const update = {
   phase: "updating",
@@ -41,5 +41,11 @@ describe("home messages", () => {
     expect(parseHostMessage({ type: "state/friends", payload: ok })).toEqual({ type: "state/friends", payload: ok });
     expect(parseHostMessage({ type: "state/friends", payload: { error: "No." } })).toEqual({ type: "state/friends", payload: { error: "No." } });
     expect(parseHostMessage({ type: "state/friends", payload: { ...ok, friends: [{ name: 1 }] } })).toBeNull();
+  });
+});
+
+describe("home/open targets", () => {
+  it("are exactly the seven the hosts accept", () => {
+    expect([...HOME_TARGETS]).toEqual(["settings", "setup", "report-send", "report-save", "activities", "known-issues", "updates"]);
   });
 });

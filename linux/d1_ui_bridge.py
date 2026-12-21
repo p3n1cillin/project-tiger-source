@@ -20,6 +20,7 @@ HANDLERS = {
     "ui/ready": "ui_ready",
     "update/retry": "ui_update_retry",
     "home/play": "ui_home_play",
+    "home/open": "ui_home_open",
     "settings/set-language": "ui_set_language",
     "tools/teleport": "ui_tools_teleport",
     "tools/open-items": "ui_tools_open_items",
@@ -33,6 +34,7 @@ LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
+HOME_TARGETS = ("settings", "setup", "report-send", "report-save", "activities", "known-issues", "updates")      # "activities" is test-only
 LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 shipped (emulator General console_language); 1 = English
 INFO_MAX = 16 * 1024
 PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends"
@@ -68,6 +70,8 @@ def parse_action(text):
         return None, "unknown action type: " + kind
     if kind == "open/external" and p.get("target") not in EXTERNAL:
         return None, "unknown external target"
+    if kind == "home/open" and p.get("target") not in HOME_TARGETS:
+        return None, "unknown home target"
     if kind == "home/play":
         if p.get("mode") not in MODES:
             return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"

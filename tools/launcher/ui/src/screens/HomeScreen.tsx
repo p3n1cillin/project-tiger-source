@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LANGUAGES, type ClientAction, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
+import { LANGUAGES, type ClientAction, type HomeTarget, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
 import { FriendsPanel, type FriendsView } from "./FriendsPanel";
 
 interface HomeScreenProps {
   info: InfoState;
   friends: FriendsView;
   releaseLabel: string;
+  testerMode?: boolean;  // a tester release: Setup, the reports and the update check are its buttons (as on the old home)
   onAction: (action: ClientAction) => void;
 }
 
@@ -36,7 +37,7 @@ function Choice({ title, text, onPlay, extra, children }: { title: string; text:
   );
 }
 
-export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreenProps) {
+export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onAction }: HomeScreenProps) {
   const [session, setSession] = useState<TestSession>("orbit");
   const [activity, setActivity] = useState("");
   const play = (mode: PlayMode) => {
@@ -46,9 +47,23 @@ export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreen
       payload: mode !== "test" && mode !== "test-this-pc" ? { mode } : session === "mission1" && n > 0 ? { mode, session, activity: n } : { mode, session },
     });
   };
+  const open = (target: HomeTarget) => onAction({ type: "home/open", payload: { target } });
+  const tools: { target: HomeTarget; label: string; tester: boolean }[] = [
+    { target: "settings", label: "Options", tester: false },
+    { target: "setup", label: "Setup", tester: true },
+    { target: "report-send", label: "Send report", tester: true },
+    { target: "report-save", label: "Save report", tester: true },
+    { target: "known-issues", label: "Known issues", tester: false },
+    { target: "updates", label: "Check for updates", tester: true },
+  ];
   return (
     <main className="min-h-screen bg-background p-6 text-foreground">
-      <h1 className="mb-6 text-xl font-semibold">Project Tiger</h1>
+      <h1 className="mb-4 text-xl font-semibold">Project Tiger</h1>
+      <nav aria-label="Launcher" className="mb-6 flex flex-wrap gap-2">
+        {tools.filter((t) => testerMode || !t.tester).map((t) => (
+          <Button key={t.target} size="sm" variant="outline" onClick={() => open(t.target)}>{t.label}</Button>
+        ))}
+      </nav>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Ways to play" className="flex flex-col gap-4">
           <Choice title="Our servers" text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
@@ -95,6 +110,7 @@ export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreen
                 <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
               </div>
             </fieldset>
+            <Button size="sm" variant="outline" className="mb-4" onClick={() => open("activities")}>Missions &amp; strikes</Button>
           </Choice>
         </section>
         <aside aria-label="Information" className="flex flex-col gap-3">

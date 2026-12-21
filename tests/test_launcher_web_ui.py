@@ -225,6 +225,26 @@ class Host(unittest.TestCase):
     def test_the_bridge_only_runs_on_our_own_loopback_origin(self):
         self.assertIn('location.origin !== "__ORIGIN__"', B.SHIM)
 
+    def test_home_open_takes_exactly_the_seven_targets_and_activities_is_test_only(self):
+        for good in B.HOME_TARGETS:
+            self.assertEqual(B.parse_action(json.dumps({"type": "home/open", "payload": {"target": good}}))[1], "", good)
+        self.assertEqual(len(B.HOME_TARGETS), 7)
+        for bad in ("discord", "", None, 5, "Settings"):
+            self.assertIsNone(B.parse_action(json.dumps({"type": "home/open", "payload": {"target": bad}}))[0], bad)
+        self.assertIsNone(B.parse_action('{"type": "home/open"}')[0])
+        for mode, called in (("ours", False), ("this-pc", False), ("test", True), (None, True)):
+            w = self.fake(ui_mode=mode)
+            w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+            L.Launcher.ui_home_open(w, {"target": "activities"})
+            self.assertEqual(w.open_activities.called, called, mode)
+        w = self.fake(ui_mode="ours")
+        w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+        L.Launcher.ui_home_open(w, {"target": "updates"})
+        L.Launcher.ui_home_open(w, {"target": "report-save"})
+        L.Launcher.ui_home_open(w, {"target": "setup"})
+        self.assertTrue(w.on_check_update.called and w.copy_report.called)
+        w.go.assert_called_once_with(1)
+
     def test_the_language_is_the_launcher_knob_and_only_shipped_ids_are_accepted(self):
         for good in (0, 1, 2, 3, 4, 5, 17):
             self.assertEqual(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": good}}))[1], "", good)
