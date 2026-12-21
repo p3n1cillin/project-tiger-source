@@ -1108,7 +1108,59 @@ static void* watchdog(void* arg) {
 void d1_hle_init(void);
 void d1_gpu_summary(void);
 
+#ifdef _WIN32
+// Started in the emulator's place by Start-D1ContainedBoot.ps1 (the launcher's "Run without the emulator" option) as
+// "<exe> [-p PATCH | -i] -g BASE\eboot.bin". The patch is D1_PATCHES; the game is the update beside the base (BASE-UPDATE,
+// where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
+// (<exe folder>\user\log\shad_log.txt). D1_NET_CONTAINED (the relay's host side) becomes D1_NET_REDIRECT, and the boot's
+// gate, the emulator's confirmation line, is written once that is so. Returns the game folder, or NULL when not started so.
+static const char* emu_style_start(int argc, char** argv) {
+    const char *patch = NULL, *game = NULL;
+    for (int i = 1; i + 1 < argc; i++) {
+        if (!strcmp(argv[i], "-p")) patch = argv[++i];
+        else if (!strcmp(argv[i], "-g")) game = argv[++i];
+    }
+    if (!game) return NULL;
+    static char base[4096], upd[4120], logf[4200];
+    snprintf(base, sizeof base, "%s", game);
+    char* cut = strrchr(base, '\\');
+    char* cut2 = strrchr(base, '/');
+    if (cut2 > cut) cut = cut2;
+    if (cut) *cut = 0;
+    snprintf(upd, sizeof upd, "%s-UPDATE/eboot.bin", base);
+    if (access(upd, 0) == 0) snprintf(upd, sizeof upd, "%s-UPDATE", base);
+    else snprintf(upd, sizeof upd, "%s", base);
+    _putenv_s("D1_BASE", base);
+    if (patch && !getenv("D1_PATCHES")) _putenv_s("D1_PATCHES", patch);
+    snprintf(logf, sizeof logf, "%s", _pgmptr);
+    cut = strrchr(logf, '\\');
+    if (cut) *cut = 0;
+    size_t n = strlen(logf);
+    snprintf(logf + n, sizeof logf - n, "/user");
+    mkdir(logf, 0755);
+    n = strlen(logf);
+    snprintf(logf + n, sizeof logf - n, "/log");
+    mkdir(logf, 0755);
+    n = strlen(logf);
+    snprintf(logf + n, sizeof logf - n, "/shad_log.txt");
+    if (freopen(logf, "w", stderr)) {
+        _dup2(_fileno(stderr), _fileno(stdout));
+        setvbuf(stdout, NULL, _IONBF, 0);
+    }
+    const char* host = getenv("D1_NET_CONTAINED");
+    if (host && *host) {
+        if (!getenv("D1_NET_REDIRECT")) _putenv_s("D1_NET_REDIRECT", host);
+        d1_log("D1 contained network: %s -> %s", getenv("D1_GUEST_IP") ? getenv("D1_GUEST_IP") : "10.77.0.2", host);
+    }
+    return upd;
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    const char* emu_game = emu_style_start(argc, argv);
+    if (emu_game) { argc = 2; argv[1] = (char*)emu_game; }
+#endif
     if (argc < 2) usage();
     g_app0 = realpath(argv[1], NULL);
     if (!g_app0) die("cannot open %s", argv[1]);

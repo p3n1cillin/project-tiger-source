@@ -19,6 +19,7 @@ const char* d1_user_name(void) {
     static char name[17];
     if (!name[0]) {
         const char* n = getenv("D1_USER_NAME");
+        if (!n || !*n) n = getenv("D1_PLAYER_NAME");  // the launcher's own name for it (the contained boot passes it on)
         size_t len = n ? strlen(n) : 0;
         int ok = len >= 3 && len <= 16;
         for (size_t i = 0; ok && i < len; i++)

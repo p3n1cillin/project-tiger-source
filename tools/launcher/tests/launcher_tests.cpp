@@ -195,6 +195,11 @@ int main() {
     LauncherSettings f60;
     f60.fps60 = true;
     EXPECT(settingsToKnobs(f60).at("D1_LAUNCHER_FPS60") == "1" && settingsFromKnobs(settingsToKnobs(f60)).fps60);
+    // "Run without the emulator": off by default, the launcher-only key, read back.
+    EXPECT(!settingsFromKnobs({}).native && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_NATIVE").empty());
+    LauncherSettings nat;
+    nat.native = true;
+    EXPECT(settingsToKnobs(nat).at("D1_LAUNCHER_NATIVE") == "1" && settingsFromKnobs(settingsToKnobs(nat)).native);
     // "Start the item manager with the launcher": off by default, the launcher-only key, read back.
     EXPECT(!settingsFromKnobs({}).startItems && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_START_ITEMS").empty());
     LauncherSettings si;

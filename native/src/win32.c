@@ -141,7 +141,7 @@ long d1w_sysconf(int name) {
 }
 
 // ------------------------------------------------------------------------------------------
-// dlopen: "libSDL3.so.0" -> SDL3.dll, "libvulkan.so.1" -> vulkan-1.dll, "libssl.so.3" -> libssl-3-x64.dll
+// dlopen: "libSDL3.so.0" -> SDL3.dll, "libvulkan.so.1" -> vulkan-1.dll, "libssl.so.3" -> libssl-3.dll or libssl-3-x64.dll
 static __thread char dl_err[128];
 void* dlopen(const char* name, int flags) {
     if (!name) return GetModuleHandleA(NULL);
@@ -150,7 +150,9 @@ void* dlopen(const char* name, int flags) {
     char dll[128];
     if (!strncmp(b, "libvulkan.so", 12)) snprintf(dll, sizeof dll, "vulkan-1.dll");
     else if (!strncmp(b, "libssl.so", 9) || !strncmp(b, "libcrypto.so", 12)) {
-        snprintf(dll, sizeof dll, "%.*s-3-x64.dll", (int)(strchr(b, '.') - b), b);
+        // python.org's (and so the release's bin/python) OpenSSL 3 is libssl-3.dll; MSYS2's is libssl-3-x64.dll
+        snprintf(dll, sizeof dll, "%.*s-3.dll", (int)(strchr(b, '.') - b), b);
+        if (!GetModuleHandleA(dll) && !LoadLibraryA(dll)) snprintf(dll, sizeof dll, "%.*s-3-x64.dll", (int)(strchr(b, '.') - b), b);
     } else {
         const char* so = strstr(b, ".so");
         if (!so) snprintf(dll, sizeof dll, "%s", b);

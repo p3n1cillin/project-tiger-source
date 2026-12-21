@@ -41,6 +41,11 @@ param(
     [Parameter(Mandatory)][string]$PythonZip,
     # Tests only (needs the test pin above): the SHA-256 of a synthetic Python zip.
     [string]$TestPythonSha256,
+    # Optional native bundle (the launcher's "Run without the emulator" option): d1native.exe (native/build-win.ps1) and the official
+    # SDL3 Windows zip (pinned below). It goes in bin/native/ under the emulator's file name, which is how the contained boot finds it;
+    # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
+    [string]$NativeExe,
+    [string]$SdlZip,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{7,40}$')][string]$ForkCommit,
     [string]$Out = (Join-Path (Get-Location) 'dist'),
     [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
@@ -75,6 +80,8 @@ if ($TestPinVersion -or $TestPinSha256) {
 # the standard library is all the item manager needs). python.org publishes sigstore files for it, not a SHA-256, so
 # this hash is of the file downloaded from https://www.python.org/ftp/python/<Version>/ and python.exe in it carries
 # a valid Python Software Foundation Authenticode signature. Bumping it means changing these two values together.
+# The native bundle's SDL3: the official libsdl-org release zip (https://github.com/libsdl-org/SDL/releases), SHA-256 of SDL3-<version>-win32-x64.zip.
+$Sdl = @{ Version = '3.4.8'; Sha256 = 'bba56c4fd0b2582928605614c620d217a2f1f98eb118df8b1c768af4b7159572' }
 $Python = @{ Version = '3.14.11'; Sha256 = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964' }
 if ($TestPythonSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestPythonSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
@@ -146,6 +153,18 @@ if ($PythonZip) {
     foreach ($need in $PythonRequired) { if ($pythonEntries -notcontains $need) { Fail "the Python zip has no $need at its top level" } }
 }
 
+# The native bundle (optional): d1native.exe plus the pinned SDL3 zip; OpenSSL is taken from the pinned Python zip checked above.
+if ([bool]$NativeExe -ne [bool]$SdlZip) { Fail '-NativeExe and -SdlZip go together' }
+if ($NativeExe) {
+    if (-not $PythonZip) { Fail 'the native bundle takes its OpenSSL from the pinned Python zip: pass -PythonZip' }
+    foreach ($f in $NativeExe, $SdlZip) { if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Fail "missing native bundle file: $f" } }
+    $sdlHash = (Get-FileHash -LiteralPath $SdlZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($sdlHash -ne $Sdl.Sha256) { Fail "refusing -SdlZip: its SHA-256 $sdlHash is not the pinned SDL3 $($Sdl.Version) ($($Sdl.Sha256)). Use SDL3-$($Sdl.Version)-win32-x64.zip from https://github.com/libsdl-org/SDL/releases/tag/release-$($Sdl.Version)" }
+    $sz = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $SdlZip).Path)
+    try { if (-not ($sz.Entries | Where-Object FullName -eq 'SDL3.dll')) { Fail 'the SDL3 zip has no SDL3.dll at its top level' } } finally { $sz.Dispose() }
+    foreach ($need in 'libssl-3.dll', 'libcrypto-3.dll') { if ($pythonEntries -notcontains $need) { Fail "the Python zip has no $need at its top level" } }
+}
+
 # Emulator runtime files: an allow list. shadPS4.exe and top-level *.dll files go in; anything else beside it
 # (backups, notes, user data, config, build leftovers, folders) is refused, never swept in.
 $emuRoot = (Resolve-Path -LiteralPath $EmulatorDir).Path
@@ -173,6 +192,7 @@ if ($DryRun) {
     foreach ($x in $emuExtra) { Write-Host "  $($x.Path)" }
     Write-Host "  bin/pwsh/  <-  PowerShell $($Pwsh.Version) ($($pwshEntries.Count) entries, hash verified)"
     if ($PythonZip) { Write-Host "  bin/python/  <-  Python $($Python.Version) embeddable ($($pythonEntries.Count) entries, hash verified)" }
+    if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip" }
     Write-Host '  RELEASE.txt'; Write-Host '  SHA256SUMS.txt'
     Write-Host "  beside the ZIP: $zipSumsName"
     return
@@ -222,6 +242,17 @@ try {
         $pythonFiles = @(Get-ChildItem -LiteralPath $pythonDir -Recurse -File -Name | ForEach-Object { 'bin/python/' + ($_ -replace '\\', '/') })
     }
 
+    $nativeFiles = @()
+    if ($NativeExe) {
+        $nativeDir = Join-Path $stage 'bin/native'
+        New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
+        Copy-Item -LiteralPath $NativeExe -Destination (Join-Path $nativeDir 'shadPS4.exe')
+        $sz = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $SdlZip).Path)
+        try { foreach ($n in 'SDL3.dll', 'LICENSE.txt') { [IO.Compression.ZipFileExtensions]::ExtractToFile($sz.GetEntry($n), (Join-Path $nativeDir $n), $true) } } finally { $sz.Dispose() }
+        foreach ($n in 'libssl-3.dll', 'libcrypto-3.dll') { Copy-Item -LiteralPath (Join-Path $pythonDir $n) -Destination $nativeDir }
+        $nativeFiles = @('shadPS4.exe', 'SDL3.dll', 'LICENSE.txt', 'libssl-3.dll', 'libcrypto-3.dll') | ForEach-Object { "bin/native/$_" }
+    }
+
     $exeLines = foreach ($k in $binaries.Keys) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $k) -Algorithm SHA256).Hash.ToLowerInvariant(), $k }
     $release = @(
         "Project Tiger tester release $Version"
@@ -236,6 +267,7 @@ try {
         ''
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
+        if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0)." }
         ''
         $Licence
         'Bring your own game: this release contains no game files, keys or captures. You need your own legally obtained dump of Destiny for PS4 at build 56578 (CUSA00219 is the confirmed region; setup accepts any known region whose executable is that build). See docs/TESTING.md.'
@@ -245,7 +277,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $stage 'RELEASE.txt'), $release + "`n", $utf8)
 
     # SHA256SUMS.txt: every file we added to the snapshot (binaries, runtime files, RELEASE.txt).
-    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + 'RELEASE.txt' | Sort-Object -Unique
+    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + $nativeFiles + 'RELEASE.txt' | Sort-Object -Unique
     $sums = foreach ($p in $added) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $p) -Algorithm SHA256).Hash.ToLowerInvariant(), $p }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", $utf8)
 

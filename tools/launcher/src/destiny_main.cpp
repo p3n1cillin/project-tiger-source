@@ -1093,12 +1093,40 @@ std::vector<std::wstring> ownRunning(const std::vector<ProcessEntry>& all, std::
     return found;
 }
 
+// "Run without the emulator (experimental)": on the hosted servers, with the release's native files (bin\native: d1native under the emulator's file
+// name, SDL3.dll beside it), the emulator folder is bin\native. Everything else (the relay, the Guardian name, the patch, the window, the log) is the
+// emulator's own start; Start-D1ContainedBoot.ps1 runs the file the same way. D1_SHADPS4 is set for this process (and so for the scripts it
+// starts) only while the option holds, and put back otherwise. Without the files, or on This PC, Play uses the emulator and says so.
+bool g_nativeEnvSet = false;
+std::wstring g_nativeEnvOld;
+void chooseGameRunner(const std::wstring& root) {
+    if (g_nativeEnvSet) {
+        SetEnvironmentVariableW(L"D1_SHADPS4", g_nativeEnvOld.empty() ? nullptr : g_nativeEnvOld.c_str());
+        SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", nullptr);
+        g_nativeEnvSet = false;
+    }
+    if (!d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).native) return;
+    const std::wstring dir = root + L"\\bin\\native";
+    if (!app.hosted || !exists(dir + L"\\shadPS4.exe") || !exists(dir + L"\\SDL3.dll")) {
+        const std::wstring why = app.hosted ? L"this install has no native files (bin\\native)" : L"it needs Our servers or the Test server";
+        logEvent(L"Run without the emulator: not used, " + why + L"; Play uses the emulator");
+        app.gameWarning = L"Run without the emulator is on, but " + why + L". Playing with the emulator.";
+        return;
+    }
+    g_nativeEnvOld = d1lw::envVar(L"D1_SHADPS4");
+    SetEnvironmentVariableW(L"D1_SHADPS4", dir.c_str());
+    SetEnvironmentVariableW(L"D1_LAUNCHER_NATIVE", L"1");  // the start script's word for "this start runs d1native"
+    g_nativeEnvSet = true;
+    logEvent(L"Run without the emulator: Play starts the native game runner (bin\\native)");
+}
+
 // The checks that need no relay address: PowerShell, running leftovers, the folders, the emulator, the setup's own checks. Empty = ready.
 // Runs on a worker thread, before the address is asked for (so a broken game folder spends no request).
 std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     // In tester mode a failure of the setup (not "already running") opens the setup window instead of an error dialog.
     app.setupNeeded = false;
     app.gameWarning.clear();
+    chooseGameRunner(root);
     const bool tester = d1l_wizard::testerMode();
     const auto needsSetup = [tester](std::wstring message) {
         app.setupNeeded = tester;
