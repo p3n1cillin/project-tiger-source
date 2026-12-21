@@ -393,6 +393,9 @@ int main() {
         EXPECT(x.afterSeconds > 45.1 && x.afterSeconds < 45.3 && x.haveCode && x.code == 3221225477ul && x.window == "no" && x.meaning == "access violation in the emulator");
         const EmulatorExit dash = parseEmulatorExitLog("exited 2026-12-07T10:00:45Z pid=1 after=3s code=0 hex=0x00000000 window=yes meaning=-\n");
         EXPECT(dash.exited && dash.haveCode && dash.code == 0 && dash.window == "yes" && dash.meaning.empty() && !dash.started);
+        EXPECT(!endedAtTimeLimit(x) && !endedAtTimeLimit(dash));
+        EXPECT(endedAtTimeLimit(parseEmulatorExitLog("exited 2026-12-07T10:00:03Z pid=5 after=14400s code=-1 hex=0xFFFFFFFF window=yes meaning=stopped by the session at its time limit\n")));
+        EXPECT(!endedAtTimeLimit(parseEmulatorExitLog("exited 2026-12-07T10:00:03Z pid=5 after=3s code=1 hex=0x00000001 window=yes meaning=stopped by the session\n")));
         const EmulatorExit running = parseEmulatorExitLog("started 2026-12-07T10:00:00Z pid=9\n");
         EXPECT(running.started && !running.exited && !running.haveCode);
         const EmulatorExit empty = parseEmulatorExitLog("");

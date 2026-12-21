@@ -136,7 +136,7 @@ function Get-D1EmulatorExitText([string]$Line) {
     if ($Line -notmatch '^exited \S+ pid=\d+ after=(\d+)s code=(-?\d+|\?) hex=(0x[0-9A-Fa-f]{8}|\?) window=(yes|no) meaning=(.*)$') { return $null }
     $seconds = $Matches[1]; $hex = $Matches[3]; $window = $Matches[4]; $meaning = $Matches[5].Trim()
     $seen = if ($window -eq 'yes') { 'It had opened a window.' } else { 'It did not open a window.' }
-    if ($meaning -eq 'stopped by the session') { return "The game's emulator was stopped $seconds s after it started (by the session). $seen" }
+    if ($meaning -like 'stopped by the session*') { return "The game's emulator was stopped $seconds s after it started (by the session). $seen" }
     $what = if ($hex -eq '?') { 'its exit code could not be read' } elseif ($meaning -and $meaning -ne '-') { "exit code ${hex}: $meaning" } else { "exit code $hex" }
     "The game's emulator closed $seconds s after it started ($what). $seen"
 }

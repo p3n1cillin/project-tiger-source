@@ -62,8 +62,8 @@ param(
     # and mission1, session-base.env beside this script, is lab-base.env (the geared Guardian) with the PC
     # client's emulator knobs; the tower session uses ps4/profiles/full-game.env (the script bridge).
     [string]$Profile = '',
-    # Session length in minutes (the contained boot stops the emulator and servers after it).
-    [int]$Minutes = 240,
+    # Session length in minutes (the contained boot stops the emulator and servers after it); 0 = no limit, as in the original game.
+    [int]$Minutes = 0,
     # A story mission, strike or raid from tools/launcher/activities.tsv (its 56578 index); 0 = none. Mission 1 on hosted servers only.
     [int]$Activity = 0,
     # The local port the launcher chose for the item manager on Our servers (the relay client's --items-port); 0 = none. Hosted only.

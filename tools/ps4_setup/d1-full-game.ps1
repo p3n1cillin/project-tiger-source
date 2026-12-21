@@ -669,7 +669,7 @@ if ($Record) {
         $rec = Join-Path $loc.RUN 'rec'
         New-Item -ItemType Directory -Force $rec | Out-Null
         $recArgs = @((Join-Path $PSScriptRoot 'd1-record.py'), '--out', (Join-Path $rec 'run.mp4'), '--fps', '30',
-            '--seconds', "$($Minutes * 60)", '--stop-file', (Join-Path $loc.RUN 'boot\stop'),
+            '--seconds', "$(if ($Minutes -gt 0) { $Minutes * 60 } else { 7 * 86400 })", '--stop-file', (Join-Path $loc.RUN 'boot\stop'),
             '--wait-log', (Join-Path $loc.SHADPS4 'user\log\shad_log.txt'), '--wait-lines', '200',
             '--wait-since', "$recSince")  # 200: a heuristic (booted passes it in seconds, a hung one stays under ~60; 12 Nov 2026), not a boot marker
         $null = Start-Process python -WindowStyle Hidden -PassThru -ArgumentList (($recArgs | ForEach-Object { Q $_ }) -join ' ') `
@@ -678,4 +678,4 @@ if ($Record) {
     }
 }
 Say "run folder: $($loc.RUN) (manifest.json, server.env, emulator.env, boot\ with every server and emulator log)"
-if ($Only -eq 'servers') { Say "servers only: create $($loc.RUN)\boot\stop to stop them (or wait $Minutes minutes)" }
+if ($Only -eq 'servers') { Say "servers only: create $($loc.RUN)\boot\stop to stop them $(if ($Minutes -gt 0) { "(or wait $Minutes minutes)" } else { '(no time limit)' })" }

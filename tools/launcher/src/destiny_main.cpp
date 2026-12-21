@@ -2262,6 +2262,26 @@ void tick() {
         const std::string emulatorLog = d1_report::emulatorLogForFailure(runFolder, app.root, (GetTickCount64() - app.startedAt) / 1000 + 5);
         const std::string why = d1l::fatalExplanation(emulatorLog, true);
         if (why.empty()) {
+            // The run's script stopped it at the session's time limit (lab and scripted runs; launcher sessions have none): say so.
+            d1l::EmulatorExit exitLog;
+            for (const wchar_t* sub : {L"", L"\\boot"}) {
+                if (runFolder.empty()) break;
+                const std::string text = readFile(runFolder + sub + L"\\emulator-exit.log");
+                if (text.empty()) continue;
+                exitLog = d1l::parseEmulatorExitLog(text);
+                break;
+            }
+            if (d1l::endedAtTimeLimit(exitLog)) {
+                logEvent(L"the session reached its time limit and the script stopped the game");
+                setOutcome(L"the session reached its time limit");
+                app.gameSeen = false;
+                app.phase = Phase::Choose;
+                d1ui::gfxShowWindow(app.window);
+                showChoice(true);
+                setStatus(kChoosePrompt);
+                showKeyOrInfoDialog("Your session ended", "The session reached its time limit, so the game was closed.", false);
+                return;
+            }
             // No specific line explains it. A non-zero exit code of the emulator (a normal close gives 0) still means it ended on its own.
             const d1l::SessionFacts& facts = d1_report::sessionFacts();
             const std::string unexpected = d1l::unexpectedCloseText(facts.emulatorExitKnown, facts.emulatorExitCode, facts.secondsUntilEnd, d1l::fatalExplanation(emulatorLog));

@@ -733,6 +733,8 @@ std::string formatWindowsEvents(const std::vector<WinEvent>& events, std::string
 
 // --- the summary ---------------------------------------------------------------------------------------------------------------------
 
+bool endedAtTimeLimit(const EmulatorExit& x) { return x.exited && x.meaning == "stopped by the session at its time limit"; }
+
 EmulatorExit parseEmulatorExitLog(std::string_view text) {
     EmulatorExit r;
     std::size_t pos = 0;
