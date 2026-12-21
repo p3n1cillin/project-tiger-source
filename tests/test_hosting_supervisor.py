@@ -7,6 +7,7 @@ reason elsewhere. d1-set-run's dry run renders the environment and prints the co
 """
 import json
 import os
+import re
 import shlex
 from pathlib import Path
 import shutil
@@ -147,6 +148,16 @@ class SettingsTrust(unittest.TestCase):
                     if l.startswith('Defaults')]
         self.assertTrue(env_keep)
         self.assertNotIn('D1H_ENV_FILE', env_keep[0])
+
+    def test_the_sudoers_rule_keeps_every_variable_the_relay_sets(self):
+        env_keep = [l for l in (HOSTING / 'systemd' / 'sudoers.d1-relay.in').read_text(encoding='utf-8').splitlines()
+                    if l.startswith('Defaults')][0]
+        kept = set(re.findall(r'D1R_[A-Z_]+', env_keep))
+        sets_rs = (HOSTING.parent / 'd1-server' / 'crates' / 'd1-relay' / 'src' / 'sets.rs').read_text(encoding='utf-8')
+        body = sets_rs.split('fn hook_env(', 1)[1].split('#[cfg(test)]', 1)[0]
+        sent = set(re.findall(r'"(D1R_[A-Z_]+)"', body))
+        self.assertIn('D1R_TIER', sent)
+        self.assertEqual(sent - kept, set(), 'sudo would strip these before d1-slot sees them')
 
     def test_d1_slot_refuses_an_untrusted_settings_file(self):
         with tempfile.TemporaryDirectory() as t:
@@ -523,7 +534,7 @@ class SetRunDryRun(unittest.TestCase):
         chars = {'0xd100000000000101': {'completions': {'164': 1} if yes else {}}}
         (self.store / 'account-1.json').write_text(json.dumps({'characters': chars}), encoding='utf-8')
 
-    def run_set(self, session, activity='', flags=(), tester='talice', settings_text=''):
+    def run_set(self, session, activity='', flags=(), tester='talice', settings_text='', tier=None, refused=False):
         t = self.t
         logs = t / 'logs' / tester / 's1'
         shutil.rmtree(logs, ignore_errors=True)
@@ -535,7 +546,8 @@ class SetRunDryRun(unittest.TestCase):
             ''.join(f'{k}={v!r}\n' for k, v in {
                 'D1R_SLOT': '1', 'D1R_TESTER': tester, 'D1R_SESSION': session, 'D1R_LAB_ADDR': '127.77.1.2',
                 'D1R_LOOP_ADDR': '127.77.1.1', 'D1R_STORE_DIR': self.store.as_posix(), 'D1R_LOG_DIR': logs.as_posix(),
-                'D1R_ACTIVITY': activity, 'D1R_ACCOUNT': '', 'D1R_NPID': '', 'D1R_START': ''}.items()), encoding='utf-8')
+                'D1R_ACTIVITY': activity, 'D1R_ACCOUNT': '', 'D1R_NPID': '', 'D1R_START': '',
+                **({'D1R_TIER': tier} if tier else {})}.items()), encoding='utf-8')
         settings = t / 'settings.env'
         settings.write_text(settings_text, encoding='utf-8')
         os.chmod(settings, 0o600)
@@ -545,6 +557,10 @@ class SetRunDryRun(unittest.TestCase):
                'D1H_BUNDLES': (t / 'bundles').as_posix(), 'D1H_PRIVATE': (t / 'private').as_posix(),
                'D1H_CACHE_ROOT': (t / 'cache').as_posix(), 'D1_STORE': 'leak-from-your-shell'}
         r = sh('./d1-set-run', '1', '--dry-run', env=env)
+        if refused:
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertNotIn('would start', r.stdout)
+            return r.stderr, (logs / 'set.log').read_text(encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('nothing started', r.stdout)
         text = (logs / 'server-environment.txt').read_text(encoding='utf-8')
@@ -558,6 +574,20 @@ class SetRunDryRun(unittest.TestCase):
         self.assertIn('store: on dir=', log)
         self.assertIn('would start:', out)
         self.assertNotIn('leak-from-your-shell', (self.t / 'logs' / 'talice' / 's1' / 'server-environment.txt').read_text(encoding='utf-8'))
+
+    def test_a_public_set_logs_its_tier_and_never_takes_an_activity_or_a_pick(self):
+        _, log, _ = self.run_set('orbit', tier='public')
+        self.assertIn('tier=public', log)
+        _, log, _ = self.run_set('orbit')
+        self.assertIn('tier=tester', log)
+        self.run_set('mission1', activity='168', tier='tester')   # a tester pick is unchanged
+        for what, kw in {'activity on orbit': dict(session='orbit', activity='168'),
+                         'pick on mission1': dict(session='mission1', activity='168'),
+                         'mission1': dict(session='mission1'), 'tower': dict(session='tower')}.items():
+            with self.subTest(what):
+                err, log = self.run_set(tier='public', refused=True, flags=['pick-orbit.on', 'new-guardian-orbit.on'], **kw)
+                self.assertIn('may not start', err)
+                self.assertIn('refused: tier public', log)
 
     def test_mission1_without_the_flag_has_no_store(self):
         env, _, _ = self.run_set('mission1')

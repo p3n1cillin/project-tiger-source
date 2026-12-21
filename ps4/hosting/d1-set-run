@@ -26,7 +26,18 @@ dev=0; d1h_is_dev "$D1R_TESTER" && dev=1
 rm -rf "$RUN"; mkdir -p "$RUN/staging" "$LOGS/uploads" "$LOGS/character-transcripts"
 
 log(){ printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOGS/set.log"; }
-log "start slot=$slot tester=$D1R_TESTER session=$D1R_SESSION release=$(basename "$(readlink -f "$CUR")")"
+D1R_TIER=${D1R_TIER:-tester}
+log "start slot=$slot tester=$D1R_TESTER tier=$D1R_TIER session=$D1R_SESSION release=$(basename "$(readlink -f "$CUR")")"
+# A tier=public set (a keyless Our servers player) is orbit or together only and never takes a chosen activity, so no pick
+# applies to it. d1-slot refuses the same; this guards a hand-written env file. An orbit start may still become mission1
+# (A Guardian Rises for a new Guardian, below): that is the game's own new-player flow.
+if [[ $D1R_TIER != tester ]]; then
+  if [[ $D1R_TIER != public ]] || [[ $D1R_SESSION != orbit && $D1R_SESSION != together ]] || [[ -n ${D1R_ACTIVITY:-} ]]; then
+    log "refused: tier $D1R_TIER may not start session '$D1R_SESSION' activity '${D1R_ACTIVITY:-}'"
+    echo "d1-set-run: tier $D1R_TIER may not start session '$D1R_SESSION' with activity '${D1R_ACTIVITY:-}'" >&2
+    exit 1
+  fi
+fi
 
 # The lab certificate, as New-D1LabCertificate writes it (self-signed, the sign-on names, 2 days).
 [[ $DRY == 1 ]] || openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=signon.deadorbit.net" \

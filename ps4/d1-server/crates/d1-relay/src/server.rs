@@ -318,6 +318,8 @@ impl Registry {
     }
 
     /// End every session whose tester no longer has a key.
+    // shortcut: a key whose tier changes keeps its live session on the old tier; it applies from the next session
+    // (and the next set start). Upgrade when a tier change must end sessions: compare tiers here as well.
     fn revoke_except(&self, valid: &HashSet<String>) {
         let mut g = self.live.lock().unwrap();
         let gone: Vec<String> = g.keys().filter(|t| !valid.contains(*t)).cloned().collect();

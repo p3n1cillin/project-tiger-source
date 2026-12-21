@@ -125,6 +125,7 @@ On a valid handshake the server reuses the tester's running set or starts one in
 | `D1R_SLOT` | slot number |
 | `D1R_TESTER` | tester id |
 | `D1R_SESSION` | `orbit`, `mission1` or `tower` (also passed to `--stop-cmd`) |
+| `D1R_TIER` | `public` for a key with `"tier":"public"` in `keys.json` (orbit and together only, no activity, one session), else `tester`; always set |
 | `D1R_ACTIVITY` | the activity index the tester asked for (decimal), or empty; always set |
 | `D1R_LAB_ADDR` / `D1R_LOOP_ADDR` | from `--addr-template` / `--loop-template`, `{slot}` replaced |
 | `D1R_NPID` / `D1R_ACCOUNT` / `D1R_START` | only for a key with an account in `keys.json`: the account name, its id (`a` + 12 hex) and `fresh`, `geared` or empty (lab account); absent otherwise |

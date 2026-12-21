@@ -142,7 +142,7 @@ d1h_mkdir 2750 "${D1H_REPORT_GROUP:-$D1H_SRV_GROUP}" "$D1R_LOG_DIR"
 touch "$D1R_STORE_DIR/.last-play"
 [[ $EUID -eq 0 && -n $D1H_SRV_USER ]] && chown "$D1H_SRV_USER:$D1H_SRV_GROUP" "$D1R_STORE_DIR/.last-play"
 {
-  for k in D1R_SLOT D1R_TESTER D1R_SESSION D1R_LAB_ADDR D1R_LOOP_ADDR D1R_STORE_DIR D1R_LOG_DIR D1R_ACTIVITY D1R_ACCOUNT D1R_NPID D1R_START; do printf '%s=%q\n' "$k" "${!k}"; done
+  for k in D1R_SLOT D1R_TESTER D1R_SESSION D1R_LAB_ADDR D1R_LOOP_ADDR D1R_STORE_DIR D1R_LOG_DIR D1R_ACTIVITY D1R_TIER D1R_ACCOUNT D1R_NPID D1R_START; do printf '%s=%q\n' "$k" "${!k}"; done
 } > "$ENV_DIR/$slot.env.tmp"
 mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
 
