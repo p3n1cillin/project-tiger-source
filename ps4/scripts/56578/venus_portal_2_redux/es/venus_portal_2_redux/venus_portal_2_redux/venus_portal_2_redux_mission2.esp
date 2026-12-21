@@ -23,5 +23,6 @@ script main():
     pt_dock_obj.reset()
     pf_goto_dock.announce()
     enc_thieves_den_portal2_redux.begin_den()
-    sleep_until(pt_dock_obj.is_triggered())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pt_dock_obj.is_triggered() or enc_thieves_den_portal2_redux.den_cleared())
     pf_goto_dock.finish()

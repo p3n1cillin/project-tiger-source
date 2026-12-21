@@ -8,7 +8,7 @@
 # entering the block, slice set 0 (capture, Xbox 360, build 51539). The first objective's
 # trigger has no volume row and is bound to the phase's location row (block); the squads of the
 # start (enc_block_pandora, a bundle of slice set 0) are fought while it is shown, and the phase
-# ends when the party is at the block (it does not wait for them). Whether those squads are fought before
+# ends when the party is at the block or they are dead. Whether those squads are fought before
 # the party leaves the public slice is open: the capture does not say.
 
 strike_pandora_goto_area_nav pf_objective_block
@@ -30,5 +30,6 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_objective_block.announce()
     enc_block_pandora.begin_block()
-    sleep_until(pf_objective_block.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_objective_block.reached() or enc_block_pandora.block_cleared())
     pf_objective_block.finish()

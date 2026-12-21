@@ -99,7 +99,8 @@ def begin_courtyard():
 
 script sc_courtyard():
     fight([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions])
-    fight([sq_dropship_cabal01, sq_reinf_cabal01, sq_reinf_cabal02])
+    place_group([sq_dropship_cabal01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    fight([sq_reinf_cabal01, sq_reinf_cabal02])
     fight([sq_reinf_cabal03, sq_reinf_cabal04])
     courtyard_done = true
 

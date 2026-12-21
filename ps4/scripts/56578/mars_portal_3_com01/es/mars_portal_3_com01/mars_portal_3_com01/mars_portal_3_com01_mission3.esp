@@ -18,5 +18,6 @@ script complete(): pass
 script main():
     pf_objective_gate.announce()
     enc_uppergarden_portal3_com01.begin_climb()
-    sleep_until(pf_objective_gate.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_objective_gate.reached() or enc_uppergarden_portal3_com01.climb_cleared())
     pf_objective_gate.finish()

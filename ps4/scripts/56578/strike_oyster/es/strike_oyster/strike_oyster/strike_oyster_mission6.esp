@@ -21,5 +21,6 @@ script complete(): pass
 script main():
     depot_trigger_volume_objective.announce()
     bundle_f35bc347.begin_chase()
-    sleep_until(depot_trigger_volume_objective.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(depot_trigger_volume_objective.reached() or bundle_f35bc347.chase_cleared())
     depot_trigger_volume_objective.finish()
