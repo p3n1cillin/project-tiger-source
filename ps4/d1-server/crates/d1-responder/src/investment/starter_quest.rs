@@ -30,7 +30,7 @@ use serde_json::Value;
 
 use super::snapshot::Snapshot;
 use super::store_io::{self, Committed};
-use crate::player_store::Identity;
+use crate::player_store::{create_if_new, profile_push_file, view, Identity, Store};
 
 /// The responder knob: unset, empty or anything but `1` is off.
 pub const KNOB: &str = "D1_QUEST_STARTER";
@@ -176,9 +176,24 @@ fn mark_settled(k: Key) {
     }
 }
 
+/// Creation is still open: a grant now would push a profile, which counts as a Guardian, and creation
+/// would never be offered again (#1391). Nothing is settled: the grant follows the creation, in its class.
+fn creation_open() -> bool {
+    create_if_new() && view(Store::creation_open).unwrap_or(false)
+}
+
+/// A profile edit is still on its way to the client, unencoded or in the push file. The created look's
+/// lacks the quest item and would overwrite a grant pushed ahead of it.
+/// shortcut: between the look's item pushes there is a moment with neither; a flag held by the look
+/// thread would close it.
+fn profile_in_flight() -> bool {
+    create_if_new()
+        && (view(|s| s.chr().profile_stale).unwrap_or(false) || profile_push_file().is_some_and(|p| p.exists()))
+}
+
 /// Whether a push is waiting, or the sign-on grant still has to run (the connection's idle push).
 pub fn waiting() -> bool {
-    if !enabled() {
+    if !enabled() || creation_open() {
         return false;
     }
     !settled(key()) || PENDING.lock().is_ok_and(|p| p.iter().any(|(w, _)| *w == crate::players::current()))
@@ -207,22 +222,31 @@ fn take_for(who: Option<Identity>) -> Option<Committed> {
     Some(p.remove(at).1)
 }
 
+/// One more try used for `k`; how many that makes.
+fn tried(k: Key) -> Result<u32, String> {
+    let mut a = ATTEMPTS.lock().map_err(|_| "starter quest: lock poisoned".to_string())?;
+    let at = a.iter().position(|(x, _)| *x == k).unwrap_or_else(|| {
+        a.push((k, 0));
+        a.len() - 1
+    });
+    a[at].1 += 1;
+    Ok(a[at].1)
+}
+
 /// The sign-on grant for the current player. `Ok(true)`: settled; `Ok(false)`: try again.
 fn run_signon(k: Key) -> Result<bool, String> {
     let _one = LOCK.lock().map_err(|_| "starter quest: lock poisoned".to_string())?;
+    // Bounded: an edit that is never pushed does not hold the grant back for good.
+    if profile_in_flight() && tried(k)? < MAX_ATTEMPTS {
+        return Ok(false);
+    }
     // Read inside the lock: a completion that landed meanwhile is seen.
     let agr = crate::player_store::view(|s| s.chr().completions.contains_key(&A_GUARDIAN_RISES)).unwrap_or(false)
         || AGR_SEEN.lock().is_ok_and(|a| a.contains(&k));
     let before = match store_io::load(&[], 1) {
         Ok(b) => b,
         Err(e) => {
-            let mut a = ATTEMPTS.lock().map_err(|_| "starter quest: lock poisoned".to_string())?;
-            let at = a.iter().position(|(x, _)| *x == k).unwrap_or_else(|| {
-                a.push((k, 0));
-                a.len() - 1
-            });
-            a[at].1 += 1;
-            if a[at].1 >= MAX_ATTEMPTS {
+            if tried(k)? >= MAX_ATTEMPTS {
                 return Err(format!("starter quest: given up, no store state ({e:#})"));
             }
             return Ok(false);
@@ -244,7 +268,7 @@ fn run_signon(k: Key) -> Result<bool, String> {
 /// baseline in): the sign-on grant if it has not run, then what is queued. Delivered by the caller
 /// as one family-4 delta, then [`store_io::delivered`]; a push that fails goes back with [`requeue`].
 pub fn due() -> Option<Committed> {
-    if !enabled() {
+    if !enabled() || creation_open() {
         return None;
     }
     let k = key();
@@ -460,6 +484,38 @@ mod tests {
         assert_eq!(take_for(who).unwrap().profile, Some(vec![1]), "the same push is due again");
         assert_eq!(take_for(who).unwrap().profile, Some(vec![2]));
         assert!(take_for(who).is_none());
+    }
+
+    #[test]
+    fn nothing_is_granted_while_creation_is_open() {
+        use crate::player_store::{offers_creation, Sources, TEST_STORE};
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let id = Identity { account: 0xD101_0000_0AAA_A001, character: 0xD101_0000_0AAA_A101, profile: 0xD101_0000_0AAA_A201 };
+        let src = Sources::default();
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &src))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        std::env::remove_var("D1_CREATE_IF_NEW");
+        assert!(!creation_open(), "knob off: as before");
+        std::env::set_var("D1_CREATE_IF_NEW", "1");
+        // Two sign-ons: withheld, and creation still offered after each.
+        for _ in 0..2 {
+            assert!(creation_open());
+            assert_eq!(offers_creation(), Some(true));
+        }
+        m.lock().unwrap().begin_created(&src);
+        assert!(creation_open(), "501 answered, the look not saved yet");
+        m.lock().unwrap().finish_created();
+        assert!(!creation_open(), "created: the grant is due");
+        // The created look's profile goes to the client first.
+        assert!(!profile_in_flight());
+        m.lock().unwrap().chr_mut().profile_stale = true;
+        assert!(profile_in_flight());
+        // A record with a real Guardian, from before the `created` mark: as before.
+        m.lock().unwrap().chr_mut().created = false;
+        m.lock().unwrap().chr_mut().played = true;
+        assert!(!creation_open());
+        std::env::remove_var("D1_CREATE_IF_NEW");
+        TEST_STORE.with(|t| t.set(None));
     }
 
     #[test]

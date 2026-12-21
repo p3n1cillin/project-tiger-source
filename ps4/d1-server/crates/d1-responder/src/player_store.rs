@@ -920,6 +920,12 @@ impl Store {
         self.pending_created || self.record.characters.values().any(|c| c.created || c.has_progress())
     }
 
+    /// Whether creation is still open (under `D1_CREATE_IF_NEW`): nobody is created, or a 501's look
+    /// is not saved yet. A zero key is never offered creation ([`offers_creation`]).
+    pub fn creation_open(&self) -> bool {
+        self.character != 0 && (self.pending_created || !self.any_created())
+    }
+
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -2491,9 +2497,10 @@ const EQUIPMENT_BYTES: usize = 20 * 64;
 /// grant card's (`grant`, the tutorial Titan with the reward): a Titan takes the grant's list; any
 /// other class keeps its own gear and subclass and takes only the weapon entries (equipped ordinals
 /// 6, 7 and 8), with the art arrangement of its class where the table has one. The grant card's
-/// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock.
-pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8) -> Vec<u8> {
-    if class == 0 || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
+/// armour and subclass are the Titan's, and a Titan's helm does not fit a Hunter or Warlock. A Titan
+/// that keeps its own card (`own`, [`pickup_keeps_own_cards`]) takes only the weapons too.
+pub fn grant_list_for_class(current: &[u8], grant: &[u8], class: u8, own: bool) -> Vec<u8> {
+    if (class == 0 && !own) || class > 2 || current.len() != EQUIPMENT_BYTES || grant.len() != EQUIPMENT_BYTES {
         return grant.to_vec();
     }
     let mut list = current.to_vec();
@@ -2535,7 +2542,7 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     write_peer_level(&mut peer_obj, store_level(&s), store_gear_light(&s));
     let class = peer_obj.get(0x0A).copied().unwrap_or(0);
-    let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class);
+    let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class, pickup_keeps_own_cards(create_if_new(), s.chr().created));
     peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES].copy_from_slice(&list);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_card_level(&mut char_obj, store_level(&s), store_gear_light(&s));
@@ -10809,12 +10816,12 @@ content_index	stats
         entry(&mut grant, 0, 710);
         entry(&mut grant, 1, 1065);
         entry(&mut grant, 6, 3598);
-        let merged = grant_list_for_class(&hunter, &grant, 1);
+        let merged = grant_list_for_class(&hunter, &grant, 1, false);
         let content = |l: &[u8], o: usize| u16::from_le_bytes([l[64 * o + 8], l[64 * o + 9]]);
         assert_eq!(content(&merged, 0), 709, "the subclass stays the Hunter's");
         assert_eq!(content(&merged, 1), 16, "the helmet stays the Hunter's");
         assert_eq!(content(&merged, 6), 3598, "the rifle arrives");
-        assert_eq!(grant_list_for_class(&hunter, &grant, 0), grant, "a Titan takes the grant's list");
+        assert_eq!(grant_list_for_class(&hunter, &grant, 0, false), grant, "a shared Titan takes the grant's list");
     }
 
     /// Each class's own kit (the retail starting kit plus its starting subclass) lands on the card the
@@ -11262,11 +11269,17 @@ content_index	stats
             own[64 * o + 8..64 * o + 10].copy_from_slice(&(100 + o as u16).to_le_bytes());
             grant[64 * o + 8..64 * o + 10].copy_from_slice(&(200 + o as u16).to_le_bytes());
         }
-        let merged = grant_list_for_class(&own, &grant, 2);
+        let merged = grant_list_for_class(&own, &grant, 2, false);
         let content = |o: usize| u16::from_le_bytes([merged[64 * o + 8], merged[64 * o + 9]]);
         assert_eq!((content(0), content(1), content(5)), (100, 101, 105));
         assert_eq!((content(6), content(7), content(8), content(9)), (206, 207, 208, 109));
-        assert_eq!(grant_list_for_class(&own, &grant, 0xFF), grant);
-        assert_eq!(grant_list_for_class(&own[..64], &grant, 1), grant);
+        assert_eq!(grant_list_for_class(&own, &grant, 0xFF, true), grant);
+        assert_eq!(grant_list_for_class(&own[..64], &grant, 1, false), grant);
+        // A created Titan keeps its armour and takes the weapons; any other Titan takes the whole list.
+        let titan = grant_list_for_class(&own, &grant, 0, true);
+        let content = |o: usize| u16::from_le_bytes([titan[64 * o + 8], titan[64 * o + 9]]);
+        assert_eq!((content(0), content(1), content(5), content(9)), (100, 101, 105, 109));
+        assert_eq!((content(6), content(7), content(8)), (206, 207, 208));
+        assert_eq!(grant_list_for_class(&own, &grant, 0, false), grant);
     }
 }
