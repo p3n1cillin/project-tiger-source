@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native: the Windows host layer. Everything the Linux build gets from libc/the kernel that the
+// Windows build needs a replacement for: memory mapping at fixed addresses, dlopen, clocks, the
+// thread block (TCB) slot, and the crash handler. The game code itself runs unchanged.
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shellapi.h>
+#include <string.h>
+#include <stdio.h>
+#undef near
+#undef far
+
+#include "d1.h"
+#include "sys/mman.h"
+#include "dlfcn.h"
+
+// ------------------------------------------------------------------------------------------
+// memory. Windows reserves in 64 KiB blocks and commits in 4 KiB pages; the game's fixed
+// addresses (libc at 0x80968000) are only page aligned, so a fixed map reserves the blocks
+// around it first. munmap decommits but keeps the reservation (zeroed again when mapped anew).
+// shortcut: files are mapped as private copies (no write-back), and NOREPLACE treats a kept
+// reservation as taken; when it matters keep a list of the ranges this layer reserved.
+#define GRAN 0x10000ull
+#define PAGE 0x1000ull
+
+static DWORD win_prot(int prot) {
+    if (prot & PROT_EXEC) return (prot & PROT_WRITE) ? PAGE_EXECUTE_READWRITE : PAGE_EXECUTE_READ;
+    if (prot & PROT_WRITE) return PAGE_READWRITE;
+    if (prot & PROT_READ) return PAGE_READONLY;
+    return PAGE_NOACCESS;
+}
+
+// walks [a, e) region by region; fn(base, size, state, arg) with the part inside the range
+typedef void (*RegionFn)(u64 base, u64 size, DWORD state, void* arg);
+static void each_region(u64 a, u64 e, RegionFn fn, void* arg) {
+    while (a < e) {
+        MEMORY_BASIC_INFORMATION mi;
+        if (!VirtualQuery((void*)a, &mi, sizeof mi)) return;
+        u64 rend = (u64)mi.BaseAddress + mi.RegionSize;
+        if (rend > e) rend = e;
+        fn(a, rend - a, mi.State, arg);
+        a = rend;
+    }
+}
+static void r_isfree(u64 b, u64 s, DWORD st, void* arg) { if (st != MEM_FREE) *(int*)arg = 0; }
+static void r_reserve(u64 b, u64 s, DWORD st, void* arg) {
+    if (st != MEM_FREE) return;
+    u64 lo = b & ~(GRAN - 1), hi = (b + s + GRAN - 1) & ~(GRAN - 1);
+    VirtualAlloc((void*)lo, hi - lo, MEM_RESERVE, PAGE_NOACCESS);
+}
+static void r_decommit(u64 b, u64 s, DWORD st, void* arg) {
+    if (st == MEM_COMMIT) VirtualFree((void*)b, s, MEM_DECOMMIT);
+}
+struct ProtArg { DWORD prot; int ok; };
+static void r_protect(u64 b, u64 s, DWORD st, void* arg) {
+    struct ProtArg* p = arg;
+    if (st == MEM_FREE) { p->ok = 0; return; }
+    if (st == MEM_RESERVE) {
+        if (p->prot == PAGE_NOACCESS) return;
+        if (!VirtualAlloc((void*)b, s, MEM_COMMIT, p->prot)) p->ok = 0;
+    } else {
+        DWORD old;
+        if (!VirtualProtect((void*)b, s, p->prot, &old)) p->ok = 0;
+    }
+}
+
+void* mmap(void* addr, size_t len, int prot, int flags, int fd, long long off) {
+    if (!len) { errno = EINVAL; return MAP_FAILED; }
+    u64 a = (u64)addr;
+    u64 s = a & ~(PAGE - 1), e = (a + len + PAGE - 1) & ~(PAGE - 1);
+    void* r;
+    if (!a) {
+        r = VirtualAlloc(NULL, len, MEM_RESERVE | (prot ? MEM_COMMIT : 0), win_prot(prot));
+        if (!r) { errno = ENOMEM; return MAP_FAILED; }
+    } else {
+        if (flags & MAP_FIXED_NOREPLACE) {
+            int free_ = 1;
+            each_region(s, e, r_isfree, &free_);
+            if (!free_) { errno = EEXIST; return MAP_FAILED; }
+        }
+        each_region(s, e, r_reserve, NULL);
+        each_region(s, e, r_decommit, NULL);  // MAP_FIXED replaces: the new pages read as zero
+        if (prot && !VirtualAlloc((void*)s, e - s, MEM_COMMIT, win_prot(prot))) { errno = ENOMEM; return MAP_FAILED; }
+        r = (void*)a;
+    }
+    if (fd >= 0 && !(flags & MAP_ANONYMOUS)) {
+        // file mapping: a private copy of the file range
+        DWORD old;
+        if (!(prot & PROT_WRITE)) VirtualProtect(r, len, PAGE_READWRITE, &old);
+        pread(fd, r, len, off);
+        if (!(prot & PROT_WRITE)) VirtualProtect(r, len, win_prot(prot), &old);
+    }
+    return r;
+}
+int munmap(void* addr, size_t len) {
+    u64 s = (u64)addr & ~(PAGE - 1), e = ((u64)addr + len + PAGE - 1) & ~(PAGE - 1);
+    each_region(s, e, r_decommit, NULL);
+    return 0;
+}
+int mprotect(void* addr, size_t len, int prot) {
+    struct ProtArg p = {win_prot(prot), 1};
+    u64 s = (u64)addr & ~(PAGE - 1), e = ((u64)addr + len + PAGE - 1) & ~(PAGE - 1);
+    each_region(s, e, r_protect, &p);
+    if (!p.ok) { errno = EACCES; return -1; }
+    return 0;
+}
+int madvise(void* addr, size_t len, int advice) { return 0; }  // no huge-page hints on Windows
+
+// ------------------------------------------------------------------------------------------
+// files: positional I/O on a CRT fd
+long long pread(int fd, void* buf, size_t n, long long off) {
+    HANDLE h = (HANDLE)_get_osfhandle(fd);
+    OVERLAPPED ov = {0};
+    ov.Offset = (DWORD)off; ov.OffsetHigh = (DWORD)((u64)off >> 32);
+    DWORD got = 0;
+    if (!ReadFile(h, buf, (DWORD)n, &got, &ov) && GetLastError() != ERROR_HANDLE_EOF) { errno = EIO; return -1; }
+    return got;
+}
+long long pwrite(int fd, const void* buf, size_t n, long long off) {
+    HANDLE h = (HANDLE)_get_osfhandle(fd);
+    OVERLAPPED ov = {0};
+    ov.Offset = (DWORD)off; ov.OffsetHigh = (DWORD)((u64)off >> 32);
+    DWORD put = 0;
+    if (!WriteFile(h, buf, (DWORD)n, &put, &ov)) { errno = EIO; return -1; }
+    return put;
+}
+int d1w_truncate(const char* path, long long len) {
+    int fd = _open(path, _O_RDWR | _O_BINARY);
+    if (fd < 0) return -1;
+    int r = _chsize_s(fd, len) ? -1 : 0;
+    _close(fd);
+    return r;
+}
+
+void* d1w_open_url(const char* url) { return (void*)ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL); }
+long d1w_sysconf(int name) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return name == _SC_NPROCESSORS_ONLN ? (long)si.dwNumberOfProcessors : 100;
+}
+
+// ------------------------------------------------------------------------------------------
+// dlopen: "libSDL3.so.0" -> SDL3.dll, "libvulkan.so.1" -> vulkan-1.dll, "libssl.so.3" -> libssl-3-x64.dll
+static __thread char dl_err[128];
+void* dlopen(const char* name, int flags) {
+    if (!name) return GetModuleHandleA(NULL);
+    const char* b = strrchr(name, '/');
+    b = b ? b + 1 : name;
+    char dll[128];
+    if (!strncmp(b, "libvulkan.so", 12)) snprintf(dll, sizeof dll, "vulkan-1.dll");
+    else if (!strncmp(b, "libssl.so", 9) || !strncmp(b, "libcrypto.so", 12)) {
+        snprintf(dll, sizeof dll, "%.*s-3-x64.dll", (int)(strchr(b, '.') - b), b);
+    } else {
+        const char* so = strstr(b, ".so");
+        if (!so) snprintf(dll, sizeof dll, "%s", b);
+        else snprintf(dll, sizeof dll, "%.*s.dll", (int)(so - (!strncmp(b, "lib", 3) ? b + 3 : b)), !strncmp(b, "lib", 3) ? b + 3 : b);
+    }
+    HMODULE h = LoadLibraryA(dll);
+    if (!h) snprintf(dl_err, sizeof dl_err, "cannot load %s (error %lu)", dll, GetLastError());
+    return h;
+}
+void* dlsym(void* h, const char* sym) { return (void*)GetProcAddress((HMODULE)h, sym); }
+int dlclose(void* h) { return FreeLibrary((HMODULE)h) ? 0 : -1; }
+char* dlerror(void) { return dl_err; }
+
+// ------------------------------------------------------------------------------------------
+// clocks and sleeping
+static u64 qpc_freq;
+static void filetime_to_ts(struct timespec* ts) {
+    FILETIME ft;
+    GetSystemTimePreciseAsFileTime(&ft);
+    u64 t = ((u64)ft.dwHighDateTime << 32 | ft.dwLowDateTime) - 116444736000000000ull;  // since 1970, 100 ns
+    ts->tv_sec = (time_t)(t / 10000000ull);
+    ts->tv_nsec = (long)(t % 10000000ull) * 100;
+}
+static void ft_to_ts(FILETIME ft, struct timespec* ts) {
+    u64 t = (u64)ft.dwHighDateTime << 32 | ft.dwLowDateTime;
+    ts->tv_sec = (time_t)(t / 10000000ull);
+    ts->tv_nsec = (long)(t % 10000000ull) * 100;
+}
+int d1w_clock_gettime(int clk, struct timespec* ts) {
+    switch (clk) {
+    case CLOCK_MONOTONIC_RAW: {
+        LARGE_INTEGER c, f;
+        if (!qpc_freq) { QueryPerformanceFrequency(&f); qpc_freq = (u64)f.QuadPart; }
+        QueryPerformanceCounter(&c);
+        ts->tv_sec = (time_t)((u64)c.QuadPart / qpc_freq);
+        ts->tv_nsec = (long)((u64)c.QuadPart % qpc_freq * 1000000000ull / qpc_freq);
+        return 0;
+    }
+    case CLOCK_PROCESS_CPUTIME_ID: case CLOCK_THREAD_CPUTIME_ID: {
+        FILETIME cr, ex, k, u;
+        if (clk == CLOCK_PROCESS_CPUTIME_ID) GetProcessTimes(GetCurrentProcess(), &cr, &ex, &k, &u);
+        else GetThreadTimes(GetCurrentThread(), &cr, &ex, &k, &u);
+        u64 t = ((u64)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((u64)u.dwHighDateTime << 32 | u.dwLowDateTime);
+        FILETIME sum = {(DWORD)t, (DWORD)(t >> 32)};
+        ft_to_ts(sum, ts);
+        return 0;
+    }
+    default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
+    }
+}
+// a high-resolution waitable timer per thread (1 ms granularity of Sleep is too coarse for 16 ms frames)
+static __thread HANDLE sleep_timer;
+static void sleep_100ns(s64 rel) {
+    if (rel <= 0) { Sleep(0); return; }
+    if (!sleep_timer) sleep_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    if (sleep_timer) {
+        LARGE_INTEGER due;
+        due.QuadPart = -rel;
+        SetWaitableTimer(sleep_timer, &due, 0, NULL, NULL, FALSE);
+        WaitForSingleObject(sleep_timer, INFINITE);
+    } else {
+        Sleep((DWORD)((rel + 9999) / 10000));
+    }
+}
+int d1w_nanosleep(const struct timespec* rq, struct timespec* rm) {
+    sleep_100ns((s64)rq->tv_sec * 10000000ll + (rq->tv_nsec + 99) / 100);
+    if (rm) rm->tv_sec = rm->tv_nsec = 0;
+    return 0;
+}
+int d1w_clock_nanosleep(int clk, int flags, const struct timespec* rq, struct timespec* rm) {
+    if (!(flags & TIMER_ABSTIME)) return d1w_nanosleep(rq, rm), 0;
+    struct timespec now;
+    d1w_clock_gettime(clk, &now);
+    sleep_100ns(((s64)rq->tv_sec - now.tv_sec) * 10000000ll + ((s64)rq->tv_nsec - now.tv_nsec) / 100);
+    return 0;
+}
+
+// ------------------------------------------------------------------------------------------
+// threads
+int d1w_gettid(void) { return (int)GetCurrentThreadId(); }
+int d1w_thread_setname(pthread_t t, const char* name) {
+    // SetThreadDescription only for the calling thread (the only one the sources name by handle)
+    if (!pthread_equal(t, pthread_self())) return 0;
+    WCHAR w[64];
+    if (!MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 64)) return 0;
+    typedef HRESULT(WINAPI * SetDesc)(HANDLE, PCWSTR);
+    static SetDesc fn;
+    if (!fn) fn = (SetDesc)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetThreadDescription");
+    if (fn) fn(GetCurrentThread(), w);
+    return 0;
+}
+
+// ------------------------------------------------------------------------------------------
+// the PS4 thread block. Linux moves it to gs; on Windows gs is the TEB, so each thread's TCB
+// lives in a TLS slot and the game's `mov reg, fs:[0]` reads it from the TEB (loader.c).
+static DWORD tcb_slot = TLS_OUT_OF_INDEXES;
+u32 d1w_tls_slot(void) {
+    if (tcb_slot == TLS_OUT_OF_INDEXES) {
+        // D1_TLS_PAD=n takes n slots first: with n >= 64 the TCB lands in the expansion array, which
+        // exercises the stub form of the fs:[0] rewrite (loader.c)
+        const char* pad = getenv("D1_TLS_PAD");
+        for (int i = pad ? atoi(pad) : 0; i > 0; i--) TlsAlloc();
+        tcb_slot = TlsAlloc();
+    }
+    return tcb_slot;
+}
+void d1w_tcb_set(Tcb* tcb) { TlsSetValue(d1w_tls_slot(), tcb); }
+Tcb* d1w_tcb_get(void) { return (Tcb*)TlsGetValue(tcb_slot); }
+
+// ------------------------------------------------------------------------------------------
+// crash handler: the Windows counterpart of the sigaction handler in loader.c
+static LONG CALLBACK crash_veh(EXCEPTION_POINTERS* ep) {
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    CONTEXT* c = ep->ContextRecord;
+    const char* what;
+    int code;
+    switch (er->ExceptionCode) {
+    case EXCEPTION_ACCESS_VIOLATION: case EXCEPTION_IN_PAGE_ERROR: what = "access violation"; code = 11; break;
+    case EXCEPTION_ILLEGAL_INSTRUCTION: what = "illegal instruction"; code = 4; break;
+    case EXCEPTION_PRIV_INSTRUCTION: what = "privileged instruction"; code = 4; break;
+    case EXCEPTION_INT_DIVIDE_BY_ZERO: case EXCEPTION_INT_OVERFLOW: what = "integer divide error"; code = 8; break;
+    case EXCEPTION_STACK_OVERFLOW: what = "stack overflow"; code = 11; break;
+    default: {
+        // breakpoints, single steps and the like in the game's own code stop it the way a signal does;
+        // everything else (debugger notifications, C++ exceptions of the host) is left alone
+        static __thread char other[40];
+        if (!d1_module_by_addr(c->Rip)) return EXCEPTION_CONTINUE_SEARCH;
+        snprintf(other, sizeof other, "exception 0x%08lx", (unsigned long)er->ExceptionCode);
+        what = other;
+        code = 5;
+    }
+    }
+    u64 fault = (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION || er->ExceptionCode == EXCEPTION_IN_PAGE_ERROR) &&
+                        er->NumberParameters >= 2 ? (u64)er->ExceptionInformation[1] : 0;
+    d1_crash_report(what, c->Rip, fault, c->Rsp, c->Rax, c->Rdi, c->Rsi, code);
+    return EXCEPTION_CONTINUE_SEARCH;  // not reached: d1_crash_report exits
+}
+void d1w_install_crash_handler(void) { AddVectoredExceptionHandler(1, crash_veh); }
+
+#endif
+
+// ---- descriptors: files are CRT fds; sockets and epolls are win_net.c's; a directory opened with open()
+// has no CRT fd, so it gets a slot here (D1W_DIR_BASE...) holding its path and a FindFirstFileW cursor.
+#undef open
+#undef close
+#undef read
+#undef write
+#undef fstat
+#include <io.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include "netcompat.h"
+#define D1W_DIR_BASE 2048
+#define D1W_DIR_MAX 256
+static struct { int used; wchar_t path[4096]; HANDLE find; int done; WIN32_FIND_DATAW fd; } dirs[D1W_DIR_MAX];
+static pthread_mutex_t dir_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int dir_slot(int fd) { return fd >= D1W_DIR_BASE && fd < D1W_DIR_BASE + D1W_DIR_MAX && dirs[fd - D1W_DIR_BASE].used ? fd - D1W_DIR_BASE : -1; }
+
+int d1w_open(const char* path, int flags, ...) {
+    wchar_t w[4096];
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 4096)) {
+        DWORD a = GetFileAttributesW(w);
+        if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) {
+            if ((flags & 3) != O_RDONLY) { errno = EISDIR; return -1; }
+            pthread_mutex_lock(&dir_lock);
+            for (int i = 0; i < D1W_DIR_MAX; i++)
+                if (!dirs[i].used) {
+                    dirs[i].used = 1; dirs[i].find = INVALID_HANDLE_VALUE; dirs[i].done = 0;
+                    wcscpy(dirs[i].path, w);
+                    pthread_mutex_unlock(&dir_lock);
+                    return D1W_DIR_BASE + i;
+                }
+            pthread_mutex_unlock(&dir_lock);
+            errno = EMFILE;
+            return -1;
+        }
+    }
+    return _open(path, flags | O_BINARY, 0644);
+}
+int d1w_close(int fd) {
+    int s = dir_slot(fd);
+    if (s >= 0) {
+        pthread_mutex_lock(&dir_lock);
+        if (dirs[s].find != INVALID_HANDLE_VALUE) FindClose(dirs[s].find);
+        dirs[s].used = 0;
+        pthread_mutex_unlock(&dir_lock);
+        return 0;
+    }
+    int r = d1n_close(fd);
+    return r == -2 ? _close(fd) : r;
+}
+long long d1w_read(int fd, void* b, size_t n) {
+    if (dir_slot(fd) >= 0) { errno = EISDIR; return -1; }
+    if (d1n_is_net_fd(fd)) return d1n_recv(fd, b, n, 0);
+    return _read(fd, b, (unsigned)(n > 0x7fffffff ? 0x7fffffff : n));
+}
+long long d1w_write(int fd, const void* b, size_t n) {
+    if (dir_slot(fd) >= 0) { errno = EISDIR; return -1; }
+    if (d1n_is_net_fd(fd)) return d1n_send(fd, b, n, 0);
+    return _write(fd, b, (unsigned)(n > 0x7fffffff ? 0x7fffffff : n));
+}
+int d1w_fstat(int fd, struct _stat64* st) {
+    int s = dir_slot(fd);
+    if (s < 0) return _fstat64(fd, st);
+    return _wstat64(dirs[s].path, st);
+}
+// FreeBSD dirent: u32 fileno, u16 reclen, u8 type (4 dir, 8 file), u8 namlen, char name[], 8-byte aligned.
+// Returns the bytes written, 0 at the end, -1 with errno set.
+long long d1w_getdents(int fd, unsigned char* buf, unsigned long long nbytes) {
+    int s = dir_slot(fd);
+    if (s < 0) { errno = EBADF; return -1; }
+    pthread_mutex_lock(&dir_lock);
+    unsigned long long out = 0;
+    long long ret = 0;
+    while (!dirs[s].done) {
+        if (dirs[s].find == INVALID_HANDLE_VALUE) {
+            wchar_t pat[4100];
+            _snwprintf(pat, 4100, L"%ls\\*", dirs[s].path);
+            dirs[s].find = FindFirstFileW(pat, &dirs[s].fd);
+            if (dirs[s].find == INVALID_HANDLE_VALUE) { dirs[s].done = 1; break; }
+        }
+        char name[768];
+        int nl = WideCharToMultiByte(CP_UTF8, 0, dirs[s].fd.cFileName, -1, name, sizeof name, NULL, NULL);
+        size_t namlen = nl > 1 ? (size_t)nl - 1 : 0;
+        if (namlen > 255) namlen = 255;
+        unsigned rec = (unsigned)((8 + namlen + 1 + 7) & ~7u);
+        if (out + rec > nbytes) { if (!out) { errno = EINVAL; ret = -1; } break; }
+        unsigned char* o = buf + out;
+        memset(o, 0, rec);
+        *(unsigned*)o = (unsigned)(s + 1) * 4096u + (unsigned)(out / 8) + 1;
+        *(unsigned short*)(o + 4) = (unsigned short)rec;
+        o[6] = (dirs[s].fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? 4 : 8;
+        o[7] = (unsigned char)namlen;
+        memcpy(o + 8, name, namlen);
+        out += rec;
+        if (!FindNextFileW(dirs[s].find, &dirs[s].fd)) dirs[s].done = 1;
+    }
+    pthread_mutex_unlock(&dir_lock);
+    return ret < 0 ? ret : (long long)out;
+}
