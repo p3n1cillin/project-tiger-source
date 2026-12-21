@@ -4676,32 +4676,36 @@ fn art_row(content: u16, class: u8) -> Option<(u16, u8)> {
     .copied()
 }
 
-/// How long the 501's answer waits for the created look and kit to be on the stored cards.
-const CREATED_CARDS_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long the 501's answer waits (the later push corrects the card if this runs out) for the created look and kit to be on the stored cards.
+const CREATED_CARDS_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
 
-/// With `D1_STARTING_KIT` set, a card whose class kit was not fully applied ([`apply_kit_to_card`]
-/// left an item out, or the class has no kit) must not wear the tutorial seed's gear: every
-/// equipment entry the kit did not write is emptied (instance 0, index `0xFFFF`, as the client reads
-/// an empty entry). Returns how many entries were blanked; 0 when the kit landed or is not in use.
+/// With `D1_STARTING_KIT` set, the armour, class item, Ghost and emblem entries of a created card
+/// (`CLASS_KIT_BUCKETS`' equipped entries) that the class kit did not write are emptied (instance 0,
+/// index `0xFFFF`, as the client reads an empty entry) when they hold anything, so the tutorial seed's
+/// gear is never served. Weapons and the subclass are never blanked (the client's tolerance of an
+/// empty one is not known). A class with no kit leaves the card as it was and logs. Returns how many
+/// entries were blanked; 0 when the kit is not in use.
 pub fn blank_unkitted_card_gear(card: &mut [u8], class: u8, wants: &[(u8, u16)]) -> usize {
     if crate::character_create::kit_from_env().is_empty() {
         return 0;
     }
-    let landed: Vec<usize> = wants.iter().filter_map(|&(_, c)| art_row(c, class))
-        .map(|(_, o)| o as usize).filter(|&o| o < PEER_EQUIP_SLOTS).collect();
-    if !wants.is_empty() && landed.len() == wants.len() {
+    if wants.is_empty() {
+        tracing::warn!("      ⛔ created look: class {class} has no kit; the card keeps the seed's gear");
         return 0;
     }
-    blank_card_entries_except(card, &landed)
+    let landed: Vec<usize> = wants.iter().filter_map(|&(_, c)| art_row(c, class))
+        .map(|(_, o)| o as usize).filter(|&o| o < PEER_EQUIP_SLOTS).collect();
+    let blankable: Vec<usize> = CLASS_KIT_BUCKETS.iter().filter_map(|&b| crate::vendor::equipped_index(b)).collect();
+    blank_card_entries_except(card, &landed, &blankable)
 }
 
-/// Empty every equipment entry of a peer view but those in `keep`; returns how many changed.
-fn blank_card_entries_except(card: &mut [u8], keep: &[usize]) -> usize {
+/// Empty each equipment entry in `only` that is not in `keep` and holds an item; returns how many.
+fn blank_card_entries_except(card: &mut [u8], keep: &[usize], only: &[usize]) -> usize {
     let mut n = 0;
-    for ordinal in (0..PEER_EQUIP_SLOTS).filter(|o| !keep.contains(o)) {
+    for &ordinal in only.iter().filter(|o| !keep.contains(o) && **o < PEER_EQUIP_SLOTS) {
         let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * ordinal;
         let Some(e) = card.get_mut(at..at + PEER_EQUIP_STRIDE) else { break };
-        if e[0..8] != [0; 8] || u16::from_le_bytes([e[8], e[9]]) != 0xFFFF {
+        if u16::from_le_bytes([e[8], e[9]]) != 0xFFFF {
             e[0..8].fill(0);
             e[8..10].copy_from_slice(&0xFFFFu16.to_le_bytes());
             n += 1;
@@ -5017,7 +5021,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
     }
     // Off the 501 reply: the codec falls back to the oracle (seconds) when the native one refuses.
     // The cards' part is fast and the 206 reply that follows serves them, so the reply waits for it
-    // (bounded); the store write and the profile stay off the reply.
+    // (bounded, 4 s); the store write and the profile stay off the reply.
     let (cards_done, cards_wait) = std::sync::mpsc::channel::<()>();
     std::thread::spawn(move || crate::players::run_as(who, || {
         let oracle = crate::vendor::oracle_path();
@@ -5284,7 +5288,13 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             }
         }
     }));
-    if let Err(e) = cards_wait.recv_timeout(CREATED_CARDS_WAIT) {
+    // The caller is an async connection handler: do not hold a runtime worker while waiting.
+    let wait = || cards_wait.recv_timeout(CREATED_CARDS_WAIT);
+    let waited = match tokio::runtime::Handle::try_current() {
+        Ok(h) if h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => tokio::task::block_in_place(wait),
+        _ => wait(),
+    };
+    if let Err(e) = waited {
         tracing::warn!("      ⛔ created look: the cards were not ready in {CREATED_CARDS_WAIT:?} ({e}); the reply serves them as stored");
     }
 }
@@ -5459,6 +5469,11 @@ fn payload_hash(payload: &[u8]) -> u64 {
 /// otherwise is the served profile decoded. A card or profile that does not decode keeps its bytes.
 fn cards_following_emblem(s: &mut Store) -> Vec<(String, Vec<u8>)> {
     let mut cards: Vec<(String, Vec<u8>)> = s.chr().roster.iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
+    // A created Guardian's look thread has put its cards in but not yet its profile: the seed profile
+    // would put the seed's emblem back. The kit's emblem is on the card; the push after the save follows.
+    if s.pending_created {
+        return cards;
+    }
     if !cards.iter().any(|(n, _)| n.starts_with("f0t1-") || n.starts_with("f2t1-")) {
         return cards;
     }
@@ -5674,6 +5689,10 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
 /// equipped gear ([`store_gear_light`]), not the fixture's 385; otherwise Light is not touched. A
 /// card that does not decode keeps its bytes.
 fn cards_following_level(s: &mut Store, mut cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+    // Likewise: the seed profile's level and gear Light must not overwrite a created card in the window.
+    if s.pending_created {
+        return cards;
+    }
     let Some(level) = store_level(s) else { return cards };
     if !cards.iter().any(|(n, _)| n.starts_with("f0t1-") || n.starts_with("f2t1-")) {
         return cards;
@@ -10770,46 +10789,130 @@ content_index	stats
         }
     }
 
-    /// A created Guardian's first card: the kit's contents are on it and none of the seed's gear is,
-    /// whether the kit landed whole (kept) or not (the rest is blanked, never the seed's).
-    #[test]
-    fn a_created_card_carries_the_class_kit_and_none_of_the_seed_gear() {
-        let kit = crate::character_create::parse_kit(include_str!("../../../../fixtures/56578/characters/starting-kit-retail.tsv"));
-        let seed = [6514u16, 5942, 3886, 5946, 5879];
-        let contents = |card: &[u8]| (0..PEER_EQUIP_SLOTS).map(|i| {
+    const SEED_GEAR: [u16; 5] = [6514, 5942, 3886, 5946, 5879];
+
+    /// A seed-like peer card: seed gear in every armour/class item/Ghost/emblem entry, a weapon (111)
+    /// and a subclass (222) elsewhere.
+    fn seed_like_card() -> Vec<u8> {
+        let mut card = vec![0u8; 2632];
+        for i in 0..PEER_EQUIP_SLOTS {
+            let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
+            card[at..at + 8].copy_from_slice(&(0xd100_0000_0000_0300u64 + i as u64).to_le_bytes());
+            let c = if blankable_ordinals().contains(&i) { SEED_GEAR[i % SEED_GEAR.len()] } else { 333 };
+            card[at + 8..at + 10].copy_from_slice(&c.to_le_bytes());
+        }
+        for (b, c) in [(0x02u8, 111u16), (0x03, 111), (0x04, 111), (SUBCLASS_BUCKET, 222)] {
+            let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * crate::vendor::equipped_index(b).unwrap();
+            card[at + 8..at + 10].copy_from_slice(&c.to_le_bytes());
+        }
+        card
+    }
+
+    fn blankable_ordinals() -> Vec<usize> {
+        CLASS_KIT_BUCKETS.iter().filter_map(|&b| crate::vendor::equipped_index(b)).collect()
+    }
+
+    fn card_entries(card: &[u8]) -> Vec<(u64, u16)> {
+        (0..PEER_EQUIP_SLOTS).map(|i| {
             let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
             (u64::from_le_bytes(card[at..at + 8].try_into().unwrap()), u16::from_le_bytes([card[at + 8], card[at + 9]]))
-        }).collect::<Vec<_>>();
+        }).collect()
+    }
+
+    /// The production swap-and-blank ([`apply_kit_to_card`] then [`blank_unkitted_card_gear`]) on a
+    /// seed-like card: the kit's contents are on it, none of the seed's gear is, and the weapons and
+    /// subclass are never blanked. A class with no kit leaves the card as it was.
+    #[test]
+    fn a_created_card_carries_the_class_kit_and_none_of_the_seed_gear() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let kit_file = fixtures().join("characters/starting-kit-retail.tsv");
+        std::env::set_var("D1_STARTING_KIT", &kit_file);
         for class in 0u8..3 {
-            let mut card = vec![0u8; 2632];
-            for i in 0..PEER_EQUIP_SLOTS {
-                let at = PEER_EQUIP_AT + PEER_EQUIP_STRIDE * i;
-                card[at..at + 8].copy_from_slice(&(0xd100_0000_0000_0300u64 + i as u64).to_le_bytes());
-                card[at + 8..at + 10].copy_from_slice(&seed[i % seed.len()].to_le_bytes());
-            }
-            let mut wants: Vec<(u8, u16)> = kit[&class].iter().copied().filter(|(b, _)| CLASS_KIT_BUCKETS.contains(b)).collect();
-            wants.push((SUBCLASS_BUCKET, STARTING_SUBCLASS[class as usize]));
+            let wants = class_kit(class);
+            assert!(!wants.is_empty(), "class {class} has a kit");
+            let mut card = seed_like_card();
             apply_kit_to_card(&mut card, class, &wants);
-            let landed: Vec<usize> = wants.iter().map(|&(_, c)| art_row(c, class).unwrap().1 as usize).collect();
-            // Kit built: what it did not write is blanked, so no entry still holds the seed's gear.
-            blank_card_entries_except(&mut card, &landed);
-            for (i, (soid, content)) in contents(&card).into_iter().enumerate() {
-                if landed.contains(&i) {
-                    assert!(wants.iter().any(|w| w.1 == content), "class {class}: entry {i} holds a kit item, not {content}");
-                } else {
-                    assert_eq!((soid, content), (0, 0xFFFF), "class {class}: entry {i} is blank");
-                }
-                assert!(!seed.contains(&content), "class {class}: entry {i} still holds seed gear {content}");
-            }
+            blank_unkitted_card_gear(&mut card, class, &wants);
+            let entries = card_entries(&card);
             for &(_, c) in &wants {
-                assert!(contents(&card).iter().any(|e| e.1 == c), "class {class}: kit content {c} is on the card");
+                assert!(entries.iter().any(|e| e.1 == c), "class {class}: kit content {c} is on the card");
             }
-            // No kit at all: every entry is blank.
-            let mut none = vec![0u8; 2632];
-            none[PEER_EQUIP_AT + 8..PEER_EQUIP_AT + 10].copy_from_slice(&6514u16.to_le_bytes());
-            assert_eq!(blank_card_entries_except(&mut none, &[]), PEER_EQUIP_SLOTS);
-            assert!(contents(&none).iter().all(|e| *e == (0, 0xFFFF)));
+            for (i, (soid, content)) in entries.iter().enumerate() {
+                assert!(!SEED_GEAR.contains(content), "class {class}: entry {i} still holds seed gear {content} (soid {soid:#x})");
+                if !blankable_ordinals().contains(&i) && i != 0 && !(6..=8).contains(&i) {
+                    assert_eq!(*content, 333, "class {class}: entry {i} outside the kit buckets is untouched");
+                }
+            }
+            for b in [0x02u8, 0x03, 0x04] {
+                assert_eq!(entries[crate::vendor::equipped_index(b).unwrap()].1, 111, "class {class}: weapon bucket {b:#x} untouched");
+            }
+            let sub = entries[0].1;
+            assert!(sub != 0xFFFF, "class {class}: the subclass entry is never blanked");
         }
+        // A kit that names nothing for the class: the card is left as it was.
+        let mut card = seed_like_card();
+        let before = card.clone();
+        assert_eq!(blank_unkitted_card_gear(&mut card, 0, &[]), 0);
+        assert_eq!(card, before);
+        std::env::remove_var("D1_STARTING_KIT");
+        assert_eq!(blank_unkitted_card_gear(&mut card, 0, &class_kit(0)), 0, "knob off: untouched");
+    }
+
+    /// While a created Guardian's look is pending, the served roster cards are the stored ones (the
+    /// seed profile's emblem and level are not re-applied over them).
+    #[test]
+    fn a_pending_created_guardians_cards_are_served_as_stored() {
+        let src = lab_sources();
+        let d = tempdir("pending-cards");
+        let mut s = open(&d.0, &src);
+        s.begin_created(&src);
+        let marker = vec![0xABu8; 64];
+        s.put_cards(vec![("f0t1-d100000000000501.bin".into(), marker.clone())]);
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let cards = roster_cards_as_stored().expect("cards");
+        TEST_STORE.with(|t| t.set(None));
+        assert_eq!(cards.iter().find(|c| c.0.starts_with("f0t1-")).map(|c| &c.1), Some(&marker));
+    }
+
+    /// With the eboot: the card the 206 path serves (`select_card_from_roster`'s source,
+    /// `roster_cards_as_stored`) right after the early `put_cards` carries the kit and no seed gear.
+    #[test]
+    fn the_first_served_card_after_creation_has_the_kit() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("D1_STARTING_KIT", fixtures().join("characters/starting-kit-retail.tsv"));
+        let src = lab_sources();
+        let d = tempdir("first-card");
+        let mut s = open(&d.0, &src);
+        s.begin_created(&src);
+        let class = 0u8;
+        let wants = class_kit(class);
+        let seed: Vec<(String, Vec<u8>)> = s.chr().roster.iter().filter(|c| c.name.starts_with("f0t1-")).map(|c| (c.name.clone(), c.payload.clone())).collect();
+        assert!(!seed.is_empty());
+        let mut made = Vec::new();
+        for (name, payload) in seed {
+            let mut obj = d1_rsat::decode(0x8080_17FD, &payload).expect("native decode").object;
+            apply_kit_to_card(&mut obj, class, &wants);
+            blank_unkitted_card_gear(&mut obj, class, &wants);
+            made.push((name, d1_rsat::encode(0x8080_17FD, &obj).expect("native encode").payload));
+        }
+        s.put_cards(made);
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let cards = roster_cards_as_stored().expect("cards");
+        TEST_STORE.with(|t| t.set(None));
+        std::env::remove_var("D1_STARTING_KIT");
+        let (_, payload) = cards.iter().find(|c| c.0.starts_with("f0t1-")).unwrap();
+        let obj = d1_rsat::decode(0x8080_17FD, payload).expect("native decode").object;
+        let entries = card_entries(&obj);
+        for &(_, c) in &wants {
+            assert!(entries.iter().any(|e| e.1 == c), "kit content {c} is on the served card");
+        }
+        assert!(blankable_ordinals().iter().all(|&i| !SEED_GEAR.contains(&entries[i].1)), "{entries:?}");
     }
 
     /// Every subclass the table names has a grid that exists in the client's grid table, and the
