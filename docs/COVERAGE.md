@@ -148,7 +148,7 @@ exists but stream K's replay did not cover the world.
 | A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Paradox | 259, 260, 542 | story | `mission_paradox` | generated | none (start-only stub) | – | none |
 | Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | none (start-only stub) | – | none |
-| The First Firewall | 263 | quest | `quest_radium` | generated | none (start-only stub) | – | none |
+| The First Firewall | 263 | quest | `quest_radium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A March of Fire | 264 | quest (solo) | `quest_rock` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Lost | 265 | quest (solo) | `quest_scissors` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Kings of Decay | 266, 267, 544 | quest | `quest_sightline` | generated | none (start-only stub) | – | none |

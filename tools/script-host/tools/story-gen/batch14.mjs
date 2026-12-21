@@ -9,6 +9,7 @@ import { spec as helium } from "./helium.mjs";
 import { spec as lithium } from "./lithium.mjs";
 import { spec as nitrogen } from "./nitrogen.mjs";
 import { spec as paper } from "./paper.mjs";
+import { spec as radium } from "./radium.mjs";
 import { spec as memory } from "./memory.mjs";
 import { readmesBatch14 } from "./readme_batch14.mjs";
 import { spec as rock } from "./rock.mjs";
@@ -16,7 +17,7 @@ import { spec as scissors } from "./scissors.mjs";
 
 export function batch14() {
   const stats = {};
-  for (const spec of [rock, scissors, memory, helium, lithium, apollo, nitrogen, paper]) stats[spec.world] = buildBatch11(spec);
+  for (const spec of [rock, scissors, memory, helium, lithium, apollo, nitrogen, paper, radium]) stats[spec.world] = buildBatch11(spec);
   readmesBatch14();
   return stats;
 }

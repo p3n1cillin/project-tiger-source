@@ -426,6 +426,44 @@ const SPARK = {
   ],
 };
 
+const FIREWALL = {
+  world: "quest_radium",
+  title: "The First Firewall",
+  activity: "263",
+  spec: "radium.mjs",
+  classes: "the objective classes",
+  encCount: "two",
+  capture: CAPTURE,
+  captureLabel: CAPTURE_LABEL,
+  startNote: "The world has 22 slice sets; the first phase is played in slice set 88, the capture's start slice (region hash `0xe9d33edc`, no name found, so the script writes the hash; the world table already starts the activity there). The ball phase is played in `ball` (8) and the last in `rasputin` (136).\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phases** are the three type-60 rows (`phase_radium_intro`, `phase_radium_main`, `phase_radium_boss`); the order is ours, read from the names and the objectives' (the export lists main, boss, intro).\n\n**The squads** are the two encounter bundles' (`0x8cde803a`, served in slice set 8: six squads of the ball; `0xc2348fd9`, served in 136: 36 minion squads in five waves a to e, and the doors). The groups and the waves' order are ours. The main phase's wait is its trigger OR the ball's squads dead (ours); the intro phase has no squad or other evidence, so its wait is the trigger alone (it would stall in game if the trigger never fires).",
+  names: "No name was found for the phase bundle (group `0x869be095`; the root names it by the id) or for the two encounter bundles, so each encounter is a file named for its group id. The regions `ball` and `rasputin` equal the region hashes of slice sets 8 and 136.",
+  bundles: [
+    ["(`0x869be095`)", "`0x869be095`", "the phase rows (type 60), the three objectives, their triggers, volumes and nav points (27 rows)"],
+    ["(`0x1a6154a3`)", "`0x1a6154a3`", "three music and light sequences, Rasputin's hall trigger and four volumes (9 rows); not written"],
+    ["`bundle_8cde803a`", "`0x8cde803a`", "slice set 8: the ball, 6 squads, a monitor (21 rows)"],
+    ["`bundle_c2348fd9`", "`0xc2348fd9`", "slice set 136: Rasputin, 36 minion squads, 14 spawner squads, doors, a console, nav points (187 rows)"],
+  ],
+  regionCheck: "The regions `ball` (slice set 8) and `rasputin` (136) equal the region hashes of those slice sets.",
+  orderLabel: "the phase names and the objectives' names (not the export's row order)",
+  phases: [
+    ["1", "`phase_radium_intro`", "`0xe9d33edc` (88, the start)", "`sp_objective_goto_terminal`", "none", "ready; the objective's trigger and volume (inferred)"],
+    ["2", "`phase_radium_main`", "`ball` (8)", "`sp_objective_goto`", "`bundle_8cde803a`", "the gantry and staging squads, then the ball's; the trigger or the squads dead"],
+    ["3", "`phase_radium_boss`", "`rasputin` (136)", "`sp_objective_kill`", "`bundle_c2348fd9`", "five waves of minions (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+  ],
+  regionNote: "Regions: the world has 22 slice sets; the phases use three of them.",
+  replay: "`phase_radium_main` begins at 23 s, `phase_radium_boss` 46, `activity_complete` at about 156 s with 9 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
+  members: 62,
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the phases and waves, and what the console and Rasputin's core do, are ours.\n",
+  openList: "Open: everything about the order and the waves (the way to confirm it is a lab run); what the intro trigger does; what ends the real fight (the console is not written).",
+  notWritten: [
+    "The music and light sequences, the objectives' own incoming and completion lines beyond waiting on them, the nav points beyond announcing them.",
+    "The squad members, the 14 spawner squads, the 15 spawn objects, the console and its filter, the core lights, the controls, the wizard, boss and ogre spawn objects, the Hive announce sequence, the monitors, triggers and volumes, the AI objectives and squad groups.",
+    "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
+    COMMON_NOT_WRITTEN,
+  ],
+};
+
 export function readmesBatch14() {
-  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK, APOLLO, NITROGEN, SPARK]) write(path.join(OUT, m.world, "README.md"), readme(m));
+  for (const m of [ROCK, RANGER_LOST, KHVOSTOV, HELIUM, KNOCK, APOLLO, NITROGEN, SPARK, FIREWALL]) write(path.join(OUT, m.world, "README.md"), readme(m));
 }

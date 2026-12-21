@@ -221,6 +221,27 @@ const STRIKES = [
     regions: { lobby: [96, 97], subway: [176] },
     minMembers: 10,
   },
+  {
+    world: "quest_radium",
+    binder: 0x4786c0e0,
+    title: "The First Firewall",
+    phaseBundle: 0x869be095,
+    start: ["0xe9d33edc", "phase_radium_intro"],
+    startSlice: 88,
+    phases: [
+      ["phase_radium_intro", "0xe9d33edc"],
+      ["phase_radium_main", "ball"],
+      ["phase_radium_boss", "rasputin"],
+    ],
+    objectives: [
+      "phase_radium_intro.sp_objective_goto_terminal",
+      "phase_radium_main.sp_objective_goto",
+      "phase_radium_boss.sp_objective_kill",
+    ],
+    encounters: { bundle_8cde803a: 0x8cde803a, bundle_c2348fd9: 0xc2348fd9 },
+    regions: { "0xe9d33edc": [88], ball: [8], rasputin: [136] },
+    minMembers: 10,
+  },
 ];
 
 
