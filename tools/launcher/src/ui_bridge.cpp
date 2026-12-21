@@ -341,14 +341,14 @@ BridgeAction parseClientAction(std::string_view jsonText) {
     if (kind == "home/play") {
         const Json* payload = doc.find("payload");
         const Json* mode = payload ? payload->find("mode") : nullptr;
-        if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test")) {
-            act.error = "home/play requires payload.mode of ours, this-pc or test";
+        if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test" && mode->asString() != "test-this-pc")) {
+            act.error = "home/play requires payload.mode of ours, this-pc, test or test-this-pc";
             return act;
         }
         act.type = ActionType::Play;
         act.target = mode->asString();
         const Json* session = payload->find("session");
-        if (act.target == "test" && session && session->isString()) {
+        if ((act.target == "test" || act.target == "test-this-pc") && session && session->isString()) {
             const std::string& s = session->asString();
             if (s != "orbit" && s != "mission1" && s != "tower") {
                 act.type = ActionType::Invalid;

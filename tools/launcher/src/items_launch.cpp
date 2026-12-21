@@ -170,19 +170,19 @@ std::string hostedUrl() {
     return d1l::hostedItemsUrl(hosted.chosen);
 }
 
-d1l::ItemsButton button(bool ourServers) {
+d1l::ItemsButton button(bool ourServers, bool testServer) {
     if (ourServers) {
         bool started;
         { std::lock_guard<std::mutex> g(hostedLock); started = hosted.chosen != 0; }
         const bool offered = offeredNow(false);
         bool cannot;
         { std::lock_guard<std::mutex> g(hostedLock); cannot = hosted.cannotBind; }
-        return d1l::hostedItemsButton(started, offered, cannot);
+        return d1l::testServerOnly(testServer, d1l::hostedItemsButton(started, offered, cannot));
     }
     // Looked at once: the files do not appear or vanish while the launcher is open.
     static const bool havePython = d1lw::exists(pythonExe());
     static const bool haveScript = d1lw::exists(script());
-    return d1l::itemsButton(ourServers, havePython, haveScript);
+    return d1l::testServerOnly(testServer, d1l::itemsButton(ourServers, havePython, haveScript));
 }
 
 void stop() {

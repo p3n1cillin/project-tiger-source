@@ -51,7 +51,7 @@ libraries, diagnostic tools, canonical harness and generators from aknumbers'
 The retained PlayStation 3 implementation targets version 01.24 with RPCS3.
 See [current results and contribution priorities](docs/STATUS.md), [the roadmap](ps4/status/ROADMAP.md)
 and [the full-game coverage register](docs/COVERAGE.md), which gives every activity a state. Where it
-stands in December 2026, from lab runs on build 56578:
+stands now, from lab runs on build 56578:
 
 - **A Guardian Rises:** each part has run in game, from the Cosmodrome through The Breach, the Divide
   and Dock 13 to its own completion, the rewards screen and △ CONTINUE. The Breach's Fallen come on the

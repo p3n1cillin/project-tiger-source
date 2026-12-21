@@ -41,7 +41,7 @@ export interface FriendsUpdate {
   error: string;
 }
 
-export type PlayMode = "ours" | "this-pc" | "test";
+export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 

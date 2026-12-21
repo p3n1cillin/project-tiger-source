@@ -1,4 +1,4 @@
-# Full-game coverage matrix (12 November 2026)
+# Full-game coverage matrix (updated 21 December 2026)
 
 One row per player-facing system of Destiny 1 as it stood in Year 3 (Rise of Iron), against what
 this project serves for PS4 build 56578. It is the reference for the integrated native test and

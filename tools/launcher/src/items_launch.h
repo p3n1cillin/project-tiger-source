@@ -23,8 +23,8 @@ void hostedEnd();
 // "http://127.0.0.1:<port>" for the session's port (what the game's D1_ITEMS_URL is), "" when there is none.
 std::string hostedUrl();
 
-// Whether the button is on and what its tooltip says (ourServers: the launcher's servers are "ours").
-d1l::ItemsButton button(bool ourServers);
+// Whether the button is on and what its tooltip says (ourServers: the launcher's servers are "ours"; testServer: a Test server Play, the only place the item manager is offered).
+d1l::ItemsButton button(bool ourServers, bool testServer);
 
 // Starts the item manager if it is not already running (it opens the browser itself once it is ready, which on
 // the first start is after the one-time download of the item names), or just opens the page when it is. A problem
