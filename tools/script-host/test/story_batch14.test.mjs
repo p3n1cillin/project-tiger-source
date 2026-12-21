@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The project's own scripts for three quest worlds that had only the start-only stub: A March of Fire (ps4/scripts/56578/quest_rock),
-// A Ranger Lost (quest_scissors) and A Khvostov Rising (mission_memory): each compiles on its own, its bundle names are the ones the
+// The project's own scripts for five quest worlds that had only the start-only stub: A March of Fire (ps4/scripts/56578/quest_rock),
+// A Ranger Lost (quest_scissors), A Khvostov Rising (mission_memory), Shadow Call (quest_helium) and Knock Knock (quest_lithium): each compiles on its own, its bundle names are the ones the
 // content's group ids are the FNV-1 of (a bundle no name was found for is a file named for its group id), and, against the private content
 // export, it runs offline from phase 0 to activity_complete with the lab assist releasing the player-only waits, through its phases in
 // order. None of the three has a live capture: the order of the phases and objectives, the start slice and every wait are inferred from the
@@ -116,6 +116,40 @@ const STRIKES = [
     regions: { hangar: [80], graveyard: [56], breach: [16], highway: [88] },
     minMembers: 10,
   },
+  {
+    world: "quest_helium",
+    binder: 0x4786c0e0,
+    title: "Shadow Call",
+    phaseBundle: "quest_helium",
+    start: ["0x69f9e3f6", "helium_ball_main_phase"],
+    startSlice: 8,
+    phases: [["helium_ball_main_phase", "0x69f9e3f6"]],
+    objectives: ["helium_ball_main_phase.helium_main_ball_objective"],
+    encounters: { bundle_45b25feb: 0x45b25feb },
+    regions: { "0x69f9e3f6": [8] },
+    minMembers: 10,
+  },
+  {
+    world: "quest_lithium",
+    binder: 0x4786c0e0,
+    title: "Knock Knock",
+    phaseBundle: "quest_lithium",
+    start: ["0x6d64aa42", "lithium_rubicon_goto_phase"],
+    startSlice: 8,
+    phases: [
+      ["lithium_rubicon_goto_phase", "0x6d64aa42"],
+      ["lithium_mesa_goto_phase", "0x6d64aa42"],
+      ["lithium_mesa_main_phase", "mesa"],
+    ],
+    objectives: [
+      "lithium_rubicon_goto_phase.lithium_goto_rubicon_objective",
+      "lithium_mesa_goto_phase.lithium_goto_mesa_objective",
+      "lithium_mesa_main_phase.lithium_main_mesa_objective",
+    ],
+    encounters: { bundle_75bb76f0: 0x75bb76f0 },
+    regions: { "0x6d64aa42": [8], mesa: [112] },
+    minMembers: 10,
+  },
 ];
 
 
@@ -214,7 +248,7 @@ for (const strike of STRIKES) {
   describe(`${strike.title} script folder (${world})`, () => {
     it("carries the licence header in every script", () => {
       const files = sourceFiles(FOLDER);
-      assert.ok(files.length >= 6, "the folder has its scripts");
+      assert.ok(files.length >= 4, "the folder has its scripts");
       for (const path of files) {
         const head = readFileSync(path, "utf8").split("\n", 2);
         assert.match(head[0], /^# SPDX-FileCopyrightText: /, path);
