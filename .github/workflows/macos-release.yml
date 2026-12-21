@@ -261,7 +261,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS-macos.txt
           unzip -q "ProjectTiger-macos-$VERSION.zip" -d out && d=$(ls -d out/*/)
-          bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh"
+          bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh" && bash -n "$d/macos/d1-bootstrap.sh"
           for f in "$d/Play-macOS.command" "$d/bin/macos/shadps4" "$d/bin/macos/servers/d1-relay" "$d/bin/macos/moltenvk/libMoltenVK.dylib"; do test -x "$f" || { echo "::error::$f is missing or not executable"; exit 1; }; done
           test ! -e "$d/Destiny.exe" && test ! -e "$d/bin/pwsh" && test ! -e "$d/bin/servers"
           grep -q "^macOS build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
@@ -288,7 +288,7 @@ jobs:
         run: |
           shasum -a 256 -c SHA256SUMS-macos.txt
           unzip -q "ProjectTiger-macos-$VERSION.zip" -d out && d="$(find out -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh"
+          bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh" && bash -n "$d/macos/d1-bootstrap.sh"
           python3 -I -m py_compile "$d/macos/d1-profile.py" "$d/macos/d1-self-to-elf.py" "$d/macos/d1-launcher.py" "$d/macos/d1_ui_bridge.py"
           test -f "$d/macos/ui/index.html"
           # the servers are universal (arm64 + x86_64) programs that run natively here: start each one far enough to print its usage

@@ -147,7 +147,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS-linux.txt
           unzip -q "ProjectTiger-linux-$VERSION.zip" -d out && d=$(ls -d out/*/)
-          bash -n "$d/linux/d1-linux.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py" "$d/linux/d1_ui_bridge.py"
+          bash -n "$d/linux/d1-linux.sh" && bash -n "$d/linux/d1-bootstrap.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py" "$d/linux/d1_ui_bridge.py"
           test -f "$d/linux/ui/index.html"
           test -x "$d/bin/linux/shadPS4.AppImage" && test -x "$d/bin/linux/servers/d1-relay"
           grep -q "^Linux build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"

@@ -100,6 +100,7 @@ done
 # the launcher is the Linux one: one program, one UI (it picks d1-mac.sh itself)
 install -m 755 "$lsrc/d1-launcher.py" "$dst/macos/d1-launcher.py"
 install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/macos/d1_ui_bridge.py"
+install -m 755 "$lsrc/d1-bootstrap.sh" "$dst/macos/d1-bootstrap.sh"
 if [[ -f "$ui/index.html" ]]; then mkdir -p "$dst/macos/ui" && cp -R "$ui/." "$dst/macos/ui/"; fi
 if [[ $allow -eq 0 ]]; then
     for b in "${need_bins[@]}"; do install -m 755 "$servers/$b" "$dst/bin/macos/servers/$b"; done

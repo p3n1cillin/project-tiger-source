@@ -24,20 +24,17 @@ if [[ "$(uname -m)" == x86_64 ]]; then
 else
     # Apple Silicon: the emulator is an x86_64 program, so it runs through Rosetta 2
     if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-        say "Rosetta 2 is not installed. Install it once with:  softwareupdate --install-rosetta --agree-to-license"
-        read -r -p "Install it now? [y/N] " a
-        [[ "$a" == y || "$a" == Y ]] && softwareupdate --install-rosetta --agree-to-license
+        say "Installing Rosetta 2 (the emulator needs it; it asks for your password once)..."
+        softwareupdate --install-rosetta --agree-to-license || say "Rosetta 2 did not install. Later: softwareupdate --install-rosetta --agree-to-license"
     fi
 fi
 
 # The same launcher window as Windows and Linux (the React screen in Qt's web engine); the text menu below is the fallback without it.
 LAUNCHER="$ROOT/macos/d1-launcher.py"; [[ -f "$LAUNCHER" ]] || LAUNCHER="$ROOT/d1-launcher.py"
-if [[ -f "$LAUNCHER" ]]; then
-    if command -v python3 >/dev/null 2>&1 && python3 -c 'import PyQt6.QtWidgets, PyQt6.QtWebEngineWidgets' 2>/dev/null; then
-        exec python3 "$LAUNCHER" "$@"
-    fi
-    say "The launcher window needs Python 3 with PyQt6 and PyQt6-WebEngine:  python3 -m pip install --user PyQt6 PyQt6-WebEngine"
-    say "Until then this text menu does the same things."
+BOOT="$(dirname "$LAUNCHER")/d1-bootstrap.sh"
+if [[ -f "$LAUNCHER" && -f "$BOOT" ]]; then
+    bash "$BOOT" "$LAUNCHER" "$@"        # installs Python and the window's libraries by itself, then starts it (returns only on a failure)
+    say "The launcher window could not start. Until it does, this text menu does the same things."
 fi
 
 have_game() { grep -q '^D1_GAME=' "$CONF" 2>/dev/null || [[ -n "${D1_GAME:-}" ]]; }

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""linux/d1-bootstrap.sh: the starters run it, the release scripts ship it, its pins are well formed. Offline; nothing is downloaded."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = (ROOT / "linux" / "d1-bootstrap.sh").read_text(encoding="utf-8")
+
+
+class Bootstrap(unittest.TestCase):
+    def test_syntax(self):
+        subprocess.run(["bash", "-n", str(ROOT / "linux" / "d1-bootstrap.sh")], check=True)
+
+    def test_python_builds_are_pinned_by_sha256_for_all_four_platforms(self):
+        sums = re.findall(r"^([0-9a-f]{64}) (\S+)$", BOOT, re.M)
+        self.assertEqual(sorted(t for _, t in sums), ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu",
+                                                      "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"])
+
+    def test_every_qt_package_is_version_pinned(self):
+        pins = re.search(r'^PYQT_PINS="([^"]+)"', BOOT, re.M).group(1).split()
+        self.assertGreaterEqual(len(pins), 5)
+        self.assertTrue(all(re.fullmatch(r"PyQt6[\w-]*==\d+(\.\d+)+", p) for p in pins), pins)
+
+    def test_the_downloaded_python_is_checked_before_it_is_unpacked_and_never_piped_to_a_shell(self):
+        self.assertLess(BOOT.index('!= "$want"') if '!= "$want"' in BOOT else BOOT.index('== "$want"'), BOOT.index("tar -xzf"))
+        self.assertNotRegex(BOOT, r"\|\s*(ba)?sh\b")
+
+    def test_starters_and_release_scripts_use_it(self):
+        self.assertIn("d1-bootstrap.sh", (ROOT / "macos" / "Play-macOS.command").read_text(encoding="utf-8"))
+        self.assertIn("d1-bootstrap.sh", (ROOT / "linux" / "make-linux-release.sh").read_text(encoding="utf-8"))
+        self.assertIn("d1-bootstrap.sh", (ROOT / "macos" / "make-macos-release.sh").read_text(encoding="utf-8"))
+
+    def test_no_package_manager_prints_the_list_and_continues(self):
+        self.assertIn("Please install:", BOOT)
+        self.assertIn("Continuing.", BOOT)
+
+
+if __name__ == "__main__":
+    unittest.main()

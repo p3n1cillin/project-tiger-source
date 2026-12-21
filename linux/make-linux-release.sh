@@ -79,6 +79,7 @@ mkdir -p "$dst/linux" "$dst/bin/linux/servers"
 install -m 755 "$lsrc/d1-linux.sh" "$dst/linux/d1-linux.sh"
 install -m 644 "$lsrc/d1-launcher.py" "$dst/linux/d1-launcher.py"
 install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/linux/d1_ui_bridge.py"
+install -m 755 "$lsrc/d1-bootstrap.sh" "$dst/linux/d1-bootstrap.sh"
 if [[ -f "$ui/index.html" ]]; then mkdir -p "$dst/linux/ui" && cp -R "$ui/." "$dst/linux/ui/"; fi
 if [[ $allow -eq 0 ]]; then
     find "$dst/bin/linux" -name 'PLACEHOLDER.txt' -delete
@@ -90,9 +91,12 @@ else
 fi
 cat > "$dst/Play-Linux.sh" <<'PLAY'
 #!/usr/bin/env bash
-# Starts the Project Tiger launcher on Linux. Needs python3, PyQt6 and PyQt6-WebEngine (the launcher says what is missing).
+# Starts the Project Tiger launcher on Linux. The first start installs what it needs (Python, PyQt6, system libraries) by itself.
 cd "$(dirname "$0")" || exit 1
-exec python3 linux/d1-launcher.py "$@"
+bash linux/d1-bootstrap.sh linux/d1-launcher.py "$@"
+rc=$?
+[[ $rc -ne 0 && -t 0 ]] && read -r -p "Press Return to close. " _
+exit $rc
 PLAY
 chmod 755 "$dst/Play-Linux.sh"
 # what this script adds must hold no tester key (the base's own test fixtures use obviously fake ones)
