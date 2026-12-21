@@ -205,6 +205,18 @@ class Host(unittest.TestCase):
         L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours"})
         w.on_play.assert_not_called()
 
+    def test_language_is_the_launcher_knob_and_only_shipped_ids_are_accepted(self):
+        for good in (0, 1, 2, 3, 4, 5, 17):
+            self.assertEqual(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": good}}))[1], "", good)
+        for bad in (6, -1, "5", True, None):
+            self.assertIsNone(B.parse_action(json.dumps({"type": "settings/set-language", "payload": {"id": bad}}))[0], bad)
+        w = self.fake()
+        with patch.object(L, "write_env") as we:
+            L.Launcher.ui_set_language(w, {"id": 5})
+        we.assert_called_once_with({"D1_LAUNCHER_LANGUAGE": "5"})
+        self.assertEqual(json.loads(B.info_message(language=5))["payload"]["language"], 5)
+        self.assertEqual(json.loads(B.info_message(language=99))["payload"]["language"], 1)
+
     def test_teleport_is_the_settings_knob(self):
         w = self.fake(f={})
         with patch.object(L, "write_env") as we:

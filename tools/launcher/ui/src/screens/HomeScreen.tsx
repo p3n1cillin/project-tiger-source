@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { ClientAction, InfoState, PlayMode, TestSession } from "@/bridge/messages";
+import { LANGUAGES, type ClientAction, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
 import { FriendsPanel, type FriendsView } from "./FriendsPanel";
 
 interface HomeScreenProps {
@@ -96,6 +96,18 @@ export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreen
               <p className={info[p.key] ? "mt-1 text-sm" : "mt-1 text-sm text-muted"}>{info[p.key] || "Not available"}</p>
             </section>
           ))}
+          <section aria-labelledby="panel-language" className="rounded-lg border border-border bg-card p-4">
+            <h2 id="panel-language" className="text-sm font-semibold">Game language</h2>
+            <select
+              aria-label="Language"
+              value={info.language}
+              onChange={(e) => onAction({ type: "settings/set-language", payload: { id: Number(e.target.value) } })}
+              className={`${selectClass} mt-2`}
+            >
+              {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            <p className="mt-2 text-xs text-muted">The game shows this language only if your copy of the game includes it.</p>
+          </section>
           <FriendsPanel view={friends} onAction={onAction} />
         </aside>
       </div>

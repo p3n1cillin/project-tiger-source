@@ -8,6 +8,7 @@
 
 #include "d1l/account.h"
 #include "d1l/json.h"
+#include "d1l/session.h"
 #include "update.h"
 
 namespace d1l {
@@ -236,6 +237,7 @@ std::string encodeInfoMessage(const InfoSnapshot& info) {
     payload["status"] = Json::string(sanitizeBridgeText(info.status));
     payload["news"] = Json::string(sanitizeBridgeText(info.news));
     payload["teleport"] = Json::boolean(info.teleport);
+    payload["language"] = Json::number(info.language);
     Json msg = Json::object();
     msg["type"] = Json::string("state/info");
     msg["payload"] = std::move(payload);
@@ -367,6 +369,17 @@ BridgeAction parseClientAction(std::string_view jsonText) {
                 act.activity = static_cast<int>(n);
             }
         }
+        return act;
+    }
+    if (kind == "settings/set-language") {
+        const Json* payload = doc.find("payload");
+        const Json* id = payload ? payload->find("id") : nullptr;
+        if (!id || id->type() != Json::Type::Number || !languageOk(static_cast<int>(id->asInt(-1)))) {
+            act.error = "settings/set-language requires a payload.id of a shipped language";
+            return act;
+        }
+        act.type = ActionType::SetLanguage;
+        act.language = static_cast<int>(id->asInt(-1));
         return act;
     }
     if (kind == "tools/teleport" || kind == "tools/open-items") {

@@ -424,11 +424,24 @@ client_patch() {
 }
 
 # Starts the emulator (background; its pid is $EMU_PID) with the profile's knobs. $1 = run folder, $2 = a file of KEY=VALUE lines.
+# The launcher's game language (D1_LAUNCHER_LANGUAGE: a PS4 system language id): General.console_language of the emulator's config.json, set
+# before each start. Nothing set: the file stays as it is. A config.json that does not parse is left alone.
+apply_language() {
+    [[ "${D1_LAUNCHER_LANGUAGE:-}" =~ ^(0|1|2|3|4|5|17)$ && -f "$EMU_USER/config.json" ]] || return 0
+    python3 -I - "$EMU_USER/config.json" "$D1_LAUNCHER_LANGUAGE" <<'PY' || say "game language: config.json was left as it is"
+import json, sys, pathlib
+p = pathlib.Path(sys.argv[1]); cfg = json.loads(p.read_text(encoding="utf-8-sig"))
+cfg.setdefault("General", {})["console_language"] = int(sys.argv[2])
+p.write_text(json.dumps(cfg, indent=4) + "\n", encoding="utf-8")
+PY
+}
+
 start_emulator() {
     local run="$1" envfile="$2" patch
     patch="$(client_patch)"
     set_npid
     touch "$run/emu-started"
+    apply_language
     ( cd "$D1_EMU"
       local kv k v
       while IFS= read -r kv; do

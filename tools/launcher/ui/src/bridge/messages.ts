@@ -30,7 +30,19 @@ export interface InfoState {
   status: string;
   news: string;
   teleport: boolean;  // D1_TELEPORT in the launcher settings (Test tools)
+  language: number;   // the game language (PS4 system language id) the launcher writes to the emulator for each session; 1 = English
 }
+
+// The languages Destiny 1 shipped, by PS4 system language id, each named in its own language.
+export const LANGUAGES: { id: number; name: string }[] = [
+  { id: 1, name: "English" },
+  { id: 2, name: "Français" },
+  { id: 3, name: "Español" },
+  { id: 4, name: "Deutsch" },
+  { id: 5, name: "Italiano" },
+  { id: 0, name: "日本語" },
+  { id: 17, name: "Português (Brasil)" },
+];
 
 export interface Friend { name: string; online: boolean }
 // The server's friends answer; on a failure only `error` is set and the UI keeps the lists it has.
@@ -55,6 +67,7 @@ export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession; activity?: number } }
+  | { type: "settings/set-language"; payload: { id: number } }
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
@@ -98,7 +111,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
       : null;
   }
   if (message.type === "state/info") {
-    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" ? { type: "state/info", payload: payload as unknown as InfoState } : null;
+    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" && typeof payload.language === "number" ? { type: "state/info", payload: payload as unknown as InfoState } : null;
   }
   if (message.type === "state/friends") {
     if (typeof payload.error !== "string") return null;

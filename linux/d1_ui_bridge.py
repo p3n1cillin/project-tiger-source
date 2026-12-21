@@ -20,6 +20,7 @@ HANDLERS = {
     "ui/ready": "ui_ready",
     "update/retry": "ui_update_retry",
     "home/play": "ui_home_play",
+    "settings/set-language": "ui_set_language",
     "tools/teleport": "ui_tools_teleport",
     "tools/open-items": "ui_tools_open_items",
     "friends/action": "ui_friends_action",
@@ -32,6 +33,7 @@ LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
+LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 shipped (emulator General console_language); 1 = English
 INFO_MAX = 16 * 1024
 PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends"
 
@@ -75,6 +77,8 @@ def parse_action(text):
             act = p.get("activity")
             if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 <= act <= 65535 or p["session"] != "mission1"):
                 return None, "activity must be 0-65535 and goes with mission1"
+    if kind == "settings/set-language" and (isinstance(p.get("id"), bool) or p.get("id") not in LANGUAGES):
+        return None, "settings/set-language requires a payload.id of a shipped language"
     if kind == "tools/teleport" and not isinstance(p.get("enabled"), bool):
         return None, "tools/teleport requires payload.enabled"
     if kind == "friends/action":
@@ -99,9 +103,9 @@ def init_message(version, release_label, tester_mode, servers_mode):
                             "serversMode": servers_mode if servers_mode in ("hosted", "local") else "hosted"})
 
 
-def info_message(rotation="", players="", status="", news="", teleport=False):
+def info_message(rotation="", players="", status="", news="", teleport=False, language=1):
     return message("state/info", {"rotation": sanitize(rotation), "players": sanitize(players), "status": sanitize(status),
-                                  "news": sanitize(news), "teleport": bool(teleport)})
+                                  "news": sanitize(news), "teleport": bool(teleport), "language": language if language in LANGUAGES else 1})
 
 
 def byte_text(n):

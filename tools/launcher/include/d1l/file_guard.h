@@ -69,7 +69,8 @@ public:
     bool applyVideoSize(int width, int height, std::string& error);
 
     // `applyVideoSize` and, in the same write, the panel's kept settings (`extras`, "" = none) merged into D1Video.
-    bool applyVideo(int width, int height, std::string_view extras, std::string& error);
+    // `language` >= 0 also sets General.console_language (the game language id) for the session.
+    bool applyVideo(int width, int height, std::string_view extras, std::string& error, int language = -1);
 
     // Puts the original bytes back (or removes a file the session added), checks them by length and hash, and
     // removes the backup. True when nothing was applied.

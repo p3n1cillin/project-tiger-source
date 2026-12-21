@@ -3243,7 +3243,9 @@ class Launcher(QMainWindow):
 
     def ui_info_message(self):
         i = self.ui_info
-        return bridge.info_message(i["rotation"], i["players"], i["status"], "", read_env().get("D1_TELEPORT") == "1")
+        env = read_env()
+        lang = env.get("D1_LAUNCHER_LANGUAGE", "")
+        return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1)
 
     def ui_update_message(self):
         return bridge.update_message(**self.ui_update["args"])
@@ -3294,6 +3296,11 @@ class Launcher(QMainWindow):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
         self.on_play()
+
+    # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
+    def ui_set_language(self, act):
+        write_env({"D1_LAUNCHER_LANGUAGE": str(act["id"])})
+        self.ui_push()
 
     # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):

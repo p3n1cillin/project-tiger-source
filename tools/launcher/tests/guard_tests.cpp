@@ -73,6 +73,18 @@ int main() {
         EXPECT(g.restore(err) && slurp(cfg) == saved && noTemps(dir));
         put(cfg, original);
     }
+    // The game language (General.console_language) is set for the session next to the size, and restored; none (-1) leaves the file alone.
+    {
+        const std::string saved = "{\"General\":{\"console_language\":1,\"volume_slider\":50}}";
+        put(cfg, saved);
+        FileGuard g(cfg);
+        EXPECT(!g.applyVideo(1920, 1080, {}, err, 1) && !g.active() && slurp(cfg) == saved);  // already English: nothing to write
+        EXPECT(g.applyVideo(1920, 1080, {}, err, 5) && g.active());
+        EXPECT(slurp(cfg).find("\"console_language\": 5") != std::string::npos || slurp(cfg).find("\"console_language\":5") != std::string::npos);
+        EXPECT(slurp(cfg).find("volume_slider") != std::string::npos);
+        EXPECT(g.restore(err) && slurp(cfg) == saved && noTemps(dir));
+        put(cfg, original);
+    }
     // A size is applied for the session; the emulator rewrites the file at exit; restore brings the original back.
     {
         FileGuard g(cfg);

@@ -190,6 +190,11 @@ int main() {
     LauncherSettings tp;
     tp.teleport = true;
     EXPECT(settingsToKnobs(tp).at("D1_TELEPORT") == "1" && settingsFromKnobs(settingsToKnobs(tp)).teleport);
+    // The game language: none saved stays none; a shipped id round-trips; an id the game does not ship is ignored.
+    EXPECT(settingsFromKnobs({}).language == -1 && settingsToKnobs(settingsFromKnobs({})).at("D1_LAUNCHER_LANGUAGE").empty());
+    EXPECT(settingsFromKnobs({{"D1_LAUNCHER_LANGUAGE", "5"}}).language == 5 && settingsFromKnobs({{"D1_LAUNCHER_LANGUAGE", "0"}}).language == 0);
+    EXPECT(settingsFromKnobs({{"D1_LAUNCHER_LANGUAGE", "17"}}).language == 17 && settingsFromKnobs({{"D1_LAUNCHER_LANGUAGE", "99"}}).language == -1);
+    { LauncherSettings it; it.language = 5; EXPECT(settingsToKnobs(it).at("D1_LAUNCHER_LANGUAGE") == "5" && settingsFromKnobs(settingsToKnobs(it)).language == 5); }
     // "Frame rate above 30" (the 60 Hz clock patch): off by default, saved as the launcher-only key, read back.
     EXPECT(!settingsFromKnobs({}).fps60 && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_FPS60").empty());
     LauncherSettings f60;

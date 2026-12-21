@@ -148,6 +148,7 @@ struct LauncherSettings {
     std::string lookSens, adsSens;    // D1_MOUSE_LOOK_SENS, D1_MOUSE_ADS_SENS: empty or a number above 0
     bool invertY = false;             // D1_MOUSE_INVERT_Y=1
     bool teleport = false;            // D1_TELEPORT=1
+    int language = -1;                // D1_LAUNCHER_LANGUAGE: a game language id (languageOk), -1 = none saved: the emulator's own setting stays
     bool fps60 = false;               // D1_LAUNCHER_FPS60=1: the 60 Hz engine clock patch instead of the stock 30 Hz one (experimental, #662)
     bool startItems = false;          // D1_LAUNCHER_START_ITEMS=1: the item manager starts with the launcher (This PC only; off by default)
     bool autoReports = true;          // D1_LAUNCHER_AUTO_REPORTS: automatic crash and run reports while the tester terms are accepted ("0" = off; on by default)
@@ -161,10 +162,15 @@ constexpr const char* kKnobTowerNpcs = "D1_LAUNCHER_TOWER_NPCS";
 constexpr const char* kKnobFps60 = "D1_LAUNCHER_FPS60";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
+constexpr const char* kKnobLanguage = "D1_LAUNCHER_LANGUAGE";  // the game language id (languageOk); written to the emulator's config.json for each session
 
 // Why a knob's value cannot be used ("" = fine): D1_FPS (0 or 10-1000), D1_FPS_FLOOR (10-60), D1_FPS_FAST_GUARD
 // (1, 2), the sensitivities (above 0, up to 100), D1_FULLSCREEN, and the size keys (width 640-7680, height 360-4320).
 std::string knobProblem(const std::string& key, const std::string& value);
+
+// The PS4 system language ids Destiny 1 shipped (emulator General console_language): Japanese 0, English 1, French 2, Spanish 3,
+// German 4, Italian 5, Portuguese (Brazil) 17.
+bool languageOk(int id);
 
 // D1_FPS=monitor in launcher.env (LauncherSettings::fps == kFpsMatchMonitor): at each start the cap becomes the monitor's refresh rate
 // minus 3, so the present queue stays empty. The emulator only ever sees a number.
