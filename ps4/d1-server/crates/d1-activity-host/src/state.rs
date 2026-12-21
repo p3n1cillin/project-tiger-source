@@ -668,6 +668,8 @@ pub struct ActivityInstance {
     routed_resend_logged: bool,
     /// `D1_AH_SCRIPTS_INTERACTABLE=1` (read once; tests set it with [`Self::set_interactable`]).
     interactable: bool,
+    /// `D1_AH_STEP_KILLS=1` (#1389): kills on a step-driven mission pay kill XP (tests: [`Self::set_step_kills`]).
+    step_kills: bool,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
     squad_hold_logged: Option<usize>,
@@ -1019,6 +1021,7 @@ impl ActivityInstance {
             routed_warn_logged: false,
             routed_resend_logged: false,
             interactable: crate::script_bridge::interactable_knob(),
+            step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
             squad_hold_logged: None,
             pending_incidents: Vec::new(),
@@ -1158,6 +1161,39 @@ impl ActivityInstance {
     /// Tests: replaces the knob for the interaction forwarding.
     pub fn set_interactable(&mut self, on: bool) {
         self.interactable = on;
+    }
+
+    /// Tests: replaces the knob `D1_AH_STEP_KILLS`.
+    pub fn set_step_kills(&mut self, on: bool) {
+        self.step_kills = on;
+    }
+
+    /// `D1_AH_STEP_KILLS` (#1389): a kill chain on an activity with no script-bridge run (the mission
+    /// steps drive it) pays the instance's own member, through the rewards the bridge's config holds.
+    fn step_kills(&self, image: &[u8], n: u32) {
+        if !self.step_kills || self.script_bridge.as_ref().is_some_and(|b| b.scripted()) {
+            return;
+        }
+        let Some(cfg) = self.script_config.as_ref() else { return };
+        self.step_kills_with(&cfg.incidents, &*cfg.rewards, image, n);
+    }
+
+    fn step_kills_with(&self, incidents: &crate::incident_catalog::IncidentCatalog, rewards: &std::sync::Mutex<dyn crate::rewards::ActivityRewards + Send>, image: &[u8], n: u32) {
+        let kills = crate::script_bridge::kill_count(incidents, image, n);
+        if kills == 0 {
+            return;
+        }
+        let who = self.joined_identity().filter(|id| match self.group.as_ref() {
+            None => true,
+            // In a shared instance the member is the peer whose connection is this one.
+            Some(link) => link.peers().iter().any(|p| Some(p.1) == self.conn_id && id.get(0x10..0x18).is_some_and(|a| a == p.2.to_le_bytes())),
+        });
+        let Some(id) = who else {
+            tracing::warn!("⛔ step kills: {kills} kill(s) on connection {:?} name no player of this instance; no kill XP (D1_AH_STEP_KILLS)", self.conn_id);
+            return;
+        };
+        tracing::info!("⭐ step kills: {kills} kill(s) go to the instance's own player (D1_AH_STEP_KILLS)");
+        crate::script_bridge::pay_kills(rewards, &crate::rewards::CharacterRef { identity: id.to_vec() }, kills);
     }
 
     /// Tests: replaces the knob `D1_AH_SCRIPTS_PUBLIC_INCIDENTS`.
@@ -1330,6 +1366,7 @@ impl ActivityInstance {
                 if self.public_incidents && !types.is_empty() {
                     self.forward_incidents(struct_image, &types);
                 }
+                self.step_kills(struct_image, n);
             }
         }
         let mut out = self.reply_to(msg, now);
@@ -3618,6 +3655,51 @@ fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1389: a kill chain on a step-driven instance pays its own player once, only with the knob on.
+    #[test]
+    fn step_kills_pay_the_instances_own_player_only_with_the_knob() {
+        use crate::pvp_driver::incidents;
+        struct Rec(std::sync::Arc<std::sync::Mutex<Vec<(Vec<u8>, u32)>>>);
+        impl crate::rewards::ActivityRewards for Rec {
+            fn grant_activity_rewards(&mut self, _: &crate::rewards::CharacterRef, _: u32, _: &crate::rewards::ActivityOutcome) -> Result<(), String> {
+                Ok(())
+            }
+            fn enemy_killed(&mut self, c: &crate::rewards::CharacterRef, n: u32) -> Result<(), String> {
+                self.0.lock().unwrap().push((c.identity.clone(), n));
+                Ok(())
+            }
+        }
+        let cat = crate::incident_catalog::IncidentCatalog::built_in().expect("catalogue");
+        let chain = |names: &[u32]| {
+            let mut img = incident_image(0, &[0u8; 100]);
+            img[0..4].copy_from_slice(&(names.len() as u32).to_le_bytes());
+            for (k, h) in names.iter().enumerate() {
+                let t = cat.index_of(*h).expect("incident in the catalogue");
+                img[4 + 4 * k..8 + 4 * k].copy_from_slice(&t.to_le_bytes());
+            }
+            img
+        };
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let rewards = std::sync::Mutex::new(Rec(log.clone()));
+        let now = Instant::now();
+        let mut i = ActivityInstance::new(0xD1A0_0000_0089_0001, "d1ah-stepkills", now);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&0xD1A0_0000_0089_0001u64.to_le_bytes());
+        join[0x20..0x40].fill(7);
+        // No player has joined: nothing is written.
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL]), 1);
+        assert!(log.lock().unwrap().is_empty(), "no player, no kill line");
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: join }, now);
+        let id = i.joined_identity().expect("joined").to_vec();
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL]), 1);
+        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL, incidents::PLAYER_DIED]), 2);
+        assert_eq!(*log.lock().unwrap(), vec![(id, 1)], "one kill for the joined player; a death chain pays nothing");
+        // The knob gates the live path: off, step_kills reaches no rewards at all (no script config here).
+        i.set_step_kills(false);
+        i.step_kills(&chain(&[incidents::KILL]), 1);
+        assert_eq!(log.lock().unwrap().len(), 1);
+    }
 
     #[test]
     fn the_playlist_knob_leaves_the_state_byte_identical_unless_it_names_the_activity() {
