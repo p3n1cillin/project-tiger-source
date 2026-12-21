@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """linux/d1-bootstrap.sh: the starters run it, the release scripts ship it, its pins are well formed. Offline; nothing is downloaded."""
 import re
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -12,7 +13,11 @@ BOOT = (ROOT / "linux" / "d1-bootstrap.sh").read_text(encoding="utf-8")
 
 class Bootstrap(unittest.TestCase):
     def test_syntax(self):
-        subprocess.run(["bash", "-n", str(ROOT / "linux" / "d1-bootstrap.sh")], check=True)
+        # The text goes in on stdin with LF endings: a Windows runner may check out CRLF, and its "bash" may be
+        # WSL's, which cannot open a Windows path.
+        if not shutil.which("bash"):
+            self.skipTest("no bash on PATH")
+        subprocess.run(["bash", "-n"], input=BOOT.replace("\r\n", "\n"), text=True, check=True)
 
     def test_python_builds_are_pinned_by_sha256_for_all_four_platforms(self):
         sums = re.findall(r"^([0-9a-f]{64}) (\S+)$", BOOT, re.M)
