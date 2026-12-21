@@ -320,7 +320,7 @@ std::string knobProblem(const std::string& key, const std::string& value) {
         }
         return n < lo || n > hi ? "is out of range " + std::to_string(lo) + "-" + std::to_string(hi) : "";
     };
-    if (key == "D1_FPS") return whole(10, 1000, true, {0});
+    if (key == "D1_FPS") return value == kFpsMonitor ? "" : whole(10, 1000, true, {0});
     if (key == "D1_FPS_FLOOR") return whole(10, 60, true);
     if (key == "D1_FPS_FAST_GUARD") return value.empty() || value == "1" || value == "2" ? "" : "must be 1, 2 or empty";
     if (key == kKnobWidth) return whole(640, 7680, false);
@@ -380,7 +380,7 @@ bool validSensitivity(const std::string& v) {
 LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& knobs) {
     LauncherSettings s;
     if (const char* f = get(knobs, "D1_FULLSCREEN")) s.fullscreen = f;
-    if (const char* f = get(knobs, "D1_FPS"); f && *f) s.fps = std::atoi(f) < 0 ? -1 : std::atoi(f);
+    if (const char* f = get(knobs, "D1_FPS"); f && *f) s.fps = std::string_view(f) == kFpsMonitor ? kFpsMatchMonitor : std::atoi(f) < 0 ? -1 : std::atoi(f);
     s.showFps = isOn(knobs, "D1_OVERLAY");
     if (const char* g = get(knobs, "D1_FPS_FAST_GUARD")) s.guard = std::string_view(g) == "2" ? 2 : std::string_view(g) == "1" ? 1 : 0;
     if (const char* f = get(knobs, "D1_FPS_FLOOR"); f && *f) s.floorFps = std::atoi(f);
@@ -414,7 +414,7 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     // takes it over a rate saved in config.json), and the size is written to config.json for the session (applyVideoSize).
     k["D1_VIDEO"] = "1";
     k["D1_FULLSCREEN"] = s.fullscreen;
-    k["D1_FPS"] = s.fps < 0 ? "" : std::to_string(s.fps);
+    k["D1_FPS"] = s.fps == kFpsMatchMonitor ? kFpsMonitor : s.fps < 0 ? "" : std::to_string(s.fps);
     k["D1_OVERLAY"] = flag(s.showFps);
     k["D1_FPS_FAST_GUARD"] = s.guard == 1 ? "1" : s.guard == 2 ? "2" : "";
     k["D1_FPS_FLOOR"] = s.guard != 0 && s.floorFps > 0 ? std::to_string(s.floorFps) : "";
@@ -439,6 +439,31 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k[kKnobAutoReports] = s.autoReports ? "" : "0";
     k[kKnobDiscord] = s.discord ? "" : "0";
     return k;
+}
+
+int monitorFpsCap(int refreshHz) {
+    return refreshHz <= 1 ? -1 : std::clamp(refreshHz - 3, 30, 1000);  // 0 and 1 are what Windows reports for "hardware default"
+}
+
+std::string resolveMonitorFps(std::string_view text, int refreshHz) {
+    std::string out;
+    bool found = false;
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        std::size_t end = text.find('\n', pos);
+        if (end == std::string_view::npos) end = text.size();
+        const std::string_view line = text.substr(pos, end - pos);
+        pos = end + 1;
+        const std::size_t eq = line.find('=');
+        if (eq != std::string_view::npos && trim(line.substr(0, eq)) == "D1_FPS" && trim(line.substr(eq + 1)) == kFpsMonitor) {
+            found = true;
+            continue;
+        }
+        out.append(line).push_back('\n');
+    }
+    if (!found) return std::string(text);
+    if (const int cap = monitorFpsCap(refreshHz); cap > 0) out += "D1_FPS=" + std::to_string(cap) + "\n";
+    return out;
 }
 
 void setKnobsFromPanel(std::map<std::string, std::string>& knobs, int width, int height, int fps) {
