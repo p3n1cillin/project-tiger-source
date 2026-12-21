@@ -278,7 +278,9 @@ pub fn story_playlists(table: &[ActivityRow], text: &str, scripted: &HashSet<Str
         }
         let ours: Vec<u16> = all.iter().filter(|(w, _)| scripted.contains(*w)).map(|m| m.1).collect();
         let members: Vec<u16> = if ours.is_empty() { all.iter().map(|m| m.1).collect() } else { ours };
-        if !members.is_empty() {
+        if members.is_empty() {
+            tracing::warn!("story playlist {} ({}): none of its missions has a world here; not served", f[0], f[1]);
+        } else {
             out.insert(hash_of(f[0])?, members);
         }
     }
