@@ -1,0 +1,105 @@
+// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import type { ClientAction, InfoState, PlayMode, TestSession } from "@/bridge/messages";
+import { FriendsPanel, type FriendsView } from "./FriendsPanel";
+
+interface HomeScreenProps {
+  info: InfoState;
+  friends: FriendsView;
+  releaseLabel: string;
+  onAction: (action: ClientAction) => void;
+}
+
+const panels: { key: "rotation" | "players" | "status" | "news"; title: string }[] = [
+  { key: "rotation", title: "This week" },
+  { key: "players", title: "Players online" },
+  { key: "status", title: "Server status" },
+  { key: "news", title: "News" },
+];
+
+const selectClass =
+  "h-8 rounded-md border border-border bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+function Choice({ title, text, onPlay, children }: { title: string; text: string; onPlay: () => void; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="mb-4 mt-1 text-sm text-muted">{text}</p>
+      {children}
+      <Button aria-label={`Play: ${title}`} onClick={onPlay}>Play</Button>
+    </div>
+  );
+}
+
+export function HomeScreen({ info, friends, releaseLabel, onAction }: HomeScreenProps) {
+  const [session, setSession] = useState<TestSession>("orbit");
+  const [activity, setActivity] = useState("");
+  const play = (mode: PlayMode) => {
+    const n = Number.parseInt(activity, 10);
+    onAction({
+      type: "home/play",
+      payload: mode !== "test" ? { mode } : session === "mission1" && n > 0 ? { mode, session, activity: n } : { mode, session },
+    });
+  };
+  return (
+    <main className="min-h-screen bg-background p-6 text-foreground">
+      <h1 className="mb-6 text-xl font-semibold">Project Tiger</h1>
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <section aria-label="Ways to play" className="flex flex-col gap-4">
+          <Choice title="Our servers" text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
+          <Choice title="Our servers, hosted on this PC" text="The same game, run entirely on this PC." onPlay={() => play("this-pc")} />
+          <Choice title="Test server" text="For testing new builds. It has its own Guardian." onPlay={() => play("test")}>
+            <div className="mb-4 flex flex-wrap items-center gap-4 text-sm text-muted">
+              <label className="flex items-center gap-2">
+                Session
+                <select value={session} onChange={(e) => setSession(e.target.value as TestSession)} className={selectClass}>
+                  <option value="orbit">Orbit</option>
+                  <option value="mission1">Missions and strikes</option>
+                  <option value="tower">The Tower</option>
+                </select>
+              </label>
+              {session === "mission1" ? (
+                <label className="flex items-center gap-2">
+                  Activity number
+                  <input
+                    inputMode="numeric"
+                    value={activity}
+                    onChange={(e) => setActivity(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                    className={`${selectClass} w-24`}
+                  />
+                </label>
+              ) : null}
+            </div>
+            <fieldset className="mb-4 rounded-md border border-border p-3">
+              <legend className="px-1 text-sm font-semibold text-foreground">Test tools</legend>
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={info.teleport}
+                    onChange={(e) => onAction({ type: "tools/teleport", payload: { enabled: e.target.checked } })}
+                    className="h-4 w-4 accent-[#d7b56d]"
+                  />
+                  F10 test teleport
+                </label>
+                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
+              </div>
+            </fieldset>
+          </Choice>
+        </section>
+        <aside aria-label="Information" className="flex flex-col gap-3">
+          {panels.map((p) => (
+            <section key={p.key} aria-labelledby={`panel-${p.key}`} className="rounded-lg border border-border bg-card p-4">
+              <h2 id={`panel-${p.key}`} className="text-sm font-semibold">{p.title}</h2>
+              <p className={info[p.key] ? "mt-1 text-sm" : "mt-1 text-sm text-muted"}>{info[p.key] || "Not available"}</p>
+            </section>
+          ))}
+          <FriendsPanel view={friends} onAction={onAction} />
+        </aside>
+      </div>
+      <p className="mt-6 text-xs text-muted">{releaseLabel}</p>
+    </main>
+  );
+}

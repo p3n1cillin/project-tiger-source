@@ -22,5 +22,6 @@ script complete(): pass
 script main():
     bay_trigger_volume_objective.announce()
     bundle_f35bc347.begin_bay()
-    sleep_until(bay_trigger_volume_objective.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(bay_trigger_volume_objective.reached() or bundle_f35bc347.bay_cleared())
     bay_trigger_volume_objective.finish()

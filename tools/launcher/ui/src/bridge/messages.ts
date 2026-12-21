@@ -23,13 +23,41 @@ export interface UpdateState {
   detail: string;
 }
 
+// The home's info panels: an empty string means "not available" (the host has no endpoint for it yet).
+export interface InfoState {
+  rotation: string;
+  players: string;
+  status: string;
+  news: string;
+  teleport: boolean;  // D1_TELEPORT in the launcher settings (Test tools)
+}
+
+export interface Friend { name: string; online: boolean }
+// The server's friends answer; on a failure only `error` is set and the UI keeps the lists it has.
+export interface FriendsUpdate {
+  friends?: Friend[];
+  incoming?: string[];
+  outgoing?: string[];
+  error: string;
+}
+
+export type PlayMode = "ours" | "this-pc" | "test";
+export type TestSession = "orbit" | "mission1" | "tower";
+export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
+
 export type HostMessage =
   | { type: "init"; payload: InitState }
-  | { type: "state/update"; payload: UpdateState };
+  | { type: "state/update"; payload: UpdateState }
+  | { type: "state/info"; payload: InfoState }
+  | { type: "state/friends"; payload: FriendsUpdate };
 
 export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
+  | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession; activity?: number } }
+  | { type: "tools/teleport"; payload: { enabled: boolean } }
+  | { type: "tools/open-items" }
+  | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
   | { type: "window/close" }
   | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };
 
@@ -37,6 +65,7 @@ const phases = new Set<UpdatePhase>(["checking", "updating", "failed", "restarti
 const steps = new Set<UpdateStep>(["download", "verify", "unpack", "install", "restart"]);
 const stringFields = ["version", "releaseLabel"] as const;
 const updateStrings = ["target", "failure", "title", "detail"] as const;
+const infoStrings = ["rotation", "players", "status", "news"] as const;
 const updateNumbers = ["done", "total", "progressPct"] as const;
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -67,6 +96,18 @@ export function parseHostMessage(value: unknown): HostMessage | null {
       updateNumbers.every((field) => typeof payload[field] === "number" && Number.isFinite(payload[field]))
       ? { type: "state/update", payload: payload as unknown as UpdateState }
       : null;
+  }
+  if (message.type === "state/info") {
+    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" ? { type: "state/info", payload: payload as unknown as InfoState } : null;
+  }
+  if (message.type === "state/friends") {
+    if (typeof payload.error !== "string") return null;
+    const friends = Array.isArray(payload.friends) ? payload.friends : null;
+    const lists = [payload.incoming, payload.outgoing];
+    if (friends === null) return { type: "state/friends", payload: { error: payload.error } };
+    const ok = friends.every((f) => { const r = record(f); return r && typeof r.name === "string" && typeof r.online === "boolean"; }) &&
+      lists.every((l) => Array.isArray(l) && l.every((n) => typeof n === "string"));
+    return ok ? { type: "state/friends", payload: payload as unknown as FriendsUpdate } : null;
   }
   return null;
 }

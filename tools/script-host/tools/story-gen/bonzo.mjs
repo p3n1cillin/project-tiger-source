@@ -88,11 +88,12 @@ set_activity_complete()`,
     {
       bundle: BLAST,
       id: 0xb94fb2d7,
-      header: `The blast: the bundle 0xb94fb2d7 (slice set 16; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 16, in that order: the fourth Fallen squad; the first two thrall squads of the first spawner; the third Fallen squad; the second dropship squad; the first and second Fallen squads; the first three thrall squads of the three other spawners (each its spawner's t00 to t02) and then the same with the _x suffix; Omnigul's squad. The plain squads are placed one after the other and the spawners' squads together by spawner (ours: the grouping is not observed). Omnigul's squad waits for the start trigger (pt_omnigul_start, declared with its volume; that it gates her is inferred from the name: in game this wait would stall if the trigger never fires); the leave trigger (pt_omnigul_leave) is declared and not waited on. Not written: the first, second and third Hive squads, the fifth and sixth Fallen squads, the first dropship squad, the spawners' other squads (t03 to t05), their effect objects and sequences, the hive announce and laugh sequences, the invulnerable hop-on and filter, the spawn object, the dropship paths and the kill volume: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The blast: the bundle 0xb94fb2d7 (slice set 16; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 16, in that order: the fourth Fallen squad; the first two thrall squads of the first spawner; the third Fallen squad; the second dropship squad; the first and second Fallen squads; the first three thrall squads of the three other spawners (each its spawner's t00 to t02) and then the same with the _x suffix; Omnigul's squad. The plain squads are placed one after the other and the spawners' squads together by spawner (ours: the grouping is not observed). Omnigul's squad waits for the start trigger (pt_omnigul_start, declared with its volume; that it gates her is inferred from the name: in game this wait would stall if the trigger never fires); her laugh then plays, and the leave trigger (pt_omnigul_leave) takes her out with remove() (a tester report: she never left). Not written: the first, second and third Hive squads, the fifth and sixth Fallen squads, the first dropship squad, the spawners' other squads (t03 to t05), their effect objects and sequences, the hive announce sequence, the invulnerable hop-on and filter, the spawn object, the dropship paths and the kill volume: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_thrall_base hive_crota_thrall_spawn`, `${W}_thrall hive_crota_thrall_spawn_1`, `${W}_thrall hive_crota_thrall_spawn_2`, `${W}_thrall hive_crota_thrall_spawn_3`],
       body(e) {
         e.trig("pt_omnigul_start", "pt_omnigul_leave");
         const plain = (...n) => `    ${e.P(...n)}`;
+        e.decl("sequence", "seq_sfx_omnigul_laugh");
         return `def begin_blast():
     sc_blast.wake()
 
@@ -111,7 +112,13 @@ ${plain("sq_bonzo_blast_fallen02")}
     hive_crota_thrall_spawn_2.place_x()
     hive_crota_thrall_spawn_3.place_x()
     sleep_until(pt_omnigul_start.is_triggered())
-${plain("sq_omnigul")}`;
+${plain("sq_omnigul")}
+    # The Witch (Omnigul) shows herself and leaves: the bundle names her laugh and a leave trigger, and testers
+    # report she never left. remove() takes her out of the game without a death (no kill, no drop). Her
+    # of_omnigul_invulnerable row is not applied: which verb sets it is not known.
+    seq_sfx_omnigul_laugh.start()
+    sleep_until(pt_omnigul_leave.is_triggered())
+    sq_omnigul.remove()`;
       },
     },
     {

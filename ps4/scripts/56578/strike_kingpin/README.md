@@ -86,8 +86,8 @@ capture does not settle it. Then `goto_lowercitadel` with `pf_obj_fight_taken` i
 
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
-| 1 | `locked_wormway_phase` | `wormway` (112) | `strike_kingpin_wormway` | the knight boss, then a goto ending in its volume |
-| 2 | `scan_wormway_phase` | `wormway` (112) | `strike_kingpin_wormway` | the beacon, the scan, the Cabal, the goliath |
+| 1 | `locked_wormway_phase` | `wormway` (112) | `strike_kingpin_wormway` | a goto ending in its volume (no fight: about 21 s in the capture) |
+| 2 | `scan_wormway_phase` | `wormway` (112) | `strike_kingpin_wormway` | the beacon, the scan, the Cabal, the goliath, then the knight boss (ours) |
 | 3 | `goto_lowercitadel_phase` | `lowercitadel` (40) | `strike_kingpin_lowercitadel` | a goto bound to the `lowercitadel` location, then the fight with the Taken, ending in its volume |
 | 4 | `goto_wisdom_phase` | `wisdom` (104) | `strike_kingpin_wisdom` | a goto bound to the `wisdom` location, then the fight (three volumes), ending in its volume |
 | 5 | `goto_reactor_phase` | `reactor` (72) | none | a goto bound to the `reactor` location |

@@ -22,5 +22,6 @@ script complete(): pass
 script main():
     eye_trigger_volume_objective.announce()
     bundle_f35bc347.begin_eye()
-    sleep_until(eye_trigger_volume_objective.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(eye_trigger_volume_objective.reached() or bundle_f35bc347.eye_cleared())
     eye_trigger_volume_objective.finish()

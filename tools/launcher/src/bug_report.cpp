@@ -331,7 +331,7 @@ void addPreviousRun(const fs::path& dir, int n, std::vector<Source>& sources) {
         const fs::path base = *sub ? dir / sub : dir;
         if (*sub && !isPlainFolder(base)) continue;
         const std::string shown = *sub ? narrow(sub) + "/" : std::string();
-        for (const wchar_t* name : {L"launcher.log", L"boot.err", L"boot.console", L"emulator-exit.log", L"receipt.json"}) {
+        for (const wchar_t* name : {L"launcher.log", L"boot.err", L"boot.console", L"emulator-exit.log", L"receipt.json", L"boot-refused.txt"}) {
             if (isPlainFile(base / name)) sources.push_back({prefix + shown + narrow(name), base / name, kSmallMax});
         }
         if (isPlainFile(base / L"emulator.log")) sources.push_back({prefix + shown + "emulator.log", base / L"emulator.log", kPreviousEmulatorTail});
@@ -579,6 +579,15 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
             }
             const std::vector<std::string> previous = d1l::pickPreviousRuns(dirs, runName, 2);
             for (size_t i = 0; i < previous.size(); ++i) addPreviousRun(parent / widen(previous[i]), static_cast<int>(i) + 1, sources);
+            // The newest refused start is kept even when later starts pushed it out of the two above: that folder says why Play did nothing.
+            if (!isPlainFile(runPath / L"boot-refused.txt")) {
+                const d1l::DirInfo* refused = nullptr;
+                for (const d1l::DirInfo& d : dirs) {
+                    if (d.name == runName || std::find(previous.begin(), previous.end(), d.name) != previous.end()) continue;
+                    if (isPlainFile(parent / widen(d.name) / L"boot-refused.txt") && (!refused || d.created > refused->created)) refused = &d;
+                }
+                if (refused) addPreviousRun(parent / widen(refused->name), 3, sources);
+            }
             if (previous.size() < 2) notes.push_back(previous.empty() ? "no earlier run was found beside this one" : "only one earlier run was found beside this one");
         }
     }

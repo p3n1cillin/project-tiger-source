@@ -397,7 +397,6 @@ LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& kno
     { const char* t = get(knobs, kKnobTowerNpcs); s.towerNpcs = !(t && std::string_view(t) == "0"); }
     s.fps60 = isOn(knobs, kKnobFps60);
     s.startItems = isOn(knobs, kKnobStartItems);
-    s.playTogether = isOn(knobs, kKnobPlayTogether);
     s.autoReports = autoReportsEnabled(knobs);
     {
         const char* a = get(knobs, kKnobDiscord);
@@ -434,7 +433,6 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k[kKnobTowerNpcs] = s.towerNpcs ? "" : "0";
     k[kKnobFps60] = flag(s.fps60);
     k[kKnobStartItems] = flag(s.startItems);
-    k[kKnobPlayTogether] = flag(s.playTogether);
     // On is the default and is written as an empty value (read as on); "0" is the player's choice to turn it off.
     k[kKnobAutoReports] = s.autoReports ? "" : "0";
     k[kKnobDiscord] = s.discord ? "" : "0";

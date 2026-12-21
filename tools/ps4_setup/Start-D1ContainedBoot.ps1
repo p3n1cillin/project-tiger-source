@@ -639,7 +639,7 @@ function Get-D1ListenerScope([int[]]$ProcessIds, [string]$LabAddress, $Listen = 
 # Linux refuses ports below 1024 to an ordinary program, so under Wine or Proton the relay (--low-port-offset) and the emulator
 # (D1_NET_LOW_PORT_OFFSET) move the game's ports 80 and 443 up by this much: 80 -> 20080, 443 -> 20443 on the contained host
 # address. The one place the number is written; the game still sees 80 and 443, and the servers are not told.
-function Get-D1LowPortOffset { if (Test-D1Wine) { 20000 } else { 0 } }
+function Get-D1LowPortOffset([switch]$Force) { if ($Force -or (Test-D1Wine)) { 20000 } else { 0 } }
 # The emulator's side of it: set D1_NET_LOW_PORT_OFFSET for an offset above 0, and never let one be inherited otherwise.
 function Set-D1NetLowPortEnv([int]$Offset) {
     if ($Offset -gt 0) { $env:D1_NET_LOW_PORT_OFFSET = [string]$Offset }
@@ -774,11 +774,17 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
 # Only an emulator that reads D1_NET_LOW_PORT_OFFSET (the name is in its exe) follows the move; an older one keeps the real
 # ports, and Linux then needs the sysctl the relay's bind refusal names.
 $LowPortOffset = if ($Contained) { Get-D1LowPortOffset } else { 0 }
+$LowPortWhy = 'Wine found'
+if ($Contained -and $LowPortOffset -eq 0) {
+    # On Windows another program (often the system's HTTP service, pid 4) can hold port 80 or 443: move them as Wine does.
+    $heldLow = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443 })
+    if ($heldLow.Count) { $LowPortOffset = Get-D1LowPortOffset -Force; $LowPortWhy = "held by another program: $(@($heldLow | ForEach-Object { Get-D1PortHolderText $_ }) -join ' ')" }
+}
 if ($LowPortOffset -gt 0 -and -not (Test-D1ContainedCapable $exe 'D1_NET_LOW_PORT_OFFSET')) {
-    Write-D1BootProgress 'Wine found, but this emulator cannot move ports 80/443: they are used as they are'
+    Write-D1BootProgress "$LowPortWhy, but this emulator cannot move ports 80/443: they are used as they are"
     $LowPortOffset = 0
 }
-if ($LowPortOffset -gt 0) { Write-D1BootProgress "Wine found: ports 80/443 are moved +$LowPortOffset" }
+if ($LowPortOffset -gt 0) { Write-D1BootProgress "${LowPortWhy}: ports 80/443 are moved +$LowPortOffset" }
 $HostPorts = if ($Contained -and $HostPortsFallback) { Get-D1HostPortsList $LowPortOffset } else { '' }
 if ($HostPorts) {
     Write-D1BootProgress "contained host 127.77.0.2 isn't available (macOS loopback): using 127.0.0.1 with ports $HostPorts"

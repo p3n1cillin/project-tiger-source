@@ -43,7 +43,7 @@ trough_trigger_volume_objective.finish()`,
       name: "phase_raid_bridge",
       region: "raid_bridge",
       short: "the vault, the trough, kill the captain",
-      comment: `the bridge. Three objectives in the order one run of the live capture shows them (that is not the order of their indices in the rows: the vault objective is shown before the trough objective): vault_trigger_volume_objective and trough_trigger_volume_objective (each a volume with its own trigger; done when its trigger has fired is inferred from the row names, and trigger firing is never on the wire, so in game these waits would stall if the triggers never fire) and kill_captain_generic_objective. The bridge bundle (${BRIDGE}, served on the entry to slice 128) places its squads in the order that run shows them change, split over the objectives by our reading of the names (ours): the intro waves and snipers and the Fallen guards of the four outposts as the vault objective starts; the spear captain and the three captains' adds as the trough objective starts; the left, right and intro captains with their rush squads as the kill-captain objective starts, which is done once the three captains' squads are dead (ours: what counts is not observed). The squads are not waited on until then. The phase's player monitor, the Oracle navigation points and its other volumes are not written.`,
+      comment: `the bridge. Three objectives in the order one run of the live capture shows them (that is not the order of their indices in the rows: the vault objective is shown before the trough objective): vault_trigger_volume_objective and trough_trigger_volume_objective (each a volume with its own trigger; done when its trigger has fired is inferred from the row names, and trigger firing is never on the wire, so in game these waits would stall if the triggers never fire) and kill_captain_generic_objective. The bridge bundle (${BRIDGE}, served on the entry to slice 128) places its squads in the order that run shows them change, split over the objectives by our reading of the names (ours): the intro waves and snipers and the Fallen guards of the four outposts as the vault objective starts; the spear captain and the three captains' adds as the trough objective starts, which is done when its trigger has fired or the spear captain's squads are dead (ours: a hosted run on 21 Dec reported the vault trigger and never the bridge's trough trigger, so the trigger alone stalled the phase); the left, right and intro captains with their rush squads as the kill-captain objective starts, which is done once the three captains' squads are dead (ours: what counts is not observed). The squads are not waited on until then. The phase's player monitor, the Oracle navigation points and its other volumes are not written.`,
       objectives: ["vault_trigger_volume_objective", "trough_trigger_volume_objective", "kill_captain_generic_objective"],
       encs: [BRIDGE],
       body: `vault_trigger_volume_objective.announce()
@@ -52,7 +52,7 @@ sleep_until(vault_trigger_volume_objective.reached())
 vault_trigger_volume_objective.finish()
 trough_trigger_volume_objective.announce()
 ${BRIDGE}.begin_spear()
-sleep_until(trough_trigger_volume_objective.reached())
+sleep_until(trough_trigger_volume_objective.reached() or ${BRIDGE}.spear_cleared())
 trough_trigger_volume_objective.finish()
 kill_captain_generic_objective.announce()
 ${BRIDGE}.begin_captains()
@@ -90,7 +90,7 @@ set_activity_complete()`,
       extraDecls: [`${W}_prefab6 enc_intro_wave`, `${W}_prefab2 enc_intro_snipe`],
       body(e) {
         e.trig("pt_outer");
-        e.bools.push("captains_done = false", "last_done = false");
+        e.bools.push("spear_done = false", "captains_done = false", "last_done = false");
         const P = (...n) => `    ${e.P(...n)}`;
         return `def begin_approach():
     sc_approach.wake()
@@ -116,6 +116,11 @@ ${P("sq_spear_cap_a")}
 ${P("sq_cap_add_1_a", "sq_cap_add_1_b")}
 ${P("sq_cap_add_2_a", "sq_cap_add_2_b")}
 ${P("sq_cap_add_3_a", "sq_cap_add_3_b")}
+    sleep_until(${e.D("sq_spear_cap", "sq_spear_cap_a")})
+    spear_done = true
+
+def spear_cleared():
+    return spear_done
 
 def begin_captains():
     sc_captains.wake()

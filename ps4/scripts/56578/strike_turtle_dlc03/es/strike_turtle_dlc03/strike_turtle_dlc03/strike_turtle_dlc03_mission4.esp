@@ -26,8 +26,10 @@ script main():
     pf_tv_wormway_entrance.finish()
     pf_tv_follow_to_wormway.announce()
     enc_turtle_wormway_dlc03.begin_fallen()
-    sleep_until(pf_tv_follow_to_wormway.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_tv_follow_to_wormway.reached() or enc_turtle_wormway_dlc03.fallen_cleared())
     pf_tv_follow_to_wormway.finish()
     pf_tv_push_through_hall.announce()
-    sleep_until(pf_tv_push_through_hall.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_tv_push_through_hall.reached() or enc_turtle_wormway_dlc03.fallen_cleared())
     pf_tv_push_through_hall.finish()

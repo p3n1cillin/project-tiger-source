@@ -12,11 +12,13 @@
 # bundle (bundle_f300fb1f, served on the entry to slice 128) places its squads in the order that
 # run shows them change, split over the objectives by our reading of the names (ours): the intro
 # waves and snipers and the Fallen guards of the four outposts as the vault objective starts; the
-# spear captain and the three captains' adds as the trough objective starts; the left, right and
-# intro captains with their rush squads as the kill-captain objective starts, which is done once
-# the three captains' squads are dead (ours: what counts is not observed). The squads are not
-# waited on until then. The phase's player monitor, the Oracle navigation points and its other
-# volumes are not written.
+# spear captain and the three captains' adds as the trough objective starts, which is done when
+# its trigger has fired or the spear captain's squads are dead (ours: a hosted run on 21 Dec
+# reported the vault trigger and never the bridge's trough trigger, so the trigger alone stalled
+# the phase); the left, right and intro captains with their rush squads as the kill-captain
+# objective starts, which is done once the three captains' squads are dead (ours: what counts is
+# not observed). The squads are not waited on until then. The phase's player monitor, the Oracle
+# navigation points and its other volumes are not written.
 
 quest_safari_goto_nav vault_trigger_volume_objective
 quest_safari_goto_nav trough_trigger_volume_objective
@@ -34,7 +36,7 @@ script main():
     vault_trigger_volume_objective.finish()
     trough_trigger_volume_objective.announce()
     bundle_f300fb1f.begin_spear()
-    sleep_until(trough_trigger_volume_objective.reached())
+    sleep_until(trough_trigger_volume_objective.reached() or bundle_f300fb1f.spear_cleared())
     trough_trigger_volume_objective.finish()
     kill_captain_generic_objective.announce()
     bundle_f300fb1f.begin_captains()

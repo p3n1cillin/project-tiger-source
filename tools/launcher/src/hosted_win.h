@@ -43,6 +43,8 @@ d1l::LocalRelay localRelay();
 // True when the hosted servers are chosen and D1_LOCAL_RELAY_URL is set (valid or not): every request to the website that carries the tester key
 // (the relay address, the account) is then not made at all (siteRequest answers "no connection").
 bool localServersChosen();
+// launcher.env D1_TEST_RELAY_URL (d1l::testRelayFromEnvText): the Test server's address; "" when not set or not valid. Read at each call.
+std::string testRelay();
 // Saves D1_SERVERS in %APPDATA%\d1reimagined\launcher.env, preserving all other settings.
 bool saveServers(d1l::Servers mode, std::string& error);
 
@@ -55,6 +57,10 @@ d1l::RelayAnswer fetchRelay(const std::string& key);
 d1l::LinkStart startLink();
 d1l::LinkPoll pollLink(const std::string& poll);
 bool openLink(const std::string& link);
+
+// Friends on our servers (blocking; use a worker thread; the same request rules as fetchRelay). `op` is "refresh" (GET) or request / accept /
+// decline / remove (POST {"name"}). The result is the "state/friends" bridge message (d1l::encodeFriendsMessage), never an empty string.
+std::string friendsMessage(const std::string& key, const std::string& op, const std::string& name);
 
 // The account on our servers (blocking; use a worker thread; the same request rules as fetchRelay). GET never changes anything. PUT creates the
 // account (`start` "fresh" or "geared") or renames it (`start` empty). The key is sent as a Bearer token and appears nowhere else.

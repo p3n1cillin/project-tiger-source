@@ -17,6 +17,7 @@
 # does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf300fb1f)
+bool spear_done = false
 bool captains_done = false
 bool last_done = false
 trigger_volume tv_outer
@@ -53,39 +54,49 @@ quest_safari_squadwait cw_2
 quest_safari_squadwait cw_3
 quest_safari_squadwait cw_4
 quest_safari_squadwait cw_5
+quest_safari_squadwait cw_6
+quest_safari_squadwait cw_7
 
 def arm_squad(sq):
     pass
 
 # The wait on a squad (ours, see quest_safari_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_cap_left:
+    if sq == sq_spear_cap:
         cw_0.mark()
-    if sq == sq_cap_right:
+    if sq == sq_spear_cap_a:
         cw_1.mark()
-    if sq == sq_intro_cap:
+    if sq == sq_cap_left:
         cw_2.mark()
-    if sq == sq_intro_cap_a:
+    if sq == sq_cap_right:
         cw_3.mark()
-    if sq == sq_cap_left_a:
+    if sq == sq_intro_cap:
         cw_4.mark()
-    if sq == sq_cap_right_a:
+    if sq == sq_intro_cap_a:
         cw_5.mark()
+    if sq == sq_cap_left_a:
+        cw_6.mark()
+    if sq == sq_cap_right_a:
+        cw_7.mark()
     pass
 
 def squad_gone(sq):
+    if sq == sq_spear_cap:
+        return cw_0.gone(sq_spear_cap, "sq_spear_cap", false, "")
+    if sq == sq_spear_cap_a:
+        return cw_1.gone(sq_spear_cap_a, "sq_spear_cap_a", false, "")
     if sq == sq_cap_left:
-        return cw_0.gone(sq_cap_left, "sq_cap_left", false, "")
+        return cw_2.gone(sq_cap_left, "sq_cap_left", false, "")
     if sq == sq_cap_right:
-        return cw_1.gone(sq_cap_right, "sq_cap_right", false, "")
+        return cw_3.gone(sq_cap_right, "sq_cap_right", false, "")
     if sq == sq_intro_cap:
-        return cw_2.gone(sq_intro_cap, "sq_intro_cap", false, "")
+        return cw_4.gone(sq_intro_cap, "sq_intro_cap", false, "")
     if sq == sq_intro_cap_a:
-        return cw_3.gone(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end")
+        return cw_5.gone(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end")
     if sq == sq_cap_left_a:
-        return cw_4.gone(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end")
     if sq == sq_cap_right_a:
-        return cw_5.gone(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -94,12 +105,14 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_cap_left, "sq_cap_left", false, "") or held
-        held = cw_1.observe(sq_cap_right, "sq_cap_right", false, "") or held
-        held = cw_2.observe(sq_intro_cap, "sq_intro_cap", false, "") or held
-        held = cw_3.observe(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_spear_cap, "sq_spear_cap", false, "") or held
+        held = cw_1.observe(sq_spear_cap_a, "sq_spear_cap_a", false, "") or held
+        held = cw_2.observe(sq_cap_left, "sq_cap_left", false, "") or held
+        held = cw_3.observe(sq_cap_right, "sq_cap_right", false, "") or held
+        held = cw_4.observe(sq_intro_cap, "sq_intro_cap", false, "") or held
+        held = cw_5.observe(sq_intro_cap_a, "sq_intro_cap_a", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_cap_left_a, "sq_cap_left_a", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_cap_right_a, "sq_cap_right_a", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -178,6 +191,11 @@ script sc_spear():
     place_squads([sq_cap_add_1_a, sq_cap_add_1_b], [])
     place_squads([sq_cap_add_2_a, sq_cap_add_2_b], [])
     place_squads([sq_cap_add_3_a, sq_cap_add_3_b], [])
+    sleep_until(squads_dead([sq_spear_cap, sq_spear_cap_a], []))
+    spear_done = true
+
+def spear_cleared():
+    return spear_done
 
 def begin_captains():
     sc_captains.wake()

@@ -76,7 +76,7 @@ struct State {
     std::string loadedLook, loadedAim;
     bool loadedInvert = false;
     char floorFps[kField] = "", lookSens[kField] = "", aimSens[kField] = "";
-    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, startItems = false, playTogether = false, autoReports = true, discord = true;
+    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, startItems = false, autoReports = true, discord = true;
     std::map<std::string, std::string> keys;   // action id -> key name
     std::map<std::string, std::string> knobs;  // the file as read: keys the window does not own are kept
     int capturing = -1;                        // index into bindActions(), or -1
@@ -153,7 +153,6 @@ void applyValues(const d1l::LauncherSettings& v) {
     s.teleport = v.teleport;
     s.fps60 = v.fps60;
     s.startItems = v.startItems;
-    s.playTogether = v.playTogether;
     s.autoReports = v.autoReports;
     s.discord = v.discord;
     s.prompts = v.kbmPrompts;
@@ -220,7 +219,6 @@ std::string save() {
     v.teleport = s.teleport;
     v.fps60 = s.fps60;
     v.startItems = s.startItems;
-    v.playTogether = s.playTogether;
     v.autoReports = s.autoReports;
     v.discord = s.discord;
     v.lookSens = look;
@@ -469,11 +467,6 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
     drawTextMid(dl, fonts.inter400, ds::caption, x + S(kLabelW), y, colour::muted,
                 wine ? d1l::kThisPcNeedsWindows : "\"This PC\" needs the one-time network setup and prepared game data.");
     y += S(44);
-    if (s.servers == 0) {  // only on Our servers
-        const char* hint = "Join the shared server, where you can invite other testers from the game's own roster. You start there with a copy of your Guardian. What you earn there stays there.";
-        toggle("##playtogether", ImVec2(x, y), S(620), "Play together (beta)", hint, s.playTogether);
-        y += toggleHeight(hint, S(620)) + S(12);
-    }
     // The key: its masked text, and the button that opens the key box. The box is a value, not a field (valueBox): pressing it opens the key box too.
     const float h = S(kRowH), cy = y + h * 0.5f;
     drawTextMid(dl, fonts.inter600, ds::body - 1, x, cy, colour::text, "Tester key");

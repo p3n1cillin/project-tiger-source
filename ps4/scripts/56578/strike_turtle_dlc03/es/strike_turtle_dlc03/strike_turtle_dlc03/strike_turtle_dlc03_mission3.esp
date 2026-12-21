@@ -21,5 +21,6 @@ script complete(): pass
 script main():
     pf_tv_lowercitadel_entrance.announce()
     enc_turtle_lowercitadel_dlc03.begin_hall()
-    sleep_until(pf_tv_lowercitadel_entrance.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_tv_lowercitadel_entrance.reached() or enc_turtle_lowercitadel_dlc03.lower_cleared())
     pf_tv_lowercitadel_entrance.finish()

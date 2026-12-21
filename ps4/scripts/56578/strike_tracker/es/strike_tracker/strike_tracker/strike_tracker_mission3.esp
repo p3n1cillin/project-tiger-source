@@ -25,7 +25,8 @@ def user_import():
 script main():
     pf_obj_goto_northerntides.announce()
     strike_tracker_northerntides.begin_approach()
-    sleep_until(pf_obj_goto_northerntides.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(pf_obj_goto_northerntides.reached() or strike_tracker_northerntides.approach_cleared())
     pf_obj_goto_northerntides.finish()
     pf_tracker_door_obj.announce()
     sleep_until(strike_tracker_northerntides.approach_cleared())

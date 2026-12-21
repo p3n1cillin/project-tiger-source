@@ -62,7 +62,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_goto_archive` | start slice (24) | enter-bubble (goto) | none | ready, then the goto bound to the phase's location row (`archive`) until the party enters the interior |
-| 2 | `phase_archive_objective01` | `archive` (0) | kill-fallen, open-door | `enc_archive_m05` | the interior's Fallen, then the open-door interaction |
+| 2 | `phase_archive_objective01` | `archive` (0) | kill-fallen, open-door | `enc_archive_m05` | wait for the downstairs squads, vault anchors and back squad, then the open-door interaction. The upper sniper spawns and can survive the objective (ours, #1231). |
 | 3 | `phase_goto_vault` | `vault` (208) | vault-core | none | the vault-core interaction |
 | 4 | `phase_vault_objective02` | `vault` (208) | defend-terminal, repair1, repair2, kill, vault-terminal | `enc_vault_m05` | five waves, two repair interactions, the interior and follow squads, the terminal interaction |
 | 5 | `phase_vault_outro` | `vault` (208) | none | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
@@ -71,13 +71,14 @@ Regions: the first phase plays in the start slice (its goto is done on entering 
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_goto_archive` begins at 0 s, `phase_archive_objective01` 23, `phase_goto_vault` 132, `phase_vault_objective02` 155, `phase_vault_outro` 451, `activity_complete` at about 455 s with 21 assists. Most of it is assist waits where a player would be the real wait.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_goto_archive` begins at 0 s, `phase_archive_objective01` 23, `phase_goto_vault` 111, `phase_vault_objective02` 134, `phase_vault_outro` 431, `activity_complete` at about 435 s with 20 assists. Most of it is assist waits where a player would be the real wait.
 The test also checks that every declared member (91 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the capture's order.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
+- The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.
 - The five waves, the interior groups and the follow squads are placed in the order their names give; which come at which ambush volume, and how many waves the defence runs, are ours.
 
 ## Not observable (open)

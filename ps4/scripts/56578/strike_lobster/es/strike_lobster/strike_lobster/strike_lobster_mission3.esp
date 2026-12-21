@@ -22,7 +22,8 @@ script complete(): pass
 script main():
     trigger_volume_dig_site.announce()
     enc_dig_site_lobster.begin_approach()
-    sleep_until(trigger_volume_dig_site.reached())
+    # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
+    sleep_until(trigger_volume_dig_site.reached() or enc_dig_site_lobster.approach_cleared())
     trigger_volume_dig_site.finish()
     carry_objective.announce()
     enc_dig_site_lobster.arm_carry()

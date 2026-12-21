@@ -308,7 +308,7 @@ def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
     if handle >> 16 == 0 or handle == 0xFFFFFFFF:
         say(f'  not building player {index}: handle {handle:#x} is not a live player handle')
         return None
-    say(f'  building player {index} (handle {handle:#x}) a body at offset {offset} from you')
+    say(f'  building player {index} (handle {handle:#x}) a body ' + (f'at {[round(v, 1) for v in at]}' if at is not None else f'at offset {offset} from you'))
     res = call_live(game, fn, 0, say, rsi=data, absolute=True)
     obj = p.u(data + 0x174, 'I')
     if p.u(data + 0x160, 'I') != handle:

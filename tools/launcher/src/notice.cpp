@@ -131,13 +131,13 @@ std::string noticeFileContent(const Notice& n, long long nowUnix) {
 }
 
 std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
-                                                                     std::string_view itemsUrl, std::string_view reportRequest, std::string_view reportResult) {
+                                                                     std::string_view itemsUrl, std::string_view reportRequest, std::string_view reportResult, bool testServer) {
     std::vector<std::pair<std::string, std::string>> out = {{kNoticeFileEnv, noticeOff ? std::string() : std::string(noticeFile)},
                                                             {kMarkFileEnv, std::string(markFile)},
                                                             {kReportRequestEnv, std::string(reportRequest)},
                                                             {kReportResultEnv, std::string(reportResult)}};
     if (hosted) out.emplace_back(kItemsUrlEnv, std::string(itemsUrl));
-    out.emplace_back(kLauncherServersEnv, hosted ? "ours" : "this-pc");
+    out.emplace_back(kLauncherServersEnv, hosted ? (testServer ? "test" : "ours") : "this-pc");
     return out;
 }
 
