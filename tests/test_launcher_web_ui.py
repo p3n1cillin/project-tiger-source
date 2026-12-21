@@ -56,8 +56,7 @@ class Contract(unittest.TestCase):
 
     def test_the_ts_enums_are_the_ones_the_host_accepts(self):
         for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS)):
-            got = set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1)))
-            self.assertTrue(got <= set(py) and (ts != "PlayMode" or got >= {"ours", "this-pc", "test"}), ts)   # test-this-pc: the page's side lands on another branch
+            self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1))), set(py), ts)
         self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(r'target: ("discord".*?)\}', TS).group(1))), set(B.EXTERNAL))
 
 
@@ -198,6 +197,16 @@ class Host(unittest.TestCase):
         w = self.fake()
         w.session.count.return_value = 0
         L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours", "session": "mission1", "activity": 9})
+        w.play_activity.assert_not_called()
+
+    def test_a_numbered_activity_on_test_this_pc_is_refused_with_the_windows_message(self):
+        w = self.fake()
+        w.activities = []
+        w.session.count.return_value = 0
+        with patch.object(L, "QMessageBox") as box:
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test-this-pc", "session": "mission1", "activity": 9})
+        self.assertIn("This PC cannot start them", box.information.call_args.args[2])
+        w.on_play.assert_not_called()
         w.play_activity.assert_not_called()
 
     def test_play_is_ignored_while_something_runs(self):

@@ -3289,6 +3289,10 @@ class Launcher(QMainWindow):
         test = mode in bridge.TEST_MODES
         local = mode in bridge.LOCAL_MODES
         session, activity = (act.get("session", "orbit"), act.get("activity", 0)) if test else ("orbit", 0)
+        if activity and local:      # Windows' answer too: This PC cannot start an activity (they come with the local Our servers stack)
+            problem = activity_problem(self.activities, False, activity)
+            QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
+            return
         self.set_ui_mode(mode)
         if local:
             self.rb_local.setChecked(True)
