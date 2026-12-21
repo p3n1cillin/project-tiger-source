@@ -56,9 +56,14 @@ overlay_failed() {
 # The Taken King and Rise of Iron missions and four strikes are not on our Director yet, so they keep it too.
 # new-guardian-orbit.on (dev keys: new-guardian-orbit-lab.on): an orbit set of a saved Guardian can also make a new one, who
 # then plays A Guardian Rises as a mission1 set does (below), so a mission1 set without a pick starts in orbit as well.
-ngo=0; { d1h_flag new-guardian-orbit.on || { [[ $dev == 1 ]] && d1h_flag new-guardian-orbit-lab.on; }; } && ngo=1
+# d1h_flag_lab NAME: NAME.on for everyone, or NAME-lab.on for dev keys only.
+d1h_flag_lab() { d1h_flag "$1.on" || { [[ $dev == 1 ]] && d1h_flag "$1-lab.on"; }; }
+ngo=0; d1h_flag_lab new-guardian-orbit && ngo=1
+# lab-direct-pick.on: dev keys start a picked mission directly (lab checks of a mission's script without driving the
+# Director by hand). Testers are never affected.
+labdirect=0; [[ $dev == 1 ]] && d1h_flag lab-direct-pick.on && labdirect=1
 direct='^(164|12|160|297|235|238|240|241|250|254|259|268|270|273|275|277|291|294|387|389|391|393|395|457|555|561)$'
-if [[ $D1R_SESSION == mission1 ]] && d1h_flag pick-orbit.on \
+if [[ $D1R_SESSION == mission1 && $labdirect == 0 ]] && d1h_flag_lab pick-orbit \
    && { [[ -n ${D1R_ACTIVITY:-} && ! $D1R_ACTIVITY =~ $direct ]] || [[ -z ${D1R_ACTIVITY:-} && $ngo == 1 ]]; } \
    && python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" > /dev/null 2>&1; then
   log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
@@ -70,7 +75,7 @@ together=0; [[ $D1R_SESSION == together ]] && { together=1; D1R_SESSION=orbit; }
 # The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
 # the prologue not done) plays it first, as a plain mission1 set (creation, then A Guardian Rises), never the shared
 # fixture Guardian in orbit.
-if [[ $together == 0 && $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag pick-orbit.on \
+if [[ $together == 0 && $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag_lab pick-orbit \
    && ! ogate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then
   log "orbit: ${ogate#held: }, so this set plays A Guardian Rises first (mission1)"
   D1R_SESSION=mission1; D1R_ACTIVITY=
@@ -95,7 +100,10 @@ if [[ -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]]; then
 fi
 if [[ -n ${D1R_ACTIVITY:-} ]]; then
   cp "$RUN/server-environment.txt" "$RUN/server-environment.pre-activity.txt"
-  if python3 "$D1H_SLOTS_DIR/d1-activity-env" "$CUR" "$RUN" "$D1R_ACTIVITY" "$RUN/server-environment.txt" \
+  # A candidate overlay (d1-activity-env.next) is tried on dev keys only, before it replaces the live one.
+  overlay=$D1H_SLOTS_DIR/d1-activity-env
+  [[ $dev == 1 && -x $D1H_SLOTS_DIR/d1-activity-env.next ]] && overlay=$D1H_SLOTS_DIR/d1-activity-env.next
+  if python3 "$overlay" "$CUR" "$RUN" "$D1R_ACTIVITY" "$RUN/server-environment.txt" \
        > "$RUN/activity.env" 2> "$LOGS/overlay.err.log"; then
     merge_env "$RUN/activity.env"
     log "activity $D1R_ACTIVITY: $(grep -E '^D1_SCRIPTS_DIR_FOR=' "$RUN/activity.env" | cut -d= -f2- | cut -d= -f1)"
@@ -131,6 +139,24 @@ if [[ $D1R_SESSION == orbit && -x $D1H_SLOTS_DIR/d1-orbit-env ]]; then
     exit 1
   fi
 fi
+# Orbit agr-steps (dev keys, flag orbit-agr-steps.lab): an orbit set whose key has the store on and a NEW Guardian
+# (d1-store-new: empty store, created and nothing finished, or AGR current/unfinished) plays AGR (164) on the hand-played
+# steps instead of the script bridge (164 dropped from the orbit activities list; every other world stays scripted).
+# Gated because D1_AH_SENSOR_AUTHORITY is set-wide (the script bridge sends it with every world's frames), so a returning
+# Guardian flying elsewhere from orbit keeps today's orbit.
+if [[ $D1R_SESSION == orbit && $dev == 1 ]] && d1h_flag orbit-agr-steps.lab && d1h_flag store-lab.on \
+   && [[ -x $D1H_SLOTS_DIR/d1-store-new ]] && agrwhy=$("$D1H_SLOTS_DIR/d1-store-new" "$D1R_STORE_DIR"); then
+  acts=$(grep -E '^D1_AH_SCRIPTS_ACTIVITIES=' "$RUN/server-environment.txt" | cut -d= -f2-)
+  [[ -f $acts ]] || { log "orbit agr-steps: no activities file '$acts'"; exit 1; }
+  grep -v -E '^164[[:space:]]' "$acts" > "$RUN/activities-no164.txt"
+  printf '%s\n' "D1_AH_SCRIPTS_ACTIVITIES=$RUN/activities-no164.txt" \
+    "D1_AH_MISSION_STEPS=$CUR/repo/ps4/fixtures/56578/mission/agr-steps-hand-played.txt" \
+    "D1_AH_SENSOR_AUTHORITY=3,1,0" > "$RUN/orbit-agr.env"
+  merge_env "$RUN/orbit-agr.env"
+  log "orbit agr-steps: 164 on the hand-played steps; $(grep -c . "$RUN/activities-no164.txt") scripted worlds ($agrwhy)"
+elif [[ $D1R_SESSION == orbit ]] && d1h_flag orbit-agr-steps.lab; then
+  log "orbit agr-steps: off for this set (${agrwhy:-store off for this key})"
+fi
 # Saved Guardians (#699): the player store in the relay's store dir (keyed by account, else by tester: the same dir
 # whatever session the set plays), a new account offered creation. Rolled out by flag files in D1H_FLAGS_DIR:
 #   store-lab.on            the store exists at all: mission1 sets for every tester (a pick excepted, below), every
@@ -161,8 +187,10 @@ fi
 # A saved Guardian (164 completed) does not auto-launch at sign-in even with field [6] = 164, so an applied pick runs
 # STORE-OFF on the fixture tutorial profile: the client auto-launches 164 and the activity host remaps it to the pick,
 # with the shared Guardian. Orbit, plain Mission 1 and the rest keep the store. store-pick.on restores the store in pick
-# sets (for work on serving a launchable saved profile).
-if [[ -n $storemode && $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]] && ! d1h_flag store-pick.on; then
+# sets (for work on serving a launchable saved profile). store-pick-lab.on: the same for dev keys only (the
+# uncompleted/recompleted experiment below).
+labpick=; [[ $dev == 1 ]] && d1h_flag store-pick-lab.on && labpick=1
+if [[ -n $storemode && $D1R_SESSION == mission1 && -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]] && ! d1h_flag store-pick.on && [[ -z $labpick ]]; then
   storemode=
   pickstoreoff=1
   log "store: off for pick $D1R_ACTIVITY (shared Guardian until a saved Guardian can launch a pick)"
@@ -202,14 +230,43 @@ if [[ -n $storemode ]]; then
       log "store: d1-store-unlock-sync is not installed; the saved account's unlock flags are not synced"
     fi
   fi
+  # A completion a dev-key pick experiment took out and could not put back (the set died first): put it back now.
+  if [[ -s $D1R_STORE_DIR/.recomplete-pending && -z $labpick ]]; then
+    cat "$D1R_STORE_DIR/.recomplete-pending" >> "$RUN/store-control.txt"; chmod 640 "$RUN/store-control.txt"
+    mv "$D1R_STORE_DIR/.recomplete-pending" "$LOGS/recomplete-queued.txt"
+    log "store: queued a pending recompleted line from an earlier dev-key pick"
+  fi
   # A saved Guardian (A Guardian Rises completed) does not auto-launch 164, so a pick's 164 -> N remap never fired and the
   # player landed in orbit. Queue `activity 164` (field [6] = 164, completed 0) so the client launches 164 and the activity
   # host remaps it to the pick. Only in sets that carry the remap (else AGR replays). The run folder is new each set, so this
   # appends only to this set's unlock-sync lines (if any).
   if [[ -n ${D1R_ACTIVITY:-} && $D1R_ACTIVITY != 164 ]] && grep -q '^D1_AH_ACTIVITY_REMAP=164:' "$RUN/server-environment.txt"; then
+    if [[ -n $labpick ]]; then
+      # Dev keys only: the sign-in launch keys on A Guardian Rises' completion record (subs 40/673), not [6]. Take it out
+      # for this set (snapshot first), put it back once the client has launched, or at the next store-on set if this one dies.
+      bk=$(dirname "${D1R_STORE_DIR%/}")/.sync-backups; mkdir -p -m 700 "$bk"
+      tar -C "$(dirname "${D1R_STORE_DIR%/}")" -czf "$bk/$(basename "${D1R_STORE_DIR%/}")-labpick-$(date -u +%Y%m%dT%H%M%S).tgz" "$(basename "${D1R_STORE_DIR%/}")"
+      printf 'recompleted 0xd100000000000101 0x6e0dae89\n' >> "$D1R_STORE_DIR/.recomplete-pending"
+      printf 'uncompleted 0xd100000000000101 0x6e0dae89\n' >> "$RUN/store-control.txt"
+      [[ -x $D1H_SLOTS_DIR/d1-recomplete-watch ]] && setsid "$D1H_SLOTS_DIR/d1-recomplete-watch" "$RUN" "$LOGS" "$D1R_STORE_DIR" </dev/null >/dev/null 2>&1 &
+      log "pick $D1R_ACTIVITY: dev experiment: 164 uncompleted for this set (snapshot taken; recompleted after launch)"
+    fi
     printf 'activity 164\n' >> "$RUN/store-control.txt"; chmod 640 "$RUN/store-control.txt"
     : > "$LOGS/no-reuse"   # relay contract: never reuse a set that pre-wrote an activity
     log "pick $D1R_ACTIVITY: store current activity 164 queued (remap 164 -> $D1R_ACTIVITY)"
+  fi
+  # store-activity-clear.on (a responder that parses `activity -`): a saved Guardian in orbit starts with field [6] cleared,
+  # so a 164 left by a pick quit during load never makes orbit replay A Guardian Rises. Off by default: `activity -`
+  # (field [6] = ffff) empties the Orbit Director (no nodes) when [6] was 164.
+  if [[ $storemode == saved && $D1R_SESSION == orbit ]] && d1h_flag store-activity-clear.on; then
+    printf 'activity -\n' >> "$RUN/store-control.txt"; chmod 640 "$RUN/store-control.txt"
+    log "store: current activity cleared at sign-on (activity -)"
+  fi
+  # A store whose [6] was cleared gets it back once: <store>/.restore-activity164 queues `activity 164` before sign-on.
+  if [[ $storemode == saved && -e $D1R_STORE_DIR/.restore-activity164 ]]; then
+    printf 'activity 164\n' >> "$RUN/store-control.txt"; chmod 640 "$RUN/store-control.txt"
+    mv "$D1R_STORE_DIR/.restore-activity164" "$LOGS/restore-activity164.done"
+    log "store: current activity put back to 164 (one-time, the Director needs it)"
   fi
 fi
 # A store-off pick serves a new character with no weapons. Arm it from sign-in with the F53 path: the grant's own tutorial
@@ -225,11 +282,19 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
     "D1_ROSTER_DIR=$FX/characters/roster-def1200-helm-saint14" > "$RUN/pick-arm.env"
   merge_env "$RUN/pick-arm.env"
   log "pick $D1R_ACTIVITY: armed from sign-in (profile-tutorial-th + Khvostov grant 0x827dbaf0 at sign-in + after-pickup roster)"
-  # #966 mission-gear.on: the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class
+  # #966 mission-gear.on (dev keys: mission-gear-lab.on): the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class
   # item and Ghost), at the tutorial fixtures' Light (385; the set itself sums to 207, too weak for late missions). The same
   # tutorial progress flags, so the client still auto-launches 164 (tools/ps4_setup/d1-mission-gear.py builds the fixtures).
   # A release without them keeps the tutorial Guardian.
-  if d1h_flag mission-gear.on; then
+  # Per-tester pick extras (an ability stopgap): lines in <flags>/pick-arm-extra.env are added to pick-arm.env for testers
+  # listed (one id per line) in <flags>/pick-arm-extra.testers. Empty or absent: nothing.
+  if [[ -s $D1H_FLAGS_DIR/pick-arm-extra.env && -s $D1H_FLAGS_DIR/pick-arm-extra.testers ]] \
+     && grep -qx -- "$D1R_TESTER" "$D1H_FLAGS_DIR/pick-arm-extra.testers"; then
+    grep -E '^D1_[A-Z0-9_]+=' "$D1H_FLAGS_DIR/pick-arm-extra.env" > "$RUN/pick-arm-extra.env" || true
+    merge_env "$RUN/pick-arm-extra.env"
+    log "pick $D1R_ACTIVITY: pick extras for $D1R_TESTER ($(cut -d= -f1 "$RUN/pick-arm-extra.env" | paste -sd,))"
+  fi
+  if d1h_flag_lab mission-gear; then
     if [[ -f $FX/characters/grants/profile-mission-gear-th.bin && -d $FX/characters/inventory-mission-gear && -d $FX/characters/roster-mission-gear ]]; then
       printf '%s\n' "D1_PROFILE_FILE=$FX/characters/grants/profile-mission-gear-th.bin" \
         "D1_LOOT_GRANT=0x827dbaf0=0xd100000000000401:$FX/characters/grants/khvostov-3598.bin|$FX/characters/grants/profile-mission-gear-th.bin" \
@@ -293,14 +358,15 @@ start(){ local name=$1; shift; "$@" > "$LOGS/$name.log" 2> "$LOGS/$name.err.log"
 # (the responder for both its instances); D1H_ACTIVITY_HOST_ENV_FILE adds D1_* lines to the activity host's own
 # environment (${RUN} and ${LOGS} in a line become this set's folders, e.g. D1_AH_DUMP_FRAMES=${LOGS}/ah-frames.jsonl).
 # The frames such a dump holds carry the player's machine id: private logs only, never public.
-AH_BIN=$CUR/bin/d1-activity-host; AH_ENV=()
+AH_BIN=$CUR/bin/d1-activity-host; AH_ENV=(MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576)
 RESP_BIN=$CUR/bin/d1-responder
 if [[ $dev == 1 ]]; then
   [[ -n $D1H_ACTIVITY_HOST_BIN && -x $D1H_ACTIVITY_HOST_BIN ]] && AH_BIN=$D1H_ACTIVITY_HOST_BIN
   [[ -n $D1H_RESPONDER_BIN && -x $D1H_RESPONDER_BIN ]] && RESP_BIN=$D1H_RESPONDER_BIN
+  d1h_flag ah-frames-lab.on && AH_ENV+=("D1_AH_DUMP_FRAMES=$LOGS/ah-frames.jsonl")
   if [[ -n $D1H_ACTIVITY_HOST_ENV_FILE && -s $D1H_ACTIVITY_HOST_ENV_FILE ]]; then
     while IFS= read -r l; do
-      if [[ $l =~ ^D1_[A-Z0-9_]+= ]]; then l=${l//'${RUN}'/$RUN}; AH_ENV+=("${l//'${LOGS}'/$LOGS}"); fi
+      if [[ $l =~ ^(D1_|MALLOC_)[A-Z0-9_]+= ]]; then l=${l//'${RUN}'/$RUN}; AH_ENV+=("${l//'${LOGS}'/$LOGS}"); fi
     done < "$D1H_ACTIVITY_HOST_ENV_FILE"
   fi
 fi
