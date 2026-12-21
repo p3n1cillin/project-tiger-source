@@ -141,6 +141,8 @@ Useful environment variables:
 | `D1_TIMEOUT=60` | stop after 60 s and print the summary (useful when the game just waits) |
 | `D1_VERBOSE=2` | log every call to every stub, not just the first |
 | `D1_VERBOSE=0` | quieter: no file or thread logging |
+| `D1_TIMER_RES=0` | Windows: leave the system timer at 15.6 ms (default raises it to 0.5 ms and opts out of power throttling) |
+| `D1_WAIT_STATS=1` | log blocked time per HLE wait site and thread with the other stats (`[waitsite]`, `[waitthread]`); on Windows `[cpu]` lists per-thread CPU too |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
 
 ## Window and controls

@@ -237,20 +237,67 @@ u64 sceKernelGetProcessTime(void) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (u64)(t.tv_sec - proc_start.tv_sec) * 1000000ull + (t.tv_nsec - proc_start.tv_nsec) / 1000;
 }
+// D1_WAIT_STATS=1: time blocked in HLE waits, summed per call site (guest return address) and per thread name,
+// logged with the other stats (d1_kernel_wait_stats).
+typedef struct { u64 ra; const char* what; char thr[20]; u64 ns, n; } WsSite;
+static WsSite g_ws[256], g_wst[48];
+static pthread_mutex_t g_ws_m = PTHREAD_MUTEX_INITIALIZER;
+static int g_ws_on = -1;
+u64 d1_ws_now(void) {
+    if (g_ws_on < 0) { const char* e = getenv("D1_WAIT_STATS"); g_ws_on = e && *e == '1'; }
+    if (!g_ws_on) return 0;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (u64)t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+void d1_ws_add(const char* what, u64 ra, u64 t0) {
+    if (!t0) return;
+    u64 ns = d1_ws_now() - t0;
+    const char* tn = d1_thread_name();
+    pthread_mutex_lock(&g_ws_m);
+    for (int i = 0; i < 256; i++)
+        if (!g_ws[i].ra || (g_ws[i].ra == ra && !strncmp(g_ws[i].thr, tn, 19))) { g_ws[i].ra = ra; g_ws[i].what = what; snprintf(g_ws[i].thr, 20, "%s", tn); g_ws[i].ns += ns; g_ws[i].n++; break; }
+    for (int i = 0; i < 48; i++)
+        if (!g_wst[i].what || !strncmp(g_wst[i].thr, tn, 19)) { g_wst[i].what = "thread"; snprintf(g_wst[i].thr, 20, "%s", tn); g_wst[i].ns += ns; g_wst[i].n++; break; }
+    pthread_mutex_unlock(&g_ws_m);
+}
+#define WS(what, expr) ({ u64 _t = d1_ws_now(); __typeof__(expr) _r = (expr); d1_ws_add(what, (u64)__builtin_return_address(0), _t); _r; })
+static void ws_report(void) {
+    if (g_ws_on <= 0) return;
+    pthread_mutex_lock(&g_ws_m);
+    WsSite* t = g_ws;
+    for (int k = 0; k < 10; k++) {
+        int b = -1;
+        for (int i = 0; i < 256; i++) if (t[i].n && (b < 0 || t[i].ns > t[b].ns)) b = i;
+        if (b < 0) break;
+        Module* m = d1_module_by_addr(t[b].ra);
+        d1_log("[waitsite] %s from %s+0x%lx (%s): %.1f ms total, %llu calls, %.3f ms avg", t[b].what, m ? m->name : "?",
+               (unsigned long)(m ? t[b].ra - m->base : t[b].ra), t[b].thr, t[b].ns / 1e6, (unsigned long long)t[b].n, t[b].ns / 1e6 / t[b].n);
+        t[b].n = 0; t[b].ns = 0;
+    }
+    for (int i = 0; i < 256; i++) t[i].n = t[i].ns = 0;
+    for (int i = 0; i < 48; i++) if (g_wst[i].n) {
+        d1_log("[waitthread] %s: %.1f ms blocked, %llu waits", g_wst[i].thr, g_wst[i].ns / 1e6, (unsigned long long)g_wst[i].n);
+        g_wst[i].n = g_wst[i].ns = 0;
+    }
+    pthread_mutex_unlock(&g_ws_m);
+}
+
 HLE(libkernel)
 u64 sceKernelReadTsc(void) { return __rdtsc(); }
 HLE(libkernel)
 u64 sceKernelGetTscFrequency(void) { TRACE(); return d1_tsc_freq(); }
 
+static void us_sleep(u32 us) { struct timespec ts = {us / 1000000, (long)(us % 1000000) * 1000}; nanosleep(&ts, NULL); }
 HLE(libkernel)
-s32 sceKernelUsleep(u32 us) { usleep(us); return 0; }
+s32 sceKernelUsleep(u32 us) { WS("sceKernelUsleep", (us_sleep(us), 0)); return 0; }
 HLE(libScePosix, usleep)
-int hle_posix_usleep(u32 us) { usleep(us); return 0; }
+int hle_posix_usleep(u32 us) { WS("usleep", (us_sleep(us), 0)); return 0; }
 HLE(libkernel)
 s32 sceKernelSleep(u32 s) { sleep(s); return 0; }
 HLE(libkernel, nanosleep)
 int hle_nanosleep(const struct timespec* rq, struct timespec* rm) {
-    return nanosleep(rq, rm) ? posix_fail(errno) : 0;
+    return WS("nanosleep", nanosleep(rq, rm)) ? posix_fail(errno) : 0;
 }
 
 static void abs_after_us(clockid_t c, u64 us, struct timespec* ts) {
@@ -483,9 +530,9 @@ s32 scePthreadMutexDestroy(GMutex** p) {
 HLE(libScePosix, pthread_mutex_destroy)
 int hle_pthread_mutex_destroy(GMutex** p) { scePthreadMutexDestroy(p); return 0; }
 HLE(libkernel)
-s32 scePthreadMutexLock(GMutex** p) { int r = pthread_mutex_lock(&mutex_get(p)->m); return r ? kerr_errno(r) : 0; }
+s32 scePthreadMutexLock(GMutex** p) { int r = WS("scePthreadMutexLock", pthread_mutex_lock(&mutex_get(p)->m)); return r ? kerr_errno(r) : 0; }
 HLE(libScePosix, pthread_mutex_lock)
-int hle_pthread_mutex_lock(GMutex** p) { return d1_errno_to_bsd(pthread_mutex_lock(&mutex_get(p)->m)); }
+int hle_pthread_mutex_lock(GMutex** p) { return d1_errno_to_bsd(WS("pthread_mutex_lock", pthread_mutex_lock(&mutex_get(p)->m))); }
 HLE(libkernel)
 s32 scePthreadMutexTrylock(GMutex** p) { int r = pthread_mutex_trylock(&mutex_get(p)->m); return r ? kerr_errno(r) : 0; }
 HLE(libScePosix, pthread_mutex_trylock)
@@ -548,12 +595,12 @@ HLE(libScePosix, pthread_cond_broadcast)
 int hle_pthread_cond_broadcast(GCond** p) { pthread_cond_broadcast(&cond_get(p, CLOCK_REALTIME)->c); return 0; }
 HLE(libkernel)
 s32 scePthreadCondWait(GCond** c, GMutex** m) {
-    int r = pthread_cond_wait(&cond_get(c, CLOCK_MONOTONIC)->c, &mutex_get(m)->m);
+    int r = WS("scePthreadCondWait", pthread_cond_wait(&cond_get(c, CLOCK_MONOTONIC)->c, &mutex_get(m)->m));
     return r ? kerr_errno(r) : 0;
 }
 HLE(libScePosix, pthread_cond_wait)
 int hle_pthread_cond_wait(GCond** c, GMutex** m) {
-    return d1_errno_to_bsd(pthread_cond_wait(&cond_get(c, CLOCK_REALTIME)->c, &mutex_get(m)->m));
+    return d1_errno_to_bsd(WS("pthread_cond_wait", pthread_cond_wait(&cond_get(c, CLOCK_REALTIME)->c, &mutex_get(m)->m)));
 }
 static void note_timeout(const char* what, u64 ra, u32 usec);
 HLE(libkernel)
@@ -561,7 +608,7 @@ s32 scePthreadCondTimedwait(GCond** c, GMutex** m, u32 usec) {
     GCond* g = cond_get(c, CLOCK_MONOTONIC);
     struct timespec ts;
     abs_after_us(g->clock, usec, &ts);
-    int r = pthread_cond_timedwait(&g->c, &mutex_get(m)->m, &ts);
+    int r = WS("scePthreadCondTimedwait", pthread_cond_timedwait(&g->c, &mutex_get(m)->m, &ts));
     if (r == ETIMEDOUT) note_timeout("scePthreadCondTimedwait", (u64)__builtin_return_address(0), usec);
     return r ? kerr_errno(r) : 0;
 }
@@ -578,7 +625,7 @@ int hle_pthread_cond_timedwait(GCond** c, GMutex** m, const struct timespec* abs
         s64 t = now_c.tv_sec * 1000000000ll + now_c.tv_nsec + d;
         ts.tv_sec = t / 1000000000ll; ts.tv_nsec = t % 1000000000ll;
     }
-    int r = pthread_cond_timedwait(&g->c, &mutex_get(m)->m, &ts);
+    int r = WS("pthread_cond_timedwait", pthread_cond_timedwait(&g->c, &mutex_get(m)->m, &ts));
     if (r == ETIMEDOUT) note_timeout("pthread_cond_timedwait", (u64)__builtin_return_address(0), 0);
     return d1_errno_to_bsd(r);
 }
@@ -651,6 +698,7 @@ static void note_timeout(const char* what, u64 ra, u32 usec) {
     }
 }
 void d1_kernel_wait_stats(void) {
+    ws_report();
     for (int i = 0; i < 48; i++) {
         unsigned long n = atomic_exchange(&g_wto[i].n, 0);
         if (!n) continue;
@@ -688,7 +736,7 @@ s32 sceKernelWaitSema(GSema* s, int need, u32* timeout) {
     struct timespec dl;
     if (timeout) abs_after_us(CLOCK_MONOTONIC, *timeout, &dl);
     u32 t0 = timeout ? *timeout : 0;
-    int r = sema_wait(s, need, timeout ? &dl : NULL);
+    int r = WS("sceKernelWaitSema", sema_wait(s, need, timeout ? &dl : NULL));
     if (r == BSD_ETIMEDOUT) { note_timeout("sceKernelWaitSema", (u64)__builtin_return_address(0), t0); *timeout = 0; return KERR(BSD_ETIMEDOUT); }
     return 0;
 }
@@ -717,7 +765,7 @@ int hle_sem_destroy(GSema** s) { (void)s; return 0; }
 HLE(libScePosix, sem_post)
 int hle_sem_post(GSema** s) { sceKernelSignalSema(*s, 1); return 0; }
 HLE(libScePosix, sem_wait)
-int hle_sem_wait(GSema** s) { sema_wait(*s, 1, NULL); return 0; }
+int hle_sem_wait(GSema** s) { WS("sem_wait", sema_wait(*s, 1, NULL)); return 0; }
 HLE(libScePosix, sem_trywait)
 int hle_sem_trywait(GSema** s) { return sceKernelPollSema(*s, 1) ? posix_fail(EAGAIN) : 0; }
 HLE(libScePosix, sem_timedwait)
@@ -727,7 +775,7 @@ int hle_sem_timedwait(GSema** s, const struct timespec* abs_rt) {
     s64 d = (abs_rt->tv_sec - now.tv_sec) * 1000000ll + (abs_rt->tv_nsec - now.tv_nsec) / 1000;
     struct timespec dl;
     abs_after_us(CLOCK_MONOTONIC, d > 0 ? d : 0, &dl);
-    int r = sema_wait(*s, 1, &dl);
+    int r = WS("sem_timedwait", sema_wait(*s, 1, &dl));
     if (r) { guest_errno = r; return -1; }
     return 0;
 }
@@ -765,7 +813,7 @@ s32 sceKernelWaitEventFlag(GEventFlag* e, u64 pat, u32 mode, u64* result, u32* t
     pthread_mutex_lock(&e->m);
     while (!ef_match(e->bits, pat, mode)) {
         if (timeout) {
-            if (pthread_cond_timedwait(&e->c, &e->m, &dl) == ETIMEDOUT && !ef_match(e->bits, pat, mode)) {
+            if (WS("sceKernelWaitEventFlag", pthread_cond_timedwait(&e->c, &e->m, &dl)) == ETIMEDOUT && !ef_match(e->bits, pat, mode)) {
                 note_timeout("sceKernelWaitEventFlag", (u64)__builtin_return_address(0), *timeout);
                 if (result) *result = e->bits;
                 *timeout = 0;
@@ -773,7 +821,7 @@ s32 sceKernelWaitEventFlag(GEventFlag* e, u64 pat, u32 mode, u64* result, u32* t
                 return KERR(BSD_ETIMEDOUT);
             }
         } else {
-            pthread_cond_wait(&e->c, &e->m);
+            WS("sceKernelWaitEventFlag", pthread_cond_wait(&e->c, &e->m));
         }
     }
     ef_consume(e, pat, mode, result);
@@ -904,12 +952,12 @@ s32 sceKernelWaitEqueue(GEqueue* q, KEvent* ev, int num, int* out, u32* timeout)
     int n;
     while ((n = eq_collect(q, ev, num)) == 0) {
         if (timeout) {
-            if (pthread_cond_timedwait(&q->c, &q->m, &dl) == ETIMEDOUT) {
+            if (WS("sceKernelWaitEqueue", pthread_cond_timedwait(&q->c, &q->m, &dl)) == ETIMEDOUT) {
                 n = eq_collect(q, ev, num);
                 break;
             }
         } else {
-            pthread_cond_wait(&q->c, &q->m);
+            WS("sceKernelWaitEqueue", pthread_cond_wait(&q->c, &q->m));
         }
     }
     pthread_mutex_unlock(&q->m);

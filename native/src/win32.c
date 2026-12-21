@@ -203,6 +203,65 @@ int d1w_clock_gettime(int clk, struct timespec* ts) {
     default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
     }
 }
+// CPU time per thread of this process (the [cpu] line): tid, user+kernel in 100 ns units, thread name. Returns the count.
+#include <tlhelp32.h>
+int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name) {
+    typedef HRESULT(WINAPI * GetDesc)(HANDLE, PWSTR*);
+    static GetDesc gd;
+    if (!gd) gd = (GetDesc)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription");
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    THREADENTRY32 te = {.dwSize = sizeof te};
+    int n = 0;
+    for (BOOL ok = Thread32First(snap, &te); ok && n < max; ok = Thread32Next(snap, &te)) {
+        if (te.th32OwnerProcessID != GetCurrentProcessId()) continue;
+        HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, te.th32ThreadID);
+        if (!h) continue;
+        char* base = (char*)tid + (size_t)n * stride;
+        ULONG64 cyc;
+        // cycle time: GetThreadTimes is charged per scheduler tick, which misreads threads that sleep and wake every frame
+        if (QueryThreadCycleTime(h, &cyc)) {
+            *(int*)base = (int)te.th32ThreadID;
+            *(unsigned long*)((char*)ticks + (size_t)n * stride) = (unsigned long)((double)cyc / (double)d1_tsc_freq() * 1e7);
+            char* nm = (char*)name + (size_t)n * stride;
+            PWSTR w = NULL;
+            snprintf(nm, 20, "tid%lu", (unsigned long)te.th32ThreadID);
+            if (gd && gd(h, &w) >= 0 && w) { if (*w) WideCharToMultiByte(CP_UTF8, 0, w, -1, nm, 20, NULL, NULL); LocalFree(w); }
+            n++;
+        }
+        CloseHandle(h);
+    }
+    CloseHandle(snap);
+    return n;
+}
+// D1_TIMER_RES (default on, 0 = off): without it every timed pthread wait (cond/sema/eventflag/equeue go through
+// winpthreads) rounds up to the 15.6 ms system tick, so a 1 ms wait costs a frame.
+void d1w_timer_init(void) {
+    const char* k = getenv("D1_TIMER_RES");
+    if (k && !strcmp(k, "0")) { d1_log("[timer] D1_TIMER_RES=0: system timer left as it is"); return; }
+    HMODULE nt = GetModuleHandleA("ntdll.dll");
+    typedef LONG(NTAPI * SetRes)(ULONG, BOOLEAN, PULONG);
+    typedef LONG(NTAPI * QueryRes)(PULONG, PULONG, PULONG);
+    SetRes set = (SetRes)(void*)GetProcAddress(nt, "NtSetTimerResolution");
+    QueryRes query = (QueryRes)(void*)GetProcAddress(nt, "NtQueryTimerResolution");
+    ULONG cur = 0;
+    if (set && set(5000, TRUE, &cur) >= 0) {
+        d1_log("[timer] NtSetTimerResolution(0.5 ms) ok");
+    } else {
+        typedef UINT(WINAPI * Begin)(UINT);
+        HMODULE mm = LoadLibraryA("winmm.dll");
+        Begin begin = mm ? (Begin)(void*)GetProcAddress(mm, "timeBeginPeriod") : NULL;
+        d1_log("[timer] NtSetTimerResolution unavailable, timeBeginPeriod(1) %s", begin && begin(1) == 0 ? "ok" : "failed");
+    }
+    // Windows 11 may otherwise ignore the request for a process it thinks is in the background
+    struct { ULONG version, control, state; } pt = {1, 0x1 | 0x4, 0};  // EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION off
+    typedef BOOL(WINAPI * SetInfo)(HANDLE, int, void*, DWORD);
+    SetInfo si = (SetInfo)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessInformation");
+    BOOL pok = si && si(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &pt, sizeof pt);
+    ULONG mn = 0, mx = 0, now = 0;
+    if (query) query(&mn, &mx, &now);
+    d1_log("[timer] resolution now %.3f ms (finest %.3f, coarsest %.3f); power-throttling opt-out %s", now / 10000.0, mx / 10000.0, mn / 10000.0, pok ? "ok" : "failed");
+}
 // a high-resolution waitable timer per thread (1 ms granularity of Sleep is too coarse for 16 ms frames)
 static __thread HANDLE sleep_timer;
 static void sleep_100ns(s64 rel) {

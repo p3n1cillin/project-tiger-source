@@ -508,9 +508,18 @@ static void thread_cpu_stats(void) {
     struct timespec tn; clock_gettime(CLOCK_MONOTONIC, &tn);
     double secs = tlast.tv_sec ? (tn.tv_sec - tlast.tv_sec) + (tn.tv_nsec - tlast.tv_nsec) / 1e9 : 0;
     tlast = tn;
-    long hz = sysconf(_SC_CLK_TCK);
     struct { int tid; unsigned long ticks; char name[20]; double pct; } cur[MAXT];
     int n = 0;
+#ifdef _WIN32
+    long hz = 10000000;  // 100 ns units
+    n = d1w_thread_times(MAXT, &cur[0].tid, sizeof cur[0], &cur[0].ticks, cur[0].name);
+    for (int i = 0; i < n; i++) {
+        unsigned long before = 0; int found = 0;
+        for (int j = 0; j < nprev; j++) if (prev[j].tid == cur[i].tid) { before = prev[j].ticks; found = 1; break; }
+        cur[i].pct = secs > 0 && found ? 100.0 * (double)(cur[i].ticks - before) / hz / secs : 0;
+    }
+#else
+    long hz = sysconf(_SC_CLK_TCK);
     DIR* d = opendir("/proc/self/task");
     if (!d) return;
     struct dirent* e;
@@ -538,6 +547,7 @@ static void thread_cpu_stats(void) {
         n++;
     }
     closedir(d);
+#endif
     for (int i = 0; i < n; i++) { prev[i].tid = cur[i].tid; prev[i].ticks = cur[i].ticks; }
     nprev = n;
     if (secs <= 0) return;

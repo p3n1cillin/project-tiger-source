@@ -1160,6 +1160,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     const char* emu_game = emu_style_start(argc, argv);
     if (emu_game) { argc = 2; argv[1] = (char*)emu_game; }
+    d1w_timer_init();
 #endif
     if (argc < 2) usage();
     g_app0 = realpath(argv[1], NULL);

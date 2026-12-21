@@ -312,7 +312,9 @@ static void hang_report(Slot* sl, const char* who) {
 static void slot_retire(Slot* sl) {
     if (!sl->pending) return;
     u64 t0 = now_ns();
+    u64 ws0 = d1_ws_now();
     VkResult r = vkWaitForFences(D.dev, 1, &sl->fence, 1, 2000000000ull);
+    d1_ws_add("batch slot fence", (u64)__builtin_return_address(0), ws0);
     if (r == VK_TIMEOUT) { hang_report(sl, "slot reuse"); r = vkWaitForFences(D.dev, 1, &sl->fence, 1, 8000000000ull); }
     { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_slot += dt; if (g_holding) D.w_draw += dt; }
     if (!r && sl->timed) {
@@ -680,7 +682,9 @@ u64 d1_draw_flush_async(void) {
 void d1_draw_wait_done(u64 v) {
     if (!D.tl || v <= 1) { if (v > 1) d1_draw_flush(); return; }
     VkSemaphoreWaitInfo wi = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, 0, 1, &D.tl, &v};
+    u64 ws0 = d1_ws_now();
     VkResult r = vkWaitSemaphores(D.dev, &wi, 2000000000ull);
+    d1_ws_add("GPU frame done (vkWaitSemaphores)", (u64)__builtin_return_address(0), ws0);
     if (r == VK_TIMEOUT) {
         Slot* hit = NULL;  // the oldest unfinished batch (read without the lock: a report only)
         u64 done = 0;

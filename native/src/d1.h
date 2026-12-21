@@ -150,8 +150,14 @@ u32 d1w_tls_slot(void);           // the Win32 TLS slot holding each thread's PS
 void d1w_tcb_set(Tcb* tcb);
 Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
+int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
+void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
 void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code);  // loader.c
 #endif
+
+// D1_WAIT_STATS: d1_ws_now() is 0 when off; d1_ws_add(what, site, t0) books the time since t0 (hle_kernel.c)
+u64 d1_ws_now(void);
+void d1_ws_add(const char* what, u64 ra, u64 t0);
 
 // ---- misc ----
 u64 d1_tsc_freq(void);

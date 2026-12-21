@@ -674,7 +674,9 @@ static void work_push(const Work* w) {
         }
         pthread_detach(t);
     }
+    u64 ws0 = d1_ws_now();
     while (g_wt - g_wh >= WQ) pthread_cond_wait(&g_wspace, &g_wm);
+    d1_ws_add("gpu work queue full", (u64)__builtin_return_address(0), ws0);
     g_wq[g_wt % WQ] = *w;
     g_wt++;
     pthread_cond_signal(&g_wc);
