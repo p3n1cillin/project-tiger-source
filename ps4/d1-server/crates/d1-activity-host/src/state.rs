@@ -1337,6 +1337,8 @@ impl ActivityInstance {
                 b.set_served_start(self.start_region.map(|(r, _)| r));
                 // Run fg2i: the activity the client launched, when a remap served another.
                 b.set_remapped_launch(self.remapped_launch);
+                // #1285: a strike or story playlist's member is granted as the playlist.
+                b.set_launched_playlist(self.followed.map(|(h, _)| h).filter(|h| self.strike_playlists.contains_key(h)));
                 // F32: the join grant covers the world's bubbles.
                 b.set_world_bubbles(Some(self.bubble_count as usize).filter(|&n| n > 0));
             }

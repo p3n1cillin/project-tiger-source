@@ -814,6 +814,11 @@ impl Drop for ProcessLink {
 
 // ── configuration ────────────────────────────────────────────────────────────────────────────────
 
+/// The hash a run's grant goes under: the launched playlist's, else the served activity's.
+fn grant_hash(playlist: Option<u32>, served: u32) -> u32 {
+    playlist.filter(|h| *h != 0 && *h != served).unwrap_or(served)
+}
+
 /// One scripted activity (a line of `D1_AH_SCRIPTS_ACTIVITIES`).
 #[derive(Clone, Debug)]
 pub struct ScriptedActivity {
@@ -2280,6 +2285,9 @@ pub struct ScriptBridge {
     /// The activity the client launched, when `D1_AH_ACTIVITY_REMAP` served another in its place
     /// ([`Self::set_remapped_launch`]).
     remapped_launch: Option<u32>,
+    /// The strike or story playlist the client launched, when this join serves one of its members
+    /// ([`Self::set_launched_playlist`]).
+    launched_playlist: Option<u32>,
     /// The served world's bubble count, set by the instance before it passes the join on
     /// ([`Self::set_world_bubbles`]): the join grant gives the client blocks `0..bubbles` and 64.
     world_bubbles: Option<usize>,
@@ -2543,6 +2551,7 @@ impl ScriptBridge {
             region_out: None,
             served_start: None,
             remapped_launch: None,
+            launched_playlist: None,
             world_bubbles: None,
             host_id: 0,
             interaction_link: None,
@@ -2868,6 +2877,15 @@ impl ScriptBridge {
     pub fn set_remapped_launch(&mut self, hash: Option<u32>) {
         self.remapped_launch = hash;
     }
+
+    /// The playlist hash the client launched when the instance serves one of its members (a strike
+    /// playlist, the Weekly Story). The grant is the playlist's: its manifest reward list (marks, the
+    /// weekly bonus) is the one the client shows. The member is completed as served and the playlist
+    /// aside. Call before passing the join on; `None` for a direct launch.
+    pub fn set_launched_playlist(&mut self, hash: Option<u32>) {
+        self.launched_playlist = hash;
+    }
+
 
     /// `D1_SANDBOX`: one `sandbox` control line (the words after `sandbox`). `scale X` is the host's own
     /// (squads placed from now on get their member counts times X); every other command goes to the
@@ -4665,6 +4683,7 @@ impl ScriptBridge {
                 // ⚠ Lab only: a remap served this activity for another the client launched; the
                 // client's current activity is that one, so it is completed too (run fg2i).
                 let stood_in = self.remapped_launch.filter(|h| *h != 0 && *h != run.activity.hash);
+                let playlist = Some(grant_hash(self.launched_playlist, run.activity.hash)).filter(|h| *h != run.activity.hash && Some(*h) != stood_in);
                 if let Some(h) = stood_in {
                     tracing::warn!(
                         "⚠ script bridge: the remap stood in for {h:#010x} (D1_AH_ACTIVITY_REMAP): completing it too, \
@@ -4680,7 +4699,7 @@ impl ScriptBridge {
                             }
                         }
                         // Aside (run fg2j): the profile's current activity stays the served one.
-                        if let Some(h) = stood_in {
+                        for h in stood_in.into_iter().chain(playlist) {
                             if let Err(e) = rewards.activity_completed_aside(c, h) {
                                 tracing::warn!("completion aside of {h:#010x} for {c:?}: {e}");
                             }
@@ -5010,12 +5029,13 @@ impl ScriptBridge {
             return;
         }
         run.rewarded = true;
+        let grant_hash = grant_hash(self.launched_playlist, run.activity.hash);
         let Ok(mut rewards) = self.config.rewards.lock() else {
             tracing::warn!("rewards for {}: the rewards service lock is poisoned", run.activity.activity);
             return;
         };
         for c in &self.players {
-            if let Err(e) = rewards.grant_activity_rewards(c, run.activity.hash, &outcome) {
+            if let Err(e) = rewards.grant_activity_rewards(c, grant_hash, &outcome) {
                 tracing::warn!("rewards for {c:?}: {e}");
             }
             // The arc: a completed activity hands off to the next one its row names.
@@ -7877,6 +7897,36 @@ mod tests {
             assert_eq!(kinds, ["started", "ended"], "the join's start, the 8's end");
             assert_eq!(s.rewards.iter().map(|r| r.1).collect::<Vec<_>>(), [0x6EAF_0959], "the grant: 165 only");
             assert_eq!(s.hand_offs.iter().map(|h| (h.1, h.2)).collect::<Vec<_>>(), [(0x6EAF_0959, 0)], "the hand-off: 165 to the Tower");
+        }
+    }
+
+    /// #1285: a join that serves a member of a launched playlist (the Weekly Story, a strike
+    /// playlist) completes the member as served, the playlist aside, and grants the playlist's
+    /// rewards; the hand-off stays the member's. A direct launch grants the member.
+    #[test]
+    fn a_launched_playlist_gets_the_grant_and_the_member_the_completion() {
+        const PLAYLIST: u32 = 0x1234_5678;
+        for playlist in [Some(PLAYLIST), None, Some(0x6EAF_0959)] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            b.set_served_start(Some(25));
+            b.set_launched_playlist(playlist);
+            let mut t = Instant::now();
+            b.on_client_message(&join(5), 165, HOST, t);
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.teleport_finished(26, t);
+            run_for(&mut b, &mut t, 6.0, &mut Vec::new());
+            b.on_client_message(&incident(891, None), 165, HOST, t);
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            let s = shared.lock().unwrap();
+            assert_eq!(s.completions.iter().map(|c| c.1).collect::<Vec<_>>(), [0x6EAF_0959], "the served member is completed");
+            let asides: Vec<u32> = s.lifecycle.iter().filter(|l| l.0 == "aside").map(|l| l.1).collect();
+            let want = if playlist == Some(PLAYLIST) { PLAYLIST } else { 0x6EAF_0959 };
+            assert_eq!(asides, if want == PLAYLIST { vec![PLAYLIST] } else { vec![] }, "the playlist aside");
+            assert_eq!(s.rewards.iter().map(|r| r.1).collect::<Vec<_>>(), [want], "the grant");
+            assert_eq!(s.hand_offs.iter().map(|h| (h.1, h.2)).collect::<Vec<_>>(), [(0x6EAF_0959, 0)], "the hand-off stays the member's");
         }
     }
 
