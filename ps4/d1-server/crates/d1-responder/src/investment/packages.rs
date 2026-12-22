@@ -201,13 +201,6 @@ fn open_in(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Re
     for (item, quantity, instanced) in prizes {
         if instanced {
             let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
-            // Its perks, as a decoded engram's gear gets them.
-            if crate::vendors::cryptarch::engram_sources_on() && crate::vendor::takes_perks(item) {
-                use crate::rewards::item_instance::{fill_absent_grid, ExportedIndex};
-                if let Some(Err(e)) = s.elements.get_mut(&soid).map(|e| fill_absent_grid(e, &ExportedIndex)) {
-                    tracing::warn!("      package item {item}: no grid: {e}");
-                }
-            }
             given.push(format!("{item} as {soid:#x}"));
         } else {
             let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
