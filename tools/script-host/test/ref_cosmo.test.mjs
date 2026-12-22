@@ -51,8 +51,7 @@ describe("The Last Array", () => {
     assert.match(c, /sleep_until\(pm_corridor01c_spawn\.was_entered\(\) or pm_corridor01d_spawn/, "the step the reference gives past_corridor01() also ends when the party is past it");
     assert.match(c, /sleep_until\(pm_refresh_outdoor_enc01\.was_entered\(\) or pm_outdoor_enc_start\.was_entered\(\)\)\n/, "the outdoor step waits on the exact monitors");
     assert.match(c, /sleep_until\(pm_outdoor_enc_wave02\.test_any_inside\(\)\)/, "wave02 is crossed on the way in: only who is there now counts");
-    // the one timeout besides: the fallback for a squad a ship failed to bring, which ends no step
-    assert.doesNotMatch(c, /sleep_until_timeout\((?!boss\.is_alive|sq_\w+\.was_reported_alive\(\), 45\))/, "no wait of ours ends a step early");
+    assert.doesNotMatch(c, /sleep_until_timeout\((?!boss\.is_alive)/, "no wait of ours ends a step early");
     assert.doesNotMatch(c, /def outside|def past_corridor|def bring_in|def place_on_task/);
     const a = text(w, "enc_dome_a_m4.es");
     inOrder(a, ["sleep_until(pm_players_domea_upper02.was_entered())", 'sq_hive_upper01.set_task("0x185D6C4D")', "sq_hive_upper03.place()"]);

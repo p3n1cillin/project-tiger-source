@@ -13,22 +13,21 @@
 # first thrall squads with a heavy, then thrall[0] with troopers 02a and b and a heavy, then
 # thrall[1] with troopers 03a to c and a heavy) and the finish placement
 # (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture.
-# The Fallen skiff (sq_ds_fallen_landing01) comes in as the corridors start, lowers the landing
-# squad and leaves; two Hive ships (sq_ds_hive_assault02, 03) cross the dome and a third (01)
-# brings each wave but thrall[0] and thrall[1], which are placed. Their paths, abilities, order
-# and gaps are the 56578 reference notes'; the ships fly through the shared ship helpers, which
-# leave out the flag and facing steps. A stand-in (ours): a lowered squad the client has not
-# reported alive 45 s after its drop is removed and, 1 s later, placed on the ground, so a failed
-# ship or drop cannot hold the mission. The auto door (o_auto_door02) is created open (device
-# position 1) and the two satellite objects at 0 as the mission starts (the values are the
-# reference's, the place of the door ours); the satellites go to 1 (3 s apart) once the terminal
-# is made and the o2 console to 0.28 once used; the console's and terminal's flicker is not
-# written. Not written, since neither the rows nor the reference notes say what places them: the
-# other thrall elements (thrall[2] to [4]), sq_hive_assault_thrall_first3, the other troopers and
-# heavies (02c, 03d, heavy01b, 02b, 03b), the sq_t2_* squads, the sniper squad
-# (sq_fallen_sniper01), corridor01c2, the other spawn and pressure monitors (pm_spawn_guards01,
-# pm_hive_anchors_*), the action points, the kill volume and the squad groups (trigger firing is
-# never on the wire).
+# The Fallen skiff (sq_ds_fallen_landing01) comes in as the corridors start and leaves after the
+# landing squad is placed; two Hive ships (sq_ds_hive_assault02, 03) cross the dome and a third
+# (01) comes and goes with each wave. Their paths, abilities, order and gaps are the 56578
+# reference notes'; they fly through the shared ship helpers, which leave out the flag and facing
+# steps. They are scenery: the drop from a ship is not sent yet (the activity host has no encoding
+# for it), so nothing is lowered and every squad is placed and appears at its own spawn points.
+# The auto door (o_auto_door02) is created open (device position 1) and the two satellite objects
+# at 0 as the mission starts (the values are the reference's, the place of the door ours); the
+# satellites go to 1 (3 s apart) once the terminal is made and the o2 console to 0.28 once used;
+# the console's and terminal's flicker is not written. Not written, since neither the rows nor the
+# reference notes say what places them: the other thrall elements (thrall[2] to [4]),
+# sq_hive_assault_thrall_first3, the other troopers and heavies (02c, 03d, heavy01b, 02b, 03b),
+# the sq_t2_* squads, the sniper squad (sq_fallen_sniper01), corridor01c2, the other spawn and
+# pressure monitors (pm_spawn_guards01, pm_hive_anchors_*), the action points, the kill volume and
+# the squad groups (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_c_m4")
 object o_auto_door02
@@ -213,8 +212,8 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 # Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed or moved on; without a task a
-# placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. A squad that
-# comes by ship is tasked, then lowered from it.
+# placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. The ships are
+# scenery: the drop from a ship is not sent yet, so every squad is placed and appears at its own spawn points.
 # The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference notes', the place is ours (the
 # reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
@@ -262,106 +261,6 @@ def ship_out(pilot, path, ability, doors):
 def ship_gone(ship):
     return ship.was_reported_alive() and ship.alive_count() == 0
 
-def drop_from(pilot, sq):
-    carry_mark(sq)
-    pilot.drop_squad(sq)
-
-# every lowered squad is watched: a ship or drop that fails in game would otherwise leave it missing and the last wave's wait holding for ever
-script net_sq_fallen_landing01():
-    sleep_until_timeout(sq_fallen_landing01.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_fallen_landing01.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_fallen_landing01 not reported alive 45 s after its drop, placing it")
-        sq_fallen_landing01.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        sq_fallen_landing01.place()
-
-script net_sq_hive_assault_thrall_first1():
-    sleep_until_timeout(sq_hive_assault_thrall_first1.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_thrall_first1.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_thrall_first1 not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_thrall_first1.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        sq_hive_assault_thrall_first1.place()
-
-script net_sq_hive_assault_thrall_first2():
-    sleep_until_timeout(sq_hive_assault_thrall_first2.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_thrall_first2.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_thrall_first2 not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_thrall_first2.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_thrall_first2)
-        sq_hive_assault_thrall_first2.place()
-
-script net_sq_hive_assault_heavy01a():
-    sleep_until_timeout(sq_hive_assault_heavy01a.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_heavy01a.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_heavy01a not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_heavy01a.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        sq_hive_assault_heavy01a.place()
-
-script net_sq_hive_assault_trooper02a():
-    sleep_until_timeout(sq_hive_assault_trooper02a.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_trooper02a.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_trooper02a not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_trooper02a.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_trooper02a)
-        sq_hive_assault_trooper02a.place()
-
-script net_sq_hive_assault_trooper02b():
-    sleep_until_timeout(sq_hive_assault_trooper02b.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_trooper02b.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_trooper02b not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_trooper02b.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_trooper02b)
-        sq_hive_assault_trooper02b.place()
-
-script net_sq_hive_assault_heavy02a():
-    sleep_until_timeout(sq_hive_assault_heavy02a.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_heavy02a.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_heavy02a not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_heavy02a.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        sq_hive_assault_heavy02a.place()
-
-script net_sq_hive_assault_trooper03a():
-    sleep_until_timeout(sq_hive_assault_trooper03a.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_trooper03a.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_trooper03a not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_trooper03a.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_trooper03a)
-        sq_hive_assault_trooper03a.place()
-
-script net_sq_hive_assault_trooper03b():
-    sleep_until_timeout(sq_hive_assault_trooper03b.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_trooper03b.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_trooper03b not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_trooper03b.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_trooper03b)
-        sq_hive_assault_trooper03b.place()
-
-script net_sq_hive_assault_trooper03c():
-    sleep_until_timeout(sq_hive_assault_trooper03c.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_trooper03c.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_trooper03c not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_trooper03c.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_trooper03c)
-        sq_hive_assault_trooper03c.place()
-
-script net_sq_hive_assault_heavy03a():
-    sleep_until_timeout(sq_hive_assault_heavy03a.was_reported_alive(), 45)  # stand-in (ours), see DROP_CAP
-    if not sq_hive_assault_heavy03a.was_reported_alive():
-        print("act_cosmo_m4_dome_c: sq_hive_assault_heavy03a not reported alive 45 s after its drop, placing it")
-        sq_hive_assault_heavy03a.remove()  # the drop already asked for these bodies: the same count again would be no change
-        sleep(1)
-        carry_mark(sq_hive_assault_heavy03a)
-        sq_hive_assault_heavy03a.place()
-
 # the skiff leaves over the two points of the landing's path (the 56578 reference notes' steps)
 def skiff_out(pilot, path):
     __cs.clear()
@@ -373,7 +272,7 @@ def skiff_out(pilot, path):
 def begin_corridors():
     run_corridors.wake()
 
-# The Fallen of the corridors, the landing, the guards and the ambush. The skiff brings the landing squad.
+# The Fallen of the corridors, the landing, the guards and the ambush. The landing squad is placed as the skiff is over the landing (the skiff does not carry it: drops are not sent yet).
 script run_corridors():
     sleep(3)
     ship_in(sq_ds_fallen_landing01__dropship, cps_ds_fallen_landing01_enter, "enter_90", 0, true)
@@ -398,15 +297,14 @@ script run_corridors():
     sq_fallen_corridor02b.set_task("0x2B7C851E")
     sq_fallen_flank01.set_task("0x56D1F80B")
     sq_fallen_raised01.set_task("0x3FB06BC8")
+    sq_fallen_landing01.set_task("0xA422EB12")
     carry_mark(sq_fallen_flank01)
     sq_fallen_flank01.place()
     sq_fallen_raised01.place()
-    sq_fallen_landing01.set_task("0xA422EB12")
-    drop_from(sq_ds_fallen_landing01__dropship, sq_fallen_landing01)
-    net_sq_fallen_landing01.wake()
+    sq_fallen_landing01.place()
     sleep(5)
     skiff_out(sq_ds_fallen_landing01__dropship, cps_ds_fallen_landing01)
-    sleep_until(sq_fallen_flank01.was_reported_alive() and sq_fallen_flank01.alive_count() <= 1)
+    sleep_until((sq_fallen_flank01.was_reported_alive() and sq_fallen_flank01.alive_count() <= 1) or squad_gone(sq_fallen_flank01))
     sq_fallen_landing01.set_task("0xA37293E5")
     sq_fallen_flank01.set_task("0xA37293E5")
     sleep_until(squads_dead([sq_fallen_flank01], []))
@@ -459,8 +357,8 @@ script sc_satellites():
     sleep(3)  # the 56578 reference notes' timing
     o_hei_satellite_event_a02.set_device_position(1)
 
-# The three Hive waves with the reference's ships, gaps and tasks: two ships cross the dome, the third brings the waves (the two thrall elements
-# are placed). The first step is the party's arrival at the second monitor; the later waits are on squads that have been reported alive and
+# The three Hive waves with the reference's gaps and tasks. Its ships fly as scenery on their timing (two cross the dome, a third comes and goes
+# with each wave); the drop from a ship is not sent yet, so every squad is placed and appears at its own spawn points. The first step is the party's arrival at the second monitor; the later waits are on squads that have been reported alive and
 # have fallen.
 script run_hive_waves():
     sleep_until(pm_outdoor_enc_wave02.test_any_inside())
@@ -471,16 +369,14 @@ script run_hive_waves():
     ship_in(sq_ds_hive_assault01__dropship, cps_ds_hive_assault01_enter, "0xE06C034F", 0, false)
     sleep(12)
     sq_hive_assault_thrall_first1.set_task("0x35D0A469")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_thrall_first1)
-    net_sq_hive_assault_thrall_first1.wake()
     sq_hive_assault_thrall_first2.set_task("0x35D0A469")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_thrall_first2)
-    net_sq_hive_assault_thrall_first2.wake()
+    sq_hive_assault_thrall_first1.place()
+    carry_mark(sq_hive_assault_thrall_first2)
+    sq_hive_assault_thrall_first2.place()
     seq_hive_wave_announce.start()
     sleep(5)
     sq_hive_assault_heavy01a.set_task("0x56D7ABC2")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_heavy01a)
-    net_sq_hive_assault_heavy01a.wake()
+    sq_hive_assault_heavy01a.place()
     sleep(3)
     ship_out(sq_ds_hive_assault01__dropship, cps_ds_hive_assault01_exit, "exit_1", false)
     sleep_until(squads_dead([sq_hive_assault_thrall_first2], []))
@@ -491,16 +387,15 @@ script run_hive_waves():
     sq_hive_assault_thrall[0].place()
     sleep(5)
     sq_hive_assault_trooper02a.set_task("0x5669B0C8")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_trooper02a)
-    net_sq_hive_assault_trooper02a.wake()
+    carry_mark(sq_hive_assault_trooper02a)
+    sq_hive_assault_trooper02a.place()
     sleep(3)
     sq_hive_assault_trooper02b.set_task("0x5669B0C8")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_trooper02b)
-    net_sq_hive_assault_trooper02b.wake()
+    carry_mark(sq_hive_assault_trooper02b)
+    sq_hive_assault_trooper02b.place()
     sleep(4)
     sq_hive_assault_heavy02a.set_task("0x2B7C851C")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_heavy02a)
-    net_sq_hive_assault_heavy02a.wake()
+    sq_hive_assault_heavy02a.place()
     sleep(3)
     ship_out(sq_ds_hive_assault01__dropship, cps_ds_hive_assault01_exit, "exit_1", false)
     sleep_until(squads_dead([sq_hive_assault_trooper02a, sq_hive_assault_trooper02b], []))
@@ -513,20 +408,20 @@ script run_hive_waves():
     sq_hive_assault_heavy01a.set_task("0x2B7C851F")
     sleep(12)
     sq_hive_assault_trooper03a.set_task("0xA422EB12")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_trooper03a)
-    net_sq_hive_assault_trooper03a.wake()
+    carry_mark(sq_hive_assault_trooper03a)
+    sq_hive_assault_trooper03a.place()
     sleep(3)
     sq_hive_assault_trooper03b.set_task("0xA422EB12")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_trooper03b)
-    net_sq_hive_assault_trooper03b.wake()
+    carry_mark(sq_hive_assault_trooper03b)
+    sq_hive_assault_trooper03b.place()
     sleep(3)
     sq_hive_assault_trooper03c.set_task("0xA422EB12")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_trooper03c)
-    net_sq_hive_assault_trooper03c.wake()
+    carry_mark(sq_hive_assault_trooper03c)
+    sq_hive_assault_trooper03c.place()
     sleep(5)
     sq_hive_assault_heavy03a.set_task("0x2B7C851D")
-    drop_from(sq_ds_hive_assault01__dropship, sq_hive_assault_heavy03a)
-    net_sq_hive_assault_heavy03a.wake()
+    carry_mark(sq_hive_assault_heavy03a)
+    sq_hive_assault_heavy03a.place()
     sleep(3)
     ship_out(sq_ds_hive_assault01__dropship, cps_ds_hive_assault03_exit, "exit_1", false)
     sleep(11)
