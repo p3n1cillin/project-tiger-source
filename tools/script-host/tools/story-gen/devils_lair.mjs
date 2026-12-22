@@ -291,10 +291,15 @@ script sc_boss():
     sleep_until(${e.D("sq_bossbattle_boss01")})
     boss_done = true
 
+# no wave is placed once Sepiks is dead
 script sc_adds():
-    ${fight(e, "sq_bossbattle_reinf01", "sq_bossbattle_shanks01")}
-    ${fight(e, "sq_bossbattle_reinf02", "sq_bossbattle_shanks02")}
-    ${fight(e, /^sq_bossbattle_(dropsquad0[12]|sweeper01|shanks0[34])$/)}
+    ${e.P("sq_bossbattle_reinf01", "sq_bossbattle_shanks01")}
+    sleep_until_timeout(boss_done or ${e.D("sq_bossbattle_reinf01", "sq_bossbattle_shanks01")}, 240)  # stand-in, ours: capped
+    if not boss_done:
+        ${e.P("sq_bossbattle_reinf02", "sq_bossbattle_shanks02")}
+        sleep_until_timeout(boss_done or ${e.D("sq_bossbattle_reinf02", "sq_bossbattle_shanks02")}, 240)  # stand-in, ours: capped
+    if not boss_done:
+        ${e.P(/^sq_bossbattle_(dropsquad0[12]|sweeper01|shanks0[34])$/)}
 
 def boss_cleared():
     return boss_done`;

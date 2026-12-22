@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Devils' Lair's refinery step, replayed on the content export (D1_BUNDLES_DIR; skips without it) with no lab assist, on the
-// script clock: the waves wait for the console, and no squad blocks the step. Offline: nothing here says the step works in game.
+// script clock: the waves wait for the console, no squad blocks the step, and Sepiks's adds stop with him. Offline: nothing here says the step works in game.
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -17,11 +17,11 @@ const FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/sc
 const file = bundlesPathFor(W);
 const TRASH = ["sq_trash01_hive01", "sq_trash01_hive02", "sq_trash01_hive03", "sq_trash01_fallen01", "sq_playfight_fallen01", "sq_playfight_fallen02", "sq_playfight_hive01", "sq_playfight_hive02"];
 
-async function start() {
+async function start(phaseIndex = 2) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(file);
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts });
+  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
   const logs = [];
   const take = (out) => logs.push(...out.filter((m) => m.type === "log").map((m) => m.text));
   take(s.handle({ type: "start" }));
@@ -39,24 +39,52 @@ async function start() {
   };
   // a squad's wait writes a line when it starts, so these lines say which waits the step has reached
   const waiting = (name) => logs.some((t) => t.includes(`waiting for ${name} to be`));
-  return { advance, logs, report, use, waiting };
+  const now = () => s.runtime.now;
+  // a named member's death edge, as the client's actor report says it
+  const spend = (name) => {
+    const o = s.runtime.objects.find((x) => x.path?.endsWith(name));
+    assert.ok(o, `member ${name}`);
+    take(s.handle({ bundle: o.row.bundle, flag7: true, flag8: false, type: "actor_bound", type_index: o.row.typeIndex }));
+  };
+  return { advance, logs, now, report, spend, use, waiting };
 }
 
 describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
   // wave 1 is out once the 15 s wait for 01a and 01b to be reported has ended and the threshold wait has begun
   const waveOne = (t) => t.waiting("sq_objective_fallen01a");
 
-  it("holds the waves until the console's fallback, which counts from the fight before it", async () => {
+  it("holds the waves until the console's fallback, 180 s after the fight before it", async () => {
     const t = await start();
+    const moved = () => t.logs.some((l) => l.includes("device position 0.1")); // the console's own answer to the release
     t.advance(30);
     for (const sq of TRASH) t.report(sq, 1);
     t.advance(100);
-    assert.ok(!waveOne(t), "nothing while the fight before the console stands");
+    assert.ok(!moved(), "nothing while the fight before the console stands");
     for (const sq of TRASH) t.report(sq, 0);
-    t.advance(170);
-    assert.ok(!waveOne(t), "nothing within 180 s of that fight ending");
-    t.advance(50);
+    while (!TRASH.every((sq) => t.logs.some((l) => l.includes(`${sq} fell`)))) {
+      assert.ok(t.now() < 200, "the fight before the console ends");
+      t.advance(1);
+    }
+    t.advance(177);
+    assert.ok(!moved(), "not released just before 180 s");
+    t.advance(6);
+    assert.ok(moved(), "released just after 180 s");
+    t.advance(30);
     assert.ok(waveOne(t), "the fallback starts the waves");
+  });
+
+  it("places 01c only once one of 01a and 01b's four has died", async () => {
+    const t = await start();
+    t.advance(30);
+    t.use();
+    t.advance(30);
+    t.report("sq_objective_fallen01a", 2);
+    t.report("sq_objective_fallen01b", 2);
+    t.advance(20);
+    assert.ok(!t.waiting("sq_objective_fallen01c"), "held with all four alive");
+    t.report("sq_objective_fallen01a", 1);
+    t.advance(5);
+    assert.ok(t.waiting("sq_objective_fallen01c"));
   });
 
   it("starts the waves on a use", async () => {
@@ -80,5 +108,17 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     t.advance(240 * 2 + 90 + 240 + 30);
     assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
     assert.ok(!t.logs.some((l) => l.includes(`${stuck} fell`)), "with the survivor left");
+  });
+
+  it("places no further adds once Sepiks is dead", async () => {
+    const t = await start(6);
+    t.advance(30);
+    assert.ok(t.waiting("sq_bossbattle_reinf01"), "the first adds are out");
+    t.report("sq_bossbattle_boss01", 1);
+    t.report("sq_bossbattle_boss01", 0);
+    t.spend("sq_bossbattle_boss01__servitor");
+    t.advance(600);
+    assert.ok(t.logs.some((l) => l.includes("sq_bossbattle_boss01 fell")), "the boss is dead");
+    assert.ok(!t.waiting("sq_bossbattle_reinf02"));
   });
 });

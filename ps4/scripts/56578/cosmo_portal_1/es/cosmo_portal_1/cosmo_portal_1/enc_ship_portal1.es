@@ -41,11 +41,6 @@ cosmo_portal_1_squadwait cw_5
 cosmo_portal_1_squadwait cw_6
 cosmo_portal_1_squadwait cw_7
 cosmo_portal_1_squadwait cw_8
-cosmo_portal_1_squadwait cw_9
-cosmo_portal_1_squadwait cw_10
-cosmo_portal_1_squadwait cw_11
-cosmo_portal_1_squadwait cw_12
-cosmo_portal_1_squadwait cw_13
 
 def arm_squad(sq):
     pass
@@ -70,16 +65,6 @@ def carry_mark(sq):
         cw_7.mark()
     if sq == sq_bossbattle_shanks02:
         cw_8.mark()
-    if sq == sq_bossbattle_dropsquad01:
-        cw_9.mark()
-    if sq == sq_bossbattle_dropsquad02:
-        cw_10.mark()
-    if sq == sq_bossbattle_sweeper01:
-        cw_11.mark()
-    if sq == sq_bossbattle_shanks03:
-        cw_12.mark()
-    if sq == sq_bossbattle_shanks04:
-        cw_13.mark()
     pass
 
 def squad_gone(sq):
@@ -101,16 +86,6 @@ def squad_gone(sq):
         return cw_7.gone(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", false, "")
     if sq == sq_bossbattle_shanks02:
         return cw_8.gone(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", false, "")
-    if sq == sq_bossbattle_dropsquad01:
-        return cw_9.gone(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", false, "")
-    if sq == sq_bossbattle_dropsquad02:
-        return cw_10.gone(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", false, "")
-    if sq == sq_bossbattle_sweeper01:
-        return cw_11.gone(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false, "")
-    if sq == sq_bossbattle_shanks03:
-        return cw_12.gone(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", false, "")
-    if sq == sq_bossbattle_shanks04:
-        return cw_13.gone(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -128,11 +103,6 @@ script carry_clock():
         held = cw_6.observe(sq_bossbattle_shanks01, "sq_bossbattle_shanks01", false, "") or held
         held = cw_7.observe(sq_bossbattle_reinf02, "sq_bossbattle_reinf02", false, "") or held
         held = cw_8.observe(sq_bossbattle_shanks02, "sq_bossbattle_shanks02", false, "") or held
-        held = cw_9.observe(sq_bossbattle_dropsquad01, "sq_bossbattle_dropsquad01", false, "") or held
-        held = cw_10.observe(sq_bossbattle_dropsquad02, "sq_bossbattle_dropsquad02", false, "") or held
-        held = cw_11.observe(sq_bossbattle_sweeper01, "sq_bossbattle_sweeper01", false, "") or held
-        held = cw_12.observe(sq_bossbattle_shanks03, "sq_bossbattle_shanks03", false, "") or held
-        held = cw_13.observe(sq_bossbattle_shanks04, "sq_bossbattle_shanks04", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -213,13 +183,15 @@ script sc_boss():
     sleep_until(squads_dead([sq_bossbattle_boss01], []))
     boss_done = true
 
+# no wave is placed once Sepiks is dead
 script sc_adds():
     place_squads([sq_bossbattle_reinf01, sq_bossbattle_shanks01], [])
-    sleep_until_timeout(squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []), 240)  # stand-in, ours: capped
-    place_squads([sq_bossbattle_reinf02, sq_bossbattle_shanks02], [])
-    sleep_until_timeout(squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []), 240)  # stand-in, ours: capped
-    place_squads([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], [])
-    sleep_until_timeout(squads_dead([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], []), 240)  # stand-in, ours: capped
+    sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []), 240)  # stand-in, ours: capped
+    if not boss_done:
+        place_squads([sq_bossbattle_reinf02, sq_bossbattle_shanks02], [])
+        sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []), 240)  # stand-in, ours: capped
+    if not boss_done:
+        place_squads([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], [])
 
 def boss_cleared():
     return boss_done
