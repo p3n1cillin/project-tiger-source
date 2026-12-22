@@ -64,6 +64,12 @@ int main(void) {
     pthread_create(&t[0], NULL, other, &e); pthread_join(t[0], NULL);
     OK(pthread_mutex_unlock(&e) == 0 && pthread_mutex_unlock(&e) == EPERM);
 
+    // A normal lock not held: refused, and it still works afterwards.
+    OK(pthread_mutex_unlock(&g_m) == EPERM && pthread_cond_wait(&g_c, &g_m) == EPERM);
+    OK(pthread_mutex_lock(&g_m) == 0);
+    pthread_create(&t[0], NULL, other, &g_m); pthread_join(t[0], NULL);
+    OK(pthread_mutex_unlock(&g_m) == 0 && pthread_mutex_trylock(&g_m) == 0 && pthread_mutex_unlock(&g_m) == 0);
+
     for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, adder, &g_r);
     for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
     OK(g_n == 800000);

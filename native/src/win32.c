@@ -203,54 +203,57 @@ int d1w_clock_gettime(int clk, struct timespec* ts) {
     default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
     }
 }
-// Locks (d1_win.h). A normal mutex is the bare SRW lock; the other two kinds also keep the owning thread.
+// Locks (d1_win.h): an SRW lock and the owning thread. Releasing an SRW lock that is not held breaks it for good, so
+// every kind checks the owner.
 int d1w_mutex_lock(d1w_mutex_t* m) {
-    DWORD me = m->type ? GetCurrentThreadId() : 0;
-    if (me && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+    DWORD me = GetCurrentThreadId();
+    if (m->type && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
         if (m->type != PTHREAD_MUTEX_RECURSIVE) return EDEADLK;
         m->count++;
         return 0;
     }
     AcquireSRWLockExclusive((SRWLOCK*)&m->srw);
-    if (me) { __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED); m->count = 1; }
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = 1;
     return 0;
 }
 int d1w_mutex_trylock(d1w_mutex_t* m) {
-    DWORD me = m->type ? GetCurrentThreadId() : 0;
-    if (me && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+    DWORD me = GetCurrentThreadId();
+    if (m->type && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
         if (m->type != PTHREAD_MUTEX_RECURSIVE) return EBUSY;
         m->count++;
         return 0;
     }
     if (!TryAcquireSRWLockExclusive((SRWLOCK*)&m->srw)) return EBUSY;
-    if (me) { __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED); m->count = 1; }
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = 1;
     return 0;
 }
 int d1w_mutex_unlock(d1w_mutex_t* m) {
-    if (m->type) {
-        if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != GetCurrentThreadId()) return EPERM;
-        if (--m->count) return 0;
-        __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
-    }
+    if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != GetCurrentThreadId()) return EPERM;
+    if (--m->count) return 0;
+    __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
     ReleaseSRWLockExclusive((SRWLOCK*)&m->srw);
     return 0;
 }
 int d1w_cond_wait(d1w_cond_t* c, d1w_mutex_t* m, const struct timespec* deadline) {
-    DWORD ms = INFINITE;
+    DWORD ms = INFINITE, me = GetCurrentThreadId();
+    if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != me) return EPERM;
     if (deadline) {
         struct timespec now;
         filetime_to_ts(&now);
-        s64 ns = ((s64)deadline->tv_sec - now.tv_sec) * 1000000000ll + deadline->tv_nsec - now.tv_nsec;
-        if (ns <= 0) return ETIMEDOUT;
+        if (deadline->tv_sec - now.tv_sec > 2000000) deadline = NULL;  // over 23 days: wait without end
+        s64 ns = !deadline ? 0 : ((s64)deadline->tv_sec - now.tv_sec) * 1000000000ll + deadline->tv_nsec - now.tv_nsec;
+        if (deadline && ns <= 0) return ETIMEDOUT;
         s64 up = (ns + 999999) / 1000000;
-        ms = up > 0x7fffffff ? 0x7fffffff : (DWORD)up;
+        if (deadline) ms = (DWORD)up;
     }
-    unsigned owner = m->owner;
     int count = m->count;
-    if (m->type) __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
     BOOL ok = SleepConditionVariableSRW((CONDITION_VARIABLE*)&c->cv, (SRWLOCK*)&m->srw, ms, 0);
     DWORD err = ok ? 0 : GetLastError();
-    if (m->type) { __atomic_store_n(&m->owner, owner, __ATOMIC_RELAXED); m->count = count; }
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = count;
     return ok ? 0 : err == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
 }
 int d1w_cond_wake(d1w_cond_t* c, int all) {

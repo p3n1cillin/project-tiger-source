@@ -177,7 +177,7 @@ static struct {
     struct { u64 a, len, s; int slot; } act[MAX_ACTIVE];  // guest range -> its shadow copy; a ring, newest last
     int nact, act_head, act_ins;
     u64 act_bloom[1024];  // 64K bits over 256-byte granules any live entry covers
-    u64 shadowed, redirected, cb_snaps, stencil_copies, writebacks;
+    u64 shadowed, redirected, cb_snaps, stencil_copies, writebacks, wb_early;
     // guest memory the command stream wrote during this batch
     struct { u64 a, b; } wr[MAX_WRITES];
     int nwr;
@@ -699,7 +699,7 @@ static void end_rendering(void) {
 // Linear targets to copy back into game memory. They wait here until something could read them there (the batch's end, a
 // label, a DMA copy), so a target drawn to in several passes is copied once. Images dropped meanwhile live until the batch is done.
 static struct { VkImage img; VkBuffer buf; VkBufferImageCopy c; u64 a, b; } g_wb[8];
-static int g_nwb;
+static int g_nwb, g_wb_hit;
 static void writeback_flush(void) {
     if (!g_nwb) return;
     end_rendering();
@@ -710,6 +710,16 @@ static void writeback_flush(void) {
     memory_barrier();
     D.writebacks += g_nwb;
     g_nwb = 0;
+    g_wb_hit = 0;
+}
+// Does this draw read [a, a + n) while a copy into it is waiting? Then it is written before the draw.
+static void wb_read(u64 a, u64 n) {
+    for (int i = 0; i < g_nwb; i++) g_wb_hit |= a < g_wb[i].b && g_wb[i].a < a + n;
+}
+static void wb_read_vsharp(const u32* v) {
+    if ((v[3] >> 30) || !(v[3] & 7)) return;  // not a buffer descriptor
+    u32 stride = (v[1] >> 16) & 0x3fff;
+    wb_read(v[0] | (u64)(v[1] & 0xffff) << 32, (u64)v[2] * (stride ? stride : 1));
 }
 
 // Submit the batch being recorded. With wait, also wait until the GPU has finished all work
@@ -3098,6 +3108,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
         else memset(out, 0, f->dwords * 4u);  // the GPU would have read the zero page
     }
     u32 h = (u32)(((uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 52);
+    if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
     if (g_fc[h].e == e && g_fc[h].batch == D.flushes + 1 && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
         !memcmp(g_fc[h].raw, blk, e->flat_dwords * 4u)) {
         g_flat_reuse++;
@@ -3377,6 +3388,11 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         }
     }
 
+    if (g_nwb) {
+        for (int i = 0; i + 3 < 16; i++) { wb_read_vsharp(&sh[0x4C + i]); wb_read_vsharp(&sh[0x0C + i]); }
+        if (indexed) wb_read(di->index_addr, (u64)count * di->index_size);
+        if (g_wb_hit) { D.wb_early++; writeback_flush(); }
+    }
     ensure_pass(col, slice, dep);  // again: copying a texture region above may have ended it
 
     // fixed-function state
@@ -3565,7 +3581,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             VkBufferImageCopy c = {go, pitch, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {col[i]->w, col[i]->h, 1}};
             int k = 0;
             while (k < g_nwb && (g_wb[k].img != col[i]->img || g_wb[k].buf != gb || memcmp(&g_wb[k].c, &c, sizeof c))) k++;
-            if (k < g_nwb) continue;
+            if (k < g_nwb) { tex_note_write(col[i]->addr, len); continue; }
             u64 a = col[i]->addr, b = a + len;
             for (k = 0; k < g_nwb && (g_wb[k].a >= b || a >= g_wb[k].b); k++) {}
             if (g_nwb == 8 || k < g_nwb) writeback_flush();  // full, or the same memory from another image: keep the order
@@ -3852,7 +3868,7 @@ void d1_draw_stats(void) {
     if (!D.ok && !D.draws) return;
     d1_log("[draw] %lu draws, %lu skipped (%s), %d targets, %d pipelines, %lu GPU batches, %lu writes and %lu fence labels kept in order on the GPU",
            D.draws, D.skipped, D.skip_reason[0] ? D.skip_reason : "-", D.ntg, D.npipes, D.flushes, D.deferred, D.labels);
-    d1_log("[draw] descriptor tables: %lu private copies, %lu pointers redirected to them, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory", D.shadowed, D.redirected, D.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks);
+    d1_log("[draw] descriptor tables: %lu private copies, %lu pointers redirected to them, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one)", D.shadowed, D.redirected, D.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early);
     d1_log("[draw] batches run because of: interrupt %lu, end of submission %lu, DMA copy %lu, other %lu, write clash %lu, unqueueable write %lu",
            D.why[1], D.why[2], D.why[3], D.why[0], D.why[5], D.why[6]);
     d1_log("[draw] DMA copies: %lu run on the GPU in order (%lu of them from CPU memory), %lu times a read had to wait for one; "
