@@ -42,7 +42,7 @@ pub const PACKAGE_GLIMMER: u32 = 500;
 pub const FACTION_PACKAGE_MOTES: u32 = 4;
 /// The package token's client bucket: reward pseudo-items, granted and never kept.
 const TEMPORARY: u8 = 0x13;
-const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
+pub(crate) const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
 
 fn sales() -> &'static std::collections::HashMap<(u8, u16), crate::vendor::Sale> {
     static S: std::sync::OnceLock<std::collections::HashMap<(u8, u16), crate::vendor::Sale>> = std::sync::OnceLock::new();

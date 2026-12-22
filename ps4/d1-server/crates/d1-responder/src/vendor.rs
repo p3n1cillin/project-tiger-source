@@ -1151,9 +1151,16 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
     r
 }
 
-/// A decoded, bought or given item comes with its perks (the grid's auto-unlocked nodes) under D1_ENGRAM_SOURCES.
-fn with_perks((soid, wire): (u64, Vec<u8>)) -> (u64, Vec<u8>) {
-    if crate::vendors::cryptarch::engram_sources_on() {
+/// Weapons and armour: the kinds seen in game with a grid (decoded engrams). A ship, Sparrow or emblem
+/// is delivered without one, as before.
+fn takes_perks(content: u16) -> bool {
+    crate::content::bucket_of(content).is_some_and(|b| crate::investment::packages::GEAR_BUCKETS.contains(&b))
+}
+
+/// A decoded, bought or given weapon or armour piece comes with its perks (the grid's auto-unlocked
+/// nodes) under D1_ENGRAM_SOURCES.
+fn with_perks(content: u16, (soid, wire): (u64, Vec<u8>)) -> (u64, Vec<u8>) {
+    if crate::vendors::cryptarch::engram_sources_on() && takes_perks(content) {
         (soid, crate::rewards::item_instance::with_grid(wire))
     } else {
         (soid, wire)
@@ -1171,7 +1178,7 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
     } else {
         None
     };
-    publish(st, sidecar.map(with_perks), &format!("purchase: {}", p.what), None)?;
+    publish(st, sidecar.map(|s| with_perks(p.item.content, s)), &format!("purchase: {}", p.what), None)?;
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
 }
@@ -1243,7 +1250,7 @@ fn build_give(st: &mut State, hash: u32, quantity: u32, enc: impl FnOnce(&[u8]) 
     let before = Snapshot::of(st);
     let built = (|| {
         let (what, instance) = apply_give(st, hash, quantity)?;
-        let sidecar = instance.map(|(soid, content)| item_sidecar(&st.template, soid, content, enc)).transpose()?;
+        let sidecar = instance.map(|(soid, content)| item_sidecar(&st.template, soid, content, enc).map(|s| with_perks(content, s))).transpose()?;
         Ok((what, sidecar))
     })();
     if built.is_err() {
@@ -1263,7 +1270,7 @@ pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
     let oracle = st.oracle.clone();
     let before = Snapshot::of(st);
     let (what, sidecar) = build_give(st, hash, quantity, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))?;
-    if let Err(e) = publish(st, sidecar.map(with_perks), &format!("give {hash}"), None) {
+    if let Err(e) = publish(st, sidecar, &format!("give {hash}"), None) {
         before.restore(st);
         return Err(e);
     }
@@ -1575,6 +1582,13 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn weapons_and_armour_take_perks_and_a_ship_does_not() {
+        assert!(takes_perks(2034), "a primary weapon a vendor sells");
+        assert!(takes_perks(5902), "a helmet");
+        assert!(!takes_perks(3518), "a ship");
+    }
+
     #[test]
     fn two_players_with_the_same_wallet_do_not_share_an_account_payload() {
         let who = |n: u64| crate::player_store::Identity { account: 0xD101_0000_0000_0001 + n, character: 0xD101_0000_0000_0101 + n, profile: 0xD101_0000_0000_0201 + n };
