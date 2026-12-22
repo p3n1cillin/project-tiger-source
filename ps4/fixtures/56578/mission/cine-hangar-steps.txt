@@ -3,7 +3,7 @@
 # The world has one cinematic (worlds/bundles.tsv), so no slice-set move (cf. cine-awoken-steps.txt).
 # The completion rides the done step: activity_complete 965 and its chain with one 0x80800595 body
 # (cinematic-only, so no 3235), the hashes as scripts/activities.txt names them (activity, type, type2, place).
-# STAND-IN timing: the 20 s is the cushion spk3's --start-after used, not a retail wait. The @891|900
+# STAND-IN timing: the 20 s is the cushion spk3's --start-after used, not a retail wait. The @891,1726|900
 # fallback is a safety bound, not retail.
 # No next= hand-off: scripts/activities.txt names none for 229.
 # RISK: 229 is a CREDITS-type activity and may never send incident 891; the done step would then wait for its 900 s bound.
