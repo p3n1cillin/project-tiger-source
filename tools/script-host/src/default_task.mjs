@@ -280,7 +280,7 @@ export class DefaultTask {
   applyKnown(known, change, row, stat, placing) {
     const { item, state } = change;
     const [at, index] = known.entries().next().value;
-    if (at < 0) {
+    if (at < 0 && !state.objective) {
       stat.how = "known";
       if (placing) this.log(`default-task: ${row.name} left as placed (known: placed with no orders)`);
       return change;

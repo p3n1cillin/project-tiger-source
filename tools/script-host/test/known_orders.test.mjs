@@ -48,10 +48,10 @@ describe("known orders", () => {
   });
 
   it("gives nothing for -1 and stops every later rule", () => {
-    for (const state of [{}, { objective: ref(6) }]) {
-      const change = squad(state);
-      assert.equal(all(table(-1, -1)).apply(change), change);
-    }
+    const bare = squad();
+    assert.equal(all(table(-1, -1)).apply(bare), bare);
+    // Placed with no orders, then given an objective by the script: the rules below choose the task on it.
+    assert.deepEqual(sent(all(table(-1, -1)), squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 10 });
     assert.deepEqual(sent(all(table(7, -1)), squad()), { objective: ref(7), task: undefined, taskInfluencer: undefined });
     const change = squad({ objective: ref(7) });
     assert.equal(all(table(7, -1)).apply(change), change);
