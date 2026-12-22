@@ -123,6 +123,10 @@ static VkShaderModule module(VkDevice dev, int stage, const uint32_t* code, int 
     VkShaderModuleCreateInfo ci = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, 0, 0, out.spirv_words * 4, out.spirv};
     VkShaderModule m;
     CK(vkCreateShaderModule(dev, &ci, 0, &m));
+    if (out.kills != (stage == GCN_STAGE_PS)) {  // the test's pixel shader discards
+        fprintf(stderr, "stage %d: kills = %d\n", stage, out.kills);
+        exit(1);
+    }
     gcn_translate_free(&out);
     return m;
 }

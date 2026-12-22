@@ -17,7 +17,7 @@ typedef struct ShaderEnt {
     GcnResource images[GCN_MAX_RES], samplers[GCN_MAX_RES];
     int nimages, nsamplers;
     u32 outputs;
-    int writes_depth;
+    int writes_depth, kills;
     // flattened scalar loads (GcnFlat): filled per draw by the renderer
     GcnFlat* flat;
     int nflat, nvsh, unflat;

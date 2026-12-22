@@ -61,6 +61,7 @@ typedef struct {
     int nimages, nsamplers;
     uint32_t outputs;       // VS: param locations written; PS: MRTs written
     int writes_depth;
+    int kills;              // PS: it can discard pixels
     GcnFlat flat[GCN_MAX_FLAT];
     int nflat;
     uint32_t flat_dwords;

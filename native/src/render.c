@@ -244,6 +244,7 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
         e->nsamplers = out.nsamplers;
         e->outputs = out.outputs;
         e->writes_depth = out.writes_depth;
+        e->kills = out.kills;
         if (out.nflat) {
             e->flat = malloc(out.nflat * sizeof *e->flat);
             if (e->flat) { memcpy(e->flat, out.flat, out.nflat * sizeof *e->flat); e->nflat = out.nflat; }

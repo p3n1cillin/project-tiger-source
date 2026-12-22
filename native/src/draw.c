@@ -3315,6 +3315,11 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     int any_color = 0;
     for (int i = 0; i < 8; i++) any_color |= col[i] != NULL;
     if (!any_color && !dep) { skip("no render target"); goto out; }
+    // Depth only, and a pixel shader that neither discards nor writes depth: nothing it does is kept (the translated
+    // shaders never write memory). Without it the pass is the rasteriser's alone.
+    static int keep_ps = -1;
+    if (keep_ps < 0) { const char* e = getenv("D1_DROP_IDLE_PS"); keep_ps = e && !strcmp(e, "0"); }
+    if (!keep_ps && !any_color && ps && ps->status == ST_OK && !ps->kills && !ps->writes_depth) ps = NULL;
 
     ensure_pass(col, slice, dep);
 

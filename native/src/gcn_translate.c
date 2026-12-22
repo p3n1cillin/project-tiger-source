@@ -1826,7 +1826,8 @@ static int translate_pass(const GcnShaderIn* in, GcnShaderOut* out, const struct
         emitv(t, SpvOpBranchConditional, 3, fin, done_label, header);
         emitv(t, SpvOpLabel, 1, done_label);
     }
-    if (t->ps && t->exec_dynamic && t->has_exp && t->exported) {
+    out->kills = t->ps && t->exec_dynamic && t->has_exp && t->exported;
+    if (out->kills) {
         // pixels that never exported with their exec bit set are discarded, as on the GPU
         SpvId kill = spv_id(m), keep = spv_id(m);
         SpvId dead = emit(t, SpvOpIEqual, t->t_bool, 2, ld(t, t->exported), t->c0);
