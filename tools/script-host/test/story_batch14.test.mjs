@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { Sidecar } from "../src/sidecar.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
 import { clientReporter } from "../tools/test-support/client_reports.mjs";
@@ -35,6 +36,53 @@ const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 const SOURCE = (what) => `the ${what} the world table and the row names give (no live capture exists for these worlds)`;
 
 const STRIKES = [
+  {
+    "world": "quest_peekaboo",
+    knob: "D1_SCRIPTS_PEEKABOO",
+    "title": "Blighted Coven",
+    "binder": 1200013536,
+    "phaseBundle": "quest_peekaboo",
+    "start": [
+      "0x6aa103db",
+      "exterior_phase"
+    ],
+    "startSlice": 56,
+    "phases": [
+      [
+        "exterior_phase",
+        "0x6aa103db"
+      ],
+      [
+        "interior_phase",
+        "0x6aa103db"
+      ],
+      [
+        "blackout_phase",
+        "0x6aa103db"
+      ]
+    ],
+    "objectives": [
+      "exterior_phase.destroy_blights_objective",
+      "interior_phase.kill_taken_objective",
+      "blackout_phase.kill_wizards_objective"
+    ],
+    "encounters": {
+      "bundle_feb5625c": 4273300060,
+      "bundle_e4ae268a": 3836618378,
+      "bundle_95839a41": 2508429889
+    },
+    "regions": {
+      "0x6aa103db": [
+        56
+      ]
+    },
+    "minMembers": 8,
+    "bare": [
+      "destroy_blights_objective",
+      "kill_taken_objective",
+      "kill_wizards_objective"
+    ]
+  },
   {
     world: "quest_rock",
     binder: 0x4786c0e0,
@@ -383,6 +431,15 @@ for (const strike of STRIKES) {
   });
 
   describe(`the offline, synthetic replay of ${strike.title} on the content export`, { skip: skipReplay }, () => {
+    if (strike.knob) it("keeps the start-only stub until enabled", async () => {
+      for (const enabled of [false, true]) {
+        const env = { ...process.env, [strike.knob]: enabled ? "1" : "" };
+        const host = new Sidecar({ env, write: () => {} });
+        await host.hello({ activity: world, scripts_dir: FOLDER, bundles_path: bundlesFile });
+        assert.equal(Boolean(host.session.activity.stub), !enabled);
+      }
+    });
+
     it("binds every declared member to a row of its bundle, with the row's type", async () => {
       const bs = await loadBullshcript();
       const scripts = ScriptSet.fromDir(bs.api, FOLDER);
