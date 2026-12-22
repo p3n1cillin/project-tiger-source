@@ -282,12 +282,12 @@ ${lane(e, "lane_plat", [
 ${lane(e, "lane_g1", [
   ["trig", "pt_warpgate1"], 1,
   ["raw", [1, 2, 3, 4, 5].map((n) => `of_warpgate.remove(pf_warp_gate${n}._squad)`).join("\n")],
-  ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7")],
+  ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7"), "sq_warpgate1_support4"],
   ["thin", "sq_warpgate1_support1", 3, 1], ["tasks", T("warpgate1_support1", "0x80C9B1F0"), T("warpgate1_support3", "0x80C9B1F0")],
 ])}
 
 ${lane(e, "lane_g2", [
-  ["trig", "pt_warpgate2"], 1, ["place", T("warpgate2_support1", "0x64B8747A"), T("warpgate2_support2", "0x64B8747A"), T("warpgate2_support4", "0xF23A76E1")],
+  ["trig", "pt_warpgate2"], 1, ["place", T("warpgate2_support1", "0x64B8747A"), T("warpgate2_support2", "0x64B8747A"), T("warpgate2_support4", "0xF23A76E1"), "sq_warpgate2_support3"],
   ["thin", "sq_warpgate2_support4", 3, 1],
   ["tasks", T("warpgate2_support1", "0x7FC280D9"), T("warpgate2_support2", "0x7FC280D9"), T("warpgate2_support4", "0x4E9047FD")],
 ])}
