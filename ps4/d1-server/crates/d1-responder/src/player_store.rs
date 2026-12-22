@@ -7183,21 +7183,23 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
 }
 
-/// `objective`: the held item's element is changed, saved, then pushed with the profile as the store has it
-/// then. The push writer's lock is held throughout, as in [`commit_and_push`]; an item that changed or left
-/// while the codec ran is refused, so nothing another action did is undone.
+/// `objective`: the held item's element is changed, saved, then written as a push with the profile as the store
+/// has it then. The push writer's lock is held throughout, as in [`commit_and_push`], and the last push is waited
+/// for before the store is read again: an item that changed or left meanwhile is refused.
 fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow::Result<String> {
     use crate::vendor::{decode_object, encode, oracle_path, unique_name};
     let content = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not in the item table"))?;
     let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
     let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let first_held = |s: &Store| -> anyhow::Result<u64> {
+        let object = s.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
+        let held = crate::investment::snapshot::Snapshot { profile: object, ..Default::default() }.instances_of(content);
+        held.first().copied().ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not held"))
+    };
     let (instance, was) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        let c = s.chr();
-        let object = c.profile_object.clone().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
-        let held = crate::investment::snapshot::Snapshot { profile: object, ..Default::default() }.instances_of(content);
-        let &instance = held.first().ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not held"))?;
-        let was = c.items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
+        let instance = first_held(&s)?;
+        let was = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
             .ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
         (instance, was)
     };
@@ -7206,8 +7208,14 @@ fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow
     crate::investment::bounties::set_objective(content, &mut object, slot, value).map_err(|e| anyhow::anyhow!(e))?;
     let (element, _) = encode(&oracle, "0x80801732", &object, &unique_name("objective-out"))?;
     let what = format!("objective {hash:#010x} {slot} = {value}");
+    wait_for_push_taken();
+    wait_for_item_taken();
     let profile = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        anyhow::ensure!(first_held(&s)? == instance, "item {instance:#x} left meanwhile: nothing written, send the command again");
+        if s.chr().profile_stale {
+            reencode(&mut s)?;
+        }
         swap_element(&mut s, instance, &was, &element)?;
         if let Err(e) = s.save(&what) {
             s.put_item(instance, &was);
@@ -7217,7 +7225,7 @@ fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow
     };
     write_push_locked(&push, &profile, Some((instance, &element)))
         .map_err(|e| e.context(format!("{what}: saved, but its push was not written; it is served at the next sign-on")))?;
-    Ok(format!("{what}: item {instance:#x} pushed"))
+    Ok(format!("{what}: saved, item {instance:#x} queued for the client"))
 }
 
 /// `new` for `was` in a stored item, unless it changed or left the store since `was` was read.
