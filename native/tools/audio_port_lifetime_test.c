@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Standalone synthetic test; no SDL library, device or guest is required.
 #define _GNU_SOURCE
+#ifdef NDEBUG
+#error This standalone regression requires assertions; compile with -UNDEBUG.
+#endif
 #include <assert.h>
 #include <pthread.h>
 #include <stdatomic.h>
