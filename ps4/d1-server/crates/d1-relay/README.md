@@ -273,6 +273,10 @@ bytes, or while the receiver's queue is over the high-water mark) and leaves the
 stand-in socket of the sender to the game. Staff end of a tester never stops the shared set. `--peer-net 127.79`
 (hidden, lab) moves the block to run two games on one PC.
 
+`test-together` is a second shared set for the Test servers, for tester keys only (a public key is refused). It works
+the same way, with its own set (hook tester and store `test-together`), logs and player numbers: nothing crosses
+between the two sets. Both names are refused as tester ids.
+
 ### Staff end (`--admin-listen`, `--admin-token-file`)
 
 `--admin-listen ADDR:PORT` (off by default) opens a separate HTTP listener for staff, together with

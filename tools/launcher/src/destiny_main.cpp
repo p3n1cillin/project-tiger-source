@@ -108,6 +108,7 @@ constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
+constexpr UINT kMsgLanguages = WM_APP + 5;  // the scan of the game's packages finished (languagesReply)
 
 // Waiting: the servers said "full" (exit 75) or "new key" (exit 76): a countdown, then the script is started again.
 enum class Phase { Choose, Checking, Starting, Playing, Waiting, Updating };
@@ -167,6 +168,8 @@ struct App {
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
     bool testRequested = false;    // the web home chose "Test server": the next start() is a test start
+    bool togetherRequested = false;  // and its "Play together": the next start() is the Test servers' shared set
+    bool testTogether = false;       // this start is that set (-Session test-together)
     bool testPlay = false;         // this start plays on the test server (launcher.env D1_TEST_RELAY_URL), its own session choices, no shared set
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
@@ -229,6 +232,7 @@ struct App {
         d1l::Session session = d1l::Session::Orbit;
         int activity = 0;
         bool test = false;  // the Play was for the Test server
+        bool together = false;  // and for its shared set
     } playAfterTerms;
     bool withdrawAsked = false;  // the Withdraw confirm is on screen (button 3 withdraws)
     d1ui::TermsAct termsAct = d1ui::TermsAct::None;  // what the last frame's terms screen asked for (run after the frame)
@@ -436,7 +440,7 @@ bool playTogetherNow() {
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
     const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow());
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow(), app.testTogether);
 }
 
 struct ProcessEntry {
@@ -1447,7 +1451,7 @@ void launch() {
     prepareClientKnobs();  // a few seconds at most; never stops the start
     // Our servers: a free local port for the item manager (the relay client listens on it once the server offers items; the game is told the same
     // address). No port found: no item manager this session, nothing else changes.
-    app.itemsPort = app.hosted ? d1items::hostedBegin() : (d1items::hostedEnd(), 0);
+    app.itemsPort = app.hosted && !app.testTogether ? d1items::hostedBegin() : (d1items::hostedEnd(), 0);  // a shared set of testers has none
     const d1l::Command cmd = commandFor(app.session, false);
     std::wstring wide = widen(cmd.line());
 
@@ -1539,8 +1543,9 @@ void beginChecks(d1l::Session s);
 void start(d1l::Session s, int activity = 0) {
     if (app.phase != Phase::Choose || app.checking.load()) return;
     if (termsUndecided()) {  // no answer to the tester terms yet (also for a --orbit / --mission1 / --tower start): ask first, then this Play goes ahead
-        app.playAfterTerms = {true, s, activity, app.testRequested};
+        app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested};
         app.testRequested = false;
+        app.togetherRequested = false;
         app.termsGate = true;
         app.termsView = {};
         logEvent(L"Play pressed: the tester terms are shown first");
@@ -1557,6 +1562,8 @@ void start(d1l::Session s, int activity = 0) {
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
+    app.testTogether = app.testPlay && app.togetherRequested;  // without hosted servers a test start is refused below, never played alone
+    app.togetherRequested = false;
     if (app.testPlay && !app.hosted && d1_hosted::servers(true) == d1l::Servers::Hosted) {  // the hosted test server is not available here: never a silent fall back to This PC
         app.testPlay = false;
         app.hosted = false;
@@ -1734,12 +1741,8 @@ void accountRequest(bool put, std::string name, std::string start) {
 
 void requestAddress();
 
-// Before the address: who is this? On the hosted servers the Play first asks for the account; a failed answer never blocks the Play.
+// Before the address: who is this? On the hosted servers (Our servers and the Test server) the Play first asks for the account; a failed answer never blocks the Play.
 void requestAccount() {
-    if (app.testPlay) {  // the test server has its own Guardian, kept by its server: no account request to the website
-        requestAddress();
-        return;
-    }
     if (d1_hosted::loadKey().empty()) {  // requestAddress opens the key box
         requestAddress();
         return;
@@ -2376,6 +2379,44 @@ std::string webActivitiesWhy() {
     return "Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid.";
 }
 
+std::mutex languagesLock;
+d1l::LanguageScan languagesReply;   // the worker thread's answer (languagesLock)
+d1l::LanguageScan languageScan;     // UI thread only, as the next two
+bool languageBusy = false;
+ULONGLONG languageChecked = 0;
+constexpr ULONGLONG kLanguageCheckMs = 10000;
+
+// The game languages this copy has, from the last scan; nullopt (all offered) while unknown. No file is touched here: at most every
+// kLanguageCheckMs a worker thread looks at the game folder (it may be a network share that does not answer), scans it when it changed,
+// and posts kMsgLanguages.
+d1l::GameLanguages gameLanguages() {
+    const ULONGLONG now = GetTickCount64();
+    if (!languageBusy && (!languageChecked || now - languageChecked >= kLanguageCheckMs)) {
+        languageBusy = true;
+        languageChecked = now;
+        const HWND window = app.window;
+        try {
+            std::thread([window, last = languageScan] {
+                d1l::LanguageScan found = last;
+                try {
+                    std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
+                    if (game.empty()) game = d1_report::gameFolderFromPathsJson();
+                    found = d1l::scanGameLanguages(game, last, [](const std::filesystem::path& p) -> unsigned long { return GetFileAttributesW(p.c_str()); });
+                } catch (...) {  // the folder could not be looked at: keep the last answer
+                }
+                {
+                    std::lock_guard<std::mutex> g(languagesLock);
+                    languagesReply = std::move(found);
+                }
+                PostMessageW(window, kMsgLanguages, 0, 0);
+            }).detach();
+        } catch (...) {
+            languageBusy = false;
+        }
+    }
+    return languageScan.languages;
+}
+
 // The home's info panels. Only the notice has an endpoint today (/api/notice); the rest stays "" (shown as not available).
 d1l::InfoSnapshot webInfo() {
     d1l::InfoSnapshot info;
@@ -2389,6 +2430,7 @@ d1l::InfoSnapshot webInfo() {
     info.teleport = saved.teleport;
     info.language = saved.language >= 0 ? saved.language : 1;
     info.activitiesWhy = webActivitiesWhy();
+    info.languages = gameLanguages();
     if (d1l_wizard::testerMode()) {  // the Setup button and the next step, worded as the ImGui home words them
         const d1l_wizard::Summary s = d1l_wizard::summary();
         info.setup = "Setup";
@@ -2545,12 +2587,13 @@ void webUiMessage(const std::string& json) {
             app.testRequested = true;
             if (action.session == "mission1") session = d1l::Session::Mission1;
             if (action.session == "tower") session = d1l::Session::Tower;
+            app.togetherRequested = action.session == "test-together";  // an Orbit start of the Test servers' shared set
         }
         const int activity = testTarget && session == d1l::Session::Mission1 ? action.activity : 0;
         app.session = session;
         app.activity = activity;
         // "Start the item manager with the launcher" (Settings) applies to a Test server Play only: the item manager is a Test server feature.
-        if (testTarget && d1l::startItemsWithLauncher(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).startItems,
+        if (testTarget && !app.togetherRequested && d1l::startItemsWithLauncher(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).startItems,
                                                       d1items::button(action.target == "test", true))) {
             logEvent(d1items::autoStart() ? L"item manager: started with the Test server Play (Settings)"
                                           : L"item manager: could not start with the Test server Play (the bundled Python did not run)");
@@ -2558,6 +2601,7 @@ void webUiMessage(const std::string& json) {
         syncWebHome();  // hides the home: the Play's own screens are the ImGui ones
         start(session, activity);
         app.testRequested = false;
+        app.togetherRequested = false;
         syncWebHome();
         break;
     }
@@ -2764,7 +2808,7 @@ void renderFrame() {
         const bool offerReport = d1l_wizard::testerMode() && app.phase == Phase::Starting;
         const bool endable = app.phase == Phase::Playing;  // every route: the launcher stays on the taskbar while the game runs
         if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel",
-                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted && app.testPlay)) {
+                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted && app.testPlay && !app.testTogether)) {
             if (endable) {
                 app.endSessionAsked = true;  // done after the frame: it stops processes and changes the screen
             } else {
@@ -2850,6 +2894,7 @@ void runPending() {
                 const App::PlayAfterTerms go = app.playAfterTerms;
                 app.playAfterTerms = {};
                 app.testRequested = go.test;
+                app.togetherRequested = go.together;
                 start(go.session, go.activity);
             }
         }
@@ -2938,7 +2983,10 @@ void runPending() {
         app.picker.scroll = 0.0f;
         app.picker.reveal = true;
         break;
-    case d1ui::HomeKind::Play: act.test ? startTest(act.session) : start(act.session); break;
+    case d1ui::HomeKind::Play:
+        app.togetherRequested = act.together;
+        act.test ? startTest(act.session) : start(act.session);
+        break;
     case d1ui::HomeKind::OpenSetup: d1l_wizard::open(app.window, app.root, app.pwsh, false, act.step); break;
     case d1ui::HomeKind::BugReport: d1l_wizard::bugReport(app.window, app.root); break;
     case d1ui::HomeKind::SendReport: d1l_wizard::sendReport(app.window, app.root, "bug"); break;
@@ -2989,6 +3037,12 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             message.swap(friendsReply);
         }
         if (app.webUi && !message.empty()) app.webUi->postMessageJson(message);
+        return 0;
+    }
+    case kMsgLanguages: {  // syncWebHome() sends the page the list
+        std::lock_guard<std::mutex> g(languagesLock);
+        languageScan = std::move(languagesReply);
+        languageBusy = false;
         return 0;
     }
 #endif

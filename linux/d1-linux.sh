@@ -13,7 +13,7 @@
 #   d1-linux.sh config            emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-linux.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator on This PC, as the launcher's Orbit (default)
 #                                 or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
 #                  (together: what the launcher's Play starts, the shared server set where testers invite each other from the game's roster)
 #   d1-linux.sh perfcheck         while the game runs (second terminal): where the time goes (needs perf)
 #   d1-linux.sh status            what is set up and what is listening
@@ -30,7 +30,7 @@
 #
 # Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env (KEY=VALUE lines):
 #   D1_GAME        the base dump folder (holds eboot.bin, sce_sys, packages)
-#   D1_UPDATE      the update folder (default: $D1_GAME-UPDATE)
+#   D1_UPDATE      the update folder (default: $D1_GAME-UPDATE, or $D1_GAME-patch when only that is there)
 #   D1_SRC         the project-tiger-source checkout (or the release folder that holds tools/ and ps4/)
 #   D1_EMU         the folder holding the built shadps4 (the build folder)
 #   D1_DATA        where generated files and run folders go (default ${XDG_DATA_HOME:-~/.local/share}/D1Reimagined)
@@ -86,6 +86,8 @@ if [[ -f "$_here/../RELEASE.txt" && -d "$_here/../bin/linux" && "${D1_USE_OWN:-}
 fi
 unset _here
 D1_DATA="${D1_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined}"
+D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
+if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
 # Absolute, symlink-free paths: the emulator is started after a cd, so a relative one would point somewhere else.
 for _v in D1_GAME D1_UPDATE D1_SRC D1_EMU D1_EMU_BIN D1_SERVER_BIN D1_DATA; do
@@ -785,8 +787,10 @@ relay_peer_now() { # $1 = the run folder
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
+# Play together, on Our servers' set or the Test servers' own.
+shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity index (mission1 only)
+cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
@@ -794,7 +798,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower. Start-D1Session.ps1
     # (hostedTower, relay session = -Session) gives the relay --session tower and the same session-base.env emulator profile.
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together; the same emulator profile).
-    case "$session" in orbit|mission1|tower|together) ;; *) die "hosted plays orbit, mission1, tower or together" ;; esac
+    case "$session" in orbit|mission1|tower|together|test-together) ;; *) die "hosted plays orbit, mission1, tower, together or test-together" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
@@ -867,7 +871,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
         fi
         if [[ -n "$bad" ]]; then
             case "$bad" in
-                *"refused: unknown session"*) [[ "$session" != together ]] || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
+                *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"refused: server full"*) say "Hosted servers: $bad"; say "All places are taken: wait a while and start again."; exit 75 ;;
                 *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;   # as Start-D1ContainedBoot.ps1:108
                 *"cannot bind"*) die "Hosted servers: $bad (a port below 1024 needs: d1-linux.sh net-up ports; or a build with the contained network)" ;;
@@ -877,7 +881,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
         sleep 1; t=$((t + 1))
     done
     [[ -n "$line" ]] || die "Hosted servers: d1-relay was not ready after ${t}s"
-    if [[ "$session" == together ]]; then
+    if shared_session "$session"; then
         # The relay named this tester's address and Guardian name in the shared set before `ready`; none (an older relay) stops the start.
         local peer; peer="$(relay_peer_now "$out")"
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"

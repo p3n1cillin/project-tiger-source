@@ -1690,6 +1690,8 @@ pub trait PlayerStore {
     fn save_now(&mut self, what: &str) -> anyhow::Result<()>;
     /// Note a change for the periodic save.
     fn mark_dirty(&mut self, what: &str);
+    /// An edited profile (encoded, and its object) and account payload become the store's own; the caller saves.
+    fn keep_objects(&mut self, profile: Option<(&[u8], Vec<u8>)>, account: Option<&[u8]>) -> anyhow::Result<()>;
 
     // ── inventory and vendors (I) ──
     fn items(&self) -> &[Item];
@@ -1778,6 +1780,17 @@ impl PlayerStore for Store {
 
     fn mark_dirty(&mut self, what: &str) {
         self.touch(what)
+    }
+
+    fn keep_objects(&mut self, profile: Option<(&[u8], Vec<u8>)>, account: Option<&[u8]>) -> anyhow::Result<()> {
+        if let Some((payload, object)) = profile {
+            self.set_profile(payload, "control");
+            self.adopt_object(payload, object)?.iter().for_each(|e| tracing::warn!("      💾 profile kept: {e}"));
+        }
+        if let Some(a) = account {
+            self.record.account.payload = Some(a.to_vec());
+        }
+        Ok(())
     }
 
     fn items(&self) -> &[Item] {
@@ -2610,13 +2623,20 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     write_peer_level(&mut peer_obj, store_level(&s), store_gear_light(&s));
     let class = peer_obj.get(0x0A).copied().unwrap_or(0);
     let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class, pickup_keeps_own_cards(create_if_new(), s.chr().created));
+    let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+    drop_replaced_weapon_tables(&mut peer_obj, 0, &list);
     peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES].copy_from_slice(&list);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_card_level(&mut char_obj, store_level(&s), store_gear_light(&s));
+    drop_replaced_weapon_tables(&mut char_obj, shift, &list);
     char_obj
         .get_mut(CHARACTER_EQUIPMENT_AT..CHARACTER_EQUIPMENT_AT + EQUIPMENT_BYTES)
         .ok_or_else(|| anyhow::anyhow!("the character object is short"))?
         .copy_from_slice(&list);
+    // The stored cards are what a level-up sends again: they carry the new weapon's stats.
+    let attacks = store_attacks(&s);
+    finish_weapon_tables(&mut peer_obj, 0, &attacks);
+    finish_weapon_tables(&mut char_obj, shift, &attacks);
     let (peer, character) = std::thread::scope(|t| {
         let p = t.spawn(|| crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("grant")));
         let c = t.spawn(|| crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("grant")));
@@ -2865,6 +2885,36 @@ fn fill_empty_weapon_tables(peer_obj: &mut [u8]) -> usize {
         n += 1;
     }
     n
+}
+
+/// The weapon stat tables of a peer view (`shift` 0) or character object (`shift`
+/// `CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT`) made ready to send: each never-written one filled
+/// ([`fill_empty_weapon_tables`]) and each held weapon's Attack set from `attacks`. Returns how many
+/// were filled.
+fn finish_weapon_tables(obj: &mut [u8], shift: usize, attacks: &std::collections::HashMap<u64, u32>) -> usize {
+    let Some(view) = obj.get_mut(shift..) else { return 0 };
+    let filled = fill_empty_weapon_tables(view);
+    for (slot, &t) in PEER_WEAPON_TABLES.iter().enumerate() {
+        let e = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * (6 + slot);
+        let soid = view.get(e..e + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
+        if let (Some(a), Some(table)) = (soid.and_then(|s| attacks.get(&s)), view.get_mut(t..t + WEAPON_TABLE_BYTES)) {
+            set_table_attack(table, *a);
+        }
+    }
+    filled
+}
+
+/// Zero each weapon stat table whose slot `list` (a new equipment list) gives another item than
+/// `obj` holds, so [`finish_weapon_tables`] fills it for the new one.
+fn drop_replaced_weapon_tables(obj: &mut [u8], shift: usize, list: &[u8]) {
+    for (slot, &t) in PEER_WEAPON_TABLES.iter().enumerate() {
+        let at = 64 * (6 + slot) + 8;
+        if obj.get(PEER_EQUIPMENT_AT + shift + at..PEER_EQUIPMENT_AT + shift + at + 2) != list.get(at..at + 2) {
+            if let Some(table) = obj.get_mut(t + shift..t + shift + WEAPON_TABLE_BYTES) {
+                table.fill(0);
+            }
+        }
+    }
 }
 
 /// An empty weapon entry names no object (`+0x0A = 0xFFFF`). 0 is record 0 of the object table, the
@@ -4372,24 +4422,39 @@ fn push_writer(push: &Path) -> &'static Mutex<()> {
 pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
     if let Some(push) = profile_push_file() {
         let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
-        // One push at a time: wait for the previous one to be delivered.
-        wait_for_push_taken();
-        // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
-        let _ = std::fs::remove_file(&push);
-        // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
-        let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
-        match item {
-            Some((soid, element)) => stage_push_item(&push, soid, element)?,
-            None => {
-                // A profile alone: no item left over from an earlier push may ride with it.
-                wait_for_item_taken();
-                let _ = std::fs::remove_file(push.with_extension("item"));
-            }
-        }
-        write_push_file(&push, newest.as_deref().unwrap_or(encoded))?;
+        write_push_locked(&push, encoded, item)?;
     }
     Ok(())
 }
+
+/// [`write_push_with_item`] with `push`'s writer lock held by the caller.
+fn write_push_locked(push: &Path, encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
+    // One push at a time: wait for the previous one to be delivered.
+    wait_for_push_taken();
+    // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
+    let _ = std::fs::remove_file(push);
+    // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
+    let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
+    match item {
+        Some((soid, element)) => stage_push_item(push, soid, element)?,
+        None => {
+            // A profile alone: no item left over from an earlier push may ride with it.
+            wait_for_item_taken();
+            let _ = std::fs::remove_file(push.with_extension("item"));
+        }
+    }
+    let payload = newest.as_deref().unwrap_or(encoded);
+    let mut own = OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner());
+    let sent = own.entry(push.to_path_buf()).or_default();
+    *sent = [std::mem::take(&mut sent[1]), payload.to_vec()];
+    drop(own);
+    write_push_file(push, payload)?;
+    Ok(())
+}
+
+/// The last two profiles the responder itself wrote to each push file (the next can be written before the delivery of
+/// the one just taken is noted). They came from the store, so their delivery tells it nothing (`note_profile_delivered`).
+static OWN_PUSHES: Mutex<BTreeMap<PathBuf, [Vec<u8>; 2]>> = Mutex::new(BTreeMap::new());
 
 /// The instance id an encoded inventory element carries: field 0 of `0x80801732`, the u64 at +0 of the
 /// decoded element (build 56578's descriptor, `ps4/fixtures/56578/rtti/fields.tsv`). None when it does
@@ -5946,16 +6011,9 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
         if fill_vehicle_object(&mut obj) {
             tracing::info!("      ⭐ vehicle: the equipped vehicle of {name} named the Ghost; its definition's object written");
         }
-        let filled = fill_empty_weapon_tables(&mut obj);
+        let filled = finish_weapon_tables(&mut obj, 0, attacks);
         if filled > 0 {
             tracing::info!("      ⭐ weapon stats: {filled} empty weapon stat table(s) of {name} filled from the committed table");
-        }
-        for (slot, &t) in PEER_WEAPON_TABLES.iter().enumerate() {
-            let e = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * (6 + slot);
-            let soid = obj.get(e..e + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
-            if let (Some(a), Some(table)) = (soid.and_then(|s| attacks.get(&s)), obj.get_mut(t..t + WEAPON_TABLE_BYTES)) {
-                set_table_attack(table, *a);
-            }
         }
     }
     if obj == before {
@@ -6359,8 +6417,11 @@ fn decode_later(payload: Vec<u8>, follow_equips: bool) {
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
+    // The responder's own push: the store has this profile, or a newer one saved while the push waited.
+    let own = profile_push_file()
+        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)));
     with("profile push", |s| {
-        decode = s.set_profile(payload, "push");
+        decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
             s.put_item(soid, element); // ignores an empty element
         }
@@ -6386,18 +6447,6 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
             }
         });
     }
-}
-
-/// A profile the responder edited and keeps as the current one before its own push: the encoded
-/// payload and its decoded object (`D1_QUEST_STARTER`'s swap, which the completion's profile edit
-/// that follows must start from).
-pub fn adopt_profile(payload: &[u8], object: Vec<u8>) {
-    with("profile adopted", |s| {
-        s.set_profile(payload, "control");
-        let events = s.adopt_object(payload, object)?;
-        s.save("profile adopted")?;
-        Ok(events)
-    });
 }
 
 /// An account push the client received (`D1_ACCOUNT_PUSH_FILE`).
@@ -6472,6 +6521,27 @@ pub fn pickup_keeps_own_cards(create_if_new: bool, created: bool) -> bool {
 /// Rises before, so its replay does not hand out the tutorial rifle and profile again.
 pub fn pickup_already_had() -> bool {
     created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
+}
+
+/// The tutorial rifle's element at `D1_STARTER_ITEM_LEVEL`, for a Guardian below level 40: its grant
+/// file holds level 40 (#1432). Off, or an element the codec cannot read: as given.
+pub fn pickup_at_starter_level(wire: Vec<u8>) -> Vec<u8> {
+    let guardian = view(store_level).flatten();
+    let Some(level) = crate::content::starter_item_level().filter(|_| guardian.is_some_and(|l| l < 40)) else { return wire };
+    at_item_level(&wire, level).unwrap_or_else(|e| {
+        tracing::warn!("      ⛔ D1_STARTER_ITEM_LEVEL: the pickup keeps its level: {e:#}");
+        wire
+    })
+}
+
+/// An encoded item element at item level `level`, curve offset 0.
+fn at_item_level(wire: &[u8], level: i32) -> anyhow::Result<Vec<u8>> {
+    use crate::investment::snapshot::element as el;
+    let mut item = d1_rsat::decode(ITEM_ELEMENT_TAG, wire)?.object;
+    anyhow::ensure!(item.len() >= el::CURVE_OFFSET + 2, "the decoded element is {} bytes", item.len());
+    el::set_i32(&mut item, el::LEVEL, level);
+    item[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&0i16.to_le_bytes());
+    Ok(d1_rsat::encode(ITEM_ELEMENT_TAG, &item)?.payload)
 }
 
 /// Whether these eight bytes are the SOID of an object of ours (the `0xD100_...` range).
@@ -6577,8 +6647,20 @@ pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Write a vendor change through (vendor.rs, after it wrote the pushes).
-pub fn note_vendor(c: VendorCommit) {
+fn note_vendor(c: VendorCommit) {
     with("vendor", |s| s.commit_vendor(c));
+}
+
+/// Save a vendor change, then push it: a profile alone goes out as the store has it, so it must be saved first.
+/// The writer lock is held from the save on, so no other push can name a bought item before the item is sent.
+pub fn commit_and_push(c: VendorCommit) {
+    let Some(push) = profile_push_file() else { return note_vendor(c) };
+    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let (payload, added, what) = (c.profile_payload.clone(), c.added.clone(), c.what.clone());
+    note_vendor(c);
+    if let Err(e) = write_push_locked(&push, &payload, added.as_ref().map(|(soid, element)| (*soid, element.as_slice()))) {
+        tracing::warn!("      ⛔ {what}: saved, but its push was not written ({e:#}); it is served at the next sign-on");
+    }
 }
 
 /// What vendor.rs starts from. None when the store is off; `profile` None means the knob's object
@@ -6657,6 +6739,9 @@ pub enum Command {
     /// `give HASH [QTY]`: any item, by its manifest hash, into the character's inventory at no
     /// cost, delivered as a purchase is (`vendors::purchase::give`, `vendor::give_item`).
     Give(u32, u32),
+    /// `objective ITEM_HASH SLOT VALUE`: a held bounty's or quest step's objective SLOT set to VALUE
+    /// (absolute) and that item pushed (`investment::bounties::set_objective`, #1228).
+    Objective(u32, usize, u32),
     Unlock { add: Vec<u16>, clear: Vec<u16> },
     /// `grant CHARACTER ACTIVITY_HASH OUTCOME ...` from the activity host (`rewards::remote`).
     Grant(crate::rewards::remote::GrantCommand),
@@ -6769,6 +6854,14 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((1..=cap).contains(&quantity), "{line:?}: QTY is 1 to {cap}");
             Command::Give(hash, quantity)
         }
+        Some("objective") => {
+            anyhow::ensure!(f.len() == 4, "{line:?}: objective takes ITEM_HASH SLOT VALUE");
+            let hash = f[1].strip_prefix("0x").map_or_else(|| f[1].parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok())
+                .ok_or_else(|| anyhow::anyhow!("{line:?}: {:?} is not a 32-bit item hash", f[1]))?;
+            let slot = num(2)? as usize;
+            anyhow::ensure!(slot < crate::investment::snapshot::element::OBJECTIVE_COUNT, "{line:?}: SLOT is 0 to 7");
+            Command::Objective(hash, slot, num(3)?)
+        }
         Some("unlock") => {
             let (mut add, mut clear) = (Vec::new(), Vec::new());
             for t in &f[1..] {
@@ -6780,7 +6873,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             }
             Command::Unlock { add, clear }
         }
-        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, set-xp, subclass-xp, account-stack, talent)"),
+        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, objective, set-xp, subclass-xp, account-stack, talent)"),
     })
 }
 
@@ -6966,6 +7059,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             }
             return Ok(what);
         }
+        Command::Objective(hash, slot, value) => return run_objective(m, *hash, *slot, *value),
         Command::SubclassXp(n) => return set_subclass_xp(*n),
         Command::Talent(soid, node) => {
             let what = apply_talent_node(*soid, *node as i8)?;
@@ -7064,19 +7158,21 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
 fn set_card_level(level: u32) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
-    let (peer_at, peer, key, (character, stored), light) = {
+    let (peer_at, peer, key, (character, stored), light, attacks) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-"))
             .ok_or_else(|| anyhow::anyhow!("no stored peer card"))?;
         let card = &s.chr().roster[peer_at];
         let key = card.name.trim_end_matches(".bin").rsplit('-').next()
             .and_then(|k| u64::from_str_radix(k, 16).ok()).ok_or_else(|| anyhow::anyhow!("peer card has no key"))?;
-        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?, store_gear_light(&s))
+        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?, store_gear_light(&s), store_attacks(&s))
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_peer_level(&mut peer_obj, Some(level), light);
     write_card_level(&mut char_obj, Some(level), light);
+    finish_weapon_tables(&mut peer_obj, 0, &attacks);
+    finish_weapon_tables(&mut char_obj, CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT, &attacks);
     let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("level"))?;
     let (character, _) = crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("level"))?;
     remember_decoded(PEER_TAG, &peer, &peer_obj);
@@ -7139,6 +7235,116 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
     write_push_with_item(&payload, Some((instance, &element)))?;
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
+}
+
+/// `objective`: the held item's element is changed, saved, then written as a push with the profile as the store
+/// has it then. The push writer's lock is held throughout, as in [`commit_and_push`], and the last push is waited
+/// for before the store is read again: an item that changed or left meanwhile is refused.
+fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow::Result<String> {
+    let content = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not in the item table"))?;
+    let what = format!("objective {hash:#010x} {slot} = {value}");
+    change_objective(m, content, &what, &mut true, |object| crate::investment::bounties::set_objective(content, object, slot, value).map(|()| true))
+}
+
+/// The first instance of `content` the character holds.
+fn held_instance(s: &Store, content: u16) -> anyhow::Result<Option<u64>> {
+    let object = s.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
+    let held = crate::investment::snapshot::Snapshot { profile: object, ..Default::default() }.instances_of(content);
+    Ok(held.first().copied())
+}
+
+/// Decode the store's profile if its background decode has not run yet; the store is not locked meanwhile.
+fn ensure_profile_object(m: &Mutex<Store>) -> anyhow::Result<()> {
+    let payload = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        if s.chr().profile_object.is_some() {
+            return Ok(());
+        }
+        s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("the store has no profile"))?
+    };
+    let object = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", &payload, &crate::vendor::unique_name("objective-profile"))?;
+    let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+    if s.chr().profile_object.is_none() && s.chr().profile.as_ref() == Some(&payload) {
+        s.chr_mut().profile_object = Some(object);
+    }
+    Ok(())
+}
+
+/// `D1_BOUNTY_COUNTS` (#1228): a finished Crucible match counted on the held bounties that ask for it.
+fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
+    use crate::investment::bounties;
+    let mut out = String::new();
+    let mut reading = true;
+    if let Err(e) = ensure_profile_object(m) {
+        return format!("; bounties NOT counted: {e:#}");
+    }
+    for (content, slot) in bounties::crucible_counts(source) {
+        if m.lock().is_ok_and(|s| matches!(held_instance(&s, content), Ok(None))) {
+            continue;
+        }
+        let what = format!("bounty {content} objective {slot} +1");
+        match change_objective(m, content, &what, &mut reading, |object| bounties::count_objective(content, object, slot)) {
+            Ok(w) => out += &format!("; {w}"),
+            Err(e) => out += &format!("; {what} NOT counted: {e:#}"),
+        }
+    }
+    out
+}
+
+/// [`run_objective`]'s and [`count_crucible`]'s change of one held item; `edit` answers whether it changed anything.
+/// `reading`: whether the client takes its pushes. Once it did not in the whole wait, nothing more is waited for or
+/// written over the push it left: the count is saved and served at the next sign-on.
+/// shortcut: a push of this same item left from before is delivered then and sets the older count; replace it here if
+/// one item is ever counted twice while its player is away.
+fn change_objective(m: &Mutex<Store>, content: u16, what: &str, reading: &mut bool, edit: impl FnOnce(&mut [u8]) -> Result<bool, String>) -> anyhow::Result<String> {
+    use crate::vendor::{decode_object, encode, oracle_path, unique_name};
+    let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
+    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    ensure_profile_object(m)?;
+    let (instance, was) = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        let instance = held_instance(&s, content)?.ok_or_else(|| anyhow::anyhow!("item {content} is not held"))?;
+        let was = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
+            .ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
+        (instance, was)
+    };
+    let oracle = oracle_path();
+    let mut object = decode_object(&oracle, "0x80801732", &was, &unique_name("objective-in"))?;
+    if !edit(&mut object).map_err(|e| anyhow::anyhow!(e))? {
+        return Ok(format!("{what}: complete already"));
+    }
+    let (element, _) = encode(&oracle, "0x80801732", &object, &unique_name("objective-out"))?;
+    if *reading {
+        wait_for_push_taken();
+        wait_for_item_taken();
+        *reading = !push.exists();
+        ensure_profile_object(m)?;
+    }
+    let profile = {
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        anyhow::ensure!(held_instance(&s, content)? == Some(instance), "item {instance:#x} left meanwhile: nothing written, send the command again");
+        swap_element(&mut s, instance, &was, &element)?;
+        let encoded = if *reading && s.chr().profile_stale { reencode(&mut s) } else { Ok(()) };
+        if let Err(e) = encoded.and_then(|()| s.save(what)) {
+            s.put_item(instance, &was);
+            return Err(e);
+        }
+        if !*reading {
+            return Ok(format!("{what}: saved, item {instance:#x} is served at the next sign-on (the client takes no pushes)"));
+        }
+        s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("{what}: saved; no served profile to push it with"))?
+    };
+    write_push_locked(&push, &profile, Some((instance, &element)))
+        .map_err(|e| e.context(format!("{what}: saved, but its push was not written; it is served at the next sign-on")))?;
+    Ok(format!("{what}: saved, item {instance:#x} queued for the client"))
+}
+
+/// `new` for `was` in a stored item, unless it changed or left the store since `was` was read.
+fn swap_element(s: &mut Store, instance: u64, was: &[u8], new: &[u8]) -> anyhow::Result<()> {
+    let now = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.as_slice());
+    anyhow::ensure!(now == Some(was), "item {instance:#x} changed meanwhile: nothing written, send the command again");
+    s.put_item(instance, new);
+    Ok(())
 }
 
 /// `D1_KILL_XP`: the XP one enemy kill is worth. Off (unset, empty, 0) and above 10000 are refused.
@@ -7416,8 +7622,13 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         },
         None => String::new(),
     };
+    let counted = match &g.source {
+        // A retargeted grant is another player's result.
+        Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted && crate::investment::bounties::counts_on() => count_crucible(m, source),
+        _ => String::new(),
+    };
     Ok(format!(
-        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}",
+        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{counted}",
         summary.line,
         summary.character,
         if summary.retargeted { " (the grant named another key; D1_MP is off, one player per responder: applied to it)" } else { "" },
@@ -7931,6 +8142,25 @@ mod tests {
         assert_eq!(u64::from_le_bytes(p[second + 8..second + 16].try_into().unwrap()), 0xD1_0400);
         assert_eq!(p[second + 0x10], 7, "the rest of the entry is the held slot's");
         assert_eq!(add_second_subclass(&mut p, 712, 0xD1_0401), None, "already held");
+    }
+
+    /// Needs the owned eboot (`D1_EBOOT`) for the codec's schemas.
+    #[test]
+    fn the_tutorial_rifle_takes_the_starter_level() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/characters/grants/khvostov-3598.bin");
+        let wire = std::fs::read(fixture).unwrap();
+        let read = |w: &[u8]| d1_rsat::decode(ITEM_ELEMENT_TAG, w).unwrap().object;
+        let mut want = read(&wire);
+        assert_eq!(want[0x18..0x1C], 40i32.to_le_bytes(), "the grant file's level");
+        want[0x18..0x1C].copy_from_slice(&1i32.to_le_bytes());
+        want[0x20..0x22].fill(0);
+        let got = read(&at_item_level(&wire, 1).unwrap());
+        assert_eq!(got, want, "only the level and the curve offset change");
+        assert_eq!(element_attack(&got), Some(5), "the item table's Attack");
     }
 
     #[test]
@@ -9323,6 +9553,29 @@ mod tests {
     }
 
     #[test]
+    fn an_item_that_changed_or_left_meanwhile_is_not_written_back() {
+        let id = Identity { account: 0xD101_0000_0CCC_A001, character: 0xD101_0000_0CCC_A101, profile: 0xD101_0000_0CCC_A201 };
+        let mut s = Store::in_memory(id, &Sources::default());
+        s.put_item(0x501, &[1]);
+        swap_element(&mut s, 0x501, &[1], &[2]).unwrap();
+        assert!(swap_element(&mut s, 0x501, &[1], &[3]).is_err(), "changed");
+        assert_eq!(s.chr().items.iter().find(|i| i.soid == 0x501).unwrap().element, vec![2]);
+        s.remove_item(0x501);
+        assert!(swap_element(&mut s, 0x501, &[2], &[3]).is_err(), "handed in or thrown away");
+        assert!(!s.chr().items.iter().any(|i| i.soid == 0x501), "it stays gone");
+    }
+
+    #[test]
+    fn objective_lines_parse_and_bad_ones_are_refused() {
+        assert_eq!(parse_command("objective 0x1cba8a98 0 30").unwrap(), Command::Objective(0x1cba_8a98, 0, 30));
+        assert_eq!(parse_command("objective 2874376956 7 0").unwrap(), Command::Objective(2_874_376_956, 7, 0));
+        assert!(matches!(parse_command("as 0xD100000000000101 objective 5 1 2").unwrap(), Command::As(..)));
+        for bad in ["objective", "objective 5 0", "objective 5 0 1 2", "objective x 0 1", "objective 5 8 1", "objective 5 0 -1"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn give_parses_a_hash_and_a_quantity() {
         assert_eq!(parse_command("give 0x1cba8a98").unwrap(), Command::Give(0x1cba_8a98, 1));
         assert_eq!(parse_command("give 482 3").unwrap(), Command::Give(482, 3));
@@ -9495,6 +9748,52 @@ mod tests {
         let Command::Grant(g) = parse_command("grant 0xd100000000000101 0x0bbd0e26 completed source=script").unwrap() else { panic!() };
         assert_eq!(g.activity_hash, 0x0BBD_0E26);
         assert!(parse_command("grant 0x1 0x2 nope").is_err());
+    }
+
+    /// Two changes with no new item (a swap, a dismantle), the second made while the first push waits: each push
+    /// carries its own change, and delivering the first does not undo the second.
+    #[test]
+    fn vendor_changes_are_pushed_and_never_undone_by_a_delivery() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("commit-then-push");
+        let mut s = open(&d.0, &lab_sources());
+        s.set_profile(b"before", "push");
+        let slots = s.record.account.slots.clone();
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let change = move |payload: &[u8]| commit_and_push(VendorCommit {
+            profile_payload: payload.to_vec(),
+            profile_object: profile_object(),
+            account_payload: vec![1],
+            slots: slots.clone(),
+            slot_instances: BTreeMap::new(),
+            next_item_soid: 0x700,
+            refunds: Vec::new(),
+            added: None,
+            removed: None,
+            what: "equip".into(),
+        });
+        let stored = || m.lock().unwrap().chr().profile.clone();
+        change(b"first");
+        assert_eq!(std::fs::read(&push).unwrap(), b"first");
+        let second = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            change(b"second");
+        });
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while stored().as_deref() != Some(b"second") && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        std::fs::remove_file(&push).unwrap(); // the connection takes the first push
+        note_profile_delivered(b"first", None);
+        second.join().unwrap();
+        let (sent, kept) = (std::fs::read(&push).unwrap(), stored());
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        assert_eq!(sent, b"second");
+        assert_eq!(kept.as_deref(), Some(b"second".as_slice()));
     }
 
     /// #309's gap: a vault item keeps its instance through a vendor commit, a save and a restart.
@@ -10411,6 +10710,87 @@ mod tests {
         let peer = d1_rsat::decode(u32::from_str_radix(&PEER_TAG[2..], 16).unwrap(), &pushed.expect("the level-up's cards").0).unwrap().object;
         assert!(level.unwrap() > 1);
         assert_eq!(peer[0x30..0x34], level.unwrap().to_le_bytes());
+    }
+
+    /// A rifle picked up mid-mission keeps its stat table (magazine, Optics) when the level-up sends
+    /// the cards again. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
+    #[test]
+    fn a_level_up_after_a_pickup_keeps_the_weapons_stat_table() {
+        level_up_after_a_pickup(None);
+    }
+
+    /// The same into an occupied primary slot: the old weapon's table does not stay.
+    #[test]
+    fn a_level_up_after_a_pickup_over_a_weapon_takes_the_new_ones_stats() {
+        level_up_after_a_pickup(Some(5263));
+    }
+
+    fn level_up_after_a_pickup(held: Option<u16>) {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let d = tempdir("pickup-level");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let tag = |t: &str| u32::from_str_radix(&t[2..], 16).unwrap();
+        let entry = PEER_EQUIPMENT_AT + 64 * 6;
+        let table = PEER_WEAPON_TABLES[0];
+        // The card before: an empty primary slot and a table never written, or `held` and its table.
+        let card = m.lock().unwrap().chr().roster.iter().find(|c| c.name.starts_with("f0t1-")).unwrap().payload.clone();
+        let mut peer = d1_rsat::decode(tag(PEER_TAG), &card).unwrap().object;
+        peer[entry + 8..entry + 12].fill(0xFF);
+        peer[table..table + WEAPON_TABLE_BYTES].fill(0);
+        if let Some(content) = held {
+            write_equipment_entry(&mut peer[entry..entry + 64], 0xD100_0000_0000_0402, content, 1, 1);
+            write_weapon_table(&mut peer[table..table + WEAPON_TABLE_BYTES], &fixture_weapon_stats(content).unwrap());
+        }
+        let empty = d1_rsat::encode(tag(PEER_TAG), &peer).unwrap().payload;
+        for c in m.lock().unwrap().chr_mut().roster.iter_mut().filter(|c| c.name.starts_with("f0t1-")) {
+            c.payload = empty.clone();
+        }
+        // The pickup: the Khvostov in the primary slot, its item (level 1) held and equipped in the
+        // profile, so the table carries that item's own Attack (`D1_WEAPON_ATTACK`).
+        write_equipment_entry(&mut peer[entry..entry + 64], 0xD100_0000_0000_0401, 3598, 19, 2364);
+        let attack = {
+            let mut s = m.lock().unwrap();
+            let mut item = d1_rsat::decode(ITEM_ELEMENT_TAG, &s.chr().items[0].element).unwrap().object;
+            item[..8].copy_from_slice(&0xD100_0000_0000_0401u64.to_le_bytes());
+            item[0x24..0x26].copy_from_slice(&3598u16.to_le_bytes());
+            let item = at_item_level(&d1_rsat::encode(ITEM_ELEMENT_TAG, &item).unwrap().payload, 1).unwrap();
+            s.put_item(0xD100_0000_0000_0401, &item);
+            let mut profile = match s.chr().profile_object.clone() {
+                Some(p) => p,
+                None => d1_rsat::decode(0x8080_1743, s.chr().profile.as_deref().unwrap()).unwrap().object,
+            };
+            let at = crate::progression::layout::EQUIPPED + 8 * 6;
+            profile[at..at + 8].copy_from_slice(&0xD100_0000_0000_0401u64.to_le_bytes());
+            s.chr_mut().profile_object = Some(profile);
+            element_attack(&d1_rsat::decode(ITEM_ELEMENT_TAG, &item).unwrap().object).unwrap()
+        };
+        assert!(attack > 0, "a level 1 weapon has Attack");
+        let saved = std::env::var_os("D1_WEAPON_ATTACK");
+        std::env::set_var("D1_WEAPON_ATTACK", "1");
+        let picked = grant_equipment(&d1_rsat::encode(tag(PEER_TAG), &peer).unwrap().payload);
+        let leveled = set_card_level(2);
+        let pushed = take_loadout_push();
+        TEST_STORE.with(|t| t.set(None));
+        match saved {
+            Some(v) => std::env::set_var("D1_WEAPON_ATTACK", v),
+            None => std::env::remove_var("D1_WEAPON_ATTACK"),
+        }
+        picked.unwrap();
+        leveled.unwrap();
+        let (peer, _, character) = pushed.expect("the level-up's cards");
+        let mut want = vec![0u8; WEAPON_TABLE_BYTES];
+        write_weapon_table(&mut want, &fixture_weapon_stats(3598).unwrap());
+        set_table_attack(&mut want, attack);
+        let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+        let peer = d1_rsat::decode(tag(PEER_TAG), &peer).unwrap().object;
+        let character = d1_rsat::decode(tag(CARD_TAG), &character).unwrap().object;
+        assert_eq!(&peer[table..table + WEAPON_TABLE_BYTES], &want[..], "peer view");
+        assert_eq!(&character[table + shift..table + shift + WEAPON_TABLE_BYTES], &want[..], "character");
     }
 
     #[test]

@@ -230,7 +230,7 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     if sale == -1 {
         use super::starter_quest as q;
         if b == 0 && q::values_enabled() {
-            if let Some(what) = q::turn_in(s, v.index, a, template).map_err(|e| Refusal::new(Status::NoRoom, e))? {
+            if let Some(what) = q::turn_in(s, v.index, a, template)? {
                 return Ok(format!("vendor {} interaction {a}: {what}", v.index));
             }
         }

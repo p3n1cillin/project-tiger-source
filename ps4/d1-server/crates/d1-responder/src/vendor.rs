@@ -45,6 +45,8 @@ pub struct Sale {
     pub bucket: u8,
     pub instanced: bool,
     pub costs: Vec<(u16, u32, u8)>,
+    /// The level the vendor sells it at; 0 = the item's own.
+    pub item_level: i32,
 }
 
 /// Parse `vendor-sales.tsv` (the bucket-column format).
@@ -55,7 +57,7 @@ pub fn parse_sales(text: &str) -> HashMap<(u8, u16), Sale> {
             continue;
         }
         let f: Vec<&str> = line.split('\t').collect();
-        if f.len() != 7 {
+        if f.len() < 7 {
             continue;
         }
         let hex = |s: &str| u8::from_str_radix(s.trim_start_matches("0x"), 16).ok();
@@ -71,7 +73,8 @@ pub fn parse_sales(text: &str) -> HashMap<(u8, u16), Sale> {
             }).collect()
         };
         let vendor_hash = u32::from_str_radix(f[2].trim_start_matches("0x"), 16).unwrap_or(0);
-        out.insert((v, s), Sale { vendor_hash, item, bucket, instanced: f[5] == "1", costs });
+        let item_level = f.get(7).and_then(|l| l.parse().ok()).unwrap_or(0);
+        out.insert((v, s), Sale { vendor_hash, item, bucket, instanced: f[5] == "1", costs, item_level });
     }
     out
 }
@@ -546,8 +549,7 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
             *last = Some(account.clone());
         }
     }
-    crate::player_store::write_push_with_item(&profile, sidecar.as_ref().map(|(soid, element)| (*soid, element.as_slice())))?;
-    crate::player_store::note_vendor(crate::player_store::VendorCommit {
+    crate::player_store::commit_and_push(crate::player_store::VendorCommit {
         profile_payload: profile,
         profile_object: st.profile.clone(),
         account_payload: account,
@@ -1194,7 +1196,14 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         } else {
             p.item.light
         };
-        Some(item_sidecar_lit(&st.template, p.item.instance, p.item.content, light, drop_light, |item| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0))?)
+        // The level the vendor shows; an engram opened into another item keeps the Light rule above.
+        let sold = st.sales.get(&(vendor, sale)).filter(|s| drop_light && s.item == p.item.content).map_or(0, |s| s.item_level);
+        let enc = |item: &[u8]| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0);
+        Some(if sold > 0 {
+            item_sidecar_sold(&st.template, p.item.instance, p.item.content, sold, enc)?
+        } else {
+            item_sidecar_lit(&st.template, p.item.instance, p.item.content, light, drop_light, enc)?
+        })
     } else {
         None
     };
@@ -1265,6 +1274,17 @@ pub(crate) fn item_sidecar_lit(template: &[u8], soid: u64, content: u16, light: 
     Ok((soid, enc(&item)?))
 }
 
+/// [`item_sidecar`] for an item sold at `level`: the element the vendor screen previews, the sale's level
+/// (`+0x18`) with the item's own curve offset (`+0x20`).
+fn item_sidecar_sold(template: &[u8], soid: u64, content: u16, level: i32, enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> anyhow::Result<(u64, Vec<u8>)> {
+    item_sidecar(template, soid, content, |item| {
+        let mut item = item.to_vec();
+        item[0x18..0x1C].copy_from_slice(&level.to_le_bytes());
+        item[0x20..0x22].copy_from_slice(&crate::content::curve_offset(content).to_le_bytes());
+        enc(&item)
+    })
+}
+
 /// [`apply_give`] and its element, all or nothing: on any error the state is as it was.
 fn build_give(st: &mut State, hash: u32, quantity: u32, enc: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> anyhow::Result<(String, Option<(u64, Vec<u8>)>)> {
     let before = Snapshot::of(st);
@@ -1282,7 +1302,7 @@ fn build_give(st: &mut State, hash: u32, quantity: u32, enc: impl FnOnce(&[u8]) 
 /// The `give` control command (`player_store`, `D1_STORE=1`): [`build_give`], then the push a
 /// purchase queues ([`publish`]: the profile and account push files, and the store's save, whose
 /// history entry is `give HASH`). Needs the purchase state (`D1_VENDOR_SALES`). Nothing is kept in
-/// the state unless the element encoded and the push was written.
+/// the state unless the element encoded.
 pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let st = guard.as_mut().ok_or_else(|| anyhow::anyhow!("the purchase state is off (D1_VENDOR_SALES): give delivers the way a purchase does"))?;
@@ -1668,6 +1688,21 @@ mod tests {
         assert_eq!(&on[0x24..0x26], &5u16.to_le_bytes());
     }
 
+    /// Vanguard armour as reported in game: sale 18 shows 23 defence and sale 24 shows 33. The base is 22 and 32;
+    /// the client adds the last point itself.
+    #[test]
+    fn a_sold_item_has_the_level_its_vendor_shows() {
+        let defense = crate::content::stat_curves().iter().find(|c| c.hash == 3_897_883_278).unwrap();
+        for (sale, content, level, base) in [(18, 233, 4, 22), (19, 224, 4, 22), (24, 228, 6, 32), (25, 237, 6, 32)] {
+            let s = &crate::tables::fixture_sales()[&(9, sale)];
+            assert_eq!((s.item, s.item_level), (content, level));
+            let (_, e) = item_sidecar_sold(&[0u8; 0xB8], 9, content, s.item_level, |i| Ok(i.to_vec())).unwrap();
+            let offset = i16::from_le_bytes([e[0x20], e[0x21]]);
+            assert_eq!(offset, 5);
+            assert_eq!(defense.primary(i32::from_le_bytes(e[0x18..0x1C].try_into().unwrap()), offset), Some(base));
+        }
+    }
+
     use super::*;
 
     /// A publish holds the state while it waits for the connection to deliver: the connection's calls
@@ -1836,7 +1871,7 @@ mod tests {
     #[test]
     fn the_table_parses() {
         let s = parse_sales(TSV);
-        assert_eq!(s[&(6, 23)], Sale { vendor_hash: 0x080760b4, item: 840, bucket: 0x19, instanced: true, costs: vec![(869, 570, 0x1F)] });
+        assert_eq!(s[&(6, 23)], Sale { vendor_hash: 0x080760b4, item: 840, bucket: 0x19, instanced: true, costs: vec![(869, 570, 0x1F)], item_level: 0 });
     }
 
     /// With the store on, D1's rule: Tess's purchases are refundable for 15 minutes, Eva's are not.
@@ -1922,7 +1957,7 @@ mod tests {
     #[test]
     fn a_profile_held_cost_is_taken_from_its_stacks() {
         let mut s = st(0);
-        s.sales.insert((5, 0), Sale { vendor_hash: 0, item: 900, bucket: 0x05, instanced: false, costs: vec![(872, 30, 0x05)] });
+        s.sales.insert((5, 0), Sale { vendor_hash: 0, item: 900, bucket: 0x05, instanced: false, costs: vec![(872, 30, 0x05)], item_level: 0 });
         let put = |p: &mut Vec<u8>, slot: usize, ci: u16, q: u32| {
             let e = PROFILE_SLOTS + 32 * slot;
             p[e..e + 2].copy_from_slice(&ci.to_le_bytes());

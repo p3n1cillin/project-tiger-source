@@ -246,6 +246,37 @@ def install_command(pkgs, mgr):
 
 
 # ---------------------------------------------------------------- folder checks
+_languages_cache = [None, None]      # [key of the folders it was read from, the answer]
+
+
+def game_package_dirs(env):
+    """([the game's packages folder, the update's], a key that changes when either changes), or (None, None) without a game folder.
+    A few stat calls only: the scan itself (about 2,000 small reads) is scan_game_languages, off the window's thread."""
+    game = env.get("D1_GAME", "")
+    if not game:
+        return None, None
+    update = env.get("D1_UPDATE")
+    if not update:      # <game>-UPDATE; <game>-patch (which the emulator also overlays) only when that is the one there
+        stem = game.rstrip("/")
+        update = stem + "-UPDATE"
+        if not os.path.isdir(update) and os.path.isdir(stem + "-patch"):
+            update = stem + "-patch"
+    dirs = [Path(game) / "packages", Path(update) / "packages"]
+    stamp = []
+    for d in dirs:
+        try:
+            stamp.append((str(d), d.stat().st_mtime_ns))
+        except OSError:
+            stamp.append((str(d), None))
+    return dirs, tuple(stamp)
+
+
+def scan_game_languages(dirs, key):
+    """The languages this copy has data for (d1_ui_bridge.package_languages), stored under `key`. Slow on a cold disk: a worker thread."""
+    _languages_cache[:] = [key, bridge.package_languages(dirs)]
+    return key
+
+
 def check_game(path):
     return bool(path) and (Path(path) / "eboot.bin").is_file()
 
@@ -3164,6 +3195,7 @@ class Launcher(QMainWindow):
         """self.web: the built React UI in a QWebEngineView with window.chrome.webview over QWebChannel; None (and web_note says why) when
         PyQt6-WebEngine or the built UI is missing, and the widget home is used."""
         self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
+        self.languages_scanning = False
         self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
         self.ui_info = {"players": "", "rotation": "", "status": ""}
         if QWebEngineView is None:
@@ -3261,7 +3293,26 @@ class Launcher(QMainWindow):
         lang = env.get("D1_LAUNCHER_LANGUAGE", "")
         why = "Missions & strikes belong to the Test server. Press Play on the Test server first." if bridge.test_refused(self.ui_mode) else ""
         return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
-                                   setup="Setup", activities_why=why)
+                                   setup="Setup", activities_why=why, languages=self.ui_languages(env))
+
+    def ui_languages(self, env):
+        """The game languages this copy has, from the cache; None (all offered) while the scan runs. The first scan of a folder reads
+        every package header, so it runs on a worker thread and the list is pushed to the page when it is ready."""
+        dirs, key = game_package_dirs(env)
+        if dirs is None:
+            return None
+        if _languages_cache[0] == key:
+            return _languages_cache[1]
+        if not self.languages_scanning:
+            self.languages_scanning = True
+
+            def ready(_result):
+                self.languages_scanning = False
+                if _languages_cache[0] != key:
+                    _languages_cache[:] = [key, None]       # the scan failed: "no list" for these folders, so it is not tried again
+                self.ui_push()          # the page gets the list; a folder that changed meanwhile starts the next scan
+            self.ui_call(scan_game_languages, (dirs, key), ready)
+        return None
 
     def ui_update_message(self):
         return bridge.update_message(**self.ui_update["args"])
@@ -3315,7 +3366,10 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
-        self.on_play()
+        if session == "test-together":                # a button of the Test server's card, never an entry of the session list
+            self.on_play(shared=session)
+        else:
+            self.on_play()
 
     # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
     def ui_set_language(self, act):
@@ -4776,13 +4830,15 @@ class Launcher(QMainWindow):
             self.enqueue(items)
 
     # ---------------------------------------------------------------- Play and Stop
-    def on_play(self):
+    def on_play(self, _checked=False, shared=None):
         hosted = self.rb_hosted.isChecked()
         session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
         self.qs.setValue("play_start", session)
         if session == "auto":
             session = "orbit" if first_done() else "mission1"
+        if shared and hosted:
+            session = shared
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))
@@ -4799,7 +4855,8 @@ class Launcher(QMainWindow):
         self.full_retries = 0
         session = play_session(session, hosted, self.ui_mode in bridge.TEST_MODES)
         activity = self.activity if hosted and session == "mission1" else 0
-        self.hosted_items_port = free_local_port() if hosted else 0       # the item manager on our servers (the relay client's --items-port)
+        # the item manager on our servers (the relay client's --items-port); a shared set of testers has none
+        self.hosted_items_port = free_local_port() if hosted and session != "test-together" else 0
         self.hosted_run = ""
         items = self.plan(hosted)
         if items:
@@ -5058,8 +5115,8 @@ class Launcher(QMainWindow):
             self.mission_status_thread.closed = True
         if self.stage_thread is not None:
             self.stage_thread.stop = True
-        for t in (self.update_check_thread, self.pending_thread, self.stage_thread):
-            if t is not None:
+        for t in (self.update_check_thread, self.pending_thread, self.stage_thread, *self.calls):
+            if t is not None:           # self.calls: the page's worker calls (the language scan, friends); a thread still running when the window is destroyed is a Qt warning
                 t.wait(3000)
         self.qs.setValue("geometry", self.saveGeometry())
         self.ask_cache = None

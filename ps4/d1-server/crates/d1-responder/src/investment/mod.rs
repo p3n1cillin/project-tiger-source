@@ -88,7 +88,8 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
         Request::ItemFlags { item, .. } => (vec![item.instance], 0),
         Request::ActivateNode { item, .. } | Request::ChangeNodeStep { item, .. } => (vec![item], 0),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
-        Request::VendorInteract { .. } => (Vec::new(), 1),
+        // A quest turn-in gives the next step and may give instanced rewards.
+        Request::VendorInteract { .. } => (Vec::new(), if starter_quest::values_enabled() { 4 } else { 1 }),
         _ => (Vec::new(), 0),
     }
 }
@@ -294,7 +295,9 @@ mod tests {
         let before = store_io::load(&[], 0).unwrap();
         let mut seeded = before.clone();
         seeded.give(7458, 2, 99).unwrap();
-        store_io::delivered(&store_io::commit(&before, &seeded, "seed").unwrap());
+        // Not delivered: a push that fails loses nothing, and pays nothing twice.
+        store_io::commit(&before, &seeded, "seed").unwrap();
+        assert_eq!(store_io::load(&[], 0).unwrap().quantity(7458), 2);
         let bag = ops::ItemSelector { instanced: false, instance: 0, index: 7458 };
         // What is held besides the bags, by content.
         let held = || {
