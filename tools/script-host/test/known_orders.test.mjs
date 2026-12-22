@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { DefaultTask, KNOWN_ORDERS_TABLE, knownOrdersEnv, parseOrders, readOrders } from "../src/default_task.mjs";
+import { Sidecar } from "../src/sidecar.mjs";
 
 const TYPES = { Objective: 3, Squad: 1 };
 const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
@@ -75,6 +76,17 @@ describe("known orders", () => {
 });
 
 const exports = process.env.D1_BUNDLES_DIR;
+describe("the orders' log lines", () => {
+  it("reach the server log when other script notes do not", () => {
+    const sent = [];
+    const sidecar = new Sidecar({ write: (m) => sent.push(m.text), env: {}, logLua: false });
+    for (const text of ["default-task: sq_a -> no task (known)", "default-objective: sq_a left open (none)", "a script's note"]) {
+      sidecar.send({ text, type: "log" });
+    }
+    assert.deepEqual(sent, ["default-task: sq_a -> no task (known)", "default-objective: sq_a left open (none)"]);
+  });
+});
+
 describe("the committed known-orders table against an export", () => {
   it("names only rows that exist", { skip: !(exports && existsSync(exports)) && "set D1_BUNDLES_DIR to the 56578 export" }, () => {
     const table = readOrders(KNOWN_ORDERS_TABLE);
