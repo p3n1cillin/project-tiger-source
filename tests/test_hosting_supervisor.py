@@ -747,6 +747,16 @@ class SetRunDryRun(unittest.TestCase):
         self.completed(False)   # a new Guardian: A Guardian Rises first
         self.assertNotIn('starts in orbit', self.run_set('mission1', activity='168', flags=flags)[1])
 
+    def test_a_tower_set_starts_in_orbit_with_the_saved_guardian(self):
+        flags = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on', 'new-guardian-orbit.on']
+        self.completed(True)
+        env, log, _ = self.run_set('tower', flags=flags)
+        self.assertIn('tower: this set starts in orbit', log)
+        self.assertIn('orbit: script overlay', log)
+        self.assertEqual(env['D1_STORE'], '1')
+        self.completed(False)   # a new Guardian: A Guardian Rises first
+        self.assertIn('plays A Guardian Rises first', self.run_set('tower', flags=flags)[1])
+
     def test_an_orbit_set_can_make_a_new_guardian(self):
         saved = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on']
         new = ('D1_CREATE_IF_NEW', 'D1_CREATED_FIXTURES', 'D1_AH_SCRIPTS_SKIP', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES',

@@ -80,6 +80,12 @@ if [[ $D1R_SESSION == mission1 && $labdirect == 0 ]] && d1h_flag_lab pick-orbit 
   log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
   D1R_SESSION=orbit; D1R_ACTIVITY=
 fi
+# The Tower set has none of orbit's cutscene steps, so a saved Guardian who flew from it to the Tower met a black screen:
+# with pick-orbit it is an orbit set too, and the Tower is picked on the Director.
+if [[ $D1R_SESSION == tower ]] && d1h_flag_lab pick-orbit; then
+  log "tower: this set starts in orbit (the Director flies to the Tower)"
+  D1R_SESSION=orbit
+fi
 # Playing together: one orbit set for everybody who picks the relay's `together` session. Its store is its own
 # (D1H_STORE_ROOT/together); each player starts there from a copy of their own Guardian (D1_STORE_IMPORT, the list d1-slot writes).
 together=0; [[ $D1R_SESSION == together ]] && { together=1; D1R_SESSION=orbit; }
