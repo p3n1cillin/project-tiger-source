@@ -2113,10 +2113,12 @@ static VkResult create_pipeline(const PipeKey* k, VkPipelineCreateFlags flags, V
 // one are skipped until it is ready (a frame or a few), instead of the whole game stopping while
 // the driver compiles. Ones already in the pipeline cache are made at once.
 // D1_SYNC_PIPELINES=1: build every pipeline right away (the old way).
+// D1_PIPE_WAIT=1: the draw waits for the worker instead of being skipped (a hitch, no missing draws).
 struct PipeJob { PipeKey key; VkPipeline p; int done; struct PipeJob* next; };
 static pthread_mutex_t g_pj_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_pj_c = PTHREAD_COND_INITIALIZER;
 static struct PipeJob *g_pj_head, *g_pj_tail;
+static pthread_cond_t g_pj_done = PTHREAD_COND_INITIALIZER;
 static int g_pj_queued;
 static void* pipe_worker(void* arg) {
     (void)arg;
@@ -2131,7 +2133,10 @@ static void* pipe_worker(void* arg) {
         VkPipeline p;
         create_pipeline(&j->key, 0, &p);
         j->p = p;
+        pthread_mutex_lock(&g_pj_m);
         __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
+        pthread_cond_broadcast(&g_pj_done);
+        pthread_mutex_unlock(&g_pj_m);
     }
     return NULL;
 }
@@ -2158,6 +2163,16 @@ static int pipe_async(void) {
     return on;
 }
 static int g_pipe_pending;  // set by get_pipeline when the pipeline is still being built
+// 1 once the job is finished; 0 at once when draws are not to wait for it
+static int pipe_wait(const struct PipeJob* j) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_PIPE_WAIT"); on = e && *e == '1'; }
+    if (!on) return 0;
+    pthread_mutex_lock(&g_pj_m);
+    while (!j->done) pthread_cond_wait(&g_pj_done, &g_pj_m);
+    pthread_mutex_unlock(&g_pj_m);
+    return 1;
+}
 static VkPipeline get_pipeline(const PipeKey* k) {
     static PipeKey last_k;
     static VkPipeline last_p;
@@ -2168,7 +2183,7 @@ static VkPipeline get_pipeline(const PipeKey* k) {
     struct PipeEnt* slot = pipe_slot(k, h);
     if (slot->used) {
         if (slot->job) {
-            if (!__atomic_load_n(&slot->job->done, __ATOMIC_ACQUIRE)) { g_pipe_pending = 1; return VK_NULL_HANDLE; }
+            if (!__atomic_load_n(&slot->job->done, __ATOMIC_ACQUIRE) && !pipe_wait(slot->job)) { g_pipe_pending = 1; return VK_NULL_HANDLE; }
             slot->p = slot->job->p;
             free(slot->job);
             slot->job = NULL;
@@ -2194,6 +2209,7 @@ static VkPipeline get_pipeline(const PipeKey* k) {
             pthread_mutex_unlock(&g_pj_m);
             slot->job = j;
             D.pipe_async++;
+            if (pipe_wait(j)) return get_pipeline(k);  // takes the finished job
             g_pipe_pending = 1;
             return VK_NULL_HANDLE;
         }

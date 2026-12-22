@@ -164,6 +164,33 @@ static inline void cp(u8* d, const u8* s, u32 bpe) {
     }
 }
 
+// One whole 8x8 tile: off[] holds its elements' offsets from p, `step` neighbours in a row lie together.
+static inline __attribute__((always_inline)) void cp_tile(u8* d, const u8* p, u64 stride, const u32* off, u32 step, u32 bytes) {
+    for (u32 y = 0; y < 8; y++, d += stride, off += 8)
+        for (u32 x = 0; x < 8; x += step) __builtin_memcpy(d + x / step * bytes, p + off[x], bytes);
+}
+static void untile_tile(u8* d, const u8* p, u64 stride, const u32* off, u32 step, u32 bytes) {
+    switch (bytes) {  // constant sizes: each case is plain loads and stores
+    case 1: cp_tile(d, p, stride, off, step, 1); break;
+    case 2: cp_tile(d, p, stride, off, step, 2); break;
+    case 4: cp_tile(d, p, stride, off, step, 4); break;
+    case 8: cp_tile(d, p, stride, off, step, 8); break;
+    case 16: cp_tile(d, p, stride, off, step, 16); break;
+    default: cp_tile(d, p, stride, off, step, 32); break;
+    }
+}
+// Offsets of a tile's elements within it (`shift`: where the bytes above 256 go in a macro tiled
+// surface, 8 in a micro tiled one, where they just follow). Returns how many neighbours to copy at once.
+static u32 tile_offsets(const Mode* M, u32 bpe, u32 shift, u32 off[64]) {
+    u32 pairs = 2;
+    for (u32 i = 0; i < 64; i++) {
+        u32 e = (u32)(M->ix[i & 7] | M->iy[i >> 3]) * bpe;
+        off[i] = (e & 255) + ((e >> 8) << shift);
+        if ((i & 1) && off[i] != off[i - 1] + bpe) pairs = 1;
+    }
+    return pairs;
+}
+
 // Untile one slice of one level into packed rows of w elements. `src` points at the level's
 // first slice for macro tiling (the slice index takes part in the bank rotation and offset) and
 // at this slice for micro tiling.
@@ -173,11 +200,21 @@ void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLeve
     if (!mode_of(tile, bpe, &M)) return;
     if (!M.macro || lv->micro) {
         u32 tpr = lv->pitch / 8;
+        u32 fw = 0, fh = 0;  // whole tiles done at once, when all of the level is there
+        if (src_len >= lv->bytes && w <= lv->pitch && h <= lv->height) {
+            u32 off[64], step = tile_offsets(&M, bpe, 8, off);
+            fw = w & ~7u; fh = h & ~7u;
+            for (u32 y = 0; y < fh; y += 8)
+                for (u32 x = 0; x < fw; x += 8)
+                    untile_tile(dst + ((u64)y * w + x) * bpe, src + ((u64)(y >> 3) * tpr + (x >> 3)) * 64 * bpe,
+                                (u64)w * bpe, off, step, step * bpe);
+        }
         for (u32 y = 0; y < h; y++) {
             u64 row = (u64)(y >> 3) * tpr * 64 * bpe;
             u32 iy = M.iy[y & 7];
-            u8* d = dst + (u64)y * w * bpe;
-            for (u32 x = 0; x < w; x++, d += bpe) {
+            u32 x0 = y < fh ? fw : 0;
+            u8* d = dst + ((u64)y * w + x0) * bpe;
+            for (u32 x = x0; x < w; x++, d += bpe) {
                 u64 o = row + ((u64)(x >> 3) * 64 + (M.ix[x & 7] | iy)) * bpe;
                 if (o + bpe <= src_len) cp(d, src + o, bpe);
             }
@@ -206,6 +243,12 @@ void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLeve
     }
     u32 slice_rot = (M.banks / 2 - 1) * slice;
     u32 bshift = 11 + M.bank_bits;
+    // Without a tile split a whole tile lies in one pipe and bank: its address once, then the offsets.
+    u32 fw = 0, fh = 0, off[64], step = 1;
+    if (M.spt == 1 && src_len >= lv->bytes * (slice + 1ull) && w <= lv->pitch && h <= lv->height) {
+        step = tile_offsets(&M, bpe, bshift, off);
+        fw = w & ~7u; fh = h & ~7u;
+    }
     for (u32 y = 0; y < h; y++) {
         u32 e = M.iy[y & 7] * bpe;
         u32 ts_y = M.spt > 1 ? e >> shs : 0;
@@ -221,8 +264,16 @@ void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLeve
         case 2: bank_y = B(by, 0); break;
         }
 #undef B
-        u8* d = dst + (u64)y * w * bpe;
-        for (u32 x = 0; x < w; x++, d += bpe) {
+        if (y < fh && !(y & 7))
+            for (u32 x = 0; x < fw; x += 8) {  // (e, the element's own offset, is 0 here)
+                u64 total = slice_bytes * slice + ay + ax[x];
+                u32 bank = ((bxp[x] ^ bank_y) ^ (bank_swizzle + slice_rot)) & (M.banks - 1);
+                u64 o = (total & 255) | (u64)(px[x] ^ py) << 8 | (u64)bank << 11 | (total >> 8) << bshift;
+                untile_tile(dst + ((u64)y * w + x) * bpe, src + o, (u64)w * bpe, off, step, step * bpe);
+            }
+        u32 x0 = y < fh ? fw : 0;
+        u8* d = dst + ((u64)y * w + x0) * bpe;
+        for (u32 x = x0; x < w; x++, d += bpe) {
             u32 tss = tx_[x] + ts_y;
             u64 total = slice_bytes * (tss + (u64)M.spt * slice) + ay + ax[x];
             u32 bank = ((bxp[x] ^ bank_y) ^ (bank_swizzle + slice_rot)) ^ ((M.banks / 2 + 1) * tss);
