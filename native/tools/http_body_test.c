@@ -56,6 +56,15 @@ int main(void) {
     assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==0);
     start("2\r\nab", -1, 1, 0);
     assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("2\r\nab\r\n0\r\nX-Info: ok\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==0);
+    start("2\r\nab\r\n0\r\nX-Info: ok\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && !memcmp(b,"ab",2));
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("0\r\n", -1, 1, -1);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
     free(request.buf);
     return 0;
 }

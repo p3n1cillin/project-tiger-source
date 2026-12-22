@@ -1058,7 +1058,14 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
                 }
                 o->chunk_left = (int)strtol(line, NULL, 16);
                 o->resp_read = 1;
-                if (o->chunk_left == 0) { o->eof = 1; break; }
+                if (o->chunk_left == 0) {
+                    // The body ends after any trailers and their terminating empty line.
+                    int n;
+                    do { n = read_line(o, line, sizeof line); } while (n > 0);
+                    if (n < 0 && !o->read_error) o->read_error = HTTP_ERR_BAD_RESPONSE;
+                    o->eof = 1;
+                    break;
+                }
             }
         } else if (o->has_len && o->resp_read >= o->resp_len) {
             o->eof = 1;
