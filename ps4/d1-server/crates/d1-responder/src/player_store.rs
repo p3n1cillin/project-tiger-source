@@ -6657,6 +6657,9 @@ pub enum Command {
     /// `give HASH [QTY]`: any item, by its manifest hash, into the character's inventory at no
     /// cost, delivered as a purchase is (`vendors::purchase::give`, `vendor::give_item`).
     Give(u32, u32),
+    /// `objective ITEM_HASH SLOT VALUE`: a held bounty's or quest step's objective SLOT set to VALUE
+    /// (absolute) and that item pushed (`investment::bounties::set_objective`, #1228).
+    Objective(u32, usize, u32),
     Unlock { add: Vec<u16>, clear: Vec<u16> },
     /// `grant CHARACTER ACTIVITY_HASH OUTCOME ...` from the activity host (`rewards::remote`).
     Grant(crate::rewards::remote::GrantCommand),
@@ -6769,6 +6772,14 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((1..=cap).contains(&quantity), "{line:?}: QTY is 1 to {cap}");
             Command::Give(hash, quantity)
         }
+        Some("objective") => {
+            anyhow::ensure!(f.len() == 4, "{line:?}: objective takes ITEM_HASH SLOT VALUE");
+            let hash = f[1].strip_prefix("0x").map_or_else(|| f[1].parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok())
+                .ok_or_else(|| anyhow::anyhow!("{line:?}: {:?} is not a 32-bit item hash", f[1]))?;
+            let slot = num(2)? as usize;
+            anyhow::ensure!(slot < crate::investment::snapshot::element::OBJECTIVE_COUNT, "{line:?}: SLOT is 0 to 7");
+            Command::Objective(hash, slot, num(3)?)
+        }
         Some("unlock") => {
             let (mut add, mut clear) = (Vec::new(), Vec::new());
             for t in &f[1..] {
@@ -6780,7 +6791,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             }
             Command::Unlock { add, clear }
         }
-        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, set-xp, subclass-xp, account-stack, talent)"),
+        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, objective, set-xp, subclass-xp, account-stack, talent)"),
     })
 }
 
@@ -6966,6 +6977,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             }
             return Ok(what);
         }
+        Command::Objective(hash, slot, value) => return run_objective(m, *hash, *slot, *value),
         Command::SubclassXp(n) => return set_subclass_xp(*n),
         Command::Talent(soid, node) => {
             let what = apply_talent_node(*soid, *node as i8)?;
@@ -7139,6 +7151,59 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
     write_push_with_item(&payload, Some((instance, &element)))?;
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
+}
+
+/// `objective`: the item element and the store's bounty record change together, then the item goes to
+/// the client as other changed items do (the profile with its `.item`). A failed push puts both back.
+fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow::Result<String> {
+    use crate::investment::{bounties, snapshot::Snapshot, store_io};
+    let content = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not in the item table"))?;
+    let object = view(|s| s.chr().profile_object.clone()).flatten().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
+    let held = Snapshot { profile: object, ..Default::default() }.instances_of(content);
+    let &instance = held.first().ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not held"))?;
+    let before = store_io::load(&[instance], 0)?;
+    let mut after = before.clone();
+    bounties::set_objective(&mut after, instance, slot, value).map_err(|e| anyhow::anyhow!(e))?;
+    let (old_element, old_record, profile) = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        let c = s.chr();
+        (c.items.iter().find(|i| i.soid == instance).map(|i| i.element.clone()), c.bounties.get(&hash).cloned(), c.profile.clone())
+    };
+    let old_element = old_element.ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
+    let profile = profile.ok_or_else(|| anyhow::anyhow!("no served profile"))?;
+    let what = format!("objective {hash:#010x} {slot} = {value}");
+    // Encodes first: a codec failure leaves the store as it was.
+    let committed = store_io::commit(&before, &after, &what)?;
+    let pushed = (|| -> anyhow::Result<()> {
+        let element = committed.changes.iter()
+            .find_map(|c| match c {
+                d1_bap::investment_ops::Change::Item { payload, .. } => Some(payload),
+                _ => None,
+            })
+            .ok_or_else(|| anyhow::anyhow!("item {instance:#x} was not encoded"))?;
+        {
+            let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            let (objectives, completed) = after.bounties[&hash].clone();
+            let acquired = old_record.as_ref().map_or(0, |b| b.acquired);
+            s.put_bounty(Bounty { item_hash: hash, objectives, completed, acquired });
+            s.save(&what)?;
+        }
+        write_push_with_item(&profile, Some((instance, element)))
+    })();
+    if let Err(e) = pushed {
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        s.put_item(instance, &old_element);
+        match old_record {
+            Some(b) => s.put_bounty(b),
+            None => {
+                s.remove_bounty(hash);
+            }
+        }
+        s.save(&format!("{what} undone"))?;
+        return Err(e);
+    }
+    let copies = if held.len() > 1 { format!(" (the first of {} copies held)", held.len()) } else { String::new() };
+    Ok(format!("{what}: item {instance:#x} pushed{copies}"))
 }
 
 /// `D1_KILL_XP`: the XP one enemy kill is worth. Off (unset, empty, 0) and above 10000 are refused.
@@ -9320,6 +9385,16 @@ mod tests {
         let mut none = open(&tempdir("signon-none").0, &Sources::default());
         none.set_profile(b"stored", "push");
         assert!(!none.fold_reputation_at_signon(|_| panic!("no reputation, no decode"), |_| panic!("no encode")));
+    }
+
+    #[test]
+    fn objective_lines_parse_and_bad_ones_are_refused() {
+        assert_eq!(parse_command("objective 0x1cba8a98 0 30").unwrap(), Command::Objective(0x1cba_8a98, 0, 30));
+        assert_eq!(parse_command("objective 2874376956 7 0").unwrap(), Command::Objective(2_874_376_956, 7, 0));
+        assert!(matches!(parse_command("as 0xD100000000000101 objective 5 1 2").unwrap(), Command::As(..)));
+        for bad in ["objective", "objective 5 0", "objective 5 0 1 2", "objective x 0 1", "objective 5 8 1", "objective 5 0 -1"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

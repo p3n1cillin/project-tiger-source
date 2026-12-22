@@ -287,6 +287,12 @@ impl Snapshot {
         Ok(())
     }
 
+    /// The instances of `content` the character's own buckets hold, in slot order.
+    pub fn instances_of(&self, content: u16) -> Vec<u64> {
+        (0..PROFILE_SLOTS).filter(|s| self.slot_fits(*s)).map(|s| self.profile_slot(s))
+            .filter(|e| e.0 == content && e.1 != 0).map(|e| e.1).collect()
+    }
+
     pub fn set_element(&mut self, instance: u64, element: Vec<u8>) {
         self.elements.insert(instance, element);
         self.touch(Touch::Item(instance));
@@ -314,6 +320,9 @@ pub mod element {
     /// 8 step bytes, read as `byte % steps` by a random node (`0x285050`).
     pub const STEPS: usize = 0x7E;
     pub const STEP_COUNT: usize = 8;
+    /// 8 `i32` objective values, in the order of the item definition's objectives (#1228).
+    pub const OBJECTIVES: usize = 0x98;
+    pub const OBJECTIVE_COUNT: usize = 8;
     pub const BYTES: usize = 0xB8;
 
     pub fn i32_at(e: &[u8], at: usize) -> i32 {
