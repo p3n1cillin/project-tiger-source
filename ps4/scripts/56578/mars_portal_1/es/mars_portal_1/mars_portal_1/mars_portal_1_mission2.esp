@@ -3,11 +3,12 @@
 #
 # Phase 2, phase01: the first atrium fight and the first door. A voice line
 # plays (seq_rasputin_voice), the first kill objective is the office and the first
-# gate's Cabal and mini-boss (the encounter's first group), then the first door
-# is hacked: an objective with a door the party uses.
-# The order here (ours, inferred): the door's console, then its fight, then the door opens. SEEN in the rows: the
-# console's object carries the identifier of the door objective's own object, and the door's squads are named gate0N
-# for it. Nothing in the rows says what the use starts. STAND-IN (ours): an unused console counts as used after 180 s.
+# gate's Cabal and mini-boss (the encounter's first group), then the first door's
+# console: an objective the party finishes by using it.
+# The order here (ours, inferred): the door's console, then its fight. SEEN in the rows: the console's object carries
+# the identifier of the door objective's own object. The script then removes the console's object only: which object
+# shuts the way and what opens it is not in the data (the bundle's o_dummy_door1 and o_dummy_door2 are never created
+# here; that they are these doors is a guess from their names). STAND-IN (ours): an unused console counts as used after 180 s.
 
 mars_portal_1_objective pf_killsquads_atrium1
 mars_portal_1_objective_nav pf_io_door1

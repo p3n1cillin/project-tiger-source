@@ -79,7 +79,7 @@ the phase rows' own triggers fire in this order (`phase00.pt_atrium_initialize01
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
 | 1 | `phase00` | `downtown` (48) | none | the entrance objective (`pf_tv_entrance`, announced at once with its waypoint: all the phase's triggers are listed only in the atrium, slice set 0, and the party starts in 48; the order is ours, inferred), the arrival volumes (not the first door's volume: see the door consoles below) |
-| 2 | `phase01` | `downtown` (48) | `enc_atrium_portal1` | the voice line, the first kill objective (office, first gate and mini-boss, first lower squads); the first door's console comes before the fight, the door opens after it |
+| 2 | `phase01` | `downtown` (48) | `enc_atrium_portal1` | the voice line, the first kill objective (office, first gate and mini-boss, first lower squads); the first door's console comes before the fight (what opens the way is not known) |
 | 3 | `phase02` | `downtown` (48) | none | the second door's volume (the phase has no objective) |
 | 4 | `phase03` | `downtown` (48) | `enc_atrium_portal1` | the second kill objective (lower and upper atrium, second gate and mini-boss), the second door |
 | 5 | `phase04` | `penthouse` (136) | `enc_penthouse_portal1` | the penthouse entrance, the third door, the dialogue volume |
@@ -146,8 +146,11 @@ loaded; no profile knob names it.
 ## The door consoles (ours)
 
 Each of the four doors has a console (rows `pf_io_door<n>` in its encounter's bundle) whose object carries the identifier
-of the door objective's own object (rows). The script offers it, then starts the door's fight; doors 1 and 2 open when
-that fight ends, doors 3 and 4 when the console is used (that order, and what a use starts, are our reading). A tester's
+of the door objective's own object (rows). The script offers it, then starts the door's fight (doors 1 and 2: the fight
+follows the use; doors 3 and 4: the use follows the fight before it). That order, and what a use starts, are our reading.
+What shuts and opens the ways is **not known**: after doors 1, 2 and 4 the script removes only the console's object; the
+atrium's `o_dummy_door1` and `o_dummy_door2` rows are never created, and door 4 has no such row. For door 3 the script
+creates and deletes `o_dummy_door3`, which is read as that door from its name alone (ours). A tester's
 run saw a shutter closed in phase00 and the first door's volume never reached, so phase00 does not wait on it.
 Stand-ins (ours), so that no step is a dead end: a console counts as used after 180 s, a fight ends after 240 s with the
 survivors left, a volume the party walks to is waited on 240 s at most (30 s for phase00's two arrival volumes). Only the

@@ -98,8 +98,11 @@ In the lab, `D1_SCRIPTS_DIR_FOR=mars_portal_1_com01=<this folder>` (one world pe
 ## The door consoles (ours)
 
 Each of the four doors has a console (rows `pf_io_door<n>` in its encounter's bundle) whose object carries the identifier
-of the door objective's own object (rows). The script offers it, then starts the door's fight; doors 1 and 2 open when
-that fight ends, doors 3 and 4 when the console is used (that order, and what a use starts, are our reading). A tester's
+of the door objective's own object (rows). The script offers it, then starts the door's fight (doors 1 and 2: the fight
+follows the use; doors 3 and 4: the use follows the fight before it). That order, and what a use starts, are our reading.
+What shuts and opens the ways is **not known**: after doors 1, 2 and 4 the script removes only the console's object; the
+atrium's `o_dummy_door1` and `o_dummy_door2` rows are never created, and door 4 has no such row. For door 3 the script
+creates and deletes `o_dummy_door3`, which is read as that door from its name alone (ours). A tester's
 run saw a shutter closed in phase00 and the first door's volume never reached, so phase00 does not wait on it.
 Stand-ins (ours), so that no step is a dead end: a console counts as used after 180 s, a fight ends after 240 s with the
 survivors left, a volume the party walks to is waited on 240 s at most (30 s for phase00's two arrival volumes). Only the
