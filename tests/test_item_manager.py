@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -19,6 +20,21 @@ class ItemManagerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.im = load_item_manager()
+
+    def test_instance_counter_exhaustion_does_not_advance_state(self):
+        im = self.im
+        limit = (1 << 64) - 1
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(im, "DATA", tmp), \
+                mock.patch.object(im, "character", return_value=(0, {"items": []})), \
+                mock.patch.object(im, "entry", return_value=(0, 0)), mock.patch.object(im, "HOSTED", False):
+            state = Path(tmp, "state.json")
+            state.write_text('{"last_soid":"%x"}' % (limit - 1))
+            self.assertEqual(im.next_soid({}, b""), limit)
+            for old in (state.read_bytes(), b'{"last_soid":"10000000000000000"}'):
+                state.write_bytes(old)
+                with self.assertRaises(im.Refused):
+                    im.next_soid({}, b"")
+                self.assertEqual(state.read_bytes(), old)
 
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")

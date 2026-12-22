@@ -1619,6 +1619,8 @@ def next_soid(rec, obj):
         with open(state, encoding="utf-8") as f:
             last = int(json.load(f).get("last_soid", "0"), 16)
     soid = max([FIRST_SOID - 1, last] + [s for s in seen if s >= FIRST_SOID]) + 1
+    if soid > (1 << 64) - 1:  # packed into an unsigned 64-bit instance field
+        raise Refused("no more item instance IDs are available; nothing was written")
     os.makedirs(W(DATA), exist_ok=True)
     _write_atomic(state, json.dumps({"last_soid": f"{soid:#x}"}))
     return soid
