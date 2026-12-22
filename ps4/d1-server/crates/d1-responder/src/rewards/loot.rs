@@ -25,14 +25,14 @@
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
 //! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
-//!   (`loot.drop_chance`). Their Light is rolled when they are decrypted
-//!   ([`super::engrams::decrypt`]).
+//!   (`loot.drop_chance`), none whose gear all states a required level above the Guardian's.
+//!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
 use d1_loadout::model::Slot;
 
 use super::currencies::{self, Granted, Source, LEGENDARY_MARKS};
-use super::engrams::engram_for;
+use super::engrams::{candidate_pool, engram_for};
 use super::item_instance::ItemInstance;
 use super::placeholders as ph;
 use super::store::{CharacterId, InstanceId, Owner, Period, RewardStore};
@@ -226,6 +226,13 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             }
             let slot = *rng.pick(&slots).expect("slots");
             let Some(engram) = engram_for(*tier, slot.bucket_hash()) else { continue };
+            // #1395: checked after the draws, so a level that passes rolls what it always did.
+            let level = store.character_level(character);
+            let (pool, _) = candidate_pool(*tier, slot.bucket_hash(), store.class_type(character));
+            // No pool, or no stated level (the Rare engrams), holds nothing back.
+            if pool.iter().map(|h| t.items[h].required_level).filter(|n| *n > 0).min().is_some_and(|n| n > level) {
+                continue;
+            }
             let id = store.new_instance_id();
             store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
             g.items.push(id);
@@ -238,6 +245,7 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
 mod tests {
     use super::*;
     use crate::rewards::store::MemoryStore;
+    use d1_loadout::model::Tier;
 
     const ACCOUNT: u64 = 0xD100_0000_0000_0001;
     const CHARACTER: u64 = 0xD100_0000_0000_0101;
@@ -398,5 +406,42 @@ mod tests {
             }
         }
         assert!(any > 0 && differs, "drops never varied between players");
+    }
+
+    #[test]
+    fn an_engram_drops_only_at_a_level_that_can_wear_its_gear() {
+        // #1395
+        let a = activity_with(3_510_203_897);
+        let tier_of = |engram: u32| tables().items[&engram].tier;
+        let (mut rare_at_2, mut capped) = (false, Vec::new());
+        for seed in 0..512 {
+            let drops = |level: u32| {
+                let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
+                let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
+                let g = grant_activity_rewards(&mut s, CHARACTER, a, &o).unwrap();
+                g.items.iter().map(|id| tier_of(s.item(*id).unwrap().item_hash)).collect::<Vec<_>>()
+            };
+            // The same draws with no level check.
+            let mut rng = Rng::new(seed ^ u64::from(a) ^ CHARACTER.rotate_left(17));
+            let mut ungated = Vec::new();
+            for (tier, chance) in ph::ACTIVITY_ENGRAM_PER_MILLE {
+                if !rng.chance(*chance) {
+                    continue;
+                }
+                let slot = *rng.pick(&[Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem]).unwrap();
+                if let Some(engram) = engram_for(*tier, slot.bucket_hash()) {
+                    ItemInstance::roll(1, engram, 0, &mut rng).unwrap();
+                    ungated.push(tier_of(engram));
+                }
+            }
+            let at_40 = drops(40);
+            assert_eq!(at_40, ungated, "seed {seed}");
+            capped.extend(at_40);
+            let at_2 = drops(2);
+            assert!(at_2.iter().all(|t| !matches!(t, Tier::Legendary | Tier::Exotic)), "seed {seed}: {at_2:?}");
+            assert_eq!(at_2.contains(&Tier::Rare), ungated.contains(&Tier::Rare), "seed {seed}");
+            rare_at_2 |= at_2.contains(&Tier::Rare);
+        }
+        assert!(rare_at_2 && [Tier::Rare, Tier::Legendary, Tier::Exotic].iter().all(|t| capped.contains(t)));
     }
 }
