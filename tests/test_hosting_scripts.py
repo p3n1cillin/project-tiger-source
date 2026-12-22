@@ -84,6 +84,48 @@ class DeployStagesFirst(unittest.TestCase):
                 self.assertEqual(new.is_dir(), kept)
 
 
+@needs_bash
+class DeployScriptsSync(unittest.TestCase):
+    """The deploy job's script sync, run on its own with the server's folders replaced by temporary ones."""
+
+    def test_nothing_is_installed_without_the_flag_and_the_deploy_job_never_replaces_itself(self):
+        deploy = (HOSTING / 'deploy' / 'd1-autodeploy').read_text(encoding='utf-8')
+        block = deploy[deploy.index('HS=$NEW/repo/ps4/hosting\n'):deploy.index('ln -sfn $NEW /srv/d1/current.new &&')]
+        for real, temp in (('SL=/srv/d1/slots; SD=/etc/systemd/system; SB=/usr/local/sbin', 'SL=slots; SD=units; SB=sbin'),
+                           ('flag=/etc/d1-autodeploy.scripts-sync', 'flag=flag')):
+            self.assertEqual(block.count(real), 1)
+            block = block.replace(real, temp)
+        python = shlex.quote(Path(sys.executable).as_posix())
+        head = (f'python3() {{ {python} "$@"; }}\nfeed() {{ echo "$*"; }}\nsystemctl() {{ echo "systemctl $*"; }}\n'
+                'NEW=new; H7=abc1234; can=can\n')
+        sources = {'d1-set-run': '#!/bin/bash\n:\n', 'd1-render-env': '#!/usr/bin/env python3\n',
+                   'activities.allow': '164\n', 'sessions/base.env': '', 'systemd/d1-retention.timer': '[Timer]\n',
+                   'deploy/d1-autodeploy': '#!/bin/bash\n:\n'}
+        for flag in (False, True):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as t:
+                root = Path(t)
+                for name, text in sources.items():
+                    p = root / 'new' / 'repo' / 'ps4' / 'hosting' / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(text.encode())
+                for d in ('slots', 'units', 'sbin'):
+                    (root / d).mkdir()
+                if flag:
+                    (root / 'flag').write_bytes(b'')
+                r = subprocess.run([BASH, '-c', head + block], cwd=t, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                installed = sorted(p.relative_to(root).as_posix() for d in ('slots', 'units', 'sbin')
+                                   for p in (root / d).iterdir())
+                if flag:
+                    self.assertEqual(installed, ['slots/activities.allow', 'slots/d1-render-env', 'slots/d1-set-run',
+                                                 'units/d1-retention.timer'], r.stdout + r.stderr)
+                    self.assertIn('result=scripts_synced', r.stdout)
+                    self.assertIn('systemctl daemon-reload', r.stdout)
+                else:
+                    self.assertEqual(installed, [])
+                    self.assertIn('result=scripts_drift', r.stdout)
+
+
 class Syntax(unittest.TestCase):
     def test_files_use_lf_endings_and_carry_a_licence_line(self):
         for name in SHELL + PYTHON + ['activities.allow', 'Containerfile', 'compose.yaml', 'hosting.env.example'] + \

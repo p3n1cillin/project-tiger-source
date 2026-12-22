@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # d1-autodeploy: deploy merged main to the VPS without waiting for a release.
-# Every 5 min (d1-autodeploy.timer): fetch main; if its head touches the servers/scripts/fixtures/profiles, its GitHub
+# Every 5 min (d1-autodeploy.timer): fetch main; if its head touches the servers/hosting/scripts/fixtures/profiles, its GitHub
 # check-runs are all green, and the last deploy is 15+ min old: build, stage /srv/d1/releases/<rev> (no flip), run a
 # headless canary (binaries exec + an activity host on a private loopback address with the tower env listens and does
 # not panic), then flip /srv/d1/current. Running sets are never touched (they keep their release until they stop).
@@ -27,7 +27,7 @@ if [[ -n $W ]]; then
   IFS=, read -r wrev wprev wat <<<"$W"; ok=0; bad=""
   for d in $(find /srv/d1-relay/logs -mindepth 2 -maxdepth 2 -type d -newermt "@$wat" | grep -v /tlab); do
     grep -aq "release=$wrev" $d/set.log 2>/dev/null || continue
-    if grep -aq 'panicked' $d/activity-host.log $d/responder.log 2>/dev/null || [[ -s $d/activity-host.err.log || -s $d/responder.err.log ]] \
+    if grep -aq 'panicked' $d/activity-host.log $d/responder.log 2>/dev/null || [[ -n $(cat $d/activity-host.err.log $d/responder.err.log 2>/dev/null | grep -av 'matchmaking test overrides') ]] \
        || grep -aq -E 'activity host (exited before listening|not listening)' $d/set.log; then bad=$d; break; fi
     grep -aq ' stopped$' $d/set.log && ok=$((ok+1))
   done
@@ -72,8 +72,8 @@ HEAD=$PICK; H7=${HEAD:0:7}
 LIVEFULL=$(cut -d' ' -f1 /srv/d1/current/REVISION)
 SUBJ=$(G log -1 --format=%s $HEAD | cut -c1-120)
 if G cat-file -e "$LIVEFULL^{commit}" 2>/dev/null; then
-  if ! G diff --name-only "$LIVEFULL" "$HEAD" | grep -q -E '^(ps4/d1-server/|ps4/scripts/|ps4/fixtures/|ps4/profiles/|ps4/capture-rig/|tools/script-host/)'; then
-    put last_seen $HEAD-$MODE; feed result=skipped commit=$H7 subject="$SUBJ" reason="no server, script, fixture or profile change since $LIVE"; exit 0
+  if ! G diff --name-only "$LIVEFULL" "$HEAD" | grep -q -E '^(ps4/d1-server/|ps4/hosting/|ps4/scripts/|ps4/fixtures/|ps4/profiles/|ps4/capture-rig/|tools/script-host/)'; then
+    put last_seen $HEAD-$MODE; feed result=skipped commit=$H7 subject="$SUBJ" reason="no server, hosting, script, fixture or profile change since $LIVE"; exit 0
   fi
 fi
 # CI: every check-run on the head completed, and none failed
@@ -163,7 +163,7 @@ if [[ -d $SS ]]; then
   T=$(mktemp -d); cp $SS/*.env $T/; sy_ok=1; sy_why=""
   for s in base orbit mission1 tower together; do [[ -f $T/$s.env ]] || cp /srv/d1/slots/sessions/$s.env $T/; done
   for s in orbit mission1 tower together; do
-    D1H_SESSIONS_DIR=$T python3 /srv/d1/slots/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
+    D1_SESSIONS_DIR=$T D1H_SESSIONS_DIR=$T python3 /srv/d1/slots/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
       FIXTURES=$NEW/repo/ps4/fixtures/56578 BIN=$NEW/bin PRIVATE=/srv/d1/private CACHE=/srv/d1/cache > /dev/null 2> $can/sync.err \
       || { sy_ok=0; sy_why="$s: $(head -c 150 $can/sync.err)"; break; }
   done
@@ -176,6 +176,43 @@ if [[ -d $SS ]]; then
     feed result=sessions_synced commit=$H7 files="${ch:-none}"
   else feed result=sessions_sync_skipped commit=$H7 reason="$sy_why"; fi
   rm -rf $T
+fi
+# Scripts, units and the allow list from this commit's ps4/hosting. Drift is always reported; files are installed only
+# while /etc/d1-autodeploy.scripts-sync exists. Every file is syntax-checked and every session test-rendered first; a
+# failure skips the sync, never the deploy. The autodeploy/deploy/rollback scripts need a "self" line in that file.
+HS=$NEW/repo/ps4/hosting
+if [[ -d $HS ]]; then
+  SL=/srv/d1/slots; SD=/etc/systemd/system; SB=/usr/local/sbin
+  pairs=""
+  for n in d1-activity-env d1-friends-sync d1-geared-profile d1-orbit-env d1-pick-gate d1-recomplete-watch d1-release d1-render-env d1-retention d1-set-run d1-slot d1-store-new d1-store-unlock-sync d1-together-players d1h-common.sh d1h_overlay.py d1-tower-areas activities.allow; do
+    [[ -f $HS/$n ]] && pairs="$pairs $HS/$n:$SL/$n"; done
+  for n in d1-friends-sync.service d1-friends-sync.timer d1-retention.service d1-retention.timer; do [[ -f $HS/systemd/$n ]] && pairs="$pairs $HS/systemd/$n:$SD/$n"; done
+  selfp=""; for n in d1-deploy d1-rollback d1-autodeploy; do [[ -f $HS/deploy/$n ]] && selfp="$selfp $HS/deploy/$n:$SB/$n"; done
+  drift=""; for p in $pairs $selfp; do cmp -s ${p%%:*} ${p##*:} || drift="$drift $(basename ${p##*:})"; done
+  flag=/etc/d1-autodeploy.scripts-sync
+  if [[ ! -f $flag ]]; then feed result=scripts_drift commit=$H7 sync=off files="${drift:-none}"
+  elif [[ -z $drift ]]; then feed result=scripts_synced commit=$H7 files=none
+  else
+    ok=1; why=""; T2=$(mktemp -d)
+    for p in $pairs; do f=${p%%:*}; case $(head -c 64 $f) in '#!'*python*) python3 -m py_compile $f 2>$T2/e || { ok=0; why="py $(basename $f)"; };; '#!'*sh*) bash -n $f 2>$T2/e || { ok=0; why="sh $(basename $f)"; };; esac; done
+    if (( ok )) && [[ -f $HS/d1-render-env && -d $HS/sessions ]]; then
+      for s in orbit mission1 tower together; do
+        D1_SESSIONS_DIR=$HS/sessions D1H_SESSIONS_DIR=$HS/sessions python3 $HS/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
+          FIXTURES=$NEW/repo/ps4/fixtures/56578 BIN=$NEW/bin PRIVATE=/srv/d1/private CACHE=/srv/d1/cache > /dev/null 2> $T2/e || { ok=0; why="render $s: $(head -c 120 $T2/e)"; break; }
+      done
+    fi
+    if (( ok )); then
+      ch=""; list="$pairs"; grep -qx self $flag && list="$pairs $selfp"; units=0
+      for p in $list; do f=${p%%:*}; d=${p##*:}; cmp -s $f $d && continue
+        [[ -e $d ]] && cp -p $d $d.bak-$H7
+        cp $f $d.new && chmod --reference=$f $d.new 2>/dev/null; [[ -e $d ]] && chmod --reference=$d $d.new 2>/dev/null; chmod a+rX $d.new
+        mv $d.new $d && ch="$ch $(basename $d)"; [[ $d == $SD/* ]] && units=1
+      done
+      (( units )) && systemctl daemon-reload
+      feed result=scripts_synced commit=$H7 files="${ch:-none}"
+    else feed result=scripts_sync_skipped commit=$H7 reason="$why"; fi
+    rm -rf $T2
+  fi
 fi
 ln -sfn $NEW /srv/d1/current.new && mv -T /srv/d1/current.new /srv/d1/current && trap - EXIT
 put last_deploy_epoch $(date +%s); put watch "$H7,$LIVE,$(date +%s)"
