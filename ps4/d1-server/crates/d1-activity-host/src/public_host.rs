@@ -1160,7 +1160,8 @@ impl PublicHost {
     fn start_world(&mut self, key: InstanceKey, host_id: u64, now: Instant) {
         self.host_id = host_id;
         let (Some(services), Some(plan)) = (self.services.clone(), self.plans.get(&key).cloned()) else { return };
-        let Ok(mut worlds) = self.worlds.lock() else { return };
+        let shared = self.worlds.clone(); // a handle of its own: start_ambient takes &mut self
+        let Ok(mut worlds) = shared.lock() else { return };
         // Stream O3: a connection that arrives later is sent only the events that end from now on.
         self.completions_seen = worlds.get(&host_id).map_or(0, |w| w.completions.len());
         let bundles: Vec<u32> = plan.bundles.iter().map(|(h, _)| *h).collect();
