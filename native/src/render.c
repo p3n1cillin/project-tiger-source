@@ -84,6 +84,8 @@ int d1_desc_value(void* ctx, const GcnRef* r, int dwords, u32 out[8]) {
 
 static ShaderEnt* lookup(u64 addr, u64 fetch, int stage, u64 key, u64 link) {
     u64 h = (addr * 0x9E3779B97F4A7C15ull) ^ (fetch * 0xC2B2AE3D27D4EB4Full) ^ (u64)stage ^ (key * 0xD6E8FEB86659FD93ull) ^ (link * 0x94D049BB133111EBull);
+    // Program addresses are aligned; include high bits before indexing the power-of-two table.
+    h ^= h >> 32;
     for (u32 i = 0; i < CACHE; i++) {
         ShaderEnt** slot = &g_cache[(h + i) & (CACHE - 1)];
         if (!*slot) {
