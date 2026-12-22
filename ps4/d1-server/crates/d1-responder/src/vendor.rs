@@ -1296,7 +1296,7 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
-/// The buckets whose worn item the Guardian others see must match at sign-on: the two above and the
+/// The buckets whose worn item the Guardian others see must match at sign-on: the subclass, the two above and the
 /// five armour pieces (0x07..=0x0B, entries 1-5). Records saved before a created Guardian's own card
 /// was used hold the stand-in's armour there (#1391).
 const FOLLOW_BUCKETS: [u8; 8] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
