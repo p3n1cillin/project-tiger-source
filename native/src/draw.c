@@ -3744,7 +3744,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         indexed = 1;
     } else if (indexed) {
         if (d1_vk_guest_buffer(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
-        if (!in_stream(di->index_addr)) d1vk_geo_index(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff);  // the GPU memory copy, when there is one
+        // the GPU memory copy, when there is one
+        u64 ilen = (u64)count * di->index_size;
+        if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !in_stream(di->index_addr))
+            d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game
     // uses 0xFFFF. Vulkan's marker is always all ones, so any other marker is rewritten.

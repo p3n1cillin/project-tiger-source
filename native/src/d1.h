@@ -143,6 +143,7 @@ int d1_gpu_regions(u64* gen, u64 (*out)[4], int max);  // current direct maps: {
 void d1_geo_drop(u64 addr, u64 len);
 void d1_geo_unmap(u64 addr, u64 len);
 u64 d1_gpu_work_count(void);  // submissions queued for the GPU thread so far (hle_gpu.c)
+u64 d1_gpu_work_current(void);  // the number of the one it is executing
 #define FILTER_VIDEO_OUT ((s16)-13)
 #define FILTER_GRAPHICS ((s16)-14)
 

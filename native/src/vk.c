@@ -388,6 +388,7 @@ static struct {
     u8* level;                    // per guest page: times written
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
+    u64 gen;  // bumped when a page's table entry changes
     u32 frame_copies;
     u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
@@ -417,6 +418,7 @@ static void geo_drop_page(u32 p, int why) {
     else geo.ncopying--;
     geo.tracked[p >> 6] &= ~(1ull << (p & 63));
     geo.of[p] = 0;
+    __atomic_add_fetch(&geo.gen, 1, __ATOMIC_RELEASE);
     geo.drops[why]++;
     if (why == GD_CPU || why == GD_GPU) {
         if (geo.level[p] < 10) geo.level[p]++;
@@ -472,6 +474,23 @@ void d1vk_geo_use(u64 addr, u64 len) {
     pthread_mutex_unlock(&geo.m);
 }
 
+// The index buffers found in the cache lately, so the same mesh drawn again (shadow cascades, the next frames) costs
+// no lock or page walk. An entry lasts until a page leaves the cache, and is looked up afresh every 16 frames so its
+// pages still count as used. Only the recording thread (one draw at a time) touches this.
+static struct { u64 addr, len, gen, off; u32 age; } g_idx[4096];
+#define IDX_SLOT(a) ((u32)(((a) * 0x9E3779B97F4A7C15ull) >> 52))
+int d1vk_geo_index_again(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    u32 i = IDX_SLOT(addr);
+    // a submission newer than the last look for CPU writes: the slow way, which looks
+    if (g_idx[i].addr != addr || g_idx[i].len != len || g_idx[i].gen != __atomic_load_n(&geo.gen, __ATOMIC_ACQUIRE) ||
+        g_idx[i].age != (u32)(d1_flip_count() >> 4) || d1_gpu_work_current() > geo.epoch || !addr)
+        return 0;
+    *buf = geo.buf;
+    *off = g_idx[i].off;
+    geo.index_hits++;
+    return 1;
+}
+
 // Index data is bound as a buffer while recording, not found through the page table when the batch runs, so the CPU
 // writes behind a new submission are looked for here first. Sets buf and off to the GPU memory copy when every page
 // is resident, in neighbouring slots; otherwise leaves them. D1_GEO_INDEX=0: indices stay in system memory.
@@ -480,10 +499,11 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     if (on < 0) { const char* e = getenv("D1_GEO_INDEX"); on = !e || strcmp(e, "0"); }
     if (!geo.on || !on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
     d1vk_geo_use(addr, len);
-    u64 epoch = d1_gpu_work_count();
     u64 first = addr >> D1_GPU_PAGE_SHIFT, last = (addr + len - 1) >> D1_GPU_PAGE_SHIFT;
     pthread_mutex_lock(&geo.m);
-    if (epoch != geo.epoch) {
+    // only writes made before the submission being executed was queued matter to its draws
+    if (d1_gpu_work_current() > geo.epoch) {
+        u64 epoch = d1_gpu_work_count();  // read first: writes before these are visible to the query
         if (geo.nres + geo.ncopying) geo_query();
         geo.epoch = epoch;
     }
@@ -495,6 +515,9 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         *buf = geo.buf;
         *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
         geo.index_hits++;
+        u32 i = IDX_SLOT(addr);
+        g_idx[i].addr = addr; g_idx[i].len = len; g_idx[i].off = *off;
+        g_idx[i].gen = geo.gen; g_idx[i].age = (u32)(d1_flip_count() >> 4);
     }
     pthread_mutex_unlock(&geo.m);
 }

@@ -729,6 +729,7 @@ typedef struct {
     int idx; s64 arg;         // flips
     u32* marker; u32 mn;      // flips: the command buffer whose tail holds the flip marker
     int q; u32 next;          // W_RING
+    u64 seq;  // its number among all submissions queued, from 1
 } Work;
 #define WQ 4096
 static Work g_wq[WQ];
@@ -738,7 +739,10 @@ static pthread_cond_t g_wc = PTHREAD_COND_INITIALIZER, g_wspace = PTHREAD_COND_I
 static int g_wstarted, g_wsync;
 static void ring_run(int q, u32 next);
 
+static atomic_ullong g_work_running;
+u64 d1_gpu_work_current(void) { return atomic_load_explicit(&g_work_running, memory_order_relaxed); }
 static void work_run(const Work* w) {
+    atomic_store_explicit(&g_work_running, w->seq, memory_order_relaxed);
     switch (w->kind) {
     case W_GFX: {
         struct timespec a, b;
@@ -824,8 +828,10 @@ static void* gpu_thread(void* arg) {
 
 static atomic_ullong g_work_pushed;
 u64 d1_gpu_work_count(void) { return atomic_load(&g_work_pushed); }
-static void work_push(const Work* w) {
-    atomic_fetch_add(&g_work_pushed, 1);  // after the game's writes for it
+static void work_push(const Work* from) {
+    Work item = *from;
+    const Work* w = &item;
+    item.seq = atomic_fetch_add(&g_work_pushed, 1) + 1;  // after the game's writes for it
     if (g_wsync) { work_run(w); if (w->kind != W_RING) d1_render_flush_why(2); return; }
     pthread_mutex_lock(&g_wm);
     if (!g_wstarted) {
