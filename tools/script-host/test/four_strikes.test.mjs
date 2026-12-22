@@ -169,6 +169,25 @@ const STRIKES = [
     minMembers: 100,
     doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object", "o_side_door"],
   },
+  {
+    world: "mars_portal_3",
+    title: "The Undying Mind",
+    phaseBundle: "mars_portal3_activity",
+    start: ["lowergarden", "phase_lowergarden"],
+    phases: [
+      ["phase_lowergarden", "lowergarden"],
+      ["phase_uppergarden", "uppergarden"],
+      ["phase_upper_uppergarden", "uppergarden"],
+      ["phase_hypogeum", "hypogeum"],
+      ["phase_boss", "hypogeum"],
+      ["phase_end", "hypogeum"],
+    ],
+    encounters: { enc_lowergarden_portal3: 0x4cdabefe, enc_uppergarden_portal3: 0x66dc83e1, enc_hypogeum_portal3: 0x8ea7860a },
+    binder: "0xf29221f5",
+    regions: { lowergarden: 104, uppergarden: 200, hypogeum: 88 },
+    minMembers: 90,
+    doors: ["o_lowergarden_door", "o_door_lowergarden", "o_door_hypogeum", "o_door_x1", "o_door_x2", "o_door_y1", "o_door_y2"],
+  },
 ];
 
 const ASSIST_SECONDS = 20; // the lab's usual delay (D1_AH_SCRIPTS_ASSIST), ours
