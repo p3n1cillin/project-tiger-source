@@ -86,6 +86,7 @@ if [[ -f "$_here/../RELEASE.txt" && -d "$_here/../bin/linux" && "${D1_USE_OWN:-}
 fi
 unset _here
 D1_DATA="${D1_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined}"
+D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
 if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
 # Absolute, symlink-free paths: the emulator is started after a cd, so a relative one would point somewhere else.

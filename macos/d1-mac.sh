@@ -68,6 +68,7 @@ CONF_DIR="$HOME/.config/d1reimagined"
 CONF="$CONF_DIR/mac.env"
 [[ -f "$CONF" ]] && set -a && . "$CONF" && set +a
 D1_DATA="${D1_DATA:-$HOME/Library/Application Support/D1Reimagined}"
+D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
 if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
 EMU_USER="$HOME/Library/Application Support/shadPS4"
