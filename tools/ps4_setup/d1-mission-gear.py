@@ -32,6 +32,7 @@ Needs d1-oracle (D1_ORACLE, else D1_SERVER_BIN, else the lab workspace's build) 
 import argparse
 import os
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -104,12 +105,11 @@ def slot_of(profile, soid):
     return None
 
 
-def build(fx, out):
+def generate(fx, out):
+    """Generate only into a fresh staging directory."""
     ch = fx / 'characters'
     inv_t, inv_g = ch / 'inventory-tutorial', ch / 'inventory'
     out_inv, out_ros = out / 'inventory-mission-gear', out / 'roster-mission-gear'
-    for d in (out_inv, out_ros):
-        shutil.rmtree(d, ignore_errors=True)
     # Inventory: the tutorial's ten elements as they are, then the geared Special and Heavy, renumbered.
     tutorial_files = sorted(p for p in inv_t.glob('*.bin'))
     out_inv.mkdir(parents=True)
@@ -165,6 +165,101 @@ def build(fx, out):
     return new_soid
 
 
+GEAR_DIRS = ('inventory-mission-gear', 'roster-mission-gear')
+GRANT = Path('grants/profile-mission-gear-th.bin')
+
+
+def reject_link(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError('refusing a linked mission gear output')
+
+
+def files(root):
+    """Only the single grant and direct .bin files in the two generated directories."""
+    names = set()
+    reject_link(root / GRANT.parent)
+    reject_link(root / GRANT)
+    if (root / GRANT).exists():
+        if not (root / GRANT).is_file():
+            raise ValueError('expected a regular grant file')
+        names.add(GRANT)
+    for name in GEAR_DIRS:
+        directory = root / name
+        reject_link(directory)
+        for path in directory.glob('*.bin'):
+            reject_link(path)
+            if not stat.S_ISREG(path.stat().st_mode):
+                raise ValueError('expected a regular generated file')
+            names.add(path.relative_to(root))
+    return names
+
+
+def verify(stage, out, compare):
+    expected = files(stage)
+    if GRANT not in expected or not all(any(p.parent == Path(d) for p in expected) for d in GEAR_DIRS):
+        raise ValueError('incomplete generated mission gear')
+    actual = files(out)
+    if actual - expected:
+        raise ValueError('unexpected .bin in generated output; move it aside before replacing the set')
+    if compare and (actual != expected or any((out / p).read_bytes() != (stage / p).read_bytes() for p in expected)):
+        raise ValueError('mission gear differs from the generated set')
+    return sorted(expected)
+
+
+def build(fx, out, check=False):
+    reject_link(out)
+    if check:
+        with tempfile.TemporaryDirectory() as t:
+            stage = Path(t)
+            generate(fx, stage)
+            verify(stage, out, True)
+        return
+    # Keep all renames on one volume. Never delete an existing output directory.
+    out.mkdir(parents=True, exist_ok=True)
+    lock = out / '.mission-gear.lock'
+    lock.mkdir()  # refuse a concurrent run or unresolved recovery
+    recover = False
+    work = None
+    try:
+        work = Path(tempfile.mkdtemp(prefix='.mission-gear-', dir=out))
+        stage, backup = work / 'new', work / 'old'
+        soids = generate(fx, stage)
+        expected = verify(stage, out, False)
+        installed, saved = [], []
+        try:
+            for p in expected:
+                dest = out / p
+                dest.parent.mkdir(exist_ok=True)
+                if dest.exists():
+                    (backup / p).parent.mkdir(parents=True, exist_ok=True)
+                    dest.replace(backup / p)
+                    saved.append(p)
+                (stage / p).replace(dest)
+                installed.append(p)
+        except BaseException:
+            # Restore backups directly over replacements. Remove only new files we installed.
+            try:
+                for p in reversed(saved):
+                    (backup / p).replace(out / p)
+                for p in reversed(installed):
+                    if p not in saved:
+                        (out / p).unlink()
+            except OSError:
+                recover = True
+                raise RuntimeError('rollback incomplete: preserve the .mission-gear-* backup and lock') from None
+            raise
+        return soids
+    finally:
+        if not recover:
+            if work is not None:
+                shutil.rmtree(work)
+            lock.rmdir()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--fixtures', default=None, help='ps4/fixtures/56578 (default: this repository)')
@@ -174,12 +269,7 @@ def main():
     fx = Path(a.fixtures) if a.fixtures else Path(d1paths.fixtures())
     out = Path(a.out) if a.out else fx / 'characters'
     if a.check:
-        with tempfile.TemporaryDirectory() as t:
-            build(fx, Path(t))
-            for p in sorted(Path(t).rglob('*.bin')):
-                q = out / p.relative_to(t)
-                if not q.is_file() or q.read_bytes() != p.read_bytes():
-                    sys.exit(f'{q} differs from what this generator builds')
+        build(fx, out, check=True)
         print('ok')
         return
     soids = build(fx, out)
