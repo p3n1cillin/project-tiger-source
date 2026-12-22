@@ -8,8 +8,8 @@
 # released at the entrance volume or after 60 s (ours); then kill the engineering squads, after
 # which the portal's end door is opened (when they are dead or after 120 s, ours). The door is
 # also opened if the location is not reached within 120 s (ours). The doors door_a_object and
-# door_b_object are not written: their bundle (0xdf991594) is only in slice set 16, which the
-# capture's run never enters.
+# door_b_object are not written: their bundle (0xdf991594) is only in slice set 16, off this
+# strike's route as far as we know.
 
 venus_portal_1_goto_area_nav engineering_bubble_objective
 venus_portal_1_objective_nav kill_squad_engineering
