@@ -46,6 +46,7 @@ class ItemManagerTests(unittest.TestCase):
             ("/api/talent", {"slot": 1, "node": 0.5}, "choose_talent"),
             ("/api/xp", {"kind": "guardian"}, "set_xp"),
             ("/api/name", {"name": [], "clan": ""}, "set_name"),
+            ("/api/guardians/restore", {"file": []}, "choose_saved_guardian"),
         ]:
             handler.path = path
             with self.subTest(path=path, bad=bad), mock.patch.object(im, action) as fn:
