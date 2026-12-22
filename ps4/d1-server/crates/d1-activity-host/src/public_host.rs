@@ -522,7 +522,7 @@ struct AmbientRuns {
 
 impl AmbientRuns {
     /// What the run is told: the players inside a monitor are summed over the members; a squad is as
-    /// alive as the member who reports the most. `None`: no member reports it any more.
+    /// alive as the member who reports the most. `None`: no member reports this squad any more.
     fn total(&self, host_id: u64, kind: u8, group: u32, index: i16) -> Option<i32> {
         let from = (host_id, kind, group, index, Vec::new());
         let to = (host_id, kind, group, index.saturating_add(1), Vec::new());
@@ -1160,8 +1160,7 @@ impl PublicHost {
     fn start_world(&mut self, key: InstanceKey, host_id: u64, now: Instant) {
         self.host_id = host_id;
         let (Some(services), Some(plan)) = (self.services.clone(), self.plans.get(&key).cloned()) else { return };
-        let shared = self.worlds.clone(); // a handle of its own: start_ambient takes &mut self
-        let Ok(mut worlds) = shared.lock() else { return };
+        let Ok(mut worlds) = self.worlds.lock() else { return };
         // Stream O3: a connection that arrives later is sent only the events that end from now on.
         self.completions_seen = worlds.get(&host_id).map_or(0, |w| w.completions.len());
         let bundles: Vec<u32> = plan.bundles.iter().map(|(h, _)| *h).collect();
@@ -1197,7 +1196,7 @@ impl PublicHost {
     /// `D1_AH_PUBLIC_AMBIENT`: start the instance's ambient run, once (a run that is up, or that
     /// found no script, is left as it is). The shared bridge's own bundle start is not touched. A
     /// destination with no ambient world starts nothing and says so.
-    fn start_ambient(&mut self, key: InstanceKey, host_id: u64, bundles: &[u32], now: Instant) {
+    fn start_ambient(&self, key: InstanceKey, host_id: u64, bundles: &[u32], now: Instant) {
         let Some(make) = self.ambient.clone() else { return };
         let InstanceKey::Bubble { destination, region } = key else { return };
         let Some(world) = ambient_world_of(destination) else {
@@ -1218,9 +1217,6 @@ impl PublicHost {
             }
         }
         let Ok(mut runs) = self.ambient_runs.lock() else { return };
-        runs.last_claim += 1;
-        self.claim = runs.last_claim;
-        runs.claims.insert(self.identity.identity.clone(), self.claim);
         if runs.runs.contains_key(&host_id) || runs.none.contains(&host_id) {
             return;
         }
@@ -1270,14 +1266,25 @@ impl PublicHost {
             runs.counts.keys().filter(|k| k.0 == self.host_id && k.4 == self.identity.identity).cloned().collect();
         let counts: Vec<_> = gone
             .into_iter()
-            .filter_map(|k| {
+            .map(|k| {
                 runs.counts.remove(&k);
-                let live = runs.total(self.host_id, k.1, k.2, k.3)?;
-                Some(crate::sense::SquadCount { group: k.2, kind: k.1, index: k.3, live })
+                // No reporter left: 0, or the run would hold the squad alive for ever.
+                let live = runs.total(self.host_id, k.1, k.2, k.3).unwrap_or(0);
+                crate::sense::SquadCount { group: k.2, kind: k.1, index: k.3, live }
             })
             .collect();
         drop(runs);
         b.on_ambient_sense(&counts, &[]);
+    }
+
+    /// This connection is the identity's newest: taken at every attach, so a later join anywhere
+    /// (the same instance, or the Tower) is never judged by an earlier one's claim.
+    fn claim_membership(&mut self) {
+        if let (true, Ok(mut runs)) = (self.ambient.is_some(), self.ambient_runs.lock()) {
+            runs.last_claim += 1;
+            self.claim = runs.last_claim;
+            runs.claims.insert(self.identity.identity.clone(), self.claim);
+        }
     }
 
     /// Advance the instance's event rotations. Called from the host's tick; any connection to the
@@ -1451,6 +1458,7 @@ impl PublicHost {
                 if let Some(space) = SocialSpace::from_world_name(world) {
                     let key = InstanceKey::Social(space);
                     self.selected = Some(key);
+                    self.claim_membership();
                     let joined = self.registry.lock().ok().map(|mut r| {
                         crate::public_registry::sync_with_responder(&mut r);
                         let j = r.attach(host_id, key, self.identity.clone(), now);
@@ -1574,6 +1582,7 @@ impl PublicHost {
             return None;
         };
         self.selected = Some(key);
+        self.claim_membership();
         let joined = self.registry.lock().ok().map(|mut r| {
             crate::public_registry::sync_with_responder(&mut r);
             let j = r.attach(host_id, key, self.identity.clone(), now);
@@ -2369,6 +2378,13 @@ mod tests {
         a.on_leave(now);
         let told = |count| HostMsg::SquadAlive { bundle: t::AMBIENT_BUNDLE, type_index: t::AMBIENT_SQUAD_INDEX, count };
         assert_eq!(sidecar.lock().unwrap().sent, [told(3), told(3), told(0), told(0)]);
+        // The only member who reports a squad leaves while another stays: the run is told 0.
+        let mut c = template.clone();
+        enter(&mut c, &log, 0xD1A0_0000_0000_0BA4, 3, host, 0);
+        sidecar.lock().unwrap().sent.clear();
+        c.ambient_sense(&[squad(2)], &[]);
+        c.on_leave(now);
+        assert_eq!(sidecar.lock().unwrap().sent, [told(2), told(0)]);
     }
 
     #[test]
@@ -2384,6 +2400,21 @@ mod tests {
         new.on_leave(Instant::now());
         assert!(new.ambient_runs.lock().unwrap().runs.is_empty());
         assert_eq!(sidecar.lock().unwrap().launches, 1);
+    }
+
+    #[test]
+    fn a_patrol_then_the_tower_on_a_new_connection_leaves_no_ghost_there() {
+        let (template, log, _bridge, _sidecar) = ambient_template(true);
+        let (patrol, tower) = (0xD1A0_0000_0000_0BD1, 0xD1A0_0000_0000_0BD2);
+        let (mut a, mut b) = (template.clone(), template.clone());
+        enter(&mut a, &log, 0xD1A0_0000_0000_0BD3, 1, patrol, 0);
+        a.on_leave(Instant::now());
+        let (img, _) = key_join(0, 1);
+        b.on_join(&img, "city_tower", tower, Instant::now());
+        let players = || template.registry().lock().unwrap().get(tower).map_or(0, |i| i.player_count());
+        assert_eq!(players(), 1);
+        b.on_leave(Instant::now());
+        assert_eq!(players(), 0);
     }
 
     #[test]
