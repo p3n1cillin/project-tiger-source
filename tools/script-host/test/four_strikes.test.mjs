@@ -152,6 +152,23 @@ const STRIKES = [
     regions: { baby_shat: 24, dock: 48, technogod: 176 },
     minMembers: 100,
   },
+  {
+    world: "strike_vampire",
+    title: "The Shadow Thief",
+    phaseBundle: "strike_vampire",
+    start: ["launchtubes", "phase_launchtubes_main"],
+    phases: [
+      ["phase_launchtubes_main", "launchtubes"],
+      ["phase_moonthrone_main", "moonthrone"],
+      ...["eye", "pretank", "tank", "chase", "boss", "end"].map((n) => [`phase_moonbay_${n}`, "moonbay"]),
+    ],
+    encounters: { bundle_d733da5c: 0xd733da5c, bundle_b4046ff3: 0xb4046ff3, bundle_9f24395b: 0x9f24395b },
+    unnamed: true,  // no name was found for these bundles: each file is named for its group id
+    binder: "0xf29221f5",
+    regions: { launchtubes: 24, moonthrone: 64, moonbay: 56 },
+    minMembers: 100,
+    doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object", "o_side_door"],
+  },
 ];
 
 const ASSIST_SECONDS = 20; // the lab's usual delay (D1_AH_SCRIPTS_ASSIST), ours
@@ -269,7 +286,7 @@ for (const strike of STRIKES) {
       const errors = [...scripts.errorsByPath].flatMap(([path, list]) => list.map((e) => `${path}:${e}`));
       assert.deepEqual(errors, []);
       for (const [name, group] of Object.entries(strike.encounters)) {
-        assert.equal(bs.api.fnv1(name) >>> 0, group, `${name} is fnv1 of its bundle's group id`);
+        if (!strike.unnamed) assert.equal(bs.api.fnv1(name) >>> 0, group, `${name} is fnv1 of its bundle's group id`);
         assert.ok(existsSync(join(FOLDER, `es/${world}/${world}/${name}.es`)), `${name}.es is the encounter's script`);
       }
     });
@@ -293,7 +310,7 @@ for (const strike of STRIKES) {
         assert.equal(hashOf.get(bs.api.fnv1(name) >>> 0), set, `${name} is the region of slice set ${set}`);
       }
       const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-      assert.deepEqual(synth.notes, ["synthesised a lifetime binder for bundle 0x4786c0e0"], "only the world's group needs one");
+      assert.deepEqual(synth.notes, [`synthesised a lifetime binder for bundle ${strike.binder ?? "0x4786c0e0"}`], "only the world's group needs one");
       const session = await ActivitySession.create({
         activity: world,
         assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },
