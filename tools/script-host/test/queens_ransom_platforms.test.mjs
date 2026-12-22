@@ -19,9 +19,9 @@ const bundlesFile = bundlesPathFor("mission_traitor");
 const skip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesFile ? "D1_BUNDLES_DIR is not set to the content export folder holding mission_traitor.json" : false;
 if (skip) console.log(`# Queen's Ransom platforms skipped: ${skip}`);
 
-// Plays the mission with the lab assist releasing the player waits (60 s here, ours, so the crossing lasts several cycles) and returns,
+// Plays the mission with the lab assist releasing the player waits (60 s here, ours, so the phases last several cycles) and returns,
 // per object row of the blocks bundle, its changes as [script seconds, "create" | "up" | "down" | "delete"].
-async function play({ wipeAt } = {}) {
+async function play({ wipeIn } = {}) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesFile);
   const session = await ActivitySession.create({
@@ -47,6 +47,8 @@ async function play({ wipeAt } = {}) {
         const now = { present: c.state.present, position: c.state.device?.position ?? 0 };  // a new object has no device state until set: it stands at 0
         const was = last[i] ?? { present: false, position: 0 };
         const what = now.present !== was.present ? (now.present ? "create" : "delete") : now.position !== was.position ? (now.position === 1 ? "up" : "down") : undefined;
+        if (what === "create") assert.ok(c.state.incarnation > (was.incarnation ?? 0), `block ${i}: a create with a new incarnation`);
+        now.incarnation = c.state.incarnation;
         if (what) rows[i].push([session.runtime.now, what]);
         last[i] = now;
       }
@@ -56,24 +58,27 @@ async function play({ wipeAt } = {}) {
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
   let wiped;
-  // to the end of phase 4, which is long enough for a block up at the crossing to finish its cycle
-  for (let tick = 1; tick <= 1200 * session.tickHz && phases.phase_tower_outro === undefined; tick++) {
-    take(session.handle({ now: tick, type: "tick" }));
-    if (wipeAt !== undefined && wiped === undefined && session.runtime.now >= phases.phase_tower_cross + wipeAt) {
+  let ended = false;
+  for (let tick = 1; tick <= 1200 * session.tickHz && !ended; tick++) {
+    const out = session.handle({ now: tick, type: "tick" });
+    take(out);
+    ended = out.some((m) => m.type === "ended");
+    if (wipeIn !== undefined && wiped === undefined && session.runtime.now >= phases[wipeIn] + 30) {
       wiped = session.runtime.now;
       take(session.handle({ type: "hard_wipe" }));
     }
   }
+  assert.ok(ended, "the mission ends");
   return { rows, phases, wiped };
 }
 
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 0.3, `${what}: ${a} is not ${b}`);
 
 describe("the platforms over the chasm in Queen's Ransom", { skip }, () => {
-  it("cycles the ten blocks from the crossing phase and stops after the crossing", async () => {
+  it("cycles the ten blocks from the crossing phase and stops after the boss fight", async () => {
     const { rows, phases } = await play();
     const start = phases.phase_tower_cross;
-    const stopped = phases.phase_tower_find;
+    const stopped = phases.phase_tower_outro; // the boss objective ends on the tick the last phase begins
     rows.forEach((changes, row) => {
       const i = row % 5;
       assert.ok(changes.length >= 8, `block ${row} cycles more than once (${changes.length} changes)`);
@@ -87,18 +92,20 @@ describe("the platforms over the chasm in Queen's Ransom", { skip }, () => {
       // the two rows run in step
       assert.deepEqual(changes, rows[i], `block ${row} is in step with the other row`);
       const created = changes.filter(([, what]) => what === "create").map(([at]) => at);
-      assert.ok(created.every((at) => at <= stopped + 0.3), `block ${row} is not created after the crossing`);
-      assert.ok(created.at(-1) + 25 > stopped, `block ${row} ran until the crossing`);
+      assert.ok(created.every((at) => at <= stopped + 0.3), `block ${row} is not created after the boss fight`);
+      assert.ok(created.at(-1) + 25 > stopped, `block ${row} ran until the end of the boss fight`);
     });
   });
 
-  it("runs again after a hard wipe in the crossing phase", async () => {
-    const { rows, phases, wiped } = await play({ wipeAt: 30 });
-    assert.ok(wiped !== undefined && phases.phase_tower_find > wiped);
-    rows.forEach((changes, row) => {
-      const again = changes.filter(([at, what]) => what === "create" && at > wiped + 0.05); // a create on the wipe tick is the old cycle
-      assert.ok(again.length >= 2, `block ${row} cycles again`);
-      near(again[0][0], wiped + 5 * (row % 5), `block ${row} restarts`);
+  for (const phase of ["phase_tower_cross", "phase_tower_find", "phase_tower_kill"]) {
+    it(`runs again after a hard wipe in ${phase}`, async () => {
+      const { rows, wiped } = await play({ wipeIn: phase });
+      assert.ok(wiped !== undefined);
+      rows.forEach((changes, row) => {
+        const again = changes.filter(([at, what]) => what === "create" && at > wiped + 0.05); // a create on the wipe tick is the old cycle
+        assert.ok(again.length >= 1, `block ${row} cycles again`);
+        near(again[0][0], wiped + 5 * (row % 5), `block ${row} restarts`);
+      });
     });
-  });
+  }
 });

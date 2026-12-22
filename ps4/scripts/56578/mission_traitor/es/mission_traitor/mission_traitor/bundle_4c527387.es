@@ -8,13 +8,16 @@
 # starts 5*i s after block 0, and each cycle creates the block, sets its device position to 1
 # after 0.5 s, back to 0 after 11 s, deletes it 3 s later and waits 10 s. The timing is from the
 # 56578 reference notes, one source; we have not observed it. That a block is solid at position 1
-# is an assumption. After stop_blocks() no block is created: one already up finishes its cycle
-# (position 0, then deleted), so a player still on the way is not dropped at once and none stays
-# half-way. A hard wipe in the phase starts the bundle and the phase again, so the cycle runs
-# again; a late joiner gets the rows as they are. Not written: the bundle's two volumes
-# (spawnoverridevolume, dangerous_volume).
+# is an assumption. They run from the crossing phase to the end of the boss fight (the crossing
+# objective is ended by one player, and the others still have to cross); stop_blocks() is called
+# once the boss objective is done, after which the mission only ends. Then no block is created:
+# one already up finishes its cycle (position 0, then deleted). A hard wipe starts this bundle
+# again with the phase, and each phase from the crossing to the boss calls begin_blocks() (a no-op
+# while they run), so the cycle runs again; a late joiner gets the rows as they are. Not written:
+# the bundle's two volumes (spawnoverridevolume, dangerous_volume).
 
 @activity_bundle(0x4c527387)
+bool blocks_running = false
 bool blocks_stopped = false
 static_array<mission_traitor_timed_block, 5> timed_blocks_1
 static_array<mission_traitor_timed_block, 5> timed_blocks_2
@@ -60,11 +63,13 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_blocks():
-    timed_block_0.wake()
-    timed_block_1.wake()
-    timed_block_2.wake()
-    timed_block_3.wake()
-    timed_block_4.wake()
+    if not blocks_running:
+        blocks_running = true
+        timed_block_0.wake()
+        timed_block_1.wake()
+        timed_block_2.wake()
+        timed_block_3.wake()
+        timed_block_4.wake()
 
 def stop_blocks():
     blocks_stopped = true
