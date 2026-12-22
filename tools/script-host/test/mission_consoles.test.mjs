@@ -22,6 +22,7 @@ const CONSOLES = [
   ["act_mars_m01_valley", "scp_placement_monitor", 0x866b68df],
   ["act_mars_m03_penthouse", "pf_placement_m03_button", 0x4b13d95c],
   ["act_mars_m06_subway", "pf_placement_m06_interact", 0x61f2c2cd],
+  ["act_moon_m1_launchtubes", "pf_placement_m1_terminal", 0xc4e501ec],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.

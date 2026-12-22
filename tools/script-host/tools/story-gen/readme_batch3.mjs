@@ -250,7 +250,7 @@ const DARK_BEYOND = {
   phases: [
     ["1", "`phase_intro_cin`", "`accelerator` (9, the start)", "none (inferred)", "none", "ready, then the introduction cinematic until it is done"],
     ["2", "`phase_1_accelerator`", "`accelerator`", "explore, button_a, defend", "`bundle_2495f541`", "the interior squads; the button used; the drop, north, east and pike squads, each done once dead or used (ours)"],
-    ["3", "`phase_moonbase`", "`accelerator`", "moonbase terminal", "none", "a 10 s wait (open value: ours)"],
+    ["3", "`phase_moonbase`", "`accelerator`", "moonbase terminal", "none", "the terminal used (180 s at most, ours)"],
     ["4", "`phase_goto_launchtubes`", "`moonbase` (48)", "goto", "none", "the goto at its trigger bound to the `launchtubes` location"],
     ["5", "`phase_3_launchtubes`", "`launchtubes`", "find_guardian, button_false", "`bundle_43f9e8c0`", "the helipad squads, `pt_guardian_down` (inferred), then the button used"],
     ["6", "`phase_door_launchtubes`", "`launchtubes`", "kill_all", "`bundle_43f9e8c0`", "the gate objects and squads, done once the squads are dead (ours)"],
@@ -261,8 +261,8 @@ const DARK_BEYOND = {
   regionNote: "Regions: a phase's region is the slice its first objective is active in (the terminal objective is active in 8 until 48 is entered); the introduction, accelerator and terminal phases are in `accelerator`, the walk in `moonbase`, the rest in `launchtubes`.",
   replay: "`phase_intro_cin` begins at 0 s, `phase_1_accelerator` 21, `phase_moonbase` 133, `phase_goto_launchtubes` 145, `phase_3_launchtubes` 169, `phase_door_launchtubes` 215, `phase_4_launchtubes` 239, `phase_5_launchtubes` 260, `phase_launchtubes_complete` 345, `activity_complete` at about 370 s with 17 assists",
   members: 102,
-  openValues: "- 75 s, then 1 s and 2 s: the reference waits up to 75 s for the moonbase terminal's use (`phase_moonbase`); the use is not wired here, so the whole 75 s is waited (ours), then the reference's 1 s and 2 s.\n- 3 s: the wait before the activity completes (`phase_launchtubes_complete`). Open value, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
-  openList: "Open: the two cinematic phases' places; what completes the terminal objective and each button; what `pt_guardian_down`, `pt_wizard` and the trigger groups gate; the wizard spawn; the sequences.",
+  openValues: "- 180 s, then 1 s and 2 s: how long the script waits for the moonbase terminal's use (`phase_moonbase`; ours, the reference caps it at 75 s), then the reference's 1 s and 2 s.\n- 180 s: how long `button_false` and `button_ghost` are waited on before the script goes on (ours). Their objects carry no identifier, so each is bound to its objective object's (our pairing, by the row names).\n- 3 s: the wait before the activity completes (`phase_launchtubes_complete`). Open value, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
+  openList: "Open: the two cinematic phases' places; what completes each button; what `pt_guardian_down`, `pt_wizard` and the trigger groups gate; the wizard spawn; the sequences.",
   notWritten: [
     "The mission's dialogue and music sequences, the cinematics' contents and the objectives' own incoming and completion lines beyond waiting on them.",
     "The phases' trigger groups and volumes (`tg_m1_accel_combat`, `tg_moon_m1_door_so`, `tg_moon_m1_climax_so` and their volumes), the music triggers, `tv_obj_defend`, `tv_loot`, the wizard trigger's use, the action points and the objectives' phase-side objects and squads.",

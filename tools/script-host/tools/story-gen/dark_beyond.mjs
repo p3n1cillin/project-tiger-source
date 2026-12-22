@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
+import { INTERACT_CLASS, consoleEncounter, consoleWait, listenerBind } from "./common.mjs";
 import { DROP_FROM, SHIP_CAP, SHIP_RUNTIME, flyIn, flyOut } from "./moon_ship.mjs";
 
 export const W = "act_moon_m1_launchtubes";
 // No name was found for the mission's two encounter bundles: each is a file named for its group id (ours).
 const ACC = "bundle_2495f541";
 const LT = "bundle_43f9e8c0";
+const TERM = "bundle_c4e501ec"; // the moonbase bundle that holds the terminal (no name found for it)
 
 // ---- the reference's squads, tasks and ship paths, as tables (tasks are tasks of the bundle's objectives in the export) ---------------
 const ALL = ["sq_interior_back", "sq_interior_melee", "sq_interior_front", "sq_drop_initial", "sq_drop_a", "sq_drop_c", "sq_drop_d"];
@@ -57,7 +58,7 @@ export const spec = {
   pad: 28,
   extraClasses: [
     [`${W}_cutscene`, CUTSCENE],
-    [`${W}_interact`, INTERACT_CLASS(W, "Used by the button placements (button_a, button_false and button_ghost).")],
+    [`${W}_interact`, INTERACT_CLASS(W, "Used by the button placements (button_a, button_false and button_ghost) and the moonbase terminal.", { listener: true })],
   ],
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and from when, is capture (see the README). The sequence and audio bundles are not written.`,
   rootComment: `The Dark Beyond (world ${W}; activity 174 and the activities that name the same world). The root starts nothing of its own: it declares the nine phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_intro_cin, the introduction cinematic) and of phase_4_launchtubes (its cinematic, between the door and the fifth phase) are inferred, and phase_launchtubes_complete is the last by the capture; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics' contents and checkpoints are not written.`,
@@ -115,10 +116,11 @@ sleep(7)`,
       name: "phase_moonbase",
       region: "accelerator",
       short: "the moonbase terminal",
-      comment: `the moonbase terminal. One objective, pf_obj_moonbase_m1_terminal (no trigger of its own; its interactable object is not written), active in slice 8 until slice 48 is entered (capture). The 56578 reference waits for the terminal's use for up to 75 seconds (the Ghost talks while it is up; in the run it was written from the objective cleared 77 s after it came up with no interaction on the wire), then a second, then two more for the Ghost's last line; here nothing completes it, so the objective is done after those 78 s (the audio sequences are not written). Ours: the terminal's use is not wired.`,
+      comment: `the moonbase terminal. One objective, pf_obj_moonbase_m1_terminal (no trigger of its own), active in slice 8 until slice 48 is entered (capture). Its console is pf_placement_m1_terminal in the bundle ${TERM}: the objective is done once a player has used it, or after 180 s (ours; the 56578 reference caps its wait at 75 s), then a second, then two more for the Ghost's last line (the audio sequences are not written).`,
       objectives: ["pf_obj_moonbase_m1_terminal"],
+      encs: [TERM],
       body: `pf_obj_moonbase_m1_terminal.announce()
-sleep(75)  # the reference's wait for the terminal's use, which it caps at 75 s
+${consoleWait(TERM)}
 sleep(1)
 sleep(2)
 pf_obj_moonbase_m1_terminal.finish()`,
@@ -145,6 +147,7 @@ pf_objective_goto.finish()`,
       objectives: ["pf_gen_obj_find_guardian", "pf_objective_button_false"],
       trigs: ["pt_guardian_down"],
       instances: [[`${W}_interact`, "pf_placement_button_false"]],
+      userImport: [listenerBind(W, W, "phase_3_launchtubes", "pf_placement_button_false", "pf_objective_button_false")].filter(Boolean).map((b) => b.line),
       encs: [LT],
       body: `pf_gen_obj_find_guardian.announce()
 ${LT}.begin_helipad()
@@ -153,7 +156,7 @@ sleep(1)
 pf_gen_obj_find_guardian.finish()
 pf_objective_button_false.announce()
 pf_placement_button_false.arm()
-sleep_until(pf_placement_button_false.used())
+sleep_until_timeout(pf_placement_button_false.used(), 180)  # stand-in, ours: an unreported use never stops the mission
 sleep(1)
 sleep(6)
 pf_objective_button_false.finish()`,
@@ -223,14 +226,16 @@ tg_moon_m1_climax_so.deactivate()`,
       comment: `the end. One objective, pf_objective_button_ghost (no trigger of its own; its phase-side object is not written): an interaction (the phase's pf_placement_button_ghost: an object with an interactable), done once used (ours). The mission then ends as the 56578 reference notes have it: the activity completes on the pickup and the lifetime ends the game 30 s after the results (the value the #506 scripts use).`,
       objectives: ["pf_objective_button_ghost"],
       instances: [[`${W}_interact`, "pf_placement_button_ghost"]],
+      userImport: [listenerBind(W, W, "phase_launchtubes_complete", "pf_placement_button_ghost", "pf_objective_button_ghost")].filter(Boolean).map((b) => b.line),
       body: `pf_objective_button_ghost.announce()
 pf_placement_button_ghost.arm()
-sleep_until(pf_placement_button_ghost.used())
+sleep_until_timeout(pf_placement_button_ghost.used(), 180)  # stand-in, ours: an unreported use never stops the mission
 pf_objective_button_ghost.finish()
 set_activity_complete()`,
     },
   ],
   encounters: [
+    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
     {
       bundle: ACC,
       id: 0x2495f541,
