@@ -1474,11 +1474,13 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
 static u64 g_tg_bloom[64];  // 4096 bits; set for every address a target ever used
 static inline u32 tg_bloom_bit(u64 addr) { return (u32)((addr >> 8) * 0x9E3779B1u >> 20) & 4095; }
 static inline int tg_maybe(u64 addr) { u32 b = tg_bloom_bit(addr); return (g_tg_bloom[b >> 6] >> (b & 63)) & 1; }
+// D.tg[i].addr again, packed: a Target is several cache lines, and every sampled texture looks through them all
+static u64 g_tg_addr[MAX_TARGETS];
 static Target* find_target(u64 addr) {
     if (!tg_maybe(addr)) return NULL;
     Target* best = NULL;
     for (int i = 0; i < D.ntg; i++)
-        if (D.tg[i].addr == addr && (!best || D.tg[i].stamp > best->stamp)) best = &D.tg[i];
+        if (g_tg_addr[i] == addr && (!best || D.tg[i].stamp > best->stamp)) best = &D.tg[i];
     return best;
 }
 static void retire_image(VkImage img, VkDeviceMemory mem, VkImageView view) {
@@ -1659,8 +1661,9 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     if (!w || !h || w > 16384 || h > 16384 || fmt == VK_FORMAT_UNDEFINED) return NULL;
     Target* newest = find_target(addr);
     for (int i = 0; i < D.ntg; i++) {
+        if (g_tg_addr[i] != addr) continue;
         Target* t = &D.tg[i];
-        if (t->addr == addr && t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth) {
+        if (t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth) {
             if (t->layers < layers) promote_layers(t, layers);
             if (ew > t->w || eh > t->h) grow_extent(t, ew, eh);
             if (newest && newest != t && newest->wstamp > t->wstamp) carry_alias(newest, t);
@@ -1693,7 +1696,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
                    ew, eh, ew < w ? ew : w, eh < h ? eh : h, (int)fmt);
         }
     }
-    t->addr = addr;
+    t->addr = g_tg_addr[t - D.tg] = addr;
     { u32 b = tg_bloom_bit(addr); g_tg_bloom[b >> 6] |= 1ull << (b & 63); }
     t->kw = w;
     t->kh = h;
@@ -1703,7 +1706,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     t->depth = depth;
     t->layers = layers;
     t->stamp = ++D.stamp_ctr;
-    if (make_image(t)) { t->addr = 0; return NULL; }
+    if (make_image(t)) { t->addr = g_tg_addr[t - D.tg] = 0; return NULL; }
     if (newest && newest->wstamp) carry_alias(newest, t);
     return t;
 }
