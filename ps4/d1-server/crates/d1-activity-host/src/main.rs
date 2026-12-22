@@ -836,6 +836,7 @@ fn main() -> anyhow::Result<()> {
                                 team0,
                                 team_minus1,
                                 personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
+                                cast: None,
                             });
                         }
                     }
@@ -896,6 +897,25 @@ fn main() -> anyhow::Result<()> {
                                 frames.insert(key.clone(), built);
                             }
                             let (team0, team_minus1) = frames[&key].clone();
+                            // #1306: a social space also needs its frames without the table (see CastFrames).
+                            let social = d1_activity_host::open_world::SocialSpace::from_world_name(&p.world.name).is_some();
+                            let cast = match world_params.authority.clone().filter(|_| social) {
+                                Some(authority) => {
+                                    let bare = d1_oracle::sensor::SensorPhaseUpdate { authority: None, ..world_params.clone() };
+                                    let build = |team: i32| {
+                                        let q = d1_activity_host::sensor_list::params_for_list(&bare, p.group, team, &p.list)
+                                            .map_err(|e| anyhow::anyhow!("D1_AH_WORLDS activity {}: {e:#}", p.index))?;
+                                        Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&q)?)
+                                    };
+                                    Some(d1_activity_host::state::CastFrames {
+                                        authority,
+                                        team0: build(0)?,
+                                        team_minus1: build(-1)?,
+                                        personal: d1_activity_host::generated::personal_frames(player_bundle, &p.world.name, &bare, p.group, &p.list),
+                                    })
+                                }
+                                None => None,
+                            };
                             // ⭐ D1_AH_WORLDS_PLAYER_BUNDLE=1: the joining client's player bundle is
                             // valued on the world's lowest kind-12 lifetime-group record; the frames
                             // are rebuilt per join (state.rs) with that client's key.
@@ -910,6 +930,7 @@ fn main() -> anyhow::Result<()> {
                                 team0,
                                 team_minus1,
                                 personal,
+                                cast,
                             });
                             added += 1;
                         }
