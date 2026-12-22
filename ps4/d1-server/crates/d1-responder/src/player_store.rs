@@ -7240,6 +7240,8 @@ fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
 /// [`run_objective`]'s and [`count_crucible`]'s change of one held item; `edit` answers whether it changed anything.
 /// `reading`: whether the client takes its pushes. Once it did not in the whole wait, nothing more is waited for or
 /// written over the push it left: the count is saved and served at the next sign-on.
+/// shortcut: a push of this same item left from before is delivered then and sets the older count; replace it here if
+/// one item is ever counted twice while its player is away.
 fn change_objective(m: &Mutex<Store>, content: u16, what: &str, reading: &mut bool, edit: impl FnOnce(&mut [u8]) -> Result<bool, String>) -> anyhow::Result<String> {
     use crate::vendor::{decode_object, encode, oracle_path, unique_name};
     let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
