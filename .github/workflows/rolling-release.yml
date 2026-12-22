@@ -1,8 +1,6 @@
-# Rolling tester releases: when the client side changed, build the Windows tester zip here and publish it as the next
-# patch release (vX.Y.Z -> vX.Y.(Z+1)). The launcher's updater and the VPS-side ops pickup take it from there.
-#   schedule:          every 6 h; builds only when the emulator commit (fork d1) differs from the one in the last release's
-#                      RELEASE.txt, or tools/launcher/, tools/ps4_setup/, linux/, ps4/profiles/, ps4/scripts/ or tools/release/
-#                      changed since the last release's source commit. At most one release per 6 h.
+# Tester releases: build the Windows tester zip here and publish it as the next patch release (vX.Y.Z -> vX.Y.(Z+1)).
+# The launcher's updater and the VPS-side ops pickup take it from there. Started by hand only: nothing reaches players
+# that nobody chose to release (it ran every 6 h until 22 December 2026).
 #   workflow_dispatch: dry_run=true (the default) builds the zip and uploads it as a workflow artifact, publishing nothing,
 #                      whether or not anything changed.
 # The release is a normal one (not draft, not pre-release, and not marked "Latest" on GitHub: the site publishes it after its checks, and the launcher follows the site). Its body first says "rolling-pending"; once the Linux and macOS
@@ -16,8 +14,6 @@
 # Secrets: none beyond the workflow's own token.
 name: rolling-release
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       dry_run: { description: "Build only: publish nothing", type: boolean, default: true }
@@ -62,7 +58,6 @@ jobs:
           published="$(jq -r .publishedAt last.json)"
           jq -r .body last.json > last-notes.txt
           : > last-RELEASE.txt
-          min=6; [ "$DRY_RUN" = true ] && min=0
           # Cheap path first: the notes of rolling releases carry both commits. Only an older release makes us read its zip.
           if ! { grep -q '^Source commit (' last-notes.txt && grep -q '^Emulator commit (' last-notes.txt; }; then
             if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'ProjectTiger-tester-*.zip' --output last.zip 2>/dev/null; then
@@ -73,7 +68,7 @@ jobs:
             fi
           fi
           python3 -I tools/release/rolling_plan.py plan --last-published "$published" --notes-file last-notes.txt \
-            --release-txt last-RELEASE.txt --emulator-head "$emu" --min-hours "$min" > plan.txt
+            --release-txt last-RELEASE.txt --emulator-head "$emu" --min-hours 0 > plan.txt
           cat plan.txt
           grep -E '^(build|reason|version|tag|range)=' plan.txt >> "$GITHUB_OUTPUT"
           echo "emulator=$emu" >> "$GITHUB_OUTPUT"
@@ -163,7 +158,7 @@ jobs:
               elif [ "$dispatched" != "$GITHUB_SHA" ]; then
                 state=moved
                 finish
-                echo "::error::No release: $GITHUB_REF_NAME moved to $dispatched while CI was being started for $GITHUB_SHA, so the CI run is for another commit. The next scheduled run will pick up the new head."
+                echo "::error::No release: $GITHUB_REF_NAME moved to $dispatched while CI was being started for $GITHUB_SHA, so the CI run is for another commit. Start the release again for the new head."
                 exit 1
               fi
             fi
