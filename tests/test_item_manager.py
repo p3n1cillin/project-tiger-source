@@ -1,4 +1,5 @@
 import importlib.util
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import struct
@@ -54,6 +55,46 @@ class ItemManagerTests(unittest.TestCase):
         im.validate_post("/api/give", {"content": "12", "quantity": 1})
         im.validate_post("/api/select", {})
         im.validate_post("/api/name", {"name": "", "clan": ""})
+
+    def test_complete_distinct_snapshot_generations_and_save_rollback(self):
+        im = self.im
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            src, saved, backups = root / "source", root / "saved", root / "backups"
+            src.mkdir()
+            for key, val in (("HOSTED", False), ("SAVED_DIR", str(saved)), ("BACKUPS", str(backups))):
+                stack.enter_context(mock.patch.object(im, key, val))
+            stack.enter_context(mock.patch.object(im, "_store_dir", return_value=str(src)))
+            stack.enter_context(mock.patch.object(im, "_push_path", return_value=None))
+            stack.enter_context(mock.patch.object(im, "read_store", return_value={}))
+            stack.enter_context(mock.patch.object(im.time, "strftime", side_effect=lambda fmt: fmt.replace("%Y%m%d-%H%M%S", "20010101-010101")))
+            (src / "first.json").write_text("1")
+            gen1 = Path(im.backup_store("pre-test"))
+            im.keep()
+            (src / "first.json").unlink()
+            (src / "second.json").write_text("2")
+            gen2 = Path(im.backup_store("pre-test"))
+            self.assertNotEqual(gen1, gen2)
+            self.assertEqual((gen1 / "first.json").read_text(), "1")
+            self.assertEqual((gen2 / "second.json").read_text(), "2")
+            im.keep()
+            self.assertEqual([f.name for f in saved.iterdir()], ["second.json"])
+            im.keep()  # a second plain backup within the same second
+            prior = sorted(p.name for p in backups.iterdir())
+            with mock.patch.object(im.shutil, "copy2", side_effect=OSError("copy failed")):
+                for fn in (im.keep, lambda: im.backup_store("pre-test")):
+                    with self.assertRaises(OSError):
+                        fn()
+            self.assertEqual(sorted(p.name for p in backups.iterdir()), prior)
+            real_rename = os.rename
+            def fail_publish(a, b):
+                if Path(a).name == "copy" and Path(b) == saved:
+                    raise OSError("publish failed")
+                return real_rename(a, b)
+            with mock.patch.object(im.os, "rename", side_effect=fail_publish), self.assertRaises(OSError):
+                im.keep()
+            self.assertEqual((saved / "second.json").read_text(), "2")
+            self.assertEqual(sorted(p.name for p in backups.iterdir()), prior)
 
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")

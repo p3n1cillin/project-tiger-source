@@ -24,6 +24,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1914,17 +1915,49 @@ def choose_talent(slot, node):
     return r
 
 
+def _move_to_backup(source, stamp):
+    """Reserve one generation name without exposing a partial directory."""
+    os.makedirs(W(BACKUPS), exist_ok=True)
+    index = 0
+    while True:
+        name = stamp if not index else f"{stamp}-{index:08d}"
+        index += 1
+        dest = os.path.join(BACKUPS, name)
+        claim = os.path.join(BACKUPS, "." + name + ".claim")
+        try:
+            with open(W(claim), "x"):
+                pass
+        except FileExistsError:
+            continue
+        try:
+            if not os.path.lexists(dest):
+                os.rename(W(source), W(dest))
+                return dest
+        finally:
+            os.unlink(W(claim))
+
+
+def _stage_store(dest):
+    os.mkdir(W(dest))
+    source = _store_dir()
+    names = sorted(_store_jsons(source))
+    for name in names:
+        shutil.copy2(os.path.join(source, name), W(os.path.join(dest, name)))
+    if sorted(os.listdir(dest)) != names or sorted(_store_jsons(source)) != names:
+        raise Refused("the store changed while it was being copied; try again")
+
+
 def backup_store(tag):
-    """Copy the player store before a write, keeping the ten most recent copies of this kind (hosted: three in all)."""
+    """Make a complete, distinct snapshot before pruning older generations."""
     root = BACKUPS
-    dest = os.path.join(root, time.strftime(f"{tag}-%Y%m%d-%H%M%S"))
-    os.makedirs(W(dest), exist_ok=True)
-    store_dir = _store_dir()
-    for f in _store_jsons(store_dir):
-        shutil.copy2(os.path.join(store_dir, f), W(os.path.join(dest, f)))
-    old = sorted(d for d in (os.listdir(root) if os.path.isdir(root) else []) if d.startswith(tag + "-"))
+    os.makedirs(W(root), exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=W(root), prefix=".staging-") as stage:
+        copy = os.path.join(stage, "copy")
+        _stage_store(copy)
+        dest = _move_to_backup(copy, time.strftime(f"{tag}-%Y%m%d-%H%M%S"))
+    old = sorted(d for d in os.listdir(root) if d.startswith(tag + "-"))
     for d in old[:-BACKUP_KEEP]:
-        shutil.rmtree(os.path.join(root, d), ignore_errors=True)
+        shutil.rmtree(W(os.path.join(root, d)), ignore_errors=True)
     if HOSTED:
         _prune_backups(root, BACKUP_KEEP)
     return dest
@@ -2077,15 +2110,20 @@ def keep():
     if push_path and os.path.exists(push_path):
         raise Refused("a change is still waiting for the game: keep it once it has been delivered")
     read_store()
-    if os.path.isdir(SAVED_DIR):
-        backup = os.path.join(BACKUPS, time.strftime("%Y%m%d-%H%M%S"))
-        shutil.copytree(SAVED_DIR, W(backup), symlinks=HOSTED)
-        if HOSTED:
-            _prune_backups(BACKUPS, BACKUP_KEEP)
-    os.makedirs(W(SAVED_DIR), exist_ok=True)
-    store_dir = _store_dir()
-    for f in _store_jsons(store_dir):
-        shutil.copy2(os.path.join(store_dir, f), W(os.path.join(SAVED_DIR, f)))
+    parent = os.path.dirname(SAVED_DIR)
+    os.makedirs(W(parent), exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=W(parent), prefix=".saving-") as stage:
+        copy = os.path.join(stage, "copy")
+        _stage_store(copy)
+        previous = _move_to_backup(SAVED_DIR, time.strftime("%Y%m%d-%H%M%S")) if os.path.isdir(SAVED_DIR) else None
+        try:
+            os.rename(W(copy), W(SAVED_DIR))
+        except OSError:
+            if previous is not None and not os.path.lexists(SAVED_DIR):
+                os.rename(W(previous), W(SAVED_DIR))
+            raise
+    if HOSTED and os.path.isdir(BACKUPS):
+        _prune_backups(BACKUPS, BACKUP_KEEP)
     return {"ok": True, "message": "Kept: this Guardian is copied to saved-guardian (the previous copy is in saved-guardian-backups)"}
 
 
