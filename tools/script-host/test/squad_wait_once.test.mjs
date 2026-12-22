@@ -27,7 +27,8 @@ const SECONDS = 7200;
 //    squads_dead()/fight() wait, so it has no wait instance (the count is read as it is).
 //  - mission_pug: every squad of its last fight (sq_worshippers_final, sq_sepiks_final ...) has no member archetype in the export, so no body is ever
 //    placed and nothing can be reported: the rule leaves them on the plain count (released at once, as before).
-const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "mission_pug"]);
+//  - moon_portal_2: the last kill wait is boss_dead(), a flag the ogre's own flow sets, not a squads_dead() wait.
+const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "mission_pug", "moon_portal_2"]);
 
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => /\.(es|esu|esp)$/.test(f));
 const worlds = existsSync(SCRIPTS)
