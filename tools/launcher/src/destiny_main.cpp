@@ -1127,8 +1127,10 @@ void chooseGameRunner(const std::wstring& root) {
     if (!d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))).native) return;
     const std::wstring dir = root + L"\\bin\\native";
     if (!app.hosted || !exists(dir + L"\\shadPS4.exe") || !exists(dir + L"\\SDL3.dll")) {
-        const std::wstring why = app.hosted ? L"this install has no native files (bin\\native)" : L"it needs Our servers or the Test server";
+        const bool files = exists(dir + L"\\shadPS4.exe") && exists(dir + L"\\SDL3.dll");
+        const std::wstring why = files ? L"it needs Our servers or the Test server" : L"this install has no native files (bin\\native)";
         logEvent(L"Run without the emulator: not used, " + why + L"; Play uses the emulator");
+        if (!files) return;  // Settings doesn't show the option without the files, so it can't be turned off there: nothing to warn about
         app.gameWarning = L"Run without the emulator is on, but " + why + L". Playing with the emulator.";
         return;
     }
