@@ -41,7 +41,8 @@ obj_s1_phase00_m1.finish()`,
       objectives: ["obj_s1_phase01_m1", "obj_s1_phase01_m2"],
       trigs: ["pt_wake_trash01", "pt_wake_playfight01", "pt_refinery_central01"],
       encs: [REF],
-      body: `${REF}.raise_grid()
+      body: `pt_refinery_central01.reset()  # armed before the lines: a fast party may pass the volume during them
+${REF}.raise_grid()
 obj_s1_phase01_m1.announce()
 sleep_until(pt_wake_trash01.is_triggered() or obj_s1_phase01_m1.reached())
 ${REF}.place_trash()
@@ -97,8 +98,10 @@ obj_s1_phase03_m1.finish()`,
       trigs: ["pt_play_s01_x100_s01_x110"],
       decls: [["object", "o_cosmo_strike01_door01"]],
       encs: [BLAST],
-      body: `obj_s1_phase04_m1.announce()
-sleep_until(pt_play_s01_x100_s01_x110.is_triggered())
+      body: `pt_play_s01_x100_s01_x110.reset()  # armed before the lines
+obj_s1_phase04_m1.announce()
+# the party can pass the volume during phase03's completion line, before this phase can arm it: the wait is bounded
+sleep_until_timeout(pt_play_s01_x100_s01_x110.is_triggered(), 30)  # open value: ours
 ${BLAST}.begin_tank()
 sleep_until(${BLAST}.tank_cleared())
 obj_s1_phase04_m1.finish()
@@ -115,6 +118,7 @@ o_cosmo_strike01_door01.set_device_position(1)`,
       encs: [SHIP],
       body: `o_cosmo_strike01_hangar_door01.create()
 o_cosmo_strike01_hangar_door01.set_device_position(1)
+${SHIP}.arm_entry()
 obj_s1_phase05_m1.announce()
 sleep_until(obj_s1_phase05_m1.reached())
 obj_s1_phase05_m1.finish()
@@ -224,7 +228,11 @@ def tank_cleared():
         e.bools.push("guards_done = false", "boss_done = false");
         e.trig("pt_arenaentry01");
         e.member("sq_bossbattle_boss01__servitor");
-        return `def begin_guards():
+        return `# armed at the phase's start, before the lines: a fast party may pass the volume during them
+def arm_entry():
+    pt_arenaentry01.reset()
+
+def begin_guards():
     sc_guards.wake()
 
 script sc_guards():

@@ -20,6 +20,7 @@ script complete(): pass
 script main():
     o_cosmo_strike01_hangar_door01.create()
     o_cosmo_strike01_hangar_door01.set_device_position(1)
+    enc_ship_portal1.arm_entry()
     obj_s1_phase05_m1.announce()
     sleep_until(obj_s1_phase05_m1.reached())
     obj_s1_phase05_m1.finish()

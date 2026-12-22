@@ -19,9 +19,10 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_play_s01_x100_s01_x110.reset()  # armed before the lines
     obj_s1_phase04_m1.announce()
-    pt_play_s01_x100_s01_x110.reset()
-    sleep_until(pt_play_s01_x100_s01_x110.is_triggered())
+    # the party can pass the volume during phase03's completion line, before this phase can arm it: the wait is bounded
+    sleep_until_timeout(pt_play_s01_x100_s01_x110.is_triggered(), 30)  # open value: ours
     enc_blast_portal1.begin_tank()
     sleep_until(enc_blast_portal1.tank_cleared())
     obj_s1_phase04_m1.finish()

@@ -25,6 +25,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    pt_refinery_central01.reset()  # armed before the lines: a fast party may pass the volume during them
     enc_refinery_portal1.raise_grid()
     obj_s1_phase01_m1.announce()
     pt_wake_trash01.reset()
@@ -36,6 +37,5 @@ script main():
     sleep_until(obj_s1_phase01_m1.reached())
     obj_s1_phase01_m1.finish()
     obj_s1_phase01_m2.announce()
-    pt_refinery_central01.reset()
     sleep_until(pt_refinery_central01.is_triggered())
     obj_s1_phase01_m2.finish()

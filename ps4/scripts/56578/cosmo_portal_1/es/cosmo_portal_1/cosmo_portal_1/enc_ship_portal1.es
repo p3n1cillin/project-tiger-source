@@ -187,11 +187,14 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# armed at the phase's start, before the lines: a fast party may pass the volume during them
+def arm_entry():
+    pt_arenaentry01.reset()
+
 def begin_guards():
     sc_guards.wake()
 
 script sc_guards():
-    pt_arenaentry01.reset()
     sleep_until(pt_arenaentry01.is_triggered())
     fight([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], [])
     guards_done = true
