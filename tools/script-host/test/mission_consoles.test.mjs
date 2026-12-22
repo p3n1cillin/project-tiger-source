@@ -25,6 +25,8 @@ const CONSOLES = [
   ["act_moon_m1_launchtubes", "pf_placement_m1_terminal", 0xc4e501ec],
   ["mars_portal_2_com01", "pf_obj_mesa_garage_placement", 0x77e0c26a],
   ["strike_turtle_dlc03", "pf_i_door_placement", 0xa576c04e],
+  ["strike_dolphin_dlc03", "pf_strike_ghost01", 0x7c0c3adf],
+  ["strike_dolphin_dlc03", "pf_strike_ghost02", 0xf4ebf7bc],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.
