@@ -472,7 +472,10 @@ class SessionDryRun(unittest.TestCase):
         (self.appdata / 'd1reimagined' / 'tester-key.txt').write_text(text)
 
     def dry(self, session, settings, env=None):
-        env = {'D1_ROOT': str(self.lab), 'LOCALAPPDATA': str(self.appdata), **(env or {})}
+        # Tester mode comes from either D1_GAME or the user's saved paths. Only the
+        # cases explicitly supplying a game directory should exercise tester mode.
+        env = {'D1_ROOT': str(self.lab), 'LOCALAPPDATA': str(self.appdata),
+               'D1_PATHS_CONFIG': str(self.tmp / 'paths.json'), 'D1_GAME': '', **(env or {})}
         (self.tmp / 'launcher.env').write_text(settings, encoding='utf-8')
         return run_pwsh(['-File', str(SESSION), '-Session', session, '-Name', 't-hosted', '-Settings',
                          str(self.tmp / 'launcher.env'), '-DryRun'], env, timeout=300)
