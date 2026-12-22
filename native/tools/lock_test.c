@@ -61,6 +61,9 @@ static void test_rename(void) {
     fclose(f); remove("ren.b");
     errno = 0;
     OK(rename("ren.a", "ren.b") && errno == ENOENT);
+    OK(!mkdir("ren.d", 0)); put("ren.b", "old");
+    OK(rename("ren.d", "ren.b"));
+    remove("ren.b"); _rmdir("ren.d");
 }
 
 int main(void) {

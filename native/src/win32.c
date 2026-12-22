@@ -171,7 +171,8 @@ int d1w_truncate(const char* path, long long len) {
 }
 
 int d1w_rename(const char* from, const char* to) {
-    if (MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING)) return 0;
+    DWORD at = GetFileAttributesA(from);  // a directory never takes a file's place
+    if (MoveFileExA(from, to, at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY) ? 0 : MOVEFILE_REPLACE_EXISTING)) return 0;
     DWORD e = GetLastError();
     errno = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? ENOENT : e == ERROR_NOT_SAME_DEVICE ? EXDEV : EACCES;
     return -1;
