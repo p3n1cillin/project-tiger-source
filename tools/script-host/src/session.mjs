@@ -16,7 +16,7 @@ import { ArenaAssist } from "./arena_assist.mjs";
 import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
-import { bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
+import { bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers } from "./named_members.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -282,6 +282,7 @@ export class ActivitySession {
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       down: this.squadDown, entered: this.entered, flow: this.reportFlow, stateOnly: this.stateOnly,
     });
+    bindDeviceReset(this.runtime);
     // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
     this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.

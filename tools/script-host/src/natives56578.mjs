@@ -45,6 +45,32 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
   };
 }
 
+// A hard wipe puts a row back through the runtime's journal, which does not know the "device" kind: it would resend the old
+// stamp (the client ignores a lower one) or drop the row, and leave the script's position. So each device row the journal hands
+// the reset is given what to go back to: the position before the phase (at the host's start, for a restarted encounter's row;
+// 0, the default, where none was sent) one stamp past the newest. What the reset then sends, the script's state takes.
+export function bindDeviceReset(runtime) {
+  const { context, journal } = runtime;
+  const rows = journal.rows.bind(journal);
+  journal.rows = (also) =>
+    rows(also).map((row) => {
+      if (row.kind !== "device" || row.current === row.origin) return row;
+      const revision = Math.max(row.before?.state.revision ?? 0, row.current.state.revision) + 1;
+      const back = (was) => ({ item: row.item, kind: "device", state: { position: was?.state.position ?? 0, revision } });
+      return { ...row, before: back(row.before), origin: back(row.origin) };
+    });
+  const restored = journal.noteRestored.bind(journal);
+  journal.noteRestored = (change) => {
+    if (change.kind === "device") {
+      const { bundle, typeId, typeIndex } = change.item;
+      const state = context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
+      state.devicePosition = change.state.position;
+      state.deviceRevision = change.state.revision;
+    }
+    return restored(change);
+  };
+}
+
 // The verbs, with what they answer and what is known. From the coverage
 // report (tools/coverage.mjs): each was called by a 56578 activity and
 // answered by nobody.
@@ -97,6 +123,7 @@ export function installNatives56578(bs, log) {
         bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
         const state = self.context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
         state.devicePosition = Number(args[0]) || 0;
+        // shortcut: ignores a client-reported stamp; take the newer of the two once the host sends a device sense.
         state.deviceRevision += 1;
         const { devicePosition: position, deviceRevision: revision } = state;
         self.writer.set(self.row, { kind: "device", state: { position, revision } }, `device position ${position} stamp ${revision}`);
