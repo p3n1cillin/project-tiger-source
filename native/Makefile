@@ -24,10 +24,11 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test
+check-interp: build/audio_port_lifetime_test build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test
 	./build/interp_test
 	./build/preview_test
 	./build/input_latency_test
+	./build/audio_port_lifetime_test
 	env -u D1_GCN_UNORM_PACK ./build/normalized_test
 	D1_GCN_UNORM_PACK=1 ./build/normalized_test unsigned
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
@@ -39,7 +40,8 @@ build/display_cap_test: tools/display_cap_test.c src/settings.c src/settings.h s
 
 build/input_latency_test: tools/input_latency_test.c src/d1mouse.c
 build/interp_test: tools/interp_test.c
-build/interp_test build/input_latency_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
+build/audio_port_lifetime_test: tools/audio_port_lifetime_test.c src/hle_av.c
+build/interp_test build/input_latency_test build/audio_port_lifetime_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ tools/$(@F).c -pthread -lm
 

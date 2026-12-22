@@ -56,6 +56,39 @@ static void* closer(void* arg) {
     atomic_store(&close_done, 1);
     return NULL;
 }
+// A thread that outputs without a pause must not keep the others from the port.
+static atomic_int stop_loop;
+static int full_queue(void* s) { return 1 << 20; }
+static void* loop(void* arg) { while (!atomic_load(&stop_loop)) sceAudioOutOutput(h1, &pcm); return NULL; }
+static void* loop_silence(void* s) { while (!atomic_load(&stop_loop)) sceAudioOutOutput(h1, s); return NULL; }
+static double volume_wait_ms(void) {
+    struct timespec t0, t1;
+    s32 gain[8] = {16384};
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < 20; i++) sceAudioOutSetVolume(h1, 0, gain);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    return (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+}
+static bool any_put(void* s, const void* pcm_f, int bytes) { return true; }
+static void starvation(void) {
+    static s16 silence[4800];
+    pthread_t t;
+    aSDL_PutAudioStreamData = any_put;
+    aSDL_GetAudioStreamQueued = full_queue;
+    for (int device = 1; device >= 0; device--) {
+        sdl_audio = device ? 1 : -1;
+        opened = 0;
+        h1 = sceAudioOutOpen(0, 0, 0, device ? 1 : 4800, 48000, 0);
+        if (!device) ports[h1].tried = 1;  // no sound device: paced by the clock, 100 ms per buffer
+        atomic_store(&stop_loop, 0);
+        assert(!pthread_create(&t, NULL, device ? loop : loop_silence, silence));
+        usleep(50000);
+        assert(volume_wait_ms() < 50);
+        atomic_store(&stop_loop, 1);
+        sceAudioOutClose(h1);
+        assert(!pthread_join(t, NULL));
+    }
+}
 int main(void) {
     alarm(8); // Bound every wait, including joins, if a lock regresses.
     sdl_audio = 1;
@@ -86,6 +119,7 @@ int main(void) {
     sceAudioOutClose(h1);
     sceAudioOutClose(h2);
     assert(opened == 3 && atomic_load(&destroyed) == 3);
+    starvation();
     puts("audio_port_lifetime_test: PASS");
     return 0;
 }

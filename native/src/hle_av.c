@@ -114,7 +114,8 @@ s32 sceAudioOutOpen(s32 user, s32 type, s32 index, u32 len, u32 freq, u32 param)
     return h ? h : (s32)0x8026000A; // PORT_FULL
 }
 
-static void pace_clock(Port* p) {
+// When this buffer has been played, for a port without a sound device.
+static struct timespec pace_clock(Port* p) {
     u64 ns = (u64)p->len * 1000000000ull / p->freq;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
@@ -122,12 +123,11 @@ static void pace_clock(Port* p) {
     if (behind > 100000000) p->next = now; // more than 100 ms late: resync instead of bursting
     p->next.tv_nsec += ns;
     while (p->next.tv_nsec >= 1000000000) { p->next.tv_nsec -= 1000000000; p->next.tv_sec++; }
-    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &p->next, NULL);
+    return p->next;
 }
 
+// Plays one buffer; the port must have a stream.
 static void output_locked(Port* p, const void* data) {
-    if (!p->tried) port_open_stream(p);
-    if (!p->stream || !p->buf) { if (data) pace_clock(p); return; }
     u32 f = p->param & 0xff, n = p->len * p->ch;
     if (!data) memset(p->buf, 0, n * sizeof(float));
     else if (f <= 2 || f == 6) {
@@ -142,19 +142,32 @@ static void output_locked(Port* p, const void* data) {
     float master = g_set.volume / 100.0f;  // the F10 panel's volume
     for (u32 i = 0; i < n; i++) p->buf[i] *= p->vol[i % p->ch] * master;
     aSDL_PutAudioStreamData(p->stream, p->buf, (int)(n * sizeof(float)));
-    // block while more than ~3 buffers wait to be played: the device sets the pace
-    int limit = (int)(n * sizeof(float)) * 3;
-    for (int i = 0; i < 300 && aSDL_GetAudioStreamQueued(p->stream) > limit; i++) {
-        struct timespec ts = {0, 1000000};
-        nanosleep(&ts, NULL);
-    }
+}
+
+// The device sets the pace: more than ~3 buffers wait to be played.
+static bool queue_full(int h) {
+    pthread_mutex_lock(&slot_lock[h]);
+    Port* p = &ports[h];
+    bool full = p->used && p->stream && aSDL_GetAudioStreamQueued(p->stream) > (int)(p->len * p->ch * sizeof(float)) * 3;
+    pthread_mutex_unlock(&slot_lock[h]);
+    return full;
 }
 
 static void output(int h, const void* data) {
     if (h <= 0 || h >= MAX_PORTS) return;
+    Port* p = &ports[h];
+    struct timespec until = {0};
     pthread_mutex_lock(&slot_lock[h]);
-    if (ports[h].used) output_locked(&ports[h], data);
+    bool used = p->used;
+    if (used && !p->tried) port_open_stream(p);
+    bool sound = used && p->stream && p->buf;
+    if (sound) output_locked(p, data);
+    else if (used && data) until = pace_clock(p);
     pthread_mutex_unlock(&slot_lock[h]);
+    // Wait without the lock: the game's next output takes it at once, so a volume change or a close would starve.
+    if (sound)
+        for (int i = 0; i < 300 && queue_full(h); i++) nanosleep(&(struct timespec){0, 1000000}, NULL);
+    else if (until.tv_sec) clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL);
 }
 
 HLE(libSceAudioOut)
