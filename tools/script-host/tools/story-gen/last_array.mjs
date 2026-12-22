@@ -66,7 +66,7 @@ export const spec = {
       name: `${P}00_array`,
       region: "delta_n",
       short: "the array, the dome's upper level",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them: obj_m4_o1a (a trigger with no volume row, bound to the phase's location row, array; active in the start slice 48; that it is done when the party enters the area is inferred from the row names) and obj_m4_o1b (no trigger of its own; the objective's loot row, type 35, and its squad row, type 61, are not written). The dome's upper level (the bundle ${DOMEA}, served once slice 64 is entered) belongs to obj_m4_o1b (ours): its Hive and Fallen squads are placed and the objective is done once they are dead (nothing observed says what completes it). The phase's monitor pm_array is declared.`,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them: obj_m4_o1a (a trigger with no volume row, bound to the phase's location row, array; active in the start slice 48; that it is done when the party enters the area is inferred from the row names) and obj_m4_o1b (no trigger of its own; the objective's loot row, type 35, and its squad row, type 61, are not written). The dome's upper level (the bundle ${DOMEA}, served once slice 64 is entered) belongs to obj_m4_o1b (ours): its Hive and Fallen squads are placed once the party is at the upper floor's monitor and the objective is done once they are dead (nothing observed says what completes it). The wait for the party is armed before obj_m4_o1a is announced, because the party can cross that monitor before obj_m4_o1a is done. The phase's monitor pm_array is declared.`,
       objectives: ["obj_m4_o1a", "obj_m4_o1b"],
       areas: { obj_m4_o1a: "array" },
       monitors: ["pm_array"],
@@ -75,11 +75,11 @@ export const spec = {
       body: `${READY}
 ${DOMEA}.open_gate()
 ${DOMEC}.open_auto_door()
+${DOMEA}.begin_upper()
 obj_m4_o1a.announce()
 sleep_until(obj_m4_o1a.reached())
 obj_m4_o1a.finish()
 obj_m4_o1b.announce()
-${DOMEA}.begin_upper()
 sleep_until(${DOMEA}.upper_cleared())
 obj_m4_o1b.finish()`,
     },
