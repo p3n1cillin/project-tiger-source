@@ -125,6 +125,8 @@ mod tests {
 
     #[test]
     fn a_turn_in_deletes_the_bounty_and_shares_its_xp_in_the_live_order() {
+        // `snapshot`'s grid test sets D1_ENGRAM_SOURCES, which gives the grid-less item here a grid.
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (content, xp) = bounty();
         let mut s = snapshot();
         with_instance(&mut s, content, 0x501, vec![0; el::BYTES]);

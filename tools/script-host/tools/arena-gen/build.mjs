@@ -195,10 +195,20 @@ def finish():
     const fn = (name, body) => defs.push(`def ${name}:\n${body.map((l) => `    ${l}`).join("\n")}`);
     const door = `${fac}_door`;
     e.decl("object", door);
+    // The faction's field door (field_<n>_door_object, one per faction bundle): the way from the airlock into the
+    // round's field. It opens with the faction's door; without it the party stays in the airlock (tester 0.1.33: "none
+    // of the doors open"). Opened as every original mission opens a door object (create, then device position 1).
+    let field;
+    if (spec.played) {
+      const fieldDoors = [...e.rows.byName.keys()].filter((n) => /^field_\d+_door_object$/.test(n));
+      if (fieldDoors.length !== 1) throw new Error(`${fac}: want one field door, found ${fieldDoors.join(", ") || "none"}`);
+      field = fieldDoors[0];
+      e.decl("object", field);
+    }
     for (const t of ["teleport_2", "teleport_3", "teleport_4", "teleport_5"]) e.decl("object", t);
     for (const r of mine) {
       const p = `r${r.n}`;
-      fn(`${p}_door()`, [`${door}.create()`, `${door}.set_device_position(1)`]);
+      fn(`${p}_door()`, [...(field ? [`${field}.create()`, `${field}.set_device_position(1)`] : []), `${door}.create()`, `${door}.set_device_position(1)`]);
       fn(`${p}_exit()`, ["teleport_2.create()", "teleport_3.create()", "teleport_4.create()", "teleport_5.create()"]);
       if (r.pre) fn(`${p}_pre()`, [place(r.pre)]);
       const twist = r.twist ?? r.boss?.twist;
@@ -275,7 +285,7 @@ def enter(n):
   const S = (n) => `${SEQ}.start_${n}()`;
   const D = (n) => `sleep_until(${SEQ}.done_${n}())`;
   const play = (n) => [S(n), D(n)];
-  const main = [];
+  const main = spec.played ? ["# the intro ran in pregame (see the intro phase): the rounds run active, and going active spawns the party", "c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)"] : [];
   const ind = "    ";
   rounds.forEach((r) => {
     const H = handle(r.faction);
@@ -327,7 +337,7 @@ def enter(n):
   const prefix = `${dest}_mission`;
   const mission = (i, name, head, decls, handlesList, bodyLines, extra = "", hard = false) => write(`${sub}/${prefix}${i}.esp`, `${HDR.trim()}\n#\n# es\\${dest}\\${dest}\\${prefix}${i}.esp\n#\n${comment(head)}\n\n${hard ? "@hard_wipe()\n" : ""}${decls.join("\n")}\n${handlesList.map((h) => `encounter_handle ${h}`).join("\n")}\n\nscript init(): pass\n\n${extra || "script complete(): pass"}\n\nscript main():\n${bodyLines.map((l) => (l ? `    ${l}` : l)).join("\n")}\n`);
 
-  mission(1, "phase_prison_intro", `Phase 1, phase_prison_intro: the start of ${spec.title} (level ${spec.level}; the captures' ${spec.capture}). Once the party is ready the activity goes live and the intro cinematic plays (the phase holds only that cinematic and its group row). It is done once every player has watched or skipped it; the lab assist releases it.`, [`${cutscene} intro`], [], ["sleep_until(c_player_script_utilities.all_players_are_ready())", "c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)", "intro.play()", "sleep_until(intro.done())"]);
+  mission(1, "phase_prison_intro", `Phase 1, phase_prison_intro: the start of ${spec.title} (level ${spec.level}; the captures' ${spec.capture}). ${spec.played ? "Once the party is ready the intro cinematic plays (the phase holds only that cinematic and its group row), still in pregame, before the party spawns: going active first spawns the party, the cinematic then fades the screen out and nothing in this one-area world lifts the fade. The next phase goes active." : "Once the party is ready the activity goes live and the intro cinematic plays (the phase holds only that cinematic and its group row)."} It is done once every player has watched or skipped it${spec.played ? " (or after 180 s, ours)" : ""}; the lab assist releases it.`, [`${cutscene} intro`], [], ["sleep_until(c_player_script_utilities.all_players_are_ready())", ...(spec.played ? [] : ["c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)"]), "intro.play()", spec.played ? "sleep_until_timeout(intro.done(), 180)  # open value: ours, for a client that never reports it done" : "sleep_until(intro.done())"]);
 
   mission(2, "phase_prison_main", `Phase 2, phase_prison_main: the ${nRounds} rounds of ${spec.title} in the order the capture of ${spec.capture} shows, then the last airlock. Each round: from round 2 on the airlock objective and seq_airlock and a wait for the players (${AIRLOCK_STANDIN}); then the round's objective; ${OURS.roundSeqAfter} s later the round's opening line, the faction's line and the salutation, the door, the music cue, and about ${OURS.wave1AfterCue} s after the cue wave 1. Waits on squads are the shared rule (carry.mjs: a squad counts as fallen once reported and held at 0 for 3 s; a squad never reported is carried on after 60 s, never a boss or the last fight). Then seq_wave_start_<faction>, wave 2 ${OURS.wave2AfterStart} s later together with the round's twist (destroy, defend or vip; each ends with seq_success), then wave 3, then seq_round_end. Round 1 has no twist. A boss round places the boss squad ${OURS.bossAfterCue} s after the cue and its adds about ${OURS.addsAfterCue} s after it. Which squads come in which wave is the capture's; every offset and wait threshold here is ours. A hard wipe resets this phase (the same annotation the strikes' phases carry) and its squads: the phase starts again from its first line, so each round is guarded by where the party was (a counter in the sequences script, which the reset does not rebuild) and the party resumes in the same round with the same faction, twist and squads, without the airlock (ours). Not written: the step-start incidents and the lifetime value between rounds (client and host details), the airlock's nav point, the hop-ons and the field volumes.`,
     [...Array.from({ length: nRounds }, (_, i) => `${obj.cls} round_${i + 1}_objective`), `${obj.cls} airlock_objective`, "trigger_volume airlock_trigger_volume", "player_monitor airlock_player_monitor bind(airlock_trigger_volume)"],

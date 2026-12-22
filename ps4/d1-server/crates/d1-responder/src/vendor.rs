@@ -519,7 +519,7 @@ fn sync_from_store(st: &mut State) -> anyhow::Result<()> {
 
 /// Stream O3: run `f` on a thread as the current player (the connection's own under `D1_MP=1`,
 /// `players.rs`), so the op reads, edits and pushes that player's record.
-fn spawn_as_player(f: impl FnOnce() + Send + 'static) {
+pub(crate) fn spawn_as_player(f: impl FnOnce() + Send + 'static) {
     let who = crate::players::current();
     std::thread::spawn(move || crate::players::run_as(who, f));
 }
@@ -996,19 +996,10 @@ pub(crate) fn equipped_entry(profile: &[u8], instance: u64) -> Option<(u16, usiz
     Some((profile_entry(profile, slot).0, equipped_index(ordinal)?))
 }
 
-/// Decode a 402 `inventory_perform_item_action` request (`0x80801767`: {bool, u64 instance, i16
-/// content index} + i32) with the client's codec: `(instanced, instance, content, quantity)`.
-/// Holding Square on an unequipped Khvostov in the character screen (sense118, 2 November) sent
-/// `e880000000000185c7074000000000` = {1, 0xd10000000000030b, 3598} + 0.
-fn decode_item_action(oracle: &str, req: &[u8]) -> anyhow::Result<(bool, u64, u16, u32)> {
-    let hex: String = req.iter().map(|b| format!("{b:02x}")).collect();
-    let o = crate::oracle_proc::Command::new(oracle).args(["object", "--tag", "0x80801767", "--decode", &hex]).output()?;
-    let text = String::from_utf8_lossy(&o.stdout);
-    let field = |at: &str| text.lines().find_map(|l| l.trim().strip_prefix(at).map(|v| u64::from_str_radix(v.trim().trim_start_matches("0x"), 16)));
-    let first = field("+0x0000").ok_or_else(|| anyhow::anyhow!("no +0x0000 in the decoded 402 request"))??;
-    let instance = field("+0x0008").ok_or_else(|| anyhow::anyhow!("no +0x0008 in the decoded 402 request"))??;
-    let third = field("+0x0010").ok_or_else(|| anyhow::anyhow!("no +0x0010 in the decoded 402 request"))??;
-    Ok((first & 1 == 1, instance, (third & 0xFFFF) as u16, (third >> 32) as u32))
+/// A 402's `(instanced, instance, content index, action)`, by the codec the investment services use.
+fn decode_item_action(req: &[u8]) -> anyhow::Result<(bool, u64, u16, i32)> {
+    let (item, action) = d1_bap::investment_ops::decode_item_action(req).ok_or_else(|| anyhow::anyhow!("a short 402 request"))?;
+    Ok((item.instanced, item.instance, item.index as u16, action))
 }
 
 /// What dismantling one item gives back: `content_index -> [(content, quantity, bucket)]`, from
@@ -1048,6 +1039,8 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
     let equipped = (0..20).any(|i| u64::from_le_bytes(profile[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].try_into().unwrap()) == instance);
     anyhow::ensure!(!equipped, "{instance:#x} is equipped");
     let e = PROFILE_SLOTS + 32 * slot as usize;
+    // The lock service 406 sets (`investment::item_lock`).
+    anyhow::ensure!(profile[e + 0x18] & 1 == 0, "{instance:#x} is locked");
     profile[e..e + 2].copy_from_slice(&[0xFF, 0xFF]);
     profile[e + 8..e + 16].fill(0);
     profile[e + 0x10..e + 0x14].fill(0);
@@ -1076,6 +1069,27 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
     Ok(format!("{instance:#x} (content {content}, slot {slot}) dismantled; yields {yields:?}"))
 }
 
+/// The dismantle a 402 asks for, applied to `st`: what happened and the instance that went.
+fn dismantle_request(st: &mut State, req: &[u8]) -> anyhow::Result<(String, u64)> {
+    // Live dismantles send 0 or 1.
+    let (instanced, instance, content, action) = decode_item_action(req)?;
+    anyhow::ensure!(instanced, "only an instanced item's dismantle is handled (content {content}, action {action})");
+    anyhow::ensure!(matches!(action, 0 | 1), "action {action} on content {content} is not a dismantle");
+    // Action 1 on a bounty or quest step is its turn-in: one `investment` did not serve must not cost its reward.
+    anyhow::ensure!(action == 0 || !crate::investment::bounties::is_bounty(content), "content {content} is a bounty or quest step's turn-in: not dismantled");
+    let table = dismantle_yields();
+    let yields = table.get(&content).cloned()
+        .or_else(|| crate::social_hooks::placeholder_yields(content)) // Stream I, labelled stand-ins
+        .unwrap_or_default();
+    let mut what = apply_dismantle(st, instance, content, &yields)?;
+    if !table.contains_key(&content) && !yields.is_empty() {
+        what.push_str(" (PLACEHOLDER yields, D1_DISMANTLE_PLACEHOLDER=1: not sourced)");
+    } else if !table.contains_key(&content) {
+        what.push_str(" (no D1_DISMANTLE_YIELDS row for this item: nothing given back)");
+    }
+    Ok((what, instance))
+}
+
 /// Handle a 402 request body: dismantle the item in the purchase state's profile and push it.
 pub fn on_item_action(req: Vec<u8>) {
     if off() {
@@ -1089,18 +1103,7 @@ pub fn on_item_action(req: Vec<u8>) {
             return;
         }
         let result = (|| -> anyhow::Result<String> {
-            let (instanced, instance, content, quantity) = decode_item_action(&st.oracle, &req)?;
-            anyhow::ensure!(instanced && quantity == 0, "only an instanced item's dismantle is handled (instanced {instanced}, quantity {quantity})");
-            let table = dismantle_yields();
-            let yields = table.get(&content).cloned()
-                .or_else(|| crate::social_hooks::placeholder_yields(content)) // Stream I, labelled stand-ins
-                .unwrap_or_default();
-            let mut what = apply_dismantle(st, instance, content, &yields)?;
-            if !table.contains_key(&content) && !yields.is_empty() {
-                what.push_str(" (PLACEHOLDER yields, D1_DISMANTLE_PLACEHOLDER=1: not sourced)");
-            } else if !table.contains_key(&content) {
-                what.push_str(" (no D1_DISMANTLE_YIELDS row for this item: nothing given back)");
-            }
+            let (what, instance) = dismantle_request(st, &req)?;
             publish(st, None, &format!("dismantle: {what}"), Some(instance))?;
             Ok(what)
         })();
@@ -1607,6 +1610,16 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_402_decodes_with_and_without_an_instance() {
+        let hex = |h: &str| (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap()).collect::<Vec<u8>>();
+        // Native: a Khvostov's dismantle, then two ammo synthesis uses (no instance, one held).
+        assert_eq!(decode_item_action(&hex("e880000000000185c7074000000000")).unwrap(), (true, 0xd100_0000_0000_030b, 3598, 0));
+        assert_eq!(decode_item_action(&hex("e880000000000185c7074000000080")).unwrap(), (true, 0xd100_0000_0000_030b, 3598, 1));
+        assert_eq!(decode_item_action(&hex("000000000000000041674000000080")).unwrap(), (false, 0, 718, 1));
+        assert_eq!(decode_item_action(&hex("000000000000000041654000000080")).unwrap(), (false, 0, 714, 1));
+    }
+
+    #[test]
     fn weapons_and_armour_take_perks_and_a_ship_does_not() {
         assert!(takes_perks(2034), "a primary weapon a vendor sells");
         assert!(takes_perks(5902), "a helmet");
@@ -1742,6 +1755,45 @@ mod tests {
         assert_eq!(u64::from_le_bytes(s.profile[e + 8..e + 16].try_into().unwrap()), 0x601);
         assert!(apply_give(&mut s, 0xDEAD_BEEF, 1).is_err());
         assert_eq!(s.next_soid, 0x602, "a refused give mints nothing");
+    }
+
+    #[test]
+    fn a_dismantle_with_action_1_is_applied() {
+        let mut s = st(100);
+        with_rifle(&mut s, 94, 0xd100_0000_0000_030b, false);
+        let req = [0xe8, 0x80, 0, 0, 0, 0, 0x01, 0x85, 0xc7, 0x07, 0x40, 0, 0, 0, 0x80];
+        assert_eq!(dismantle_request(&mut s, &req).unwrap().1, 0xd100_0000_0000_030b);
+        assert_eq!(profile_entry(&s.profile, 94).0, 0xFFFF);
+    }
+
+    #[test]
+    fn a_locked_item_is_not_dismantled() {
+        let mut s = st(100);
+        with_rifle(&mut s, 94, 0x401, false);
+        s.profile[PROFILE_SLOTS + 32 * 94 + 0x18] = 1;
+        let before = s.profile.clone();
+        assert!(apply_dismantle(&mut s, 0x401, 3598, &[]).unwrap_err().to_string().contains("locked"));
+        assert_eq!(s.profile, before);
+    }
+
+    #[test]
+    fn a_bounty_turn_in_and_an_unknown_action_are_not_dismantled() {
+        let mut s = st(100);
+        with_rifle(&mut s, 94, 0xd100_0000_0000_030b, false);
+        let bounty = *crate::tables::tables().bounties.keys().next().unwrap();
+        s.profile[PROFILE_SLOTS + 32 * 95..PROFILE_SLOTS + 32 * 95 + 2].copy_from_slice(&bounty.to_le_bytes());
+        s.profile[PROFILE_SLOTS + 32 * 95 + 8..PROFILE_SLOTS + 32 * 95 + 16].copy_from_slice(&0x402u64.to_le_bytes());
+        let before = s.profile.clone();
+        // A 402 has 406's layout.
+        let req = |instance, content: u16, action| {
+            use d1_bap::investment_ops::{encode, ItemSelector, Request};
+            encode(&Request::ItemFlags { item: ItemSelector { instanced: true, instance, index: content as i16 }, flags: action }).1
+        };
+        for r in [req(0x402, bounty, 1), req(0xd100_0000_0000_030b, 3598, 2)] {
+            assert!(dismantle_request(&mut s, &r).is_err());
+        }
+        assert_eq!(s.profile, before);
+        assert!(dismantle_request(&mut s, &req(0x402, bounty, 0)).is_ok(), "a bounty can be dropped");
     }
 
     #[test]

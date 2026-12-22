@@ -19,3 +19,5 @@ bodylab/routes.json
 bodylab/routes-cache.json
 training/
 *.pid
+# What the bots tell each other while they run (places to hold, positions).
+content/
