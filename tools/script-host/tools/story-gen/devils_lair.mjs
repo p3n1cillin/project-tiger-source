@@ -7,6 +7,7 @@
 // condition that ends a step without a trigger or volume row are stand-ins of ours.
 import path from "node:path";
 import { cappedWaits } from "../strike-gen/carry.mjs";
+import { lairOrders } from "../strike-gen/lair_orders.mjs";
 import { OUT, write } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
@@ -172,7 +173,8 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: REF,
-      header: `The refinery: the encounter of phase01 to phase03 (slice set 152). The trash squads, the Fallen and Hive playfight, the three laser webs with their nut blocks and behaviour objects, the console (sp_placement_array) with the Ghost's scan cage, and three waves: suppressors01-03 with fallen01a and 01b, then 01c once 3 or fewer of a and b are left, then the Shank squads fallen01d and 01e once a, b and c are down; then the fallen02 squads; then the Hive squads and the fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours): which squads make waves two and three; the web falls on the death of its whole wave, except that the two flying Shank squads are waited on for 90 s at most after their placement, so one that cannot be reached or is miscounted never blocks the strike; a wait on squads ends after 240 s with the survivors left; a console not used within 180 s of the fight before it ending (itself capped) starts the scan by itself, so the step is never a dead end. Not written: the laser web's pusher, the squad groups, the AI objectives and the firing areas.`,
+      orders: lairOrders,
+      header: `The refinery: the encounter of phase01 to phase03 (slice set 152). The trash squads, the Fallen and Hive playfight, the three laser webs with their nut blocks and behaviour objects, the console (sp_placement_array) with the Ghost's scan cage, and three waves: suppressors01-03 with fallen01a and 01b, then 01c once 3 or fewer of a and b are left, then the Shank squads fallen01d and 01e once a, b and c are down; then the fallen02 squads; then the Hive squads and the fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours): which squads make waves two and three; the web falls on the death of its whole wave, except that the two flying Shank squads are waited on for 90 s at most after their placement, so one that cannot be reached or is miscounted never blocks the strike; a wait on squads ends after 240 s with the survivors left; a console not used within 180 s of the fight before it ending (itself capped) starts the scan by itself, so the step is never a dead end. Also ours: which squad takes which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher, the squad groups and the firing areas.`,
       extraDecls: [`${W}_interact sp_placement_array`],
       body(e) {
         e.bools.push("scanning = false");
@@ -245,7 +247,8 @@ def wave_count():
     },
     {
       bundle: BLAST,
-      header: `The blast yard: the encounter of phase04 (slice set 16). The Devil Walker (sq_tank) with the Fallen of the left, right, middle, rear and door squads and the two shank squads. STAND-INS (ours): the tank is placed directly (the dropship that carries it, sq_dropship_tank, and its flight paths are not written); all the Fallen are placed with it, and only the tank's death ends the fight. Not written: the anti-cheese squad, monitor and volume, the squad groups, the AI objectives and the firing areas.`,
+      orders: lairOrders,
+      header: `The blast yard: the encounter of phase04 (slice set 16). The Devil Walker (sq_tank) with the Fallen of the left, right, middle, rear and door squads and the two shank squads. STAND-INS (ours): the tank is placed directly (the dropship that carries it, sq_dropship_tank, and its flight paths are not written); all the Fallen are placed with it, and only the tank's death ends the fight; which squad takes which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the anti-cheese squad, monitor and volume, the squad groups and the firing areas.`,
       body(e) {
         e.bools.push("tank_done = false");
         return `def begin_tank():
@@ -262,7 +265,8 @@ def tank_cleared():
     },
     {
       bundle: SHIP,
-      header: `The Lair: the encounter of phase05 and phase06 (slice set 168). The guards (the four sq_bossbattle_fallen squads), Sepiks Prime (sq_bossbattle_boss01, member __servitor) and the Fallen that join the fight in three waves while it stands: reinforcements 1, reinforcements 2, then the drop squads and the sweeper, each with shanks. STAND-INS (ours): the waves come as the one before dies (no health thresholds), the drop squads are placed directly (sq_dropship_fallen01 and its paths are not written), and only the boss's death ends the fight. Not written: the boss's teleports, shields, invulnerability and soul effects, o_sepix_stim, the anti-cheese squads, the kill volumes, the squad groups, the AI objectives and the firing areas.`,
+      orders: lairOrders,
+      header: `The Lair: the encounter of phase05 and phase06 (slice set 168). The guards (the four sq_bossbattle_fallen squads), Sepiks Prime (sq_bossbattle_boss01, member __servitor) and the Fallen that join the fight in three waves while it stands: reinforcements 1, reinforcements 2, then the drop squads and the sweeper, each with shanks. STAND-INS (ours): the waves come as the one before dies (no health thresholds), the drop squads are placed directly (sq_dropship_fallen01 and its paths are not written), and only the boss's death ends the fight; which squad takes which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the boss's teleports, shields, invulnerability and soul effects, o_sepix_stim, the anti-cheese squads, the kill volumes, the squad groups and the firing areas.`,
       body(e) {
         e.bools.push("guards_done = false", "boss_done = false");
         e.trig("pt_arenaentry01");
