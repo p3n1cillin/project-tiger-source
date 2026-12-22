@@ -3883,11 +3883,14 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         gp_mark(k);
     } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
     if (indexed) {
+        // bound from its start and reached by the first index, so meshes in one buffer need no bind each
+        u32 isize = itype == VK_INDEX_TYPE_UINT32 ? 4 : 2, first = 0;
+        if (bind_cache() && !(ioff % isize) && ioff / isize <= 0xffffffffu - count) { first = (u32)(ioff / isize); ioff = 0; }
         if (ibuf != g_bound.ib || ioff != g_bound.ioff || itype != g_bound.itype || !bind_cache()) {
             vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
             g_bound.ib = ibuf; g_bound.ioff = ioff; g_bound.itype = itype;
         } else g_binds_skipped++;
-        vkCmdDrawIndexed(D.cb, count, inst, 0, 0, 0);
+        vkCmdDrawIndexed(D.cb, count, inst, first, 0, 0);
     } else {
         vkCmdDraw(D.cb, count, inst, 0, 0);
     }
