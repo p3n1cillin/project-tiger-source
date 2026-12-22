@@ -188,6 +188,24 @@ const STRIKES = [
     minMembers: 90,
     doors: ["o_lowergarden_door", "o_door_lowergarden", "o_door_hypogeum", "o_door_x1", "o_door_x2", "o_door_y1", "o_door_y2"],
   },
+  {
+    world: "venus_portal_1",
+    title: "The Nexus",
+    phaseBundle: "strike_1_activity",
+    start: ["0x1AD5E415", "engineering_phase"],
+    phases: [
+      ["engineering_phase", "0x1AD5E415"],
+      ["engineering_trans_phase", "engineering"],
+      ["dig_site_phase", "dig_site"],
+      ["ruins_phase", "vex_ruins"],
+      ["end_phase", "vex_ruins"],
+    ],
+    encounters: { enc_dig_site_strike1: 0x5de7d8e2, enc_engineering_strike1: 0x97438d09, enc_ruins_strike1: 0x9cf47ad5 },
+    binder: "0xf29221f5",
+    regions: { dig_site: 40, engineering: 56, vex_ruins: 216 },
+    minMembers: 80,
+    doors: ["o_portal_end_door", "strike_door_device"],
+  },
 ];
 
 const ASSIST_SECONDS = 20; // the lab's usual delay (D1_AH_SCRIPTS_ASSIST), ours
