@@ -338,6 +338,8 @@ def native_built():
     for pat in ("src/*.c", "src/*.h", "src/*.S", "Makefile", "gen_hle.py"):
         for f in D1N_HOME.glob(pat):
             try:
+                if f.stat().st_mtime > time.time():
+                    os.utime(f)   # a zip has no time zone: west of its maker the files are from the future, newer than any build
                 newest = max(newest, f.stat().st_mtime)
             except OSError:
                 pass

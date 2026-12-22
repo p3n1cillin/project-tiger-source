@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -171,6 +172,23 @@ class MacTogether(unittest.TestCase):
         self.assertIn("play together ;;", menu)
         for solo in ("play orbit", "play mission1", "play tower"):
             self.assertNotIn(solo, menu)
+
+
+class NativeRebuild(unittest.TestCase):
+    def test_source_files_from_the_future_ask_for_one_build_only(self):
+        tree = ast.parse((REPO / "native" / "launcher" / "d1-native-launcher.py").read_text(encoding="utf-8"))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "native_built")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "Makefile").write_text("")
+            (home / "d1native").write_text("")
+            ns = {"D1N_HOME": home, "os": os, "time": time}
+            exec(compile(ast.Module([fn], []), "native_built", "exec"), ns)
+            os.utime(home / "Makefile", (time.time() + 5 * 3600,) * 2)   # unpacked five hours west of its maker
+            os.utime(home / "d1native", (time.time() - 60,) * 2)
+            self.assertEqual(ns["native_built"](), "stale")
+            os.utime(home / "d1native", (time.time() + 1,) * 2)   # built
+            self.assertEqual(ns["native_built"](), "ok")
 
 
 if __name__ == "__main__":
