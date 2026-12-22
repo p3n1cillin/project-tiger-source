@@ -27,8 +27,8 @@
 #define MAX_TARGETS 512
 #define MAX_SAMPLERS 128
 #define MAX_WRITES 4096
-#define UPLOAD_SIZE (32u << 20)
-#define NSLOT 4  // batches that may be on the GPU at once
+#define UPLOAD_SIZE (128u << 20)
+#define NSLOT 16  // batches that may be on the GPU at once: a mission frame is about 15
 #define MAX_SETS 8192  // descriptor sets per batch
 #define SLOT_UPLOAD (UPLOAD_SIZE / NSLOT)
 // Shadow copies of descriptor tables the constant engine dumps: one copy per dump, so each draw
@@ -38,9 +38,10 @@
 #define SHADOW_SIZE (128u << 20)
 #define SLOT_SHADOW (SHADOW_SIZE / NSLOT)
 #define MAX_ACTIVE 512
-// staging for texture uploads, per batch
+// staging for texture uploads: parts a batch takes when it first uploads (few do)
 #define TEX_STAGE (192u << 20)
-#define SLOT_TSTAGE (TEX_STAGE / NSLOT)
+#define NTSTAGE 4
+#define SLOT_TSTAGE (TEX_STAGE / NTSTAGE)
 
 typedef struct {
     u64 addr;
@@ -108,6 +109,7 @@ typedef struct {
     VkFence fence;
     VkDescriptorPool dpool;
     int pending;           // submitted, not yet known to be finished
+    int stage;             // 1 + the texture staging part it uses, 0: none
     VkQueryPool qp;        // GPU timestamps at the batch's start and end
     int timed;
     Garbage garbage[1024];  // released once this batch has finished
@@ -217,7 +219,7 @@ static struct {
     VkBuffer ts_buf;
     VkDeviceMemory ts_mem;
     u8* ts_map;
-    u32 ts_off, ts_end;
+    u32 ts_off, ts_end, ts_next;
     int tex_on, bc_ok;
     VkFormat dfmt;  // depth targets: D32_SFLOAT_S8_UINT when the GPU has it
     int has_stencil;
@@ -424,7 +426,17 @@ static void slot_retire(Slot* sl) {
         vkFreeMemory(D.dev, sl->garbage[i].mem, NULL);
     }
     sl->ngarbage = 0;
+    sl->stage = 0;
     sl->pending = 0;
+}
+// The batch being recorded takes the next part of the texture staging memory, once the batch
+// that last used it has finished.
+static void stage_take(void) {
+    int part = (int)(D.ts_next++ % NTSTAGE);
+    for (int i = 0; i < NSLOT; i++) if (D.slot[i].stage == part + 1) slot_retire(&D.slot[i]);
+    D.slot[D.cur].stage = part + 1;
+    D.ts_off = (u32)part * SLOT_TSTAGE;
+    D.ts_end = D.ts_off + SLOT_TSTAGE;
 }
 static int any_pending(void) {
     for (int i = 0; i < NSLOT; i++) if (D.slot[i].pending) return 1;
@@ -449,8 +461,7 @@ static void begin_batch(void) {
     D.up_end = D.up_off + SLOT_UPLOAD;
     D.sh_off = (u32)D.cur * SLOT_SHADOW;
     D.sh_end = D.sh_off + SLOT_SHADOW;
-    D.ts_off = (u32)D.cur * SLOT_TSTAGE;
-    D.ts_end = D.ts_off + SLOT_TSTAGE;
+    D.ts_off = D.ts_end = 0;
     for (int i = 0; i < MAX_ACTIVE; i++)  // copies in this slot's space are about to be overwritten
         if (D.act[i].len && D.act[i].slot == D.cur) D.act[i].slot = -1;  // dead: found, but not used
     pthread_mutex_lock(d1vk_lock());
@@ -2696,6 +2707,7 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
         need += (u64)((lw + L->blk - 1) / L->blk) * ((lh + L->blk - 1) / L->blk) * L->bpe * (L->vol ? L->dep[l] : L->slices) + 16;
     }
     if (need > SLOT_TSTAGE) return -1;
+    if (!D.ts_end) stage_take();
     if (D.ts_off + need > D.ts_end) { D.tex_deferred++; return -2; }
     if (!x->img) {
         tex_evict(need);
