@@ -213,7 +213,7 @@ const LAST_ARRAY = {
   regionNote: "Regions: the first phase plays in the start slice (48), the later three in `dome_c` (72), the slice their names carry; slice 64 is passed through with the first phase's second objective and has no phase of its own.",
   replay: "`cosmo_m4_phase00_array` begins at 0 s, `cosmo_m4_phase01_dome_c` 85, `cosmo_m4_phase02_dome_c` 114, `cosmo_m4_phase_end` 147, `activity_complete` at about 170 s with 17 assists",
   members: 128,
-  openValues: "- 3 s: the wait before the activity completes (`cosmo_m4_phase_end`). Open value, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
+  openValues: "- 3 s: the wait before the activity completes (`cosmo_m4_phase_end`). Open value, ours.\n- 45 s: a squad lowered from a ship that the client has not reported alive by then is removed and placed on the ground. A stand-in, ours.\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).\n",
   openList: "Open: `obj_m4_o3b` (never seen, not scripted as reached); what completes `obj_m4_o1b`, `obj_m4_o2` and `obj_m4_o3a` beyond our readings; the loot of `obj_m4_o1b`.",
   notWritten: [
     "`seq_d_o1_s045`, `s047` (the lines of the first and second code picked up), `seq_d_o2_s03`, the music mask as a player first reaches the control room, the point triggers and volumes of the sequence bundle, and the objectives' own incoming and completion lines beyond waiting on them.",

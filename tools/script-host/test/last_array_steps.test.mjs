@@ -30,7 +30,17 @@ describe("The Last Array's ships and lines: script text", () => {
       "sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "sq_hive_assault_heavy03a",
     ]);
     assert.ok(drops.slice(1).every(([ship]) => ship === "sq_ds_hive_assault01"));
-    assert.doesNotMatch(enc, /sq_fallen_landing01\.place\(\)/);
+    // the landing squad is never placed on the ground except by its fallback
+    assert.equal(enc.match(/sq_fallen_landing01\.place\(\)/g).length, 1);
+  });
+  it("watches every lowered squad and places the ones the client never reports, before the shared wait would carry on", () => {
+    for (const [, sq] of enc.matchAll(/drop_from\(sq_ds_\w+, (sq_\w+)\)/g)) {
+      assert.match(enc, new RegExp(`drop_from\\(sq_ds_\\w+, ${sq}\\)\n {4}net_${sq}\\.wake\\(\\)`));
+      const net = enc.slice(enc.indexOf(`script net_${sq}():`)).split("\n\n")[0];
+      const cap = Number(net.match(new RegExp(`sleep_until_timeout\\(${sq}\\.was_reported_alive\\(\\), (\\d+)\\)`))[1]);
+      assert.ok(cap < 60, `${sq}: under the 60 s carry-on`);
+      assert.match(net, new RegExp(`if not ${sq}\\.was_reported_alive\\(\\):[^]*${sq}\\.remove\\(\\)[^]*sleep\\(1\\)[^]*${sq}\\.place\\(\\)`));
+    }
   });
 });
 

@@ -76,6 +76,7 @@ The test also checks that every declared member (128 of them) is a row of its bu
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the wait before the activity completes (`cosmo_m4_phase_end`). Open value, ours.
+- 45 s: a squad lowered from a ship that the client has not reported alive by then is removed and placed on the ground. A stand-in, ours.
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).
 
 ## Not observable (open)

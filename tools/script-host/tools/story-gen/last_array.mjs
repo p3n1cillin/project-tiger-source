@@ -13,6 +13,17 @@ const DOMEC = "enc_dome_c_m4";
 const LINES = "bundle_f9e600a7";
 const SKIFF = "sq_ds_fallen_landing01__dropship";
 const SHIP = (n) => `sq_ds_hive_assault0${n}__dropship`;
+// A stand-in (ours): a lowered squad the client has not reported alive this long after its drop is taken back and placed on the ground. Under
+// the shared wait's 60 s carry-on, so a wait on the squad still sees the placed one.
+const DROP_CAP = 45;
+const DROPPED = ["sq_fallen_landing01", "sq_hive_assault_thrall_first1", "sq_hive_assault_thrall_first2", "sq_hive_assault_heavy01a", "sq_hive_assault_trooper02a", "sq_hive_assault_trooper02b", "sq_hive_assault_heavy02a", "sq_hive_assault_trooper03a", "sq_hive_assault_trooper03b", "sq_hive_assault_trooper03c", "sq_hive_assault_heavy03a"];
+const NETS = DROPPED.map((sq) => `script net_${sq}():
+    sleep_until_timeout(${sq}.was_reported_alive(), ${DROP_CAP})  # stand-in (ours), see DROP_CAP
+    if not ${sq}.was_reported_alive():
+        print("act_cosmo_m4_dome_c: ${sq} not reported alive ${DROP_CAP} s after its drop, placing it")
+        ${sq}.remove()  # the drop already asked for these bodies: the same count again would be no change
+        sleep(1)
+        ${sq}.place()`).join("\n\n");
 const PASS = "0xE06C034F"; // the ability the Hive ships are given on the way in (the 56578 reference notes')
 
 // The choreography of the two Fallen/Hive encounters as tables (ours). A beat is a number (seconds to wait) or one of:
@@ -47,7 +58,7 @@ const beats = (e, list) => list.map((b) => {
     case "clearOr": return `sleep_until((${a[0]}.was_reported_alive() and ${a[0]}.alive_count() == 0) or ${any(a.slice(1))})`;
     case "downTo": return `sleep_until(${a[0]}.was_reported_alive() and ${a[0]}.alive_count() <= ${a[1]})`;
     case "down": return `sleep_until(${e.D(...a)})`;
-    case "drop": return a.slice(1).map(([sq, t]) => `${sq}.set_task("${T(t)}")\n    drop_from(${a[0]}, ${sq})`).join("\n    ");
+    case "drop": return a.slice(1).map(([sq, t]) => `${sq}.set_task("${T(t)}")\n    drop_from(${a[0]}, ${sq})\n    net_${sq}.wake()`).join("\n    ");
     case "raw": return a[0];
     default: throw new Error(kind);
   }
@@ -222,7 +233,7 @@ def fallen_cleared():
     },
     {
       bundle: DOMEC,
-      header: `The dome's control level: the bundle ${DOMEC} (slice set 72), served by one run of the live capture once slice 72 is entered. Written, in the order that run serves them: the corridor squads (sq_fallen_corridor01a, 01c1, 01d, 02a, 02b), the landing, corridor 01b, flank and raised squads, the control entrance squads (sq_fallen_controlentrance01, controlentrance_shanks, controlentrance_guards), the control ambush (sq_fallen_ctrlambush01 to 03), the o2 placement (obj_placement_m4_o2), the satellite event objects and terminal device (o_hei_satellite_event_a01, a02, o_terminal_invis_device), the Hive assault in three groups (the first thrall squads with a heavy, then thrall[0] with troopers 02a and b and a heavy, then thrall[1] with troopers 03a to c and a heavy) and the finish placement (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture. The Fallen skiff (sq_ds_fallen_landing01) comes in as the corridors start, lowers the landing squad and leaves; two Hive ships (sq_ds_hive_assault02, 03) cross the dome and a third (01) brings each wave but thrall[0] and thrall[1], which are placed. Their paths, abilities, order and gaps are the 56578 reference notes'; the ships fly through the shared ship helpers, which leave out the flag and facing steps. The auto door (o_auto_door02) is created open (device position 1) and the two satellite objects at 0 as the mission starts (the values are the reference's, the place of the door ours); the satellites go to 1 (3 s apart) once the terminal is made and the o2 console to 0.28 once used; the console's and terminal's flicker is not written. Not written, since neither the rows nor the reference notes say what places them: the other thrall elements (thrall[2] to [4]), sq_hive_assault_thrall_first3, the other troopers and heavies (02c, 03d, heavy01b, 02b, 03b), the sq_t2_* squads, the sniper squad (sq_fallen_sniper01), corridor01c2, the other spawn and pressure monitors (pm_spawn_guards01, pm_hive_anchors_*), the action points, the kill volume and the squad groups (trigger firing is never on the wire).`,
+      header: `The dome's control level: the bundle ${DOMEC} (slice set 72), served by one run of the live capture once slice 72 is entered. Written, in the order that run serves them: the corridor squads (sq_fallen_corridor01a, 01c1, 01d, 02a, 02b), the landing, corridor 01b, flank and raised squads, the control entrance squads (sq_fallen_controlentrance01, controlentrance_shanks, controlentrance_guards), the control ambush (sq_fallen_ctrlambush01 to 03), the o2 placement (obj_placement_m4_o2), the satellite event objects and terminal device (o_hei_satellite_event_a01, a02, o_terminal_invis_device), the Hive assault in three groups (the first thrall squads with a heavy, then thrall[0] with troopers 02a and b and a heavy, then thrall[1] with troopers 03a to c and a heavy) and the finish placement (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture. The Fallen skiff (sq_ds_fallen_landing01) comes in as the corridors start, lowers the landing squad and leaves; two Hive ships (sq_ds_hive_assault02, 03) cross the dome and a third (01) brings each wave but thrall[0] and thrall[1], which are placed. Their paths, abilities, order and gaps are the 56578 reference notes'; the ships fly through the shared ship helpers, which leave out the flag and facing steps. A stand-in (ours): a lowered squad the client has not reported alive ${DROP_CAP} s after its drop is removed and, 1 s later, placed on the ground, so a failed ship or drop cannot hold the mission. The auto door (o_auto_door02) is created open (device position 1) and the two satellite objects at 0 as the mission starts (the values are the reference's, the place of the door ours); the satellites go to 1 (3 s apart) once the terminal is made and the o2 console to 0.28 once used; the console's and terminal's flicker is not written. Not written, since neither the rows nor the reference notes say what places them: the other thrall elements (thrall[2] to [4]), sq_hive_assault_thrall_first3, the other troopers and heavies (02c, 03d, heavy01b, 02b, 03b), the sq_t2_* squads, the sniper squad (sq_fallen_sniper01), corridor01c2, the other spawn and pressure monitors (pm_spawn_guards01, pm_hive_anchors_*), the action points, the kill volume and the squad groups (trigger firing is never on the wire).`,
       extraDecls: ["c_command_script __cs", `${W}_interact obj_placement_m4_o2`, `${W}_interact obj_placement_m4_finish`],
       body(e) {
         
@@ -257,6 +268,9 @@ def open_auto_door():
 ${SHIP_RUNTIME}
 
 ${DROP_FROM}
+
+# every lowered squad is watched: a ship or drop that fails in game would otherwise leave it missing and the last wave's wait holding for ever
+${NETS}
 
 # the skiff leaves over the two points of the landing's path (the 56578 reference notes' steps)
 def skiff_out(pilot, path):
