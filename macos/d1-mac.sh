@@ -108,6 +108,8 @@ has_hosts() { [[ "$(cat /etc/hosts)" == *"$BEGIN"* ]]; }
 # A port is up when a TCP connect to it succeeds (macOS nc: -z scan only, -G connect timeout).
 port_up() { nc -z -G 2 "$1" "$2" >/dev/null 2>&1; }
 say() { printf '%s\n' "$*"; }
+# sudo through an askpass helper when one is given (the launcher sets SUDO_ASKPASS), plain sudo in a terminal.
+sudo() { if [[ -n "${SUDO_ASKPASS:-}" ]]; then command sudo -A "$@"; else command sudo "$@"; fi; }
 die() { printf 'd1-mac: %s\n' "$*" >&2; exit 1; }
 need() { [[ -n "${!1:-}" ]] || die "set $1 (environment or $CONF)"; }
 bin_dir() { echo "${D1_SERVER_BIN:-$D1_SRC/ps4/d1-server/target/release}"; }

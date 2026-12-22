@@ -336,10 +336,11 @@ for sec, kv in tmpl.items():
     cfg.setdefault(sec, {}).update(kv)
 w, h = os.environ.get("D1_WIDTH", ""), os.environ.get("D1_HEIGHT", "")
 if w.isdigit() and h.isdigit() and (int(w), int(h)) != (1920, 1080):
-    cfg["D1Video"] = {"width": int(w), "height": int(h)}   # the render-size route (start_emulator sets D1_VIDEO=1 for it)
+    cfg["D1Video"] = {**cfg.get("D1Video", {}), "width": int(w), "height": int(h)}   # F10's field of view and the rest stay; the render-size route (start_emulator sets D1_VIDEO=1 for it)
     print(f"ok: render size {w}x{h} (D1Video in config.json)")
 else:
-    cfg.pop("D1Video", None)
+    for k in ("width", "height"):
+        cfg.get("D1Video", {}).pop(k, None)
 gen = cfg.get("General", {})
 for k in tmpl.get("Network", {}):   # the network keys live in Network only
     gen.pop(k, None)

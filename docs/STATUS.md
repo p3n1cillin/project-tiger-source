@@ -23,7 +23,7 @@ release.
 
 For testers, in plain words:
 
-- You can start the story missions from Missions & strikes in the launcher, on the Test server. Most of them load.
+- You can start the story missions from the launcher, on the Test server. Most of them load.
 - Two have been finished by a tester: Fist of Crota and The Wakening (The Wakening only by teleporting through doors that stay shut).
 - Most of the others stall at an early objective, or at the last one. The table below says where.
 - Eight missions used to crash as they loaded. They start now, and their waypoint markers are back since 0.1.29 (#1191). Seen in the game on 19 December for two of them (187 and The Coming War, hosted lab run, build 56578). A crash in The Coming War after a short walk was reported before this and has not been checked again.
