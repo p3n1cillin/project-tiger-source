@@ -2947,7 +2947,10 @@ void runPending() {
         app.picker.scroll = 0.0f;
         app.picker.reveal = true;
         break;
-    case d1ui::HomeKind::Play: act.test ? startTest(act.session) : start(act.session); break;
+    case d1ui::HomeKind::Play:
+        app.togetherRequested = act.together;
+        act.test ? startTest(act.session) : start(act.session);
+        break;
     case d1ui::HomeKind::OpenSetup: d1l_wizard::open(app.window, app.root, app.pwsh, false, act.step); break;
     case d1ui::HomeKind::BugReport: d1l_wizard::bugReport(app.window, app.root); break;
     case d1ui::HomeKind::SendReport: d1l_wizard::sendReport(app.window, app.root, "bug"); break;

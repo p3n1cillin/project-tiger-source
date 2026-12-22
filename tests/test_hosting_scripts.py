@@ -504,3 +504,24 @@ class TogetherPlayers(unittest.TestCase):
                                capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([l.split('\t')[0] for l in r.stdout.splitlines()], ['A' * 16, 'talice'])
+
+
+class KeysPull(unittest.TestCase):
+    def test_a_keyless_players_tier_reaches_the_relay(self):
+        """Without its tier the relay would read a public key as a tester's."""
+        with tempfile.TemporaryDirectory() as d:
+            feed, out, token = Path(d, 'feed.json'), Path(d, 'keys.json'), Path(d, 'token')
+            token.write_text('x')
+            feed.write_text(json.dumps({'keys': [{'key_sha256': 'a' * 64, 'tester': 'pub', 'tier': 'public'},
+                                                 {'key_sha256': 'b' * 64, 'tester': 'tst'}]}))
+            text = (HOSTING / 'd1-keys-pull').read_text(encoding='utf-8')
+            for old, new in (('https://d1reimagined.com/api/internal/tester-keys', feed.as_uri()),
+                             ('/srv/d1-relay/keys.json', out.as_posix()), ('/etc/d1-relay/keys-feed.token', token.as_posix())):
+                self.assertIn(old, text)
+                text = text.replace(old, new)
+            script = Path(d, 'pull.py')
+            script.write_text(text, encoding='utf-8')
+            r = subprocess.run([sys.executable, '-I', str(script)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            keys = json.loads(out.read_text())['keys']
+        self.assertEqual([k.get('tier') for k in keys], ['public', None])
