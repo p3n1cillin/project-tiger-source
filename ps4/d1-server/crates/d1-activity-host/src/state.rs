@@ -388,6 +388,12 @@ fn body_bits(image: &[u8], at: usize, n: usize) -> Option<u64> {
     Some(v)
 }
 
+/// Whether an incident image's body holds `value` (32 bits at any bit, in either byte order).
+pub fn body_holds(image: &[u8], value: u32) -> bool {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize).min(500);
+    (0..(len * 8).saturating_sub(31)).any(|at| body_bits(image, at, 32).is_some_and(|w| w as u32 == value || w as u32 == value.swap_bytes()))
+}
+
 /// Whether an incident image's body names the player `id` (a u64 at any bit, MSB first).
 pub fn body_names(image: &[u8], id: u64) -> bool {
     let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize).min(500);

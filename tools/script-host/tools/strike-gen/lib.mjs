@@ -259,7 +259,7 @@ export const classKey = (f) => `${f.inc ? "i" : ""}${f.comp ? "c" : ""}${f.trig 
 export function classSuffix(f) {
   const k = classKey(f);
   const base = { ic: "objective", ictv: "goto", ict: "goto_area", i: "objective_short", "": "objective_bare" }[k] ?? `objective_${k}`;
-  return f.nav ? `${base}_nav` : base;
+  return `${base}${f.loot ? "_loot" : ""}${f.nav ? "_nav" : ""}`;
 }
 
 export function objectiveClass(world, f) {
@@ -278,7 +278,9 @@ export function objectiveClass(world, f) {
   if (f.vol) lines.push("trigger_volume _trigger_volume");
   if (f.trig) lines.push(f.vol ? "player_trigger _player_trigger bind(_trigger_volume)" : "player_trigger _player_trigger");
   if (f.nav) lines.push("nav_point _nav_point");
+  if (f.loot) lines.push("loot _loot  # the row <phase>.<objective>._loot; the client's content decides what drops");
   lines.push("");
+  if (f.loot) lines.push("def bind_loot(material):\n    _loot.import_only_bind(material)\n");
   if (f.trig && !f.vol) lines.push("def bind_area(area):\n    _player_trigger.import_only_bind(area)\n");
   lines.push("def announce():");
   if (f.inc) {

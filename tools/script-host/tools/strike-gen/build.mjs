@@ -94,6 +94,13 @@ export function build(spec) {
     for (const o of p.objectives ?? []) {
       const f = ph.flags(o);
       if (!ph.has(`${o}._player_objective`)) throw new Error(`${p.name}: no objective ${o}`);
+      // p.loot: objectives whose _loot row the body enables; the material is the one on the objective's _squad row.
+      f.loot = p.loot?.includes(o);
+      if (f.loot) {
+        const material = ph.rows.byName.get(`${p.name}.${o}._squad`)?.importIdent;
+        if (!ph.has(`${o}._loot`) || !material) throw new Error(`${p.name}: ${o} has no loot row and material`);
+        p.userImport = [...(p.userImport ?? []), `${o}.bind_loot("0x${material.toString(16).toUpperCase().padStart(8, "0")}")`];
+      }
       const { cls, text } = objectiveClass(spec.world, f);
       classes.set(cls, text);
       lines.push(`${cls} ${o}`);

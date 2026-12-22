@@ -190,6 +190,8 @@ pub enum HostMsg {
     Incident { id: u32, name_hash: u32 },
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the client used interactable objects, by identifier hash.
     Interaction { names: Vec<u32> },
+    /// The client's pickup incident carried an enabled loot row's material.
+    Loot { materials: Vec<u32> },
     SquadAlive { bundle: u32, type_index: i16, count: i32 },
     /// A squad record's state byte (squad B image `+0x19`, [`SquadSense`]) on a decoded change. Some squads (one Taken knight
     /// boss seen on Our servers, 15 Dec) never change their live count but do change this byte; the sidecar reads it only for those.
@@ -2094,6 +2096,8 @@ struct Run {
     loot_announced: std::collections::BTreeSet<RowKey>,
     /// F49: the loot cache's special weapon was granted in this run.
     special_weapon_granted: bool,
+    /// The enabled loot rows' materials, by (bundle, type index), as the sidecar names them (`wire.material`).
+    loot_materials: BTreeMap<(u32, i16), u32>,
     /// `D1_AH_SCRIPTS_SCOREBOARD`: kills and deaths the client reported this run (precision kills
     /// are not counted: no client incident for them is known).
     /// Kills and deaths by player key.
@@ -3534,6 +3538,7 @@ impl ScriptBridge {
             public_slice_logged: Vec::new(),
             phase_slice: None,
             pending_skip: None,
+            loot_materials: Default::default(),
             start_relisted: false,
             full_at: None,
             last_full_at: None,
@@ -3594,6 +3599,7 @@ impl ScriptBridge {
                 now,
             );
         }
+        let mut gathered = false;
         for k in 0..n.min(8) as usize {
             let Some(t) = image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else { break };
             if let Some(status) = self.status.as_mut() {
@@ -3611,6 +3617,16 @@ impl ScriptBridge {
                 if let Some(hash) = crate::state::interaction_identifier(image) {
                     tracing::info!("⭐ script bridge: interaction {hash:#010x} (incident {t}) → scripts");
                     self.send(HostMsg::Interaction { names: vec![hash] });
+                }
+            }
+            if t == known::GATHER_MATERIAL.index || t == known::GATHER_QUEST_ITEM.index {
+                if let Some(materials) = self.gathered(t, image) {
+                    // Once per message: a chain naming both candidates is one pickup.
+                    if !gathered {
+                        gathered = true;
+                        self.send(HostMsg::Loot { materials });
+                    }
+                    continue;
                 }
             }
             let msg = self.translate_incident(t, image);
@@ -3637,6 +3653,17 @@ impl ScriptBridge {
                 None => {}
             }
         }
+    }
+
+    /// The enabled loot materials a pickup incident's body holds. The whole body is logged: which
+    /// incident the client sends, and where the material sits in it, is not yet seen in game.
+    fn gathered(&self, t: u32, image: &[u8]) -> Option<Vec<u32>> {
+        let run = self.run.as_ref()?;
+        let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+        let body: String = image.iter().skip(0xD8).take(len.min(500)).map(|b| format!("{b:02x}")).collect();
+        tracing::info!("⭐ script bridge: pickup incident {t}, body {body}");
+        let materials: Vec<u32> = run.loot_materials.values().copied().filter(|m| crate::state::body_holds(image, *m)).collect();
+        (!materials.is_empty()).then_some(materials)
     }
 
     /// `D1_AH_SCRIPTS_SKIP_STOP`: the client skipped a cinematic. As in A Guardian Rises, the host
@@ -4950,6 +4977,14 @@ impl ScriptBridge {
                 tracing::warn!("script bridge: {} rows are stand-ins (no content export); not sent", c.kind);
             }
             return;
+        }
+        if c.kind == "loot" {
+            let row = (c.item.bundle, c.item.type_index);
+            let material = c.wire.as_ref().and_then(|w| w.get("material")).and_then(Value::as_u64);
+            match material.filter(|_| c.state.get("enabled") == Some(&Value::Bool(true))) {
+                Some(m) => run.loot_materials.insert(row, m as u32),
+                None => run.loot_materials.remove(&row),
+            };
         }
         let group = run.activity.group_of(c.item.bundle);
         let run_lifetime_group = run.activity.lifetime.group;
@@ -8785,6 +8820,47 @@ pub(crate) mod tests {
             b.on_client_message(&interaction(id), 165, HOST, t);
             assert_eq!(interactions(&shared), want, "knob {on}, identifier {id:#x}");
         }
+    }
+
+    /// An enabled loot row goes out, and a pickup incident holding its material (here in the second
+    /// byte order, off a byte boundary) is the sidecar's `loot` message; any other is an incident.
+    #[test]
+    fn a_pickup_incident_with_an_enabled_rows_material_is_loot() {
+        const MATERIAL: u32 = 0x1357_9BDF;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(1), 165, HOST, t);
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        let row = |enabled: bool| {
+            let mut c = change("loot", 9, 35, serde_json::json!({"enabled": enabled, "epoch": 0}));
+            c.wire = Some(serde_json::json!({"material": MATERIAL}));
+            c
+        };
+        let pickup = |incident: u32, material: u32| {
+            // Four bits, then the material byte-swapped.
+            let body = (u64::from(material.swap_bytes()) << 28).to_be_bytes();
+            ClientMessage::Other { user_defined_type: 18, struct_image: crate::state::incident_image(incident, &body) }
+        };
+        let loot = |shared: &Arc<Mutex<Shared>>| {
+            shared.lock().unwrap().sent.iter().filter_map(|m| match m {
+                HostMsg::Loot { materials } => Some(materials.clone()),
+                _ => None,
+            }).collect::<Vec<_>>()
+        };
+        b.on_client_message(&pickup(3642, MATERIAL), 165, HOST, t);
+        assert!(loot(&shared).is_empty(), "no loot row is enabled");
+        b.apply_change(row(true), t);
+        let key = RowKey { group: b.run.as_ref().unwrap().activity.group_of(CINE), kind: 35, index: 9 };
+        assert_eq!(b.rows.get(&key).and_then(|r| r.a.as_ref()).map(|(tag, i)| (*tag, i[0])), Some((0x8080_2317, 1)));
+        b.on_client_message(&pickup(3642, MATERIAL + 1), 165, HOST, t);
+        assert!(loot(&shared).is_empty(), "another material");
+        b.on_client_message(&pickup(3642, MATERIAL), 165, HOST, t);
+        b.on_client_message(&pickup(1851, MATERIAL), 165, HOST, t);
+        assert_eq!(loot(&shared), vec![vec![MATERIAL]; 2]);
+        b.apply_change(row(false), t);
+        b.on_client_message(&pickup(3642, MATERIAL), 165, HOST, t);
+        assert_eq!(loot(&shared).len(), 2, "disabled again");
     }
 
     /// A bridge that stops does not take a newer bridge's registration under the same id with it.
