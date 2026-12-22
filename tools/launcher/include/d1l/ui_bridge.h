@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "d1l/diag.h"
 #include "d1l/hosted.h"
 
 namespace d1l {
@@ -70,27 +71,22 @@ std::string encodeUpdateStateMessage(const UpdateSnapshot& state);
 // The game language ids this copy of the game has data for, ascending; nullopt: not known, and the page offers every shipped language.
 using GameLanguages = std::optional<std::vector<int>>;
 
-// The base game's and the update's packages folders, with their modification times: what a scan reads, and what tells that it is out of date.
+// The packages folders a scan read (d1l::gamePackageFolders), with their modification times: what tells that the scan is out of date.
 struct PackageDirs {
     std::filesystem::path base, update;
     std::optional<std::filesystem::file_time_type> baseTime, updateTime;
     bool operator==(const PackageDirs&) const = default;
 };
-// `update` empty: <game>-UPDATE, as linux/d1-launcher.py game_package_dirs. Two stat calls.
-PackageDirs packageDirs(const std::filesystem::path& game, const std::filesystem::path& update);
-// As linux/d1_ui_bridge.py package_languages: the locale in each .pkg file's header. nullopt unless the base folder was fully read (missing,
-// unlistable, no package in it, or one of its packages unreadable); an unreadable update folder or file only adds no language. Slow on a
-// cold disk: not on the UI thread.
-GameLanguages packageLanguages(const PackageDirs& dirs);
-
-// The last scan's answer, one scan at a time. A failed scan is an answer too (nullopt), so those folders are not read again until they change.
-struct GameLanguageCache {
-    std::optional<PackageDirs> scanned, scanning;
-    GameLanguages result;
-    // The answer for `dirs`, nullopt while there is none. `start`: the caller must scan `dirs` now and hand the answer to finish().
-    GameLanguages get(const PackageDirs& dirs, bool& start);
-    void finish(GameLanguages languages);
+// The last scan: the folders it read (nullopt: no game folder) and its answer. A failed scan is an answer too.
+struct LanguageScan {
+    std::optional<PackageDirs> dirs;
+    GameLanguages languages;
 };
+// The languages of the copy in `game`, the folder as set: the dump is resolved as the play scripts do (d1l::gamePackageFolders), and
+// the locale in each .pkg file's header is read, as linux/d1_ui_bridge.py package_languages. `last` is returned as is while its folders
+// are unchanged. nullopt unless the base folder was fully read (missing, unlistable, no package in it, or one of its packages
+// unreadable or online-only); an unreadable update folder or file only adds no language. Lists folders and reads files: not on the UI thread.
+LanguageScan scanGameLanguages(const std::filesystem::path& game, const LanguageScan& last, const AttributesFn& attributes);
 
 // The home screen's info panels. An empty string is "not available": the UI says so and nothing is invented.
 struct InfoSnapshot {

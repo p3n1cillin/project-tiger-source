@@ -2384,26 +2384,29 @@ std::string webActivitiesWhy() {
 }
 
 std::mutex languagesLock;
-d1l::GameLanguages languagesReply;       // the worker thread's answer (languagesLock)
-d1l::GameLanguageCache languageCache;    // UI thread only
+d1l::LanguageScan languagesReply;   // the worker thread's answer (languagesLock)
+d1l::LanguageScan languageScan;     // UI thread only, as the next two
+bool languageBusy = false;
+ULONGLONG languageChecked = 0;
+constexpr ULONGLONG kLanguageCheckMs = 10000;
 
-// The game languages this copy has, from the cache; nullopt (all offered) while unknown. The first scan of a folder reads every package
-// header, so it runs on a worker thread, which posts kMsgLanguages.
+// The game languages this copy has, from the last scan; nullopt (all offered) while unknown. No file is touched here: at most every
+// kLanguageCheckMs a worker thread looks at the game folder (it may be a network share that does not answer), scans it when it changed,
+// and posts kMsgLanguages.
 d1l::GameLanguages gameLanguages() {
-    std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
-    if (game.empty()) game = d1_report::gameFolderFromPathsJson();
-    if (game.empty()) return std::nullopt;
-    const d1l::PackageDirs dirs = d1l::packageDirs(game, d1lw::envVar(L"D1_UPDATE"));
-    bool start = false;
-    d1l::GameLanguages known = languageCache.get(dirs, start);
-    if (start) {
+    const ULONGLONG now = GetTickCount64();
+    if (!languageBusy && (!languageChecked || now - languageChecked >= kLanguageCheckMs)) {
+        languageBusy = true;
+        languageChecked = now;
         const HWND window = app.window;
         try {
-            std::thread([window, dirs] {
-                d1l::GameLanguages found;
+            std::thread([window, last = languageScan] {
+                d1l::LanguageScan found = last;
                 try {
-                    found = d1l::packageLanguages(dirs);
-                } catch (...) {  // a failed scan is "no list" for these folders
+                    std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
+                    if (game.empty()) game = d1_report::gameFolderFromPathsJson();
+                    found = d1l::scanGameLanguages(game, last, [](const std::filesystem::path& p) -> unsigned long { return GetFileAttributesW(p.c_str()); });
+                } catch (...) {  // the folder could not be looked at: keep the last answer
                 }
                 {
                     std::lock_guard<std::mutex> g(languagesLock);
@@ -2412,10 +2415,10 @@ d1l::GameLanguages gameLanguages() {
                 PostMessageW(window, kMsgLanguages, 0, 0);
             }).detach();
         } catch (...) {
-            languageCache.finish(std::nullopt);
+            languageBusy = false;
         }
     }
-    return known;
+    return languageScan.languages;
 }
 
 // The home's info panels. Only the notice has an endpoint today (/api/notice); the rest stays "" (shown as not available).
@@ -3042,7 +3045,8 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case kMsgLanguages: {  // syncWebHome() sends the page the list
         std::lock_guard<std::mutex> g(languagesLock);
-        languageCache.finish(std::move(languagesReply));
+        languageScan = std::move(languagesReply);
+        languageBusy = false;
         return 0;
     }
 #endif

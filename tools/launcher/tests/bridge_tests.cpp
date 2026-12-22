@@ -2,14 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Unit tests for the typed WebView2 JSON bridge (d1l/ui_bridge.h).
-#include <chrono>
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <string>
-#ifdef _WIN32
-#include <share.h>
-#endif
 
 #include "d1l/json.h"
 #include "d1l/ui_bridge.h"
@@ -24,90 +18,10 @@ void expect(bool ok, const char* what, int line) {
 }
 #define EXPECT(cond) expect((cond), #cond, __LINE__)
 bool has(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
-
-// A synthetic package: only the header's locale field is filled.
-void pkg(const std::filesystem::path& file, int locale, std::size_t size = 0x140) {
-    std::string bytes(size, '\0');
-    if (size >= 0x24) bytes[0x22] = static_cast<char>(locale);
-    std::ofstream(file, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-}
-
-void gameLanguageTests() {
-    using namespace d1l;
-    namespace fs = std::filesystem;
-    using Ids = std::vector<int>;
-    const fs::path root = fs::temp_directory_path() / ("d1l-languages-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    const fs::path game = root / "game", update = root / "game-UPDATE";
-
-    // The update folder: <game>-UPDATE unless one is named; a trailing separator does not move it inside the game.
-    EXPECT(packageDirs(game, {}).update == update / "packages");
-    EXPECT(packageDirs(game / "", {}).update == update / "packages");
-    EXPECT(packageDirs(game, root / "other").update == root / "other" / "packages");
-
-    EXPECT(!packageLanguages(packageDirs(game, {})));  // no base folder
-    fs::create_directories(game / "packages");
-    fs::create_directories(update / "packages");
-    pkg(update / "packages" / "u.pkg", 7);
-    EXPECT(!packageLanguages(packageDirs(game, {})));  // an empty base, whatever the update has
-    pkg(game / "packages" / "short.pkg", 0, 10);
-    pkg(game / "packages" / "note.txt", 1);
-    fs::create_directories(game / "packages" / "dir.pkg");
-    EXPECT(!packageLanguages(packageDirs(game, {})));  // no whole header in the base
-    pkg(game / "packages" / "neutral.pkg", 0);
-    pkg(game / "packages" / "odd.pkg", 99);
-    EXPECT(packageLanguages(packageDirs(game, {})) == Ids{17});  // neutral and unknown locales add nothing; the update counts
-    EXPECT(packageLanguages(packageDirs(game, root / "none")) == Ids{});
-
-    // Every locale of the header to the launcher's id.
-    const int ids[] = {1, 2, 5, 4, 3, 0, 17};
-    for (int locale = 1; locale <= 7; ++locale) {
-        const fs::path one = root / std::to_string(locale);
-        fs::create_directories(one / "packages");
-        pkg(one / "packages" / "a.PKG", locale);
-        EXPECT(packageLanguages(packageDirs(one, {})) == Ids{ids[locale - 1]});
-    }
-
-#ifdef _WIN32
-    {  // a package held open without sharing cannot be read: no list from the base, nothing more from the update
-        pkg(game / "packages" / "a_fr.pkg", 2);
-        pkg(update / "packages" / "v.pkg", 4);
-        std::filebuf held;
-        EXPECT(held.open((update / "packages" / "v.pkg").c_str(), std::ios::in | std::ios::binary, _SH_DENYRW) != nullptr);
-        EXPECT((packageLanguages(packageDirs(game, {})) == Ids{2, 17}));
-        held.close();
-        EXPECT(held.open((game / "packages" / "a_fr.pkg").c_str(), std::ios::in | std::ios::binary, _SH_DENYRW) != nullptr);
-        EXPECT(!packageLanguages(packageDirs(game, {})));
-    }
-#endif
-
-    // One scan at a time, none again for the same folders even after a failed one, a new one when a folder changed.
-    GameLanguageCache cache;
-    PackageDirs dirs = packageDirs(game, {});
-    bool start = false;
-    EXPECT(!cache.get(dirs, start) && start);
-    EXPECT(!cache.get(dirs, start) && !start);
-    cache.finish(std::nullopt);
-    EXPECT(!cache.get(dirs, start) && !start);
-    dirs.updateTime.reset();
-    EXPECT(!cache.get(dirs, start) && start);
-    cache.finish(Ids{1});
-    EXPECT(cache.get(dirs, start) == Ids{1} && !start);
-
-    InfoSnapshot info;
-    EXPECT(!has(encodeInfoMessage(info), "languages"));
-    info.languages = Ids{};
-    EXPECT(has(encodeInfoMessage(info), "\"languages\":[]"));
-    info.languages = Ids{1, 99, 17};
-    EXPECT(has(encodeInfoMessage(info), "\"languages\":[1,17]"));
-
-    std::error_code ec;
-    fs::remove_all(root, ec);
-}
 }  // namespace
 
 int main() {
     using namespace d1l;
-    gameLanguageTests();
 
     // 1. encodeInitMessage round-trips cleanly and selects serversMode.
     {

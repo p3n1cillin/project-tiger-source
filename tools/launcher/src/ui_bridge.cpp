@@ -232,29 +232,9 @@ std::string rotationText(std::string_view body) {
     return text;
 }
 
-PackageDirs packageDirs(const std::filesystem::path& game, const std::filesystem::path& update) {
-    namespace fs = std::filesystem;
-    fs::path other = update;
-    if (other.empty()) {
-        auto name = game.native();
-        while (!name.empty() && (name.back() == '/' || name.back() == fs::path::preferred_separator)) name.pop_back();
-        other = fs::path(name) += "-UPDATE";
-    }
-    PackageDirs dirs{game / "packages", other / "packages", {}, {}};
-    const auto stamp = [](const fs::path& p) -> std::optional<fs::file_time_type> {
-        std::error_code ec;
-        const fs::file_time_type t = fs::last_write_time(p, ec);
-        if (ec) return std::nullopt;
-        return t;
-    };
-    dirs.baseTime = stamp(dirs.base);
-    dirs.updateTime = stamp(dirs.update);
-    return dirs;
-}
-
 namespace {
 // Adds the languages of the packages in `dir` to `found`; `readable` counts the headers read. False: something could not be read.
-bool scanPackages(const std::filesystem::path& dir, std::set<int>& found, int& readable) {
+bool scanPackages(const std::filesystem::path& dir, const AttributesFn& attributes, std::set<int>& found, int& readable) {
     namespace fs = std::filesystem;
     bool all = true;
     std::error_code ec;
@@ -268,6 +248,7 @@ bool scanPackages(const std::filesystem::path& dir, std::set<int>& found, int& r
         if (status.type() == fs::file_type::not_found) continue;
         if (bad) { all = false; continue; }
         if (!fs::is_regular_file(status)) continue;
+        if (!mayOpenForReport(attributes(file))) { all = false; continue; }  // online-only: opening it would download it
         std::ifstream in(file, std::ios::binary);
         unsigned char head[0x24] = {};
         in.read(reinterpret_cast<char*>(head), sizeof head);
@@ -288,28 +269,31 @@ bool scanPackages(const std::filesystem::path& dir, std::set<int>& found, int& r
 }
 }  // namespace
 
-GameLanguages packageLanguages(const PackageDirs& dirs) {
-    std::set<int> found;
-    int readable = 0;
-    if (!scanPackages(dirs.base, found, readable) || readable == 0) return std::nullopt;
-    scanPackages(dirs.update, found, readable);
-    return std::vector<int>(found.begin(), found.end());
-}
-
-GameLanguages GameLanguageCache::get(const PackageDirs& dirs, bool& start) {
-    start = false;
-    if (scanned == dirs) return result;
-    if (!scanning) {
-        scanning = dirs;
-        start = true;
+LanguageScan scanGameLanguages(const std::filesystem::path& game, const LanguageScan& last, const AttributesFn& attributes) {
+    namespace fs = std::filesystem;
+    if (game.empty()) return {};
+    const PackageFolders folders = gamePackageFolders(game);
+    PackageDirs dirs{folders.base, folders.update, {}, {}};
+    const auto stamp = [](const fs::path& p) -> std::optional<fs::file_time_type> {
+        std::error_code ec;
+        const fs::file_time_type t = fs::last_write_time(p, ec);
+        if (ec) return std::nullopt;
+        return t;
+    };
+    dirs.baseTime = stamp(dirs.base);
+    dirs.updateTime = stamp(dirs.update);
+    if (last.dirs == dirs) return last;
+    LanguageScan scan{dirs, std::nullopt};
+    try {
+        std::set<int> found;
+        int readable = 0;
+        if (scanPackages(dirs.base, attributes, found, readable) && readable > 0) {
+            scanPackages(dirs.update, attributes, found, readable);
+            scan.languages = std::vector<int>(found.begin(), found.end());
+        }
+    } catch (...) {  // a failed scan is "no list" for these folders
     }
-    return std::nullopt;
-}
-
-void GameLanguageCache::finish(GameLanguages languages) {
-    scanned = std::move(scanning);
-    scanning.reset();
-    result = std::move(languages);
+    return scan;
 }
 
 std::string encodeInfoMessage(const InfoSnapshot& info) {
