@@ -986,6 +986,43 @@ async fn unknown_session_is_refused() {
     }
 }
 
+/// Another program answers on the set's port, and the launch command refuses the start a moment later.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_from_another_program_is_not_a_ready_set() {
+    let (ready_l, ready_port) = tcp_listener(TARGET_LAB).await;
+    tokio::spawn(async move {
+        loop {
+            let _ = ready_l.accept().await;
+        }
+    });
+    let launch = if cfg!(windows) { "ping -n 2 127.0.0.1 >nul & exit 2" } else { "sleep 0.7; exit 2" };
+    let mgr = Manager::new(SetConfig {
+        launch_cmd: Some(launch.into()),
+        store_root: std::env::temp_dir().join("d1relay-store-held"),
+        log_root: std::env::temp_dir().join("d1relay-log-held"),
+        ready_timeout: Duration::from_secs(10),
+        lab_template: TARGET_LAB.into(),
+        loop_template: TARGET_LOOP.into(),
+        ready_port,
+        exposure: None,
+        ..SetConfig::default()
+    })
+    .unwrap();
+    let state = Arc::new(ServerState::new(
+        KeyStore::open(write_keys(&[("key-a", "alice")])).unwrap(),
+        Arc::new(Allowlist::standard()),
+        Sets::Managed(mgr),
+        ServerLimits::default(),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    assert_eq!(raw_hello_as(&mut sink, &mut stream, "key-a", "orbit").await["ok"], false);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn session_switch_restarts_the_set_in_the_same_slot() {
     let (ready_l, ready_port) = tcp_listener(TARGET_LAB).await;

@@ -675,6 +675,15 @@ impl Manager {
                         return Err(e);
                     }
                 }
+                // d1-slot refuses a port another program holds: let it say so before believing the answer
+                if !exited {
+                    if let Ok(Ok(status)) = tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
+                        if !status.success() {
+                            return Err(format!("launch command exited with {status}"));
+                        }
+                        exited = true;
+                    }
+                }
                 break;
             }
             if tokio::time::Instant::now() >= deadline {
