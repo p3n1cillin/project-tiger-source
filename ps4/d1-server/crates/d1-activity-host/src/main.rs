@@ -1487,7 +1487,8 @@ mod tests {
     /// without it; its other worlds do not.
     #[test]
     fn the_tower_hand_rows_have_their_cast() {
-        if !eboot_or_skip("the_tower_hand_rows_have_their_cast") {
+        if let Err(e) = d1_oracle::codec::selected() {
+            eprintln!("SKIP the_tower_hand_rows_have_their_cast: needs the owned eboot (D1_EBOOT): {e}");
             return;
         }
         std::env::set_var("D1_AH_SENSOR_AUTHORITY", "3,1,0");
