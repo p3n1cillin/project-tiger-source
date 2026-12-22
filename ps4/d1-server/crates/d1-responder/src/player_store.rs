@@ -6577,8 +6577,18 @@ pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Write a vendor change through (vendor.rs, after it wrote the pushes).
-pub fn note_vendor(c: VendorCommit) {
+fn note_vendor(c: VendorCommit) {
     with("vendor", |s| s.commit_vendor(c));
+}
+
+/// Save a vendor change, then push it: a profile alone goes out as the store has it, so a push written first
+/// sends the profile from before the change, which then replaces the change in the store.
+pub fn commit_and_push(c: VendorCommit) {
+    let (payload, added, what) = (c.profile_payload.clone(), c.added.clone(), c.what.clone());
+    note_vendor(c);
+    if let Err(e) = write_push_with_item(&payload, added.as_ref().map(|(soid, element)| (*soid, element.as_slice()))) {
+        tracing::warn!("      ⛔ {what}: saved, but its push was not written ({e:#}); it is served at the next sign-on");
+    }
 }
 
 /// What vendor.rs starts from. None when the store is off; `profile` None means the knob's object
@@ -9495,6 +9505,36 @@ mod tests {
         let Command::Grant(g) = parse_command("grant 0xd100000000000101 0x0bbd0e26 completed source=script").unwrap() else { panic!() };
         assert_eq!(g.activity_hash, 0x0BBD_0E26);
         assert!(parse_command("grant 0x1 0x2 nope").is_err());
+    }
+
+    /// An equip or a dismantle (no new item) sends the changed profile, not the one the store held before it.
+    #[test]
+    fn a_vendor_change_without_an_item_pushes_the_changed_profile() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("commit-then-push");
+        let mut s = open(&d.0, &lab_sources());
+        s.set_profile(b"before", "push");
+        let slots = s.record.account.slots.clone();
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
+        commit_and_push(VendorCommit {
+            profile_payload: b"after".to_vec(),
+            profile_object: profile_object(),
+            account_payload: vec![1],
+            slots,
+            slot_instances: BTreeMap::new(),
+            next_item_soid: 0x700,
+            refunds: Vec::new(),
+            added: None,
+            removed: None,
+            what: "equip".into(),
+        });
+        let stored = view(|s| s.chr().profile.clone()).flatten();
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        assert_eq!(std::fs::read(&push).unwrap(), b"after");
+        assert_eq!(stored.as_deref(), Some(b"after".as_slice()));
     }
 
     /// #309's gap: a vault item keeps its instance through a vendor commit, a save and a restart.

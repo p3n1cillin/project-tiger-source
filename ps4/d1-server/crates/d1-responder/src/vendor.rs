@@ -546,8 +546,7 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
             *last = Some(account.clone());
         }
     }
-    crate::player_store::write_push_with_item(&profile, sidecar.as_ref().map(|(soid, element)| (*soid, element.as_slice())))?;
-    crate::player_store::note_vendor(crate::player_store::VendorCommit {
+    crate::player_store::commit_and_push(crate::player_store::VendorCommit {
         profile_payload: profile,
         profile_object: st.profile.clone(),
         account_payload: account,
