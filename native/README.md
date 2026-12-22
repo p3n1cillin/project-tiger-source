@@ -36,6 +36,19 @@ address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
 `D1_PLAYER_NAME` is now also the Guardian name for direct runs (after `D1_USER_NAME`), on Linux too.
 
+## Profile-guided builds
+
+The renderer's recording thread is CPU-bound, and a build optimised from a profile of real play helps it. Set
+`D1_PGO_DIR` to a folder outside the repository, then:
+
+1. `.\build-win.ps1 -Pgo gen` (Linux: `make PGO=gen`), and play the scenes that matter. The profile is written every
+   `D1_PGO_FLUSH_SECS` seconds (default 20, `0` only at a normal exit), so ending the game from outside loses at most
+   that much. Expect this build to be slower.
+2. `.\build-win.ps1 -Pgo use` (Linux: `make PGO=use`). Gather again after the sources change; `gen` and `use` must run in the same checkout (the profile files are named after the
+   object paths).
+
+A build without the switch is a plain `-O3` build with link-time optimisation (`-NoLto` / `make LTO=` turns that off).
+
 ## Tested on, and what it needs
 
 - **Windows (bring-up, `windows-port` branch):** `build-win.ps1` builds `d1native.exe` with MinGW-w64 gcc. It maps

@@ -5,10 +5,12 @@
 #   make NAMES=~/src/project-tiger-shadps4/src/core/aerolib/aerolib.inl
 #                                         ...with readable function names in the logs
 #   ./d1native /path/to/CUSA00219         run against your own copy of the game
+#   make PGO=gen                          instrumented build (profile written to PGO_DIR=$D1_PGO_DIR)
+#   make PGO=use                          rebuild optimised with that profile
 #   ./gcndis <capture dir>                disassemble a frame capture's shaders (also built by make)
 
 CC ?= gcc
-CFLAGS ?= -O2 -g
+CFLAGS ?= -O3 -g
 CFLAGS += -fPIE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers -mstackrealign -fno-omit-frame-pointer -Ibuild -Isrc
 LDFLAGS += -pthread -pie -ldl -lm
 NAMES ?=
@@ -54,23 +56,41 @@ gcnxlate: tools/gcnxlate.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h
 # with link-time optimisation so small helpers inline across files (memory checks in draw
 # recording, for one). LTO= (empty) turns it off.
 LTO ?= -flto=auto
+PGO ?=
+PGO_DIR ?= $(D1_PGO_DIR)
+ifeq ($(PGO),gen)
+PGOFLAGS := -fprofile-generate=$(abspath $(PGO_DIR)) -DD1_PGO_GEN
+else ifeq ($(PGO),use)
+# threads update the counters without locks; code the run never reached stays optimised for speed
+PGOFLAGS := -fprofile-use=$(abspath $(PGO_DIR)) -fprofile-correction -fprofile-partial-training -Wno-coverage-mismatch
+endif
+ifneq ($(PGO),)
+ifeq ($(PGO_DIR),)
+$(error PGO=$(PGO) needs PGO_DIR or D1_PGO_DIR, the profile folder)
+endif
+endif
+# rewritten only when the mode changes: a gen, use or plain build then recompiles everything, at the
+# same object paths (gcc names the profile files after them)
+$(shell mkdir -p build; echo '$(PGOFLAGS)' | cmp -s - build/pgo-mode || echo '$(PGOFLAGS)' > build/pgo-mode)
 OBJS := $(patsubst src/%.c,build/obj/%.o,$(SRCS)) build/obj/hle_table.o build/obj/nid_names.o build/obj/stub.o
 
 build/obj/%.o: src/%.c | build/hle_table.c
 	@mkdir -p build/obj
-	$(CC) $(CFLAGS) $(LTO) -MMD -MP -c -o $@ $<
+	$(CC) $(CFLAGS) $(LTO) $(PGOFLAGS) -MMD -MP -c -o $@ $<
 build/obj/hle_table.o: build/hle_table.c  # no LTO: it only takes addresses (declared loosely)
 	@mkdir -p build/obj
 	$(CC) $(CFLAGS) -c -o $@ $<
 build/obj/nid_names.o: build/hle_table.c
 	@mkdir -p build/obj
-	$(CC) $(CFLAGS) $(LTO) -c -o $@ build/nid_names.c
+	$(CC) $(CFLAGS) $(LTO) $(PGOFLAGS) -c -o $@ build/nid_names.c
 build/obj/stub.o: src/stub.S
 	@mkdir -p build/obj
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+$(OBJS): build/pgo-mode
+
 d1native: $(OBJS)
-	$(CC) $(CFLAGS) $(LTO) -o $@ $(OBJS) $(LDFLAGS)
+	$(CC) $(CFLAGS) $(LTO) $(PGOFLAGS) -o $@ $(OBJS) $(LDFLAGS)
 
 -include $(wildcard build/obj/*.d)
 
