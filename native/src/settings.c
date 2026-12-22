@@ -68,14 +68,8 @@ void d1_settings_default_mouse(void) {
     g_set.invert_y = 0;
 }
 
-static char* settings_path(const char* leaf) {
-    const char* dir = g_userdir ? g_userdir : ".";
-    size_t d = strlen(dir), n = strlen(leaf) + 1;
-    if (d > SIZE_MAX - n) return NULL;
-    char* out = malloc(d + n);
-    if (out) { memcpy(out, dir, d); memcpy(out + d, leaf, n); }
-    return out;
-}
+// loader.c stores the user directory in 4096 bytes (including its terminator).
+enum { SETTINGS_PATH_CAP = 4096 + 32 };
 
 static const char* envs(const char* a, const char* b) {
     const char* e = getenv(a);
@@ -95,8 +89,9 @@ void d1_settings_load(void) {
     g_set.stats = 0;
     d1_settings_default_mouse();
     d1_settings_default_keys();
-    char* p = settings_path("/settings.ini");
-    FILE* f = p ? fopen(p, "r") : NULL;
+    char p[SETTINGS_PATH_CAP];
+    int n = snprintf(p, sizeof p, "%s/settings.ini", g_userdir ? g_userdir : ".");
+    FILE* f = n >= 0 && (size_t)n < sizeof p ? fopen(p, "r") : NULL;
     int have_fps = 0;
     if (f) {
         char line[256];
@@ -128,7 +123,6 @@ void d1_settings_load(void) {
         fclose(f);
         d1_log("[settings] read %s", p);
     }
-    free(p);
     // environment variables win where set (the launcher's linux.env)
     const char* e;
     if ((e = envs("D1_FPS", NULL))) { g_set.fps = atoi(e); have_fps = 1; }
@@ -153,11 +147,13 @@ void d1_settings_load(void) {
 }
 
 void d1_settings_save(void) {
-    char* p = settings_path("/settings.ini");
-    char* tmp = settings_path("/settings.ini.tmp");
-    if (!p || !tmp) { free(p); free(tmp); return; }
+    char p[SETTINGS_PATH_CAP], tmp[SETTINGS_PATH_CAP + 4];
+    int n = snprintf(p, sizeof p, "%s/settings.ini", g_userdir ? g_userdir : ".");
+    if (n < 0 || (size_t)n >= sizeof p) return;
+    memcpy(tmp, p, (size_t)n);
+    memcpy(tmp + n, ".tmp", sizeof ".tmp");
     FILE* f = fopen(tmp, "w");
-    if (!f) { d1_log("[settings] could not open %s for writing", tmp); free(p); free(tmp); return; }
+    if (!f) { d1_log("[settings] could not open %s for writing", tmp); return; }
     fprintf(f, "# d1native settings (the F10 panel writes this file)\n");
     if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
     if (g_set.interp) fprintf(f, "interp = 1\n");
@@ -173,8 +169,6 @@ void d1_settings_save(void) {
         d1_log("[settings] could not save %s", p);
         remove(tmp);
     }
-    free(p);
-    free(tmp);
 }
 
 const char* d1_key_name(u16 sc) {
