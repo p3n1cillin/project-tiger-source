@@ -1,26 +1,84 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Devils' Lair's refinery: no wave before the console is used (or its bounded stand-in runs out); capped flying squads.
+// The Devils' Lair's refinery step, replayed on the content export (D1_BUNDLES_DIR; skips without it) with no lab assist, on the
+// script clock: the waves wait for the console, and no squad blocks the step. Offline: nothing here says the step works in game.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { it } from "node:test";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadBullshcript } from "../src/bullshcript.mjs";
+import { IncidentTable } from "../src/incidents.mjs";
+import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
-const text = readFileSync(new URL("../../../ps4/scripts/56578/cosmo_portal_1/es/cosmo_portal_1/cosmo_portal_1/enc_refinery_portal1.es", import.meta.url), "utf8");
+const W = "cosmo_portal_1";
+const FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578", W);
+const file = bundlesPathFor(W);
+const TRASH = ["sq_trash01_hive01", "sq_trash01_hive02", "sq_trash01_hive03", "sq_trash01_fallen01", "sq_playfight_fallen01", "sq_playfight_fallen02", "sq_playfight_hive01", "sq_playfight_hive02"];
 
-it("places the refinery waves only after the console is used", () => {
-  const at = text.indexOf("script sc_waves():");
-  const wait = text.indexOf("sleep_until_timeout(sp_placement_array.used(), 60)", at);
-  const placed = [...text.matchAll(/(place_squads|fight)\(\[sq_objective_/g)].map((m) => m.index);
-  assert.ok(at >= 0 && wait > at);
-  assert.ok(placed.length > 0 && placed.every((i) => i > wait), "every wave placement is in sc_waves, after the console wait");
-});
+async function start() {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(file);
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts });
+  const logs = [];
+  const take = (out) => logs.push(...out.filter((m) => m.type === "log").map((m) => m.text));
+  take(s.handle({ type: "start" }));
+  take(s.handle({ key: "0", type: "player_spawned" }));
+  const advance = (seconds) => { for (let i = 0; i < seconds * s.tickHz; i++) take(s.handle({ now: s.ticks + 1, type: "tick" })); };
+  advance(1);
+  const report = (name, count) => {
+    const o = s.runtime.objects.find((x) => x.row?.typeId === s.types.Squad && x.path?.endsWith(name));
+    assert.ok(o, `squad ${name}`);
+    take(s.handle({ bundle: o.row.bundle, count, type: "squad_alive", type_index: o.row.typeIndex }));
+  };
+  const use = () => {
+    const rows = bundles.bundles.flatMap((b) => b.rows);
+    take(s.handle({ names: [rows.find((r) => r.name === "sp_placement_array._object").importIdent], type: "interaction" }));
+  };
+  // a squad's wait writes a line when it starts, so these lines say which waits the step has reached
+  const waiting = (name) => logs.some((t) => t.includes(`waiting for ${name} to be`));
+  return { advance, logs, report, use, waiting };
+}
 
+describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
+  // wave 1 is out once the 15 s wait for 01a and 01b to be reported has ended and the threshold wait has begun
+  const waveOne = (t) => t.waiting("sq_objective_fallen01a");
 
-it("places the Shank squads after the foot squads and never waits on them without a cap", () => {
-  const down = text.indexOf("sleep_until(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []))");
-  const placed = text.indexOf("place_squads([sq_objective_fallen01d, sq_objective_fallen01e], [])");
-  const capped = text.indexOf("sleep_until_timeout(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []), 90)");
-  assert.ok(down > 0 && placed > down && capped > placed && text.indexOf("o_laserweb01.delete_object()") > capped);
-  assert.doesNotMatch(text, /sleep_until\(squads_dead\(\[[^\]]*fallen01[de]/);
+  it("holds the waves until the console's fallback, which counts from the fight before it", async () => {
+    const t = await start();
+    t.advance(30);
+    for (const sq of TRASH) t.report(sq, 1);
+    t.advance(100);
+    assert.ok(!waveOne(t), "nothing while the fight before the console stands");
+    for (const sq of TRASH) t.report(sq, 0);
+    t.advance(170);
+    assert.ok(!waveOne(t), "nothing within 180 s of that fight ending");
+    t.advance(50);
+    assert.ok(waveOne(t), "the fallback starts the waves");
+  });
+
+  it("starts the waves on a use", async () => {
+    const t = await start();
+    t.advance(30);
+    assert.ok(!waveOne(t));
+    t.use();
+    t.advance(30);
+    assert.ok(waveOne(t));
+  });
+
+  it("releases at the cap on a squad that never dies", async () => {
+    const t = await start();
+    t.advance(30);
+    t.use();
+    t.advance(30);
+    const stuck = "sq_objective_fallen01a";
+    t.report(stuck, 2);
+    assert.ok(!t.waiting("sq_objective_suppressors01"), "held on the standing squad");
+    // 240 s for 01c's release, 240 s for 01a-c, then the Shanks and the suppressors
+    t.advance(240 * 2 + 90 + 240 + 30);
+    assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
+    assert.ok(!t.logs.some((l) => l.includes(`${stuck} fell`)), "with the survivor left");
+  });
 });

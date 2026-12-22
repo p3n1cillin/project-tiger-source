@@ -108,7 +108,7 @@ def begin_tank():
 
 script sc_tank():
     place_squads([sq_tank, sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01, sq_fallen_shanks01, sq_fallen_shanks02], [])
-    sleep_until(squads_dead([sq_tank], []))
+    sleep_until_timeout(squads_dead([sq_tank], []), 240)  # stand-in, ours: capped
     tank_done = true
 
 def tank_cleared():

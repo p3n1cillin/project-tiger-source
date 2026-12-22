@@ -196,7 +196,8 @@ def begin_guards():
 
 script sc_guards():
     sleep_until(pt_arenaentry01.is_triggered())
-    fight([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], [])
+    place_squads([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], [])
+    sleep_until_timeout(squads_dead([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], []), 240)  # stand-in, ours: capped
     guards_done = true
 
 def guards_cleared():
@@ -213,9 +214,12 @@ script sc_boss():
     boss_done = true
 
 script sc_adds():
-    fight([sq_bossbattle_reinf01, sq_bossbattle_shanks01], [])
-    fight([sq_bossbattle_reinf02, sq_bossbattle_shanks02], [])
-    fight([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], [])
+    place_squads([sq_bossbattle_reinf01, sq_bossbattle_shanks01], [])
+    sleep_until_timeout(squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []), 240)  # stand-in, ours: capped
+    place_squads([sq_bossbattle_reinf02, sq_bossbattle_shanks02], [])
+    sleep_until_timeout(squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []), 240)  # stand-in, ours: capped
+    place_squads([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], [])
+    sleep_until_timeout(squads_dead([sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04], []), 240)  # stand-in, ours: capped
 
 def boss_cleared():
     return boss_done
