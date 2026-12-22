@@ -22,7 +22,7 @@ trigger_volume tv_mars_portal1_dialogue07
 player_trigger pt_mars_portal1_dialogue07 bind(tv_mars_portal1_dialogue07)
 script main():
     pt_mars_portal1_dialogue07.reset()
-    sleep_until_timeout(pt_mars_portal1_dialogue07.is_triggered(), 240)  # stand-in, ours: capped
+    sleep_until(pt_mars_portal1_dialogue07.is_triggered())
     pf_io_door2.announce()
     enc_atrium_portal1.arm_door2()
     sleep_until_timeout(enc_atrium_portal1.door2_used(), 180)  # stand-in, ours: never a dead end

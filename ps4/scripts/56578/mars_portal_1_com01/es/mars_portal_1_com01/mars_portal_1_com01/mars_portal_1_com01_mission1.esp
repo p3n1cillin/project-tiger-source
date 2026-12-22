@@ -18,7 +18,7 @@
 # SEEN (a tester's run of the first version of this strike): a shutter stood closed in this phase; the initialise, entrance and objective volumes were
 # reached and the first door's volume (pt_atrium_door_hack01) never was. So this phase does not wait on it. INFERRED:
 # the door's console, offered in phase01, is what the party needs next; which object the shutter is, is not known.
-# STAND-INS (ours): the entrance is waited on 240 s at most and each of the two volumes 30 s.
+# STAND-INS (ours): once the party is at the entrance, each of the two volumes is waited on 30 s at most.
 
 mars_portal_1_com01_goto_nav pf_tv_entrance
 
@@ -36,7 +36,7 @@ script main():
     pt_atrium_initialize01.reset()
     pt_atrium_entrance01.reset()
     pf_tv_entrance.announce()
-    sleep_until_timeout(pf_tv_entrance.reached(), 240)  # stand-in, ours: capped
+    sleep_until(pf_tv_entrance.reached())
     pf_tv_entrance.finish()
     sleep_until_timeout(pt_atrium_initialize01.is_triggered(), 30)  # stand-in, ours: capped
     sleep_until_timeout(pt_atrium_entrance01.is_triggered(), 30)  # stand-in, ours: capped

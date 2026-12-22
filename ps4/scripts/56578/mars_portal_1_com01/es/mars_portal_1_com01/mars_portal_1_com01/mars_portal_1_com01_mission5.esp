@@ -23,9 +23,9 @@ trigger_volume tv_mars_portal1_dialogue11
 player_trigger pt_mars_portal1_dialogue11 bind(tv_mars_portal1_dialogue11)
 script main():
     pt_penthouse_entrance01.reset()
-    sleep_until_timeout(pt_penthouse_entrance01.is_triggered(), 240)  # stand-in, ours: capped
+    sleep_until(pt_penthouse_entrance01.is_triggered())
     pt_penthouse_door_hack03.reset()
-    sleep_until_timeout(pt_penthouse_door_hack03.is_triggered(), 240)  # stand-in, ours: capped
+    sleep_until(pt_penthouse_door_hack03.is_triggered())
     pf_io_door3.announce()
     enc_penthouse_portal1_com01.arm_door3()
     sleep_until_timeout(enc_penthouse_portal1_com01.door3_used(), 180)  # stand-in, ours: never a dead end
@@ -33,4 +33,4 @@ script main():
     enc_penthouse_portal1_com01.open_door3()
     pf_io_door3.finish()
     pt_mars_portal1_dialogue11.reset()
-    sleep_until_timeout(pt_mars_portal1_dialogue11.is_triggered(), 240)  # stand-in, ours: capped
+    sleep_until(pt_mars_portal1_dialogue11.is_triggered())

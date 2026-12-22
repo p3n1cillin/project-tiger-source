@@ -3,7 +3,7 @@
 //
 // Dust Palace's door consoles, both versions, replayed on the content export (D1_BUNDLES_DIR; skips without it) with no
 // lab assist, on the script clock: phase 0 ends without the first door's volume, each console is offered and its use
-// leads to its fight and its door, and no console, volume or squad short of the last flayer blocks the strike.
+// leads to its fight and its door, no console blocks the strike, and no fight or walk is cut short.
 // Offline: nothing here says a prompt shows or the strike works in game.
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -47,15 +47,19 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
   const file = bundlesPathFor(world);
   describe(`${world}'s door consoles`, { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json` }, () => {
     it("leaves phase 0 without the first door's volume and offers the first console before its fight", async () => {
-      const t = await start(world);
-      t.advance(240 + 2 * 30 + 40);
+      const alone = await start(world);
+      alone.advance(600);
+      assert.ok(!alone.phases().some((n) => n.startsWith("phase01")), "nobody at the entrance: phase 0 waits");
+      const t = await start(world, 0, { kinds: new Set(["trigger"]), seconds: 2 });
+      t.advance(100);
       assert.ok(t.phases().some((n) => n.startsWith("phase01")), "phase 0 is over");
       assert.ok(t.offered("pf_io_door1"), "the console is offered");
       assert.ok(t.changes("pf_io_door1._object", 4).length > 0);
     });
 
-    it("starts the first fight from the console and removes it after the fight, the squads never dying", async () => {
+    it("starts the first fight from the console and removes it only when the fight is won", async () => {
       const t = await start(world, 1);
+      const won = await start(world, 1, { kinds: new Set(["squad"]), seconds: 2 });
       t.advance(30);
       const squad = world.endsWith("com01") ? "sq_office_intro_faction_fight_cabal" : "sq_office_cabal01";
       assert.ok(t.offered("pf_io_door1"));
@@ -65,8 +69,12 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
       t.advance(10);
       assert.ok(t.placed(squad), "the fight starts");
       assert.equal(t.changes("pf_io_door1._object", 4).length, before, "the console's object stays during the fight");
-      t.advance(8 * 240);
-      assert.ok(t.changes("pf_io_door1._object", 4).length > before, "the console's object goes");
+      t.advance(600);
+      assert.equal(t.changes("pf_io_door1._object", 4).length, before, "no fight ends while its enemies live");
+      won.advance(30);
+      won.use("pf_io_door1");
+      won.advance(120);
+      assert.ok(won.changes("pf_io_door1._object", 4).length > before, "the console's object goes");
     });
 
     // doors 2, 3 and 4, each from its own phase: the lab assist answers the volumes and squads, never a console

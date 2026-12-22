@@ -70,7 +70,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
+    sleep_until(group_dead(squads))
 
 def begin_preboss():
     sc_preboss.wake()
@@ -126,7 +126,7 @@ script sc_boss():
     fight([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
     fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2])
     place_group([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
-    sleep_until_timeout(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]), 240)  # stand-in, ours: capped
+    sleep_until(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]))
     sleep_until(group_dead([sq_gate04_flayer3]))  # the last boss: its death ends the strike, no cap
     pf_destroy_psionai.raise()
     boss_done = true

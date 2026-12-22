@@ -104,6 +104,5 @@ What shuts and opens the ways is **not known**: after doors 1, 2 and 4 the scrip
 atrium's `o_dummy_door1` and `o_dummy_door2` rows are never created, and door 4 has no such row. For door 3 the script
 creates and deletes `o_dummy_door3`, which is read as that door from its name alone (ours). A tester's
 run saw a shutter closed in phase00 and the first door's volume never reached, so phase00 does not wait on it.
-Stand-ins (ours), so that no step is a dead end: a console counts as used after 180 s, a fight ends after 240 s with the
-survivors left, a volume the party walks to is waited on 240 s at most (30 s for phase00's two arrival volumes). Only the
-last flayer's death has no cap.
+Stand-ins (ours), so that no step is a dead end: a console counts as used after 180 s, and phase00's two arrival volumes
+are waited on 30 s each once the party is at the entrance. Fights and walks have no limit.
