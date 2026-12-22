@@ -19,9 +19,9 @@
 # trigger, which is never on the wire). Not written: the first scare squad (sq_hive_scare01) and
 # the tier-2 squads (sq_t2_*), which that run does not serve, the other spawn triggers and
 # monitors (pt_*, pm_*; pt_upper_rush02_spawn, the trigger on the upper floor's far side, is
-# written and ends the mission, as the original does), the wave announce sequence and action
-# point, the squad groups, the firing areas and what places any of them (trigger firing is never
-# on the wire).
+# written and the ending waits on it, as the original does, for at most 5 s, ours), the wave
+# announce sequence and action point, the squad groups, the firing areas and what places any of
+# them (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_a_m1")
 bool basement_done = false
@@ -45,11 +45,14 @@ squad sq_hive_scare02d
 squad sq_hive_basement_thrall01
 squad sq_hive_basement_troopers01
 squad sq_hive_basement_troopers02
-squad sq_hive_upper_wizard01
 squad sq_hive_upper_front01
-squad sq_hive_upper_rush01
+squad sq_hive_upper_front02
+squad sq_hive_upper_front03
+squad sq_hive_upper_back01
+squad sq_hive_upper_wizard01
 squad sq_hive_upper_rush02
 squad sq_hive_upper_back02
+squad sq_hive_upper_rush01
 act_cosmo_m1_dome_a_interact obj_placement_m1_o1b
 act_cosmo_m1_dome_a_squadwait cw_0
 act_cosmo_m1_dome_a_squadwait cw_1
@@ -60,6 +63,7 @@ act_cosmo_m1_dome_a_squadwait cw_5
 act_cosmo_m1_dome_a_squadwait cw_6
 act_cosmo_m1_dome_a_squadwait cw_7
 act_cosmo_m1_dome_a_squadwait cw_8
+act_cosmo_m1_dome_a_squadwait cw_9
 
 # The wait on a squad (ours, see act_cosmo_m1_dome_a_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -79,8 +83,10 @@ def carry_mark(sq):
         cw_6.mark()
     if sq == sq_hive_upper_front01:
         cw_7.mark()
-    if sq == sq_hive_upper_wizard01:
+    if sq == sq_hive_upper_front02:
         cw_8.mark()
+    if sq == sq_hive_upper_front03:
+        cw_9.mark()
     pass
 
 def squad_gone(sq):
@@ -100,8 +106,10 @@ def squad_gone(sq):
         return cw_6.gone(sq_hive_scare02d, "sq_hive_scare02d", false, "")
     if sq == sq_hive_upper_front01:
         return cw_7.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
-    if sq == sq_hive_upper_wizard01:
-        return cw_8.gone(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "")
+    if sq == sq_hive_upper_front02:
+        return cw_8.gone(sq_hive_upper_front02, "sq_hive_upper_front02", false, "")
+    if sq == sq_hive_upper_front03:
+        return cw_9.gone(sq_hive_upper_front03, "sq_hive_upper_front03", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -118,7 +126,8 @@ script carry_clock():
         held = cw_5.observe(sq_hive_scare02c, "sq_hive_scare02c", false, "") or held
         held = cw_6.observe(sq_hive_scare02d, "sq_hive_scare02d", false, "") or held
         held = cw_7.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
-        held = cw_8.observe(sq_hive_upper_wizard01, "sq_hive_upper_wizard01", false, "") or held
+        held = cw_8.observe(sq_hive_upper_front02, "sq_hive_upper_front02", false, "") or held
+        held = cw_9.observe(sq_hive_upper_front03, "sq_hive_upper_front03", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -172,7 +181,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 # Every squad of the encounter is pointed at the bundle's AI objective once, and each one that moves is tasked before it is placed: a placed
-# squad without a task stands where it spawned (the squads ran at the player). The basement and the upper floor are each one script that walks the
+# squad without a task stands where it spawned (the squads ran at the player). The basement is one script and the upper floor two, walking the
 # table in the generator. sq_hive_scare02a-d and sq_hive_upper_front01 get no task, as in the 56578 reference notes.
 def begin_basement():
     sq_hive_basement_thrall01.set_objective(obj_hive_dome_a01)
@@ -244,17 +253,26 @@ script lane_force_arrival():
 def begin_upper():
     run_upper.wake()
 
+# the first wave is there when the party arrives and the wizard comes, with the last rush, once it has fallen (the order gameplay videos of the
+# original show)
 script run_upper():
     pt_thrall_unfreeze.reset()
     sleep_until(pt_thrall_unfreeze.is_triggered())
+    sq_hive_upper_front02.set_task("0xA422EB12")
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")
+    place_squads([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01], [])
+    lane_upper_rush.wake()
+    sleep_until_timeout(squads_dead([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []), 90)  # ours: one stuck enemy must not stop the mission
     sq_hive_upper_wizard01.set_task("0x8F0587D6")
-    place_squads([sq_hive_upper_wizard01], [])
-    sleep(0.4)
-    sq_hive_upper_front02.set_task("0xA422EB12")
-    sleep(0.8)
+    sq_hive_upper_rush02.set_task("0x8F0587DA")
+    sq_hive_upper_back02.set_task("0x537FECCB")
+    place_squads([sq_hive_upper_wizard01, sq_hive_upper_rush02, sq_hive_upper_back02], [])
+    sleep(1.2)
     sq_hive_upper_wizard01.set_task("0x8F0587D9")
+
+# a lane of its own: an add, so nothing waits for it
+script lane_upper_rush():
     sleep_until(squads_dead([sq_hive_upper_front01], []))
     sleep(1.8)
     sq_hive_upper_front02.set_task("0x8E058669")
@@ -264,13 +282,6 @@ script run_upper():
     sq_hive_upper_front03.set_task("0x8F0587DD")
     sq_hive_upper_rush01.set_task("0x185D6C4D")
     place_squads([sq_hive_upper_rush01], [])
-    sleep_until(squads_dead([sq_hive_upper_wizard01], []))
-    sleep(0.1)
-    sq_hive_upper_wizard01.set_task("0x8F0587D6")
-    sleep(0.7)
-    sq_hive_upper_rush02.set_task("0x8F0587DA")
-    sq_hive_upper_back02.set_task("0x537FECCB")
-    place_squads([sq_hive_upper_rush02, sq_hive_upper_back02], [])
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)
 def wizard_seen():
