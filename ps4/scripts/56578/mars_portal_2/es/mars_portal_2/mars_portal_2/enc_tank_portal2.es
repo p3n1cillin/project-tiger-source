@@ -77,11 +77,17 @@ def fight(squads):
     place_group(squads)
     sleep_until(group_dead(squads))
 
+# The boss is alone in its squad, so the squad's end counts too: a lost
+# member report cannot hold the strike. A named member can keep alive_count() up, so the
+# client's own count of 0, after it reported the squad alive, counts as well.
+def squad_gone(sq):
+    return sq.alive_count() == 0 or (sq.was_reported_alive() and sq.count_at_firing_area() == 0)
+
 # A boss killed before it is seen standing must not hang the phase: wait
-# briefly for it to stand, then for it to fall.
-def wait_fall(boss):
+# briefly for it to stand, then for it to fall, with no limit.
+def wait_fall(sq, boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
-    sleep_until(not boss.is_alive())
+    sleep_until(not boss.is_alive() or squad_gone(sq))
 
 def begin_staging():
     # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
@@ -115,7 +121,7 @@ def wave(squads):
 script sc_repair():
     place_group([sq_repair_ultra_gladiator])
     sc_waves.wake()
-    wait_fall(sq_repair_ultra_gladiator__ultra_gladiator)
+    wait_fall(sq_repair_ultra_gladiator, sq_repair_ultra_gladiator__ultra_gladiator)
     repair_done = true
 
 script sc_waves():

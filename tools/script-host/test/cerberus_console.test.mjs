@@ -124,13 +124,20 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     assert.equal(counts(t), 4, "the counter shows 0 to 3");
   });
 
-  it("goes on when a guard is never reported fallen", async () => {
+  it("waits for a guard who stands, with no limit, and takes his squad's count of 0 for his death", async () => {
     const t = await start(2);
     t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
-    t.advance(235);
-    assert.ok(!t.placed("sq_outpost_drop_anchor1"));
-    t.advance(10);
-    assert.ok(t.placed("sq_outpost_drop_anchor1"), "after 240 s");
+    t.advance(600);
+    assert.ok(!t.placed("sq_outpost_drop_anchor1"), "nothing advances with the first guard alive");
+    assert.equal(counts(t), 1, "still 0 of 3");
+    fell(t, "sq_outpost_platform_anchor");
+    t.advance(35);
+    t.tell("squad_alive", "sq_outpost_drop_anchor1", { count: 1 });
+    t.advance(2);
+    t.tell("squad_alive", "sq_outpost_drop_anchor1", { count: 0 });
+    t.advance(2);
+    assert.ok(t.placed("sq_outpost_push_anchor2"));
+    assert.equal(counts(t), 3, "2 of 3");
   });
 
   it("has the Goliath in the arena from the start", async () => {

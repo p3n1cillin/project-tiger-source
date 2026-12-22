@@ -108,16 +108,17 @@ Replay (script seconds, from the test): `phase01` begins at 148 s, `phase02` 171
 - The console (ours, so that it is no dead end): the mesa console starts by itself 45 s after the party is at the
   garage, or 60 s after the announce if the garage's monitor never reports. The 60 s also runs out while a working
   monitor has not seen anyone yet, so the cave can start before a slow party arrives.
-- 240 s: how long each guard is waited on before the strike goes on without its death. Ours. No other wait on a
-  squad or a boss has a limit, and the waits on the player walking somewhere have none either. Whether the
-  gatehouse door is the cave's entrance or exit is not in the data.
+- No wait on a squad, a guard or a boss has a limit, and the waits on the player walking somewhere have none
+  either. A guard, the major and the gladiator are each alone in their squad, so each falls on his member's
+  report or on the squad's count of 0 after it was reported alive (ours). Whether the gatehouse door is the cave's
+  entrance or exit is not in the data.
 - What the mesa console starts (the door, then the cave) is our reading: the export links no squad and no door to it.
 - `end_game(30)`: follows the #506 scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of the squads within a phase and which other squads come with which guard: ours (the rows say
   neither). The guards are the three squads with a `major_phalanx` member: `sq_outpost_platform_anchor` first, then
   `sq_outpost_drop_anchor1`, then `sq_outpost_push_anchor2`; which of the last two is second is our reading. The
-  first guard's wait reads the squad's count (no member row), the other two the member.
+  first guard's wait reads the squad's count (no member row), the other two the member or the squad's count.
 - The bundle's interact and loot objectives of the outpost are not used: they are not part of the strike in
   gameplay of the original; the rows exist and may belong to another mode.
 - Orders: a squad whose spawn or room a task's area clearly is gets that objective and task as it is placed (ours;

@@ -10,8 +10,8 @@
 # the row names. The three guards are the three major_phalanx squads: platform_anchor
 # first, then drop_anchor1, then push_anchor2. Which of the last two is the second and
 # which the third is our reading; so is which other squads come with each guard.
-# STAND-IN (ours): a guard wait ends after 240 s, so one lost enemy cannot stop the
-# strike. Only the guards are waited on.
+# Only the guards are waited on, with no limit: a guard ends when the client reports
+# him or his squad down.
 # Not written: the three vehicles, the two interceptor squads, the drop ship's flight
 # (the harvester passenger and the enter and exit paths), the squad groups (the rows
 # list no children) and the shared strike prefab.
@@ -77,20 +77,22 @@ def place_group(squads):
         order(sq)
         sq.place()
 
+# Each guard and boss here is alone in its squad, so the squad's end counts too: a lost
+# member report cannot hold the strike. A named member can keep alive_count() up, so the
+# client's own count of 0, after it reported the squad alive, counts as well.
+def squad_gone(sq):
+    return sq.alive_count() == 0 or (sq.was_reported_alive() and sq.count_at_firing_area() == 0)
+
 # A boss killed before it is seen standing must not hang the phase: wait
-# briefly for it to stand, then for it to fall.
-def wait_fall(boss):
+# briefly for it to stand, then for it to fall, with no limit.
+def wait_fall(sq, boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
-    sleep_until(not boss.is_alive())
+    sleep_until(not boss.is_alive() or squad_gone(sq))
 
-# A guard's wait, the same way with a limit: ours, 240 s. The first guard's squad has no member row.
-def wait_guard(member):
-    sleep_until_timeout(member.is_alive(), 30)  # open value: ours
-    sleep_until_timeout(not member.is_alive(), 240)  # stand-in, ours: capped
-
-def wait_guard_squad(sq):
+# The first guard's squad has no member row.
+def wait_squad(sq):
     sleep_until_timeout(sq.alive_count() > 0, 30)  # open value: ours
-    sleep_until_timeout(sq.alive_count() == 0, 240)  # stand-in, ours: capped
+    sleep_until(squad_gone(sq))
 
 def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
@@ -100,13 +102,13 @@ def begin_outpost():
 
 script sc_outpost():
     place_group([sq_outpost_platform_anchor, sq_outpost_outer_support1, sq_outpost_outer_support2, sq_outpost_outer_support3, sq_outpost_center_anchor, sq_outpost_center_support1, sq_outpost_platform_support1])
-    wait_guard_squad(sq_outpost_platform_anchor)
+    wait_squad(sq_outpost_platform_anchor)
     guards = 1
     place_group([sq_outpost_drop_ship, sq_outpost_drop_anchor1, sq_outpost_drop_anchor2, sq_outpost_drop_support1, sq_outpost_drop_support2])
-    wait_guard(sq_outpost_drop_anchor1__major_phalanx)
+    wait_fall(sq_outpost_drop_anchor1, sq_outpost_drop_anchor1__major_phalanx)
     guards = 2
     place_group([sq_outpost_push_anchor1, sq_outpost_push_support1, sq_outpost_push_anchor2, sq_outpost_push_support2])
-    wait_guard(sq_outpost_push_anchor2__major_phalanx)
+    wait_fall(sq_outpost_push_anchor2, sq_outpost_push_anchor2__major_phalanx)
     guards = 3
 
 def guards_down():
@@ -117,7 +119,7 @@ def begin_arena():
 
 script sc_arena():
     place_group([sq_arena_major, sq_arena_dropship, sq_arena_anchor, sq_arena_support1, sq_arena_support2, sq_arena_support3])
-    wait_fall(sq_arena_major__goliath)
+    wait_fall(sq_arena_major, sq_arena_major__goliath)
     arena_done = true
 
 def arena_cleared():
