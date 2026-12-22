@@ -4,6 +4,7 @@
 // Implementation of the typed JSON bridge codec (see d1l/ui_bridge.h).
 #include "d1l/ui_bridge.h"
 
+#include <charconv>
 #include <cstdio>
 #include <fstream>
 #include <set>
@@ -432,7 +433,14 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         act.type = ActionType::Play;
         act.target = mode->asString();
         const Json* session = payload->find("session");
-        if ((act.target == "test" || act.target == "test-this-pc") && session && session->isString()) {
+        const bool test = act.target == "test" || act.target == "test-this-pc";
+        const Json* activity = payload->find("activity");
+        if (test && ((session && !session->isString()) || (activity && !session))) {
+            act.type = ActionType::Invalid;
+            act.error = "an explicit Test selector needs a valid session";
+            return act;
+        }
+        if (test && session) {
             const std::string& s = session->asString();
             // "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity
             if (s != "orbit" && s != "mission1" && s != "tower" && !(s == "test-together" && act.target == "test")) {
@@ -441,10 +449,12 @@ BridgeAction parseClientAction(std::string_view jsonText) {
                 return act;
             }
             act.session = s;
-            const Json* activity = payload->find("activity");
-            if (activity && activity->type() == Json::Type::Number) {
-                const long long n = activity->asInt(0);
-                if (n < 0 || n > 65535 || s != "mission1") {
+            if (activity) {
+                const auto& text = activity->asString();  // JSON numbers retain their original spelling
+                unsigned n = 0;
+                const auto parsed = std::from_chars(text.data(), text.data() + text.size(), n);
+                if (activity->type() != Json::Type::Number || parsed.ec != std::errc() ||
+                    parsed.ptr != text.data() + text.size() || n > 65535 || s != "mission1") {
                     act.type = ActionType::Invalid;
                     act.error = "activity must be 0-65535 and goes with mission1";
                     return act;

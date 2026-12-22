@@ -99,6 +99,14 @@ int main() {
         EXPECT(a.type == ActionType::Play && a.target == "test-this-pc" && a.session == "tower");
         a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower"}})");
         EXPECT(a.type == ActionType::Play && a.session == "tower");
+        for (const char* extra : {R"("session":false)", R"("activity":9)", R"("session":"mission1","activity":"9")",
+                                  R"("session":"mission1","activity":1.5)", R"("session":"mission1","activity":4e2)",
+                                  R"("session":"mission1","activity":65536)", R"("session":"mission1","activity":null)"}) {
+            EXPECT(parseClientAction(std::string(R"({"type":"home/play","payload":{"mode":"test",)") + extra + "}}").type == ActionType::Invalid);
+        }
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test"}})").type == ActionType::Play);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":0}})").type == ActionType::Play);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"ours","session":false}})").type == ActionType::Play);
         a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":168}})");
         EXPECT(a.type == ActionType::Play && a.activity == 168);
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower","activity":5}})").type == ActionType::Invalid);
