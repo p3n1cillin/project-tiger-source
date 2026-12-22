@@ -21,13 +21,18 @@
 //! ⚠ Two models exist for quests; this uses the Snapshot (instances in the profile), never the legacy
 //! `store::PlayerStore` objective counters: the original sends step swaps, not counters.
 //!
-//! `D1_QUEST_VALUES=1` (default off) serves the held step as an unlock value, so the class vendor
-//! offers step 1's turn-in, and ends step 1 on it.
+//! `D1_QUEST_VALUES=1` (default off) serves every held questline's step as an unlock value, so the
+//! vendor offers the step's turn-in, and ends the step on it. Which value is a line's and which
+//! interaction turns a step in come from the vendors' own definitions (`quest-lines.tsv`,
+//! `quest-turnins.tsv`, `d1-oracle vendor-sales write --quests-out`). After a line's last step
+//! nothing further is held; no reward is given.
 //!
-//! What this does not do (next work): steps 2-6 end with Tower actions (vendor turn-in 904, equip);
-//! only the ends of step 0 ([`STEP_ENDS`]) and step 1 are known.
+//! What this does not do (next work): a step with no vendor turn-in does not end (except
+//! [`STEP_ENDS`]). Nothing in the manifest's objective definitions names an activity or a counter's
+//! source, so ending steps by playing is open. Turn-ins that carry a sale are not handled.
 
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 use serde_json::Value;
 
@@ -65,15 +70,54 @@ pub fn values_enabled() -> bool {
     std::env::var(VALUES_KNOB).is_ok_and(|v| v.trim() == "1")
 }
 
-/// By class, 56578: the unlock value index of the starter questline, and the `(vendor, interaction)`
-/// that turns in its step 1. Read from build 56578's own vendor definitions: the interaction's condition
-/// is `value[index] == 200`.
-const VALUE_INDEX: [u16; 3] = [795, 787, 803];
-const TURN_INS: [(u8, i16); 3] = [(9, 31), (10, 25), (11, 26)];
+const LINES: &str = include_str!("../../../../../fixtures/56578/vendor/quest-lines.tsv");
+const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-turnins.tsv");
 
-/// The held step as the client reads it: it offers a vendor's turn-in at `100 * (step + 1)`.
+/// The two generated tables, 56578.
+struct Quests {
+    /// The unlock value index of a questline, by its hash.
+    values: HashMap<u32, u16>,
+    /// `(vendor, interaction)` -> `(questline hash, the step it turns in)`.
+    turn_ins: HashMap<(u8, i16), (u32, u32)>,
+}
+
+fn quests() -> &'static Quests {
+    static Q: OnceLock<Quests> = OnceLock::new();
+    Q.get_or_init(|| {
+        // Comments, then the column names, then rows; `0x..` is the questline hash.
+        let rows = |text: &'static str| text.lines().filter(|l| !l.starts_with('#')).skip(1).map(|l| l.split('\t').collect::<Vec<_>>());
+        let hash = |s: &str| u32::from_str_radix(s.trim_start_matches("0x"), 16).expect("questline hash");
+        Quests {
+            values: rows(LINES).map(|f| (hash(f[0]), f[1].parse().expect("value index"))).collect(),
+            turn_ins: rows(TURN_INS)
+                .map(|f| ((f[0].parse().expect("vendor"), f[1].parse().expect("interaction")), (hash(f[2]), f[3].parse().expect("step"))))
+                .collect(),
+        }
+    })
+}
+
+/// The held steps as the client reads them: a vendor's turn-in is offered at `100 * (step + 1)`.
 fn values_of(s: &Snapshot) -> Vec<(u16, u32)> {
-    held(s, s.class_type).map(|(_, step)| (VALUE_INDEX[s.class_type as usize], 100 * (step + 1))).into_iter().collect()
+    let steps = &crate::rewards::tables::tables().quests;
+    let mut out: Vec<(u16, u32)> = quest_slots(s)
+        .filter_map(|(content, _)| {
+            let def = steps.get(&crate::content::item_hash(content)?)?;
+            let step = u32::try_from(def.position).ok()?;
+            Some((*quests().values.get(&def.questline)?, 100 * (step + 1)))
+        })
+        .collect();
+    out.sort_unstable();
+    out.dedup_by_key(|v| v.0);
+    out
+}
+
+/// `(content index, instance)` of every item in the Quests slots.
+fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
+    let (first, count, _) = crate::vendor::bucket(0x25).unwrap_or_default();
+    (first..first + count).filter_map(move |slot| {
+        let (content, instance, ..) = s.profile_slot(slot);
+        (instance != 0).then_some((content, instance))
+    })
 }
 
 /// The unlock values of the character the current connection plays; none with the knob off.
@@ -112,18 +156,21 @@ fn line_steps(line: u32) -> Vec<u16> {
 /// An item of questline `line` the character holds: `(instance, step)`.
 pub(super) fn held_line(s: &Snapshot, line: u32) -> Option<(u64, u32)> {
     let steps = line_steps(line);
-    let (first, count, _) = crate::vendor::bucket(0x25)?;
-    (first..first + count).filter_map(|slot| {
-        let (content, instance, ..) = s.profile_slot(slot);
+    let found = quest_slots(s).find_map(|(content, instance)| {
         let step = steps.iter().position(|c| *c == content)?;
-        (instance != 0).then_some((instance, step as u32))
-    }).next()
+        Some((instance, step as u32))
+    });
+    found
+}
+
+/// The questline hash of `class`'s starter quest.
+fn starter_line(class: u32) -> Option<u32> {
+    crate::content::item_hash(ROOTS.iter().find(|r| r.0 == class)?.1)
 }
 
 /// An item of `class`'s starter questline the character holds: `(instance, step)`.
 pub fn held(s: &Snapshot, class: u32) -> Option<(u64, u32)> {
-    let root = ROOTS.iter().find(|r| r.0 == class)?.1;
-    held_line(s, crate::content::item_hash(root)?)
+    held_line(s, starter_line(class)?)
 }
 
 pub(super) fn new_step(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<u64, String> {
@@ -162,30 +209,33 @@ pub fn grant_first(s: &mut Snapshot, template: &[u8], agr_done: bool) -> Result<
 /// reused). `Ok(None)`: nothing to advance.
 pub fn advance(s: &mut Snapshot, activity: u16, template: &[u8]) -> Result<Option<String>, String> {
     let class = s.class_type;
-    let Some((instance, step)) = held(s, class) else { return Ok(None) };
+    let Some(line) = starter_line(class) else { return Ok(None) };
+    let Some((instance, step)) = held_line(s, line) else { return Ok(None) };
     if !STEP_ENDS.iter().any(|e| *e == (class, step, activity)) {
         return Ok(None);
     }
-    swap(s, class, instance, step, template).map(Some)
+    swap(s, line, instance, step, template).map(Some)
 }
 
-/// A vendor's turn-in of the held step 1. `Ok(None)`: not that class's vendor, reply or step.
+/// A vendor's turn-in of a held step. `Ok(None)`: the interaction turns in nothing that is held.
 pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<Option<String>, String> {
-    let class = s.class_type;
-    if TURN_INS.get(class as usize) != Some(&(vendor, a)) {
-        return Ok(None);
-    }
-    let Some((instance, 1)) = held(s, class) else { return Ok(None) };
-    swap(s, class, instance, 1, template).map(Some)
+    let Some(&(line, step)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
+    let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { return Ok(None) };
+    swap(s, line, instance, step, template).map(Some)
 }
 
-/// The held step is deleted and the next one given.
-fn swap(s: &mut Snapshot, class: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
-    let next = step_content(class, step + 1).map_err(|e| format!("starter quest: step {step} is held, step {} is unresolved ({e}); not advanced", step + 1))?;
+/// The held step is deleted and the next one given; after the line's last step there is none.
+fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
+    let listed = crate::rewards::tables::tables().quests.values().any(|q| q.questline == line && q.position == step as i32 + 1);
+    let next = listed.then(|| line_step(line, step + 1)).transpose()
+        .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {} is unresolved ({e}); not advanced", step + 1))?;
     s.remove_instance(instance)?;
-    let soid = new_step(s, next, template)?;
+    let given = match next {
+        Some(next) => format!("step {} ({next}) given as {:#x}", step + 1, new_step(s, next, template)?),
+        None => "it was the last step".into(),
+    };
     super::bounties::live_order(&mut s.log);
-    Ok(format!("starter quest: step {step} {instance:#x} deleted, step {} ({next}) given as {soid:#x}", step + 1))
+    Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}"))
 }
 
 // ── the runtime ─────────────────────────────────────────────────────────────────────────────────
@@ -508,10 +558,69 @@ mod tests {
         }
     }
 
+    const VALUE_INDEX: [u16; 3] = [795, 787, 803];
+    const STARTER_TURN_INS: [(u8, i16); 3] = [(9, 31), (10, 25), (11, 26)];
+
+    #[test]
+    fn the_generated_tables_hold_the_starter_rows() {
+        let q = quests();
+        for class in 0..3 {
+            let line = starter_line(class).unwrap();
+            assert_eq!(q.values[&line], VALUE_INDEX[class as usize]);
+            let rows: Vec<_> = q.turn_ins.iter().filter(|(_, v)| v.0 == line).map(|(k, v)| (*k, v.1)).collect();
+            assert_eq!(rows, [(STARTER_TURN_INS[class as usize], 1)], "class {class}");
+        }
+    }
+
+    /// A line that is not a starter's, with a turn-in of `step` that has (or has not) a next step.
+    fn other_line(has_next: bool) -> ((u8, i16), u32, u32) {
+        let mut rows: Vec<_> = quests().turn_ins.iter().map(|(k, v)| (*k, v.0, v.1)).collect();
+        rows.sort_unstable();
+        let t = crate::rewards::tables::tables();
+        rows.into_iter().find(|(_, line, step)| {
+            (0..3).all(|c| starter_line(c) != Some(*line))
+                && quests().values.contains_key(line)
+                && line_step(*line, *step).is_ok()
+                && t.quests.values().any(|q| q.questline == *line && q.position == *step as i32 + 1) == has_next
+                && (!has_next || line_step(*line, *step + 1).is_ok())
+        }).expect("such a turn-in")
+    }
+
+    #[test]
+    fn another_line_is_advanced_through_its_turn_in_and_two_lines_get_two_values() {
+        let ((vendor, a), line, step) = other_line(true);
+        let value = quests().values[&line];
+        let mut s = as_class(1);
+        grant_first(&mut s, &T, false).unwrap();
+        crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x779, vec![0; el::BYTES]);
+        let mut want = vec![(VALUE_INDEX[1], 100), (value, 100 * (step + 1))];
+        want.sort_unstable();
+        assert_eq!(values_of(&s), want);
+        turn_in(&mut s, vendor, a, &T).unwrap().unwrap();
+        assert_eq!(held_line(&s, line).unwrap().1, step + 1);
+        assert!(values_of(&s).contains(&(value, 100 * (step + 2))));
+        assert_eq!(held(&s, 1).unwrap().1, 0, "the starter quest is where it was");
+        let done = s.clone();
+        assert_eq!(turn_in(&mut s, vendor, a, &T), Ok(None), "that step is no longer held");
+        assert_eq!(s, done);
+    }
+
+    #[test]
+    fn a_turn_in_of_the_last_step_leaves_nothing_held() {
+        let ((vendor, a), line, step) = other_line(false);
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77A, vec![0; el::BYTES]);
+        turn_in(&mut s, vendor, a, &T).unwrap().unwrap();
+        assert_eq!(held_line(&s, line), None);
+        assert_eq!(values_of(&s), []);
+        assert_eq!(s.log[0], Touch::Deleted(0x77A));
+        assert_eq!(s.minted.len(), 4, "nothing was given");
+    }
+
     #[test]
     fn the_class_vendor_turns_in_step_1_and_nothing_else_does() {
         for class in 0..3 {
-            let (vendor, a) = TURN_INS[class as usize];
+            let (vendor, a) = STARTER_TURN_INS[class as usize];
             let mut s = as_class(class);
             assert_eq!(values_of(&s), []);
             grant_first(&mut s, &T, false).unwrap();
@@ -521,7 +630,7 @@ mod tests {
             advance(&mut s, A_GUARDIAN_RISES, &T).unwrap();
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 200)]);
             let before = s.clone();
-            let (other, other_a) = TURN_INS[(class as usize + 1) % 3];
+            let (other, other_a) = STARTER_TURN_INS[(class as usize + 1) % 3];
             assert_eq!(turn_in(&mut s, other, other_a, &T), Ok(None), "another class's vendor");
             assert_eq!(turn_in(&mut s, vendor, a + 1, &T), Ok(None));
             assert_eq!(s, before);
