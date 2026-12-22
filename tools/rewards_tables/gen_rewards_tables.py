@@ -90,9 +90,9 @@ def items_table(m):
             r = (v.get('stats') or {}).get(str(h))
             if r and r.get('maximum', 0) > 0:
                 rolls.append(f"{h}:{r.get('minimum', 0)}:{r['maximum']}")
-        # requiredLevel: the lowest minLevelRequired of its sources (0 = none states one), taken as the equip level: the
-        # manifest has no equip field of its own, and this stays 20 or 40 while the source's drop `level` runs higher
-        # (20-24, 40-58) and mostly equals requiredLevel on vendor sales of the same Legendary and Exotic gear.
+        # requiredLevel: the lowest minLevelRequired of its sources (0 = none states one). The manifest has no equip field,
+        # so taking it as the equip level is an assumption: it matches the vendors' requiredLevel on nearly all Exotic
+        # sales, but Legendary gear stating 30 mostly sells at 40.
         level = min((s['minLevelRequired'] for s in v.get('sources') or [] if s.get('minLevelRequired')), default=0)
         rows.append((
             v['itemHash'], v.get('tierType', 0), bucket, v.get('itemType', 0), v.get('classType', 3),
