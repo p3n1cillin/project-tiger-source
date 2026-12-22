@@ -5,6 +5,7 @@
 //! | Service | What | Gate | Module |
 //! |---|---|---|---|
 //! | 406 | the item's state flags (bit 0: the lock) | `D1_SOCIAL=1` | [`item_lock`] |
+//! | 402 on a package stack or ammo synthesis | one taken from the stack, its contents given | `D1_SOCIAL=1` + `D1_STACK_ITEM_USE=1` | [`packages`] |
 //! | 402 action 1 on a bounty | the bounty turn-in (gear's 402 stays the dismantle) | `D1_SOCIAL=1` | [`bounties`] |
 //! | 801 | activate a talent node (upgrades) | `D1_REWARDS=1` | [`talents`] |
 //! | 802 | change a node's step | `D1_REWARDS=1` | [`talents`] |
@@ -126,11 +127,11 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
-    /// `D1_STACK_ITEM_USE`: an ammo synthesis's use, one taken from its stack.
+    /// `D1_STACK_ITEM_USE`: an ammo synthesis or a package, one taken from its stack.
     Consume(ops::ItemSelector),
 }
 
-/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis takes one from its stack (see [`stack_use`]).
+/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis or package takes one from its stack (see [`stack_use`]).
 fn stack_use_knob() -> bool {
     std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
 }
@@ -140,10 +141,10 @@ fn stack_use_knob() -> bool {
 const SYNTHESES: [i16; 3] = [714, 716, 718];
 
 /// A 402 on a STACK item (no instance: `{instanced 0, instance 0, content, n}`) is the use of a consumable, e.g. Heavy
-/// Ammo Synthesis. `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
+/// Ammo Synthesis, or the opening of a package. `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
 /// answers it through the dismantle path, which needs an instance: OK, and nothing changes. Off: as before.
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
-    on && !item.instanced && item.instance == 0 && SYNTHESES.contains(&item.index) && n > 0
+    on && !item.instanced && item.instance == 0 && (SYNTHESES.contains(&item.index) || packages::is_bag(item.index as u16)) && n > 0
 }
 
 /// One of `item`'s content taken from its stack; refused (nothing changes) when the stack is empty.
@@ -193,7 +194,8 @@ pub fn serve(service: u16, body: &[u8], family4: Option<u32>) -> Option<Served> 
         let (ids, mint) = match &job {
             Job::Request(r) => wants(r),
             Job::TurnIn(i) => (vec![i.instance], 2),
-            Job::Consume(_) => (Vec::new(), 0),
+            // A package gives at most one instanced item.
+            Job::Consume(_) => (Vec::new(), 1),
         };
         let before = store_io::load(&ids, mint).map_err(|e| Refusal::new(Status::NotFound, format!("{e:#}")))?;
         let template = store_io::template();
@@ -201,6 +203,7 @@ pub fn serve(service: u16, body: &[u8], family4: Option<u32>) -> Option<Served> 
         let what = match &job {
             Job::Request(r) => handle(&mut after, r, &template)?,
             Job::TurnIn(item) => bounties::turn_in(&mut after, *item, store_io::curves().as_ref(), &template)?,
+            Job::Consume(item) if packages::is_bag(item.index as u16) => packages::open(&mut after, item.index as u16, &template)?,
             Job::Consume(item) => use_one(&mut after, item)?,
         };
         if after.log.is_empty() && after.attributes == before.attributes {
@@ -259,6 +262,7 @@ mod tests {
         }
         assert!(!stack_use(&stack, 0, true));
         assert!(!stack_use(&ops::ItemSelector { index: 715, ..stack }, 1, true), "another consumable is left alone");
+        assert!(stack_use(&ops::ItemSelector { index: 7458, ..stack }, 3, true), "a Treasure of Ages");
         assert!(!stack_use(&stack, 1, false), "off: as before");
         assert!(!stack_use(&gear, 1, true), "an instance stays the dismantle path");
         let mut s = snapshot();

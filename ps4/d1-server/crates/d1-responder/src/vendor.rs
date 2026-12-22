@@ -996,19 +996,10 @@ pub(crate) fn equipped_entry(profile: &[u8], instance: u64) -> Option<(u16, usiz
     Some((profile_entry(profile, slot).0, equipped_index(ordinal)?))
 }
 
-/// Decode a 402 `inventory_perform_item_action` request (`0x80801767`: {bool, u64 instance, i16
-/// content index} + i32) with the client's codec: `(instanced, instance, content, quantity)`.
-/// Holding Square on an unequipped Khvostov in the character screen (sense118, 2 November) sent
-/// `e880000000000185c7074000000000` = {1, 0xd10000000000030b, 3598} + 0.
-fn decode_item_action(oracle: &str, req: &[u8]) -> anyhow::Result<(bool, u64, u16, u32)> {
-    let hex: String = req.iter().map(|b| format!("{b:02x}")).collect();
-    let o = crate::oracle_proc::Command::new(oracle).args(["object", "--tag", "0x80801767", "--decode", &hex]).output()?;
-    let text = String::from_utf8_lossy(&o.stdout);
-    let field = |at: &str| text.lines().find_map(|l| l.trim().strip_prefix(at).map(|v| u64::from_str_radix(v.trim().trim_start_matches("0x"), 16)));
-    let first = field("+0x0000").ok_or_else(|| anyhow::anyhow!("no +0x0000 in the decoded 402 request"))??;
-    let instance = field("+0x0008").ok_or_else(|| anyhow::anyhow!("no +0x0008 in the decoded 402 request"))??;
-    let third = field("+0x0010").ok_or_else(|| anyhow::anyhow!("no +0x0010 in the decoded 402 request"))??;
-    Ok((first & 1 == 1, instance, (third & 0xFFFF) as u16, (third >> 32) as u32))
+/// A 402's `(instanced, instance, content index, quantity)`, by the codec the investment services use.
+fn decode_item_action(req: &[u8]) -> anyhow::Result<(bool, u64, u16, i32)> {
+    let (item, quantity) = d1_bap::investment_ops::decode_item_action(req).ok_or_else(|| anyhow::anyhow!("a short 402 request"))?;
+    Ok((item.instanced, item.instance, item.index as u16, quantity))
 }
 
 /// What dismantling one item gives back: `content_index -> [(content, quantity, bucket)]`, from
@@ -1089,7 +1080,7 @@ pub fn on_item_action(req: Vec<u8>) {
             return;
         }
         let result = (|| -> anyhow::Result<String> {
-            let (instanced, instance, content, quantity) = decode_item_action(&st.oracle, &req)?;
+            let (instanced, instance, content, quantity) = decode_item_action(&req)?;
             anyhow::ensure!(instanced && quantity == 0, "only an instanced item's dismantle is handled (instanced {instanced}, quantity {quantity})");
             let table = dismantle_yields();
             let yields = table.get(&content).cloned()
@@ -1606,6 +1597,15 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_402_decodes_with_and_without_an_instance() {
+        let hex = |h: &str| (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap()).collect::<Vec<u8>>();
+        // Native: a Khvostov's dismantle, then two ammo synthesis uses (no instance, one held).
+        assert_eq!(decode_item_action(&hex("e880000000000185c7074000000000")).unwrap(), (true, 0xd100_0000_0000_030b, 3598, 0));
+        assert_eq!(decode_item_action(&hex("000000000000000041674000000080")).unwrap(), (false, 0, 718, 1));
+        assert_eq!(decode_item_action(&hex("000000000000000041654000000080")).unwrap(), (false, 0, 714, 1));
+    }
+
     #[test]
     fn weapons_and_armour_take_perks_and_a_ship_does_not() {
         assert!(takes_perks(2034), "a primary weapon a vendor sells");
