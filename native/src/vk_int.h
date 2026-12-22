@@ -56,6 +56,7 @@ void d1vk_sync_memory(void);       // import new game mappings, refresh the page
 // the geometry cache (vk.c)
 void d1vk_geo_init(int timeline);
 void d1vk_geo_use(u64 addr, u64 len);              // a draw reads vertices or constants here
+void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off);  // binds an index buffer from the copy
 u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl);   // end of batch tl: copy what is queued
 void d1vk_geo_submit(u64 done, u64 tl);            // before batch tl is submitted
 void d1vk_geo_stats(double secs);

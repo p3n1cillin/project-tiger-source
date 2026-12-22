@@ -389,7 +389,7 @@ static struct {
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
     u32 frame_copies;
-    u64 copied, hits, misses, drops[GD_WHY], polls, poll_ns;
+    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
 static u64* g_table_last;  // what the page table holds for each page without this cache
 #ifdef _WIN32
@@ -439,6 +439,7 @@ static void geo_drop_range(u64 addr, u64 len, int why) {
 void d1_geo_drop(u64 addr, u64 len) { geo_drop_range(addr, len, GD_GPU); }
 void d1_geo_unmap(u64 addr, u64 len) { geo_drop_range(addr, len, GD_UNMAP); }
 
+static void geo_query(void);
 // A draw reads [addr, addr + len). A page seen in two frames is queued for a copy.
 void d1vk_geo_use(u64 addr, u64 len) {
     if (!geo.on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
@@ -467,6 +468,33 @@ void d1vk_geo_use(u64 addr, u64 len) {
         geo.of[p] = s + 1;
         geo.nqueued++;
         geo.frame_copies++;
+    }
+    pthread_mutex_unlock(&geo.m);
+}
+
+// Index data is bound as a buffer while recording, not found through the page table when the batch runs, so the CPU
+// writes behind a new submission are looked for here first. Sets buf and off to the GPU memory copy when every page
+// is resident, in neighbouring slots; otherwise leaves them. D1_GEO_INDEX=0: indices stay in system memory.
+void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_GEO_INDEX"); on = !e || strcmp(e, "0"); }
+    if (!geo.on || !on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
+    d1vk_geo_use(addr, len);
+    u64 epoch = d1_gpu_work_count();
+    u64 first = addr >> D1_GPU_PAGE_SHIFT, last = (addr + len - 1) >> D1_GPU_PAGE_SHIFT;
+    pthread_mutex_lock(&geo.m);
+    if (epoch != geo.epoch) {
+        if (geo.nres + geo.ncopying) geo_query();
+        geo.epoch = epoch;
+    }
+    u32 s = geo.of[first];
+    int ok = s != 0;
+    for (u64 p = first; ok && p <= last; p++)
+        ok = geo.of[p] == s + (u32)(p - first) && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+    if (ok) {
+        *buf = geo.buf;
+        *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
+        geo.index_hits++;
     }
     pthread_mutex_unlock(&geo.m);
 }
@@ -530,6 +558,13 @@ static void geo_poll(void) {
     if (first) geo_watch(first << D1_GPU_PAGE_SHIFT, (last - first + 1) << D1_GPU_PAGE_SHIFT, geo_written, NULL);
 }
 
+static void geo_query(void) {
+    u64 t0 = geo_ns();
+    geo_poll();
+    geo.poll_ns += geo_ns() - t0;
+    geo.polls++;
+}
+
 // Batch tl is about to be submitted and the batches up to `done` have finished: drop what the
 // CPU wrote, then point the table at the copies that have arrived.
 void d1vk_geo_submit(u64 done, u64 tl) {
@@ -540,12 +575,7 @@ void d1vk_geo_submit(u64 done, u64 tl) {
     pthread_mutex_lock(&geo.m);
     geo.done = done;
     geo.cur_tl = tl;  // a slot dropped now may be read by this batch
-    if (epoch != geo.epoch && geo.nres + geo.ncopying) {
-        u64 t0 = geo_ns();
-        geo_poll();
-        geo.poll_ns += geo_ns() - t0;
-        geo.polls++;
-    }
+    if (epoch != geo.epoch && geo.nres + geo.ncopying) geo_query();
     geo.epoch = epoch;
     for (u32 s = 0; s < geo.n && geo.ncopying; s++) {
         struct GSlot* g = &geo.slot[s];
@@ -569,12 +599,13 @@ void d1vk_geo_stats(double secs) {
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
+    d1_log("[geo] %.0f index buffers per s bound from the copy", geo.index_hits / secs);
     d1_log("[geo] %llu of %llu MB resident, %.1f MB/s copied, %.0f%% of page lookups hit; dropped per s: %.0f written by the CPU, "
            "%.0f by the GPU or command processor, %.0f unmapped, %.0f evicted; write watch asked %.0f times per s, %.2f ms each",
            (unsigned long long)(geo.nres * GEO_PAGE >> 20), (unsigned long long)(geo.n * GEO_PAGE >> 20), geo.copied / secs / 1048576.0,
            seen ? 100.0 * geo.hits / seen : 0.0, geo.drops[GD_CPU] / secs, geo.drops[GD_GPU] / secs, geo.drops[GD_UNMAP] / secs,
            geo.drops[GD_EVICT] / secs, geo.polls / secs, geo.polls ? geo.poll_ns / 1e6 / geo.polls : 0.0);
-    geo.copied = geo.hits = geo.misses = geo.polls = geo.poll_ns = 0;
+    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = 0;
     memset(geo.drops, 0, sizeof geo.drops);
     pthread_mutex_unlock(&geo.m);
 }
@@ -593,7 +624,8 @@ void d1vk_geo_init(int timeline) {
     if (!e && mb > 1024) mb = 1024;
     if (!mb || !timeline || !vk.table) { d1_log("[geo] geometry cache: off%s", mb ? " (no timeline semaphores)" : ""); return; }
     VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, mb << 20,
-                             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                                 VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                              VK_SHARING_MODE_EXCLUSIVE};
     if (vkCreateBuffer(vk.dev, &bi, NULL, &geo.buf)) { d1_log("[geo] geometry cache: off (no buffer of %llu MB)", (unsigned long long)mb); return; }
     VkMemoryRequirements mr;

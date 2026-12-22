@@ -211,6 +211,9 @@ static struct {
     int bar_tail;                       // the last command recorded is a full memory barrier
     int pass_pend;                      // a pass ended without its full barrier: the next reader outside a pass adds it
     u64 bar_sync, sync_skips;  // g_sync at the last full barrier; barriers left out
+    struct { const Target* t; u64 sync; } pend[32];  // targets of the passes pass_pend is about, and g_sync when their writes began
+    int npend;
+    u64 pass_sync;                      // g_sync when the open pass began
     u64 dma_bar_saved, ds_new, ds_reuse, ds_full, tex_row_copies, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
     u64 snap_reuse, snap_fail, ce_fail, ce_flat, flat_fills, flat_dwords_total, flat_bad;
@@ -297,8 +300,26 @@ static int game_sync(void) {
     if (on < 0) { const char* e = getenv("D1_GAME_SYNC"); on = !e || strcmp(e, "0"); }
     return on;
 }
+// A flush in the command stream then costs a full barrier only when a draw samples a target whose writes it covers,
+// not a restart of whatever pass is open. D1_LAZY_BARRIER=0: restart the pass at the flush.
+static int lazy_barrier(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_LAZY_BARRIER"); on = !e || strcmp(e, "0"); }
+    return on;
+}
+// Why passes were ended (the function that did it), for [gpupass].
+static struct { const char* by; u64 n; } g_ends[24];
+static void count_end(const char* by) {
+    for (int i = 0; i < 24; i++) {
+        if (g_ends[i].by && g_ends[i].by != by) continue;
+        g_ends[i].by = by;
+        g_ends[i].n++;
+        return;
+    }
+}
 static void memory_barrier(void) {
     D.pass_pend = 0;
+    D.npend = 0;
     D.bar_sync = g_sync;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
     vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
@@ -447,6 +468,10 @@ static void gp_report(double secs) {
         memset(k->st, 0, sizeof k->st);
     }
     g_gp.lost = 0;
+    for (int i = 0; i < 24 && g_ends[i].by; i++) {
+        if (g_ends[i].n) d1_log("[gpupass] %7.1f/s passes ended: %s", g_ends[i].n / secs, g_ends[i].by);
+        g_ends[i].n = 0;
+    }
 }
 static int g_gp_pass;  // the key of the open pass
 
@@ -761,8 +786,9 @@ static void write_snapshots(const char* dir, Dump* dumps, int ndump) {
     d1_log("[capture] %d render-target snapshots saved in %s/targets", ndump, dir);
 }
 
-static void end_rendering(void) {
+static void end_rendering_from(const char* by) {
     if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
+    count_end(by);
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
     gp_stats_end();
@@ -770,9 +796,34 @@ static void end_rendering(void) {
     gp_mark(0);
     dump_pass_targets();
 }
+#define end_rendering() end_rendering_from(__func__)
+static void pend_add(const Target* t) {
+    if (!t) return;
+    for (int i = 0; i < D.npend; i++) if (D.pend[i].t == t) return;  // keeps the oldest writes' sync
+    D.pend[D.npend].t = t;
+    D.pend[D.npend++].sync = D.pass_sync;
+}
+// A draw is about to sample target t: does it need the full barrier that was left out?
+static void sample_sync(const Target* t) {
+    if (!D.pass_pend || !lazy_barrier()) return;
+    for (int i = 0; i < D.npend; i++)
+        if (D.pend[i].t == t) {
+            if (D.pend[i].sync != g_sync) end_rendering();
+            return;
+        }
+    int bound = t == D.pass_depth;
+    for (int i = 0; i < 8; i++) bound |= t == D.pass_color[i];
+    if (bound && D.bar_sync != g_sync) end_rendering();
+}
 // The same when only another pass follows: without a game flush since the last full barrier, order the attachments only.
 static void end_pass(void) {
-    if (!D.rendering || !game_sync() || D.bar_sync != g_sync || g_cap_on) { end_rendering(); return; }
+    if (!D.rendering || !game_sync() || (!lazy_barrier() && D.bar_sync != g_sync) || D.npend + 9 > 32 || g_cap_on) {
+        end_rendering();
+        return;
+    }
+    count_end("another target, attachments ordered only");
+    for (int i = 0; i < 8; i++) pend_add(D.pass_color[i]);
+    pend_add(D.pass_depth);
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
     gp_stats_end();
@@ -1559,7 +1610,6 @@ static void retire_swz(Target* t) {
 
 // The game reuses the same memory for differently shaped targets within a frame (transient
 // buffers). Each shape keeps its own image, so they aren't reallocated every frame.
-static void end_rendering(void);
 static void begin_batch(void);
 static void flush_locked(void);
 static u32 fmt_bytes(VkFormat f) {
@@ -3077,6 +3127,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
     if (ph == 1) {
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
         Target* tg = find_target(base);
+        if (tg && !tg->fresh) sample_sync(tg);
         if (tg && !tg->fresh) return target_swizzled(tg, target_region_view(tg, (t[2] & 0x3fff) + 1, ((t[2] >> 14) & 0x3fff) + 1), t[3]);
     }
     if (ph == 0 || ph == 4) {  // 1D (array) over a render target's memory
@@ -3104,6 +3155,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
             if (D.tg[i].depth && D.tg[i].saddr == base && D.tg[i].sview && !D.tg[i].fresh && r->is_int && (!best || D.tg[i].stamp > best->stamp))
                 best = &D.tg[i];
         if (best) {
+            sample_sync(best);
             VkImageView v = stencil_copy_view(best);
             return v ? v : best->sview;
         }
@@ -3124,7 +3176,7 @@ static int res_raised(void) {
 }
 static void ensure_pass(Target* const* col, const u32* slice, Target* dep) {
     if (D.rendering && !memcmp(D.pass_color, col, sizeof D.pass_color) && !memcmp(D.pass_slice, slice, sizeof D.pass_slice) && D.pass_depth == dep &&
-        !(D.pass_pend && D.bar_sync != g_sync)) return;  // the game flushed: what earlier passes drew must be visible now
+        !(!lazy_barrier() && D.pass_pend && D.bar_sync != g_sync)) return;  // the game flushed: what earlier passes drew must be visible now
     end_pass();
     if (dep && res_raised()) {
         // With a raised render resolution, a depth buffer the game still sizes for 1080p would cut
@@ -3186,6 +3238,7 @@ static void ensure_pass(Target* const* col, const u32* slice, Target* dep) {
     memcpy(D.pass_color, col, sizeof D.pass_color);
     memcpy(D.pass_slice, slice, sizeof D.pass_slice);
     D.pass_depth = dep;
+    D.pass_sync = g_sync;
     D.pass_extent = (VkExtent2D){rw, rh};
 }
 
@@ -3597,6 +3650,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         indexed = 1;
     } else if (indexed) {
         if (d1_vk_guest_buffer(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
+        if (!in_stream(di->index_addr)) d1vk_geo_index(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff);  // the GPU memory copy, when there is one
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game
     // uses 0xFFFF. Vulkan's marker is always all ones, so any other marker is rewritten.
