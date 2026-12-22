@@ -25,7 +25,7 @@
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
 //! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
-//!   (`loot.drop_chance`), only where the Guardian's level can equip something the engram gives.
+//!   (`loot.drop_chance`), none whose gear all states a required level above the Guardian's.
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
@@ -229,7 +229,8 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             // #1395: checked after the draws, so a level that passes rolls what it always did.
             let level = store.character_level(character);
             let (pool, _) = candidate_pool(*tier, slot.bucket_hash(), store.class_type(character));
-            if !pool.iter().any(|h| (1..=level).contains(&t.items[h].required_level)) {
+            // No pool, or no stated level (the Rare engrams), holds nothing back.
+            if pool.iter().map(|h| t.items[h].required_level).filter(|n| *n > 0).min().is_some_and(|n| n > level) {
                 continue;
             }
             let id = store.new_instance_id();
@@ -411,18 +412,36 @@ mod tests {
     fn an_engram_drops_only_at_a_level_that_can_wear_its_gear() {
         // #1395
         let a = activity_with(3_510_203_897);
-        let tiers = |level: u32| {
-            let mut found = Vec::new();
-            for seed in 0..512 {
+        let tier_of = |engram: u32| tables().items[&engram].tier;
+        let (mut rare_at_2, mut capped) = (false, Vec::new());
+        for seed in 0..512 {
+            let drops = |level: u32| {
                 let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
                 let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
                 let g = grant_activity_rewards(&mut s, CHARACTER, a, &o).unwrap();
-                found.extend(g.items.iter().map(|id| tables().items[&s.item(*id).unwrap().item_hash].tier));
+                g.items.iter().map(|id| tier_of(s.item(*id).unwrap().item_hash)).collect::<Vec<_>>()
+            };
+            // The same draws with no level check.
+            let mut rng = Rng::new(seed ^ u64::from(a) ^ CHARACTER.rotate_left(17));
+            let mut ungated = Vec::new();
+            for (tier, chance) in ph::ACTIVITY_ENGRAM_PER_MILLE {
+                if !rng.chance(*chance) {
+                    continue;
+                }
+                let slot = *rng.pick(&[Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem]).unwrap();
+                if let Some(engram) = engram_for(*tier, slot.bucket_hash()) {
+                    ItemInstance::roll(1, engram, 0, &mut rng).unwrap();
+                    ungated.push(tier_of(engram));
+                }
             }
-            found
-        };
-        assert!(tiers(2).iter().all(|t| !matches!(t, Tier::Legendary | Tier::Exotic)));
-        let capped = tiers(40);
-        assert!(capped.contains(&Tier::Legendary) && capped.contains(&Tier::Exotic));
+            let at_40 = drops(40);
+            assert_eq!(at_40, ungated, "seed {seed}");
+            capped.extend(at_40);
+            let at_2 = drops(2);
+            assert!(at_2.iter().all(|t| !matches!(t, Tier::Legendary | Tier::Exotic)), "seed {seed}: {at_2:?}");
+            assert_eq!(at_2.contains(&Tier::Rare), ungated.contains(&Tier::Rare), "seed {seed}");
+            rare_at_2 |= at_2.contains(&Tier::Rare);
+        }
+        assert!(rare_at_2 && [Tier::Rare, Tier::Legendary, Tier::Exotic].iter().all(|t| capped.contains(t)));
     }
 }

@@ -90,7 +90,9 @@ def items_table(m):
             r = (v.get('stats') or {}).get(str(h))
             if r and r.get('maximum', 0) > 0:
                 rolls.append(f"{h}:{r.get('minimum', 0)}:{r['maximum']}")
-        # The level a Guardian needs to equip it: the lowest any of its sources states; 0 = none does.
+        # requiredLevel: the lowest minLevelRequired of its sources (0 = none states one), taken as the equip level: the
+        # manifest has no equip field of its own, and this stays 20 or 40 while the source's drop `level` runs higher
+        # (20-24, 40-58) and mostly equals requiredLevel on vendor sales of the same Legendary and Exotic gear.
         level = min((s['minLevelRequired'] for s in v.get('sources') or [] if s.get('minLevelRequired')), default=0)
         rows.append((
             v['itemHash'], v.get('tierType', 0), bucket, v.get('itemType', 0), v.get('classType', 3),
