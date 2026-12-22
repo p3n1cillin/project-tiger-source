@@ -30,7 +30,7 @@ the end lists what that means.
                                   │                    <env dir>/<slot>.env, then starts the set under one of
                                   │                    systemd (d1set@<slot>.service) or a process group + pid file;
                                   │                    returns when :443 accepts or the set has ended
-                                  │                    (a failed start, at once), at the latest after 285 s
+                                  │                    (a failed start, at once), at the latest after 280 s
                                   ▼
                                d1-set-run <slot>       one set, every time:
                                   │                      1. a self-signed certificate for the sign-on names

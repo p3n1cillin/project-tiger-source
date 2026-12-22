@@ -3,7 +3,7 @@
 # d1-slot start|stop [--dry-run] - the relay's --launch-cmd / --stop-cmd.
 # Reads the relay's D1R_* environment, checks every value, writes <D1H_ENV_DIR>/<slot>.env and starts or stops that
 # slot's set (d1-set-run). start then returns when D1R_LAB_ADDR:443 accepts (exit 0) or the set has ended (exit 1); a set
-# still starting after 285 s is left alone (exit 0), for the relay's --ready-timeout to judge.
+# still starting after 280 s is left alone (exit 0), for the relay's --ready-timeout to judge.
 #
 # Two ways to supervise a set (D1H_SUPERVISOR, see d1h-common.sh):
 #   systemd  d1set@<slot>.service (the hosted server: own cgroup, memory and CPU limits, servers as D1H_SRV_USER).
@@ -190,7 +190,7 @@ fi
 # --ready-timeout. The lock goes first: a stop must not wait for this.
 exec 9>&-
 if [[ -n $D1H_LOCKD ]]; then rm -rf "$D1H_LOCKD"; trap - EXIT; fi
-port=443; bound=285   # the relay's --ready-timeout is 300
+SECONDS=0; port=443; bound=280   # the relay's --ready-timeout is 300
 if [[ ${D1H_TEST:-} == 1 ]]; then port=${D1H_READY_PORT:-$port}; bound=${D1H_START_WAIT:-$bound}; fi
 set_ended() {
   if [[ $sup == systemd ]]; then
