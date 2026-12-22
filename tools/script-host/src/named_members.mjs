@@ -8,7 +8,7 @@
 // Devil's Lair on 56578 (emulator bec4647); the third behaviour, squadCount(), is
 // D1_AH_SCRIPTS_SQUAD_COUNTS=1 (below):
 //
-//   - A squad whose script places only its members (place_shanks(): each __shankNN.place(), never the squad) leaves
+//   - A squad whose script places only its members (each __shankNN.place(), never the squad) leaves
 //     the squad row never placed, and the host serves a never-placed squad as the client's default (row_encoders.rs
 //     "squad": no objective, task -1). Its members took no orders and stayed where they spawned. Here such a squad
 //     goes out placed (placedAt) once one of its members is placed, with the objective and task its script gave it.
