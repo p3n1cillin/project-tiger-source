@@ -65,6 +65,22 @@ int main(void) {
     start("0\r\n", -1, 1, -1);
     assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
     assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
+    start("not-hex\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("2;ext=yes\r\nab\r\n0junk\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("0;ext=yes\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==0);
+    char long_line[144];
+    memset(long_line, '0', 130);
+    strcpy(long_line + 130, "junk\r\n\r\n");
+    start(long_line, -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    u64 n;
+    assert(chunk_size("Ab", &n) && n==171);
+    assert(!chunk_size("-1", &n) && !chunk_size("+0", &n) && !chunk_size("0x1", &n));
+    assert(!chunk_size("10000000000000000", &n));
     free(request.buf);
     return 0;
 }

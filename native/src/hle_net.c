@@ -684,7 +684,8 @@ typedef struct {
     int status;
     int has_len;
     u64 resp_len, resp_read;
-    int resp_chunked, chunk_left, eof;
+    int resp_chunked, eof;
+    u64 chunk_left;
     s32 read_error; // sticky; deliver bytes already copied before reporting failure
     u8* buf;
     size_t buf_len, buf_pos;
@@ -912,16 +913,21 @@ static int fill(HttpObj* o) {
     o->buf_pos = 0;
     return 1;
 }
+// A return of cap means the rest of the line was consumed but did not fit.
 static int read_line(HttpObj* o, char* line, size_t cap) {
     size_t n = 0;
+    int truncated = 0;
     while (1) {
         if (!fill(o)) return -1;
         char c = (char)o->buf[o->buf_pos++];
         if (c == '\n') break;
-        if (c != '\r' && n + 1 < cap) line[n++] = c;
+        if (c != '\r') {
+            if (n + 1 < cap) line[n++] = c;
+            else truncated = 1;
+        }
     }
     line[n] = 0;
-    return (int)n;
+    return truncated ? (int)cap : (int)n;
 }
 
 static s32 http_connect(HttpObj* o) {
@@ -1038,6 +1044,22 @@ s32 sceHttpGetResponseContentLength(s32 id, s32* result, u64* len) {
     *len = o->has_len ? o->resp_len : 0;
     return 0;
 }
+// Chunk sizes are unsigned hexadecimal digits, optionally followed by an
+// extension. strtoull alone accepts signs and treats a non-number as zero.
+static int chunk_size(const char* line, u64* out) {
+    size_t digits = strspn(line, "0123456789abcdefABCDEF");
+    if (!digits) return 0;
+    const char* tail = line + digits;
+    while (*tail == ' ' || *tail == '\t') tail++;
+    if (*tail && *tail != ';') return 0;
+    errno = 0;
+    char* end;
+    unsigned long long value = strtoull(line, &end, 16);
+    if (errno == ERANGE || end != line + digits) return 0;
+    *out = (u64)value;
+    return 1;
+}
+
 HLE(libSceHttp)
 s32 sceHttpReadData(s32 id, u8* data, u64 size) {
     HttpObj* o = http_get(id);
@@ -1051,16 +1073,21 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
         if (o->resp_chunked) {
             if (o->chunk_left == 0) {
                 char line[128];
+                int n;
                 if ((o->resp_read && read_line(o, line, sizeof line) != 0) ||
-                    read_line(o, line, sizeof line) <= 0) {
+                    (n = read_line(o, line, sizeof line)) <= 0 ||
+                    (n < (int)sizeof line && strlen(line) != (size_t)n) ||
+                    (n == (int)sizeof line && !strchr(line, ';'))) {
                     if (!o->read_error) o->read_error = HTTP_ERR_BAD_RESPONSE;
                     break;
                 }
-                o->chunk_left = (int)strtol(line, NULL, 16);
+                if (!chunk_size(line, &o->chunk_left)) {
+                    o->read_error = HTTP_ERR_BAD_RESPONSE;
+                    break;
+                }
                 o->resp_read = 1;
                 if (o->chunk_left == 0) {
                     // The body ends after any trailers and their terminating empty line.
-                    int n;
                     do { n = read_line(o, line, sizeof line); } while (n > 0);
                     if (n < 0 && !o->read_error) o->read_error = HTTP_ERR_BAD_RESPONSE;
                     o->eof = 1;
@@ -1079,13 +1106,13 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
         }
         u64 avail = o->buf_len - o->buf_pos;
         u64 want = size - got;
-        if (o->resp_chunked && want > (u64)o->chunk_left) want = o->chunk_left;
+        if (o->resp_chunked && want > o->chunk_left) want = o->chunk_left;
         if (!o->resp_chunked && o->has_len && want > o->resp_len - o->resp_read) want = o->resp_len - o->resp_read;
         if (want > avail) want = avail;
         memcpy(data + got, o->buf + o->buf_pos, want);
         o->buf_pos += want;
         got += want;
-        if (o->resp_chunked) o->chunk_left -= (int)want;
+        if (o->resp_chunked) o->chunk_left -= want;
         else o->resp_read += want;
         if (got && o->buf_pos >= o->buf_len && !o->resp_chunked) break; // return what we have
     }
