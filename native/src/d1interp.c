@@ -40,7 +40,7 @@
 //                    ([rbp-0x40]) and pos/scale ([rbp-0x30]) keyed by full 32-bit sobject handle
 //                    before the engine composes the 4x4 instance matrix.
 //
-// Off unless D1_INTERP=1 or "Interpolated rendering" in F10 (d1rate.c decides).
+// Off unless D1_NATIVE_INTERP=1 or "Interpolated rendering" in F10 (d1rate.c decides).
 #define _GNU_SOURCE
 #include <math.h>
 #include <pthread.h>

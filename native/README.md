@@ -221,7 +221,7 @@ Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen,
 
 ### Interpolated rendering (off by default)
 
-`D1_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_INTERP` wins over the
+`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_NATIVE_INTERP` wins over the
 switch), keeps the simulation at 30 Hz, on the game's elapsed-time clock, and caps only the display:
 `D1_FPS` 30..240, or 0 / "Max" for uncapped. The renderer blends the camera, first-person and world
 poses and material time between ticks, and resets that history on a cut or a change of owner. The

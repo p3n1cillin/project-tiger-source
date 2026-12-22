@@ -3,7 +3,7 @@
 //
 // Without interpolation (the default) the mouse's counts are added to the look rates at 0x91C7DC
 // (+0x2CC yaw, +0x2D4 pitch), scaled by the frame's time: 0.00025 s of the stick's full rate per
-// count. With interpolation (D1_INTERP=1) the game's own keyboard-and-mouse look is used instead:
+// count. With interpolation (D1_NATIVE_INTERP=1) the game's own keyboard-and-mouse look is used instead:
 //
 // Engine seams (build 56578, verified against eboot.bin and Project Tiger's d1_native_mouse):
 //   menu cursor     0x985D00 mov ebx,[r15+0x210]: runs once per frame while a menu cursor exists;

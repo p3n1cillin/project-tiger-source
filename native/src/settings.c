@@ -126,7 +126,8 @@ void d1_settings_load(void) {
     const char* e;
     if ((e = envs("D1_FPS", NULL))) { g_set.fps = atoi(e); have_fps = 1; }
     if ((e = envs("D1_FPS_GUARD", NULL))) g_set.fps_guard = *e != '0';
-    if ((e = envs("D1_INTERP", NULL))) g_set.interp = *e != '0';
+    // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
+    if ((e = envs("D1_NATIVE_INTERP", NULL))) g_set.interp = *e != '0';
     if ((e = envs("D1_FSR", NULL))) g_set.fsr = *e != '0';
     if ((e = envs("D1_FSR_SHARPNESS", NULL))) g_set.fsr_sharp = (float)atof(e);
     if ((e = envs("D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS"))) g_set.look_sens = (float)atof(e);

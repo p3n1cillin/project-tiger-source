@@ -3,7 +3,7 @@
 //
 // The PS4 game simulates 30 ticks a second. The 60 Hz client patch (in the lab-orbit patch file)
 // raises the engine's time control to 60, and with D1_FPS=N this file sets any rate from 30 to
-// 240 at boot instead. With D1_INTERP=1 (off by default) the simulation stays at 30 Hz and
+// 240 at boot instead. With D1_NATIVE_INTERP=1 (off by default) the simulation stays at 30 Hz and
 // D1_FPS only caps the display, with d1interp.c drawing the frames in between.
 // Facts about the executable come from the D1 Reimagined research notes
 // (the project's 56578 frame-rate notes) and the Project Tiger shadPS4 fork's findings
@@ -43,7 +43,7 @@
 //
 // D1_FPS=N        frame rate 30..240 (default: what the patch file sets, 60 with the 60 Hz patch).
 //                 With interpolation it is the display cap, and 0 is uncapped.
-// D1_INTERP=1     fixed simulation rate, interpolated display (also "Interpolated rendering" in F10)
+// D1_NATIVE_INTERP=1     fixed simulation rate, interpolated display (also "Interpolated rendering" in F10)
 // D1_SIM_FPS=N    simulation rate with interpolation: 30 (default) or 60
 // D1_CLOCK_CONTINUITY=1  keep the engine's elapsed time continuous when the rate changes live
 // D1_FPS_GUARD    1: when the engine can't simulate the rate (game time below real time), lower
@@ -650,7 +650,7 @@ void d1_rate_boot(void) {
     g_rules = !(e && *e == '0');
     if (g_set.interp) {
         g_decoupled = time_control_is_known() && prepare_render_pacer() && d1_interp_boot();
-        if (!g_decoupled) d1_log("[rate] interpolation unavailable: the frame rate works as without D1_INTERP");
+        if (!g_decoupled) d1_log("[rate] interpolation unavailable: the frame rate works as without D1_NATIVE_INTERP");
     }
     set_boot_rate(g_decoupled);
     if (!g_target) return;
