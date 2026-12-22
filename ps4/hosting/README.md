@@ -274,6 +274,12 @@ per-client identity mode with invitations pushed to the games. At each start `d1
 folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
 set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
 
+`test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
+store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
+It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
+and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
+store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too.
+
 ## Settings
 
 Every script sources `d1h-common.sh`, which reads `/etc/d1-hosting.env`, or the file named by `D1H_ENV_FILE` when that
