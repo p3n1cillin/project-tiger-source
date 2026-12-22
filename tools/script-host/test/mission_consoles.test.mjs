@@ -19,6 +19,7 @@ const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/s
 // [world, the console's placement, its bundle]
 const CONSOLES = [
   ["act_mars_m05_warbase", "pf_placement_button", 0x77e0c26a],
+  ["act_mars_m01_valley", "scp_placement_monitor", 0x866b68df],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.
