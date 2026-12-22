@@ -59,6 +59,7 @@ jobs:
   # Four parts side by side: in one job these tests take over 20 minutes.
   python-windows-part:
     strategy:
+      fail-fast: false
       matrix:
         part: [0, 1, 2, 3]
     runs-on: windows-latest
