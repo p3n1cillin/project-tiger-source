@@ -28,7 +28,9 @@ the end lists what that means.
                                d1-slot start           checks every D1R_* value (slot, tester, session, addresses,
                                   │                    store and log folders, activity, account), writes
                                   │                    <env dir>/<slot>.env, then starts the set under one of
-                                  │                    systemd (d1set@<slot>.service) or a process group + pid file
+                                  │                    systemd (d1set@<slot>.service) or a process group + pid file;
+                                  │                    returns when :443 accepts or the set has ended
+                                  │                    (a failed start, at once), at the latest after 285 s
                                   ▼
                                d1-set-run <slot>       one set, every time:
                                   │                      1. a self-signed certificate for the sign-on names
