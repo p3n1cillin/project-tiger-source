@@ -177,7 +177,7 @@ if [[ -d $SS ]]; then
   else feed result=sessions_sync_skipped commit=$H7 reason="$sy_why"; fi
   rm -rf $T
 fi
-ln -sfn $NEW /srv/d1/current.new && mv -T /srv/d1/current.new /srv/d1/current
+ln -sfn $NEW /srv/d1/current.new && mv -T /srv/d1/current.new /srv/d1/current && trap - EXIT
 put last_deploy_epoch $(date +%s); put watch "$H7,$LIVE,$(date +%s)"
 feed result=deployed commit=$H7 subject="$SUBJ" canary=passed rollback_target=$LIVE running_at_publish="${running:-none}" published_at="$(stat -c %y /srv/d1/current | cut -c1-19)Z"
 ls -1dt /srv/d1/releases/*/ | tail -n +6 | xargs -r rm -rf
