@@ -2378,6 +2378,7 @@ mod tests {
         let (mut old, mut new) = (template.clone(), template.clone());
         enter(&mut old, &log, 0xD1A0_0000_0000_0BB2, 1, host, 0);
         enter(&mut new, &log, 0xD1A0_0000_0000_0BB2, 1, host, 0);
+        new.tick(Instant::now());
         old.on_lease_expired(Instant::now());
         assert!(new.ambient_runs.lock().unwrap().runs.contains_key(&host), "the rejoined member keeps its run");
         new.on_leave(Instant::now());
