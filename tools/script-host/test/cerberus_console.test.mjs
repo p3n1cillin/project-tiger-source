@@ -75,9 +75,9 @@ describe("Cerberus Vae III's console", { skip: !file && `D1_BUNDLES_DIR is not s
     assert.ok(t.placed(FIRST), "just after");
   });
 
-  it("starts 60 s after the announce when the garage's monitor never reports", async () => {
+  it("starts 180 s after the announce when the garage's monitor never reports", async () => {
     const t = await start();
-    t.advance(57);
+    t.advance(177);
     assert.ok(!t.placed(FIRST), "not just before");
     t.advance(6);
     assert.ok(t.placed(FIRST), "just after");
