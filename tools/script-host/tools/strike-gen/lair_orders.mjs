@@ -6,8 +6,9 @@
 // was placed, in the pipes and side rooms the squads of these two strikes come from. Their bundles hold several AI objectives each, so the
 // rule for a bundle with one (lib.mjs, Enc.taskOf) gives nobody an order.
 // The objectives and the tasks are the rows'. Which squad takes which is OURS: the task with the squad's own name where there is one, else
-// the one whose name says the same (wave01a for fallen01a, suppress01 for suppressors01), else, written as a hash because its name was not
+// the one whose name says the same (wave01a for fallen01a, suppress01 for suppressors01), else, written as a hash where its name was not
 // found, the one whose firing areas are nearest the squad's spawn (ps4/fixtures/56578/scripts/nearest-orders.tsv).
+// Nearest picks written by name, not name matches: mid05, anticheese01 (ground), fallen04, sweeper01 and the ship's anticheese01 and 02.
 // The transports (sq_dropship_*) and the cannons take none.
 const table = (objective, orders) => Object.entries(orders).map(([squad, task]) => [squad, [objective, task]]);
 const same = (...names) => Object.fromEntries(names.map((n) => [n, n]));
