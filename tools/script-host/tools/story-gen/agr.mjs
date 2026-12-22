@@ -195,12 +195,15 @@ def graveyard_cleared():
     {
       bundle: HANGAR,
       id: 0x062dd95d,
-      header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating, exit, ship and wire objects, the four triggers: that run does not show them change or nothing says what places them.`,
+      header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating and exit objects, the four triggers: that run does not show them change or nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are created with the gating squad (ours: that run does not show them change).`,
       extraDecls: [`${W}_placement obj_placement_m0_m05`],
       body(e) {
         e.bools.push("fallen_done = false");
+        e.obj("o_ship", "o_ship_wires");
         return `def begin_gating():
     obj_placement_m0_m05.place()
+    o_ship.create()
+    o_ship_wires.create()
     sc_gating.wake()
 
 script sc_gating():

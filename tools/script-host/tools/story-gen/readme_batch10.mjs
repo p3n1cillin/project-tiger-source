@@ -117,7 +117,7 @@ const AGR = {
 
 **The phase order is \`capture\` for the five middle phases; the intro and the outro are inferred.** The type-60 rows are the intro, highway, breach (two), graveyard, hangar and outro phases. The intro phase (cinematics and a static skeleton) is placed first and ends at once; the outro phase (the cinematic \`pf_105_cto\`) is placed last because that run shows the activity complete just after the move to 105.
 
-**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of \`0xecf574b5\` (slice 112); the 16 squads of \`0xfc0e45a3\` that change while the walk to the graveyard is active (slice 24); the six squads of \`0x9243dffb\` (96); the eight squads and the placement of \`0x062dd95d\` (104 and 105). The squads that never change in that run are not placed. The class's weapon chest of \`0xfc0e45a3\` is created as the breach begins (ours: that run does not show it change).`,
+**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of \`0xecf574b5\` (slice 112); the 16 squads of \`0xfc0e45a3\` that change while the walk to the graveyard is active (slice 24); the six squads of \`0x9243dffb\` (96); the eight squads and the placement of \`0x062dd95d\` (104 and 105). The squads that never change in that run are not placed. The class's weapon chest of \`0xfc0e45a3\` is created as the breach begins, and the ship and its wires of \`0x062dd95d\` as the first hangar objective starts (ours: that run does not show them change).`,
   names: "The phase bundle is the world's own name; no name was found for the five encounter bundles, so each is a file named for its group id. Of the dialogue and music bundle (`0x3c2f5ed5`) only the Ghost's lines inside the Wall are played; the other slice bundles are not written.",
   bundles: [
     ["`act_cosmo_m0_highway`", "`0x992bb471`", "the phase rows (type 60), their objectives, triggers and cinematics (93 rows)"],
@@ -125,7 +125,7 @@ const AGR = {
     ["`bundle_ecf574b5`", "`0xecf574b5`", "slice 112: the pigeons, the ghost objects and performance (40 rows)"],
     ["`bundle_fc0e45a3`", "`0xfc0e45a3`", "slice 24: the breach's Fallen squads, the weapon chest, objects and triggers (244 rows)"],
     ["`bundle_9243dffb`", "`0x9243dffb`", "slice 96: the graveyard's drops, dropships and triggers (97 rows)"],
-    ["`bundle_062dd95d`", "`0x062dd95d`", "slice 104: the hangar's Fallen squads and placement (47 rows)"],
+    ["`bundle_062dd95d`", "`0x062dd95d`", "slice 104: the hangar's Fallen squads, the ship and placement (47 rows)"],
   ],
   regionCheck: "The regions `highway` (slice sets 112 and 113), `breach` (24), `graveyard` (96) and `hangar` (104 and 105) each equal the region hash of those slice sets.",
   orderLabel: "`capture` except the intro's and the outro's places, which are inferred (above)",
@@ -140,7 +140,7 @@ const AGR = {
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`cosmo_m0_phase00_highway` begins at 1 s, `cosmo_m0_phase01_breach` 24, `cosmo_m0_phase01b_breach` 51, `cosmo_m0_phase02_graveyard` 74, `cosmo_m0_phase03_hangar` 98, `cosmo_m0_phase04_outro` 146, `activity_complete` at about 146 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 109,
+  members: 111,
   openValues: "- 3 s (twice): the wait before the weapon objective is done and the wait before the activity completes. Open value, ours.\n- Which objective each squad belongs to, that the breach and graveyard squads are placed one after the other and that the graveyard and hangar objectives count their squads are ours.\n",
   openList: "Open: the go-to-the-hangar objective; whether the weapon objective goes active; the conditions of every trigger; the intro's and the weapon's cinematics; the squads and objects that run never shows change.",
   notWritten: [
