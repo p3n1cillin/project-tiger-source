@@ -3224,27 +3224,8 @@ async fn peer_numbers_senders_and_drops_on_the_wire() {
     assert_eq!(a2["peer"], 1);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn the_two_shared_sets_keep_their_players_apart() {
-    let r = rig().await;
-    let (mut sa, mut ra) = raw_connect(&r.url).await;
-    let a = raw_hello_full(&mut sa, &mut ra, KEY, "together", "ia").await;
-    let (mut sb, mut rb) = raw_connect(&r.url).await;
-    let b = raw_hello_full(&mut sb, &mut rb, KEY, "test-together", "ib").await;
-    let (mut sc, mut rc) = raw_connect(&r.url).await;
-    let c = raw_hello_full(&mut sc, &mut rc, KEY, "test-together", "ic").await;
-    // each set numbers its own players
-    assert_eq!((a["peer"].clone(), b["peer"].clone(), c["peer"].clone()), (1.into(), 1.into(), 2.into()));
-    // player 1 of `together` addresses number 2, which only the other set has: nothing arrives
-    raw_peer(&mut sa, 2, 2001, 2001, b"other set").await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    raw_peer(&mut sb, 2, 2001, 2001, b"own set").await;
-    assert_eq!(raw_frame(&mut rc).await, Frame::Peer { peer: 1, sport: 2001, port: 2001, data: b"own set".to_vec() });
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_tester_named_like_a_shared_set_is_refused() {
-    let keys = write_keys(&[("key-t", "together"), ("key-tt", "test-together")]);
+/// A server with these keys in front of one static set.
+async fn serve_static(keys: std::path::PathBuf) -> String {
     let sets = Sets::Static { slot: 1, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: 0 } };
     let state = ServerState::new(KeyStore::open(keys).unwrap(), Arc::new(Allowlist::standard()), sets, ServerLimits::default());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -3252,6 +3233,35 @@ async fn a_tester_named_like_a_shared_set_is_refused() {
     tokio::spawn(async move {
         let _ = server::serve(listener, Arc::new(state), std::future::pending::<()>()).await;
     });
+    url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_two_shared_sets_keep_their_players_apart() {
+    // two testers: one key holds two sessions at most
+    let url = serve_static(write_keys(&[(KEY, "alice"), ("key-b", "bob")])).await;
+    let (mut sa, mut ra) = raw_connect(&url).await;
+    let a = raw_hello_full(&mut sa, &mut ra, KEY, "together", "ia").await;
+    let (mut sb, mut rb) = raw_connect(&url).await;
+    let b = raw_hello_full(&mut sb, &mut rb, KEY, "test-together", "ib").await;
+    let (mut sc, mut rc) = raw_connect(&url).await;
+    let c = raw_hello_full(&mut sc, &mut rc, "key-b", "test-together", "ic").await;
+    // each set numbers its own players
+    assert_eq!((a["peer"].clone(), b["peer"].clone(), c["peer"].clone()), (1.into(), 1.into(), 2.into()), "{a} {b} {c}");
+    // player 1 of `together` addresses number 2, which only the other set has: nothing arrives
+    raw_peer(&mut sa, 2, 2001, 2001, b"other set").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    raw_peer(&mut sb, 2, 2001, 2001, b"own set").await;
+    assert_eq!(raw_frame(&mut rc).await, Frame::Peer { peer: 1, sport: 2001, port: 2001, data: b"own set".to_vec() });
+    // and the other set's datagram does not turn up later either
+    let late = tokio::time::timeout(Duration::from_millis(300), raw_frame(&mut rc)).await;
+    assert!(late.is_err(), "a datagram crossed sets: {late:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tester_named_like_a_shared_set_is_refused() {
+    let keys = write_keys(&[("key-t", "together"), ("key-tt", "test-together")]);
+    let url = serve_static(keys).await;
     for key in ["key-t", "key-tt"] {
         for session in ["orbit", "together", "test-together"] {
             let (mut s, mut st) = raw_connect(&url).await;
