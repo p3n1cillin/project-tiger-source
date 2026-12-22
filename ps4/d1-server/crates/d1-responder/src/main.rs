@@ -3338,7 +3338,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),
     ("D1_AH_PUBLIC_INSTANCES_FILE", "<unset>", "stream O2 (with D1_MP=1): the activity host's public-instance snapshot; slot-1 bubble searches place a fireteam there and hold its slots (public_feed.rs)"),
     ("D1_COMPLETION_FROM_TABLE", "<unset>", "1 = a completed activity also writes its own completion byte from the activity table, so the Director unlocks its destinations (#1067)"),
-    ("D1_STARTER_ITEM_LEVEL", "<unset>", "1..40 = a created Guardian's weapons, armour, Ghost and artifact get this item level (+0x18, curve offset 0), and so does the tutorial special weapon grant below level 40; unset, 0 or anything else = the item template's 40 (#1432)"),
+    ("D1_STARTER_ITEM_LEVEL", "<unset>", "1..40 = a created Guardian's weapons, armour, Ghost and artifact get this item level (+0x18, curve offset 0), and so do the tutorial rifle and special weapon below level 40; unset, 0 or anything else = the item template's 40 (#1432)"),
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = the Cryptarch decodes an engram at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
     ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode gives only items sharing a manifest sourceHash with the engram (an engram with none: items with a source some engram has, or none; so no raid-only item), and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
@@ -6066,7 +6066,7 @@ async fn main() -> Result<()> {
                                                                         // F43: with the store on, the pickup applied to the character's
                                                                         // current profile, not the fixture's.
                                                                         let profile = profile.as_deref().and_then(player_store::loot_grant_profile).or_else(|| profile.map(player_store::profile_without_override));
-                                                                        let element = rewards::item_instance::served_with_grid(element);
+                                                                        let element = player_store::pickup_at_starter_level(rewards::item_instance::served_with_grid(element));
                                                                         let version = family4_version.unwrap_or(0).wrapping_add(1);
                                                                         let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
                                                                         let prof_soid = env_soid("D1_PROFILE_SOID", 0xD100_0000_0000_0201);

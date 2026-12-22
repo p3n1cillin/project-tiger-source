@@ -6493,6 +6493,27 @@ pub fn pickup_already_had() -> bool {
     created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
 }
 
+/// The tutorial rifle's element at `D1_STARTER_ITEM_LEVEL`, for a Guardian below level 40: its grant
+/// file holds level 40 (#1432). Off, or an element the codec cannot read: as given.
+pub fn pickup_at_starter_level(wire: Vec<u8>) -> Vec<u8> {
+    let guardian = view(store_level).flatten();
+    let Some(level) = crate::content::starter_item_level().filter(|_| guardian.is_some_and(|l| l < 40)) else { return wire };
+    at_item_level(&wire, level).unwrap_or_else(|e| {
+        tracing::warn!("      ⛔ D1_STARTER_ITEM_LEVEL: the pickup keeps its level: {e:#}");
+        wire
+    })
+}
+
+/// An encoded item element at item level `level`, curve offset 0.
+fn at_item_level(wire: &[u8], level: i32) -> anyhow::Result<Vec<u8>> {
+    use crate::investment::snapshot::element as el;
+    let mut item = d1_rsat::decode(ITEM_ELEMENT_TAG, wire)?.object;
+    anyhow::ensure!(item.len() >= el::CURVE_OFFSET + 2, "the decoded element is {} bytes", item.len());
+    el::set_i32(&mut item, el::LEVEL, level);
+    item[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&0i16.to_le_bytes());
+    Ok(d1_rsat::encode(ITEM_ELEMENT_TAG, &item)?.payload)
+}
+
 /// Whether these eight bytes are the SOID of an object of ours (the `0xD100_...` range).
 fn is_item_soid(word: &[u8]) -> bool {
     word.len() == 8 && word[4..] == 0xD100_0000u32.to_le_bytes()
@@ -8089,6 +8110,25 @@ mod tests {
         assert_eq!(u64::from_le_bytes(p[second + 8..second + 16].try_into().unwrap()), 0xD1_0400);
         assert_eq!(p[second + 0x10], 7, "the rest of the entry is the held slot's");
         assert_eq!(add_second_subclass(&mut p, 712, 0xD1_0401), None, "already held");
+    }
+
+    /// Needs the owned eboot (`D1_EBOOT`) for the codec's schemas.
+    #[test]
+    fn the_tutorial_rifle_takes_the_starter_level() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/characters/grants/khvostov-3598.bin");
+        let wire = std::fs::read(fixture).unwrap();
+        let read = |w: &[u8]| d1_rsat::decode(ITEM_ELEMENT_TAG, w).unwrap().object;
+        let mut want = read(&wire);
+        assert_eq!(want[0x18..0x1C], 40i32.to_le_bytes(), "the grant file's level");
+        want[0x18..0x1C].copy_from_slice(&1i32.to_le_bytes());
+        want[0x20..0x22].fill(0);
+        let got = read(&at_item_level(&wire, 1).unwrap());
+        assert_eq!(got, want, "only the level and the curve offset change");
+        assert_eq!(element_attack(&got), Some(5), "the item table's Attack");
     }
 
     #[test]
