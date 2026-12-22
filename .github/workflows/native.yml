@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Native offline checks
+on:
+  push:
+    paths: ['native/**']
+  pull_request:
+    paths: ['native/**']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Account for native test programs
+        run: |
+          # Do not silently drop a new offline check. longjmp_test alone needs the
+          # user's libc.prx. gcndis/gcnxlate are capture-driven tools, not tests.
+          diff -u <(printf '%s\n' display_cap_test fsr_test gcn_tile_test input_latency_test interp_test lock_test longjmp_test normalized_test preview_test settings_test xlate_vktest | sort) \
+                  <(find tools -maxdepth 1 -name '*test.c' -printf '%f\n' | sed 's/\.c$//' | sort)
+      - name: Install Vulkan headers and software device
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers
+      - name: Build native (do not launch)
+        run: make -j2 all
+      - name: CPU checks and synthetic settings adapter
+        run: |
+          make -j2 check-interp check-settings
+          gcc -O2 -UNDEBUG -DGCN_TILE_REFERENCE -Isrc -o build/gcn_tile_test tools/gcn_tile_test.c src/gcn_tile.c
+          ./build/gcn_tile_test
+      - name: Synthetic Vulkan checks on lavapipe
+        run: |
+          make -j2 xlate_vktest
+          gcc -O2 -UNDEBUG -o build/fsr_test tools/fsr_test.c src/fsr.c src/spirv.c -lvulkan -lm
+          icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${icds[0]}"
+          export VK_DRIVER_FILES="${icds[0]}"
+          ./xlate_vktest
+          ./build/fsr_test
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        id: msys
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-vulkan-headers
+      - name: Build native and exercise Windows lock and rename semantics
+        working-directory: native
+        env:
+          MSYS_ROOT: ${{ steps.msys.outputs.msys2-location }}
+        run: |
+          $toolchain = Join-Path $env:MSYS_ROOT 'ucrt64'
+          $bin = Join-Path $toolchain 'bin'
+          $env:PATH = "$bin;$env:PATH"
+          .\build-win.ps1 -Mingw $bin -VulkanInclude (Join-Path $toolchain 'include')
+          gcc -O2 -UNDEBUG -std=gnu11 -Ibuild -Isrc -Isrc/win32 -include d1_win.h -o build/lock_test.exe tools/lock_test.c -pthread -lshell32 -lws2_32
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\build\lock_test.exe
+          exit $LASTEXITCODE
