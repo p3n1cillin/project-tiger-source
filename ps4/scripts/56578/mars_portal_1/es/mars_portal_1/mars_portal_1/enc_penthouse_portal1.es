@@ -11,7 +11,7 @@
 # children) and the kill volume.
 
 @activity_bundle("enc_penthouse_portal1")
-mars_portal_1_door pf_io_door3
+mars_portal_1_interact pf_io_door3
 bool penthouse_done = false
 object o_dummy_door3
 squad sq_foyer_psion01
@@ -39,7 +39,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until(group_dead(squads))
+    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 def arm_door3():
     o_dummy_door3.create()
@@ -48,8 +48,11 @@ def arm_door3():
 def door3_used():
     return pf_io_door3.used()
 
+def disarm_door3():
+    pf_io_door3.disarm()
+
 def open_door3():
-    pf_io_door3.open()
+    pf_io_door3._object.delete_object()
     o_dummy_door3.delete_object()
 
 def begin_penthouse():

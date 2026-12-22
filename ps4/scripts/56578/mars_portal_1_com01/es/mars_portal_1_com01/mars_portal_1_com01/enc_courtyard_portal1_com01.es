@@ -15,7 +15,7 @@
 # no children) and the kill volumes.
 
 @activity_bundle("enc_courtyard_portal1_com01")
-mars_portal_1_com01_door pf_io_door4
+mars_portal_1_com01_interact pf_io_door4
 mars_portal_1_com01_target pf_destroy_psionai
 bool preboss_done = false
 bool courtyard_done = false
@@ -70,7 +70,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until(group_dead(squads))
+    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 def begin_preboss():
     sc_preboss.wake()
@@ -91,8 +91,11 @@ def arm_door4():
 def door4_used():
     return pf_io_door4.used()
 
+def disarm_door4():
+    pf_io_door4.disarm()
+
 def open_door4():
-    pf_io_door4.open()
+    pf_io_door4._object.delete_object()
 
 def begin_courtyard():
     sc_courtyard.wake()
@@ -122,7 +125,9 @@ script sc_boss():
     fight([sq_gate04_boss03, sq_gate04_boss04])
     fight([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
     fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2])
-    fight([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
+    place_group([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
+    sleep_until_timeout(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]), 240)  # stand-in, ours: capped
+    sleep_until(group_dead([sq_gate04_flayer3]))  # the last boss: its death ends the strike, no cap
     pf_destroy_psionai.raise()
     boss_done = true
 

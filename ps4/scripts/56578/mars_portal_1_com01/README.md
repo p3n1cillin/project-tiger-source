@@ -94,3 +94,13 @@ thread and every assist logged. The same file runs the other three worlds of thi
 
 In the lab, `D1_SCRIPTS_DIR_FOR=mars_portal_1_com01=<this folder>` (one world per run, in the profile's
 `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike's own scripts for activity 75.
+
+## The door consoles (ours)
+
+Each of the four doors has a console (rows `pf_io_door<n>` in its encounter's bundle) whose object carries the identifier
+of the door objective's own object (rows). The script offers it, then starts the door's fight; doors 1 and 2 open when
+that fight ends, doors 3 and 4 when the console is used (that order, and what a use starts, are our reading). A tester's
+run saw a shutter closed in phase00 and the first door's volume never reached, so phase00 does not wait on it.
+Stand-ins (ours), so that no step is a dead end: a console counts as used after 180 s, a fight ends after 240 s with the
+survivors left, a volume the party walks to is waited on 240 s at most (30 s for phase00's two arrival volumes). Only the
+last flayer's death has no cap.

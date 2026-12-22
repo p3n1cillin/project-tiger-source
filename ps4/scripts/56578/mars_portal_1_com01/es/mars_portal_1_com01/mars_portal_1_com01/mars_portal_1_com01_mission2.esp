@@ -5,6 +5,9 @@
 # plays (seq_rasputin_voice), the first kill objective is the office and the first
 # gate's Cabal and mini-boss (the encounter's first group), then the first door
 # is hacked: an objective with a door the party uses.
+# The order here (ours, inferred): the door's console, then its fight, then the door opens. SEEN in the rows: the
+# console's object carries the identifier of the door objective's own object, and the door's squads are named gate0N
+# for it. Nothing in the rows says what the use starts. STAND-IN (ours): an unused console counts as used after 180 s.
 
 mars_portal_1_com01_objective pf_killsquads_atrium1
 mars_portal_1_com01_objective_nav pf_io_door1
@@ -17,12 +20,13 @@ script complete(): pass
 sequence seq_rasputin_voice
 script main():
     seq_rasputin_voice.start()
+    pf_io_door1.announce()
+    enc_atrium_portal1_com01.arm_door1()
+    sleep_until_timeout(enc_atrium_portal1_com01.door1_used(), 180)  # stand-in, ours: never a dead end
+    enc_atrium_portal1_com01.disarm_door1()
+    pf_io_door1.finish()
     pf_killsquads_atrium1.announce()
     enc_atrium_portal1_com01.begin_first()
     sleep_until(enc_atrium_portal1_com01.first_cleared())
     pf_killsquads_atrium1.finish()
-    pf_io_door1.announce()
-    enc_atrium_portal1_com01.arm_door1()
-    sleep_until(enc_atrium_portal1_com01.door1_used())
     enc_atrium_portal1_com01.open_door1()
-    pf_io_door1.finish()
