@@ -3265,20 +3265,21 @@ pub fn peer_equipped_entry(index: usize) -> Option<(u64, u16)> {
     Some((soid, u16::from_le_bytes([e[PEER_ELEMENT_CONTENT], e[PEER_ELEMENT_CONTENT + 1]])))
 }
 
-/// The Guardian's own look (as [`apply_created_look`] writes it) when the stored peer card is another
-/// class's: the stand-in's (#1391). The class is the profile's look, which only a created look writes,
-/// so on a record not marked created the equipped subclass must agree. None when the class is not
-/// known or the card already has it.
+/// The Guardian's own look (as [`apply_created_look`] writes it) when the stored peer card has another:
+/// the stand-in's (#1391), which a created Titan shares the class of. On a record not marked created
+/// the look may be the seed's, so there the card's class must differ and the equipped subclass agree.
+/// None when the class is not known or the card already has the look.
 pub fn peer_card_look_fix(profile: &[u8]) -> Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]> {
     use d1_bap::character_lifecycle::{LOOK_AT, LOOK_BYTES};
     let class = profile_class(profile)?;
-    if !view(|s| s.chr().created)? && equipped_subclass_class(profile) != Some(class) {
-        return None;
-    }
-    if profile_class(&stored_peer_object()?) == Some(class) {
-        return None;
-    }
-    profile.get(LOOK_AT..LOOK_AT + LOOK_BYTES)?.try_into().ok()
+    let look = profile.get(LOOK_AT..LOOK_AT + LOOK_BYTES)?;
+    let card = stored_peer_object()?;
+    let other = if view(|s| s.chr().created)? {
+        card.get(LOOK_AT..LOOK_AT + LOOK_BYTES)? != look
+    } else {
+        equipped_subclass_class(profile) == Some(class) && profile_class(&card) != Some(class)
+    };
+    other.then(|| look.try_into().ok()).flatten()
 }
 
 /// Equipment entry holding the equipped shader.
@@ -11046,6 +11047,16 @@ content_index	stats
         let right = card();
         assert_eq!(peer_card_look_fix(&profile), None, "the card has the class now");
         assert_eq!(card(), right, "a right card is left byte-identical");
+        // A created Titan shares the stand-in's class, not its face.
+        let mut titan = after.clone();
+        titan[LOOK_AT + 2] = 0;
+        titan[LOOK_AT + 4] ^= 1;
+        assert!(peer_card_look_fix(&titan).is_some(), "another class");
+        let mut face = after.clone();
+        face[LOOK_AT + 4] ^= 1;
+        assert_eq!(peer_card_look_fix(&face).map(|l| l[4]), Some(face[LOOK_AT + 4]), "the same class with another face");
+        m.lock().unwrap().chr_mut().created = false;
+        assert_eq!(peer_card_look_fix(&face), None, "not marked created: a face alone proves nothing");
         take_loadout_push();
         TEST_STORE.with(|t| t.set(None));
     }

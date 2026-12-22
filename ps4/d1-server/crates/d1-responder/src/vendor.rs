@@ -1299,7 +1299,7 @@ const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 /// The buckets whose worn item the Guardian others see must match at sign-on: the two above and the
 /// five armour pieces (0x07..=0x0B, entries 1-5). Records saved before a created Guardian's own card
 /// was used hold the stand-in's armour there (#1391).
-const FOLLOW_BUCKETS: [u8; 7] = [0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
+const FOLLOW_BUCKETS: [u8; 8] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
 
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
@@ -1411,15 +1411,12 @@ fn repair_state(
 /// The entries the in-world loadout must follow: for [`FOLLOW_BUCKETS`], an equipped entry
 /// that names an instance while the stored peer card's entry at that index is empty, unreadable or
 /// names another instance or content (a class kit changes an instance's content). With `reclass` (the
-/// card was another class's) each of them follows, and the subclass (0x06) too, whatever the card
-/// names. `peer(index)` reads the peer card's `(instance, content)` at that equipped index. A
+/// card had another look) each of them follows, whatever the card names. `peer(index)` reads the peer card's `(instance, content)` at that equipped index. A
 /// profile equip whose follow failed earlier (no peer card yet, a codec failure) is found again here,
 /// so the repair is idempotent on the loadout too. Returns `(instance, content, index)`.
 fn loadout_to_follow(profile: &[u8], reclass: bool, peer: impl Fn(usize) -> Option<(u64, u16)>) -> Vec<(u64, u16, usize)> {
-    reclass
-        .then_some(&0x06)
-        .into_iter()
-        .chain(&FOLLOW_BUCKETS)
+    FOLLOW_BUCKETS
+        .iter()
         .filter_map(|&ordinal| {
             let index = equipped_index(ordinal)?;
             let at = EQUIPPED + 8 * index;
@@ -2210,6 +2207,13 @@ mod tests {
         let kit = loadout_to_follow(&p, false, |i| same(i).map(|(s, c)| (s, if i == 6 { 1 } else { c })));
         assert_eq!(kit, vec![(0xD100_0000_0000_0E02, 3598, 6)], "the same instance with another content follows");
         assert_eq!(loadout_to_follow(&p, true, same).len(), 2, "a reclassed card takes every worn entry");
+        // The stand-in's subclass (a created Titan's card, or an earlier follow that failed) follows by content.
+        let mut q = p.clone();
+        let at = equipped_index(0x06).unwrap();
+        put_item(&mut q, bucket(0x06).unwrap().0 as usize, 711, 0xD100_0000_0000_0E06);
+        q[EQUIPPED + 8 * at..EQUIPPED + 8 * at + 8].copy_from_slice(&0xD100_0000_0000_0E06u64.to_le_bytes());
+        let striker = |i| if i == at { Some((0xD100_0000_0000_0E06, 710)) } else { same(i) };
+        assert_eq!(loadout_to_follow(&q, false, striker), vec![(0xD100_0000_0000_0E06, 711, at)], "the subclass");
         // Worn armour the card does not name (a stand-in's look) follows too, one entry a piece.
         for ordinal in 0x07..=0x0Bu8 {
             let (index, instance) = (equipped_index(ordinal).unwrap(), 0xD100_0000_0000_0F00 + ordinal as u64);
