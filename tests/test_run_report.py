@@ -101,10 +101,10 @@ class RunReport(unittest.TestCase):
                    'client connected peer=test:1 conn_id=7']
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'synthetic.log'
-            for timeline in (True, False):
-                with self.subTest(timeline=timeline):
+            for timeline, span in ((True, ''), (False, ''), (True, 'conn{s=0 p=?}: '), (False, 'conn{s=0 p=?}:turn{n=1}: ')):
+                with self.subTest(timeline=timeline, span=span):
                     rep = M.Report(Path(tmp), SimpleNamespace(gap_s=30))
-                    path.write_text(''.join(f'2026-01-01T00:00:{i:02d}Z INFO module: {r}\n'
+                    path.write_text(''.join(f'2026-01-01T00:00:{i:02d}Z INFO {span}module: {r}\n'
                                             for i, r in enumerate(records)))
                     rep.server_log('synthetic', path, timeline=timeline)
                     self.assertEqual([e[2] for e in rep.events], ['connection_close'] * 5 + ['connection_open'] * 2)
