@@ -478,6 +478,12 @@ export class ActivitySession {
         if (change.kind === "actor") {
           return namedCommandAtoms(change);
         }
+        if (change.kind === "loot") {
+          // The host matches pickup incidents against this; it is not part of the row.
+          const object = [...this.runtime.objects].find((o) => o.row && keyOf(o.row) === keyOf(change.item));
+          const material = object && (this.runtime.importIdentOf(object.row) ?? object.boundIdentifier);
+          return material === undefined ? change : { ...change, wire: { material } };
+        }
         if (change.kind !== "lifetime") {
           return change;
         }

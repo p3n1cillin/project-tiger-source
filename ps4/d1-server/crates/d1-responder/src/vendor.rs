@@ -519,7 +519,7 @@ fn sync_from_store(st: &mut State) -> anyhow::Result<()> {
 
 /// Stream O3: run `f` on a thread as the current player (the connection's own under `D1_MP=1`,
 /// `players.rs`), so the op reads, edits and pushes that player's record.
-fn spawn_as_player(f: impl FnOnce() + Send + 'static) {
+pub(crate) fn spawn_as_player(f: impl FnOnce() + Send + 'static) {
     let who = crate::players::current();
     std::thread::spawn(move || crate::players::run_as(who, f));
 }
