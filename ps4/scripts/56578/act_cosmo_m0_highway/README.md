@@ -16,7 +16,7 @@ client and no player. Nothing here says the mission works in game.
 |---|---|
 | `es/act_cosmo_m0_highway/act_cosmo_m0_highway.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/act_cosmo_m0_highway/act_cosmo_m0_highway/act_cosmo_m0_highway_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
-| `es/act_cosmo_m0_highway/act_cosmo_m0_highway/bundle_*.es` | one file per encounter bundle (four), named for its group id (no name found for any) |
+| `es/act_cosmo_m0_highway/act_cosmo_m0_highway/bundle_*.es` | one file per encounter bundle (five), named for its group id (no name found for any) |
 | `es/act_cosmo_m0_highway/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the cutscene and placement classes) |
 
 ## The binder is written from the rows
@@ -44,11 +44,12 @@ The squad and object rows the scripts place are rows of the 56578 export, in bun
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the four encounter bundles, so each is a file named for its group id. The dialogue and music bundle (`0x3c2f5ed5`) and the other slice bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the five encounter bundles, so each is a file named for its group id. Of the dialogue and music bundle (`0x3c2f5ed5`) only the Ghost's lines inside the Wall are played; the other slice bundles are not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `act_cosmo_m0_highway` | `0x992bb471` | the phase rows (type 60), their objectives, triggers and cinematics (93 rows) |
+| `bundle_3c2f5ed5` | `0x3c2f5ed5` | dialogue: the Ghost's lines inside the Wall |
 | `bundle_ecf574b5` | `0xecf574b5` | slice 112: the pigeons, the ghost objects and performance (40 rows) |
 | `bundle_fc0e45a3` | `0xfc0e45a3` | slice 24: the breach's Fallen squads, objects and triggers (244 rows) |
 | `bundle_9243dffb` | `0x9243dffb` | slice 96: the graveyard's drops, dropships and triggers (97 rows) |
@@ -75,7 +76,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
 `cosmo_m0_phase00_highway` begins at 1 s, `cosmo_m0_phase01_breach` 24, `cosmo_m0_phase01b_breach` 51, `cosmo_m0_phase02_graveyard` 74, `cosmo_m0_phase03_hangar` 98, `cosmo_m0_phase04_outro` 146, `activity_complete` at about 146 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (92 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+The test also checks that every declared member (108 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
@@ -92,7 +93,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences (`0x3c2f5ed5`), the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
 - The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
 - The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates, chest and invisible light), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.

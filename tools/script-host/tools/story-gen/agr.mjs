@@ -10,6 +10,10 @@ const PIGEONS = "bundle_ecf574b5"; // slice 112 (highway)
 const BREACH = "bundle_fc0e45a3"; // slice 24 (breach)
 const GRAVEYARD = "bundle_9243dffb"; // slice 96 (graveyard)
 const HANGAR = "bundle_062dd95d"; // slice 104 (hangar)
+const LINES = "bundle_3c2f5ed5"; // the dialogue bundle
+// The Ghost's lines inside the Wall, each with the seconds after the one before it. The gaps 10, 15 and 5 s (o2_40 to o2_80) follow
+// the order tried on 01.24 (missions/a_guardian_rises.json); the others are open values, ours.
+const GHOST_LINES = [["10", 0], ["20", 6], ["40", 8], ["50", 10], ["70", 15], ["80", 5], ["90", 8]];
 
 const PIGEON_NAMES = Array.from({ length: 22 }, (_, i) => `pigeon_${i + 1}`);
 
@@ -32,8 +36,8 @@ export const spec = {
   start: ["highway", "cosmo_m0_phase00_highway_intro"],
   pad: 32,
   extraClasses: [[`${W}_cutscene`, CUTSCENE_CLASS(W)], [`${W}_placement`, PLACEMENT]],
-  encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture (Xbox 360, build 51539) serves it, and in which order, is from that run of the live capture (Xbox 360, build 51539) (see the README). The dialogue and music bundle (0x3c2f5ed5) and the other slice bundles (public or shared with other worlds) are not written.`,
-  rootComment: `A Guardian Rises (world ${W}; activity 164 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the intro and the outro phase is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics (but the outro's) and checkpoints are not written.`,
+  encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture (Xbox 360, build 51539) serves it, and in which order, is from that run of the live capture (Xbox 360, build 51539) (see the README). Of the dialogue and music bundle (0x3c2f5ed5) only the Ghost's lines inside the Wall are played; the other slice bundles (public or shared with other worlds) are not written.`,
+  rootComment: `A Guardian Rises (world ${W}; activity 164 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the intro and the outro phase is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. Of the mission's dialogue and music sequences only the Ghost's lines inside the Wall are played; its cinematics (but the outro's) and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: highway is slice sets 112 and 113, which share one hash, breach is slice set 24, graveyard 96 and hangar 104 and 105, which share one hash). One run of the live capture (Xbox 360, build 51539; label capture) shows the party enter slice 113 first and then move 112, 24, 96, 104, 105 (the completion). A phase's region here is the slice its first objective is served in: the first two phases in highway, the walk to the graveyard in breach (24), the graveyard phase in graveyard (96) and the hangar phases in hangar (104). The live capture (Xbox 360, build 51539) is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
   phases: [
@@ -62,12 +66,14 @@ obj_m0_phase00_m1.finish()`,
       name: "cosmo_m0_phase01_breach",
       region: "highway",
       short: "investigate the wall, the weapon",
-      comment: `the wall and the weapon. Two objectives in the order one run of the live capture (Xbox 360, build 51539) shows them: obj_investigate_wall (a volume with its own trigger; active in slice 112 and still active as the party enters slice 24) and obj_get_weapon (announced in that run and never shown active: scripted as announced and then done, ours; whether it went active is open). The first is done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The weapon object (o_weapon) is created with the second (that run shows it change as the objective is announced). The phase's weapon-cinematic trigger, its gating trigger and volume and the cinematic itself are not written.`,
+      comment: `the wall and the weapon. Two objectives in the order one run of the live capture (Xbox 360, build 51539) shows them: obj_investigate_wall (a volume with its own trigger; active in slice 112 and still active as the party enters slice 24) and obj_get_weapon (announced in that run and never shown active: scripted as announced and then done, ours; whether it went active is open). The first is done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The weapon object (o_weapon) is created with the second (that run shows it change as the objective is announced). When the first is done the Ghost's lines inside the Wall start (bundle 0x3c2f5ed5), one after the other in their own script, not waited on (ours). The phase's weapon-cinematic trigger, its gating trigger and volume and the cinematic itself are not written.`,
       objectives: ["obj_investigate_wall", "obj_get_weapon"],
       decls: [["object", "o_weapon"]],
+      encs: [LINES],
       body: `obj_investigate_wall.announce()
 sleep_until(obj_investigate_wall.reached())
 obj_investigate_wall.finish()
+${LINES}.ghost_lines()
 obj_get_weapon.announce()
 o_weapon.create()
 sleep(3)  # open value: ours, nothing observed says what completes the weapon objective
@@ -130,6 +136,18 @@ sleep_until(pf_105_cto.done())`,
     },
   ],
   encounters: [
+    {
+      bundle: LINES,
+      id: 0x3c2f5ed5,
+      header: `The dialogue and music bundle 0x3c2f5ed5 (no name found for it). Written: the Ghost's lines inside the Wall, seq_d_o2_10 to o2_90 (not o2_30, o2_35, o2_36, o2_60 or o2_95). No run of the live capture (Xbox 360, build 51539) is behind the moment they start or the gaps between them: both are ours.`,
+      body(e) {
+        const play = GHOST_LINES.map(([n, gap]) => {
+          const seq = e.decl("sequence", `seq_d_o2_${n}`);
+          return `${gap ? `    sleep(${gap})\n` : ""}    ${seq}.start()`;
+        });
+        return `def ghost_lines():\n    sc_ghost_lines.wake()\n\nscript sc_ghost_lines():\n${play.join("\n")}`;
+      },
+    },
     {
       bundle: PIGEONS,
       id: 0xecf574b5,
