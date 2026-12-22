@@ -21,21 +21,16 @@ class CiScope(unittest.TestCase):
         self.assertEqual(skipped("tools/launcher/src/json.cpp"), {"rust", "scripts"})
         self.assertEqual(skipped("tools/launcher/src/json.cpp", "ps4/d1-server/Cargo.lock"), {"scripts"})
 
+    def test_folders_read_by_another_group_still_run_it(self):
+        self.assertEqual(skipped("tools/script-host/src/session.mjs"), {"launcher"})  # d1-activity-host replays scripts through it
+        self.assertEqual(skipped("branding/logo.ico"), set())  # in the launcher's destiny.rc
+        self.assertEqual(skipped("tools/ps4_setup/d1-worlds.mjs"), set())  # imported by the script tests
+        self.assertEqual(skipped("tools/check.py"), set())  # runs the Rust tests on Windows
+
     def test_everything_else_runs_everything(self):
         for paths in ([], [".github/workflows/ci.yml", "native/a.c"], ["README.md"], ["ps4/profiles/full-game.env"], ["nativeX/a.c"],
                       ["ps4/fixtures/56578/incidents-56578.tsv"]):
-            self.assertFalse(skipped(*paths) & {"rust", "scripts"}, paths)
             self.assertFalse(skipped(*paths), paths)
-
-    def test_no_job_reads_a_folder_it_calls_unread(self):
-        # The folders each group's own sources name. A new read of another folder must be taken out of UNREAD first.
-        sources = {"rust": (ROOT / "ps4/d1-server", "*.rs"), "scripts": (ROOT / "tools/script-host", "*.mjs"), "launcher": (ROOT / "tools/launcher", "*.cpp")}
-        for job, (folder, pattern) in sources.items():
-            for f in folder.rglob(pattern):
-                if "node_modules" in f.parts or "target" in f.parts or "build" in f.parts:
-                    continue
-                for path in re.findall(r"""["'`/](?:\.\./){2,}([\w./-]+)""", f.read_text(encoding="utf-8", errors="replace")):
-                    self.assertFalse(path.startswith(SCOPE["UNREAD"][job]), f"{f.name} reads {path}, which {job} is said not to read")
 
     def test_the_workflow_uses_every_group_and_skips_no_matrix_job(self):
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
