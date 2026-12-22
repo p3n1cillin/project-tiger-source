@@ -3231,7 +3231,7 @@ fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Re
         .lock()
         .map_err(|_| anyhow::anyhow!("poisoned"))?
         .insert(pk, (peer, key, character));
-    crate::players::card_changed();
+    crate::players::card_changed(0);
     Ok(())
 }
 

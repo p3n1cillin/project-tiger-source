@@ -1175,6 +1175,9 @@ async fn deliver_pushes(
                             *server_seq += 1;
                             player_store::note_profile_delivered(
                                 &payload, item.as_ref().map(|(s, e)| (*s, e.as_slice())));
+                            if env_flag("D1_ROSTER_ACTIVITY", false) {
+                                players::note_activity(player_store::current_activity());
+                            }
                         }
                     }
                 }
@@ -1246,17 +1249,17 @@ async fn deliver_pushes(
             }
         }
     }
-    // Another player's gear changed: the games that follow its peer card get the new one.
-    while let Some((account, version)) = players::take_due_card() {
+    // Another player's gear or activity changed: the games that follow its card get the new one.
+    while let Some((family, account, version)) = players::take_due_card() {
         let Some(owner) = players::of_account(account) else { continue };
-        let Some(b) = peer_card_delta(account, owner, version) else { continue };
+        let Some(b) = card_delta(family, account, owner, version) else { continue };
         match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
             Ok(push) => {
                 let sn = nonces.peek(d1_bap::Direction::ServerToClient);
                 if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
                     nonces.advance(d1_bap::Direction::ServerToClient);
                     if sock.write_all(&f).await.is_ok() {
-                        warn!("      ⭐⭐ PEER CARD PUSH: {account:#018x}'s gear, family 0 delta version {version} ({}B), seq {server_seq}", b.len());
+                        warn!("      ⭐⭐ CARD PUSH: {account:#018x}'s, family {family} delta version {version} ({}B), seq {server_seq}", b.len());
                         *server_seq += 1;
                     }
                 }
@@ -1266,14 +1269,16 @@ async fn deliver_pushes(
     }
 }
 
-/// `owner`'s stored peer card (0/1) as a family-0 delta for a game that follows it.
-fn peer_card_delta(account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
-    let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (0, 1))?;
-    let (key, card) = players::run_as(Some(owner), player_store::roster_cards)?.into_iter().find_map(|(name, card)| {
-        let key = name.strip_prefix("f0t1-")?.strip_suffix(".bin")?;
+/// `owner`'s stored card (peer 0/1 or roster 2/1) as a delta for a game that follows it.
+fn card_delta(family: u8, account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
+    let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (family.into(), 1))?;
+    let (cards, activity) = players::run_as(Some(owner), || (player_store::roster_cards(), player_store::current_activity()));
+    let (key, card) = cards?.into_iter().find_map(|(name, card)| {
+        let key = name.strip_prefix(&format!("f{family}t1-"))?.strip_suffix(".bin")?;
         Some((u64::from_str_radix(key, 16).ok()?, card))
     })?;
-    let mut b = d1_bap::queuez_family_header_versioned(0, account, 1, version, d1_bap::QUEUEZ_FLAG_DELTA);
+    let card = if family == 2 { mp::with_fireteam_state(account, card, activity) } else { card };
+    let mut b = d1_bap::queuez_family_header_versioned(family.into(), account, 1, version, d1_bap::QUEUEZ_FLAG_DELTA);
     b.extend_from_slice(&instance.to_be_bytes());
     b.extend_from_slice(&key.to_be_bytes());
     b.extend_from_slice(&(card.len() as u32).to_be_bytes());
@@ -4410,8 +4415,8 @@ async fn main() -> Result<()> {
                                                                 Ok(i) if i.msg_type == d1_bap::TYPE_UNSUBSCRIBE_REQUEST => {
                                                                     info!("      -> unsubscribe rsp (0x000f), seq {}", i.sequence);
                                                                     // the 9-byte body of a subscription: family, root
-                                                                    if let Some([0, root @ ..]) = plain.get(6..15) {
-                                                                        players::unfollow_card(root.try_into().map_or(0, u64::from_be_bytes));
+                                                                    if let Some([family @ (0 | 2), root @ ..]) = plain.get(6..15) {
+                                                                        players::unfollow_card(*family, root.try_into().map_or(0, u64::from_be_bytes));
                                                                     }
                                                                     Some(d1_bap::reply_header(d1_bap::TYPE_UNSUBSCRIBE_RESPONSE, i.sequence))
                                                                 }
@@ -5802,8 +5807,8 @@ async fn main() -> Result<()> {
                                                                 if !players::of_account(root).is_some_and(|o| o.account != acct) {
                                                                     reset_loadout_version(class as u32);
                                                                 }
-                                                                if class == 0 {
-                                                                    players::follow_card(root);
+                                                                if matches!(class, 0 | 2) {
+                                                                    players::follow_card(class as u8, root);
                                                                 }
                                                                 warn!("      ⭐ FAMILY {class} ANSWER seq {server_seq} root {root:#018x} \
                                                                        ({}B body) - answering the SUBSCRIPTION, not pushing",
