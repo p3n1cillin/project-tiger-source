@@ -1124,12 +1124,31 @@ static int map_common(void** addr, u64 len, int prot, int fixed, u64 align, int 
 
 // Is [addr, addr+len) inside memory the game mapped (or a game module)? Used by the null GPU so a
 // stale packet can't scribble over random memory.
+typedef struct { u64 s[4], e[4], gen; int next; u32 tid; } MemOk;  // the last maps a thread found valid
+// This thread's MemOk, or NULL. MinGW's thread-locals are a function call each (__emutls_get_address,
+// several percent of the GPU thread), so on Windows it is a table by thread id, read from the TEB.
+static MemOk* mem_ok(void) {
+#ifdef _WIN32
+    static MemOk t[64];
+    u32 tid;
+    __asm__("movl %%gs:0x48, %0" : "=r"(tid));
+    MemOk* c = &t[(tid >> 2) & 63];
+    u32 owner = __atomic_load_n(&c->tid, __ATOMIC_RELAXED);
+    if (owner == tid) return c;
+    // claimed once and never given up, so no two live threads ever write one entry
+    if (!owner && __atomic_compare_exchange_n(&c->tid, &owner, tid, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) return c;
+    return NULL;
+#else
+    static __thread MemOk c;
+    return &c;
+#endif
+}
 int d1_mem_valid(u64 addr, u64 len) {
     if (!addr) return 0;
-    // the last maps this thread found valid, while the maps haven't changed (the GPU thread asks
-    // many times a frame, mostly about the same few maps)
-    static __thread struct { u64 s[4], e[4], gen; int next; } t_ok;
-    __typeof__(t_ok)* c = &t_ok;  // looked up once: MinGW's thread-locals are a function call each
+    // the last maps this thread found valid, while the maps haven't changed (g_maps_gen): the GPU
+    // thread asks many times a frame, mostly about the same few maps
+    MemOk none = {0}, *c = mem_ok();
+    if (!c) c = &none;
     u64 gen = __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE);
     if (c->gen == gen) {
         for (int i = 0; i < 4; i++)
