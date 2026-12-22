@@ -950,6 +950,9 @@ async fn a_pause_file_holds_off_our_servers_only() {
     assert_eq!(start("public-key", "orbit").await["error"], "server full");
     assert_eq!(start(KEY, "together").await["error"], "server full");
     assert_eq!(start(KEY, "orbit").await["ok"], true, "a tester's own set still starts");
+    std::fs::write(&p, "carol\nalice\n").unwrap();
+    assert_eq!(start(KEY, "together").await["ok"], true, "a tester named in the file gets in");
+    assert_eq!(start("public-key", "orbit").await["error"], "server full");
     std::fs::remove_file(&p).unwrap();
     assert_eq!(start("public-key", "orbit").await["ok"], true);
     assert_eq!(start(KEY, "together").await["ok"], true);

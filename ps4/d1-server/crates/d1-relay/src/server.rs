@@ -69,6 +69,7 @@ pub struct ServerState {
     /// (`--items-port`); None leaves the feature off and the Ack silent about it.
     items_port: Option<u16>,
     /// While this file exists, starts on Our servers are held off (`D1R_PAUSE_FILE`): maintenance.
+    /// A tester named in it, one a line, still gets in, to check the new version.
     pause_file: Option<std::path::PathBuf>,
 }
 
@@ -756,7 +757,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         return refuse(&mut sink, "not available on Our servers").await;
     }
     // "server full" because every launcher already waits and tries again on it.
-    if (public || shared) && s.pause_file.as_ref().is_some_and(|p| p.exists()) {
+    if (public || shared) && s.pause_file.as_ref().is_some_and(|p| paused(p, &tester)) {
         tracing::info!(%tester, %install, "handshake refused: paused for maintenance");
         return refuse(&mut sink, "server full").await;
     }
@@ -837,4 +838,9 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     lease.finish().await;
     drop(seat); // the number is free before a waiting reconnect proceeds
     drop(token);
+}
+
+/// Whether the pause file holds `tester` off. A file that is there but cannot be read holds everyone off.
+fn paused(file: &std::path::Path, tester: &str) -> bool {
+    file.exists() && !std::fs::read_to_string(file).is_ok_and(|t| t.lines().any(|l| l.trim() == tester))
 }

@@ -137,7 +137,8 @@ On a valid handshake the server reuses the tester's running set or starts one in
 While the file named by the `D1R_PAUSE_FILE` environment variable exists, new starts on Our servers
 (the `together` session, and every session of a public key) are refused with `server full`, on which every launcher
 waits and tries again. Running sessions, and testers' own sets, are not affected. The file is looked at on every start:
-no restart is needed.
+no restart is needed. A tester named in the file, one a line, still
+gets in, so the new version can be checked before everyone is let back; an empty file holds off everyone.
 
 ### Choosing an activity (`--activity`, `D1R_ACTIVITIES`)
 
