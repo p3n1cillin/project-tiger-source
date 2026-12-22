@@ -1132,9 +1132,10 @@ static void didx_add(int k) {
             e->over = e->evicted;  // the granule may have had entries here before it was taken over
         }
         if (e->n == DIDX_N) e->over = 1;
-        int m = e->n < DIDX_N ? e->n : DIDX_N - 1;
-        memmove(&e->k[1], &e->k[0], m * sizeof e->k[0]);
-        memmove(&e->gen[1], &e->gen[0], m * sizeof e->gen[0]);
+        // shift all of them (whatever is past e->n is never read): a memmove of a variable length is two calls
+        _Static_assert(DIDX_N == 4, "didx_add shifts four");
+        e->k[3] = e->k[2]; e->k[2] = e->k[1]; e->k[1] = e->k[0];
+        e->gen[3] = e->gen[2]; e->gen[2] = e->gen[1]; e->gen[1] = e->gen[0];
         e->k[0] = (u32)k; e->gen[0] = (u32)g_dumps[k].gen;
         if (e->n < DIDX_N) e->n++;
     }
