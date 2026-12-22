@@ -137,7 +137,8 @@ pub fn activate(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal
             return Err(Refusal::new(Status::NotAvailable, format!("node {} needs grid level {}", n.index, n.grid_level)));
         }
     }
-    let costs = node_cost(t.def);
+    // A perk the item comes with is free (an unrepaired copy still shows it unlit).
+    let costs = if n.lit_from_start { Vec::new() } else { node_cost(t.def) };
     charge(s, &costs)?;
     let mut e = t.element;
     let byte = if n.is_random { n.state_byte(step_of(&g, n.index)) } else { state.saturating_add(1) };
@@ -256,6 +257,25 @@ mod tests {
         if r.is_err() {
             assert_eq!(s, before);
         }
+    }
+
+    #[test]
+    fn an_801_on_a_perk_the_item_comes_with_is_free() {
+        let (content, node) = tables()
+            .items
+            .values()
+            .filter_map(|d| {
+                let n = tables().grids.get(&d.talent_grid)?.nodes.iter().find(|n| n.lit_from_start)?;
+                Some((crate::content::item_index(d.hash)?, n.index))
+            })
+            .min()
+            .expect("an item with a perk of its own");
+        let mut s = snapshot();
+        with_instance(&mut s, content, 0x401, vec![0; el::BYTES]);
+        s.log.clear();
+        activate(&mut s, 0x401, node as i8).unwrap();
+        assert_eq!(s.elements[&0x401][el::NODE_STATES + node as usize], 1);
+        assert_eq!(s.log, vec![super::super::snapshot::Touch::Item(0x401)], "nothing charged");
     }
 
     /// A multi-step node is stored as its rolled step + 1; an option node as 1, its option being its

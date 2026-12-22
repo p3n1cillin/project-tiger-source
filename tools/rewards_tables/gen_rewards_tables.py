@@ -114,12 +114,27 @@ def progressions_table(m):
 
 
 WEAPON_BUCKETS = {1498876634, 2465295065, 953998645}  # primary, special, heavy
+ARMOR_BUCKETS = {3448274439, 3551918588, 14239492, 20886954, 1585787867}  # helmet to class item
 
 
-def grids_table(m, wanted, weapons):
+def lit_from_start(n):
+    """A weapon or armour node the item comes with: an intrinsic perk (an exotic's own perk, a
+    frame, a sword's guard, the element) that the manifest does not mark autoUnlocks. In the first
+    column, one step, level 0, free, and no choice or roll about it."""
+    steps = n.get('steps') or []
+    if n.get('column', 0) > 0 or len(steps) != 1:
+        return False
+    need = steps[0]['activationRequirement']
+    return not (need.get('gridLevel') or need.get('materialRequirementHashes') or n.get('prerequisiteNodeIndexes')
+                or n.get('exlusiveWithNodes') or n.get('isRandom') or n.get('isRandomRepurchasable')
+                or n.get('lastStepRepeats'))
+
+
+def grids_table(m, wanted, weapons, armour):
     """One row per talent grid; nodes as `index:row:column:gridLevel:flags:steps:prereqs:exclusiveWith`,
     `;`-separated. flags: 1 autoUnlocks, 2 isRandom, 4 lastStepRepeats, 8 isRandomRepurchasable,
-    16 a weapon's damage node (a step gives Arc, Solar or Void; subclass grids are not marked)."""
+    16 a weapon's damage node (a step gives Arc, Solar or Void; subclass grids are not marked),
+    32 lit from the start (`lit_from_start`; such a node also gets flag 1)."""
     rows = []
     for v in m['DestinyTalentGridDefinition'].values():
         if v['gridHash'] not in wanted:
@@ -132,6 +147,9 @@ def grids_table(m, wanted, weapons):
                 | (4 if n.get('lastStepRepeats') else 0) | (8 if n.get('isRandomRepurchasable') else 0)
             if v['gridHash'] in weapons and any(s.get('damageType', 0) > 1 for s in steps):
                 flags |= 16
+            if (v['gridHash'] in weapons or v['gridHash'] in armour) and not n.get('autoUnlocks') \
+                    and lit_from_start(n):
+                flags |= 1 | 32
             nodes.append(':'.join(str(x) for x in (
                 n['nodeIndex'], n.get('row', 0), n.get('column', 0), level, flags, len(steps),
                 joined(n.get('prerequisiteNodeIndexes') or [], '.'),
@@ -348,8 +366,9 @@ def main():
     wanted = {r[7] for r in items if r[7]}
     write(a.out, 'talent_grids.tsv', [src, gen, 'grid\tprogression\tmaxGridLevel\tnodes (index:row:column:'
                                       'gridLevel:flags:steps:prereqs:exclusiveWith; flags 1 auto 2 random '
-                                      '4 lastStepRepeats 8 randomRepurchasable 16 damage)'],
-          grids_table(m, wanted, {r[7] for r in items if r[2] in WEAPON_BUCKETS}))
+                                      '4 lastStepRepeats 8 randomRepurchasable 16 damage 32 lit from the start)'],
+          grids_table(m, wanted, {r[7] for r in items if r[2] in WEAPON_BUCKETS},
+                      {r[7] for r in items if r[2] in ARMOR_BUCKETS}))
     write(a.out, 'activities.tsv', [src, gen, 'hash\tactivityLevel\tactivityPower\ttier\tactivityType'
                                     '\trewards (displayItem:value)'], activities_table(m))
     write(a.out, 'reward_display.tsv', [src, 'strings: d1-manifest-strings-en.json.gz sha256 ' + sha256(strings),
