@@ -217,7 +217,7 @@ const TIDE = {
   orderLabel: "`capture`",
   phases: [
     ["1", "`phase_m06_battleground_goto`", "`plains` (144, the start)", "goto the battleground", "none", "ready, then the goto"],
-    ["2", "`phase_m06_battleground`", "`battleground` (8)", "the battleground interaction", "none", "a wait (open value, ours)"],
+    ["2", "`phase_m06_battleground`", "`battleground` (8)", "the battleground interaction", "none", "the console used (180 s at most, ours)"],
     ["3", "`phase_m06_lobby_goto`", "`battleground` (8, then 96)", "goto the lobby", "`enc_gatehouse_amb1`", "the goto; the lights trigger declared"],
     ["4", "`phase_m06_lobby_s`", "`lobby` (96)", "the south trigger", "`enc_lobby_m06`", "the south squads behind their triggers, the objective's own trigger"],
     ["5", "`phase_m06_lobby_n`", "`lobby` (96)", "the north trigger", "`enc_lobby_m06`", "the north squads behind their triggers, the objective's own trigger (after the south one: ours)"],
@@ -228,8 +228,8 @@ const TIDE = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_m06_battleground_goto` begins at 0 s, `phase_m06_battleground` 23, `phase_m06_lobby_goto` 36, `phase_m06_lobby_s` 58, `phase_m06_lobby_n` 80, `phase_m06_subway_goto` 104, `phase_m06_subway` 127, `phase_m06_subway_close` 279, `activity_complete` at about 304 s with 17 assists",
   members: 109,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- 10 s: the battleground interaction (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what completes the warp gate kill are ours.\n",
-  openList: "Open: what completes the battleground interaction; the warp gates' own squads and the warp gate hop-on; what the closing interaction does in the world; the squads that run does not show change.",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- 180 s: how long the script waits for the use of the battleground console `pf_placement_m06_interact` (bundle `61f2c2cd`) before it goes on. Ours, so an unreported use never stops the mission.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what completes the warp gate kill are ours.\n",
+  openList: "Open: the warp gates' own squads and the warp gate hop-on; what the closing interaction does in the world; the squads that run does not show change.",
   notWritten: [
     "The mission's sequences (the bundle `0x04e6ac69`) and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
     "`pt_bubble` (no volume of its own name in the gatehouse ambush bundle), the gatehouse ambush's squads, doors, lights device and dynamics, the lobby objectives' encounter rows and every nav point and action point.",
