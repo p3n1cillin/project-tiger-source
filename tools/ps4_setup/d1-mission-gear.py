@@ -30,6 +30,7 @@ Needs d1-oracle (D1_ORACLE, else D1_SERVER_BIN, else the lab workspace's build) 
 (D1_EBOOT). --check builds into a temporary folder and compares with --out instead of writing.
 """
 import argparse
+import errno
 import os
 import shutil
 import stat
@@ -210,6 +211,32 @@ def verify(stage, out, compare):
     return sorted(expected)
 
 
+def ensure_dir(path, created):
+    if path.is_dir():
+        return
+    if path.parent == path:
+        raise FileNotFoundError("output filesystem root does not exist")
+    ensure_dir(path.parent, created)
+    try:
+        path.mkdir()
+    except FileExistsError:
+        if not path.is_dir():
+            raise
+    else:
+        created.append(path)
+
+
+def remove_empty_dirs(created):
+    for path in reversed(created):
+        try:
+            path.rmdir()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            if e.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                raise
+
+
 def build(fx, out, check=False):
     reject_link(out)
     if check:
@@ -219,12 +246,14 @@ def build(fx, out, check=False):
             verify(stage, out, True)
         return
     # Keep all renames on one volume. Never delete an existing output directory.
-    out.mkdir(parents=True, exist_ok=True)
+    created = []
     lock = out / '.mission-gear.lock'
-    lock.mkdir()  # refuse a concurrent run or unresolved recovery
-    recover = False
+    locked = complete = recover = False
     work = None
     try:
+        ensure_dir(out, created)
+        lock.mkdir()  # refuse a concurrent run or unresolved recovery
+        locked = True
         work = Path(tempfile.mkdtemp(prefix='.mission-gear-', dir=out))
         stage, backup = work / 'new', work / 'old'
         soids = generate(fx, stage)
@@ -233,7 +262,7 @@ def build(fx, out, check=False):
         try:
             for p in expected:
                 dest = out / p
-                dest.parent.mkdir(exist_ok=True)
+                ensure_dir(dest.parent, created)
                 if dest.exists():
                     (backup / p).parent.mkdir(parents=True, exist_ok=True)
                     dest.replace(backup / p)
@@ -252,12 +281,16 @@ def build(fx, out, check=False):
                 recover = True
                 raise RuntimeError('rollback incomplete: preserve the .mission-gear-* backup and lock') from None
             raise
+        complete = True
         return soids
     finally:
         if not recover:
             if work is not None:
                 shutil.rmtree(work)
-            lock.rmdir()
+            if locked:
+                lock.rmdir()
+            if not complete:
+                remove_empty_dirs(created)
 
 
 def main():

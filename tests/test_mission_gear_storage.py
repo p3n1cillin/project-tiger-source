@@ -93,3 +93,18 @@ class MissionGearStorage(unittest.TestCase):
         self.assertEqual(self.note.read_bytes(), b'keep')
         with self.assertRaises(FileExistsError):
             gear.build(None, self.out)
+
+    def test_absent_destination_and_parents_are_removed_after_failure(self):
+        existing = self.out.parent
+        target = existing / 'new-parent' / 'new-root'
+        before = set(existing.rglob('*'))
+        real_replace = Path.replace
+        final = target / self.names[-1]
+        def fail_last(src, dest):
+            if dest == final:
+                raise PermissionError('synthetic failure')
+            return real_replace(src, dest)
+        with patch.object(gear, 'generate', side_effect=self.simulate), patch.object(Path, 'replace', fail_last):
+            with self.assertRaises(PermissionError):
+                gear.build(None, target)
+        self.assertEqual(set(existing.rglob('*')), before)
