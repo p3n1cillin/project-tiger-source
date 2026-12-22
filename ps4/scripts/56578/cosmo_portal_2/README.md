@@ -147,5 +147,5 @@ Glass are loaded; no profile knob names it.
 
 The objectives of phase01 and phase04 that end at a place have a console each (rows `pf_strike_ghost01` in dome C,
 `pf_strike_ghost02` in the Hive dome) whose object carries the identifier of the objective's own object. The script offers it
-with the objective, and the scan finishes it. Stand-ins, so neither step is a dead end: the place is waited on for 240 s at
-most and the scan for 180 s after it.
+with the objective, and the scan finishes it. A stand-in (ours), so neither step is a
+dead end: once the place is reached, the scan is waited on for 45 s at most. Nothing finishes before the place or the scan.

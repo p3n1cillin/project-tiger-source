@@ -99,7 +99,8 @@ node --test test/strikes_redux_com01.test.mjs     # in tools/script-host; the re
 ## The consoles and the waits (ours)
 
 The mesa garage's console (rows `pf_obj_mesa_garage_placement`, bundle `77e0c26a`) is offered as phase00 begins; its use
-opens the gatehouse door and starts the cave (our reading: the export links no squad and no door to it). Stand-ins, so
-that no step is a dead end: it starts by itself 180 s after the party reaches the garage (240 s at most to get there),
-the outpost console and the loot after 180 s, and every wait on a squad or on a member other than the ultra gladiator
-ends after 240 s with the survivors left. The waits on the player walking somewhere have no cap.
+opens the gatehouse door and starts the cave (our reading: the export links no squad and no door to it). Stand-ins (ours), so that a console is no
+dead end: it starts by itself 45 s after the party is at the garage, or 60 s after the announce if the garage's monitor
+never reports; the outpost console and the loot pickup are waited on for 180 s. No wait on a squad or a boss has a limit,
+and the waits on the player walking somewhere have none either. Whether the gatehouse door is the cave's entrance or exit
+is not in the data.

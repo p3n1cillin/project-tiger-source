@@ -7,9 +7,12 @@
 # own object (rows). Using it opens the Mesa gatehouse door and starts the gatehouse cave
 # (enc_gatehouse_portal2_com01); the phase has no volume of its own, so it ends when the
 # cave is clear. What the console starts is our reading of the names (the export links no
-# squad and no door to it), as is that the cave belongs to this phase. STAND-IN (ours): a
-# console not used starts the same by itself, 180 s after the party reaches the garage
-# (240 s at most to reach it), so the step is never a dead end.
+# squad and no door to it), as is that the cave belongs to this phase. STAND-IN (ours): a console
+# not used starts the same by itself, 45 s after the party is at the garage, or 60 s after
+# the objective is announced if the garage's monitor never reports it.
+# The gatehouse door (o_mesa_gatehouse_door): the data does not say whether it is the cave's
+# entrance or its exit. It stands closed, as before this console was written, until the
+# console's use or the limit.
 
 mars_portal_2_com01_objective_nav pf_obj_mesa_garage
 encounter_handle enc_gatehouse_portal2_com01
@@ -26,8 +29,9 @@ script main():
     enc_gatehouse_portal2_com01.close_door()
     bundle_77e0c26a.arm_console()
     # waited on here and not in the mesa's script: a bundle's threads stop when the party leaves its slice
-    sleep_until_timeout(bundle_77e0c26a.console_used() or bundle_77e0c26a.party_at_garage(), 240)  # stand-in, ours
-    sleep_until_timeout(bundle_77e0c26a.console_used(), 180)  # stand-in, ours
+    sleep_until_timeout(bundle_77e0c26a.console_used() or bundle_77e0c26a.party_at_garage(), 60)  # stand-in, ours: the garage's monitor may never report
+    if bundle_77e0c26a.party_at_garage():
+        sleep_until_timeout(bundle_77e0c26a.console_used(), 45)  # stand-in, ours
     bundle_77e0c26a.disarm_console()
     enc_gatehouse_portal2_com01.open_door()
     enc_gatehouse_portal2_com01.begin_cave()

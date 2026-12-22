@@ -24,5 +24,6 @@ script main():
     pf_objective_button_ghost.announce()
     pf_placement_button_ghost.arm()
     sleep_until_timeout(pf_placement_button_ghost.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+    pf_placement_button_ghost.disarm()
     pf_objective_button_ghost.finish()
     set_activity_complete()

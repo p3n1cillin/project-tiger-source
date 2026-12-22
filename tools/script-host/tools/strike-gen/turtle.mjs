@@ -28,7 +28,7 @@ const spec = {
       name: "phase00",
       region: "launchtubes",
       short: "to the upper citadel's entrance and its door",
-      comment: `from the launch tubes to the upper citadel. Once the party is ready the activity goes live. Three objectives in the order their names give: go to the upper citadel's entrance, go to the objective's entrance (the gate guards are woken by their volume on the way) and use the door (done at the door's trigger, pt_objective_door). The dialogue triggers (pt_dialog120_played, pt_play_m02_10t), the Hive door panel and the respiration points are not used. The launch tubes' squads (the gate guards, the court, the tubes) are in a bundle with no name found and are not written.`,
+      comment: `from the launch tubes to the upper citadel. Once the party is ready the activity goes live. Three objectives in the order their names give: go to the upper citadel's entrance, go to the objective's entrance (the gate guards are woken by their volume on the way) and use the door (done when its console, pf_i_door_placement, is used; a console not used counts as used 45 s after the door's trigger, pt_objective_door; ours). The dialogue triggers (pt_dialog120_played, pt_play_m02_10t) and the respiration points are not used. The launch tubes' squads (the gate guards, the court, the tubes) are in a bundle with no name found and are not written.`,
       objectives: ["pf_tv_uppercitadel_entrance", "pf_tv_objective_entrance", "pf_i_door"],
       trigs: ["pt_spawn_gate_guards", "pt_objective_door"],
       handles: [UP],

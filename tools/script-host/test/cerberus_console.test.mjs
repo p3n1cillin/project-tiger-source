@@ -17,11 +17,11 @@ const W = "mars_portal_2";
 const FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578", W);
 const file = bundlesPathFor(W);
 
-async function start(phaseIndex = 0) {
+async function start(phaseIndex = 0, assist) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(file);
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
+  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts, assist });
   const sent = [];
   const take = (out) => sent.push(...out);
   take(s.handle({ type: "start" }));
@@ -65,35 +65,41 @@ describe("Cerberus Vae III's consoles", { skip: !file && `D1_BUNDLES_DIR is not 
     assert.ok(t.placed(FIRST), "the cave starts");
   });
 
-  it("starts by itself 180 s after the party reaches the garage", async () => {
+  it("starts by itself 45 s after the party is at the garage", async () => {
     const t = await start();
     t.advance(30);
     t.tell("player_monitor", "pm_strike2_mesa_garage", { count: 1 });
-    t.advance(177);
+    t.advance(42);
     assert.ok(!t.placed(FIRST), "not just before");
     t.advance(6);
     assert.ok(t.placed(FIRST), "just after");
   });
 
-  it("ends the cave on squads that never die", async () => {
+  it("starts 60 s after the announce when the garage's monitor never reports", async () => {
+    const t = await start();
+    t.advance(57);
+    assert.ok(!t.placed(FIRST), "not just before");
+    t.advance(6);
+    assert.ok(t.placed(FIRST), "just after");
+  });
+
+  it("never starts the next wave on a live fight", async () => {
     const t = await start();
     t.advance(30);
     t.use("pf_obj_mesa_garage_placement");
     t.advance(5);
     t.tell("squad_alive", FIRST, { count: 1 });
+    t.advance(1800);
     assert.ok(!t.placed(LAST));
-    t.advance(6 * 240 + 60);
-    assert.ok(t.placed(LAST));
-    assert.ok(t.phases().includes("phase01_gatehouse_outer_goto"));
   });
 
   it("offers the outpost's console after its fight, and goes on with or without a use", async () => {
     for (const used of [true, false]) {
-      const t = await start(2);
+      const t = await start(2, { kinds: new Set(["squad"]), seconds: 5 });
       t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
-      t.advance(30);
+      t.advance(3);
       assert.deepEqual(t.flags(), [], "not during the fight");
-      t.advance(3 * 240);
+      t.advance(60); // the lab assist releases the three groups
       assert.deepEqual(t.flags().slice(0, 1), [true]);
       assert.ok(t.changes("pf_obj_gatehouse_outer_outpost_placement._object_filter").length > 0);
       if (used) t.use("pf_obj_gatehouse_outer_outpost_placement");

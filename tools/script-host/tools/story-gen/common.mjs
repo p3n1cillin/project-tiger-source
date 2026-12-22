@@ -50,10 +50,11 @@ export const consoleWait = (bundle) => `${bundle}.arm_console()
 sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 ${bundle}.disarm_console()`;
 
-// The same for a console at a place the phase used to end on: the place (or an early use) offers the finish, then the use.
+// The same for a console at a place the phase used to end on. Nothing finishes while nobody is there: the wait for the place
+// (or an early use) has no limit; once there, the use is waited on 45 s at most.
 export const consoleAtPlace = (bundle, place) => `${bundle}.arm_console()
-sleep_until_timeout(${bundle}.console_used() or ${place}, 240)  # stand-in, ours
-sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+sleep_until(${bundle}.console_used() or ${place})
+sleep_until_timeout(${bundle}.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
 ${bundle}.disarm_console()`;
 
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}

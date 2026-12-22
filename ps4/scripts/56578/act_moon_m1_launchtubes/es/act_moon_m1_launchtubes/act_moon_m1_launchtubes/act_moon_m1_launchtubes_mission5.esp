@@ -37,6 +37,7 @@ script main():
     pf_objective_button_false.announce()
     pf_placement_button_false.arm()
     sleep_until_timeout(pf_placement_button_false.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+    pf_placement_button_false.disarm()
     sleep(1)
     sleep(6)
     pf_objective_button_false.finish()

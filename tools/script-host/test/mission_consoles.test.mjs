@@ -16,22 +16,25 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
-// [world, the console's placement, its bundle]
+// [world, the console's placement, its bundle, the shortest wait in seconds when its use is never reported (180 if not given)]
 const CONSOLES = [
   ["act_mars_m05_warbase", "pf_placement_button", 0x77e0c26a],
   ["act_mars_m01_valley", "scp_placement_monitor", 0x866b68df],
   ["act_mars_m03_penthouse", "pf_placement_m03_button", 0x4b13d95c],
   ["act_mars_m06_subway", "pf_placement_m06_interact", 0x61f2c2cd],
   ["act_moon_m1_launchtubes", "pf_placement_m1_terminal", 0xc4e501ec],
-  ["mars_portal_2_com01", "pf_obj_mesa_garage_placement", 0x77e0c26a],
-  ["strike_turtle_dlc03", "pf_i_door_placement", 0xa576c04e],
-  ["strike_dolphin_dlc03", "pf_strike_ghost01", 0x7c0c3adf],
-  ["strike_dolphin_dlc03", "pf_strike_ghost02", 0xf4ebf7bc],
-  ["cosmo_portal_2", "pf_strike_ghost01", 0x5485bb38],
-  ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5],
+  ["mars_portal_2_com01", "pf_obj_mesa_garage_placement", 0x77e0c26a, 45],
+  ["strike_turtle_dlc03", "pf_i_door_placement", 0xa576c04e, 45],
+  ["strike_dolphin_dlc03", "pf_strike_ghost01", 0x7c0c3adf, 45],
+  ["strike_dolphin_dlc03", "pf_strike_ghost02", 0xf4ebf7bc, 45],
+  ["cosmo_portal_2", "pf_strike_ghost01", 0x5485bb38, 45],
+  ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5, 45],
   ["mission_mutt", "mutt_tomb_start_destruct_placement", 0xeff29b22],
   ["mission_pitbull", "pitbull_penthouse_terminal_placement", 0x88fb49f0],
   ["mission_pitbull", "pitbull_atrium_open_door_placement", 0xe45dbdc3],
+  ["mars_portal_2_com01", "pf_obj_gatehouse_outer_outpost_placement", 0x0d4148af],
+  ["act_moon_m1_launchtubes", "phase_3_launchtubes.pf_placement_button_false", 0x7029bd3d],
+  ["act_moon_m1_launchtubes", "phase_launchtubes_complete.pf_placement_button_ghost", 0x7029bd3d],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.
@@ -42,8 +45,11 @@ async function replay(world, placement, bundle, used) {
   const object = rows.find((r) => r.bundle === bundle && r.name === `${placement}._object`);
   const filter = rows.find((r) => r.bundle === bundle && r.name === `${placement}._object_filter`);
   assert.ok(object && filter, `rows of ${placement}`);
+  // a button whose object carries no identifier is bound to its objective object's (the same name, "objective" for "placement")
+  const ident = object.importIdent ?? rows.find((r) => r.bundle === bundle && r.name === `${placement.replace("pf_placement", "pf_objective")}._object`)?.importIdent;
+  assert.ok(ident, `an identifier for ${placement}`);
   // the identifiers of every other object and objective object
-  const others = [...new Set(rows.filter((r) => (r.typeId === 61 || r.typeId === 4) && r.importIdent && r.importIdent !== object.importIdent).map((r) => r.importIdent))];
+  const others = [...new Set(rows.filter((r) => (r.typeId === 61 || r.typeId === 4) && r.importIdent && r.importIdent !== ident).map((r) => r.importIdent))];
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const session = await ActivitySession.create({
     activity: world, bs, bundles, scripts, phaseIndex: 0, emit: () => undefined, incidents: IncidentTable.load(),
@@ -62,14 +68,14 @@ async function replay(world, placement, bundle, used) {
   for (let tick = 1; tick <= 7200 * session.tickHz && !complete; tick++) {
     take(session.handle({ now: tick, type: "tick" }));
     if (tick % (10 * session.tickHz)) continue;
-    const names = used && offered !== undefined ? [...others, object.importIdent] : others;
+    const names = used && offered !== undefined ? [...others, ident] : others;
     take(session.handle({ names, type: "interaction" }));
   }
   return { offered, cleared, complete };
 }
 
 describe("consoles that finish their objective", () => {
-  for (const [world, placement, bundle] of CONSOLES) {
+  for (const [world, placement, bundle, unreported = 180] of CONSOLES) {
     const skip = !bundlesPathFor(world) && `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json`;
     it(`${world}: ${placement} is offered, and its use finishes the wait`, { skip }, async () => {
       const r = await replay(world, placement, bundle, true);
@@ -79,7 +85,9 @@ describe("consoles that finish their objective", () => {
     });
     it(`${world}: ${placement} never reported does not stop the mission`, { skip }, async () => {
       const r = await replay(world, placement, bundle, false);
-      assert.ok(r.cleared - r.offered >= 179, `waited for the use (${r.cleared - r.offered} s)`);
+      const waited = r.cleared - r.offered;
+      assert.ok(waited >= unreported - 1, `waited for the use (${waited} s)`);
+      if (unreported < 180) assert.ok(waited <= unreported + 30, `not longer than the limit (${waited} s)`);
       assert.ok(r.complete, "the mission ends");
     });
   }

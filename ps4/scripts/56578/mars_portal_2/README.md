@@ -104,10 +104,10 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
 - 1: the pickup count that ends the loot objective (`mars_portal_2_loot_objective.esu`). Open value: the rows
   have a loot row and no count.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is. Ours.
-- The consoles and the waits (ours, so that no step is a dead end): the mesa console starts by itself 180 s after the
-  party reaches the garage (240 s at most to get there), the outpost console and the loot after 180 s, every wait on a
-  squad or on a member other than the ultra gladiator ends after 240 s with the survivors left. The waits on the player
-  walking somewhere (triggers and goto objectives) have no cap.
+- The consoles (ours, so that they are no dead end): the mesa console starts by itself 45 s after the party is at the
+  garage, or 60 s after the announce if the garage's monitor never reports; the outpost console and the loot pickup are
+  waited on for 180 s. No wait on a squad or a boss has a limit. The waits on the player walking somewhere have none
+  either. Whether the gatehouse door is the cave's entrance or exit is not in the data.
 - What the mesa console starts (the door, then the cave) is our reading: the export links no squad and no door to it.
 - `end_game(30)`: follows the #506 scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.

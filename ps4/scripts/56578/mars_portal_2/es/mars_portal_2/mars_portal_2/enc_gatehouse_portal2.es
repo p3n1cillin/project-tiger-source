@@ -43,7 +43,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
+    sleep_until(group_dead(squads))
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall.

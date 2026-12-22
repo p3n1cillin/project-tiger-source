@@ -59,13 +59,13 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
+    sleep_until(group_dead(squads))
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall.
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
-    sleep_until_timeout(not boss.is_alive(), 240)  # stand-in, ours: capped, no squad blocks the strike
+    sleep_until(not boss.is_alive())
 
 def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
@@ -96,7 +96,7 @@ def begin_drop():
 
 script sc_drop():
     place_group([sq_outpost_drop_ship, sq_outpost_drop_anchor1, sq_outpost_drop_anchor2])
-    sleep_until_timeout(group_dead([sq_outpost_drop_anchor1, sq_outpost_drop_anchor2]), 240)  # stand-in, ours: capped, no squad blocks the strike
+    sleep_until(group_dead([sq_outpost_drop_anchor1, sq_outpost_drop_anchor2]))
     fight([sq_outpost_drop_support1, sq_outpost_drop_support2])
     drop_done = true
 

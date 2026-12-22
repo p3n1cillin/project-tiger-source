@@ -96,6 +96,7 @@ pf_gen_obj_explore.finish()
 pf_objective_button_a.announce()
 pf_placement_button_a.arm()
 sleep_until(pf_placement_button_a.used())
+pf_placement_button_a.disarm()
 ${ACC}.begin_false_start()
 sleep_until_timeout(${ACC}.west_ship_in(), ${SHIP_CAP})  # open value (ours): a safety net on the reference's wait for the dropship, which has no cap there; the ship is placed 13 s after the press and needs well under the rest to be seen
 sleep(2)
@@ -157,6 +158,7 @@ pf_gen_obj_find_guardian.finish()
 pf_objective_button_false.announce()
 pf_placement_button_false.arm()
 sleep_until_timeout(pf_placement_button_false.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+pf_placement_button_false.disarm()
 sleep(1)
 sleep(6)
 pf_objective_button_false.finish()`,
@@ -230,6 +232,7 @@ tg_moon_m1_climax_so.deactivate()`,
       body: `pf_objective_button_ghost.announce()
 pf_placement_button_ghost.arm()
 sleep_until_timeout(pf_placement_button_ghost.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+pf_placement_button_ghost.disarm()
 pf_objective_button_ghost.finish()
 set_activity_complete()`,
     },
