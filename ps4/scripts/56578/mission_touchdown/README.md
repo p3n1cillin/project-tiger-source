@@ -75,7 +75,7 @@ Regions: the first two phases play in `shroud`, the disable-core phase in `core`
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 252, `phase_touchdown_secure_breech` 299, `phase_touchdown_outro` 370, `activity_complete` at about 388 s with 17 assists. Most of it is assist waits where a player would be the real wait.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 252, `phase_touchdown_secure_breech` 369, `phase_touchdown_outro` 440, `activity_complete` at about 458 s with 16 assists. Most of it is assist waits where a player would be the real wait.
 The test also checks that every declared member (122 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
