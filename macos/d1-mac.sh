@@ -14,7 +14,7 @@
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
 #                        (default) or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh perfcheck  while the game runs (second Terminal tab): where the time goes, saved to the run folder
@@ -554,7 +554,9 @@ fetch_relay_url() { # $1 = the key file
 # the local shadNet); the name is never printed.
 set_npid() {
     local npid=D1Guardian
-    [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{3,16}$ ]] && npid="$D1_PLAYER_NAME"
+    # a name from the relay seat (D1_NET_SELF set) is used as it is, even when it has 1 or 2 characters
+    local min=3; [[ -n "${D1_NET_SELF:-}" ]] && min=1
+    [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{$min,16}$ ]] && npid="$D1_PLAYER_NAME"
     update_users_json "$npid" >/dev/null || say "note: the Guardian name could not be set in users.json"
 }
 
@@ -570,12 +572,25 @@ hosted_cleanup() { # stops what hosted started, by exact PID; the root relays by
     [[ -z "$out" ]] || say "run folder: $out"
 }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1 only)
+# Play together: the relay says which address and Guardian name this tester has in the shared set, in one line before `ready`:
+# "d1-relay: peer address=10.78.0.<1-12> player=<NAME>". Prints "ADDRESS NAME", or nothing when the line is missing or not that shape
+# (an older relay says none; the address and the name are never taken from anything looser).
+relay_peer_now() { # $1 = the run folder
+    local l
+    l="$(cat "$1/relay.log" "$1/relay.err.log" 2>/dev/null | grep -E '^d1-relay: peer address=' | head -n 1 || true)"
+    l="${l%$'\r'}"; l="${l%"${l##*[![:space:]]}"}"
+    [[ "$l" =~ ^d1-relay:\ peer\ address=(10\.78\.0\.([1-9]|1[0-2]))\ player=([A-Za-z0-9_-]{1,16})$ ]] || return 0
+    printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
+}
+TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
+
+cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
-    case "$session" in orbit|mission1|tower) ;; *) die "hosted plays orbit, mission1 or tower" ;; esac
+    # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together).
+    case "$session" in orbit|mission1|tower|together) ;; *) die "hosted plays orbit, mission1, tower or together" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
@@ -596,7 +611,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
     if [[ -z "$_d1_relay_url" ]]; then _d1_relay_url="$(fetch_relay_url "$keyfile")"; fi
     [[ -n "$_d1_relay_url" ]] || die "no relay address: add D1_RELAY_URL=... to $CONF_DIR/launcher.env, or set D1_LAUNCHER_RELAY_URL for one run"
     # Nothing else may carry the address, the key or an ambient D1_SERVERS/D1_RELAY_* setting on to the emulator.
-    unset D1_LAUNCHER_RELAY_URL D1_RELAY_URL D1_RELAY_KEY D1_SERVERS
+    unset D1_LAUNCHER_RELAY_URL D1_RELAY_URL D1_RELAY_KEY D1_SERVERS D1_NET_SELF
     local v; for v in $(compgen -e | grep '^D1_RELAY_' || true); do unset "$v"; done
 
     # The install id: one lowercase UUIDv4 line, made once and kept. The release: RELEASE.txt's first line, when there is one.
@@ -670,6 +685,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
             case "$bad" in
                 *"refused: server full"*) say "Hosted servers: $bad"; say "All places are taken: wait a while and start again."; exit 75 ;;
                 *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;
+                *"refused: unknown session"*) [[ "$session" != together ]] || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
             esac
@@ -677,6 +693,12 @@ cmd_hosted() { # $1 = orbit | mission1 | tower, $2 = an activity index (mission1
         sleep 1; t=$((t + 1))
     done
     [[ -n "$line" ]] || die "Hosted servers: d1-relay was not ready after ${t}s"
+    if [[ "$session" == together ]]; then
+        # The relay named this tester's address and Guardian name in the shared set before `ready`; none (an older relay) stops the start.
+        local peer; peer="$(relay_peer_now "$out")"
+        [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
+        export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
+    fi
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."
     start_emulator_hosted "$out" "$out/profile/emulator.env"
     if [[ "$NET" == contained ]]; then confirm_contained "$out"; fi
@@ -734,7 +756,7 @@ start_emulator_hosted() {
       else
           unset D1_NET_CONTAINED D1_NET_HOSTS D1_NET_LOW_PORT_OFFSET
       fi
-      env | grep -E '^(D1_|VK_|SDL_)' | grep -v '^D1_PLAYER_NAME=' | sort > "$run/emulator-environment.txt"
+      env | grep -E '^(D1_|VK_|SDL_)' | grep -Ev '^(D1_PLAYER_NAME|D1_NET_SELF)=' | sort > "$run/emulator-environment.txt"
       exec ./shadps4 --show-fps -p "$PATCH" -g "$D1_GAME/eboot.bin" ) \
         >"$run/emulator.log" 2>&1 &
     EMU_PID=$!

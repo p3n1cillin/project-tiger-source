@@ -17,9 +17,9 @@
 
 1. Unzip it, open Terminal and clear macOS's download mark once: `xattr -dr com.apple.quarantine <the unzipped folder>`.
    The programs are not signed, so without this Gatekeeper refuses to open them. (Or right-click `Play-macOS.command` > Open, then confirm.)
-2. Double-click `Play-macOS.command`. Choose **4) First-time setup** once: it asks for the game folder and the tester key, writes the client
+2. Double-click `Play-macOS.command`. Choose **2) First-time setup** once: it asks for the game folder and the tester key, writes the client
    patch and sets the emulator up. It uses `sudo` for the network aliases (once per boot of the Mac).
-3. Choose **1) Play on our servers** (hosted play on the VPS). The key stays in `~/.config/d1reimagined/tester-key`, mode 600; it is never printed.
+3. Choose **1) Play on our servers** (hosted play on the VPS; `hosted together`, the shared server set, so you have one Guardian there). The key stays in `~/.config/d1reimagined/tester-key`, mode 600; it is never printed.
 
 Local play (the servers run on your Mac, no VPS) is `macos/d1-mac.sh prepare`, `net-up`, `config`, then `run`, as described below; the
 release already points `d1-mac.sh` at `bin/macos/` (set `D1_USE_OWN=1` to use your own build instead). Maintainers: [MACOS-RELEASE.md](MACOS-RELEASE.md).
@@ -59,7 +59,7 @@ The game plays on our servers (the VPS) through `d1-relay` and your tester key. 
 ./macos/d1-mac.sh prepare hosted   # once: writes only the client patch (no ELF or manifest: our servers have their own)
 ./macos/d1-mac.sh net-up           # sudo, once per boot of the Mac
 ./macos/d1-mac.sh config           # once: backs up and sets config.json / users.json
-./macos/d1-mac.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower
+./macos/d1-mac.sh hosted           # Orbit; or: hosted mission1 [ACTIVITY], hosted tower, hosted together
 ```
 
 `hosted tower` plays a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North, as on Linux and in the Windows launcher. `hosted mission1 ACTIVITY` asks for a 56578 activity index (1 to 65535, `tools/launcher/activities.tsv`).
