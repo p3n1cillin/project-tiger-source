@@ -920,7 +920,7 @@ mod tests {
                 registry: self.registry.clone(),
                 activities: [(470u16, self.line.clone())].into_iter().collect(),
                 hash_of_index: HashMap::new(),
-                columns: Columns::default(),
+                columns: Columns::crucible(),
                 codec: recording(self.wire.clone(), n),
                 catalog: Arc::new(catalog),
                 tail: None,
