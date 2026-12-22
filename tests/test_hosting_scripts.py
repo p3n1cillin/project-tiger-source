@@ -70,6 +70,19 @@ class DeployStagesFirst(unittest.TestCase):
         for word in calls[0].split():
             self.assertIn('${' + word.split('=')[0] + ':-', release)
 
+    @needs_bash
+    def test_a_release_that_is_not_promoted_is_removed(self):
+        deploy = (HOSTING / 'deploy' / 'd1-autodeploy').read_text(encoding='utf-8')
+        line = re.search(r"^\[\[ -e \$NEW \]\] \|\| trap .* EXIT$", deploy, re.M).group(0)
+        for live, there_before, kept in (('aaa', False, False), ('bbb', False, True), ('aaa', True, True)):
+            with self.subTest(live=live, there_before=there_before), tempfile.TemporaryDirectory(dir=HOSTING) as d:
+                new = Path(d) / 'bbb'
+                if there_before:
+                    new.mkdir()
+                script = f'live_rev() {{ echo {live}; }}\nH7=bbb; NEW=./bbb\n{line}\nmkdir -p "$NEW"; exit 0\n'
+                subprocess.run([BASH, '-c', script], cwd=d, check=True, timeout=60)
+                self.assertEqual(new.is_dir(), kept)
+
 
 class Syntax(unittest.TestCase):
     def test_files_use_lf_endings_and_carry_a_licence_line(self):
