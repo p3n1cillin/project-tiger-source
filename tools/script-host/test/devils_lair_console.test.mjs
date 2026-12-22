@@ -23,7 +23,11 @@ async function start(phaseIndex = 2) {
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
   const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
   const logs = [];
-  const take = (out) => logs.push(...out.filter((m) => m.type === "log").map((m) => m.text));
+  const updates = []; // the row changes of each handled message: one update to the client
+  const take = (out) => {
+    logs.push(...out.filter((m) => m.type === "log").map((m) => m.text));
+    updates.push(out.filter((m) => m.type === "rows").flatMap((m) => m.changes));
+  };
   take(s.handle({ type: "start" }));
   take(s.handle({ key: "0", type: "player_spawned" }));
   const advance = (seconds) => { for (let i = 0; i < seconds * s.tickHz; i++) take(s.handle({ now: s.ticks + 1, type: "tick" })); };
@@ -46,7 +50,8 @@ async function start(phaseIndex = 2) {
     assert.ok(o, `member ${name}`);
     take(s.handle({ bundle: o.row.bundle, flag7: true, flag8: false, type: "actor_bound", type_index: o.row.typeIndex }));
   };
-  return { advance, logs, now, report, spend, use, waiting };
+  const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
+  return { advance, rows, updates, logs, now, report, spend, use, waiting };
 }
 
 describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
@@ -94,6 +99,27 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     t.use();
     t.advance(30);
     assert.ok(waveOne(t));
+  });
+
+  it("places the Shanks one member of a squad at a time, all eight, before the first web falls", async () => {
+    const t = await start();
+    t.advance(30);
+    t.use();
+    t.advance(30);
+    for (const sq of ["a", "b", "c"]) t.report(`sq_objective_fallen01${sq}`, 2);
+    for (const sq of ["a", "b", "c"]) t.report(`sq_objective_fallen01${sq}`, 0);
+    t.advance(500);
+    const members = t.rows.filter((r) => /^sq_objective_fallen01[de]__shank0\d$/.test(r.name));
+    const placed = new Set();
+    for (const changes of t.updates) {
+      const now = changes.filter((c) => c.kind === "actor" && c.state.placed === true)
+        .map((c) => members.find((m) => m.bundle === c.item.bundle && m.typeIndex === c.item.typeIndex)?.name)
+        .filter(Boolean);
+      assert.equal(new Set(now.map((n) => n.split("__")[0])).size, now.length, `one update places ${now}`);
+      now.forEach((n) => placed.add(n));
+    }
+    assert.equal(placed.size, 8);
+    assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
   });
 
   it("releases at the cap on a squad that never dies", async () => {

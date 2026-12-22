@@ -180,6 +180,10 @@ set_activity_complete()`,
           ...ids.flatMap((id) => [`o_laserweb_nutblock${id}`, `o_laserweb_behavior${id}`]),
         ]);
         e.obj(...webs.flat(), "o_ghost_scan_cage_orb", "o_ghost_scan_cage_cyln");
+        const shanks = ["sq_objective_fallen01d", "sq_objective_fallen01e"];
+        // one member of each squad at a time, 1 s apart, in this order: 01d's, 01e's
+        const pairs = [[1, 2], [3, 4], [2, 1], [4, 3]].map((p) => p.map((n, i) => e.member(`${shanks[i]}__shank0${n}`)));
+        const place = pairs.map((p) => p.map((m) => `    ${m}.place()`).join("\n")).join("\n    sleep(1)\n");
         const drop = (i) => webs[i].map((n) => `    ${n}.delete_object()`).join("\n");
         return `int waves = 0
 
@@ -197,6 +201,14 @@ def place_exit_trash():
 
 def begin_waves():
     sc_waves.wake()
+
+# Observed: two or more members of one Shank squad placed in the same update can leave the first unspawned, out of
+# reach and counted alive. So they are placed one by one.
+def place_shanks():
+${shanks.map((n) => `    arm_squad(${n})`).join("\n")}
+${place}
+    sleep(3)  # ours: the client counts the last pair before a count of 0 can be read as dead
+${shanks.map((n) => `    carry_mark(${n})`).join("\n")}
 
 script sc_waves():
     sp_placement_array.arm()
@@ -216,7 +228,7 @@ script sc_waves():
     sleep_until_timeout(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or ${e.D(/^sq_objective_fallen01[ab]$/)}, 240)
     ${e.P("sq_objective_fallen01c")}
     ${capped(e, /^sq_objective_fallen01[a-c]$/)}
-    ${e.P(/^sq_objective_fallen01[de]$/)}
+    place_shanks()
     sleep_until_timeout(${e.D(/^sq_objective_fallen01[de]$/)}, 90)  # stand-in, ours: flying squads, capped
     ${capped(e, /^sq_objective_suppressors0[1-3]$/)}
     sleep(3)

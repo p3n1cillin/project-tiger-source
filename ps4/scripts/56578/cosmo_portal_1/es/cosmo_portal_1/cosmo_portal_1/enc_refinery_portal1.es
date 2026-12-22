@@ -38,6 +38,14 @@ object o_laserweb_nutblock0302
 object o_laserweb_behavior0302
 object o_ghost_scan_cage_orb
 object o_ghost_scan_cage_cyln
+squad_member sq_objective_fallen01d__shank01
+squad_member sq_objective_fallen01e__shank02
+squad_member sq_objective_fallen01d__shank03
+squad_member sq_objective_fallen01e__shank04
+squad_member sq_objective_fallen01d__shank02
+squad_member sq_objective_fallen01e__shank01
+squad_member sq_objective_fallen01d__shank04
+squad_member sq_objective_fallen01e__shank03
 squad sq_trash01_hive01
 squad sq_trash01_hive02
 squad sq_trash01_hive03
@@ -356,6 +364,26 @@ def place_exit_trash():
 def begin_waves():
     sc_waves.wake()
 
+# Observed: two or more members of one Shank squad placed in the same update can leave the first unspawned, out of
+# reach and counted alive. So they are placed one by one.
+def place_shanks():
+    arm_squad(sq_objective_fallen01d)
+    arm_squad(sq_objective_fallen01e)
+    sq_objective_fallen01d__shank01.place()
+    sq_objective_fallen01e__shank02.place()
+    sleep(1)
+    sq_objective_fallen01d__shank03.place()
+    sq_objective_fallen01e__shank04.place()
+    sleep(1)
+    sq_objective_fallen01d__shank02.place()
+    sq_objective_fallen01e__shank01.place()
+    sleep(1)
+    sq_objective_fallen01d__shank04.place()
+    sq_objective_fallen01e__shank03.place()
+    sleep(3)  # ours: the client counts the last pair before a count of 0 can be read as dead
+    carry_mark(sq_objective_fallen01d)
+    carry_mark(sq_objective_fallen01e)
+
 script sc_waves():
     sp_placement_array.arm()
     # stand-in, ours: never a dead end, and the countdown starts only once the fight before the console is over
@@ -374,7 +402,7 @@ script sc_waves():
     sleep_until_timeout(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_dead([sq_objective_fallen01a, sq_objective_fallen01b], []), 240)
     place_squads([sq_objective_fallen01c], [])
     sleep_until_timeout(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []), 240)  # stand-in, ours: capped
-    place_squads([sq_objective_fallen01d, sq_objective_fallen01e], [])
+    place_shanks()
     sleep_until_timeout(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []), 90)  # stand-in, ours: flying squads, capped
     sleep_until_timeout(squads_dead([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []), 240)  # stand-in, ours: capped
     sleep(3)
