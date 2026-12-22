@@ -11,7 +11,8 @@
 # this phase: the capture shows only dialogue triggers between the slice change to the
 # cave and the next phase's arrival volume. STAND-IN (ours): a console
 # not used starts the same by itself, 45 s after the party is at the garage, or 60 s after
-# the objective is announced if the garage's monitor never reports it.
+# the objective is announced if the garage's monitor never reports it. That 60 s also runs out while a working monitor has
+# not seen anyone yet, so the cave can start before a slow party arrives.
 # The gatehouse door (o_mesa_gatehouse_door): the data does not say whether it is the cave's
 # entrance or its exit. It stands closed, as before this console was written, until the
 # console's use or the limit.

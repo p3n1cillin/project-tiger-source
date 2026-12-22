@@ -103,4 +103,5 @@ opens the gatehouse door and starts the cave (our reading: the export links no s
 dead end: it starts by itself 45 s after the party is at the garage, or 60 s after the announce if the garage's monitor
 never reports; the outpost console and the loot pickup are waited on for 180 s. No wait on a squad or a boss has a limit,
 and the waits on the player walking somewhere have none either. Whether the gatehouse door is the cave's entrance or exit
-is not in the data.
+is not in the data. The 60 s also runs out while a working monitor has not seen anyone yet, so the cave can start before
+a slow party arrives.

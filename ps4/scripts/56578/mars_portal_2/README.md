@@ -108,6 +108,8 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
   garage, or 60 s after the announce if the garage's monitor never reports; the outpost console and the loot pickup are
   waited on for 180 s. No wait on a squad or a boss has a limit. The waits on the player walking somewhere have none
   either. Whether the gatehouse door is the cave's entrance or exit is not in the data.
+  The 60 s also runs out while a working monitor has not seen anyone yet, so the cave can start before a slow party
+  arrives.
 - What the mesa console starts (the door, then the cave) is our reading: the export links no squad and no door to it.
 - `end_game(30)`: follows the #506 scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
