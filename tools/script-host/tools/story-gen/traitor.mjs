@@ -203,7 +203,7 @@ ${lift}`;
           lanes: [
             [{ put: ["cloud_end_squad"], task: null }, { put: ["sq_boss"], task: 0x7C9DA825 }, 7, { set: ["sq_boss"], task: "boss_health_low" }, { set: ["sq_servitor01", "sq_servitor02"], task: "boss_back" },
               { put: ["sq_boss_skiff01", "sq_boss_skiff02"], task: "boss_adds" }, 7, { put: ["sq_shanks_top"], task: 0x3995B69E },
-              "sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)", // 56578 capture performance, task and cue timings. Keep the old kill gate by default.
+              "sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)", // The 5 %, the performance, the cue and the waits come from our notes on this mission, not from a 56578 capture. The kill gate stays the default.
               "if sq_boss.capture_enabled():",
               '    boss_capture_performance.start_performance("0xEF912B79")',
               "else:",
