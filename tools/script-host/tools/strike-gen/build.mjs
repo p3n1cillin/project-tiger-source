@@ -62,6 +62,8 @@ export function build(spec) {
     if (kit) {
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
+      // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
+      body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) ? `${ind}carry_mark(${ref})\n${m}` : m));
       classes.set(className(spec.world), waitClass(spec.world));
       registerWorld(spec.world);
     }

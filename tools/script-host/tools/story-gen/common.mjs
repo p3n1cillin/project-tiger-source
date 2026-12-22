@@ -46,8 +46,8 @@ def console_used():
 
 def disarm_console():
     ${placement}.disarm()`;
-export const consoleWait = (bundle) => `${bundle}.arm_console()
-sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+export const consoleWait = (bundle, cap = 180) => `${bundle}.arm_console()
+sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unreported use never stops the mission
 ${bundle}.disarm_console()`;
 
 // The same for a console at a place the phase used to end on. Nothing finishes while nobody is there: the wait for the place
