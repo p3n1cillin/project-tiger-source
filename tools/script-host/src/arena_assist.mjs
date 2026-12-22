@@ -13,8 +13,8 @@
 //    counted for a destroy object. Ours: the pairing by "the oldest one up" (the twists show one at a time).
 // 3. An objective's follow_player_task (row <objective>__follow_player_task, objective task type 36) counts up while its fight
 //    lasts: the first step FOLLOW_FIRST_S after a squad of the objective is given that task, then every FOLLOW_EVERY_S while one
-//    is alive (both ours). A placed squad still on another task (not boss_task or snipers) SWITCH_AFTER_S after its placement is
-//    given its objective's follow task, so the squads come out of their rooms (ours).
+//    is alive (both ours). A placed squad on another task (not boss_task or snipers), or on none (not a boss or sniper by its
+//    row name), is given its objective's follow task SWITCH_AFTER_S after its placement, so it comes out of its room (ours).
 // Every row is found by its name in the content export; nothing here applies to a world without such rows.
 
 const MINE_SECONDS = 30; // ours
@@ -31,10 +31,12 @@ export class ArenaAssist {
     this.log = log ?? (() => undefined);
     this.mines = new Set();
     this.destroy = new Set();
+    this.stay = new Set(); // boss and sniper squads: they stay put when the script gives them no task
     this.follow = new Map(); // objective key -> { bundle, row, task, influencer, keep: Set }
     for (const b of bundles) {
       for (const r of b.rows) {
         const name = String(r.name ?? "");
+        if (r.typeId === types.Squad && /boss|sniper/.test(name)) this.stay.add(this.key(b.bundle, r.typeIndex));
         if (r.typeId !== types.Object) continue;
         if (/\.o_twist_disarm_[a-z]$/.test(name)) this.mines.add(this.key(b.bundle, r.typeIndex));
         else if (/destroy[a-z_]*\._objects\[\d+\]$/.test(name)) this.destroy.add(this.key(b.bundle, r.typeIndex));
@@ -134,7 +136,8 @@ export class ArenaAssist {
       const st = s.state;
       const ob = st.objective && this.key(st.objective.bundle, st.objective.typeIndex);
       const f = ob && this.follow.get(ob);
-      if (!f || s.switched || typeof st.task !== "number" || st.task === f.task || f.keep.has(st.task)) continue;
+      if (!f || s.switched || st.task === f.task) continue;
+      if (typeof st.task === "number" ? f.keep.has(st.task) : this.stay.has(k)) continue;
       if ((this.alive.get(k) ?? 1) <= 0 || time - s.at < SWITCH_AFTER_S) continue;
       s.switched = true;
       st.task = f.task;

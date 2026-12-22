@@ -23,6 +23,9 @@ const bundles = [{
       { name: fnv1("boss_task"), influencer: 1 }, { name: fnv1("thrall_task"), influencer: 2 }, { name: fnv1("follow_player_task"), influencer: 3 },
     ] },
     { typeId: 36, typeIndex: 7, name: "main_objective__follow_player_task" },
+    { typeId: 1, typeIndex: 40, name: "acolyte_squads[0]" },
+    { typeId: 1, typeIndex: 41, name: "hobgoblin_sniper_squads[0]" },
+    { typeId: 1, typeIndex: 42, name: "sq_boss_urox" },
   ],
 }];
 const make = () => {
@@ -82,6 +85,14 @@ describe("arena assist", () => {
     a.incident("capture");
     assert.deepEqual(alive, []);
     assert.equal(a.apply([obj(10, 1)])[0].state.countdown.seconds, 30);
+  });
+
+  it("sends out a squad the script gave no task, but not a sniper or boss squad", () => {
+    const { a } = make();
+    a.tick(0);
+    a.apply([40, 41, 42].map((i) => ({ item: { bundle: B, typeId: 1, typeIndex: i }, kind: "squad", state: { placedAt: 1, objective: { bundle: B, typeId: 3, typeIndex: 5 } } })));
+    const out = a.tick(25);
+    assert.deepEqual(out.map((c) => [c.item.typeIndex, c.state.task, c.state.taskInfluencer]), [[40, 2, 3]]);
   });
 
   it("leaves a boss squad on boss_task", () => {
