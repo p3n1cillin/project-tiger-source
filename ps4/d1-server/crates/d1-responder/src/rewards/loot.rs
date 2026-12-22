@@ -25,8 +25,8 @@
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
 //! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
-//!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Common and Uncommon, above it only Rare and
-//!   higher, none of those whose gear all states a required level above the Guardian's.
+//!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
+//!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's.
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
@@ -41,7 +41,7 @@ use super::tables::tables;
 use super::talent_grid::share_xp;
 use super::{seed_from_env, Rng};
 
-/// The last level that gets only Common and Uncommon engrams (community: Destinypedia "Engram").
+/// The last level before Rare and better engrams drop (community: Destinypedia "Engram").
 pub const LOW_LEVEL_MAX: u32 = 15;
 
 /// The reward display item "Experience" (its value is XP).
@@ -234,14 +234,7 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
                 continue;
             }
             let slot = *rng.pick(&slots).expect("slots");
-            let engram = if low {
-                // Only a tier with an engram the Cryptarch opens for this slot is in the draw.
-                let openable: Vec<u32> = [Tier::Common, Tier::Uncommon].into_iter().filter_map(|t| engram_for(t, slot.bucket_hash())).collect();
-                rng.pick(&openable).copied()
-            } else {
-                engram_for(*tier, slot.bucket_hash())
-            };
-            let Some(engram) = engram else { continue };
+            let Some(engram) = engram_for(*tier, slot.bucket_hash()) else { continue };
             // #1395: checked after the draws, so a level that passes rolls what it always did.
             if !low {
                 let (pool, _) = candidate_pool(*tier, slot.bucket_hash(), store.class_type(character));
