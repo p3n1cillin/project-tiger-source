@@ -57,7 +57,15 @@ export function objectiveStemCandidates(stem) {
   return out;
 }
 
-const isTop = (o) => !o.name.includes(".") && !o.name.startsWith("pf_");
+// Per top-level objective, its own name tokens: the ones every top-level objective shares removed. None = the base objective.
+export function ownTokens(top) {
+  const toks = top.map((o) => new Set(tokens(lastPart(o.name))));
+  let common = new Set(toks[0]);
+  for (const s of toks) common = new Set([...common].filter((t) => s.has(t)));
+  return toks.map((s) => new Set([...s].filter((t) => !common.has(t))));
+}
+
+export const isTop = (o) => !o.name.includes(".") && !o.name.startsWith("pf_");
 
 // objectives: the rows (typeId Objective, with a non-empty tasks) of the squad's bundle. mode: "1" | "base".
 // Returns { objective: row, rule, task?: index } or { open: "several" | "none" }.
@@ -84,10 +92,7 @@ export function pickObjective({ objectives, rowName, fnv1, mode }) {
   const top = objectives.filter(isTop);
   if (top.length === 1) return { objective: top[0], rule: "sole-objective" };
   if (top.length >= 2) {
-    const toks = top.map((o) => new Set(tokens(lastPart(o.name))));
-    let common = new Set(toks[0]);
-    for (const s of toks) common = new Set([...common].filter((t) => s.has(t)));
-    const own = toks.map((s) => new Set([...s].filter((t) => !common.has(t))));
+    const own = ownTokens(top);
     const squadToks = new Set(tokens(lastPart(rowName)));
     const hits = [];
     own.forEach((s, i) => {
