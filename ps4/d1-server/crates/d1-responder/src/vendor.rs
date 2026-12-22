@@ -1151,9 +1151,16 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
     r
 }
 
+/// A decoded, bought or given item comes with its perks (the grid's auto-unlocked nodes) under D1_ENGRAM_SOURCES.
+fn with_perks((soid, wire): (u64, Vec<u8>)) -> (u64, Vec<u8>) {
+    if crate::vendors::cryptarch::engram_sources_on() {
+        (soid, crate::rewards::item_instance::with_grid(wire))
+    } else {
+        (soid, wire)
+    }
+}
+
 fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: crate::vendors::purchase::BuyOptions) -> anyhow::Result<String> {
-    let t = crate::tables::tables();
-    let opens = t.decode_sales.contains_key(&(vendor, sale)) || st.sales.get(&(vendor, sale)).is_some_and(|s| t.sealed_engrams.contains_key(&s.item));
     let p = with_wire_store(st, |w, sales| {
         let m = crate::social_hooks::market(sales);
         let chr = w.character.id;
@@ -1164,15 +1171,7 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
     } else {
         None
     };
-    // A decoded item comes with its perks (the grid's auto-unlocked nodes) under D1_ENGRAM_SOURCES.
-    let sidecar = sidecar.map(|(soid, wire)| {
-        if crate::vendors::cryptarch::engram_sources_on() && opens {
-            (soid, crate::rewards::item_instance::with_grid(wire))
-        } else {
-            (soid, wire)
-        }
-    });
-    publish(st, sidecar, &format!("purchase: {}", p.what), None)?;
+    publish(st, sidecar.map(with_perks), &format!("purchase: {}", p.what), None)?;
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
 }
@@ -1264,7 +1263,7 @@ pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
     let oracle = st.oracle.clone();
     let before = Snapshot::of(st);
     let (what, sidecar) = build_give(st, hash, quantity, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))?;
-    if let Err(e) = publish(st, sidecar, &format!("give {hash}"), None) {
+    if let Err(e) = publish(st, sidecar.map(with_perks), &format!("give {hash}"), None) {
         before.restore(st);
         return Err(e);
     }
