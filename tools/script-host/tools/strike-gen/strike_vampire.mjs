@@ -20,7 +20,7 @@ const doors = (...names) => ({
 });
 
 function phase(name, region, short, comment, { objectives = [], decls = [], body, ...rest }, door) {
-  return { name, region, short, comment, objectives, ...rest, decls: [...decls, ...(door?.decls ?? [])], body: door ? `${door.text}\n${body}` : body };
+  return { name, region, short, comment, objectives, ...rest, decls: [...decls, ...(door?.decls ?? [])], body: !door ? body : body.startsWith(READY) ? body.replace(READY, () => `${READY}\n${door.text}`) : `${door.text}\n${body}` };
 }
 
 const BAY = doors("bay_entrance_door_object", "bay_exit_door_object", "depot_entrance_door_object");
@@ -48,7 +48,7 @@ kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
       }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen")),
     phase("phase_moonthrone_main", "moonthrone", "the throne: to the ketch, the boss and his guard",
-      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume or after 180 s (stand-in: the teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after 180 s.`,
+      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in: the teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after 180 s.`,
       {
         objectives: ["ketch_trigger_volume_objective"],
         trigs: ["pt_to_moonthrone"],
@@ -57,7 +57,7 @@ sleep_until(${LT}.exit_reached())`,
 ${MT}.begin_guard()
 ketch_trigger_volume_objective.announce()
 sleep_until(${MT}.guard_cleared())
-sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # open value: ours
+sleep_until_timeout(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared(), 180)  # open value: ours
 ketch_trigger_volume_objective.finish()
 ${MT}.begin_boss()
 sleep_until(${MT}.boss_cleared())`,
@@ -169,7 +169,7 @@ def exit_reached():
       id: 0xb4046ff3,
       header: `The moon throne: the encounter of phase_moonthrone_main, bundle 0xb4046ff3 (no name found). The captain's crew, the ships' crews and the boss. The teleporter's objects (o_teleporter_*) are created as the rows name them; whether that gets a player aboard the ketch is not known (issue #952). The non-combat boss and the dropship are not written.`,
       body(e) {
-        e.bools.push("guard_done = false", "boss_done = false");
+        e.bools.push("guard_done = false", "ships_done = false", "boss_done = false");
         e.trig("pt_start", "pt_player_advanced", "pt_ketch");
         e.member("sq_boss__boss");
         const tele = ["o_teleporter_destination", "o_teleporter_destination_1", "o_teleporter_destination_2", "o_teleporter_gravlift", "o_teleporter_phantom", "o_teleporter_illum"];
@@ -181,12 +181,16 @@ def exit_reached():
 script sc_guard():
     sleep_until(pt_start.is_triggered())
     ${e.F("sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/)}
+    guard_done = true
     sleep_until(pt_player_advanced.is_triggered())
     ${e.F(/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers")}
-    guard_done = true
+    ships_done = true
 
 def guard_cleared():
     return guard_done
+
+def ships_cleared():
+    return ships_done
 
 def begin_boss():
     sc_boss.wake()
@@ -204,7 +208,7 @@ def boss_cleared():
     {
       bundle: MB,
       id: 0x9f24395b,
-      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is opened with the eye. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the teleports of players into the boss room.`,
+      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is opened with the eye. The boss starts at its volume or after 120 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
         e.trig("pt_eye_start:tv_eye_start", "hall_player_trigger:hall_trigger_volume", "overlook_player_trigger:overlook_trigger_volume", "bay_player_trigger:bay_trigger_volume", "depot_player_trigger:depot_trigger_volume", "pt_boss_trigger:tv_boss_trigger");
@@ -212,7 +216,9 @@ def boss_cleared():
         e.member("sq_tank__pilot");
         e.member("sq_boss_tank__boss");
         e.member("sq_boss_final__boss");
-        e.obj("o_side_door");
+        e.obj("o_side_door", "teleport_players_boss");
+        e.decl("hop_on", "ho_teleport_boss");
+        e.decl("object_filter", "of_teleport_boss");
         const escorts = [/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|left_capt)$/];
         return `def begin_eye():
     o_side_door.create()
@@ -272,7 +278,10 @@ def begin_boss():
 
 # the escorts and the boss's tank, then the final boss; the escorts left are given 60 s (ours)
 script sc_boss():
-    sleep_until(pt_boss_trigger.is_triggered())
+    sleep_until_timeout(pt_boss_trigger.is_triggered(), 120)  # open value: ours
+    for teleport in teleport_players_boss:
+        teleport.create()
+    ho_teleport_boss.set_filter(of_teleport_boss)
     ${e.P(...escorts, "sq_boss_tank")}
     wait_fall(sq_boss_tank__boss)
     ${e.P("sq_boss_final")}
@@ -300,4 +309,4 @@ def end_cleared():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Shadow Thief", "activity 308", "strike_vampire.mjs",
-  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the script goes on after 180 s either way. Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");
+  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): once the throne's first squads are down, the ketch step goes on after 180 s either way (a boss seen alive\nstill has to die). Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");

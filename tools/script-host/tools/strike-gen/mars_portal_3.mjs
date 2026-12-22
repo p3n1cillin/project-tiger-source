@@ -14,15 +14,20 @@ const LOWER = "enc_lowergarden_portal3";
 const UPPER = "enc_uppergarden_portal3";
 const HYPO = "enc_hypogeum_portal3";
 
-// A wave prefab (rows <name>._squad[0] and its own dropship, objective, monitor and volume): only the squad is placed, directly.
+// A wave prefab (rows <name>._squad[0] and <name>._objective, and its own dropship, monitor and volume): only the squad is placed,
+// directly, on the prefab's own objective.
 const WAVE = `${W}_wave`;
 const WAVE_CLASS = `${HDR.trim()}
 #
 # es\\${W}\\${WAVE}.esu
 #
-${comment("A wave prefab as the bundle keeps it (row <name>._squad[0]). The script places the squad directly; the prefab's transport squad, its objective, monitor and volume are not written. Our name for the class.")}
+${comment("A wave prefab as the bundle keeps it (rows <name>._squad[0] and <name>._objective). The script points the squad at the objective and places it directly; the prefab's transport squad, monitor and volume are not written. Our name for the class.")}
 
 static_array<squad, 1> _squad
+objective _objective
+
+def arm():
+    _squad[0].set_objective(_objective)
 `;
 
 // a wave: placed, then waited on for at most 90 s (ours); the client may never report a squad of this kind
@@ -32,7 +37,7 @@ const WAVE_DEF = `def wave(squads):
     sleep(8)
     sleep_until_timeout(group_dead(squads), 90)  # open value: ours`;
 
-const waves = (...names) => `wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
+const waves = (...names) => `${names.map((n) => `${n}.arm()\n    `).join("")}wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
 const classes = (...names) => names.map((n) => `${WAVE} ${n}`);
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);
 
@@ -212,7 +217,7 @@ script sc_cyclops():
     ${e.F("sq_turret_minions")}
     ${waves(...ADDS_2)}
     ${e.P("sq_turret")}
-    ${ADDS_3.map((n) => `${n}._squad[0].place()`).join("\n    ")}
+    ${ADDS_3.map((n) => `${n}.arm()\n    ${n}._squad[0].place()`).join("\n    ")}
     wait_fall(sq_turret__cyclops)
     cyclops_done = true
 
@@ -254,7 +259,7 @@ script sc_boss():
     boss_done = true
 
 script sc_adds():
-    ${BOSS_ADDS.map((n) => `sleep(30)  # open value: ours\n    ${n}._squad[0].place()`).join("\n    ")}
+    ${BOSS_ADDS.map((n) => `sleep(30)  # open value: ours\n    ${n}.arm()\n    ${n}._squad[0].place()`).join("\n    ")}
 
 def boss_dead():
     return boss_done`;

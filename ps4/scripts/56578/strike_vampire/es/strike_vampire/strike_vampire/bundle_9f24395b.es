@@ -5,8 +5,10 @@
 #
 # The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The
 # eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door)
-# is opened with the eye. The order and which squad belongs to which phase are ours. Not written:
-# the bubble shield, the anti-cheese objects and the teleports of players into the boss room.
+# is opened with the eye. The boss starts at its volume or after 120 s (ours), and the boss room's
+# teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then;
+# when the game used it is not known. The order and which squad belongs to which phase are ours.
+# Not written: the bubble shield, the anti-cheese objects and the tank's teleport.
 
 @activity_bundle(0x9f24395b)
 bool eye_done = false
@@ -32,6 +34,9 @@ squad_member sq_tank__pilot
 squad_member sq_boss_tank__boss
 squad_member sq_boss_final__boss
 object o_side_door
+static_array<object, 4> teleport_players_boss
+hop_on ho_teleport_boss
+object_filter of_teleport_boss
 static_array<squad, 2> sq_eye_sword_vandal
 squad sq_eye_capt_bouncer
 squad sq_eye_snipers
@@ -601,7 +606,10 @@ def begin_boss():
 # the escorts and the boss's tank, then the final boss; the escorts left are given 60 s (ours)
 script sc_boss():
     pt_boss_trigger.reset()
-    sleep_until(pt_boss_trigger.is_triggered())
+    sleep_until_timeout(pt_boss_trigger.is_triggered(), 120)  # open value: ours
+    for teleport in teleport_players_boss:
+        teleport.create()
+    ho_teleport_boss.set_filter(of_teleport_boss)
     place_squads([sq_boss_left_capt, sq_boss_tank], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank])
     wait_fall(sq_boss_tank__boss)
     place_squads([sq_boss_final], [])

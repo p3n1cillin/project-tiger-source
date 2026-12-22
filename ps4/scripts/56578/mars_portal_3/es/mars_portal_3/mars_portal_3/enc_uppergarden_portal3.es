@@ -284,21 +284,37 @@ def begin_waves():
     sc_waves.wake()
 
 script sc_waves():
+    vexcloud_upper_a1.arm()
+    vexcloud_upper_a2.arm()
+    vexcloud_upper_a3.arm()
     wave([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0]])
     pt_trigger_b.reset()
     sleep_until_timeout(pt_trigger_b.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_b1.arm()
+    vexcloud_upper_b2.arm()
+    vexcloud_upper_b3.arm()
     wave([vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0]])
     pt_trigger_c.reset()
     sleep_until_timeout(pt_trigger_c.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_c1.arm()
+    vexcloud_upper_c2.arm()
     wave([vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0]])
     pt_trigger_d.reset()
     sleep_until_timeout(pt_trigger_d.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_d1.arm()
+    vexcloud_upper_d2.arm()
     wave([vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0]])
     pt_trigger_e.reset()
     sleep_until_timeout(pt_trigger_e.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_e1.arm()
+    vexcloud_upper_e2.arm()
+    vexcloud_upper_e3.arm()
     wave([vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0]])
     pt_trigger_f.reset()
     sleep_until_timeout(pt_trigger_f.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_f1.arm()
+    vexcloud_upper_f2.arm()
+    vexcloud_upper_f3.arm()
     wave([vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]])
     waves_done = true
 
@@ -310,11 +326,16 @@ def begin_cyclops():
 
 script sc_cyclops():
     fight([sq_turret_minions], [])
+    vexcloud_adds_2a.arm()
+    vexcloud_adds_2b.arm()
+    vexcloud_adds_2c.arm()
     wave([vexcloud_adds_2a._squad[0], vexcloud_adds_2b._squad[0], vexcloud_adds_2c._squad[0]])
     arm_squad(sq_turret)
     sq_turret.set_task("0x9F6DB313")  # ours (name match)
     sq_turret.place()
+    vexcloud_adds_3a.arm()
     vexcloud_adds_3a._squad[0].place()
+    vexcloud_adds_3b.arm()
     vexcloud_adds_3b._squad[0].place()
     wait_fall(sq_turret__cyclops)
     cyclops_done = true

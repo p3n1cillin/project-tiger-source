@@ -5,8 +5,9 @@
 #
 # Phase 2, phase_moonthrone_main: the moon throne. The crews fight from the start and advanced
 # volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its
-# volume or after 180 s (stand-in: the teleporter has not been seen to work, issue #952), and the
-# boss, at the ketch volume or after 180 s.
+# volume once the ships' crews are down, or after 180 s with either still open (stand-in: the
+# teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after
+# 180 s.
 
 strike_vampire_goto_nav ketch_trigger_volume_objective
 encounter_handle bundle_b4046ff3
@@ -23,7 +24,7 @@ script main():
     bundle_b4046ff3.begin_guard()
     ketch_trigger_volume_objective.announce()
     sleep_until(bundle_b4046ff3.guard_cleared())
-    sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # open value: ours
+    sleep_until_timeout(ketch_trigger_volume_objective.reached() and bundle_b4046ff3.ships_cleared(), 180)  # open value: ours
     ketch_trigger_volume_objective.finish()
     bundle_b4046ff3.begin_boss()
     sleep_until(bundle_b4046ff3.boss_cleared())

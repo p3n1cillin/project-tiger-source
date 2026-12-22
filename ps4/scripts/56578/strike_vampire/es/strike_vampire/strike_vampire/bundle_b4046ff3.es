@@ -10,6 +10,7 @@
 
 @activity_bundle(0xb4046ff3)
 bool guard_done = false
+bool ships_done = false
 bool boss_done = false
 trigger_volume tv_start
 player_trigger pt_start bind(tv_start)
@@ -232,12 +233,16 @@ script sc_guard():
     pt_player_advanced.reset()
     sleep_until(pt_start.is_triggered())
     fight([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
+    guard_done = true
     sleep_until(pt_player_advanced.is_triggered())
     fight([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
-    guard_done = true
+    ships_done = true
 
 def guard_cleared():
     return guard_done
+
+def ships_cleared():
+    return ships_done
 
 def begin_boss():
     sc_boss.wake()

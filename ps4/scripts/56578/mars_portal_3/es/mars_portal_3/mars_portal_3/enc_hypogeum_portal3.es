@@ -245,12 +245,16 @@ script sc_boss():
 
 script sc_adds():
     sleep(30)  # open value: ours
+    vexcloud_adds1.arm()
     vexcloud_adds1._squad[0].place()
     sleep(30)  # open value: ours
+    vexcloud_adds2.arm()
     vexcloud_adds2._squad[0].place()
     sleep(30)  # open value: ours
+    vexcloud_adds1_1.arm()
     vexcloud_adds1_1._squad[0].place()
     sleep(30)  # open value: ours
+    vexcloud_adds2_1.arm()
     vexcloud_adds2_1._squad[0].place()
 
 def boss_dead():

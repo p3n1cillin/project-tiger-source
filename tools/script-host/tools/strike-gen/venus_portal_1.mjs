@@ -51,7 +51,7 @@ const spec = {
       name: "engineering_phase",
       region: "0x1AD5E415",
       short: "engineering: the floors and the squads to kill",
-      comment: `engineering. Once the party is ready the activity goes live. The bubble objective (done at its trigger, bound to the phase's location) with the floors' Fallen, released at the entrance volume or after 60 s (ours); then kill the engineering squads, after which the portal's end door is opened (when they are dead or after 120 s, ours).`,
+      comment: `engineering. Once the party is ready the activity goes live. The bubble objective (done at its trigger, bound to the phase's location) with the floors' Fallen, released at the entrance volume or after 60 s (ours); then kill the engineering squads, after which the portal's end door is opened (when they are dead or after 120 s, ours). The door is also opened if the location is not reached within 120 s (ours). The doors door_a_object and door_b_object are not written: their bundle (0xdf991594) is only in slice set 16, which the capture's run never enters.`,
       objectives: ["engineering_bubble_objective", "kill_squad_engineering"],
       areas: { engineering_bubble_objective: "engineering" },
       decls: [["location", "engineering"], ["objective", "obj_engineering_strike_phase"], ["object", "o_portal_end_door"], ...squads(...FLOOR1, ...HOLD)],
@@ -63,6 +63,11 @@ engineering_bubble_objective.announce()
 sleep_until_timeout(pt_engineering_entrance01.is_triggered(), 60)  # open value: ours
 ${EN}.begin_floor2()
 place_all(${list(FLOOR1)})
+sleep_until_timeout(engineering_bubble_objective.reached(), 120)  # open value: ours
+if not engineering_bubble_objective.reached():
+    # the door may stand before the volume
+    o_portal_end_door.create()
+    o_portal_end_door.set_device_position(1)
 sleep_until(engineering_bubble_objective.reached())
 engineering_bubble_objective.finish()
 kill_squad_engineering.announce()
