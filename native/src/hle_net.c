@@ -685,6 +685,7 @@ typedef struct {
     int has_len;
     u64 resp_len, resp_read;
     int resp_chunked, chunk_left, eof;
+    s32 read_error; // sticky; deliver bytes already copied before reporting failure
     u8* buf;
     size_t buf_len, buf_pos;
     u32 connect_timeout_us;
@@ -895,13 +896,17 @@ static ssize_t io_read(HttpObj* o, void* p, size_t n) {
         }
         return r;
     }
-    return recv(o->fd, p, n, 0);
+    ssize_t r;
+    do { r = recv(o->fd, p, n, 0); } while (r < 0 && errno == EINTR);
+    return r;
 }
 // buffered reads for the response
 static int fill(HttpObj* o) {
     if (o->buf_pos < o->buf_len) return 1;
     if (!o->buf) o->buf = malloc(65536);
+    if (!o->buf) { o->read_error = HTTP_ERR_NETWORK; return 0; }
     ssize_t r = io_read(o, o->buf, 65536);
+    if (r < 0) o->read_error = HTTP_ERR_NETWORK;
     if (r <= 0) return 0;
     o->buf_len = r;
     o->buf_pos = 0;
@@ -959,7 +964,7 @@ s32 sceHttpSendRequest(s32 id, const void* body, u64 size) {
     if (!o || o->kind != 3) return HTTP_ERR_INVALID_ID;
     http_close(o);
     o->status = 0; o->has_len = 0; o->resp_len = o->resp_read = 0; o->resp_chunked = 0;
-    o->chunk_left = 0; o->eof = 0; o->buf_len = o->buf_pos = 0;
+    o->chunk_left = 0; o->eof = 0; o->read_error = 0; o->buf_len = o->buf_pos = 0;
     for (int i = 0; i < o->nrhdr; i++) { free(o->rhdr[i].name); free(o->rhdr[i].value); }
     o->nrhdr = 0;
     s32 r = http_connect(o);
@@ -996,7 +1001,8 @@ s32 sceHttpSendRequest(s32 id, const void* body, u64 size) {
     }
     o->status = atoi(strchr(line, ' ') ? strchr(line, ' ') + 1 : "0");
     int conn_close = 1;
-    while (read_line(o, line, sizeof line) > 0) {
+    int line_size;
+    while ((line_size = read_line(o, line, sizeof line)) > 0) {
         char* c = strchr(line, ':');
         if (!c) continue;
         *c = 0;
@@ -1006,8 +1012,11 @@ s32 sceHttpSendRequest(s32 id, const void* body, u64 size) {
         if (!strcasecmp(line, "Content-Length")) { o->has_len = 1; o->resp_len = strtoull(v, NULL, 10); }
         if (!strcasecmp(line, "Transfer-Encoding") && strcasestr(v, "chunked")) o->resp_chunked = 1;
     }
+    if (line_size < 0) { o->status = 0; http_close(o); return o->read_error ? o->read_error : HTTP_ERR_BAD_RESPONSE; }
     (void)conn_close;
-    if (!strcmp(o->method, "HEAD") || o->status == 204 || o->status == 304) { o->has_len = 1; o->resp_len = 0; }
+    if (!strcmp(o->method, "HEAD") || o->status == 204 || o->status == 304) {
+        o->has_len = 1; o->resp_len = 0; o->resp_chunked = 0; // metadata may describe a body not sent
+    }
     d1_log("[http] %s %s://%s:%u%s -> %d%s", o->method, o->scheme, o->host, o->port, o->path, o->status,
            o->resp_chunked ? " (chunked)" : "");
     return 0;
@@ -1034,14 +1043,19 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
     HttpObj* o = http_get(id);
     if (!o) return HTTP_ERR_INVALID_ID;
     if (!o->status) return HTTP_ERR_BEFORE_SEND;
-    if (o->eof || !size) return 0;
+    if (!size) return 0;
+    if (o->read_error) return o->read_error;
+    if (o->eof) return 0;
     u64 got = 0;
     while (got < size) {
         if (o->resp_chunked) {
             if (o->chunk_left == 0) {
                 char line[128];
-                if (o->resp_read) read_line(o, line, sizeof line); // CRLF after the previous chunk
-                if (read_line(o, line, sizeof line) < 0) { o->eof = 1; break; }
+                if ((o->resp_read && read_line(o, line, sizeof line) != 0) ||
+                    read_line(o, line, sizeof line) <= 0) {
+                    if (!o->read_error) o->read_error = HTTP_ERR_BAD_RESPONSE;
+                    break;
+                }
                 o->chunk_left = (int)strtol(line, NULL, 16);
                 o->resp_read = 1;
                 if (o->chunk_left == 0) { o->eof = 1; break; }
@@ -1050,7 +1064,12 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
             o->eof = 1;
             break;
         }
-        if (!fill(o)) { o->eof = 1; break; }
+        if (!fill(o)) {
+            if (!o->read_error && (o->resp_chunked || (o->has_len && o->resp_read < o->resp_len)))
+                o->read_error = HTTP_ERR_BAD_RESPONSE;
+            o->eof = 1;
+            break;
+        }
         u64 avail = o->buf_len - o->buf_pos;
         u64 want = size - got;
         if (o->resp_chunked && want > (u64)o->chunk_left) want = o->chunk_left;
@@ -1063,7 +1082,7 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
         else o->resp_read += want;
         if (got && o->buf_pos >= o->buf_len && !o->resp_chunked) break; // return what we have
     }
-    return (s32)got;
+    return got ? (s32)got : o->read_error;
 }
 
 // URI helpers

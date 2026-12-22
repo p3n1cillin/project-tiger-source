@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Offline body-reader regression. The fake recv never opens a socket.
+#define _GNU_SOURCE
+#include <sys/socket.h>
+#include <assert.h>
+#include <errno.h>
+#include <string.h>
+#ifdef NDEBUG
+#error "This regression needs assertions"
+#endif
+static const char* wire;
+static int terminal, interrupt_once;
+static ssize_t scripted_recv(int fd, void* buf, size_t n, int flags) {
+    (void)fd; (void)flags;
+    if (interrupt_once) { interrupt_once = 0; errno = EINTR; return -1; }
+    if (wire && *wire) {
+        size_t len = strlen(wire);
+        if (len > n) len = n;
+        memcpy(buf, wire, len);
+        wire += len;
+        return (ssize_t)len;
+    }
+    errno = ECONNRESET;
+    return terminal;
+}
+#define recv scripted_recv
+#include "../src/hle_net.c"
+#undef recv
+static HttpObj request;
+static void start(const char* bytes, int declared, int chunked, int result) {
+    free(request.buf);
+    request = (HttpObj){ .kind=3, .status=200, .has_len=declared>=0,
+                         .resp_len=declared<0 ? 0 : (u64)declared, .resp_chunked=chunked };
+    http[1] = &request;
+    wire = bytes;
+    terminal = result;
+    interrupt_once = 0;
+}
+int main(void) {
+    u8 b[16];
+    start("abc", 3, 0, 0); interrupt_once = 1;
+    assert(sceHttpReadData(1,b,sizeof b)==3 && !memcmp(b,"abc",3));
+    assert(sceHttpReadData(1,b,sizeof b)==0);
+    start("ab", 3, 0, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("ab", -1, 0, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==0);
+    start("", -1, 0, -1);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
+    start("3\r\nab", -1, 1, -1);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && !memcmp(b,"ab",2));
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_NETWORK);
+    start("2\r\nab\r\n0\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==0);
+    start("2\r\nab", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==2 && sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    free(request.buf);
+    return 0;
+}
