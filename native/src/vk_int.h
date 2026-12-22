@@ -53,6 +53,12 @@ u32 d1vk_find_window(u32 bits);
 u64 d1vk_mem_table(void);          // device address of the GPU page table
 u64 d1vk_zero_page(void);          // device address of a page of zeros
 void d1vk_sync_memory(void);       // import new game mappings, refresh the page table
+// the geometry cache (vk.c)
+void d1vk_geo_init(int timeline);
+void d1vk_geo_use(u64 addr, u64 len);              // a draw reads vertices or constants here
+u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl);   // end of batch tl: copy what is queued
+void d1vk_geo_submit(u64 done, u64 tl);            // before batch tl is submitted
+void d1vk_geo_stats(double secs);
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off);
 
 // draw.c

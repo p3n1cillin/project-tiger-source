@@ -748,6 +748,7 @@ static void note_depth_surface(u32 reg) {
 }
 static void writeback_flush(void) {
     if (!g_nwb) return;
+    for (int i = 0; i < g_nwb; i++) d1_geo_drop(g_wb[i].a, g_wb[i].b - g_wb[i].a);
     end_rendering();
     memory_barrier();
     gp_copy(12);
@@ -762,10 +763,24 @@ static void writeback_flush(void) {
 static void wb_read(u64 a, u64 n) {
     for (int i = 0; i < g_nwb; i++) g_wb_hit |= a < g_wb[i].b && g_wb[i].a < a + n;
 }
-static void wb_read_vsharp(const u32* v) {
-    if ((v[3] >> 30) || !(v[3] & 7) || !(v[3] >> 15 & 15)) return;  // not a buffer descriptor (a pair of pointers has no data format)
+// the memory a buffer descriptor names; 0: not one (a pair of pointers has no data format)
+static int vsharp_range(const u32* v, u64* a, u64* n) {
+    if ((v[3] >> 30) || !(v[3] & 7) || !(v[3] >> 15 & 15)) return 0;
     u32 stride = (v[1] >> 16) & 0x3fff;
-    wb_read(v[0] | (u64)(v[1] & 0xffff) << 32, (u64)v[2] * (stride ? stride : 1));
+    *a = v[0] | (u64)(v[1] & 0xffff) << 32;
+    *n = (u64)v[2] * (stride ? stride : 1);
+    return 1;
+}
+static void wb_read_vsharp(const u32* v) {
+    u64 a, n;
+    if (vsharp_range(v, &a, &n)) wb_read(a, n);
+}
+// a draw's descriptor: its memory is a candidate for the geometry cache (not command streams,
+// which the game rewrites all the time)
+static u64 in_stream(u64 a);
+static void geo_vsharp(const u32* v) {
+    u64 a, n;
+    if (vsharp_range(v, &a, &n) && !in_stream(a)) d1vk_geo_use(a, n);
 }
 
 // Submit the batch being recorded. With wait, also wait until the GPU has finished all work
@@ -784,6 +799,7 @@ static void flush_locked_mode_(int wait) {
         D.pass_depth = NULL;
         Slot* sl = &D.slot[D.cur];
         gp_mark(0);
+        if (d1vk_geo_record(D.cb, D.tl_val + 1)) D.bar_tail = 0;
         if (sl->timed) vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, sl->qp, 1);
         vkEndCommandBuffer(D.cb);
         if (D.sh_gpu) {
@@ -794,6 +810,11 @@ static void flush_locked_mode_(int wait) {
         sl->ngarbage = D.ngarbage;
         D.ngarbage = 0;
         u64 tv = D.tl_val + 1;
+        if (D.tl) {
+            u64 done = 0;
+            vkGetSemaphoreCounterValue(D.dev, D.tl, &done);
+            d1vk_geo_submit(done, tv);
+        }
         VkTimelineSemaphoreSubmitInfo tsi = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, NULL, 0, NULL, 1, &tv};
         VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, 1, &D.cb, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
         pthread_mutex_lock(d1vk_lock());
@@ -911,6 +932,7 @@ static int g_ndumps;
 static u64 in_dump(u64 a, u64* end);
 static u64 g_unflat_draws, g_flat_draws;
 int d1_draw_ce_dump(u64 addr, const void* src, u64 len) {
+    d1_geo_drop(addr, len);  // the caller writes it, within a submission already looked at
     if (!D.ok || !D.sh_ok || !len || !d1vk_extra_ok()) return 0;
     // Flattened shaders took their copy of the tables when their draws were recorded: the
     // dump just goes to game memory (the caller writes it), as on the real GPU.
@@ -1208,6 +1230,7 @@ static void redirect_user(u32* u) {
 static void dma_note(const typeof(D.dma[0])* e);
 static void dma_prune(void);
 int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
+    d1_geo_drop(addr, len);
     if (!D.ok || !len) return 0;
     int taken = 0;
     pthread_mutex_lock(&D.m);
@@ -1369,6 +1392,7 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
         off = getenv("D1_SYNC_DMA") && atoi(getenv("D1_SYNC_DMA"));
         if (off) d1_log("[draw] D1_SYNC_DMA: DMA copies stop the GPU and run on the CPU (old way)");
     }
+    d1_geo_drop(dst, n);  // whether the copy goes into the batch or the caller does it
     if (off || !D.ok || !D.tl) return 0;
     // reasons a copy still runs the old way (stop, wait, CPU copy), counted for the log
     if (!n || n > (256u << 20)) { D.dma_why[0]++; return 0; }
@@ -3158,6 +3182,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     }
     u32 h = (u32)(((uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 52);
     if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
+    for (int i = 0; i < e->nvsh; i++) geo_vsharp(blk + e->vsh[i]);
     if (g_fc[h].e == e && g_fc[h].batch == D.flushes + 1 && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
         !memcmp(g_fc[h].raw, blk, e->flat_dwords * 4u)) {
         g_flat_reuse++;
@@ -3455,6 +3480,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     {
         u32 uv[16], up[16];
         memcpy(uv, &sh[0x4C], 64); memcpy(up, &sh[0x0C], 64);
+        for (int i = 0; i < 16; i += 4) { geo_vsharp(&uv[i]); geo_vsharp(&up[i]); }
         if (D.sh_ok) { snap_user_vsharps(uv); snap_user_vsharps(up); }
         if (D.nact && flat_dump_mode() != 3) { redirect_user(uv); redirect_user(up); }
         if (flat_dump_mode() == 1 && d1_draw_flatten()) { redirect_user_dumps(uv); redirect_user_dumps(up); }
@@ -3919,6 +3945,7 @@ int d1_draw_init(void) {
     }
     u32 sdefault[4] = {0x92, 0, 0x500000, 0};  // clamp, linear
     get_sampler(sdefault);
+    d1vk_geo_init(D.tl != VK_NULL_HANDLE);
     D.ok = 1;
     d1_log("[draw] draw execution ready (textures %s)", D.tex_on ? "read from game memory" : "off: grey stand-ins");
     return 0;
@@ -3969,6 +3996,7 @@ void d1_draw_stats(void) {
                    span / 1e9, D.wait_ns * pct, D.rec_ns * pct);
     }
     gp_report(span / 1e9);
+    d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = D.n_snap = D.n_snapcopy = D.snap_bytes = 0;
     D.t_last = t;

@@ -219,6 +219,7 @@ static void write_mem(u64 addr, u64 value, int bytes) {
         if (atomic_fetch_add(&warned, 1) < 8) d1_log("[gpu] skipped a write to unmapped 0x%lx", addr);
         return;
     }
+    d1_geo_drop(addr, bytes);
     if (bytes == 4) __atomic_store_n((u32*)addr, (u32)value, __ATOMIC_RELEASE);
     else __atomic_store_n((u64*)addr, value, __ATOMIC_RELEASE);
 }
@@ -802,7 +803,10 @@ static void* gpu_thread(void* arg) {
     return NULL;
 }
 
+static atomic_ullong g_work_pushed;
+u64 d1_gpu_work_count(void) { return atomic_load(&g_work_pushed); }
 static void work_push(const Work* w) {
+    atomic_fetch_add(&g_work_pushed, 1);  // after the game's writes for it
     if (g_wsync) { work_run(w); if (w->kind != W_RING) d1_render_flush_why(2); return; }
     pthread_mutex_lock(&g_wm);
     if (!g_wstarted && getenv("D1_GPU_SYNC")) {  // the old way: execute on the submitting thread

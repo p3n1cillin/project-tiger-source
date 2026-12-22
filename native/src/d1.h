@@ -130,6 +130,11 @@ const u32* d1_gpu_pages(u64* gen);  // physical page + 1 for each guest page, 0 
 int d1_gpu_regions(u64* gen, u64 (*out)[4], int max);  // current direct maps: {address, length, driver backing id, offset in it}
 u64 d1_dmem_extent(void);  // bytes of direct memory handed out so far
 u64 d1_dmem_size(void);
+// geometry cache (vk.c): [addr, addr+len) is about to be written by the GPU or the command
+// processor (other CPU writes are found by themselves), or its mapping changes
+void d1_geo_drop(u64 addr, u64 len);
+void d1_geo_unmap(u64 addr, u64 len);
+u64 d1_gpu_work_count(void);  // submissions queued for the GPU thread so far (hle_gpu.c)
 #define FILTER_VIDEO_OUT ((s16)-13)
 #define FILTER_GRAPHICS ((s16)-14)
 
@@ -152,6 +157,10 @@ Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
 void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
+// Windows' write watch: fn is called with each written 4 KiB page of [addr, addr+len) since it
+// was last asked (and with every page it cannot answer for); reset returns 0 when it took
+void d1w_written(u64 addr, u64 len, void (*fn)(u64 page, void* arg), void* arg);
+int d1w_watch_reset(u64 addr, u64 len);
 void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code);  // loader.c
 #endif
 

@@ -44,10 +44,17 @@ static void each_region(u64 a, u64 e, RegionFn fn, void* arg) {
     }
 }
 static void r_isfree(u64 b, u64 s, DWORD st, void* arg) { if (st != MEM_FREE) *(int*)arg = 0; }
+// The geometry cache (vk.c) asks which pages were written, which Windows tracks only for memory
+// reserved for it. D1_GEO_CACHE=0: not asked for.
+static DWORD write_watch(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_GEO_CACHE"); on = !e || strtoull(e, NULL, 10) != 0; }
+    return on ? MEM_WRITE_WATCH : 0;
+}
 static void r_reserve(u64 b, u64 s, DWORD st, void* arg) {
     if (st != MEM_FREE) return;
     u64 lo = b & ~(GRAN - 1), hi = (b + s + GRAN - 1) & ~(GRAN - 1);
-    VirtualAlloc((void*)lo, hi - lo, MEM_RESERVE, PAGE_NOACCESS);
+    VirtualAlloc((void*)lo, hi - lo, MEM_RESERVE | write_watch(), PAGE_NOACCESS);
 }
 static void r_decommit(u64 b, u64 s, DWORD st, void* arg) {
     if (st == MEM_COMMIT) VirtualFree((void*)b, s, MEM_DECOMMIT);
@@ -106,6 +113,36 @@ int mprotect(void* addr, size_t len, int prot) {
     return 0;
 }
 int madvise(void* addr, size_t len, int advice) { return 0; }  // no huge-page hints on Windows
+
+int d1w_watch_reset(u64 addr, u64 len) { return ResetWriteWatch((void*)addr, len) ? -1 : 0; }
+// one reservation's part: 0 when Windows answered
+static int written_in(u64 a, u64 e, void (*fn)(u64, void*), void* arg) {
+    void* pg[256];
+    for (;;) {
+        ULONG_PTR n = 256;
+        DWORD gran;
+        if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, (void*)a, e - a, pg, &n, &gran)) return -1;
+        for (ULONG_PTR i = 0; i < n; i++) fn((u64)pg[i], arg);
+        if (n < 256) return 0;
+    }
+}
+void d1w_written(u64 addr, u64 len, void (*fn)(u64 page, void* arg), void* arg) {
+    u64 a = addr, e = addr + len;
+    if (!written_in(a, e, fn, arg)) return;
+    while (a < e) {  // a query cannot span reservations: one at a time
+        MEMORY_BASIC_INFORMATION mi;
+        u64 end = a;
+        void* base = NULL;
+        while (end < e && VirtualQuery((void*)end, &mi, sizeof mi) && (end == a || mi.AllocationBase == base)) {
+            base = mi.AllocationBase;
+            end = (u64)mi.BaseAddress + mi.RegionSize;
+        }
+        if (end > e || end == a) end = e;
+        if (written_in(a, end, fn, arg))
+            for (u64 p = a; p < end; p += PAGE) fn(p, arg);  // unknown: count it as written
+        a = end;
+    }
+}
 
 // ------------------------------------------------------------------------------------------
 // files: positional I/O on a CRT fd
@@ -379,6 +416,7 @@ static DWORD WINAPI prof_thread(LPVOID arg) {
         total = lost = 0;
         t0 = GetTickCount64();
     }
+    return 0;  // not reached
 }
 
 // Call on the thread to be sampled.

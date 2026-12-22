@@ -1117,6 +1117,7 @@ static int map_common(void** addr, u64 len, int prot, int fixed, u64 align, int 
     maps_add((u64)r, len, off, prot, type, name);
     if (bk && nmaps && maps[nmaps - 1].start == (u64)r) maps[nmaps - 1].bk = bk;  // maps_add put it last
     pthread_mutex_unlock(&mem_lock);
+    d1_geo_unmap((u64)r, len);  // whatever was cached of an earlier mapping here
     *addr = r;
     return 0;
 }
@@ -1209,6 +1210,7 @@ s32 sceKernelReserveVirtualRange(void** addr, u64 len, int flags, u64 align) {
 HLE(libkernel)
 s32 sceKernelMunmap(void* addr, u64 len) {
     len = (len + 0x3fff) & ~0x3fffull;
+    d1_geo_unmap((u64)addr, len);
     pthread_mutex_lock(&mem_lock);
     munmap(addr, len);
     maps_remove((u64)addr, (u64)addr + len);
