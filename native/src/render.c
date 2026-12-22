@@ -289,12 +289,19 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
 static struct { StageKey k; ShaderEnt *base, *var; u64 sig; int same_refs; } g_prev[2];
 static int reusable(const ShaderEnt* e) { return e && !e->dead && code_same(e); }
 
+// Compare the cached key against live registers in place. On a hit there is no
+// reason to build a temporary StageKey and copy the entire PS input table.
+static int same_stage_key(const StageKey* k, u64 addr, u64 fetch, u32 ena, u32 input, const u32* cntl, u32 colf) {
+    static const u32 zero[32];
+    return k->addr == addr && k->fetch == fetch && k->ps_ena == ena && k->ps_addr == input &&
+           k->colf == d1_colf_key(colf) && !memcmp(k->cntl, cntl ? cntl : zero, sizeof k->cntl);
+}
+
 // Returns the stage's translation and leaves its image descriptors, as read now, in t.
 static ShaderEnt* translate(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, u32 t[][8]) {
     __typeof__(g_prev[0])* p = &g_prev[stage == GCN_STAGE_PS];
-    StageKey k = d1_stage_key(addr, fetch, ps_ena, ps_addr, ps_cntl, colf);
-    if (memcmp(&k, &p->k, sizeof k) || !reusable(p->base)) {
-        memcpy(&p->k, &k, sizeof k);
+    if (!same_stage_key(&p->k, addr, fetch, ps_ena, ps_addr, ps_cntl, colf) || !reusable(p->base)) {
+        p->k = d1_stage_key(addr, fetch, ps_ena, ps_addr, ps_cntl, colf);
         p->base = translate_one(addr, fetch, stage, user, ps_ena, ps_addr, ps_cntl, colf, ~0ull);
         p->var = NULL;
     }

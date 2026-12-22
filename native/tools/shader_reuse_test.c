@@ -21,7 +21,25 @@ static ShaderEnt* get(size_t index) {
     return translate_one((uintptr_t)program[index], 0, GCN_STAGE_PS, user, 0, 0, cntl, 4 | (6 << 4), ~0ull);
 }
 
+// Reference is the previous full StageKey construction + byte comparison. Check each
+// input register independently, NULL vs zero controls, and normalized export formats.
+static void check_stage_keys(void) {
+    u32 ctrl[32] = {0};
+    StageKey k = d1_stage_key(256, 512, 1, 2, NULL, 4);
+    for (int i = 0; i < 39; i++) {
+        u64 addr = i == 32 ? 768 : 256, fetch = i == 33 ? 0 : 512;
+        u32 ena = i == 34 ? 0 : 1, input = i == 35 ? 0 : 2;
+        u32 fmt = i == 36 ? 6 : i == 37 ? 3 : 4;
+        if (i < 32) ctrl[i] = 1;
+        const u32* ptr = i == 38 ? NULL : ctrl;
+        StageKey ref = d1_stage_key(addr, fetch, ena, input, ptr, fmt);
+        assert(same_stage_key(&k, addr, fetch, ena, input, ptr, fmt) == !memcmp(&ref, &k, sizeof k));
+        if (i < 32) ctrl[i] = 0;
+    }
+}
+
 int main(void) {
+    check_stage_keys();
     // The existing normalized_test instruction sequence: VOP2, export, end.
     const u32 original[] = {(45u << 25) | 256, 0xf8000c1f, 0, 0xbf810000};
     memcpy(program[0], original, sizeof original);
