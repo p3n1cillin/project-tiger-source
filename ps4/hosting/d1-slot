@@ -138,6 +138,10 @@ if [[ $dry == 1 ]]; then
   exit 0
 fi
 
+# The set is ready when this port answers, so nothing else may be answering on it before the set starts.
+port=443; [[ ${D1H_TEST:-} == 1 ]] && port=${D1H_READY_PORT:-$port}
+(exec 3<>"/dev/tcp/$D1R_LAB_ADDR/$port") 2>/dev/null && die "another program already answers on port $port of slot $slot"
+
 d1h_mkdir 700 "$D1H_SRV_GROUP" "$D1R_STORE_DIR"
 d1h_mkdir 2750 "${D1H_REPORT_GROUP:-$D1H_SRV_GROUP}" "$LOG_ROOT/$D1R_TESTER"
 d1h_mkdir 2750 "${D1H_REPORT_GROUP:-$D1H_SRV_GROUP}" "$D1R_LOG_DIR"
@@ -190,8 +194,8 @@ fi
 # --ready-timeout. The lock goes first: a stop must not wait for this.
 exec 9>&-
 if [[ -n $D1H_LOCKD ]]; then rm -rf "$D1H_LOCKD"; trap - EXIT; fi
-SECONDS=0; port=443; bound=280   # the relay's --ready-timeout is 300
-if [[ ${D1H_TEST:-} == 1 ]]; then port=${D1H_READY_PORT:-$port}; bound=${D1H_START_WAIT:-$bound}; fi
+SECONDS=0; bound=280   # the relay's --ready-timeout is 300
+if [[ ${D1H_TEST:-} == 1 ]]; then bound=${D1H_START_WAIT:-$bound}; fi
 set_ended() {
   if [[ $sup == systemd ]]; then
     # "activating" is still starting, and so is "inactive" while the --no-block start job is queued.
@@ -202,7 +206,8 @@ set_ended() {
   fi
 }
 while (( SECONDS < bound )); do
-  (exec 3<>"/dev/tcp/$D1R_LAB_ADDR/$port") 2>/dev/null && exit 0
+  # Another program may hold the port: an answer counts only while the set itself runs.
+  (exec 3<>"/dev/tcp/$D1R_LAB_ADDR/$port") 2>/dev/null && ! set_ended && exit 0
   if set_ended; then echo "d1-slot: the set in slot $slot ended before it answered on port $port" >&2; exit 1; fi
   sleep 1
 done

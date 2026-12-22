@@ -15,6 +15,7 @@ import socket
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 
@@ -398,11 +399,24 @@ class ProcessSupervisor(unittest.TestCase):
     def test_start_returns_as_soon_as_the_set_answers(self):
         with socket.socket() as s:
             s.bind(('127.77.2.2', 0))
-            s.listen()
+            # answers only once the set runs: its pid file is there
+            answer = threading.Thread(target=lambda: wait_for(self.pidfile.exists) and s.listen(), daemon=True)
+            answer.start()
             began = time.time()
             r = self.slot('start', D1H_START_WAIT='60', D1H_READY_PORT=str(s.getsockname()[1]))
+            answer.join(20)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertLess(time.time() - began, 20)
+
+    def test_a_port_another_program_holds_refuses_the_start(self):
+        with socket.socket() as s:
+            s.bind(('127.77.2.2', 0))
+            s.listen()
+            r = self.slot('start', D1H_START_WAIT='60', D1H_READY_PORT=str(s.getsockname()[1]))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn('another program already answers', r.stderr)
+        self.assertFalse(self.pidfile.exists())
+        self.assertFalse((self.envdir / '2.env').exists())
 
     def test_a_stop_is_not_blocked_by_a_waiting_start(self):
         for mode in ('', 'mkdir'):
