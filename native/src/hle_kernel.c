@@ -266,7 +266,7 @@ static void ws_report(void) {
     if (g_ws_on <= 0) return;
     pthread_mutex_lock(&g_ws_m);
     WsSite* t = g_ws;
-    for (int k = 0; k < 10; k++) {
+    for (int k = 0; k < 40; k++) {
         int b = -1;
         for (int i = 0; i < 256; i++) if (t[i].n && (b < 0 || t[i].ns > t[b].ns)) b = i;
         if (b < 0) break;
@@ -1028,9 +1028,6 @@ int d1_gpu_regions(u64* gen, u64 (*out)[4], int max) {
     pthread_mutex_unlock(&mem_lock);
     return n;
 }
-const u32* d1_gpu_pages(u64* gen) { *gen = __atomic_load_n(&g_pages_gen, __ATOMIC_ACQUIRE); return g_pages; }
-u64 d1_dmem_extent(void) { return __atomic_load_n(&dmem_cursor, __ATOMIC_ACQUIRE); }
-u64 d1_dmem_size(void) { return DMEM_SIZE; }
 
 static int host_prot(int p) {
     int r = 0;
@@ -1117,23 +1114,43 @@ static int map_common(void** addr, u64 len, int prot, int fixed, u64 align, int 
     maps_add((u64)r, len, off, prot, type, name);
     if (bk && nmaps && maps[nmaps - 1].start == (u64)r) maps[nmaps - 1].bk = bk;  // maps_add put it last
     pthread_mutex_unlock(&mem_lock);
+    d1_geo_unmap((u64)r, len);  // whatever was cached of an earlier mapping here
     *addr = r;
     return 0;
 }
 
 // Is [addr, addr+len) inside memory the game mapped (or a game module)? Used by the null GPU so a
 // stale packet can't scribble over random memory.
+typedef struct { u64 s[4], e[4], gen; int next; u32 tid; } MemOk;  // the last maps a thread found valid
+// This thread's MemOk, or NULL. MinGW's thread-locals are a function call each (__emutls_get_address,
+// several percent of the GPU thread), so on Windows it is a table by thread id, read from the TEB.
+static MemOk* mem_ok(void) {
+#ifdef _WIN32
+    static MemOk t[64];
+    u32 tid;
+    __asm__("movl %%gs:0x48, %0" : "=r"(tid));
+    MemOk* c = &t[(tid >> 2) & 63];
+    u32 owner = __atomic_load_n(&c->tid, __ATOMIC_RELAXED);
+    if (owner == tid) return c;
+    // claimed once and never given up, so no two live threads ever write one entry
+    if (!owner && __atomic_compare_exchange_n(&c->tid, &owner, tid, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) return c;
+    return NULL;
+#else
+    static __thread MemOk c;
+    return &c;
+#endif
+}
 int d1_mem_valid(u64 addr, u64 len) {
     if (!addr) return 0;
-    // the last maps this thread found valid, while the maps haven't changed (the GPU thread asks
-    // many times a frame, mostly about the same few maps)
-    static __thread u64 c_s[4], c_e[4], c_gen;
-    static __thread int c_next;
+    // the last maps this thread found valid, while the maps haven't changed (g_maps_gen): the GPU
+    // thread asks many times a frame, mostly about the same few maps
+    MemOk none = {0}, *c = mem_ok();
+    if (!c) c = &none;
     u64 gen = __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE);
-    if (c_gen == gen) {
+    if (c->gen == gen) {
         for (int i = 0; i < 4; i++)
-            if (addr >= c_s[i] && addr + len <= c_e[i]) return 1;
-    } else { memset(c_e, 0, sizeof c_e); memset(c_s, 0, sizeof c_s); c_gen = gen; }
+            if (addr >= c->s[i] && addr + len <= c->e[i]) return 1;
+    } else { memset(c->e, 0, sizeof c->e); memset(c->s, 0, sizeof c->s); c->gen = gen; }
     Module* m = d1_module_by_addr(addr);
     if (m) return addr + len <= m->base + m->size;
     int ok = 0;
@@ -1142,7 +1159,7 @@ int d1_mem_valid(u64 addr, u64 len) {
     for (int i = 0; i < nmaps; i++)
         if (addr >= maps[i].start && addr + len <= maps[i].end && maps[i].type != 2) {
             ok = 1;
-            if (gen == c_gen) { c_s[c_next] = maps[i].start; c_e[c_next] = maps[i].end; c_next = (c_next + 1) & 3; }
+            if (gen == c->gen) { c->s[c->next] = maps[i].start; c->e[c->next] = maps[i].end; c->next = (c->next + 1) & 3; }
             break;
         }
     pthread_mutex_unlock(&mem_lock);
@@ -1209,6 +1226,7 @@ s32 sceKernelReserveVirtualRange(void** addr, u64 len, int flags, u64 align) {
 HLE(libkernel)
 s32 sceKernelMunmap(void* addr, u64 len) {
     len = (len + 0x3fff) & ~0x3fffull;
+    d1_geo_unmap((u64)addr, len);
     pthread_mutex_lock(&mem_lock);
     munmap(addr, len);
     maps_remove((u64)addr, (u64)addr + len);
@@ -1406,15 +1424,27 @@ s32 sceKernelClose(int fd) { return close(fd) ? kerr_errno(errno) : 0; }
 HLE(libScePosix, close)
 int hle_posix_close(int fd) { return close(fd) ? posix_fail(errno) : 0; }
 HLE(libkernel)
-s64 sceKernelRead(int fd, void* buf, u64 n) { ssize_t r = read(fd, buf, n); return r < 0 ? kerr_errno(errno) : r; }
+s64 sceKernelRead(int fd, void* buf, u64 n) {
+    ssize_t r = read(fd, buf, n);
+    if (r > 0) d1_draw_note_cpu_write((u64)(uintptr_t)buf, (u64)r);
+    return r < 0 ? kerr_errno(errno) : r;
+}
 HLE(libScePosix, read)
-s64 hle_posix_read(int fd, void* buf, u64 n) { ssize_t r = read(fd, buf, n); return r < 0 ? posix_fail(errno) : r; }
+s64 hle_posix_read(int fd, void* buf, u64 n) {
+    ssize_t r = read(fd, buf, n);
+    if (r > 0) d1_draw_note_cpu_write((u64)(uintptr_t)buf, (u64)r);
+    return r < 0 ? posix_fail(errno) : r;
+}
 HLE(libkernel)
 s64 sceKernelWrite(int fd, const void* buf, u64 n) { ssize_t r = write(fd, buf, n); return r < 0 ? kerr_errno(errno) : r; }
 HLE(libScePosix, write)
 s64 hle_posix_write(int fd, const void* buf, u64 n) { ssize_t r = write(fd, buf, n); return r < 0 ? posix_fail(errno) : r; }
 HLE(libkernel)
-s64 sceKernelPread(int fd, void* buf, u64 n, s64 off) { ssize_t r = pread(fd, buf, n, off); return r < 0 ? kerr_errno(errno) : r; }
+s64 sceKernelPread(int fd, void* buf, u64 n, s64 off) {
+    ssize_t r = pread(fd, buf, n, off);
+    if (r > 0) d1_draw_note_cpu_write((u64)(uintptr_t)buf, (u64)r);
+    return r < 0 ? kerr_errno(errno) : r;
+}
 HLE(libkernel)
 s64 sceKernelPwrite(int fd, const void* buf, u64 n, s64 off) { ssize_t r = pwrite(fd, buf, n, off); return r < 0 ? kerr_errno(errno) : r; }
 HLE(libkernel)

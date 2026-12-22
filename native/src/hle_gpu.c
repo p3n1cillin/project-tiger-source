@@ -15,7 +15,13 @@
 #include "d1.h"
 #include "render_int.h"
 
-static atomic_ullong g_submits, g_eops, g_flips;
+static atomic_ullong g_submits, g_eops, g_flips, g_flip_wait_ns;
+static int d1_flip_ahead_cfg(void) {
+    static int ahead = -1;
+    if (ahead < 0) { const char* e = getenv("D1_FLIP_AHEAD"); ahead = e && *e ? atoi(e) : 1; if (ahead < 0) ahead = 0; if (ahead > 7) ahead = 7; }
+    return ahead;
+}
+static u64 now_mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (u64)t.tv_sec * 1000000000ull + t.tv_nsec; }
 static int g_gpu_log_once[256];
 
 static u64 gpu_clock(void) {
@@ -23,6 +29,136 @@ static u64 gpu_clock(void) {
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec * 1000000000ull + t.tv_nsec;
 }
+
+// ==========================================================================================
+// D1_FRAME_TIMELINE=1: one record per flip (ns, QueryPerformanceCounter), summarised every 5 s.
+//   sub: the game calls submit-and-flip      rs/re: the GPU thread starts / finishes the frame's work
+//   busy/idle: the GPU thread working / waiting for the game's submits within that span
+//   qs: last vkQueueSubmit of the frame      gd: the interrupt thread sees the GPU finished it
+//   ps/pe: the vblank thread starts / ends the present
+#define FTL_N 2048
+typedef struct { u64 sub, rs, re, busy, idle, qs, qs0, tv, tv0, gd, gpu, ps, pe; } FtlFrame;
+static FtlFrame g_ftl[FTL_N];
+static u64 g_ftl_sub_n, g_ftl_rec_n, g_ftl_pres_n, g_ftl_read_n, g_ftl_subst_n, g_ftl_last_sum;
+static int g_ftl_on = -1;
+static pthread_mutex_t g_ftl_m = PTHREAD_MUTEX_INITIALIZER;
+u64 d1_ftl_now(void) {
+    if (g_ftl_on < 0) { const char* e = getenv("D1_FRAME_TIMELINE"); g_ftl_on = e && *e == '1'; }
+    if (!g_ftl_on) return 0;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC_RAW, &t);
+    return (u64)t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+#define FTL(n) g_ftl[(n) % FTL_N]
+static void ftl_busy(u64 t0) {  // the GPU thread worked from t0 until now, on the frame it is recording
+    if (!t0) return;
+    u64 t1 = d1_ftl_now();
+    pthread_mutex_lock(&g_ftl_m);
+    FtlFrame* f = &FTL(g_ftl_rec_n);
+    if (!f->rs) f->rs = t0;
+    f->busy += t1 - t0;
+    g_ftl_subst_n = g_ftl_rec_n;
+    pthread_mutex_unlock(&g_ftl_m);
+}
+static void ftl_idle(u64 t0) {  // ... waited for work from t0 until now
+    if (!t0) return;
+    u64 t1 = d1_ftl_now();
+    pthread_mutex_lock(&g_ftl_m);
+    FTL(g_ftl_rec_n).idle += t1 - t0;
+    pthread_mutex_unlock(&g_ftl_m);
+}
+static void ftl_recorded(void) {  // the flip's work and the submit after it are done: next frame
+    u64 t = d1_ftl_now();
+    if (!t) return;
+    pthread_mutex_lock(&g_ftl_m);
+    FTL(g_ftl_rec_n).re = t;
+    g_ftl_rec_n++;
+    pthread_mutex_unlock(&g_ftl_m);
+}
+void d1_ftl_qsubmit(u64 tl) {  // draw.c: a batch went to the queue (any thread); it belongs to the frame being recorded
+    u64 t = d1_ftl_now();
+    if (!t) return;
+    pthread_mutex_lock(&g_ftl_m);
+    FtlFrame* f = &FTL(g_ftl_subst_n);
+    f->qs = t;
+    f->tv = tl;
+    if (!f->tv0) { f->tv0 = tl; f->qs0 = t; }
+    pthread_mutex_unlock(&g_ftl_m);
+}
+void d1_ftl_gpu_time(u64 tv, u64 ns) {  // draw.c: a batch (timeline value tv) took ns on the GPU
+    if (!g_ftl_on) return;
+    pthread_mutex_lock(&g_ftl_m);
+    for (u64 n = g_ftl_rec_n > 64 ? g_ftl_rec_n - 64 : 0; n <= g_ftl_rec_n; n++)
+        if (FTL(n).tv0 && tv >= FTL(n).tv0 && tv <= FTL(n).tv) { FTL(n).gpu += ns; break; }
+    pthread_mutex_unlock(&g_ftl_m);
+}
+static void ftl_gpu_done(u64 tv) {  // the interrupt thread saw the timeline reach tv
+    u64 t = d1_ftl_now();
+    if (!t || !tv) return;
+    pthread_mutex_lock(&g_ftl_m);
+    for (u64 n = g_ftl_rec_n > 16 ? g_ftl_rec_n - 16 : 0; n <= g_ftl_rec_n; n++)
+        if (FTL(n).tv && FTL(n).tv <= tv && !FTL(n).gd) FTL(n).gd = t;
+    pthread_mutex_unlock(&g_ftl_m);
+}
+static void ftl_guest_flip(void) {  // the game's submit-and-flip call
+    u64 t = d1_ftl_now();
+    if (!t) return;
+    pthread_mutex_lock(&g_ftl_m);
+    FTL(g_ftl_sub_n++).sub = t;
+    pthread_mutex_unlock(&g_ftl_m);
+}
+static int u64cmp(const void* a, const void* b) { u64 x = *(const u64*)a, y = *(const u64*)b; return x < y ? -1 : x > y; }
+static void ftl_summary(u64 from, u64 to) {  // frames [from, to), all presented; called with g_ftl_m held
+    enum { M = 10 };
+    static const char* nm[M] = {"interval", "game-flips", "gpu-thread-busy", "gpu-thread-idle", "flip-to-recorded", "submit-to-gpu-done",
+                                "flip-to-present", "present-call", "gpu-exec", "first-submit-to-done"};
+    static u64 v[M][FTL_N];
+    int c[M] = {0};
+    for (u64 k = from; k < to; k++) {
+        FtlFrame *a = &FTL(k), *b = &FTL(k - 1);
+        if (!a->pe || !b->pe || !a->sub || !b->sub || !a->re) continue;
+        v[0][c[0]++] = a->pe - b->pe;
+        v[1][c[1]++] = a->sub - b->sub;
+        v[2][c[2]++] = a->busy;
+        v[3][c[3]++] = a->idle;
+        v[4][c[4]++] = a->re > a->sub ? a->re - a->sub : 0;
+        if (a->qs && a->gd > a->qs) v[5][c[5]++] = a->gd - a->qs;
+        v[6][c[6]++] = a->ps > a->sub ? a->ps - a->sub : 0;
+        v[7][c[7]++] = a->pe - a->ps;
+        if (a->gpu) v[8][c[8]++] = a->gpu;
+        if (a->qs0 && a->gd > a->qs0) v[9][c[9]++] = a->gd - a->qs0;
+    }
+    if (c[0] < 20) return;
+    char o[500]; int oo = 0;
+    double med[M] = {0};
+    for (int i = 0; i < M; i++) {
+        if (!c[i]) continue;
+        qsort(v[i], c[i], sizeof(u64), u64cmp);
+        med[i] = v[i][c[i] / 2] / 1e6;
+        oo += snprintf(o + oo, sizeof o - oo, " %s %.2f/%.2f", nm[i], med[i], v[i][c[i] * 95 / 100] / 1e6);
+    }
+    const char* why = med[2] >= 0.7 * med[0] ? "GPU thread recording draws (busy >= 70% of the interval)"
+                      : med[3] >= 0.3 * med[0] ? "the game (GPU thread idle >= 30% of the interval, waiting for submits)"
+                      : med[5] >= 0.7 * med[0] ? "GPU execution" : med[7] >= 0.5 * med[0] ? "the present call" : "none clear";
+    d1_log("[timeline] %d frames, ms median/p95:%s", c[0], o);
+    d1_log("[timeline] limiting stage: %s", why);
+}
+static void ftl_present(u64 ps, u64 k) {  // the vblank thread presented frame k, from ps until now
+    if (!ps) return;
+    u64 pe = d1_ftl_now();
+    pthread_mutex_lock(&g_ftl_m);
+    if (k + 1 > g_ftl_pres_n) g_ftl_pres_n = k + 1;
+    FtlFrame* f = &FTL(k);
+    f->ps = ps; f->pe = pe;
+    memset(&FTL(k + FTL_N / 2), 0, sizeof(FtlFrame));  // a slot well ahead of everything in flight, ready for its frame
+    if (pe - g_ftl_last_sum > 5000000000ull) {
+        if (g_ftl_last_sum) ftl_summary(g_ftl_pres_n - g_ftl_read_n > FTL_N / 2 ? g_ftl_pres_n - FTL_N / 2 : g_ftl_read_n + 1, g_ftl_pres_n);
+        g_ftl_last_sum = pe;
+        g_ftl_read_n = g_ftl_pres_n - 1;
+    }
+    pthread_mutex_unlock(&g_ftl_m);
+}
+
 
 static void irq_now(u64 id) {
     atomic_fetch_add(&g_eops, 1);
@@ -48,7 +184,7 @@ static void* irq_thread(void* a) {
         while (g_iqh == g_iqt) pthread_cond_wait(&g_iqc, &g_iqm);
         u64 tv = g_iq[g_iqh % IRQQ].tv, id = g_iq[g_iqh % IRQQ].id;
         pthread_mutex_unlock(&g_iqm);
-        if (tv) d1_render_wait_done(tv);
+        if (tv) { d1_render_wait_done(tv); ftl_gpu_done(tv); }
         irq_now(id);
         pthread_mutex_lock(&g_iqm);
         g_iqh++;
@@ -89,6 +225,7 @@ static void write_mem(u64 addr, u64 value, int bytes) {
         if (atomic_fetch_add(&warned, 1) < 8) d1_log("[gpu] skipped a write to unmapped 0x%lx", addr);
         return;
     }
+    d1_geo_drop(addr, bytes);
     if (bytes == 4) __atomic_store_n((u32*)addr, (u32)value, __ATOMIC_RELEASE);
     else __atomic_store_n((u64*)addr, value, __ATOMIC_RELEASE);
 }
@@ -181,6 +318,9 @@ static void set_regs(u32* file, u32 nfile, u32 base, const u32* b, u32 count) {
 // to enter (via *ib, *ib_n), or 0.
 static void exec_packet(u32 op, u32 count, const u32* b, u64 irq_id, const u32** ib, u64* ib_n) {
     default_state();
+    switch (op) {  // SURFACE_SYNC, EVENT_WRITE(_EOP, _EOS), RELEASE_MEM, ACQUIRE_MEM, WAIT_REG_MEM, PFP_SYNC_ME
+    case 0x43: case 0x46: case OP_EOP: case OP_EOS: case 0x49: case 0x58: case 0x3C: case 0x42: d1_draw_note_sync();
+    }
     switch (op) {
     case OP_EOP: {
         u64 addr = b[1] | ((u64)(b[2] & 0xffff) << 32);
@@ -258,7 +398,6 @@ static void exec_packet(u32 op, u32 count, const u32* b, u64 irq_id, const u32**
         else { di.index_addr = g_index_base + (u64)b[1] * g_index_size; di.count = b[2]; }
         if (di.index_addr && !d1_mem_valid(di.index_addr, (u64)di.count * di.index_size)) di.index_addr = 0, di.count = 0;
         if (di.count) d1_render_draw(g_ctx, g_sh, g_uc, &di);
-        d1_render_tex_census(g_sh);
         break;
     }
     case 0x15: d1_render_dispatch(g_sh, b[0], b[1], b[2], 0); break;  // DISPATCH_DIRECT
@@ -390,28 +529,13 @@ static struct {
     FlipStatus st;
     int prev;
     // pending flips, completed at vblank
-    struct { int idx; s64 arg; } q[32];
+    struct { int idx; s64 arg; u64 tv, ftl; } q[32];  // tv: GPU batch value that finishes the frame; ftl: the timeline frame
     int qh, qt;
     int open;
     // registered display buffers
     u64 buf[NUM_LABELS];
     u32 w, h, pitch, fmt, tmode;
 } vo = {.m = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER, .prev = -1};
-
-// D1_VK_TEST=1: the CPU paints the display buffer before it is shown. Checks guest memory ->
-// Vulkan -> window without any GPU emulation (the null GPU never writes display buffers).
-static void test_pattern(u64 addr, u32 w, u32 h, u32 pitch) {
-    static u32 t;
-    t++;
-    if (!d1_mem_valid(addr, (u64)pitch * h * 4)) return;
-    u32* p = (u32*)addr;
-    for (u32 y = 0; y < h; y++)
-        for (u32 x = 0; x < w; x++) {
-            u32 r = (x * 255 / w), g = (y * 255 / h), b = ((x + y + t * 4) & 255);
-            if (((x + t * 2) / 64 + y / 64) % 2 == 0) b = 255 - b;
-            p[y * pitch + x] = 0xff000000u | r << 16 | g << 8 | b;  // A8R8G8B8 in memory: B G R A
-        }
-}
 
 static void* vblank_thread(void* a) {
     pthread_setname_np(pthread_self(), "d1:vblank");
@@ -440,7 +564,34 @@ static void* vblank_thread(void* a) {
         }
         int idx = vo.q[vo.qh].idx;
         s64 arg = vo.q[vo.qh].arg;
+        u64 tv = vo.q[vo.qh].tv;
+        u64 ftl_n = vo.q[vo.qh].ftl;
         vo.qh = (vo.qh + 1) % 32;
+        u64 shown = idx >= 0 && idx < NUM_LABELS ? vo.buf[idx] : 0;
+        u32 w = vo.w, h = vo.h, pitch = vo.pitch;
+        pthread_mutex_unlock(&vo.m);
+        // the present goes into the GPU queue behind the frame's work, so it needn't wait
+        if (d1_vk_ready()) {
+            u64 ftl0 = d1_ftl_now();
+            d1_vk_present(shown, w, h, pitch);
+            ftl_present(ftl0, ftl_n);
+        }
+        // On the PS4 a flip completes after the GPU has finished the frame, and the game takes
+        // the flip as leave to reuse that frame's memory (constants, dynamic buffers). Telling it
+        // before our GPU is done let it overwrite data the frame was still being drawn with:
+        // single wrong frames (dark, smeared sky, stray triangles). So wait for the frame first.
+        // The wait is for the frame D1_FLIP_AHEAD flips back (default 1): the game may build one
+        // frame while the GPU draws the one before, as on the PS4 (where the GPU keeps a frame
+        // queued), instead of the GPU going idle while the game starts each frame.
+        {
+            static u64 hist[8];
+            static unsigned nh;
+            int ahead = d1_flip_ahead_cfg();
+            hist[nh++ & 7] = tv;
+            u64 wv = nh > (unsigned)ahead ? hist[(nh - 1 - ahead) & 7] : 0;
+            if (wv) { u64 t0 = now_mono(); d1_render_wait_done(wv); atomic_fetch_add(&g_flip_wait_ns, now_mono() - t0); }
+        }
+        pthread_mutex_lock(&vo.m);
         vo.st.count++;
         vo.st.process_time = 0;
         vo.st.tsc = __rdtsc();
@@ -450,13 +601,7 @@ static void* vblank_thread(void* a) {
         if (vo.st.flip_pending_num > 0) vo.st.flip_pending_num--;
         if (vo.prev >= 0 && vo.prev < NUM_LABELS && vo.prev != idx) vo.labels[vo.prev] = 0;
         vo.prev = idx;
-        u64 shown = idx >= 0 && idx < NUM_LABELS ? vo.buf[idx] : 0;
-        u32 w = vo.w, h = vo.h, pitch = vo.pitch;
         pthread_mutex_unlock(&vo.m);
-        if (d1_vk_ready()) {
-            if (shown && getenv("D1_VK_TEST")) test_pattern(shown, w, h, pitch);
-            d1_vk_present(shown, w, h, pitch);
-        }
         atomic_fetch_add(&g_flips, 1);
         d1_eq_trigger(6 /*flip*/, FILTER_VIDEO_OUT, 6 | ((u64)arg << 16), 1);
     }
@@ -473,13 +618,18 @@ int d1_video_display_index(u64 addr) {
 
 static void queue_flip(int idx, s64 arg) {
     d1_render_frame();
+    // submit what is left of the frame; the vblank thread completes the flip once it has run
+    // (D1_FLIP_EARLY=1: complete it at once, as before)
+    static int early = -1;
+    if (early < 0) { const char* e = getenv("D1_FLIP_EARLY"); early = e && *e == '1'; }
+    u64 tv = early ? 0 : d1_render_flush_async();
     pthread_mutex_lock(&vo.m);
     if (idx >= 0 && idx < NUM_LABELS) vo.labels[idx] = 1; // buffer is in use until replaced
     vo.st.flip_pending_num++;
     vo.st.gc_queue_num++;
     vo.st.submit_tsc = __rdtsc();
     int nt = (vo.qt + 1) % 32;
-    if (nt != vo.qh) { vo.q[vo.qt].idx = idx; vo.q[vo.qt].arg = arg; vo.qt = nt; }
+    if (nt != vo.qh) { vo.q[vo.qt].idx = idx; vo.q[vo.qt].arg = arg; vo.q[vo.qt].tv = tv; vo.q[vo.qt].ftl = g_ftl_rec_n; vo.qt = nt; }
     pthread_cond_signal(&vo.cv);
     pthread_mutex_unlock(&vo.m);
 }
@@ -631,36 +781,53 @@ void d1_gpu_frame_stats(void) {
         if (n && o < 200) o += snprintf(b + o, sizeof b - o, " %d:%lu", i, n);
     }
     if (o) d1_log("[gpu] frames by command buffers submitted (count:frames):%s", b);
+    {
+        static u64 last_f;
+        u64 f = atomic_load(&g_flips), ns = atomic_exchange(&g_flip_wait_ns, 0);
+        if (f > last_f) d1_log("[gpu] flips held for the GPU (to at most %d frame ahead): %.2f ms each on average", d1_flip_ahead_cfg(), ns / 1e6 / (double)(f - last_f));
+        last_f = f;
+    }
 }
+#ifdef _WIN32
+void d1w_prof_start(void);  // win32.c
+#endif
 static void* gpu_thread(void* arg) {
     (void)arg;
     pthread_setname_np(pthread_self(), "d1 GPU");
+#ifdef _WIN32
+    d1w_prof_start();
+#endif
     for (;;) {
         pthread_mutex_lock(&g_wm);
+        u64 ti = d1_ftl_now();
         while (g_wh == g_wt) pthread_cond_wait(&g_wc, &g_wm);
         Work w = g_wq[g_wh % WQ];
         pthread_mutex_unlock(&g_wm);
+        ftl_idle(ti);
+        u64 tw = d1_ftl_now();
         work_run(&w);
+        ftl_busy(tw);
         pthread_mutex_lock(&g_wm);
         g_wh++;
         int idle = g_wh == g_wt;
         pthread_cond_broadcast(&g_wspace);
         pthread_mutex_unlock(&g_wm);
-        if (idle) d1_render_flush_why(2);  // nothing more queued: let the GPU run what we have
+        if (idle) {
+            u64 tf = d1_ftl_now();
+            d1_render_flush_why(2);  // nothing more queued: let the GPU run what we have
+            ftl_busy(tf);
+        }
+        if (w.kind == W_FLIP || w.kind == W_RFLIP) ftl_recorded();
     }
     return NULL;
 }
 
+static atomic_ullong g_work_pushed;
+u64 d1_gpu_work_count(void) { return atomic_load(&g_work_pushed); }
 static void work_push(const Work* w) {
+    atomic_fetch_add(&g_work_pushed, 1);  // after the game's writes for it
     if (g_wsync) { work_run(w); if (w->kind != W_RING) d1_render_flush_why(2); return; }
     pthread_mutex_lock(&g_wm);
-    if (!g_wstarted && getenv("D1_GPU_SYNC")) {  // the old way: execute on the submitting thread
-        g_wstarted = g_wsync = 1;
-        d1_log("[gpu] D1_GPU_SYNC: command buffers run on the game's submitting thread");
-        pthread_mutex_unlock(&g_wm);
-        work_push(w);
-        return;
-    }
     if (!g_wstarted) {
         g_wstarted = 1;
         d1_log("[gpu] GPU thread started: submissions are queued and executed in order");
@@ -700,6 +867,7 @@ s32 sceGnmSubmitCommandBuffers(u32 count, u32** dcb, const u32* dsz, u32** ccb, 
 HLE(libSceGnmDriver)
 s32 sceGnmSubmitAndFlipCommandBuffers(u32 count, u32** dcb, const u32* dsz, u32** ccb, const u32* csz,
                                       u32 vo_handle, u32 buf_idx, u32 flip_mode, s64 flip_arg) {
+    ftl_guest_flip();
     submit(count, dcb, dsz, ccb, csz);
     Work w = {W_FLIP};
     w.idx = (int)buf_idx; w.arg = flip_arg;
@@ -709,6 +877,7 @@ s32 sceGnmSubmitAndFlipCommandBuffers(u32 count, u32** dcb, const u32* dsz, u32*
 }
 HLE(libSceGnmDriver)
 s32 sceGnmRequestFlipAndSubmitDone(u32* cmd, u32 bytes, u32 vo_handle, u32 buf_idx, u32 flip_mode, s64 flip_arg) {
+    ftl_guest_flip();
     Work w = {W_RFLIP, cmd, cmd ? bytes / 4 : 0};
     w.idx = (int)buf_idx; w.arg = flip_arg;
     work_push(&w);

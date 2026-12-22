@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
 import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
+import { ArenaAssist } from "./arena_assist.mjs";
 import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
@@ -61,6 +62,8 @@ const namedSquads = () => process.env.D1_AH_SCRIPTS_NAMED_SQUADS === "1";
 // D1_AH_SCRIPTS_SQUAD_COUNTS: squad counts follow the client's own reports (named members' counts as
 // named_members.mjs says; a squad with no count this placement that the client reports up, then state 1, is at 0).
 const squadCounts = () => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1";
+// OPT-IN: Prison of Elders' timed twist objects, their disarms and the follow counters (src/arena_assist.mjs).
+const arenaAssist = () => process.env.D1_AH_SCRIPTS_ARENA_ASSIST === "1";
 
 export class ActivitySession {
   // options: { bs, scripts, incidents, activity, bundles?, extraBundles?,
@@ -155,15 +158,29 @@ export class ActivitySession {
     ]);
     // OPT-IN (D1_SCRIPTS_KILLS_FROM_ALIVE): kills derived from squad_alive drops; undefined (nothing changes) unless asked for.
     this.kills = options.killsFromAlive ? this.makeKills(options.killsGate) : undefined;
+    // OPT-IN (D1_AH_SCRIPTS_ARENA_ASSIST): undefined (nothing changes) unless asked for, and for a world with none of its rows.
+    this.arena = arenaAssist() && !this.standIn
+      ? new ArenaAssist({
+          bundles: this.bundles,
+          types: this.types,
+          itemKey: this.api.itemKey,
+          fnv1: this.api.fnv1,
+          reportObjectAlive: (row, alive) => this.runtime.reportObjectAlive(row, alive),
+          log: (line) => this.log(line),
+        })
+      : undefined;
+    if (this.arena && !this.arena.active) this.arena = undefined;
     // OPT-IN (D1_SCRIPTS_DEFAULT_TASK): a default task for placed squads that have an objective and no task; undefined (nothing changes) unless asked for.
     // OPT-IN (D1_SCRIPTS_DEFAULT_OBJECTIVE = "1" | "base"): the same hook also gives a placed squad with no objective one (and so a task, whether or not the task knob is on).
-    this.defaultTask = (options.defaultTask || options.defaultObjective) && !this.standIn
+    // OPT-IN (D1_SCRIPTS_NEAREST_ORDERS): precomputed nearest-area orders (tools/nearest-orders.mjs), through the same hook.
+    this.defaultTask = (options.defaultTask || options.defaultObjective || options.nearestOrders) && !this.standIn
       ? new DefaultTask({
           bundles: this.bundles,
           first: false, // rule "first" is our guess and sent squads to the wrong room (src/default_task.mjs)
           fnv1: this.api.fnv1,
           log: (line) => this.log(line),
           objectiveMode: options.defaultObjective || undefined,
+          orders: options.nearestOrders,
           tasks: Boolean(options.defaultTask),
           types: this.types,
         })
@@ -447,6 +464,7 @@ export class ActivitySession {
   // Item changes become one `rows` message; then the derived signals.
   collect() {
     if (this.changes.length > 0) {
+      this.arena?.apply(this.changes);
       if (this.namedMembers) {
         for (const line of this.namedMembers.apply(this.changes)) this.log(line);
       }
@@ -461,6 +479,12 @@ export class ActivitySession {
         }
         if (change.kind === "actor") {
           return namedCommandAtoms(change);
+        }
+        if (change.kind === "loot") {
+          // The host matches pickup incidents against this; it is not part of the row.
+          const object = [...this.runtime.objects].find((o) => o.row && keyOf(o.row) === keyOf(change.item));
+          const material = object && (this.runtime.importIdentOf(object.row) ?? object.boundIdentifier);
+          return material === undefined ? change : { ...change, wire: { material } };
         }
         if (change.kind !== "lifetime") {
           return change;
@@ -534,6 +558,8 @@ export class ActivitySession {
         this.assist?.scan();
         this.ticks += 1;
         this.collect();
+        const assisted = this.arena?.tick(r.now) ?? [];
+        if (assisted.length > 0) this.out.push({ changes: assisted, type: "rows" });
         const done = { now: this.now, ticks: this.ticks, time: r.now, type: "tick_done" };
         if (msg.threads) {
           done.threads = r.debugSnapshot().threads;
@@ -590,6 +616,7 @@ export class ActivitySession {
         this.incident(msg);
         break;
       case "squad_alive":
+        this.arena?.squadAlive(item(msg), Number(msg.count));
         this.squadAlive(item(msg), Number(msg.count));
         break;
       case "squad_state": {
@@ -764,6 +791,7 @@ export class ActivitySession {
         this.earlyTriggers?.wiped();
         r.resetCurrentPhase();
         this.kills?.reset();
+        this.arena?.reset();
         break;
       case "sandbox":
         // D1_SANDBOX: the host only sends it with the knob on; runSandbox checks every word and never throws.
@@ -860,6 +888,7 @@ export class ActivitySession {
       default:
         break;
     }
+    this.arena?.incident(found.name);
     if (found.name === "kill") this.kills?.onKillIncident(this.now / this.tickHz);
     this.runtime.reportClientIncident(found.hash >>> 0);
   }

@@ -73,7 +73,7 @@ assists. 250 declared members all bind to a row of their bundle with the row's t
 
 ## Not written (open items)
 
-- The doors (devices `d_*`, objects `o_*door*`, the phase bundle's `lower_garden_door` row), the Vex clouds, warp
+- Doors other than the four of the upper garden (devices `d_*`, objects `o_*door*`, the phase bundle's `lower_garden_door` row), the Vex clouds, warp
   gate, titan spawn-in and hop-ons of the Hypogeum, the blight and polyp prefabs, the turrets' prefabs, the
   containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.

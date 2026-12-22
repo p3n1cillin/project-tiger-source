@@ -15,8 +15,9 @@
 # task. The reference writes the name deck for it, which is not one of the objective's nine tasks
 # in this export; the drop takes the task the strength waves and hall are on. begin_citadel() is
 # the arena: the ultra and its minions, the second minions once the first are dead, as the loot
-# objective starts (the reference waits for the loot flag); the objective's clear is the arena's
-# death (ours: the pickup is not seen).
+# objective starts (the reference waits for the loot flag); the objective clears on the pickup of
+# the key, or, as a stand-in (ours: the pickup is not yet seen in game), 30 s after the arena's
+# death.
 
 @activity_bundle("enc_lowercitadel_amb1")
 bool arena_done = false

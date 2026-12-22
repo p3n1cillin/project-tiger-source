@@ -44,10 +44,17 @@ static void each_region(u64 a, u64 e, RegionFn fn, void* arg) {
     }
 }
 static void r_isfree(u64 b, u64 s, DWORD st, void* arg) { if (st != MEM_FREE) *(int*)arg = 0; }
+// The geometry cache (vk.c) asks which pages were written, which Windows tracks only for memory
+// reserved for it. D1_GEO_CACHE=0: not asked for.
+static DWORD write_watch(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_GEO_CACHE"); on = !e || strtoull(e, NULL, 10) != 0; }
+    return on ? MEM_WRITE_WATCH : 0;
+}
 static void r_reserve(u64 b, u64 s, DWORD st, void* arg) {
     if (st != MEM_FREE) return;
     u64 lo = b & ~(GRAN - 1), hi = (b + s + GRAN - 1) & ~(GRAN - 1);
-    VirtualAlloc((void*)lo, hi - lo, MEM_RESERVE, PAGE_NOACCESS);
+    VirtualAlloc((void*)lo, hi - lo, MEM_RESERVE | write_watch(), PAGE_NOACCESS);
 }
 static void r_decommit(u64 b, u64 s, DWORD st, void* arg) {
     if (st == MEM_COMMIT) VirtualFree((void*)b, s, MEM_DECOMMIT);
@@ -106,6 +113,36 @@ int mprotect(void* addr, size_t len, int prot) {
     return 0;
 }
 int madvise(void* addr, size_t len, int advice) { return 0; }  // no huge-page hints on Windows
+
+int d1w_watch_reset(u64 addr, u64 len) { return ResetWriteWatch((void*)addr, len) ? -1 : 0; }
+// one reservation's part: 0 when Windows answered
+static int written_in(u64 a, u64 e, void (*fn)(u64, void*), void* arg) {
+    void* pg[256];
+    for (;;) {
+        ULONG_PTR n = 256;
+        DWORD gran;
+        if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, (void*)a, e - a, pg, &n, &gran)) return -1;
+        for (ULONG_PTR i = 0; i < n; i++) fn((u64)pg[i], arg);
+        if (n < 256) return 0;
+    }
+}
+void d1w_written(u64 addr, u64 len, void (*fn)(u64 page, void* arg), void* arg) {
+    u64 a = addr, e = addr + len;
+    if (!written_in(a, e, fn, arg)) return;
+    while (a < e) {  // a query cannot span reservations: one at a time
+        MEMORY_BASIC_INFORMATION mi;
+        u64 end = a;
+        void* base = NULL;
+        while (end < e && VirtualQuery((void*)end, &mi, sizeof mi) && (end == a || mi.AllocationBase == base)) {
+            base = mi.AllocationBase;
+            end = (u64)mi.BaseAddress + mi.RegionSize;
+        }
+        if (end > e || end == a) end = e;
+        if (written_in(a, end, fn, arg))
+            for (u64 p = a; p < end; p += PAGE) fn(p, arg);  // unknown: count it as written
+        a = end;
+    }
+}
 
 // ------------------------------------------------------------------------------------------
 // files: positional I/O on a CRT fd
@@ -203,6 +240,64 @@ int d1w_clock_gettime(int clk, struct timespec* ts) {
     default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
     }
 }
+// Locks (d1_win.h): an SRW lock and the owning thread. Releasing an SRW lock that is not held breaks it for good, so
+// every kind checks the owner.
+int d1w_mutex_lock(d1w_mutex_t* m) {
+    DWORD me = GetCurrentThreadId();
+    if (m->type && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+        if (m->type != PTHREAD_MUTEX_RECURSIVE) return EDEADLK;
+        m->count++;
+        return 0;
+    }
+    AcquireSRWLockExclusive((SRWLOCK*)&m->srw);
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = 1;
+    return 0;
+}
+int d1w_mutex_trylock(d1w_mutex_t* m) {
+    DWORD me = GetCurrentThreadId();
+    if (m->type && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+        if (m->type != PTHREAD_MUTEX_RECURSIVE) return EBUSY;
+        m->count++;
+        return 0;
+    }
+    if (!TryAcquireSRWLockExclusive((SRWLOCK*)&m->srw)) return EBUSY;
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = 1;
+    return 0;
+}
+int d1w_mutex_unlock(d1w_mutex_t* m) {
+    if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != GetCurrentThreadId()) return EPERM;
+    if (--m->count) return 0;
+    __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
+    ReleaseSRWLockExclusive((SRWLOCK*)&m->srw);
+    return 0;
+}
+int d1w_cond_wait(d1w_cond_t* c, d1w_mutex_t* m, const struct timespec* deadline) {
+    DWORD ms = INFINITE, me = GetCurrentThreadId();
+    if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != me) return EPERM;
+    if (deadline) {
+        struct timespec now;
+        filetime_to_ts(&now);
+        if (deadline->tv_sec - now.tv_sec > 2000000) deadline = NULL;  // over 23 days: wait without end
+        s64 ns = !deadline ? 0 : ((s64)deadline->tv_sec - now.tv_sec) * 1000000000ll + deadline->tv_nsec - now.tv_nsec;
+        if (deadline && ns <= 0) return ETIMEDOUT;
+        s64 up = (ns + 999999) / 1000000;
+        if (deadline) ms = (DWORD)up;
+    }
+    int count = m->count;
+    __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
+    BOOL ok = SleepConditionVariableSRW((CONDITION_VARIABLE*)&c->cv, (SRWLOCK*)&m->srw, ms, 0);
+    DWORD err = ok ? 0 : GetLastError();
+    __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED);
+    m->count = count;
+    return ok ? 0 : err == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
+}
+int d1w_cond_wake(d1w_cond_t* c, int all) {
+    if (all) WakeAllConditionVariable((CONDITION_VARIABLE*)&c->cv);
+    else WakeConditionVariable((CONDITION_VARIABLE*)&c->cv);
+    return 0;
+}
 // CPU time per thread of this process (the [cpu] line): tid, user+kernel in 100 ns units, thread name. Returns the count.
 #include <tlhelp32.h>
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name) {
@@ -234,8 +329,109 @@ int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, cha
     CloseHandle(snap);
     return n;
 }
-// D1_TIMER_RES (default on, 0 = off): without it every timed pthread wait (cond/sema/eventflag/equeue go through
-// winpthreads) rounds up to the 15.6 ms system tick, so a 1 ms wait costs a frame.
+// D1_PROF=1: a helper thread stops the GPU thread about every millisecond, notes where it is, and every
+// 10 s logs the 25 commonest places. A place is the start of the function (from the unwind tables) and,
+// when that is outside d1native.exe (driver, memcpy, ntdll), the first return address into the exe found
+// on its stack (a guess: it can be a stale one). exe addresses go straight to addr2line.
+// Nothing that can take a lock runs while the thread is stopped.
+#define PROF_SLOTS 8192
+#define PROF_STACK 2048
+static struct { u64 fn, from; u32 n; } g_prof[PROF_SLOTS];
+static HANDLE g_prof_target;
+
+static void prof_name(u64 a, char* out, size_t n) {
+    HMODULE m = NULL;
+    char path[MAX_PATH] = "?";
+    if (!a) { snprintf(out, n, "-"); return; }
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(uintptr_t)a, &m)) {
+        snprintf(out, n, "0x%llx", (unsigned long long)a);
+        return;
+    }
+    if (m == GetModuleHandleA(NULL)) {  // as linked (ImageBase 0x140000000), whatever address it loaded at
+        snprintf(out, n, "exe:0x%llx", (unsigned long long)(a - (u64)(uintptr_t)m + 0x140000000ull));
+        return;
+    }
+    GetModuleFileNameA(m, path, sizeof path);
+    const char* s = strrchr(path, '\\');
+    snprintf(out, n, "%s+0x%llx", s ? s + 1 : path, (unsigned long long)(a - (u64)(uintptr_t)m));
+}
+
+static DWORD WINAPI prof_thread(LPVOID arg) {
+    static u64 stack[PROF_STACK];
+    u8* exe = (u8*)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(exe + ((IMAGE_DOS_HEADER*)exe)->e_lfanew);
+    u64 lo = (u64)(uintptr_t)exe, hi = lo + nt->OptionalHeader.SizeOfImage;
+    u32 total = 0, lost = 0;
+    ULONGLONG t0 = GetTickCount64();
+    (void)arg;
+    for (;;) {
+        Sleep(1);
+        CONTEXT c;
+        c.ContextFlags = CONTEXT_CONTROL;
+        size_t have = 0;
+        if (SuspendThread(g_prof_target) == (DWORD)-1) continue;
+        BOOL ok = GetThreadContext(g_prof_target, &c);
+        if (ok) {
+            MEMORY_BASIC_INFORMATION mi;
+            if (VirtualQuery((void*)(uintptr_t)c.Rsp, &mi, sizeof mi)) {
+                size_t room = ((u8*)mi.BaseAddress + mi.RegionSize - (u8*)(uintptr_t)c.Rsp) / 8;
+                have = room < PROF_STACK ? room : PROF_STACK;
+                memcpy(stack, (const void*)(uintptr_t)c.Rsp, have * 8);
+            }
+        }
+        ResumeThread(g_prof_target);
+        if (!ok) continue;
+        DWORD64 base = 0;
+        PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, NULL);
+        u64 fn = f ? base + f->BeginAddress : c.Rip, from = 0;
+        if (c.Rip < lo || c.Rip >= hi)
+            for (size_t i = 0; i < have; i++)
+                if (stack[i] >= lo + 0x1000 && stack[i] < hi && RtlLookupFunctionEntry(stack[i], &base, NULL)) { from = stack[i]; break; }
+        if (from) {  // group by the calling function, not the call site
+            f = RtlLookupFunctionEntry(from, &base, NULL);
+            if (f) from = base + f->BeginAddress;
+        }
+        total++;
+        u32 h = (u32)(((fn ^ (from << 1)) * 0x9E3779B97F4A7C15ull) >> 51), k;
+        for (k = 0; k < PROF_SLOTS; k++) {
+            u32 i = (h + k) & (PROF_SLOTS - 1);
+            if (!g_prof[i].n) { g_prof[i].fn = fn; g_prof[i].from = from; }
+            if (g_prof[i].fn == fn && g_prof[i].from == from) { g_prof[i].n++; break; }
+        }
+        if (k == PROF_SLOTS) lost++;
+        if (GetTickCount64() - t0 < 10000) continue;
+        d1_log("[prof] GPU thread: %u samples in %.1f s (%u not counted)", total, (GetTickCount64() - t0) / 1000.0, lost);
+        for (int r = 0; r < 25; r++) {
+            int best = -1;
+            for (int i = 0; i < PROF_SLOTS; i++)
+                if (g_prof[i].n && (best < 0 || g_prof[i].n > g_prof[best].n)) best = i;
+            if (best < 0) break;
+            char a[96], b[96];
+            prof_name(g_prof[best].fn, a, sizeof a);
+            prof_name(g_prof[best].from, b, sizeof b);
+            d1_log("[prof] %5.1f%% %s from %s", 100.0 * g_prof[best].n / total, a, b);
+            g_prof[best].n = 0;
+        }
+        memset(g_prof, 0, sizeof g_prof);
+        total = lost = 0;
+        t0 = GetTickCount64();
+    }
+    return 0;  // not reached
+}
+
+// Call on the thread to be sampled.
+void d1w_prof_start(void) {
+    const char* e = getenv("D1_PROF");
+    if (!e || *e != '1') return;
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_prof_target,
+                         THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0)) return;
+    HANDLE t = CreateThread(NULL, 0, prof_thread, NULL, 0, NULL);
+    if (t) CloseHandle(t);
+    d1_log("[prof] D1_PROF=1: sampling the GPU thread");
+}
+
+// D1_TIMER_RES (default on, 0 = off): without it every timed wait (cond/sema/eventflag/equeue) rounds up to the
+// 15.6 ms system tick, so a 1 ms wait costs a frame.
 void d1w_timer_init(void) {
     const char* k = getenv("D1_TIMER_RES");
     if (k && !strcmp(k, "0")) { d1_log("[timer] D1_TIMER_RES=0: system timer left as it is"); return; }
