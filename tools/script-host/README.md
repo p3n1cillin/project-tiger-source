@@ -38,11 +38,13 @@ placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
 
 1. **name**: the squad's name (last dotted part, `[i]` dropped, a leading `sq_` removed; failing that trailing digits, then a trailing
    `_<letter>`, stripped one step at a time: `_a1` -> `_a` -> none, `01` -> none) is, by BullShcript's FNV-1, a task name of its objective.
-2. **nearest**: the task whose option firing areas are nearest the squad's spawn centroid, skipping a task whose options all have a limit
+2. **only**: the objective has a single task, so there is nothing to choose. All ten squads of the known-orders table on such an objective have
+   that task. A squad with `dropship` in its name gets none.
+3. **nearest**: the task whose option firing areas are nearest the squad's spawn centroid, skipping a task whose options all have a limit
    and whose summed `max_live` is below the squad's bodies. The content export carries no positions for squads, cells or firing areas
    (squad rows hold cells and member archetype hashes, firing areas are named rows), so the sidecar gives no geometry and this rule never
    fires. No coordinates are invented; the rule is implemented and tested on synthetic geometry for when a source exists.
-3. **first**: the objective's lowest-index task with at least one option naming a firing area. An export without task options (made
+4. **first**: the objective's lowest-index task with at least one option naming a firing area. An export without task options (made
    before #842) cannot say; task 0 is taken and the log line says "first, export has no option data". The session does not use it (`first: false`
    in `src/session.mjs`): where one objective spans several rooms it sent squads to the wrong room in four missions, and the live
    captures of two of them show those squads with task -1. A squad only this rule would settle is left as its script placed it, with

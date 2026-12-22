@@ -5,7 +5,7 @@
 // How each squad a mission script places gets its top-level task (D1_SCRIPTS_DEFAULT_TASK, src/default_task.mjs). Every world folder
 // under ps4/scripts/56578 is run offline on its content export the way the replay tests run it (from phase 0, the lab assist
 // releasing the player-only waits, synthetic), with the default task on, and reported as one row: the distinct squads placed, how
-// many got their task from the script (set_task), from each default rule (name, nearest, first), none, or had no objective at
+// many got their task from the script (set_task), the known orders, each default rule (name, only, nearest, first), none, or had no objective at
 // all (the script or generator never called set_objective: listed). With --objective 1|base (D1_SCRIPTS_DEFAULT_OBJECTIVE, src/default_objective.mjs)
 // a second table counts, per world, the squads whose objective came from the script, from each default rule (task-name, prefab-prefix,
 // sole-objective, own-token, and base-objective with "base") and those left open (several candidates / none). Offline, synthetic: nothing
@@ -80,21 +80,21 @@ export async function runWorld({ bs, world, bundlesDir, root = SCRIPTS_ROOT, def
 
 export function table(rows) {
   const lines = [
-    "| world | squads placed | task from script | default: name | default: nearest | default: first | none | no objective |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|",
+    "| world | squads placed | task from script | known order | default: name | default: only | default: nearest | default: first | none | no objective |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
-  const sum = { first: 0, name: 0, nearest: 0, none: 0, noObjective: 0, placed: 0, script: 0 };
+  const sum = { first: 0, known: 0, name: 0, nearest: 0, only: 0, none: 0, noObjective: 0, placed: 0, script: 0 };
   for (const r of rows) {
     if (r.error) {
       lines.push(`| ${r.world} | not run: ${r.error.replaceAll("|", "/")} | | | | | | |`);
       continue;
     }
     const s = r.summary;
-    lines.push(`| ${r.world} | ${s.placed} | ${s.script} | ${s.name} | ${s.nearest} | ${s.first} | ${s.none} | ${s.noObjective.length} |`);
-    for (const k of ["first", "name", "nearest", "none", "placed", "script"]) sum[k] += s[k];
+    lines.push(`| ${r.world} | ${s.placed} | ${s.script} | ${s.known} | ${s.name} | ${s.only} | ${s.nearest} | ${s.first} | ${s.none} | ${s.noObjective.length} |`);
+    for (const k of ["first", "known", "name", "nearest", "none", "only", "placed", "script"]) sum[k] += s[k];
     sum.noObjective += s.noObjective.length;
   }
-  lines.push(`| total | ${sum.placed} | ${sum.script} | ${sum.name} | ${sum.nearest} | ${sum.first} | ${sum.none} | ${sum.noObjective} |`);
+  lines.push(`| total | ${sum.placed} | ${sum.script} | ${sum.known} | ${sum.name} | ${sum.only} | ${sum.nearest} | ${sum.first} | ${sum.none} | ${sum.noObjective} |`);
   return lines.join("\n") + "\n";
 }
 

@@ -78,6 +78,16 @@ describe("rule name", () => {
   });
 });
 
+describe("rule only", () => {
+  const rules = (tasks, name) => new DefaultTask({ bundles: world(tasks, name), first: false, fnv1: hash, log: () => {}, types: TYPES });
+  const taskOf = (dt) => dt.apply(squadChange({ bodies: 2, objective: OBJ })).state.task;
+  it("gives the one task of an objective, but not to a transport, and chooses nothing where there are two", () => {
+    assert.equal(taskOf(rules([task("hold", 3)])), 0);
+    assert.equal(taskOf(rules([task("hold", 3)], "sq_dropship01")), undefined);
+    assert.equal(taskOf(rules([task("hold", 3), task("push", 4)])), undefined);
+  });
+});
+
 describe("rule nearest", () => {
   const geometry = { areaCentre: (ref) => [ref.index * 10, 0, 0], squadCentroid: () => [21, 0, 0] };
   it("picks the task whose areas are nearest the spawn centroid", () => {
