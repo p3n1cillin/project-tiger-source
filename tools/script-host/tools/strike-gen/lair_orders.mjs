@@ -6,7 +6,8 @@
 // was placed, in the pipes and side rooms the squads of these two strikes come from. Their bundles hold several AI objectives each, so the
 // rule for a bundle with one (lib.mjs, Enc.taskOf) gives nobody an order.
 // The objectives and the tasks are the rows'. Where the 56578 reference notes (one source) name the task a squad is placed with, it is that
-// one (the first block below). Elsewhere which squad takes which is OURS (the second block): the task with the squad's own name where there
+// one (the first block below); they do so for the Devils' Lair, and Sepiks Perfected takes the same by name.
+// Elsewhere which squad takes which is OURS (the second block): the task with the squad's own name where there
 // is one, else the one whose name says the same, else, written as a hash where its name was not found, the one whose firing areas are
 // nearest the squad's spawn (ps4/fixtures/56578/scripts/nearest-orders.tsv).
 // Nearest picks among ours: anticheese01 (ground), sweeper01 and the ship's anticheese01 and 02.
