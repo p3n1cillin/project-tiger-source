@@ -318,6 +318,7 @@ static void set_regs(u32* file, u32 nfile, u32 base, const u32* b, u32 count) {
 // to enter (via *ib, *ib_n), or 0.
 static void exec_packet(u32 op, u32 count, const u32* b, u64 irq_id, const u32** ib, u64* ib_n) {
     default_state();
+    u64 ce0 = op == OP_WRITE_CONST_RAM || op == OP_DUMP_CONST_RAM || op == OP_LOAD_CONST_RAM ? d1_ftl_now() : 0;
     switch (op) {  // SURFACE_SYNC, EVENT_WRITE(_EOP, _EOS), RELEASE_MEM, ACQUIRE_MEM, WAIT_REG_MEM, PFP_SYNC_ME
     case 0x43: case 0x46: case OP_EOP: case OP_EOS: case 0x49: case 0x58: case 0x3C: case 0x42: d1_draw_note_sync();
     }
@@ -414,6 +415,7 @@ static void exec_packet(u32 op, u32 count, const u32* b, u64 irq_id, const u32**
         }
         break;
     }
+    if (ce0) d1_prof_ce_ns += d1_ftl_now() - ce0;
 }
 
 // A command stream being executed: a small stack for indirect buffers.

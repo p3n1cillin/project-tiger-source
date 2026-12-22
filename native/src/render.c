@@ -305,6 +305,7 @@ static u64 sh_addr(const u32* sh, u32 pgm) { return (u64)sh[pgm] << 8 | (u64)(sh
 // Called by the command processor at each draw, with the current register file.
 void d1_render_draw(const u32* ctx, const u32* sh, const u32* uc, const void* drawinfo) {
     if (!enabled()) return;
+    u64 t0 = d1_ftl_now();
     pthread_mutex_lock(&g_lock);
     g_draws++;
     g_frame_draws++;
@@ -322,6 +323,7 @@ void d1_render_draw(const u32* ctx, const u32* sh, const u32* uc, const void* dr
     if (ps) { pe = translate(ps, 0, GCN_STAGE_PS, ps_user, ctx[0x1B3], ctx[0x1B4], &ctx[0x191], ctx[0x1C5]); ok &= pe && pe->status == ST_OK; }
     if (ok) { g_drawable++; g_frame_drawable++; }
     pthread_mutex_unlock(&g_lock);
+    if (t0) d1_prof_xlat_ns += d1_ftl_now() - t0;
     if (ok && drawinfo) d1_draw_execute(ctx, sh, uc, ve, pe, drawinfo);
     pthread_mutex_lock(&g_lock);
 

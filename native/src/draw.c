@@ -192,6 +192,7 @@ static struct {
     // timing since the last report (ns)
     double ts_period;   // ns per GPU timestamp tick
     u64 gpu_ns, wait_ns, rec_ns, t_last, bb_ns, tu_ns, fl_ns;
+    u64 res_ns, emit_ns;  // D1_FRAME_TIMELINE: parts of rec_ns
     VkSemaphore tl;      // timeline semaphore: value n = the n-th batch submitted has finished
     u64 tl_val, tl_waits;  // last value signalled by a submit
     // DMA_DATA copies and fills the GPU runs in a batch (in order); tl: the batch's timeline value
@@ -382,6 +383,14 @@ static u64 now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (u64)t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+
+// The [time] line's split of a draw, read only with D1_FRAME_TIMELINE=1 (0 otherwise: nothing is timed).
+u64 d1_prof_xlat_ns, d1_prof_ce_ns;
+static u64 prof_now(void) {
+    static int on = -1;
+    if (on < 0) on = d1_ftl_now() != 0;
+    return on ? now_ns() : 0;
 }
 
 static void hang_report(Slot* sl, const char* who) {
@@ -3485,6 +3494,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
     D.tex_short = 0;
+    u64 t_res = 0, t_emit = 0;
     cpuw_drain();
     D.draws++;
     D.now = now_ns();
@@ -3577,6 +3587,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
 
     // pipeline
+    t_res = prof_now();
     u32 prim = uc[0x242];
     u32 topo_class = prim == 1 ? 0 : (prim == 2 || prim == 3) ? 1 : 2;
     VkPrimitiveTopology topo;
@@ -3777,6 +3788,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         if (indexed) wb_read(di->index_addr, (u64)count * di->index_size);
         if (g_wb_hit) { D.wb_early++; writeback_flush(); }
     }
+    if ((t_emit = prof_now())) D.res_ns += t_emit - t_res;
     ensure_pass(col, slice, dep);  // again: copying a texture region above may have ended it
 
     // fixed-function state
@@ -3992,6 +4004,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
     if (dep && ((dctl & 4) || ((dctl & 1) && dep->aview && (ctx[0x10C] >> 16 & 0xff)))) { dep->gen++; dep->wstamp = D.wctr; }  // depth or stencil written
 out:
+    if (t_emit) D.emit_ns += prof_now() - t_emit;
+    else if (t_res) D.res_ns += prof_now() - t_res;
     __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
 }
 
@@ -4307,21 +4321,26 @@ void d1_draw_stats(void) {
     u64 t = now_ns(), span = t - D.t_last;
     if (span > 0) {
         double pct = 100.0 / (double)span;
+        char split[160] = "";
+        if (d1_ftl_now())
+            snprintf(split, sizeof split, "; per draw: shader lookup %.1f%%, pipeline+textures+indices %.1f%%, state+draw %.1f%%; constant engine %.1f%%",
+                     d1_prof_xlat_ns * pct, D.res_ns * pct, D.emit_ns * pct, d1_prof_ce_ns * pct);
         if (D.tsok)
             d1_log("[time] of the last %.1f s: GPU busy %.0f%%, game's GPU thread waiting on the GPU %.0f%%, recording draws %.0f%% "
-                   "(of which starting batches %.0f%%, texture uploads %.0f%%), submitting %.0f%%",
-                   span / 1e9, D.gpu_ns * pct, D.wait_ns * pct, D.rec_ns * pct, D.bb_ns * pct, D.tu_ns * pct, D.fl_ns * pct);
+                   "(of which starting batches %.0f%%, texture uploads %.0f%%), submitting %.0f%%%s",
+                   span / 1e9, D.gpu_ns * pct, D.wait_ns * pct, D.rec_ns * pct, D.bb_ns * pct, D.tu_ns * pct, D.fl_ns * pct, split);
         if (D.tsok)
             d1_log("[time] waits: for a free batch slot %.0f%%, for a DMA copy %.0f%%, for a texture's memory %.0f%% (%.0f%% inside draws); "
                    "buffer checks %lu, %lu copied (%lu KB)",
                    D.w_slot * pct, D.w_dma * pct, D.w_tex * pct, D.w_draw * pct, D.n_snap, D.n_snapcopy, D.snap_bytes >> 10);
         else
-            d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)",
-                   span / 1e9, D.wait_ns * pct, D.rec_ns * pct);
+            d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)%s",
+                   span / 1e9, D.wait_ns * pct, D.rec_ns * pct, split);
     }
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
+    D.res_ns = D.emit_ns = d1_prof_xlat_ns = d1_prof_ce_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = D.n_snap = D.n_snapcopy = D.snap_bytes = 0;
     D.t_last = t;
     pcache_save();
