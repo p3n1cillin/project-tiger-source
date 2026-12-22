@@ -6015,6 +6015,12 @@ pub fn roster_cards() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
+/// The activity the player's character is in: the one its profile names, until it completes.
+pub fn current_activity() -> Option<u16> {
+    let (index, completed) = current_store()?.lock().ok()?.chr().summary.as_ref()?.activity?;
+    (!completed).then_some(index)
+}
+
 /// The account to key a player's contact cards to: with `D1_MP=1`, a player other than the knobs' own. The
 /// stored cards carry the fixtures' account, and the client looks its cards up by the account it signed on
 /// with, so under the fixtures' key its nameplate stays empty (level 0, Light 0, no emblem).

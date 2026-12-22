@@ -2801,10 +2801,12 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     // ⭐ D1_STORE=1: the player store's cards (seeded from this directory, then the loot grants'), else
     // the directory itself, sorted by name.
     // With D1_MP=1 a client also subscribes to its friends' rosters: each gets that account's own cards.
-    let cards = match players::of_account(root_soid) {
-        Some(owner) => players::run_as(Some(owner), player_store::roster_cards)?,
-        None => player_store::roster_cards()?,
+    let own = || (player_store::roster_cards(), player_store::current_activity());
+    let (cards, activity) = match players::of_account(root_soid) {
+        Some(owner) => players::run_as(Some(owner), own),
+        None => own(),
     };
+    let cards = cards?;
     let mut items: Vec<(u32, u64, Vec<u8>)> = Vec::new();
     for (name, raw) in cards {
         let name = name.as_str();
@@ -2827,7 +2829,7 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
         if fam != family {
             continue;
         }
-        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw) } else { raw };
+        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw, activity) } else { raw };
         let Some(&(_, instance)) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (fam, ty))
         else {
             warn!("      ⛔ D1_ROSTER_DIR: family {fam}/type {ty} has no known instance checksum - SKIPPED");
@@ -3332,6 +3334,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MM_START_WAIT_S", "<unset>", "MP(H) test servers: lets a matchmade activity start with fewer players (the client's lockdown wait in seconds, 0..600); not the original's value"),
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
+    ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, for its friends' Player Details (read from the client, not yet seen in game)"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
     ("D1_MP_RECONNECT_GRACE_MS", "120000", "MP(H): how long a disconnected member keeps their fireteam slot"),
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),

@@ -379,10 +379,14 @@ pub fn party_family(account: u64) -> Option<Vec<(u32, u64, Vec<u8>)>> {
 const CARD_TAG: &str = "0x80801810";
 const CARD_OPEN_SLOTS: std::ops::Range<usize> = 0x24..0x26;
 const CARD_GROUP: std::ops::Range<usize> = 0x28..0x2C;
+/// Two activity indices (the reader skips `0xFFFF`, else looks each up in a content table). Read from the client only,
+/// not seen in game: hence `D1_ROSTER_ACTIVITY` (#1443).
+const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 
-/// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share.
+/// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share; and the
+/// `activity` it is in (`D1_ROSTER_ACTIVITY`).
 /// The stored card has neither, so to every reader the fireteam is full and its own. Unchanged when MP is off.
-pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
+pub fn with_fireteam_state(account: u64, card: Vec<u8>, activity: Option<u16>) -> Vec<u8> {
     let Some(Some((size, owner, cap))) = with(|s| {
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
         let cap = s.fireteams.rules().max_cap;
@@ -393,6 +397,10 @@ pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
     }) else { return card };
     let patched = crate::vendor::decode_object(&crate::vendor::oracle_path(), CARD_TAG, &card, "fireteam-card").and_then(|mut o| {
         set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32);
+        if let Some(index) = activity.filter(|_| crate::env_flag("D1_ROSTER_ACTIVITY", false)) {
+            info!("      MP: the roster card of {account:#018x} names activity {index}");
+            CARD_ACTIVITY.into_iter().for_each(|at| o[at].copy_from_slice(&index.to_le_bytes()));
+        }
         crate::vendor::encode(&crate::vendor::oracle_path(), CARD_TAG, &o, &crate::vendor::unique_name("fireteam-card"))
     });
     match patched {
