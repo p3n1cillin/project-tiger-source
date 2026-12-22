@@ -322,6 +322,14 @@ class SlotChildEnvironment(unittest.TestCase):
         self.assertEqual(lost('systemd', '', 'D1H_ROOT')[0], False)
 
 
+def reserved_port(case):
+    # #1425 Reserve a closed port throughout the wait. A wildcard HTTPS listener cannot answer it.
+    sock = socket.socket()
+    case.addCleanup(sock.close)
+    sock.bind(('127.77.2.2', 0))
+    return str(sock.getsockname()[1])
+
+
 @needs_linux
 class ProcessSupervisor(unittest.TestCase):
     def setUp(self):
@@ -344,6 +352,7 @@ class ProcessSupervisor(unittest.TestCase):
             'D1R_LOG_DIR': f'{self.root}/logs/talice/s1', 'D1H_STORE_ROOT': f'{self.root}/store',
             'D1H_LOG_ROOT': f'{self.root}/logs', 'D1H_ENV_DIR': str(self.envdir), 'D1H_ENV_FILE': str(self.settings),
             'D1H_SUPERVISOR': 'process', 'D1H_SET_RUN_BIN': str(self.standin), 'D1H_TEST': '1',
+            'D1H_READY_PORT': reserved_port(self),
             'D1H_START_WAIT': '0',   # the stand-in never listens; the tests of the wait set their own
             'D1_STORE': '1', 'D1_RELAY_KEY': 'not-for-the-servers',
         }
@@ -561,7 +570,7 @@ class SystemdStartWait(unittest.TestCase):
                 'D1R_LAB_ADDR': '127.77.2.2', 'D1R_LOOP_ADDR': '127.77.2.1', 'D1R_STORE_DIR': f'{t}/store/talice',
                 'D1R_LOG_DIR': f'{t}/logs/talice/s1', 'D1H_STORE_ROOT': f'{t}/store', 'D1H_LOG_ROOT': f'{t}/logs',
                 'D1H_ENV_DIR': f'{t}/set-env', 'D1H_ENV_FILE': f'{t}/hosting.env', 'D1H_SUPERVISOR': 'systemd',
-                'D1H_TEST': '1', 'D1H_START_WAIT': str(wait)})
+                'D1H_TEST': '1', 'D1H_READY_PORT': reserved_port(self), 'D1H_START_WAIT': str(wait)})
 
     def test_only_a_failed_or_inactive_unit_without_a_queued_job_has_ended(self):
         for show in ('ActiveState=failed\n', 'ActiveState=inactive\nJob=\n'):
