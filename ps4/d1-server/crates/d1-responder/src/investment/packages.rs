@@ -403,10 +403,10 @@ mod tests {
         s.give(5333, 1, 99).unwrap();
         let (_, count, _) = crate::vendor::bucket(0x0d).unwrap();
         for k in 0..count {
-            s.minted = vec![0xD100_0000_0000_0a00 + u64::from(k)];
+            s.minted = vec![0xD100_0000_0000_0A00 + u64::from(k)];
             s.give_instance(bag_contents(5333, 0, 0)[0].0, T.to_vec()).unwrap();
         }
-        s.minted = vec![0xD100_0000_0000_0b00];
+        s.minted = vec![0xD100_0000_0000_0B00];
         let before = s.clone();
         assert_eq!(open(&mut s, 5333, &T).unwrap_err().status, Status::NoRoom);
         assert_eq!(s, before);
