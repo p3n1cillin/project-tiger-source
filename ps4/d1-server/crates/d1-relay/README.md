@@ -134,6 +134,11 @@ On a valid handshake the server reuses the tester's running set or starts one in
 
 ### Choosing an activity (`--activity`, `D1R_ACTIVITIES`)
 
+**Maintenance:** while the file named by the `D1R_PAUSE_FILE` environment variable exists, new starts on Our servers
+(the `together` session, and every session of a public key) are refused with `server full`, on which every launcher
+waits and tries again. Running sessions, and testers' own sets, are not affected. The file is looked at on every start:
+no restart is needed.
+
 A client may ask for one specific activity (a 56578 activity index) with `--activity N`; it is sent as
 `"activity": N` in the Hello, and the Ack echoes it when accepted. Only the `mission1` session takes
 one (any other session is refused with `activity needs the mission1 session`). The server accepts an
