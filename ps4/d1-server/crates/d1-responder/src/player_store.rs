@@ -4394,14 +4394,17 @@ fn write_push_locked(push: &Path, encoded: &[u8], item: Option<(u64, &[u8])>) ->
         }
     }
     let payload = newest.as_deref().unwrap_or(encoded);
-    OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).insert(push.to_path_buf(), payload.to_vec());
+    let mut own = OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner());
+    let sent = own.entry(push.to_path_buf()).or_default();
+    *sent = [std::mem::take(&mut sent[1]), payload.to_vec()];
+    drop(own);
     write_push_file(push, payload)?;
     Ok(())
 }
 
-/// The last profile the responder itself wrote to each push file. It came from the store, so its delivery tells the
-/// store nothing (`note_profile_delivered`).
-static OWN_PUSHES: Mutex<BTreeMap<PathBuf, Vec<u8>>> = Mutex::new(BTreeMap::new());
+/// The last two profiles the responder itself wrote to each push file (the next can be written before the delivery of
+/// the one just taken is noted). They came from the store, so their delivery tells it nothing (`note_profile_delivered`).
+static OWN_PUSHES: Mutex<BTreeMap<PathBuf, [Vec<u8>; 2]>> = Mutex::new(BTreeMap::new());
 
 /// The instance id an encoded inventory element carries: field 0 of `0x80801732`, the u64 at +0 of the
 /// decoded element (build 56578's descriptor, `ps4/fixtures/56578/rtti/fields.tsv`). None when it does
@@ -6373,7 +6376,7 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
     // The responder's own push: the store has this profile, or a newer one saved while the push waited.
     let own = profile_push_file()
-        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent == payload));
+        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)));
     with("profile push", |s| {
         decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
