@@ -178,7 +178,8 @@ int d1_vk_device_early(void) {
 // (system memory, CPU-cached), exported as a dma-buf and mapped at the game's address: the
 // kernel then checks nothing per page. D1_DMEM=host keeps the old way.
 #define MAX_BACKINGS 2048
-static struct { u64 va, len; VkDeviceMemory mem; int id; } g_bk[MAX_BACKINGS];
+#define IMPORT_KEEP_NS 2000000000ull  // see reap_imports
+static struct { u64 va, len; VkDeviceMemory mem; int id; u64 unused; } g_bk[MAX_BACKINGS];  // unused: since when no map holds it
 static int g_nbk, g_bk_next_id;
 static u64 g_bk_bytes, g_bk_fails;
 static pthread_mutex_t g_bk_m = PTHREAD_MUTEX_INITIALIZER;
@@ -281,15 +282,19 @@ static VkDeviceMemory backing_mem(int id) {
 }
 // Backings no direct map uses any more, among those older than the map list `regions` (made
 // after max_id was read): freed once the GPU is idle. Returns how many.
-static int backings_release(u64 (*regions)[4], int n, int max_id, int* idle) {
+static u64 g_bk_due;  // when the next unused backing may go (0: none waits)
+static int backings_release(u64 (*regions)[4], int n, int max_id, u64 now) {
     int freed = 0;
+    g_bk_due = 0;
     pthread_mutex_lock(&g_bk_m);
     for (int i = 0; i < g_nbk; i++) {
         if (g_bk[i].id > max_id) continue;
         int used = 0;
         for (int r = 0; r < n && !used; r++) used = (int)regions[r][2] == g_bk[i].id;
-        if (used) continue;
-        if (!(*idle)++) vkDeviceWaitIdle(vk.dev);
+        if (used) { g_bk[i].unused = 0; continue; }
+        if (!g_bk[i].unused) g_bk[i].unused = now;
+        if (now - g_bk[i].unused < IMPORT_KEEP_NS) { g_bk_due = now + IMPORT_KEEP_NS; continue; }
+        if (!freed) vkDeviceWaitIdle(vk.dev);
         vkFreeMemory(vk.dev, g_bk[i].mem, NULL);
         g_bk_bytes -= g_bk[i].len;
         g_bk[i--] = g_bk[--g_nbk];
@@ -619,12 +624,29 @@ void d1vk_geo_init(int timeline) {
 static u64 (*g_regions)[4];
 // see d1vk_set_extra_map
 static struct { u64 va, len, dev; int bad; } extra;
+// Imports whose map is gone. The frame being recorded may still name their buffer (an index buffer, a target
+// waiting to be copied back) and waiting for the GPU doesn't cover it, so they are kept for two seconds.
+static struct { VkBuffer buf; VkDeviceMemory mem; u64 t; } g_dead[MAX_IMPORTS];
+static int g_ndead;
+static void reap_imports(int all) {
+    int n = 0;
+    while (n < g_ndead && (all || geo_ns() - g_dead[n].t > IMPORT_KEEP_NS)) n++;  // oldest first
+    if (!n) return;
+    vkDeviceWaitIdle(vk.dev);
+    for (int i = 0; i < n; i++) {
+        vkDestroyBuffer(vk.dev, g_dead[i].buf, NULL);
+        if (g_dead[i].mem) vkFreeMemory(vk.dev, g_dead[i].mem, NULL);
+    }
+    g_ndead -= n;
+    memmove(g_dead, g_dead + n, sizeof *g_dead * g_ndead);
+}
 static int sync_memory(void) {
     u64 gen;
+    reap_imports(0);
     if (!g_regions) g_regions = malloc(sizeof *g_regions * MAX_IMPORTS);
     int max_id = __atomic_load_n(&g_bk_next_id, __ATOMIC_ACQUIRE);  // backings made later aren't in the list
     int n = d1_gpu_regions(&gen, g_regions, MAX_IMPORTS);
-    if (gen == vk.imp_gen && vk.table) return 0;
+    if (gen == vk.imp_gen && vk.table && !(g_bk_due && geo_ns() > g_bk_due)) return 0;
     vk.imp_gen = gen;
     for (int i = 0; i < vk.nimp; i++) vk.imp[i].seen = 0;
     int added = 0, removed = 0, failed = 0;
@@ -644,18 +666,16 @@ static int sync_memory(void) {
         if (import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
         else failed++;
     }
-    // maps that are gone: release their imports once the GPU is done with them
-    int idle = 0;
+    // maps that are gone: their imports are released a little later (reap_imports)
     for (int i = 0; i < vk.nimp; i++) {
         if (vk.imp[i].seen) continue;
-        if (!idle++) vkDeviceWaitIdle(vk.dev);
-        vkDestroyBuffer(vk.dev, vk.imp[i].buf, NULL);
-        if (vk.imp[i].mem) vkFreeMemory(vk.dev, vk.imp[i].mem, NULL);
+        if (g_ndead == MAX_IMPORTS) reap_imports(1);
+        g_dead[g_ndead].buf = vk.imp[i].buf; g_dead[g_ndead].mem = vk.imp[i].mem; g_dead[g_ndead++].t = geo_ns();
         vk.imported_bytes -= vk.imp[i].len;
         vk.imp[i--] = vk.imp[--vk.nimp];
         removed++;
     }
-    if (g_nbk) removed += backings_release(g_regions, n, max_id, &idle);
+    if (g_nbk) removed += backings_release(g_regions, n, max_id, geo_ns());
     // page table: everything unmapped reads the zero page. Built aside and copied entry by entry
     // where it changed, so the GPU never sees a mapped page pass through "unmapped".
     static u64* scratch;  // g_table_last: what the table holds, so it is never read back
