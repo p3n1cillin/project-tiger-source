@@ -169,7 +169,7 @@ const SPIRE = {
   phases: [
     ["1", "`phase_1_rubicon_goto`", "`plains` (144, the start)", "goto the Rubicon", "none", "ready, then the goto"],
     ["2", "`phase_3_mesa_goto`", "`rubicon` (160)", "goto the mesa", "`enc_rubicon_amb1`", "the Rubicon's squads, then the goto"],
-    ["3", "`phase_4_mesa`", "`mesa` (112)", "the button", "none", "a wait (open value, ours)"],
+    ["3", "`phase_4_mesa`", "`mesa` (112)", "the button", "none", "the console used (180 s at most, ours)"],
     ["4", "`phase_5_gatehouse_goto`", "`mesa` (112, then 72)", "goto the gatehouse", "none", "the goto"],
     ["5", "`phase_6_gatehouse`", "`gatehouse` (72)", "wall, ambush, door button", "`enc_gatehouse_m05`", "the wall trigger; the waves and mini-boss, dead (ours); the door placement, used once"],
     ["6", "`phase_7_warbase_goto`", "`gatehouse` (72, then 224)", "goto the warbase", "none", "the goto"],
@@ -180,8 +180,8 @@ const SPIRE = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_1_rubicon_goto` begins at 0 s, `phase_3_mesa_goto` 23, `phase_4_mesa` 46, `phase_5_gatehouse_goto` 58, `phase_6_gatehouse` 80, `phase_7_warbase_goto` 215, `phase_7_5_warbase` 238, `phase_8_warbase` 302, `phase_warbase_complete` 409, `activity_complete` at about 412 s with 20 assists",
   members: 111,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 10 s: the mesa button (it has no placement row of its own): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the buttons do are ours.\n",
-  openList: "Open: what completes the mesa button; the invulnerability hop-on (`ho_ultra_invuln`: no verb of its type is known); the squads that run does not show change.",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 180 s: how long the script waits for the use of the mesa console `pf_placement_button` (bundle `77e0c26a`) before it goes on. Ours, so an unreported use never stops the mission.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what the buttons do are ours.\n",
+  openList: "Open: the invulnerability hop-on (`ho_ultra_invuln`: no verb of its type is known); the squads that run does not show change.",
   notWritten: [
     "The mission's music sequences (the bundle `0x3d68033c`), the alarm and wave announcement sequences and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
     "The phases' climax trigger groups and their volumes, the ghost and Minotaur eye objects, the objectives' encounter bindings, nav points and action points.",

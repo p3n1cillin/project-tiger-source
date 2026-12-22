@@ -31,6 +31,25 @@ export function listenerBind(world, phaseBundle, phase, placement, listener, pla
 
 // opts.disarm: the comment says the script clears the flag after the use (the worlds whose generators do so); opts.listener: the class also
 // has bind_listener (and says so). The other worlds' text is unchanged.
+// A console in a bundle that is not the phase's own: the instance and what the mission calls on it (the mission does the
+// waiting: a bundle's threads stop when the party leaves its slice).
+export const consoleEncounter = (world, bundle, id, placement, header) => ({
+  bundle, id, header,
+  extraDecls: [`${world}_interact ${placement}`],
+  body: () => consoleDefs(placement),
+});
+export const consoleDefs = (placement) => `def arm_console():
+    ${placement}.arm()
+
+def console_used():
+    return ${placement}.used()
+
+def disarm_console():
+    ${placement}.disarm()`;
+export const consoleWait = (bundle) => `${bundle}.arm_console()
+sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+${bundle}.disarm_console()`;
+
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}
 #
 # es\\${world}\\${world}_interact.esu

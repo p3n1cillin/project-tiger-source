@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The consoles whose objectives a timer used to finish, replayed whole on the content export (D1_BUNDLES_DIR; skips without
+// it): each console is offered, and the mission ends both when it is used and when its use is never reported. The lab assist
+// releases the other player-only waits; every other console is answered by its objective's identifier.
+// Offline: nothing here says a prompt shows or a mission works in game.
+import assert from "node:assert/strict";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadBullshcript } from "../src/bullshcript.mjs";
+import { IncidentTable } from "../src/incidents.mjs";
+import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+
+const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
+
+// [world, the console's placement, its bundle]
+const CONSOLES = [
+  ["act_mars_m05_warbase", "pf_placement_button", 0x77e0c26a],
+];
+
+// Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.
+async function replay(world, placement, bundle, used) {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesPathFor(world));
+  const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
+  const object = rows.find((r) => r.bundle === bundle && r.name === `${placement}._object`);
+  const filter = rows.find((r) => r.bundle === bundle && r.name === `${placement}._object_filter`);
+  assert.ok(object && filter, `rows of ${placement}`);
+  // the identifiers of every other object and objective object
+  const others = [...new Set(rows.filter((r) => (r.typeId === 61 || r.typeId === 4) && r.importIdent && r.importIdent !== object.importIdent).map((r) => r.importIdent))];
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+  const session = await ActivitySession.create({
+    activity: world, bs, bundles, scripts, phaseIndex: 0, emit: () => undefined, incidents: IncidentTable.load(),
+    assist: { kinds: new Set(["squad", "trigger", "cinematic", "ready", "destructible"]), seconds: 5 },
+  });
+  let offered, cleared, complete = false;
+  const take = (out) => {
+    for (const m of out) {
+      if (m.type === "activity_complete") complete = true;
+      if (m.type === "rows" && offered === undefined && m.changes.some((c) => (c.item.bundle >>> 0) === bundle && c.item.typeIndex === filter.typeIndex)) offered = session.runtime.now;
+      if (m.type === "activity_flag" && !m.active && offered !== undefined) cleared ??= session.runtime.now;
+    }
+  };
+  take(session.handle({ type: "start" }));
+  take(session.handle({ key: "0", type: "player_spawned" }));
+  for (let tick = 1; tick <= 7200 * session.tickHz && !complete; tick++) {
+    take(session.handle({ now: tick, type: "tick" }));
+    if (tick % (10 * session.tickHz)) continue;
+    const names = used && offered !== undefined ? [...others, object.importIdent] : others;
+    take(session.handle({ names, type: "interaction" }));
+  }
+  return { offered, cleared, complete };
+}
+
+describe("consoles that finish their objective", () => {
+  for (const [world, placement, bundle] of CONSOLES) {
+    const skip = !bundlesPathFor(world) && `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json`;
+    it(`${world}: ${placement} is offered, and its use finishes the wait`, { skip }, async () => {
+      const r = await replay(world, placement, bundle, true);
+      assert.ok(r.offered !== undefined, "the console is offered");
+      assert.ok(r.cleared - r.offered <= 25, `cleared on use (${r.cleared - r.offered} s)`);
+      assert.ok(r.complete, "the mission ends");
+    });
+    it(`${world}: ${placement} never reported does not stop the mission`, { skip }, async () => {
+      const r = await replay(world, placement, bundle, false);
+      assert.ok(r.cleared - r.offered >= 179, `waited for the use (${r.cleared - r.offered} s)`);
+      assert.ok(r.complete, "the mission ends");
+    });
+  }
+});
