@@ -523,6 +523,15 @@ static void wait_idle_locked(void) {
 }
 
 static int g_dyn_ok;  // the dynamic-state cache below is valid for the command buffer
+// What the command buffer has bound, so a draw binds only what differs from the draw before (bindings outlast render
+// passes). D1_BIND_CACHE=0: every draw binds.
+static struct { VkPipeline pipe; VkDescriptorSet set; VkBuffer ib; u64 ioff; VkIndexType itype; } g_bound;
+static u64 g_binds_skipped;
+static int bind_cache(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_BIND_CACHE"); on = !e || strcmp(e, "0"); }
+    return on;
+}
 static void begin_batch(void) {
     if (D.recording) return;
     u64 tb0 = now_ns();
@@ -543,6 +552,7 @@ static void begin_batch(void) {
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vkBeginCommandBuffer(D.cb, &bi);
     g_dyn_ok = 0;
+    memset(&g_bound, 0, sizeof g_bound);
     D.recording = 1;
     D.rendering = 0;
     memset(D.pass_color, 0, sizeof D.pass_color);
@@ -3683,8 +3693,12 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     ensure_pass(col, slice, dep);  // again: copying a texture region above may have ended it
 
     // fixed-function state
-    vkCmdBindPipeline(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    vkCmdBindDescriptorSets(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, D.pl, 0, 1, &set, 0, NULL);
+    if (pipe != g_bound.pipe || !bind_cache()) { vkCmdBindPipeline(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe); g_bound.pipe = pipe; }
+    else g_binds_skipped++;
+    if (set != g_bound.set || !bind_cache()) {
+        vkCmdBindDescriptorSets(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, D.pl, 0, 1, &set, 0, NULL);
+        g_bound.set = set;
+    } else g_binds_skipped++;
     u8 push[GCN_PUSH_SIZE];
     u64 table = d1vk_mem_table();
     memcpy(push, &table, 8);
@@ -3829,7 +3843,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         gp_mark(k);
     } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
     if (indexed) {
-        vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
+        if (ibuf != g_bound.ib || ioff != g_bound.ioff || itype != g_bound.itype || !bind_cache()) {
+            vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
+            g_bound.ib = ibuf; g_bound.ioff = ioff; g_bound.itype = itype;
+        } else g_binds_skipped++;
         vkCmdDrawIndexed(D.cb, count, inst, 0, 0, 0);
     } else {
         vkCmdDraw(D.cb, count, inst, 0, 0);
@@ -4183,6 +4200,7 @@ void d1_draw_stats(void) {
            D.ds_new, D.ds_reuse, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
            (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)g_didx_hits, (unsigned long)g_didx_walks);
+    d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_binds_skipped);
     d1_log("[draw] stream buffers reused %lu times, %lu not copied (no room); %lu table copies without room",
            D.snap_reuse, D.snap_fail, D.ce_fail);
     if (d1_draw_flatten())
