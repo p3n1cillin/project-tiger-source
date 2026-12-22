@@ -1075,8 +1075,8 @@ fn dismantle_request(st: &mut State, req: &[u8]) -> anyhow::Result<(String, u64)
     let (instanced, instance, content, action) = decode_item_action(req)?;
     anyhow::ensure!(instanced, "only an instanced item's dismantle is handled (content {content}, action {action})");
     anyhow::ensure!(matches!(action, 0 | 1), "action {action} on content {content} is not a dismantle");
-    // A bounty's or quest step's 402 that `investment` did not serve: dismantling it loses its reward.
-    anyhow::ensure!(!crate::investment::bounties::is_bounty(content), "content {content} is a bounty or quest step: not dismantled");
+    // Action 1 on a bounty or quest step is its turn-in: one `investment` did not serve must not cost its reward.
+    anyhow::ensure!(action == 0 || !crate::investment::bounties::is_bounty(content), "content {content} is a bounty or quest step's turn-in: not dismantled");
     let table = dismantle_yields();
     let yields = table.get(&content).cloned()
         .or_else(|| crate::social_hooks::placeholder_yields(content)) // Stream I, labelled stand-ins
@@ -1777,7 +1777,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bounty_and_an_unknown_action_are_not_dismantled() {
+    fn a_bounty_turn_in_and_an_unknown_action_are_not_dismantled() {
         let mut s = st(100);
         with_rifle(&mut s, 94, 0xd100_0000_0000_030b, false);
         let bounty = *crate::tables::tables().bounties.keys().next().unwrap();
@@ -1789,10 +1789,11 @@ mod tests {
             use d1_bap::investment_ops::{encode, ItemSelector, Request};
             encode(&Request::ItemFlags { item: ItemSelector { instanced: true, instance, index: content as i16 }, flags: action }).1
         };
-        for r in [req(0x402, bounty, 0), req(0x402, bounty, 1), req(0xd100_0000_0000_030b, 3598, 2)] {
+        for r in [req(0x402, bounty, 1), req(0xd100_0000_0000_030b, 3598, 2)] {
             assert!(dismantle_request(&mut s, &r).is_err());
         }
         assert_eq!(s.profile, before);
+        assert!(dismantle_request(&mut s, &req(0x402, bounty, 0)).is_ok(), "a bounty can be dropped");
     }
 
     #[test]
