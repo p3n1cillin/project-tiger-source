@@ -4,18 +4,37 @@
 # es\cosmo_portal_1\cosmo_portal_1\enc_refinery_portal1.es
 #
 # The refinery: the encounter of phase01 to phase03 (slice set 152). The trash squads, the Fallen
-# and Hive playfight, the laser grid and the waves of the hack: the five fallen01 squads, then the
-# five fallen02, then the four Hive squads, then the three fallen03 with the five suppressor
-# squads. STAND-INS (ours): which squads make which wave and their order (read from their names);
-# the grid is o_laserweb01 to 03 and the Ghost's scan cage, raised in phase01 and deleted when the
-# waves are dead. Not written: the laser web's pushers, nut blocks and behaviour objects, the
-# placement array, the squad groups, the AI objectives and the firing areas.
+# and Hive playfight, the three laser webs with their nut blocks and behaviour objects, the
+# console (sp_placement_array) with the Ghost's scan cage, and three waves: suppressors01-03 with
+# fallen01a and 01b, then 01c once 3 or fewer of a and b are left, then the Shank squads fallen01d
+# and 01e once a, b and c are down; then the fallen02 squads; then the Hive squads and the
+# fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each
+# wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours):
+# which squads make waves two and three; the web falls on the death of its whole wave, except that
+# the two flying Shank squads are waited on for 90 s at most after their placement, so one that
+# cannot be reached or is miscounted never blocks the strike; a console not used within 60 s of
+# becoming usable starts the scan by itself, so the step is never a dead end. Not written: the
+# laser web's pusher, the squad groups, the AI objectives and the firing areas.
 
 @activity_bundle("enc_refinery_portal1")
-bool hack_done = false
+bool scanning = false
 object o_laserweb01
+object o_laserweb_nutblock0101
+object o_laserweb_behavior0101
+object o_laserweb_nutblock0102
+object o_laserweb_behavior0102
 object o_laserweb02
+object o_laserweb_nutblock0201
+object o_laserweb_behavior0201
+object o_laserweb_nutblock0202
+object o_laserweb_behavior0202
+object o_laserweb_nutblock0203
+object o_laserweb_behavior0203
 object o_laserweb03
+object o_laserweb_nutblock0301
+object o_laserweb_behavior0301
+object o_laserweb_nutblock0302
+object o_laserweb_behavior0302
 object o_ghost_scan_cage_orb
 object o_ghost_scan_cage_cyln
 squad sq_trash01_hive01
@@ -29,6 +48,9 @@ squad sq_playfight_hive02
 squad sq_trash02_fallen01
 squad sq_trash02_fallen02
 squad sq_trash02_fallen03
+squad sq_objective_suppressors01
+squad sq_objective_suppressors02
+squad sq_objective_suppressors03
 squad sq_objective_fallen01a
 squad sq_objective_fallen01b
 squad sq_objective_fallen01c
@@ -46,11 +68,9 @@ squad sq_objective_hive04
 squad sq_objective_fallen03a
 squad sq_objective_fallen03b
 squad sq_objective_fallen03c
-squad sq_objective_suppressors01
-squad sq_objective_suppressors02
-squad sq_objective_suppressors03
 squad sq_objective_suppressors04
 squad sq_objective_suppressors05
+cosmo_portal_1_interact sp_placement_array
 cosmo_portal_1_squadwait cw_0
 cosmo_portal_1_squadwait cw_1
 cosmo_portal_1_squadwait cw_2
@@ -89,35 +109,35 @@ def carry_mark(sq):
         cw_3.mark()
     if sq == sq_objective_fallen01e:
         cw_4.mark()
-    if sq == sq_objective_fallen02a:
-        cw_5.mark()
-    if sq == sq_objective_fallen02b:
-        cw_6.mark()
-    if sq == sq_objective_fallen02c:
-        cw_7.mark()
-    if sq == sq_objective_fallen02d:
-        cw_8.mark()
-    if sq == sq_objective_fallen02e:
-        cw_9.mark()
-    if sq == sq_objective_hive01:
-        cw_10.mark()
-    if sq == sq_objective_hive02:
-        cw_11.mark()
-    if sq == sq_objective_hive03:
-        cw_12.mark()
-    if sq == sq_objective_hive04:
-        cw_13.mark()
-    if sq == sq_objective_fallen03a:
-        cw_14.mark()
-    if sq == sq_objective_fallen03b:
-        cw_15.mark()
-    if sq == sq_objective_fallen03c:
-        cw_16.mark()
     if sq == sq_objective_suppressors01:
-        cw_17.mark()
+        cw_5.mark()
     if sq == sq_objective_suppressors02:
-        cw_18.mark()
+        cw_6.mark()
     if sq == sq_objective_suppressors03:
+        cw_7.mark()
+    if sq == sq_objective_fallen02a:
+        cw_8.mark()
+    if sq == sq_objective_fallen02b:
+        cw_9.mark()
+    if sq == sq_objective_fallen02c:
+        cw_10.mark()
+    if sq == sq_objective_fallen02d:
+        cw_11.mark()
+    if sq == sq_objective_fallen02e:
+        cw_12.mark()
+    if sq == sq_objective_hive01:
+        cw_13.mark()
+    if sq == sq_objective_hive02:
+        cw_14.mark()
+    if sq == sq_objective_hive03:
+        cw_15.mark()
+    if sq == sq_objective_hive04:
+        cw_16.mark()
+    if sq == sq_objective_fallen03a:
+        cw_17.mark()
+    if sq == sq_objective_fallen03b:
+        cw_18.mark()
+    if sq == sq_objective_fallen03c:
         cw_19.mark()
     if sq == sq_objective_suppressors04:
         cw_20.mark()
@@ -136,36 +156,36 @@ def squad_gone(sq):
         return cw_3.gone(sq_objective_fallen01d, "sq_objective_fallen01d", false, "")
     if sq == sq_objective_fallen01e:
         return cw_4.gone(sq_objective_fallen01e, "sq_objective_fallen01e", false, "")
-    if sq == sq_objective_fallen02a:
-        return cw_5.gone(sq_objective_fallen02a, "sq_objective_fallen02a", false, "")
-    if sq == sq_objective_fallen02b:
-        return cw_6.gone(sq_objective_fallen02b, "sq_objective_fallen02b", false, "")
-    if sq == sq_objective_fallen02c:
-        return cw_7.gone(sq_objective_fallen02c, "sq_objective_fallen02c", false, "")
-    if sq == sq_objective_fallen02d:
-        return cw_8.gone(sq_objective_fallen02d, "sq_objective_fallen02d", false, "")
-    if sq == sq_objective_fallen02e:
-        return cw_9.gone(sq_objective_fallen02e, "sq_objective_fallen02e", false, "")
-    if sq == sq_objective_hive01:
-        return cw_10.gone(sq_objective_hive01, "sq_objective_hive01", false, "")
-    if sq == sq_objective_hive02:
-        return cw_11.gone(sq_objective_hive02, "sq_objective_hive02", false, "")
-    if sq == sq_objective_hive03:
-        return cw_12.gone(sq_objective_hive03, "sq_objective_hive03", false, "")
-    if sq == sq_objective_hive04:
-        return cw_13.gone(sq_objective_hive04, "sq_objective_hive04", false, "")
-    if sq == sq_objective_fallen03a:
-        return cw_14.gone(sq_objective_fallen03a, "sq_objective_fallen03a", false, "")
-    if sq == sq_objective_fallen03b:
-        return cw_15.gone(sq_objective_fallen03b, "sq_objective_fallen03b", false, "")
-    if sq == sq_objective_fallen03c:
-        return cw_16.gone(sq_objective_fallen03c, "sq_objective_fallen03c", false, "")
     if sq == sq_objective_suppressors01:
-        return cw_17.gone(sq_objective_suppressors01, "sq_objective_suppressors01", false, "")
+        return cw_5.gone(sq_objective_suppressors01, "sq_objective_suppressors01", false, "")
     if sq == sq_objective_suppressors02:
-        return cw_18.gone(sq_objective_suppressors02, "sq_objective_suppressors02", false, "")
+        return cw_6.gone(sq_objective_suppressors02, "sq_objective_suppressors02", false, "")
     if sq == sq_objective_suppressors03:
-        return cw_19.gone(sq_objective_suppressors03, "sq_objective_suppressors03", false, "")
+        return cw_7.gone(sq_objective_suppressors03, "sq_objective_suppressors03", false, "")
+    if sq == sq_objective_fallen02a:
+        return cw_8.gone(sq_objective_fallen02a, "sq_objective_fallen02a", false, "")
+    if sq == sq_objective_fallen02b:
+        return cw_9.gone(sq_objective_fallen02b, "sq_objective_fallen02b", false, "")
+    if sq == sq_objective_fallen02c:
+        return cw_10.gone(sq_objective_fallen02c, "sq_objective_fallen02c", false, "")
+    if sq == sq_objective_fallen02d:
+        return cw_11.gone(sq_objective_fallen02d, "sq_objective_fallen02d", false, "")
+    if sq == sq_objective_fallen02e:
+        return cw_12.gone(sq_objective_fallen02e, "sq_objective_fallen02e", false, "")
+    if sq == sq_objective_hive01:
+        return cw_13.gone(sq_objective_hive01, "sq_objective_hive01", false, "")
+    if sq == sq_objective_hive02:
+        return cw_14.gone(sq_objective_hive02, "sq_objective_hive02", false, "")
+    if sq == sq_objective_hive03:
+        return cw_15.gone(sq_objective_hive03, "sq_objective_hive03", false, "")
+    if sq == sq_objective_hive04:
+        return cw_16.gone(sq_objective_hive04, "sq_objective_hive04", false, "")
+    if sq == sq_objective_fallen03a:
+        return cw_17.gone(sq_objective_fallen03a, "sq_objective_fallen03a", false, "")
+    if sq == sq_objective_fallen03b:
+        return cw_18.gone(sq_objective_fallen03b, "sq_objective_fallen03b", false, "")
+    if sq == sq_objective_fallen03c:
+        return cw_19.gone(sq_objective_fallen03c, "sq_objective_fallen03c", false, "")
     if sq == sq_objective_suppressors04:
         return cw_20.gone(sq_objective_suppressors04, "sq_objective_suppressors04", false, "")
     if sq == sq_objective_suppressors05:
@@ -183,21 +203,21 @@ script carry_clock():
         held = cw_2.observe(sq_objective_fallen01c, "sq_objective_fallen01c", false, "") or held
         held = cw_3.observe(sq_objective_fallen01d, "sq_objective_fallen01d", false, "") or held
         held = cw_4.observe(sq_objective_fallen01e, "sq_objective_fallen01e", false, "") or held
-        held = cw_5.observe(sq_objective_fallen02a, "sq_objective_fallen02a", false, "") or held
-        held = cw_6.observe(sq_objective_fallen02b, "sq_objective_fallen02b", false, "") or held
-        held = cw_7.observe(sq_objective_fallen02c, "sq_objective_fallen02c", false, "") or held
-        held = cw_8.observe(sq_objective_fallen02d, "sq_objective_fallen02d", false, "") or held
-        held = cw_9.observe(sq_objective_fallen02e, "sq_objective_fallen02e", false, "") or held
-        held = cw_10.observe(sq_objective_hive01, "sq_objective_hive01", false, "") or held
-        held = cw_11.observe(sq_objective_hive02, "sq_objective_hive02", false, "") or held
-        held = cw_12.observe(sq_objective_hive03, "sq_objective_hive03", false, "") or held
-        held = cw_13.observe(sq_objective_hive04, "sq_objective_hive04", false, "") or held
-        held = cw_14.observe(sq_objective_fallen03a, "sq_objective_fallen03a", false, "") or held
-        held = cw_15.observe(sq_objective_fallen03b, "sq_objective_fallen03b", false, "") or held
-        held = cw_16.observe(sq_objective_fallen03c, "sq_objective_fallen03c", false, "") or held
-        held = cw_17.observe(sq_objective_suppressors01, "sq_objective_suppressors01", false, "") or held
-        held = cw_18.observe(sq_objective_suppressors02, "sq_objective_suppressors02", false, "") or held
-        held = cw_19.observe(sq_objective_suppressors03, "sq_objective_suppressors03", false, "") or held
+        held = cw_5.observe(sq_objective_suppressors01, "sq_objective_suppressors01", false, "") or held
+        held = cw_6.observe(sq_objective_suppressors02, "sq_objective_suppressors02", false, "") or held
+        held = cw_7.observe(sq_objective_suppressors03, "sq_objective_suppressors03", false, "") or held
+        held = cw_8.observe(sq_objective_fallen02a, "sq_objective_fallen02a", false, "") or held
+        held = cw_9.observe(sq_objective_fallen02b, "sq_objective_fallen02b", false, "") or held
+        held = cw_10.observe(sq_objective_fallen02c, "sq_objective_fallen02c", false, "") or held
+        held = cw_11.observe(sq_objective_fallen02d, "sq_objective_fallen02d", false, "") or held
+        held = cw_12.observe(sq_objective_fallen02e, "sq_objective_fallen02e", false, "") or held
+        held = cw_13.observe(sq_objective_hive01, "sq_objective_hive01", false, "") or held
+        held = cw_14.observe(sq_objective_hive02, "sq_objective_hive02", false, "") or held
+        held = cw_15.observe(sq_objective_hive03, "sq_objective_hive03", false, "") or held
+        held = cw_16.observe(sq_objective_hive04, "sq_objective_hive04", false, "") or held
+        held = cw_17.observe(sq_objective_fallen03a, "sq_objective_fallen03a", false, "") or held
+        held = cw_18.observe(sq_objective_fallen03b, "sq_objective_fallen03b", false, "") or held
+        held = cw_19.observe(sq_objective_fallen03c, "sq_objective_fallen03c", false, "") or held
         held = cw_20.observe(sq_objective_suppressors04, "sq_objective_suppressors04", false, "") or held
         held = cw_21.observe(sq_objective_suppressors05, "sq_objective_suppressors05", false, "") or held
         if held:
@@ -258,8 +278,22 @@ int waves = 0
 
 def raise_grid():
     o_laserweb01.create()
+    o_laserweb_nutblock0101.create()
+    o_laserweb_behavior0101.create()
+    o_laserweb_nutblock0102.create()
+    o_laserweb_behavior0102.create()
     o_laserweb02.create()
+    o_laserweb_nutblock0201.create()
+    o_laserweb_behavior0201.create()
+    o_laserweb_nutblock0202.create()
+    o_laserweb_behavior0202.create()
+    o_laserweb_nutblock0203.create()
+    o_laserweb_behavior0203.create()
     o_laserweb03.create()
+    o_laserweb_nutblock0301.create()
+    o_laserweb_behavior0301.create()
+    o_laserweb_nutblock0302.create()
+    o_laserweb_behavior0302.create()
 
 def place_trash():
     place_squads([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01], [])
@@ -271,29 +305,57 @@ def place_exit_trash():
     place_squads([sq_trash02_fallen01, sq_trash02_fallen02, sq_trash02_fallen03], [])
 
 def begin_waves():
-    o_ghost_scan_cage_orb.create()
-    o_ghost_scan_cage_cyln.create()
     sc_waves.wake()
 
 script sc_waves():
-    fight([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c, sq_objective_fallen01d, sq_objective_fallen01e], [])
+    sp_placement_array.arm()
+    sleep_until_timeout(sp_placement_array.used(), 60)  # stand-in, ours: never a dead end
+    sp_placement_array.disarm()
+    sp_placement_array._object.set_device_position(0.1)
+    sleep(1)
+    o_ghost_scan_cage_orb.create()
+    o_ghost_scan_cage_cyln.create()
+    scanning = true
+    sleep(5)
+    place_squads([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_fallen01a, sq_objective_fallen01b], [])
+    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_dead([sq_objective_fallen01a, sq_objective_fallen01b], []))
+    place_squads([sq_objective_fallen01c], [])
+    sleep_until(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []))
+    place_squads([sq_objective_fallen01d, sq_objective_fallen01e], [])
+    sleep_until_timeout(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []), 90)  # stand-in, ours: flying squads, capped
+    sleep_until(squads_dead([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []))
+    sleep(3)
+    o_laserweb01.delete_object()
+    o_laserweb_nutblock0101.delete_object()
+    o_laserweb_behavior0101.delete_object()
+    o_laserweb_nutblock0102.delete_object()
+    o_laserweb_behavior0102.delete_object()
     waves = 1
     fight([sq_objective_fallen02a, sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], [])
+    sleep(3)
+    o_laserweb02.delete_object()
+    o_laserweb_nutblock0201.delete_object()
+    o_laserweb_behavior0201.delete_object()
+    o_laserweb_nutblock0202.delete_object()
+    o_laserweb_behavior0202.delete_object()
+    o_laserweb_nutblock0203.delete_object()
+    o_laserweb_behavior0203.delete_object()
     waves = 2
     fight([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04], [])
+    fight([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05], [])
+    sleep(2)
+    o_ghost_scan_cage_orb.delete_object()
+    o_ghost_scan_cage_cyln.delete_object()
+    sleep(1)
+    o_laserweb03.delete_object()
+    o_laserweb_nutblock0301.delete_object()
+    o_laserweb_behavior0301.delete_object()
+    o_laserweb_nutblock0302.delete_object()
+    o_laserweb_behavior0302.delete_object()
     waves = 3
-    fight([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_suppressors04, sq_objective_suppressors05], [])
-    hack_done = true
+
+def scan_started():
+    return scanning
 
 def wave_count():
     return waves
-
-def waves_cleared():
-    return hack_done
-
-def drop_grid():
-    o_laserweb01.delete_object()
-    o_laserweb02.delete_object()
-    o_laserweb03.delete_object()
-    o_ghost_scan_cage_orb.delete_object()
-    o_ghost_scan_cage_cyln.delete_object()
