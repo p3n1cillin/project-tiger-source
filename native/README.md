@@ -36,6 +36,30 @@ address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
 `D1_PLAYER_NAME` is now also the Guardian name for direct runs (after `D1_USER_NAME`), on Linux too.
 
+## CPU-only synthetic draw measurement
+
+From this directory on Linux, with GCC and no game data:
+
+```sh
+cc -O2 -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o /tmp/draw_frontend_bench tools/draw_frontend_bench.c src/gcn.c src/gcn_translate.c src/spirv.c -pthread -lm
+/tmp/draw_frontend_bench
+```
+
+The first measurement drives the real two-stage draw front end with invented registers and
+translated programs, ending at a recording stub. The reported signature is order dependent.
+The remaining numbers are separate probes, **not** an additive frame breakdown. Address decode
+is not PM4 packet processing. The inline descriptor probe is not descriptor-set allocation.
+No upload, Vulkan command recording, real driver latency, render result or mission FPS is measured.
+Use the same compiler, flags and machine for comparisons. `shader_reuse_test.c` builds with the
+same command after substituting the test's name for the benchmark's in both places.
+
+**Ordering boundary:** Parallel preparation must not reorder a target's writes relative to reads
+or a pass boundary; image layout transitions, DMA and writebacks must stay ordered with accesses
+they make visible. A label must follow its preceding work, and a flip cannot publish until that
+work completes. Pools, descriptors, uploaded buffers and views cannot be reused or destroyed
+before their last submission completes. The synthetic sink exercises none of these lifetime
+constraints. Its order signature is not permission to parallelize command recording.
+
 ## Profile-guided builds
 
 The renderer's recording thread is CPU-bound, and a build optimised from a profile of real play helps it. Set
