@@ -70,6 +70,9 @@ pub struct NodeDef {
     pub random_repurchasable: bool,
     /// A weapon's damage node: the step it has active is the weapon's element.
     pub damage: bool,
+    /// A weapon or armour perk the item comes with, free; the manifest does not mark it `autoUnlocks`
+    /// (the generator sets that too).
+    pub lit_from_start: bool,
     /// What the client's content rolls on this node; `None` for a fixed one.
     pub roll: Option<NodeRoll>,
     pub steps: u16,
@@ -315,6 +318,7 @@ fn parse_all() -> Tables {
                         last_step_repeats: flags & 4 != 0,
                         random_repurchasable: flags & 8 != 0,
                         damage: flags & 16 != 0,
+                        lit_from_start: flags & 32 != 0,
                         roll: None,
                         steps: num("talent_grids.tsv", n, p[5]),
                         prerequisites: list("talent_grids.tsv", n, p[6], '.'),

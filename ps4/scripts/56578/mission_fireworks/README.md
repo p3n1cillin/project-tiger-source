@@ -32,7 +32,7 @@ The world has one slice set (0) and one region, `pvp_cosmobattle`; the script st
 
 The world's own group (`0x4786c0e0`, 21 rows: the lifetime, its timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`; its name was not found among the names tried) is
 not in this folder. The script host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
-`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No restored file is needed to load this folder.
+`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 

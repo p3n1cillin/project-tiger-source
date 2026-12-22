@@ -152,6 +152,60 @@ const STRIKES = [
     regions: { baby_shat: 24, dock: 48, technogod: 176 },
     minMembers: 100,
   },
+  {
+    world: "strike_vampire",
+    title: "The Shadow Thief",
+    phaseBundle: "strike_vampire",
+    start: ["launchtubes", "phase_launchtubes_main"],
+    phases: [
+      ["phase_launchtubes_main", "launchtubes"],
+      ["phase_moonthrone_main", "moonthrone"],
+      ...["eye", "pretank", "tank", "chase", "boss", "end"].map((n) => [`phase_moonbay_${n}`, "moonbay"]),
+    ],
+    encounters: { bundle_d733da5c: 0xd733da5c, bundle_b4046ff3: 0xb4046ff3, bundle_9f24395b: 0x9f24395b },
+    unnamed: true,  // no name was found for these bundles: each file is named for its group id
+    binder: "0xf29221f5",
+    regions: { launchtubes: 24, moonthrone: 64, moonbay: 56 },
+    minMembers: 100,
+    doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object", "o_side_door"],
+  },
+  {
+    world: "mars_portal_3",
+    title: "The Undying Mind",
+    phaseBundle: "mars_portal3_activity",
+    start: ["lowergarden", "phase_lowergarden"],
+    phases: [
+      ["phase_lowergarden", "lowergarden"],
+      ["phase_uppergarden", "uppergarden"],
+      ["phase_upper_uppergarden", "uppergarden"],
+      ["phase_hypogeum", "hypogeum"],
+      ["phase_boss", "hypogeum"],
+      ["phase_end", "hypogeum"],
+    ],
+    encounters: { enc_lowergarden_portal3: 0x4cdabefe, enc_uppergarden_portal3: 0x66dc83e1, enc_hypogeum_portal3: 0x8ea7860a },
+    binder: "0xf29221f5",
+    regions: { lowergarden: 104, uppergarden: 200, hypogeum: 88 },
+    minMembers: 90,
+    doors: ["o_lowergarden_door", "o_door_lowergarden", "o_door_hypogeum", "o_door_x1", "o_door_x2", "o_door_y1", "o_door_y2"],
+  },
+  {
+    world: "venus_portal_1",
+    title: "The Nexus",
+    phaseBundle: "strike_1_activity",
+    start: ["0x1AD5E415", "engineering_phase"],
+    phases: [
+      ["engineering_phase", "0x1AD5E415"],
+      ["engineering_trans_phase", "engineering"],
+      ["dig_site_phase", "dig_site"],
+      ["ruins_phase", "vex_ruins"],
+      ["end_phase", "vex_ruins"],
+    ],
+    encounters: { enc_dig_site_strike1: 0x5de7d8e2, enc_engineering_strike1: 0x97438d09, enc_ruins_strike1: 0x9cf47ad5 },
+    binder: "0xf29221f5",
+    regions: { dig_site: 40, engineering: 56, vex_ruins: 216 },
+    minMembers: 80,
+    doors: ["o_portal_end_door", "strike_door_device"],
+  },
 ];
 
 const ASSIST_SECONDS = 20; // the lab's usual delay (D1_AH_SCRIPTS_ASSIST), ours
@@ -269,7 +323,7 @@ for (const strike of STRIKES) {
       const errors = [...scripts.errorsByPath].flatMap(([path, list]) => list.map((e) => `${path}:${e}`));
       assert.deepEqual(errors, []);
       for (const [name, group] of Object.entries(strike.encounters)) {
-        assert.equal(bs.api.fnv1(name) >>> 0, group, `${name} is fnv1 of its bundle's group id`);
+        if (!strike.unnamed) assert.equal(bs.api.fnv1(name) >>> 0, group, `${name} is fnv1 of its bundle's group id`);
         assert.ok(existsSync(join(FOLDER, `es/${world}/${world}/${name}.es`)), `${name}.es is the encounter's script`);
       }
     });
@@ -293,7 +347,7 @@ for (const strike of STRIKES) {
         assert.equal(hashOf.get(bs.api.fnv1(name) >>> 0), set, `${name} is the region of slice set ${set}`);
       }
       const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-      assert.deepEqual(synth.notes, ["synthesised a lifetime binder for bundle 0x4786c0e0"], "only the world's group needs one");
+      assert.deepEqual(synth.notes, [`synthesised a lifetime binder for bundle ${strike.binder ?? "0x4786c0e0"}`], "only the world's group needs one");
       const session = await ActivitySession.create({
         activity: world,
         assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },

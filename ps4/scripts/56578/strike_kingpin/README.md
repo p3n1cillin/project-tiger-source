@@ -34,7 +34,7 @@ The world's own group (`0x4786c0e0`, the FNV-1 of `story_common`) holds the life
 the scoreboard, `players[0..15]` and `hard_wipe_globals`. No script of this folder is its script. The script
 host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
 `tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle
-0x4786c0e0`. No restored file is needed to load this folder.
+0x4786c0e0`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 

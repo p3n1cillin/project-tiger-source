@@ -26,7 +26,7 @@ The world's own group (`0x4786c0e0`, the FNV-1 of `story_common`) holds the life
 timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`. No script of this folder is its script.
 The script host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
 `tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle
-0x4786c0e0`. Nothing about the binder is stored in this repository, and no restored file is needed to
+0x4786c0e0`. Nothing about the binder is stored in this repository, and no other file is needed to
 load this folder (the shared binders of `D1_SCRIPTS_DIR` are not required, but harmless when set).
 
 ## Provenance of each thing

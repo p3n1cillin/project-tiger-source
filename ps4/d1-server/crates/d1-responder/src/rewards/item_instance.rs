@@ -182,16 +182,28 @@ fn write_grid(element: &mut [u8], grid: &GridState) {
     }
 }
 
-/// A weapon stored with its grid but no damage node active (made before the server set one) gets
-/// one, seeded by the instance. Anything else is left alone.
-fn repair_damage(element: &mut [u8]) -> Result<bool> {
+/// An item stored with its grid, made before the server lit them: its unlit `lit_from_start` nodes
+/// are lit, and a weapon with no damage node active gets one, seeded by the instance. Anything else
+/// is left alone.
+fn repair_grid(element: &mut [u8]) -> Result<bool> {
     let content = u16::from_le_bytes([element[0x24], element[0x25]]);
     let Some(grid_hash) = crate::content::item_hash(content).and_then(|h| tables().items.get(&h)).map(|d| d.talent_grid) else { return Ok(false) };
     let Some(def) = tables().grids.get(&grid_hash) else { return Ok(false) };
-    let mut damage = def.nodes.iter().filter(|n| n.damage).map(|n| NODE_STATES + usize::from(n.index)).peekable();
     let grid_index = u16::from_le_bytes([element[0x58], element[0x59]]);
-    if damage.peek().is_none() || ExportedIndex.grid_index(grid_hash) != Some(grid_index) || damage.any(|at| element.get(at) != Some(&0)) {
+    if ExportedIndex.grid_index(grid_hash) != Some(grid_index) {
         return Ok(false);
+    }
+    let mut lit = false;
+    for n in def.nodes.iter().filter(|n| n.lit_from_start && usize::from(n.index) < NODE_STATE_COUNT) {
+        let at = NODE_STATES + usize::from(n.index);
+        if element[at] == 0 {
+            element[at] = n.state_byte(0);
+            lit = true;
+        }
+    }
+    let mut damage = def.nodes.iter().filter(|n| n.damage).map(|n| NODE_STATES + usize::from(n.index)).peekable();
+    if damage.peek().is_none() || damage.any(|at| element.get(at) != Some(&0)) {
+        return Ok(lit);
     }
     let grid = GridState::new(grid_hash, &mut Rng::new(u64::from_le_bytes(element[0..8].try_into()?)))?;
     for n in def.nodes.iter().filter(|n| n.damage) {
@@ -229,7 +241,7 @@ pub fn quest_step_element(template: &[u8], soid: u64, content: u16) -> Result<Ve
 /// definition has one: the fields [`write_element`] writes for a granted item (grid index,
 /// progression ordinal, XP 0), plus the node states of a new instance at XP 0 (every `autoUnlocks`
 /// node available at its level and the damage node, active) and its roll bytes. A weapon that
-/// has its grid but no damage node active only gets that ([`repair_damage`]). `element` is a decoded `0x80801732` image.
+/// has its grid only gets the unlit nodes it should come with ([`repair_grid`]). `element` is a decoded `0x80801732` image.
 /// Returns `None` and leaves `element` untouched when there is nothing to do or the fill cannot be
 /// complete (unknown content, item already has a grid, no grid in the definition, the grid or its
 /// index missing, an active node past the 36 node-state bytes); else the fields still open.
@@ -238,7 +250,7 @@ pub fn fill_absent_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<O
         bail!("item element is {} bytes, expected {ELEMENT_BYTES}", element.len());
     }
     if u16::from_le_bytes([element[0x58], element[0x59]]) != NONE16 {
-        return Ok(repair_damage(element)?.then(Vec::new));
+        return Ok(repair_grid(element)?.then(Vec::new));
     }
     let content = u16::from_le_bytes([element[0x24], element[0x25]]);
     let Some(item_hash) = crate::content::item_hash(content) else { return Ok(None) };
@@ -740,6 +752,34 @@ mod tests {
         stored[NODE_STATES + 5] = 0;
         assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_some());
         assert_eq!(stored[NODE_STATES + 5], element);
+        assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_none());
+    }
+
+    /// An Exotic's own perk (free, not `autoUnlocks` in the manifest): lit on a new copy, and lit at
+    /// sign-in on a stored one without touching anything else.
+    #[test]
+    fn an_exotics_own_perk_is_lit_on_new_and_stored_copies() {
+        let (def, grid) = tables()
+            .items
+            .values()
+            .filter(|d| d.tier == Tier::Exotic && ExportedIndex.content_index(d.hash).is_some())
+            .filter_map(|d| Some((d, tables().grids.get(&d.talent_grid)?)))
+            .filter(|(d, g)| ExportedIndex.grid_index(d.talent_grid).is_some() && g.nodes.iter().any(|n| n.lit_from_start))
+            .min_by_key(|(d, _)| d.hash)
+            .expect("an Exotic with a perk of its own");
+        let perk = NODE_STATES + usize::from(grid.nodes.iter().find(|n| n.lit_from_start).unwrap().index);
+        let mut new = absent(def.hash);
+        fill_absent_grid(&mut new, &ExportedIndex).unwrap().expect("filled");
+        assert_eq!(new[perk], 1);
+        // Stored before: the perk dark, and a choice of the player's own on another node.
+        let other = grid.nodes.iter().find(|n| !n.lit_from_start && !n.auto_unlocks && !n.damage).unwrap();
+        let mut stored = new.clone();
+        stored[NODE_STATES + usize::from(other.index)] = 1;
+        stored[perk] = 0;
+        let mut want = stored.clone();
+        want[perk] = 1;
+        assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_some());
+        assert_eq!(stored, want);
         assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_none());
     }
 

@@ -299,17 +299,18 @@ fn starter_level_value(v: Option<&str>) -> Option<i32> {
 /// The buckets whose items are a Guardian's gear: weapons, armour, Ghost and artifact.
 pub(crate) const STARTER_GEAR_BUCKETS: [u8; 10] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0E, 0x24];
 
-/// The Light of a dropped item for a Guardian below level 40 (`D1_DROP_LIGHT`): held to the item's
+/// The Light of a dropped or bought item (`D1_DROP_LIGHT`). For a Guardian below level 40: held to the item's
 /// own primary band; gear with no band and no Light takes the Guardian's gear Light (at least 1),
-/// when known, instead of the item template's level 40. Level 40 and up: `light` unchanged.
+/// when known, instead of the item template's level 40. Level 40 and up: a known `light` is unchanged, an unknown
+/// one (0, as a vendor sells) is the least the item can have.
 pub fn band_drop_light(content: u16, light: u32, character_level: u32, gear_light: impl FnOnce() -> Option<u32>) -> u32 {
-    if character_level >= 40 {
+    if character_level >= 40 && light != 0 {
         return light;
     }
     let Some(d) = item_hash(content).and_then(|h| crate::rewards::tables::tables().items.get(&h)) else { return light };
     if d.primary_max > 0 {
         light.clamp(d.primary_min.min(d.primary_max), d.primary_max)
-    } else if light == 0 && bucket_of(content).is_some_and(|b| STARTER_GEAR_BUCKETS.contains(&b)) {
+    } else if light == 0 && character_level < 40 && bucket_of(content).is_some_and(|b| STARTER_GEAR_BUCKETS.contains(&b)) {
         gear_light().map_or(light, |g| g.max(1))
     } else {
         light
@@ -382,6 +383,7 @@ mod tests {
         assert_eq!(band_drop_light(free, 90, 3, gear), 90);
         assert_eq!(band_drop_light(banded, 200, 40, gear), 200);
         assert_eq!(band_drop_light(free, 0, 40, gear), 0);
+        assert_eq!(band_drop_light(banded, 0, 40, gear), 5, "a vendor's item, sold without a Light");
         for level in 1..=40 {
             assert_eq!(level_for_drop_light(level_primary(level).unwrap()), Some(level), "the tutorial grant's Light");
         }

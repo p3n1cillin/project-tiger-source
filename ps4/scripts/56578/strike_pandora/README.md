@@ -34,7 +34,7 @@ The world's own group (`0xf29221f5`, shared by the three Dreadnaught strikes) ho
 lifetime timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`. No script of this folder is its
 script. The script host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
 `tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle
-0xf29221f5`. No restored file is needed to load this folder.
+0xf29221f5`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 
