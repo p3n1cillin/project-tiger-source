@@ -1039,6 +1039,8 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
     let equipped = (0..20).any(|i| u64::from_le_bytes(profile[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].try_into().unwrap()) == instance);
     anyhow::ensure!(!equipped, "{instance:#x} is equipped");
     let e = PROFILE_SLOTS + 32 * slot as usize;
+    // The lock service 406 sets (`investment::item_lock`).
+    anyhow::ensure!(profile[e + 0x18] & 1 == 0, "{instance:#x} is locked");
     profile[e..e + 2].copy_from_slice(&[0xFF, 0xFF]);
     profile[e + 8..e + 16].fill(0);
     profile[e + 0x10..e + 0x14].fill(0);
@@ -1069,9 +1071,12 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
 
 /// The dismantle a 402 asks for, applied to `st`: what happened and the instance that went.
 fn dismantle_request(st: &mut State, req: &[u8]) -> anyhow::Result<(String, u64)> {
-    // Any action: live dismantles send 1.
+    // Live dismantles send 0 or 1.
     let (instanced, instance, content, action) = decode_item_action(req)?;
     anyhow::ensure!(instanced, "only an instanced item's dismantle is handled (content {content}, action {action})");
+    anyhow::ensure!(matches!(action, 0 | 1), "action {action} on content {content} is not a dismantle");
+    // A bounty's or quest step's 402 that `investment` did not serve: dismantling it loses its reward.
+    anyhow::ensure!(!crate::investment::bounties::is_bounty(content), "content {content} is a bounty or quest step: not dismantled");
     let table = dismantle_yields();
     let yields = table.get(&content).cloned()
         .or_else(|| crate::social_hooks::placeholder_yields(content)) // Stream I, labelled stand-ins
@@ -1759,6 +1764,35 @@ mod tests {
         let req = [0xe8, 0x80, 0, 0, 0, 0, 0x01, 0x85, 0xc7, 0x07, 0x40, 0, 0, 0, 0x80];
         assert_eq!(dismantle_request(&mut s, &req).unwrap().1, 0xd100_0000_0000_030b);
         assert_eq!(profile_entry(&s.profile, 94).0, 0xFFFF);
+    }
+
+    #[test]
+    fn a_locked_item_is_not_dismantled() {
+        let mut s = st(100);
+        with_rifle(&mut s, 94, 0x401, false);
+        s.profile[PROFILE_SLOTS + 32 * 94 + 0x18] = 1;
+        let before = s.profile.clone();
+        assert!(apply_dismantle(&mut s, 0x401, 3598, &[]).unwrap_err().to_string().contains("locked"));
+        assert_eq!(s.profile, before);
+    }
+
+    #[test]
+    fn a_bounty_and_an_unknown_action_are_not_dismantled() {
+        let mut s = st(100);
+        with_rifle(&mut s, 94, 0xd100_0000_0000_030b, false);
+        let bounty = *crate::tables::tables().bounties.keys().next().unwrap();
+        s.profile[PROFILE_SLOTS + 32 * 95..PROFILE_SLOTS + 32 * 95 + 2].copy_from_slice(&bounty.to_le_bytes());
+        s.profile[PROFILE_SLOTS + 32 * 95 + 8..PROFILE_SLOTS + 32 * 95 + 16].copy_from_slice(&0x402u64.to_le_bytes());
+        let before = s.profile.clone();
+        // A 402 has 406's layout.
+        let req = |instance, content: u16, action| {
+            use d1_bap::investment_ops::{encode, ItemSelector, Request};
+            encode(&Request::ItemFlags { item: ItemSelector { instanced: true, instance, index: content as i16 }, flags: action }).1
+        };
+        for r in [req(0x402, bounty, 0), req(0x402, bounty, 1), req(0xd100_0000_0000_030b, 3598, 2)] {
+            assert!(dismantle_request(&mut s, &r).is_err());
+        }
+        assert_eq!(s.profile, before);
     }
 
     #[test]
