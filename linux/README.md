@@ -275,7 +275,7 @@ the emulator log shows the Tower), the "What works now" card (`tools/launcher/wh
   with a Run button, and **Set up everything**.
 - On the project's servers Play first asks for your account: the Guardian name other players see (and "Start fresh" or "Jump in" the first time), as the
   Windows launcher does; Options > Servers > Change name... changes it.
-- **Missions & strikes** (Test server only; experimental) lists the story missions, strikes and raids of `tools/launcher/activities.tsv` and plays the
+- **Missions & strikes** (Test server only, a pick starts there; experimental) lists the story missions, strikes and raids of `tools/launcher/activities.tsv` and plays the
   chosen one: `d1-linux.sh hosted mission1 INDEX`. It does not touch the first-story marker.
 - **Items** on This PC starts `tools/item_manager/item_manager.py` with the launcher's own `python3` (the tool needs nothing else)
   and opens its page, `http://127.0.0.1:8777`, in your browser: look at and change what your Guardian carries while the game runs (`d1-linux.sh

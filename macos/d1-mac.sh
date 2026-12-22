@@ -99,6 +99,11 @@ has_contained() { [[ "$(ifconfig lo0)" == *"inet $CONTAINED_HOST "* ]]; }
 # The shared set: d1-relay stands in for each other player at 127.78.0.<1-12>.
 PEER_HOSTS=(127.78.0.{1..12})
 has_ip() { [[ "$(ifconfig lo0)" == *"inet $1 "* ]]; }
+# This start's own address in the shared set ($1 = 10.78.0.N): the emulator binds every guest socket to 127.78.0.N.
+need_own_address() {
+    local a="127.78.0.${1##*.}"
+    has_ip "$a" || die "$a is not on lo0 (your address in the shared set): run d1-mac.sh net-up, then start again"
+}
 has_hosts() { [[ "$(cat /etc/hosts)" == *"$BEGIN"* ]]; }
 # A port is up when a TCP connect to it succeeds (macOS nc: -z scan only, -G connect timeout).
 port_up() { nc -z -G 2 "$1" "$2" >/dev/null 2>&1; }
@@ -703,7 +708,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
         # The relay named this tester's address and Guardian name in the shared set before `ready`; none (an older relay) stops the start.
         local peer; peer="$(relay_peer_now "$out")"
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
-        has_ip "${PEER_HOSTS[11]}" || say "NOTE: run d1-mac.sh net-up again to play with others (lo0 lacks their addresses)"
+        need_own_address "${peer%% *}"
         export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
     fi
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."

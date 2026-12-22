@@ -5,6 +5,7 @@ The relay's `peer` line is read by the extracted shell function against files in
 choice of session is the extracted Python function (macOS runs the same launcher). Nothing starts a relay, an emulator or a server.
 """
 import ast
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -128,6 +129,33 @@ class NativeAndFallbackWindow(unittest.TestCase):
     def test_no_button_offers_an_activity_that_would_start_plain_orbit(self):
         for path in (LAUNCHER, REPO / "native" / "launcher" / "d1-native-launcher.py"):
             self.assertNotIn("act_btn", path.read_text(encoding="utf-8"), path.name)
+
+
+@unittest.skipUnless(BASH, "needs bash")
+class MacOwnAddress(unittest.TestCase):
+    def check(self, aliases, peer_address):
+        """need_own_address of d1-mac.sh with a stand-in ifconfig on PATH that lists these lo0 addresses."""
+        sh = MAC_SH.read_text(encoding="utf-8")
+        has_ip = next(line for line in sh.splitlines() if line.startswith("has_ip() {"))
+        script = "\n".join(['PATH="$PWD:$PATH"', 'die() { echo "$*"; exit 1; }', has_ip,
+                            _func(sh, "need_own_address") + "\n}", f"need_own_address {peer_address}", "echo started"])
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "ifconfig"
+            stub.write_bytes(("#!/bin/sh\n" + "".join(f"echo ' inet {a} netmask 0xffffffff'\n" for a in aliases)).encode())
+            os.chmod(stub, 0o755)
+            r = subprocess.run([BASH, "-c", script], cwd=tmp, capture_output=True, text=True, timeout=30)
+        return r.returncode, r.stdout
+
+    def test_a_missing_own_address_stops_the_start_and_names_net_up(self):
+        code, out = self.check(["127.0.0.1", "127.78.0.1", "127.78.0.12"], "10.78.0.2")
+        self.assertEqual(code, 1, out)
+        self.assertIn("127.78.0.2 is not on lo0", out)
+        self.assertIn("d1-mac.sh net-up", out)
+        self.assertNotIn("started", out)
+
+    def test_the_own_address_is_enough_and_a_longer_number_is_not_it(self):
+        self.assertEqual(self.check(["127.0.0.1", "127.78.0.2"], "10.78.0.2"), (0, "started\n"))
+        self.assertEqual(self.check(["127.78.0.12"], "10.78.0.1")[0], 1)
 
 
 class MacTogether(unittest.TestCase):

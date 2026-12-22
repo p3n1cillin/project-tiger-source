@@ -294,6 +294,17 @@ def lab_up():
         return False
 
 
+def peers_up():
+    """macOS: lo0 carries only 127.0.0.1 until `d1-mac.sh net-up` adds the shared set's 127.78.0.1-12. Linux routes all of 127/8."""
+    if not MAC:
+        return True
+    try:
+        out = subprocess.run(["ifconfig", "lo0"], capture_output=True, text=True, timeout=3).stdout
+    except Exception:
+        return False
+    return all(f"inet 127.78.0.{n} " in out for n in range(1, 13))
+
+
 def hosts_set():
     try:
         return HOSTS_MARK in Path("/etc/hosts").read_text()
@@ -2834,6 +2845,7 @@ class Launcher(QMainWindow):
         self.stopping = False
         self.full_retries = 0
         self.last_play = None
+        self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
         self.ask_pid = None
         self.mgr = pkg_manager()
@@ -3875,8 +3887,9 @@ class Launcher(QMainWindow):
             QMessageBox.information(self, "Before we start", "\n".join(bl))
             self.go(1)
             return
-        if self.ui_mode == "test":      # a pick from the menu after a Test server Play belongs to that server too
-            self.test_relay = read_test_relay()
+        # Activities are the Test server's, as in the Windows launcher: Our servers' shared set has no activity choice.
+        self.set_ui_mode("test")
+        self.test_relay = read_test_relay()
         self.qs.setValue("activity_pick", index)
         self.qs.setValue("servers", "hosted")
         self.player_name = ""
@@ -4120,8 +4133,9 @@ class Launcher(QMainWindow):
             out["build"] = ("todo", "not built" + (f" (needs {', '.join(bm)} first)" if bm else ""))
         out["prepare"] = ("ok", "done") if prepared(env, hosted) else ("todo", "not done")
         contained, low_ports = emu_contained(env)
-        net = lab_up() and hosts_set()
-        if hosted and contained:
+        peers = not hosted or peers_up()                      # the shared set's addresses, whatever network the emulator uses
+        net = lab_up() and hosts_set() and peers
+        if hosted and contained and peers:
             out["network"] = ("na", "not needed: this emulator carries its own network")
         else:
             out["network"] = ("ok", "set up") if net else ("todo", "not set up (needed after each restart)")
@@ -4227,7 +4241,7 @@ class Launcher(QMainWindow):
         if self.test_relay and label.startswith("Play: project's servers"):    # the Test server choice: its own address, no request to the site
             env.insert("D1_LAUNCHER_RELAY_URL", self.test_relay)
         if label.startswith("Play"):
-            self.test_relay = ""
+            self.play_relay, self.test_relay = self.test_relay, ""     # kept for a "server full" retry of this same Play
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
         env.remove("D1_LAUNCHER_ITEMS_PORT")
@@ -4647,6 +4661,7 @@ class Launcher(QMainWindow):
 
     def retry_play(self, item):
         if self.proc is None and not self.stopping and self.full_retries and not self.queue:
+            self.test_relay = self.play_relay
             self.enqueue([item])
 
     def after_config(self):
