@@ -3489,7 +3489,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     return ga;
 }
 
-static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
+static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
@@ -3639,9 +3639,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         ShaderEnt* e = stages[s];
         if (!e) continue;
         DescCtx dc = {users[s]};
-        for (int i = 0; i < e->nimages && nw < BIND_COUNT; i++) {
-            u32 t[8] = {0};
-            d1_desc_value(&dc, &e->images[i].ref, 8, t);
+        for (int i = 0; i < e->nimages && i < STAGE_MAX_RES && nw < BIND_COUNT; i++) {
+            const u32* t = img->t[s][i];  // as read when the translation was chosen
             ii[nw] = (VkDescriptorImageInfo){VK_NULL_HANDLE, texture_view(&e->images[i], t), VK_IMAGE_LAYOUT_GENERAL};
             bind[nw] = (u32)e->images[i].binding;
             dtype[nw] = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
@@ -3670,7 +3669,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             flush_locked_mode(0);
             __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
             retried = 1;
-            d1_draw_execute(ctx, sh, uc, vs, ps, di);
+            d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
             retried = 0;
             return;
         }
@@ -3696,7 +3695,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
                 D.ds_full++;
                 flush_locked_mode(0);
                 __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
-                d1_draw_execute(ctx, sh, uc, vs, ps, di);
+                d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
                 return;
             }
             D.ds_new++;
@@ -4346,8 +4345,8 @@ void d1_draw_stats(void) {
     pcache_save();
 }
 
-void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
+void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
     u64 t0 = now_ns();
-    draw_execute_inner(ctx, sh, uc, vs, ps, di);
+    draw_execute_inner(ctx, sh, uc, vs, ps, di, img);
     D.rec_ns += now_ns() - t0;  // includes waits for a free batch slot (those are also in wait_ns)
 }

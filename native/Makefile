@@ -24,16 +24,21 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/stage_key_test
 	./build/interp_test
 	./build/preview_test
 	./build/input_latency_test
+	./build/stage_key_test
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	    env -i ./build/display_cap_test "$$tmp"
 
 build/display_cap_test: tools/display_cap_test.c src/settings.c src/settings.h src/d1.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $< src/settings.c -lm
+
+build/stage_key_test: tools/stage_key_test.c src/render_int.h src/d1.h src/gcn_translate.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
 
 build/input_latency_test: tools/input_latency_test.c src/d1mouse.c
 build/interp_test: tools/interp_test.c
