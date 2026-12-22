@@ -243,21 +243,50 @@ pub fn offered_quest(tokens: &[(u32, i32)], sale: i32) -> Option<u32> {
     }
 }
 
+/// One vendor definition's interactions: `(condition tokens `{op, arg}`, sale)`, by index.
+fn parse_interactions(b: &[u8]) -> Result<Vec<(Vec<(u32, i32)>, i32)>> {
+    let (count, first) = list(b, 0x38)?;
+    (0..count)
+        .map(|a| {
+            let e = first + a * INTERACTION;
+            let (n, t0) = list(b, e)?;
+            let tokens = (0..n)
+                .map(|k| Ok((u32_at(b, t0 + k * 8)?, u32_at(b, t0 + k * 8 + 4)? as i32)))
+                .collect::<Result<Vec<_>>>()?;
+            Ok((tokens, u32_at(b, e + 0x20)? as i32))
+        })
+        .collect()
+}
+
 /// One vendor definition's offers: `(interaction index, quest id)`.
 pub fn parse_offers(b: &[u8]) -> Result<Vec<(usize, u32)>> {
-    let (count, first) = list(b, 0x38)?;
-    let mut out = Vec::new();
-    for a in 0..count {
-        let e = first + a * INTERACTION;
-        let (n, t0) = list(b, e)?;
-        let tokens = (0..n)
-            .map(|k| Ok((u32_at(b, t0 + k * 8)?, u32_at(b, t0 + k * 8 + 4)? as i32)))
-            .collect::<Result<Vec<_>>>()?;
-        if let Some(q) = offered_quest(&tokens, u32_at(b, e + 0x20)? as i32) {
-            out.push((a, q));
+    Ok(parse_interactions(b)?
+        .iter()
+        .enumerate()
+        .filter_map(|(a, (tokens, sale))| offered_quest(tokens, *sale).map(|q| (a, q)))
+        .collect())
+}
+
+/// The quest step an interaction turns in: sale `-1` and condition tokens that START with
+/// `(10, Q) (11, 100 * (step + 1)) (8, -1)`, not negated (`(2, 0)`): unlock value `Q`, the
+/// questline's, is at that step. Returns `(Q, step)`. An interaction with a sale is the sale's own
+/// condition, not a turn-in.
+pub fn turned_in_step(tokens: &[(u32, i32)], sale: i32) -> Option<(u32, u32)> {
+    match (sale, tokens) {
+        (-1, [(10, q), (11, v), (8, -1), rest @ ..]) if *v >= 100 && *v % 100 == 0 && rest.first() != Some(&(2, 0)) => {
+            Some((u32::try_from(*q).ok()?, *v as u32 / 100 - 1))
         }
+        _ => None,
     }
-    Ok(out)
+}
+
+/// One vendor definition's turn-ins: `(interaction index, quest id, step)`.
+pub fn parse_turn_ins(b: &[u8]) -> Result<Vec<(usize, u32, u32)>> {
+    Ok(parse_interactions(b)?
+        .iter()
+        .enumerate()
+        .filter_map(|(a, (tokens, sale))| turned_in_step(tokens, *sale).map(|(q, step)| (a, q, step)))
+        .collect())
 }
 
 /// The globals' quest id -> questline item hash, from both tables.
@@ -272,23 +301,63 @@ pub fn parse_quest_hashes(g: &[u8]) -> Result<std::collections::BTreeMap<u32, u3
     Ok(out)
 }
 
-/// `(vendor, interaction, questline hash)` for every offer whose quest has a hash.
-pub fn read_quests(content: &mut crate::oodle::Content) -> Result<Vec<(usize, usize, u32)>> {
+/// What the vendors and the globals say about quests.
+pub struct Quests {
+    /// `(vendor, interaction, questline hash)` for every offer whose quest has a hash.
+    pub offers: Vec<(usize, usize, u32)>,
+    /// `(questline hash, unlock value index)`: the quest id is the index the conditions read.
+    pub lines: Vec<(u32, u32)>,
+    /// `(vendor, interaction, questline hash, step)` for every turn-in of a quest with a hash.
+    pub turn_ins: Vec<(usize, usize, u32, u32)>,
+}
+
+pub fn read_quests(content: &mut crate::oodle::Content) -> Result<Quests> {
     let (_, _, _, g) = content.entry_bytes_for_tag(GLOBALS_TAG)?;
     let hashes = parse_quest_hashes(&g)?;
     let (_, _, _, table) = content.entry_bytes_for_tag(VENDOR_TABLE_TAG)?;
-    let mut out = Vec::new();
+    let mut lines: Vec<(u32, u32)> = hashes.iter().map(|(q, h)| (*h, *q)).collect();
+    lines.sort_unstable();
+    let (mut offers, mut turn_ins) = (Vec::new(), Vec::new());
     for v in parse_vendor_table(&table)? {
         if v.tag == 0 || v.tag == 0xFFFF_FFFF {
             continue;
         }
         let (_, _, _, def) = content.entry_bytes_for_tag(v.tag)?;
-        let offers = parse_offers(&def).map_err(|e| {
-            OracleError::Shape(format!("vendor {} (tag {:#010x}) interactions: {e}", v.index, v.tag))
-        })?;
-        out.extend(offers.into_iter().filter_map(|(a, q)| hashes.get(&q).map(|h| (v.index, a, *h))));
+        let shape = |e: OracleError| OracleError::Shape(format!("vendor {} (tag {:#010x}) interactions: {e}", v.index, v.tag));
+        let found = parse_offers(&def).map_err(shape)?;
+        offers.extend(found.into_iter().filter_map(|(a, q)| hashes.get(&q).map(|h| (v.index, a, *h))));
+        let found = parse_turn_ins(&def).map_err(shape)?;
+        turn_ins.extend(found.into_iter().filter_map(|(a, q, step)| hashes.get(&q).map(|h| (v.index, a, *h, step))));
     }
-    Ok(out)
+    Ok(Quests { offers, lines, turn_ins })
+}
+
+/// The questlines TSV: `questline_hash value_index`.
+pub fn render_quest_lines_tsv(rows: &[(u32, u32)], generator: &str) -> String {
+    let mut s = String::from(
+        "# questlines: value_index is the unlock value the vendors' conditions read for the line (100 * (step + 1) at a step).\n\
+         # questline_hash = the questline item's hash (the key of rewards/tables/quests.tsv).\n",
+    );
+    s.push_str(&format!("# GENERATED by {generator} - do not hand-edit.\n"));
+    s.push_str("questline_hash\tvalue_index\n");
+    for (h, v) in rows {
+        s.push_str(&format!("{h:#010x}\t{v}\n"));
+    }
+    s
+}
+
+/// The turn-ins TSV: `vendor interaction questline_hash step`.
+pub fn render_turn_ins_tsv(rows: &[(usize, usize, u32, u32)], generator: &str) -> String {
+    let mut s = String::from(
+        "# quest turn-ins: an interaction (904 `a`) with no sale whose conditions start with the line's unlock value = 100 * (step + 1).\n\
+         # step is 0-based, the position in the questline (rewards/tables/quests.tsv).\n",
+    );
+    s.push_str(&format!("# GENERATED by {generator} - do not hand-edit.\n"));
+    s.push_str("vendor\tinteraction\tquestline_hash\tstep\n");
+    for (v, a, h, step) in rows {
+        s.push_str(&format!("{v}\t{a}\t{h:#010x}\t{step}\n"));
+    }
+    s
 }
 
 /// The quests TSV: `vendor interaction questline_hash`, one row per offering interaction.
@@ -311,6 +380,15 @@ mod tests {
 
     /// A vendor definition with two interactions: the first offers quest 7 (tokens start with
     /// (10,7)(11,0)(8,-1)), the second only has quest 9 as a prerequisite (state 1) and a sale.
+    #[test]
+    fn a_turn_in_is_a_saleless_interaction_at_a_step_of_the_line() {
+        assert_eq!(turned_in_step(&[(10, 795), (11, 200), (8, -1), (10, 797), (11, 0), (8, -1), (4, -1)], -1), Some((795, 1)));
+        assert_eq!(turned_in_step(&[(10, 795), (11, 300), (8, -1)], 23), None, "a sale's condition");
+        assert_eq!(turned_in_step(&[(10, 795), (11, 0), (8, -1)], -1), None, "an offer");
+        assert_eq!(turned_in_step(&[(10, 795), (11, 200), (8, -1), (2, 0)], -1), None, "not at that step");
+        assert_eq!(turned_in_step(&[(10, 795), (11, 150), (8, -1)], -1), None);
+    }
+
     #[test]
     fn an_offer_starts_with_state_zero_and_a_prerequisite_is_not_one() {
         let mut b = vec![0u8; 0x400];
