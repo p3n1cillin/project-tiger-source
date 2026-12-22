@@ -3575,7 +3575,7 @@ fn collect_perk_specs(s: &Store) -> anyhow::Result<PerkSpecs> {
     // node list: the tool then reports an explicit empty perk table for it).
     let grid_spec = |el: &[u8]| -> Option<String> {
         let grid = u16::from_le_bytes(el.get(0x58..0x5A)?.try_into().ok()?);
-        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| i.to_string()).collect();
+        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| format!("{i}={}", el[0x5A + i])).collect();
         let roll_hex: String = el[0x7E..0x86].iter().map(|b| format!("{b:02x}")).collect();
         Some(format!("{grid}:{}:{roll_hex}", active.join(",")))
     };

@@ -424,6 +424,10 @@ pub mod tests {
             for (i, n) in want.nodes.iter().enumerate() {
                 assert_eq!(e[element::NODE_STATES + i] != 0, n.active, "{hash}: node {i}");
             }
+            // Its roll bytes too.
+            for (i, b) in want.bytes.iter().enumerate() {
+                assert_eq!(e[element::STEPS + i], *b, "{hash}: byte {i}");
+            }
             if hash == 2_203_146_286 {
                 assert_eq!(e[element::NODE_STATES + 5], want.nodes[5].step as u8 + 1);
             }
