@@ -3315,7 +3315,10 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
-        self.on_play()
+        if session == "test-together":                # a button of the Test server's card, never an entry of the session list
+            self.on_play(shared=session)
+        else:
+            self.on_play()
 
     # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
     def ui_set_language(self, act):
@@ -4776,13 +4779,15 @@ class Launcher(QMainWindow):
             self.enqueue(items)
 
     # ---------------------------------------------------------------- Play and Stop
-    def on_play(self):
+    def on_play(self, _checked=False, shared=None):
         hosted = self.rb_hosted.isChecked()
         session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
         self.qs.setValue("play_start", session)
         if session == "auto":
             session = "orbit" if first_done() else "mission1"
+        if shared and hosted:
+            session = shared
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))
@@ -4799,7 +4804,8 @@ class Launcher(QMainWindow):
         self.full_retries = 0
         session = play_session(session, hosted, self.ui_mode in bridge.TEST_MODES)
         activity = self.activity if hosted and session == "mission1" else 0
-        self.hosted_items_port = free_local_port() if hosted else 0       # the item manager on our servers (the relay client's --items-port)
+        # the item manager on our servers (the relay client's --items-port); a shared set of testers has none
+        self.hosted_items_port = free_local_port() if hosted and session != "test-together" else 0
         self.hosted_run = ""
         items = self.plan(hosted)
         if items:
