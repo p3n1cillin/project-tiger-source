@@ -518,6 +518,8 @@ struct Cast {
     installed: u64,
     /// The table last sent, cleared by each list.
     sent: Option<d1_oracle::sensor::SensorAuthority>,
+    /// The table last logged: each list repeats the grant.
+    logged: Option<d1_oracle::sensor::SensorAuthority>,
 }
 
 /// Builds a generated world's two frames for one joining identity (`None`: it could not).
@@ -1767,8 +1769,11 @@ impl ActivityInstance {
         });
         match built {
             Ok(payload) => {
+                if cast.logged.as_ref() != Some(&table) {
+                    tracing::info!("⭐ {}: this member's share of the cast", self.activity_name);
+                    cast.logged = Some(table.clone());
+                }
                 cast.sent = Some(table);
-                tracing::info!("⭐ {}: this member's share of the cast", self.activity_name);
                 self.sensors_sent += 1;
                 self.last_pushed = now;
                 Some(AhPush::new(self.ah_id, AhMessage::SensorAuthUpdate { payload }))
@@ -2176,7 +2181,7 @@ impl ActivityInstance {
                     let team0 = self.sensor_team_frames.as_ref().is_some_and(|(_, _, set)| set.contains(&self.activity_index));
                     let mut h = std::hash::DefaultHasher::new();
                     std::hash::Hash::hash(&self.activity_name, &mut h);
-                    Cast { authority, world: std::hash::Hasher::finish(&h), bare: if team0 { t0 } else { tm1 }, installed: self.frames_installed, sent: None }
+                    Cast { authority, world: std::hash::Hasher::finish(&h), bare: if team0 { t0 } else { tm1 }, installed: self.frames_installed, sent: None, logged: None }
                 });
                 // MP(H): join the shared instance the request names, and present its host id.
                 // Stream O3 (integration review, finding 11): this runs before the public role
