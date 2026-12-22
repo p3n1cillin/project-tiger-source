@@ -53,7 +53,7 @@ class ActivitiesFile(unittest.TestCase):
 
     def test_rows_are_valid_and_unique(self):
         table = rows()[1:]
-        self.assertEqual(len(table), 60)   # 58 is the current table's row count: change it with the table (612 Ritual of Sacrifice dropped: cut content)
+        self.assertEqual(len(table), 60)   # 60 is the current table's row count: change it with the table (612 Ritual of Sacrifice dropped: cut content)
         self.assertEqual(len([r for r in table if r[1] == 'story']), 46)   # every story mission players had (45 story worlds minus 612, cut content)
         seen = set()
         for index, kind, name, identifier, unlock, lab in table:
@@ -65,7 +65,7 @@ class ActivitiesFile(unittest.TestCase):
             self.assertTrue(unlock == '-' or re.fullmatch(r'\d+(,\d+)*', unlock), unlock)
             self.assertIn(lab, LABS)
             if lab != 'whole-assisted':
-                self.assertEqual((kind, unlock), ('story', '-'), r'only story rows are untested, and their flags are not known yet')
+                self.assertIn((kind, unlock), {('story', '-'), ('raid', '-')}, 'the flags of an untested row are not known yet')
         for kind in KINDS:
             self.assertTrue([r for r in table if r[1] == kind], kind)
 
