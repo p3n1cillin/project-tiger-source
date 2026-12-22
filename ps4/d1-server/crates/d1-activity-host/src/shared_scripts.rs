@@ -28,7 +28,8 @@
 //!   sent the grant ([`Areas`]); sent to everyone, every player ran their own copy of each enemy.
 //! * **Senses come from the owner** of the area the member is in, for the same reason.
 //! * **A social space has no script** but the same rule ([`ScriptHandle::cast_table`], #1306): once
-//!   two members share it, its lists go without the table and each is sent the areas it owns.
+//!   two members share it, its lists go without the table and each is sent the areas it owns. Needs
+//!   `D1_AH_SCRIPTS=1` (the handles are the bridge's), the public host and the sensor stamp.
 //! * **The bridge outlives no one.** It goes when its last member's connection does.
 //!
 //! Off (shared instances unset), each connection's handle is its own bridge, the instance of one

@@ -510,6 +510,8 @@ pub struct CastFrames {
 #[derive(Debug)]
 struct Cast {
     authority: d1_oracle::sensor::SensorAuthority,
+    /// The world's name, hashed: several activities are one social space.
+    world: u64,
     /// Its list without the table.
     bare: Vec<u8>,
     /// [`ActivityInstance::frames_installed`] at the join: a later frame is served as it is.
@@ -1614,13 +1616,14 @@ impl ActivityInstance {
         }
         // D1_AH_SCRIPTS_INTERACTABLE: the mission bridge's rows for this public instance's list.
         if self.sensor_sent {
+            // Before any rows: a shared social space's grant follows its list.
+            if let Some(push) = self.cast_grant_due(now) {
+                return Some(push);
+            }
             if let Some(push) = self.public_rows_due(now) {
                 return Some(push);
             }
             if let Some(push) = self.ambient_rows_due(now) {
-                return Some(push);
-            }
-            if let Some(push) = self.cast_grant_due(now) {
                 return Some(push);
             }
         }
@@ -1749,7 +1752,7 @@ impl ActivityInstance {
             return None;
         }
         let c = self.cast.as_ref().filter(|c| c.installed == self.frames_installed)?;
-        self.script_bridge.as_ref()?.cast_table(u64::from(self.activity_index), &c.authority)
+        self.script_bridge.as_ref()?.cast_table(c.world, &c.authority)
     }
 
     /// The areas this member runs of a shared social space, as a frame of authority alone
@@ -1758,13 +1761,13 @@ impl ActivityInstance {
         let table = self.cast_table()??;
         let cast = self.cast.as_mut().filter(|c| c.sent.as_ref() != Some(&table))?;
         let (public, stamp) = (self.public.as_ref()?, self.sensor_stamp.as_mut()?);
-        cast.sent = Some(table.clone());
-        let built = public.encode_authority(table).and_then(|mut payload| {
+        let built = public.encode_authority(table.clone()).and_then(|mut payload| {
             stamp.stamp_init(&mut payload, now, false, crate::codec::SchemaCodec::sensor_stamp_bit)?;
             Ok(payload)
         });
         match built {
             Ok(payload) => {
+                cast.sent = Some(table);
                 tracing::info!("⭐ {}: this member's share of the cast", self.activity_name);
                 self.sensors_sent += 1;
                 self.last_pushed = now;
@@ -2171,7 +2174,9 @@ impl ActivityInstance {
                 }
                 self.cast = cast.map(|(authority, (t0, tm1))| {
                     let team0 = self.sensor_team_frames.as_ref().is_some_and(|(_, _, set)| set.contains(&self.activity_index));
-                    Cast { authority, bare: if team0 { t0 } else { tm1 }, installed: self.frames_installed, sent: None }
+                    let mut h = std::hash::DefaultHasher::new();
+                    std::hash::Hash::hash(&self.activity_name, &mut h);
+                    Cast { authority, world: std::hash::Hasher::finish(&h), bare: if team0 { t0 } else { tm1 }, installed: self.frames_installed, sent: None }
                 });
                 // MP(H): join the shared instance the request names, and present its host id.
                 // Stream O3 (integration review, finding 11): this runs before the public role
@@ -5808,7 +5813,7 @@ mod tests {
         let cfg = Arc::new(crate::script_bridge::tests::test_config(Arc::new(Mutex::new(crate::open_world::LoggedRewards))));
         let frame = |b: u8| vec![b, 0, 0, 0, 0, 0, 0, 0];
         let (full, bare) = (frame(1), frame(2));
-        let member = |conn: u64| {
+        let member_of = |conn: u64, shareable: bool| {
             let mut i = ActivityInstance::new(host + conn, "d1ah-cast", now);
             i.set_group(crate::group::GroupLink::new(groups.clone(), conn));
             i.set_shared_scripts(scripts.clone());
@@ -5820,7 +5825,7 @@ mod tests {
             let world = ServedWorld {
                 team0: full.clone(),
                 team_minus1: full.clone(),
-                cast: Some(CastFrames { authority: base.clone(), team0: bare.clone(), team_minus1: bare.clone(), personal: None }),
+                cast: shareable.then(|| CastFrames { authority: base.clone(), team0: bare.clone(), team_minus1: bare.clone(), personal: None }),
                 ..served_world(None)
             };
             i.set_world_table(std::collections::HashMap::from([(i.activity_index(), world)]));
@@ -5832,6 +5837,21 @@ mod tests {
             i.on_client_message(&ClientMessage::JoinRequest { struct_image: img }, now);
             i
         };
+        let member = |conn: u64| member_of(conn, true);
+        let later = now + Duration::from_secs(6);
+        let sent = |i: &mut ActivityInstance, t| match i.sensor_due(t).map(|p| p.message) {
+            Some(AhMessage::SensorAuthUpdate { payload }) => Some(payload),
+            _ => None,
+        };
+        // Alone, a shareable world is served byte for byte as one that is not, and nothing follows.
+        let lone = |shareable: bool| {
+            let mut i = member_of(0, shareable);
+            i.heartbeat_due(later);
+            let list = sent(&mut i, later).expect("its list");
+            assert_eq!(sent(&mut i, later), None);
+            list
+        };
+        assert_eq!(lone(true), lone(false));
         let in_area = |i: &mut ActivityInstance, area: u32| {
             let mut udt21 = vec![0u8; 0x220];
             udt21[0xB8..0xBC].copy_from_slice(&(area << 3).to_le_bytes());
@@ -5855,13 +5875,8 @@ mod tests {
         assert!(runs(&b, 8) && !runs(&b, 7), "alone in an area: it runs it");
         assert!(!runs(&a, 8) && runs(&a, 7));
 
-        let later = now + Duration::from_secs(6);
         a.heartbeat_due(later);
         b.heartbeat_due(later);
-        let sent = |i: &mut ActivityInstance, t| match i.sensor_due(t).map(|p| p.message) {
-            Some(AhMessage::SensorAuthUpdate { payload }) => Some(payload),
-            _ => None,
-        };
         assert_eq!(sent(&mut b, later).and_then(|p| p.first().copied()), Some(2), "its list is the bare one");
         assert_eq!(sent(&mut b, later).and_then(|p| p.first().copied()), Some(0), "then its grant");
 
