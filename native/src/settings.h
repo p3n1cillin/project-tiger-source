@@ -15,7 +15,10 @@ typedef struct {
 extern const D1Action d1_actions[D1_NACT];
 
 typedef struct {
-    int fps, fps_guard;           // frame rate; guard: lower it when the engine can't keep up
+    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: lower it when the engine can't keep up
+    int interp;                   // interpolated rendering (d1interp.c), taken at start
+    int fullscreen;               // -1 follows the launcher's window mode
+    float teleport_distance;      // F10 > Tester, metres
     int fsr;                      // FSR 1 when the window is larger than the picture
     float fsr_sharp;              // RCAS stops: 0 sharpest
     float fov;                    // degrees, 0 = the game's own

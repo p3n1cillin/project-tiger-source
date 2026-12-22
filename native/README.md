@@ -23,8 +23,8 @@ Tiger's servers, Our servers or This PC) through its own Vulkan renderer: the ga
 shaders are translated to SPIR-V, textures are untiled and uploaded, and the picture can be
 upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
-F10 opens a settings panel. Known problems: native 1440p (use FSR instead), some squares in
-the picture, and the minimap / some HUD textures.
+F10 opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
+by default. Known problem: native 1440p (use FSR instead).
 
 On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the title screen through
 Vulkan, and reaches Orbit on Our servers through the relay. The Windows launcher runs it with Settings >
@@ -98,10 +98,10 @@ release updates. What's different:
 - **Setup** has a **Build d1native** step (gcc and make, plus SDL3, Vulkan and OpenSSL at run
   time) instead of the emulator's settings.
 - **Settings > Display / Controls** edit d1native's own `~/.local/share/d1native/settings.ini`
-  (the same file as the in-game F10 panel), plus the window mode (`D1N_FULLSCREEN`, in
-  `~/.config/d1reimagined/native.env`). The shadPS4 fork's settings in `linux.env` are left
+  (the same file as the in-game F10 panel). A previous `D1N_FULLSCREEN` choice in
+  `native.env` remains the fallback until you save a window mode. The shadPS4 fork's settings in `linux.env` are left
   alone for the original launcher, and aren't passed to d1native.
-- The 60 Hz clock patch is always used (d1native sets the rate on it: 30 to 144).
+- The launcher selects the 60 Hz clock patch. F10 sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
 - **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
@@ -143,6 +143,11 @@ Useful environment variables:
 | `D1_VERBOSE=0` | quieter: no file or thread logging |
 | `D1_TIMER_RES=0` | Windows: leave the system timer at 15.6 ms (default raises it to 0.5 ms and opts out of power throttling) |
 | `D1_WAIT_STATS=1` | log blocked time per HLE wait site and thread with the other stats (`[waitsite]`, `[waitthread]`); on Windows `[cpu]` lists per-thread CPU too |
+| `D1_GPU_WINDOW=0` | keep per-draw data and the address table in system memory, instead of the part of the GPU's memory the CPU can write |
+| `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers stay in system memory. `[geo]` in the log every 10 s |
+| `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
+| `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
+| `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
 
 ## Window and controls
@@ -177,7 +182,8 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | emotes | arrow keys | d-pad |
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
-- **Video**: frame rate (30 / 60 / 72 / 120 / 144, applied at once), the frame-rate guard, FSR 1 and
+- **Video**: frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
+  Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
   its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept).
 - **Mouse**: look sensitivity, the multiplier while aiming, menu cursor speed, invert vertical look,
   and mouse play on or off.
@@ -201,8 +207,10 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 A connected controller and the keyboard and mouse work together: each stick and trigger takes
 whichever is pushed further.
 
-Everything applies at once and is saved in `<user dir>/settings.ini` (`~/.local/share/d1native`).
-Environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
+F10 saves choices in `<user dir>/settings.ini` (`~/.local/share/d1native`). Sliders save on
+release or panel close. F11 changes window mode for the current session only.
+The Linux adapter drops the shared shadPS4 profile's `D1_FPS` so the saved rate survives relaunch.
+When running d1native directly, environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
 `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE=0`) still win over the file when set. Text uses
 the system's sans-serif font (fontconfig).
 
@@ -210,6 +218,24 @@ The mouse reaches the game where its own code reads it (Project Tiger's findings
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the
 mouse to player 0's look rates, scaled by the frame's time. The mouse gets no aim assist (as on
 Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen, F12 captures a frame.
+
+### Interpolated rendering (off by default)
+
+`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_NATIVE_INTERP` wins over the
+switch), keeps the simulation at 30 Hz, on the game's elapsed-time clock, and caps only the display:
+`D1_FPS` 30..240, or 0 / "Max" for uncapped. The renderer blends the camera, first-person and world
+poses and material time between ticks, and resets that history on a cut or a change of owner. The
+PS4's own recoil, jump, ground and weapon rules are left as they are. The mouse then uses the game's
+keyboard-and-mouse look for player 0 (no aim assist, zoom accounted for; a controller keeps the
+game's stick response). If the game's code isn't what the hooks expect, the log says so and
+everything works as with it off.
+
+- `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
+- `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
+- `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
+
+The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
+input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
 
@@ -319,7 +345,7 @@ Not yet tested in the game, or between two PCs.
 - `src/vk.c`: Vulkan device, window presentation, guest memory import
 - `src/render.c`: renderer front end (live shader translation, logging for the next steps)
 - `src/draw.c`: draw execution (targets, pipelines, descriptors, GCN state -> Vulkan)
-- `tools/`: gcndis, gcnxlate, xlate_vktest
+- `tools/`: gcndis, gcnxlate, xlate_vktest, lock_test (the Windows locks)
 - `src/shadnet.c`: the shadNet client (sign-in, web API token, notifications)
 - `src/hle_net.c`: sockets, epoll, resolver, NetCtl, NP sign-in state, HTTP/HTTPS client
 - `d1native-emu.sh`: runs d1native from Project Tiger's `d1-linux.sh` (`run` or `hosted`)
@@ -339,7 +365,7 @@ shaders (`src/draw.c`). What works and what doesn't yet:
   buffer the game flips is shown in the window. A texture whose address is a render target
   samples that image, so post-processing works.
 - **Other textures** are read from game memory, untiled on the CPU and uploaded (BC formats stay
-  compressed). Macro-tiled mode 14 (the minimap and some HUD textures) isn't right yet.
+  compressed). The macro-tiled modes (0-4, 10 and 14) are untiled in `src/gcn_tile.c`; `tools/gcn_tile_test.c` checks it.
 - **State:** blending, depth test/write, culling, viewport and scissor, depth clears. Rect lists
   (full-screen passes) go through a small generated geometry shader, quad lists become triangles.
 - **Timing:** draws run when the game could see their results: at end-of-pipe signals, at the
@@ -358,17 +384,14 @@ What else runs:
 Settings (environment variables):
 
     D1_GPU=null        no Vulkan: the old info screen
-    D1_VK_TEST=1       the CPU paints a moving test pattern into each display buffer before it
-                       is shown (checks game memory -> Vulkan -> window)
     D1_VK_DEVICE=name  pick a GPU by part of its name
-    D1_TEX_CENSUS=1    log which texture formats and tile modes the game uses (slower)
     D1_NO_XLATE=1      skip live shader translation (and drawing)
-    D1_NO_DRAW=1       translate shaders, but don't execute draws
-- `D1_NO_SHADOW=1`: no private copies of descriptor tables (orders the writes on the GPU instead; slower).
-- `D1_GPU_SYNC=1`: run submitted command buffers on the game's thread instead of the GPU thread.
+- `D1_LOADS_ONE_LOOKUP=0`: shaders read the page table twice and pick an address per word for every load of
+  several words, instead of once when the words are on one page (for A/B).
+- `D1_DROP_IDLE_PS=0`: depth-only draws keep a pixel shader that neither discards nor writes depth (for A/B).
+- `D1_PIPE_WAIT=1`: a draw whose pipeline is still being built waits for it instead of being skipped: nothing
+  missing from the picture, but the game stalls on new shaders. Off by default.
 - `D1_NO_PIPELINE_CACHE=1`: don't load or save compiled pipelines in `~/.cache/d1native/pipelines.bin`.
-- `D1_TEX_FILL=r,g,b,a`: colour (0..1) of the stand-in for textures that can't be read (default 0.5,0.5,0.5,1).
-- `D1_NO_TEX=1`: don't read textures from game memory (everything uses the stand-in, as before).
 - `D1_HLE_TRACE=1`: every X press writes a `[trace]` report to the log 6 s later, listing the system functions the game started calling after the press (for finding what a menu action waits on). Costs some frame rate.
 
 - `D1_CAPTURE_ALL_TEX=1`: a frame capture (F12) saves every texture the frame samples (up to 1 GB), not just a few of each kind. Captures stay on your machine.
@@ -387,28 +410,21 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `streams.txt` and `streams.bin`: every command stream, raw
 - `targets/*.alpha.pgm`: the alpha channel of each colour snapshot
 - `targets/*.stencil.pgm`: the 8-bit stencil of each depth snapshot, raw values at full size
-- `D1_STENCIL_ONES=1` (test only): shaders that read the stencil as a texture see every bit
-  set, to tell a wrong stencil apart from a wrong light
 - `D1_CAPTURE_COUNT=N` (up to 16): F12 records N frames in a row, one folder each
 - `D1_NO_WRITEBACK=1`: don't copy linear render targets back into game memory
+- `D1_GAME_SYNC=0`: a full GPU barrier after every render pass, instead of only where the game's command stream flushes or waits
 - `D1_NO_HUGEPAGES=1`: don't ask for 2 MiB pages for GPU memory (each GPU submission then costs
   the graphics driver several milliseconds of page checks)
 - `D1_NO_AUDIO=1`: no sound (the game's audio output becomes a silent sink, as before)
-- `D1_NO_TEX3D=1`: don't upload 3D (volume) textures; shaders see a grey stand-in, as before
 - `D1_SYNC_IRQ=1`: at each end-of-frame interrupt, the GPU thread waits for the GPU before going on
   (the old way). By default the interrupt is raised by a separate thread once the GPU is done, and
   the GPU thread records the next frame meanwhile.
 - `D1_SYNC_PIPELINES=1`: build each new pipeline on the GPU thread when a draw first needs it (the
   old way: the game stops while the driver compiles). By default new ones are built on worker
   threads and the draws that need them are skipped until they're ready.
-- `D1_NO_FLATTEN=1`: shaders read descriptor tables from game memory through per-dump copies (the
-  old way). By default each draw copies just the table entries its shaders load (as shadPS4 does);
-  buffers in command streams or in table-dump memory are copied when the draw is recorded.
-- `D1_FLAT_DUMP=copy`: with flattening, also keep a private copy of every table dump and point
-  user data at it (the old way; slower). `D1_FLAT_DUMP=copy-noredirect`: the copies without the
-  pointing (a diagnostic). `D1_FLAT_DUMP=0`: don't track table dumps at all (the title screen breaks).
-  By default each dump's place is remembered; a buffer a draw reads there is copied at the draw,
-  and a dump that user data points at is copied once, when the first draw points at it.
+- Descriptor tables: each draw copies just the table entries its shaders load (as shadPS4 does);
+  buffers in command streams or in table-dump memory are copied when the draw is recorded, and a
+  table dump that user data points at is copied once, when the first draw points at it.
 - `D1_RESOLUTION=1440p` (or `4k`): the game renders at 2560x1440 (3840x2160) instead of 1920x1080.
   The game sizes its display buffers, full-screen targets and memory pools from a few constants
   in the eboot (the places the Project Tiger shadPS4 fork changes); each is checked for the
@@ -422,6 +438,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
 - `D1_FPS_GUARD=1` / `0`: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. On by default above 60, off at 60 and below.
 - Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, and weapon shot intervals at rates that aren't multiples of 30. `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
+- `D1_CLOCK_CONTINUITY=1`: keep the game's elapsed time (time of day) continuous when the frame rate is changed while it runs.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).
 - `D1_FSR=0`: turn off FSR 1 upscaling. By default, when the window (fullscreen on a 1440p monitor, say) is larger than the game's 1080p picture, the picture is upscaled with AMD FidelityFX Super Resolution 1 (EASU edge-aware upscale, then RCAS sharpening) instead of a plain smooth stretch. `D1_FSR_SHARPNESS` sets the sharpening in stops: 0 is sharpest, 0.25 the default, 1-2 softer. The log shows `[vk] swapchain WxH` and `[vk] FSR output WxH` when it is in use.
 - `D1_FULLSCREEN=1` (any value but 0/false/no/off/windowed, so the launcher's `borderless` works; `D1N_FULLSCREEN` is the same setting under its own name): start in fullscreen (borderless, at the desktop's resolution). **F11** in the
@@ -431,9 +448,8 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
   with it; without it, light and shadow show as rectangles).
 - `D1_SPARROW_GUARD=0`: leave out the guard for the null write at eboot+0x7423df when a Sparrow is
   summoned (found by the Project Tiger shadPS4 fork; on by default for build 56578).
-- `D1_SYNC_DMA=1`: DMA copies (the game's GPU memory copies and fills) stop and wait for the GPU,
-  then run on the CPU (the old way). By default they run on the GPU in order with the draws; the
-  `[draw] DMA copies:` line in the log counts them.
+- `D1_FLIP_AHEAD=n` (default 1): a flip is reported done to the game once the GPU has finished the frame n flips back, so the game can build at most n frames ahead of the GPU. 0 is the strictest (the game waits for each frame to be drawn; lower frame rate).
+- `D1_FLIP_EARLY=1`: report flips done as soon as they are queued, with no limit (the old behaviour). Only for comparing.
 
 Safety limits against GPU hangs (which make the kernel reset the graphics card): a translated
 shader's control-flow loop stops after 65536 passes, and draws of more than 64M vertices

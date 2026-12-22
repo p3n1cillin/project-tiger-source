@@ -51,6 +51,7 @@ void d1_input_get(PadState* out) {
 static bool (*pSDL_Init)(u32);
 static void* (*pSDL_CreateWindow)(const char*, int, int, u64);
 static bool (*pSDL_PollEvent)(void*);
+static bool (*pSDL_WaitEventTimeout)(void*, s32);
 static const bool* (*pSDL_GetKeyboardState)(int*);
 static u32* (*pSDL_GetGamepads)(int*);
 static void* (*pSDL_OpenGamepad)(u32);
@@ -125,6 +126,7 @@ static int load_sdl(void) {
     pSDL_GetWindowSizeInPixels = dlsym(sdl, "SDL_GetWindowSizeInPixels");
     pSDL_GetWindowSize = dlsym(sdl, "SDL_GetWindowSize");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
+    pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
     {
         const char* iu = getenv("D1_ITEMS_URL");
         if (local_url_port(iu)) d1_log("[ui] item manager: Our servers' relay on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
@@ -380,6 +382,7 @@ static void handle_event(const u8* ev) {
     case 0x400:  // mouse motion
         memcpy(&f0, ev + 28, 4); memcpy(&f1, ev + 32, 4); memcpy(&f2, ev + 36, 4); memcpy(&f3, ev + 40, 4);
         if (d1_ui_open()) { float k = point_scale(); d1_ui_mouse_move(f0 * k, f1 * k); }
+        // d1_mouse_add stamps accepted relative motion here, on the event thread.
         else if (g_rel == 1) d1_mouse_add(f2, f3);
         break;
     case 0x401: case 0x402: {  // mouse button
@@ -413,7 +416,10 @@ static void update_relative(void) {
     if (want == g_rel || !window) return;
     g_rel = want;
     pSDL_SetWindowRelativeMouseMode(window, want);
-    if (!want) g_mb = 0;
+    if (!want) {
+        g_mb = 0;
+        d1_mouse_reset_timing();
+    }
 }
 
 static void text(float x, float y, const char* str) {
@@ -487,7 +493,8 @@ int d1_input_loop(volatile int* game_running) {
     // anything but 0/false/no/off/windowed means fullscreen (the Project Tiger launcher sets "borderless")
     int want_fs = fse && *fse && strcmp(fse, "0") && strcasecmp(fse, "false") && strcasecmp(fse, "no") && strcasecmp(fse, "off") &&
                   strcasecmp(fse, "windowed");
-    d1_log("[input] fullscreen setting: %s", fse ? fse : "(not set)");
+    if (g_set.fullscreen >= 0) want_fs = g_set.fullscreen;
+    d1_log("[input] fullscreen setting: %d (%s)", want_fs, g_set.fullscreen >= 0 ? "settings.ini" : "launcher default");
     window = pSDL_CreateWindow(use_vk ? "Destiny (d1native)" : "Destiny (d1native) - no renderer", 1280, 720,
                                0x20 | 0x2000ull /* high pixel density: the real pixels with display scaling */ | (use_vk ? 0x10000000ull : 0) | (want_fs ? 0x1ull : 0));
     if (window && want_fs) { fullscreen = 1; d1_log("[input] starting in fullscreen (F11 for a window)"); }
@@ -564,14 +571,19 @@ shown:
         pthread_mutex_unlock(&in_lock);
         static int tick;
         ++tick;
-        if (tick % 250 == 0) pSDL_SetWindowTitle(window, d1_status_line());
+        static struct timespec titled;
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if (now.tv_sec != titled.tv_sec) { titled = now; pSDL_SetWindowTitle(window, d1_status_line()); }
         if (renderer && tick % 8 == 0) {
             draw_info(&s);
             static int frames;
             if (++frames == 1 || frames == 120)
                 d1_log("[input] info screen frame %d presented", frames);
         }
-        usleep(4000);
+        // with interpolation, mouse motion is taken as it arrives
+        if (d1_interp_enabled() && pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, 1);
+        else usleep(4000);
     }
     return 1;
 }

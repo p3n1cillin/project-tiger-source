@@ -68,7 +68,8 @@ it; **open value** = a number that no row or source gives, a placeholder of ours
 | Jump: standing on a platform spawns the next | community, unverified; the rows have no monitor on a block |
 | Gatekeepers and Atheon (Timestream, relics, Oracles inside, Time's Vengeance) | community, unverified; only the pieces that have rows are written |
 | Everything inside an encounter: which squad comes when, what each object does | ours, from the row names; the squads, objects and triggers themselves are rows |
-| Sync plates held about 300 s (`hold_seconds` in `enc_warp_ruins_amb1.es`) | community (Destinypedia, "about five minutes"), unverified; not Bungie's value |
+| The plates' and the Spire's timers and devices: a plate's own timer and light, one shared sync on the tower, scaffolding, frame and eye, the laser when it is full, the portal gate opened by its device | capture for which piece carries what and the order |
+| Sync 120 s of holding (`sync_seconds` in `enc_warp_ruins_amb1.es`); plate take 7 s, first take at 7x, leaving at 5x (`venus_raid_1_switch_pillar.esu`); tower on after 4 s, laser after 1 s (`venus_raid_1_tower.esu`) | open values, near what the one capture shows; not Bungie's values. Needs `D1_AH_SCRIPTS_OBJECT_COUNTDOWN=1` in the activity host for the timers to show |
 | Station time 15 s (`station_seconds`) | open value in the middle of the community's 10 to 15 s; the same number is the objectives' line limit below |
 | Templar enrage 450 s (`enrage_seconds` in `enc_raid_bridge_boss.es`) | ours: the middle of the community's 7 to 8 minutes; no row has it |
 | Atheon enrage 600 s (`enrage_seconds` in `enc_raid_throne_boss.es`) | stand-in: no row and no source has it. Not Bungie's value |
@@ -81,7 +82,7 @@ it; **open value** = a number that no row or source gives, a placeholder of ours
 
 | # | Phase row | Slice region | Encounter bundle (group) | Completes on |
 |---|---|---|---|---|
-| 1 | `landing_phase01` | warp_ruins | `enc_warp_ruins_amb1` (0x726e51de) | the plates held, the leaders down, then `pm_phase00_gate_open` |
+| 1 | `landing_phase01` | warp_ruins | `enc_warp_ruins_amb1` (0x726e51de) | the plates held until the sync is full (the leaders are not waited for), then `pm_phase00_gate_open` |
 | 2 | `bridge_phase00` | baby_ruins (inferred) | `enc_raid_bridge` (0xef7f392e) | `pm_bridge00_encounter` |
 | 3 | `bridge_phase01` | raid_bridge | `enc_raid_bridge_defense` (0x13dfffbf) | the three stages down |
 | 4 | `bridge_phase02` | raid_bridge | `enc_raid_bridge_oracle` (0xeca3f46f) | the seven stations done |
@@ -100,12 +101,13 @@ node --test test/venus_raid_1.test.mjs          # in tools/script-host; the repl
 
 `D1_BUNDLES_DIR` is the content export folder holding `venus_raid_1.json`. The test compiles the folder
 (no errors), checks that every declared member is a row of its bundle with the row's type (about 670
-members), then replays from phase 0 with `D1_AH_SCRIPTS_ASSIST` equivalent 20 s and expects the ten phases
+members), then replays from phase 0 with `D1_AH_SCRIPTS_ASSIST` equivalent 20 s (the three plates are reported held:
+the assist cannot stand on them) and expects the ten phases
 once each, in order, `activity_complete` and `ended`, no failed thread and every assist logged. The last
-offline replay's phases lasted (script seconds): landing 364, bridge_phase00 22, bridge_phase01 184,
-bridge_phase02 148, bridge_phase03 234, pit_phase01 22, pit_phase00 43, throne_phase00 48, throne_phase01
-341, throne_phase02 25 to `activity_complete` at about 1433 and `ended` at about 1463; nearly all of it assist
-waits and the plain `sleep`s (the 300 s hold), where a player would be the real wait.
+offline replay's phases lasted (script seconds): landing 336, bridge_phase00 22, bridge_phase01 184,
+bridge_phase02 148, bridge_phase03 235, pit_phase01 22, pit_phase00 43, throne_phase00 47, throne_phase01
+342, throne_phase02 25 to `activity_complete` at about 1404 and `ended` at about 1434; nearly all of it assist
+waits and the sync, where a player would be the real wait.
 
 ## Not written (open items)
 
@@ -126,8 +128,8 @@ waits and the plain `sleep`s (the 300 s hold), where a player would be the real 
 - `bridge_phase02.pt_bridge02_encounter` fires 1.9 s after `bridge_phase01.pt_start` in the capture, far
   before the Oracles; the script treats it as a latched start trigger, which is not explained.
 - The plates' "held continuously" rule, the Conflux sacrifice counts, the teleport itself, the relic's
-  super and the Aegis timer have no rows or no known values and are not written. The hold is a plain
-  `sleep` after the plates are first held.
+  super and the Aegis timer have no rows or no known values and are not written. The hold is the
+  Spire's sync, which fills while all three plates are held and runs back while one is lost.
 - Checkpoints are server-side `insertion_point` incidents (pairs at each encounter start in the capture),
   not rows; none is written here.
 - The host's array of a name can run past this bundle's rows when another bundle has more rows of that

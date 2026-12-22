@@ -3575,13 +3575,13 @@ fn collect_perk_specs(s: &Store) -> anyhow::Result<PerkSpecs> {
     // node list: the tool then reports an explicit empty perk table for it).
     let grid_spec = |el: &[u8]| -> Option<String> {
         let grid = u16::from_le_bytes(el.get(0x58..0x5A)?.try_into().ok()?);
-        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| i.to_string()).collect();
+        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| format!("{i}={}", el[0x5A + i])).collect();
         let roll_hex: String = el[0x7E..0x86].iter().map(|b| format!("{b:02x}")).collect();
         Some(format!("{grid}:{}:{roll_hex}", active.join(",")))
     };
     let stat_spec = |eq_idx: usize, el: &[u8]| -> Option<String> {
         let grid = u16::from_le_bytes(el.get(0x58..0x5A)?.try_into().ok()?);
-        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| i.to_string()).collect();
+        let active: Vec<String> = (0..36usize).filter(|&i| el[0x5A + i] > 0).map(|i| format!("{i}={}", el[0x5A + i])).collect();
         let roll_hex: String = el[0x7E..0x86].iter().map(|b| format!("{b:02x}")).collect();
         let level = i32::from_le_bytes(el.get(0x18..0x1C)?.try_into().ok()?);
         let curve_off = i16::from_le_bytes(el.get(0x20..0x22)?.try_into().ok()?);
@@ -4360,26 +4360,51 @@ pub fn stage_push_item(push: &Path, soid: u64, element: &[u8]) -> anyhow::Result
     Ok(())
 }
 
+/// One push written at a time for each push file (each player has its own): two writers at once (kill XP and a
+/// purchase) both found the files free, and one item was stored with the other's bytes.
+fn push_writer(push: &Path) -> &'static Mutex<()> {
+    static WRITERS: Mutex<BTreeMap<PathBuf, &'static Mutex<()>>> = Mutex::new(BTreeMap::new());
+    WRITERS.lock().unwrap_or_else(|e| e.into_inner()).entry(push.to_path_buf()).or_insert_with(|| Box::leak(Box::new(Mutex::new(()))))
+}
+
 /// [`write_push`] with one new item: its encoded element and SOID beside the push
 /// (`.item`, `.soid`), as a purchase writes them (`vendor::publish`).
 pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
     if let Some(push) = profile_push_file() {
-        // One writer at a time per player: two at once (kill XP and a purchase) both found the files free, and
-        // one item was stored with the other's bytes.
-        static WRITERS: Mutex<BTreeMap<PathBuf, &'static Mutex<()>>> = Mutex::new(BTreeMap::new());
-        let writer: &'static Mutex<()> =
-            WRITERS.lock().unwrap_or_else(|e| e.into_inner()).entry(push.clone()).or_insert_with(|| Box::leak(Box::new(Mutex::new(()))));
-        let _one = writer.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
         // One push at a time: wait for the previous one to be delivered.
         wait_for_push_taken();
         // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
         let _ = std::fs::remove_file(&push);
-        if let Some((soid, element)) = item {
-            stage_push_item(&push, soid, element)?;
+        // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
+        let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
+        match item {
+            Some((soid, element)) => stage_push_item(&push, soid, element)?,
+            None => {
+                // A profile alone: no item left over from an earlier push may ride with it.
+                wait_for_item_taken();
+                let _ = std::fs::remove_file(push.with_extension("item"));
+            }
         }
-        write_push_file(&push, encoded)?;
+        write_push_file(&push, newest.as_deref().unwrap_or(encoded))?;
     }
     Ok(())
+}
+
+/// The instance id an encoded inventory element carries: field 0 of `0x80801732`, the u64 at +0 of the
+/// decoded element (build 56578's descriptor, `ps4/fixtures/56578/rtti/fields.tsv`). None when it does
+/// not decode.
+pub fn element_instance(element: &[u8]) -> Option<u64> {
+    let o = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801732", element,
+                                         &crate::vendor::unique_name("element-id")).ok()?;
+    o.get(0..8).map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+}
+
+/// Whether `element` may be delivered and stored under `soid`: not when it decodes to another instance id
+/// (a mixed-up pair, which the client refuses at every sign-in after); one that does not decode is left to
+/// the callers' own checks.
+pub fn element_fits(soid: u64, element: &[u8], instance: impl Fn(&[u8]) -> Option<u64>) -> bool {
+    instance(element).is_none_or(|id| id == soid)
 }
 
 /// ⭐ Stream O2: push the store's account (its slots, vault instances and refund records) to the
@@ -8173,6 +8198,26 @@ mod tests {
         assert_eq!(got, 20);
     }
 
+    /// An element that decodes to another instance id does not fit a key; one that does not decode is left to
+    /// the callers' own checks.
+    #[test]
+    fn an_element_of_another_instance_does_not_fit_the_key() {
+        let id = |e: &[u8]| e.get(0..8).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
+        let k = 0xD100_0000_0001_0021u64;
+        assert!(element_fits(k, &k.to_le_bytes(), id));
+        assert!(!element_fits(k, &0xD100_0000_0001_0022u64.to_le_bytes(), id));
+        assert!(element_fits(k, &[1, 2], id), "an element that does not decode is not judged here");
+    }
+
+    /// One player's push the client never takes does not hold up another player's.
+    #[test]
+    fn each_push_file_has_its_own_writer_lock() {
+        let (a, b) = (push_writer(Path::new("a/profile-push.bin")), push_writer(Path::new("b/profile-push.bin")));
+        let _held = a.lock().unwrap();
+        assert!(push_writer(Path::new("a/profile-push.bin")).try_lock().is_err(), "the same file waits");
+        assert!(b.try_lock().is_ok(), "another player's does not");
+    }
+
     /// #1371: an empty element never replaces a stored one, and a push's item and soid are renamed into place.
     #[test]
     fn an_empty_item_never_replaces_a_stored_one_and_the_writer_is_atomic() {
@@ -8252,6 +8297,24 @@ mod tests {
 
     fn open(dir: &Path, src: &Sources) -> Store {
         Store::open(dir, ACCT, CHR, PROF, src).unwrap()
+    }
+
+    /// The rebuild tool's specs carry each active node's state byte: a multi-step node's step is in it.
+    #[test]
+    fn perk_specs_carry_the_state_bytes() {
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        let soid = 0xD100_0000_0000_0A77u64;
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        let at = crate::progression::layout::EQUIPPED + 8;
+        object[at..at + 8].copy_from_slice(&soid.to_le_bytes());
+        s.chr_mut().profile_object = Some(object);
+        let mut element = vec![0u8; 184];
+        (element[0x18], element[0x58], element[0x5A + 2], element[0x7E]) = (40, 7, 3, 0xAB);
+        s.put_item(soid, &element);
+        let specs = collect_perk_specs(&s).unwrap();
+        let Some((_, Slot::Ready((perks, stats)))) = specs.armor.iter().find(|(i, _)| *i == 1) else { panic!("no helmet spec") };
+        assert_eq!(perks, "7:2=3:ab00000000000000");
+        assert_eq!(stats, "1:7:2=3:ab00000000000000:40:0");
     }
 
     /// The family-4 baseline the responder builds from these parts.

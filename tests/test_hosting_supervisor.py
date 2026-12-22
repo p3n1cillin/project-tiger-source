@@ -638,6 +638,7 @@ class SetRunDryRun(unittest.TestCase):
 
     def test_together_imports_each_players_guardian_unless_fresh(self):
         env, _, _ = self.run_set('together')
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')   # or everyone would share one account
         self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
         env, _, _ = self.run_set('together', flags=['together-fresh.on'])
         self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
@@ -647,6 +648,7 @@ class SetRunDryRun(unittest.TestCase):
         self.assertEqual(env['D1_STORE'], '1')
         self.assertEqual(env['D1_CREATE_IF_NEW'], '1')
         self.assertEqual(env['D1_STORE_PLAYER'], 'talice')
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # their save whatever name their game reports
         self.assertIn('store: on dir=', log)
         self.assertIn('would start:', out)
         self.assertNotIn('leak-from-your-shell', (self.t / 'logs' / 'talice' / 's1' / 'server-environment.txt').read_text(encoding='utf-8'))
@@ -693,6 +695,7 @@ class SetRunDryRun(unittest.TestCase):
     def test_a_picked_mission_runs_store_off_and_armed_from_sign_in(self):
         self.completed(True)
         env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # no store here, but the pick's Guardian is prepared for one account
         self.assertEqual(env['D1_AH_ACTIVITY_REMAP'], '164:168')
         self.assertNotIn('D1_STORE', env)
         self.assertEqual(env['D1_LOOT_GRANT_AT_SIGNIN'], '0x827dbaf0')

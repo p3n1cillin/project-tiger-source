@@ -52,6 +52,13 @@ A squad placed with no objective is left alone (a script or generator gap), unle
 tools/task-report.mjs [--only a,b] [--lines]`) runs every world folder under ps4/scripts/56578 offline and prints, per world, the squads
 placed, those whose task came from the script, from each rule, none, and those with no objective. Offline: nothing here says a squad moves.
 
+## Nearest-area orders (`D1_SCRIPTS_NEAREST_ORDERS=1` or a table path; off when unset)
+
+A precomputed table fills only squads that the rules above and below leave without a task: `ps4/fixtures/56578/scripts/nearest-orders.tsv`, written by
+`tools/nearest-orders.mjs <packages>` (`D1_TIGER` names the tiger checkout). It gives a squad the task whose firing areas are nearest its
+spawn, on the objective the script or the name rules chose, else on the nearest objective. Row indices only. **Ours, a stand-in**; a
+script's own `set_objective` / `set_task` always wins. The rule is in the tool's header. Offline: nothing here says a squad moves.
+
 ## Default objective for placed squads (`D1_SCRIPTS_DEFAULT_OBJECTIVE=1` or `base`; off when unset, and off in both profiles until a lab run shows squads moving)
 
 A squad row with no objective stands at its spawn: the client registers a squad with an AI objective's task only when the row names the

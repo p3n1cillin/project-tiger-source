@@ -106,6 +106,8 @@ pub struct Member {
     joined: u64,
     /// It has reported the area it is in ([`GroupLink::arrived`]).
     in_world: bool,
+    /// Kill reports from this group's physics host, consumed by this connection.
+    step_kills: u32,
 }
 
 impl Member {
@@ -166,6 +168,9 @@ pub struct InstanceGroup {
     next_join: u64,
     /// The activity its startup request launched and the one named beside it.
     launched: Option<(u16, u16)>,
+    /// The cinematic activity played here and the last of its scene steps a member finished or
+    /// skipped: that scene is over for every member.
+    cinematic_over: Option<(u32, usize)>,
 }
 
 impl InstanceGroup {
@@ -352,7 +357,7 @@ impl InstanceGroups {
                 g.next_join
             }
         };
-        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false });
+        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false, step_kills: 0 });
         let migration = if g.physics_host.is_none() { Some(g.elect_earliest()) } else { None };
         g.generation += 1;
         Ok(Joined { slot, physics_host: g.physics_host, generation: g.generation, migration })
@@ -485,7 +490,27 @@ impl GroupLink {
 
     /// What the startup request for `host` launched: an activity and the map named beside it.
     pub fn launch(&self, host: u64, activity: u16, map: u16) {
-        self.lock().groups.entry(host).or_default().launched = Some((activity, map));
+        let mut groups = self.lock();
+        let g = groups.groups.entry(host).or_default();
+        g.launched = Some((activity, map));
+        g.cinematic_over = None;
+    }
+
+    /// This member finished or skipped the scene that step `step` of the cinematic `activity` waits for.
+    pub fn end_cinematic(&self, activity: u32, step: usize) {
+        let Some(host) = self.host else { return };
+        if let Some(g) = self.lock().groups.get_mut(&host) {
+            if !matches!(g.cinematic_over, Some((a, s)) if a == activity && s >= step) {
+                g.cinematic_over = Some((activity, step));
+            }
+        }
+    }
+
+    /// Whether a member finished or skipped that scene, or a later one.
+    pub fn cinematic_over(&self, activity: u32, step: usize) -> bool {
+        self.host.is_some_and(|h| {
+            self.lock().get(h).and_then(|g| g.cinematic_over).is_some_and(|(a, s)| a == activity && s >= step)
+        })
     }
 
     /// The activity the startup request for `host` launched.
@@ -536,6 +561,9 @@ impl GroupLink {
         let mut groups = self.lock();
         let Some(g) = groups.groups.get_mut(&host) else { return };
         if let Some(m) = g.members.get_mut(&slot).filter(|m| m.identity[..8] == id[..8] && m.identity != *id) {
+            if m.identity[0x18..0x20] != id[0x18..0x20] {
+                m.step_kills = 0;
+            }
             m.identity.copy_from_slice(id);
             m.properties[0xA0..0xA8].copy_from_slice(&id[0x20..0x28]);
             g.generation += 1;
@@ -576,6 +604,27 @@ impl GroupLink {
         if let Some(g) = self.host.and_then(|h| groups.get(h)) {
             g.compose_regions(image, ambassadors);
         }
+    }
+
+    /// Only the elected physics host reports another member's kills. Resolve
+    /// under the membership lock so a migration or slot reuse cannot redirect XP.
+    pub(crate) fn report_step_kills(&self, player: [u8; 8], kills: u32) {
+        let mut groups = self.lock();
+        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return };
+        if self.slot.is_none() || g.physics_host != self.slot { return; }
+        if let Some(m) = g.members.values_mut().find(|m| m.conn != self.conn
+            && crate::scoreboard_rows::native_identity(&m.identity) == Some(player))
+        {
+            m.step_kills = m.step_kills.saturating_add(kills);
+        }
+    }
+
+    pub(crate) fn take_step_kills(&self, player: [u8; 8]) -> u32 {
+        let mut groups = self.lock();
+        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return 0 };
+        self.slot.and_then(|s| g.members.get_mut(&s))
+            .filter(|m| m.conn == self.conn && crate::scoreboard_rows::native_identity(&m.identity) == Some(player))
+            .map_or(0, |m| std::mem::take(&mut m.step_kills))
     }
 
     pub fn is_physics_host(&self) -> bool {
