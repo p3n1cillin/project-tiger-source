@@ -126,11 +126,11 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
-    /// `D1_STACK_ITEM_USE`: a consumable's use, one taken from its stack (Heavy Ammo Synthesis).
+    /// `D1_STACK_ITEM_USE`: an ammo synthesis's use, one taken from its stack.
     Consume(ops::ItemSelector),
 }
 
-/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on a stack item takes one from the stack (see [`stack_use`]).
+/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis takes one from its stack (see [`stack_use`]).
 fn stack_use_knob() -> bool {
     std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
 }
