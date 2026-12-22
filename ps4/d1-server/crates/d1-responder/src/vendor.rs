@@ -546,15 +546,7 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
             *last = Some(account.clone());
         }
     }
-    if let Some(p) = crate::player_store::profile_push_file() {
-        // One profile push at a time: a store push not yet delivered is not overwritten
-        // (integration review, finding 3).
-        crate::player_store::wait_for_push_taken();
-        if let Some((soid, element)) = &sidecar {
-            crate::player_store::stage_push_item(&p, *soid, element)?;
-        }
-        crate::player_store::write_push_file(&p, &profile)?;
-    }
+    crate::player_store::write_push_with_item(&profile, sidecar.as_ref().map(|(soid, element)| (*soid, element.as_slice())))?;
     crate::player_store::note_vendor(crate::player_store::VendorCommit {
         profile_payload: profile,
         profile_object: st.profile.clone(),
