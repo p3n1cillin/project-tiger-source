@@ -169,7 +169,7 @@ const QUEEN = {
     ["2", "`phase_lower_tower_elevator`", "`lower_tower` (96)", "eliminate the vanguard, then the tower elevator", "`bundle_253d3c66`", "the Vex and Fallen squads, then the Vex and cloud squads, each done once dead (ours)"],
     ["3", "`phase_tower_cross`", "`lower_tower` (96, then 192)", "ascend the tower (goto), cross the chasm (goto)", "`bundle_253d3c66`, `bundle_8a595800`", "the major Vandal squad; the chasm squads; the two triggers"],
     ["4", "`phase_tower_find`", "`tower` (192)", "find the boss (goto)", "`bundle_8a595800`", "the boss and end cloud squads; the trigger"],
-    ["5", "`phase_tower_kill`", "`tower` (192)", "kill the boss", "`bundle_8a595800`", "seven squad steps, each done once dead (ours), then the boss squad"],
+    ["5", "`phase_tower_kill`", "`tower` (192)", "kill the boss", "`bundle_8a595800`", "below 5% health starts capture with D1_SCRIPTS_SKOLAS_CAPTURE=1 (#1290). Otherwise the squad must also fall"],
     ["6", "`phase_tower_outro`", "`tower` (192)", "none", "none", "`set_activity_complete()` after a short wait (open value), the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
@@ -180,7 +180,7 @@ const QUEEN = {
   notWritten: [
     "The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
     "The elevator phase's invisible device and object, the kill-Fallen volume and action point, the kill phase's defend-ghost action point, the bridge guardian filter, the nav points and the jump, grav and citadel volumes.",
-    "The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, escort prefab, monitors, boss capture performance, captain announce and kill volumes; the blocks bundle (`0x4c527387`).",
+    "The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, escort prefab, monitors, captain announce and kill volumes; the blocks bundle (`0x4c527387`).",
     "The firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

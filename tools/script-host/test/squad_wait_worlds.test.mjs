@@ -143,6 +143,29 @@ describe("squad waits on the content export, no counts from the client (offline,
     assert.ok(done.complete !== undefined, "the mission completes once the boss's health read under 5 % and it was reported alive and fell");
   });
 
+  it("Queen's Ransom captures a standing boss only below five percent when enabled", async () => {
+    const old = process.env.D1_SCRIPTS_SKOLAS_CAPTURE;
+    try {
+      const opts = { flowAny: ["sq_boss"], report: { sq_boss: [1] }, untilComplete: true,
+        health: [[500, "sq_boss__ultra_captain", 0.05], [600, "sq_boss__ultra_captain", 0.04]] };
+      delete process.env.D1_SCRIPTS_SKOLAS_CAPTURE;
+      assert.equal((await replay("mission_traitor", 700, opts)).complete, undefined);
+      process.env.D1_SCRIPTS_SKOLAS_CAPTURE = "1";
+      const r = await replay("mission_traitor", 700, opts);
+      assert.ok(r.placedAt.get("sq_boss") < 500);
+      const starts = lines(r, /boss_capture_performance t40#91 performance 0xef912b79/);
+      assert.equal(starts.length, 1);
+      assert.ok(starts[0].t >= 600 && starts[0].t < 601);
+      const cue = lines(r, /boss_capture_performance t40#91 cue 0xb6622307/);
+      assert.equal(cue.length, 1);
+      assert.ok(Math.abs(cue[0].t - starts[0].t - 21) < 0.5);
+      assert.ok(r.complete > cue[0].t);
+    } finally {
+      if (old === undefined) delete process.env.D1_SCRIPTS_SKOLAS_CAPTURE;
+      else process.env.D1_SCRIPTS_SKOLAS_CAPTURE = old;
+    }
+  });
+
   it("Ishtar Collective (act_venus_m02_southern_tides): the dropships are not waited on, the unreported squads are carried on, then the mission completes; a reported squad holds it", async () => {
     const r = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], finalsDown: true, untilComplete: true });
     assert.ok(lines(r, /sq_fallen_dropship1 not waited on \(transport\)/).length >= 1, "a dropship is not waited on");
