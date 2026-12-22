@@ -688,6 +688,25 @@ mod tests {
     }
 
     #[test]
+    fn a_turn_in_with_no_room_for_its_reward_changes_nothing() {
+        // `give_instance`'s grid step reads D1_ENGRAM_SOURCES.
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // Vendor 121, interaction 0: its reward is a piece of gear.
+        let (line, step, _) = quests().turn_ins[&(121, 0)];
+        let content = line_step(line, step).unwrap();
+        let gear = crate::tables::tables().bounties[&content].rewards.iter().map(|r| r.0)
+            .find(|&r| crate::investment::talents::item_def(r).is_some_and(|d| d.instanced)).expect("an instanced reward");
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, content, 0x77E, vec![0; el::BYTES]);
+        let minted = std::mem::replace(&mut s.minted, (0x9000..0x9100).collect());
+        while s.give_instance(gear, T.to_vec()).is_ok() {}
+        s.minted = minted;
+        let before = s.clone();
+        assert_eq!(turn_in(&mut s, 121, 0, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
+    }
+
+    #[test]
     fn a_turn_in_with_a_condition_that_cannot_be_met_is_refused() {
         assert!(!holds("?21:0", &[], &[]), "a token the generator could not decode");
         assert!(holds("v797=0", &[], &[]) && !holds("v797=1", &[], &[]));
