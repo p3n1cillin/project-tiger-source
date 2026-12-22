@@ -6,7 +6,7 @@
 # the SDL3 window/input; network over Winsock (src/win_net.c).
 #   .\build-win.ps1 -Pgo gen             instrumented build: play it, it writes its profile to $env:D1_PGO_DIR
 #   .\build-win.ps1 -Pgo use             rebuild optimised with the profile in $env:D1_PGO_DIR
-#   .\build-win.ps1 -NoLto               without link-time optimisation
+#   .\build-win.ps1 -NoLto               without link-time optimisation (use it with D1_PROF=1: it keeps the tables the sampler names functions by)
 # The Vulkan headers come from -VulkanInclude or $env:VULKAN_INCLUDE (a folder holding vulkan/vulkan.h).
 param([string]$Mingw = '', [string]$Names = '', [string]$VulkanInclude = $env:VULKAN_INCLUDE,
       [ValidateSet('', 'gen', 'use')][string]$Pgo = '', [switch]$NoLto)
@@ -36,7 +36,7 @@ if (-not $NoLto) {
 if (-not $NoLto -or $Pgo) { $opt += '-fno-asynchronous-unwind-tables' }
 if ($Pgo) {
     if (-not $env:D1_PGO_DIR) { throw '-Pgo needs $env:D1_PGO_DIR (the profile folder)' }
-    $prof = ([IO.Path]::GetFullPath($env:D1_PGO_DIR, $PSScriptRoot)) -replace '\\', '/'
+    $prof = ([IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, $env:D1_PGO_DIR))) -replace '\\', '/'
     New-Item -ItemType Directory -Force $prof | Out-Null
     if ($Pgo -eq 'gen') { $opt += "-fprofile-generate=$prof", '-DD1_PGO_GEN' }
     else {
