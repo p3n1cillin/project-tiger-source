@@ -767,7 +767,7 @@ static void note_depth_surface(u32 reg) {
         if (g_dsurf[i].t < g_dsurf[k].t) k = i;  // the longest unused makes room
     }
     g_dsurf[k].a = (u64)reg << 8;
-    g_dsurf[k].t = now_ns();
+    g_dsurf[k].t = D.now;  // this draw's time: no clock read of its own
 }
 static void writeback_flush(void) {
     if (!g_nwb) return;
