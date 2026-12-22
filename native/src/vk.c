@@ -715,7 +715,6 @@ int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         }
     return -1;
 }
-u64 d1_vk_mem_table(void) { return vk.table_dev; }
 u64 d1vk_zero_page(void) { return vk.dummy_dev; }
 VkDevice d1vk_device(void) { return vk.dev; }
 int d1vk_has_timeline(void) { return vk.timeline; }
@@ -1190,7 +1189,7 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
     VkImage drawn = VK_NULL_HANDLE;
     VkImageView drawn_view = VK_NULL_HANDLE;
     u32 dw_, dh_;
-    if (addr && !getenv("D1_VK_TEST") && d1_draw_display_image(addr, &drawn, &drawn_view, &dw_, &dh_) == 0) {
+    if (addr && d1_draw_display_image(addr, &drawn, &drawn_view, &dw_, &dh_) == 0) {
         // the renderer drew this display buffer: show its image (kept in GENERAL layout)
         w = dw_ < w || !w ? dw_ : w;
         h = dh_ < h || !h ? dh_ : h;
