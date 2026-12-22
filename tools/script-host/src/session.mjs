@@ -172,13 +172,15 @@ export class ActivitySession {
     if (this.arena && !this.arena.active) this.arena = undefined;
     // OPT-IN (D1_SCRIPTS_DEFAULT_TASK): a default task for placed squads that have an objective and no task; undefined (nothing changes) unless asked for.
     // OPT-IN (D1_SCRIPTS_DEFAULT_OBJECTIVE = "1" | "base"): the same hook also gives a placed squad with no objective one (and so a task, whether or not the task knob is on).
-    this.defaultTask = (options.defaultTask || options.defaultObjective) && !this.standIn
+    // OPT-IN (D1_SCRIPTS_NEAREST_ORDERS): precomputed nearest-area orders (tools/nearest-orders.mjs), through the same hook.
+    this.defaultTask = (options.defaultTask || options.defaultObjective || options.nearestOrders) && !this.standIn
       ? new DefaultTask({
           bundles: this.bundles,
           first: false, // rule "first" is our guess and sent squads to the wrong room (src/default_task.mjs)
           fnv1: this.api.fnv1,
           log: (line) => this.log(line),
           objectiveMode: options.defaultObjective || undefined,
+          orders: options.nearestOrders,
           tasks: Boolean(options.defaultTask),
           types: this.types,
         })
@@ -477,6 +479,12 @@ export class ActivitySession {
         }
         if (change.kind === "actor") {
           return namedCommandAtoms(change);
+        }
+        if (change.kind === "loot") {
+          // The host matches pickup incidents against this; it is not part of the row.
+          const object = [...this.runtime.objects].find((o) => o.row && keyOf(o.row) === keyOf(change.item));
+          const material = object && (this.runtime.importIdentOf(object.row) ?? object.boundIdentifier);
+          return material === undefined ? change : { ...change, wire: { material } };
         }
         if (change.kind !== "lifetime") {
           return change;

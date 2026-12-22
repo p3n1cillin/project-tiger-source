@@ -100,6 +100,7 @@ void d1_settings_load(void) {
             if (sscanf(line, " %63[^= ] = %159[^\n]", k, v) != 2) continue;
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
+            else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
             else if (!strcmp(k, "teleport_distance")) g_set.teleport_distance = (float)atof(v);
             else if (!strcmp(k, "fsr")) g_set.fsr = atoi(v);
@@ -125,13 +126,15 @@ void d1_settings_load(void) {
     const char* e;
     if ((e = envs("D1_FPS", NULL))) { g_set.fps = atoi(e); have_fps = 1; }
     if ((e = envs("D1_FPS_GUARD", NULL))) g_set.fps_guard = *e != '0';
+    // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
+    if ((e = envs("D1_NATIVE_INTERP", NULL))) g_set.interp = *e != '0';
     if ((e = envs("D1_FSR", NULL))) g_set.fsr = *e != '0';
     if ((e = envs("D1_FSR_SHARPNESS", NULL))) g_set.fsr_sharp = (float)atof(e);
     if ((e = envs("D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS"))) g_set.look_sens = (float)atof(e);
     if ((e = envs("D1_MOUSE_ADS_SENS", NULL))) g_set.ads_mult = (float)atof(e);
     if ((e = envs("D1_MOUSE_INVERT_Y", NULL))) g_set.invert_y = *e != '0';
     if ((e = envs("D1_MOUSE", NULL))) g_set.mouse = *e != '0';
-    if (!have_fps) g_set.fps = 0;  // 0: what the patch file sets
+    if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
     if (g_set.stats < 0 || g_set.stats > 2) g_set.stats = 0;
@@ -149,7 +152,8 @@ void d1_settings_save(void) {
     FILE* f = fopen(tmp, "w");
     if (!f) { d1_log("[settings] could not open %s for writing", tmp); return; }
     fprintf(f, "# d1native settings (the F10 panel writes this file)\n");
-    if (g_set.fps) fprintf(f, "fps = %d\n", g_set.fps);
+    if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
+    if (g_set.interp) fprintf(f, "interp = 1\n");
     fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     fprintf(f, "teleport_distance = %.3f\n", g_set.teleport_distance);

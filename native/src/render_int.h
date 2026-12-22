@@ -17,7 +17,7 @@ typedef struct ShaderEnt {
     GcnResource images[GCN_MAX_RES], samplers[GCN_MAX_RES];
     int nimages, nsamplers;
     u32 outputs;
-    int writes_depth;
+    int writes_depth, kills;
     // flattened scalar loads (GcnFlat): filled per draw by the renderer
     GcnFlat* flat;
     int nflat, nvsh, unflat;
@@ -55,7 +55,6 @@ int d1_desc_value(void* ctx, const GcnRef* r, int dwords, u32 out[8]);
 
 // draw.c
 void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di);
-void d1_draw_flush(void);
 int d1_draw_ce_dump(u64 addr, const void* src, u64 len);
 void d1_draw_note_stream(u64 addr, u64 bytes);
 int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label);
@@ -63,7 +62,8 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val);
 void d1_draw_dma_read(u64 a, void* out, u64 len);
 int d1_draw_dma_overlap(u64 a, u64 len);
 void d1_draw_flush_why(int why);
+void d1_draw_note_sync(void);  // the game's command stream flushes or waits here
 u64 d1_draw_flush_async(void);
 void d1_draw_wait_done(u64 v);
-void d1_draw_note_gpu_write(u64 addr, u64 len);  // the command stream is about to write guest memory
 void d1_draw_capture_save(const char* dir);
+void d1_draw_flush(void);

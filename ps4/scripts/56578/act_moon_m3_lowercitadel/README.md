@@ -63,7 +63,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_wisdom` | `accelerator` (8, the start) | goto the Lower Citadel | `enc_wisdom_amb1` | ready, the bridge squads, then the goto |
-| 2 | `phase_lowercitadel` | `lowercitadel` (40) | ultra trigger, loot | `enc_lowercitadel_amb1` | the trigger, then the loot once the eight steps are dead (ours) |
+| 2 | `phase_lowercitadel` | `lowercitadel` (40) | ultra trigger, loot | `enc_lowercitadel_amb1` | the trigger, then the loot once the key is picked up, or 30 s after the arena is dead (stand-in, ours) |
 | 3 | `phase_strength` | `lowercitadel` (40) | goto Strength, kill | `enc_strength_m3` | the goto, then the kill once the squads are dead or a player has reached the objective volume `pt_obj` (stand-in, ours); two music triggers declared |
 | 4 | `phase_strength_b` | `strength` (88) | interact, defend | `enc_strength_m3` | the placement object, used once; then the defence, a timed scan that ends when the console's device position reaches 1 (the 56578 reference; only its 90 s length is ours), which completes the activity |
 | 5 | `phase_strength_complete` | `strength` (88) | none (inferred) | none | nothing (the activity is completed by the defence phase, as in the 56578 reference); the lifetime's `end_game(30)` |
@@ -87,13 +87,13 @@ The test also checks that every declared member (65 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: what completes the loot objective (its loot row and binding are not written); what the interaction's console does; the squads that run does not show change; the music and the wave announcements.
+Open: whether the client drops the key and reports its pickup (not yet seen in game); what the interaction's console does; the squads that run does not show change; the music and the wave announcements.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The mission's dialogue and music sequences (the sequence bundle `e2388efa`, the music triggers' effect) and the objectives' own incoming and completion lines beyond waiting on them.
-- The loot objective's loot row and its squad binding, the interaction's encounter binding, the climax trigger group and its volume, the wave announcement sequence and every nav point.
+- The interaction's encounter binding, the climax trigger group and its volume, the wave announcement sequence and every nav point.
 - The squads that run does not show change: the landing, hub and reactor squads, the rest of the bridge, the cutter, the wormway, the halls and first waves, the cave ledge, hall, annex, tower and bridge squads, the exploders 3 and 4, the shrieker and the remaining pushes.
 - The gate and door objects beyond the four placed, the spawn and despawn triggers and monitors, the firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

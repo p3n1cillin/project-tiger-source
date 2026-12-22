@@ -31,7 +31,8 @@
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
 //! | actor (2) | `0x80800868` | generation (+0); when named: `dispose` (+4: erase 0, kill 1, keep -1), `enabled` (+6), `placement` (+0x50 a control path, +0x58 a marker); command script (+0xB0: cookie, pc, count, 64-byte atoms at +0xC0: snap_to, move_to, face, sleep, set_channel, scripted_sequence) | d1-member-states.py's image, native-tested (the Breach entrances play, 1 Nov); orders and placement: build 56578 0x1bcd60, 0x1684a0, native-tested (a dropship flight, 18 Dec) |
 //! | passenger (37) | `0x80802213` | generation (+0), passenger (+4, a named member; none = the drop) | build 56578 0x408830 / 0x408b80, native-tested (18 Dec) |
-//! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4: the script's, else none; #1340), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
+//! | loot (35) | `0x80802317` | enabled (+0), name ref none (+4), epoch (+12, +1 per reset) | the descriptor; the content decides what drops; not yet seen in game |
+//! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4, empty), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
 //! | trigger group (30) | `0x8080040E` | state (+8, i8 2-bit, bias 1: -1..2) | the descriptor: the only field with BullShcript's range (-1 until written); the volume ref at +0 is kept |
 //! | timer (17), hard-wipe globals (34), object filter (33) | | nothing | layout from the descriptor ([`ROW_LAYOUTS`]), meaning open: refused |
 
@@ -216,6 +217,10 @@ pub const KIND_OBJECTIVE_TASK: u8 = 36;
 pub const TAG_OBJECTIVE_TASK: u32 = 0x8080_15F1;
 pub const TAG_PASSENGER: u32 = 0x8080_2213;
 
+/// The loot row, kind 35: A `0x80802317` (16 bytes: bool enabled, name ref, i32 epoch); no B.
+pub const KIND_LOOT: u8 = 35;
+pub const TAG_LOOT: u32 = 0x8080_2317;
+
 pub const NONE_HASH: u32 = 0x811C_9DC5;
 
 /// `D1_AH_SCRIPTS_SQUAD_KILL_EPOCH` (only `1` is on, #1342): a squad's `killed` (BullShcript's
@@ -315,6 +320,12 @@ pub const TAG_COUNTDOWN_COMMAND: u32 = 0x8080_27E9;
 /// its countdown command; off, the state is ignored and the object goes out as before.
 pub fn object_countdown_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_OBJECT_COUNTDOWN").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_AH_SCRIPTS_LOOT_ROWS` (only `1` is on, #806): a script's loot row goes to the client; off, it is refused
+/// as before the row was known.
+pub fn loot_rows_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_LOOT_ROWS").is_ok_and(|v| v.trim() == "1")
 }
 
 /// An object timer's fields, in udt 5 stamp ticks (`script_bridge::TICK_HZ`).
@@ -523,6 +534,8 @@ pub const ROW_LAYOUTS: &[RowLayout] = &[
     ("machine", KIND_MACHINE, TAG_MACHINE, 48, &[(0, 257), (12, 257)]),
     // +0 i32 (31 bits): the task's counter (56578 descriptor; the type 36 pairing: KIND_OBJECTIVE_TASK, #1341).
     ("objectiveTask", KIND_OBJECTIVE_TASK, TAG_OBJECTIVE_TASK, 4, &[(0, 261)]),
+    // +0 bool enabled, +4 a name ref, +12 i32 epoch.
+    ("loot", KIND_LOOT, TAG_LOOT, 16, &[(0, 2), (4, 1), (12, 5)]),
     // +0 the volume (a name ref), +8 the state.
     ("triggerGroup", KIND_TRIGGER_GROUP, TAG_TRIGGER_GROUP, 12, &[(0, 1), (8, 3)]),
     // +0 a timer struct (0x80800ab3: bool, five i32, f32), +0x1C bool, +0x20 i32.
@@ -716,6 +729,8 @@ pub struct RowEncoders {
     objective_incoming_mode: u8,
     /// `D1_AH_SCRIPTS_INTERACTABLE=1`: interactable placements and their filters are encoded.
     interactable: bool,
+    /// [`loot_rows_knob`].
+    pub(crate) loot_rows: bool,
     /// `D1_AH_OBJECTIVE_NO_NAV=1`: objectives go out without their nav point (the null reference, as an objective with no
     /// navPoints does). An objective naming a nav point is followed within about a second by the client's crash at
     /// eboot+0x3458d3 (a slice-set registry slot with handle -1) on three Venus missions (#805); with no nav point it is not.
@@ -757,6 +772,7 @@ impl RowEncoders {
             scoreboard_columns: Vec::new(),
             objective_incoming_mode: objective_incoming_mode_from(std::env::var("D1_AH_OBJECTIVE_INCOMING_MODE").ok().as_deref()),
             interactable: std::env::var("D1_AH_SCRIPTS_INTERACTABLE").is_ok_and(|v| v.trim() == "1"),
+            loot_rows: loot_rows_knob(),
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_activities: activity_list(std::env::var("D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES").ok().as_deref()),
@@ -1404,6 +1420,17 @@ impl RowEncoders {
                 put_ref(&mut image, 4, state.get("passenger").filter(|p| !p.is_null()).and_then(map));
                 with_a(TAG_PASSENGER, image)
             }
+            "loot" if self.loot_rows => {
+                if let Some(e) = expect(KIND_LOOT) {
+                    return e;
+                }
+                self.note_fields(kind, state, &["enabled", "epoch"]);
+                let mut image = vec![0u8; 16];
+                image[0] = u8::from(state.get("enabled").and_then(Value::as_bool).unwrap_or(false));
+                put_ref(&mut image, 4, None);
+                put_u32(&mut image, 12, state.get("epoch").and_then(Value::as_i64).unwrap_or(0) as u32);
+                with_a(TAG_LOOT, image)
+            }
             other => Encoded::Unsupported(format!("no 56578 field map for {other} rows yet")),
         }
     }
@@ -1968,6 +1995,19 @@ mod tests {
     }
 
     #[test]
+    fn a_loot_row_is_enabled_the_none_reference_and_an_epoch() {
+        let mut e = RowEncoders::new();
+        let key = RowKey { group: 1, kind: KIND_LOOT, index: 9 };
+        assert!(matches!(e.encode(key, "loot", &json!({"enabled": true}), None, CTX, &no_map), Encoded::Unsupported(_)), "off");
+        e.loot_rows = true;
+        for (enabled, epoch) in [(true, 0u8), (false, 0), (false, 1)] {
+            let got = e.encode(key, "loot", &json!({"enabled": enabled, "epoch": epoch}), None, CTX, &no_map);
+            let want = [u8::from(enabled), 0, 0, 0, 0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF, epoch, 0, 0, 0];
+            assert_eq!(image(&got), want);
+        }
+    }
+
+    #[test]
     fn kinds_without_a_known_meaning_are_refused_not_guessed() {
         let mut e = RowEncoders::new();
         for (kind, id) in [("timer", 17), ("objectFilter", 33), ("health", 19)] {
@@ -2120,6 +2160,7 @@ mod tests {
             return;
         }
         let mut e = RowEncoders::new();
+        e.loot_rows = true;
         let cases: Vec<(u32, RowKey, &str, Value, Vec<usize>)> = vec![
             (TAG_SEQUENCE, RowKey { group: 1, kind: 5, index: 0 }, "sequence",
                 json!({"playing": {"id": 1, "startedAt": 305}, "target": {"bundle": 0x062D, "typeId": 4, "typeIndex": 9}}), vec![0, 4, 0x18, 0x1C, 0x1E]),
@@ -2129,6 +2170,7 @@ mod tests {
             (TAG_MACHINE, RowKey { group: 1, kind: 40, index: 0 }, "machine",
                 json!({"performance": {"generation": 1, "name": 0x9B1D_6A71u64}}), vec![0, 4, 8]),
             (TAG_TRIGGER_GROUP, RowKey { group: 1, kind: 30, index: 0 }, "triggerGroup", json!({"state": 2}), vec![0, 4, 8]),
+            (TAG_LOOT, RowKey { group: 1, kind: KIND_LOOT, index: 0 }, "loot", json!({"enabled": true, "epoch": 1}), vec![0, 4, 8, 10, 12]),
         ];
         for (tag, key, kind, state, offsets) in cases {
             let img = image(&e.encode(key, kind, &state, None, CTX, &map)).to_vec();
