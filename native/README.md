@@ -86,7 +86,7 @@ Or use the launcher: `./Play-Native.sh` (next section) does all of this from a w
 `./Play-Native.sh` opens **Project Tiger: Native**, the Project Tiger Linux launcher (from release
 0.1.27, `linux/d1-launcher.py`) ported to d1native, in red. It needs python3 and PyQt6
 (`sudo dnf install python3-pyqt6`). Everything the original does is there: Setup, Play on our
-servers or This PC, Missions & strikes, the item manager, the Guardian name, Diagnostics and
+servers or This PC, the item manager, the Guardian name, Diagnostics and
 release updates. What's different:
 
 - **The game is d1native.** The servers, relay, patches and start script come from a Project
@@ -98,10 +98,10 @@ release updates. What's different:
 - **Setup** has a **Build d1native** step (gcc and make, plus SDL3, Vulkan and OpenSSL at run
   time) instead of the emulator's settings.
 - **Settings > Display / Controls** edit d1native's own `~/.local/share/d1native/settings.ini`
-  (the same file as the in-game F10 panel), plus the window mode (`D1N_FULLSCREEN`, in
-  `~/.config/d1reimagined/native.env`). The shadPS4 fork's settings in `linux.env` are left
+  (the same file as the in-game F10 panel). A previous `D1N_FULLSCREEN` choice in
+  `native.env` remains the fallback until you save a window mode. The shadPS4 fork's settings in `linux.env` are left
   alone for the original launcher, and aren't passed to d1native.
-- The 60 Hz clock patch is always used (d1native sets the rate on it: 30 to 144).
+- The launcher selects the 60 Hz clock patch. F10 sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
 - **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
@@ -206,8 +206,10 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 A connected controller and the keyboard and mouse work together: each stick and trigger takes
 whichever is pushed further.
 
-Everything applies at once and is saved in `<user dir>/settings.ini` (`~/.local/share/d1native`).
-Environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
+F10 saves choices in `<user dir>/settings.ini` (`~/.local/share/d1native`). Sliders save on
+release or panel close. F11 changes window mode for the current session only.
+The Linux adapter drops the shared shadPS4 profile's `D1_FPS` so the saved rate survives relaunch.
+When running d1native directly, environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
 `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE=0`) still win over the file when set. Text uses
 the system's sans-serif font (fontconfig).
 
@@ -245,9 +247,9 @@ leaves out the patches whose names contain any of those texts. The lab-orbit pat
 includes a fix for the Graphics Heartbeat crash, and turns on Destiny's retail log on stdout:
 the lines without a `[...]` prefix.
 
-## Multiplayer: shadNet and Play together (beta)
+## Multiplayer: shadNet and the shared set (beta)
 
-Project Tiger 0.1.29's **Play together** puts testers on one shared server set. They see each
+Our servers put testers on one shared server set. They see each
 other in the roster, invite each other from the game's own menu, and launch missions as a
 fireteam. Destiny's managed session is the PSN Session web API over HTTP. Its invitations
 arrive as web API push events over shadNet, and the games talk to each other over UDP through
@@ -278,12 +280,11 @@ the relay. NpMatching2 is not used. d1native does its side of this:
     (UDP 2001, 2002 and 3074).
   - Every HTTP request carries `X-D1-Net-Self: 10.78.0.N`.
   - `D1_NET_PEER_NET=127.n` moves the block on this PC.
-- **Starting it**: in the launcher, Settings > Servers > **Play together (beta)**
-  (`D1_LAUNCHER_PLAY_TOGETHER=1` in linux.env). Play (orbit) then starts `hosted together`.
-  The release's `d1-linux.sh` has no `together` session on Linux yet, so the launcher's start
-  script adds one: the session name, the relay's peer line (exporting `D1_NET_SELF` and that
-  player's name) and the Windows launcher's message when the server can't do it. Missions and
-  the Tower are unchanged.
+- **Starting it**: our servers are multiplayer only, so every Play on them in the launcher
+  starts `hosted together`, and you have one Guardian there. A release's `d1-linux.sh` without a
+  `together` session gets one added by the launcher's start script: the session name, the relay's
+  peer line (exporting `D1_NET_SELF` and that player's name) and the message when the server
+  can't do it.
 
 Tested here against the project's `shadnet-server`:
 - sign-in, token, both push kinds, the invitation event, the multipart invitation request and

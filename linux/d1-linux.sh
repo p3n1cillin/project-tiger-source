@@ -14,7 +14,7 @@
 #   d1-linux.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator on This PC, as the launcher's Orbit (default)
 #                                 or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
 #   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together]  the same on our servers: d1-relay + emulator, no local servers
-#                  (together: Play together (beta), the shared server set where testers invite each other from the game's roster)
+#                  (together: what the launcher's Play starts, the shared server set where testers invite each other from the game's roster)
 #   d1-linux.sh perfcheck         while the game runs (second terminal): where the time goes (needs perf)
 #   d1-linux.sh status            what is set up and what is listening
 #   d1-linux.sh store-dir [SESSION]  the folder holding the This PC Guardian for that session (the launcher's "Start over on This PC")
@@ -336,10 +336,11 @@ for sec, kv in tmpl.items():
     cfg.setdefault(sec, {}).update(kv)
 w, h = os.environ.get("D1_WIDTH", ""), os.environ.get("D1_HEIGHT", "")
 if w.isdigit() and h.isdigit() and (int(w), int(h)) != (1920, 1080):
-    cfg["D1Video"] = {"width": int(w), "height": int(h)}   # the render-size route (start_emulator sets D1_VIDEO=1 for it)
+    cfg["D1Video"] = {**cfg.get("D1Video", {}), "width": int(w), "height": int(h)}   # F10's field of view and the rest stay; the render-size route (start_emulator sets D1_VIDEO=1 for it)
     print(f"ok: render size {w}x{h} (D1Video in config.json)")
 else:
-    cfg.pop("D1Video", None)
+    for k in ("width", "height"):
+        cfg.get("D1Video", {}).pop(k, None)
 gen = cfg.get("General", {})
 for k in tmpl.get("Network", {}):   # the network keys live in Network only
     gen.pop(k, None)
@@ -450,6 +451,22 @@ os.replace(tmp, path)
 PY
 }
 
+# The profile's emulator knobs ($1). The launcher's Settings are already in the environment and win over them (an empty one is skipped).
+apply_emu_env() {
+    local n kv k v chosen=()
+    for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \
+             D1_MOUSE_INVERT_Y D1_KBM_PROMPTS D1_PC_LAYOUT D1_MOUSE_LOOK D1_MOUSE_BUTTONS D1_MOUSE_CURSOR D1_PAD_KEEP_KEYBOARD D1_TELEPORT; do
+        [[ -n "${!n:-}" ]] && chosen+=("$n=${!n}")
+    done
+    while IFS= read -r kv; do
+        [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
+        if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
+    done < "$1"
+    for kv in ${chosen[@]+"${chosen[@]}"}; do export "$kv"; done
+    # The PC layout off takes its mouse layers with it, as on Windows (the profile turns them on).
+    [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
+}
+
 start_emulator() {
     local run="$1" envfile="$2" patch
     patch="$(client_patch)"
@@ -457,18 +474,8 @@ start_emulator() {
     touch "$run/emu-started"
     apply_language
     ( cd "$D1_EMU"
-      local kv k v
-      while IFS= read -r kv; do
-          [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
-          if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
-      done < "$envfile"
+      apply_emu_env "$envfile"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
-      # The launcher's Settings, as plain variables in linux.env (an empty one is skipped)
-      local n
-      for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \
-               D1_MOUSE_INVERT_Y D1_KBM_PROMPTS D1_PC_LAYOUT D1_MOUSE_LOOK D1_MOUSE_BUTTONS D1_MOUSE_CURSOR D1_PAD_KEEP_KEYBOARD D1_TELEPORT; do
-          [[ -n "${!n:-}" ]] && export "$n=${!n}"
-      done
       if [[ "${D1_WIDTH:-}" =~ ^[0-9]+$ && "${D1_HEIGHT:-}" =~ ^[0-9]+$ ]] && ! [[ "$D1_WIDTH" == 1920 && "$D1_HEIGHT" == 1080 ]]; then
           export D1_VIDEO=1
       fi
@@ -777,7 +784,7 @@ relay_peer_now() { # $1 = the run folder
     [[ "$l" =~ ^d1-relay:\ peer\ address=(10\.78\.0\.([1-9]|1[0-2]))\ player=([A-Za-z0-9_-]{1,16})$ ]] || return 0
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
 }
-TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Turn it off in Settings to play on your own."
+TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 
 cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity index (mission1 only)
     set +x
@@ -786,7 +793,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
     resolve_emu
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower. Start-D1Session.ps1
     # (hostedTower, relay session = -Session) gives the relay --session tower and the same session-base.env emulator profile.
-    # together: Play together (beta), an Orbit session in the shared server set (the relay's --session together; the same emulator profile).
+    # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together; the same emulator profile).
     case "$session" in orbit|mission1|tower|together) ;; *) die "hosted plays orbit, mission1, tower or together" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
