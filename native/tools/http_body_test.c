@@ -9,15 +9,17 @@
 #error "This regression needs assertions"
 #endif
 static const char* wire;
+static size_t wire_left;
 static int terminal, interrupt_once;
 static ssize_t scripted_recv(int fd, void* buf, size_t n, int flags) {
     (void)fd; (void)flags;
     if (interrupt_once) { interrupt_once = 0; errno = EINTR; return -1; }
-    if (wire && *wire) {
-        size_t len = strlen(wire);
+    if (wire_left) {
+        size_t len = wire_left;
         if (len > n) len = n;
         memcpy(buf, wire, len);
         wire += len;
+        wire_left -= len;
         return (ssize_t)len;
     }
     errno = ECONNRESET;
@@ -33,6 +35,7 @@ static void start(const char* bytes, int declared, int chunked, int result) {
                          .resp_len=declared<0 ? 0 : (u64)declared, .resp_chunked=chunked };
     http[1] = &request;
     wire = bytes;
+    wire_left = strlen(bytes);
     terminal = result;
     interrupt_once = 0;
 }
@@ -72,6 +75,11 @@ int main(void) {
     assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
     start("0;ext=yes\r\n\r\n", -1, 1, 0);
     assert(sceHttpReadData(1,b,sizeof b)==0);
+    static const char nul_size[] = "0\0junk\r\n\r\n";
+    start(nul_size, -1, 1, 0); wire_left = sizeof nul_size - 1;
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
+    start("0\r0\r\n\r\n", -1, 1, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
     char long_line[144];
     memset(long_line, '0', 130);
     strcpy(long_line + 130, "junk\r\n\r\n");

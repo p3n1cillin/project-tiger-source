@@ -914,13 +914,20 @@ static int fill(HttpObj* o) {
     return 1;
 }
 // A return of cap means the rest of the line was consumed but did not fit.
-static int read_line(HttpObj* o, char* line, size_t cap) {
+static int read_http_line(HttpObj* o, char* line, size_t cap, int chunk_size_line) {
     size_t n = 0;
-    int truncated = 0;
+    int truncated = 0, saw_cr = 0;
     while (1) {
         if (!fill(o)) return -1;
         char c = (char)o->buf[o->buf_pos++];
         if (c == '\n') break;
+        if (chunk_size_line) {
+            // A CR is a terminator only immediately before LF; NUL and
+            // other controls cannot be hidden by C-string parsing.
+            unsigned char byte = (unsigned char)c;
+            if (saw_cr || (byte < 0x20 && c != '\r' && c != '\t') || byte == 0x7f) return -1;
+            saw_cr = c == '\r';
+        }
         if (c != '\r') {
             if (n + 1 < cap) line[n++] = c;
             else truncated = 1;
@@ -928,6 +935,9 @@ static int read_line(HttpObj* o, char* line, size_t cap) {
     }
     line[n] = 0;
     return truncated ? (int)cap : (int)n;
+}
+static int read_line(HttpObj* o, char* line, size_t cap) {
+    return read_http_line(o, line, cap, 0);
 }
 
 static s32 http_connect(HttpObj* o) {
@@ -1075,7 +1085,7 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
                 char line[128];
                 int n;
                 if ((o->resp_read && read_line(o, line, sizeof line) != 0) ||
-                    (n = read_line(o, line, sizeof line)) <= 0 ||
+                    (n = read_http_line(o, line, sizeof line, 1)) <= 0 ||
                     (n < (int)sizeof line && strlen(line) != (size_t)n) ||
                     (n == (int)sizeof line && !strchr(line, ';'))) {
                     if (!o->read_error) o->read_error = HTTP_ERR_BAD_RESPONSE;
