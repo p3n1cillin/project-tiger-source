@@ -107,6 +107,8 @@ export class Sidecar {
       });
     }
     let scripts = await this.scriptSet(bs, dir, sharedDir);
+    // #957 Preserve the start-only stub unless the generated quest is requested.
+    if (msg.activity === "quest_oxygen" && env.D1_SCRIPTS_OXYGEN !== "1") scripts = new ScriptSet(bs.api, []);
     // #956 Preserve the start-only stub unless the generated quest is requested.
     if (msg.activity === "quest_peekaboo" && env.D1_SCRIPTS_PEEKABOO !== "1") scripts = new ScriptSet(bs.api, []);
     const incidents = IncidentTable.load(msg.incidents_path);

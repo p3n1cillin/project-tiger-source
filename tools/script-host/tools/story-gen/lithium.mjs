@@ -13,7 +13,7 @@ const START = "0x6d64aa42";
 
 // A prefab of the quest encounter as the bundle keeps it: rows <name>.<array>[i], squads. Our name for the class. place_all() places every
 // squad; dead() is true once none of them has a body left.
-const wave = (suffix, arrays) => {
+export const questWave = (W, suffix, arrays) => {
   const names = Object.keys(arrays);
   return [`${W}_${suffix}`, `${HDR.trim()}
 #
@@ -31,6 +31,8 @@ ${names.map((n) => `    for sq in ${n}:\n        if sq.alive_count() > 0:\n     
     return true
 `];
 };
+
+const wave = (suffix, arrays) => questWave(W, suffix, arrays);
 
 export const spec = {
   world: W,

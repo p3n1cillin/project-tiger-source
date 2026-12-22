@@ -37,6 +37,58 @@ const SOURCE = (what) => `the ${what} the world table and the row names give (no
 
 const STRIKES = [
   {
+    "world": "quest_oxygen",
+    knob: "D1_SCRIPTS_OXYGEN",
+    "title": "A New Den",
+    "binder": 1200013536,
+    "phaseBundle": "quest_oxygen",
+    "start": [
+      "0x2dec5fa8",
+      "oxygen_gatehouse_outer_goto_phase"
+    ],
+    "startSlice": 208,
+    "phases": [
+      [
+        "oxygen_gatehouse_outer_goto_phase",
+        "0x2dec5fa8"
+      ],
+      [
+        "oxygen_gatehouse_outer_main_phase",
+        "0x47b101e0"
+      ],
+      [
+        "oxygen_gatehouse_goto_phase",
+        "0x47b101e0"
+      ],
+      [
+        "oxygen_gatehouse_main_phase",
+        "0xae6c430f"
+      ]
+    ],
+    "objectives": [
+      "oxygen_gatehouse_outer_goto_phase.oxygen_goto_gatehouse_outer_objective",
+      "oxygen_gatehouse_outer_main_phase.oxygen_main_gatehouse_outer_objective",
+      "oxygen_gatehouse_goto_phase.oxygen_goto_gatehouse_objective",
+      "oxygen_gatehouse_main_phase.oxygen_main_gatehouse_objective"
+    ],
+    "encounters": {
+      "bundle_5b08155e": 1527256414,
+      "bundle_844f6b71": 2219797361
+    },
+    "regions": {
+      "0x2dec5fa8": [
+        208
+      ],
+      "0x47b101e0": [
+        80
+      ],
+      "0xae6c430f": [
+        112
+      ]
+    },
+    "minMembers": 8
+  },
+  {
     "world": "quest_peekaboo",
     knob: "D1_SCRIPTS_PEEKABOO",
     "title": "Blighted Coven",
