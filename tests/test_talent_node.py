@@ -61,6 +61,7 @@ class Run:
             mock.patch.object(tn, "decode", lambda tag, payload, name: bytearray(el) if tag == tn.m.ITEM_TAG else bytearray(b"PEER")),
             mock.patch.object(tn.m, "encode", lambda tag, payload, name: (written.__setitem__(tag, bytes(payload)) or bytes(payload))),
             mock.patch.object(tn, "sets_of", lambda grid: SETS),
+            mock.patch.object(tn.m, "HOSTED", False),  # another test file may have imported the module in hosted mode
             mock.patch.object(tn.m, "WORK", str(d)),
             mock.patch.object(tn, "KEPT", kept or str(d / "kept")),
             mock.patch.object(tn.m, "_store_dir", lambda: store),
