@@ -6,8 +6,8 @@
 # The Plaguelands, slice set 112: ambient bundle 0xd60ec9fb, 15 groups, 15 squads. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s with no
-# player in its volume. Open: both numbers. Not Bungie's script.
+# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
+# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
 
 @activity_bundle(0xd60ec9fb)
 ambient_cosmo_plaguelands_group_1 amb_simple_banners
@@ -63,103 +63,103 @@ script sc_amb_simple_banners():
     sleep_until_timeout(amb_simple_banners.reached(), 20)  # open value, ours
     amb_simple_banners.start()
     while true:
-        sleep_until(amb_simple_banners.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_banners.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_banners.start()
 
 script sc_amb_simple_bridge():
     sleep_until_timeout(amb_simple_bridge.reached(), 20)  # open value, ours
     amb_simple_bridge.start()
     while true:
-        sleep_until(amb_simple_bridge.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_bridge.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_bridge.start()
 
 script sc_amb_simple_containers():
     sleep_until_timeout(amb_simple_containers.reached(), 20)  # open value, ours
     amb_simple_containers.start()
     while true:
-        sleep_until(amb_simple_containers.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_containers.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_containers.start()
 
 script sc_amb_simple_foundry_inside():
     sleep_until_timeout(amb_simple_foundry_inside.reached(), 20)  # open value, ours
     amb_simple_foundry_inside.start()
     while true:
-        sleep_until(amb_simple_foundry_inside.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_foundry_inside.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_foundry_inside.start()
 
 script sc_amb_simple_foundry_outside():
     sleep_until_timeout(amb_simple_foundry_outside.reached(), 20)  # open value, ours
     amb_simple_foundry_outside.start()
     while true:
-        sleep_until(amb_simple_foundry_outside.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_foundry_outside.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_foundry_outside.start()
 
 script sc_amb_simple_foundry_sniper():
     sleep_until_timeout(amb_simple_foundry_sniper.reached(), 20)  # open value, ours
     amb_simple_foundry_sniper.start()
     while true:
-        sleep_until(amb_simple_foundry_sniper.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_foundry_sniper.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_foundry_sniper.start()
 
 script sc_amb_simple_kings():
     sleep_until_timeout(amb_simple_kings.reached(), 20)  # open value, ours
     amb_simple_kings.start()
     while true:
-        sleep_until(amb_simple_kings.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_kings.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_kings.start()
 
 script sc_amb_simple_kings_out():
     sleep_until_timeout(amb_simple_kings_out.reached(), 20)  # open value, ours
     amb_simple_kings_out.start()
     while true:
-        sleep_until(amb_simple_kings_out.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_kings_out.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_kings_out.start()
 
 script sc_amb_simple_passthrough():
     sleep_until_timeout(amb_simple_passthrough.reached(), 20)  # open value, ours
     amb_simple_passthrough.start()
     while true:
-        sleep_until(amb_simple_passthrough.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_passthrough.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_passthrough.start()
 
 script sc_amb_simple_roof():
     sleep_until_timeout(amb_simple_roof.reached(), 20)  # open value, ours
     amb_simple_roof.start()
     while true:
-        sleep_until(amb_simple_roof.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_roof.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_roof.start()
 
 script sc_amb_simple_shack_back():
     sleep_until_timeout(amb_simple_shack_back.reached(), 20)  # open value, ours
     amb_simple_shack_back.start()
     while true:
-        sleep_until(amb_simple_shack_back.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_shack_back.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_shack_back.start()
 
 script sc_amb_simple_shack_side():
     sleep_until_timeout(amb_simple_shack_side.reached(), 20)  # open value, ours
     amb_simple_shack_side.start()
     while true:
-        sleep_until(amb_simple_shack_side.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_shack_side.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_shack_side.start()
 
 script sc_amb_simple_shack_sniper():
     sleep_until_timeout(amb_simple_shack_sniper.reached(), 20)  # open value, ours
     amb_simple_shack_sniper.start()
     while true:
-        sleep_until(amb_simple_shack_sniper.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_shack_sniper.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_shack_sniper.start()
 
 script sc_amb_simple_silo():
     sleep_until_timeout(amb_simple_silo.reached(), 20)  # open value, ours
     amb_simple_silo.start()
     while true:
-        sleep_until(amb_simple_silo.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_silo.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_silo.start()
 
 script sc_amb_simple_silo_low():
     sleep_until_timeout(amb_simple_silo_low.reached(), 20)  # open value, ours
     amb_simple_silo_low.start()
     while true:
-        sleep_until(amb_simple_silo_low.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_simple_silo_low.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_simple_silo_low.start()

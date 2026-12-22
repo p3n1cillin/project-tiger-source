@@ -6,8 +6,8 @@
 # The Dreadnaught, slice set 152: ambient bundle 0x40d0d5a7, 14 groups, 20 squads. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s with no
-# player in its volume. Open: both numbers. Not Bungie's script.
+# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
+# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
 
 @activity_bundle(0x40d0d5a7)
 ambient_hiveship_group_1_unwatched sp_enc_ca_hilltop_l_a
@@ -60,96 +60,96 @@ script sc_sp_enc_ca_hilltop_l_a():
     sleep_until_timeout(sp_enc_ca_hilltop_l_a.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_l_a.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_l_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_l_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_l_a.start()
 
 script sc_sp_enc_ca_hilltop_mid_a():
     sleep_until_timeout(sp_enc_ca_hilltop_mid_a.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_mid_a.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_mid_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_mid_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_mid_a.start()
 
 script sc_sp_enc_ca_hilltop_r_a():
     sleep_until_timeout(sp_enc_ca_hilltop_r_a.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_r_a.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_r_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_r_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_r_a.start()
 
 script sc_sp_enc_ca_hilltop_roam_a():
     sleep_until_timeout(sp_enc_ca_hilltop_roam_a.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_roam_a.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_roam_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_roam_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_roam_a.start()
 
 script sc_sp_enc_ca_hilltop_snipe_a():
     sleep_until_timeout(sp_enc_ca_hilltop_snipe_a.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_snipe_a.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_snipe_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_snipe_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_snipe_a.start()
 
 script sc_sp_enc_ca_hilltop_snipe_b():
     sleep_until_timeout(sp_enc_ca_hilltop_snipe_b.reached(), 20)  # open value, ours
     sp_enc_ca_hilltop_snipe_b.start()
     while true:
-        sleep_until(sp_enc_ca_hilltop_snipe_b.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_hilltop_snipe_b.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_hilltop_snipe_b.start()
 
 script sc_sp_enc_ca_pat_a():
     sleep_until_timeout(sp_enc_ca_pat_a.reached(), 20)  # open value, ours
     sp_enc_ca_pat_a.start()
     while true:
-        sleep_until(sp_enc_ca_pat_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_pat_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_pat_a.start()
 
 script sc_sp_enc_ca_pat_b():
     sleep_until_timeout(sp_enc_ca_pat_b.reached(), 20)  # open value, ours
     sp_enc_ca_pat_b.start()
     while true:
-        sleep_until(sp_enc_ca_pat_b.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_ca_pat_b.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_ca_pat_b.start()
 
 script sc_sp_enc_hi_b_ent_a():
     sleep_until_timeout(sp_enc_hi_b_ent_a.reached(), 20)  # open value, ours
     sp_enc_hi_b_ent_a.start()
     while true:
-        sleep_until(sp_enc_hi_b_ent_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_b_ent_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_b_ent_a.start()
 
 script sc_sp_enc_hi_guard_a():
     sleep_until_timeout(sp_enc_hi_guard_a.reached(), 20)  # open value, ours
     sp_enc_hi_guard_a.start()
     while true:
-        sleep_until(sp_enc_hi_guard_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_guard_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_guard_a.start()
 
 script sc_sp_enc_hi_hill_a():
     sleep_until_timeout(sp_enc_hi_hill_a.reached(), 20)  # open value, ours
     sp_enc_hi_hill_a.start()
     while true:
-        sleep_until(sp_enc_hi_hill_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_hill_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_hill_a.start()
 
 script sc_sp_enc_hi_hill_l_a():
     sleep_until_timeout(sp_enc_hi_hill_l_a.reached(), 20)  # open value, ours
     sp_enc_hi_hill_l_a.start()
     while true:
-        sleep_until(sp_enc_hi_hill_l_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_hill_l_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_hill_l_a.start()
 
 script sc_sp_enc_hi_rampart_a():
     sleep_until_timeout(sp_enc_hi_rampart_a.reached(), 20)  # open value, ours
     sp_enc_hi_rampart_a.start()
     while true:
-        sleep_until(sp_enc_hi_rampart_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_rampart_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_rampart_a.start()
 
 script sc_sp_enc_hi_stairs_a():
     sleep_until_timeout(sp_enc_hi_stairs_a.reached(), 20)  # open value, ours
     sp_enc_hi_stairs_a.start()
     while true:
-        sleep_until(sp_enc_hi_stairs_a.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(sp_enc_hi_stairs_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_stairs_a.start()

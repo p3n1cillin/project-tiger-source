@@ -6,12 +6,14 @@ Ambient squads of the Plaguelands (world `ambient_cosmo_plaguelands`), generated
 row names of the content export. It is not Bungie's script.
 The host does not run it yet: `ambient_world_of` (public_host.rs) names no world for the Plaguelands, and there is no public region list for them.
 
+A run starts only in a region that has a public list. Written regions with one: 0 of 5. Without one, so not run yet: 8, 48, 56, 112, 136.
+
 | What | Label |
 | --- | --- |
 | The groups, their bundles, slice sets and squad counts | row |
 | Each group's squads take the group's objective; a player in its volume (monitor) opens it | inferred from row names |
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
-| Placing a group again once every squad has been reported dead for 120 seconds and no player is in its volume | ours |
+| Placing a group again once every squad has been reported dead for 120 seconds (a group with a monitor row: and no player is in its volume) | ours |
 | 20 and 120 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | Firing areas, squad groups, dropships and their paths, respawn timer rows | not written |
 

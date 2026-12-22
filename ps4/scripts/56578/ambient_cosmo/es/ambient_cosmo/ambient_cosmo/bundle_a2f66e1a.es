@@ -6,8 +6,8 @@
 # The Cosmodrome, slice set 48: ambient bundle 0xa2f66e1a, 9 groups, 12 squads. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s with no
-# player in its volume. Open: both numbers. Not Bungie's script.
+# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
+# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
 
 @activity_bundle(0xa2f66e1a)
 ambient_cosmo_group_1 amb_smpl_cave_domea01
@@ -45,61 +45,61 @@ script sc_amb_smpl_cave_domea01():
     sleep_until_timeout(amb_smpl_cave_domea01.reached(), 20)  # open value, ours
     amb_smpl_cave_domea01.start()
     while true:
-        sleep_until(amb_smpl_cave_domea01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cave_domea01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cave_domea01.start()
 
 script sc_amb_smpl_cave_drysea01():
     sleep_until_timeout(amb_smpl_cave_drysea01.reached(), 20)  # open value, ours
     amb_smpl_cave_drysea01.start()
     while true:
-        sleep_until(amb_smpl_cave_drysea01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cave_drysea01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cave_drysea01.start()
 
 script sc_amb_smpl_cave_entrance_domea01():
     sleep_until_timeout(amb_smpl_cave_entrance_domea01.reached(), 20)  # open value, ours
     amb_smpl_cave_entrance_domea01.start()
     while true:
-        sleep_until(amb_smpl_cave_entrance_domea01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cave_entrance_domea01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cave_entrance_domea01.start()
 
 script sc_amb_smpl_cluster_mid01():
     sleep_until_timeout(amb_smpl_cluster_mid01.reached(), 20)  # open value, ours
     amb_smpl_cluster_mid01.start()
     while true:
-        sleep_until(amb_smpl_cluster_mid01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cluster_mid01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cluster_mid01.start()
 
 script sc_amb_smpl_cluster_mound01():
     sleep_until_timeout(amb_smpl_cluster_mound01.reached(), 20)  # open value, ours
     amb_smpl_cluster_mound01.start()
     while true:
-        sleep_until(amb_smpl_cluster_mound01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cluster_mound01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cluster_mound01.start()
 
 script sc_amb_smpl_cluster_north01():
     sleep_until_timeout(amb_smpl_cluster_north01.reached(), 20)  # open value, ours
     amb_smpl_cluster_north01.start()
     while true:
-        sleep_until(amb_smpl_cluster_north01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_cluster_north01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_cluster_north01.start()
 
 script sc_amb_smpl_domea01():
     sleep_until_timeout(amb_smpl_domea01.reached(), 20)  # open value, ours
     amb_smpl_domea01.start()
     while true:
-        sleep_until(amb_smpl_domea01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_domea01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_domea01.start()
 
 script sc_amb_smpl_lonemid_deltas01():
     sleep_until_timeout(amb_smpl_lonemid_deltas01.reached(), 20)  # open value, ours
     amb_smpl_lonemid_deltas01.start()
     while true:
-        sleep_until(amb_smpl_lonemid_deltas01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_lonemid_deltas01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_lonemid_deltas01.start()
 
 script sc_amb_smpl_lonetail_drysea01():
     sleep_until_timeout(amb_smpl_lonetail_drysea01.reached(), 20)  # open value, ours
     amb_smpl_lonetail_drysea01.start()
     while true:
-        sleep_until(amb_smpl_lonetail_drysea01.back())  # dead 120 s (open value, ours), no player in its volume
+        sleep_until(amb_smpl_lonetail_drysea01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         amb_smpl_lonetail_drysea01.start()
