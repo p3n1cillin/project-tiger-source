@@ -50,6 +50,12 @@ export const consoleWait = (bundle) => `${bundle}.arm_console()
 sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 ${bundle}.disarm_console()`;
 
+// The same for a console at a place the phase used to end on: the place (or an early use) offers the finish, then the use.
+export const consoleAtPlace = (bundle, place) => `${bundle}.arm_console()
+sleep_until_timeout(${bundle}.console_used() or ${place}, 240)  # stand-in, ours
+sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+${bundle}.disarm_console()`;
+
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}
 #
 # es\\${world}\\${world}_interact.esu

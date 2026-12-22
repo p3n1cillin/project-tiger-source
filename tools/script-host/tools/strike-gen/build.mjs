@@ -121,7 +121,8 @@ export function build(spec) {
     for (const [cls, n] of p.instances ?? []) {
       lines.push(`${cls} ${n}`);
     }
-    for (const e of p.encs ?? []) lines.push(`encounter_handle ${e}`);
+    // handles: a bundle the phase only calls (a console), whose doors it must not open
+    for (const e of [...(p.encs ?? []), ...(p.handles ?? [])]) lines.push(`encounter_handle ${e}`);
     const trigLines = [];
     for (const pt of p.trigs ?? []) {
       const tv = pt.replace(/^pt_/, "tv_");
