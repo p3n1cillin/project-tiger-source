@@ -213,6 +213,9 @@ static struct {
     u64 bar_sync, sync_skips;  // g_sync at the last full barrier; barriers left out
     struct { const Target* t; u64 sync; } pend[32];  // targets of the passes pass_pend is about, and g_sync when their writes began
     int npend;
+    struct { VkBuffer buf; u64 off, a; u32 len; u8 v[8]; } lab[64];  // fence labels waiting for the open pass to end
+    int nlab;
+    u64 labels_waited;
     u64 pass_sync;                      // g_sync when the open pass began
     u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
@@ -821,12 +824,40 @@ static void write_snapshots(const char* dir, Dump* dumps, int ndump) {
     d1_log("[capture] %d render-target snapshots saved in %s/targets", ndump, dir);
 }
 
+// A fence label says the work before it is done, and only the CPU reads it. So one that arrives inside a pass is
+// written when the pass ends by itself (a batch always ends it), a little later than on the console, instead of
+// ending the pass and idling the GPU for it. D1_LABEL_DEFER=0: end the pass for each label.
+static int label_defer(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_LABEL_DEFER"); on = !e || strcmp(e, "0"); }
+    return on && lazy_barrier() && game_sync();
+}
+// Outside a render pass. The first barrier only orders: what came before has finished when the labels are written.
+static void labels_emit(void) {
+    if (!D.nlab) return;
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT};
+    vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 0, NULL);
+    int from = 0;  // the first write since the last barrier between writes
+    for (int i = 0; i < D.nlab; i++) {
+        for (int j = from; j < i; j++)
+            if (D.lab[i].a < D.lab[j].a + D.lab[j].len && D.lab[j].a < D.lab[i].a + D.lab[i].len) {  // in the game's order
+                vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+                from = i;
+                break;
+            }
+        vkCmdUpdateBuffer(D.cb, D.lab[i].buf, D.lab[i].off, D.lab[i].len, D.lab[i].v);
+    }
+    vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    D.nlab = 0;
+    D.bar_tail = 0;
+}
 static void end_rendering_from(const char* by) {
     if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
     count_end(by);
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
     gp_stats_end();
+    labels_emit();
     memory_barrier();
     gp_mark(0);
     dump_pass_targets();
@@ -840,14 +871,17 @@ static void pend_add(const Target* t) {
 }
 // A draw is about to sample target t: does it need the full barrier that was left out?
 static void sample_sync(const Target* t) {
-    if (!D.pass_pend || !lazy_barrier()) return;
+    if (!lazy_barrier()) return;
+    int bound = t == D.pass_depth;
+    for (int i = 0; i < 8; i++) bound |= t == D.pass_color[i];
+    // the open pass's own target, flushed since the pass began
+    if (D.rendering && bound && label_defer() && D.pass_sync != g_sync) { end_rendering(); return; }
+    if (!D.pass_pend) return;
     for (int i = 0; i < D.npend; i++)
         if (D.pend[i].t == t) {
             if (D.pend[i].sync != g_sync) end_rendering();
             return;
         }
-    int bound = t == D.pass_depth;
-    for (int i = 0; i < 8; i++) bound |= t == D.pass_color[i];
     if (bound && D.bar_sync != g_sync) end_rendering();
 }
 // The same when only another pass follows: without a game flush since the last full barrier, order the attachments only.
@@ -867,6 +901,7 @@ static void end_pass(void) {
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, wr, wr | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT};
     // The shader stages: a target this pass samples may be the next one's to draw to.
     vkCmdPipelineBarrier(D.cb, st | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, st, 0, 1, &mb, 0, NULL, 0, NULL);
+    labels_emit();
     gp_mark(0);
     D.bar_tail = 0;
     D.pass_pend = 1;
@@ -1357,7 +1392,16 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
         for (int i = 0; i < D.nwr && !clash; i++)
             if (addr < D.wr[i].b && addr + len > D.wr[i].a) clash = 1;
         VkBuffer buf; u64 off;
-        if (clash && !(addr & 3) && !(len & 3) && len <= 65536 && d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
+        // a label inside a pass waits for its end; linear targets waiting to be copied back must land before it
+        if (label && D.rendering && !g_nwb && D.nlab < 64 && len <= 8 && !(addr & 3) && !(len & 3) && label_defer() && !dma_overlap(addr, len) &&
+            d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
+            D.lab[D.nlab].buf = buf; D.lab[D.nlab].off = off; D.lab[D.nlab].a = addr; D.lab[D.nlab].len = (u32)len;
+            memcpy(D.lab[D.nlab++].v, src, len);
+            D.deferring = 1;
+            D.labels++;
+            D.labels_waited++;
+            taken = 1;
+        } else if (clash && !(addr & 3) && !(len & 3) && len <= 65536 && d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
             writeback_flush();
             end_rendering();
             if (!label && (D.ndma & 511) == 511) dma_prune();
@@ -4243,6 +4287,7 @@ void d1_draw_stats(void) {
            D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
            (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)g_didx_hits, (unsigned long)g_didx_walks);
+    d1_log("[draw] fence labels written at their pass's end: %lu", D.labels_waited);
     d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_binds_skipped);
     d1_log("[draw] stream buffers reused %lu times, %lu not copied (no room); %lu table copies without room",
            D.snap_reuse, D.snap_fail, D.ce_fail);

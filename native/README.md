@@ -416,6 +416,8 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
   same textures and samplers.
 - `D1_BIND_CACHE=0`: every draw binds its pipeline, descriptor set and index buffer, not only those that differ from
   the draw before.
+- `D1_LABEL_DEFER=0`: end the render pass for every fence label in the command stream. By default a label inside a pass
+  is written when the pass ends (the barriers above must be on).
 - `D1_LAZY_BARRIER=0`: restart the open render pass at a flush in the game's command stream. By default the pass goes
   on, and the full barrier is added only before a draw that samples a target the flush covers. `D1_GPU_PASSES` logs
   what ended passes.
