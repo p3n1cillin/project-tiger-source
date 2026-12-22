@@ -36,7 +36,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The phase order is `capture` for the five middle phases; the intro and the outro are inferred.** The type-60 rows are the intro, highway, breach (two), graveyard, hangar and outro phases. The intro phase (cinematics and a static skeleton) is placed first and ends at once; the outro phase (the cinematic `pf_105_cto`) is placed last because that run shows the activity complete just after the move to 105.
 
-**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of `0xecf574b5` (slice 112); the 16 squads of `0xfc0e45a3` that change while the walk to the graveyard is active (slice 24); the six squads of `0x9243dffb` (96); the eight squads and the placement of `0x062dd95d` (104 and 105). The squads that never change in that run are not placed.
+**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of `0xecf574b5` (slice 112); the 16 squads of `0xfc0e45a3` that change while the walk to the graveyard is active (slice 24); the six squads of `0x9243dffb` (96); the eight squads and the placement of `0x062dd95d` (104 and 105). The squads that never change in that run are not placed. The class's weapon chest of `0xfc0e45a3` is created as the breach begins (ours: that run does not show it change).
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
@@ -51,7 +51,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `act_cosmo_m0_highway` | `0x992bb471` | the phase rows (type 60), their objectives, triggers and cinematics (93 rows) |
 | `bundle_3c2f5ed5` | `0x3c2f5ed5` | dialogue: the Ghost's lines inside the Wall |
 | `bundle_ecf574b5` | `0xecf574b5` | slice 112: the pigeons, the ghost objects and performance (40 rows) |
-| `bundle_fc0e45a3` | `0xfc0e45a3` | slice 24: the breach's Fallen squads, objects and triggers (244 rows) |
+| `bundle_fc0e45a3` | `0xfc0e45a3` | slice 24: the breach's Fallen squads, the weapon chest, objects and triggers (244 rows) |
 | `bundle_9243dffb` | `0x9243dffb` | slice 96: the graveyard's drops, dropships and triggers (97 rows) |
 | `bundle_062dd95d` | `0x062dd95d` | slice 104: the hangar's Fallen squads and placement (47 rows) |
 
@@ -76,7 +76,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
 `cosmo_m0_phase00_highway` begins at 1 s, `cosmo_m0_phase01_breach` 24, `cosmo_m0_phase01b_breach` 51, `cosmo_m0_phase02_graveyard` 74, `cosmo_m0_phase03_hangar` 98, `cosmo_m0_phase04_outro` 146, `activity_complete` at about 146 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (108 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+The test also checks that every declared member (109 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 

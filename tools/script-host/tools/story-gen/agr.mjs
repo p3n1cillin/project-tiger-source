@@ -87,6 +87,7 @@ obj_get_weapon.finish()`,
       objectives: ["obj_goto_graveyard"],
       encs: [BREACH],
       body: `obj_goto_graveyard.announce()
+${BREACH}.arm_chest()
 ${BREACH}.begin_breach()
 sleep_until(obj_goto_graveyard.reached())
 obj_goto_graveyard.finish()`,
@@ -160,14 +161,16 @@ sleep_until(pf_105_cto.done())`,
     {
       bundle: BREACH,
       id: 0xfc0e45a3,
-      header: `The breach: the bundle 0xfc0e45a3 (slice set 24; no name found for it). Written: the 16 squads one run of the live capture (Xbox 360, build 51539) shows change after the party enters slice 24, in that order: the first Vandal, the third bounce-down, the third left-wall, the fifth drop-down, the first and second Fallen squads, the sixth drop-down, floor and right-wall squads, the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage Vandal squads, the garage melee squad and the garage exit. They are placed one after the other, not waited on (ours). Not written: the 14 squads that never change in that run, the objects (the breach controls, lights, cables, tripwires, grates and chest), the 21 triggers, the sequences and the performances: that run does not show them change or nothing says what places them.`,
+      header: `The breach: the bundle 0xfc0e45a3 (slice set 24; no name found for it). Written: the 16 squads one run of the live capture (Xbox 360, build 51539) shows change after the party enters slice 24, in that order: the first Vandal, the third bounce-down, the third left-wall, the fifth drop-down, the first and second Fallen squads, the sixth drop-down, floor and right-wall squads, the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage Vandal squads, the garage melee squad and the garage exit. They are placed one after the other, not waited on (ours). Not written: the 14 squads that never change in that run, the objects but one (the breach controls, lights, cables, tripwires and grates), the 21 triggers, the sequences and the performances: that run does not show them change or nothing says what places them. The class's weapon chest (o_chest_primary_weapon) is created as the breach begins (ours: that run does not show it change).`,
       body(e) {
-        return sections(e, {
+        e.obj("o_chest_primary_weapon");
+        const squads = sections(e, {
           breach: [
             "sq_fallen_first_vandal", "sq_fallen_bouncedown_c", "sq_fallen_wall_l_c", "sq_fallen_dropdown_e", "sq_fallen_1c", "sq_fallen_2", "sq_fallen_dropdown_f", "sq_fallen_floor_f",
             "sq_fallen_wall_r_f", "sq_fallen_dropdown_g", "sq_fallen_wall_l_g", "sq_fallen_h", "sq_fallen_garage_vandals_2", "sq_fallen_garage_vandals_3", "sq_fallen_garage_melee", "sq_fallen_garage_exit",
           ].map((n) => ({ p: [n] })),
         });
+        return `def arm_chest():\n    o_chest_primary_weapon.create()\n\n${squads}`;
       },
     },
     {

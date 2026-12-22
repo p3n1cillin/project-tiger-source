@@ -9,12 +9,15 @@
 # drop-down, the first and second Fallen squads, the sixth drop-down, floor and right-wall squads,
 # the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage
 # Vandal squads, the garage melee squad and the garage exit. They are placed one after the other,
-# not waited on (ours). Not written: the 14 squads that never change in that run, the objects (the
-# breach controls, lights, cables, tripwires, grates and chest), the 21 triggers, the sequences
-# and the performances: that run does not show them change or nothing says what places them.
+# not waited on (ours). Not written: the 14 squads that never change in that run, the objects but
+# one (the breach controls, lights, cables, tripwires and grates), the 21 triggers, the sequences
+# and the performances: that run does not show them change or nothing says what places them. The
+# class's weapon chest (o_chest_primary_weapon) is created as the breach begins (ours: that run
+# does not show it change).
 
 @activity_bundle(0xfc0e45a3)
 bool breach_done = false
+object o_chest_primary_weapon
 squad sq_fallen_first_vandal
 squad sq_fallen_bouncedown_c
 squad sq_fallen_wall_l_c
@@ -77,6 +80,9 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def arm_chest():
+    o_chest_primary_weapon.create()
 
 def begin_breach():
     sc_breach.wake()
