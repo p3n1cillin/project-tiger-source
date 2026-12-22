@@ -8,12 +8,11 @@ const note = "Blighted Coven (261). Phase and wave order are ours, inferred from
 const objective = plainObjective(world);
 export const spec = {
   world,
-  knob: "D1_SCRIPTS_PEEKABOO",
   phaseBundle: world,
   start: ["0x6aa103db","exterior_phase"],
   rootComment: note,
   encountersComment: note,
-  regionsComment: "Region hashes from the world table. The start slice is from the capture.",
+  regionsComment: "The region hashes and the start slice are the world table's (the start from its live capture, batch 2026-11b).",
   extraClasses: [[objective.cls, objective.text]],
   binds: { 2: [["quarantine_trigger", "quarantine_volume"]] },
   phases: [

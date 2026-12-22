@@ -14,12 +14,11 @@ export const spec = {
   extraClasses: waves.map(([id, primary, secondary]) => questWave(world, "wave" + id,
     { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 })),
   world,
-  knob: "D1_SCRIPTS_OXYGEN",
   phaseBundle: world,
   start: ["0x2dec5fa8","oxygen_gatehouse_outer_goto_phase"],
   rootComment: note,
   encountersComment: note,
-  regionsComment: "Region hashes from the world table. The start slice is from the capture.",
+  regionsComment: "The region hashes and the start slice are the world table's (the start from its live capture, batch 2026-11b).",
   phases: [
     {
       name: "oxygen_gatehouse_outer_goto_phase",

@@ -23,14 +23,14 @@ export function batch14() {
   const stats = {};
   for (const spec of [rock, scissors, memory, helium, lithium, apollo, nitrogen, paper, hydrogen, oxygen, peekaboo, radium]) {
     stats[spec.world] = buildBatch11(spec);
-    if (spec.knob) write(OUT + "/" + spec.world + "/README.md",
+    if ([hydrogen, oxygen, peekaboo].includes(spec)) write(OUT + "/" + spec.world + "/README.md",
       `<!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # ${spec.world}
 
 ${spec.rootComment}
 
-Set ${spec.knob}=1 in the script host to opt in. Offline only. The phase order and clearance conditions need a lab check.
+Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 `);
   }
   readmesBatch14();

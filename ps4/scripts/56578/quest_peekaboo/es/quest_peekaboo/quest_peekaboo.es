@@ -16,7 +16,8 @@
 # here. Inside, clear the numbered groups and reach quarantine before the wizards.
 
 @activity_bundle("quest_peekaboo")
-# Region hashes from the world table. The start slice is from the capture.
+# The region hashes and the start slice are the world table's (the start from its live capture,
+# batch 2026-11b).
 @activity("quest_peekaboo")
 @start_slice(0x6aa103db, "exterior_phase")
 @phase("exterior_phase", 0x6aa103db)

@@ -4,7 +4,7 @@
 
 The Prime's Path (244). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the gatehouse boss and the numbered warbase waves. Reinforcement flights are not scripted.
 
-Set D1_SCRIPTS_HYDROGEN=1 in the script host to opt in. Offline only. The phase order and clearance conditions need a lab check.
+Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 
 ## The wait on a squad (ours)
 

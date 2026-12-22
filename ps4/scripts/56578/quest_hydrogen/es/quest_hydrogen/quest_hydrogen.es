@@ -17,7 +17,8 @@
 # not scripted.
 
 @activity_bundle("quest_hydrogen")
-# Region hashes from the world table. The start slice is from the capture.
+# The region hashes and the start slice are the world table's (the start from its live capture,
+# batch 2026-11b).
 @activity("quest_hydrogen")
 @start_slice(0xae6c430f, "hydrogen_gatehouse_goto_phase")
 @phase("hydrogen_gatehouse_goto_phase", 0xae6c430f)

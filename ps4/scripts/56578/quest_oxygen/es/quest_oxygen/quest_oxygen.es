@@ -17,7 +17,8 @@
 # not scripted.
 
 @activity_bundle("quest_oxygen")
-# Region hashes from the world table. The start slice is from the capture.
+# The region hashes and the start slice are the world table's (the start from its live capture,
+# batch 2026-11b).
 @activity("quest_oxygen")
 @start_slice(0x2dec5fa8, "oxygen_gatehouse_outer_goto_phase")
 @phase("oxygen_gatehouse_outer_goto_phase", 0x2dec5fa8)

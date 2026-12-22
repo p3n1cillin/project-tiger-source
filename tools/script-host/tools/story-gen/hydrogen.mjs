@@ -8,12 +8,11 @@ const note = "The Prime's Path (244). Phase and wave order are ours, inferred fr
 
 export const spec = {
   world,
-  knob: "D1_SCRIPTS_HYDROGEN",
   phaseBundle: world,
   start: ["0xae6c430f","hydrogen_gatehouse_goto_phase"],
   rootComment: note,
   encountersComment: note,
-  regionsComment: "Region hashes from the world table. The start slice is from the capture.",
+  regionsComment: "The region hashes and the start slice are the world table's (the start from its live capture, batch 2026-11b).",
   phases: [
     {
       name: "hydrogen_gatehouse_goto_phase",
