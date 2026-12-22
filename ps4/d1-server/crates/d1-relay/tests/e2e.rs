@@ -909,7 +909,7 @@ async fn public_rig() -> Rig {
 #[tokio::test(flavor = "multi_thread")]
 async fn public_key_is_refused_outside_orbit_and_together() {
     let r = public_rig().await;
-    for session in ["mission1", "tower"] {
+    for session in ["mission1", "tower", "test-together"] {
         let (mut s, mut st) = raw_connect(&r.url).await;
         let a = raw_hello_as(&mut s, &mut st, KEY, session).await;
         assert_eq!((a["ok"].clone(), a["error"].clone()), (false.into(), "not available on Our servers".into()), "{session}");
@@ -3222,4 +3222,40 @@ async fn peer_numbers_senders_and_drops_on_the_wire() {
     let (mut sa2, mut ra2) = raw_connect(&r.url).await;
     let a2 = raw_hello_full(&mut sa2, &mut ra2, KEY, "together", "ia").await;
     assert_eq!(a2["peer"], 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_two_shared_sets_keep_their_players_apart() {
+    let r = rig().await;
+    let (mut sa, mut ra) = raw_connect(&r.url).await;
+    let a = raw_hello_full(&mut sa, &mut ra, KEY, "together", "ia").await;
+    let (mut sb, mut rb) = raw_connect(&r.url).await;
+    let b = raw_hello_full(&mut sb, &mut rb, KEY, "test-together", "ib").await;
+    let (mut sc, mut rc) = raw_connect(&r.url).await;
+    let c = raw_hello_full(&mut sc, &mut rc, KEY, "test-together", "ic").await;
+    // each set numbers its own players
+    assert_eq!((a["peer"].clone(), b["peer"].clone(), c["peer"].clone()), (1.into(), 1.into(), 2.into()));
+    // player 1 of `together` addresses number 2, which only the other set has: nothing arrives
+    raw_peer(&mut sa, 2, 2001, 2001, b"other set").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    raw_peer(&mut sb, 2, 2001, 2001, b"own set").await;
+    assert_eq!(raw_frame(&mut rc).await, Frame::Peer { peer: 1, sport: 2001, port: 2001, data: b"own set".to_vec() });
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tester_named_like_a_shared_set_is_refused() {
+    let keys = write_keys(&[("key-t", "together"), ("key-tt", "test-together")]);
+    let sets = Sets::Static { slot: 1, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: 0 } };
+    let state = ServerState::new(KeyStore::open(keys).unwrap(), Arc::new(Allowlist::standard()), sets, ServerLimits::default());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, Arc::new(state), std::future::pending::<()>()).await;
+    });
+    for key in ["key-t", "key-tt"] {
+        for session in ["orbit", "together", "test-together"] {
+            let (mut s, mut st) = raw_connect(&url).await;
+            assert_eq!(raw_hello_as(&mut s, &mut st, key, session).await["error"], "unknown key", "{key} {session}");
+        }
+    }
 }
