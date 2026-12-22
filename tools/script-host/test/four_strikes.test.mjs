@@ -71,6 +71,26 @@ const STRIKES = [
     doors: ["o_auto_door02", "o_basement_door01", "o_dome_hive_gate01", "o_arena_door01", "o_arena_door02"],
   },
   {
+    world: "moon_portal_2",
+    title: "The Summoning Pits",
+    phaseBundle: "moon_portal_2",
+    start: ["hellmouth"],  // the party spawns there; no phase plays in it
+    phases: [
+      ["phase00", "0x447E4EB5"],
+      ["phase01", "0x447E4EB5"],
+      ["phase02", "0x447E4EB5"],
+      ["phase03", "lowercitadel"],
+      ["phase04", "0xF25CEA8D"],
+      ["phase05", "0xF25CEA8D"],
+    ],
+    encounters: { enc_uppercitadel_portal2: 0xc592553b, enc_wormway_portal2: 0x7ae7a451 },
+    regions: { hellmouth: 16, lowercitadel: 40 },
+    minMembers: 60,
+    // the gate locks and the hall exit must be open by the end; the chamber has an object of the same name, so the
+    // exit is named with its row (object 4 of the hall bundle)
+    doors: ["o_gate_lock01", "o_gate_lock02", "o_gate_lock03", "o_door_dummy t4#4"],
+  },
+  {
     world: "mars_portal_1",
     title: "Dust Palace",
     phaseBundle: "mars_portal1_activity",
