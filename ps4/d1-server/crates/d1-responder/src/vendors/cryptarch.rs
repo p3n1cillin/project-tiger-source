@@ -136,7 +136,7 @@ pub fn open<S: PlayerStore + Clone>(
         }
     }
     if crate::content::drop_light_enabled() {
-        let level = crate::player_store::level_now().unwrap_or(c.level);
+        let level = crate::player_store::level_now().unwrap_or(40);
         light = crate::content::band_drop_light(content, light, level, crate::player_store::gear_light_now);
     }
     let item = Item::instanced(content, soid, light);

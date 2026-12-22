@@ -2364,9 +2364,9 @@ pub fn save_all(what: &str) {
     }
 }
 
-/// The current character's level now ([`store_level`]); None with no store.
+/// The current character's level from its profile; None when not known (callers take 40: no change).
 pub fn level_now() -> Option<u32> {
-    current_store()?.lock().ok().and_then(|s| store_level(&s))
+    current_store()?.lock().ok().and_then(|s| s.chr().summary.as_ref().map(|m| m.level))
 }
 
 /// The current character's Light from its equipped gear now ([`store_gear_light`]; `D1_LIGHT_FROM_GEAR`),
@@ -4944,8 +4944,10 @@ pub fn items_match_profile_enabled() -> bool {
 /// ([`crate::content::STARTER_GEAR_BUCKETS`]) item level `level` (`+0x18`) and curve offset 0
 /// (`+0x20`). Each element comes from `new_items` (this creation's) or `stored`, else it is built
 /// from the decoded `template`; the changed one is left in `new_items`. Returns one line per item
-/// that could not be done, plus a count.
+/// that could not be done, plus a count. `generation` is [`Store::begin_created`]'s: without one the
+/// look edits an existing record, whose gear is not touched.
 pub fn set_starter_item_level(
+    generation: Option<u64>,
     profile: &[u8],
     level: i32,
     new_items: &mut Vec<(u64, Vec<u8>)>,
@@ -4956,6 +4958,9 @@ pub fn set_starter_item_level(
 ) -> Vec<String> {
     use crate::investment::snapshot::element as el;
     let mut events = Vec::new();
+    if generation.is_none() {
+        return events;
+    }
     let mut done = 0;
     for b in crate::content::STARTER_GEAR_BUCKETS {
         let Some(info) = crate::store::bucket(b).filter(|i| i.scope == 0) else { continue };
@@ -5408,7 +5413,7 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
             // D1_STARTER_ITEM_LEVEL: every piece of gear the new Guardian holds, swapped or not.
             if let Some(level) = crate::content::starter_item_level() {
                 let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
-                events.extend(set_starter_item_level(&obj, level, &mut new_items, &items, template.as_deref(),
+                events.extend(set_starter_item_level(generation, &obj, level, &mut new_items, &items, template.as_deref(),
                     |wire| crate::vendor::decode_object(&oracle, "0x80801732", wire, "starter-level-item"),
                     |item| Ok(crate::vendor::encode(&oracle, "0x80801732", item, &crate::vendor::unique_name("starter-level-item"))?.0)));
             }
@@ -7859,7 +7864,9 @@ mod tests {
         let stored: BTreeMap<u64, Vec<u8>> = held.iter().filter(|h| h.1 != 0x14 && h.1 != 0x12).map(|h| (h.1, element(h.1))).collect();
         let mut new_items = vec![(0x12u64, element(0x12))];
         let same = |b: &[u8]| Ok(b.to_vec());
-        set_starter_item_level(&profile, 1, &mut new_items, &stored, Some(&element(0)), same, same);
+        set_starter_item_level(None, &profile, 1, &mut new_items, &stored, Some(&element(0)), same, same);
+        assert_eq!(new_items, [(0x12, element(0x12))], "no new Guardian: no item changes");
+        set_starter_item_level(Some(1), &profile, 1, &mut new_items, &stored, Some(&element(0)), same, same);
         let mut done: Vec<u64> = new_items.iter().map(|i| i.0).collect();
         done.sort();
         assert_eq!(done, [0x11, 0x12, 0x13, 0x14], "gear only");

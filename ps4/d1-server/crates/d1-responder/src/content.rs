@@ -300,8 +300,8 @@ fn starter_level_value(v: Option<&str>) -> Option<i32> {
 pub(crate) const STARTER_GEAR_BUCKETS: [u8; 10] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0E, 0x24];
 
 /// The Light of a dropped item for a Guardian below level 40 (`D1_DROP_LIGHT`): held to the item's
-/// own primary band; gear with no band and no Light takes the Guardian's gear Light (at least 1)
-/// instead of the item template's level 40. Level 40 and up: `light` unchanged.
+/// own primary band; gear with no band and no Light takes the Guardian's gear Light (at least 1),
+/// when known, instead of the item template's level 40. Level 40 and up: `light` unchanged.
 pub fn band_drop_light(content: u16, light: u32, character_level: u32, gear_light: impl FnOnce() -> Option<u32>) -> u32 {
     if character_level >= 40 {
         return light;
@@ -310,7 +310,7 @@ pub fn band_drop_light(content: u16, light: u32, character_level: u32, gear_ligh
     if d.primary_max > 0 {
         light.clamp(d.primary_min.min(d.primary_max), d.primary_max)
     } else if light == 0 && bucket_of(content).is_some_and(|b| STARTER_GEAR_BUCKETS.contains(&b)) {
-        gear_light().unwrap_or(0).max(1)
+        gear_light().map_or(light, |g| g.max(1))
     } else {
         light
     }
@@ -378,7 +378,7 @@ mod tests {
         assert_eq!(band_drop_light(banded, 200, 3, gear), 5);
         assert_eq!(band_drop_light(banded, 0, 39, gear), 5);
         assert_eq!(band_drop_light(free, 0, 3, gear), 143);
-        assert_eq!(band_drop_light(free, 0, 3, || None), 1);
+        assert_eq!(band_drop_light(free, 0, 3, || None), 0);
         assert_eq!(band_drop_light(free, 90, 3, gear), 90);
         assert_eq!(band_drop_light(banded, 200, 40, gear), 200);
         assert_eq!(band_drop_light(free, 0, 40, gear), 0);

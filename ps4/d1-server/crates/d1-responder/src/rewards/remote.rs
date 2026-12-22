@@ -348,12 +348,11 @@ impl ClientIndex for ResponderIndex {
     }
     /// With `D1_DROP_LIGHT`, the smallest level whose curve-0 value reaches `primary` (the Light
     /// the grant chose; the item's own base and quality offset are not modelled). Off: open.
-    fn level_for_primary(&self, item: u32, primary: u32) -> Option<i32> {
-        let starter = crate::content::starter_item_level().is_some() && super::loot::is_tutorial_item(item);
-        if self.drop_light || starter { crate::content::level_for_drop_light(primary) } else { None }
+    fn level_for_primary(&self, _: u32, primary: u32) -> Option<i32> {
+        if self.drop_light { crate::content::level_for_drop_light(primary) } else { None }
     }
     fn zero_curve_offset(&self) -> bool {
-        self.drop_light || crate::content::starter_item_level().is_some()
+        self.drop_light
     }
     fn stat_position(&self, _: u32, _: u32) -> Option<usize> {
         None

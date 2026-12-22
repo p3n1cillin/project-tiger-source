@@ -98,8 +98,9 @@ pub fn tutorial_special_weapon(class_type: u32) -> Option<u32> {
     }
 }
 
-pub(crate) fn is_tutorial_item(item_hash: u32) -> bool {
-    (0..3).any(|class| tutorial_special_weapon(class) == Some(item_hash))
+/// The item level a tutorial grant takes from `D1_STARTER_ITEM_LEVEL` (`knob`): below level 40 only.
+pub(crate) fn tutorial_starter_level(item_hash: u32, character_level: u32, knob: Option<i32>) -> Option<i32> {
+    knob.filter(|_| character_level < 40 && (0..3).any(|class| tutorial_special_weapon(class) == Some(item_hash)))
 }
 
 /// F49: one named item, at the item's own lowest Light (`ItemInstance::roll` clamps), as the live
@@ -109,8 +110,7 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
     let id = store.new_instance_id();
     let mut item = ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?;
     let level = store.character_level(character);
-    let starter = crate::content::starter_item_level().filter(|_| level < 40 && is_tutorial_item(item_hash));
-    if let Some(starter) = starter {
+    if let Some(starter) = tutorial_starter_level(item_hash, level, crate::content::starter_item_level()) {
         // The Light whose element level is the starter level.
         item.primary = crate::content::level_primary(starter).unwrap_or(item.primary);
     } else if crate::content::drop_light_enabled() {
@@ -249,6 +249,15 @@ mod tests {
         let mut v: Vec<_> = tables().activities.values().filter(|a| a.rewards.iter().any(|(h, v)| *h == display && *v > 0)).map(|a| a.hash).collect();
         v.sort();
         v[0]
+    }
+
+    #[test]
+    fn the_starter_level_is_for_tutorial_grants_below_40() {
+        let tutorial = tutorial_special_weapon(1).unwrap();
+        assert_eq!(tutorial_starter_level(tutorial, 3, Some(1)), Some(1));
+        assert_eq!(tutorial_starter_level(tutorial, 40, Some(1)), None);
+        assert_eq!(tutorial_starter_level(tutorial, 3, None), None);
+        assert_eq!(tutorial_starter_level(crate::rewards::ARCADIA_CLASS_JUMPSHIP, 3, Some(1)), None);
     }
 
     #[test]
