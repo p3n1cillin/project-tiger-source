@@ -9,6 +9,7 @@ export const W = "mission_paradox";
 const START = "0x4623E38F";
 const BRIDGE = "bundle_f93d2241";
 const PIT = "bundle_f9440ab9";
+const VAULT = "bundle_795379bc";
 
 // The objective class of the rows with an incoming and a completion line and no trigger. Paradox's five story objectives are rows of
 // the phase bundle that carry no phase prefix (open_vault_objective._player_objective, not <phase>.open_vault_objective...).
@@ -20,9 +21,10 @@ export const spec = {
   phaseBundle: W,
   start: [START, "goto_baby_ruins_phase"],
   pad: 24,
+  generic: true, // the vault gate's device position must not switch off the squad arming and door stand-ins of every bundle
   binds: { 1: [["destination_trigger", "destination_volume"]], 2: [["gate_trigger", "gate_volume"]] },
   extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text]],
-  encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The vault's bundle (0x795379bc) and the baby ruins' bundle (0xa83a643e) have squads that never change in that run and are not written.`,
+  encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The vault's bundle (0x795379bc) is written for its gate alone (its squads never change in that run); the baby ruins' bundle (0xa83a643e) is not written.`,
   rootComment: `Paradox (world ${W}; activity 259, and its secret variant, activity 260, which shares the world). The root starts nothing of its own: it declares the eight phase rows of the 259 path from its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the chase, boss, scan and buffer phases are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. The two throne phases and the secret objectives belong to the secret variant and are not scripted here (open). It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: baby_ruins is slice set 16, raid_bridge 128 and raid_pit 136; the start slice, 224, is a slice whose name was not found, so the script writes its region hash 0x4623E38F). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 224 and move 224, 16, 128, 136. A phase's region here is the slice the phase is entered in: the first phase in 224, the walk to the bridge in 16, the bridge and the walk to the pit in 128, and the pit phases in 136. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
@@ -31,14 +33,16 @@ export const spec = {
       name: "goto_baby_ruins_phase",
       region: START,
       short: "open the vault, explore (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, active in the start slice: open_vault_objective and explore_vault_objective (neither has a trigger of its own). Their rows carry no phase prefix, so they belong to no phase by name: placing them in this first phase is ours. What completes the first is not observed (a 10 s wait, an open value of ours); the second is done when the party enters the baby ruins (the phase's trigger baby_ruins_trigger, bound to the phase's location baby_ruins; that run shows the objective active until slice 128, so ending it here is also ours). The vault's bundle (0x795379bc) holds the vault's door and gate trigger and no squad that changes in that run: not written.`,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, active in the start slice: open_vault_objective and explore_vault_objective (neither has a trigger of its own). Their rows carry no phase prefix, so they belong to no phase by name: placing them in this first phase is ours. What completes the first is not observed. Inferred: the vault's gate trigger (in the vault's bundle) opens the gate device and finishes the objective; reaching the baby ruins also does, so the phase is not stuck if that trigger is never reported. The second is done when the party enters the baby ruins (the phase's trigger baby_ruins_trigger, bound to the phase's location baby_ruins; that run shows the objective active until slice 128, so ending it here is also ours). `,
       objectives: [],
       instances: [obj("open_vault_objective"), obj("explore_vault_objective")],
       decls: [["location", "baby_ruins"], ["player_trigger", "baby_ruins_trigger"]],
       userImport: ["baby_ruins_trigger.import_only_bind(baby_ruins)"],
+      encs: [VAULT],
       body: `${READY}
 open_vault_objective.announce()
-sleep(10)  # open value: ours, nothing observed says what completes the vault opening
+sleep_until(${VAULT}.gate_reached() or baby_ruins_trigger.is_triggered())  # ours: inferred from the row names
+${VAULT}.open_gate()
 open_vault_objective.finish()
 explore_vault_objective.announce()
 sleep_until(baby_ruins_trigger.is_triggered())
@@ -108,11 +112,12 @@ kill_boss_objective.finish()`,
       name: "pit_scan_phase",
       region: "raid_pit",
       short: "scan the remains (inferred)",
-      comment: `the remains. One objective, scan_remains_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name. Nothing observed says what completes the objective (the scan is a ghost link the phase holds, not written): its wait is an open value of ours.`,
+      comment: `the remains. One objective, scan_remains_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name. The scan is the phase's ghost link (remains_ghost_link). No script type reads a ghost link row, so the script listens for an interaction that carries the link's row name (inferred: not seen that the client reports one, or shows the link at all; the host forwards interactions only with D1_AH_SCRIPTS_INTERACTABLE on). After 60 s (an open value of ours) the objective is finished anyway, so the mission cannot stick. The phase's destination point is not written.`,
       objectives: [],
-      instances: [obj("scan_remains_objective")],
+      instances: [obj("scan_remains_objective"), ["interactable_incident_listener", "il_remains_scan"]],
+      userImport: ['il_remains_scan.import_only_bind("pit_scan_phase.remains_ghost_link")'],
       body: `scan_remains_objective.announce()
-sleep(10)  # open value: ours, nothing observed says what completes the scan
+sleep_until_timeout(il_remains_scan.get_count() > 0, 60)  # open value: ours
 scan_remains_objective.finish()`,
     },
     {
@@ -127,6 +132,20 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    {
+      bundle: VAULT,
+      id: 0x795379bc,
+      header: `The vault: the bundle 0x795379bc (slice set 224; no name found for it). Written: its gate device (warp_ruins_gate_device) and gate trigger (gate_trigger, with its volume gate_volume). That the trigger opens the gate is read from the row names, and position 1 as open is ours (the sibling missions' value); one run of the live capture shows neither change. Not written: the squads, the gate performance, the kill volumes, the AI objective and the firing areas.`,
+      body(e) {
+        e.decl("device", "warp_ruins_gate_device");
+        e.trig("gate_trigger:gate_volume");
+        return `def gate_reached():
+    return gate_trigger.is_triggered()
+
+def open_gate():
+    warp_ruins_gate_device.set_device_position(1)`;
+      },
+    },
     {
       bundle: BRIDGE,
       id: 0xf93d2241,
