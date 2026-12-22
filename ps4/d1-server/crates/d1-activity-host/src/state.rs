@@ -1190,6 +1190,9 @@ impl ActivityInstance {
             return;
         }
         let h = reg.join(host, || make(cfg));
+        if let Some(old) = self.script_bridge.as_ref() {
+            h.take_over(old);
+        }
         tracing::info!("⭐ shared instance {host:#018x}: one script bridge for {} member(s)", h.members());
         self.script_bridge = Some(h);
     }
@@ -3314,7 +3317,7 @@ impl ActivityInstance {
 
     fn start_spawn(&self, region: u32) -> u32 {
         self.spawn_transitions
-            .then(|| crate::spawn_transitions::start(&self.activity_name))
+            .then(|| crate::spawn_transitions::start_point(self.activity_index).or_else(|| crate::spawn_transitions::start(&self.activity_name)))
             .flatten()
             .unwrap_or_else(|| self.area_spawn(region))
     }

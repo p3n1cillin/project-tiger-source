@@ -536,7 +536,7 @@ impl PublicRowLinks {
         e.owner = owner;
     }
 
-    /// The bridge produced `row` for `key`, a key its own list does not name.
+    /// The bridge produced `row` for `key`: a key its own list does not name, or a console's.
     pub fn route_row(&self, mission_host: u64, owner: usize, key: RowKey, row: &Row) {
         let mut m = self.lock();
         let e = m.entry(mission_host).or_default();
@@ -2328,6 +2328,8 @@ pub struct ScriptBridge {
     /// `D1_AH_SCRIPTS_INTERACTABLE`: this bridge's place in the process-wide interaction link
     /// (the host id it is registered under, and its queue of hashes public instances deliver).
     interaction_link: Option<(u64, InteractionQueue)>,
+    /// The consoles and filters routed to the public instances: every later value of theirs follows.
+    routed_consoles: std::collections::BTreeSet<RowKey>,
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: a player is ready at the client's second, changed
     /// player-row sense (the scripts still start after the cushion unless `start_on_sense`).
     ready_on_sense: bool,
@@ -2356,6 +2358,10 @@ pub struct ScriptBridge {
     wipe_armed: bool,
     /// Deaths reported (2079) and not yet answered by a respawn.
     wipe_dead: u32,
+    /// The players whose own connection reported the death (a leaver's goes with it).
+    dead_players: std::collections::BTreeSet<[u8; 8]>,
+    /// The players who left (they keep their slot in `players`; a player who joins again is back).
+    left_players: std::collections::BTreeSet<[u8; 8]>,
     /// The stamp the reset list must carry (see [`WIPE_STEPS`]), until a full list takes it.
     wipe_pin: Option<u32>,
     /// The per-host incident counter's next value (see [`incident_head`]).
@@ -2407,6 +2413,16 @@ impl std::fmt::Debug for ScriptBridge {
             .field("frames_sent", &self.frames_sent)
             .finish_non_exhaustive()
     }
+}
+
+/// The player key a connection reports with (see [`crate::row_encoders::player_key_of_identity`]).
+fn player_key_bytes(c: &CharacterRef) -> Option<[u8; 8]> {
+    crate::row_encoders::player_key_of_identity(&c.identity)
+}
+
+/// See [`ScriptBridge::present`].
+fn present_of<'a>(players: &'a [CharacterRef], left: &'a std::collections::BTreeSet<[u8; 8]>) -> impl Iterator<Item = &'a CharacterRef> {
+    players.iter().filter(move |p| !player_key_bytes(p).is_some_and(|k| left.contains(&k)))
 }
 
 /// A player's key for the sidecar: the first eight bytes of its identity, in hex.
@@ -2588,6 +2604,7 @@ impl ScriptBridge {
             world_bubbles: None,
             host_id: 0,
             interaction_link: None,
+            routed_consoles: Default::default(),
             ready_on_sense: on(ready_on_sense_knob()),
             start_on_sense: on(start_on_sense_knob()),
             ready_link: None,
@@ -2603,6 +2620,8 @@ impl ScriptBridge {
             wipe: None,
             wipe_armed: false,
             wipe_dead: 0,
+            dead_players: Default::default(),
+            left_players: Default::default(),
             wipe_pin: None,
             incident_counter: None,
             encounters: 0,
@@ -2775,6 +2794,7 @@ impl ScriptBridge {
             .players
             .iter()
             .enumerate()
+            .filter(|(_, c)| !player_key_bytes(c).is_some_and(|k| self.left_players.contains(&k)))
             .map(|(slot, c)| {
                 let key = player_key(c);
                 let ready = if run.ready_by_sense { run.ready_keys.contains(&key) } else { run.sensed_at.is_some() };
@@ -3123,8 +3143,12 @@ impl ScriptBridge {
                 use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
                 if let Some(id) = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE) {
                     let c = CharacterRef { identity: id.to_vec() };
+                    let back = player_key_bytes(&c).is_some_and(|key| self.left_players.remove(&key));
                     if !self.players.contains(&c) {
                         self.players.push(c);
+                    }
+                    if back {
+                        self.send_players();
                     }
                 }
                 self.join(activity_index, now);
@@ -3464,9 +3488,15 @@ impl ScriptBridge {
         if let Some(old) = self.run.take() {
             self.stop_run(old, now);
         }
+        // A new run starts with none of the last one's consoles.
+        self.routed_consoles.clear();
+        if let Some((mh, q)) = self.interaction_link.as_ref() {
+            public_row_links().forget_if(*mh, Arc::as_ptr(q) as usize);
+        }
         self.wipe = None;
         self.wipe_armed = false;
         self.wipe_dead = 0;
+        self.dead_players.clear();
         self.wipe_pin = None;
         self.encounters = 0;
         self.pair_phase = None;
@@ -3657,9 +3687,9 @@ impl ScriptBridge {
             }
             let msg = self.translate_incident(t, image);
             match msg {
-                Some(m @ HostMsg::CinematicSkipped { .. }) if self.skip_stop && self.players.len() == 1 => self.hold_skip(m, now),
+                Some(m @ HostMsg::CinematicSkipped { .. }) if self.skip_stop && self.present().count() == 1 => self.hold_skip(m, now),
                 Some(m @ HostMsg::CinematicSkipped { .. }) if self.skip_stop => {
-                    tracing::debug!("script bridge: {} players: the skip goes to the scripts at once (D1_AH_SCRIPTS_SKIP_STOP)", self.players.len());
+                    tracing::debug!("script bridge: {} players: the skip goes to the scripts at once (D1_AH_SCRIPTS_SKIP_STOP)", self.present().count());
                     self.send(m);
                 }
                 Some(m) => {
@@ -3780,10 +3810,12 @@ impl ScriptBridge {
             Some((_, q)) => q.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect(),
             None => return,
         };
+        let own = self.reporter;
         for (image, from) in images {
             self.reporter = from;
             self.on_incidents(&image, true, now);
         }
+        self.reporter = own;
     }
 
     /// `D1_AH_SCRIPTS_PUBLIC_SENSE`: register this bridge's sense queue under its host id
@@ -3918,7 +3950,7 @@ impl ScriptBridge {
     fn translate_incident(&self, t: u32, image: &[u8]) -> Option<HostMsg> {
         let run = self.run.as_ref()?;
         let item = |(group, _kind, index): (u32, u8, u16)| (run.activity.bundle_of(group), index as i16);
-        let key = self.players.first().map(player_key).unwrap_or_default();
+        let key = self.present().next().map(player_key).unwrap_or_default();
         let named = crate::state::trigger_report(image);
         Some(match t {
             _ if t == known::PLAYER_TRIGGER.index => match named {
@@ -4230,24 +4262,34 @@ impl ScriptBridge {
     /// (`player_spawned_initial`, which a member who never died also sends on joining) is neither a
     /// revival nor the end of a wipe; only 566 or 3615 are. LAB: 51539 test target.
     fn wipe_image(&mut self, died: bool, revived: bool, now: Instant) {
+        // A leaver's report can still be queued in the public instance it was in.
+        if self.reporter.is_some_and(|k| self.left_players.contains(&k)) {
+            return;
+        }
         if revived {
             match self.wipe {
                 // After the lifetime 3: the client's respawn is the end of the wipe. Before it, a
                 // spawn report is not the wipe's (the scene is still the dark one).
                 Some(w) if w.step >= WIPE_STEPS.len() => self.wipe_end("the client reports its respawn"),
                 Some(_) => {}
-                None => self.wipe_dead = self.wipe_dead.saturating_sub(1),
+                None => {
+                    self.wipe_dead = self.wipe_dead.saturating_sub(1);
+                    if let Some(key) = self.reporter {
+                        self.dead_players.remove(&key);
+                    }
+                }
             }
         }
         if died && self.wipe.is_none() {
-            self.wipe_dead = (self.wipe_dead + 1).min(self.players.len().max(1) as u32);
+            self.wipe_dead = (self.wipe_dead + 1).min(self.present().count().max(1) as u32);
+            self.dead_players.extend(self.reporter);
             self.wipe_check(now);
         }
     }
 
     /// Start the wipe when every member present is dead.
     fn wipe_check(&mut self, now: Instant) {
-        if self.wipe_dead > 0 && self.wipe_dead as usize >= self.players.len().max(1) {
+        if self.wipe_dead > 0 && self.wipe_dead as usize >= self.present().count().max(1) {
             self.wipe_begin(now);
         }
     }
@@ -4257,14 +4299,30 @@ impl ScriptBridge {
             tracing::info!("⭐ script bridge: the hard wipe is over: {why} (D1_AH_HARD_WIPE)");
         }
         self.wipe_dead = 0;
+        self.dead_players.clear();
     }
 
-    /// A member left the instance (its connection closed): the count of members present shrinks, and
-    /// if every remaining member is dead the countdown starts. Not yet called by the shared-instance
-    /// registry (it passes no member identity), so only tests and a later wiring use it. LAB.
-    pub fn player_left(&mut self, c: &CharacterRef, now: Instant) {
-        self.players.retain(|p| p != c);
-        self.wipe_dead = self.wipe_dead.min(self.players.len() as u32);
+    /// The joined players whose connection is still there.
+    fn present(&self) -> impl Iterator<Item = &CharacterRef> {
+        present_of(&self.players, &self.left_players)
+    }
+
+    /// The member with the player key `player` left the instance (its connection closed, #1549): it no
+    /// longer counts as present, its death goes with it, the scripts get the new player list, and if
+    /// every remaining member is dead the wipe starts. It keeps its slot, so nobody else's moves. The
+    /// last member stays: the run ends with it.
+    pub fn player_left(&mut self, player: [u8; 8], now: Instant) {
+        let before = self.present().count();
+        if before < 2 || !self.present().any(|p| player_key_bytes(p) == Some(player)) {
+            return;
+        }
+        self.left_players.insert(player);
+        if self.dead_players.remove(&player) {
+            self.wipe_dead = self.wipe_dead.saturating_sub(1);
+        }
+        self.wipe_dead = self.wipe_dead.min(before as u32 - 1);
+        tracing::info!("script bridge: a player left; {} of {before} remain", before - 1);
+        self.send_players();
         if self.hard_wipe && self.wipe.is_none() {
             self.wipe_check(now);
         }
@@ -4463,7 +4521,11 @@ impl ScriptBridge {
                     .map(|i| RowKey { group: run.activity.group_of(i.bundle), kind: i.type_id, index: i.type_index })
                     .collect();
                 for k in groups {
-                    self.rows.reset(k);
+                    if self.rows.reset(k) && self.routed_consoles.contains(&k) {
+                        if let (Some(row), Some((mh, q))) = (self.rows.get(&k), self.interaction_link.as_ref()) {
+                            public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, k, row);
+                        }
+                    }
                 }
             }
             SidecarMsg::Phase { index, name, name_hash, slice_hash, region } => {
@@ -4494,6 +4556,9 @@ impl ScriptBridge {
                 if let Some(status) = self.status.as_mut() {
                     status.set_phase(index, name.as_deref());
                 }
+                let begins_here = index > 0
+                    && run.mission_phase.is_none()
+                    && self.start_phase.get(&run.activity.index) == Some(&index);
                 run.mission_phase = Some(MissionPhase {
                     index: index as i32,
                     name_hash,
@@ -4505,7 +4570,8 @@ impl ScriptBridge {
                     name.as_deref().unwrap_or("")
                 );
                 if let Some(n) = name.clone().filter(|n| !n.is_empty()) {
-                    self.framework_events.push(crate::encounter_framework::Event::ScriptPhase(n));
+                    use crate::encounter_framework::Event;
+                    self.framework_events.push(if begins_here { Event::ScriptsBeginAt(n) } else { Event::ScriptPhase(n) });
                 }
                 // F54: the live A Guardian Rises host armed the player bundle (+8, +9 = 1) 3 s after
                 // the rifle's checkpoint (527 s); our scripts' phase 3 is the rifle in hand.
@@ -4756,7 +4822,7 @@ impl ScriptBridge {
                         }
                     }
                 }
-                let player = self.players.first().map(|c| {
+                let player = present_of(&self.players, &self.left_players).next().map(|c| {
                     u64::from_le_bytes(c.identity.get(..8).and_then(|b| b.try_into().ok()).unwrap_or([0; 8]))
                 });
                 match (run.activity.hashes, player) {
@@ -5037,7 +5103,18 @@ impl ScriptBridge {
                 let objective = (key.kind == crate::row_encoders::KIND_SQUAD).then(|| squad_objective(&row)).flatten();
                 // D1_AH_SCRIPTS_INTERACTABLE: a row this bridge's list does not name goes on to the
                 // public instances beside it, which may list it (the live public host served it).
-                let route = (self.encoders.interactable() && !self.rows.is_listed(&key)).then(|| row.clone());
+                // So does a console (a placement with an interactable) and its filter when the list
+                // does name them: one armed after the client entered the public area is listed on
+                // both sides, and without this the public instance kept its bare row (#1551).
+                let console = key.kind == crate::row_encoders::KIND_OBJECT_FILTER
+                    || (key.kind == crate::row_encoders::KIND_OBJECT
+                        && c.state.get("interactable").is_some_and(|i| !i.is_null()));
+                // A reset's value has no interactable: one that was routed stays routed (a wipe).
+                let console = self.encoders.interactable() && (console || self.routed_consoles.contains(&key));
+                if console {
+                    self.routed_consoles.insert(key);
+                }
+                let route = (self.encoders.interactable() && (console || !self.rows.is_listed(&key))).then(|| row.clone());
                 // Never a lifetime-group row: the run's own lifetime record stays in this bridge.
                 let to_ambient = self
                     .ambient
@@ -5869,6 +5946,29 @@ pub(crate) mod tests {
         assert_eq!(seen, [Some(3)], "the repeated state 0 does not drag it back");
         assert_eq!(run(vec![]).0, [0, 1, 4], "unset: unchanged, no catch-up");
         assert_eq!(run(vec![(164, 5)]).0, [0, 1, 4], "another activity's entry changes nothing");
+    }
+
+    #[test]
+    fn a_later_start_phase_tells_the_framework_where_the_run_begins() {
+        use crate::encounter_framework::Event;
+        let events = |table: Vec<(u16, u32)>| {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let activity = ScriptedActivity::parse_with(GAMEPLAY_LINE, &base(), &|_| Ok(LIST.to_string()), None).unwrap();
+            let mut b = bridge_delayed(&shared, false, false, activity, Duration::from_secs(3600));
+            b.set_start_phase(table.into_iter().collect());
+            let mut t = Instant::now();
+            b.on_client_message(&join(9), 165, HOST, t);
+            b.on_client_message(&slice(25), 165, HOST, t);
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            b.apply(phase(5, "hangar"), t);
+            b.apply(phase(6, "roof"), t);
+            b.take_framework_events()
+        };
+        let entered = |n: &str| Event::ScriptPhase(n.into());
+        assert_eq!(events(vec![(165, 5)]), [Event::ScriptsBeginAt("hangar".into()), entered("roof")]);
+        // Without the knob, or with another activity's entry, the first phase is a phase like any other.
+        assert_eq!(events(vec![]), [entered("hangar"), entered("roof")]);
+        assert_eq!(events(vec![(164, 5)]), [entered("hangar"), entered("roof")]);
     }
 
     /// Plays the sidecar's side for the start-phase tests: `steps` run in order, then 4 s pass.
@@ -9409,6 +9509,41 @@ pub(crate) mod tests {
         assert!(p.take_routed_delta().is_empty());
     }
 
+    /// #1551: a console armed while the client stands in the public area is in the mission's list too.
+    #[test]
+    fn a_console_both_lists_name_reaches_the_public_instance() {
+        const MISSION: u64 = 0xD1A0_0000_0000_7F06;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t) = routing_bridge(&shared, MISSION, true);
+        let group = b.run.as_ref().expect("run").activity.group_of(PLACED);
+        let (mut p, _) = routed_public(MISSION, group, true);
+        let bare = |kind, index| (RowKey { group, kind, index }, Row { has_a: true, has_b: false, a: None, b: None });
+        b.rows.relist(vec![bare(4, 51), bare(4, 52), bare(0x21, 71)], &[]);
+        assert!(b.rows().is_listed(&RowKey { group, kind: 4, index: 52 }), "the mission's own list names it");
+
+        b.apply(placement_and_filter(), t);
+        let names: Vec<_> = p.take_routed_delta().iter().map(|c| (c.name_i8, c.name_sub)).collect();
+        assert_eq!(names, vec![(4, 52), (0x21, 71)], "the console and its filter");
+
+        // A listed object that is no console stays the mission's own.
+        let mut prop = placement_change();
+        prop.item.type_index = 51;
+        prop.state = serde_json::json!({"incarnation": 1, "present": true});
+        b.apply(SidecarMsg::Rows { changes: vec![prop] }, t);
+        assert!(p.take_routed_delta().is_empty());
+
+        // A wipe takes the console back: by a fresh object without an interactable, or by a cleared row.
+        let object = |d: Vec<d1_oracle::sensor::SensorClientRef>| d.iter().any(|c| (c.name_i8, c.name_sub) == (4, 52));
+        let mut back = placement_change();
+        back.state = serde_json::json!({"incarnation": 2, "present": true});
+        b.apply(SidecarMsg::Rows { changes: vec![back] }, t);
+        assert!(object(p.take_routed_delta()), "the fresh object");
+        b.apply(placement_and_filter(), t);
+        assert!(object(p.take_routed_delta()), "armed again");
+        b.apply(SidecarMsg::RowsCleared { items: vec![placement_change().item] }, t);
+        assert!(object(p.take_routed_delta()), "the cleared console");
+    }
+
     #[test]
     fn a_public_instance_created_later_gets_the_current_values() {
         const MISSION: u64 = 0xD1A0_0000_0000_7F02;
@@ -9813,10 +9948,64 @@ pub(crate) mod tests {
         let t = rig.t;
         rig.b.on_client_message(&incident(2079, None), 165, HOST, t);
         assert_eq!(rig.b.wipe, None, "one of two");
-        let alive = rig.b.players[1].clone();
-        rig.b.player_left(&alive, t);
-        assert_eq!(rig.b.players.len(), 1);
+        let alive = crate::row_encoders::player_key_of_identity(&rig.b.players[1].identity).unwrap();
+        rig.b.player_left(alive, t);
+        assert_eq!(rig.b.present().count(), 1);
         assert!(rig.b.wipe.is_some(), "the one left is dead");
+    }
+
+    /// #1549: a closed connection's player leaves; one who joined again, on the same connection or a
+    /// new one, does not.
+    #[test]
+    fn a_player_leaves_with_the_last_of_its_connections() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let rig = WipeRig::new(&shared, true);
+        let t = rig.t;
+        let reg = crate::shared_scripts::SharedScripts::new();
+        let a = reg.join(HOST, || rig.b);
+        let connect = |id| {
+            let h = reg.join(HOST, || unreachable!("the bridge lives"));
+            h.on_client_message(&join(id), 165, HOST, t);
+            h
+        };
+        let first = connect(8);
+        let before = a.bridge(|b| b.present().count());
+        let again = reg.join(HOST, || unreachable!("the bridge lives"));
+        again.take_over(&first);
+        drop(first);
+        assert_eq!(a.bridge(|b| b.present().count()), before, "joined again on the same connection");
+        let reconnected = connect(8);
+        drop(again);
+        assert_eq!(a.bridge(|b| b.present().count()), before, "the new connection came first");
+        drop(reconnected);
+        assert_eq!(a.bridge(|b| b.present().count()), before - 1);
+    }
+
+    /// #1549: the dead player leaves and the one alive plays on; no wipe.
+    #[test]
+    fn a_dead_member_who_leaves_takes_the_death_along() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.on_client_message(&join(8), 165, HOST, rig.t);
+        let t = rig.t;
+        let dead = crate::row_encoders::player_key_of_identity(&rig.b.players[1].identity).unwrap();
+        rig.b.set_reporter(Some(dead));
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, t);
+        rig.b.player_left(dead, t);
+        assert_eq!((rig.b.present().count(), rig.b.wipe_dead, rig.b.wipe), (1, 0, None));
+        rig.b.set_reporter(None);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, t);
+        assert!(rig.b.wipe.is_some(), "alone, one death is the wipe");
+        rig.b.on_client_message(&join(8), 165, HOST, t);
+        assert_eq!((rig.b.present().count(), rig.b.players.len()), (2, 2), "back in the same slot");
+
+        // A death still queued from a leaver's public area counts for nobody.
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.on_client_message(&join(8), 165, HOST, t);
+        rig.b.player_left(dead, t);
+        rig.b.set_reporter(Some(dead));
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, t);
+        assert_eq!((rig.b.wipe_dead, rig.b.wipe), (0, None));
     }
 
     #[test]

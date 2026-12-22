@@ -41,6 +41,7 @@ export function build(spec) {
     const enc = new Enc(world, e.id ?? e.bundle);
     enc.noArm = handTuned;
     enc.taskOverrides = e.tasks;
+    enc.orders = e.orders;
     let body = e.body(enc);
     // the lines of a multi-line call (see Enc.call) take the indent of the line they sit in
     let indent = "";
