@@ -717,7 +717,8 @@ static void end_pass(void) {
     VkPipelineStageFlags st = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     VkAccessFlags wr = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, wr, wr | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT};
-    vkCmdPipelineBarrier(D.cb, st, st, 0, 1, &mb, 0, NULL, 0, NULL);
+    // The shader stages: a target this pass samples may be the next one's to draw to.
+    vkCmdPipelineBarrier(D.cb, st | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, st, 0, 1, &mb, 0, NULL, 0, NULL);
     gp_mark(0);
     D.bar_tail = 0;
     D.pass_pend = 1;
@@ -729,16 +730,21 @@ static void end_pass(void) {
 static struct { VkImage img; VkBuffer buf; VkBufferImageCopy c; u64 a, b; } g_wb[8];
 static int g_nwb, g_wb_hit;
 // Depth surfaces and their HTILE. The game fills those with a draw too (a raw copy of another one), and only the GPU
-// reads them, from the image: such a target is not copied back.
-static u64 g_dsurf[32];
-static int g_ndsurf;
+// reads them, from the image: such a target is not copied back. Memory changes hands, so only while a draw used it as
+// depth in the last half second.
+static struct { u64 a, t; } g_dsurf[32];
 static int depth_surface(u64 a) {
-    int i = 0;
-    while (i < g_ndsurf && g_dsurf[i] != a) i++;
-    return i < g_ndsurf;
+    for (int i = 0; i < 32; i++) if (g_dsurf[i].a == a) return now_ns() - g_dsurf[i].t < 500000000ull;
+    return 0;
 }
 static void note_depth_surface(u32 reg) {
-    if (reg && g_ndsurf < 32 && !depth_surface((u64)reg << 8)) g_dsurf[g_ndsurf++] = (u64)reg << 8;
+    int k = 0;
+    for (int i = 0; i < 32; i++) {
+        if (g_dsurf[i].a == (u64)reg << 8) { k = i; break; }
+        if (g_dsurf[i].t < g_dsurf[k].t) k = i;  // the longest unused makes room
+    }
+    g_dsurf[k].a = (u64)reg << 8;
+    g_dsurf[k].t = now_ns();
 }
 static void writeback_flush(void) {
     if (!g_nwb) return;
@@ -3232,7 +3238,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         u32 w = ((dsz & 0x7ff) + 1) * 8, h = (((dsz >> 11) & 0x7ff) + 1) * 8;
         dep = get_target((u64)ctx[0x012] << 8, w, h, D.dfmt ? D.dfmt : VK_FORMAT_D32_SFLOAT, 1, 1, scr_w, scr_h);
         note_depth_surface(ctx[0x012]);
-        note_depth_surface(ctx[0x005]);  // DB_HTILE_DATA_BASE
+        if (zinfo >> 29 & 1) note_depth_surface(ctx[0x005]);  // TILE_SURFACE_ENABLE: DB_HTILE_DATA_BASE
         if (dep && ctx[0x015]) dep->saddr = (u64)ctx[0x015] << 8;  // DB_STENCIL_WRITE_BASE
     }
     int any_color = 0;
@@ -3455,6 +3461,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         memcpy(push + GCN_PUSH_VS_USER, uv, 64);
         memcpy(push + GCN_PUSH_PS_USER, up, 64);
         u64 fv = flat_fill(vs, &sh[0x4C]), fp = flat_fill(ps, &sh[0x0C]);
+        if (g_wb_hit) { D.wb_early++; writeback_flush(); ensure_pass(col, slice, dep); }  // through a descriptor table: known only now
         if (d1_draw_flatten()) { g_flat_draws++; if ((vs && vs->unflat) || (ps && ps->unflat)) g_unflat_draws++; }
         if (flat_check()) {
             if (fv) flat_compare(vs, (const u32*)(D.sh_map + (fv - SHADOW_VA)), uv, "VS");
