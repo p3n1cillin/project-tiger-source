@@ -328,11 +328,8 @@ fn parse_all() -> Tables {
         match rolls.get(&hash) {
             Some(r) => nodes.iter_mut().for_each(|node| node.roll = r.get(&node.index).copied()),
             None => {
-                // Not exported: the k-th random multi-step node takes byte k % 8.
-                tracing::warn!("talent grid {hash} is not in talent-grid-nodes.tsv; its random nodes are numbered in node order");
-                for (k, node) in nodes.iter_mut().filter(|node| node.is_random && node.steps > 1).enumerate() {
-                    node.roll = Some(NodeRoll { option: false, byte: Some(k as u8 % 8) });
-                }
+                // Not exported: nothing is rolled, so every active node is state 1.
+                tracing::warn!("talent grid {hash} is not in talent-grid-nodes.tsv; its nodes roll nothing");
             }
         }
         let d = GridDef {
@@ -522,7 +519,9 @@ mod tests {
     #[test]
     fn every_item_grid_is_in_the_grid_table() {
         let t = tables();
+        let exported: std::collections::HashSet<u32> = ROLLS.lines().filter_map(|l| l.split('\t').next()?.parse().ok()).collect();
         for d in t.items.values().filter(|d| d.talent_grid != 0) {
+            assert!(exported.contains(&d.talent_grid), "grid {} is not in talent-grid-nodes.tsv", d.talent_grid);
             assert!(t.grids.contains_key(&d.talent_grid), "item {} grid {}", d.hash, d.talent_grid);
             let g = &t.grids[&d.talent_grid];
             // Every random multi-step node has its roll from the content.

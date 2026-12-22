@@ -50,7 +50,7 @@ class Run:
     """One run of main() with the element the stand-in codec returns; .result is the JSON line,
     .out_element the element written."""
 
-    def __init__(self, tn, el, node, extra=(), subclass=False, ornaments=None, grid_tool=None, kept=None):
+    def __init__(self, tn, el, node, extra=(), subclass=False, ornaments=None, grid_tool=None, kept=None, store="store-a"):
         self.tn = tn
         self.dir = tempfile.TemporaryDirectory()
         d = Path(self.dir.name)
@@ -63,6 +63,7 @@ class Run:
             mock.patch.object(tn, "sets_of", lambda grid: SETS),
             mock.patch.object(tn.m, "WORK", str(d)),
             mock.patch.object(tn, "KEPT", kept or str(d / "kept")),
+            mock.patch.object(tn.m, "_store_dir", lambda: store),
             mock.patch.object(tn.m, "ITEMS", {100: {"bucket": tn.m.SUBCLASS if subclass else -1}}),
             mock.patch.object(tn, "fixup", lambda: mock.Mock(fix=lambda kind, peer, grid, flag, active=None: b"FIXED:" + bytes(map(int, active)))),
             mock.patch.object(tn.grids, "_env", lambda: {}),
@@ -105,6 +106,9 @@ class TalentNodeTests(unittest.TestCase):
             el[0x5A] = 3
             away = Run(self.tn, el, 1, kept=kept)
             self.assertEqual(away.out_element[0x5A:0x5C], bytes([0, 1]))
+            # Another store's item with the same instance has nothing kept.
+            other = Run(self.tn, bytearray(away.out_element), 0, kept=kept, store="store-b")
+            self.assertEqual(other.out_element[0x5A:0x5C], bytes([1, 0]))
             back = Run(self.tn, bytearray(away.out_element), 0, kept=kept)
             self.assertEqual(back.out_element[0x5A:0x5C], bytes([3, 0]))
 

@@ -12,6 +12,7 @@
 # and perks (+0x798) are rebuilt from the active nodes (d1-character-fixup.py peer --grid G --active).
 # Prints one JSON line: {"ok", "grid", "active", "changed", "error"?}.
 import argparse
+import hashlib
 import json
 import os
 import struct
@@ -244,7 +245,11 @@ def _run(a):
         kind, byte, count = s["rolls"].get(str(a.node)) or (None, -1, 1)
         fresh = el[0x7E + byte] % count + 1 if kind == "multi" and byte >= 0 else 1
         # A byte above 1 is a rolled step: kept while the node is switched off, as the responder's 802 does.
-        path = os.path.join(KEPT, f"{struct.unpack_from('<Q', el, 0)[0]:x}-{grid}.json")
+        # shortcut: keyed by store folder, instance and grid (the tool is told no account), and only this
+        # tool's switches are kept: a node switched in game (the responder's 802) and back here gets a
+        # fresh roll. Keep them in the store record if either shows.
+        store = hashlib.sha256(os.path.abspath(m._store_dir()).encode()).hexdigest()[:12]
+        path = os.path.join(KEPT, f"{store}-{struct.unpack_from('<Q', el, 0)[0]:x}-{grid}.json")
         try:
             with open(path, encoding="utf-8") as f:
                 kept = json.load(f)

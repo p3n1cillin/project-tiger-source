@@ -208,14 +208,16 @@ def derive_item_stats(
 ) -> dict[int, int] | None:
     """Compute Defense (1), Intellect (5), Discipline (6), Strength (7) for one equipped
     armor/ghost/artifact using stat-curves.json slot_weights and 0x80801787 grid stat records.
-    Format: <eq_idx>:<grid>:<active_csv>:<roll8_hex>:<level>:<curve_offset>
+    Format: <eq_idx>:<grid>:<active_csv>:<roll8_hex>:<level>:<curve_offset>, an active entry being
+    <node> or <node>=<state byte>.
     """
     parts = spec.split(":")
     if len(parts) < 6:
         return None
     eq_idx = int(parts[0], 0)
     grid = int(parts[1], 0)
-    active = {int(x) for x in parts[2].split(",") if x.strip()}
+    active = {int(x.partition("=")[0]) for x in parts[2].split(",") if x.strip()}
+    states = parse_states(":".join(parts[1:]))
     roll_bytes = parse_roll_hex(parts[3])
     level = int(parts[4], 0)
     curve_off = int(parts[5], 0)
@@ -247,7 +249,7 @@ def derive_item_stats(
                     entries.append((packed & 0xFF, (packed >> 8) & 0xFF, fmin, fmax))
                 stat_lists.append(entries)
 
-        step_idx = roll_step(n, roll_bytes, {})
+        step_idx = roll_step(n, roll_bytes, states)
 
         if n["index"] not in active or not stat_lists:
             continue

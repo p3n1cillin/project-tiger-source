@@ -76,6 +76,21 @@ class ArmourAbilityOptions(unittest.TestCase):
         node("option", -1)
         self.assertEqual(perks("7:0=1:0000000000000000"), [20])
 
+    def test_a_multi_step_stat_node_gives_the_stats_of_its_state_bytes_step(self):
+        # Three steps of 1, 2 and 3 times the Intellect budget (roll_slot 255: fmin); no roll byte.
+        blob = bytearray()
+        for weight in (1.0, 2.0, 3.0):
+            blob += struct.pack("<QIIIffI", 1, self.rp.TAG_STAT_LIST, 0, 0, weight, weight, 5 | 255 << 8)
+        nodes = [{"index": 0, "steps": 0, "end": len(blob), "roll": ("multi", -1, 3)}]
+        self.tg.read_grid = lambda g: (0, bytes(blob), nodes)
+        curves = {1: [[0, 100]], 5: [[0, 100]]}
+
+        def intellect(active):
+            return self.rp.derive_item_stats(self.tg, curves, {5: {1: 1.0}}, f"1:7:{active}:0000000000000000:40:0")[5]
+
+        self.assertEqual(intellect("0=3"), 300)
+        self.assertEqual(intellect("0"), 100)  # the older spec, without state bytes
+
     def test_inactive_nodes_add_nothing(self):
         self.grid([(0x0DED366D, 5)])
         self.assertEqual(self.rp.ability_options_for_spec(self.tg, "7"), [])
