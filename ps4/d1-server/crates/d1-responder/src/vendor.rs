@@ -1296,6 +1296,11 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
+/// The buckets whose worn item the Guardian others see must match at sign-on: the two above and the
+/// five armour pieces (0x07..=0x0B, entries 1-5). Records saved before a created Guardian's own card
+/// was used hold the stand-in's armour there (#1391).
+const FOLLOW_BUCKETS: [u8; 7] = [0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
+
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
     let (first, count, _) = bucket(ordinal)?;
@@ -1403,13 +1408,13 @@ fn repair_state(
     built
 }
 
-/// The entries the in-world loadout must follow: for the ship and primary buckets, an equipped entry
+/// The entries the in-world loadout must follow: for [`FOLLOW_BUCKETS`], an equipped entry
 /// that names an instance while the stored peer card's entry at that index is empty, unreadable or
 /// names another instance. `peer(index)` reads the peer card's instance at that equipped index. A
 /// profile equip whose follow failed earlier (no peer card yet, a codec failure) is found again here,
 /// so the repair is idempotent on the loadout too. Returns `(instance, content, index)`.
 fn loadout_to_follow(profile: &[u8], peer: impl Fn(usize) -> Option<u64>) -> Vec<(u64, u16, usize)> {
-    REPAIR_BUCKETS
+    FOLLOW_BUCKETS
         .iter()
         .filter_map(|&ordinal| {
             let index = equipped_index(ordinal)?;
@@ -2178,7 +2183,7 @@ mod tests {
     }
 
     /// The in-world loadout follows when the profile names an instance the peer card does not (empty,
-    /// unreadable or another one), for the ship and primary only; equal entries ask for nothing.
+    /// unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
     #[test]
     fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
         let mut p = st(0).profile;
@@ -2196,6 +2201,15 @@ mod tests {
         let only_ship = loadout_to_follow(&p, |i| Some(if i == 6 { 0xD100_0000_0000_0E02 } else { 0xD100_0000_0000_0999 }));
         assert_eq!(only_ship, vec![(0xD100_0000_0000_0E01, 111, 9)], "a different instance follows, an equal one does not");
         assert!(loadout_to_follow(&p, |i| Some(entry(&p, i))).is_empty(), "equal entries: nothing");
+        // Worn armour the card does not name (a stand-in's look) follows too, one entry a piece.
+        for ordinal in 0x07..=0x0Bu8 {
+            let (index, instance) = (equipped_index(ordinal).unwrap(), 0xD100_0000_0000_0F00 + ordinal as u64);
+            put_item(&mut p, bucket(ordinal).unwrap().0 as usize, 3598, instance);
+            p[EQUIPPED + 8 * index..EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
+        }
+        let mut armour: Vec<usize> = loadout_to_follow(&p, |i| Some(if (1..=5).contains(&i) { 1 } else { entry(&p, i) })).iter().map(|g| g.2).collect();
+        armour.sort();
+        assert_eq!(armour, [1, 2, 3, 4, 5]);
         assert!(loadout_to_follow(&st(0).profile, |_| Some(0)).is_empty(), "nothing equipped, nothing to follow");
     }
 
