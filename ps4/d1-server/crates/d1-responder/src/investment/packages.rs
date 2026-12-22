@@ -200,6 +200,7 @@ mod tests {
     #[test]
     fn a_quest_turn_in_needs_the_knob_and_the_first_reply() {
         use super::super::starter_quest as q;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = snapshot();
         s.class_type = 0;
         s.minted = vec![0xD100_0000_0000_0901, 0xD100_0000_0000_0902];

@@ -66,7 +66,8 @@ pub fn values_enabled() -> bool {
 }
 
 /// By class, 56578: the unlock value index of the starter questline, and the `(vendor, interaction)`
-/// that turns in its step 1.
+/// that turns in its step 1. Read from build 56578's own vendor definitions: the interaction's condition
+/// is `value[index] == 200`.
 const VALUE_INDEX: [u16; 3] = [795, 787, 803];
 const TURN_INS: [(u8, i16); 3] = [(9, 31), (10, 25), (11, 26)];
 
