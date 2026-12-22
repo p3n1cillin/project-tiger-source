@@ -7,21 +7,20 @@
 # once slice 64 is entered. Written, in the order that run serves them: the basement's placement
 # (obj_placement_m1_o1b, an object with an interactable), the basement thrall and troopers
 # (sq_hive_basement_thrall01, sq_hive_basement_troopers01), the basement door (o_door01), the four
-# scare squads (sq_hive_scare02a to d), the second troopers (sq_hive_basement_troopers02), the
-# upper front, back and wizard squads (sq_hive_upper_front02, front03, back01, wizard01, then
-# front01) and the rush squads (sq_hive_upper_rush01, then rush02 with back02). Which objective
-# each belongs to is ours; the group order is capture. The basement's flow follows the 56578
-# reference notes' order and timing, not the capture: once the keypad is used the console's device
-# position is set to 0.4, 5.2 s later to 1, 1.1 s later the thrall and troopers are placed, 2.7 s
-# later the door's device position is set to 1, 2.5 s later the scare squads come in three steps
-# 0.5 s apart (02b; 02a and 02c; 02d); nothing opens or is placed before the use. The second
-# troopers are placed once the basement is dead (ours; the reference places them from a player
-# trigger, which is never on the wire). Not written: the first scare squad (sq_hive_scare01) and
-# the tier-2 squads (sq_t2_*), which that run does not serve, the other spawn triggers and
-# monitors (pt_*, pm_*; pt_upper_rush02_spawn, the trigger on the upper floor's far side, is
-# written and the ending waits on it, as the original does, for at most 5 s, ours), the wave
-# announce sequence and action point, the squad groups, the firing areas and what places any of
-# them (trigger firing is never on the wire).
+# scare squads (sq_hive_scare02a to d), the second troopers (sq_hive_basement_troopers02), and the
+# upper floor's squads (front, back, wizard and rush; their order there is run_upper's, not the
+# capture's). Which objective each belongs to is ours; the group order is capture. The basement's
+# flow follows the 56578 reference notes' order and timing, not the capture: once the keypad is
+# used the console's device position is set to 0.4, 5.2 s later to 1, 1.1 s later the thrall and
+# troopers are placed, 2.7 s later the door's device position is set to 1, 2.5 s later the scare
+# squads come in three steps 0.5 s apart (02b; 02a and 02c; 02d); nothing opens or is placed
+# before the use. The second troopers are placed once the basement is dead (ours; the reference
+# places them from a player trigger, which is never on the wire). Not written: the first scare
+# squad (sq_hive_scare01) and the tier-2 squads (sq_t2_*), which that run does not serve, the
+# other spawn triggers and monitors (pt_*, pm_*; pt_upper_rush02_spawn, the trigger on the upper
+# floor's far side, is written and the ending waits on it, as the original does, for at most 5 s,
+# ours), the wave announce sequence and action point, the squad groups, the firing areas and what
+# places any of them (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_a_m1")
 bool basement_done = false
@@ -285,7 +284,7 @@ script lane_upper_rush():
 
 # the wizard has appeared, then is dead (the original's order: it waits for one alive, then for none)
 def wizard_seen():
-    return sq_hive_upper_wizard01.alive_count() > 0
+    return sq_hive_upper_wizard01.was_reported_alive()  # not alive_count(): it counts a placed squad before the game has shown it
 
 def wizard_dead():
     return sq_hive_upper_wizard01.alive_count() == 0

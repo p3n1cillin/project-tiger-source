@@ -10,11 +10,11 @@
 # trigger of its own; the basement's placement, an object with an interactable, and the basement
 # squads belong to it, ours: the capture shows the squads of the Hive bundle served once slice 64
 # is entered, not which objective they belong to) and obj_m1_o1c (a volume with its own trigger;
-# it is announced 12 s after the placement is used, ours, after gameplay videos of the original).
-# The tank and road bundles are served by the capture from the start until slice 64 is entered;
-# the script places their squads as the first objective starts (ours; whether they must die is not
-# observed). The phase's monitor pm_dome_a is declared. The Ghost's lines follow the 56578
-# reference notes' order and timing: five lines start when the party is ready (the sequence
+# it is announced at least 12 s after the placement is used, ours, after gameplay videos of the
+# original). The tank and road bundles are served by the capture from the start until slice 64 is
+# entered; the script places their squads as the first objective starts (ours; whether they must
+# die is not observed). The phase's monitor pm_dome_a is declared. The Ghost's lines follow the
+# 56578 reference notes' order and timing: five lines start when the party is ready (the sequence
 # bundle), the first of the mission 1.5 s plus 1.3 s after that (seq_d_o1_s015), the line that
 # sends the player to the door (seq_d_o2_s02) as the first objective is reached, the scan line
 # (seq_d_o2_s03) once that one is done (waiting at most 30 s, the reference notes' timeout), three

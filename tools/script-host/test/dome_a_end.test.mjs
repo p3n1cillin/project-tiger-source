@@ -52,7 +52,7 @@ describe("The Dark Within's ending", () => {
       "place_squads([sq_hive_upper_wizard01, sq_hive_upper_rush02, sq_hive_upper_back02], [])",
     ]);
     for (const n of ["front01", "front02", "front03", "back01"]) assert.match(e, new RegExp(`^squad sq_hive_upper_${n}\r?$`, "m"), `${n} is declared`);
-    assert.match(e, /def wizard_seen\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) > 0/);
+    assert.match(e, /def wizard_seen\(\):\n {4}return sq_hive_upper_wizard01\.was_reported_alive\(\)/);
     assert.match(e, /def wizard_dead\(\):\n {4}return sq_hive_upper_wizard01\.alive_count\(\) == 0/);
   });
 });
