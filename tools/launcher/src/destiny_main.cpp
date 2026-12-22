@@ -108,6 +108,7 @@ constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
+constexpr UINT kMsgLanguages = WM_APP + 5;  // the scan of the game's packages finished (languagesReply)
 
 // Waiting: the servers said "full" (exit 75) or "new key" (exit 76): a countdown, then the script is started again.
 enum class Phase { Choose, Checking, Starting, Playing, Waiting, Updating };
@@ -2382,6 +2383,41 @@ std::string webActivitiesWhy() {
     return "Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid.";
 }
 
+std::mutex languagesLock;
+d1l::GameLanguages languagesReply;       // the worker thread's answer (languagesLock)
+d1l::GameLanguageCache languageCache;    // UI thread only
+
+// The game languages this copy has, from the cache; nullopt (all offered) while unknown. The first scan of a folder reads every package
+// header, so it runs on a worker thread, which posts kMsgLanguages.
+d1l::GameLanguages gameLanguages() {
+    std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
+    if (game.empty()) game = d1_report::gameFolderFromPathsJson();
+    if (game.empty()) return std::nullopt;
+    const d1l::PackageDirs dirs = d1l::packageDirs(game, d1lw::envVar(L"D1_UPDATE"));
+    bool start = false;
+    d1l::GameLanguages known = languageCache.get(dirs, start);
+    if (start) {
+        const HWND window = app.window;
+        try {
+            std::thread([window, dirs] {
+                d1l::GameLanguages found;
+                try {
+                    found = d1l::packageLanguages(dirs);
+                } catch (...) {  // a failed scan is "no list" for these folders
+                }
+                {
+                    std::lock_guard<std::mutex> g(languagesLock);
+                    languagesReply = std::move(found);
+                }
+                PostMessageW(window, kMsgLanguages, 0, 0);
+            }).detach();
+        } catch (...) {
+            languageCache.finish(std::nullopt);
+        }
+    }
+    return known;
+}
+
 // The home's info panels. Only the notice has an endpoint today (/api/notice); the rest stays "" (shown as not available).
 d1l::InfoSnapshot webInfo() {
     d1l::InfoSnapshot info;
@@ -2395,6 +2431,7 @@ d1l::InfoSnapshot webInfo() {
     info.teleport = saved.teleport;
     info.language = saved.language >= 0 ? saved.language : 1;
     info.activitiesWhy = webActivitiesWhy();
+    info.languages = gameLanguages();
     if (d1l_wizard::testerMode()) {  // the Setup button and the next step, worded as the ImGui home words them
         const d1l_wizard::Summary s = d1l_wizard::summary();
         info.setup = "Setup";
@@ -3001,6 +3038,11 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             message.swap(friendsReply);
         }
         if (app.webUi && !message.empty()) app.webUi->postMessageJson(message);
+        return 0;
+    }
+    case kMsgLanguages: {  // syncWebHome() sends the page the list
+        std::lock_guard<std::mutex> g(languagesLock);
+        languageCache.finish(std::move(languagesReply));
         return 0;
     }
 #endif

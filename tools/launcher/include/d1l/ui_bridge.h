@@ -9,8 +9,11 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "d1l/hosted.h"
 
@@ -64,6 +67,31 @@ std::string sanitizeBridgeText(std::string_view raw);
 std::string encodeInitMessage(const InitSnapshot& init);
 std::string encodeUpdateStateMessage(const UpdateSnapshot& state);
 
+// The game language ids this copy of the game has data for, ascending; nullopt: not known, and the page offers every shipped language.
+using GameLanguages = std::optional<std::vector<int>>;
+
+// The base game's and the update's packages folders, with their modification times: what a scan reads, and what tells that it is out of date.
+struct PackageDirs {
+    std::filesystem::path base, update;
+    std::optional<std::filesystem::file_time_type> baseTime, updateTime;
+    bool operator==(const PackageDirs&) const = default;
+};
+// `update` empty: <game>-UPDATE, as linux/d1-launcher.py game_package_dirs. Two stat calls.
+PackageDirs packageDirs(const std::filesystem::path& game, const std::filesystem::path& update);
+// As linux/d1_ui_bridge.py package_languages: the locale in each .pkg file's header. nullopt unless the base folder was fully read (missing,
+// unlistable, no package in it, or one of its packages unreadable); an unreadable update folder or file only adds no language. Slow on a
+// cold disk: not on the UI thread.
+GameLanguages packageLanguages(const PackageDirs& dirs);
+
+// The last scan's answer, one scan at a time. A failed scan is an answer too (nullopt), so those folders are not read again until they change.
+struct GameLanguageCache {
+    std::optional<PackageDirs> scanned, scanning;
+    GameLanguages result;
+    // The answer for `dirs`, nullopt while there is none. `start`: the caller must scan `dirs` now and hand the answer to finish().
+    GameLanguages get(const PackageDirs& dirs, bool& start);
+    void finish(GameLanguages languages);
+};
+
 // The home screen's info panels. An empty string is "not available": the UI says so and nothing is invented.
 struct InfoSnapshot {
     std::string rotation, players, status, news;
@@ -74,6 +102,7 @@ struct InfoSnapshot {
     std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
     std::string setupHint;      // that step's hint
     std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
+    GameLanguages languages;    // left out of the message while unknown
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 
