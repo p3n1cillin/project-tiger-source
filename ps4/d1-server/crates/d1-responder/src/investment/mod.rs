@@ -141,7 +141,8 @@ fn stack_use_knob() -> bool {
 const SYNTHESES: [i16; 3] = [714, 716, 718];
 
 /// A 402 on a STACK item (no instance: `{instanced 0, instance 0, content, n}`) is the use of a consumable, e.g. Heavy
-/// Ammo Synthesis, or the opening of a package. `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
+/// Ammo Synthesis, or the opening of a package (that form is assumed from the synthesis one: no package 402 has been
+/// captured). `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
 /// answers it through the dismantle path, which needs an instance: OK, and nothing changes. Off: as before.
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     on && !item.instanced && item.instance == 0 && (SYNTHESES.contains(&item.index) || packages::is_bag(item.index as u16)) && n > 0

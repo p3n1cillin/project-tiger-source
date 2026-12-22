@@ -179,9 +179,16 @@ fn bag_contents(content: u16, class: u32, seed: u64) -> Vec<Prize> {
     out
 }
 
-/// Open one of the stack of bags `content`. An `Err` leaves `s` to be thrown away, so nothing is
-/// taken unless everything it gives has a place.
+/// Open one of the stack of bags `content`. Nothing is taken unless everything it gives has a
+/// place: an `Err` leaves `s` as it was.
 pub fn open(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Refusal> {
+    let mut after = s.clone();
+    let what = open_in(&mut after, content, template)?;
+    *s = after;
+    Ok(what)
+}
+
+fn open_in(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Refusal> {
     let key = format!("investment.opened.{content}");
     let opened = s.attribute(&key).and_then(|x| x.as_u64()).unwrap_or(0);
     let prizes = bag_contents(content, s.class_type, s.character ^ (u64::from(content) << 20) ^ opened);
@@ -194,6 +201,13 @@ pub fn open(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, R
     for (item, quantity, instanced) in prizes {
         if instanced {
             let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            // Its perks, as a decoded engram's gear gets them.
+            if crate::vendors::cryptarch::engram_sources_on() && crate::vendor::takes_perks(item) {
+                use crate::rewards::item_instance::{fill_absent_grid, ExportedIndex};
+                if let Some(Err(e)) = s.elements.get_mut(&soid).map(|e| fill_absent_grid(e, &ExportedIndex)) {
+                    tracing::warn!("      package item {item}: no grid: {e}");
+                }
+            }
             given.push(format!("{item} as {soid:#x}"));
         } else {
             let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
@@ -400,7 +414,39 @@ mod tests {
             s.give_instance(bag_contents(5333, 0, 0)[0].0, T.to_vec()).unwrap();
         }
         s.minted = vec![0xD100_0000_0000_0b00];
+        let before = s.clone();
         assert_eq!(open(&mut s, 5333, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_full_prize_stack_refuses_and_takes_nothing() {
+        const TREASURE: u16 = 7458;
+        let mut s = snapshot();
+        s.class_type = 0;
+        let (opened, item) = (0..2000u64)
+            .find_map(|n| {
+                let p = bag_contents(TREASURE, 0, s.character ^ (u64::from(TREASURE) << 20) ^ n)[0];
+                (!p.2).then_some((n, p.0))
+            })
+            .expect("a stacked prize");
+        s.set_attribute(&format!("investment.opened.{TREASURE}"), json!(opened));
+        s.give(TREASURE, 1, 99).unwrap();
+        let max = crate::tables::tables().items[&item].max_stack;
+        s.give(item, max, max).unwrap();
+        let before = s.clone();
+        assert_eq!(open(&mut s, TREASURE, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_titan_gets_no_hunter_item_from_a_group() {
+        let classes = |class: u32| -> std::collections::BTreeSet<u8> {
+            let t = crate::tables::tables();
+            (0..3000).flat_map(|seed| bag_contents(7458, class, seed)).filter_map(|p| t.items.get(&p.0).map(|i| i.class)).collect()
+        };
+        assert_eq!(classes(0).into_iter().collect::<Vec<_>>(), [0, 3], "Titan and any-class only");
+        assert!(classes(1).contains(&1), "a Hunter does get Hunter items");
     }
 
     #[test]
