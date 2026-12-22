@@ -465,10 +465,11 @@ export class ActivitySession {
 
   // Item changes become one `rows` message; then the derived signals.
   collect() {
+    if (this.namedMembers) this.changes.push(...this.namedMembers.due(this.runtime.now));
     if (this.changes.length > 0) {
       this.arena?.apply(this.changes);
       if (this.namedMembers) {
-        for (const line of this.namedMembers.apply(this.changes)) this.log(line);
+        for (const line of this.namedMembers.apply(this.changes, this.runtime.now)) this.log(line);
       }
       const changes = this.changes.map((change) => {
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {
@@ -790,6 +791,7 @@ export class ActivitySession {
         this.stateOnly.clear();
         this.reportFlow.on = false;
         this.entered.clear();
+        this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
         r.resetCurrentPhase();
         this.kills?.reset();
