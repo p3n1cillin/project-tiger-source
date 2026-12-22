@@ -114,7 +114,7 @@ a naming aid only, never client-behaviour evidence).
 | `+0x7E` | `0x8080405E` | 8 B = 8 x u8 | node **step selection**, consumed as `byte/255.0` interpolants; each rolled content node (0x40 bytes) names its byte through `+0x28` (`talent-grid-nodes.tsv`), an option node showing `byte % options` | `FUN_00286440`, `FUN_002869B0` | `[C]` |
 | `+0x86` | `0x80801846`[5] | u8 | - (we wrote `1`) | none found | `[U]` |
 | **`+0x88`** | `0x80805A08` | 16 B = 8 x u16 | ⭐ per-instance **stat indices**, keys paired with `+0x98` | `FUN_0028B6E0` writes `+0x88` and `+0x98` together from an 8-byte `{u16,u32}` source | `[C]` |
-| **`+0x98`** | `0x80804EA5` | 32 B = 8 x u32 | ⭐⭐ **per-item stat values**, indexed by position in the definition's stat list at `definition+0x68`; clamped to `definition+0x20` | `0x28CC70` / `0x28CC60` / `0x28CFD0` read/write `+0x98 + i*4` on the element proven by `*(u16*)(uVar9+0x24)` in the same block | `[C]` |
+| **`+0x98`** | `0x80804EA5` | 32 B = 8 x u32 | ⭐⭐ **per-item stat values**, indexed by position in the definition's stat list at `definition+0x68`; clamped to `definition+0x20`. A bounty or quest step keeps its objective values in the same 8 slots, in the order of its objectives (seen in game on 56578, 22 Dec 2026) | `0x28CC70` / `0x28CC60` / `0x28CFD0` read/write `+0x98 + i*4` on the element proven by `*(u16*)(uVar9+0x24)` in the same block | `[C]` |
 
 ⚠ Every remaining `[U]` row is *unsearched*, not proven unread - the scans that produced "no
 consumer found" are blind to indexed array access and to argument-forwarded holders (§14).
