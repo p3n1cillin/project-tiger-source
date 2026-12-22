@@ -41,31 +41,19 @@ pub(super) fn live_order(log: &mut [Touch]) {
     });
 }
 
-/// The `objective` control command (#1228): objective `slot` of a held bounty or quest step set to
-/// `value` (absolute, at most its completion value), in the item's element and the store's record,
-/// which [`turn_in`] checks. A refusal changes nothing.
-pub fn set_objective(s: &mut Snapshot, instance: u64, slot: usize, value: u32) -> Result<(), String> {
-    let content = s.content_of(instance).ok_or_else(|| format!("instance {instance:#x} is not held"))?;
+/// The `objective` control command (#1228): objective `slot` of a bounty's or quest step's element set
+/// to `value` (absolute, at most its completion value). A refusal changes nothing.
+pub fn set_objective(content: u16, element: &mut [u8], slot: usize, value: u32) -> Result<(), String> {
     let def = crate::tables::tables().bounties.get(&content).ok_or_else(|| format!("{content} is not a bounty or quest step"))?;
     let &(_, need) = def.objectives.get(slot).filter(|_| slot < el::OBJECTIVE_COUNT)
         .ok_or_else(|| format!("{content} has no objective {slot} ({} objectives)", def.objectives.len()))?;
     if value > need {
         return Err(format!("{value} is above objective {slot}'s completion value {need}"));
     }
-    let hash = crate::content::item_hash(content).ok_or_else(|| format!("content {content} has no item hash"))?;
-    let mut e = s.elements.get(&instance).filter(|e| e.len() == el::BYTES).cloned()
-        .ok_or_else(|| format!("instance {instance:#x} has no element"))?;
-    el::set_i32(&mut e, el::OBJECTIVES + 4 * slot, value as i32);
-    // Without a record yet, the element's values are what the client has.
-    let mut progress: Vec<u32> = s.bounties.get(&hash).map_or_else(
-        || (0..def.objectives.len().min(el::OBJECTIVE_COUNT)).map(|k| el::u32_at(&e, el::OBJECTIVES + 4 * k)).collect(),
-        |r| r.0.clone(),
-    );
-    progress.resize(def.objectives.len(), 0);
-    progress[slot] = value;
-    let completed = def.objectives.iter().zip(&progress).all(|(&(_, need), &v)| v >= need);
-    s.bounties.insert(hash, (progress, completed));
-    s.set_element(instance, e);
+    if element.len() != el::BYTES {
+        return Err(format!("the element is {} bytes, not {}", element.len(), el::BYTES));
+    }
+    el::set_i32(element, el::OBJECTIVES + 4 * slot, value as i32);
     Ok(())
 }
 
@@ -177,28 +165,19 @@ mod tests {
     }
 
     #[test]
-    fn an_objective_is_set_in_the_element_and_the_record() {
-        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    fn an_objective_is_set_in_its_four_bytes_only() {
         // Quick Drops: one objective, 30.
-        let hash = crate::content::item_hash(7616).unwrap();
-        let mut s = snapshot();
-        with_instance(&mut s, 7616, 0x501, vec![0xAB; el::BYTES]);
-        assert_eq!(s.instances_of(7616), vec![0x501]);
-        let was = s.elements[&0x501].clone();
-        let before = s.clone();
+        let was = vec![0xAB; el::BYTES];
+        let mut e = was.clone();
         for (slot, value) in [(0, 31), (1, 0), (8, 0)] {
-            assert!(set_objective(&mut s, 0x501, slot, value).is_err(), "{slot} {value}");
+            assert!(set_objective(7616, &mut e, slot, value).is_err(), "{slot} {value}");
         }
-        assert!(set_objective(&mut s, 0x999, 0, 1).is_err(), "not held");
-        assert_eq!(s, before);
-        set_objective(&mut s, 0x501, 0, 7).unwrap();
+        assert!(set_objective(7616, &mut [0; 4], 0, 1).is_err(), "not an element");
+        assert_eq!(e, was);
+        set_objective(7616, &mut e, 0, 7).unwrap();
         let mut want = was;
         want[0x98..0x9C].copy_from_slice(&7i32.to_le_bytes());
-        assert_eq!(s.elements[&0x501], want, "only the slot's four bytes change");
-        assert_eq!(s.bounties[&hash], (vec![7], false));
-        assert_eq!(s.log, vec![Touch::Item(0x501)]);
-        set_objective(&mut s, 0x501, 0, 30).unwrap();
-        assert_eq!(s.bounties[&hash], (vec![30], true));
+        assert_eq!(e, want);
     }
 
     #[test]

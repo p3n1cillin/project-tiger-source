@@ -320,7 +320,9 @@ pub mod element {
     /// 8 step bytes, read as `byte % steps` by a random node (`0x285050`).
     pub const STEPS: usize = 0x7E;
     pub const STEP_COUNT: usize = 8;
-    /// 8 `i32` objective values, in the order of the item definition's objectives (#1228).
+    /// A bounty's or quest step's 8 `i32` objective values, in the order of its definition's objectives
+    /// (gear keeps its stat values here). Seen in game on 56578, 22 Dec 2026: 7 of 30 fills the bounty's
+    /// bar by a quarter, 30 completes it (#1228).
     pub const OBJECTIVES: usize = 0x98;
     pub const OBJECTIVE_COUNT: usize = 8;
     pub const BYTES: usize = 0xB8;

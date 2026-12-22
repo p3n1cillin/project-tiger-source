@@ -7183,57 +7183,49 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
 }
 
-/// `objective`: the item element and the store's bounty record change together, then the item goes to
-/// the client as other changed items do (the profile with its `.item`). A failed push puts both back.
+/// `objective`: the held item's element is changed, saved, then pushed with the profile as the store has it
+/// then. The push writer's lock is held throughout, as in [`commit_and_push`]; an item that changed or left
+/// while the codec ran is refused, so nothing another action did is undone.
 fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow::Result<String> {
-    use crate::investment::{bounties, snapshot::Snapshot, store_io};
+    use crate::vendor::{decode_object, encode, oracle_path, unique_name};
     let content = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not in the item table"))?;
-    let object = view(|s| s.chr().profile_object.clone()).flatten().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
-    let held = Snapshot { profile: object, ..Default::default() }.instances_of(content);
-    let &instance = held.first().ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not held"))?;
-    let before = store_io::load(&[instance], 0)?;
-    let mut after = before.clone();
-    bounties::set_objective(&mut after, instance, slot, value).map_err(|e| anyhow::anyhow!(e))?;
-    let (old_element, old_record, profile) = {
+    let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
+    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let (instance, was) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let c = s.chr();
-        (c.items.iter().find(|i| i.soid == instance).map(|i| i.element.clone()), c.bounties.get(&hash).cloned(), c.profile.clone())
+        let object = c.profile_object.clone().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
+        let held = crate::investment::snapshot::Snapshot { profile: object, ..Default::default() }.instances_of(content);
+        let &instance = held.first().ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not held"))?;
+        let was = c.items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
+            .ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
+        (instance, was)
     };
-    let old_element = old_element.ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
-    let profile = profile.ok_or_else(|| anyhow::anyhow!("no served profile"))?;
+    let oracle = oracle_path();
+    let mut object = decode_object(&oracle, "0x80801732", &was, &unique_name("objective-in"))?;
+    crate::investment::bounties::set_objective(content, &mut object, slot, value).map_err(|e| anyhow::anyhow!(e))?;
+    let (element, _) = encode(&oracle, "0x80801732", &object, &unique_name("objective-out"))?;
     let what = format!("objective {hash:#010x} {slot} = {value}");
-    // Encodes first: a codec failure leaves the store as it was.
-    let committed = store_io::commit(&before, &after, &what)?;
-    let pushed = (|| -> anyhow::Result<()> {
-        let element = committed.changes.iter()
-            .find_map(|c| match c {
-                d1_bap::investment_ops::Change::Item { payload, .. } => Some(payload),
-                _ => None,
-            })
-            .ok_or_else(|| anyhow::anyhow!("item {instance:#x} was not encoded"))?;
-        {
-            let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-            let (objectives, completed) = after.bounties[&hash].clone();
-            let acquired = old_record.as_ref().map_or(0, |b| b.acquired);
-            s.put_bounty(Bounty { item_hash: hash, objectives, completed, acquired });
-            s.save(&what)?;
-        }
-        write_push_with_item(&profile, Some((instance, element)))
-    })();
-    if let Err(e) = pushed {
+    let profile = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        s.put_item(instance, &old_element);
-        match old_record {
-            Some(b) => s.put_bounty(b),
-            None => {
-                s.remove_bounty(hash);
-            }
+        swap_element(&mut s, instance, &was, &element)?;
+        if let Err(e) = s.save(&what) {
+            s.put_item(instance, &was);
+            return Err(e);
         }
-        s.save(&format!("{what} undone"))?;
-        return Err(e);
-    }
-    let copies = if held.len() > 1 { format!(" (the first of {} copies held)", held.len()) } else { String::new() };
-    Ok(format!("{what}: item {instance:#x} pushed{copies}"))
+        s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("{what}: saved; no served profile to push it with"))?
+    };
+    write_push_locked(&push, &profile, Some((instance, &element)))
+        .map_err(|e| e.context(format!("{what}: saved, but its push was not written; it is served at the next sign-on")))?;
+    Ok(format!("{what}: item {instance:#x} pushed"))
+}
+
+/// `new` for `was` in a stored item, unless it changed or left the store since `was` was read.
+fn swap_element(s: &mut Store, instance: u64, was: &[u8], new: &[u8]) -> anyhow::Result<()> {
+    let now = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.as_slice());
+    anyhow::ensure!(now == Some(was), "item {instance:#x} changed meanwhile: nothing written, send the command again");
+    s.put_item(instance, new);
+    Ok(())
 }
 
 /// `D1_KILL_XP`: the XP one enemy kill is worth. Off (unset, empty, 0) and above 10000 are refused.
@@ -9415,6 +9407,19 @@ mod tests {
         let mut none = open(&tempdir("signon-none").0, &Sources::default());
         none.set_profile(b"stored", "push");
         assert!(!none.fold_reputation_at_signon(|_| panic!("no reputation, no decode"), |_| panic!("no encode")));
+    }
+
+    #[test]
+    fn an_item_that_changed_or_left_meanwhile_is_not_written_back() {
+        let id = Identity { account: 0xD101_0000_0CCC_A001, character: 0xD101_0000_0CCC_A101, profile: 0xD101_0000_0CCC_A201 };
+        let mut s = Store::in_memory(id, &Sources::default());
+        s.put_item(0x501, &[1]);
+        swap_element(&mut s, 0x501, &[1], &[2]).unwrap();
+        assert!(swap_element(&mut s, 0x501, &[1], &[3]).is_err(), "changed");
+        assert_eq!(s.chr().items.iter().find(|i| i.soid == 0x501).unwrap().element, vec![2]);
+        s.remove_item(0x501);
+        assert!(swap_element(&mut s, 0x501, &[2], &[3]).is_err(), "handed in or thrown away");
+        assert!(!s.chr().items.iter().any(|i| i.soid == 0x501), "it stays gone");
     }
 
     #[test]
