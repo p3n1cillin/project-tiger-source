@@ -124,6 +124,25 @@ class Functions(unittest.TestCase):
         self.assertEqual(run_pwsh(['-File', drv], env).stdout.strip(), '[]')
 
 
+def cleanup_when_released(tmp, seconds=10.0):
+    """Remove a TemporaryDirectory whose files a stopped process may still hold for a moment.
+
+    On Windows a process stopped with Stop-Process can keep its redirected log open for a short
+    time after it is gone, and removing the folder then fails with WinError 32. Retry until the
+    handle is released, then give up quietly: a leftover temporary folder fails no test."""
+    import time
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            tmp.cleanup()
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                shutil.rmtree(tmp.name, ignore_errors=True)
+                return
+            time.sleep(0.2)
+
+
 @unittest.skipUnless(PWSH and WINDOWS, 'the relay double is a .cmd file and the scripts are Windows scripts')
 class FakeRelay(unittest.TestCase):
     """Start-D1Relay against a fake d1-relay: the command line, the ready line, and every way it fails."""
@@ -131,7 +150,7 @@ class FakeRelay(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp = Path(self._tmp.name)
-        self.addCleanup(self._tmp.cleanup)
+        self.addCleanup(cleanup_when_released, self._tmp)
         self.exe = self.tmp / 'd1-relay.cmd'
         self.exe.write_text(FAKE_RELAY)
         self.key = self.tmp / 'tester-key.txt'

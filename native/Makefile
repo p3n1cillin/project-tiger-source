@@ -12,10 +12,36 @@ CFLAGS ?= -O2 -g
 CFLAGS += -fPIE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers -mstackrealign -fno-omit-frame-pointer -Ibuild -Isrc
 LDFLAGS += -pthread -pie -ldl -lm
 NAMES ?=
-SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/shadnet.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/input.c src/hle_net.c src/gpu_capture.c \
+SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
+SRCS += src/d1interp.c
+
 all: d1native gcndis gcnxlate
+
+d1native: src/d1preview.h src/input_timing.h
+
+.PHONY: check-interp
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test
+	./build/interp_test
+	./build/preview_test
+	./build/input_latency_test
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	    env -i ./build/display_cap_test "$$tmp"
+
+build/display_cap_test: tools/display_cap_test.c src/settings.c src/settings.h src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $< src/settings.c -lm
+
+build/input_latency_test: tools/input_latency_test.c src/d1mouse.c
+build/interp_test: tools/interp_test.c
+build/interp_test build/input_latency_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ tools/$(@F).c -pthread -lm
+
+build/preview_test: tools/preview_test.c src/d1preview.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $< -lm
 
 gcndis: tools/gcndis.c src/gcn.c src/gcn.h
 	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -o $@ tools/gcndis.c src/gcn.c
@@ -24,12 +50,47 @@ XLATE = src/gcn_translate.c src/spirv.c src/gcn.c
 gcnxlate: tools/gcnxlate.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h
 	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -o $@ tools/gcnxlate.c $(XLATE) -lm
 
-d1native: build/hle_table.c $(SRCS) src/stub.S src/d1.h src/vk_int.h src/render_int.h src/gcn_translate.h src/spirv.h
-	$(CC) $(CFLAGS) -o $@ $(SRCS) build/hle_table.c build/nid_names.c src/stub.S $(LDFLAGS)
+# One object per source (make -jN builds them side by side; headers are tracked by -MMD), linked
+# with link-time optimisation so small helpers inline across files (memory checks in draw
+# recording, for one). LTO= (empty) turns it off.
+LTO ?= -flto=auto
+OBJS := $(patsubst src/%.c,build/obj/%.o,$(SRCS)) build/obj/hle_table.o build/obj/nid_names.o build/obj/stub.o
+
+build/obj/%.o: src/%.c | build/hle_table.c
+	@mkdir -p build/obj
+	$(CC) $(CFLAGS) $(LTO) -MMD -MP -c -o $@ $<
+build/obj/hle_table.o: build/hle_table.c  # no LTO: it only takes addresses (declared loosely)
+	@mkdir -p build/obj
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/obj/nid_names.o: build/hle_table.c
+	@mkdir -p build/obj
+	$(CC) $(CFLAGS) $(LTO) -c -o $@ build/nid_names.c
+build/obj/stub.o: src/stub.S
+	@mkdir -p build/obj
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+d1native: $(OBJS)
+	$(CC) $(CFLAGS) $(LTO) -o $@ $(OBJS) $(LDFLAGS)
+
+-include $(wildcard build/obj/*.d)
 
 build/hle_table.c: gen_hle.py $(SRCS)
 	@mkdir -p build
 	python3 gen_hle.py build $(SRCS) $(if $(NAMES),--names $(NAMES))
+
+# Run the launcher adapter with a settings-only executable in an empty directory.
+.PHONY: check-settings
+check-settings: build/settings_test
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	cp d1native-emu.sh "$$tmp/"; cp $< "$$tmp/d1native"; \
+	for phase in save reload; do \
+	    env -i PATH="$$PATH" HOME="$$tmp" D1_FPS=60 D1_FPS60=1 D1_USER_NAME=test \
+	        SETTINGS_TEST=$$phase bash "$$tmp/d1native-emu.sh" -g "$$tmp/eboot.bin"; \
+	done
+
+build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.h src/ui.h src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c $(LDFLAGS)
 
 # needs the Vulkan headers/loader (Fedora: vulkan-loader-devel)
 xlate_vktest: tools/xlate_vktest.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h

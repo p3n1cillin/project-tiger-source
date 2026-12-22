@@ -3342,7 +3342,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = the Cryptarch decodes an engram at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
     ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode gives only items sharing a manifest sourceHash with the engram (an engram with none: items with a source some engram has, or none; so no raid-only item), and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
-    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on an ammo synthesis (a stack item, no instance) takes one from that stack and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
+    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis or an inventory package takes one from that stack (a package also gives its guaranteed contents) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
     ("D1_VENDOR_SALES", "<unset>", "vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile"),
     ("D1_VENDOR_PROFILE_OBJ", "<unset>", "the served profile as a decoded C object (purchases add items to it)"),
     ("D1_VENDOR_ITEM_TEMPLATE", "<unset>", "a decoded 0x80801732 item element, the template for bought instances"),
@@ -6470,7 +6470,14 @@ fn take_push_item(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
     }
     let text = std::fs::read_to_string(path.with_extension("soid")).ok()?;
     let soid = u64::from_str_radix(text.trim().trim_start_matches("0x"), 16).ok()?;
+    // Taken before it is checked: the writer waits one second for the file to go, and decoding can take longer.
     let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.sent"));
+    // Another instance's element never goes out, or into the store, under this key.
+    if !player_store::element_fits(soid, &element, player_store::element_instance) {
+        let _ = std::fs::rename(path.with_extension("item.sent"), path.with_extension("item.mismatch"));
+        warn!("      ⛔ profile push: the item beside it is not {soid:#x}'s element; the profile goes alone");
+        return None;
+    }
     Some((soid, element))
 }
 

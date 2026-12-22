@@ -84,10 +84,21 @@ int d1_null_guard(u64 va, const u8* span, u32 site_len, int reg, const u8* norma
                   const u8* skip_code, u32 slen, u64 skip_va, u64* counter);
 void d1_guards_install(void);       // d1guard.c
 void d1_guards_poll(void);
-void d1_rate_boot(void);
+void d1_rate_boot(void);            // d1rate.c: fixed sim rate + decoupled render rate
+int d1_rate_sim(void);              // d1rate.c: fixed simulation tick rate (Hz)
+int d1_interp_boot(void);           // d1interp.c: decoupled fixed-sim + interpolated render
+int d1_interp_enabled(void);
+void d1_mouse_latch_tick(float* in_flight_yaw, float* in_flight_pitch, int reset_only); // d1mouse.c: Phase 4 late-latch
+#include "input_timing.h"
+#define D1_LATE_INPUT_TIMING 1
+typedef struct { u64 yaw_ns, pitch_ns; } MouseTiming;
+MouseTiming d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
+                                    float* in_flight_pitch, int* active_out);
+void d1_mouse_reset_timing(void);
+InputTiming d1_input_take_flip(u64 dcb_array);
 void d1_mem_hugepage_report(void);  // hle_kernel.c
 int d1_vk_device_early(void);       // vk.c
-int d1vk_dmem_back(u64 va, u64 len, int prot);           // d1rate.c: frame rate, run before the game starts
+int d1vk_dmem_back(u64 va, u64 len, int prot);
 
 int d1_flip_immediate(void);       // d1rate.c: present flips as they arrive
 
@@ -126,10 +137,12 @@ int d1_mem_valid(u64 addr, u64 len);
 #define D1_GPU_PAGE (1ull << D1_GPU_PAGE_SHIFT)
 #define D1_GPU_PAGES (1u << 21)
 #define D1_GPU_VA_LIMIT ((u64)D1_GPU_PAGES << D1_GPU_PAGE_SHIFT)  // 32 GiB
-const u32* d1_gpu_pages(u64* gen);  // physical page + 1 for each guest page, 0 = unmapped
 int d1_gpu_regions(u64* gen, u64 (*out)[4], int max);  // current direct maps: {address, length, driver backing id, offset in it}
-u64 d1_dmem_extent(void);  // bytes of direct memory handed out so far
-u64 d1_dmem_size(void);
+// geometry cache (vk.c): [addr, addr+len) is about to be written by the GPU or the command
+// processor (other CPU writes are found by themselves), or its mapping changes
+void d1_geo_drop(u64 addr, u64 len);
+void d1_geo_unmap(u64 addr, u64 len);
+u64 d1_gpu_work_count(void);  // submissions queued for the GPU thread so far (hle_gpu.c)
 #define FILTER_VIDEO_OUT ((s16)-13)
 #define FILTER_GRAPHICS ((s16)-14)
 
@@ -152,10 +165,17 @@ Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
 void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
+// Windows' write watch: fn is called with each written 4 KiB page of [addr, addr+len) since it
+// was last asked (and with every page it cannot answer for); reset returns 0 when it took
+void d1w_written(u64 addr, u64 len, void (*fn)(u64 page, void* arg), void* arg);
+int d1w_watch_reset(u64 addr, u64 len);
 void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code);  // loader.c
 #endif
 
 // D1_WAIT_STATS: d1_ws_now() is 0 when off; d1_ws_add(what, site, t0) books the time since t0 (hle_kernel.c)
+u64 d1_ftl_now(void);        // D1_FRAME_TIMELINE: 0 when off (hle_gpu.c)
+void d1_ftl_gpu_time(u64 tv, u64 ns);  // a batch took ns on the GPU (draw.c)
+void d1_ftl_qsubmit(u64 tl);  // a batch went to the Vulkan queue (draw.c)
 u64 d1_ws_now(void);
 void d1_ws_add(const char* what, u64 ra, u64 t0);
 
@@ -237,8 +257,6 @@ int d1_window_vk_surface(void* instance, void* surface_out);
 
 // renderer front end (render.c)
 void d1_render_draw(const u32* ctx, const u32* sh, const u32* uc, const void* drawinfo);
-void d1_render_flush(void);         // finish the GPU work recorded so far
-void d1_render_gpu_write(u64 addr, u64 len);  // the command stream writes guest memory
 int d1_render_cp_write(u64 addr, const void* src, u64 len);  // 1: the renderer queued the write itself
 int d1_render_ce_dump(u64 addr, const void* src, u64 len); // 1: a private copy was kept for the draws
 int d1_render_label_write(u64 addr, const void* src, u64 len); // same, for fence labels (always queued while draws are pending)
@@ -247,7 +265,6 @@ void d1_render_dma_read(u64 a, void* out, u64 len);  // guest memory as it will 
 int d1_render_dma_overlap(u64 a, u64 len);
 void d1_render_flush_why(int why);  // 1 interrupt, 2 end of submission, 3 DMA copy
 void d1_render_dispatch(const u32* sh, u32 gx, u32 gy, u32 gz, int indirect);
-void d1_render_tex_census(const u32* sh);
 void d1_render_frame(void);
 void d1_render_summary(void);
 int d1_video_display_index(u64 addr);
@@ -261,3 +278,5 @@ void d1_capture_packet(int kind, u32 op, const u32* body, u32 nbody);
 void d1_capture_frame_boundary(u32 buf_idx);
 void d1_capture_note_display(s32 start, void* const* addrs, s32 n, const void* attr);
 void d1_capture_init(void);
+// game memory the CPU wrote where we can see it (file reads): textures there are looked at again
+void d1_draw_note_cpu_write(u64 addr, u64 len);

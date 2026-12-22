@@ -123,6 +123,99 @@ pub fn package_contents(vendor: u8, rank: u32, character: u64, class: u32) -> Co
     c
 }
 
+/// Whether `content` is a package opened from the inventory (a "Mystery Bag").
+pub fn is_bag(content: u16) -> bool {
+    crate::tables::tables().packages.get(&content).is_some_and(|p| p.1)
+}
+
+/// One thing a package can give: `(content, quantity, instanced)`.
+type Prize = (u16, u32, bool);
+
+/// The sale `n` of `vendor` as a prize, if a character of `class` can use it.
+fn prize(vendor: u8, n: u16, class: u32) -> Option<Prize> {
+    let t = crate::tables::tables();
+    let s = sales().get(&(vendor, n))?;
+    let fits = t.items.get(&s.item).is_none_or(|i| i.class == 3 || u32::from(i.class) == class);
+    fits.then(|| (s.item, t.rules.get(&(vendor, n)).map_or(1, |r| r.quantity), s.instanced))
+}
+
+/// What opening the bag `content` gives, from its preview vendor's categories: everything under a
+/// "Guaranteed ... (All)" title, and one pick from the other "Guaranteed" ones together (their
+/// "continued" halves are one list). A vendor with neither "Guaranteed" nor "Possible" titles (the
+/// emote bags) is one list. A sale that is a group ("Armor of Ages") is picked, then one of its own.
+/// "Possible" extras are not given: their odds are unknown. Picks are uniform and seeded
+/// (`package.pick`, stand-in: the live servers rolled it). Empty: nothing is guaranteed.
+fn bag_contents(content: u16, class: u32, seed: u64) -> Vec<Prize> {
+    let t = crate::tables::tables();
+    let Some(&(v, true)) = t.packages.get(&content) else { return Vec::new() };
+    let listed: Vec<(u16, &str)> = (0..t.vendors.get(&v).map_or(0, |v| v.sales)).map(|n| (n, t.category_title(v, n))).collect();
+    let guaranteed = listed.iter().any(|(_, c)| c.starts_with("Guaranteed"));
+    if !guaranteed && listed.iter().any(|(_, c)| c.starts_with("Possible")) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut choices: Vec<Vec<Prize>> = Vec::new();
+    for &(n, title) in &listed {
+        if guaranteed && !title.starts_with("Guaranteed") {
+            continue;
+        }
+        if title.contains("(All)") {
+            out.extend(prize(v, n, class));
+            continue;
+        }
+        let group = sales().get(&(v, n)).and_then(|s| t.packages.get(&s.item));
+        let of_this: Vec<Prize> = match group {
+            Some(&(g, false)) => (0..t.vendors.get(&g).map_or(0, |g| g.sales)).filter_map(|k| prize(g, k, class)).collect(),
+            _ => prize(v, n, class).into_iter().collect(),
+        };
+        if !of_this.is_empty() {
+            choices.push(of_this);
+        }
+    }
+    if !choices.is_empty() {
+        let list = &choices[crate::vendors::pick(seed, choices.len(), 1)[0]];
+        out.push(list[crate::vendors::pick(!seed, list.len(), 1)[0]]);
+    }
+    out
+}
+
+/// Open one of the stack of bags `content`. Nothing is taken unless everything it gives has a
+/// place: an `Err` leaves `s` as it was.
+pub fn open(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Refusal> {
+    let mut after = s.clone();
+    let what = open_in(&mut after, content, template)?;
+    *s = after;
+    Ok(what)
+}
+
+fn open_in(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Refusal> {
+    let key = format!("investment.opened.{content}");
+    let opened = s.attribute(&key).and_then(|x| x.as_u64()).unwrap_or(0);
+    let prizes = bag_contents(content, s.class_type, s.character ^ (u64::from(content) << 20) ^ opened);
+    if prizes.is_empty() {
+        return Err(Refusal::new(Status::NotAvailable, format!("package {content}: nothing is listed as guaranteed")));
+    }
+    // Taken first: the last of a stack frees the slot its contents may need.
+    s.take(content, 1).map_err(|e| Refusal::new(Status::NoFunds, e))?;
+    let mut given = Vec::new();
+    for (item, quantity, instanced) in prizes {
+        if instanced {
+            let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            given.push(format!("{item} as {soid:#x}"));
+        } else {
+            let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
+            let cap = crate::tables::tables().items.get(&item).map_or(cap, |i| cap.min(i.max_stack));
+            let n = s.give(item, quantity, cap).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            if n < quantity {
+                return Err(Refusal::new(Status::NoRoom, format!("content {item}: the stack is full")));
+            }
+            given.push(format!("{n} of {item}"));
+        }
+    }
+    s.set_attribute(&key, json!(opened + 1));
+    Ok(format!("package {content} opened: {} [package.pick]", given.join(", ")))
+}
+
 fn claimed_key(progression: u32) -> String {
     format!("investment.packages.{progression}")
 }
@@ -266,6 +359,87 @@ mod tests {
         assert!(again.contains("already held"), "{again}");
         assert_eq!(s.log, before);
         assert!(interact(&mut s, 9, 500, 0, -1, &[0; 0xB8]).unwrap().contains("no sale"));
+    }
+
+    #[test]
+    fn a_treasure_of_ages_gives_one_item_and_takes_one_from_its_stack() {
+        const TREASURE: u16 = 7458;
+        assert!(is_bag(TREASURE) && !is_bag(7174), "a group inside a bag is not one itself");
+        let mut s = snapshot();
+        s.class_type = 2;
+        assert_eq!(open(&mut s, TREASURE, &T).unwrap_err().status, Status::NoFunds, "an empty stack");
+        s.give(TREASURE, 2, 99).unwrap();
+        s.minted = vec![0xD100_0000_0000_0901];
+        let (item, quantity, instanced) = bag_contents(TREASURE, 2, s.character ^ (u64::from(TREASURE) << 20))[0];
+        let had = s.quantity(item);
+        let what = open(&mut s, TREASURE, &T).unwrap();
+        assert_eq!(s.quantity(TREASURE), 1, "{what}");
+        if instanced {
+            assert_eq!(s.content_of(0xD100_0000_0000_0901), Some(item), "{what}");
+        } else {
+            assert_eq!(s.quantity(item), had + quantity, "{what}");
+        }
+    }
+
+    #[test]
+    fn every_bag_gives_something_or_is_refused_whole() {
+        let t = crate::tables::tables();
+        for (&bag, _) in t.packages.iter().filter(|(_, p)| p.1) {
+            for seed in 0..64 {
+                let prizes = bag_contents(bag, seed as u32 % 3, seed);
+                // Eva's Festival Treasures lists only "Possible" items.
+                assert_eq!(prizes.is_empty(), t.packages[&bag].0 == 98, "bag {bag}");
+                for (item, quantity, _) in prizes {
+                    assert!(quantity > 0 && crate::content::bucket_of(item).and_then(crate::vendor::bucket).is_some(), "bag {bag}: {item}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_bag_with_no_room_for_its_contents_is_refused() {
+        // Sparrow Toolkit: one of five instanced Sparrows (bucket 0x0d).
+        let mut s = snapshot();
+        s.give(5333, 1, 99).unwrap();
+        let (_, count, _) = crate::vendor::bucket(0x0d).unwrap();
+        for k in 0..count {
+            s.minted = vec![0xD100_0000_0000_0A00 + u64::from(k)];
+            s.give_instance(bag_contents(5333, 0, 0)[0].0, T.to_vec()).unwrap();
+        }
+        s.minted = vec![0xD100_0000_0000_0B00];
+        let before = s.clone();
+        assert_eq!(open(&mut s, 5333, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_full_prize_stack_refuses_and_takes_nothing() {
+        const TREASURE: u16 = 7458;
+        let mut s = snapshot();
+        s.class_type = 0;
+        let (opened, item) = (0..2000u64)
+            .find_map(|n| {
+                let p = bag_contents(TREASURE, 0, s.character ^ (u64::from(TREASURE) << 20) ^ n)[0];
+                (!p.2).then_some((n, p.0))
+            })
+            .expect("a stacked prize");
+        s.set_attribute(&format!("investment.opened.{TREASURE}"), json!(opened));
+        s.give(TREASURE, 1, 99).unwrap();
+        let max = crate::tables::tables().items[&item].max_stack;
+        s.give(item, max, max).unwrap();
+        let before = s.clone();
+        assert_eq!(open(&mut s, TREASURE, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_titan_gets_no_hunter_item_from_a_group() {
+        let classes = |class: u32| -> std::collections::BTreeSet<u8> {
+            let t = crate::tables::tables();
+            (0..3000).flat_map(|seed| bag_contents(7458, class, seed)).filter_map(|p| t.items.get(&p.0).map(|i| i.class)).collect()
+        };
+        assert_eq!(classes(0).into_iter().collect::<Vec<_>>(), [0, 3], "Titan and any-class only");
+        assert!(classes(1).contains(&1), "a Hunter does get Hunter items");
     }
 
     #[test]

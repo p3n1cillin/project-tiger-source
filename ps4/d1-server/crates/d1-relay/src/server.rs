@@ -193,9 +193,23 @@ impl ServerState {
         line.push('\n');
         let tmp = dir.join(format!(".{session}.tmp"));
         let dest = dir.join(session);
+        // On Windows the rename can fail for a moment while another process (a virus scanner, an indexer) still
+        // holds the new file, so a failed attempt is tried again until the timeout.
         let write = async {
-            tokio::fs::write(&tmp, line.as_bytes()).await?;
-            tokio::fs::rename(&tmp, &dest).await
+            loop {
+                let r = async {
+                    tokio::fs::write(&tmp, line.as_bytes()).await?;
+                    tokio::fs::rename(&tmp, &dest).await
+                }
+                .await;
+                match r {
+                    Ok(()) => return Ok(()),
+                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(32) => {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
         };
         let r = match tokio::time::timeout(SESSION_MAP_TIMEOUT, write).await {
             Ok(r) => r,

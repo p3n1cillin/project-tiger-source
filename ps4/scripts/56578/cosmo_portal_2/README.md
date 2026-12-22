@@ -103,6 +103,9 @@ of it assist waits (20 s each) where a player would be the real wait.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen
   standing does not hang a phase). Ours.
 - 3 s: the pause before the last phase completes the activity. Ours.
+- The doors: `o_auto_door02` opens at the scan-code volume or after 60 s; `o_basement_door01`,
+  opens when the last Dome C squad is down, or 180 s after it is placed; `o_dome_hive_gate01` and
+  `o_arena_door01/02` open at the start. Stand-ins: neither the times nor which door stands where is in any row or source we have.
 - `end_game(30)`: follows the restored scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of the squads within a phase and which squads belong to which phase: ours (the rows say neither).

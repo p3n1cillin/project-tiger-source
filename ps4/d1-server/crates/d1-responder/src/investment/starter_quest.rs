@@ -547,8 +547,8 @@ mod tests {
     #[test]
     fn a_push_that_did_not_go_out_is_put_back_and_due_again() {
         let who = None;
-        let a = Committed { changes: Vec::new(), profile: Some(vec![1]), account: None };
-        let b = Committed { changes: Vec::new(), profile: Some(vec![2]), account: None };
+        let a = Committed { changes: Vec::new(), profile: Some(vec![1]), object: Vec::new(), account: None };
+        let b = Committed { changes: Vec::new(), profile: Some(vec![2]), object: Vec::new(), account: None };
         queue(who, a);
         queue(who, b);
         let first = take_for(who).unwrap();

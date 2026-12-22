@@ -2039,9 +2039,23 @@ async fn mapped(tag: &str) -> (Managed, std::path::PathBuf) {
     (m, dir)
 }
 
+/// A session's map entry. The relay can write the file a moment after it answers the hello (a
+/// slow runner shows it), so the read waits up to 5 s for a complete file.
 fn map_entry(dir: &std::path::Path, session: &str) -> serde_json::Value {
-    let text = std::fs::read_to_string(dir.join(session)).unwrap_or_else(|e| panic!("no map file for {session}: {e}"));
-    serde_json::from_str(&text).unwrap()
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let read = std::fs::read_to_string(dir.join(session));
+        if let Ok(v) = read.as_deref().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(t).map_err(|e| e.to_string())) {
+            return v;
+        }
+        if std::time::Instant::now() >= deadline {
+            match read {
+                Ok(text) => panic!("map file for {session} is not JSON: {text}"),
+                Err(e) => panic!("no map file for {session}: {e}"),
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn sid(ack: &serde_json::Value) -> String {

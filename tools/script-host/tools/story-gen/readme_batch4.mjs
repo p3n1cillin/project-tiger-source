@@ -122,7 +122,7 @@ const GRAVE = {
   orderLabel: "`capture` except the last phase, which is inferred (above)",
   phases: [
     ["1", "`phase_wisdom`", "`accelerator` (8, the start)", "goto the Lower Citadel", "`enc_wisdom_amb1`", "ready, the bridge squads, then the goto"],
-    ["2", "`phase_lowercitadel`", "`lowercitadel` (40)", "ultra trigger, loot", "`enc_lowercitadel_amb1`", "the trigger, then the loot once the eight steps are dead (ours)"],
+    ["2", "`phase_lowercitadel`", "`lowercitadel` (40)", "ultra trigger, loot", "`enc_lowercitadel_amb1`", "the trigger, then the loot once the key is picked up, or 30 s after the arena is dead (stand-in, ours)"],
     ["3", "`phase_strength`", "`lowercitadel` (40)", "goto Strength, kill", "`enc_strength_m3`", "the goto, then the kill once the squads are dead or a player has reached the objective volume `pt_obj` (stand-in, ours); two music triggers declared"],
     ["4", "`phase_strength_b`", "`strength` (88)", "interact, defend", "`enc_strength_m3`", "the placement object, used once; then the defence, a timed scan that ends when the console's device position reaches 1 (the 56578 reference; only its 90 s length is ours), which completes the activity"],
     ["5", "`phase_strength_complete`", "`strength` (88)", "none (inferred)", "none", "nothing (the activity is completed by the defence phase, as in the 56578 reference); the lifetime's `end_game(30)`"],
@@ -131,10 +131,10 @@ const GRAVE = {
   replay: "`phase_wisdom` begins at 0 s, `phase_lowercitadel` 23, `phase_strength` 69, `phase_strength_b` 115, `phase_strength_complete` 233, `activity_complete` at about 232 s with 8 assists",
   members: 65,
   openValues: "- The defence is the reference's timed scan: its steps, waves and gaps are the 56578 script's, the console reaches 1 about 77 s after the use and the objective ends when it does (the reference's own end condition, a device position); no squad is waited on.\n- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.\n- `o_m3_doors` is opened with the four gates (a route door by its row; ours). The scan console `o_m3_console_scan` is created with the interaction and moved by the scan script once a player has used the placement object, through the reference's own positions (0.3, then 1).\n- Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture shows them activate and says no more).\n",
-  openList: "Open: what completes the loot objective (its loot row and binding are not written); what the interaction's console does; the squads that run does not show change; the music and the wave announcements.",
+  openList: "Open: whether the client drops the key and reports its pickup (not yet seen in game); what the interaction's console does; the squads that run does not show change; the music and the wave announcements.",
   notWritten: [
     "The mission's dialogue and music sequences (the sequence bundle `e2388efa`, the music triggers' effect) and the objectives' own incoming and completion lines beyond waiting on them.",
-    "The loot objective's loot row and its squad binding, the interaction's encounter binding, the climax trigger group and its volume, the wave announcement sequence and every nav point.",
+    "The interaction's encounter binding, the climax trigger group and its volume, the wave announcement sequence and every nav point.",
     "The squads that run does not show change: the landing, hub and reactor squads, the rest of the bridge, the cutter, the wormway, the halls and first waves, the cave ledge, hall, annex, tower and bridge squads, the exploders 3 and 4, the shrieker and the remaining pushes.",
     "The gate and door objects beyond the four placed, the spawn and despawn triggers and monitors, the firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
