@@ -78,7 +78,7 @@ typedef struct {
 //                                 g + mem_table[(g >> 14) & (GCN_MEM_PAGES - 1)]
 //   offset 8:  uint32 vs_user[16] the vertex shader's user SGPRs
 //   offset 72: uint32 ps_user[16] the pixel shader's user SGPRs
-//   offset 136: uint64 vs_flat   guest address of the vertex shader's flattened loads
+//   offset 136: uint64 vs_flat   device address of the vertex shader's flattened loads
 //   offset 144: uint64 ps_flat   ... the pixel shader's
 #define GCN_PUSH_SIZE 152
 #define GCN_PUSH_VS_FLAT 136

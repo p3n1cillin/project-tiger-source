@@ -169,7 +169,9 @@ static struct {
     // shadow copies
     VkBuffer sh_buf;
     VkDeviceMemory sh_mem;
-    u8* sh_map;
+    u8* sh_map;            // the CPU's copy when sh_gpu is set
+    u64 sh_dev;            // its device address
+    u8* sh_gpu;            // the GPU's own memory: each batch's part is copied there before it is submitted
     int sh_ok;
     u32 sh_off, sh_end;
     struct { u64 a, len, s; int slot; } act[MAX_ACTIVE];  // guest range -> its shadow copy; a ring, newest last
@@ -308,6 +310,80 @@ static void hang_report(Slot* sl, const char* who) {
            who, sl->tl, sl->first_draw, sl->first_draw + sl->ndraw, sl->big_n, sl->big_vs, sl->big_ps, o ? b : " -");
 }
 
+// D1_GPU_PASSES: where the GPU's time goes, logged with the other stats ([gpupass]). 1 = per render pass (its
+// targets), 2 = per draw, summed by pixel shader. A mark is a bottom-of-pipe timestamp; the time up to the next
+// mark belongs to its key. Overlapping work goes to whatever finishes last.
+#define GP_MARKS 16384
+#define GP_KEYS 512
+typedef struct { u64 id[4]; u32 w, h; VkFormat fmt, dfmt; int ncol; u64 ns, n, draws; } GpKey;
+static struct {
+    int mode, nkey;
+    VkQueryPool qp[NSLOT];
+    u32 n[NSLOT];
+    u16* key[NSLOT];
+    GpKey k[GP_KEYS];  // [0]: outside passes, or no room for another key
+    u64 ts[GP_MARKS], lost;
+} g_gp;
+static int gp_key(const GpKey* q) {
+    for (int i = 1; i < g_gp.nkey; i++)
+        if (!memcmp(g_gp.k[i].id, q->id, sizeof q->id) && g_gp.k[i].w == q->w && g_gp.k[i].h == q->h) return i;
+    if (g_gp.nkey >= GP_KEYS) return 0;
+    g_gp.k[g_gp.nkey] = *q;
+    return g_gp.nkey++;
+}
+static void gp_mark(int key) {
+    if (!g_gp.mode) return;
+    u32 n = g_gp.n[D.cur];
+    if (n >= GP_MARKS) { g_gp.lost++; return; }
+    vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_gp.qp[D.cur], n);
+    g_gp.key[D.cur][n] = (u16)key;
+    g_gp.n[D.cur] = n + 1;
+}
+static void gp_collect(int slot) {
+    u32 n = g_gp.n[slot];
+    if (!g_gp.mode || n < 2) return;
+    if (vkGetQueryPoolResults(D.dev, g_gp.qp[slot], 0, n, n * 8ull, g_gp.ts, 8, VK_QUERY_RESULT_64_BIT)) return;
+    for (u32 i = 0; i + 1 < n; i++) {
+        GpKey* k = &g_gp.k[g_gp.key[slot][i]];
+        if (g_gp.ts[i + 1] > g_gp.ts[i]) k->ns += (u64)((g_gp.ts[i + 1] - g_gp.ts[i]) * D.ts_period);
+        k->n++;
+    }
+}
+// Copies between passes, by what they are for: the mark before one is its own, the next one is "outside" again.
+static const char* const g_gp_names[] = {"-", "the game's DMA", "inline write", "same memory, another format", "layers added", "target grown",
+                                         "corner of a target", "the game's copy_rect", "target as 3D", "target row as 1D", "texture upload", "stencil for reading", "target back to memory"};
+static void gp_copy(int what) {
+    if (!g_gp.mode) return;
+    GpKey q = {.id = {(u64)what, 0, ~0ull}};
+    int k = gp_key(&q);
+    g_gp.k[k].draws++;
+    gp_mark(k);
+}
+static const char* vk_fmt_name(VkFormat f);
+static void gp_report(double secs) {
+    if (!g_gp.mode || secs <= 0) return;
+    u64 all = 0;
+    for (int i = 0; i < g_gp.nkey; i++) all += g_gp.k[i].ns;
+    d1_log("[gpupass] %.1f ms of GPU work a second, by %s (%d kinds, %lu marks lost):", all / 1e6 / secs,
+           g_gp.mode > 1 ? "pixel shader" : "render pass", g_gp.nkey - 1, g_gp.lost);
+    for (int r = 0; r < 25; r++) {
+        GpKey* b = NULL;
+        for (int i = 0; i < g_gp.nkey; i++) if (g_gp.k[i].ns && (!b || g_gp.k[i].ns > b->ns)) b = &g_gp.k[i];
+        if (!b) break;
+        if (b == g_gp.k) d1_log("[gpupass] %5.1f%% %7.2f ms/s outside passes: copies, clears, uploads", b->ns * 100.0 / all, b->ns / 1e6 / secs);
+        else if (b->id[2] == ~0ull)
+            d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s copy: %s", b->ns * 100.0 / all, b->ns / 1e6 / secs, b->draws / secs, g_gp_names[b->id[0]]);
+        else
+            d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s, %.0f draws/s: %s%lx %ux%u, %d colour %s, depth %s 0x%lx", b->ns * 100.0 / all, b->ns / 1e6 / secs,
+                   b->n / secs, b->draws / secs, g_gp.mode > 1 ? "PS 0x" : "0x", b->id[0], b->w, b->h, b->ncol, vk_fmt_name(b->fmt),
+                   b->dfmt ? vk_fmt_name(b->dfmt) : "-", b->id[1]);
+        b->ns = 0;
+    }
+    for (int i = 0; i < g_gp.nkey; i++) g_gp.k[i].ns = g_gp.k[i].n = g_gp.k[i].draws = 0;
+    g_gp.lost = 0;
+}
+static int g_gp_pass;  // the key of the open pass
+
 // A batch's slot is reused only once the GPU has finished the batch that last used it.
 static void slot_retire(Slot* sl) {
     if (!sl->pending) return;
@@ -322,6 +398,7 @@ static void slot_retire(Slot* sl) {
         if (vkGetQueryPoolResults(D.dev, sl->qp, 0, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && ts[1] > ts[0])
             D.gpu_ns += (u64)((ts[1] - ts[0]) * D.ts_period);
         d1_ftl_gpu_time(sl->tl, (u64)((ts[1] - ts[0]) * D.ts_period));
+        gp_collect((int)(sl - D.slot));
     }
     if (r) { d1_log("[draw] the GPU did not finish a batch (%d); rendering stops", r); D.ok = 0; }
     vkResetFences(D.dev, 1, &sl->fence);
@@ -376,6 +453,7 @@ static void begin_batch(void) {
     if (D.tsok) {
         vkCmdResetQueryPool(D.cb, sl->qp, 0, 2);
         vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, sl->qp, 0);
+        if (g_gp.mode) { vkCmdResetQueryPool(D.cb, g_gp.qp[D.cur], 0, GP_MARKS); g_gp.n[D.cur] = 0; gp_mark(0); }
     }
     memory_barrier();  // after everything earlier on the queue, including batches still running
     D.bb_ns += now_ns() - tb0;
@@ -614,7 +692,24 @@ static void end_rendering(void) {
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
     memory_barrier();
+    gp_mark(0);
     dump_pass_targets();
+}
+
+// Linear targets to copy back into game memory. They wait here until something could read them there (the batch's end, a
+// label, a DMA copy), so a target drawn to in several passes is copied once. Images dropped meanwhile live until the batch is done.
+static struct { VkImage img; VkBuffer buf; VkBufferImageCopy c; u64 a, b; } g_wb[8];
+static int g_nwb;
+static void writeback_flush(void) {
+    if (!g_nwb) return;
+    end_rendering();
+    memory_barrier();
+    gp_copy(12);
+    for (int i = 0; i < g_nwb; i++) vkCmdCopyImageToBuffer(D.cb, g_wb[i].img, VK_IMAGE_LAYOUT_GENERAL, g_wb[i].buf, 1, &g_wb[i].c);
+    gp_mark(0);
+    memory_barrier();
+    D.writebacks += g_nwb;
+    g_nwb = 0;
 }
 
 // Submit the batch being recorded. With wait, also wait until the GPU has finished all work
@@ -627,12 +722,18 @@ static void flush_locked_mode(int wait) {
 }
 static void flush_locked_mode_(int wait) {
     if (D.recording) {
+        writeback_flush();
         end_rendering();
         memset(D.pass_color, 0, sizeof D.pass_color);
         D.pass_depth = NULL;
         Slot* sl = &D.slot[D.cur];
+        gp_mark(0);
         if (sl->timed) vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, sl->qp, 1);
         vkEndCommandBuffer(D.cb);
+        if (D.sh_gpu) {
+            u32 at = (u32)D.cur * SLOT_SHADOW;
+            memcpy(D.sh_gpu + at, D.sh_map + at, D.sh_off - at);
+        }
         memcpy(sl->garbage, D.garbage, D.ngarbage * sizeof D.garbage[0]);
         sl->ngarbage = D.ngarbage;
         D.ngarbage = 0;
@@ -1064,6 +1165,7 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
             if (addr < D.wr[i].b && addr + len > D.wr[i].a) clash = 1;
         VkBuffer buf; u64 off;
         if (clash && !(addr & 3) && !(len & 3) && len <= 65536 && d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
+            writeback_flush();
             end_rendering();
             if (!label && (D.ndma & 511) == 511) dma_prune();
             if (!label && D.ndma < MAX_DMA && (u64)D.up_off + len <= D.up_end) {
@@ -1071,12 +1173,14 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
                 // reads (flattened descriptor loads) then see the value from here on, as the GPU will.
                 memcpy(D.up_map + D.up_off, src, len);
                 VkBufferCopy c = {D.up_off, off, len};
+                gp_copy(2);
                 vkCmdCopyBuffer(D.cb, D.up_buf, buf, 1, &c);
+                gp_mark(0);
                 D.dma[D.ndma] = (typeof(D.dma[0])){addr, addr + len, (u64)(uintptr_t)(D.up_map + D.up_off), D.tl_val + 1, 0, 0};
                 dma_note(&D.dma[D.ndma++]);
                 D.up_off = (u32)((D.up_off + len + 255) & ~255ull);
                 D.cp_staged++;
-            } else vkCmdUpdateBuffer(D.cb, buf, off, len, src);
+            } else { gp_copy(2); vkCmdUpdateBuffer(D.cb, buf, off, len, src); gp_mark(0); }
             memory_barrier();
             D.deferring = 1;
             if (label) D.labels++; else D.deferred++;
@@ -1238,15 +1342,18 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
         D.up_off = (u32)((D.up_off + n + 255) & ~255ull);
         D.dma_staged++;
     }
+    writeback_flush();
     end_rendering();
     // A run of copies with nothing in between needs one barrier between each, not two: the one
     // after the previous copy already orders this one.
     if (!D.bar_tail) memory_barrier();
     else D.dma_bar_saved++;
-    if (fill) vkCmdFillBuffer(D.cb, db, doff, n, val);
+    if (fill) { gp_copy(1); vkCmdFillBuffer(D.cb, db, doff, n, val); gp_mark(0); }
     else {
         VkBufferCopy c = {soff, doff, n};
+        gp_copy(1);
         vkCmdCopyBuffer(D.cb, sb, db, 1, &c);
+        gp_mark(0);
     }
     memory_barrier();
     D.dma[D.ndma] = (typeof(D.dma[0])){dst, dst + n, csrc, D.tl_val + 1, val, fill};
@@ -1350,7 +1457,9 @@ static void carry_alias(Target* from, Target* to) {
     VkImageAspectFlags ta = to->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     if (from->depth == to->depth) {
         VkImageCopy rg = {{fa, 0, 0, 1}, {0, 0, 0}, {ta, 0, 0, 1}, {0, 0, 0}, {to->w, to->h, 1}};
+        gp_copy(3);
         vkCmdCopyImage(D.cb, from->img, VK_IMAGE_LAYOUT_GENERAL, to->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
     } else {  // colour <-> depth goes through a buffer
         VkDeviceSize need = (VkDeviceSize)to->w * to->h * bpp;
         if (need > D.alias_size) {
@@ -1365,10 +1474,14 @@ static void carry_alias(Target* from, Target* to) {
             D.alias_size = need;
         }
         VkBufferImageCopy c1 = {0, 0, 0, {fa, 0, 0, 1}, {0, 0, 0}, {from->w, from->h, 1}};
+        gp_copy(3);
         vkCmdCopyImageToBuffer(D.cb, from->img, VK_IMAGE_LAYOUT_GENERAL, D.alias_buf, 1, &c1);
+        gp_mark(0);
         memory_barrier();
         VkBufferImageCopy c2 = {0, 0, 0, {ta, 0, 0, 1}, {0, 0, 0}, {to->w, to->h, 1}};
+        gp_copy(3);
         vkCmdCopyBufferToImage(D.cb, D.alias_buf, to->img, VK_IMAGE_LAYOUT_GENERAL, 1, &c2);
+        gp_mark(0);
     }
     memory_barrier();
     to->wstamp = from->wstamp;
@@ -1392,7 +1505,9 @@ static void promote_layers(Target* t, u32 need) {
         t->fresh = 0;
         VkImageAspectFlags a = t->depth ? (VK_IMAGE_ASPECT_DEPTH_BIT | (t->aview ? VK_IMAGE_ASPECT_STENCIL_BIT : 0)) : VK_IMAGE_ASPECT_COLOR_BIT;
         VkImageCopy rg = {{a, 0, 0, old.layers}, {0, 0, 0}, {a, 0, 0, old.layers}, {0, 0, 0}, {t->w, t->h, 1}};
+        gp_copy(4);
         vkCmdCopyImage(D.cb, old.img, VK_IMAGE_LAYOUT_GENERAL, t->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
         memory_barrier();
     }
     retire_image(old.img, old.mem, old.view);
@@ -1419,7 +1534,9 @@ static void grow_extent(Target* t, u32 ew, u32 eh) {
         t->fresh = 0;
         VkImageAspectFlags a = t->depth ? (VK_IMAGE_ASPECT_DEPTH_BIT | (t->aview ? VK_IMAGE_ASPECT_STENCIL_BIT : 0)) : VK_IMAGE_ASPECT_COLOR_BIT;
         VkImageCopy rg = {{a, 0, 0, t->layers}, {0, 0, 0}, {a, 0, 0, t->layers}, {0, 0, 0}, {old.w, old.h, 1}};
+        gp_copy(5);
         vkCmdCopyImage(D.cb, old.img, VK_IMAGE_LAYOUT_GENERAL, t->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
         memory_barrier();
     }
     retire_image(old.img, old.mem, old.view);
@@ -1493,16 +1610,17 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
 static int res_raised(void);
 static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
     if (tw >= tg->w && th >= tg->h) return tg->view;
+    int whole = res_raised() && tw * 10 >= tg->w * 7 && th * 10 >= tg->h * 7;
     if (tg->w >= 1024 && tg->h >= 512) {
         static int logged;
         if (logged < 30) {
             logged++;
             d1_log("[target] texture reads %ux%u of the %ux%u target 0x%010lx (format %d)%s", tw, th, tg->w, tg->h, tg->addr, (int)tg->fmt,
-                   res_raised() && tw * 10 >= tg->w * 7 && th * 10 >= tg->h * 7 ? ": whole target used (raised resolution)" : "");
+                   whole ? ": whole target used (raised resolution)" : "");
         }
         // With a raised render resolution, a texture the game still describes at about its old
-        // size (2048x1152 for a 2560x1440 target) means the whole target: the game drew all of it
-        if (res_raised() && tw * 10 >= tg->w * 7 && th * 10 >= tg->h * 7) return tg->view;
+        // size (2048x1152 for a 2560x1440 target) means the whole target
+        if (whole) return tg->view;
     }
     if (tw > tg->w) tw = tg->w;
     if (th > tg->h) th = tg->h;
@@ -1532,7 +1650,9 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
         if (tg->sub_fresh) { image_barrier(tg->sub_img, tg->depth); tg->sub_fresh = 0; }
         VkImageAspectFlags asp = tg->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
         VkImageCopy rg = {{asp, 0, 0, 1}, {0, 0, 0}, {asp, 0, 0, 1}, {0, 0, 0}, {tw, th, 1}};
+        gp_copy(6);
         vkCmdCopyImage(D.cb, tg->img, VK_IMAGE_LAYOUT_GENERAL, tg->sub_img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
         memory_barrier();
         tg->sub_gen = tg->gen;
         D.region_copies++;
@@ -1571,7 +1691,9 @@ int d1_draw_copy_rect(const u32 src[8], const u32 dst[8], u32 sx, u32 sy, u32 dx
             memory_barrier();
             VkImageCopy rg = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {(int32_t)sx, (int32_t)sy, 0},
                               {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {(int32_t)dx, (int32_t)dy, 0}, {w, h, 1}};
+            gp_copy(7);
             vkCmdCopyImage(D.cb, st->img, VK_IMAGE_LAYOUT_GENERAL, dt->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+            gp_mark(0);
             memory_barrier();
             D.wctr++;
             dt->gen++;
@@ -1998,7 +2120,9 @@ static VkImageView target_volume_view(Target* tg, u32 depth) {
         // 2D array layers -> 3D depth slices (allowed since Vulkan 1.1)
         VkImageCopy rg = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, depth}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0},
                           {tg->w, tg->h, depth}};
+        gp_copy(8);
         vkCmdCopyImage(D.cb, tg->img, VK_IMAGE_LAYOUT_GENERAL, tg->vol_img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
         memory_barrier();
         tg->vol_gen = tg->gen;
     }
@@ -2041,7 +2165,9 @@ static VkImageView target_row_view(Target* tg, const u32 t[8], int arr) {
         if (tg->fresh) { image_barrier(tg->img, 0); tg->fresh = 0; }
         if (tg->row_fresh) { image_barrier(tg->row_img, 0); tg->row_fresh = 0; }
         VkImageCopy rg = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {w, 1, 1}};
+        gp_copy(9);
         vkCmdCopyImage(D.cb, tg->img, VK_IMAGE_LAYOUT_GENERAL, tg->row_img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
         memory_barrier();
         tg->row_gen = tg->gen;
         D.tex_row_copies++;
@@ -2542,7 +2668,9 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
     }
     D.tex_upload_bytes += o - D.ts_off;
     D.ts_off = (u32)o;
+    gp_copy(10);
     vkCmdCopyBufferToImage(D.cb, D.ts_buf, x->img, VK_IMAGE_LAYOUT_GENERAL, L->levels, rg);
+    gp_mark(0);
     memory_barrier();
     return 0;
 }
@@ -2672,17 +2800,23 @@ static VkImageView stencil_copy_view(Target* tg) {
         if (tg->s8_fresh) { image_barrier(tg->s8_img, 0); tg->s8_fresh = 0; }
         memory_barrier();
         VkBufferImageCopy c = {0, 0, 0, {VK_IMAGE_ASPECT_STENCIL_BIT, 0, 0, 1}, {0, 0, 0}, {tg->w, tg->h, 1}};
+        gp_copy(11);
         vkCmdCopyImageToBuffer(D.cb, tg->img, VK_IMAGE_LAYOUT_GENERAL, g_s8_buf, 1, &c);
+        gp_mark(0);
         memory_barrier();
         c.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        gp_copy(11);
         vkCmdCopyBufferToImage(D.cb, g_s8_buf, tg->s8_img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+        gp_mark(0);
         memory_barrier();
         static int ones = -1;
         if (ones < 0) { ones = getenv("D1_STENCIL_ONES") != NULL; if (ones) d1_log("[draw] D1_STENCIL_ONES: shaders that read the stencil see every bit set (test only)"); }
         if (ones) {  // test switch: every stencil bit set, to tell a wrong stencil from a wrong light
             VkClearColorValue cv = {.uint32 = {255, 255, 255, 255}};
             VkImageSubresourceRange rg = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            gp_copy(11);
             vkCmdClearColorImage(D.cb, tg->s8_img, VK_IMAGE_LAYOUT_GENERAL, &cv, 1, &rg);
+            gp_mark(0);
             memory_barrier();
         }
         tg->s8_gen = tg->gen;
@@ -2792,6 +2926,13 @@ static void ensure_pass(Target* const* col, const u32* slice, Target* dep) {
         }
     }
     VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, 0, {{0, 0}, {rw, rh}}, 1, 0, nca, ca, dep ? &da : NULL, dep && dep->aview ? &da : NULL};
+    if (g_gp.mode) {
+        GpKey q = {.w = rw, .h = rh, .ncol = (int)nca, .dfmt = dep ? dep->fmt : 0};
+        for (u32 i = nca; i-- > 0;) if (col[i]) { q.id[0] = col[i]->addr; q.fmt = col[i]->fmt; }
+        q.id[1] = dep ? dep->addr : 0; q.id[2] = nca;
+        g_gp_pass = gp_key(&q);
+        gp_mark(g_gp_pass);
+    }
     vkCmdBeginRendering(D.cb, &ri);
     D.rendering = 1;
     D.bar_tail = 0;
@@ -3258,6 +3399,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             if (fv) flat_compare(vs, (const u32*)(D.sh_map + (fv - SHADOW_VA)), uv, "VS");
             if (fp) flat_compare(ps, (const u32*)(D.sh_map + (fp - SHADOW_VA)), up, "PS");
         }
+        fv = fv ? D.sh_dev + (fv - SHADOW_VA) : d1vk_zero_page();  // no block: zeros
+        fp = fp ? D.sh_dev + (fp - SHADOW_VA) : d1vk_zero_page();
         memcpy(push + GCN_PUSH_VS_FLAT, &fv, 8);
         memcpy(push + GCN_PUSH_PS_FLAT, &fp, 8);
     }
@@ -3376,6 +3519,14 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         sl->ndraw++;
         if ((u64)count * inst > sl->big_n) { sl->big_n = (u64)count * inst; sl->big_vs = r[0]; sl->big_ps = r[1]; }
     }
+    if (g_gp.mode > 1) {
+        GpKey q = g_gp.k[g_gp_pass];
+        q.id[3] = q.id[1]; q.id[1] = q.dfmt ? q.id[1] : 0; q.id[2] = q.id[0]; q.id[0] = ps ? ps->addr : 0;
+        q.ns = q.n = q.draws = 0;
+        int k = gp_key(&q);
+        g_gp.k[k].draws++;
+        gp_mark(k);
+    } else if (g_gp.mode) g_gp.k[g_gp_pass].draws++;
     if (indexed) {
         vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
         vkCmdDrawIndexed(D.cb, count, inst, 0, 0, 0);
@@ -3411,14 +3562,16 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             VkBuffer gb;
             u64 go;
             if (d1_vk_guest_buffer(col[i]->addr, len, &gb, &go)) continue;
-            end_rendering();
-            memory_barrier();
             VkBufferImageCopy c = {go, pitch, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {col[i]->w, col[i]->h, 1}};
-            vkCmdCopyImageToBuffer(D.cb, col[i]->img, VK_IMAGE_LAYOUT_GENERAL, gb, 1, &c);
-            memory_barrier();
+            int k = 0;
+            while (k < g_nwb && (g_wb[k].img != col[i]->img || g_wb[k].buf != gb || memcmp(&g_wb[k].c, &c, sizeof c))) k++;
+            if (k < g_nwb) continue;
+            u64 a = col[i]->addr, b = a + len;
+            for (k = 0; k < g_nwb && (g_wb[k].a >= b || a >= g_wb[k].b); k++) {}
+            if (g_nwb == 8 || k < g_nwb) writeback_flush();  // full, or the same memory from another image: keep the order
+            g_wb[g_nwb].img = col[i]->img; g_wb[g_nwb].buf = gb; g_wb[g_nwb].a = a; g_wb[g_nwb].b = b; g_wb[g_nwb++].c = c;
             tex_note_write(col[i]->addr, len);
             if (D.nwr < MAX_WRITES) { D.wr[D.nwr].a = col[i]->addr; D.wr[D.nwr].b = col[i]->addr + len; D.nwr++; }
-            D.writebacks++;
         }
     }
     if (dep && ((dctl & 4) || ((dctl & 1) && dep->aview && (ctx[0x10C] >> 16 & 0xff)))) { dep->gen++; dep->wstamp = D.wctr; }  // depth or stencil written
@@ -3574,6 +3727,14 @@ int d1_draw_init(void) {
             VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, 2};
             if (vkCreateQueryPool(D.dev, &qi, NULL, &D.slot[i].qp)) D.tsok = 0;
         }
+        const char* gp = getenv("D1_GPU_PASSES");
+        g_gp.mode = gp && D.tsok ? atoi(gp) : 0;
+        g_gp.nkey = 1;
+        for (int i = 0; i < NSLOT && g_gp.mode; i++) {
+            VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, GP_MARKS};
+            g_gp.key[i] = malloc(GP_MARKS * sizeof *g_gp.key[i]);
+            if (!g_gp.key[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.qp[i])) g_gp.mode = 0;
+        }
         D.t_last = now_ns();
     }
     // one descriptor set layout: images at 0..31, samplers at 32..63 (vertex and pixel ranges)
@@ -3663,10 +3824,18 @@ int d1_draw_init(void) {
             vkGetBufferMemoryRequirements(D.dev, D.sh_buf, &smr);
             VkMemoryAllocateInfo sai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &saf, smr.size,
                                         d1vk_find_mem(smr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
-            if (vkAllocateMemory(D.dev, &sai, NULL, &D.sh_mem) == VK_SUCCESS && vkBindBufferMemory(D.dev, D.sh_buf, D.sh_mem, 0) == VK_SUCCESS &&
+            u32 host = sai.memoryTypeIndex, win = d1vk_find_window(smr.memoryTypeBits);
+            u8* cpu = win != ~0u ? malloc(SHADOW_SIZE) : NULL;
+            if (cpu) sai.memoryTypeIndex = win;
+            VkResult ar = vkAllocateMemory(D.dev, &sai, NULL, &D.sh_mem);
+            if (ar && cpu) { free(cpu); cpu = NULL; sai.memoryTypeIndex = host; ar = vkAllocateMemory(D.dev, &sai, NULL, &D.sh_mem); }
+            if (ar == VK_SUCCESS && vkBindBufferMemory(D.dev, D.sh_buf, D.sh_mem, 0) == VK_SUCCESS &&
                 vkMapMemory(D.dev, D.sh_mem, 0, SHADOW_SIZE, 0, (void**)&D.sh_map) == VK_SUCCESS) {
                 VkBufferDeviceAddressInfo da = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, D.sh_buf};
-                d1vk_set_extra_map(SHADOW_VA, SHADOW_SIZE, vkGetBufferDeviceAddress(D.dev, &da));
+                D.sh_dev = vkGetBufferDeviceAddress(D.dev, &da);
+                d1vk_set_extra_map(SHADOW_VA, SHADOW_SIZE, D.sh_dev);
+                if (cpu) { D.sh_gpu = D.sh_map; D.sh_map = cpu; }
+                d1_log("[draw] per-draw data in %s memory", cpu ? "the GPU's" : "system");
                 D.sh_ok = d1vk_extra_ok();
             }
         }
@@ -3723,6 +3892,7 @@ void d1_draw_stats(void) {
             d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)",
                    span / 1e9, D.wait_ns * pct, D.rec_ns * pct);
     }
+    gp_report(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = D.n_snap = D.n_snapcopy = D.snap_bytes = 0;
     D.t_last = t;

@@ -143,6 +143,8 @@ Useful environment variables:
 | `D1_VERBOSE=0` | quieter: no file or thread logging |
 | `D1_TIMER_RES=0` | Windows: leave the system timer at 15.6 ms (default raises it to 0.5 ms and opts out of power throttling) |
 | `D1_WAIT_STATS=1` | log blocked time per HLE wait site and thread with the other stats (`[waitsite]`, `[waitthread]`); on Windows `[cpu]` lists per-thread CPU too |
+| `D1_GPU_WINDOW=0` | keep per-draw data and the address table in system memory, instead of the part of the GPU's memory the CPU can write |
+| `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` sums it per pixel shader instead (more marks, so the total is a little higher) |
 | `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
 | `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
@@ -322,7 +324,7 @@ Not yet tested in the game, or between two PCs.
 - `src/vk.c`: Vulkan device, window presentation, guest memory import
 - `src/render.c`: renderer front end (live shader translation, logging for the next steps)
 - `src/draw.c`: draw execution (targets, pipelines, descriptors, GCN state -> Vulkan)
-- `tools/`: gcndis, gcnxlate, xlate_vktest
+- `tools/`: gcndis, gcnxlate, xlate_vktest, lock_test (the Windows locks)
 - `src/shadnet.c`: the shadNet client (sign-in, web API token, notifications)
 - `src/hle_net.c`: sockets, epoll, resolver, NetCtl, NP sign-in state, HTTP/HTTPS client
 - `d1native-emu.sh`: runs d1native from Project Tiger's `d1-linux.sh` (`run` or `hosted`)

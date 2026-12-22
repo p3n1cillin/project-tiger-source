@@ -95,6 +95,15 @@ static u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
     return ~0u;
 }
 
+// Memory of the GPU's own that the CPU can write (the PCI window: 256 MB, or all of it with resizable BAR). Shaders
+// read it without crossing the bus. The CPU must never read it: that is uncached and very slow. ~0u: none, or
+// D1_GPU_WINDOW=0.
+u32 d1vk_find_window(u32 bits) {
+    const char* e = getenv("D1_GPU_WINDOW");
+    if (e && *e == '0') return ~0u;
+    return find_mem(bits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+}
+
 static int has_ext(VkExtensionProperties* e, u32 n, const char* name) {
     for (u32 i = 0; i < n; i++)
         if (!strcmp(e[i].extensionName, name)) return 1;
@@ -390,8 +399,8 @@ static int sync_memory(void) {
     if (g_nbk) removed += backings_release(g_regions, n, max_id, &idle);
     // page table: everything unmapped reads the zero page. Built aside and copied entry by entry
     // where it changed, so the GPU never sees a mapped page pass through "unmapped".
-    static u64* scratch;
-    if (!scratch) scratch = malloc((size_t)D1_GPU_PAGES * 8);
+    static u64 *scratch, *last;  // last: what the table holds, so it is never read back
+    if (!scratch) { scratch = malloc((size_t)D1_GPU_PAGES * 8); last = calloc(D1_GPU_PAGES, 8); }
     for (u32 p = 0; p < D1_GPU_PAGES; p++) scratch[p] = vk.dummy_dev - ((u64)p << D1_GPU_PAGE_SHIFT);
     for (int i = 0; i < vk.nimp; i++) {
         u64 first = vk.imp[i].va >> D1_GPU_PAGE_SHIFT, last = (vk.imp[i].va + vk.imp[i].len - 1) >> D1_GPU_PAGE_SHIFT;
@@ -409,7 +418,7 @@ static int sync_memory(void) {
                 scratch[p] = extra.dev - extra.va;
     }
     for (u32 p = 0; p < D1_GPU_PAGES; p++)
-        if (vk.table[p] != scratch[p]) __atomic_store_n(&vk.table[p], scratch[p], __ATOMIC_RELAXED);
+        if (last[p] != scratch[p]) { last[p] = scratch[p]; __atomic_store_n(&vk.table[p], scratch[p], __ATOMIC_RELAXED); }
     if (added || removed || failed)
         d1_log("[vk] guest GPU memory: %d maps (%lu MiB, %lu MiB of it driver memory)%s%s", vk.nimp, vk.imported_bytes >> 20, g_bk_bytes >> 20,
                removed ? ", some released" : "", failed ? ", some FAILED (see above)" : "");
@@ -442,6 +451,7 @@ int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     return -1;
 }
 u64 d1_vk_mem_table(void) { return vk.table_dev; }
+u64 d1vk_zero_page(void) { return vk.dummy_dev; }
 VkDevice d1vk_device(void) { return vk.dev; }
 int d1vk_has_timeline(void) { return vk.timeline; }
 VkPhysicalDevice d1vk_physical(void) { return vk.pd; }
@@ -584,7 +594,12 @@ static int dev_init(void) {
         vkGetBufferMemoryRequirements(vk.dev, *bufs[i], &mr);
         VkMemoryAllocateInfo tai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &af, mr.size,
                                     find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
-        CK(vkAllocateMemory(vk.dev, &tai, NULL, mems[i]));
+        u32 host = tai.memoryTypeIndex, win = d1vk_find_window(mr.memoryTypeBits);
+        if (win != ~0u) tai.memoryTypeIndex = win;
+        VkResult ar = vkAllocateMemory(vk.dev, &tai, NULL, mems[i]);
+        if (ar && win != ~0u) { tai.memoryTypeIndex = host; ar = vkAllocateMemory(vk.dev, &tai, NULL, mems[i]); }
+        CK(ar);
+        if (!i) d1_log("[vk] address table in %s memory", tai.memoryTypeIndex == host ? "system" : "the GPU's");
         CK(vkBindBufferMemory(vk.dev, *bufs[i], *mems[i], 0));
         CK(vkMapMemory(vk.dev, *mems[i], 0, sizes[i], 0, &maps[i]));
         memset(maps[i], 0, sizes[i]);

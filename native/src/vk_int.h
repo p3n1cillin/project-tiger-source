@@ -49,7 +49,9 @@ VkQueue d1vk_queue(void);
 u32 d1vk_queue_family(void);
 pthread_mutex_t* d1vk_lock(void);  // held around every queue submission
 u32 d1vk_find_mem(u32 bits, VkMemoryPropertyFlags want);
+u32 d1vk_find_window(u32 bits);
 u64 d1vk_mem_table(void);          // device address of the GPU page table
+u64 d1vk_zero_page(void);          // device address of a page of zeros
 void d1vk_sync_memory(void);       // import new game mappings, refresh the page table
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off);
 

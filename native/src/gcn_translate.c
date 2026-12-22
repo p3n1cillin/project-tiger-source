@@ -269,6 +269,21 @@ static SpvId mem_load(T* t, SpvId a64, SpvId byte_off) {  // u32 at a64 + byte_o
     SpvId p = emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, mem_xlate(t, a));
     return emit(t, SpvOpLoad, t->t_u32, 3, p, SpvMemoryAccessAligned, 4);
 }
+// n u32s in a row from a64 + byte_off. The page table is read for the first and the last one only: the ones between
+// are on one of those two pages (n <= 16, a page is 16 KiB).
+static void mem_loads(T* t, SpvId a64, SpvId byte_off, int n, SpvId* out) {
+    if (n == 1) { out[0] = mem_load(t, a64, byte_off); return; }
+    SpvId a = emit(t, SpvOpIAdd, t->t_u64, 2, a64, emit(t, SpvOpUConvert, t->t_u64, 1, byte_off));
+    SpvId first = mem_xlate(t, a), last = mem_xlate(t, emit(t, SpvOpIAdd, t->t_u64, 2, a, spv_const_u64(&t->m, 4 * (n - 1))));
+    SpvId back = emit(t, SpvOpISub, t->t_u64, 2, last, spv_const_u64(&t->m, 4 * (n - 1)));  // where the last page's run would start
+    SpvId in_page = emit(t, SpvOpBitwiseAnd, t->t_u32, 2, emit(t, SpvOpUConvert, t->t_u32, 1, a), ku(t, (1u << GCN_MEM_PAGE_SHIFT) - 4));
+    for (int i = 0; i < n; i++) {
+        SpvId same = emit(t, SpvOpULessThan, t->t_bool, 2, in_page, ku(t, (1u << GCN_MEM_PAGE_SHIFT) - 4 * i));
+        SpvId p = i ? sel(t, t->t_u64, same, first, back) : first;
+        if (i) p = emit(t, SpvOpIAdd, t->t_u64, 2, p, spv_const_u64(&t->m, 4 * i));
+        out[i] = emit(t, SpvOpLoad, t->t_u32, 3, emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, p), SpvMemoryAccessAligned, 4);
+    }
+}
 
 // ------------------------------------------------------------------------------------------
 // descriptors: where s[i..i+n) came from
@@ -360,7 +375,7 @@ static int sampler_res(T* t, unsigned ssamp) {
 
 // ------------------------------------------------------------------------------------------
 // flattening (see GcnFlat)
-static SpvId flat_base(T* t) {
+static SpvId flat_base(T* t) {  // a device address: no page table in between
     SpvId p = emit(t, SpvOpAccessChain, spv_ptr(&t->m, SpvStoragePushConstant, t->t_u64), 2, t->push_var, ku(t, t->ps ? 3 : 2));
     return emit(t, SpvOpLoad, t->t_u64, 1, p);
 }
@@ -438,10 +453,10 @@ static void do_smrd(T* t, const GcnInst* in) {
     }
     SpvId vals[16];
     SpvId fb = at >= 0 ? flat_base(t) : 0;
-    for (int i = 0; i < n; i++) {
-        if (at >= 0) { vals[i] = mem_load(t, fb, ku(t, (at + i) * 4)); continue; }
-        SpvId o = is_const ? ku(t, const_off + i * 4) : emit(t, SpvOpIAdd, t->t_u32, 2, byteoff, ku(t, i * 4));
-        vals[i] = mem_load(t, base, o);
+    if (at < 0) mem_loads(t, base, byteoff, n, vals);
+    else for (int i = 0; i < n; i++) {
+        SpvId p = emit(t, SpvOpIAdd, t->t_u64, 2, fb, spv_const_u64(&t->m, (at + i) * 4));
+        vals[i] = emit(t, SpvOpLoad, t->t_u32, 3, emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, p), SpvMemoryAccessAligned, 4);
     }
     for (int i = 0; i < n; i++) {
         sset(t, sdst + i, vals[i]);
@@ -1132,15 +1147,14 @@ static void do_mubuf(T* t, const GcnInst* in) {
     int have = 0;
     if (dword || dfmt == 0 || DF[dfmt].n == 0 || dfmt == 6 || dfmt == 7) {
         // raw dwords
-        for (int i = 0; i < ncomp; i++) comp[i] = mem_load(t, base, emit(t, SpvOpIAdd, t->t_u32, 2, off, ku(t, i * 4)));
+        mem_loads(t, base, off, ncomp, comp);
         have = ncomp;
         if (fmt) for (int i = 0; i < 4; i++) dsel[i] = 4 + i;
     } else {
         uint32_t total = 0;
         for (int i = 0; i < DF[dfmt].n; i++) total += DF[dfmt].bits[i];
         SpvId words[4];
-        for (uint32_t i = 0; i < (total + 31) / 32; i++)
-            words[i] = mem_load(t, base, emit(t, SpvOpIAdd, t->t_u32, 2, off, ku(t, i * 4)));
+        mem_loads(t, base, off, (int)(total + 31) / 32, words);
         uint32_t bo = 0;
         for (int i = 0; i < DF[dfmt].n; i++) {
             uint32_t b = DF[dfmt].bits[i];

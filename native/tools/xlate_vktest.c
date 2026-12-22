@@ -154,7 +154,7 @@ int main(int argc, char** argv) {
     if (argc > 1) return compile_capture(dev, argv[1]);
 
     // "guest memory": one buffer, guest address 0x1000 = start of the buffer
-    VkBufferCreateInfo bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, 0, 0, 4096,
+    VkBufferCreateInfo bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, 0, 0, 0x5000,
                               VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
     VkBuffer gbuf;
     CK(vkCreateBuffer(dev, &bci, 0, &gbuf));
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
     CK(vkAllocateMemory(dev, &mai, 0, &gmem));
     CK(vkBindBufferMemory(dev, gbuf, gmem, 0));
     float* g;
-    CK(vkMapMemory(dev, gmem, 0, 4096, 0, (void**)&g));
+    CK(vkMapMemory(dev, gmem, 0, 0x5000, 0, (void**)&g));
     float vsdata[4] = {0.25f, 0.5f, 0.75f, 1.0f}, psdata[4] = {2, 2, 2, 1};
     memcpy(g, vsdata, 16);
     memcpy(g + 4, psdata, 16);
@@ -262,19 +262,27 @@ int main(int argc, char** argv) {
         memset(ps_user, 0, sizeof ps_user);
         ps_user[0] = 0x1020;
     }
+    if (getenv("STRADDLE")) {  // the vertex shader's four dwords lie across two guest pages that are not next to each other
+        for (int i = 0x2f00; i < 0x5000; i += 4) g[i / 4] = 9;
+        memcpy((char*)g + 0x2ffc, vsdata, 4);
+        memcpy((char*)g + 0x4800, vsdata + 1, 12);
+        table[1] = gaddr + 0x4800 - 0x4000;
+        vs_user[0] = 0x3ffc;
+    }
     memcpy(push + GCN_PUSH_VS_USER, vs_user, sizeof vs_user);
     memcpy(push + GCN_PUSH_PS_USER, ps_user, sizeof ps_user);
     // flattened loads: fill each stage's block as the renderer does (single-level refs here)
     for (int st_ = 0; st_ < 2; st_++) {
         const uint32_t* user = st_ ? ps_user : vs_user;
-        uint64_t blk = 0x1000 + 1024 + st_ * 256;  // guest address of the block
+        uint64_t blk = 0x1000 + 1024 + st_ * 256;  // guest address of the block here; the shader gets its device address
         uint32_t* bp = (uint32_t*)((char*)g + (blk - 0x1000));
         for (int i = 0; i < g_nflat[st_]; i++) {
             const GcnFlat* f = &g_flat[st_][i];
             uint64_t p = user[f->ref.user] | (uint64_t)(user[f->ref.user + 1] & 0xff) << 32;
             uint64_t a = p + f->ref.offs[f->ref.nlevels - 1];
-            memcpy(bp + f->at, (char*)g + (a - 0x1000), f->dwords * 4);
+            for (int d = 0; d < f->dwords; d++) bp[f->at + d] = *(uint32_t*)((char*)g + (a + d * 4 >= 0x4000 ? a + d * 4 - 0x4000 + 0x4800 : a + d * 4 - 0x1000));
         }
+        blk = gaddr + (blk - 0x1000);
         if (g_nflat[st_]) memcpy(push + (st_ ? GCN_PUSH_PS_FLAT : GCN_PUSH_VS_FLAT), &blk, 8);
     }
     vkCmdPushConstants(cb, pl, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, GCN_PUSH_SIZE, push);

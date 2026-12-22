@@ -203,6 +203,61 @@ int d1w_clock_gettime(int clk, struct timespec* ts) {
     default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
     }
 }
+// Locks (d1_win.h). A normal mutex is the bare SRW lock; the other two kinds also keep the owning thread.
+int d1w_mutex_lock(d1w_mutex_t* m) {
+    DWORD me = m->type ? GetCurrentThreadId() : 0;
+    if (me && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+        if (m->type != PTHREAD_MUTEX_RECURSIVE) return EDEADLK;
+        m->count++;
+        return 0;
+    }
+    AcquireSRWLockExclusive((SRWLOCK*)&m->srw);
+    if (me) { __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED); m->count = 1; }
+    return 0;
+}
+int d1w_mutex_trylock(d1w_mutex_t* m) {
+    DWORD me = m->type ? GetCurrentThreadId() : 0;
+    if (me && __atomic_load_n(&m->owner, __ATOMIC_RELAXED) == me) {
+        if (m->type != PTHREAD_MUTEX_RECURSIVE) return EBUSY;
+        m->count++;
+        return 0;
+    }
+    if (!TryAcquireSRWLockExclusive((SRWLOCK*)&m->srw)) return EBUSY;
+    if (me) { __atomic_store_n(&m->owner, me, __ATOMIC_RELAXED); m->count = 1; }
+    return 0;
+}
+int d1w_mutex_unlock(d1w_mutex_t* m) {
+    if (m->type) {
+        if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != GetCurrentThreadId()) return EPERM;
+        if (--m->count) return 0;
+        __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
+    }
+    ReleaseSRWLockExclusive((SRWLOCK*)&m->srw);
+    return 0;
+}
+int d1w_cond_wait(d1w_cond_t* c, d1w_mutex_t* m, const struct timespec* deadline) {
+    DWORD ms = INFINITE;
+    if (deadline) {
+        struct timespec now;
+        filetime_to_ts(&now);
+        s64 ns = ((s64)deadline->tv_sec - now.tv_sec) * 1000000000ll + deadline->tv_nsec - now.tv_nsec;
+        if (ns <= 0) return ETIMEDOUT;
+        s64 up = (ns + 999999) / 1000000;
+        ms = up > 0x7fffffff ? 0x7fffffff : (DWORD)up;
+    }
+    unsigned owner = m->owner;
+    int count = m->count;
+    if (m->type) __atomic_store_n(&m->owner, 0, __ATOMIC_RELAXED);
+    BOOL ok = SleepConditionVariableSRW((CONDITION_VARIABLE*)&c->cv, (SRWLOCK*)&m->srw, ms, 0);
+    DWORD err = ok ? 0 : GetLastError();
+    if (m->type) { __atomic_store_n(&m->owner, owner, __ATOMIC_RELAXED); m->count = count; }
+    return ok ? 0 : err == ERROR_TIMEOUT ? ETIMEDOUT : EINVAL;
+}
+int d1w_cond_wake(d1w_cond_t* c, int all) {
+    if (all) WakeAllConditionVariable((CONDITION_VARIABLE*)&c->cv);
+    else WakeConditionVariable((CONDITION_VARIABLE*)&c->cv);
+    return 0;
+}
 // CPU time per thread of this process (the [cpu] line): tid, user+kernel in 100 ns units, thread name. Returns the count.
 #include <tlhelp32.h>
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name) {
@@ -234,8 +289,8 @@ int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, cha
     CloseHandle(snap);
     return n;
 }
-// D1_TIMER_RES (default on, 0 = off): without it every timed pthread wait (cond/sema/eventflag/equeue go through
-// winpthreads) rounds up to the 15.6 ms system tick, so a 1 ms wait costs a frame.
+// D1_TIMER_RES (default on, 0 = off): without it every timed wait (cond/sema/eventflag/equeue) rounds up to the
+// 15.6 ms system tick, so a 1 ms wait costs a frame.
 void d1w_timer_init(void) {
     const char* k = getenv("D1_TIMER_RES");
     if (k && !strcmp(k, "0")) { d1_log("[timer] D1_TIMER_RES=0: system timer left as it is"); return; }
