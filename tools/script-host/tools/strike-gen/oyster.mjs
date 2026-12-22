@@ -116,7 +116,7 @@ kill_bay_generic_objective.finish()`,
       region: "moonbay",
       short: "the end of the strike",
       outro: true,
-      comment: `the end of the strike. The phase row holds no other row; the last dregs of the bay (sq_end_dregs) fight, and when they are down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the strike. The phase row holds no other row; the last dregs of the bay (sq_end_dregs) fight, and when they are down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified).`,
       objectives: [],
       encs: [MB],
       body: `${MB}.begin_end()

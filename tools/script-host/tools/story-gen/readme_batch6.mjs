@@ -17,7 +17,7 @@ function readme(m) {
 
 BullShcript source for the story mission ${title} (world \`${world}\`; activity ${activity} and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. It is not Bungie's script: the repo holds no script for this world. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way the other story missions were (#515, #519); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
@@ -130,7 +130,7 @@ const WAR = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run (the cinematic phases take the slice they play in).",
   replay: "`kill_cabal_stronghold_phase` begins at 21 s, `enter_base_phase` 44, `taken_reveal_base_phase` 66, `goto_airfield_phase` 110, `exfil_airfield_phase` 133, `outro_cine_airfield_phase` 178, `activity_complete` at 178 s with 9 assists (the first phase begins at 0 s)",
   members: 61,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 15 s: how long the outro's fade-out sequence may hold the cinematic. Open value, placeholder of ours.\n- Which squads each objective counts, and that the knight squad is what the kill objective counts, are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 15 s: how long the outro's fade-out sequence may hold the cinematic. Open value, placeholder of ours.\n- Which squads each objective counts, and that the knight squad is what the kill objective counts, are ours.\n",
   openList: "Open: which cinematic each of the two is; the trip-mine objective (never activates in that run); the conditions of the triggers; the ship's fly-in and its wipe-players hop-on (never used).",
   notWritten: [
     "The dialogue and music sequences (`0x1702136e`) and the objectives' own incoming and completion lines beyond waiting on them.",

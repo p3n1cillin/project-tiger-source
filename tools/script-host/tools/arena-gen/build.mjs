@@ -348,7 +348,7 @@ def enter(n):
     [`${obj.cls} treasure_room`, ...chest.map((c) => `object ${c}`), "trigger_volume tv_treasure_room", "player_monitor pm_treasure_room bind(tv_treasure_room)", "interactable chest_use"],
     [SEQ],
     ["treasure_room.announce()", ...chest.map((c) => `${c}.create()`), "chest_use.enable_all_players()", ...play("music_cue").slice(0, 1), S("seq_treasure_room"), `sleep_until(pm_treasure_room.test_any_inside() or chest_use.is_active())  # ours: a stand-in for what completes the treasure room`, "treasure_room.finish()", "sleep(3)", "set_activity_complete()"],
-    `script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified; the restored scripts were not read\n\ndef user_import():\n    chest_use.import_only_bind(o_chest)`);
+    `script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified\n\ndef user_import():\n    chest_use.import_only_bind(o_chest)`);
 
   // ---- the root
   write(`${root}/${dest}.es`, `${HDR.trim()}

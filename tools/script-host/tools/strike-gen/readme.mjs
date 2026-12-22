@@ -11,7 +11,7 @@ export function readme(w) {
 
 BullShcript source for the strike ${w.title} (world \`${w.world}\`; activity ${w.activity} and the weekly, nightfall and playlist strike activities that name the same world). It is **ours**: written for this
 project ${w.originNote ?? "from the rows of the content export, with no live capture of this strike behind it (there is none)"}. It is not
-Bungie's script and nothing here is copied from the restored scripts. There is no restored script for this world: the
+Bungie's script and nothing here is copied from one. There is no other script for this world: the
 activity host starts it with its own start-only stub (the 'start-only stub; the scripts do not drive the lifetime' path in \`tools/script-host\`). It is the strike's own folder: load it
 with \`D1_SCRIPTS_DIR_FOR=${w.world}=<this folder>\`.
 
@@ -78,7 +78,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - 15 s: how long an objective's incoming and completion lines may hold it (\`*_objective*.esu\`, \`*_goto*.esu\`). Open value, placeholder of ours.
 - 30 s: how long a boss's \`is_alive()\` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the last phase completes the activity. Ours.
-- \`end_game(30)\`: follows the restored scripts' usage, unverified (the label of the #506 scripts, e.g. cosmo_portal_2, which this folder follows; the restored scripts were not read for this folder).
+- \`end_game(30)\`: follows the #506 scripts' usage, unverified (e.g. cosmo_portal_2, which this folder follows).
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - Place triggers and phase ends: a scene script arms its place triggers when it starts, not after the fights before it; a trigger that is only polled and that nothing else resets is armed where its encounter begins; a phase whose only objective ends at its own place trigger ends on that trigger alone (the encounter keeps running on its own thread; the phases are marked in their \`.esp\`). All ours, inferred from the objective ending in a trigger row and from tester runs of 16 Dec (Winter's Run, The Sunless Cell).
 - The order of the squads within a phase and which squads belong to which phase: ours (the rows say neither).

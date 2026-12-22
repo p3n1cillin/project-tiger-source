@@ -3,7 +3,7 @@
 # pvp_city_defense_carbon: the project's own Shadows at Twilight script (build 56578)
 
 BullShcript source for the quest Shadows at Twilight (world `pvp_city_defense_carbon`; activity 226). It is **ours**: written for this
-project from the rows of the content export. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder.
+project from the rows of the content export. It is not Bungie's script: the repo holds no script for this world.
 The activity host starts it with its own start-only stub otherwise. It is the mission's own folder: load it with `D1_SCRIPTS_DIR_FOR=pvp_city_defense_carbon=<this folder>`. It is
 written the way the strikes were (#506, `tools/script-host/tools/strike-gen`) and the way the other story missions were (#515, #519, #530); the generator is
 `tools/script-host/tools/story-gen` (`carbon.mjs`).

@@ -7,10 +7,10 @@
 # capture once slice 64 is entered. Written: the three Hive squads (sq_hive_upper01 to 03) and the
 # Fallen front, back, sniper and anchor squads (sq_fallen_upper_front01, back01, sniper01,
 # anchors01). Which objective they belong to is ours. Written besides: the gate (o_door01),
-# created with device position 1 as the first phase starts (the 56578 reference script's value;
-# the reference does it at startup). The squads wait for the party at pm_players_domea_upper02.
-# Not written: the other player monitor (pm_players_domea_upper01), the squad groups and what
-# places any of them (trigger firing is never on the wire).
+# created with device position 1 as the first phase starts (the 56578 reference notes' value; the
+# reference does it at startup). The squads wait for the party at pm_players_domea_upper02. Not
+# written: the other player monitor (pm_players_domea_upper01), the squad groups and what places
+# any of them (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_a_m4")
 bool upper_done = false
@@ -131,7 +131,7 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1). Each side's squads are pointed at
+# The gate opens as the mission starts, with nothing to wait for (the 56578 reference notes' value, 1). Each side's squads are pointed at
 # their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
 # it spawned).
 def open_gate():

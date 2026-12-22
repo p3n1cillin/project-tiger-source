@@ -17,7 +17,7 @@ const DOMEC = "enc_dome_c_m4";
 //   ["clearOr", squad, monitor...] the same, also ending when the squad has been reported and has fallen
 //   ["downTo", squad, n]          a squad (reported alive) is down to n bodies
 //   ["down", squad...]            the squads have been reported and have fallen (the encounter's squad-wait pattern)
-// A task is the name the 56578 reference script gives it, written as the export's hash of the name, or a hash literal; the gaps, the tasks and the
+// A task is the name the 56578 reference notes give it, written as the export's hash of the name, or a hash literal; the gaps, the tasks and the
 // squad-to-monitor relations are that script's.
 const T = (name) => (name.startsWith("0x") ? name : `0x${(fnv1(name) >>> 0).toString(16).toUpperCase().padStart(8, "0")}`);
 // the reference's two shortcuts for a party that skips a volume: outside() and past_corridor01() (which includes outside())
@@ -119,7 +119,7 @@ obj_m4_o3a.finish()`,
       region: "dome_c",
       short: "the finish (inferred last)",
       outro: true,
-      comment: `the finish. One objective, obj_m4_finish (a volume with its own trigger, active in 72; that it is done when the party is in the volume is inferred from the row names), with the finish placement (obj_placement_m4_finish, an object with an interactable) armed as it starts (ours; what it does is not written). The phase is last (inferred from its name). The mission then ends, by our choice (nothing observed says how it ends): the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). The phase's monitor pm_trigger_volume is declared.`,
+      comment: `the finish. One objective, obj_m4_finish (a volume with its own trigger, active in 72; that it is done when the party is in the volume is inferred from the row names), with the finish placement (obj_placement_m4_finish, an object with an interactable) armed as it starts (ours; what it does is not written). The phase is last (inferred from its name). The mission then ends, by our choice (nothing observed says how it ends): the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified). The phase's monitor pm_trigger_volume is declared.`,
       objectives: ["obj_m4_finish"],
       monitors: ["pm_trigger_volume"],
       encs: [DOMEC],
@@ -134,7 +134,7 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: DOMEA,
-      header: `The dome's upper level: the bundle ${DOMEA} (slice set 64), served by one run of the live capture once slice 64 is entered. Written: the three Hive squads (sq_hive_upper01 to 03) and the Fallen front, back, sniper and anchor squads (sq_fallen_upper_front01, back01, sniper01, anchors01). Which objective they belong to is ours. Written besides: the gate (o_door01), created with device position 1 as the first phase starts (the 56578 reference script's value; the reference does it at startup). The squads wait for the party at pm_players_domea_upper02. Not written: the other player monitor (pm_players_domea_upper01), the squad groups and what places any of them (trigger firing is never on the wire).`,
+      header: `The dome's upper level: the bundle ${DOMEA} (slice set 64), served by one run of the live capture once slice 64 is entered. Written: the three Hive squads (sq_hive_upper01 to 03) and the Fallen front, back, sniper and anchor squads (sq_fallen_upper_front01, back01, sniper01, anchors01). Which objective they belong to is ours. Written besides: the gate (o_door01), created with device position 1 as the first phase starts (the 56578 reference notes' value; the reference does it at startup). The squads wait for the party at pm_players_domea_upper02. Not written: the other player monitor (pm_players_domea_upper01), the squad groups and what places any of them (trigger firing is never on the wire).`,
       body(e) {
         e.bools.push("upper_done = false");
         e.obj("o_door01");
@@ -145,7 +145,7 @@ set_activity_complete()`,
         // one line a squad, by name: the side in the name picks the objective
         const sides = inRows(e, (n) => /^sq_(hive_upper0[1-3]|fallen_upper_(front01|back01|sniper01|anchors01))$/.test(n)).sort()
           .map((n) => `${n}.set_objective(obj_dome_a_${n.split("_")[1]}_m4)`).join("\n    ");
-        return `# The gate opens as the mission starts, with nothing to wait for (the 56578 reference script's value, 1). Each side's squads are pointed at
+        return `# The gate opens as the mission starts, with nothing to wait for (the 56578 reference notes' value, 1). Each side's squads are pointed at
 # their own AI objective there and then; the upper floor's squads are tasked before they are placed (a placed squad without a task stands where
 # it spawned).
 def open_gate():
@@ -175,7 +175,7 @@ def upper_cleared():
     },
     {
       bundle: DOMEC,
-      header: `The dome's control level: the bundle ${DOMEC} (slice set 72), served by one run of the live capture once slice 72 is entered. Written, in the order that run serves them: the corridor squads (sq_fallen_corridor01a, 01c1, 01d, 02a, 02b), the landing, corridor 01b, flank and raised squads, the control entrance squads (sq_fallen_controlentrance01, controlentrance_shanks, controlentrance_guards), the control ambush (sq_fallen_ctrlambush01 to 03), the o2 placement (obj_placement_m4_o2), the satellite event objects and terminal device (o_hei_satellite_event_a01, a02, o_terminal_invis_device), the Hive assault in three groups (the first thrall squads with a heavy, then thrall[0] with troopers 02a and b and a heavy, then thrall[1] with troopers 03a to c and a heavy) and the finish placement (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture. The auto door (o_auto_door02) is created open (device position 1) as the mission starts (the value is the reference's, the place ours), the two satellite objects go to 0 and then 1 (3 s apart) and the o2 console to 0.28 once used, all the 56578 reference script's values and order; the console's flicker is not written. Not written: the other thrall elements (thrall[2] to [4]), the other troopers and heavies, the second thrall and landing squads (sq_hive_assault_thrall_first3, sq_t2_*, sq_ds_*), the sniper squad, the other spawn monitors (pm_*), the wave announce sequence and action points, the squad groups and what places any of them (trigger firing is never on the wire).`,
+      header: `The dome's control level: the bundle ${DOMEC} (slice set 72), served by one run of the live capture once slice 72 is entered. Written, in the order that run serves them: the corridor squads (sq_fallen_corridor01a, 01c1, 01d, 02a, 02b), the landing, corridor 01b, flank and raised squads, the control entrance squads (sq_fallen_controlentrance01, controlentrance_shanks, controlentrance_guards), the control ambush (sq_fallen_ctrlambush01 to 03), the o2 placement (obj_placement_m4_o2), the satellite event objects and terminal device (o_hei_satellite_event_a01, a02, o_terminal_invis_device), the Hive assault in three groups (the first thrall squads with a heavy, then thrall[0] with troopers 02a and b and a heavy, then thrall[1] with troopers 03a to c and a heavy) and the finish placement (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture. The auto door (o_auto_door02) is created open (device position 1) as the mission starts (the value is the reference's, the place ours), the two satellite objects go to 0 and then 1 (3 s apart) and the o2 console to 0.28 once used, all the 56578 reference notes' values and order; the console's flicker is not written. Not written: the other thrall elements (thrall[2] to [4]), the other troopers and heavies, the second thrall and landing squads (sq_hive_assault_thrall_first3, sq_t2_*, sq_ds_*), the sniper squad, the other spawn monitors (pm_*), the wave announce sequence and action points, the squad groups and what places any of them (trigger firing is never on the wire).`,
       extraDecls: [`${W}_interact obj_placement_m4_o2`, `${W}_interact obj_placement_m4_finish`],
       body(e) {
         
@@ -190,7 +190,7 @@ def upper_cleared():
         return `# Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed or moved on; without a task a
 # placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. Not written: the
 # Fallen skiff and the Hive ships (command scripts), so a squad the reference drops from a ship is placed at that moment instead.
-# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is ours (the
+# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference notes', the place is ours (the
 # reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
     o_auto_door02.create()
@@ -233,7 +233,7 @@ def o2_used():
 def o2_disarm():
     obj_placement_m4_o2.disarm()
 
-# the console: device position 0.28 once it is used (the 56578 reference script's value; its flicker afterwards is not written)
+# the console: device position 0.28 once it is used (the 56578 reference notes' value; its flicker afterwards is not written)
 def begin_console():
     sc_o2_console_state.wake()
 
@@ -248,13 +248,13 @@ def begin_assault():
     sc_satellites.wake()
     run_hive_waves.wake()
 
-# the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference script's values and
+# the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference notes' values and
 # 3 s; the reference writes the first 1 once the terminal device exists, which is here)
 script sc_satellites():
     o_hei_satellite_event_a01.set_device_position(0)
     o_hei_satellite_event_a02.set_device_position(0)
     o_hei_satellite_event_a01.set_device_position(1)
-    sleep(3)  # the 56578 reference script's timing
+    sleep(3)  # the 56578 reference notes' timing
     o_hei_satellite_event_a02.set_device_position(1)
 
 # The three Hive waves, each squad placed where its ship would drop it, with the reference's gaps and tasks. The first step is the party's arrival at

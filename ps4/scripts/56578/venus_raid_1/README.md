@@ -5,7 +5,7 @@
 BullShcript source for the Vault of Glass raid (world `venus_raid_1`; activities 12, 13, 14, 619 and
 623). It is **ours**: written for this project from the rows of the content export, the order of the
 encounters in a live capture and the community's description of the raid. It is not Bungie's script and
-nothing here is copied from the restored scripts (their `venus_raid_1` is a start-only stub). It is the
+nothing here is copied from one (the existing `venus_raid_1` is a start-only stub). It is the
 raid's own folder: load it with `D1_SCRIPTS_DIR_FOR=venus_raid_1=<this folder>`.
 
 Offline results only: the replay below is a unit test on the content export, with no emulator, no
@@ -75,7 +75,7 @@ it; **open value** = a number that no row or source gives, a placeholder of ours
 | Atheon enrage 600 s (`enrage_seconds` in `enc_raid_throne_boss.es`) | stand-in: no row and no source has it. Not Bungie's value |
 | Atheon cycles 3 (`cycles`) and the 60 s wait for the relics | ours / open value: the rows have no count |
 | Jump block gap 3 s (`block_gap`) | open value |
-| `end_game(30)` | follows the restored scripts' usage, unverified |
+| `end_game(30)` | follows the #506 scripts' usage, unverified |
 | The 15 s limit on each objective line (`venus_raid_1_objective.esu`) | open value: a placeholder of ours |
 
 ## Phase to encounter mapping

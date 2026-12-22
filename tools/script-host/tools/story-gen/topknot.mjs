@@ -185,7 +185,7 @@ closing_stage.finish()`,
       region: "orb",
       short: "the outro cinematic (inferred last)",
       outro: true,
-      comment: `the end of the mission. One run of the live capture shows a cinematic after the completion; which cinematic it is is not observed, so that this phase is that one is inferred from its name and its cinematic row (pf_190_swd) and it is scripted last. The activity is completed as the phase starts (that run shows the completion before the cinematic), then the cinematic plays. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). What the cinematic shows is not written; playback is never on the wire.`,
+      comment: `the end of the mission. One run of the live capture shows a cinematic after the completion; which cinematic it is is not observed, so that this phase is that one is inferred from its name and its cinematic row (pf_190_swd) and it is scripted last. The activity is completed as the phase starts (that run shows the completion before the cinematic), then the cinematic plays. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). What the cinematic shows is not written; playback is never on the wire.`,
       objectives: [],
       instances: [[`${W}_cutscene`, "pf_190_swd"]],
       body: `set_activity_complete()

@@ -15,7 +15,7 @@
 # (obj_placement_m4_finish). Which objective each belongs to is ours; the group order is capture.
 # The auto door (o_auto_door02) is created open (device position 1) as the mission starts (the
 # value is the reference's, the place ours), the two satellite objects go to 0 and then 1 (3 s
-# apart) and the o2 console to 0.28 once used, all the 56578 reference script's values and order;
+# apart) and the o2 console to 0.28 once used, all the 56578 reference notes' values and order;
 # the console's flicker is not written. Not written: the other thrall elements (thrall[2] to [4]),
 # the other troopers and heavies, the second thrall and landing squads
 # (sq_hive_assault_thrall_first3, sq_t2_*, sq_ds_*), the sniper squad, the other spawn monitors
@@ -188,7 +188,7 @@ def wait_fall(boss):
 # Each side's squads are pointed at their own AI objective as the mission starts and tasked before they are placed or moved on; without a task a
 # placed squad stands where it spawned. The control level is two scripts, one per phase, that walk the tables in the generator. Not written: the
 # Fallen skiff and the Hive ships (command scripts), so a squad the reference drops from a ship is placed at that moment instead.
-# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference script's, the place is ours (the
+# The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference notes', the place is ours (the
 # reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
     o_auto_door02.create()
@@ -272,7 +272,7 @@ def o2_used():
 def o2_disarm():
     obj_placement_m4_o2.disarm()
 
-# the console: device position 0.28 once it is used (the 56578 reference script's value; its flicker afterwards is not written)
+# the console: device position 0.28 once it is used (the 56578 reference notes' value; its flicker afterwards is not written)
 def begin_console():
     sc_o2_console_state.wake()
 
@@ -287,13 +287,13 @@ def begin_assault():
     sc_satellites.wake()
     run_hive_waves.wake()
 
-# the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference script's values and
+# the two satellite objects: device position 0 as they appear, then 1 and, 3 s later, 1 (the 56578 reference notes' values and
 # 3 s; the reference writes the first 1 once the terminal device exists, which is here)
 script sc_satellites():
     o_hei_satellite_event_a01.set_device_position(0)
     o_hei_satellite_event_a02.set_device_position(0)
     o_hei_satellite_event_a01.set_device_position(1)
-    sleep(3)  # the 56578 reference script's timing
+    sleep(3)  # the 56578 reference notes' timing
     o_hei_satellite_event_a02.set_device_position(1)
 
 # The three Hive waves, each squad placed where its ship would drop it, with the reference's gaps and tasks. The first step is the party's arrival at

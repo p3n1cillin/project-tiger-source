@@ -7,7 +7,7 @@
 // index with that task's influencer; it never picks a task itself. A script says which with set_task(). Most of our scripts call
 // set_objective() and never set_task(), so their squads leave the host with task -1 and stand at their spawn. With the knob on, a
 // squad change that places bodies (bodies > 0 after none) on a squad that has an objective and no task is given one. THIS IS OURS, a
-// stand-in for whatever the original script chose, never the original's choice. A script's own set_task always wins (a change that
+// stand-in for whatever the original game chose, never the original's choice. A script's own set_task always wins (a change that
 // already carries a task is never touched). Rules, in order:
 //   name     the squad's row name (last dotted part, trailing [i] dropped, a leading sq_ removed; failing that, trailing digits and
 //            then a trailing _<letter> stripped one step at a time: _a1 -> _a -> none, 01 -> none) hashes (FNV-1) to a task name of

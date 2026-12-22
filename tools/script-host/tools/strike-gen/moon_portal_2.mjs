@@ -4,7 +4,6 @@
 // The Summoning Pits (world moon_portal_2; activity 307 and the strike activities that name the same world). Names and types are
 // the content export's; order and delays are stand-ins, not seen in the game's data, and so are which squad takes which step and
 // the task each takes.
-import fs from "node:fs";
 import path from "node:path";
 import { INTERACT_CLASS } from "../story-gen/common.mjs";
 import { READY, build } from "./build.mjs";
@@ -359,22 +358,3 @@ of the lower citadel, the dialogue volumes, a hard wipe.
 Offline results only: the replay in \`tools/script-host/test/four_strikes.test.mjs\` runs it on the content export with the lab assist.
 Nothing here says the strike works in game.
 `);
-
-// Rewords two shared generator sentences in this world's files only, at exit: after carry.mjs has added its README section
-// (registered earlier, so it runs first).
-function reword() {
-  // words may be split over comment lines
-  const phrase = (re) => new RegExp(re.replaceAll(" ", "(?:\\s|\\n# )+"), "g");
-  const swaps = [
-    [phrase("[Tt]he \\w+ script's wait on a squad the client never senses is not in our data"), "how long to wait on a squad the client never senses is not in the game's data"],
-    [phrase("; the \\w+ scripts were not read"), ""],
-  ];
-  for (const entry of fs.readdirSync(path.join(OUT, W), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath ?? entry.path, entry.name);
-    const text = fs.readFileSync(file, "utf8");
-    const out = swaps.reduce((t, [from, to]) => t.replace(from, to), text);
-    if (out !== text) fs.writeFileSync(file, out);
-  }
-}
-process.on("exit", reword);

@@ -151,9 +151,9 @@ eliminate_cabal.finish()`,
       region: "breech",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last objective). The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last (one run of the live capture shows the activity completing after the last objective). The phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
-      body: `sleep(18)  # the 56578 reference script's waits before the end (6 s and 12 s)
+      body: `sleep(18)  # the 56578 reference notes' waits before the end (6 s and 12 s)
 set_activity_complete()`,
     },
   ],
@@ -162,7 +162,7 @@ set_activity_complete()`,
       bundle: CAVE,
       id: 0x9405a5b0,
       extraDecls: ["player_trigger shroud_trigger", "player_trigger hall_kickoff_trigger", "player_trigger hall_fallback_trigger"],
-      header: `The caves: the encounter of phase_touchdown_infiltrate_shroud, in the bundle 0x9405a5b0 (no name found for it). Written (the 56578 reference script's values and order): the cave and hall squads that come at the shroud trigger, with their tasks, and the two lures with their triggers. Not written: the Taken effect, the other cave, exterior and hall squads, the monitors. Authored from the row names.`,
+      header: `The caves: the encounter of phase_touchdown_infiltrate_shroud, in the bundle 0x9405a5b0 (no name found for it). Written (the 56578 reference notes' values and order): the cave and hall squads that come at the shroud trigger, with their tasks, and the two lures with their triggers. Not written: the Taken effect, the other cave, exterior and hall squads, the monitors. Authored from the row names.`,
       body(e) {
         e.decl("objective", "infiltrate_objective");
         e.sq("cave2_h1_squad", "hall1_h1_squad");
@@ -170,7 +170,7 @@ set_activity_complete()`,
         return `${PRELUDE}
 
 # The cave and hall squads wait for the shroud trigger, each with its task, and the lures stand while the party crosses the hall (lanes of beats, see
-# beats.mjs; the 56578 reference script's values).
+# beats.mjs; the 56578 reference notes' values).
 def place_caves():
     cave2_h1_squad.set_objective(infiltrate_objective)
     hall1_h1_squad.set_objective(infiltrate_objective)
@@ -206,7 +206,7 @@ ${lane(e, "lane_lures", [
       bundle: DEF,
       id: 0x9e7d3c02,
       extraDecls: ["player_trigger null_trigger", "player_trigger wall_trigger", "player_trigger breech_trigger"],
-      header: `The core's defence: the encounter of phase_touchdown_disable_core and phase_touchdown_goto_breech, in the bundle 0x9e7d3c02 (no name found for it). Written (the 56578 reference script's values, order and waits): the intro minion, the wall, breech, transept and gateway squads at the three nodes, the core's fall, and the retreat. Not written: the Taken effect, the ring of blood's floor and its objects, the core gateway object, the dialogue sequences and the other triggers. Authored from the row names.`,
+      header: `The core's defence: the encounter of phase_touchdown_disable_core and phase_touchdown_goto_breech, in the bundle 0x9e7d3c02 (no name found for it). Written (the 56578 reference notes' values, order and waits): the intro minion, the wall, breech, transept and gateway squads at the three nodes, the core's fall, and the retreat. Not written: the Taken effect, the ring of blood's floor and its objects, the core gateway object, the dialogue sequences and the other triggers. Authored from the row names.`,
       body(e) {
         const sqs = ["intro_minion1_squad", "wall_minion1_squad", "wall_minion2_squad", "breech_minion1_squad", "breech_minion3_squad", "breech_anchor1_squad", "breech_anchor2_squad", "breech_summon1_squad", "breech_summon2_squad", "shroud_transept_minion0_squad", "shroud_transept_taken1_squad", "wall_transept_minion0_squad", "wall_transept_taken1_squad", "breech_transept_minion0_squad", "breech_transept_taken1_squad", "null_transept_minion0_squad", "null_transept_taken1_squad", "gateway_minion1_squad", "gateway_anchor1_squad", "transept_h1_squad"];
         e.decl("objective", "defend_objective");
@@ -216,7 +216,7 @@ ${lane(e, "lane_lures", [
         const T = (task, ...ns) => ns.map((n) => [`${n}_squad`, task]);
         return `${PRELUDE}
 
-# The core's nodes as lanes of beats (see beats.mjs): squads, tasks, triggers and gaps are the 56578 reference script's values. ours: the squads are pointed at
+# The core's nodes as lanes of beats (see beats.mjs): squads, tasks, triggers and gaps are the 56578 reference notes' values. ours: the squads are pointed at
 # their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
     for sq in ${e.list(sqs.slice(0, 9))}:
@@ -275,7 +275,7 @@ def place_breech():
     {
       bundle: ASL,
       id: 0x0c6ea3a4,
-      header: `The assault: the encounter of phase_touchdown_goto_breech and phase_touchdown_secure_breech, in the bundle 0x0c6ea3a4 (no name found for it). Written (the 56578 reference script's values, order and waits): the Cabal and Hive squads of the breech, the assault, the link's flag, the counterattack with the goliath and the stern door. Not written: the cutters and the goliath's pilots, the kickoff and approach triggers, the dustoff cinematic and the heavy caches. Authored from the row names.`,
+      header: `The assault: the encounter of phase_touchdown_goto_breech and phase_touchdown_secure_breech, in the bundle 0x0c6ea3a4 (no name found for it). Written (the 56578 reference notes' values, order and waits): the Cabal and Hive squads of the breech, the assault, the link's flag, the counterattack with the goliath and the stern door. Not written: the cutters and the goliath's pilots, the kickoff and approach triggers, the dustoff cinematic and the heavy caches. Authored from the row names.`,
       body(e) {
         e.bools.push("assault_done = false");
         const cabal = ["cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad", "cabal_w1s4_squad", "cabal_w2s1_squad", "cabal_w2s2_squad", "cabal_w2s3_squad", "cabal_w2s4_squad"];
@@ -286,7 +286,7 @@ def place_breech():
         const T = (task, ...ns) => ns.map((n) => [n, task]);
         return `${PRELUDE}
 
-# The breech's squads as lanes of beats (see beats.mjs): tasks, gaps and the order are the 56578 reference script's values. ours: every squad is pointed at the
+# The breech's squads as lanes of beats (see beats.mjs): tasks, gaps and the order are the 56578 reference notes' values. ours: every squad is pointed at the
 # assault's objective here, and the cutters' flight, the goliath's own entry and the heavy caches are not written.
 def begin_breech():
     for sq in ${e.list([...cabal, ...hive, "goliath_squad"])}:

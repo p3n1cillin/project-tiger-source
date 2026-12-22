@@ -251,7 +251,7 @@ script main():
     sleep_until(enc_crypt_reliquary.boss_dead())
     generic_objective_crypt.finish()
 `);
-mission(W, 7, 7, phases[6][0], "the end of the strike. The phase row carries nothing but its utilities: when the boss is down the strike is complete and the lifetime ends the game after the results (30 follows the restored scripts' usage, unverified).",
+mission(W, 7, 7, phases[6][0], "the end of the strike. The phase row carries nothing but its utilities: when the boss is down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).",
   ``, `
 script main():
     sleep(3)

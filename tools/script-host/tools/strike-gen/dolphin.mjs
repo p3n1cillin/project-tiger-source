@@ -146,7 +146,7 @@ ${P(5)}_m2.finish()`,
       region: "dome_hive",
       short: "the end of the strike",
       outro: true,
-      comment: `the end of the strike. The phase row holds nothing but its utilities row; when the last boss is down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the strike. The phase row holds nothing but its utilities row; when the last boss is down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified).`,
       objectives: [],
       body: `sleep(3)
 set_activity_complete()`,

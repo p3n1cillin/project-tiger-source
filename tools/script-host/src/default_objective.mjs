@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // OPT-IN (D1_SCRIPTS_DEFAULT_OBJECTIVE=1 | base): a default AI objective for a placed squad whose script gave it none. THIS IS OURS, a
-// stand-in for the link the original script made implicitly; the content export carries no squad -> objective reference, so the link is
+// stand-in for the link the original game made implicitly; the content export carries no squad -> objective reference, so the link is
 // derived from names (offline analysis of the 56578 exports, 3,511 unlinked squad rows). A script's own set_objective always wins.
 // Scope is the squad row's own bundle, and only objectives that have tasks (an objective without tasks gives a squad nothing to do).
 // Rules, in order, first hit wins (src/default_task.mjs then gives the task; rule 0 names the task itself):

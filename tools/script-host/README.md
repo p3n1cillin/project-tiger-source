@@ -33,7 +33,7 @@ The 56578 client moves a squad to firing areas only when its squad row carries t
 task's influencer; it never picks a task itself. A script gives one with `set_task()`, and most of ours call `set_objective()` and never
 `set_task()`, so those squads leave the host with task -1 and stand at their spawn. With the knob on, a squad change that places bodies on a
 squad that has an objective and no task is given one in `src/default_task.mjs` (one place, whichever script placed it). **This is ours, a
-stand-in, not the original script's choice.** A script's own `set_task` always wins. Rules, in order, each logged once per squad per
+stand-in, not the original game's choice.** A script's own `set_task` always wins. Rules, in order, each logged once per squad per
 placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
 
 1. **name**: the squad's name (last dotted part, `[i]` dropped, a leading `sq_` removed; failing that trailing digits, then a trailing
@@ -65,7 +65,7 @@ A squad row with no objective stands at its spawn: the client registers a squad 
 objective, and the content export carries no squad -> objective reference at all (the `squads` field of an objective task lists trigger
 volumes, never squads), so 3,491 of 4,997 placed squads in the offline report had none. With the knob on, a squad change that places bodies
 on a squad whose script gave it **no objective** is given one by `src/default_objective.mjs`, hooked in `src/default_task.mjs` (the same
-place as the default task). **This is ours, a stand-in for a link the original scripts made implicitly (a bundle's one objective, a prefab's
+place as the default task). **This is ours, a stand-in for a link the original game made implicitly (a bundle's one objective, a prefab's
 own `_objective`), derived from names in the 56578 content exports; never the original's choice.** A script's own `set_objective` or
 `set_task` always wins and is never changed. The objective goes on the squad change in the very shape `set_objective` writes (the state
 field `objective: {bundle, typeId, typeIndex}`), so the activity host's squad encoder and its `objective_due` announcement treat it like a

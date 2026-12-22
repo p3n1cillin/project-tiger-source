@@ -16,7 +16,7 @@ function readme(m) {
 
 BullShcript source for the story mission ${title} (world \`${world}\`; activity ${activity} and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. It is not Bungie's script: the repo holds no script for this world. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way Shrine of Oryx and The Archive were (#515); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
@@ -220,7 +220,7 @@ const DREAD = {
   regionNote: "Regions: the first two phases play in `shroud`, the disable-core phase in `core` (72) and the last three in `breech` (8).",
   replay: "`phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 130, `phase_touchdown_goto_breech` 238, `phase_touchdown_secure_breech` 273, `phase_touchdown_outro` 296, `activity_complete` at about 300 s with 7 assists",
   members: 73,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference script (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 60 s: how long a main objective is held before its fallback follows (infiltrate and disable-core phases). Open value, ours.\n- 10 s: how long the deploy-link objective waits: nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 60 s: how long a main objective is held before its fallback follows (infiltrate and disable-core phases). Open value, ours.\n- 10 s: how long the deploy-link objective waits: nothing in the rows or the capture says what completes it. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Ours.\n",
   openList: "Open: what completes the disable and deploy objectives and which squads eliminate_cabal counts; the dustoff cinematic (\`lz_dustoff_cinematic\`) of the secure phase.",
   notWritten: [
     "The mission's dialogue (the ghost dialogue sequences) and the objectives' own incoming and completion lines beyond waiting on them; the secure phase's dustoff cinematic.",

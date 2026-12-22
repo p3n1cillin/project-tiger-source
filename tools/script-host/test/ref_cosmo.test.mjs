@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Restoration, The Dark Within and The Last Array follow the 56578 reference script: the order of the objects, tasks and waits in our
+// Restoration, The Dark Within and The Last Array follow the 56578 reference notes: the order of the objects, tasks and waits in our
 // generated scripts. Offline text checks of the committed scripts; nothing here says a squad moves in game.
 
 import assert from "node:assert/strict";
