@@ -385,7 +385,7 @@ const CARD_TAG: &str = "0x80801810";
 const CARD_OPEN_SLOTS: std::ops::Range<usize> = 0x24..0x26;
 const CARD_GROUP: std::ops::Range<usize> = 0x28..0x2C;
 /// Two activity indices (the reader skips `0xFFFF`, else looks each up in a content table). Read from the client;
-/// seen in game for Orbit only (`D1_ROSTER_ACTIVITY`, #1443).
+/// read from the client, not yet seen in game (`D1_ROSTER_ACTIVITY`, #1443).
 const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 
 /// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share; and the

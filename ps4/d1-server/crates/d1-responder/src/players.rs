@@ -69,15 +69,30 @@ pub fn register(conn: u64, identity: Identity) {
 
 /// `conn` closed (`mp::ConnGuard`).
 pub fn forget(conn: u64) {
-    if let Ok(mut r) = registry().lock() {
-        r.remove(&conn);
-    }
+    let gone = registry().lock().ok().and_then(|mut r| r.remove(&conn));
     if let Ok(mut r) = registered().lock() {
         r.retain(|c| *c != conn);
     }
     if let Ok(mut f) = followed().lock() {
         f.retain(|(viewer, ..), _| *viewer != conn);
     }
+    // Its player's last connection: the cards that follow it drop the activity.
+    if let Some(i) = gone.filter(|i| of_account(i.account).is_none()) {
+        if let Ok(mut s) = signed_off_players().lock() {
+            s.insert(i.account, i);
+        }
+        run_as(Some(i), || note_activity(None));
+    }
+}
+
+fn signed_off_players() -> &'static Mutex<HashMap<u64, Identity>> {
+    static S: OnceLock<Mutex<HashMap<u64, Identity>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// The identity a player who has since signed off had.
+pub fn signed_off(account: u64) -> Option<Identity> {
+    signed_off_players().lock().ok()?.get(&account).copied()
 }
 
 /// The cards each connection's game follows for other players (family 0 the peer card, 2 the roster
@@ -117,9 +132,13 @@ pub fn card_changed(family: u8) {
 
 /// The activity the current player is in, as its game was last told: its roster card changes with it.
 pub fn note_activity(activity: Option<u16>) {
-    static LAST: Mutex<BTreeMap<u64, Option<u16>>> = Mutex::new(BTreeMap::new());
+    static LAST: Mutex<BTreeMap<u64, u16>> = Mutex::new(BTreeMap::new());
     let account = current().unwrap_or_else(primary).account;
-    if LAST.lock().is_ok_and(|mut l| l.insert(account, activity) != Some(activity)) {
+    let changed = LAST.lock().is_ok_and(|mut l| match activity {
+        Some(a) => l.insert(account, a) != Some(a),
+        None => l.remove(&account).is_some(),
+    });
+    if changed {
         card_changed(2);
     }
 }
@@ -297,6 +316,35 @@ mod tests {
         assert!(is_primary(7, 7), "an unknown connection: the single-player primary");
     }
 
+    /// The roster card is due when the adopted profile names another activity (`D1_ROSTER_ACTIVITY`).
+    #[test]
+    fn an_adopted_profile_makes_the_roster_card_due() {
+        use crate::player_store::{adopt_profile, Sources, Store, TEST_STORE};
+        use crate::progression::layout;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (a, b) = (Identity::allocated(61), Identity::allocated(62));
+        register(9201, a);
+        register(9202, b);
+        let dir = std::env::temp_dir().join(format!("d1-players-test-{}-activity", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir, a.account, a.character, a.profile, &Sources::default()).unwrap();
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(store))))));
+        std::env::set_var("D1_ROSTER_ACTIVITY", "1");
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let on_b = |f: &dyn Fn() -> Option<(u8, u64, u32)>| rt.block_on(CONNECTION.scope(9202, async { f() }));
+        on_b(&|| { follow_card(2, a.account); None });
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        crate::progression::start_activity(&mut object, 166).unwrap();
+        run_as(Some(a), || adopt_profile(b"in 166", object));
+        let due = on_b(&take_due_card);
+        std::env::remove_var("D1_ROSTER_ACTIVITY");
+        TEST_STORE.with(|t| t.set(None));
+        forget(9202);
+        forget(9201);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(due, Some((2, a.account, 1)));
+    }
+
     /// Two players in a fireteam: a gear change of one is due to the other, once, in version order.
     #[test]
     fn a_changed_card_is_due_to_the_games_that_follow_it() {
@@ -341,7 +389,15 @@ mod tests {
         assert_eq!(on_b(&take_due_card), None);
         run_as(Some(a), || note_activity(None));
         assert_eq!(on_b(&take_due_card), Some((2, a.account, 2)));
-        forget(9102);
+        // Signing off drops the activity, once, when the player's last connection closes.
+        register(9103, a);
+        run_as(Some(a), || note_activity(Some(166)));
+        assert_eq!(on_b(&take_due_card), Some((2, a.account, 3)));
+        forget(9103);
+        assert_eq!(on_b(&take_due_card), None, "still connected");
         forget(9101);
+        assert_eq!(on_b(&take_due_card), Some((2, a.account, 4)));
+        assert_eq!(signed_off(a.account), Some(a));
+        forget(9102);
     }
 }

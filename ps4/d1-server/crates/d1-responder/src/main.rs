@@ -1175,9 +1175,6 @@ async fn deliver_pushes(
                             *server_seq += 1;
                             player_store::note_profile_delivered(
                                 &payload, item.as_ref().map(|(s, e)| (*s, e.as_slice())));
-                            if env_flag("D1_ROSTER_ACTIVITY", false) {
-                                players::note_activity(player_store::current_activity());
-                            }
                         }
                     }
                 }
@@ -1251,7 +1248,8 @@ async fn deliver_pushes(
     }
     // Another player's gear or activity changed: the games that follow its card get the new one.
     while let Some((family, account, version)) = players::take_due_card() {
-        let Some(owner) = players::of_account(account) else { continue };
+        // A player who signed off still has a roster card to send, without an activity.
+        let Some(owner) = players::of_account(account).or_else(|| players::signed_off(account).filter(|_| family == 2)) else { continue };
         let Some(b) = card_delta(family, account, owner, version) else { continue };
         match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
             Ok(push) => {
@@ -1273,6 +1271,7 @@ async fn deliver_pushes(
 fn card_delta(family: u8, account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
     let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (family.into(), 1))?;
     let (cards, activity) = players::run_as(Some(owner), || (player_store::roster_cards(), player_store::current_activity()));
+    let activity = activity.filter(|_| players::of_account(account).is_some());
     let (key, card) = cards?.into_iter().find_map(|(name, card)| {
         let key = name.strip_prefix(&format!("f{family}t1-"))?.strip_suffix(".bin")?;
         Some((u64::from_str_radix(key, 16).ok()?, card))
@@ -2806,11 +2805,7 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     // ⭐ D1_STORE=1: the player store's cards (seeded from this directory, then the loot grants'), else
     // the directory itself, sorted by name.
     // With D1_MP=1 a client also subscribes to its friends' rosters: each gets that account's own cards.
-    let own = || (player_store::roster_cards(), player_store::current_activity());
-    let (cards, activity) = match players::of_account(root_soid) {
-        Some(owner) => players::run_as(Some(owner), own),
-        None => own(),
-    };
+    let (cards, activity) = roster_state(root_soid);
     let cards = cards?;
     let mut items: Vec<(u32, u64, Vec<u8>)> = Vec::new();
     for (name, raw) in cards {
@@ -2852,6 +2847,19 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     }
     warn!("      ⭐ FAMILY {family} ROSTER BODY: {} object(s), root {root_soid:#018x}", items.len());
     Some(family_body(family, root_soid, &items))
+}
+
+/// The cards served for `root_soid`'s roster, and the activity they may name: the root's own. An offline
+/// friend's root is served from the viewer's store, whose activity is not the friend's.
+fn roster_state(root_soid: u64) -> (Option<Vec<(String, Vec<u8>)>>, Option<u16>) {
+    let own = || (player_store::roster_cards(), player_store::current_activity());
+    match players::of_account(root_soid) {
+        Some(owner) => players::run_as(Some(owner), own),
+        None => {
+            let (cards, activity) = own();
+            (cards, activity.filter(|_| root_soid == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001)))
+        }
+    }
 }
 
 /// The family the client subscribes to when it opens Inspect on another player.
@@ -3340,7 +3348,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_ONE_PLAYER", "0", "MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets)"),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
-    ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, for its friends' Player Details (seen in game for a friend in Orbit)"),
+    ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, for its friends' Player Details (read from the client, not yet seen in game)"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
     ("D1_MP_RECONNECT_GRACE_MS", "120000", "MP(H): how long a disconnected member keeps their fireteam slot"),
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),
@@ -7583,5 +7591,30 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(back[0x828..0x830 + 20 * 32], chr[0x828..0x830 + 20 * 32], "slot list");
         assert_eq!(back[INSPECT_SOIDS..INSPECT_SOIDS + 160], chr[INSPECT_SOIDS..INSPECT_SOIDS + 160], "soid list");
         assert!(inspect_summary(&chr, 1).contains("items sent 1"));
+    }
+}
+
+#[cfg(test)]
+mod roster_activity_tests {
+    use super::*;
+
+    /// Another account's root with its owner offline is served from the viewer's store: no activity.
+    #[test]
+    fn an_offline_friends_card_carries_no_activity() {
+        use player_store::{adopt_profile, Sources, Store, TEST_STORE};
+        use progression::layout;
+        let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let me = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+        let dir = std::env::temp_dir().join(format!("d1-roster-test-{}-offline", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir, me, me + 0x100, me + 0x200, &Sources::default()).unwrap();
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(std::sync::Mutex::new(store))))));
+        let mut object = vec![0u8; layout::OBJECT_BYTES];
+        progression::start_activity(&mut object, 166).unwrap();
+        adopt_profile(b"in 166", object);
+        let (own, friend) = (roster_state(me).1, roster_state(0xD101_0000_0006_3001).1);
+        TEST_STORE.with(|t| t.set(None));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((own, friend), (Some(166), None));
     }
 }

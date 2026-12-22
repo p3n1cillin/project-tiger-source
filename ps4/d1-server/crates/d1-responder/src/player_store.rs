@@ -4504,10 +4504,16 @@ pub fn client_signs_out_itself() -> bool {
 
 fn with(what: &str, f: impl FnOnce(&mut Store) -> anyhow::Result<Vec<String>>) {
     let Some(m) = current_store() else { return };
-    let Ok(mut s) = m.lock() else { return };
-    match f(&mut s) {
-        Ok(events) => events.iter().for_each(|e| tracing::warn!("      💾 {what}: {e}")),
-        Err(e) => tracing::warn!("      ⛔ player store ({what}): {e:#}"),
+    {
+        let Ok(mut s) = m.lock() else { return };
+        match f(&mut s) {
+            Ok(events) => events.iter().for_each(|e| tracing::warn!("      💾 {what}: {e}")),
+            Err(e) => tracing::warn!("      ⛔ player store ({what}): {e:#}"),
+        }
+    }
+    // With the lock released: the change may have moved the player to another activity.
+    if crate::env_flag("D1_ROSTER_ACTIVITY", false) {
+        crate::players::note_activity(current_activity());
     }
 }
 
