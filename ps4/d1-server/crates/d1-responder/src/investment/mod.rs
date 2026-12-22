@@ -88,7 +88,8 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
         Request::ItemFlags { item, .. } => (vec![item.instance], 0),
         Request::ActivateNode { item, .. } | Request::ChangeNodeStep { item, .. } => (vec![item], 0),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
-        Request::VendorInteract { .. } => (Vec::new(), 1),
+        // A quest turn-in gives the next step and may give instanced rewards.
+        Request::VendorInteract { .. } => (Vec::new(), if starter_quest::values_enabled() { 4 } else { 1 }),
         _ => (Vec::new(), 0),
     }
 }

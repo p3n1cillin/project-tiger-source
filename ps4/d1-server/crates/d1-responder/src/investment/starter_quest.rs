@@ -24,8 +24,9 @@
 //! `D1_QUEST_VALUES=1` (default off) serves every held questline's step as an unlock value, so the
 //! vendor offers the step's turn-in, and ends the step on it. Which value is a line's and which
 //! interaction turns a step in come from the vendors' own definitions (`quest-lines.tsv`,
-//! `quest-turnins.tsv`, `d1-oracle vendor-sales write --quests-out`). After a line's last step
-//! nothing further is held; no reward is given.
+//! `quest-turnins.tsv`, `d1-oracle vendor-sales write --quests-out`). A turn-in is refused unless
+//! its other conditions hold against what the server serves, pays the step's rewards as a bounty's
+//! turn-in does, and after a line's last step leaves nothing held.
 //!
 //! What this does not do (next work): a step with no vendor turn-in does not end (except
 //! [`STEP_ENDS`]). Nothing in the manifest's objective definitions names an activity or a counter's
@@ -38,6 +39,7 @@ use serde_json::Value;
 
 use super::snapshot::Snapshot;
 use super::store_io::{self, Committed};
+use super::{Refusal, Status};
 use crate::player_store::{create_if_new, profile_push_file, view, Identity, Store};
 
 /// The responder knob: unset, empty or anything but `1` is off.
@@ -77,23 +79,51 @@ const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-
 struct Quests {
     /// The unlock value index of a questline, by its hash.
     values: HashMap<u32, u16>,
-    /// `(vendor, interaction)` -> `(questline hash, the step it turns in)`.
-    turn_ins: HashMap<(u8, i16), (u32, u32)>,
+    /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions)`.
+    turn_ins: HashMap<(u8, i16), (u32, u32, &'static str)>,
 }
 
 fn quests() -> &'static Quests {
     static Q: OnceLock<Quests> = OnceLock::new();
     Q.get_or_init(|| {
-        // Comments, then the column names, then rows; `0x..` is the questline hash.
-        let rows = |text: &'static str| text.lines().filter(|l| !l.starts_with('#')).skip(1).map(|l| l.split('\t').collect::<Vec<_>>());
-        let hash = |s: &str| u32::from_str_radix(s.trim_start_matches("0x"), 16).expect("questline hash");
+        // Comment and column-name lines do not parse as rows.
+        let rows = |text: &'static str| text.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect::<Vec<_>>());
+        let hash = |s: &str| -> Option<u32> { u32::from_str_radix(s.strip_prefix("0x")?, 16).ok() };
         Quests {
-            values: rows(LINES).map(|f| (hash(f[0]), f[1].parse().expect("value index"))).collect(),
+            values: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(1)?.parse::<u16>().ok()?))).collect(),
             turn_ins: rows(TURN_INS)
-                .map(|f| ((f[0].parse().expect("vendor"), f[1].parse().expect("interaction")), (hash(f[2]), f[3].parse().expect("step"))))
+                .filter_map(|f| Some(((f.first()?.parse::<u8>().ok()?, f.get(1)?.parse::<i16>().ok()?), (hash(f.get(2)?)?, f.get(3)?.parse::<u32>().ok()?, *f.get(4)?))))
                 .collect(),
         }
     })
+}
+
+/// Whether a turn-in condition holds against what the server serves: `v<index>=<n>` an unlock value
+/// (0 when not served), `f<index>` / `!f<index>` an unlock flag. Anything else is unchecked: false.
+fn holds(condition: &str, values: &[(u16, u32)], flags: &[u16]) -> bool {
+    let flag = |f: &str| f.parse::<u16>().ok().map(|f| flags.contains(&f));
+    if let Some(f) = condition.strip_prefix("!f") {
+        return flag(f) == Some(false);
+    }
+    if let Some(f) = condition.strip_prefix('f') {
+        return flag(f) == Some(true);
+    }
+    let Some((index, want)) = condition.strip_prefix('v').and_then(|c| c.split_once('=')) else { return false };
+    let (Ok(index), Ok(want)) = (index.parse::<u16>(), want.parse::<u32>()) else { return false };
+    values.iter().find(|v| v.0 == index).map_or(0, |v| v.1) == want
+}
+
+/// The first of a row's other conditions (`-`: none) that does not hold.
+fn unmet(conditions: &'static str, s: &Snapshot) -> Option<&'static str> {
+    let (values, flags) = (values_of(s), served_flags());
+    conditions.split(',').find(|c| *c != "-" && !holds(c, &values, &flags))
+}
+
+/// The unlock flags 503 and 205 serve: the store's list or `D1_UNLOCK_FLAGS`, else the default ten.
+fn served_flags() -> Vec<u16> {
+    crate::player_store::unlock_flag_spec()
+        .map(|l| l.split(',').filter_map(|f| f.trim().parse().ok()).collect())
+        .unwrap_or_else(|| d1_bap::UNLOCK_FLAGS_56578.to_vec())
 }
 
 /// The held steps as the client reads them: a vendor's turn-in is offered at `100 * (step + 1)`.
@@ -150,7 +180,7 @@ pub(super) fn line_step(line: u32, step: u32) -> Result<u16, String> {
 
 /// Every step of the questline `line` that exists, by position, with its content index when it has one.
 fn line_steps(line: u32) -> Vec<u16> {
-    (0..16).map_while(|n| line_step(line, n).ok()).collect()
+    (0..).map_while(|n| line_step(line, n).ok()).collect()
 }
 
 /// An item of questline `line` the character holds: `(instance, step)`.
@@ -217,11 +247,30 @@ pub fn advance(s: &mut Snapshot, activity: u16, template: &[u8]) -> Result<Optio
     swap(s, line, instance, step, template).map(Some)
 }
 
-/// A vendor's turn-in of a held step. `Ok(None)`: the interaction turns in nothing that is held.
-pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<Option<String>, String> {
-    let Some(&(line, step)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
+/// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid and
+/// its completion recorded. `Ok(None)`: the interaction turns in nothing that is held.
+pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<Option<String>, Refusal> {
+    let Some(&(line, step, conditions)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
     let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { return Ok(None) };
-    swap(s, line, instance, step, template).map(Some)
+    if let Some(c) = unmet(conditions, s) {
+        let why = format!("quest {line:#010x} step {step}: condition {c} of vendor {vendor} interaction {a} does not hold or cannot be checked; not advanced");
+        return Err(Refusal::new(Status::NotAvailable, why));
+    }
+    let content = s.content_of(instance).unwrap_or_default();
+    let row = crate::tables::tables().bounties.get(&content);
+    let mut after = s.clone();
+    let mut notes = Vec::new();
+    if let Some(b) = row {
+        super::bounties::record_completion(&mut after, content, b, &mut notes)?;
+    }
+    // The next step first: it must be given, a reward that finds no room is only noted.
+    notes.insert(0, swap(&mut after, line, instance, step, template).map_err(|e| Refusal::new(Status::NoRoom, e))?);
+    if let Some(b) = row {
+        super::bounties::pay(&mut after, &b.rewards, store_io::curves().as_ref(), template, &mut notes);
+        super::bounties::live_order(&mut after.log);
+    }
+    *s = after;
+    Ok(Some(notes.join("; ")))
 }
 
 /// The held step is deleted and the next one given; after the line's last step there is none.
@@ -568,13 +617,14 @@ mod tests {
             let line = starter_line(class).unwrap();
             assert_eq!(q.values[&line], VALUE_INDEX[class as usize]);
             let rows: Vec<_> = q.turn_ins.iter().filter(|(_, v)| v.0 == line).map(|(k, v)| (*k, v.1)).collect();
+            assert_eq!(q.turn_ins[&STARTER_TURN_INS[class as usize]].2, ["v797=0,!f7604", "v789=0,!f7603", "v805=0,!f7605"][class as usize]);
             assert_eq!(rows, [(STARTER_TURN_INS[class as usize], 1)], "class {class}");
         }
     }
 
     /// A line that is not a starter's, with a turn-in of `step` that has (or has not) a next step.
     fn other_line(has_next: bool) -> ((u8, i16), u32, u32) {
-        let mut rows: Vec<_> = quests().turn_ins.iter().map(|(k, v)| (*k, v.0, v.1)).collect();
+        let mut rows: Vec<_> = quests().turn_ins.iter().filter(|(_, v)| !v.2.contains(",f") && !v.2.starts_with('f')).map(|(k, v)| (*k, v.0, v.1)).collect();
         rows.sort_unstable();
         let t = crate::rewards::tables::tables();
         rows.into_iter().find(|(_, line, step)| {
@@ -615,6 +665,54 @@ mod tests {
         assert_eq!(values_of(&s), []);
         assert_eq!(s.log[0], Touch::Deleted(0x77A));
         assert_eq!(s.minted.len(), 4, "nothing was given");
+    }
+
+    #[test]
+    fn a_turn_in_with_rewards_pays_them_once_and_records_the_completion() {
+        // Vendor 120, interaction 4: 1000 Vanguard reputation on a line's last step.
+        let (line, step, _) = quests().turn_ins[&(120, 4)];
+        let content = line_step(line, step).unwrap();
+        let hash = crate::content::item_hash(content).unwrap();
+        let need: Vec<u32> = crate::tables::tables().bounties[&content].objectives.iter().map(|o| o.1).collect();
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, content, 0x77B, vec![0; el::BYTES]);
+        s.bounties.insert(hash, (vec![0; need.len()], false));
+        let before = s.clone();
+        assert!(turn_in(&mut s, 120, 4, &T).is_err(), "the record is incomplete");
+        assert_eq!(s, before);
+        s.bounties.insert(hash, (need, true));
+        turn_in(&mut s, 120, 4, &T).unwrap().unwrap();
+        assert_eq!(s.reputation_grants.iter().map(|g| g.1).collect::<Vec<_>>(), [1000]);
+        assert_eq!(s.bounties_done, [hash]);
+        let paid = s.clone();
+        assert_eq!(turn_in(&mut s, 120, 4, &T), Ok(None));
+        assert_eq!(s, paid, "paid once");
+    }
+
+    #[test]
+    fn a_turn_in_with_a_condition_that_cannot_be_met_is_refused() {
+        assert!(!holds("?21:0", &[], &[]), "a token the generator could not decode");
+        assert!(holds("v797=0", &[], &[]) && !holds("v797=1", &[], &[]));
+        assert!(holds("!f7604", &[], &[1]) && !holds("!f1", &[], &[1]) && holds("f1", &[], &[1]) && !holds("f2", &[], &[1]));
+        // The one row that needs a flag to be set, which nothing serves.
+        let (&(vendor, a), &(line, step, conditions)) =
+            quests().turn_ins.iter().find(|(_, v)| v.2.starts_with('f') || v.2.contains(",f")).expect("a row with a flag");
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77C, vec![0; el::BYTES]);
+        let before = s.clone();
+        let why = turn_in(&mut s, vendor, a, &T).unwrap_err().why;
+        assert!(why.contains("condition f"), "{conditions}: {why}");
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_line_longer_than_16_steps_is_held_at_its_last() {
+        let t = crate::rewards::tables::tables();
+        let last = t.quests.values().filter(|q| q.questline == 0x2548_8dc9).map(|q| q.position).max().unwrap() as u32;
+        assert!(last >= 16);
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, line_step(0x2548_8dc9, last).unwrap(), 0x77D, vec![0; el::BYTES]);
+        assert_eq!(held_line(&s, 0x2548_8dc9), Some((0x77D, last)));
     }
 
     #[test]

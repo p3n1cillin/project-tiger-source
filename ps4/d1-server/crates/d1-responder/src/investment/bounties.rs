@@ -23,6 +23,7 @@ use d1_bap::investment_ops::ItemSelector;
 use super::snapshot::{element as el, Snapshot, Touch};
 use super::{Refusal, Status};
 use crate::bounties::{reward_progression, EXPERIENCE};
+use crate::tables::BountyRow;
 
 /// The action index a bounty's turn-in sends (#328).
 pub const TURN_IN: i32 = 1;
@@ -41,12 +42,10 @@ pub(super) fn live_order(log: &mut [Touch]) {
     });
 }
 
-pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::progression::Curves>, template: &[u8]) -> Result<String, Refusal> {
-    let t = crate::tables::tables();
-    let content = s.content_of(item.instance).ok_or_else(|| Refusal::new(Status::NotFound, format!("instance {:#x} is not held", item.instance)))?;
-    let b = t.bounties.get(&content).ok_or_else(|| Refusal::new(Status::Invalid, format!("{content} is not a bounty or quest step")))?;
+/// The store's record of the item's objectives, when it keeps one: an incomplete one refuses, a
+/// complete one is recorded as turned in.
+pub(super) fn record_completion(s: &mut Snapshot, content: u16, b: &BountyRow, notes: &mut Vec<String>) -> Result<(), Refusal> {
     let hash = crate::content::item_hash(content).unwrap_or(0);
-    let mut notes = Vec::new();
     match s.bounties.get(&hash) {
         Some((progress, completed)) => {
             let done = *completed || b.objectives.iter().enumerate().all(|(i, &(_, need))| progress.get(i).copied().unwrap_or(0) >= need);
@@ -57,8 +56,13 @@ pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::prog
         }
         None => notes.push("no progress record in the store: the client's completion check stands".to_string()),
     }
-    s.remove_instance(item.instance).map_err(|e| Refusal::new(Status::NotFound, e))?;
-    for &(reward, amount) in &b.rewards {
+    Ok(())
+}
+
+/// A turned-in item's rewards, into `s`; what could not be given is noted.
+pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crate::progression::Curves>, template: &[u8], notes: &mut Vec<String>) {
+    let t = crate::tables::tables();
+    for &(reward, amount) in rewards {
         match reward_progression(t, reward) {
             Some(EXPERIENCE) => {
                 match curves {
@@ -89,6 +93,10 @@ pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::prog
             Some(p) => notes.push(format!("progression {p}: no curve, skipped")),
             None => {
                 let instanced = super::talents::item_def(reward).is_some_and(|d| d.instanced);
+                // An amount of 0 on anything but an instanced item is a display entry: no empty stack.
+                if amount == 0 && !instanced {
+                    continue;
+                }
                 let r = if instanced {
                     s.give_instance(reward, template.to_vec()).map(|soid| format!("{reward} as {soid:#x}"))
                 } else {
@@ -99,6 +107,16 @@ pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::prog
             }
         }
     }
+}
+
+pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::progression::Curves>, template: &[u8]) -> Result<String, Refusal> {
+    let t = crate::tables::tables();
+    let content = s.content_of(item.instance).ok_or_else(|| Refusal::new(Status::NotFound, format!("instance {:#x} is not held", item.instance)))?;
+    let b = t.bounties.get(&content).ok_or_else(|| Refusal::new(Status::Invalid, format!("{content} is not a bounty or quest step")))?;
+    let mut notes = Vec::new();
+    record_completion(s, content, b, &mut notes)?;
+    s.remove_instance(item.instance).map_err(|e| Refusal::new(Status::NotFound, e))?;
+    pay(s, &b.rewards, curves, template, &mut notes);
     if let Some(next) = b.next {
         match s.give_instance(next, template.to_vec()) {
             Ok(soid) => notes.push(format!("next step {next} as {soid:#x}")),
