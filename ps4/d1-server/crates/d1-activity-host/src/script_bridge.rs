@@ -1361,15 +1361,24 @@ fn cine_arm(prev: i8, next: i8, here: Option<u32>, host_moved: Option<u32>, move
 /// Builds the row codec for a bridge (on the codec's own thread).
 pub type CodecMaker = Arc<dyn Fn() -> CodecWorker + Send + Sync>;
 
-/// The enemy kills one udt 18 chain reports (the Crucible driver's classification: a chain with
-/// `player_died` is the player's own death, not a kill).
-pub(crate) fn kill_count(incidents: &IncidentCatalog, image: &[u8], n: u32) -> u32 {
+use crate::scoreboard_rows::MissionScore;
+
+/// One udt 18 chain is one event, including when Suicide and Died both match.
+/// The FNV-1 name player_created_orb matches the same incident in the 56578
+/// and 51539 catalogues. Count creation reports, never pickups or HUD lines.
+pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> MissionScore {
     use crate::pvp_driver::{classify, Report};
     let names: Vec<u32> = (0..n.min(8) as usize)
         .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
         .filter_map(|b| incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
         .collect();
-    classify(&names).iter().filter(|r| matches!(r, Report::Kill)).count() as u32
+    let reports = classify(&names);
+    let death = reports.contains(&Report::Died) || reports.contains(&Report::Suicide);
+    MissionScore {
+        kills: u32::from(reports.contains(&Report::Kill)),
+        deaths: u32::from(death),
+        orbs_created: u32::from(names.contains(&crate::incident_catalog::fnv1("player_created_orb"))),
+    }
 }
 
 /// Hand `kills` to the rewards for `killer` (`D1_KILL_XP`, in the forwarder).
@@ -2096,8 +2105,8 @@ struct Run {
     special_weapon_granted: bool,
     /// `D1_AH_SCRIPTS_SCOREBOARD`: kills and deaths the client reported this run (precision kills
     /// are not counted: no client incident for them is known).
-    /// Kills and deaths by player key.
-    score: HashMap<[u8; 8], (u32, u32)>,
+    /// Kills, deaths and orb creation reports by player key.
+    score: HashMap<[u8; 8], MissionScore>,
     /// The reports were not attributable to one player (logged once).
     score_unattributed_logged: bool,
     /// The scoreboard row was set at this time (the lifetime-7 spacing warning reads it).
@@ -2963,14 +2972,19 @@ impl ScriptBridge {
         world_group: u32,
         player: Option<&CharacterRef>,
         bubbles: Option<usize>,
+        team: i32,
+        world: &str,
     ) -> Option<d1_oracle::sensor::SensorAuthority> {
         use crate::row_encoders as re;
         let Some(p) = player else { return authority };
         if let Some(key) = re::player_key_of_identity(&p.identity) {
+            let first = players_0_row(rows.iter().map(|(k, _)| k), world_group, world);
             for (k, r) in rows.iter_mut() {
-                if k.group == world_group && k.kind == re::KIND_PLAYER_BUNDLE && k.index == re::MISSION_PLAYER_SUB && r.a.is_none() && r.has_a {
-                    r.a = Some((re::TAG_PLAYER_BUNDLE, re::player_bundle_image(key, true)));
-                    tracing::info!("⭐ script bridge: the player bundle {k} names the joining player (F32)");
+                if k.group == world_group && k.kind == re::KIND_PLAYER_BUNDLE && k.index == first && r.a.is_none() && r.has_a {
+                    let mut image = re::player_bundle_image(key, true);
+                    set_bundle_team(&mut image, team);
+                    r.a = Some((re::TAG_PLAYER_BUNDLE, image));
+                    tracing::info!("⭐ script bridge: the player bundle {k} names the joining player, spawn team {team} (F32)");
                 }
             }
         }
@@ -2988,13 +3002,15 @@ impl ScriptBridge {
     fn name_later_players(&mut self) {
         use crate::row_encoders as re;
         let Some(run) = self.run.as_ref() else { return };
-        let (group, flags) = (run.activity.lifetime.group, run.activity_flags.clone());
-        let key = |slot: usize| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: re::MISSION_PLAYER_SUB + slot as i16 };
+        let (group, flags, team) = (run.activity.lifetime.group, run.activity_flags.clone(), run.activity.team);
+        let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
+        let key = |slot: usize| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: first + slot as i16 };
         let armed = self.rows.get(&key(0)).and_then(|r| r.a.as_ref()).is_none_or(|(_, image)| bundle_armed(image));
         for (slot, player) in self.players.iter().enumerate().take(PLAYER_BUNDLES).skip(1) {
             let Some(id) = re::player_key_of_identity(&player.identity) else { continue };
             let Some(mut row) = self.rows.get(&key(slot)).filter(|r| r.has_a && r.a.is_none()).cloned() else { continue };
             let mut image = re::player_bundle_image(id, true);
+            set_bundle_team(&mut image, team);
             set_bundle_armed(&mut image, armed);
             re::set_player_flags(&mut image, &flags);
             row.a = Some((re::TAG_PLAYER_BUNDLE, image));
@@ -3457,12 +3473,15 @@ impl ScriptBridge {
             activity.lifetime.group,
             self.players.last(),
             self.world_bubbles,
+            activity.team,
+            &activity.world,
         );
         // F54: a Guardian who starts the activity unarmed is served unarmed (D1_AH_UNARMED_UNTIL_PHASE).
         if unarmed_until(activity_index).is_some() {
+            let first = players_0_row(rows.iter().map(|(k, _)| k), activity.lifetime.group, &activity.world);
             for (k, r) in rows.iter_mut() {
                 if k.group == activity.lifetime.group && k.kind == crate::row_encoders::KIND_PLAYER_BUNDLE
-                    && k.index == crate::row_encoders::MISSION_PLAYER_SUB
+                    && k.index == first
                 {
                     if let Some((_, image)) = r.a.as_mut() {
                         set_bundle_armed(image, false);
@@ -3580,10 +3599,11 @@ impl ScriptBridge {
             return;
         }
         let Some(n) = image.get(0..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else { return };
+        let counts = pve_counts(&self.config.incidents, image, n);
         if self.scoreboard {
-            self.count_reports(image, n);
+            self.count_reports(image, counts);
         }
-        self.enemy_kills(image, n);
+        self.enemy_kills(image, counts.kills);
         if self.hard_wipe {
             let ids: Vec<u32> = (0..n.min(8) as usize)
                 .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
@@ -3766,30 +3786,15 @@ impl ScriptBridge {
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
     /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
     /// for the player who sent it. Precision kills are not counted (no client incident found).
-    fn count_reports(&mut self, image: &[u8], n: u32) {
-        use crate::pvp_driver::{classify, Report};
-        let names: Vec<u32> = (0..n.min(8) as usize)
-            .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
-            .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
-            .collect();
-        let (mut kills, mut deaths) = (0, 0);
-        for r in classify(&names) {
-            match r {
-                Report::Kill => kills += 1,
-                Report::Died | Report::Suicide => deaths += 1,
-                _ => {}
-            }
-        }
-        if kills == 0 && deaths == 0 {
-            return;
-        }
+    fn count_reports(&mut self, image: &[u8], counts: MissionScore) {
+        let MissionScore { kills, deaths, orbs_created } = counts;
         if kills > 0 {
             let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
             if let (Some(killer), Some(run)) = (killer, self.run.as_mut()) {
-                run.score.entry(killer).or_default().0 += kills;
+                run.score.entry(killer).or_default().kills += kills;
             }
         }
-        if deaths == 0 {
+        if deaths == 0 && orbs_created == 0 {
             return;
         }
         let joined = self.players.len();
@@ -3803,15 +3808,16 @@ impl ScriptBridge {
             }
             return;
         };
-        run.score.entry(key).or_default().1 += deaths;
+        let score = run.score.entry(key).or_default();
+        score.deaths += deaths;
+        score.orbs_created += orbs_created;
     }
 
     /// One udt 18 chain from a PvE activity's client: its kills (the Crucible driver's
     /// classification: a chain with `player_died` is the player's own death, not a kill) go to the
     /// rewards for the character of the player it names as the killer (`D1_KILL_XP`, in the forwarder). A Crucible activity has
     /// no scripted run here: `on_incidents` returned already.
-    fn enemy_kills(&mut self, image: &[u8], n: u32) {
-        let kills = kill_count(&self.config.incidents, image, n);
+    fn enemy_kills(&mut self, image: &[u8], kills: u32) {
         if kills == 0 {
             return;
         }
@@ -4474,7 +4480,7 @@ impl ScriptBridge {
                     let key = RowKey {
                         group: run.activity.lifetime.group,
                         kind: crate::row_encoders::KIND_PLAYER_BUNDLE,
-                        index: crate::row_encoders::MISSION_PLAYER_SUB,
+                        index: players_0_row(self.rows.rows().map(|(k, _)| k), run.activity.lifetime.group, &run.activity.world),
                     };
                     if let Some(mut row) = self.rows.get(&key).cloned() {
                         if let Some((_, image)) = row.a.as_mut() {
@@ -4656,7 +4662,8 @@ impl ScriptBridge {
                 }
                 use crate::row_encoders as re;
                 let group = run.activity.lifetime.group;
-                for index in re::MISSION_PLAYER_SUB..re::MISSION_PLAYER_SUB + PLAYER_BUNDLES as i16 {
+                let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
+                for index in first..first + PLAYER_BUNDLES as i16 {
                     let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
                     let Some(mut row) = self.rows.get(&key).cloned() else { continue };
                     let Some((tag, image)) = row.a.as_mut() else { continue };
@@ -4815,7 +4822,7 @@ impl ScriptBridge {
     /// incidents and the lifetime-7 change (sense49: it must reach the client at least one sensor
     /// resend, ~10 s, before the 7); kept set afterwards so a later full list carries it.
     fn send_scoreboard(rows: &mut RowTable, run: &mut Run, players: &[CharacterRef], now: Instant) {
-        use crate::pvp::{fnv1, PlayerStatsEntry, ScoreboardState, StatEntry};
+        use crate::pvp::{PlayerStatsEntry, ScoreboardState};
         if run.lifetime_state >= 7 {
             tracing::warn!("script bridge: scoreboard not sent: the lifetime is already {} (D1_AH_SCRIPTS_SCOREBOARD)", run.lifetime_state);
             return;
@@ -4827,17 +4834,16 @@ impl ScriptBridge {
             tracing::warn!("script bridge: scoreboard not sent: the world's list has no row {key} (D1_AH_SCRIPTS_SCOREBOARD)");
             return;
         };
-        let (kills, deaths) = (fnv1("kills"), fnv1("deaths"));
         let state = ScoreboardState {
             global: Vec::new(),
             notifications: Vec::new(),
             players: players
                 .iter()
                 .map(|c| {
-                    let (k, d) = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
+                    let score = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
                     PlayerStatsEntry {
                         character_key: player_key(c),
-                        stats: vec![StatEntry { name_hash: kills, value: f64::from(k) }, StatEntry { name_hash: deaths, value: f64::from(d) }],
+                        stats: score.stats(),
                         team: None,
                     }
                 })
@@ -4856,7 +4862,7 @@ impl ScriptBridge {
         }
         run.score_sent_at = Some(now);
         tracing::info!(
-            "⭐ script bridge: scoreboard: {} player(s), kills and deaths {:?} (D1_AH_SCRIPTS_SCOREBOARD; precision kills not counted)",
+            "⭐ script bridge: scoreboard: {} player(s), scores {:?} (D1_AH_SCRIPTS_SCOREBOARD; precision kills not counted)",
             players.len(),
             run.score.values().collect::<Vec<_>>()
         );
@@ -5490,6 +5496,42 @@ pub fn parse_unarmed_until(text: &str) -> HashMap<u16, i32> {
 /// How many player bundles a mission's world group has (`players[0]`..).
 const PLAYER_BUNDLES: usize = 16;
 
+/// The spawn team of a player bundle's A image (`+0x38`, as `sensor_list::params_for_list` patches a
+/// hand list's): the activity row's `team=`, -1 without one.
+pub fn set_bundle_team(image: &mut [u8], team: i32) {
+    if image.len() >= 0x3C {
+        image[0x38..0x3C].copy_from_slice(&team.to_le_bytes());
+    }
+}
+
+/// The row of `players[0]` in the mission host's lifetime `group` of `world`:
+/// [`lowest_player_sub`] when `D1_AH_SCRIPTS_FIRST_PLAYER_ROW` lists the world ([`lists_world`]),
+/// else [`crate::row_encoders::MISSION_PLAYER_SUB`] (row 5), as before (#1339).
+pub fn players_0_row<'a>(keys: impl Iterator<Item = &'a RowKey>, group: u32, world: &str) -> i16 {
+    if std::env::var("D1_AH_SCRIPTS_FIRST_PLAYER_ROW").is_ok_and(|v| lists_world(&v, world)) {
+        lowest_player_sub(keys, group)
+    } else {
+        crate::row_encoders::MISSION_PLAYER_SUB
+    }
+}
+
+/// Whether a `WORLD[,WORLD...]` knob value names `world` (#1339).
+pub fn lists_world(list: &str, world: &str) -> bool {
+    list.split(',').any(|w| w.trim() == world)
+}
+
+/// The lowest player-bundle row the world's own list names in `group`. The 56578 content exports
+/// put it at 5 where the bundle has a `new_user_experience` row before the players and at 4 where it
+/// has none (the arenas, two raids, nine strikes and the Tower). Evidence that the client spawns
+/// `players[0]` there: one world only (the Prison of Elders); hence the world list in [`players_0_row`].
+/// [`crate::row_encoders::MISSION_PLAYER_SUB`] stands for a list that names no player bundle.
+pub fn lowest_player_sub<'a>(keys: impl Iterator<Item = &'a RowKey>, group: u32) -> i16 {
+    keys.filter(|k| k.group == group && k.kind == crate::row_encoders::KIND_PLAYER_BUNDLE && k.index >= 0)
+        .map(|k| k.index)
+        .min()
+        .unwrap_or(crate::row_encoders::MISSION_PLAYER_SUB)
+}
+
 /// The player bundle's field-0 bools `+8` and `+9` (`0x80800540`), which the live host raised
 /// together when the player took the rifle.
 pub fn set_bundle_armed(image: &mut [u8], armed: bool) {
@@ -5632,6 +5674,36 @@ pub(crate) mod tests {
         assert!(!crate::row_encoders::set_device_command(&mut [0u8; 16], crate::row_encoders::DEVICE_ARMED));
         let table = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/mission/device-rules.tsv")).unwrap();
         assert_eq!(DeviceRule::parse_table(&table).unwrap().len(), 9, "the committed table: 7 tripwires and 2 grates");
+    }
+
+    /// `players[0]` is the lowest player-bundle row the list names in the lifetime group: 4 in a
+    /// bundle with no `new_user_experience` row, 5 with one, and the old constant for a list
+    /// that names none. Rows of another group or kind do not count.
+    #[test]
+    fn players_0_is_the_lists_lowest_player_bundle_row() {
+        use crate::row_encoders::{KIND_PLAYER_BUNDLE as P, MISSION_PLAYER_SUB};
+        let k = |group, kind, index| RowKey { group, kind, index };
+        let arena = [k(7, 16, 3), k(7, P, 4), k(7, P, 5), k(9, P, 1)];
+        assert_eq!(lowest_player_sub(arena.iter(), 7), 4);
+        let story = [k(7, 39, 4), k(7, P, 6), k(7, P, 5)];
+        assert_eq!(lowest_player_sub(story.iter(), 7), 5);
+        assert_eq!(lowest_player_sub([k(7, 16, 3), k(7, P, -1)].iter(), 7), MISSION_PLAYER_SUB);
+        // The knob is a list of worlds: a world it does not name keeps row 5.
+        let list = "arena_champion, arena_goldfish";
+        assert!(lists_world(list, "arena_champion") && lists_world(list, "arena_goldfish"));
+        assert!(!lists_world(list, "arena") && !lists_world(list, "venus_raid_1") && !lists_world("", "arena_champion"));
+    }
+
+    /// The row's `team=` is the spawn team (`+0x38`) of the bundle the bridge writes; the image's
+    /// own default is -1.
+    #[test]
+    fn the_rows_team_is_the_written_bundles_spawn_team() {
+        let mut image = crate::row_encoders::player_bundle_image([1; 8], true);
+        assert_eq!(image[0x38..0x3C], (-1i32).to_le_bytes());
+        set_bundle_team(&mut image, 0);
+        assert_eq!(image[0x38..0x3C], 0i32.to_le_bytes());
+        assert_eq!(image[0x40..0x48], [1; 8], "the key is untouched");
+        set_bundle_team(&mut [0u8; 8], 0);
     }
 
     /// F54: `164:3` names A Guardian Rises, armed at phase 3; the bundle's +8/+9 flip together.
@@ -6446,7 +6518,8 @@ pub(crate) mod tests {
         }
         b.on_client_message(&chain(&[2079]), 165, HOST, t);
         let score = &b.run.as_ref().expect("a run").score;
-        assert_eq!((score.get(&[7; 8]), score.get(&[9; 8])), (Some(&(1, 1)), Some(&(2, 0))));
+        assert_eq!(score[&[7; 8]], MissionScore { kills: 1, deaths: 1, orbs_created: 0 });
+        assert_eq!(score[&[9; 8]], MissionScore { kills: 2, ..Default::default() });
     }
 
     #[test]
@@ -6512,7 +6585,7 @@ pub(crate) mod tests {
         assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
         b.set_reporter(Some([8; 8]));
         b.on_client_message(&chain(&[2079]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], (0, 1))])));
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], MissionScore { deaths: 1, ..Default::default() })])));
     }
 
     // ── D1_AH_SCRIPTS_INTERACTABLE: the activity flag and the placement ──

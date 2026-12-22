@@ -146,6 +146,7 @@ async function replay(level, { wipeAt } = {}) {
   const messages = [];
   const tokens = []; // { at, token }
   const placed = []; // { at, name }
+  const standIn = []; // { at, bundle, type_index, done? }: the stand-in player's disarms (see take)
   const take = (out) => {
     messages.push(...out);
     for (const m of out) {
@@ -156,8 +157,15 @@ async function replay(level, { wipeAt } = {}) {
         if (c.kind === "sequence" && c.state.playing) tokens.push({ at, token: `seq:${name}` });
         else if (c.kind === "cinematic" && c.state.playing) tokens.push({ at, token: `cin:${name.replace(/\.?_cinematic$/, "").replace(/^phase_prison_intro\./, "")}` });
         else if (c.kind === "playerObjective" && c.state.state === 2) {
-          tokens.push({ at, token: `obj:${name.replace(/^phase_prison_(main|treasure_room)\./, "").replace(/\._player_objective(_vip)?$/, "")}` });
+          // A twist's progress update sends its active objective again: one token per objective step.
+          const token = `obj:${name.replace(/^phase_prison_(main|treasure_room)\./, "").replace(/\._player_objective(_vip)?$/, "")}`;
+          if (tokens.at(-1)?.token !== token) tokens.push({ at, token });
         } else if (c.kind === "squad" && c.state.placedAt !== undefined) placed.push({ at, name });
+        else if (c.kind === "object" && c.state.present === true && (/\.o_twist_disarm_[a-z]$/.test(name) || /destroy[a-z_]*\._objects\[\d+\]$/.test(name))) {
+          // The stand-in player: a twist's mine or object it is shown is disarmed or destroyed 10 s later, which the client
+          // reports as the object no longer alive.
+          standIn.push({ at: at + 10, bundle: c.item.bundle, type_index: c.item.typeIndex });
+        }
       }
     }
   };
@@ -176,6 +184,10 @@ async function replay(level, { wipeAt } = {}) {
       wipe.tokens = tokens.length;
       wipe.placed = placed.length;
       take(session.handle({ type: "hard_wipe" }));
+    }
+    for (const s of standIn.filter((x) => !x.done && session.runtime.now >= x.at)) {
+      s.done = true;
+      take(session.handle({ type: "object_alive", bundle: s.bundle, type_index: s.type_index, alive: false }));
     }
     const out = session.handle({ now: tick, type: "tick" });
     take(out);
