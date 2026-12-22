@@ -34,6 +34,7 @@
 //! | loot (35) | `0x80802317` | enabled (+0), name ref none (+4), epoch (+12, +1 per reset) | the descriptor; the content decides what drops; not yet seen in game |
 //! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4, empty), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
 //! | trigger group (30) | `0x8080040E` | state (+8, i8 2-bit, bias 1: -1..2) | the descriptor: the only field with BullShcript's range (-1 until written); the volume ref at +0 is kept |
+//! | device (22) | `0x80803217` | three channels of 8 bytes (f32 value, 16-bit counter, bool snap): channel 0 = the position and the scripts' stamp, 1 and 2 zero; only with `D1_AH_SCRIPTS_DEVICE_ROWS` | live captures of the older build, read with this layout |
 //! | timer (17), hard-wipe globals (34), object filter (33) | | nothing | layout from the descriptor ([`ROW_LAYOUTS`]), meaning open: refused |
 
 use std::collections::{HashMap, HashSet};
@@ -221,6 +222,10 @@ pub const TAG_PASSENGER: u32 = 0x8080_2213;
 pub const KIND_LOOT: u8 = 35;
 pub const TAG_LOOT: u32 = 0x8080_2317;
 
+/// A content device row, type 22 (#945): A `0x80803217`, three channels (see [`ROW_LAYOUTS`]).
+pub const KIND_DEVICE: u8 = 22;
+pub const TAG_DEVICE_ROW: u32 = 0x8080_3217;
+
 pub const NONE_HASH: u32 = 0x811C_9DC5;
 
 /// `D1_AH_SCRIPTS_SQUAD_KILL_EPOCH` (only `1` is on, #1342): a squad's `killed` (BullShcript's
@@ -326,6 +331,12 @@ pub fn object_countdown_knob() -> bool {
 /// as before the row was known.
 pub fn loot_rows_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_LOOT_ROWS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_AH_SCRIPTS_DEVICE_ROWS` (only `1` is on, #945): a script's device row goes to the client; off, it is not
+/// sent (the sidecar, which reads the same knob, does not emit it either).
+pub fn device_rows_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_DEVICE_ROWS").is_ok_and(|v| v.trim() == "1")
 }
 
 /// An object timer's fields, in udt 5 stamp ticks (`script_bridge::TICK_HZ`).
@@ -536,6 +547,8 @@ pub const ROW_LAYOUTS: &[RowLayout] = &[
     ("objectiveTask", KIND_OBJECTIVE_TASK, TAG_OBJECTIVE_TASK, 4, &[(0, 261)]),
     // +0 bool enabled, +4 a name ref, +12 i32 epoch.
     ("loot", KIND_LOOT, TAG_LOOT, 16, &[(0, 2), (4, 1), (12, 5)]),
+    // Three channels of 8 bytes: f32 value, a 16-bit counter (bias 32768), bool snap.
+    ("device", KIND_DEVICE, TAG_DEVICE_ROW, 24, &[(0, 11), (4, 4), (6, 2), (8, 11), (12, 4), (14, 2), (16, 11), (20, 4), (22, 2)]),
     // +0 the volume (a name ref), +8 the state.
     ("triggerGroup", KIND_TRIGGER_GROUP, TAG_TRIGGER_GROUP, 12, &[(0, 1), (8, 3)]),
     // +0 a timer struct (0x80800ab3: bool, five i32, f32), +0x1C bool, +0x20 i32.
@@ -731,6 +744,8 @@ pub struct RowEncoders {
     interactable: bool,
     /// [`loot_rows_knob`].
     pub(crate) loot_rows: bool,
+    /// [`device_rows_knob`].
+    pub(crate) device_rows: bool,
     /// `D1_AH_OBJECTIVE_NO_NAV=1`: objectives go out without their nav point (the null reference, as an objective with no
     /// navPoints does). An objective naming a nav point is followed within about a second by the client's crash at
     /// eboot+0x3458d3 (a slice-set registry slot with handle -1) on three Venus missions (#805); with no nav point it is not.
@@ -773,6 +788,7 @@ impl RowEncoders {
             objective_incoming_mode: objective_incoming_mode_from(std::env::var("D1_AH_OBJECTIVE_INCOMING_MODE").ok().as_deref()),
             interactable: std::env::var("D1_AH_SCRIPTS_INTERACTABLE").is_ok_and(|v| v.trim() == "1"),
             loot_rows: loot_rows_knob(),
+            device_rows: device_rows_knob(),
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_activities: activity_list(std::env::var("D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES").ok().as_deref()),
@@ -1419,6 +1435,20 @@ impl RowEncoders {
                 put_u32(&mut image, 0, generation as u32);
                 put_ref(&mut image, 4, state.get("passenger").filter(|p| !p.is_null()).and_then(map));
                 with_a(TAG_PASSENGER, image)
+            }
+            "device" if self.device_rows => {
+                if let Some(e) = expect(KIND_DEVICE) {
+                    return e;
+                }
+                self.note_fields(kind, state, &["position", "revision"]);
+                // A command is channel 0's new value with its counter raised (the scripts' stamp), not
+                // snapped; channels 1 and 2 stay zero. Nothing is sent before the first command.
+                let mut image = vec![0u8; 24];
+                let position = state.get("position").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                let revision = state.get("revision").and_then(Value::as_u64).unwrap_or(1).min(i16::MAX as u64) as i16;
+                image[0..4].copy_from_slice(&position.to_le_bytes());
+                image[4..6].copy_from_slice(&revision.to_le_bytes());
+                with_a(TAG_DEVICE_ROW, image)
             }
             "loot" if self.loot_rows => {
                 if let Some(e) = expect(KIND_LOOT) {
@@ -2151,6 +2181,20 @@ mod tests {
         }
     }
 
+    /// #945: a device command is channel 0's position and stamp, unsnapped; off, nothing is sent.
+    #[test]
+    fn a_device_row_carries_the_command_in_channel_0() {
+        let key = RowKey { group: 0x0E74_7941, kind: KIND_DEVICE, index: 35 };
+        let state = json!({"position": 0, "revision": 2});
+        let mut e = RowEncoders::new();
+        e.device_rows = false;
+        assert!(matches!(e.encode(key, "device", &state, None, CTX, &map), Encoded::Unsupported(_)));
+        e.device_rows = true;
+        let mut want = [0u8; 24];
+        want[4] = 2;
+        assert_eq!(image(&e.encode(key, "device", &state, None, CTX, &map)), want);
+    }
+
     /// The new images go through the client's own codec and come back with the mapped fields
     /// (needs the eboot).
     #[test]
@@ -2161,6 +2205,7 @@ mod tests {
         }
         let mut e = RowEncoders::new();
         e.loot_rows = true;
+        e.device_rows = true;
         let cases: Vec<(u32, RowKey, &str, Value, Vec<usize>)> = vec![
             (TAG_SEQUENCE, RowKey { group: 1, kind: 5, index: 0 }, "sequence",
                 json!({"playing": {"id": 1, "startedAt": 305}, "target": {"bundle": 0x062D, "typeId": 4, "typeIndex": 9}}), vec![0, 4, 0x18, 0x1C, 0x1E]),
@@ -2170,6 +2215,7 @@ mod tests {
             (TAG_MACHINE, RowKey { group: 1, kind: 40, index: 0 }, "machine",
                 json!({"performance": {"generation": 1, "name": 0x9B1D_6A71u64}}), vec![0, 4, 8]),
             (TAG_TRIGGER_GROUP, RowKey { group: 1, kind: 30, index: 0 }, "triggerGroup", json!({"state": 2}), vec![0, 4, 8]),
+            (TAG_DEVICE_ROW, RowKey { group: 1, kind: KIND_DEVICE, index: 0 }, "device", json!({"position": 0.5, "revision": 2}), vec![0, 1, 2, 3, 4, 5, 6, 12, 20]),
             (TAG_LOOT, RowKey { group: 1, kind: KIND_LOOT, index: 0 }, "loot", json!({"enabled": true, "epoch": 1}), vec![0, 4, 8, 10, 12]),
         ];
         for (tag, key, kind, state, offsets) in cases {

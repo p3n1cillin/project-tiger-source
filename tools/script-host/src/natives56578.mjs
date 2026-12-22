@@ -63,6 +63,9 @@ export const STUB_VERBS = Object.freeze({
 // too; the latest session's log receives the calls.
 const installs = new Map();
 
+// Content's device row, type 22 (#945); the stand-in bundles bind `device` to the Object row instead.
+const DEVICE_ROW_TYPE = 22;
+
 // Register queries and stubs once per verb table. Return only the stub names
 // for diagnostics. A verb the table already has is left to it.
 export function installNatives56578(bs, log) {
@@ -83,6 +86,23 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
+    // #945 (D1_AH_SCRIPTS_DEVICE_ROWS): BullShcript writes a device command only to an Object row. On a device row the position
+    // goes out as that row's own change, its stamp one up per command. Off, or on any other row, the shared verb answers.
+    bs.nativeRegistry.rowVerb(
+      (self) => self.row?.typeId === DEVICE_ROW_TYPE && process.env.D1_AH_SCRIPTS_DEVICE_ROWS === "1",
+      (self, method, args) => {
+        if (method !== "set_device_position") return undefined;
+        const { bundle, typeId, typeIndex } = self.row;
+        // Creates the row's shared state if this is its first use.
+        bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
+        const state = self.context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
+        state.devicePosition = Number(args[0]) || 0;
+        state.deviceRevision += 1;
+        const { devicePosition: position, deviceRevision: revision } = state;
+        self.writer.set(self.row, { kind: "device", state: { position, revision } }, `device position ${position} stamp ${revision}`);
+        return true;
+      }
+    );
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
