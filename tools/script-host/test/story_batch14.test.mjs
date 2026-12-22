@@ -679,3 +679,18 @@ for (const strike of STRIKES) {
     });
   });
 }
+
+// A wave row the export gives no member has nothing to kill: it is placed, and the wave does not wait for it.
+it("quest waves place their empty rows but do not wait for them", () => {
+  const cases = {
+    "quest_oxygen/es/quest_oxygen/quest_oxygen_wave00.esu": [["primary_squads[0]", "anchor_squads[0]"], ["secondary_squads[0]", "secondary_squads[2]"]],
+    "quest_oxygen/es/quest_oxygen/quest_oxygen_wave01.esu": [["secondary_squads[0]", "anchor_squads[0]"], ["primary_squads[0]", "primary_squads[4]"]],
+    "quest_lithium/es/quest_lithium/quest_lithium_skirmish.esu": [["anchor_squads[0]", "anchor_squads_b[0]"], ["primary_squads[0]", "primary_squads_b[0]"]],
+  };
+  for (const [file, [empty, held]] of Object.entries(cases)) {
+    const [head, dead] = readFileSync(join(SCRIPTS, file), "utf8").split("def dead():");
+    for (const row of [...empty, ...held]) assert.ok(head.includes(`${row}.place()`), `${file}: ${row} placed`);
+    for (const row of empty) assert.ok(!dead.includes(`(${row},`), `${file}: ${row} not waited for`);
+    for (const row of held) assert.ok(dead.includes(`(${row},`), `${file}: ${row} waited for`);
+  }
+});

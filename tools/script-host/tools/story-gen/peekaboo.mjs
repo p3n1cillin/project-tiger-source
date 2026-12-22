@@ -50,8 +50,8 @@ kill_taken_objective.finish()`,
       outro: true,
       encs: ["bundle_95839a41"],
       decls: [["trigger_volume","quarantine_volume"],["player_trigger","quarantine_trigger"]],
-      body: `sleep_until(quarantine_trigger.is_triggered())
-kill_wizards_objective.announce()
+      body: `kill_wizards_objective.announce()
+sleep_until(quarantine_trigger.is_triggered())
 bundle_95839a41.begin_attack()
 sleep_until(bundle_95839a41.attack_cleared())
 kill_wizards_objective.finish()

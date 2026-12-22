@@ -18,9 +18,9 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
 script main():
+    kill_wizards_objective.announce()
     quarantine_trigger.reset()
     sleep_until(quarantine_trigger.is_triggered())
-    kill_wizards_objective.announce()
     bundle_95839a41.begin_attack()
     sleep_until(bundle_95839a41.attack_cleared())
     kill_wizards_objective.finish()

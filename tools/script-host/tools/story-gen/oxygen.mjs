@@ -9,10 +9,11 @@ const world = "quest_oxygen";
 const note = "A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.";
 
 // The three sets of primary, secondary and anchor rows in the outer gatehouse.
-const waves = [["00", 1, 3], ["01", 5, 1], ["03", 2, 2]];
+// The last entry: the rows with no member in the export.
+const waves = [["00", 1, 3, ["primary_squads[0]"]], ["01", 5, 1, ["secondary_squads[0]"]], ["03", 2, 2, []]];
 export const spec = {
-  extraClasses: waves.map(([id, primary, secondary]) => questWave(world, "wave" + id,
-    { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 })),
+  extraClasses: waves.map(([id, primary, secondary, empty]) => questWave(world, "wave" + id,
+    { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 }, [...empty, "anchor_squads[0]"])),
   world,
   phaseBundle: world,
   start: ["0x2dec5fa8","oxygen_gatehouse_outer_goto_phase"],

@@ -19,21 +19,17 @@ quest_lithium_squadwait cw_0
 quest_lithium_squadwait cw_1
 quest_lithium_squadwait cw_2
 quest_lithium_squadwait cw_3
-quest_lithium_squadwait cw_4
-quest_lithium_squadwait cw_5
 
 def place_all():
     cw_0.mark()
     primary_squads[0].place()
     cw_1.mark()
     secondary_squads[0].place()
-    cw_2.mark()
     anchor_squads[0].place()
-    cw_3.mark()
+    cw_2.mark()
     primary_squads_b[0].place()
-    cw_4.mark()
+    cw_3.mark()
     secondary_squads_b[0].place()
-    cw_5.mark()
     anchor_squads_b[0].place()
 
 @startup()
@@ -42,10 +38,8 @@ script carry_clock():
         sleep(1)
         cw_0.observe(primary_squads[0], "quest_lithium_skirmish.primary_squads[0]", false, "")
         cw_1.observe(secondary_squads[0], "quest_lithium_skirmish.secondary_squads[0]", false, "")
-        cw_2.observe(anchor_squads[0], "quest_lithium_skirmish.anchor_squads[0]", false, "")
-        cw_3.observe(primary_squads_b[0], "quest_lithium_skirmish.primary_squads_b[0]", false, "")
-        cw_4.observe(secondary_squads_b[0], "quest_lithium_skirmish.secondary_squads_b[0]", false, "")
-        cw_5.observe(anchor_squads_b[0], "quest_lithium_skirmish.anchor_squads_b[0]", false, "")
+        cw_2.observe(primary_squads_b[0], "quest_lithium_skirmish.primary_squads_b[0]", false, "")
+        cw_3.observe(secondary_squads_b[0], "quest_lithium_skirmish.secondary_squads_b[0]", false, "")
 
 def dead():
     ok = true
@@ -53,12 +47,8 @@ def dead():
         ok = false
     if not cw_1.gone(secondary_squads[0], "quest_lithium_skirmish.secondary_squads[0]", false, ""):
         ok = false
-    if not cw_2.gone(anchor_squads[0], "quest_lithium_skirmish.anchor_squads[0]", false, ""):
+    if not cw_2.gone(primary_squads_b[0], "quest_lithium_skirmish.primary_squads_b[0]", false, ""):
         ok = false
-    if not cw_3.gone(primary_squads_b[0], "quest_lithium_skirmish.primary_squads_b[0]", false, ""):
-        ok = false
-    if not cw_4.gone(secondary_squads_b[0], "quest_lithium_skirmish.secondary_squads_b[0]", false, ""):
-        ok = false
-    if not cw_5.gone(anchor_squads_b[0], "quest_lithium_skirmish.anchor_squads_b[0]", false, ""):
+    if not cw_3.gone(secondary_squads_b[0], "quest_lithium_skirmish.secondary_squads_b[0]", false, ""):
         ok = false
     return ok

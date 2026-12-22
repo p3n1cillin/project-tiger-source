@@ -14,10 +14,12 @@ const START = "0x6d64aa42";
 
 // A prefab of the quest encounter as the bundle keeps it: rows <name>.<array>[i], squads. Our name for the class. place_all() places every
 // squad; dead() waits on each through the world's shared wait (carry.mjs), so a squad the client never reports cannot hold the mission.
-export const questWave = (W, suffix, arrays) => {
+// empty: the rows the export gives no member archetype. They are placed but not waited for, as carry.mjs does (nothing to kill).
+export const questWave = (W, suffix, arrays, empty = []) => {
   const names = Object.keys(arrays);
   const name = `${W}_${suffix}`;
   const refs = names.flatMap((n) => Array.from({ length: arrays[n] }, (_, i) => `${n}[${i}]`));
+  const live = refs.filter((r) => !empty.includes(r));
   return [name, `${HDR.trim()}
 #
 # es\\${W}\\${name}.esu
@@ -25,25 +27,25 @@ export const questWave = (W, suffix, arrays) => {
 ${comment(`A quest encounter prefab as the bundle keeps it (rows <name>.${names.map((n) => `${n}[i]`).join(", <name>.")}): squads of the wave. The script places them and waits for them; the prefab's spawner squads, dropships, firing areas and objective are not written. Our name for the class.`)}
 
 ${names.map((n) => `static_array<squad, ${arrays[n]}> ${n}`).join("\n")}
-${refs.map((_, k) => `${className(W)} cw_${k}`).join("\n")}
+${live.map((_, k) => `${className(W)} cw_${k}`).join("\n")}
 
 def place_all():
-${refs.map((r, k) => `    cw_${k}.mark()\n    ${r}.place()`).join("\n")}
+${refs.map((r) => `${live.includes(r) ? `    cw_${live.indexOf(r)}.mark()\n` : ""}    ${r}.place()`).join("\n")}
 
 @startup()
 script carry_clock():
     while true:
         sleep(1)
-${refs.map((r, k) => `        cw_${k}.observe(${r}, "${name}.${r}", false, "")`).join("\n")}
+${live.map((r, k) => `        cw_${k}.observe(${r}, "${name}.${r}", false, "")`).join("\n")}
 
 def dead():
     ok = true
-${refs.map((r, k) => `    if not cw_${k}.gone(${r}, "${name}.${r}", false, ""):\n        ok = false`).join("\n")}
+${live.map((r, k) => `    if not cw_${k}.gone(${r}, "${name}.${r}", false, ""):\n        ok = false`).join("\n")}
     return ok
 `];
 };
 
-const wave = (suffix, arrays) => questWave(W, suffix, arrays);
+const wave = (suffix, arrays) => questWave(W, suffix, arrays, ["anchor_squads[0]", "anchor_squads_b[0]"]);  // no member in the export
 
 export const spec = {
   world: W,

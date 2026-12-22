@@ -15,7 +15,6 @@ quest_oxygen_squadwait cw_0
 quest_oxygen_squadwait cw_1
 quest_oxygen_squadwait cw_2
 quest_oxygen_squadwait cw_3
-quest_oxygen_squadwait cw_4
 
 def place_all():
     cw_0.mark()
@@ -26,7 +25,6 @@ def place_all():
     secondary_squads[0].place()
     cw_3.mark()
     secondary_squads[1].place()
-    cw_4.mark()
     anchor_squads[0].place()
 
 @startup()
@@ -37,7 +35,6 @@ script carry_clock():
         cw_1.observe(primary_squads[1], "quest_oxygen_wave03.primary_squads[1]", false, "")
         cw_2.observe(secondary_squads[0], "quest_oxygen_wave03.secondary_squads[0]", false, "")
         cw_3.observe(secondary_squads[1], "quest_oxygen_wave03.secondary_squads[1]", false, "")
-        cw_4.observe(anchor_squads[0], "quest_oxygen_wave03.anchor_squads[0]", false, "")
 
 def dead():
     ok = true
@@ -48,7 +45,5 @@ def dead():
     if not cw_2.gone(secondary_squads[0], "quest_oxygen_wave03.secondary_squads[0]", false, ""):
         ok = false
     if not cw_3.gone(secondary_squads[1], "quest_oxygen_wave03.secondary_squads[1]", false, ""):
-        ok = false
-    if not cw_4.gone(anchor_squads[0], "quest_oxygen_wave03.anchor_squads[0]", false, ""):
         ok = false
     return ok

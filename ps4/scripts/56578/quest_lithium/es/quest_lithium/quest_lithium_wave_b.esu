@@ -14,7 +14,6 @@ static_array<squad, 1> anchor_squads
 quest_lithium_squadwait cw_0
 quest_lithium_squadwait cw_1
 quest_lithium_squadwait cw_2
-quest_lithium_squadwait cw_3
 
 def place_all():
     cw_0.mark()
@@ -23,7 +22,6 @@ def place_all():
     primary_squads[1].place()
     cw_2.mark()
     secondary_squads[0].place()
-    cw_3.mark()
     anchor_squads[0].place()
 
 @startup()
@@ -33,7 +31,6 @@ script carry_clock():
         cw_0.observe(primary_squads[0], "quest_lithium_wave_b.primary_squads[0]", false, "")
         cw_1.observe(primary_squads[1], "quest_lithium_wave_b.primary_squads[1]", false, "")
         cw_2.observe(secondary_squads[0], "quest_lithium_wave_b.secondary_squads[0]", false, "")
-        cw_3.observe(anchor_squads[0], "quest_lithium_wave_b.anchor_squads[0]", false, "")
 
 def dead():
     ok = true
@@ -42,7 +39,5 @@ def dead():
     if not cw_1.gone(primary_squads[1], "quest_lithium_wave_b.primary_squads[1]", false, ""):
         ok = false
     if not cw_2.gone(secondary_squads[0], "quest_lithium_wave_b.secondary_squads[0]", false, ""):
-        ok = false
-    if not cw_3.gone(anchor_squads[0], "quest_lithium_wave_b.anchor_squads[0]", false, ""):
         ok = false
     return ok
