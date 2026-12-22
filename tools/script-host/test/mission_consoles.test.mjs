@@ -27,6 +27,8 @@ const CONSOLES = [
   ["strike_turtle_dlc03", "pf_i_door_placement", 0xa576c04e],
   ["strike_dolphin_dlc03", "pf_strike_ghost01", 0x7c0c3adf],
   ["strike_dolphin_dlc03", "pf_strike_ghost02", 0xf4ebf7bc],
+  ["cosmo_portal_2", "pf_strike_ghost01", 0x5485bb38],
+  ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.
