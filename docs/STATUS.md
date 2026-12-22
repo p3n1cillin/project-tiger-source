@@ -34,7 +34,7 @@ For testers, in plain words:
 - Sandbox commands for a running mission exist for lab and test use (#1244, `D1_SANDBOX=1`, off by default; see [TESTING.md](TESTING.md)).
 - Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
 - Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
-- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty, Sparrows cannot be summoned, and the special and heavy weapon slots are locked.
+- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty and Sparrows cannot be summoned. The special and heavy weapon slots open once a weapon for them is held (#993).
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
 - A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.

@@ -3637,7 +3637,7 @@ class Launcher(QMainWindow):
             self.session.addItem("Automatic (recommended)", "auto")
             self.session.addItem("Orbit", "orbit")
             self.session.addItem("Mission 1 (A Guardian Rises)", "mission1")
-            self.session.addItem("Tower (Test server: Mission 1, then the Tower)", "tower")
+            self.session.addItem("Tower (Test server: starts in Orbit; the Director flies there)", "tower")
             self.session.setMaximumWidth(420)
             self.session.currentIndexChanged.connect(lambda _i: self.update_card())
             label_row(form, "Start at", self.session, "This PC and the Test server. Our servers always start in Orbit, with everyone else.")
