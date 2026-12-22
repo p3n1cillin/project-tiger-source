@@ -62,13 +62,13 @@ from the captures' order and timing: every faction's field door, door, dome and 
 of the rounds; a round's field door opens with \`seq_round_N\`, its faction door opens briefly at the door step and again before
 \`seq_round_end\`, and both close once the airlock objective is done; a boss round's dome goes to 0 at its start and to 1 with
 \`seq_<faction>_boss\`. A boss round goes on when its boss falls, killing its adds. The defend twist shows one mine at a time and the
-destroy twist two passes of three objects, one at a time; each waits for its object to fall, at most 120 s (ours). The vip twist gives the VIP the
+destroy twist two passes of three objects, one at a time; each waits for its object to fall, and each twist has one limit for all of it (ours). The vip twist gives the VIP the
 twist's AI objective. The treasure room's floor door opens 3.6 s after the room's objective.
 
 A mine's disarm or an object's destruction reaches the script only as the object no longer alive. The client sends incidents for them
 (\`capture\`, \`destructible_kill\`) but no row: the script host's arena assist (\`src/arena_assist.mjs\`, off unless
 \`D1_AH_SCRIPTS_ARENA_ASSIST=1\`) makes that link, and gives the objects their countdown and the follow tasks their counts. Without it a
-twist object is passed over after its limit.
+twist ends at its limit.
 
 ## Not written
 

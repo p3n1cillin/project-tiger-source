@@ -17,7 +17,7 @@
 //   - the treasure room's floor door is made when the room's phase starts and opens 3.6 s later.
 // A twist object's end is its is_alive(): the client reports it (object_alive), and the arena assist of the script
 // host (D1_AH_SCRIPTS_ARENA_ASSIST) reports a disarm or a destroyed object from the client's incidents. The client
-// sends no report for the row, so each wait also has a limit: with the assist off a twist still ends.
+// sends no report for the row, so each twist also has one limit for all of it: with the assist off it still ends.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -119,7 +119,7 @@ function missionDoors(src, modules) {
     const pair = l.match(/^(\s+)sleep_until\((\w+)\.(r\d+)_adds_down\(\)\)$/);
     const next = lines[i + 1]?.match(/^(\s+)sleep_until\((\w+)\.(r\d+)_boss_down\(\)\)$/);
     if (pair && next && next[2] === pair[2] && next[3] === pair[3]) {
-      out.push(lines[i + 1], `${pair[1]}${pair[2]}.${pair[3]}_adds_kill()`, `${pair[1]}sleep(0.8)  # ours`);
+      out.push(lines[i + 1], `${pair[1]}${pair[2]}.${pair[3]}_adds_kill()`, `${pair[1]}sleep_until_timeout(${pair[2]}.${pair[3]}_adds_down(), 120)  # open value: ours, for a kill() that does not reach the client`, `${pair[1]}sleep(0.8)  # ours`);
       i += 1;
       continue;
     }
@@ -152,16 +152,32 @@ function missionDoors(src, modules) {
 }
 
 const DEFEND = `
+bool run_done = false
+
 def _disarm(mine, radius):
     mine.create()
     radius.create()
     sleep_until_timeout(mine.is_alive(), 15)  # ours: a mine made again keeps its last "fallen" report until the client reports it
-    sleep_until_timeout(not mine.is_alive(), 120)  # ours: without the arena assist no report comes
+    sleep_until(not mine.is_alive())
     sleep(2.5)
     radius.delete_object()
     mine.delete_object()
 
+# one limit for the whole twist: without the arena assist no report of a disarm comes
 def begin():
+    run_done = false
+    sc_run.wake()
+    sleep_until_timeout(run_done, 80)  # open value: ours
+    sc_run.kill()
+    if not run_done:
+        o_capture_radius_a.delete_object()
+        o_twist_disarm_a.delete_object()
+        o_capture_radius_b.delete_object()
+        o_twist_disarm_b.delete_object()
+        o_capture_radius_c.delete_object()
+        o_twist_disarm_c.delete_object()
+
+script sc_run():
     _player_objective.set_incoming()
     sleep(3.8)
     _player_objective.set_active()
@@ -175,6 +191,7 @@ def begin():
     sleep(7)  # ours
     _disarm(o_twist_disarm_c, o_capture_radius_c)
     _player_objective.progress_update(3)
+    run_done = true
 
 def finish():
     _player_objective.set_complete()
@@ -185,11 +202,12 @@ player_objective _player_objective
 sequence _incoming_sequence
 sequence _completion_sequence
 static_array<object, 6> _objects
+bool run_done = false
 
 def _one(o):
     o.create()
     sleep_until_timeout(o.is_alive(), 15)  # ours: an object made again keeps its last "fallen" report until the client reports it
-    sleep_until_timeout(not o.is_alive(), 120)  # ours: without the arena assist no report comes
+    sleep_until(not o.is_alive())
     sleep(2.9)
     o.delete_object()
 
@@ -212,10 +230,23 @@ def _pass(i0, i1, i2):
     sleep_until_timeout(_completion_sequence.is_done(), 15)  # ours
     _player_objective.clear()
 
+# one limit for the whole twist: without the arena assist no report of a destroyed object comes
 def begin():
+    run_done = false
+    sc_run.wake()
+    sleep_until_timeout(run_done, 120)  # open value: ours
+    sc_run.kill()
+    if not run_done:
+        for o in _objects:
+            o.delete_object()
+        _player_objective.set_complete()
+        _player_objective.clear()
+
+script sc_run():
     _pass(2, 0, 4)  # ours: which objects, in this order
     sleep(8.2)
     _pass(0, 3, 1)  # ours, as above
+    run_done = true
 
 def gone():
     for o in _objects:

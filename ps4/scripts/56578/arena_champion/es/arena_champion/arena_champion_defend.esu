@@ -13,16 +13,32 @@ object o_capture_radius_b
 object o_twist_disarm_c
 object o_capture_radius_c
 
+bool run_done = false
+
 def _disarm(mine, radius):
     mine.create()
     radius.create()
     sleep_until_timeout(mine.is_alive(), 15)  # ours: a mine made again keeps its last "fallen" report until the client reports it
-    sleep_until_timeout(not mine.is_alive(), 120)  # ours: without the arena assist no report comes
+    sleep_until(not mine.is_alive())
     sleep(2.5)
     radius.delete_object()
     mine.delete_object()
 
+# one limit for the whole twist: without the arena assist no report of a disarm comes
 def begin():
+    run_done = false
+    sc_run.wake()
+    sleep_until_timeout(run_done, 80)  # open value: ours
+    sc_run.kill()
+    if not run_done:
+        o_capture_radius_a.delete_object()
+        o_twist_disarm_a.delete_object()
+        o_capture_radius_b.delete_object()
+        o_twist_disarm_b.delete_object()
+        o_capture_radius_c.delete_object()
+        o_twist_disarm_c.delete_object()
+
+script sc_run():
     _player_objective.set_incoming()
     sleep(3.8)
     _player_objective.set_active()
@@ -36,6 +52,7 @@ def begin():
     sleep(7)  # ours
     _disarm(o_twist_disarm_c, o_capture_radius_c)
     _player_objective.progress_update(3)
+    run_done = true
 
 def finish():
     _player_objective.set_complete()

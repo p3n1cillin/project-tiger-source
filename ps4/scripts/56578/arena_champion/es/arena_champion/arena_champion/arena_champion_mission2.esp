@@ -230,6 +230,7 @@ script main():
         arena_champion_cabal.r5_adds()
         sleep_until(arena_champion_cabal.r5_boss_down())
         arena_champion_cabal.r5_adds_kill()
+        sleep_until_timeout(arena_champion_cabal.r5_adds_down(), 120)  # open value: ours, for a kill() that does not reach the client
         sleep(0.8)  # ours
         arena_champion_cabal.r5_exit()
         round_5_objective.finish()

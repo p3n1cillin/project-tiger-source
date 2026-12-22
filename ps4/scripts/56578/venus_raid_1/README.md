@@ -82,7 +82,7 @@ it; **open value** = a number that no row or source gives, a placeholder of ours
 
 | # | Phase row | Slice region | Encounter bundle (group) | Completes on |
 |---|---|---|---|---|
-| 1 | `landing_phase01` | warp_ruins | `enc_warp_ruins_amb1` (0x726e51de) | the plates held, the leaders down, then `pm_phase00_gate_open` |
+| 1 | `landing_phase01` | warp_ruins | `enc_warp_ruins_amb1` (0x726e51de) | the plates held until the sync is full (the leaders are not waited for), then `pm_phase00_gate_open` |
 | 2 | `bridge_phase00` | baby_ruins (inferred) | `enc_raid_bridge` (0xef7f392e) | `pm_bridge00_encounter` |
 | 3 | `bridge_phase01` | raid_bridge | `enc_raid_bridge_defense` (0x13dfffbf) | the three stages down |
 | 4 | `bridge_phase02` | raid_bridge | `enc_raid_bridge_oracle` (0xeca3f46f) | the seven stations done |
@@ -128,8 +128,8 @@ waits and the sync, where a player would be the real wait.
 - `bridge_phase02.pt_bridge02_encounter` fires 1.9 s after `bridge_phase01.pt_start` in the capture, far
   before the Oracles; the script treats it as a latched start trigger, which is not explained.
 - The plates' "held continuously" rule, the Conflux sacrifice counts, the teleport itself, the relic's
-  super and the Aegis timer have no rows or no known values and are not written. The hold is a plain
-  `sleep` after the plates are first held.
+  super and the Aegis timer have no rows or no known values and are not written. The hold is the
+  Spire's sync, which fills while all three plates are held and runs back while one is lost.
 - Checkpoints are server-side `insertion_point` incidents (pairs at each encounter start in the capture),
   not rows; none is written here.
 - The host's array of a name can run past this bundle's rows when another bundle has more rows of that
