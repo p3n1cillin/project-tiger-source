@@ -216,6 +216,9 @@ impl RunDriver {
         for &t in types {
             let ev = match t {
                 INCIDENT_TRIGGER if !scripted => host_events::from_trigger_report(image),
+                // D1_AH_HARD_WIPE_BY_SCRIPTS (lab): a party with players this host has no member for. Their deaths come in as
+                // this player's, bit for bit, so only the scripts' `all_dead` is a wipe.
+                INCIDENT_PLAYER_DIED if crate::script_bridge::hard_wipe_by_scripts_knob() => None,
                 INCIDENT_PLAYER_DIED => who.map(Event::PlayerDied),
                 t if INCIDENTS_PLAYER_SPAWNED.contains(&t) => {
                     if matches!(self.run.state(), RunState::Wiping { .. }) {
