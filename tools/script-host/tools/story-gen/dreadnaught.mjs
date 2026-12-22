@@ -3,6 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { PRELUDE, beats, lane } from "./beats.mjs";
+import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 
 export const W = "mission_touchdown";
 const P = "phase_touchdown_";
@@ -12,6 +13,8 @@ const COURT = "bundle_9e35e180";
 const GUARD = "bundle_45de78dc";
 const DEF = "bundle_9e7d3c02";
 const ASL = "bundle_0c6ea3a4";
+const LINK = "deploy_link_placement";
+const BIND = listenerBind(W, W, `${P}goto_breech`, LINK, "deploy_link");
 
 const CUTSCENE = `${HDR.trim()}
 #
@@ -33,7 +36,7 @@ export const spec = {
   phaseBundle: W,
   start: ["shroud", `${P}cinematic_landing`],
   pad: 34,
-  extraClasses: [[`${W}_cutscene`, CUTSCENE]],
+  extraClasses: [[`${W}_cutscene`, CUTSCENE], [`${W}_interact`, INTERACT_CLASS(W, `Used by the deploy link placement of the breech (${LINK}).`, { listener: true })]],
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and from when to when, is capture (see the README).`,
   rootComment: `The Dreadnaught (world ${W}; activity 275 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (${P}cinematic_landing) and the last (${P}outro) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its other cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: shroud is slice sets 128 and 129, which share one region hash, core is 72 and breech is 8). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 129 (the landing cinematic) and move 129, 128, 72, 8. The first two phases play in shroud, the disable-core phase in core and the last three in breech. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -75,7 +78,7 @@ goto_core_fallback.finish()`,
       name: `${P}disable_core`,
       region: "core",
       short: "goto the core, disable the shroud",
-      comment: `the core. The three guard squads of bundle 0x45de78dc (guard01..03, the ambient guard-engaged task; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Three objectives in the order one run of the live capture shows: goto_core, goto_core_fallback and disable_shroud. None of the three has a trigger of its own (the rows hold none), so what completes them is ours, read from the phase's own trigger names: the view trigger (the party has the core in view) completes goto_core; one run of the live capture shows the fallback after its main one (the 60 s hold is an open value: ours), done at the view trigger or at the fallback trigger; disable_shroud is done once the shroud's three nodes (breech, passage, wall) have each had their capture trigger fire (inferred from the row names; one run of the live capture shows none of them). The phase's devices, ghost links, turret squads, shells, stun hop-on and look triggers are not written.`,
+      comment: `the core. The three guard squads of bundle 0x45de78dc (guard01..03, the ambient guard-engaged task; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Three objectives in the order one run of the live capture shows: goto_core, goto_core_fallback and disable_shroud. None of the three has a trigger of its own (the rows hold none), so what completes them is ours, read from the phase's own trigger names: the view trigger (the party has the core in view) completes goto_core; one run of the live capture shows the fallback after its main one (the 60 s hold is an open value: ours), done at the view trigger or at the fallback trigger; disable_shroud is done once the shroud's three nodes have each had their capture trigger fire (inferred from the row names; one run of the live capture shows none of them). The three triggers are armed together as the objective goes up, so a node the party reaches early still counts. Each node's shell object is placed at the start of the phase and removed once its node is reached (the passage, wall and breech order, and the holds, are the 56578 reference notes'). The phase's devices, ghost links (no script class reads them), turret squads, stun hop-on and look triggers are not written, so no door is opened by this phase.`,
       objectives: ["goto_core", "goto_core_fallback", "disable_shroud"],
       decls: [
         ["trigger_volume", "view_volume"],
@@ -83,6 +86,9 @@ goto_core_fallback.finish()`,
         ["trigger_volume", "breech_node_capture_volume"],
         ["trigger_volume", "passage_node_capture_volume"],
         ["trigger_volume", "wall_node_capture_volume"],
+        ["object", "passage_shell"],
+        ["object", "wall_shell"],
+        ["object", "breech_shell"],
       ],
       instances: [
         ["player_trigger", "view_trigger bind(view_volume)"],
@@ -93,6 +99,9 @@ goto_core_fallback.finish()`,
       ],
       encs: [GUARD, DEF],
       body: `goto_core.announce()
+passage_shell.create()
+wall_shell.create()
+breech_shell.create()
 ${GUARD}.place_guards()
 ${DEF}.begin_core()
 goto_core_fallback.announce()
@@ -101,13 +110,22 @@ ${DEF}.after_view()
 goto_core.finish()
 goto_core_fallback.finish()
 disable_shroud.announce()
-# the three nodes in the reference's order; the core falls 51 s after the last one, the objective ends 3 s after that
+# armed together: a trigger stays fired until reset, so a node reached early still counts
+passage_node_capture_trigger.reset()
+wall_node_capture_trigger.reset()
+breech_node_capture_trigger.reset()
+# each node's shell goes once its node is reached; the holds are the 56578 reference notes'
 sleep_until(passage_node_capture_trigger.is_triggered())
 ${DEF}.after_passage()
+sleep(18)
+passage_shell.delete_object()
 sleep_until(wall_node_capture_trigger.is_triggered())
+wall_shell.delete_object()
 sleep_until(breech_node_capture_trigger.is_triggered())
 ${DEF}.after_breech_node()
-sleep(48)
+sleep(47)
+breech_shell.delete_object()
+sleep(1)
 ${DEF}.core_falls()
 sleep(3)
 disable_shroud.finish()`,
@@ -116,10 +134,12 @@ disable_shroud.finish()`,
       name: `${P}goto_breech`,
       region: "breech",
       short: "investigate the Cabal, deploy the link",
-      comment: `the breech. The breech task's squads of bundle 0x9e7d3c02 (breech_d1_squad, both anchors, the first minion; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Two objectives in the order one run of the live capture shows: investigate_cabal (a volume with its own trigger, active in slice 8) and deploy_link (no trigger of its own). What deploys the link is not observed: the 10 s wait is an open value, a placeholder of ours (the phase's placement object and its filter are not written).`,
+      comment: `the breech. The breech task's squads of bundle 0x9e7d3c02 (breech_d1_squad, both anchors, the first minion; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Two objectives in the order one run of the live capture shows: investigate_cabal (a volume with its own trigger, active in slice 8) and deploy_link (no trigger of its own). deploy_link is done when a player has used the phase's deploy_link_placement, bound to the identifier of the objective's listener (ours: read from the row names); the interact zone is placed with it and removed after. That using the placement is what deploys the link is inferred, ours: the placement rows could also be a timed hold on the zone, which the script host cannot read.`,
       objectives: ["investigate_cabal", "deploy_link"],
       encs: [DEF, ASL],
-      decls: [["location", "breech"]],
+      decls: [["location", "breech"], ["object", "interact_zone"]],
+      instances: [[`${W}_interact`, LINK]],
+      userImport: [BIND.line],
       body: `investigate_cabal.announce()
 ${DEF}.place_breech()
 ${DEF}.begin_retreat()
@@ -129,8 +149,12 @@ sleep(3)
 investigate_cabal.finish()
 ${ASL}.begin_assault()
 deploy_link.announce()
-sleep(10)  # open value: ours, nothing observed says what deploys the link
+interact_zone.create()
+${LINK}.arm()
+sleep_until(${LINK}.used())
+${LINK}.disarm()
 deploy_link.finish()
+interact_zone.delete_object()
 ${ASL}.link_deployed()`,
     },
     {
