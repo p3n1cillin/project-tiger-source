@@ -23,6 +23,9 @@
 //! random node is active with byte 1 and its step in `+0x7E`. Decoded from those readers, never
 //! seen on a served item, so `item.node_state` stays a placeholder.
 //!
+//! **Damage nodes** are the exception, written by both writers: the client's node iterator (56578
+//! `0x2827a0`) shows an active random node's step `byte - 1`, so the byte is the rolled step + 1.
+//!
 //! The indices are 56578 table positions, not manifest hashes, so they come from the caller (the
 //! responder builds them from `ps4/fixtures/56578/items` and the content tables). Until
 //! a resolver answers, the field is left as the template has it and named in the result.
@@ -150,7 +153,8 @@ pub fn write_element(template: &[u8], inst: &ItemInstance, index: &dyn ClientInd
         Some(gi) => e[0x58..0x5A].copy_from_slice(&gi.to_le_bytes()),
         None => open.push("talent grid index (+0x58)"),
     }
-    if inst.grid.is_some() {
+    if let Some(g) = &inst.grid {
+        write_damage(&mut e, g);
         open.push("node states (+0x5A, +0x7E)");
     }
     for (stat, value) in &inst.stats {
@@ -164,6 +168,32 @@ pub fn write_element(template: &[u8], inst: &ItemInstance, index: &dyn ClientInd
         }
     }
     Ok((e, open))
+}
+
+/// The damage nodes' state bytes: the active one's step + 1, the others 0.
+fn write_damage(element: &mut [u8], grid: &GridState) {
+    let Some(def) = tables().grids.get(&grid.grid) else { return };
+    for n in def.nodes.iter().filter(|n| n.damage) {
+        let i = usize::from(n.index);
+        if let Some(s) = grid.nodes.get(i).filter(|_| i < NODE_STATE_COUNT) {
+            element[NODE_STATES + i] = if s.active { s.step as u8 + 1 } else { 0 };
+        }
+    }
+}
+
+/// A weapon stored with its grid but no damage node active (made before the server set one) gets
+/// one, seeded by the instance. Anything else is left alone.
+fn repair_damage(element: &mut [u8]) -> Result<bool> {
+    let content = u16::from_le_bytes([element[0x24], element[0x25]]);
+    let Some(grid_hash) = crate::content::item_hash(content).and_then(|h| tables().items.get(&h)).map(|d| d.talent_grid) else { return Ok(false) };
+    let Some(def) = tables().grids.get(&grid_hash) else { return Ok(false) };
+    let mut damage = def.nodes.iter().filter(|n| n.damage).map(|n| NODE_STATES + usize::from(n.index)).peekable();
+    let grid_index = u16::from_le_bytes([element[0x58], element[0x59]]);
+    if damage.peek().is_none() || ExportedIndex.grid_index(grid_hash) != Some(grid_index) || damage.any(|at| element.get(at) != Some(&0)) {
+        return Ok(false);
+    }
+    write_damage(element, &GridState::new(grid_hash, &mut Rng::new(u64::from_le_bytes(element[0..8].try_into()?)))?);
+    Ok(true)
 }
 
 /// A quest-step item's element (family 4/3 `0x80801732`): `template` with the SOID (`+0x00`), the
@@ -185,7 +215,8 @@ pub fn quest_step_element(template: &[u8], soid: u64, content: u16) -> Result<Ve
 /// Fill the talent grid of an element that says "no grid" (`+0x58` = `0xFFFF`) when the item's
 /// definition has one: the fields [`write_element`] writes for a granted item (grid index,
 /// progression ordinal, XP 0), plus the node states of a new instance at XP 0 (every `autoUnlocks`
-/// node available at its level, active, byte 1). `element` is a decoded `0x80801732` image.
+/// node available at its level, active, byte 1; the damage node, see the module doc). A weapon that
+/// has its grid but no damage node active only gets that ([`repair_damage`]). `element` is a decoded `0x80801732` image.
 /// Returns `None` and leaves `element` untouched when there is nothing to do or the fill cannot be
 /// complete (unknown content, item already has a grid, no grid in the definition, the grid or its
 /// index missing, an active node past the 36 node-state bytes); else the fields still open.
@@ -194,7 +225,7 @@ pub fn fill_absent_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<O
         bail!("item element is {} bytes, expected {ELEMENT_BYTES}", element.len());
     }
     if u16::from_le_bytes([element[0x58], element[0x59]]) != NONE16 {
-        return Ok(None);
+        return Ok(repair_damage(element)?.then(Vec::new));
     }
     let content = u16::from_le_bytes([element[0x24], element[0x25]]);
     let Some(item_hash) = crate::content::item_hash(content) else { return Ok(None) };
@@ -203,16 +234,16 @@ pub fn fill_absent_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<O
     if index.grid_index(grid_hash).is_none() {
         return Ok(None);
     }
-    // Random nodes roll a step in a new instance; that step lives in +0x7E, which is not written,
-    // so the roll does not matter here.
-    let grid = GridState::new(grid_hash, &mut Rng::new(0))?;
+    // Seeded by the instance: the damage node's roll is written; other random steps are not.
+    let id = u64::from_le_bytes(element[0..8].try_into()?);
+    let grid = GridState::new(grid_hash, &mut Rng::new(id))?;
     let active: Vec<usize> = grid.nodes.iter().enumerate().filter(|(_, n)| n.active).map(|(i, _)| i).collect();
     if active.iter().any(|i| *i >= NODE_STATE_COUNT) {
         return Ok(None);
     }
     let level18 = [element[0x18], element[0x19], element[0x1A], element[0x1B]];
     let inst = ItemInstance {
-        id: u64::from_le_bytes(element[0..8].try_into()?),
+        id,
         item_hash,
         primary: 0,
         quantity: 1,
@@ -228,7 +259,9 @@ pub fn fill_absent_grid(element: &mut [u8], index: &dyn ClientIndex) -> Result<O
     }
     open.retain(|f| *f != "node states (+0x5A, +0x7E)");
     for i in active {
-        e[NODE_STATES + i] = 1;
+        if !def.nodes.iter().any(|n| n.damage && usize::from(n.index) == i) {
+            e[NODE_STATES + i] = 1;
+        }
     }
     if def.nodes.iter().any(|n| n.is_random && inst.grid.as_ref().is_some_and(|g| g.nodes.get(n.index as usize).is_some_and(|s| s.active))) {
         open.push("random node steps (+0x7E)");
@@ -640,6 +673,49 @@ mod tests {
         }
         // Idempotent: a filled item is served as it is.
         assert!(fill_wire(&filled, true).unwrap().is_none());
+    }
+
+    /// Both writers give a weapon the element its data allows. Hashes and damage node positions are
+    /// read from the manifest: Event Horizon (Arc, Solar or Void; node 5), a Legendary with one
+    /// fixed element, and a kinetic Legendary.
+    #[test]
+    fn a_granted_weapon_has_an_element_its_data_allows() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // D1_ITEM_LEVEL_CAP must stay unset
+        let states = |e: &[u8]| e[NODE_STATES..NODE_STATES + NODE_STATE_COUNT].to_vec();
+        let granted = |hash: u32, id: u64| {
+            let inst = ItemInstance::roll(id, hash, 300, &mut Rng::new(id)).unwrap();
+            states(&write_element(&[0u8; ELEMENT_BYTES], &inst, &ExportedIndex).unwrap().0)
+        };
+        let bought = |hash: u32, id: u64| {
+            let mut e = absent(hash);
+            e[0..8].copy_from_slice(&id.to_le_bytes());
+            fill_absent_grid(&mut e, &ExportedIndex).unwrap().expect("filled");
+            e
+        };
+        // Three elements: the node holds the rolled step + 1, and every one of them comes up.
+        for path in [&granted as &dyn Fn(u32, u64) -> Vec<u8>, &|h, id| states(&bought(h, id))] {
+            let seen: std::collections::BTreeSet<u8> = (1..100).map(|id| path(2_203_146_286, id)[5]).collect();
+            assert_eq!(seen.into_iter().collect::<Vec<_>>(), [1, 2, 3]);
+        }
+        // One element: its one step.
+        let single = 1_397_524_040;
+        let at = tables().grids[&tables().items[&single].talent_grid].nodes.iter().find(|n| n.column == -1).unwrap().index as usize;
+        assert_eq!((granted(single, 7)[at], bought(single, 7)[NODE_STATES + at]), (1, 1));
+        // Kinetic: nothing beyond what was there before.
+        let kinetic = 23_851_077;
+        let grid = GridState::new(tables().items[&kinetic].talent_grid, &mut Rng::new(7)).unwrap();
+        assert!(granted(kinetic, 7).iter().all(|b| *b == 0));
+        let e = bought(kinetic, 7);
+        for (i, n) in grid.nodes.iter().enumerate() {
+            assert_eq!(e[NODE_STATES + i], u8::from(n.active), "node {i}");
+        }
+        // Stored with its grid and no element (made before): repaired once, then left alone.
+        let mut stored = bought(2_203_146_286, 9);
+        let element = stored[NODE_STATES + 5];
+        stored[NODE_STATES + 5] = 0;
+        assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_some());
+        assert_eq!(stored[NODE_STATES + 5], element);
+        assert!(fill_absent_grid(&mut stored, &ExportedIndex).unwrap().is_none());
     }
 
     /// The quest-step element writes its four fields and nothing else; a weapon's or armour's

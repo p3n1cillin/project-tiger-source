@@ -94,8 +94,9 @@ pub enum Blocked {
 }
 
 impl GridState {
-    /// A fresh grid for a new instance: random nodes roll their step (`grid.random_roll`), and
-    /// `autoUnlocks` nodes available at level 0 XP are active.
+    /// A fresh grid for a new instance: random nodes roll their step (`grid.random_roll`),
+    /// `autoUnlocks` nodes available at level 0 XP are active, and so is a damage node (a weapon
+    /// has its element from the start; where a grid has two, one of them is picked).
     pub fn new(grid: u32, rng: &mut Rng) -> Result<GridState> {
         let g = grid_def(grid)?;
         let nodes = g
@@ -105,6 +106,12 @@ impl GridState {
             .collect();
         let mut s = GridState { grid, xp: 0, nodes };
         s.apply_auto_unlocks()?;
+        let damage: Vec<usize> = g.nodes.iter().filter(|n| n.damage).map(|n| usize::from(n.index)).collect();
+        if !damage.is_empty() && !damage.iter().any(|i| s.nodes[*i].active) {
+            if let Some(i) = rng.pick(&damage).copied() {
+                s.nodes[i].active = true;
+            }
+        }
         Ok(s)
     }
 

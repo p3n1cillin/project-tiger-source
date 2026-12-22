@@ -68,6 +68,8 @@ pub struct NodeDef {
     pub is_random: bool,
     pub last_step_repeats: bool,
     pub random_repurchasable: bool,
+    /// A weapon's damage node: the step it has active is the weapon's element.
+    pub damage: bool,
     pub steps: u16,
     pub prerequisites: Vec<u16>,
     pub exclusive_with: Vec<u16>,
@@ -278,6 +280,7 @@ fn parse_all() -> Tables {
                         is_random: flags & 2 != 0,
                         last_step_repeats: flags & 4 != 0,
                         random_repurchasable: flags & 8 != 0,
+                        damage: flags & 16 != 0,
                         steps: num("talent_grids.tsv", n, p[5]),
                         prerequisites: list("talent_grids.tsv", n, p[6], '.'),
                         exclusive_with: list("talent_grids.tsv", n, p[7], '.'),

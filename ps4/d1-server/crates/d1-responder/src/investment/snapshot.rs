@@ -256,6 +256,10 @@ impl Snapshot {
             element[0..8].copy_from_slice(&soid.to_le_bytes());
             element[element::CONTENT..element::CONTENT + 2].copy_from_slice(&content.to_le_bytes());
         }
+        // Packages and bounty rewards: perks and element as a bought item's (`vendor::with_perks`).
+        if crate::vendors::cryptarch::engram_sources_on() && crate::vendor::takes_perks(content) && element.len() == element::BYTES {
+            crate::rewards::item_instance::fill_absent_grid(&mut element, &crate::rewards::item_instance::ExportedIndex).map_err(|e| format!("{e:#}"))?;
+        }
         self.elements.insert(soid, element);
         self.touch(Touch::Item(soid));
         Ok(soid)
