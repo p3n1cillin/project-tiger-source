@@ -327,11 +327,14 @@ static void hang_report(Slot* sl, const char* who) {
 }
 
 // D1_GPU_PASSES: where the GPU's time goes, logged with the other stats ([gpupass]). 1 = per render pass (its
-// targets), 2 = per draw, summed by pixel shader. A mark is a bottom-of-pipe timestamp; the time up to the next
+// targets), 2 = the same with each pass's pipeline statistics (what it is bound by), 3 = per draw, summed by pixel
+// shader. A mark is a bottom-of-pipe timestamp; the time up to the next
 // mark belongs to its key. Overlapping work goes to whatever finishes last.
 #define GP_MARKS 16384
 #define GP_KEYS 512
-typedef struct { u64 id[4]; u32 w, h; VkFormat fmt, dfmt; int ncol; u64 ns, n, draws; } GpKey;
+#define GP_PASSQ 4096  // pipeline statistics: passes per batch
+#define GP_STATS 4     // input vertices, vertex shader runs, clipping output primitives, fragment shader runs (bit order)
+typedef struct { u64 id[4]; u32 w, h; VkFormat fmt, dfmt; int ncol; u64 ns, n, draws, idx, st[GP_STATS]; } GpKey;
 static struct {
     int mode, nkey;
     VkQueryPool qp[NSLOT];
@@ -339,6 +342,10 @@ static struct {
     u16* key[NSLOT];
     GpKey k[GP_KEYS];  // [0]: outside passes, or no room for another key
     u64 ts[GP_MARKS], lost;
+    VkQueryPool sqp[NSLOT];  // mode 2
+    u32 sn[NSLOT];
+    u16* skey[NSLOT];
+    int sopen;
 } g_gp;
 static int gp_key(const GpKey* q) {
     for (int i = 1; i < g_gp.nkey; i++)
@@ -355,7 +362,23 @@ static void gp_mark(int key) {
     g_gp.key[D.cur][n] = (u16)key;
     g_gp.n[D.cur] = n + 1;
 }
+static void gp_stats_begin(int key) {
+    if (g_gp.mode != 2 || g_gp.sn[D.cur] >= GP_PASSQ) return;
+    vkCmdBeginQuery(D.cb, g_gp.sqp[D.cur], g_gp.sn[D.cur], 0);
+    g_gp.skey[D.cur][g_gp.sn[D.cur]] = (u16)key;
+    g_gp.sopen = 1;
+}
+static void gp_stats_end(void) {
+    if (!g_gp.sopen) return;
+    vkCmdEndQuery(D.cb, g_gp.sqp[D.cur], g_gp.sn[D.cur]++);
+    g_gp.sopen = 0;
+}
 static void gp_collect(int slot) {
+    for (u32 i = 0; g_gp.mode == 2 && i < g_gp.sn[slot]; i++) {
+        u64 v[GP_STATS];
+        if (vkGetQueryPoolResults(D.dev, g_gp.sqp[slot], i, 1, sizeof v, v, sizeof v, VK_QUERY_RESULT_64_BIT)) continue;
+        for (int j = 0; j < GP_STATS; j++) g_gp.k[g_gp.skey[slot][i]].st[j] += v[j];
+    }
     u32 n = g_gp.n[slot];
     if (!g_gp.mode || n < 2) return;
     if (vkGetQueryPoolResults(D.dev, g_gp.qp[slot], 0, n, n * 8ull, g_gp.ts, 8, VK_QUERY_RESULT_64_BIT)) return;
@@ -381,7 +404,7 @@ static void gp_report(double secs) {
     u64 all = 0;
     for (int i = 0; i < g_gp.nkey; i++) all += g_gp.k[i].ns;
     d1_log("[gpupass] %.1f ms of GPU work a second, by %s (%d kinds, %lu marks lost):", all / 1e6 / secs,
-           g_gp.mode > 1 ? "pixel shader" : "render pass", g_gp.nkey - 1, g_gp.lost);
+           g_gp.mode > 2 ? "pixel shader" : "render pass", g_gp.nkey - 1, g_gp.lost);
     for (int r = 0; r < 25; r++) {
         GpKey* b = NULL;
         for (int i = 0; i < g_gp.nkey; i++) if (g_gp.k[i].ns && (!b || g_gp.k[i].ns > b->ns)) b = &g_gp.k[i];
@@ -391,11 +414,18 @@ static void gp_report(double secs) {
             d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s copy: %s", b->ns * 100.0 / all, b->ns / 1e6 / secs, b->draws / secs, g_gp_names[b->id[0]]);
         else
             d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s, %.0f draws/s: %s%lx %ux%u, %d colour %s, depth %s 0x%lx", b->ns * 100.0 / all, b->ns / 1e6 / secs,
-                   b->n / secs, b->draws / secs, g_gp.mode > 1 ? "PS 0x" : "0x", b->id[0], b->w, b->h, b->ncol, vk_fmt_name(b->fmt),
+                   b->n / secs, b->draws / secs, g_gp.mode > 2 ? "PS 0x" : "0x", b->id[0], b->w, b->h, b->ncol, vk_fmt_name(b->fmt),
                    b->dfmt ? vk_fmt_name(b->dfmt) : "-", b->id[1]);
+        if (b != g_gp.k && b->id[2] != ~0ull && g_gp.mode == 2)
+            d1_log("[gpupass]        M/s: %.2f indices drawn, %.2f input vertices, %.2f vertex shader runs, %.2f primitives after clipping, %.1f fragment shader runs",
+                   b->idx / 1e6 / secs, b->st[0] / 1e6 / secs, b->st[1] / 1e6 / secs, b->st[2] / 1e6 / secs, b->st[3] / 1e6 / secs);
         b->ns = 0;
     }
-    for (int i = 0; i < g_gp.nkey; i++) g_gp.k[i].ns = g_gp.k[i].n = g_gp.k[i].draws = 0;
+    for (int i = 0; i < g_gp.nkey; i++) {
+        GpKey* k = &g_gp.k[i];
+        k->ns = k->n = k->draws = k->idx = 0;
+        memset(k->st, 0, sizeof k->st);
+    }
     g_gp.lost = 0;
 }
 static int g_gp_pass;  // the key of the open pass
@@ -479,6 +509,7 @@ static void begin_batch(void) {
         vkCmdResetQueryPool(D.cb, sl->qp, 0, 2);
         vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, sl->qp, 0);
         if (g_gp.mode) { vkCmdResetQueryPool(D.cb, g_gp.qp[D.cur], 0, GP_MARKS); g_gp.n[D.cur] = 0; gp_mark(0); }
+        if (g_gp.mode == 2) { vkCmdResetQueryPool(D.cb, g_gp.sqp[D.cur], 0, GP_PASSQ); g_gp.sn[D.cur] = 0; }
     }
     memory_barrier();  // after everything earlier on the queue, including batches still running
     D.bb_ns += now_ns() - tb0;
@@ -716,6 +747,7 @@ static void end_rendering(void) {
     if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
+    gp_stats_end();
     memory_barrier();
     gp_mark(0);
     dump_pass_targets();
@@ -725,6 +757,7 @@ static void end_pass(void) {
     if (!D.rendering || !game_sync() || D.bar_sync != g_sync || g_cap_on) { end_rendering(); return; }
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
+    gp_stats_end();
     VkPipelineStageFlags st = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     VkAccessFlags wr = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, wr, wr | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT};
@@ -3027,6 +3060,7 @@ static void ensure_pass(Target* const* col, const u32* slice, Target* dep) {
         q.id[1] = dep ? dep->addr : 0; q.id[2] = nca;
         g_gp_pass = gp_key(&q);
         gp_mark(g_gp_pass);
+        gp_stats_begin(g_gp_pass);
     }
     vkCmdBeginRendering(D.cb, &ri);
     D.rendering = 1;
@@ -3625,14 +3659,15 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         sl->ndraw++;
         if ((u64)count * inst > sl->big_n) { sl->big_n = (u64)count * inst; sl->big_vs = r[0]; sl->big_ps = r[1]; }
     }
-    if (g_gp.mode > 1) {
+    if (g_gp.mode > 2) {
         GpKey q = g_gp.k[g_gp_pass];
         q.id[3] = q.id[1]; q.id[1] = q.dfmt ? q.id[1] : 0; q.id[2] = q.id[0]; q.id[0] = ps ? ps->addr : 0;
-        q.ns = q.n = q.draws = 0;
+        q.ns = q.n = q.draws = q.idx = 0;
         int k = gp_key(&q);
         g_gp.k[k].draws++;
+        g_gp.k[k].idx += (u64)count * inst;
         gp_mark(k);
-    } else if (g_gp.mode) g_gp.k[g_gp_pass].draws++;
+    } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
     if (indexed) {
         vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
         vkCmdDrawIndexed(D.cb, count, inst, 0, 0, 0);
@@ -3848,6 +3883,16 @@ int d1_draw_init(void) {
             VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, GP_MARKS};
             g_gp.key[i] = malloc(GP_MARKS * sizeof *g_gp.key[i]);
             if (!g_gp.key[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.qp[i])) g_gp.mode = 0;
+        }
+        VkPhysicalDeviceFeatures2 ft = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+        vkGetPhysicalDeviceFeatures2(d1vk_physical(), &ft);
+        if (g_gp.mode == 2 && !ft.features.pipelineStatisticsQuery) { g_gp.mode = 1; d1_log("[gpupass] no pipeline statistics on this device"); }
+        for (int i = 0; i < NSLOT && g_gp.mode == 2; i++) {
+            VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_PIPELINE_STATISTICS, GP_PASSQ,
+                VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT | VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT |
+                VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT | VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT};
+            g_gp.skey[i] = malloc(GP_PASSQ * sizeof *g_gp.skey[i]);
+            if (!g_gp.skey[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.sqp[i])) g_gp.mode = 1;
         }
         D.t_last = now_ns();
     }
