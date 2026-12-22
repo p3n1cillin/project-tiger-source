@@ -228,7 +228,7 @@ class MissionBubbleReset(unittest.TestCase):
             return result
 
         pushes = []
-        fixture.poll_until(client, pushes, rosters)   # a slow CI runner can go 0.2 s without a push
+        fixture.poll_until(client, pushes, lambda p: len(rosters(p)) >= 8)  # no reset before the trigger
         before = rosters(pushes)
         self.assertTrue(all(changed == [0, 14] for changed, _ in before))
         w = bap.investment.BitWriter()
