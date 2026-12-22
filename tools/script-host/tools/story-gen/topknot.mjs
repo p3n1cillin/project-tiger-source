@@ -36,18 +36,17 @@ const CLASSES = [
 #
 # es\\${W}\\${W}_gateway.esu
 #
-${comment("The wall gateway prefab as the bundle keeps it (rows <name>.gateway_object, .gateway_device and .startup_fx_object). That the object stands from the start of the assault, and that activating it creates the effect and sets the device to 1, is read from the row names; the value is ours (the sibling missions' open). The prefab's two push objects are not written. Our name for the class.")}
+${comment("The wall gateway prefab as the bundle keeps it (rows <name>.gateway_object and .startup_fx_object). That the object stands from the start of the assault, and that activating it creates the effect and sets the object's device position to 1, is read from the row names; the value is ours (the sibling missions' open). The prefab's device row (gateway_device) is not written, as nothing is sent for one; nor are its two push objects. Our name for the class.")}
 
 object gateway_object
 object startup_fx_object
-device gateway_device
 
 def place():
     gateway_object.create()
 
 def activate():
     startup_fx_object.create()
-    gateway_device.set_device_position(1)
+    gateway_object.set_device_position(1)
 `],
   [`${W}_cutscene`, CUTSCENE_CLASS(W)],
 ];
@@ -241,7 +240,7 @@ sleep_until(pf_190_swd.done())`,
     {
       bundle: WALL,
       id: 0x71a2d9c5,
-      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in eight steps in that order (the Cabal minion, the two Hive minions and anchor together; then one Hive minion at a time; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the gateway prefab's push objects, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows. The gateway prefab is written although that run does not show it change (ours).`,
+      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in eight steps in that order (the Cabal minion, the two Hive minions and anchor together; then one Hive minion at a time; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the gateway prefab's device row and push objects, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows. The gateway prefab is written although that run does not show it change (ours).`,
       extraDecls: [`${W}_gateway wall_gateway`],
       body(e) {
         e.bools.push("assault_done = false");

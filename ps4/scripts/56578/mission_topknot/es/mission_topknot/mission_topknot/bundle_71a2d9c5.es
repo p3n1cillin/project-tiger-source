@@ -8,10 +8,10 @@
 # order (the Cabal minion, the two Hive minions and anchor together; then one Hive minion at a
 # time; then the Taken minion and anchor, the first turret and summoner, the second minion and the
 # second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major,
-# the second anchor and summoner, the blight spawners, the gateway prefab's push objects, the
-# approach triggers and the assault objective: one run of the live capture does not show them
-# change and what places them is not in the rows. The gateway prefab is written although that run
-# does not show it change (ours).
+# the second anchor and summoner, the blight spawners, the gateway prefab's device row and push
+# objects, the approach triggers and the assault objective: one run of the live capture does not
+# show them change and what places them is not in the rows. The gateway prefab is written although
+# that run does not show it change (ours).
 
 @activity_bundle(0x71a2d9c5)
 bool assault_done = false
