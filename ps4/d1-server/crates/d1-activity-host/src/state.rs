@@ -535,7 +535,21 @@ impl std::fmt::Debug for PersonalFrames {
 /// Encodes a sensor-client list file into a frame for the given spawn team (`clients GROUP PATH`
 /// control lines, see [`ActivityInstance::set_control_builder`]).
 #[derive(Clone)]
-pub struct ControlBuilder(pub std::sync::Arc<dyn Fn(u32, &str, i32) -> Result<Vec<u8>, String> + Send + Sync>);
+pub struct ControlBuilder(pub std::sync::Arc<dyn Fn(u32, &str, i32, Option<crate::scoreboard_rows::MissionResult>) -> Result<Vec<u8>, String> + Send + Sync>);
+
+#[derive(Debug)]
+enum ControlFrames {
+    Clients(Vec<u8>),
+    Postgame { board: Option<Vec<u8>>, phase: Vec<u8> },
+}
+
+#[derive(Debug)]
+struct PendingResults {
+    board: Option<Vec<u8>>,
+    phase: Vec<u8>,
+    first_send: Option<Instant>,
+    generation: u64,
+}
 
 impl std::fmt::Debug for ControlBuilder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -699,6 +713,8 @@ pub struct ActivityInstance {
     interactable: bool,
     /// `D1_AH_STEP_KILLS=1` (#1389): kills on a step-driven mission pay kill XP (tests: [`Self::set_step_kills`]).
     step_kills: bool,
+    /// A step-only host can forward rewards without starting a script sidecar.
+    step_forwarder: Option<std::sync::Mutex<crate::reward_forward::GrantForwarder>>,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
     squad_hold_logged: Option<usize>,
@@ -718,7 +734,9 @@ pub struct ActivityInstance {
     /// `clients` frames being built off the tick: the client's own encoder takes seconds per squad
     /// state, and a 30-state list built on the tick held it for 32 s, long enough for the client to
     /// drop the activity host and relaunch the mission (run sense98).
-    control_builds: Vec<(String, u64, std::sync::mpsc::Receiver<Result<Vec<u8>, String>>)>,
+    control_builds: Vec<(String, u64, std::sync::mpsc::Receiver<Result<ControlFrames, String>>)>,
+    pending_results: Option<PendingResults>,
+    step_score: crate::scoreboard_rows::MissionScore,
     /// Counts the frames mission steps and world swaps install. A `clients` build that finishes
     /// after one of those is stale and is not served: in run sense102 the route's garage list landed
     /// 16 s after the Divide's step and replaced it, and the Divide's squads never came.
@@ -1052,6 +1070,7 @@ impl ActivityInstance {
             routed_warn_logged: false,
             routed_resend_logged: false,
             interactable: crate::script_bridge::interactable_knob(),
+            step_forwarder: None,
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
             squad_hold_logged: None,
@@ -1062,6 +1081,8 @@ impl ActivityInstance {
             last_control_poll: None,
             control_builder: None,
             control_builds: Vec::new(),
+            pending_results: None,
+            step_score: Default::default(),
             frames_installed: 0,
             slice_request: None,
             slice_arrived: false,
@@ -1195,44 +1216,89 @@ impl ActivityInstance {
         self.interactable = on;
     }
 
+    fn mission_result(&self) -> Option<crate::scoreboard_rows::MissionResult> {
+        let elapsed = self.mission_step_at?.saturating_duration_since(self.mission_t0?);
+        let rate = self.world_period_ms.filter(|ms| ms.is_finite() && *ms > 0.0)
+            .map_or_else(crate::pvp_wire::world_ticks_per_second, |ms| 1000.0 / f64::from(ms));
+        Some(crate::scoreboard_rows::MissionResult {
+            player: crate::scoreboard_rows::native_identity(self.joined_identity()?)?,
+            score: self.step_score, host: self.ah_id,
+            ticks: (elapsed.as_secs_f64() * rate).round() as i32,
+        })
+    }
+
+    pub fn set_step_forwarder(&mut self, forwarder: crate::reward_forward::GrantForwarder) {
+        self.step_forwarder = Some(std::sync::Mutex::new(forwarder));
+    }
+
     /// Tests: replaces the knob `D1_AH_STEP_KILLS`.
     pub fn set_step_kills(&mut self, on: bool) {
         self.step_kills = on;
     }
 
-    /// `D1_AH_STEP_KILLS` (#1389): a kill chain on an activity the mission steps drive pays the instance's own
-    /// member, through the rewards the bridge's config holds. A Crucible match has no script-bridge run either,
-    /// so the activity must have steps.
-    fn step_kills(&self, image: &[u8], n: u32) {
-        if !self.step_kills
-            || !self.mission_steps.contains_key(&self.activity_index)
+    /// One chain supplies both the score and any kill XP. Only a step-driven
+    /// activity belongs here. A scripted run has its own accounting.
+    fn step_reports(&mut self, image: &[u8], n: u32) {
+        if !self.mission_steps.contains_key(&self.activity_index)
             || self.script_bridge.as_ref().is_some_and(|b| b.scripted())
         {
             return;
         }
-        let Some(cfg) = self.script_config.as_ref() else { return };
-        self.step_kills_with(&cfg.incidents, &*cfg.rewards, image, n);
+        static BUILTIN: std::sync::OnceLock<Result<crate::incident_catalog::IncidentCatalog, String>> = std::sync::OnceLock::new();
+        let catalog = match &self.script_config {
+            Some(cfg) => &cfg.incidents,
+            None => match BUILTIN.get_or_init(crate::incident_catalog::IncidentCatalog::built_in) {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::warn!("mission score unavailable: {e}");
+                    return;
+                }
+            },
+        };
+        let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
+        let Some(id) = self.joined_identity() else { return };
+        let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
+        // The physics host can report kills made by another player. Deaths
+        // belong to the reporter, as in the scripted activity path.
+        if let Some(killer) = kill_credit(image).filter(|_| kills != 0) {
+            if killer == player {
+                self.credit_step_kills(kills);
+            } else if let Some(group) = &self.group {
+                group.report_step_kills(killer, kills);
+            }
+        }
+        if self.mission_t0.is_some() {
+            self.step_score.deaths = self.step_score.deaths.saturating_add(deaths);
+            self.step_score.orbs_created = self.step_score.orbs_created.saturating_add(orbs_created);
+        }
     }
 
-    /// Only a kill the report credits to this instance's own player ([`kill_credit`], the bridge's rule).
-    /// shortcut: a fireteam member's kill reported by another client is not paid, upgrade when step-driven
-    /// missions are played in a fireteam.
-    fn step_kills_with(&self, incidents: &crate::incident_catalog::IncidentCatalog, rewards: &std::sync::Mutex<dyn crate::rewards::ActivityRewards + Send>, image: &[u8], n: u32) {
-        let kills = crate::script_bridge::kill_count(incidents, image, n);
-        if kills == 0 {
-            return;
+    fn credit_step_kills(&mut self, kills: u32) {
+        let Some(id) = self.joined_identity() else { return };
+        if self.step_kills {
+            let who = crate::rewards::CharacterRef { identity: id.to_vec() };
+            if let Some(cfg) = &self.script_config {
+                crate::script_bridge::pay_kills(&cfg.rewards, &who, kills);
+            } else if let Some(forwarder) = &self.step_forwarder {
+                crate::script_bridge::pay_kills(forwarder, &who, kills);
+            }
         }
-        let Some(id) = self.joined_identity() else {
-            tracing::warn!("⛔ step kills: {kills} kill(s) on connection {:?} before a player joined; no kill XP (D1_AH_STEP_KILLS)", self.conn_id);
-            return;
-        };
-        let killer = kill_credit(image);
-        if killer.is_none() || killer != crate::row_encoders::player_key_of_identity(id) {
-            tracing::info!("step kills: {kills} kill(s) credited to {}; no kill XP here", if killer.is_some() { "another player" } else { "no player" });
-            return;
+        if self.mission_t0.is_some() {
+            self.step_score.kills = self.step_score.kills.saturating_add(kills);
         }
-        tracing::info!("⭐ step kills: {kills} kill(s) go to the instance's own player (D1_AH_STEP_KILLS)");
-        crate::script_bridge::pay_kills(rewards, &crate::rewards::CharacterRef { identity: id.to_vec() }, kills);
+    }
+
+    /// Drain before taking a control command's score snapshot. Never call the
+    /// store with the shared membership lock held.
+    fn collect_step_kills(&mut self) {
+        let Some(group) = &self.group else { return };
+        let Some(player) = self.joined_identity().and_then(crate::scoreboard_rows::native_identity) else { return };
+        let kills = group.take_step_kills(player);
+        if kills != 0 && self.mission_steps.contains_key(&self.activity_index)
+            && !self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+        {
+            self.credit_step_kills(kills);
+        }
     }
 
     /// Tests: replaces the knob `D1_AH_SCRIPTS_PUBLIC_INCIDENTS`.
@@ -1405,7 +1471,7 @@ impl ActivityInstance {
                 if self.public_incidents && !types.is_empty() {
                     self.forward_incidents(struct_image, &types);
                 }
-                self.step_kills(struct_image, n);
+                self.step_reports(struct_image, n);
             }
         }
         let mut out = self.reply_to(msg, now);
@@ -1657,6 +1723,11 @@ impl ActivityInstance {
         if self.advance_mission(now) {
             self.sensor_last_sent = None;
         }
+        if let Some(r) = self.pending_results.as_mut().filter(|r| r.generation != self.frames_installed) {
+            // A later step invalidates the board, never the way out of this mission.
+            r.board = None;
+            r.first_send = None;
+        }
         // Stamp mode: after a frame could not be stamped, only heartbeats until the backoff ends.
         if self
             .sensor_stamp
@@ -1665,7 +1736,18 @@ impl ActivityInstance {
         {
             return self.sensor_heartbeat(now);
         }
+        // The client snapshots the board before phase 7. Count the first
+        // successful send and a full resend, including for a send-once host.
         match self.sensor_repeat {
+            interval if self.pending_results.is_some() => {
+                // sense49: give the client at least one normal (~10 s) board window.
+                let every = interval.unwrap_or_default().max(Duration::from_secs(10));
+                if self.pending_results.as_ref().and_then(|r| r.first_send)
+                    .is_some_and(|first| now.saturating_duration_since(first) < every)
+                {
+                    return self.sensor_heartbeat(now);
+                }
+            }
             // Send-once mode (default): silent forever after the first frame.
             None => {
                 if self.sensor_sent {
@@ -1688,7 +1770,11 @@ impl ActivityInstance {
                 }
             }
         }
-        let (mut payload, phase) = self.current_sensor_payload()?;
+        let (mut payload, phase) = if let Some(r) = &self.pending_results {
+            (r.board.as_ref().unwrap_or(&r.phase).clone(), None)
+        } else {
+            self.current_sensor_payload()?
+        };
         // A shared social space's list carries no table: its grant follows (`cast_grant_due`).
         if self.cast_table().is_some() {
             if let Some(c) = self.cast.as_mut() {
@@ -1718,6 +1804,18 @@ impl ActivityInstance {
         }
         self.sensor_sent = true;
         self.sensor_last_sent = Some(now);
+        if let Some(mut r) = self.pending_results.take() {
+            if r.board.is_some() {
+                if r.first_send.replace(now).is_some() {
+                    r.board = None;
+                    r.first_send = None;
+                }
+                self.pending_results = Some(r);
+            } else {
+                // Repeat mode can resend CONTINUE until the next world/step.
+                self.sensor_payload = Some(r.phase);
+            }
+        }
         self.sensors_sent += 1;
         self.last_pushed = now;
         // Visible send accounting: RADV-12 (2026-08-11) could not tell whether the repeat sends
@@ -2088,6 +2186,10 @@ impl ActivityInstance {
             // ── rung: wait 4 join_result ───────────────────────────────────────────────────────
             ClientMessage::JoinRequest { struct_image } => {
                 self.squad_live.reset();
+                // A different join must never receive the previous mission's exit.
+                self.pending_results = None;
+                self.control_builds.clear();
+                self.step_score = Default::default();
                 let mission = match crate::public_host::role_of_join(struct_image) {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
                     _ => None,
@@ -2905,15 +3007,25 @@ impl ActivityInstance {
     }
 
     fn poll_control(&mut self) {
+        self.collect_step_kills();
         // Finished `clients` builds go out in the order they were asked for.
         while let Some((file, asked_at, rx)) = self.control_builds.first() {
+            if self.pending_results.is_some() {
+                break;
+            }
             match rx.try_recv() {
-                Ok(Ok(_)) if *asked_at != self.frames_installed => {
-                    tracing::info!("⭐ control: sensor clients {file} superseded by a mission step; not served");
+                Ok(Ok(ControlFrames::Clients(_))) if *asked_at != self.frames_installed => {
+                    tracing::info!("control: sensor clients {file} superseded by a mission step");
                 }
-                Ok(Ok(bytes)) => {
-                    tracing::info!("⭐ control: sensor clients {file} ({} bytes)", bytes.len());
-                    self.sensor_payload = Some(bytes);
+                Ok(Ok(ControlFrames::Clients(frame))) => {
+                    // d1-agr-replay.py waits for this acknowledgement before starting the wave.
+                    tracing::info!("control: sensor clients {file} ({} bytes)", frame.len());
+                    self.sensor_payload = Some(frame);
+                }
+                Ok(Ok(ControlFrames::Postgame { board, phase })) => {
+                    self.pending_results = Some(PendingResults {
+                        board, phase, first_send: None, generation: *asked_at,
+                    });
                 }
                 Ok(Err(e)) => tracing::warn!("control: clients {file}: {e}"),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -2923,6 +3035,8 @@ impl ActivityInstance {
             }
             self.control_builds.remove(0);
         }
+        // Leave the command in place while the encoder queue is full.
+        if self.control_builds.len() >= MAX_CONTROL_BUILDS { return; }
         let Some(path) = self.control_file.as_ref() else { return };
         // Take the file by renaming it, then read the taken copy: a line appended after the rename
         // lands in a fresh file for the next poll instead of being lost between a read and a delete,
@@ -2975,8 +3089,27 @@ impl ActivityInstance {
                         let team0 = matches!(&self.sensor_team_frames, Some((_, _, set)) if set.contains(&self.activity_index));
                         let (tx, rx) = std::sync::mpsc::channel();
                         let (path, team) = (file.to_string(), if team0 { 0 } else { -1 });
+                        let paired = line.trim_start().starts_with("postgame");
+                        let result = paired.then(|| self.mission_result()).flatten();
                         std::thread::spawn(move || {
-                            let _ = tx.send((b.0)(group, &path, team));
+                            let build = || {
+                                if !paired {
+                                    return (b.0)(group, &path, team, None).map(ControlFrames::Clients);
+                                }
+                                let (board, phase) = path.split_once('\t').ok_or("expected scoreboard and phase paths")?;
+                                // CONTINUE is mandatory. A missing score must never
+                                // cause a default (sample player) board to be built.
+                                let phase = (b.0)(group, phase, team, None)?;
+                                let board = result.and_then(|score| match (b.0)(group, board, team, Some(score)) {
+                                    Ok(frame) => Some(frame),
+                                    Err(e) => {
+                                        tracing::warn!("postgame: skipping scoreboard: {e}");
+                                        None
+                                    }
+                                });
+                                Ok(ControlFrames::Postgame { board, phase })
+                            };
+                            let _ = tx.send(build());
                         });
                         tracing::info!("control: building sensor clients {file} off the tick");
                         self.control_builds.push((file.to_string(), self.frames_installed, rx));
@@ -3735,10 +3868,9 @@ const SANDBOX_LINE_WAIT: Duration = Duration::from_secs(5);
 /// itself waits 120 s for the file to be taken.
 const CLIENTS_LINE_WAIT: Duration = Duration::from_secs(90);
 
-/// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
-/// `clients[@<n>] REST` as (the selector, REST); None for any other line.
+/// `clients[@<n>] REST` or `postgame[@<n>] REST` as (the selector, REST); None for any other line.
 fn split_clients(line: &str) -> Option<(Option<&str>, &str)> {
-    let r = line.strip_prefix("clients")?;
+    let r = line.strip_prefix("clients").or_else(|| line.strip_prefix("postgame"))?;
     if let Some(r) = r.strip_prefix('@') {
         let end = r.find(char::is_whitespace)?;
         return Some((Some(&r[..end]), &r[end..]));
@@ -3757,6 +3889,7 @@ fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
     fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
 }
 
+/// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
 fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
     let fresh = std::fs::metadata(path)
         .and_then(|m| m.modified())
@@ -3799,28 +3932,29 @@ mod tests {
             img
         };
         let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let rewards = std::sync::Mutex::new(Rec(log.clone()));
+        let mut cfg = crate::script_bridge::tests::test_config(std::sync::Arc::new(std::sync::Mutex::new(Rec(log.clone()))));
+        cfg.incidents = cat.clone();
         let now = Instant::now();
         let mut i = ActivityInstance::new(0xD1A0_0000_0089_0001, "d1ah-stepkills", now);
         let mut join = vec![0u8; 0x100];
         join[8..16].copy_from_slice(&0xD1A0_0000_0089_0001u64.to_le_bytes());
         join[0x20..0x40].fill(7);
+        i.script_config = Some(std::sync::Arc::new(cfg));
+        i.activity_index = 164;
+        i.set_step_kills(true);
+        i.set_mission_steps(std::collections::HashMap::from([(164, Vec::new())]));
         // No player has joined: nothing is written.
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN), 1);
+        i.step_reports(&chain(&[incidents::KILL], OWN), 1);
         assert!(log.lock().unwrap().is_empty(), "no player, no kill line");
         i.on_client_message(&ClientMessage::JoinRequest { struct_image: join }, now);
         let id = i.joined_identity().expect("joined").to_vec();
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN), 1);
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL, incidents::PLAYER_DIED], OWN), 2);
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], OWN + 1), 1);
-        i.step_kills_with(&cat, &rewards, &chain(&[incidents::KILL], 0), 1);
+        i.step_reports(&chain(&[incidents::KILL], OWN), 1);
+        i.step_reports(&chain(&[incidents::KILL, incidents::PLAYER_DIED], OWN), 2);
+        i.step_reports(&chain(&[incidents::KILL], OWN + 1), 1);
+        i.step_reports(&chain(&[incidents::KILL], 0), 1);
         assert_eq!(*log.lock().unwrap(), vec![(id.clone(), 1)], "a death chain, another player's kill and nobody's kill pay nothing");
         // The live path, from the wire message: only with the knob on and on an activity with mission steps (a
         // Crucible match has none, and no script-bridge run either).
-        let mut cfg = crate::script_bridge::tests::test_config(std::sync::Arc::new(std::sync::Mutex::new(Rec(log.clone()))));
-        cfg.incidents = cat.clone();
-        i.script_config = Some(std::sync::Arc::new(cfg));
-        i.activity_index = 164;
         let kill = ClientMessage::Other { user_defined_type: 18, struct_image: chain(&[incidents::KILL], OWN) };
         let mut paid = |knob: bool, steps_for: u16| {
             i.set_step_kills(knob);
@@ -3832,6 +3966,168 @@ mod tests {
         assert_eq!(paid(true, 164), 1);
         assert_eq!(paid(false, 164), 0, "the knob is off");
         assert_eq!(paid(true, 165), 0, "no steps for this activity");
+
+        // One chain can name the same event twice. The score is independent of XP.
+        i.mission_t0 = Some(now);
+        i.mission_step_at = Some(now + Duration::from_secs(7));
+        i.set_world_period_ms(25.0);
+        i.set_step_kills(false);
+        i.set_mission_steps(std::collections::HashMap::from([(164, Vec::new())]));
+        i.on_client_message(&kill, now);
+        for (names, killer) in [
+            (vec![incidents::KILL], OWN + 1),
+            (vec![incidents::KILL, incidents::PLAYER_DIED], OWN),
+        ] {
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: chain(&names, killer) }, now);
+        }
+        let orb = crate::incident_catalog::fnv1("player_created_orb");
+        let pickup = crate::incident_catalog::fnv1("gather_orb_talent");
+        for names in [vec![orb, orb], vec![pickup], vec![orb]] {
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: chain(&names, 0) }, now);
+        }
+        let result = i.mission_result().unwrap();
+        assert_eq!(result.score, crate::scoreboard_rows::MissionScore { kills: 1, deaths: 1, orbs_created: 2 });
+        assert_eq!(result.ticks, 280);
+        assert_eq!(log.lock().unwrap().len(), 2);
+
+        // A host reports a teammate's kill. Only that member can collect
+        // the score and XP, once, even with the same player in another group.
+        let groups = crate::group::InstanceGroups::shared();
+        let member = |conn, host: u64, player: u64| {
+            let mut m = ActivityInstance::new(host, "step group", now);
+            m.set_group(crate::group::GroupLink::new(groups.clone(), conn));
+            m.activity_index = 164;
+            m.set_step_kills(true);
+            m.set_mission_steps(std::collections::HashMap::from([(164, Vec::new())]));
+            let mut image = vec![0; 0x100];
+            image[8..16].copy_from_slice(&host.to_le_bytes());
+            image[0x28..0x30].copy_from_slice(&player.to_le_bytes());
+            m.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
+            m.script_config = i.script_config.clone();
+            m.mission_t0 = Some(now);
+            m.mission_step_at = Some(now);
+            m
+        };
+        let mut host = member(1, i.ah_id, OWN);
+        let mut mate = member(2, i.ah_id, OWN + 1);
+        let mut other = member(3, i.ah_id + 1, OWN + 1);
+        let mate_id = mate.joined_identity().unwrap().to_vec();
+        host.step_reports(&chain(&[incidents::KILL], OWN + 1), 1);
+        mate.step_reports(&chain(&[incidents::KILL], OWN), 1); // not the physics host
+        for m in [&mut host, &mut mate, &mut other] {
+            m.poll_control();
+            m.poll_control();
+        }
+        assert_eq!(host.step_score.kills, 0);
+        assert_eq!(other.step_score.kills, 0);
+        assert_eq!(mate.mission_result().unwrap().score.kills, 1);
+        assert_eq!(log.lock().unwrap()[2..], [(mate_id, 1)]);
+
+        // mission1 can run without D1_AH_SCRIPTS. Its store still receives kills.
+        i.script_config = None;
+        i.set_step_kills(true);
+        let path = std::env::temp_dir().join(format!("d1-step-kill-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path).with_kill_xp(true));
+        i.on_client_message(&kill, now);
+        let until = Instant::now() + Duration::from_secs(5);
+        let line = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.ends_with('\n') { break text; }
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(line.trim(), crate::reward_forward::kill_line(&crate::reward_forward::GrantTarget::Identity(id), 1).unwrap());
+    }
+
+    #[test]
+    fn postgame_waits_for_the_boards_resend_on_the_joined_connection() {
+        let (mut i, now) = instance();
+        i.on_client_message(&join_request([0; 4]), now);
+        i.heartbeats = 1;
+        i.mission_t0 = Some(now);
+        i.mission_step_at = Some(now);
+        i.sensor_sent = true;
+        let file = std::env::temp_dir().join(format!("d1ah-postgame-{}", std::process::id()));
+        i.set_control_file(file.clone());
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(|_, path, _, result| {
+            match (path, result.is_some()) {
+                ("my board", true) => Ok(vec![1]),
+                ("my phase", false) => Ok(vec![7]),
+                _ => Err("bad board/phase dispatch".into()),
+            }
+        })));
+        std::fs::write(&file, "postgame@8 0x4786c0e0 my board\tmy phase\n").unwrap();
+        i.set_conn_id(7);
+        i.poll_control();
+        assert!(file.exists());
+        i.set_conn_id(8);
+        i.poll_control();
+        let until = Instant::now() + Duration::from_secs(5);
+        while !i.control_builds.is_empty() {
+            assert!(Instant::now() < until);
+            std::thread::yield_now();
+            i.poll_control();
+        }
+        let mut frame = |ms| i.sensor_due(now + Duration::from_millis(ms)).and_then(|p| match p.message {
+            AhMessage::SensorAuthUpdate { payload } => Some(payload),
+            _ => None,
+        });
+        assert_eq!(frame(0), Some(vec![1]));
+        assert_ne!(frame(9999), Some(vec![7]));
+        assert_eq!(frame(10000), Some(vec![1]));
+        assert_eq!(frame(10001), Some(vec![7]));
+        assert_eq!(frame(20001), None);
+    }
+
+    #[test]
+    fn postgame_keeps_continue_when_the_board_is_missing_failed_or_superseded() {
+        for case in ["missing", "failed", "stale build", "stale resend", "stale phase", "new join"] {
+            let (mut i, now) = instance();
+            i.on_client_message(&join_request([0; 4]), now);
+            i.heartbeats = 1;
+            i.sensor_sent = true;
+            if case != "missing" {
+                i.mission_t0 = Some(now);
+                i.mission_step_at = Some(now);
+            }
+            let path = std::env::temp_dir().join(format!("d1ah-exit-{}", std::process::id()));
+            i.set_control_file(path.clone());
+            i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, name, _, result| {
+                match name {
+                    "phase" => Ok(vec![7]),
+                    "board" if case == "failed" => Err("score encoder failed".into()),
+                    "board" if result.is_some() && case != "missing" => Ok(vec![1]),
+                    _ => panic!("must not encode a sample board"),
+                }
+            })));
+            std::fs::write(path, "postgame 0x1 board\tphase\n").unwrap();
+            i.poll_control();
+            if case == "stale build" { i.frames_installed += 1; }
+            let until = Instant::now() + Duration::from_secs(5);
+            while !i.control_builds.is_empty() {
+                assert!(Instant::now() < until);
+                std::thread::yield_now();
+                i.poll_control();
+            }
+            let frame = |i: &mut ActivityInstance, secs| match i.sensor_due(now + Duration::from_secs(secs))?.message {
+                AhMessage::SensorAuthUpdate { payload } => Some(payload),
+                _ => None,
+            };
+            if case == "new join" {
+                i.on_client_message(&join_request([1; 4]), now);
+                assert!(i.pending_results.is_none());
+                continue;
+            }
+            if case == "stale resend" || case == "stale phase" {
+                assert_eq!(frame(&mut i, 0), Some(vec![1]));
+                if case == "stale phase" { assert_eq!(frame(&mut i, 10), Some(vec![1])); }
+                i.frames_installed += 1;
+                i.sensor_payload = Some(vec![9]);
+            }
+            assert_eq!(frame(&mut i, 11), Some(vec![7]), "{case}");
+            assert!(i.pending_results.is_none());
+        }
     }
 
     #[test]
@@ -5190,6 +5486,29 @@ mod tests {
         assert_eq!(payload(&i), Some(1));
     }
 
+    #[test]
+    fn hand_played_outro_uses_current_slice_and_has_a_fallback() {
+        let file = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
+        let mut lines = file.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
+        let request = lines.find(|l| l.contains("agr-outro104-clear26-request105.draft.txt")).unwrap();
+        let slice = request.split_whitespace().last().unwrap().parse::<u32>().unwrap();
+        let register = lines.next().unwrap();
+        assert!(register.ends_with("agr-outro105-register.draft.txt"));
+        let when = StepWhen::parse(register.split_whitespace().nth(1).unwrap()).unwrap();
+        let StepWhen::OnSlice { slice: target, timeout } = when else {
+            panic!("outro registration must wait for arrival");
+        };
+        assert_eq!(target, slice);
+        let (mut i, now) = hold_fixture(false, &[when.clone()]);
+        i.on_client_message(&slice_image(None, Some((slice, 2))), now);
+        assert!(!i.advance_mission(now + Duration::from_secs(1)));
+        i.on_client_message(&slice_image(Some(slice), None), now + Duration::from_secs(2));
+        assert!(i.advance_mission(now + Duration::from_secs(2)));
+        let (mut i, now) = hold_fixture(false, &[when]);
+        assert!(!i.advance_mission(now + timeout - Duration::from_millis(1)));
+        assert!(i.advance_mission(now + timeout));
+    }
+
     /// A `%S` step for the set being arrived at fires on the arrival; it is not held.
     #[test]
     fn a_slice_step_fires_on_its_arrival_and_is_not_held() {
@@ -5342,7 +5661,7 @@ mod tests {
         let (go, wait) = std::sync::mpsc::channel::<()>();
         let wait = std::sync::Mutex::new(wait);
         i.set_control_file(control.clone());
-        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |group, path, _team| {
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |group, path, _team, _| {
             wait.lock().unwrap().recv().unwrap();   // a slow encoder
             Ok(vec![(group & 0xFF) as u8, path.len() as u8])
         })));
@@ -5351,12 +5670,18 @@ mod tests {
         assert!(i.sensor_payload.is_none(), "nothing is served before the build finishes");
         i.poll_control();
         assert!(i.sensor_payload.is_none());
-        go.send(()).unwrap();
-        let deadline = Instant::now() + std::time::Duration::from_secs(5);
-        while i.sensor_payload.is_none() && Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-            i.poll_control();
-        }
+        let log = dir.join("host.log");
+        let subscriber = tracing_subscriber::fmt().with_ansi(false)
+            .with_writer(std::fs::File::create(&log).unwrap()).finish();
+        tracing::subscriber::with_default(subscriber, || {
+            go.send(()).unwrap();
+            let deadline = Instant::now() + std::time::Duration::from_secs(5);
+            while i.sensor_payload.is_none() && Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                i.poll_control();
+            }
+        });
+        assert!(std::fs::read_to_string(log).unwrap().contains("control: sensor clients F:/list.txt (2 bytes)"));
         assert_eq!(i.sensor_payload.as_deref(), Some(&[0xE0, 11][..]));
         assert!(i.control_builds.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
@@ -5368,7 +5693,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("d1ah-control-sel-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let control = dir.join("ah-control.txt");
-        let builder = || ControlBuilder(std::sync::Arc::new(|group, _, _| Ok(vec![(group & 0xFF) as u8])));
+        let builder = || ControlBuilder(std::sync::Arc::new(|group, _, _, _| Ok(vec![(group & 0xFF) as u8])));
         let (mut a, _) = instance();
         let (mut b, _) = instance();
         for (i, n) in [(&mut a, 7u64), (&mut b, 8)] {
@@ -5410,7 +5735,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel::<String>();
         let tx = std::sync::Mutex::new(tx);
         i.set_control_file(control.clone());
-        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, path, _| {
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, path, _, _| {
             tx.lock().unwrap().send(path.to_string()).unwrap();
             Ok(vec![1])
         })));
@@ -5502,7 +5827,7 @@ mod tests {
         let (go, wait) = std::sync::mpsc::channel::<()>();
         let wait = std::sync::Mutex::new(wait);
         i.set_control_file(control);
-        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, _, _| {
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, _, _, _| {
             let _ = wait.lock().unwrap().recv();
             Ok(vec![1])
         })));
@@ -5526,7 +5851,7 @@ mod tests {
         let (go, wait) = std::sync::mpsc::channel::<()>();
         let wait = std::sync::Mutex::new(wait);
         i.set_control_file(control.clone());
-        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, _, _| {
+        i.set_control_builder(ControlBuilder(std::sync::Arc::new(move |_, _, _, _| {
             wait.lock().unwrap().recv().unwrap();
             Ok(vec![9])
         })));

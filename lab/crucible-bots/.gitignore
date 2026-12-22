@@ -18,3 +18,4 @@ backups/
 bodylab/routes.json
 bodylab/routes-cache.json
 training/
+*.pid

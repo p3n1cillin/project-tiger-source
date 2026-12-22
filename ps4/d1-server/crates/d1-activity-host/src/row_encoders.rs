@@ -31,7 +31,7 @@
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
 //! | actor (2) | `0x80800868` | generation (+0); when named: `dispose` (+4: erase 0, kill 1, keep -1), `enabled` (+6), `placement` (+0x50 a control path, +0x58 a marker); command script (+0xB0: cookie, pc, count, 64-byte atoms at +0xC0: snap_to, move_to, face, sleep, set_channel, scripted_sequence) | d1-member-states.py's image, native-tested (the Breach entrances play, 1 Nov); orders and placement: build 56578 0x1bcd60, 0x1684a0, native-tested (a dropship flight, 18 Dec) |
 //! | passenger (37) | `0x80802213` | generation (+0), passenger (+4, a named member; none = the drop) | build 56578 0x408830 / 0x408b80, native-tested (18 Dec) |
-//! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4, empty), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
+//! | machine (40) | `0x80800556` | the performance: cue (+0), override (+4: the script's, else none; #1340), generation (+8) | 56578 apply `0x287230` and updater `0x21e730`; JOIN111's dispatch (ghost-light note) |
 //! | trigger group (30) | `0x8080040E` | state (+8, i8 2-bit, bias 1: -1..2) | the descriptor: the only field with BullShcript's range (-1 until written); the volume ref at +0 is kept |
 //! | timer (17), hard-wipe globals (34), object filter (33) | | nothing | layout from the descriptor ([`ROW_LAYOUTS`]), meaning open: refused |
 
@@ -203,6 +203,17 @@ pub const KIND_PLAYER_OBJECTIVE: u8 = 32;
 /// The passenger seat row, kind 37 (build 56578). Its A (`0x80802213`, 12 bytes) is `+0` a generation
 /// (i32, 31 bits) and `+4` the passenger's reference; its B (`0x8080228D`) has the same layout.
 pub const KIND_PASSENGER: u8 = 37;
+/// An objective task row (type 36, BullShcript's objective_task): one 31-bit counter at +0, which
+/// a script counts up (a follow-the-player task counts its rounds). #1341. Sources:
+/// - the layout `(0, 261)` and the size: build 56578's descriptor (`ps4/fixtures/56578/rtti/`
+///   `schemas.tsv`: `0x808015f1`, 4 bytes, one field; `fields.tsv`: +0, kind 261, 31 bits);
+/// - the pairing of type 36 with `0x808015F1`: the private live Prison of Elders level 28 capture
+///   (Xbox 360 build 51539). Each faction's `main_objective__follow_player_task` row (type 36)
+///   went out as bodies that the client's codec decodes with this tag to exactly its 32 bits, reading
+///   0, then 1, 2, 3 during the rounds. Our reading: other 4-byte tags also decode those bodies, and
+///   the client's own type-to-tag table has not been read for type 36.
+pub const KIND_OBJECTIVE_TASK: u8 = 36;
+pub const TAG_OBJECTIVE_TASK: u32 = 0x8080_15F1;
 pub const TAG_PASSENGER: u32 = 0x8080_2213;
 
 pub const NONE_HASH: u32 = 0x811C_9DC5;
@@ -449,6 +460,8 @@ pub const ROW_LAYOUTS: &[RowLayout] = &[
     ("actor", KIND_ACTOR, TAG_ACTOR, 2312, &[(0, 261), (4, 3), (5, 3), (6, 2), (8, 257), (44, 257), (176, 257), (2240, 257)]),
     // +0 the optional performance (0x80800538: cue u32, override u32, generation i32), +0xC cues.
     ("machine", KIND_MACHINE, TAG_MACHINE, 48, &[(0, 257), (12, 257)]),
+    // +0 i32 (31 bits): the task's counter (56578 descriptor; the type 36 pairing: KIND_OBJECTIVE_TASK, #1341).
+    ("objectiveTask", KIND_OBJECTIVE_TASK, TAG_OBJECTIVE_TASK, 4, &[(0, 261)]),
     // +0 the volume (a name ref), +8 the state.
     ("triggerGroup", KIND_TRIGGER_GROUP, TAG_TRIGGER_GROUP, 12, &[(0, 1), (8, 3)]),
     // +0 a timer struct (0x80800ab3: bool, five i32, f32), +0x1C bool, +0x20 i32.
@@ -1205,7 +1218,14 @@ impl RowEncoders {
                 match state.get("performance").filter(|p| !p.is_null()) {
                     Some(p) => {
                         put_u32(&mut image, 0, p.get("name").and_then(Value::as_u64).unwrap_or(u64::from(NONE_HASH)) as u32);
-                        put_u32(&mut image, 4, NONE_HASH);
+                        // +4: the performance's override hash, when the script names one; the none hash otherwise
+                        // (#1340). Layout from build 56578's descriptor (performance 0x80800538 inside the machine
+                        // value 0x80800556: +0 cue, +4 override, +8 generation; the initial state reads
+                        // none/none/0). The value comes from the script, never from here: in the private live
+                        // Prison of Elders captures (Xbox 360 build 51539; levels 28, 32 and 34) every boss
+                        // machine's performance went out as {cue, 0x9CD3EB24, 1} in the tick its boss was placed,
+                        // read by hand with that layout. A test target only.
+                        put_u32(&mut image, 4, p.get("override").and_then(Value::as_u64).map_or(NONE_HASH, |o| o as u32));
                         put_u32(&mut image, 8, p.get("generation").and_then(Value::as_u64).unwrap_or(0) as u32);
                     }
                     None => {
@@ -1274,6 +1294,17 @@ impl RowEncoders {
             "timer" | "objectFilter" => Encoded::Unsupported(format!(
                 "{kind}: the 56578 layout is known (row_encoders::ROW_LAYOUTS) but not which field the script's state is"
             )),
+            "objectiveTask" => {
+                if let Some(e) = expect(KIND_OBJECTIVE_TASK) {
+                    return e;
+                }
+                self.note_fields(kind, state, &["count"]);
+                let n = state.get("count").and_then(Value::as_u64).unwrap_or(0).min(0x7FFF_FFFF) as u32;
+                let mut image = base_a(TAG_OBJECTIVE_TASK).unwrap_or_else(|| vec![0; 4]);
+                image.resize(4, 0);
+                put_u32(&mut image, 0, n);
+                with_a(TAG_OBJECTIVE_TASK, image)
+            }
             "passenger" => {
                 if let Some(e) = expect(KIND_PASSENGER) {
                     return e;
@@ -1908,7 +1939,13 @@ mod tests {
         assert_eq!(&image(&perf)[0..12], [0x71, 0x6A, 0x1D, 0x9B, 0xC5, 0x9D, 0x1C, 0x81, 1, 0, 0, 0], "JOIN111's image");
         let none = e.encode(m, "machine", &json!({"cues": []}), None, CTX, &map);
         assert_eq!(u32_at(image(&none), 0), Some(NONE_HASH));
+        // Test target from the private live PoE captures (#1340): a boss machine's {cue, override, generation}.
+        let over = e.encode(m, "machine", &json!({"cues": [], "performance": {"generation": 1, "name": 0x7CDB_CF94u64, "override": 0x9CD3_EB24u64}}), None, CTX, &map);
+        assert_eq!((u32_at(image(&over), 0), u32_at(image(&over), 4), u32_at(image(&over), 8)), (Some(0x7CDB_CF94), Some(0x9CD3_EB24), Some(1)), "a named override");
 
+        let ot = RowKey { group: 1, kind: 36, index: 7 };
+        assert_eq!(image(&e.encode(ot, "objectiveTask", &json!({"count": 3}), None, CTX, &map)), [3, 0, 0, 0], "the counter at +0");
+        assert!(matches!(e.encode(RowKey { kind: 35, ..ot }, "objectiveTask", &json!({"count": 1}), None, CTX, &map), Encoded::Unsupported(_)));
         let tg = RowKey { group: 1, kind: 30, index: 3 };
         assert_eq!(image(&e.encode(tg, "triggerGroup", &json!({"state": -1}), None, CTX, &map))[8], 0xFF);
         assert_eq!(image(&e.encode(tg, "triggerGroup", &json!({"state": 2}), None, CTX, &map))[8], 2);
