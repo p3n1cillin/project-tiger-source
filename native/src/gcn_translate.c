@@ -269,20 +269,45 @@ static SpvId mem_load(T* t, SpvId a64, SpvId byte_off) {  // u32 at a64 + byte_o
     SpvId p = emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, mem_xlate(t, a));
     return emit(t, SpvOpLoad, t->t_u32, 3, p, SpvMemoryAccessAligned, 4);
 }
-// n u32s in a row from a64 + byte_off. The page table is read for the first and the last one only: the ones between
-// are on one of those two pages (n <= 16, a page is 16 KiB).
+static SpvId load4(T* t, SpvId p) {  // the u32 at device address p
+    return emit(t, SpvOpLoad, t->t_u32, 3, emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, p), SpvMemoryAccessAligned, 4);
+}
+static int one_lookup(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_LOADS_ONE_LOOKUP"); on = !e || strcmp(e, "0"); }
+    return on;
+}
+// n u32s in a row from a64 + byte_off (n <= 16, a page is 16 KiB). Nearly all such runs are on one page: the page
+// table is read once and the words follow each other. A run that crosses into the next page reads it for the first
+// and the last word, and picks one per word.
 static void mem_loads(T* t, SpvId a64, SpvId byte_off, int n, SpvId* out) {
     if (n == 1) { out[0] = mem_load(t, a64, byte_off); return; }
     SpvId a = emit(t, SpvOpIAdd, t->t_u64, 2, a64, emit(t, SpvOpUConvert, t->t_u64, 1, byte_off));
-    SpvId first = mem_xlate(t, a), last = mem_xlate(t, emit(t, SpvOpIAdd, t->t_u64, 2, a, spv_const_u64(&t->m, 4 * (n - 1))));
-    SpvId back = emit(t, SpvOpISub, t->t_u64, 2, last, spv_const_u64(&t->m, 4 * (n - 1)));  // where the last page's run would start
+    SpvId first = mem_xlate(t, a);
     SpvId in_page = emit(t, SpvOpBitwiseAnd, t->t_u32, 2, emit(t, SpvOpUConvert, t->t_u32, 1, a), ku(t, (1u << GCN_MEM_PAGE_SHIFT) - 4));
+    SpvId fast = 0, slow = 0, merge = 0, one[16], two[16];
+    if (one_lookup()) {
+        fast = spv_id(&t->m); slow = spv_id(&t->m); merge = spv_id(&t->m);
+        SpvId crosses = emit(t, SpvOpUGreaterThan, t->t_bool, 2, in_page, ku(t, (1u << GCN_MEM_PAGE_SHIFT) - 4 * n));
+        emitv(t, SpvOpSelectionMerge, 2, merge, 0);
+        emitv(t, SpvOpBranchConditional, 3, crosses, slow, fast);
+        emitv(t, SpvOpLabel, 1, fast);
+        for (int i = 0; i < n; i++) one[i] = load4(t, i ? emit(t, SpvOpIAdd, t->t_u64, 2, first, spv_const_u64(&t->m, 4 * i)) : first);
+        emitv(t, SpvOpBranch, 1, merge);
+        emitv(t, SpvOpLabel, 1, slow);
+    }
+    SpvId last = mem_xlate(t, emit(t, SpvOpIAdd, t->t_u64, 2, a, spv_const_u64(&t->m, 4 * (n - 1))));
+    SpvId back = emit(t, SpvOpISub, t->t_u64, 2, last, spv_const_u64(&t->m, 4 * (n - 1)));  // where the last page's run would start
     for (int i = 0; i < n; i++) {
         SpvId same = emit(t, SpvOpULessThan, t->t_bool, 2, in_page, ku(t, (1u << GCN_MEM_PAGE_SHIFT) - 4 * i));
         SpvId p = i ? sel(t, t->t_u64, same, first, back) : first;
         if (i) p = emit(t, SpvOpIAdd, t->t_u64, 2, p, spv_const_u64(&t->m, 4 * i));
-        out[i] = emit(t, SpvOpLoad, t->t_u32, 3, emit(t, SpvOpConvertUToPtr, t->t_psb_u32, 1, p), SpvMemoryAccessAligned, 4);
+        two[i] = load4(t, p);
     }
+    if (!merge) { memcpy(out, two, n * sizeof *out); return; }
+    emitv(t, SpvOpBranch, 1, merge);
+    emitv(t, SpvOpLabel, 1, merge);
+    for (int i = 0; i < n; i++) out[i] = emit(t, SpvOpPhi, t->t_u32, 4, one[i], fast, two[i], slow);
 }
 
 // ------------------------------------------------------------------------------------------

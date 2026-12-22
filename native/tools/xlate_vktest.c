@@ -111,8 +111,10 @@ static VkShaderModule module(VkDevice dev, int stage, const uint32_t* code, int 
         fprintf(stderr, "translate failed: %s %s\n", out.error, out.unsupported_list);
         exit(1);
     }
-    if (getenv("DUMP")) {
-        FILE* f = fopen(stage ? "/tmp/test_ps.spv" : "/tmp/test_vs.spv", "wb");
+    if (getenv("DUMP")) {  // DUMP=folder
+        char path[1024];
+        snprintf(path, sizeof path, "%s/test_%s.spv", getenv("DUMP"), stage ? "ps" : "vs");
+        FILE* f = fopen(path, "wb");
         fwrite(out.spirv, 4, out.spirv_words, f);
         fclose(f);
     }

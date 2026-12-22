@@ -370,7 +370,7 @@ Settings (environment variables):
     D1_TEX_CENSUS=1    log which texture formats and tile modes the game uses (slower)
     D1_NO_XLATE=1      skip live shader translation (and drawing)
     D1_NO_DRAW=1       translate shaders, but don't execute draws
-- `D1_NO_SHADOW=1`: no private copies of descriptor tables (orders the writes on the GPU instead; slower).
+- `D1_LOADS_ONE_LOOKUP=0`: shaders read the page table twice and pick an address per word for every load of\n  several words, instead of once when the words are on one page (for A/B).\n- `D1_NO_SHADOW=1`: no private copies of descriptor tables (orders the writes on the GPU instead; slower).
 - `D1_GPU_SYNC=1`: run submitted command buffers on the game's thread instead of the GPU thread.
 - `D1_NO_PIPELINE_CACHE=1`: don't load or save compiled pipelines in `~/.cache/d1native/pipelines.bin`.
 - `D1_TEX_FILL=r,g,b,a`: colour (0..1) of the stand-in for textures that can't be read (default 0.5,0.5,0.5,1).
