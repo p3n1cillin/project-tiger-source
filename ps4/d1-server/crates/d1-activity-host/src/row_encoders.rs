@@ -218,6 +218,22 @@ pub const TAG_PASSENGER: u32 = 0x8080_2213;
 
 pub const NONE_HASH: u32 = 0x811C_9DC5;
 
+/// `D1_AH_SCRIPTS_SQUAD_KILL_EPOCH` (only `1` is on, #1342): a squad's `killed` (BullShcript's
+/// `squad.kill()` count) goes out as its kill epoch at +0x75; off, the field keeps the base image's value.
+pub fn kill_epoch_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_SQUAD_KILL_EPOCH").is_ok_and(|v| v.trim() == "1")
+}
+
+/// A squad's kill epoch byte at +0x75 for BullShcript's `killed` count (#1342); `None` before any kill.
+/// The field: build 56578's descriptor (`fields.tsv`, squad `0x8080071E` field 16: +0x75, an i8 of
+/// 3 bits with a bias of one, so -1..6). Its meaning is our reading of the private live Prison of
+/// Elders level 28 capture (Xbox 360 build 51539): as the Cabal boss died, the round's eleven add
+/// squads each went out once with +0x75 from 2 to 3, the roster at 0 bodies and +0x74 at -1. The
+/// count wraps within 1..6 (ours) so each kill is a change; not yet seen in game on 56578.
+pub fn kill_epoch_byte(killed: i64) -> Option<u8> {
+    (killed > 0).then(|| ((killed - 1) % 6 + 1) as u8)
+}
+
 /// The type-12 player bundle's A value (`0x808022A5`, 0x78 bytes; B `0x80802C30` has the same
 /// layout). The client links its player to the bundle whose A `+0x40` equals the player's key,
 /// and rung 34's arrival hold (task 9) waits for that link. A Guardian Rises' hand lists carry one
@@ -856,7 +872,7 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_SQUAD) {
                     return e;
                 }
-                self.note_fields(kind, state, &["wave", "bodies", "objective", "roster", "task", "taskInfluencer", "temperaments", "placedAt"]);
+                self.note_fields(kind, state, &["wave", "bodies", "objective", "roster", "task", "taskInfluencer", "temperaments", "placedAt", "killed"]);
                 let wave = state.get("wave").and_then(Value::as_u64).unwrap_or(0);
                 let roster: Option<Vec<i64>> = state
                     .get("roster")
@@ -904,6 +920,12 @@ impl RowEncoders {
                 let num = |k: &str| state.get(k).and_then(Value::as_i64);
                 put_u32(&mut image, 0x68, num("taskInfluencer").unwrap_or(-1) as i32 as u32);
                 put_u32(&mut image, 0x6C, num("task").unwrap_or(-1) as i32 as u32);
+                // #1342, behind D1_AH_SCRIPTS_SQUAD_KILL_EPOCH: the kill epoch at +0x75 (see [`kill_epoch_byte`]).
+                if let Some(k) = num("killed").filter(|_| kill_epoch_knob()) {
+                    if let Some(b) = kill_epoch_byte(k) {
+                        image[0x75] = b;
+                    }
+                }
                 // Temperaments: +0x10 the count, +0x14 the hashes (squad 6's 0x8AEFBA13 live, the
                 // script's activate_temperament("0x8AEFBA13")).
                 let temperaments: Vec<u32> = state
@@ -1656,6 +1678,14 @@ mod tests {
         // F46: BullShcript's place() leaves wave 0: the hangar's sq_m0_fallen_init_b as the offline
         // replay emits it, and as the live host sent squad 6 at 866 s (+0x10 one temperament
         // 0x8AEFBA13, cells [1], generation 1, influencer 2 at +0x68, task 1 at +0x6C).
+        // #1342: the kill epoch byte, and the encoder leaves +0x75 alone with the knob off.
+        assert_eq!((kill_epoch_byte(0), kill_epoch_byte(2), kill_epoch_byte(6), kill_epoch_byte(7)), (None, Some(2), Some(6), Some(1)));
+        if !kill_epoch_knob() {
+            let mut squad = |state| e.encode(RowKey { group: 0x062D_D95D, kind: 1, index: 6 }, "squad", &state, None, CTX, &map);
+            let plain = squad(json!({"carried": false, "wave": 0, "bodies": 1, "placedAt": 1}));
+            let killed = squad(json!({"carried": false, "wave": 0, "bodies": 1, "placedAt": 1, "killed": 2}));
+            assert_eq!(image(&killed)[0x75], image(&plain)[0x75], "off: what existing activities send is unchanged");
+        }
         let init_b = e.encode(RowKey { group: 0x062D_D95D, kind: 1, index: 6 }, "squad", &json!({"carried": false, "wave": 0,
             "bodies": 1, "roster": [1], "temperaments": [2330966547u32], "task": 1, "taskInfluencer": 2, "placedAt": 1}), None, CTX, &map);
         let i = image(&init_b);
