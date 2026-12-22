@@ -541,12 +541,16 @@ static u64 call_target(const u8* call, u64 at) {   // `at`: the address of an E8
     if (peek(t, b, 6) && b[0] == 0xFF && b[1] == 0x25) {   // jmp [rip+d]: an import's PLT entry
         memcpy(&rel, b + 2, 4);
         if (!peek(t + 6 + rel, &t, 8)) t = 0;
+        d1_log("      import at 0x%llx -> 0x%llx", (unsigned long long)at, (unsigned long long)t);
     }
     return t;
 }
 static int dump_code(u64 a, u8 b[32]) {
     char hex[65];
-    if (!peek(a, b, 32)) return 0;
+    if (!peek(a, b, 32)) {
+        d1_log("      goes to 0x%llx, which can't be read", (unsigned long long)a);
+        return 0;
+    }
     for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", b[i]);
     d1_log("      code at 0x%llx: %s", (unsigned long long)a, hex);
     return 1;
