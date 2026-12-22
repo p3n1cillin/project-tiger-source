@@ -230,7 +230,7 @@ if [[ -n $storemode ]]; then
     new_guardian_env
     log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
   fi
-  printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" D1_MP_ONE_PLAYER=1 ${create:+"$create"} \
+  printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
     "D1_STORE_CONTROL=$RUN/store-control.txt" D1_CHARACTER_SELECT=1 > "$RUN/store.env"
   # #704: a returning account stops at character select.
   CHARSEL=1
@@ -324,6 +324,11 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
       log "pick $D1R_ACTIVITY: mission-gear.on is set but this release has no mission-gear fixtures; tutorial Guardian"
     fi
   fi
+fi
+if [[ $together != 1 ]]; then
+  # One tester's own set, with a store or without: the prepared Guardian is theirs whatever name their game reports.
+  echo D1_MP_ONE_PLAYER=1 > "$RUN/one-player.env"
+  merge_env "$RUN/one-player.env"
 fi
 if [[ $together == 1 ]]; then
   # The set's own player name comes first in the store and takes the fixtures' identity; nobody signs in with it.
