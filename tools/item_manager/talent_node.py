@@ -6,7 +6,7 @@
 #   python talent_node.py --element IN.bin --peer PEER.bin --node N --out-element OUT.bin --out-peer OUT.bin [--grid G]
 #   --grid G: first give the element grid G with its default nodes (character creation: the new subclass).
 #
-# Element (0x80801732): +0x58 u16 grid index, +0x5A 36 node bytes (1 = active). The node joins the
+# Element (0x80801732): +0x58 u16 grid index, +0x5A 36 node bytes (0 = off; else active). The node joins the
 # active set and every other node in its exclusive set leaves it (each node's set: tools/ps4_setup/
 # d1-talent-grid.py GRID --sets; 0x811C9DC5 = no set). The peer view's ability rows (+0x40), options
 # and perks (+0x798) are rebuilt from the active nodes (d1-character-fixup.py peer --grid G --active).
@@ -234,7 +234,7 @@ def _run(a):
     s = sets_of(grid)
     sets, no_set = s["sets"], s["no_set"]
     nodes = el[NODES_AT:NODES_AT + NODE_BYTES]
-    before = [i for i in range(NODE_BYTES) if nodes[i] == 1]
+    before = [i for i in range(NODE_BYTES) if nodes[i] != 0]
     if a.node >= 0:  # -1: no change, only rebuild the peer view from the item's active nodes
         if not a.node < min(len(sets), NODE_BYTES):
             print(json.dumps({"ok": False, "error": f"node {a.node} is outside grid {grid}"}))
@@ -242,9 +242,9 @@ def _run(a):
         for i in range(len(sets)):
             if i != a.node and sets[a.node] != no_set and sets[i] == sets[a.node]:
                 nodes[i] = 0
-        nodes[a.node] = 1
+        nodes[a.node] = nodes[a.node] or 1  # an active node keeps its step
         el[NODES_AT:NODES_AT + NODE_BYTES] = nodes
-    active = [i for i in range(NODE_BYTES) if nodes[i] == 1]
+    active = [i for i in range(NODE_BYTES) if nodes[i] != 0]
     # Only with --ornaments (the responder's D1_ORNAMENTS): without it the manifest is not read, nothing is
     # written at +0x26 and the result carries no "ornament". An ornament node plugs an ornament item with its
     # own art. What +0x26 holds (the first of eight u16 extra-content slots, 0xFFFF = none) was observed in game

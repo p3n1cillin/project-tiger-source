@@ -14,9 +14,10 @@
 //! - the cost: `rewards::placeholders::node_cost` (labelled stand-in, one live 801).
 //!
 //! **Node-state bytes** (`+0x5A`, one per node): written as the client's readers read them
-//! (`0x284E10`, `0x285050`): 0 = not active; a fixed node's byte counts its activated steps (the
-//! next step to activate is the byte's value); a random node is active with byte 1, its step taken
-//! from the step bytes (`+0x7E`, `byte % steps`). ⚠ Decoded from the readers, never seen served:
+//! (`0x284E10`, `0x285050`, `0x2827a0`): 0 = not active; a fixed node's byte counts its activated
+//! steps (the next step to activate is the byte's value); an active random node's byte is its step
+//! + 1. The step a random node will take comes from the step bytes (`+0x7E`, `byte % steps`).
+//! ⚠ Decoded from the readers, never seen served:
 //! `item.node_state` stays a placeholder until a served item shows it.
 //!
 //! **802** selects `node` within its exclusive set (D1: switching between unlocked perks is free).
@@ -52,7 +53,10 @@ pub(crate) fn grid_state(e: &[u8], g: &GridDef) -> GridState {
         let step = if n.is_random && n.steps > 1 {
             let k = random;
             random += 1;
-            (e.get(el::STEPS + k % el::STEP_COUNT).copied().unwrap_or(0) as u16) % n.steps
+            match state {
+                0 => u16::from(e.get(el::STEPS + k % el::STEP_COUNT).copied().unwrap_or(0)) % n.steps,
+                s => u16::from(s - 1).min(n.steps - 1),
+            }
         } else {
             u16::from(state.saturating_sub(1)).min(n.steps.saturating_sub(1))
         };
@@ -133,9 +137,15 @@ pub fn activate(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal
     let costs = node_cost(t.def);
     charge(s, &costs)?;
     let mut e = t.element;
-    e[at] = if n.is_random { 1 } else { state.saturating_add(1) };
+    let byte = if n.is_random { random_byte(&g, t.grid, n.index) } else { state.saturating_add(1) };
+    e[at] = byte;
     s.set_element(item, e);
-    Ok(format!("node {} of grid {} -> state {} (cost {costs:?}, grid.node_cost stand-in)", n.index, t.grid.hash, if n.is_random { 1 } else { state + 1 }))
+    Ok(format!("node {} of grid {} -> state {byte} (cost {costs:?}, grid.node_cost stand-in)", n.index, t.grid.hash))
+}
+
+/// The state byte that activates random node `index`: its rolled step + 1 (1 for a single step).
+fn random_byte(state: &GridState, g: &GridDef, index: u16) -> u8 {
+    g.nodes.iter().position(|n| n.index == index).and_then(|i| state.nodes.get(i)).map_or(1, |n| n.step as u8 + 1)
 }
 
 /// `D1_TALENT_802_PRELEVELED=1`: accept an 802 for a node with no switched-off record.
@@ -173,7 +183,7 @@ pub fn change_step(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refu
         // Pre-leveled items (fixture/granted gear) carry one active node per exclusive set in the
         // element bytes and no 801 history in `investment.grid.<item>`. Unsourced: no note or
         // capture shows the live server accepting this, so it is behind D1_TALENT_802_PRELEVELED.
-        1
+        if n.is_random { u64::from(random_byte(&grid_state(&e, t.grid), t.grid, n.index)) } else { 1 }
     } else {
         return Err(Refusal::new(Status::NotAvailable, format!("node {} was never activated (801 first)", n.index)));
     };
@@ -244,6 +254,20 @@ mod tests {
         if r.is_err() {
             assert_eq!(s, before);
         }
+    }
+
+    /// A random node is stored as its rolled step + 1, so the client shows that step.
+    #[test]
+    fn an_801_on_a_random_node_writes_the_rolled_step() {
+        let content = crate::content::item_index(2_203_146_286).unwrap(); // Event Horizon
+        let mut s = funded(content, 0x401);
+        // Node 5 is the sixth random node, so it takes the sixth step byte: 5 % 3 steps = step 2.
+        s.elements.get_mut(&0x401).unwrap()[el::STEPS + 5] = 5;
+        activate(&mut s, 0x401, 5).unwrap();
+        let e = &s.elements[&0x401];
+        assert_eq!(e[el::NODE_STATES + 5], 3);
+        let g = item_def(content).and_then(grid_of).unwrap();
+        assert_eq!(grid_state(e, g).nodes[5], NodeState { step: 2, active: true });
     }
 
     #[test]

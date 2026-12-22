@@ -430,6 +430,7 @@ pub mod tests {
         }
         std::env::remove_var("D1_ENGRAM_SOURCES");
     }
+
     #[test]
     fn stacks_and_instances_go_to_their_buckets_and_come_back_out() {
         let mut s = snapshot();
