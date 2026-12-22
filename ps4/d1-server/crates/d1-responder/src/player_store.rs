@@ -4376,6 +4376,8 @@ pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyho
         wait_for_push_taken();
         // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
         let _ = std::fs::remove_file(&push);
+        // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
+        let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
         match item {
             Some((soid, element)) => stage_push_item(&push, soid, element)?,
             None => {
@@ -4384,7 +4386,7 @@ pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyho
                 let _ = std::fs::remove_file(push.with_extension("item"));
             }
         }
-        write_push_file(&push, encoded)?;
+        write_push_file(&push, newest.as_deref().unwrap_or(encoded))?;
     }
     Ok(())
 }

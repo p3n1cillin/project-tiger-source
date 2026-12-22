@@ -6470,13 +6470,14 @@ fn take_push_item(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
     }
     let text = std::fs::read_to_string(path.with_extension("soid")).ok()?;
     let soid = u64::from_str_radix(text.trim().trim_start_matches("0x"), 16).ok()?;
+    // Taken before it is checked: the writer waits one second for the file to go, and decoding can take longer.
+    let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.sent"));
     // Another instance's element never goes out, or into the store, under this key.
     if !player_store::element_fits(soid, &element, player_store::element_instance) {
-        let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.mismatch"));
+        let _ = std::fs::rename(path.with_extension("item.sent"), path.with_extension("item.mismatch"));
         warn!("      ⛔ profile push: the item beside it is not {soid:#x}'s element; the profile goes alone");
         return None;
     }
-    let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.sent"));
     Some((soid, element))
 }
 
