@@ -962,18 +962,16 @@ impl Store {
 
     /// The 501 was answered: the gate reports created now; the record gets the mark with the look's
     /// save ([`Store::finish_created`]), so a kill between the two leaves no created Guardian with the
-    /// fixture look. A Guardian already here is kept as a copy and the new one starts from the
-    /// fixtures, as a first one does (17 Dec: it wore the old one's gear). Returns the generation the
+    /// fixture look. A Guardian already here is kept as a copy, and every new one, the first included,
+    /// starts from `src` (17 Dec: it wore the old one's gear). Returns the generation the
     /// look thread must still match.
     pub fn begin_created(&mut self, src: &Sources) -> u64 {
-        if self.keep_earlier_guardian().unwrap_or_else(|e| {
+        if let Err(e) = self.keep_earlier_guardian() {
             tracing::warn!("      ⛔ player store: the earlier Guardian was not kept ({e:#})");
-            true
-        }) {
-            let id = self.identity();
-            let fresh = seed_character(src, id, &mut BTreeMap::new());
-            *self.chr_mut() = fresh;
         }
+        // A first Guardian too: the session's own seed can be the geared one (the shared set's is).
+        let id = self.identity();
+        *self.chr_mut() = seed_character(src, id, &mut BTreeMap::new());
         self.pending_created = true;
         self.generation += 1;
         self.generation
@@ -10460,6 +10458,18 @@ content_index	stats
             assert_eq!(art_cache().lock().unwrap().get(&(3598, class)).copied(), Some((2364, 19)), "class {class}");
         }
         assert_eq!(art_slot_cache().lock().unwrap().get(&3598).copied(), Some(6), "a primary");
+    }
+
+    #[test]
+    fn a_first_guardian_holds_the_created_seed_not_the_sessions() {
+        let src = lab_sources();
+        let geared = fixtures().join("characters/inventory").to_string_lossy().into_owned();
+        let d = tempdir("first-seed");
+        let mut s = open(&d.0, &Sources { inventory: Some(geared), ..src.clone() });
+        let want = read_inventory(src.inventory.as_deref().unwrap(), src.item_soid_base).len();
+        assert_ne!(s.chr().items.len(), want, "the session's seed is another one");
+        s.begin_created(&src);
+        assert_eq!(s.chr().items.len(), want);
     }
 
     #[test]
