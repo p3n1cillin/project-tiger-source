@@ -1184,7 +1184,14 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())
     })?;
     let sidecar = if p.item.instance != 0 {
-        Some(item_sidecar_lit(&st.template, p.item.instance, p.item.content, p.item.light, crate::content::drop_light_enabled(), |item| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0))?)
+        let drop_light = crate::content::drop_light_enabled();
+        let light = if drop_light {
+            let level = crate::player_store::level_now().unwrap_or(40);
+            crate::content::band_drop_light(p.item.content, p.item.light, level, crate::player_store::gear_light_now)
+        } else {
+            p.item.light
+        };
+        Some(item_sidecar_lit(&st.template, p.item.instance, p.item.content, light, drop_light, |item| Ok(encode(&st.oracle, "0x80801732", item, "item")?.0))?)
     } else {
         None
     };

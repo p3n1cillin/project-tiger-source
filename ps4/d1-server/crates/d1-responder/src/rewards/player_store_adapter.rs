@@ -135,6 +135,9 @@ impl RewardStore for Adapter<'_> {
     fn character_level(&self, character: CharacterId) -> u32 {
         self.overlay.character_level(character)
     }
+    fn gear_light(&self) -> Option<u32> {
+        self.store.gear_light()
+    }
 
     fn quantity(&self, owner: Owner, item: u32) -> u32 {
         match self.index.content_index(item) {

@@ -98,12 +98,27 @@ pub fn tutorial_special_weapon(class_type: u32) -> Option<u32> {
     }
 }
 
+pub(crate) fn is_tutorial_item(item_hash: u32) -> bool {
+    (0..3).any(|class| tutorial_special_weapon(class) == Some(item_hash))
+}
+
 /// F49: one named item, at the item's own lowest Light (`ItemInstance::roll` clamps), as the live
 /// host's push answered the client's `tutorial_weapon_special` (live capture, 685 s).
 pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash: u32, seed: Option<u64>) -> Result<RewardGrant> {
     let seed = seed.unwrap_or_else(|| super::seed_from_env(store.now()));
     let id = store.new_instance_id();
-    store.put_item(character, ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?);
+    let mut item = ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?;
+    let level = store.character_level(character);
+    let starter = crate::content::starter_item_level().filter(|_| level < 40 && is_tutorial_item(item_hash));
+    if let Some(starter) = starter {
+        // The Light whose element level is the starter level.
+        item.primary = crate::content::level_primary(starter).unwrap_or(item.primary);
+    } else if crate::content::drop_light_enabled() {
+        if let Some(content) = crate::content::item_index(item_hash) {
+            item.primary = crate::content::band_drop_light(content, item.primary, level, || store.gear_light());
+        }
+    }
+    store.put_item(character, item);
     Ok(RewardGrant { character, seed, items: vec![id], rules: vec!["item.named"], ..Default::default() })
 }
 

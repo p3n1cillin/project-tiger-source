@@ -1729,6 +1729,10 @@ pub trait PlayerStore {
     fn reputation(&self, progression: &str) -> Option<(u64, u32)>;
     fn light(&self) -> Option<u32>;
     fn set_light(&mut self, light: Option<u32>);
+    /// The Light from the equipped gear ([`store_gear_light`]); for callers that hold the store.
+    fn gear_light(&self) -> Option<u32> {
+        None
+    }
     /// The account's Grimoire score (the sum of its cards' scores).
     fn grimoire_score(&self) -> u32;
     /// Whether the card is new.
@@ -1885,6 +1889,10 @@ impl PlayerStore for Store {
 
     fn set_light(&mut self, light: Option<u32>) {
         self.chr_mut().light = light;
+    }
+
+    fn gear_light(&self) -> Option<u32> {
+        store_gear_light(self)
     }
 
     fn grimoire_score(&self) -> u32 {
@@ -2354,6 +2362,11 @@ pub fn save_all(what: &str) {
         let all: Vec<&Mutex<Store>> = std::iter::once(m).chain(others()).collect();
         save_event_in(&all, what);
     }
+}
+
+/// The current character's level now ([`store_level`]); None with no store.
+pub fn level_now() -> Option<u32> {
+    current_store()?.lock().ok().and_then(|s| store_level(&s))
 }
 
 /// The current character's Light from its equipped gear now ([`store_gear_light`]; `D1_LIGHT_FROM_GEAR`),
@@ -4927,6 +4940,64 @@ pub fn items_match_profile_enabled() -> bool {
     std::env::var("D1_ITEMS_MATCH_PROFILE").map(|v| v.trim() != "0").unwrap_or(true)
 }
 
+/// `D1_STARTER_ITEM_LEVEL`: give every gear item in a created Guardian's decoded profile
+/// ([`crate::content::STARTER_GEAR_BUCKETS`]) item level `level` (`+0x18`) and curve offset 0
+/// (`+0x20`). Each element comes from `new_items` (this creation's) or `stored`, else it is built
+/// from the decoded `template`; the changed one is left in `new_items`. Returns one line per item
+/// that could not be done, plus a count.
+pub fn set_starter_item_level(
+    profile: &[u8],
+    level: i32,
+    new_items: &mut Vec<(u64, Vec<u8>)>,
+    stored: &BTreeMap<u64, Vec<u8>>,
+    template: Option<&[u8]>,
+    decode: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+    encode: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+) -> Vec<String> {
+    use crate::investment::snapshot::element as el;
+    let mut events = Vec::new();
+    let mut done = 0;
+    for b in crate::content::STARTER_GEAR_BUCKETS {
+        let Some(info) = crate::store::bucket(b).filter(|i| i.scope == 0) else { continue };
+        for slot in info.first..info.first + info.count {
+            let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
+            let Some(entry) = profile.get(e..e + 16) else { break };
+            let content = u16::from_le_bytes([entry[0], entry[1]]);
+            let soid = u64::from_le_bytes(entry[8..16].try_into().unwrap());
+            if content == 0xFFFF || soid == 0 {
+                continue;
+            }
+            let at = new_items.iter().position(|i| i.0 == soid);
+            let step = (|| -> anyhow::Result<Vec<u8>> {
+                let mut item = match at.map(|i| &new_items[i].1).or_else(|| stored.get(&soid)) {
+                    Some(wire) => decode(wire)?,
+                    None => {
+                        let mut item = template.ok_or_else(|| anyhow::anyhow!("no item element and no item template"))?.to_vec();
+                        anyhow::ensure!(set_item_content(&mut item, content), "the item template is too short");
+                        item[0..8].copy_from_slice(&soid.to_le_bytes());
+                        item
+                    }
+                };
+                anyhow::ensure!(item.len() >= el::CURVE_OFFSET + 2, "the decoded element is {} bytes", item.len());
+                el::set_i32(&mut item, el::LEVEL, level);
+                item[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&0i16.to_le_bytes());
+                encode(&item)
+            })();
+            match (step, at) {
+                (Ok(wire), Some(i)) => new_items[i].1 = wire,
+                (Ok(wire), None) => new_items.push((soid, wire)),
+                (Err(e), _) => {
+                    events.push(format!("⛔ starter level: instance {soid:#x} (content {content}) kept ({e:#})"));
+                    continue;
+                }
+            }
+            done += 1;
+        }
+    }
+    events.push(format!("starter level: {done} pieces of gear at item level {level}"));
+    events
+}
+
 /// The item elements that must change so each instance in a decoded profile's item slots
 /// (`layout::ITEM_SLOTS`: content u16 at +0, instance u64 at +8) has an element naming the slot's
 /// content at +0x24 and its own instance at +0. `items` holds the stored (encoded) elements by
@@ -5333,6 +5404,13 @@ pub fn apply_created_look(look: [u8; d1_bap::character_lifecycle::LOOK_BYTES], g
                         }
                     }
                 }
+            }
+            // D1_STARTER_ITEM_LEVEL: every piece of gear the new Guardian holds, swapped or not.
+            if let Some(level) = crate::content::starter_item_level() {
+                let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
+                events.extend(set_starter_item_level(&obj, level, &mut new_items, &items, template.as_deref(),
+                    |wire| crate::vendor::decode_object(&oracle, "0x80801732", wire, "starter-level-item"),
+                    |item| Ok(crate::vendor::encode(&oracle, "0x80801732", item, &crate::vendor::unique_name("starter-level-item"))?.0)));
             }
             obj
         }));
@@ -7753,6 +7831,47 @@ mod tests {
         assert_eq!(u64::from_le_bytes(p[second + 8..second + 16].try_into().unwrap()), 0xD1_0400);
         assert_eq!(p[second + 0x10], 7, "the rest of the entry is the held slot's");
         assert_eq!(add_second_subclass(&mut p, 712, 0xD1_0401), None, "already held");
+    }
+
+    #[test]
+    fn a_created_guardians_gear_takes_the_starter_level() {
+        let mut profile = vec![0u8; 29_560];
+        for slot in 0..340 {
+            let e = crate::store::PROFILE_SLOTS + 32 * slot;
+            profile[e..e + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        }
+        // Slot, content, instance: a weapon, a helmet, the Ghost, an artifact; then the subclass,
+        // the emblem, a ship and a shader, which keep their elements.
+        let slot_of = |b: u8| usize::from(crate::store::bucket(b).unwrap().first);
+        let held = [(0x02u8, 0x11u64), (0x07, 0x12), (0x0E, 0x13), (0x24, 0x14), (0x06, 0x21), (0x19, 0x22), (0x0C, 0x23), (0x1B, 0x24)];
+        for (b, soid) in held {
+            let e = crate::store::PROFILE_SLOTS + 32 * slot_of(b);
+            profile[e..e + 2].copy_from_slice(&5u16.to_le_bytes());
+            profile[e + 8..e + 16].copy_from_slice(&soid.to_le_bytes());
+        }
+        let element = |soid: u64| {
+            let mut e = vec![0x77u8; 0xB8];
+            e[0..8].copy_from_slice(&soid.to_le_bytes());
+            e[0x18..0x1C].copy_from_slice(&40i32.to_le_bytes());
+            e
+        };
+        // The artifact has no element (built from the template); the helmet is one the kit swapped.
+        let stored: BTreeMap<u64, Vec<u8>> = held.iter().filter(|h| h.1 != 0x14 && h.1 != 0x12).map(|h| (h.1, element(h.1))).collect();
+        let mut new_items = vec![(0x12u64, element(0x12))];
+        let same = |b: &[u8]| Ok(b.to_vec());
+        set_starter_item_level(&profile, 1, &mut new_items, &stored, Some(&element(0)), same, same);
+        let mut done: Vec<u64> = new_items.iter().map(|i| i.0).collect();
+        done.sort();
+        assert_eq!(done, [0x11, 0x12, 0x13, 0x14], "gear only");
+        for (soid, got) in &new_items {
+            let mut want = element(*soid);
+            want[0x18..0x1C].copy_from_slice(&1i32.to_le_bytes());
+            want[0x20..0x22].copy_from_slice(&0i16.to_le_bytes());
+            if *soid == 0x14 {
+                want[0x24..0x26].copy_from_slice(&5u16.to_le_bytes());
+            }
+            assert_eq!(got, &want, "instance {soid:#x}: +0x1C and the rest untouched");
+        }
     }
 
     #[test]
