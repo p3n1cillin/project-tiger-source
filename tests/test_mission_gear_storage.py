@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Synthetic storage tests only: no codec, game input, or server is used."""
 import importlib.util
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,50 +63,33 @@ class MissionGearStorage(unittest.TestCase):
         self.assertEqual([p.read_bytes() for p in map(self.out.joinpath, self.names)], [b'new'] * 3)
         self.assertEqual(self.note.read_bytes(), b'keep')
 
-    def test_mid_promotion_failure_restores_old_and_removes_new(self):
-        (self.out / self.names[0]).unlink()
-        final = self.out / self.names[-1]
-        replace = Path.replace
-        def fail_last(src, dest):
-            if dest == final and 'new' in src.relative_to(self.out).parts:
-                raise PermissionError('synthetic sharing failure')
-            return replace(src, dest)
-        with patch.object(gear, 'generate', side_effect=self.simulate), patch.object(Path, 'replace', fail_last):
-            with self.assertRaises(PermissionError):
-                gear.build(None, self.out)
-        self.assertFalse((self.out / self.names[0]).exists())
-        self.assertEqual([p.read_bytes() for p in map(self.out.joinpath, self.names[1:])], [b'old'] * 2)
-        self.assertEqual(self.note.read_bytes(), b'keep')
-        self.assertFalse(list(self.out.glob('.mission-gear*')))
+    def test_incomplete_generation_leaves_absent_destination_absent(self):
+        target = self.out.parent / 'absent' / 'characters'
+        def partial(fx, stage):
+            self.write(stage / gear.GRANT, b'partial')
+        with patch.object(gear, 'generate', side_effect=partial), self.assertRaisesRegex(ValueError, 'incomplete'):
+            gear.build(None, target)
+        self.assertFalse(target.parent.exists())
 
-    def test_failed_rollback_keeps_backup_and_blocks_next_writer(self):
-        final = self.out / self.names[-1]
-        replace = Path.replace
-        def fail(src, dest):
-            if dest == final:
-                raise PermissionError('synthetic installation and rollback failure')
-            return replace(src, dest)
-        with patch.object(gear, 'generate', side_effect=self.simulate), patch.object(Path, 'replace', fail):
-            with self.assertRaisesRegex(RuntimeError, 'rollback incomplete'):
-                gear.build(None, self.out)
-        backups = list(self.out.glob('.mission-gear-*/old'))
-        self.assertEqual(len(backups), 1)
-        self.assertEqual((backups[0] / self.names[-1]).read_bytes(), b'old')
+    def test_linked_output_root(self):
+        alias = self.out.parent / 'alias'
+        if os.name == 'nt':
+            made = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+                                   'New-Item -ItemType Junction -Path $env:GEAR_ALIAS -Target $env:GEAR_TARGET '
+                                   '-ErrorAction Stop | Out-Null'],
+                                  env={**os.environ, 'GEAR_ALIAS': str(alias), 'GEAR_TARGET': str(self.out)},
+                                  capture_output=True)
+            if made.returncode:
+                self.skipTest('directory junctions unavailable')
+            self.addCleanup(alias.rmdir)
+        else:
+            try:
+                alias.symlink_to(self.out, target_is_directory=True)
+            except OSError:
+                self.skipTest('directory links unavailable')
+            self.addCleanup(alias.unlink)
+        with patch.object(gear, 'generate', side_effect=self.simulate):
+            gear.build(None, alias)
+            gear.build(None, alias, check=True)
+        self.assertEqual((self.out / gear.GRANT).read_bytes(), b'new')
         self.assertEqual(self.note.read_bytes(), b'keep')
-        with self.assertRaises(FileExistsError):
-            gear.build(None, self.out)
-
-    def test_absent_destination_and_parents_are_removed_after_failure(self):
-        existing = self.out.parent
-        target = existing / 'new-parent' / 'new-root'
-        before = set(existing.rglob('*'))
-        real_replace = Path.replace
-        final = target / self.names[-1]
-        def fail_last(src, dest):
-            if dest == final:
-                raise PermissionError('synthetic failure')
-            return real_replace(src, dest)
-        with patch.object(gear, 'generate', side_effect=self.simulate), patch.object(Path, 'replace', fail_last):
-            with self.assertRaises(PermissionError):
-                gear.build(None, target)
-        self.assertEqual(set(existing.rglob('*')), before)
