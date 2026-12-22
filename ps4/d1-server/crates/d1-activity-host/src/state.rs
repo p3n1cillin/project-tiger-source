@@ -1845,6 +1845,18 @@ impl ActivityInstance {
         if let Some((region, hash)) = self.start_region {
             s.set_start_region(region, hash);
         }
+        // D1_AH_CRUCIBLE_IS_FFA: the client's `is_ffa` bool option (FNV-1), which makes its
+        // scoreboard drop the two team widgets. Before the knob below, so an explicit option wins.
+        if std::env::var("D1_AH_CRUCIBLE_IS_FFA").is_ok_and(|v| v.trim() == "1") {
+            let ffa = self.crucible.as_ref().is_some_and(|c| {
+                c.launch_playlist(self.followed.map(|(h, _)| h), self.activity_index).is_some_and(|h| c.launched_is_ffa(h))
+            });
+            if ffa {
+                if let Err(e) = s.set_option(0xDBDF_F5B1, crate::messages::OptionValue::Bool(true)) {
+                    tracing::warn!("is_ffa option for activity {}: {e}", self.activity_index);
+                }
+            }
+        }
         // D1_AH_ACTIVITY_OPTIONS: this activity's option list (the client copies it at its world
         // transition and builds the activity's option table from it at activity start).
         for &(name, value) in activity_options(self.activity_index) {
@@ -4037,6 +4049,56 @@ mod tests {
         );
         let AhMessage::EntitySlotsAllocated(m) = &out[0].message else { panic!() };
         assert_eq!(m.count(), 0, "the client already holds all 12,288");
+    }
+
+    /// D1_AH_CRUCIBLE_IS_FFA: the join's udt 1 carries `is_ffa` for a free-for-all launch only.
+    #[test]
+    fn the_is_ffa_option_is_set_for_a_free_for_all_launch_only() {
+        use crate::messages::OptionValue;
+        const MAYHEM_RUMBLE: u32 = 0x9A2C_02C8;
+        const KNOB: &str = "D1_AH_CRUCIBLE_IS_FFA";
+        let data = crate::pvp_driver::tests::data();
+        let control = crate::pvp_driver::tests::playlist_of(&data, "control", None);
+        let file = std::env::temp_dir().join(format!("d1ah-ffa-{}.txt", std::process::id()));
+        let table: std::collections::HashMap<u32, u16> = [(MAYHEM_RUMBLE, 421u16), (control, 422)].into_iter().collect();
+        let config = std::sync::Arc::new(crate::pvp_wire::CrucibleConfig {
+            registry: crate::pvp_driver::MatchRegistry::shared(crate::pvp_driver::Shared::new(data, Default::default(), None)),
+            activities: Default::default(),
+            hash_of_index: Default::default(),
+            columns: Default::default(),
+            codec: crate::script_bridge::ScriptConfig::host_codec(),
+            catalog: std::sync::Arc::new(crate::incident_catalog::IncidentCatalog::built_in().unwrap()),
+            tail: None,
+            gen: 0,
+            playlist: None,
+            matches_file: None,
+            epoch: Instant::now(),
+        });
+        let state = |hash: u32| {
+            std::fs::write(&file, hash.to_string()).unwrap();
+            let (mut i, now) = instance();
+            i.set_activity_follow(file.clone(), table.clone());
+            i.set_crucible(config.clone());
+            let out = i.on_client_message(&join_request([0; 4]), now);
+            out.into_iter()
+                .find_map(|p| match p.message {
+                    AhMessage::GlobalActivityState(s) => Some(s),
+                    _ => None,
+                })
+                .expect("the join publishes udt 1")
+        };
+        std::env::remove_var(KNOB);
+        let (mayhem_off, control_off) = (state(MAYHEM_RUMBLE), state(control));
+        std::env::set_var(KNOB, "1");
+        let (mayhem_on, control_on) = (state(MAYHEM_RUMBLE), state(control));
+        std::env::remove_var(KNOB);
+        let _ = std::fs::remove_file(&file);
+
+        let mut want = mayhem_off.clone();
+        want.set_option(0xDBDF_F5B1, OptionValue::Bool(true)).unwrap();
+        assert_ne!(want.blob, mayhem_off.blob, "knob off: no option");
+        assert_eq!(mayhem_on.blob, want.blob);
+        assert_eq!(control_on.blob, control_off.blob, "a team mode: no option");
     }
 
     /// ⭐ Activity follow: the join publishes the index the followed hash names, re-read per join,
