@@ -91,7 +91,7 @@ fn buckets() -> &'static Buckets {
                 continue;
             }
             let f: Vec<&str> = l.split('\t').collect();
-            if f.len() != 7 {
+            if f.len() < 7 {
                 continue;
             }
             if let (Ok(c), Some(b)) = (f[3].parse::<u16>(), hex(f[4])) {
@@ -278,6 +278,23 @@ pub fn level_for_light(light: u32) -> Option<f32> {
 /// The exported 56578 Light curve: `stat-curves.json` index 0, hash `2_391_494_160`.
 fn light_curve() -> Option<&'static StatCurve> {
     stat_curves().iter().find(|c| c.index == 0 || c.hash == 2_391_494_160)
+}
+
+/// The item definition's own curve offset, in tenths of a level (`item-art-arrangement.tsv`); 0 when it has none.
+pub fn curve_offset(content: u16) -> i16 {
+    static TABLE: OnceLock<BTreeMap<u16, i16>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/items/item-art-arrangement.tsv")
+            .lines()
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                Some((f.first()?.parse().ok()?, f.get(6)?.parse().ok()?))
+            })
+            .collect()
+    })
+    .get(&content)
+    .copied()
+    .unwrap_or(0)
 }
 
 /// `D1_DROP_LIGHT`: items Our servers create carry the Light they were given instead of the item
