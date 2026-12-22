@@ -30,6 +30,8 @@ const CONSOLES = [
   ["cosmo_portal_2", "pf_strike_ghost01", 0x5485bb38],
   ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5],
   ["mission_mutt", "mutt_tomb_start_destruct_placement", 0xeff29b22],
+  ["mission_pitbull", "pitbull_penthouse_terminal_placement", 0x88fb49f0],
+  ["mission_pitbull", "pitbull_atrium_open_door_placement", 0xe45dbdc3],
 ];
 
 // Replays the world from its first phase. Returns when the console was offered and when its flag was cleared again.

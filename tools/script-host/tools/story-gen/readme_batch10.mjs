@@ -338,8 +338,8 @@ const COMPLETE = {
   orderLabel: "inferred (above): the phase names",
   phases: [
     ["1", "`pitbull_penthouse_goto_phase`", "`0x1fe2db2a` (40, the start)", "`pitbull_penthouse_goto_objective`", "`bundle_b3107af0`", "ready; the courtyard squads; the penthouse monitor (inferred)"],
-    ["2", "`pitbull_penthouse_interact_phase`", "`penthouse` (136)", "`pitbull_penthouse_interactable_objective`, `pitbull_penthouse_terminal_objective`", "`bundle_88fb49f0`", "the placements and the upper and lower squads; 10 s waits (open values, ours)"],
-    ["3", "`pitbull_atrium_open_door_phase`", "`0x92a9921f` (0)", "`pitbull_atrium_open_door_objective`, `pitbull_atrium_drop_down_objective`", "`bundle_e45dbdc3`", "the door placement and squads; a 10 s wait (open value, ours); the drop-down trigger (inferred)"],
+    ["2", "`pitbull_penthouse_interact_phase`", "`penthouse` (136)", "`pitbull_penthouse_interactable_objective`, `pitbull_penthouse_terminal_objective`", "`bundle_88fb49f0`", "the placements and the upper and lower squads; a 10 s wait (open value, ours); the terminal used (180 s at most, ours)"],
+    ["3", "`pitbull_atrium_open_door_phase`", "`0x92a9921f` (0)", "`pitbull_atrium_open_door_objective`, `pitbull_atrium_drop_down_objective`", "`bundle_e45dbdc3`", "the door console and squads; the console used (180 s at most, ours); the drop-down trigger (inferred)"],
     ["4", "`pitbull_atrium_get_data_phase`", "`0x92a9921f` (0)", "`pitbull_atrium_clear_objective`", "`bundle_e45dbdc3`", "the engineering squads, done once dead (ours)"],
     ["5", "`pitbull_atrium_defend_phase`", "`0x92a9921f` (0)", "`pitbull_atrium_get_data_objective`, `pitbull_atrium_clear_again_objective`", "`bundle_e45dbdc3`", "the get-data placement; a 10 s wait (open value, ours); the three waves in steps (ours)"],
     ["6", "`pitbull_end_phase`", "`0x92a9921f` (0)", "none (inferred)", "none", "a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
@@ -347,8 +347,8 @@ const COMPLETE = {
   regionNote: "Regions: a phase's region is the slice set the bundle of its objectives is served in (inferred).",
   replay: "`pitbull_penthouse_interact_phase` begins at 23 s, `pitbull_atrium_open_door_phase` 48, `pitbull_atrium_get_data_phase` 82, `pitbull_atrium_defend_phase` 149, `pitbull_end_phase` 227, `activity_complete` at about 230 s with 8 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 72,
-  openValues: "- 10 s (four times): what completes the interaction, the terminal, the opening of the door and the get-data objective. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to, that the penthouse monitor is the first objective's end and that the waves are in steps are ours.\n",
-  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the interaction, terminal, door and data objectives; the conditions of every trigger; the region names of two slice sets.",
+  openValues: "- 10 s (twice): what completes the interaction and the get-data objective. Open value, placeholder of ours.\n- 180 s (twice): how long the terminal's and the door console's use is waited on before the script goes on (ours).\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to, that the penthouse monitor is the first objective's end and that the waves are in steps are ours.\n",
+  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the interaction and data objectives; the conditions of every trigger; the region names of two slice sets.",
   notWritten: [
     "The dialogue and music sequences (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them.",
     "The archive ghost link, the clear volumes and the nav points of the phases.",
