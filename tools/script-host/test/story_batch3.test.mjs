@@ -338,9 +338,9 @@ for (const strike of STRIKES) {
       assert.ok(completeAt <= LIMIT_SECONDS, `activity_complete within ${LIMIT_SECONDS} script seconds (at ${completeAt})`);
       assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
       if (strike.lastPhaseCap) {
-        // the script's own cap ends the last step (a lab assist would have released it sooner, at ASSIST_SECONDS)
+        // the last step is a timed wait: the assist releases it at ASSIST_SECONDS, before the script's own cap
         const took = completeAt - lastPhaseAt;
-        assert.ok(took >= strike.lastPhaseCap && took < strike.lastPhaseCap + 5, `the last phase ended on its cap (${took} s)`);
+        assert.ok(took >= ASSIST_SECONDS && took < strike.lastPhaseCap, `the assist ended the last phase before its cap (${took} s)`);
       }
       console.log(`# ${world}: phases began at (script s) ${phaseAt.join(", ")}; activity_complete at ${Math.round(completeAt)} s, ${session.assistList().length} assists`);
 
