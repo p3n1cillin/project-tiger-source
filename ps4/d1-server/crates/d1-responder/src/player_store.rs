@@ -7189,26 +7189,47 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
 fn run_objective(m: &Mutex<Store>, hash: u32, slot: usize, value: u32) -> anyhow::Result<String> {
     let content = crate::content::item_index(hash).ok_or_else(|| anyhow::anyhow!("item {hash:#010x} is not in the item table"))?;
     let what = format!("objective {hash:#010x} {slot} = {value}");
-    change_objective(m, content, &what, |object| crate::investment::bounties::set_objective(content, object, slot, value).map(|()| true))
+    change_objective(m, content, &what, &mut true, |object| crate::investment::bounties::set_objective(content, object, slot, value).map(|()| true))
 }
 
 /// The first instance of `content` the character holds.
-fn held_instance(s: &Store, content: u16) -> anyhow::Result<u64> {
+fn held_instance(s: &Store, content: u16) -> anyhow::Result<Option<u64>> {
     let object = s.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("the store's profile is not decoded yet"))?;
     let held = crate::investment::snapshot::Snapshot { profile: object, ..Default::default() }.instances_of(content);
-    held.first().copied().ok_or_else(|| anyhow::anyhow!("item {content} is not held"))
+    Ok(held.first().copied())
+}
+
+/// Decode the store's profile if its background decode has not run yet; the store is not locked meanwhile.
+fn ensure_profile_object(m: &Mutex<Store>) -> anyhow::Result<()> {
+    let payload = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        if s.chr().profile_object.is_some() {
+            return Ok(());
+        }
+        s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("the store has no profile"))?
+    };
+    let object = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", &payload, &crate::vendor::unique_name("objective-profile"))?;
+    let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+    if s.chr().profile_object.is_none() && s.chr().profile.as_ref() == Some(&payload) {
+        s.chr_mut().profile_object = Some(object);
+    }
+    Ok(())
 }
 
 /// `D1_BOUNTY_COUNTS` (#1228): a finished Crucible match counted on the held bounties that ask for it.
 fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
     use crate::investment::bounties;
     let mut out = String::new();
+    let mut reading = true;
+    if let Err(e) = ensure_profile_object(m) {
+        return format!("; bounties NOT counted: {e:#}");
+    }
     for (content, slot) in bounties::crucible_counts(source) {
-        if !m.lock().is_ok_and(|s| held_instance(&s, content).is_ok()) {
+        if m.lock().is_ok_and(|s| matches!(held_instance(&s, content), Ok(None))) {
             continue;
         }
         let what = format!("bounty {content} objective {slot} +1");
-        match change_objective(m, content, &what, |object| bounties::count_objective(content, object, slot)) {
+        match change_objective(m, content, &what, &mut reading, |object| bounties::count_objective(content, object, slot)) {
             Ok(w) => out += &format!("; {w}"),
             Err(e) => out += &format!("; {what} NOT counted: {e:#}"),
         }
@@ -7217,13 +7238,16 @@ fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
 }
 
 /// [`run_objective`]'s and [`count_crucible`]'s change of one held item; `edit` answers whether it changed anything.
-fn change_objective(m: &Mutex<Store>, content: u16, what: &str, edit: impl FnOnce(&mut [u8]) -> Result<bool, String>) -> anyhow::Result<String> {
+/// `reading`: whether the client takes its pushes. Once it did not in the whole wait, nothing more is waited for or
+/// written over the push it left: the count is saved and served at the next sign-on.
+fn change_objective(m: &Mutex<Store>, content: u16, what: &str, reading: &mut bool, edit: impl FnOnce(&mut [u8]) -> Result<bool, String>) -> anyhow::Result<String> {
     use crate::vendor::{decode_object, encode, oracle_path, unique_name};
     let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
     let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    ensure_profile_object(m)?;
     let (instance, was) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        let instance = held_instance(&s, content)?;
+        let instance = held_instance(&s, content)?.ok_or_else(|| anyhow::anyhow!("item {content} is not held"))?;
         let was = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
             .ok_or_else(|| anyhow::anyhow!("item {instance:#x} has no stored element"))?;
         (instance, was)
@@ -7234,18 +7258,23 @@ fn change_objective(m: &Mutex<Store>, content: u16, what: &str, edit: impl FnOnc
         return Ok(format!("{what}: complete already"));
     }
     let (element, _) = encode(&oracle, "0x80801732", &object, &unique_name("objective-out"))?;
-    wait_for_push_taken();
-    wait_for_item_taken();
+    if *reading {
+        wait_for_push_taken();
+        wait_for_item_taken();
+        *reading = !push.exists();
+        ensure_profile_object(m)?;
+    }
     let profile = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        anyhow::ensure!(held_instance(&s, content)? == instance, "item {instance:#x} left meanwhile: nothing written, send the command again");
-        if s.chr().profile_stale {
-            reencode(&mut s)?;
-        }
+        anyhow::ensure!(held_instance(&s, content)? == Some(instance), "item {instance:#x} left meanwhile: nothing written, send the command again");
         swap_element(&mut s, instance, &was, &element)?;
-        if let Err(e) = s.save(what) {
+        let encoded = if *reading && s.chr().profile_stale { reencode(&mut s) } else { Ok(()) };
+        if let Err(e) = encoded.and_then(|()| s.save(what)) {
             s.put_item(instance, &was);
             return Err(e);
+        }
+        if !*reading {
+            return Ok(format!("{what}: saved, item {instance:#x} is served at the next sign-on (the client takes no pushes)"));
         }
         s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("{what}: saved; no served profile to push it with"))?
     };
@@ -7538,7 +7567,8 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         None => String::new(),
     };
     let counted = match &g.source {
-        Some(source) if g.outcome == remote::GrantOutcome::Completed && crate::investment::bounties::counts_on() => count_crucible(m, source),
+        // A retargeted grant is another player's result.
+        Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted && crate::investment::bounties::counts_on() => count_crucible(m, source),
         _ => String::new(),
     };
     Ok(format!(
