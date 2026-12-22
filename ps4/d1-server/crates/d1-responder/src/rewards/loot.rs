@@ -25,14 +25,14 @@
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
 //! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
-//!   (`loot.drop_chance`). Their Light is rolled when they are decrypted
-//!   ([`super::engrams::decrypt`]).
+//!   (`loot.drop_chance`), only where the Guardian's level can equip something the engram gives.
+//!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
 use d1_loadout::model::Slot;
 
 use super::currencies::{self, Granted, Source, LEGENDARY_MARKS};
-use super::engrams::engram_for;
+use super::engrams::{candidate_pool, engram_for};
 use super::item_instance::ItemInstance;
 use super::placeholders as ph;
 use super::store::{CharacterId, InstanceId, Owner, Period, RewardStore};
@@ -226,6 +226,12 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             }
             let slot = *rng.pick(&slots).expect("slots");
             let Some(engram) = engram_for(*tier, slot.bucket_hash()) else { continue };
+            // #1395: checked after the draws, so a level that passes rolls what it always did.
+            let level = store.character_level(character);
+            let (pool, _) = candidate_pool(*tier, slot.bucket_hash(), store.class_type(character));
+            if !pool.iter().any(|h| (1..=level).contains(&t.items[h].required_level)) {
+                continue;
+            }
             let id = store.new_instance_id();
             store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
             g.items.push(id);
@@ -238,6 +244,7 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
 mod tests {
     use super::*;
     use crate::rewards::store::MemoryStore;
+    use d1_loadout::model::Tier;
 
     const ACCOUNT: u64 = 0xD100_0000_0000_0001;
     const CHARACTER: u64 = 0xD100_0000_0000_0101;
@@ -398,5 +405,24 @@ mod tests {
             }
         }
         assert!(any > 0 && differs, "drops never varied between players");
+    }
+
+    #[test]
+    fn an_engram_drops_only_at_a_level_that_can_wear_its_gear() {
+        // #1395
+        let a = activity_with(3_510_203_897);
+        let tiers = |level: u32| {
+            let mut found = Vec::new();
+            for seed in 0..512 {
+                let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
+                let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
+                let g = grant_activity_rewards(&mut s, CHARACTER, a, &o).unwrap();
+                found.extend(g.items.iter().map(|id| tables().items[&s.item(*id).unwrap().item_hash].tier));
+            }
+            found
+        };
+        assert!(tiers(2).iter().all(|t| !matches!(t, Tier::Legendary | Tier::Exotic)));
+        let capped = tiers(40);
+        assert!(capped.contains(&Tier::Legendary) && capped.contains(&Tier::Exotic));
     }
 }
