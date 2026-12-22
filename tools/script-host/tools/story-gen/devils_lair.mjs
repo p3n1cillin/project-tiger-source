@@ -6,6 +6,7 @@
 // the order of the capture's phase triggers are evidence; which squad belongs to which step, the order of the waves and every
 // condition that ends a step without a trigger or volume row are stand-ins of ours.
 import path from "node:path";
+import { cappedWaits } from "../strike-gen/carry.mjs";
 import { OUT, write } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
@@ -180,10 +181,6 @@ set_activity_complete()`,
           ...ids.flatMap((id) => [`o_laserweb_nutblock${id}`, `o_laserweb_behavior${id}`]),
         ]);
         e.obj(...webs.flat(), "o_ghost_scan_cage_orb", "o_ghost_scan_cage_cyln");
-        const shanks = ["sq_objective_fallen01d", "sq_objective_fallen01e"];
-        // one member of each squad at a time, 1 s apart, in this order: 01d's, 01e's
-        const pairs = [[1, 2], [3, 4], [2, 1], [4, 3]].map((p) => p.map((n, i) => e.member(`${shanks[i]}__shank0${n}`)));
-        const place = pairs.map((p) => p.map((m) => `    ${m}.place()`).join("\n")).join("\n    sleep(1)\n");
         const drop = (i) => webs[i].map((n) => `    ${n}.delete_object()`).join("\n");
         return `int waves = 0
 
@@ -201,14 +198,6 @@ def place_exit_trash():
 
 def begin_waves():
     sc_waves.wake()
-
-# Observed: two or more members of one Shank squad placed in the same update can leave the first unspawned, out of
-# reach and counted alive. So they are placed one by one.
-def place_shanks():
-${shanks.map((n) => `    arm_squad(${n})`).join("\n")}
-${place}
-    sleep(3)  # ours: the client counts the last pair before a count of 0 can be read as dead
-${shanks.map((n) => `    carry_mark(${n})`).join("\n")}
 
 script sc_waves():
     sp_placement_array.arm()
@@ -228,7 +217,7 @@ script sc_waves():
     sleep_until_timeout(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or ${e.D(/^sq_objective_fallen01[ab]$/)}, 240)
     ${e.P("sq_objective_fallen01c")}
     ${capped(e, /^sq_objective_fallen01[a-c]$/)}
-    place_shanks()
+    ${e.P(/^sq_objective_fallen01[de]$/)}
     sleep_until_timeout(${e.D(/^sq_objective_fallen01[de]$/)}, 90)  # stand-in, ours: flying squads, capped
     ${capped(e, /^sq_objective_suppressors0[1-3]$/)}
     sleep(3)
@@ -321,6 +310,10 @@ def boss_cleared():
 };
 
 export function readme() {
+  cappedWaits(W, {
+    standing: "In this world a squad reported alive is still capped: the script stops waiting on it after 240 s (90 s for the two flying Shank squads of the refinery) and goes on, the survivors left. Only the boss's death has no cap.",
+    clock: "In this world a clock can end a step: the caps above, and the console's 180 s fallback.",
+  });
   write(path.join(OUT, W, "README.md"), `<!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # ${W}: the project's own The Devils' Lair script (build 56578)

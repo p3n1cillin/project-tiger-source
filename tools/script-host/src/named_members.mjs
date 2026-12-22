@@ -20,6 +20,10 @@
 //     the script has neither placed nor held back (a member the script sent placed: false, as the boss battle does
 //     with its boss until the adds are down, waits for its own place()).
 //
+// Observed: two or more members of one Shank squad placed in the same update can leave the first unspawned, out of
+// reach and counted alive (#1508). So where such a squad's place() places its members here, they go out one per
+// update, SHANK_SPACING s apart, after the squad row.
+//
 // With D1_AH_SCRIPTS_SQUAD_COUNTS=1 as well (session.mjs), a named-member squad's count follows its members' own
 // reports. Devil's Lair's sq_bossbattle_boss01 read 0 just after the fight's first set_task while __servitor's own
 // report (actor_state) said alive before and after, and the script ends the strike on alive_count() == 0: it ended
@@ -38,6 +42,7 @@ const isPlaced = (s) =>
   (s.roster ?? []).some((n) => n > 0) ||
   (s.placedAt ?? null) !== null;
 
+const SHANK_SPACING = 1; // s
 const keyOf = (item) => `${item.bundle >>> 0}:${item.typeIndex}`;
 
 export class NamedMembers {
@@ -58,6 +63,7 @@ export class NamedMembers {
         this.squadOf.set(`${tag.bundle >>> 0}:${r.typeIndex}`, squadKey);
         const entry = this.squads.get(squadKey) ?? { cells: (sq.cells ?? []).length, members: [] };
         entry.members.push(r.typeIndex);
+        if (/__shank\d*$/.test(r.name)) entry.shanks = (entry.shanks ?? 0) + 1;
         this.squads.set(squadKey, entry);
       }
     }
@@ -66,6 +72,25 @@ export class NamedMembers {
     this.actorSet = new Map(); // actor key -> the script's last placed (true/false), or "ours"
     this.memberAlive = new Map(); // actor key -> the client's last member report: alive or not
     this.clientCount = new Map(); // squad key -> the client's own last count (before squadCount), this placement
+    this.queue = new Map(); // squad key -> { at, changes }: a Shank squad's members still to be placed
+  }
+
+  // The queued member placements whose turn has come: at most one per squad.
+  due(now) {
+    const out = [];
+    for (const [key, q] of this.queue) {
+      if (now < q.at) continue;
+      out.push(q.changes.shift());
+      q.at = now + SHANK_SPACING;
+      if (q.changes.length === 0) this.queue.delete(key);
+    }
+    return out;
+  }
+
+  // A hard wipe: what has not gone out yet is not placed.
+  wiped() {
+    for (const q of this.queue.values()) for (const c of q.changes) this.actorSet.delete(keyOf(c.item));
+    this.queue.clear();
   }
 
   // The client's own report on a named member (actor_state): alive = a unit, generation > 0, not failed. Returns the
@@ -100,13 +125,16 @@ export class NamedMembers {
   }
 
   // Rewrites one step's changes in place; returns notes for the log.
-  apply(changes) {
+  apply(changes, now = 0) {
     const notes = [];
     // 1. what the script said about members in this step
     for (const c of changes) {
       if (c.kind !== "actor" || !c.item || typeof c.state?.placed !== "boolean") continue;
       const key = keyOf(c.item);
       if (this.actorSet.get(key) !== "ours" || c.state.placed === false) this.actorSet.set(key, c.state.placed);
+      const queued = c.state.placed === false ? this.queue.get(this.squadOf.get(key)) : undefined;
+      if (queued) queued.changes = queued.changes.filter((x) => keyOf(x.item) !== key);
+      if (queued?.changes.length === 0) this.queue.delete(this.squadOf.get(key));
       const squadKey = c.state.placed ? this.squadOf.get(key) : undefined;
       if (squadKey) {
         const known = this.state.get(squadKey) ?? {};
@@ -133,18 +161,23 @@ export class NamedMembers {
         const actorKey = `${c.item.bundle >>> 0}:${m}`;
         if (this.actorSet.has(actorKey)) continue;
         this.actorSet.set(actorKey, "ours");
-        add.push({
+        const change = {
           item: { bundle: c.item.bundle, typeId: this.actorTypeId, typeIndex: m },
           kind: "actor",
           state: { carried: false, placed: true },
-        });
+        };
+        if (sq.shanks > 1) {
+          const q = this.queue.get(key) ?? { at: now, changes: [] };
+          q.changes.push(change);
+          this.queue.set(key, q);
+        } else add.push(change);
         notes.push(`named members: squad ${key} placed as its member ${m} (no unnamed body)`);
       }
       const known = this.state.get(key) ?? {};
       known.memberPlaced = true;
       this.state.set(key, known);
     }
-    changes.push(...add);
+    changes.push(...add, ...this.due(now));
     // 3. a squad one of whose members is placed goes out placed
     const seen = new Set();
     for (const c of changes) {

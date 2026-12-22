@@ -101,8 +101,15 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     assert.ok(waveOne(t));
   });
 
-  it("places the Shanks one member of a squad at a time, all eight, before the first web falls", async () => {
-    const t = await start();
+  // D1_AH_SCRIPTS_NAMED_SQUADS=1, as the hosted sessions run: the squads' own place() sends their named members
+  it("sends both Shank squads placed, their members one per squad per update, all eight, before the first web falls", async () => {
+    process.env.D1_AH_SCRIPTS_NAMED_SQUADS = "1";
+    let t;
+    try {
+      t = await start();
+    } finally {
+      delete process.env.D1_AH_SCRIPTS_NAMED_SQUADS;
+    }
     t.advance(30);
     t.use();
     t.advance(30);
@@ -110,14 +117,20 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     for (const sq of ["a", "b", "c"]) t.report(`sq_objective_fallen01${sq}`, 0);
     t.advance(500);
     const members = t.rows.filter((r) => /^sq_objective_fallen01[de]__shank0\d$/.test(r.name));
+    const squads = t.rows.filter((r) => /^sq_objective_fallen01[de]$/.test(r.name));
+    const of = (list, c) => list.find((r) => r.bundle === c.item.bundle && r.typeIndex === c.item.typeIndex)?.name;
     const placed = new Set();
+    const rowsSent = new Set();
     for (const changes of t.updates) {
-      const now = changes.filter((c) => c.kind === "actor" && c.state.placed === true)
-        .map((c) => members.find((m) => m.bundle === c.item.bundle && m.typeIndex === c.item.typeIndex)?.name)
-        .filter(Boolean);
+      for (const c of changes) if (c.kind === "squad" && c.state.placedAt != null && of(squads, c)) rowsSent.add(of(squads, c));
+      const now = changes.filter((c) => c.kind === "actor" && c.state.placed === true).map((c) => of(members, c)).filter(Boolean);
       assert.equal(new Set(now.map((n) => n.split("__")[0])).size, now.length, `one update places ${now}`);
-      now.forEach((n) => placed.add(n));
+      for (const n of now) {
+        assert.ok(rowsSent.has(n.split("__")[0]), `${n} goes out after its squad's row`);
+        placed.add(n);
+      }
     }
+    assert.equal(rowsSent.size, 2);
     assert.equal(placed.size, 8);
     assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
   });
