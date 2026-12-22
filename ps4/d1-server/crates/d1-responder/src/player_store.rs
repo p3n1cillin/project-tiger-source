@@ -8312,7 +8312,8 @@ mod tests {
         let mut want0 = before0.clone();
         want0[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
         want0[0x38..0x3C].copy_from_slice(&1f32.to_le_bytes());
-        assert_eq!(after0, want0, "peer: only the level words change");
+        assert!(fill_vehicle_object(&mut want0), "the fixture's vehicle names the Ghost");
+        assert_eq!(after0, want0, "peer: only the level words and the vehicle's object change");
         let mut want2 = before2.clone();
         want2[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
         assert_eq!(after2, want2, "roster card: only the level word changes");
