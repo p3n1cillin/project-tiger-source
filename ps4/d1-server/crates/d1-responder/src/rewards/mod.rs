@@ -171,7 +171,7 @@ pub const RULES: &[Rule] = &[
     rule("loot.display_map", "A reward display item stands for the stackable item of the same name", "Manifest: item names (reward_display.tsv)", Verified),
     rule("loot.weekly_bonus", "A '(Weekly Bonus Remaining: N)' marker limits the activity's bonus rewards to N a week, per account", "Manifest marker items; per-account scope from cryptarch-guide", Community),
     rule("loot.mark_limits", "Per-activity Legendary Mark grants and their daily/weekly limits", "cryptarch-guide activityPageData (mark_limits.tsv)", Community),
-    rule("loot.drop_chance", "End-of-activity engram chances by tier", "Placeholder, needs evidence (not public)", Placeholder),
+    rule("loot.drop_chance", "End-of-activity engram chances by tier: up to level 15 only Common and Uncommon, above it only Rare and higher", "Level split: community, Destinypedia 'Engram', Destiny table (https://www.destinypedia.com/Engram). Chances: placeholder, needs evidence (not public)", Placeholder),
     rule("loot.per_player", "Each fireteam member's rewards are rolled separately", "Community (D1 personal loot); notes/loot-and-rewards.md design", Community),
     // Currencies
     rule("currency.caps", "Wallet caps are each item's maxStackSize (Glimmer 25,000, Legendary Marks 200, Silver Dust 250, planetary materials 200)", "Manifest: maxStackSize", Verified),

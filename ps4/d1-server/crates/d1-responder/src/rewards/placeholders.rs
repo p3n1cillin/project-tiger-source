@@ -30,6 +30,11 @@ pub const UNCOMMON_CONVERT_AMOUNT: u32 = 1;
 /// activity, rolled independently.
 pub const ACTIVITY_ENGRAM_PER_MILLE: &[(Tier, u32)] = &[(Tier::Rare, 400), (Tier::Legendary, 100), (Tier::Exotic, 10)];
 
+/// `loot.drop_chance` at level [`super::loot::LOW_LEVEL_MAX`] or below: per-mille chance of one engram,
+/// Common or Uncommon with equal odds. ⚠ STAND-IN, ours: the Rare chance above reused, and the even
+/// split. The source of the level rule states no rates.
+pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
+
 /// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
 pub const MARKS_WEEKLY_CAP: u32 = 100;
 
@@ -71,7 +76,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("engram.upgrade", "0 per mille for every tier"),
     ("engram.pool.fallback", "every matching instanced item reaching the cap"),
     ("engram.uncommon_convert.amount", "UNCOMMON_CONVERT_AMOUNT = 1"),
-    ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille"),
+    ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille; level 15 or below: 400 per mille (the Rare chance reused), Common or Uncommon with equal odds"),
     ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.node_cost", "weapon/armour node: NODE_GLIMMER_COST = 500 Glimmer + NODE_MATERIAL_COST = 10 Weapon Parts / Armor Materials (one live 801); subclass free"),
