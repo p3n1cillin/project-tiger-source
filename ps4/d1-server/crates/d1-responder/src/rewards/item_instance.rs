@@ -640,6 +640,7 @@ mod tests {
     /// byte for byte.
     #[test]
     fn a_quest_step_element_differs_from_the_template_in_three_fields_and_gear_is_unchanged() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // D1_ITEM_LEVEL_CAP must stay unset
         let mut template = vec![0x5Au8; ELEMENT_BYTES];
         template[0x44..0x46].copy_from_slice(&7u16.to_le_bytes());
         let q = quest_step_element(&template, 0xD100_0000_0000_0901, 7855).unwrap();
