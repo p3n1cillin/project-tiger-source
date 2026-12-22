@@ -721,6 +721,8 @@ pub struct ActivityInstance {
     step_kills: bool,
     /// A step-only host can forward rewards without starting a script sidecar.
     step_forwarder: Option<std::sync::Mutex<crate::reward_forward::GrantForwarder>>,
+    /// F49: this run of a step-driven mission granted the loot cache's special weapon.
+    step_special_weapon_granted: bool,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
     squad_hold_logged: Option<usize>,
@@ -1077,6 +1079,7 @@ impl ActivityInstance {
             routed_resend_logged: false,
             interactable: crate::script_bridge::interactable_knob(),
             step_forwarder: None,
+            step_special_weapon_granted: false,
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
             squad_hold_logged: None,
@@ -1242,13 +1245,19 @@ impl ActivityInstance {
         self.step_kills = on;
     }
 
-    /// One chain supplies both the score and any kill XP. Only a step-driven
+    /// One chain supplies the score, any kill XP and the loot cache's grant. Only a step-driven
     /// activity belongs here. A scripted run has its own accounting.
     fn step_reports(&mut self, image: &[u8], n: u32) {
         if !self.mission_steps.contains_key(&self.activity_index)
             || self.script_bridge.as_ref().is_some_and(|b| b.scripted())
         {
             return;
+        }
+        let opened = (0..n.min(8) as usize).any(|k| {
+            image.get(4 + 4 * k..8 + 4 * k).is_some_and(|b| b == crate::incident_catalog::known::TUTORIAL_WEAPON_SPECIAL.index.to_le_bytes())
+        });
+        if opened {
+            self.step_special_weapon();
         }
         static BUILTIN: std::sync::OnceLock<Result<crate::incident_catalog::IncidentCatalog, String>> = std::sync::OnceLock::new();
         let catalog = match &self.script_config {
@@ -1276,6 +1285,19 @@ impl ActivityInstance {
         if self.mission_t0.is_some() {
             self.step_score.deaths = self.step_score.deaths.saturating_add(deaths);
             self.step_score.orbs_created = self.step_score.orbs_created.saturating_add(orbs_created);
+        }
+    }
+
+    /// F49 on a step-driven mission: the joined player's client opened the loot cache.
+    fn step_special_weapon(&mut self) {
+        let Some(id) = self.joined_identity() else { return };
+        let who = [crate::rewards::CharacterRef { identity: id.to_vec() }];
+        if std::mem::replace(&mut self.step_special_weapon_granted, true) {
+            tracing::info!("tutorial_weapon_special again: already granted this run");
+        } else if let Some(cfg) = &self.script_config {
+            crate::script_bridge::grant_special_weapon(&cfg.rewards, &who);
+        } else if let Some(forwarder) = &self.step_forwarder {
+            crate::script_bridge::grant_special_weapon(forwarder, &who);
         }
     }
 
@@ -2208,6 +2230,7 @@ impl ActivityInstance {
                 self.pending_results = None;
                 self.control_builds.clear();
                 self.step_score = Default::default();
+                self.step_special_weapon_granted = false;
                 let mission = match crate::public_host::role_of_join(struct_image) {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
                     _ => None,
@@ -3919,6 +3942,41 @@ fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1520: the loot cache opened on a mission served by steps (no script run) grants the joined
+    /// player's special weapon, once a run.
+    #[test]
+    fn step_driven_loot_cache_grants_the_special_weapon_once_a_run() {
+        struct Rec(std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>);
+        impl crate::rewards::ActivityRewards for Rec {
+            fn grant_activity_rewards(&mut self, _: &crate::rewards::CharacterRef, _: u32, _: &crate::rewards::ActivityOutcome) -> Result<(), String> {
+                Ok(())
+            }
+            fn tutorial_special_weapon(&mut self, c: &crate::rewards::CharacterRef) -> Result<(), String> {
+                self.0.lock().unwrap().push(c.identity.clone());
+                Ok(())
+            }
+        }
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let cfg = crate::script_bridge::tests::test_config(std::sync::Arc::new(std::sync::Mutex::new(Rec(log.clone()))));
+        let now = Instant::now();
+        let mut i = ActivityInstance::new(0xD1A0_0000_0089_0001, "d1ah-loot", now);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&0xD1A0_0000_0089_0001u64.to_le_bytes());
+        join[0x20..0x40].fill(7);
+        i.script_config = Some(std::sync::Arc::new(cfg));
+        i.activity_index = 164;
+        i.set_mission_steps(std::collections::HashMap::from([(164, Vec::new())]));
+        let index = crate::incident_catalog::known::TUTORIAL_WEAPON_SPECIAL.index;
+        let open = ClientMessage::Other { user_defined_type: 18, struct_image: incident_image(index, &[0u8; 4]) };
+        i.on_client_message(&open, now);
+        assert!(log.lock().unwrap().is_empty(), "no player, no grant");
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: join.clone() }, now);
+        i.on_client_message(&open, now);
+        i.on_client_message(&open, now);
+        assert_eq!(log.lock().unwrap().len(), 1, "a second report is the same opening");
+        assert_eq!(log.lock().unwrap()[0], i.joined_identity().expect("joined"));
+    }
 
     /// #1389: a kill chain on a step-driven instance pays its own player, for its own kills only.
     #[test]

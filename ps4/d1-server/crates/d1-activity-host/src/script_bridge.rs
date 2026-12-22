@@ -1383,6 +1383,19 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     }
 }
 
+/// F49: the loot cache opened: each of `players` gets their class's special weapon. The callers (a
+/// script run here, a step-driven instance in `state.rs`) hold it to once a run.
+pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, players: &[CharacterRef]) {
+    tracing::info!("⭐ tutorial_weapon_special: the loot cache opened; the special weapon is granted (F49)");
+    if let Ok(mut rewards) = rewards.lock() {
+        for c in players {
+            if let Err(e) = rewards.tutorial_special_weapon(c) {
+                tracing::warn!("special weapon for {c:?}: {e}");
+            }
+        }
+    }
+}
+
 /// Hand `kills` to the rewards for `killer` (`D1_KILL_XP`, in the forwarder).
 pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, kills: u32) {
     if let Ok(mut rewards) = rewards.lock() {
@@ -3866,15 +3879,7 @@ impl ScriptBridge {
             tracing::info!("script bridge: tutorial_weapon_special again: already granted this run");
             return;
         }
-        tracing::info!("⭐ script bridge: tutorial_weapon_special: the loot cache opened; the special weapon is granted (F49)");
-        let players = self.players.clone();
-        if let Ok(mut rewards) = self.config.rewards.lock() {
-            for c in &players {
-                if let Err(e) = rewards.tutorial_special_weapon(c) {
-                    tracing::warn!("special weapon for {c:?}: {e}");
-                }
-            }
-        }
+        grant_special_weapon(&self.config.rewards, &self.players);
     }
 
     /// F52: a reported player trigger arms the props its rules name, `order` x 0.2 s apart.
