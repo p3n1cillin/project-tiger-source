@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The game languages a copy has data for (linux/d1_ui_bridge.py package_languages), read from package headers (offline, synthetic files)."""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -169,7 +170,7 @@ class FailedScan(unittest.TestCase):
             for _ in range(5):                                                         # every later push asks again: no new scan
                 self.assertIsNone(L.Launcher.ui_languages(launcher, env))
             self.assertEqual(len(launched), 1)
-            (game / "packages" / "x").mkdir()                                          # a changed folder is tried once more
+            os.utime(game / "packages", ns=(0, 0))                                     # a changed folder is tried once more (its time set: two changes can share a clock tick)
             self.assertIsNone(L.Launcher.ui_languages(launcher, env))
             self.assertEqual(len(launched), 2)
 
