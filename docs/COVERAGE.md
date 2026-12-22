@@ -136,7 +136,7 @@ exists but stream K's replay did not cover the world.
 | Summoner's Circle | 240 | story | `mission_destroyer` | generated | written (the project's own script) | – | none |
 | Cayde's Stash | 241, 242, 538, 595 | story | `mission_elevator` | cross-checked | written | 4/5, no end | completes with lab assist only (not a played mission) (cs1, 4 Dec, permission flags seeded in the lab store) |
 | Shadow Call | 243 | quest (solo) | `quest_helium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
-| The Prime's Path | 244, 245, 539 | quest | `quest_hydrogen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
+| The Prime's Path | 244, 245, 539 | quest | `quest_hydrogen` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (244 only, 22 Dec) |
 | Knock Knock | 246 | quest | `quest_lithium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Found | 247 | quest (solo) | `mission_marathon_hunter` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bound by Fire | 248 | quest (solo) | `mission_marathon_titan` | generated | authored (story batch 12) | offline only, with the lab assist | none |
@@ -144,7 +144,7 @@ exists but stream K's replay did not cover the world.
 | Fear's Embrace | 250, 251, 252 | quest | `mission_microwave` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (250 only: qb11a, 10 Dec) |
 | Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Enemy of My Enemy | 254, 255, 540, 596 | story | `mission_omen` | cross-checked | none | – | none |
-| A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
+| A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (256 only, 22 Dec) |
 | A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Paradox | 259, 260, 542 | story | `mission_paradox` | generated | none (start-only stub) | – | none |
 | Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (261 only, 22 Dec) |
