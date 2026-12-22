@@ -76,7 +76,8 @@ def parse_action(text):
         if p.get("mode") not in MODES:
             return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"
         if p.get("mode") in TEST_MODES and "session" in p:
-            if p["session"] not in SESSIONS:
+            # "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity
+            if p["session"] not in SESSIONS and (p["session"], p["mode"]) != ("test-together", "test"):
                 return None, "unknown session"
             act = p.get("activity")
             if act is not None and (isinstance(act, bool) or not isinstance(act, int) or not 0 <= act <= 65535 or p["session"] != "mission1"):

@@ -666,6 +666,26 @@ class SetRunDryRun(unittest.TestCase):
         env, _, _ = self.run_set('together', flags=['together-fresh.on'])
         self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
 
+    def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
+        ours, _, _ = self.run_set('together')
+        flags = ['together-fresh.on', 'items.on', 'store-lab.on']
+        env, log, out = self.run_set('test-together', tester='test-together', tier='tester', flags=flags)
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')
+        self.assertEqual(env['D1_STORE_DIR'], self.store.as_posix())   # the relay's own folder for this set
+        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])   # not about together-fresh
+        self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_CHARACTER_SELECT']), ('1', '1'))
+        self.assertIn('test-together: the shared set', log)
+        self.assertNotIn('item-manager:', out)
+        # together-new.on is Our servers' flag: test-together has it either way, and is otherwise the same server set
+        new, _, _ = self.run_set('together', flags=['together-new.on'])
+        same = lambda e: {k: v.replace('test-together', 'talice') for k, v in e.items() if '/logs/' not in v}
+        self.assertEqual(same(env), same(new))
+        self.assertNotIn('D1_CREATE_IF_NEW', ours)   # and together without its flag is as before
+        for tier in ('public', None):
+            with self.subTest(tier=tier):
+                err, _ = self.run_set('test-together', tester='test-together', tier=tier, refused=True)
+                self.assertIn('may not start', err)
+
     def test_mission1_with_the_store_flag_gets_the_full_store(self):
         env, log, out = self.run_set('mission1', flags=['store-lab.on'])
         self.assertEqual(env['D1_STORE'], '1')

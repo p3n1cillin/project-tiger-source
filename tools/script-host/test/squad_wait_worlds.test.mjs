@@ -35,6 +35,30 @@ function finalNames(world) {
 const skip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesPathFor("mission_traitor", process.env) ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# squad_wait_worlds skipped: ${skip}`);
 
+// Text only, no export needed. A placement that is not marked never starts its wait's clock, so after a wipe the wait can hang or be
+// skipped: every generated script with a wait clock marks each placement of a waited squad, once.
+describe("every placement of a waited squad is marked", () => {
+  it("in every script folder", () => {
+    const problems = [];
+    let checked = 0;
+    for (const f of readdirSync(SCRIPTS, { recursive: true })) {
+      if (!/\.es$/.test(String(f))) continue;
+      const lines = readFileSync(join(SCRIPTS, String(f)), "utf8").replace(/\r/g, "").split("\n");
+      const waited = new Set(lines.flatMap((l) => [...l.matchAll(/\bcw_\d+\.observe\(([\w[\]]+),/g)].map((m) => m[1])));
+      if (!waited.size) continue;
+      lines.forEach((line, i) => {
+        const ref = /^\s+([\w[\]]+)\.place\(\)$/.exec(line)?.[1];
+        if (!ref || (ref !== "sq" && !waited.has(ref))) return;
+        checked += 1;
+        const mark = `carry_mark(${ref})`;
+        if (lines[i - 1].trim() !== mark || lines[i - 2].trim() === mark) problems.push(`${f}:${i + 1} ${ref}`);
+      });
+    }
+    assert.ok(checked > 100, `many placements checked (${checked})`);
+    assert.deepEqual(problems, []);
+  });
+});
+
 // opts.kinds: the assist's kinds (never "squad"); opts.fire: [[seconds, row name]] triggers the "client" sends; opts.health: [[seconds, row name, fraction]] the client's reading of an actor's health; opts.report: { squad name: [count at placement,
 // then [after s, count] ...] }; opts.flowAny: names to leave out, then the first other squad placed is reported alive and falls 30 s later (the game's
 // reports reach the host); opts.stop: stop once the mission completes

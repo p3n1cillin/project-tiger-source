@@ -70,7 +70,8 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    "This PC" needs the one-time network setup and prepared game data (the steps below). The tab also has **Change key**.
    Our servers are multiplayer only, as the original game is: every Play on Our servers (Home tiles, `--orbit` / `--mission1` / `--tower`,
    the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
-   roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices. The relay client's `d1-relay: peer address=10.78.0.<n>
+   roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices, and has a **Play together** button for its own shared set
+   (`-Session test-together`, tester keys only, apart from Our servers' set, no item manager). The relay client's `d1-relay: peer address=10.78.0.<n>
    player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start with "Our
    servers can't do Play together yet. Try again later."
 
@@ -603,7 +604,8 @@ With `D1L_WEBVIEW_UI` the launcher shows a React home screen while it sits at Ho
 where WebView2 is missing). Three choices: **Our servers** and **Our servers, hosted on this PC** (one Play button each: the Orbit start, which
 on Our servers is the shared set `-Session together`; the game's own menus do the routing) and **Test server** (Orbit, Missions and strikes
 with an optional activity number, or the Tower, plus a Test tools box: F10 test teleport = `D1_TELEPORT` and Open item manager). The test
-server is Our servers' relay with a solo session (its own Guardian, never the shared set), or `D1_TEST_RELAY_URL=wss://...` in
+server is Our servers' relay with a solo session (its own Guardian) or, from its **Play together** button (hosted only), the Test
+servers' own shared set `test-together` (never Our servers' set), or `D1_TEST_RELAY_URL=wss://...` in
 `launcher.env` when set (no request to the website). Either way the session gets `D1_LAUNCHER_SERVERS=test`.
 A **Game language** list (English, Français, Español, Deutsch, Italiano, Japanese, Português (Brasil)) is `D1_LAUNCHER_LANGUAGE` in `launcher.env`
 (PS4 system language ids 1, 2, 3, 4, 5, 0, 17); each session writes it to `General.console_language` of the emulator's `user\config.json` and puts the file back,

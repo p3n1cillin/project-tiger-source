@@ -116,6 +116,8 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
               </div>
             </fieldset>
             <Button size="sm" variant="outline" disabled={info.activitiesWhy !== ""} aria-describedby={info.activitiesWhy ? "activities-why" : undefined} onClick={() => open("activities")}>Missions &amp; strikes</Button>
+            {/* The hosted Test servers only, so a button and not a Session option (This PC shares that list). */}
+            <Button size="sm" variant="outline" className="ml-2" onClick={() => onAction({ type: "home/play", payload: { mode: "test", session: "test-together" } })}>Play together</Button>
             <p id="activities-why" className={info.activitiesWhy ? "mb-4 mt-1 text-xs text-muted" : "sr-only"}>{info.activitiesWhy}</p>
           </Choice>
         </section>

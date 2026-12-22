@@ -309,6 +309,12 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
                     act.test = true;
                 }
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("Start Orbit on the Test server: a solo session with its own Guardian. Experimental.");
+                if (next("Play together", "Play together", ButtonKind::Outline, false)) {
+                    play();
+                    act.session = d1l::Session::Orbit;
+                    act.test = act.together = true;
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Start Orbit on the Test server with the other testers there. Experimental.");
             }
         }
         if (next("Known issues", "Known issues", ButtonKind::Ghost, false)) act.kind = HomeKind::KnownIssues;

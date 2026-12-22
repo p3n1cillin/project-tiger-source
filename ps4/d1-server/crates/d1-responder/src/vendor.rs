@@ -546,8 +546,7 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
             *last = Some(account.clone());
         }
     }
-    crate::player_store::write_push_with_item(&profile, sidecar.as_ref().map(|(soid, element)| (*soid, element.as_slice())))?;
-    crate::player_store::note_vendor(crate::player_store::VendorCommit {
+    crate::player_store::commit_and_push(crate::player_store::VendorCommit {
         profile_payload: profile,
         profile_object: st.profile.clone(),
         account_payload: account,
@@ -1282,7 +1281,7 @@ fn build_give(st: &mut State, hash: u32, quantity: u32, enc: impl FnOnce(&[u8]) 
 /// The `give` control command (`player_store`, `D1_STORE=1`): [`build_give`], then the push a
 /// purchase queues ([`publish`]: the profile and account push files, and the store's save, whose
 /// history entry is `give HASH`). Needs the purchase state (`D1_VENDOR_SALES`). Nothing is kept in
-/// the state unless the element encoded and the push was written.
+/// the state unless the element encoded.
 pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let st = guard.as_mut().ok_or_else(|| anyhow::anyhow!("the purchase state is off (D1_VENDOR_SALES): give delivers the way a purchase does"))?;

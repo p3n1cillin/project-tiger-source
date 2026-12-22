@@ -45,6 +45,14 @@ describe("HomeScreen", () => {
       { type: "tools/open-items" },
     ]);
   });
+
+  it("test server's Play together starts the hosted shared set and is no Session option", () => {
+    const onAction = vi.fn();
+    render(<HomeScreen info={info} friends={noFriends} releaseLabel="" onAction={onAction} />);
+    fireEvent.click(screen.getByRole("button", { name: "Play together" }));
+    expect(onAction.mock.calls.map(([a]) => a)).toEqual([{ type: "home/play", payload: { mode: "test", session: "test-together" } }]);
+    expect(screen.queryByRole("option", { name: "Play together" })).toBeNull();
+  });
 });
 
 describe("Home buttons", () => {
