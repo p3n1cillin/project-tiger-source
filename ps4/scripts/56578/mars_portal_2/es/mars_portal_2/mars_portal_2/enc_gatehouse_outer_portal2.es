@@ -11,10 +11,10 @@
 # the row names; the order, and which outpost squads go with which objective, are
 # ours. Not written: the three vehicles, the two interceptor squads, the drop ship's
 # flight (the harvester passenger and the enter and exit paths), the squad groups (the
-# rows list no children), the placement's filter and the shared strike prefab.
+# rows list no children) and the shared strike prefab.
 
 @activity_bundle("enc_gatehouse_outer_portal2")
-mars_portal_2_placement pf_obj_gatehouse_outer_outpost_placement
+mars_portal_2_interact pf_obj_gatehouse_outer_outpost_placement
 bool outpost_done = false
 bool drop_done = false
 bool push_done = false
@@ -59,13 +59,13 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until(group_dead(squads))
+    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall.
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
-    sleep_until(not boss.is_alive())
+    sleep_until_timeout(not boss.is_alive(), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
@@ -88,12 +88,15 @@ def arm_placement():
 def placement_used():
     return pf_obj_gatehouse_outer_outpost_placement.used()
 
+def disarm_placement():
+    pf_obj_gatehouse_outer_outpost_placement.disarm()
+
 def begin_drop():
     sc_drop.wake()
 
 script sc_drop():
     place_group([sq_outpost_drop_ship, sq_outpost_drop_anchor1, sq_outpost_drop_anchor2])
-    sleep_until(group_dead([sq_outpost_drop_anchor1, sq_outpost_drop_anchor2]))
+    sleep_until_timeout(group_dead([sq_outpost_drop_anchor1, sq_outpost_drop_anchor2]), 240)  # stand-in, ours: capped, no squad blocks the strike
     fight([sq_outpost_drop_support1, sq_outpost_drop_support2])
     drop_done = true
 

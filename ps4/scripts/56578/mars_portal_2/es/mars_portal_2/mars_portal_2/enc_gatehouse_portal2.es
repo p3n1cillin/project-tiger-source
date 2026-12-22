@@ -43,7 +43,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until(group_dead(squads))
+    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall.
@@ -51,8 +51,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_cave():
+def close_door():
     o_mesa_gatehouse_door.create()
+
+def begin_cave():
     sc_cave.wake()
 
 script sc_cave():

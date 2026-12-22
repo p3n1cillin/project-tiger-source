@@ -18,7 +18,7 @@ client and no player. Nothing here says the strike works in game.
 | `es/mars_portal_2/mars_portal_2.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mars_portal_2/mars_portal_2/mars_portal_2_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mars_portal_2/mars_portal_2/enc_*_portal*.es` | one file per encounter bundle (squads, objects, the encounter's flow) |
-| `es/mars_portal_2/*.esu` | small classes for rows that come in groups (the phase objective and its variants) |
+| `es/mars_portal_2/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the console interaction) |
 
 ## The binder is written from the rows
 
@@ -78,7 +78,7 @@ the phase rows' own triggers fire in this order (`phase01..._goto._player_trigge
 
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
-| 1 | `phase00_mesa_garage` | `mesa` (112) | `enc_gatehouse_portal2` | the Mesa garage objective, the cave's six areas, the door |
+| 1 | `phase00_mesa_garage` | `mesa` (112) | `enc_gatehouse_portal2` | the Mesa garage objective: the garage's console (`bundle_77e0c26a`, the mesa's own bundle), then the door and the cave's six areas |
 | 2 | `phase01_gatehouse_outer_goto` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the garage squads, a goto bound to the `gatehouse_outer` location |
 | 3 | `phase02_gatehouse_outer_outpost` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | interact (the outpost's placement), loot (a pickup), kill the phalanx squad |
 | 4 | `phase03_gatehouse_outer_tank` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the arena: drop ship, anchor, supports, the major |
@@ -104,6 +104,11 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
 - 1: the pickup count that ends the loot objective (`mars_portal_2_loot_objective.esu`). Open value: the rows
   have a loot row and no count.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is. Ours.
+- The consoles and the waits (ours, so that no step is a dead end): the mesa console starts by itself 180 s after the
+  party reaches the garage (240 s at most to get there), the outpost console and the loot after 180 s, every wait on a
+  squad or on a member other than the ultra gladiator ends after 240 s with the survivors left. The waits on the player
+  walking somewhere (triggers and goto objectives) have no cap.
+- What the mesa console starts (the door, then the cave) is our reading: the export links no squad and no door to it.
 - `end_game(30)`: follows the #506 scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of the squads within a phase and which outpost squads go with which objective: ours (the rows say
@@ -113,7 +118,8 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
 
 ## Not written (open items)
 
-- The objectives' encounter-binding rows (type 61: `pf_obj_mesa_garage._object` and the like) and the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the cave's
+- The objectives' encounter-binding rows (type 61: `pf_obj_mesa_garage._object` and the like; the consoles' objects carry
+  the same identifiers) and the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the cave's
   two reinforcement volumes (`tv_cave_center_reinf`, `tv_cave_exit_reinf`: volumes with no trigger or monitor
   row) and `phase03`'s volume (`tv_tank_objective`, the same).
 - The outer gatehouse's three vehicles, the interceptor squads, the drop ship's flight (the harvester passenger
@@ -123,7 +129,7 @@ Replay (script seconds, from the test): `phase01` begins at 127 s, `phase02` 150
 - The two goto triggers (`phase01`, `phase04`) have no volume row; each is bound to the phase's location row
   from the phase's `user_import` (our reading; the reference notes for the Nexus bind a monitor to a location the
   same way).
-- The phalanx filter (`of_phalanx`) and the outpost placement's filter.
+- The phalanx filter (`of_phalanx`).
 
 ## Run it
 

@@ -51,7 +51,7 @@ def group_dead(squads):
 # Place a group and wait for it to be dead.
 def fight(squads):
     place_group(squads)
-    sleep_until(group_dead(squads))
+    sleep_until_timeout(group_dead(squads), 240)  # stand-in, ours: capped, no squad blocks the strike
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall.
@@ -86,7 +86,7 @@ def begin_repair():
 script sc_repair():
     fight([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2])
     place_group([sq_repair_ultra_gladiator, sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1])
-    sleep_until(group_dead([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1]))
+    sleep_until_timeout(group_dead([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1]), 240)  # stand-in, ours: capped, no squad blocks the strike
     fight([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a])
     fight([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a])
     fight([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])
