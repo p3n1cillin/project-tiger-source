@@ -97,6 +97,23 @@ class ItemManagerTests(unittest.TestCase):
             self.assertEqual((saved / "second.json").read_text(), "2")
             self.assertEqual(sorted(p.name for p in backups.iterdir()), prior)
 
+    def test_same_second_pruning_keeps_the_newest_generations(self):
+        im = self.im
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            src, backups = root / "src", root / "backups"
+            src.mkdir()
+            for key, val in (("HOSTED", False), ("BACKUPS", str(backups)), ("BACKUP_KEEP", 3)):
+                stack.enter_context(mock.patch.object(im, key, val))
+            stack.enter_context(mock.patch.object(im, "_store_dir", return_value=str(src)))
+            stack.enter_context(mock.patch.object(im.time, "strftime", return_value="pre-test-20010101-010101"))
+            for value in range(9):
+                (src / "fixture.json").write_text(str(value))
+                latest = Path(im.backup_store("pre-test"))
+                self.assertEqual((latest / "fixture.json").read_text(), str(value))
+                stored = [int((gen / "fixture.json").read_text()) for gen in sorted(backups.iterdir())]
+                self.assertEqual(stored, list(range(max(0, value - 2), value + 1)))
+
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")
         # An unnamed item has no type: the game's bucket decides.

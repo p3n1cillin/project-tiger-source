@@ -1916,25 +1916,23 @@ def choose_talent(slot, node):
 
 
 def _move_to_backup(source, stamp):
-    """Reserve one generation name without exposing a partial directory."""
+    """Publish a generation after the newest same-second name, never into a pruned gap.
+    Manager requests run under LOCK; a store directory is not shared between manager processes.
+    """
     os.makedirs(W(BACKUPS), exist_ok=True)
-    index = 0
-    while True:
-        name = stamp if not index else f"{stamp}-{index:08d}"
-        index += 1
-        dest = os.path.join(BACKUPS, name)
-        claim = os.path.join(BACKUPS, "." + name + ".claim")
-        try:
-            with open(W(claim), "x"):
-                pass
-        except FileExistsError:
-            continue
-        try:
-            if not os.path.lexists(dest):
-                os.rename(W(source), W(dest))
-                return dest
-        finally:
-            os.unlink(W(claim))
+    pattern = re.compile(re.escape(stamp) + r"(?:-([0-9]+))?")
+    newest = -1
+    for name in os.listdir(BACKUPS):
+        match = pattern.fullmatch(name)
+        if match:
+            newest = max(newest, int(match[1] or 0))
+    index = newest + 1
+    name = stamp if index == 0 else f"{stamp}-{index:08d}"
+    dest = os.path.join(BACKUPS, name)
+    if os.path.lexists(dest):
+        raise FileExistsError("backup generation already exists")
+    os.rename(W(source), W(dest))
+    return dest
 
 
 def _stage_store(dest):
