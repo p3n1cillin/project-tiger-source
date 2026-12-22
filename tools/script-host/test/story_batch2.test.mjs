@@ -375,8 +375,7 @@ describe("The Dreadnaught waits for the nodes and for the link", () => {
     }
   });
 
-  it("finishes deploy_link only after the placement is used", () => {
-    assert.match(read(4), /deploy_link_placement\.arm\(\)\n {4}sleep_until\(deploy_link_placement\.used\(\)\)\n {4}deploy_link_placement\.disarm\(\)\n {4}deploy_link\.finish\(\)/);
-    assert.doesNotMatch(read(4), /open value: ours/);
+  it("finishes deploy_link once the placement is used, or after the cap", () => {
+    assert.match(read(4), /deploy_link_placement\.arm\(\)\n {4}sleep_until_timeout\(deploy_link_placement\.used\(\), 90\) {2}# open value: ours[^\n]*\n {4}deploy_link_placement\.disarm\(\)\n {4}deploy_link\.finish\(\)/);
   });
 });
