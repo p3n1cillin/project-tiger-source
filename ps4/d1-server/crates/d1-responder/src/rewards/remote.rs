@@ -1137,10 +1137,8 @@ mod tests {
         let me = s.identity().character;
         let index = ResponderIndex::from_slots(&s.record.account.slots);
         let t = tables();
-        let character_bucket = |h: u32| {
-            crate::content::item_index(h).and_then(crate::content::bucket_of).and_then(crate::vendor::bucket).is_some_and(|b| b.2 == 0)
-        };
-        let mut hashes: Vec<u32> = t.items.values().filter(|d| d.instanced && d.talent_grid != 0 && character_bucket(d.hash)).map(|d| d.hash).collect();
+        let gear = |h: u32| crate::content::item_index(h).is_some_and(crate::vendor::takes_perks);
+        let mut hashes: Vec<u32> = t.items.values().filter(|d| d.instanced && d.talent_grid != 0 && gear(d.hash)).map(|d| d.hash).collect();
         hashes.sort_unstable();
         let inst = crate::rewards::item_instance::ItemInstance::roll(0xD100_0000_0000_7002, hashes[0], 300, &mut crate::rewards::Rng::new(5)).unwrap();
         let delivered = {
