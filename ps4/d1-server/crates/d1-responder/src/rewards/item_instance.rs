@@ -14,17 +14,18 @@
 //! | `+0x38` u32 | progression points (XP) | the grid's XP |
 //! | `+0x44` u16 | progression ordinal, `0xFFFF` none | [`ClientIndex::progression_ordinal`] |
 //! | `+0x58` u16 | talent grid index, `0xFFFF` none | [`ClientIndex::grid_index`] |
-//! | `+0x5A` 36 B | node states | [`write_element`]: NOT WRITTEN. [`fill_absent_grid`]: 1 for each active node (encoding below) |
+//! | `+0x5A` 36 B | node states | [`write_element`]: the damage node only. [`fill_absent_grid`]: each active node (encoding below) |
 //! | `+0x7E` 8 B | step selection | NOT WRITTEN (a random node's step is open; `item.node_state`) |
 //! | `+0x98` 8 x u32 | stat values, by the definition's stat-list position | [`ClientIndex::stat_position`] |
 //!
 //! Node-state bytes (`+0x5A`) are the encoding `investment/talents.rs` reads from the client's own
-//! readers (`0x284E10`, `0x285050`): 0 inactive, a fixed node's byte counts its activated steps, a
-//! random node is active with byte 1 and its step in `+0x7E`. Decoded from those readers, never
-//! seen on a served item, so `item.node_state` stays a placeholder.
+//! readers (`0x284E10`, `0x285050`, `0x2827a0`): 0 inactive, a fixed node's byte counts its
+//! activated steps, an active random node's byte is its step + 1 (`+0x7E` only says which step a
+//! node not yet active would take). Decoded from those readers, never seen on a served item, so
+//! `item.node_state` stays a placeholder.
 //!
-//! **Damage nodes** are the exception, written by both writers: the client's node iterator (56578
-//! `0x2827a0`) shows an active random node's step `byte - 1`, so the byte is the rolled step + 1.
+//! **Damage nodes** hold the weapon's element and are written by both writers, with the rolled step.
+//! The other active nodes of a filled grid are written as 1.
 //!
 //! The indices are 56578 table positions, not manifest hashes, so they come from the caller (the
 //! responder builds them from `ps4/fixtures/56578/items` and the content tables). Until
@@ -155,6 +156,7 @@ pub fn write_element(template: &[u8], inst: &ItemInstance, index: &dyn ClientInd
     }
     if let Some(g) = &inst.grid {
         write_damage(&mut e, g);
+        // Still open: every other node and the step bytes.
         open.push("node states (+0x5A, +0x7E)");
     }
     for (stat, value) in &inst.stats {
@@ -582,12 +584,15 @@ mod tests {
             Some(o) if progression != 0 => assert_eq!(ordinal, o),
             _ => assert_eq!(ordinal, NONE16),
         }
-        // Node states: 1 exactly where GridState::new makes a node active; nothing else changes.
+        // Node states: set exactly where GridState::new makes a node active (1, or a damage node's
+        // rolled step + 1); nothing else changes.
         let want = GridState::new(grid_hash, &mut Rng::new(9)).unwrap();
         let active: Vec<usize> = want.nodes.iter().enumerate().filter(|(_, n)| n.active).map(|(i, _)| i).collect();
         assert!(!active.is_empty());
         for i in 0..NODE_STATE_COUNT {
-            assert_eq!(e[0x5A + i], u8::from(active.contains(&i)), "node {i}");
+            let steps = tables().grids[&grid_hash].nodes.iter().find(|n| n.damage && usize::from(n.index) == i).map_or(1, |n| n.steps as u8);
+            let got = e[0x5A + i];
+            assert!(if active.contains(&i) { (1..=steps).contains(&got) } else { got == 0 }, "node {i}: {got}");
         }
         for (at, (a, b)) in template.iter().zip(&e).enumerate() {
             let touched = matches!(at, 0x38..=0x3B | 0x44..=0x45 | 0x58..=0x59) || (0x5A..0x5A + NODE_STATE_COUNT).contains(&at);

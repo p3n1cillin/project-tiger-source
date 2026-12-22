@@ -96,7 +96,8 @@ pub enum Blocked {
 impl GridState {
     /// A fresh grid for a new instance: random nodes roll their step (`grid.random_roll`),
     /// `autoUnlocks` nodes available at level 0 XP are active, and so is a damage node (a weapon
-    /// has its element from the start; where a grid has two, one of them is picked).
+    /// has its element from the start). Where a grid has two (Murmur), auto-unlock decides; the pick
+    /// below is only for two that do not, and draws from `rng` only then.
     pub fn new(grid: u32, rng: &mut Rng) -> Result<GridState> {
         let g = grid_def(grid)?;
         let nodes = g
@@ -108,9 +109,8 @@ impl GridState {
         s.apply_auto_unlocks()?;
         let damage: Vec<usize> = g.nodes.iter().filter(|n| n.damage).map(|n| usize::from(n.index)).collect();
         if !damage.is_empty() && !damage.iter().any(|i| s.nodes[*i].active) {
-            if let Some(i) = rng.pick(&damage).copied() {
-                s.nodes[i].active = true;
-            }
+            let i = if damage.len() > 1 { rng.pick(&damage).copied().unwrap_or(damage[0]) } else { damage[0] };
+            s.nodes[i].active = true;
         }
         Ok(s)
     }
@@ -310,6 +310,20 @@ mod tests {
             }
         }
         assert!(seen.len() > 3, "random steps never varied");
+    }
+
+    /// A damage node costs no draw of its own, so what a shared `rng` rolls next is what it rolled
+    /// before weapons had elements: one draw per random multi-step node.
+    #[test]
+    fn a_damage_node_draws_nothing_extra() {
+        let t = tables();
+        let g = &t.grids[&t.items[&2_203_146_286].talent_grid]; // Event Horizon
+        let (mut rolled, mut before) = (Rng::new(7), Rng::new(7));
+        GridState::new(g.hash, &mut rolled).unwrap();
+        for n in g.nodes.iter().filter(|n| n.is_random && n.steps > 1) {
+            before.range(0, u32::from(n.steps) - 1);
+        }
+        assert_eq!(rolled.next_u64(), before.next_u64());
     }
 
     #[test]
