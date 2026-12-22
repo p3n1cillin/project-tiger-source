@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// lock_test (Windows): the locks of src/win32/d1_win.h: how long timed waits take, the mutex kinds, wake-ups.
+// lock_test (Windows): the locks of src/win32/d1_win.h: how long timed waits take, the mutex kinds, wake-ups;
+// and rename() over an existing file, as the F10 settings and the pipeline cache are saved.
 //   gcc -O2 -std=gnu11 -Ibuild -Isrc -Isrc/win32 -include d1_win.h -o lock_test tools/lock_test.c -pthread -lshell32 -lws2_32
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,7 +51,20 @@ static void* other(void* a) {  // a lock another thread holds
     OK(pthread_mutex_unlock(a) == EPERM);
     return NULL;
 }
+static void put(const char* p, const char* t) { FILE* f = fopen(p, "wb"); OK(f); fputs(t, f); fclose(f); }
+static void test_rename(void) {
+    char got[8] = {0};
+    remove("ren.b"); put("ren.b", "old"); put("ren.a", "new");
+    OK(!rename("ren.a", "ren.b"));
+    FILE* f = fopen("ren.b", "rb");
+    OK(f && fread(got, 1, 7, f) == 3 && !strcmp(got, "new"));
+    fclose(f); remove("ren.b");
+    errno = 0;
+    OK(rename("ren.a", "ren.b") && errno == ENOENT);
+}
+
 int main(void) {
+    test_rename();
     pthread_t t[4];
     pthread_mutexattr_t at;
     pthread_mutexattr_init(&at);

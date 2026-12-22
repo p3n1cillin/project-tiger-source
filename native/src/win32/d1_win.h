@@ -109,6 +109,8 @@ long long pread(int fd, void* buf, size_t n, long long off);
 long long pwrite(int fd, const void* buf, size_t n, long long off);
 int d1w_truncate(const char* path, long long len);
 #define truncate d1w_truncate
+int d1w_rename(const char* from, const char* to);
+#define rename(from, to) d1w_rename((from), (to))   // over an existing file, as on Linux: Windows refuses
 
 // ---- descriptors: sockets, epolls and directories share the int space with files (win32.c, win_net.c)
 int d1w_open(const char* path, int flags, ...);

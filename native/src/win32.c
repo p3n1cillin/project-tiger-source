@@ -170,6 +170,13 @@ int d1w_truncate(const char* path, long long len) {
     return r;
 }
 
+int d1w_rename(const char* from, const char* to) {
+    if (MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING)) return 0;
+    DWORD e = GetLastError();
+    errno = e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? ENOENT : e == ERROR_NOT_SAME_DEVICE ? EXDEV : EACCES;
+    return -1;
+}
+
 void* d1w_open_url(const char* url) { return (void*)ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL); }
 long d1w_sysconf(int name) {
     SYSTEM_INFO si;
