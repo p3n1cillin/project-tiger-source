@@ -695,6 +695,7 @@ class SetRunDryRun(unittest.TestCase):
     def test_a_picked_mission_runs_store_off_and_armed_from_sign_in(self):
         self.completed(True)
         env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # no store here, but the pick's Guardian is prepared for one account
         self.assertEqual(env['D1_AH_ACTIVITY_REMAP'], '164:168')
         self.assertNotIn('D1_STORE', env)
         self.assertEqual(env['D1_LOOT_GRANT_AT_SIGNIN'], '0x827dbaf0')
