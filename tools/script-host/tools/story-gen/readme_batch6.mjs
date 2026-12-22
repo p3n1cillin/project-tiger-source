@@ -246,18 +246,18 @@ const PARADOX = {
 
 **The five story objectives' rows carry no phase prefix** (\`open_vault_objective._player_objective\`, not \`<phase>.open_vault_objective...\`): they belong to no phase by name. The script declares each in a phase file (the vault objectives in the first phase, the others in the phase their names say) and the host binds a phase member under the phase's name and then bare; the placement is ours.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The bridge's six steps in the order that run shows them, placed one step at a time; the pit's squads in the order that run shows them. The squads of the vault's and the baby ruins' bundles never change in that run and are not placed. The vault's bundle is written for its gate alone: that its gate trigger opens the gate device and finishes the first objective is inferred from the row names (reaching the baby ruins finishes it too), and the scan listens for an interaction carrying the ghost link's row name (inferred, not seen; \`D1_AH_SCRIPTS_INTERACTABLE\` on).`,
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The bridge's six steps in the order that run shows them, placed one step at a time; the pit's squads in the order that run shows them. The squads of the vault's and the baby ruins' bundles never change in that run and are not placed. The vault's bundle is written for its gate trigger alone: that it finishes the first objective is inferred from the row names (reaching the baby ruins finishes it too; the gate device has no object row, so the script does not open it), and the scan listens for an interaction carrying the ghost link's row name (inferred, not seen; \`D1_AH_SCRIPTS_INTERACTABLE\` on).`,
   names: "The phase bundle is the world's own name; no name was found for the three encounter bundles of the visited slices, so each is a file named for its group id. The secret variant's bundle (`0xed748528`, slice 144) and the bundles of the other slices are not used.",
   bundles: [
     ["`mission_paradox`", "`0x36f21793`", "the phase rows (type 60), their objectives, triggers and volumes, the dialogue rows (96 rows)"],
-    ["`bundle_795379bc`", "`0x795379bc`", "the vault: its gate device and gate trigger"],
+    ["`bundle_795379bc`", "`0x795379bc`", "the vault: its gate trigger"],
     ["`bundle_f93d2241`", "`0xf93d2241`", "the bridge: the three waves and the blight spawners (178 rows)"],
     ["`bundle_f9440ab9`", "`0xf9440ab9`", "the pit: the boss, the four waves, the shield generators (129 rows)"],
   ],
   regionCheck: "The regions `baby_ruins` 16, `raid_bridge` 128 and `raid_pit` 136 each equal the region hash of that slice set, and `0x4623E38F` is that of slice set 224 (a slice whose name was not found).",
   orderLabel: "`capture` for the first four phases, inferred for the rest (above)",
   phases: [
-    ["1", "`goto_baby_ruins_phase`", "`0x4623E38F` (224, the start)", "open the vault, explore the vault", "`bundle_795379bc`", "ready; the gate trigger (inferred) or the baby ruins trigger opens the gate; then the baby ruins trigger"],
+    ["1", "`goto_baby_ruins_phase`", "`0x4623E38F` (224, the start)", "open the vault, explore the vault", "`bundle_795379bc`", "ready; the gate trigger (inferred) or the baby ruins trigger; then the baby ruins trigger"],
     ["2", "`goto_bridge_phase`", "`baby_ruins` (16)", "none", "none", "the destination trigger"],
     ["3", "`bridge_phase`", "`raid_bridge` (128)", "destroy the Taken", "`bundle_f93d2241`", "the six wave steps one at a time (ours); the gate trigger"],
     ["4", "`goto_pit_phase`", "`raid_bridge` (128)", "none", "none", "the pit trigger"],
@@ -270,11 +270,11 @@ const PARADOX = {
   replay: "`goto_bridge_phase` begins at 45 s, `bridge_phase` 66, `goto_pit_phase` 215, `pit_chase_phase` 237, `pit_boss_phase` 379, `pit_scan_phase` 382, `buffer_phase` 444, `activity_complete` at about 447 s with 18 assists (the first phase begins at 0 s)",
   members: 77,
   openValues: "- 60 s: how long the scan of the remains waits for the ghost link's interaction before it finishes anyway. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the bridge's waves and the pit's waves are sequential, which phase holds each wave, and that the boss squad is what the kill objective counts are ours.\n",
-  openList: "Open: whether the vault's gate trigger is what opens the vault; whether the client shows and reports the ghost link; the secret path (the secret objective, the secret chest objective, the two throne phases, slice 144); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.",
+  openList: "Open: whether the vault's gate trigger is what opens the vault; how the vault's gate is opened; whether the client shows and reports the ghost link; the secret path (the secret objective, the secret chest objective, the two throne phases, slice 144); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.",
   notWritten: [
     "The dialogue and music sequences, the memory objects and sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The secret objective and secret chest objective, the throne phases, the throne chest door, the pit floor trigger.",
-    "The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the bridge door and the Taken area device, the monitor, the volumes and the AI objective; the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).",
+    "The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the bridge door and the Taken area device, the monitor, the volumes and the AI objective; the vault's squads, gate device and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).",
     "The pit's wave 2 to 4 boss and spawn squads, the shield generators and detain applicator, the shield hop-ons and filter, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

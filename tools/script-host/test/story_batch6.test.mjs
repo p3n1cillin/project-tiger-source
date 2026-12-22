@@ -368,8 +368,9 @@ for (const strike of STRIKES) {
 describe("Paradox: the vault and the scan wait on the player", () => {
   const read = (n) => readFileSync(join(SCRIPTS, `mission_paradox/es/mission_paradox/mission_paradox/mission_paradox_mission${n}.esp`), "utf8");
 
-  it("the vault objective waits for the gate trigger, or the baby ruins, not for a timer", () => {
-    assert.match(read(1), /sleep_until\(bundle_795379bc\.gate_reached\(\) or baby_ruins_trigger\.is_triggered\(\)\)[^\n]*\n +bundle_795379bc\.open_gate\(\)\n +open_vault_objective\.finish\(\)/);
+  it("the vault objective arms the gate trigger and waits for the gate trigger, or the baby ruins, not for a timer", () => {
+    assert.match(read(1), /sleep_until\(bundle_795379bc\.gate_reached\(\) or baby_ruins_trigger\.is_triggered\(\)\)[^\n]*\n +open_vault_objective\.finish\(\)/);
+    assert.match(read(1), /bundle_795379bc\.arm_gate\(\)/);
     assert.ok(!read(1).includes("sleep(10)"));
   });
 
@@ -380,7 +381,37 @@ describe("Paradox: the vault and the scan wait on the player", () => {
 });
 
 const paradoxBundles = bundlesPathFor("mission_paradox");
-describe("Paradox: the scan on the content export", { skip: skipCompile || (paradoxBundles ? false : "D1_BUNDLES_DIR is not set") }, () => {
+describe("Paradox: the vault and the scan on the content export", { skip: skipCompile || (paradoxBundles ? false : "D1_BUNDLES_DIR is not set") }, () => {
+  it("arms the vault's gate trigger and finishes the objective when it is reported", async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(paradoxBundles);
+    const vault = bundles.bundles.find((b) => b.bundle >>> 0 === 0x795379bc);
+    const gate = vault.rows.find((r) => r.name === "gate_trigger");
+    const session = await ActivitySession.create({
+      activity: "mission_paradox",
+      bs,
+      bundles,
+      emit: () => undefined,
+      incidents: IncidentTable.load(),
+      phaseIndex: 0,
+      scripts: synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "mission_paradox")), bundles).scripts,
+      assist: { kinds: new Set(["ready"]), seconds: 2 },
+    });
+    let now = 0;
+    const out = [...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })];
+    const run = (seconds) => {
+      for (let i = 0; i < seconds * session.tickHz; i++) out.push(...session.handle({ now: ++now, type: "tick" }));
+    };
+    const changes = () => out.filter((m) => m.type === "rows").flatMap((m) => m.changes);
+    const finished = () => out.some((m) => m.type === "log" && /open_vault_objective\._player_objective .*player objective complete/.test(m.text));
+    run(20);
+    assert.ok(changes().some((c) => c.item.bundle >>> 0 === 0x795379bc && c.item.typeIndex === gate.typeIndex && c.state.enabled), "the gate trigger row is armed");
+    assert.ok(!finished());
+    session.handle({ bundle: vault.bundle, type: "trigger", type_index: gate.typeIndex });
+    run(5);
+    assert.ok(finished(), "the report finishes the vault objective");
+  });
+
   it("finishes on an interaction that names the ghost link row, and not before", async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(paradoxBundles);
