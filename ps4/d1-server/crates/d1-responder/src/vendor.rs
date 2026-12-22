@@ -1410,12 +1410,16 @@ fn repair_state(
 
 /// The entries the in-world loadout must follow: for [`FOLLOW_BUCKETS`], an equipped entry
 /// that names an instance while the stored peer card's entry at that index is empty, unreadable or
-/// names another instance. `peer(index)` reads the peer card's instance at that equipped index. A
+/// names another instance or content (a class kit changes an instance's content). With `reclass` (the
+/// card was another class's) each of them follows, and the subclass (0x06) too, whatever the card
+/// names. `peer(index)` reads the peer card's `(instance, content)` at that equipped index. A
 /// profile equip whose follow failed earlier (no peer card yet, a codec failure) is found again here,
 /// so the repair is idempotent on the loadout too. Returns `(instance, content, index)`.
-fn loadout_to_follow(profile: &[u8], peer: impl Fn(usize) -> Option<u64>) -> Vec<(u64, u16, usize)> {
-    FOLLOW_BUCKETS
-        .iter()
+fn loadout_to_follow(profile: &[u8], reclass: bool, peer: impl Fn(usize) -> Option<(u64, u16)>) -> Vec<(u64, u16, usize)> {
+    reclass
+        .then_some(&0x06)
+        .into_iter()
+        .chain(&FOLLOW_BUCKETS)
         .filter_map(|&ordinal| {
             let index = equipped_index(ordinal)?;
             let at = EQUIPPED + 8 * index;
@@ -1424,7 +1428,7 @@ fn loadout_to_follow(profile: &[u8], peer: impl Fn(usize) -> Option<u64>) -> Vec
                 return None;
             }
             let (content, _) = equipped_entry(profile, instance)?;
-            (peer(index) != Some(instance)).then_some((instance, content, index))
+            (reclass || peer(index) != Some((instance, content))).then_some((instance, content, index))
         })
         .collect()
 }
@@ -1436,8 +1440,9 @@ enum Outcome {
     Nothing,
     /// The store has no profile yet or the purchase state is not up: try again shortly.
     NotReady(String),
-    /// What the in-world loadout must now follow, `(instance, content, index)`.
-    Done(Vec<(u64, u16, usize)>),
+    /// What the in-world loadout must now follow, `(instance, content, index)`, and the look to give a
+    /// peer card of another class.
+    Done(Vec<(u64, u16, usize)>, Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>),
 }
 
 /// How often and how many times the repair waits for the store's profile and the purchase state.
@@ -1456,8 +1461,9 @@ const REPAIR_ATTEMPTS: u32 = 24;
 /// equip use: backfills the Arcadia once (`D1_MISSION1_SHIP_GRANT`, activity 164 completed, no ship
 /// held), equips a held-but-unequipped ship and primary in the profile and publishes once. Whatever the
 /// profile then equips for them is followed into the in-world loadout
-/// ([`crate::player_store::follow_equip`]) when the stored peer card does not already name it, so a
-/// follow that failed earlier is retried by the next run.
+/// ([`crate::player_store::follow_equips`]) when the stored peer card does not already name it, so a
+/// follow that failed earlier is retried by the next run. A card of another class gets the Guardian's
+/// look first ([`crate::player_store::peer_card_look_fix`]), in the same write.
 ///
 /// Also run for `who` when the first ship is given, so it shows in orbit without a new sign-in.
 pub fn repair_loadout_after_signon(who: Option<crate::player_store::Identity>) {
@@ -1474,12 +1480,10 @@ pub fn repair_loadout_after_signon(who: Option<crate::player_store::Identity>) {
                 match repair_loadout() {
                     Ok(Outcome::Nothing) => return,
                     Ok(Outcome::NotReady(w)) => why = w,
-                    Ok(Outcome::Done(follow)) => {
-                        for (instance, content, index) in follow {
-                            match crate::player_store::follow_equip(instance, content, index) {
-                                Ok(w) => tracing::warn!("      ⭐⭐ SIGN-ON REPAIR LOADOUT: {w}"),
-                                Err(e) => tracing::warn!("      ⛔ sign-on repair: the in-world loadout did not follow ({e:#}); the next store open tries again"),
-                            }
+                    Ok(Outcome::Done(follow, look)) => {
+                        match crate::player_store::follow_equips(&follow, look) {
+                            Ok(w) => tracing::warn!("      ⭐⭐ SIGN-ON REPAIR LOADOUT: {w}"),
+                            Err(e) => tracing::warn!("      ⛔ sign-on repair: the in-world loadout did not follow ({e:#}); the next store open tries again"),
                         }
                         return;
                     }
@@ -1547,8 +1551,9 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     let profile = st.profile.clone();
     drop(guard);
     // Outside the locks: which entries the stored peer card does not name yet.
-    let follow = loadout_to_follow(&profile, crate::player_store::peer_equipped_instance);
-    Ok(if follow.is_empty() { Outcome::Nothing } else { Outcome::Done(follow) })
+    let look = crate::player_store::peer_card_look_fix(&profile);
+    let follow = loadout_to_follow(&profile, look.is_some(), crate::player_store::peer_equipped_entry);
+    Ok(if follow.is_empty() && look.is_none() { Outcome::Nothing } else { Outcome::Done(follow, look) })
 }
 
 
@@ -2182,8 +2187,8 @@ mod tests {
         assert!(repair_state(&mut s, true, &early, |i| Ok(i.to_vec())).unwrap().is_some(), "the early record would have given one");
     }
 
-    /// The in-world loadout follows when the profile names an instance the peer card does not (empty,
-    /// unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
+    /// The in-world loadout follows when the profile names an instance or content the peer card does
+    /// not (empty, unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
     #[test]
     fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
         let mut p = st(0).profile;
@@ -2194,23 +2199,27 @@ mod tests {
             p[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].copy_from_slice(&inst.to_le_bytes());
         }
         let both = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E01, 111, 9)];
-        let mut got = loadout_to_follow(&p, |_| Some(0));
+        let mut got = loadout_to_follow(&p, false, |_| Some((0, 0)));
         got.sort_by_key(|g| g.2);
         assert_eq!(got, both, "empty peer entries (special at 7 is never followed)");
-        assert_eq!(loadout_to_follow(&p, |_| None).len(), 2, "an unreadable card asks for a follow");
-        let only_ship = loadout_to_follow(&p, |i| Some(if i == 6 { 0xD100_0000_0000_0E02 } else { 0xD100_0000_0000_0999 }));
+        assert_eq!(loadout_to_follow(&p, false, |_| None).len(), 2, "an unreadable card asks for a follow");
+        let only_ship = loadout_to_follow(&p, false, |i| Some(if i == 6 { (0xD100_0000_0000_0E02, 3598) } else { (0xD100_0000_0000_0999, 111) }));
         assert_eq!(only_ship, vec![(0xD100_0000_0000_0E01, 111, 9)], "a different instance follows, an equal one does not");
-        assert!(loadout_to_follow(&p, |i| Some(entry(&p, i))).is_empty(), "equal entries: nothing");
+        let same = |i| Some((entry(&p, i), if i == 6 { 3598 } else { 111 }));
+        assert!(loadout_to_follow(&p, false, same).is_empty(), "equal entries: nothing");
+        let kit = loadout_to_follow(&p, false, |i| same(i).map(|(s, c)| (s, if i == 6 { 1 } else { c })));
+        assert_eq!(kit, vec![(0xD100_0000_0000_0E02, 3598, 6)], "the same instance with another content follows");
+        assert_eq!(loadout_to_follow(&p, true, same).len(), 2, "a reclassed card takes every worn entry");
         // Worn armour the card does not name (a stand-in's look) follows too, one entry a piece.
         for ordinal in 0x07..=0x0Bu8 {
             let (index, instance) = (equipped_index(ordinal).unwrap(), 0xD100_0000_0000_0F00 + ordinal as u64);
             put_item(&mut p, bucket(ordinal).unwrap().0 as usize, 3598, instance);
             p[EQUIPPED + 8 * index..EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
         }
-        let mut armour: Vec<usize> = loadout_to_follow(&p, |i| Some(if (1..=5).contains(&i) { 1 } else { entry(&p, i) })).iter().map(|g| g.2).collect();
+        let mut armour: Vec<usize> = loadout_to_follow(&p, false, |i| Some(if (1..=5).contains(&i) { (1, 1) } else { (entry(&p, i), if i == 6 { 3598 } else { 111 }) })).iter().map(|g| g.2).collect();
         armour.sort();
         assert_eq!(armour, [1, 2, 3, 4, 5]);
-        assert!(loadout_to_follow(&st(0).profile, |_| Some(0)).is_empty(), "nothing equipped, nothing to follow");
+        assert!(loadout_to_follow(&st(0).profile, false, |_| Some((0, 0))).is_empty(), "nothing equipped, nothing to follow");
     }
 
     /// Restores `D1_SIGNON_LOADOUT_REPAIR` however the test ends.
