@@ -3090,6 +3090,7 @@ impl ActivityInstance {
             self.player_rows_sensed(&update.player_rows);
             if let Some(p) = self.public.as_mut() {
                 p.player_rows_sensed(&update.player_rows, self.player_mirror);
+                p.ambient_sense(&update.counts, &update.squads);
             }
             if let Some(c) = self.crucible.as_ref() {
                 c.player_rows_sensed(&update.player_rows);

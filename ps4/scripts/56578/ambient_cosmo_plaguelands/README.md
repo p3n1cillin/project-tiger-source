@@ -15,8 +15,8 @@ The host does not run it yet: `ambient_world_of` (public_host.rs) names no world
 | 20 and 120 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | Firing areas, squad groups, dropships and their paths, respawn timer rows | not written |
 
-The return needs the client's own squad reports (`held_down`). A public instance's ambient run gets none today, so in
-the game a group is placed once per run.
+The return needs the client's own squad reports (`held_down`): the activity host passes each member's udt 6 squad and
+monitor counts to the instance's ambient run.
 
 ## Written
 

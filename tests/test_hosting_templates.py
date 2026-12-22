@@ -290,6 +290,23 @@ class FakeRelease(unittest.TestCase):
         self.assertEqual(out['D1_AH_SCRIPTS_ASSIST'], '')
         self.assertTrue(out['D1_AH_SCRIPTS_SIDECAR'].startswith(str(self.node)))
 
+    def test_activity_overlay_names_the_ambient_worlds_only_with_their_knob(self):
+        profile = self.cur / 'repo' / 'ps4' / 'profiles' / 'full-game.env'
+        ambient = self.cur / 'repo' / 'ps4' / 'scripts' / '56578' / 'ambient_x'
+        before = profile.read_text(encoding='utf-8')
+        ambient.mkdir()
+        try:
+            _, out = self.overlay('d1-activity-env', '180', str(self.rendered))
+            self.assertNotIn('ambient_x', out['D1_SCRIPTS_DIR_FOR'])
+            profile.write_text(before.replace('[server]\n', '[server]\nD1_AH_PUBLIC_AMBIENT=1\n'), encoding='utf-8')
+            _, out = self.overlay('d1-activity-env', '180', str(self.rendered))
+            dirs = dict(x.split('=', 1) for x in out['D1_SCRIPTS_DIR_FOR'].split(';'))
+            self.assertEqual(sorted(dirs), ['act_b', 'ambient_x'])
+            self.assertTrue(fwd(dirs['ambient_x']).endswith('/ambient_x'))
+        finally:
+            profile.write_text(before, encoding='utf-8')
+            ambient.rmdir()
+
     def test_activity_overlay_refusals(self):
         r, _ = self.overlay('d1-activity-env', '12345', str(self.rendered))
         self.assertEqual(r.returncode, 2, 'an index outside the scripts table')

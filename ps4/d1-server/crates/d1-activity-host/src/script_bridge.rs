@@ -3327,6 +3327,12 @@ impl ScriptBridge {
         self.on_sense_with(counts, squads, player_monitor_knob());
     }
 
+    /// `D1_AH_PUBLIC_AMBIENT`: a public instance's udt 6 counts for its ambient run, monitors
+    /// included without `D1_AH_SCRIPTS_PLAYER_MONITOR`.
+    pub fn on_ambient_sense(&mut self, counts: &[crate::sense::SquadCount], squads: &[SquadSense]) {
+        self.on_sense_with(counts, squads, true);
+    }
+
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: the client's member and passenger seat reports to the sidecar (and the log).
     pub fn on_row_states(&mut self, rows: &[crate::sense::RowStateSense]) {
         if !member_states_knob() {
