@@ -231,7 +231,7 @@ class GateScript(unittest.TestCase):
         r, out, calls = self.run_gate([""], dispatched="b" * 40)
         self.assertEqual(r.returncode, 1)
         self.assertIn("moved", r.stdout + r.stderr)
-        self.assertIn("next scheduled run will pick up the new head", r.stdout + r.stderr)
+        self.assertIn("Start the release again for the new head", r.stdout + r.stderr)
         self.assertIn("state=moved", out)
 
     def test_dispatch_never_seen_fails_closed(self):

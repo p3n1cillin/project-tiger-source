@@ -74,7 +74,7 @@ export type HostMessage =
 export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
-  | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession; activity?: number } }
+  | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "tools/teleport"; payload: { enabled: boolean } }

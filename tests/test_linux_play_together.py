@@ -68,21 +68,29 @@ class HostedTogether(unittest.TestCase):
         cls.hosted = cls.sh[cls.sh.index("\ncmd_hosted() {"):]
 
     def test_together_is_a_hosted_session_with_the_relays_own_session_name(self):
-        self.assertIn("orbit|mission1|tower|together) ;;", self.hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together) ;;", self.hosted)
         self.assertIn('--session "$session"', self.hosted)
-        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together]", self.sh)
+        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]", self.sh)
 
     def test_an_ambient_address_never_reaches_the_emulator(self):
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", self.hosted)
         # set from the relay's line only, and only for together
         self.assertEqual(self.hosted.count("D1_NET_SELF="), 1)
-        block = self.hosted[self.hosted.index('if [[ "$session" == together ]]; then'):]
+        block = self.hosted[self.hosted.index('if shared_session "$session"; then'):]
         self.assertIn('export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"', block.split("fi\n", 1)[0])
 
     def test_no_peer_line_or_an_unknown_session_stops_the_start_with_the_plain_message(self):
         self.assertIn("Our servers can't do Play together yet. Try again later.", self.sh)
         self.assertIn('[[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"', self.hosted)
-        self.assertIn('*"refused: unknown session"*) [[ "$session" != together ]] || die "$TOGETHER_UNSUPPORTED"', self.hosted)
+        self.assertIn('*"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"', self.hosted)
+
+    @unittest.skipUnless(BASH, "needs bash")
+    def test_one_check_names_both_shared_sets_on_linux_and_macos(self):
+        for path in (LINUX_SH, MAC_SH):
+            fn = next(l for l in path.read_text(encoding="utf-8").splitlines() if l.startswith("shared_session() {"))
+            script = fn + '\nfor s in together test-together orbit tower test; do ! shared_session "$s" || printf "%s " "$s"; done'
+            r = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.stdout.split(), ["together", "test-together"], path.name + r.stderr)
 
     def test_the_address_is_not_printed(self):
         for line in self.hosted.splitlines():
@@ -164,7 +172,7 @@ class MacTogether(unittest.TestCase):
         mac, linux = MAC_SH.read_text(encoding="utf-8"), LINUX_SH.read_text(encoding="utf-8")
         self.assertEqual(_func(mac, "relay_peer_now"), _func(linux, "relay_peer_now"))
         hosted = _func(mac, "cmd_hosted")
-        self.assertIn("orbit|mission1|tower|together) ;;", hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together) ;;", hosted)
         self.assertIn('export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"', hosted)
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", hosted)
         self.assertIn('die "$TOGETHER_UNSUPPORTED"', hosted)

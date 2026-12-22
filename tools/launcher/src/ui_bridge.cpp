@@ -357,7 +357,8 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         const Json* session = payload->find("session");
         if ((act.target == "test" || act.target == "test-this-pc") && session && session->isString()) {
             const std::string& s = session->asString();
-            if (s != "orbit" && s != "mission1" && s != "tower") {
+            // "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity
+            if (s != "orbit" && s != "mission1" && s != "tower" && !(s == "test-together" && act.target == "test")) {
                 act.type = ActionType::Invalid;
                 act.error = "unknown session";
                 return act;

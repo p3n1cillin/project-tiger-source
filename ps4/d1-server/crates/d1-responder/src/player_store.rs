@@ -4372,24 +4372,39 @@ fn push_writer(push: &Path) -> &'static Mutex<()> {
 pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
     if let Some(push) = profile_push_file() {
         let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
-        // One push at a time: wait for the previous one to be delivered.
-        wait_for_push_taken();
-        // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
-        let _ = std::fs::remove_file(&push);
-        // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
-        let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
-        match item {
-            Some((soid, element)) => stage_push_item(&push, soid, element)?,
-            None => {
-                // A profile alone: no item left over from an earlier push may ride with it.
-                wait_for_item_taken();
-                let _ = std::fs::remove_file(push.with_extension("item"));
-            }
-        }
-        write_push_file(&push, newest.as_deref().unwrap_or(encoded))?;
+        write_push_locked(&push, encoded, item)?;
     }
     Ok(())
 }
+
+/// [`write_push_with_item`] with `push`'s writer lock held by the caller.
+fn write_push_locked(push: &Path, encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
+    // One push at a time: wait for the previous one to be delivered.
+    wait_for_push_taken();
+    // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
+    let _ = std::fs::remove_file(push);
+    // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
+    let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
+    match item {
+        Some((soid, element)) => stage_push_item(push, soid, element)?,
+        None => {
+            // A profile alone: no item left over from an earlier push may ride with it.
+            wait_for_item_taken();
+            let _ = std::fs::remove_file(push.with_extension("item"));
+        }
+    }
+    let payload = newest.as_deref().unwrap_or(encoded);
+    let mut own = OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner());
+    let sent = own.entry(push.to_path_buf()).or_default();
+    *sent = [std::mem::take(&mut sent[1]), payload.to_vec()];
+    drop(own);
+    write_push_file(push, payload)?;
+    Ok(())
+}
+
+/// The last two profiles the responder itself wrote to each push file (the next can be written before the delivery of
+/// the one just taken is noted). They came from the store, so their delivery tells it nothing (`note_profile_delivered`).
+static OWN_PUSHES: Mutex<BTreeMap<PathBuf, [Vec<u8>; 2]>> = Mutex::new(BTreeMap::new());
 
 /// The instance id an encoded inventory element carries: field 0 of `0x80801732`, the u64 at +0 of the
 /// decoded element (build 56578's descriptor, `ps4/fixtures/56578/rtti/fields.tsv`). None when it does
@@ -6359,8 +6374,11 @@ fn decode_later(payload: Vec<u8>, follow_equips: bool) {
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
+    // The responder's own push: the store has this profile, or a newer one saved while the push waited.
+    let own = profile_push_file()
+        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)));
     with("profile push", |s| {
-        decode = s.set_profile(payload, "push");
+        decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
             s.put_item(soid, element); // ignores an empty element
         }
@@ -6577,8 +6595,20 @@ pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Write a vendor change through (vendor.rs, after it wrote the pushes).
-pub fn note_vendor(c: VendorCommit) {
+fn note_vendor(c: VendorCommit) {
     with("vendor", |s| s.commit_vendor(c));
+}
+
+/// Save a vendor change, then push it: a profile alone goes out as the store has it, so it must be saved first.
+/// The writer lock is held from the save on, so no other push can name a bought item before the item is sent.
+pub fn commit_and_push(c: VendorCommit) {
+    let Some(push) = profile_push_file() else { return note_vendor(c) };
+    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let (payload, added, what) = (c.profile_payload.clone(), c.added.clone(), c.what.clone());
+    note_vendor(c);
+    if let Err(e) = write_push_locked(&push, &payload, added.as_ref().map(|(soid, element)| (*soid, element.as_slice()))) {
+        tracing::warn!("      ⛔ {what}: saved, but its push was not written ({e:#}); it is served at the next sign-on");
+    }
 }
 
 /// What vendor.rs starts from. None when the store is off; `profile` None means the knob's object
@@ -9570,6 +9600,52 @@ mod tests {
         let Command::Grant(g) = parse_command("grant 0xd100000000000101 0x0bbd0e26 completed source=script").unwrap() else { panic!() };
         assert_eq!(g.activity_hash, 0x0BBD_0E26);
         assert!(parse_command("grant 0x1 0x2 nope").is_err());
+    }
+
+    /// Two changes with no new item (a swap, a dismantle), the second made while the first push waits: each push
+    /// carries its own change, and delivering the first does not undo the second.
+    #[test]
+    fn vendor_changes_are_pushed_and_never_undone_by_a_delivery() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("commit-then-push");
+        let mut s = open(&d.0, &lab_sources());
+        s.set_profile(b"before", "push");
+        let slots = s.record.account.slots.clone();
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let change = move |payload: &[u8]| commit_and_push(VendorCommit {
+            profile_payload: payload.to_vec(),
+            profile_object: profile_object(),
+            account_payload: vec![1],
+            slots: slots.clone(),
+            slot_instances: BTreeMap::new(),
+            next_item_soid: 0x700,
+            refunds: Vec::new(),
+            added: None,
+            removed: None,
+            what: "equip".into(),
+        });
+        let stored = || m.lock().unwrap().chr().profile.clone();
+        change(b"first");
+        assert_eq!(std::fs::read(&push).unwrap(), b"first");
+        let second = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            change(b"second");
+        });
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while stored().as_deref() != Some(b"second") && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        std::fs::remove_file(&push).unwrap(); // the connection takes the first push
+        note_profile_delivered(b"first", None);
+        second.join().unwrap();
+        let (sent, kept) = (std::fs::read(&push).unwrap(), stored());
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        assert_eq!(sent, b"second");
+        assert_eq!(kept.as_deref(), Some(b"second".as_slice()));
     }
 
     /// #309's gap: a vault item keeps its instance through a vendor commit, a save and a restart.
