@@ -971,7 +971,11 @@ static void do_valu(T* t, const Valu* v) {
         return;
     } else if (!strcmp(nm, "v_cvt_pknorm_u16_f32") || !strcmp(nm, "v_cvt_pknorm_i16_f32")) {
         SpvId v2 = emit(t, SpvOpCompositeConstruct, t->t_v2f, 2, FS(0), FS(1));
-        vset(t, v->dst, ext(t, t->t_u32, nm[14] == 'u' ? GLSLPackUnorm2x16 : GLSLPackSnorm2x16, 1, v2));
+        // #1420 The old discriminator always selected signed packing. Match the decoded opcode.
+        const char* mode = getenv("D1_GCN_UNORM_PACK");
+        int pack = mode && !strcmp(mode, "1") && !strcmp(nm, "v_cvt_pknorm_u16_f32")
+                       ? GLSLPackUnorm2x16 : GLSLPackSnorm2x16;
+        vset(t, v->dst, ext(t, t->t_u32, pack, 1, v2));
         return;
     } else if (!strcmp(nm, "v_cvt_pk_u8_f32")) {
         // byte src1 of src2 = u8(src0)

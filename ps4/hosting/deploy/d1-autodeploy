@@ -161,7 +161,8 @@ fi
 SS=$NEW/repo/ps4/hosting/sessions
 if [[ -d $SS ]]; then
   T=$(mktemp -d); cp $SS/*.env $T/; sy_ok=1; sy_why=""
-  for s in base orbit mission1 tower together; do [[ -f $T/$s.env ]] || cp /srv/d1/slots/sessions/$s.env $T/; done
+  for s in base orbit mission1 tower together test-together; do [[ -f $T/$s.env ]] || cp /srv/d1/slots/sessions/$s.env $T/; done
+  # test-together is left out here: an installed d1-render-env older than it would refuse the name and skip the whole sync.
   for s in orbit mission1 tower together; do
     D1_SESSIONS_DIR=$T D1H_SESSIONS_DIR=$T python3 /srv/d1/slots/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
       FIXTURES=$NEW/repo/ps4/fixtures/56578 BIN=$NEW/bin PRIVATE=/srv/d1/private CACHE=/srv/d1/cache > /dev/null 2> $can/sync.err \
@@ -196,7 +197,7 @@ if [[ -d $HS ]]; then
     ok=1; why=""; T2=$(mktemp -d)
     for p in $pairs; do f=${p%%:*}; case $(head -c 64 $f) in '#!'*python*) python3 -m py_compile $f 2>$T2/e || { ok=0; why="py $(basename $f)"; };; '#!'*sh*) bash -n $f 2>$T2/e || { ok=0; why="sh $(basename $f)"; };; esac; done
     if (( ok )) && [[ -f $HS/d1-render-env && -d $HS/sessions ]]; then
-      for s in orbit mission1 tower together; do
+      for s in orbit mission1 tower together test-together; do
         D1_SESSIONS_DIR=$HS/sessions D1H_SESSIONS_DIR=$HS/sessions python3 $HS/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
           FIXTURES=$NEW/repo/ps4/fixtures/56578 BIN=$NEW/bin PRIVATE=/srv/d1/private CACHE=/srv/d1/cache > /dev/null 2> $T2/e || { ok=0; why="render $s: $(head -c 120 $T2/e)"; break; }
       done

@@ -105,6 +105,10 @@ int main() {
         a = parseClientAction(R"({"type":"home/play","payload":{"mode":"ours","session":"tower"}})");
         EXPECT(a.type == ActionType::Play && a.session.empty());
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"x"}})").type == ActionType::Invalid);
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together"}})");
+        EXPECT(a.type == ActionType::Play && a.target == "test" && a.session == "test-together" && a.activity == 0);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test-this-pc","session":"test-together"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together","activity":5}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"x"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play"})").type == ActionType::Invalid);
 

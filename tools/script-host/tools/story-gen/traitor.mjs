@@ -3,7 +3,7 @@
 import { READY } from "../strike-gen/build.mjs";
 import { buildBatch7 } from "./batch7_common.mjs";
 import { INTERACT_CLASS, listenerBind } from "./common.mjs";
-import { flow } from "./ref_flow.mjs";
+import { flow, taskHash } from "./ref_flow.mjs";
 
 export const W = "mission_traitor";
 // The regions are slice sets' own names (warp_ruins 224, lower_tower 96, tower 192). No name was found for the mission's two script
@@ -106,7 +106,7 @@ pf_find_boss.finish()`,
       name: "phase_tower_kill",
       region: "tower",
       short: "kill the boss",
-      comment: `the boss. One objective, pf_kill_boss (no trigger of its own), active in slice 192. After a short pause the phase starts the boss table of the tower's bundle (boss and escorts, the servitors' new task, the shanks) and ends the objective a little after the boss is counted as taken (health low and his squad fallen). The skiff triggers and the third spawn trigger of the bundle (pt_skiff01 to pt_skiff03, pt_spawn03) are declared; what they gate is not observed.`,
+      comment: `the boss. One objective, pf_kill_boss (no trigger of its own), active in slice 192. After a short pause the phase starts the boss table of the tower's bundle (boss and escorts, the servitors' new task, the shanks) and ends the objective a little after the boss is counted as taken (under 5% health, also requiring squad defeat unless capture is enabled). The skiff triggers and the third spawn trigger of the bundle (pt_skiff01 to pt_skiff03, pt_spawn03) are declared; what they gate is not observed.`,
       objectives: ["pf_kill_boss"],
       encs: [TOWER],
       body: `sleep(3)
@@ -121,9 +121,14 @@ pf_kill_boss.finish()`,
       region: "tower",
       short: "the end (inferred last)",
       outro: true,
-      comment: `the end of the mission. Inferred: the phase row has no objective and no other row, and nothing observable says what it does; it is placed last because its name says so. It waits a few seconds and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
+      comment: `the end of the mission. Inferred: the phase row has no objective and no other row, and nothing observable says what it does; it is placed last because its name says so. With capture enabled the tower dialogue runs before the four-second wait and completion (56578 timing). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
-      body: `sleep(4)
+      instances: [["sequence", "tower_done_dialog"]],
+      encs: [TOWER],
+      body: `if ${TOWER}.uses_capture():
+    tower_done_dialog.start()
+    sleep_until(tower_done_dialog.is_done())
+sleep(4)
 set_activity_complete()`,
     },
   ],
@@ -174,13 +179,14 @@ ${lift}`;
     {
       bundle: TOWER,
       id: 0x8a595800,
-      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and his squad has fallen. Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud, the skiffs' flights, the captain's squads.`,
+      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and, unless D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578 performance starts at that health threshold. Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud, the skiffs' flights, the captain's squads.`,
       body(e) {
         const O = "obj_tower_m09";
         e.decl("objective", O);
         e.trig("pt_skiff01", "pt_skiff02", "pt_skiff03");
         e.sq("sq_top_front01", "sq_top_side01", "sq_back_platform", "sq_top_anchor", "sq_servitor01", "sq_servitor02", "sq_boss", "sq_boss_skiff01", "sq_boss_skiff02", "sq_boss_adds01", "sq_boss_adds02", "sq_shanks_top", "cloud_bridge_squad", "cloud_neck_squad", "cloud_bend_squad", "cloud_end_squad");
         e.member("sq_boss__ultra_captain");
+        e.decl("performance", "boss_capture_performance");
         const chasm = flow(e, {
           entry: "begin_chasm",
           objective: O,
@@ -197,12 +203,22 @@ ${lift}`;
           lanes: [
             [{ put: ["cloud_end_squad"], task: null }, { put: ["sq_boss"], task: 0x7C9DA825 }, 7, { set: ["sq_boss"], task: "boss_health_low" }, { set: ["sq_servitor01", "sq_servitor02"], task: "boss_back" },
               { put: ["sq_boss_skiff01", "sq_boss_skiff02"], task: "boss_adds" }, 7, { put: ["sq_shanks_top"], task: 0x3995B69E },
-              "sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)", { dead: ["sq_boss"] }, { mark: "boss_captured" }],
+              "sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)", // The 5 %, the performance, the cue and the waits come from our notes on this mission, not from a 56578 capture. The kill gate stays the default.
+              "if sq_boss.capture_enabled():",
+              '    boss_capture_performance.start_performance("0xEF912B79")',
+              "else:",
+              "    sleep_until(squads_dead([sq_boss], []))",
+              { mark: "boss_captured" },
+              "if sq_boss.capture_enabled():",
+              "    sleep(9)",
+              '    sq_boss.set_task("' + taskHash(e, O, "boss") + '")',
+              "    sleep(12)",
+              '    boss_capture_performance.cue_performance("0xB6622307")'],
             [15, { put: ["sq_boss_adds01"], task: "shanks_mid" }],
             [14, { put: ["sq_boss_adds02"], task: "shanks_mid" }],
           ],
         });
-        return `${chasm}\n\n${boss}`;
+        return `${chasm}\n\n${boss}\n\ndef uses_capture():\n    return sq_boss.capture_enabled()`;
       },
     },
   ],

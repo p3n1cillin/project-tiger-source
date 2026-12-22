@@ -83,6 +83,10 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
+    // #1290 Queen's Ransom can capture the captain while his squad still stands.
+    if (!bs.nativeRegistry.lookup("capture_enabled")) {
+      bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
+    }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
     // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.
     if (!bs.nativeRegistry.lookup("held_down")) {
