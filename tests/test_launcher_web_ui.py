@@ -164,6 +164,19 @@ class Host(unittest.TestCase):
         w.play_activity.assert_called_once_with(9)
         w.on_play.assert_not_called()
 
+    def test_play_together_is_the_hosted_test_servers_only(self):
+        ask = lambda mode, **more: B.parse_action(json.dumps({"type": "home/play", "payload": {"mode": mode, "session": "test-together", **more}}))
+        self.assertEqual(ask("test")[1], "")
+        self.assertEqual(ask("test-this-pc")[1], "unknown session")
+        self.assertNotEqual(ask("test", activity=9)[1], "")
+        w = self.fake()
+        w.session.count.return_value = 0
+        with patch.object(L, "read_test_relay", return_value=""):
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "test", "session": "test-together"})
+        w.rb_hosted.setChecked.assert_called_once_with(True)
+        w.on_play.assert_called_once_with(shared="test-together")
+        self.assertEqual(L.play_session("test-together", True, True), "test-together")   # the test server keeps it
+
     def test_test_this_pc_is_local_with_its_own_guardian_and_the_play_modes_are_not(self):
         import os
         w = self.fake()

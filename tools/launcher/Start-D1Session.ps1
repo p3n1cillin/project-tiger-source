@@ -54,7 +54,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together')][string]$Session,
+    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together', 'test-together')][string]$Session,
     [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name = ('play-' + (Get-Date).ToString('yyyyMMdd-HHmmss')),
     # D1_KEY=VALUE lines written by the Settings window (empty or missing: the profile's own values).
     [string]$Settings = '',
@@ -181,7 +181,7 @@ $knobs['D1_VIDEO'] = '1'
 if ($own['D1_LAUNCHER_DISCORD'] -eq '0') { $knobs['D1_DISCORD'] = '0' }
 elseif (-not $knobs.Contains('D1_DISCORD') -or $knobs['D1_DISCORD'] -eq '') { $knobs['D1_DISCORD'] = '1' }
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {
-    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
+    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together', 'test-together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
 }
 
 # The profile's [emulator] knobs, resolved the way d1-full-game.ps1 reads them (includes, later wins).
@@ -221,7 +221,8 @@ $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosti
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path $env:LOCALAPPDATA 'd1reimagined\player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
-if ($Session -eq 'together' -and -not $Hosted) { throw "-Session together needs hosted servers (our servers): Play together is not on This PC." }
+$shared = $Session -in 'together', 'test-together'   # a shared server set: Our servers' or the Test servers' own
+if ($shared -and -not $Hosted) { throw "-Session $Session needs hosted servers (our servers): Play together is not on This PC." }
 if ($ItemsPort -ne 0 -and (-not $Hosted -or $ItemsPort -lt 1 -or $ItemsPort -gt 65535)) { throw "-ItemsPort $ItemsPort is not valid: the item manager's local port is 1-65535 and needs hosted servers (our servers)." }
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch
 # publishes the rewards screens and CONTINUE goes to the Tower (activity 165 on world-table-tower.txt). The lab's tower stays d1-full-game.ps1's.
@@ -433,7 +434,7 @@ function Exit-Session([int]$Code, [int]$WaitSeconds = 0) {
 }
 
 # -- orbit and tower (not the Tower on hosted servers, which is mission1 below): the lab's own launcher, d1-full-game.ps1 ------------------------------------------------
-if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
+if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
     $stage = Join-Path (Get-Loc Staging) 'launcher'
     $set = @()
     # Only a settings override is passed on. The default is the profile's own ${RUN}/discord-status.json (an output the run folder
@@ -452,7 +453,7 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
     }
     $planned = @()   # what a dry run says it would write
 
-    if ($Session -in 'orbit', 'together' -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
+    if (($Session -eq 'orbit' -or $shared) -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
     elseif ($Session -eq 'orbit') {
         $gearedDir = Get-Loc Staging 'profile'
         $geared = Join-Path $gearedDir 'profile-geared-unlocked.bin'
