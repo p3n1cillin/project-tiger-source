@@ -1163,7 +1163,7 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
 
 /// Weapons and armour: the kinds seen in game with a grid (decoded engrams). A ship, Sparrow or emblem
 /// is delivered without one, as before.
-fn takes_perks(content: u16) -> bool {
+pub(crate) fn takes_perks(content: u16) -> bool {
     crate::content::bucket_of(content).is_some_and(|b| crate::investment::packages::GEAR_BUCKETS.contains(&b))
 }
 
