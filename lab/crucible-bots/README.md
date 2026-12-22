@@ -142,8 +142,10 @@ in PvE worlds) and `"team_gap": true` (memory writes: the team byte, every 0.25 
 
 `matchbots.py` can also fill matchmade playlists and PvE activities. `session.py` reads which activity the client launched
 (the run folder's `launched-activity.txt`, else the activity host's own log line) and what kind it is (the world
-table's activity types, then the world's name). In a strike, Nightfall or raid the bots play on your team and follow a
-route from `routes.py`: `routes.json` beside it (`{"<world>": "RUN[:T0:T1][+...]"}`, by hand), else the longest walk in
+table's activity types, then the world's name). In a raid or an arena the bots play on your team and stay with you: no route,
+and they fight within `raid_leash_m` (40) or `arena_leash_m` (30) metres of you (mod.json; `"raid_route": true` gives a raid
+its route back). One watcher runs at a time: a newer `matchbots.py` makes an older one quit. In a strike or Nightfall the
+bots play on your team and follow a route from `routes.py`: `routes.json` beside it (`{"<world>": "RUN[:T0:T1][+...]"}`, by hand), else the longest walk in
 that world among your own recordings (`training/runs/*/track.csv`). Recordings and routes stay on your own PC.
 
 A two-team playlist started with one player stops at team selection (the activity host logs "1 players is outside
