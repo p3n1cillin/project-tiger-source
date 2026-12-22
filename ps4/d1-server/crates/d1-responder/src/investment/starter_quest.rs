@@ -263,10 +263,12 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<
     if let Some(b) = row {
         super::bounties::record_completion(&mut after, content, b, &mut notes)?;
     }
-    // The next step first: it must be given, a reward that finds no room is only noted.
+    // The next step first, then the rewards: with no room for one of them nothing is turned in.
     notes.insert(0, swap(&mut after, line, instance, step, template).map_err(|e| Refusal::new(Status::NoRoom, e))?);
     if let Some(b) = row {
-        super::bounties::pay(&mut after, &b.rewards, store_io::curves().as_ref(), template, &mut notes);
+        if !super::bounties::pay(&mut after, &b.rewards, store_io::curves().as_ref(), template, &mut notes) {
+            return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
+        }
         super::bounties::live_order(&mut after.log);
     }
     *s = after;
@@ -453,11 +455,7 @@ pub fn on_completed(activity: u16) -> Option<String> {
         let before = store_io::load(&[], 1).map_err(|e| format!("{e:#}"))?;
         let mut after = before.clone();
         let Some(note) = advance(&mut after, activity, &store_io::template())? else { return Ok(None) };
-        let mut c = store_io::commit(&before, &after, &note).map_err(|e| format!("not committed: {e:#}"))?;
-        if let Some(p) = c.profile.take() {
-            crate::vendor::note_profile_pushed(p.clone());
-            crate::player_store::adopt_profile(&p, after.profile.clone());
-        }
+        let c = store_io::commit(&before, &after, &note).map_err(|e| format!("not committed: {e:#}"))?;
         queue(crate::players::current(), c);
         Ok(Some(note))
     };
@@ -754,8 +752,8 @@ mod tests {
     #[test]
     fn a_push_that_did_not_go_out_is_put_back_and_due_again() {
         let who = None;
-        let a = Committed { changes: Vec::new(), profile: Some(vec![1]), object: Vec::new(), account: None };
-        let b = Committed { changes: Vec::new(), profile: Some(vec![2]), object: Vec::new(), account: None };
+        let a = Committed { changes: Vec::new(), profile: Some(vec![1]) };
+        let b = Committed { changes: Vec::new(), profile: Some(vec![2]) };
         queue(who, a);
         queue(who, b);
         let first = take_for(who).unwrap();

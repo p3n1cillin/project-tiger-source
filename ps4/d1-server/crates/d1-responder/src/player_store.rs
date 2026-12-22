@@ -1690,6 +1690,8 @@ pub trait PlayerStore {
     fn save_now(&mut self, what: &str) -> anyhow::Result<()>;
     /// Note a change for the periodic save.
     fn mark_dirty(&mut self, what: &str);
+    /// An edited profile (encoded, and its object) and account payload become the store's own; the caller saves.
+    fn keep_objects(&mut self, profile: Option<(&[u8], Vec<u8>)>, account: Option<&[u8]>) -> anyhow::Result<()>;
 
     // ── inventory and vendors (I) ──
     fn items(&self) -> &[Item];
@@ -1778,6 +1780,17 @@ impl PlayerStore for Store {
 
     fn mark_dirty(&mut self, what: &str) {
         self.touch(what)
+    }
+
+    fn keep_objects(&mut self, profile: Option<(&[u8], Vec<u8>)>, account: Option<&[u8]>) -> anyhow::Result<()> {
+        if let Some((payload, object)) = profile {
+            self.set_profile(payload, "control");
+            self.adopt_object(payload, object)?.iter().for_each(|e| tracing::warn!("      💾 profile kept: {e}"));
+        }
+        if let Some(a) = account {
+            self.record.account.payload = Some(a.to_vec());
+        }
+        Ok(())
     }
 
     fn items(&self) -> &[Item] {
@@ -6404,18 +6417,6 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
             }
         });
     }
-}
-
-/// A profile the responder edited and keeps as the current one before its own push: the encoded
-/// payload and its decoded object (`D1_QUEST_STARTER`'s swap, which the completion's profile edit
-/// that follows must start from).
-pub fn adopt_profile(payload: &[u8], object: Vec<u8>) {
-    with("profile adopted", |s| {
-        s.set_profile(payload, "control");
-        let events = s.adopt_object(payload, object)?;
-        s.save("profile adopted")?;
-        Ok(events)
-    });
 }
 
 /// An account push the client received (`D1_ACCOUNT_PUSH_FILE`).

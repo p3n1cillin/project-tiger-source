@@ -59,9 +59,10 @@ pub(super) fn record_completion(s: &mut Snapshot, content: u16, b: &BountyRow, n
     Ok(())
 }
 
-/// A turned-in item's rewards, into `s`; what could not be given is noted.
-pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crate::progression::Curves>, template: &[u8], notes: &mut Vec<String>) {
+/// A turned-in item's rewards, into `s`; what could not be given is noted. False: a reward's bucket is full.
+pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crate::progression::Curves>, template: &[u8], notes: &mut Vec<String>) -> bool {
     let t = crate::tables::tables();
+    let mut room = true;
     for &(reward, amount) in rewards {
         match reward_progression(t, reward) {
             Some(EXPERIENCE) => {
@@ -103,10 +104,12 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
                     let cap = crate::content::item_hash(reward).map_or(u32::MAX, crate::rewards::currencies::cap);
                     s.give(reward, amount, cap).map(|n| format!("{n} of {reward}"))
                 };
+                room &= !r.as_ref().is_err_and(|e| e.ends_with(" is full"));
                 notes.push(r.unwrap_or_else(|e| format!("{reward}: {e}")));
             }
         }
     }
+    room
 }
 
 pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::progression::Curves>, template: &[u8]) -> Result<String, Refusal> {

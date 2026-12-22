@@ -295,7 +295,9 @@ mod tests {
         let before = store_io::load(&[], 0).unwrap();
         let mut seeded = before.clone();
         seeded.give(7458, 2, 99).unwrap();
-        store_io::delivered(&store_io::commit(&before, &seeded, "seed").unwrap());
+        // Not delivered: a push that fails loses nothing, and pays nothing twice.
+        store_io::commit(&before, &seeded, "seed").unwrap();
+        assert_eq!(store_io::load(&[], 0).unwrap().quantity(7458), 2);
         let bag = ops::ItemSelector { instanced: false, instance: 0, index: 7458 };
         // What is held besides the bags, by content.
         let held = || {
