@@ -88,7 +88,7 @@ typedef struct {
     VkDeviceMemory s8_mem;
     VkImageView s8_view;
     u32 s8_w, s8_h;
-    u64 s8_gen;
+    u64 s8_gen, s8_sync;
     int s8_fresh;
 } Target;
 
@@ -200,6 +200,8 @@ static struct {
     u64 cp_staged;
     u64 w_slot, w_dma, w_tex, w_draw, n_snap, n_snapcopy, snap_bytes, fl_ns_wait;
     int bar_tail;                       // the last command recorded is a full memory barrier
+    int pass_pend;                      // a pass ended without its full barrier: the next reader outside a pass adds it
+    u64 bar_sync, sync_skips;  // g_sync at the last full barrier; barriers left out
     u64 dma_bar_saved, ds_new, ds_reuse, ds_full, tex_row_copies, ce_snaps, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
     u64 snap_reuse, snap_fail, ce_same, ce_fail, ce_flat, flat_fills, flat_dwords_total, flat_bad;
@@ -276,7 +278,19 @@ static void image_barrier(VkImage img, int depth) {
     vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, 1, &b);
     D.bar_tail = 0;  // covers this image only, not buffer memory
 }
+// Counts the flushes and waits in the game's command stream. The console's GPU shows a draw nothing an earlier draw
+// wrote until the game asks for that, so between two of them passes need no full barrier (which idles the GPU).
+// D1_GAME_SYNC=0: a full barrier after every pass.
+static u64 g_sync = 1;
+void d1_draw_note_sync(void) { g_sync++; }
+static int game_sync(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_GAME_SYNC"); on = !e || strcmp(e, "0"); }
+    return on;
+}
 static void memory_barrier(void) {
+    D.pass_pend = 0;
+    D.bar_sync = g_sync;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
     vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
     D.bar_tail = 1;
@@ -688,18 +702,44 @@ static void write_snapshots(const char* dir, Dump* dumps, int ndump) {
 }
 
 static void end_rendering(void) {
-    if (!D.rendering) return;
+    if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
     vkCmdEndRendering(D.cb);
     D.rendering = 0;
     memory_barrier();
     gp_mark(0);
     dump_pass_targets();
 }
+// The same when only another pass follows: without a game flush since the last full barrier, order the attachments only.
+static void end_pass(void) {
+    if (!D.rendering || !game_sync() || D.bar_sync != g_sync || g_cap_on) { end_rendering(); return; }
+    vkCmdEndRendering(D.cb);
+    D.rendering = 0;
+    VkPipelineStageFlags st = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    VkAccessFlags wr = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, wr, wr | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT};
+    vkCmdPipelineBarrier(D.cb, st, st, 0, 1, &mb, 0, NULL, 0, NULL);
+    gp_mark(0);
+    D.bar_tail = 0;
+    D.pass_pend = 1;
+    D.sync_skips++;
+}
 
 // Linear targets to copy back into game memory. They wait here until something could read them there (the batch's end, a
 // label, a DMA copy), so a target drawn to in several passes is copied once. Images dropped meanwhile live until the batch is done.
 static struct { VkImage img; VkBuffer buf; VkBufferImageCopy c; u64 a, b; } g_wb[8];
 static int g_nwb, g_wb_hit;
+// Depth surfaces and their HTILE. The game fills those with a draw too (a raw copy of another one), and only the GPU
+// reads them, from the image: such a target is not copied back.
+static u64 g_dsurf[32];
+static int g_ndsurf;
+static int depth_surface(u64 a) {
+    int i = 0;
+    while (i < g_ndsurf && g_dsurf[i] != a) i++;
+    return i < g_ndsurf;
+}
+static void note_depth_surface(u32 reg) {
+    if (reg && g_ndsurf < 32 && !depth_surface((u64)reg << 8)) g_dsurf[g_ndsurf++] = (u64)reg << 8;
+}
 static void writeback_flush(void) {
     if (!g_nwb) return;
     end_rendering();
@@ -717,7 +757,7 @@ static void wb_read(u64 a, u64 n) {
     for (int i = 0; i < g_nwb; i++) g_wb_hit |= a < g_wb[i].b && g_wb[i].a < a + n;
 }
 static void wb_read_vsharp(const u32* v) {
-    if ((v[3] >> 30) || !(v[3] & 7)) return;  // not a buffer descriptor
+    if ((v[3] >> 30) || !(v[3] & 7) || !(v[3] >> 15 & 15)) return;  // not a buffer descriptor (a pair of pointers has no data format)
     u32 stride = (v[1] >> 16) & 0x3fff;
     wb_read(v[0] | (u64)(v[1] & 0xffff) << 32, (u64)v[2] * (stride ? stride : 1));
 }
@@ -2791,7 +2831,8 @@ static VkImageView stencil_copy_view(Target* tg) {
         vkCreateImageView(D.dev, &vi, NULL, &tg->s8_view);
         tg->s8_w = tg->w; tg->s8_h = tg->h; tg->s8_fresh = 1; tg->s8_gen = ~0ull;
     }
-    if (tg->s8_gen != tg->gen) {
+    // Stencil written since the copy, but not flushed by the game: the shader can't be after the new bits.
+    if (tg->s8_gen != tg->gen && (tg->s8_gen == ~0ull || tg->s8_sync != g_sync || !game_sync())) {
         if (need > (16u << 20)) return VK_NULL_HANDLE;
         if (!g_s8_buf) {  // one staging buffer, big enough for any depth target we make
             need = 16u << 20;
@@ -2830,6 +2871,7 @@ static VkImageView stencil_copy_view(Target* tg) {
             memory_barrier();
         }
         tg->s8_gen = tg->gen;
+        tg->s8_sync = g_sync;
         D.stencil_copies++;
     }
     return tg->s8_view;
@@ -2888,8 +2930,9 @@ static int res_raised(void) {
     return on;
 }
 static void ensure_pass(Target* const* col, const u32* slice, Target* dep) {
-    if (D.rendering && !memcmp(D.pass_color, col, sizeof D.pass_color) && !memcmp(D.pass_slice, slice, sizeof D.pass_slice) && D.pass_depth == dep) return;
-    end_rendering();
+    if (D.rendering && !memcmp(D.pass_color, col, sizeof D.pass_color) && !memcmp(D.pass_slice, slice, sizeof D.pass_slice) && D.pass_depth == dep &&
+        !(D.pass_pend && D.bar_sync != g_sync)) return;  // the game flushed: what earlier passes drew must be visible now
+    end_pass();
     if (dep && res_raised()) {
         // With a raised render resolution, a depth buffer the game still sizes for 1080p would cut
         // every pass it is in down to its size: make our image of it as large as the colour
@@ -3188,6 +3231,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         u32 dsz = ctx[0x016];
         u32 w = ((dsz & 0x7ff) + 1) * 8, h = (((dsz >> 11) & 0x7ff) + 1) * 8;
         dep = get_target((u64)ctx[0x012] << 8, w, h, D.dfmt ? D.dfmt : VK_FORMAT_D32_SFLOAT, 1, 1, scr_w, scr_h);
+        note_depth_surface(ctx[0x012]);
+        note_depth_surface(ctx[0x005]);  // DB_HTILE_DATA_BASE
         if (dep && ctx[0x015]) dep->saddr = (u64)ctx[0x015] << 8;  // DB_STENCIL_WRITE_BASE
     }
     int any_color = 0;
@@ -3571,7 +3616,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         static int wb = -1;
         if (wb < 0) wb = getenv("D1_NO_WRITEBACK") == NULL;
         for (int i = 0; i < 8 && wb; i++) {
-            if (!col[i] || (ctx[0x31D + i * 15] & 0x1f) != 8 || col[i]->layers > 1) continue;
+            if (!col[i] || (ctx[0x31D + i * 15] & 0x1f) != 8 || col[i]->layers > 1 || depth_surface(col[i]->addr)) continue;
             u32 bpp = fmt_bytes(col[i]->fmt), pitch = ((ctx[0x319 + i * 15] & 0x7ff) + 1) * 8;
             if (!bpp || pitch < col[i]->w) continue;
             u64 len = (u64)pitch * (col[i]->h - 1) * bpp + (u64)col[i]->w * bpp;
@@ -3583,6 +3628,14 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             while (k < g_nwb && (g_wb[k].img != col[i]->img || g_wb[k].buf != gb || memcmp(&g_wb[k].c, &c, sizeof c))) k++;
             if (k < g_nwb) { tex_note_write(col[i]->addr, len); continue; }
             u64 a = col[i]->addr, b = a + len;
+            static u64 seen[16];
+            static int nseen;
+            int q = 0;
+            while (q < nseen && seen[q] != a) q++;
+            if (q == nseen && nseen < 16) {
+                seen[nseen++] = a;
+                d1_log("[target] linear target 0x%010lx %ux%u is copied back to game memory (%lu KB, PS 0x%lx)", a, col[i]->w, col[i]->h, len >> 10, ps ? ps->addr : 0);
+            }
             for (k = 0; k < g_nwb && (g_wb[k].a >= b || a >= g_wb[k].b); k++) {}
             if (g_nwb == 8 || k < g_nwb) writeback_flush();  // full, or the same memory from another image: keep the order
             g_wb[g_nwb].img = col[i]->img; g_wb[g_nwb].buf = gb; g_wb[g_nwb].a = a; g_wb[g_nwb].b = b; g_wb[g_nwb++].c = c;
@@ -3868,7 +3921,7 @@ void d1_draw_stats(void) {
     if (!D.ok && !D.draws) return;
     d1_log("[draw] %lu draws, %lu skipped (%s), %d targets, %d pipelines, %lu GPU batches, %lu writes and %lu fence labels kept in order on the GPU",
            D.draws, D.skipped, D.skip_reason[0] ? D.skip_reason : "-", D.ntg, D.npipes, D.flushes, D.deferred, D.labels);
-    d1_log("[draw] descriptor tables: %lu private copies, %lu pointers redirected to them, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one)", D.shadowed, D.redirected, D.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early);
+    d1_log("[draw] descriptor tables: %lu private copies, %lu pointers redirected to them, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one); %lu full barriers left out", D.shadowed, D.redirected, D.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early, D.sync_skips);
     d1_log("[draw] batches run because of: interrupt %lu, end of submission %lu, DMA copy %lu, other %lu, write clash %lu, unqueueable write %lu",
            D.why[1], D.why[2], D.why[3], D.why[0], D.why[5], D.why[6]);
     d1_log("[draw] DMA copies: %lu run on the GPU in order (%lu of them from CPU memory), %lu times a read had to wait for one; "

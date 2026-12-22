@@ -396,6 +396,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
   set, to tell a wrong stencil apart from a wrong light
 - `D1_CAPTURE_COUNT=N` (up to 16): F12 records N frames in a row, one folder each
 - `D1_NO_WRITEBACK=1`: don't copy linear render targets back into game memory
+- `D1_GAME_SYNC=0`: a full GPU barrier after every render pass, instead of only where the game's command stream flushes or waits
 - `D1_NO_HUGEPAGES=1`: don't ask for 2 MiB pages for GPU memory (each GPU submission then costs
   the graphics driver several milliseconds of page checks)
 - `D1_NO_AUDIO=1`: no sound (the game's audio output becomes a silent sink, as before)

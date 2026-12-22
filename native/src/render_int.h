@@ -63,6 +63,7 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val);
 void d1_draw_dma_read(u64 a, void* out, u64 len);
 int d1_draw_dma_overlap(u64 a, u64 len);
 void d1_draw_flush_why(int why);
+void d1_draw_note_sync(void);  // the game's command stream flushes or waits here
 u64 d1_draw_flush_async(void);
 void d1_draw_wait_done(u64 v);
 void d1_draw_note_gpu_write(u64 addr, u64 len);  // the command stream is about to write guest memory
