@@ -390,3 +390,11 @@ for (const strike of STRIKES) {
     });
   });
 }
+
+describe("Regicide: the wall gateway", () => {
+  it("waits for its trigger, activates the gateway prefab, then waits for the party to enter", () => {
+    const text = readFileSync(join(SCRIPTS, "mission_topknot/es/mission_topknot/mission_topknot/mission_topknot_mission2.esp"), "utf8");
+    assert.match(text, /^player_trigger gateway_activate_trigger bind\(gateway_activate_volume\)$/m);
+    assert.match(text, /sleep_until\(gateway_activate_trigger\.is_triggered\(\) or enter_gateway\.reached\(\)\)[^\n]*\n +bundle_71a2d9c5\.activate_gateway\(\)\n +sleep_until\(enter_gateway\.reached\(\)\)/);
+  });
+});
