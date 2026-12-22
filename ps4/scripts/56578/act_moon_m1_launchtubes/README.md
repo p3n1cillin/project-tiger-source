@@ -62,7 +62,7 @@ Order is `capture` except the two cinematic phases, which are inferred (above). 
 |---|---|---|---|---|---|
 | 1 | `phase_intro_cin` | `accelerator` (9, the start) | none (inferred) | none | ready, then the introduction cinematic until it is done |
 | 2 | `phase_1_accelerator` | `accelerator` | explore, button_a, defend | `bundle_2495f541` | the interior squads; the button used; the drop, north, east and pike squads, each done once dead or used (ours) |
-| 3 | `phase_moonbase` | `accelerator` | moonbase terminal | none | the terminal used (180 s at most, ours) |
+| 3 | `phase_moonbase` | `accelerator` | moonbase terminal | none | the terminal used (600 s at most, ours) |
 | 4 | `phase_goto_launchtubes` | `moonbase` (48) | goto | none | the goto at its trigger bound to the `launchtubes` location |
 | 5 | `phase_3_launchtubes` | `launchtubes` | find_guardian, button_false | `bundle_43f9e8c0` | the helipad squads, `pt_guardian_down` (inferred), then the button used |
 | 6 | `phase_door_launchtubes` | `launchtubes` | kill_all | `bundle_43f9e8c0` | the gate objects and squads, done once the squads are dead (ours) |

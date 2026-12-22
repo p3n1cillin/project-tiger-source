@@ -146,7 +146,7 @@ describe("The Dark Beyond's script text", () => {
     inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
     assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
-    for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l), `${sq} is placed`);
+    for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l) && l.includes(`${sq}.set_task("0x`), `${sq} is placed on a task`);
   });
   it("the cinematic phase comes before the door phase, as the reference orders them", () => {
     const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");

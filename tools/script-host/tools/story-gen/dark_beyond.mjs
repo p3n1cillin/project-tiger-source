@@ -238,7 +238,7 @@ set_activity_complete()`,
     },
   ],
   encounters: [
-    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
+    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
     {
       bundle: ACC,
       id: 0x2495f541,
@@ -351,7 +351,7 @@ ${PATROL.map(([n, t]) => `    ${n}.set_task("${t}")\n    ${n}.place()`).join("\n
     {
       bundle: LT,
       id: 0x43f9e8c0,
-      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference notes of it, written here from tables. begin_gate() is the player back at the gate after the Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls come in on the objective a second apart (the reference only sets the objective; placing them there is ours: the original's gate fight has more thralls). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference only sets the court groups' tasks; the original's Acolytes stand in the hall on arrival, so this places them at the same volumes). Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference does not script them. The waits for a volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
+      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference notes of it, written here from tables. begin_gate() is the player back at the gate after the Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls come in on the objective a second apart (the reference only sets the objective; placing them there, on the first thrall's task, is ours: the original's gate fight has more thralls). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference only sets the court groups' tasks; the original's Acolytes stand in the hall on arrival, so this places them at the same volumes). Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference does not script them. The waits for a volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
       body(e) {
         e.bools.push("helipad_done = false");
         e.obj("o_gate_lock01", "o_gate_lock02", "o_gate_lock03");
@@ -385,13 +385,16 @@ ${LOCKS.map((n) => `    ${n}.delete_object()`).join("\n")}
     sq_gate_thrall_intro.place()
     sleep(2)
     arm_squad(sq_gate_thrall_c)
+    sq_gate_thrall_c.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_c.place()
     sq_gate_thrall_intro.set_task("0xA422EB12")
     sleep(1)
     arm_squad(sq_gate_thrall_d)
+    sq_gate_thrall_d.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_d.place()
     sleep(1)
     arm_squad(sq_gate_thrall_a)
+    sq_gate_thrall_a.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_a.place()
 
 def court_interior_reached():

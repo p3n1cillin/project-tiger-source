@@ -4,7 +4,7 @@
 # es\act_moon_m1_launchtubes\act_moon_m1_launchtubes\bundle_c4e501ec.es
 #
 # The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an
-# object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an
+# object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an
 # unreported use never stops the mission. That the console is this objective's is read from the
 # identifier its object shares with the objective's own object (rows).
 
