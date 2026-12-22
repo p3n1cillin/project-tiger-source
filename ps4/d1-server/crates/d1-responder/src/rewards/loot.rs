@@ -21,7 +21,7 @@
 //!   the equipped grids; the rest (reputation and display-only lines) returned in
 //!   [`RewardGrant::for_progression`] for stream C;
 //! - a `(Weekly Bonus Remaining: N)` marker in the list limits those rewards to N a week
-//!   (`loot.weekly_bonus`);
+//!   (`loot.weekly_bonus`), and with it a Treasure of Ages line is paid as the item itself;
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
 //! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
@@ -42,6 +42,8 @@ use super::{seed_from_env, Rng};
 
 /// The reward display item "Experience" (its value is XP).
 pub const EXPERIENCE: u32 = 3_006_793_116;
+/// Treasure of Ages: a reward line that names the stackable item itself, not a display stand-in.
+pub const TREASURE_OF_AGES: u32 = 2_807_593_482;
 /// The `character_level` progression.
 pub const CHARACTER_LEVEL: u32 = 1_716_568_313;
 
@@ -157,7 +159,10 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             }
             continue;
         }
-        match t.reward_display.get(display) {
+        // #1285: only as part of a weekly bonus. Lists without the marker name it too, and would
+        // pay it on every clear.
+        let treasure = (*display == TREASURE_OF_AGES && bonus_limit.is_some()).then_some(display);
+        match t.reward_display.get(display).or(treasure) {
             Some(item) if *value > 0 => {
                 note(&mut g.rules, "loot.display_map");
                 if *item == LEGENDARY_MARKS && !community.is_empty() {
@@ -313,6 +318,24 @@ mod tests {
         s.now += 7 * 86_400;
         let g = grant_activity_rewards(&mut s, CHARACTER, a, &done).unwrap();
         assert!(g.currencies.iter().any(|c| c.requested > 0), "a new week reopens the bonus");
+    }
+
+    #[test]
+    fn the_first_weekly_story_clear_pays_marks_and_a_treasure_of_ages() {
+        // #1285: the Earth and Moon weekly story playlist.
+        let mut s = store();
+        let done = ActivityOutcome { completed: true, seed: Some(1), ..Default::default() };
+        let held = |s: &MemoryStore| (s.quantity(Owner::Account(ACCOUNT), LEGENDARY_MARKS), s.quantity(Owner::Character(CHARACTER), TREASURE_OF_AGES));
+        grant_activity_rewards(&mut s, CHARACTER, 24_471_899, &done).unwrap();
+        assert_eq!(held(&s), (20, 1));
+        let g = grant_activity_rewards(&mut s, CHARACTER, 24_471_899, &done).unwrap();
+        assert!(g.currencies.is_empty());
+        assert_eq!(held(&s), (20, 1));
+        // A list with no weekly marker does not pay one.
+        grant_activity_rewards(&mut s, CHARACTER, 468_325_937, &done).unwrap();
+        assert_eq!(held(&s).1, 1);
+        // The client has a place for it, so the adapter delivers it rather than keeping it.
+        assert!(crate::content::item_index(TREASURE_OF_AGES).and_then(crate::content::bucket_of).is_some());
     }
 
     #[test]
