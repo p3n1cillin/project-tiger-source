@@ -7,7 +7,7 @@
 # enc_courtyard_portal1. The courtyard Cabal, the fourth gate (Cabal, psions, four
 # boss squads and three flayers, each with minions), a drop ship, four
 # reinforcement squads, the psion AI the party destroys with its phase-in
-# devices, and the door the party hacks (pf_io_door4). Authored from the row names
+# devices, and a door console the party uses (pf_io_door4). Authored from the row names
 # (the flayers carry an arc, a thermal and a void member, and three minion squads
 # each); which squads come with which objective, and the order, are ours. Not
 # written: the drop ship's flight (its pilot and paths), the anti-camp squad and

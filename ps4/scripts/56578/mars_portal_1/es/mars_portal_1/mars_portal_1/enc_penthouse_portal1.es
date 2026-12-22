@@ -4,9 +4,10 @@
 # es\mars_portal_1\mars_portal_1\enc_penthouse_portal1.es
 #
 # The penthouse: the encounter of phase04 and phase05, in the bundle
-# enc_penthouse_portal1. A door the party hacks (pf_io_door3, with the scenery door
-# o_dummy_door3), the foyer's psions and Cabal and the third gate with its mini-boss
-# (a psion major and a helper squad). Authored from the row names; the order is
+# enc_penthouse_portal1. A door console the party uses (pf_io_door3;
+# o_dummy_door3, which the script creates with it and deletes on use, is read as its door from
+# the name, ours), the foyer's psions and Cabal and the third gate with its mini-boss (a psion
+# major and a helper squad). Authored from the row names; the order is
 # ours. Not written: the AI objectives, the squad groups (the rows list no
 # children) and the kill volume.
 
