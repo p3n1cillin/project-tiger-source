@@ -292,6 +292,106 @@ int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, cha
     CloseHandle(snap);
     return n;
 }
+// D1_PROF=1: a helper thread stops the GPU thread about every millisecond, notes where it is, and every
+// 10 s logs the 25 commonest places. A place is the start of the function (from the unwind tables) and,
+// when that is outside d1native.exe (driver, memcpy, ntdll), the first return address into the exe found
+// on its stack (a guess: it can be a stale one). exe addresses go straight to addr2line.
+// Nothing that can take a lock runs while the thread is stopped.
+#define PROF_SLOTS 8192
+#define PROF_STACK 2048
+static struct { u64 fn, from; u32 n; } g_prof[PROF_SLOTS];
+static HANDLE g_prof_target;
+
+static void prof_name(u64 a, char* out, size_t n) {
+    HMODULE m = NULL;
+    char path[MAX_PATH] = "?";
+    if (!a) { snprintf(out, n, "-"); return; }
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(uintptr_t)a, &m)) {
+        snprintf(out, n, "0x%llx", (unsigned long long)a);
+        return;
+    }
+    if (m == GetModuleHandleA(NULL)) {  // as linked (ImageBase 0x140000000), whatever address it loaded at
+        snprintf(out, n, "exe:0x%llx", (unsigned long long)(a - (u64)(uintptr_t)m + 0x140000000ull));
+        return;
+    }
+    GetModuleFileNameA(m, path, sizeof path);
+    const char* s = strrchr(path, '\\');
+    snprintf(out, n, "%s+0x%llx", s ? s + 1 : path, (unsigned long long)(a - (u64)(uintptr_t)m));
+}
+
+static DWORD WINAPI prof_thread(LPVOID arg) {
+    static u64 stack[PROF_STACK];
+    u8* exe = (u8*)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(exe + ((IMAGE_DOS_HEADER*)exe)->e_lfanew);
+    u64 lo = (u64)(uintptr_t)exe, hi = lo + nt->OptionalHeader.SizeOfImage;
+    u32 total = 0, lost = 0;
+    ULONGLONG t0 = GetTickCount64();
+    (void)arg;
+    for (;;) {
+        Sleep(1);
+        CONTEXT c;
+        c.ContextFlags = CONTEXT_CONTROL;
+        size_t have = 0;
+        if (SuspendThread(g_prof_target) == (DWORD)-1) continue;
+        BOOL ok = GetThreadContext(g_prof_target, &c);
+        if (ok) {
+            MEMORY_BASIC_INFORMATION mi;
+            if (VirtualQuery((void*)(uintptr_t)c.Rsp, &mi, sizeof mi)) {
+                size_t room = ((u8*)mi.BaseAddress + mi.RegionSize - (u8*)(uintptr_t)c.Rsp) / 8;
+                have = room < PROF_STACK ? room : PROF_STACK;
+                memcpy(stack, (const void*)(uintptr_t)c.Rsp, have * 8);
+            }
+        }
+        ResumeThread(g_prof_target);
+        if (!ok) continue;
+        DWORD64 base = 0;
+        PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, NULL);
+        u64 fn = f ? base + f->BeginAddress : c.Rip, from = 0;
+        if (c.Rip < lo || c.Rip >= hi)
+            for (size_t i = 0; i < have; i++)
+                if (stack[i] >= lo + 0x1000 && stack[i] < hi && RtlLookupFunctionEntry(stack[i], &base, NULL)) { from = stack[i]; break; }
+        if (from) {  // group by the calling function, not the call site
+            f = RtlLookupFunctionEntry(from, &base, NULL);
+            if (f) from = base + f->BeginAddress;
+        }
+        total++;
+        u32 h = (u32)(((fn ^ (from << 1)) * 0x9E3779B97F4A7C15ull) >> 51), k;
+        for (k = 0; k < PROF_SLOTS; k++) {
+            u32 i = (h + k) & (PROF_SLOTS - 1);
+            if (!g_prof[i].n) { g_prof[i].fn = fn; g_prof[i].from = from; }
+            if (g_prof[i].fn == fn && g_prof[i].from == from) { g_prof[i].n++; break; }
+        }
+        if (k == PROF_SLOTS) lost++;
+        if (GetTickCount64() - t0 < 10000) continue;
+        d1_log("[prof] GPU thread: %u samples in %.1f s (%u not counted)", total, (GetTickCount64() - t0) / 1000.0, lost);
+        for (int r = 0; r < 25; r++) {
+            int best = -1;
+            for (int i = 0; i < PROF_SLOTS; i++)
+                if (g_prof[i].n && (best < 0 || g_prof[i].n > g_prof[best].n)) best = i;
+            if (best < 0) break;
+            char a[96], b[96];
+            prof_name(g_prof[best].fn, a, sizeof a);
+            prof_name(g_prof[best].from, b, sizeof b);
+            d1_log("[prof] %5.1f%% %s from %s", 100.0 * g_prof[best].n / total, a, b);
+            g_prof[best].n = 0;
+        }
+        memset(g_prof, 0, sizeof g_prof);
+        total = lost = 0;
+        t0 = GetTickCount64();
+    }
+}
+
+// Call on the thread to be sampled.
+void d1w_prof_start(void) {
+    const char* e = getenv("D1_PROF");
+    if (!e || *e != '1') return;
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_prof_target,
+                         THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0)) return;
+    HANDLE t = CreateThread(NULL, 0, prof_thread, NULL, 0, NULL);
+    if (t) CloseHandle(t);
+    d1_log("[prof] D1_PROF=1: sampling the GPU thread");
+}
+
 // D1_TIMER_RES (default on, 0 = off): without it every timed wait (cond/sema/eventflag/equeue) rounds up to the
 // 15.6 ms system tick, so a 1 ms wait costs a frame.
 void d1w_timer_init(void) {

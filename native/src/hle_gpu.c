@@ -768,9 +768,15 @@ void d1_gpu_frame_stats(void) {
     }
     if (o) d1_log("[gpu] frames by command buffers submitted (count:frames):%s", b);
 }
+#ifdef _WIN32
+void d1w_prof_start(void);  // win32.c
+#endif
 static void* gpu_thread(void* arg) {
     (void)arg;
     pthread_setname_np(pthread_self(), "d1 GPU");
+#ifdef _WIN32
+    d1w_prof_start();
+#endif
     for (;;) {
         pthread_mutex_lock(&g_wm);
         u64 ti = d1_ftl_now();

@@ -1127,13 +1127,13 @@ int d1_mem_valid(u64 addr, u64 len) {
     if (!addr) return 0;
     // the last maps this thread found valid, while the maps haven't changed (the GPU thread asks
     // many times a frame, mostly about the same few maps)
-    static __thread u64 c_s[4], c_e[4], c_gen;
-    static __thread int c_next;
+    static __thread struct { u64 s[4], e[4], gen; int next; } t_ok;
+    __typeof__(t_ok)* c = &t_ok;  // looked up once: MinGW's thread-locals are a function call each
     u64 gen = __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE);
-    if (c_gen == gen) {
+    if (c->gen == gen) {
         for (int i = 0; i < 4; i++)
-            if (addr >= c_s[i] && addr + len <= c_e[i]) return 1;
-    } else { memset(c_e, 0, sizeof c_e); memset(c_s, 0, sizeof c_s); c_gen = gen; }
+            if (addr >= c->s[i] && addr + len <= c->e[i]) return 1;
+    } else { memset(c->e, 0, sizeof c->e); memset(c->s, 0, sizeof c->s); c->gen = gen; }
     Module* m = d1_module_by_addr(addr);
     if (m) return addr + len <= m->base + m->size;
     int ok = 0;
@@ -1142,7 +1142,7 @@ int d1_mem_valid(u64 addr, u64 len) {
     for (int i = 0; i < nmaps; i++)
         if (addr >= maps[i].start && addr + len <= maps[i].end && maps[i].type != 2) {
             ok = 1;
-            if (gen == c_gen) { c_s[c_next] = maps[i].start; c_e[c_next] = maps[i].end; c_next = (c_next + 1) & 3; }
+            if (gen == c->gen) { c->s[c->next] = maps[i].start; c->e[c->next] = maps[i].end; c->next = (c->next + 1) & 3; }
             break;
         }
     pthread_mutex_unlock(&mem_lock);
