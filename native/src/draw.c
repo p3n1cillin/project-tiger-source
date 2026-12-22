@@ -303,7 +303,19 @@ static int same_images(const VkDescriptorImageInfo* a, const VkDescriptorImageIn
         if (a[i].sampler != b[i].sampler || a[i].imageView != b[i].imageView || a[i].imageLayout != b[i].imageLayout) return 0;
     return 1;
 }
-static __thread int g_holding;  // this thread is recording a draw (holds D.m)
+// The thread recording a draw (it holds D.m), 0 none: not a __thread flag, which is a function call
+// per access with MinGW. Only that thread's own id can compare equal.
+static u64 g_holder;
+static u64 thread_id(void) {
+#ifdef _WIN32
+    u32 tid;
+    __asm__("movl %%gs:0x48, %0" : "=r"(tid));  // the TEB's thread id
+    return tid;
+#else
+    return (u64)pthread_self();
+#endif
+}
+static int holding(void) { return __atomic_load_n(&g_holder, __ATOMIC_RELAXED) == thread_id(); }
 // The GPU thread reads the clock several times a draw (timing stats, texture ages): the TSC
 // (constant rate on every CPU d1native runs on) is a few times cheaper than clock_gettime.
 static u64 now_ns(void) {
@@ -408,7 +420,7 @@ static void slot_retire(Slot* sl) {
     VkResult r = vkWaitForFences(D.dev, 1, &sl->fence, 1, 2000000000ull);
     d1_ws_add("batch slot fence", (u64)__builtin_return_address(0), ws0);
     if (r == VK_TIMEOUT) { hang_report(sl, "slot reuse"); r = vkWaitForFences(D.dev, 1, &sl->fence, 1, 8000000000ull); }
-    { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_slot += dt; if (g_holding) D.w_draw += dt; }
+    { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_slot += dt; if (holding()) D.w_draw += dt; }
     if (!r && sl->timed) {
         u64 ts[2];
         if (vkGetQueryPoolResults(D.dev, sl->qp, 0, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && ts[1] > ts[0])
@@ -1372,7 +1384,7 @@ static void dma_read_locked(u64 a, void* out, u64 len) {
             VkSemaphoreWaitInfo wi = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, 0, 1, &D.tl, &need};
             u64 t0 = now_ns();
             vkWaitSemaphores(D.dev, &wi, 10000000000ull);
-            { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_dma += dt; if (g_holding) D.w_draw += dt; }
+            { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_dma += dt; if (holding()) D.w_draw += dt; }
             D.dma_waits++;
         }
         dma_prune();
@@ -1382,7 +1394,7 @@ static void dma_read_locked(u64 a, void* out, u64 len) {
 int d1_draw_dma_pending(void) { return D.ndma; }
 void d1_draw_dma_read(u64 a, void* out, u64 len) {
     if (!D.ndma || a >= D.dma_hi || a + len <= D.dma_lo || !dma_bits_maybe(D.dma_bd, a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
-    if (g_holding) { dma_read_locked(a, out, len); return; }  // from inside a draw
+    if (holding()) { dma_read_locked(a, out, len); return; }  // from inside a draw
     pthread_mutex_lock(&D.m);
     dma_read_locked(a, out, len);
     pthread_mutex_unlock(&D.m);
@@ -2818,7 +2830,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
             u64 t0 = now_ns();
             VkSemaphoreWaitInfo wi = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, 0, 1, &D.tl, &x->wr_tl};
             vkWaitSemaphores(D.dev, &wi, 5000000000ull);
-            { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_tex += dt; if (g_holding) D.w_draw += dt; }
+            { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_tex += dt; if (holding()) D.w_draw += dt; }
         }
         x->wr_tl = 0;
     }
@@ -3232,7 +3244,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
 static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
-    g_holding = 1;
+    __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
     D.draws++;
     D.now = now_ns();
     begin_batch();
@@ -3398,7 +3410,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             // draw in the next one
             D.ds_full++;
             flush_locked_mode(0);
-            g_holding = 0; pthread_mutex_unlock(&D.m);
+            __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
             d1_draw_execute(ctx, sh, uc, vs, ps, di);
             return;
         }
@@ -3690,7 +3702,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
     if (dep && ((dctl & 4) || ((dctl & 1) && dep->aview && (ctx[0x10C] >> 16 & 0xff)))) { dep->gen++; dep->wstamp = D.wctr; }  // depth or stencil written
 out:
-    g_holding = 0; pthread_mutex_unlock(&D.m);
+    __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
 }
 
 // ------------------------------------------------------------------------------------------
