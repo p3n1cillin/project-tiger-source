@@ -67,6 +67,8 @@ const STRIKES = [
     encounters: { enc_dome_c_portal2: 0x5485bb38, enc_dome_hive_portal2: 0x74d68dd5 },
     regions: { dry_sea: 88, dome_c: 72, dome_hive: 80 },
     minMembers: 100,
+    // every door on the way has to be opened by the time the strike completes
+    doors: ["o_auto_door02", "o_basement_door01", "o_dome_hive_gate01", "o_arena_door01", "o_arena_door02"],
   },
   {
     world: "mars_portal_1",
@@ -317,6 +319,9 @@ for (const strike of STRIKES) {
 
       const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
       assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), [], "no script thread failed and no member is an inert handle");
+      for (const door of strike.doors ?? []) {
+        assert.ok(logs.some((t) => t.includes(door) && t.includes("device position 1")), `${door} is opened`);
+      }
       const assists = session.assistList();
       assert.ok(assists.length > 0, "the lab assist released the player-only waits");
       assert.equal(
