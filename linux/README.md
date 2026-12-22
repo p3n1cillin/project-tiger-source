@@ -218,10 +218,10 @@ would rather not change it, build the emulator from the `d1` branch and use the 
 A Linux release zip is the normal release with the Windows-only parts swapped for Linux ones (`linux/LINUX-RELEASE.md`): the
 emulator is `bin/linux/shadPS4.AppImage` and the servers are in `bin/linux/servers/`. When `linux/` sits next to a
 `RELEASE.txt` and a `bin/linux/` folder, `d1-linux.sh` uses those and needs only `D1_GAME`; `D1_USE_OWN=1` keeps your own settings
-instead. `d1-launcher.py`, a Qt window laid out like the Windows launcher, runs the same commands. The home screen has the Play card ("Automatic": A Guardian Rises
+instead. `d1-launcher.py`, a Qt window laid out like the Windows launcher, runs the same commands. The home screen has the Play card ("Automatic" on This PC: A Guardian Rises
 then the Tower until the first story has been through, then Orbit; the marker is `~/.config/d1reimagined/first-playthrough.txt`, an ISO date written when
 the emulator log shows the Tower), the "What works now" card (`tools/launcher/what-works.txt` of the release) and a row of buttons: **Options**, **Setup**
-(with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items**, **Missions & strikes**, **Known issues** and
+(with how many checks pass), **Copy report** (keys and addresses removed), **Send report...**, **Items**, **Known issues** and
 **Diagnostics** (pick a run, open its folder, clean up, check for updates). The gear opens Options too. Enter plays from the home screen.
 
 - **Send report...** sends a bug report to the project after you press **Send**

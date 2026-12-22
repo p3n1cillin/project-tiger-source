@@ -8,7 +8,8 @@
 #   hosted    the game plays on our servers through d1-relay and your tester key (hosted)
 #
 #   d1-mac.sh prepare [hosted]  plain ELF + served manifest from your dump (once); "prepare hosted" writes only the client patch
-#   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address) and 127.77.0.2 (the contained network's host side) + hosts
+#   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address), 127.77.0.2 (the contained network's host side) and 127.78.0.1-12
+#                        (the other players in the shared set) + hosts
 #                        redirects (sudo, once per boot of the Mac; needs brew install socat)
 #   d1-mac.sh net-down   undo net-up (sudo)
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
@@ -95,6 +96,9 @@ MANIFEST_PIN=50f2b13866773d7143f65218c3205179147406ac3d32d50c536028d9de515bb0
 
 has_lab() { [[ "$(ifconfig lo0)" == *"inet $LAB_IP "* ]]; }
 has_contained() { [[ "$(ifconfig lo0)" == *"inet $CONTAINED_HOST "* ]]; }
+# The shared set: d1-relay stands in for each other player at 127.78.0.<1-12>.
+PEER_HOSTS=(127.78.0.{1..12})
+has_ip() { [[ "$(ifconfig lo0)" == *"inet $1 "* ]]; }
 has_hosts() { [[ "$(cat /etc/hosts)" == *"$BEGIN"* ]]; }
 # A port is up when a TCP connect to it succeeds (macOS nc: -z scan only, -G connect timeout).
 port_up() { nc -z -G 2 "$1" "$2" >/dev/null 2>&1; }
@@ -153,6 +157,7 @@ cmd_net_up() {
     need D1_SRC
     has_lab || sudo ifconfig lo0 alias "$LAB_IP" netmask 255.255.255.255
     has_contained || sudo ifconfig lo0 alias "$CONTAINED_HOST" netmask 255.255.255.255
+    local a; for a in "${PEER_HOSTS[@]}"; do has_ip "$a" || sudo ifconfig lo0 alias "$a" netmask 255.255.255.255; done
     write_hosts "$LAB_IP"
     pf_off   # an earlier version used pf for port 80; pf drops the lab address's traffic, so it is removed
     command -v socat >/dev/null || say "NOTE: install socat for the port 80/443 relays: brew install socat"
@@ -163,6 +168,7 @@ cmd_net_down() {
     need D1_SRC
     ! has_lab || sudo ifconfig lo0 -alias "$LAB_IP"
     ! has_contained || sudo ifconfig lo0 -alias "$CONTAINED_HOST"
+    local a; for a in "${PEER_HOSTS[@]}"; do ! has_ip "$a" || sudo ifconfig lo0 -alias "$a"; done
     write_hosts ""
     pf_off
     say "ok: lab and contained addresses and redirects removed"
@@ -697,6 +703,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
         # The relay named this tester's address and Guardian name in the shared set before `ready`; none (an older relay) stops the start.
         local peer; peer="$(relay_peer_now "$out")"
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
+        has_ip "${PEER_HOSTS[11]}" || say "NOTE: run d1-mac.sh net-up again to play with others (lo0 lacks their addresses)"
         export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
     fi
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."

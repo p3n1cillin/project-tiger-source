@@ -118,6 +118,18 @@ class LauncherPlay(unittest.TestCase):
         self.assertNotIn("Play together (beta)", text)
 
 
+class NativeAndFallbackWindow(unittest.TestCase):
+    def test_the_native_launcher_joins_the_shared_set_and_has_no_switch(self):
+        text = (REPO / "native" / "launcher" / "d1-native-launcher.py").read_text(encoding="utf-8")
+        start = text[text.index("    def start_play("):text.index("    def on_stop(")]
+        self.assertLess(start.index('session = "together"'), start.index("self.watch ="))
+        self.assertNotIn("PLAY_TOGETHER", text)
+
+    def test_no_button_offers_an_activity_that_would_start_plain_orbit(self):
+        for path in (LAUNCHER, REPO / "native" / "launcher" / "d1-native-launcher.py"):
+            self.assertNotIn("act_btn", path.read_text(encoding="utf-8"), path.name)
+
+
 class MacTogether(unittest.TestCase):
     def test_macos_hosted_takes_the_shared_set_the_same_way(self):
         mac, linux = MAC_SH.read_text(encoding="utf-8"), LINUX_SH.read_text(encoding="utf-8")

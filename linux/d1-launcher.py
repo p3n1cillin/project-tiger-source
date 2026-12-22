@@ -3104,9 +3104,6 @@ class Launcher(QMainWindow):
         self.items_btn = QPushButton("Items")
         self.items_btn.clicked.connect(self.on_items)
         row.addWidget(self.items_btn)
-        self.act_btn = QPushButton("Missions && strikes")
-        self.act_btn.clicked.connect(self.open_activities)
-        row.addWidget(self.act_btn)
         b = QPushButton("Known issues")
         b.setObjectName("ghost")
         b.setToolTip("The project's list of known problems, in your browser")
@@ -3663,7 +3660,7 @@ class Launcher(QMainWindow):
             b.clicked.connect(self.on_start_over)
             sl.addWidget(b)
             sl.addStretch()
-            label_row(form, "First story", sh, "The next Play starts A Guardian Rises again.")
+            label_row(form, "First story", sh, "The next Play on This PC starts A Guardian Rises again.")
             lh = QWidget()
             ll = QHBoxLayout(lh)
             ll.setContentsMargins(0, 0, 0, 0)
@@ -4100,9 +4097,6 @@ class Launcher(QMainWindow):
     def on_mode(self):
         local = self.rb_local.isChecked()
         self.refresh_items_button()
-        self.act_btn.setEnabled(not local)
-        self.act_btn.setToolTip("Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid." if local else
-                                "Pick a story mission, a strike or a raid and play it on our servers. Experimental.")
         t = self.session.findData("tower")
         self.session.model().item(t).setEnabled(not local)
         if local and self.session.currentIndex() == t:
@@ -4605,14 +4599,14 @@ class Launcher(QMainWindow):
 
     def on_start_over(self):
         if QMessageBox.question(self, "Start over as a new Guardian?",
-                                "Play will start A Guardian Rises again on this PC. Your Guardian and progress on our servers are kept.") \
+                                "Play on This PC will start A Guardian Rises again. Your Guardian and progress on our servers are kept.") \
                 != QMessageBox.StandardButton.Yes:
             return
         clear_first_marker()
         if self.watch is not None:
             self.watch["start_over"] = True       # a first-story session that is running must not write the marker again
         self.say("first story: marker cleared (Start over as a new Guardian)")
-        self.set_banner("The next Play starts A Guardian Rises again.", "ok")
+        self.set_banner("The next Play on This PC starts A Guardian Rises again.", "ok")
         self.update_card()
 
     def on_start_over_local(self):

@@ -72,7 +72,7 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
    roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices. The relay client's `d1-relay: peer address=10.78.0.<n>
    player=<NAME>` line gives the game its address (`D1_NET_SELF`) and Guardian name; a relay that prints none stops the start with "Our
-   servers can't do Play together yet."
+   servers can't do Play together yet. Try again later."
 
 ## First run on this PC's own servers (local mode)
 
