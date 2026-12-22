@@ -13,6 +13,7 @@ typedef struct {
     int user;          // first user SGPR (0..15)
     int nlevels;       // 0: the descriptor is in user SGPRs
     uint32_t offs[3];  // byte offsets of each load
+    uint32_t k[4];     // user == -1: a descriptor built from constants in the shader (an inline S#)
 } GcnRef;
 
 // Specialization inputs the translator needs about a descriptor (its type and formats). The
@@ -32,6 +33,7 @@ typedef struct {
     int image_binding_base;     // descriptor set 0 binding of the first image (default 0)
     int sampler_binding_base;   // ... of the first sampler (default 0 = GCN_MAX_RES)
     int flatten;                // scalar loads through user-data pointers read a per-draw copy (see GcnFlat)
+    uint32_t col_format;        // PS: SPI_SHADER_COL_FORMAT (4 bits per MRT): how compressed exports pack
 } GcnShaderIn;
 
 #define GCN_MAX_RES 32
@@ -61,6 +63,7 @@ typedef struct {
     int nimages, nsamplers;
     uint32_t outputs;       // VS: param locations written; PS: MRTs written
     int writes_depth;
+    int kills;              // PS: it can discard pixels
     GcnFlat flat[GCN_MAX_FLAT];
     int nflat;
     uint32_t flat_dwords;
@@ -78,7 +81,7 @@ typedef struct {
 //                                 g + mem_table[(g >> 14) & (GCN_MEM_PAGES - 1)]
 //   offset 8:  uint32 vs_user[16] the vertex shader's user SGPRs
 //   offset 72: uint32 ps_user[16] the pixel shader's user SGPRs
-//   offset 136: uint64 vs_flat   guest address of the vertex shader's flattened loads
+//   offset 136: uint64 vs_flat   device address of the vertex shader's flattened loads
 //   offset 144: uint64 ps_flat   ... the pixel shader's
 #define GCN_PUSH_SIZE 152
 #define GCN_PUSH_VS_FLAT 136

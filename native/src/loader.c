@@ -746,6 +746,12 @@ static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
     ok &= res_put(0x18DCC5C, 1080, h, 2, dry);
     ok &= res_put(0x7E40D6, 1920, w, 4, dry);  // display buffer allocation
     ok &= res_put(0x7E40E1, 1080, h, 4, dry);
+    // a view is capped at 2048 a side ("cmp 2049; jb; mov 2048"): at 1440p the scene filled 80% of the width
+    u32 vw = w > 2048 ? w : 2048, vh = h > 2048 ? h : 2048;
+    ok &= res_put(0x82FBF5, 2049, vw + 1, 2, dry);
+    ok &= res_put(0x82FBFC, 2048, vw, 2, dry);
+    ok &= res_put(0x82FC03, 2049, vh + 1, 2, dry);
+    ok &= res_put(0x82FC0A, 2048, vh, 2, dry);
     // the render-target size table: full, narrow (quarter width, full height), quarter and half
     // size entries; the shadow-map entries (9, 15..18) keep their sizes
     for (u32 slot = 0; slot < 20; slot++) {
@@ -1239,8 +1245,8 @@ int main(int argc, char** argv) {
     apply_resolution();
     d1_settings_load();
     d1_guards_install();
-    d1_mouse_install();
     d1_rate_boot();
+    d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_shadnet_start();
     for (int i = 0; i < g_num_modules; i++) protect_module(&g_modules[i]);
     install_crash_handler();

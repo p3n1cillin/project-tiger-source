@@ -167,9 +167,13 @@ pub fn delivered(c: &Committed) {
         // second quick request was refused in that window.
         crate::player_store::adopt_profile(p, c.object.clone());
         // Reputation the object lacked is folded in on adoption: push that too.
-        if let Err(e) = crate::player_store::push_profile("investment delivered: reputation folded in") {
-            tracing::warn!("      ⛔ player store: the reputation push failed ({e:#})");
-        }
+        // Off this thread: the caller is the connection that takes the push files, and the push waits (up to
+        // 120 s) for the one before it to be taken.
+        crate::vendor::spawn_as_player(|| {
+            if let Err(e) = crate::player_store::push_profile("investment delivered: reputation folded in") {
+                tracing::warn!("      ⛔ player store: the reputation push failed ({e:#})");
+            }
+        });
     }
     if let Some(a) = &c.account {
         crate::player_store::note_account_delivered(a);
