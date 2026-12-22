@@ -230,7 +230,7 @@ if [[ -n $storemode ]]; then
     new_guardian_env
     log "orbit: a new Guardian can be made here and plays A Guardian Rises first"
   fi
-  printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
+  printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" D1_MP_ONE_PLAYER=1 ${create:+"$create"} \
     "D1_STORE_CONTROL=$RUN/store-control.txt" D1_CHARACTER_SELECT=1 > "$RUN/store.env"
   # #704: a returning account stops at character select.
   CHARSEL=1

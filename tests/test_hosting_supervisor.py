@@ -638,6 +638,7 @@ class SetRunDryRun(unittest.TestCase):
 
     def test_together_imports_each_players_guardian_unless_fresh(self):
         env, _, _ = self.run_set('together')
+        self.assertNotIn('D1_MP_ONE_PLAYER', env)
         self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
         env, _, _ = self.run_set('together', flags=['together-fresh.on'])
         self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
@@ -647,6 +648,7 @@ class SetRunDryRun(unittest.TestCase):
         self.assertEqual(env['D1_STORE'], '1')
         self.assertEqual(env['D1_CREATE_IF_NEW'], '1')
         self.assertEqual(env['D1_STORE_PLAYER'], 'talice')
+        self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # their save whatever name their game reports
         self.assertIn('store: on dir=', log)
         self.assertIn('would start:', out)
         self.assertNotIn('leak-from-your-shell', (self.t / 'logs' / 'talice' / 's1' / 'server-environment.txt').read_text(encoding='utf-8'))
