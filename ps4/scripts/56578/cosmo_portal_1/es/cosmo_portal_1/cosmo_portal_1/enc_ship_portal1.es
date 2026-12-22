@@ -170,19 +170,19 @@ def begin_guards():
 script sc_guards():
     sleep_until(pt_arenaentry01.is_triggered())
     sq_bossbattle_fallen01.set_objective(obj_ship_trash)
-    sq_bossbattle_fallen01.set_task("default_fallen01")
+    sq_bossbattle_fallen01.set_task("0x160337B3")
     carry_mark(sq_bossbattle_fallen01)
     sq_bossbattle_fallen01.place()
     sq_bossbattle_fallen02.set_objective(obj_ship_trash)
-    sq_bossbattle_fallen02.set_task("default_fallen02")
+    sq_bossbattle_fallen02.set_task("0x08B00B68")
     carry_mark(sq_bossbattle_fallen02)
     sq_bossbattle_fallen02.place()
     sq_bossbattle_fallen03.set_objective(obj_ship_trash)
-    sq_bossbattle_fallen03.set_task("default_fallen03")
+    sq_bossbattle_fallen03.set_task("0x08B00B6B")
     carry_mark(sq_bossbattle_fallen03)
     sq_bossbattle_fallen03.place()
     sq_bossbattle_fallen04.set_objective(obj_ship_trash)
-    sq_bossbattle_fallen04.set_task("default_fallen01")
+    sq_bossbattle_fallen04.set_task("0xEB1A8062")
     carry_mark(sq_bossbattle_fallen04)
     sq_bossbattle_fallen04.place()
     sleep_until_timeout(squads_dead([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], []), 240)  # stand-in, ours: capped
@@ -196,7 +196,7 @@ def begin_boss():
 
 script sc_boss():
     sq_bossbattle_boss01.set_objective(obj_bossbattle_fallen)
-    sq_bossbattle_boss01.set_task("boss")
+    sq_bossbattle_boss01.set_task("0x0898CE74")
     carry_mark(sq_bossbattle_boss01)
     sq_bossbattle_boss01.place()
     sc_adds.wake()
@@ -207,21 +207,21 @@ script sc_boss():
 # no wave is placed once Sepiks is dead
 script sc_adds():
     sq_bossbattle_reinf01.set_objective(obj_bossbattle_fallen)
-    sq_bossbattle_reinf01.set_task("reinf01")
+    sq_bossbattle_reinf01.set_task("0x0898CE72")
     carry_mark(sq_bossbattle_reinf01)
     sq_bossbattle_reinf01.place()
     sq_bossbattle_shanks01.set_objective(obj_bossbattle_fallen)
-    sq_bossbattle_shanks01.set_task("shanks01")
+    sq_bossbattle_shanks01.set_task("0x05CFCE11")
     carry_mark(sq_bossbattle_shanks01)
     sq_bossbattle_shanks01.place()
     sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []), 240)  # stand-in, ours: capped
     if not boss_done:
         sq_bossbattle_reinf02.set_objective(obj_bossbattle_fallen)
-        sq_bossbattle_reinf02.set_task("reinf02")
+        sq_bossbattle_reinf02.set_task("0x0898CE73")
         carry_mark(sq_bossbattle_reinf02)
         sq_bossbattle_reinf02.place()
         sq_bossbattle_shanks02.set_objective(obj_bossbattle_fallen)
-        sq_bossbattle_shanks02.set_task("shanks02")
+        sq_bossbattle_shanks02.set_task("0x05CFCE12")
         carry_mark(sq_bossbattle_shanks02)
         sq_bossbattle_shanks02.place()
         sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []), 240)  # stand-in, ours: capped
@@ -236,10 +236,10 @@ script sc_adds():
         sq_bossbattle_sweeper01.set_task("shanks02")
         sq_bossbattle_sweeper01.place()
         sq_bossbattle_shanks03.set_objective(obj_bossbattle_fallen)
-        sq_bossbattle_shanks03.set_task("shanks03")
+        sq_bossbattle_shanks03.set_task("0xC2BCD7F6")
         sq_bossbattle_shanks03.place()
         sq_bossbattle_shanks04.set_objective(obj_bossbattle_fallen)
-        sq_bossbattle_shanks04.set_task("0x0898CE75")
+        sq_bossbattle_shanks04.set_task("0x6D774F02")
         sq_bossbattle_shanks04.place()
 
 def boss_cleared():
