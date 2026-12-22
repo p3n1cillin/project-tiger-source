@@ -10750,17 +10750,42 @@ mod tests {
         for c in m.lock().unwrap().chr_mut().roster.iter_mut().filter(|c| c.name.starts_with("f0t1-")) {
             c.payload = empty.clone();
         }
-        // The pickup: the Khvostov in the primary slot.
+        // The pickup: the Khvostov in the primary slot, its item (level 1) held and equipped in the
+        // profile, so the table carries that item's own Attack (`D1_WEAPON_ATTACK`).
         write_equipment_entry(&mut peer[entry..entry + 64], 0xD100_0000_0000_0401, 3598, 19, 2364);
+        let attack = {
+            let mut s = m.lock().unwrap();
+            let mut item = d1_rsat::decode(ITEM_ELEMENT_TAG, &s.chr().items[0].element).unwrap().object;
+            item[..8].copy_from_slice(&0xD100_0000_0000_0401u64.to_le_bytes());
+            item[0x24..0x26].copy_from_slice(&3598u16.to_le_bytes());
+            let item = at_item_level(&d1_rsat::encode(ITEM_ELEMENT_TAG, &item).unwrap().payload, 1).unwrap();
+            s.put_item(0xD100_0000_0000_0401, &item);
+            let mut profile = match s.chr().profile_object.clone() {
+                Some(p) => p,
+                None => d1_rsat::decode(0x8080_1743, s.chr().profile.as_deref().unwrap()).unwrap().object,
+            };
+            let at = crate::progression::layout::EQUIPPED + 8 * 6;
+            profile[at..at + 8].copy_from_slice(&0xD100_0000_0000_0401u64.to_le_bytes());
+            s.chr_mut().profile_object = Some(profile);
+            element_attack(&d1_rsat::decode(ITEM_ELEMENT_TAG, &item).unwrap().object).unwrap()
+        };
+        assert!(attack > 0, "a level 1 weapon has Attack");
+        let saved = std::env::var_os("D1_WEAPON_ATTACK");
+        std::env::set_var("D1_WEAPON_ATTACK", "1");
         let picked = grant_equipment(&d1_rsat::encode(tag(PEER_TAG), &peer).unwrap().payload);
         let leveled = set_card_level(2);
         let pushed = take_loadout_push();
         TEST_STORE.with(|t| t.set(None));
+        match saved {
+            Some(v) => std::env::set_var("D1_WEAPON_ATTACK", v),
+            None => std::env::remove_var("D1_WEAPON_ATTACK"),
+        }
         picked.unwrap();
         leveled.unwrap();
         let (peer, _, character) = pushed.expect("the level-up's cards");
         let mut want = vec![0u8; WEAPON_TABLE_BYTES];
         write_weapon_table(&mut want, &fixture_weapon_stats(3598).unwrap());
+        set_table_attack(&mut want, attack);
         let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
         let peer = d1_rsat::decode(tag(PEER_TAG), &peer).unwrap().object;
         let character = d1_rsat::decode(tag(CARD_TAG), &character).unwrap().object;
