@@ -17,8 +17,8 @@
 //            its objective.
 //   table    D1_SCRIPTS_NEAREST_ORDERS: only for a squad that would get no task without it: the task precomputed from the packages'
 //            own positions for this squad on this objective (tools/nearest-orders.mjs). It can also give a squad with no objective one.
-//   only     the objective has one task, so there is nothing to choose. The ten squads of known-orders.tsv with such an objective all have
-//            that task, and none of the squads rule "first" sent to the wrong room is on one. A transport (dropship in its name) gets none.
+//            (Not a rule: "the objective has one task, so take it". Ten squads of known-orders.tsv have that task, but 24 that the
+//            rules put on such an objective are placed with none.)
 //   nearest  needs positions for the squad's spawn points and for the firing areas of each task's options; picks the task whose areas
 //            are nearest the squad's spawn centroid, skipping tasks whose areas cannot hold the squad (sum of max_live < bodies where
 //            every option has a limit). The content export carries no positions today, so the host gives no geometry and this rule
@@ -356,9 +356,6 @@ export class DefaultTask {
     } else if (tasks[ordered]) {
       hit = { index: ordered };
       rule = "nearest, table";
-    } else if (named && tasks.length === 1 && !/dropship/i.test(row.name)) {
-      hit = { index: 0 };
-      rule = "only";
     } else if ((hit = pickNearestTask(tasks, row, bodies, this.geometry))) {
       rule = "nearest";
     } else if (!this.first) {
@@ -379,7 +376,7 @@ export class DefaultTask {
 
   // Per-run summary for tools/task-report.mjs: one count per distinct squad placed, by how it got its task.
   summary() {
-    const out = { known: 0, name: 0, only: 0, first: 0, nearest: 0, none: 0, noObjective: [], objective: {}, placed: 0, placements: 0, script: 0 };
+    const out = { known: 0, name: 0, first: 0, nearest: 0, none: 0, noObjective: [], objective: {}, placed: 0, placements: 0, script: 0 };
     for (const s of this.stats.values()) {
       out.placed += 1;
       out.placements += s.placements;
