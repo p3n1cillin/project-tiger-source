@@ -36,6 +36,25 @@ class ItemManagerTests(unittest.TestCase):
                     im.next_soid({}, b"")
                 self.assertEqual(state.read_bytes(), old)
 
+    def test_bad_post_bodies_are_refused_before_dispatch(self):
+        im = self.im
+        handler = object.__new__(im.Handler)
+        for path, bad, action in [
+            ("/api/keep", [], "keep"), ("/api/keep", {"unexpected": 1}, "keep"),
+            ("/api/give", {}, "give"), ("/api/equip", {"slot": False}, "equip"),
+            ("/api/talent", {"slot": 1, "node": 0.5}, "choose_talent"),
+            ("/api/xp", {"kind": "guardian"}, "set_xp"),
+            ("/api/name", {"name": [], "clan": ""}, "set_name"),
+        ]:
+            handler.path = path
+            with self.subTest(path=path, bad=bad), mock.patch.object(im, action) as fn:
+                with self.assertRaises(im.BadRequest):
+                    handler._route(bad)
+                fn.assert_not_called()
+        im.validate_post("/api/give", {"content": "12", "quantity": 1})
+        im.validate_post("/api/select", {})
+        im.validate_post("/api/name", {"name": "", "clan": ""})
+
     def test_place_of_and_buckets(self):
         self.assertEqual(self.im.place_of({"type": "Auto Rifle", "name": "Khvostov"}), "weapons")
         # An unnamed item has no type: the game's bucket decides.

@@ -2148,6 +2148,45 @@ def audited(action, item, fn, *args):
     return out
 
 
+# Required and optional JSON fields. Keep and name-fetch deliberately take an empty object.
+_POST_FIELDS = {
+    "/api/give": ({"content": int}, {"quantity": int, "level": int}),
+    "/api/remove": ({"slot": int}, {}), "/api/equip": ({"slot": int}, {}),
+    "/api/talent": ({"slot": int, "node": int}, {}),
+    "/api/keep": ({}, {}), "/api/names/fetch": ({}, {}),
+    "/api/guardians/restore": ({"file": str}, {}),
+    "/api/select": ({}, {"key": (str, type(None))}),  # an empty selection clears the picker
+    "/api/player-name": ({"name": str}, {}),
+    "/api/name": ({"name": str, "clan": str}, {}),
+    "/api/xp": ({"kind": str, "value": int}, {}),
+}
+
+
+def validate_post(path, body):
+    if not isinstance(body, dict):
+        raise BadRequest("expected a JSON object")
+    if path not in _POST_FIELDS:
+        return
+    required, optional = _POST_FIELDS[path]
+    if not required.keys() <= body.keys() or body.keys() - required.keys() - optional.keys():
+        raise BadRequest("unexpected or missing field")
+    for key, value in body.items():
+        expected = required.get(key) or optional[key]
+        if expected is int:
+            # Keep decimal-string compatibility, but do not coerce booleans or fractions.
+            if type(value) is int:
+                continue
+            if isinstance(value, str):
+                try:
+                    int(value, 10)
+                    continue
+                except ValueError:
+                    pass
+        elif isinstance(value, expected):
+            continue
+        raise BadRequest("bad " + key)
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 60 if HOSTED else None  # a stalled client does not hold a hosted thread for ever
 
@@ -2291,10 +2330,8 @@ class Handler(BaseHTTPRequestHandler):
             if HOSTED and self.path in ("/api/names/fetch", "/api/player-name", "/api/name"):
                 return self._send(403, NOT_AVAILABLE)
             try:
-                body = json.loads(raw or b"{}")
+                body = json.loads(raw)
             except ValueError:
-                if not HOSTED:
-                    raise
                 return self._send(400, {"ok": False, "error": "bad request"})
             with LOCK:
                 out = self._route(body)
@@ -2312,6 +2349,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _route(self, body):
         """The answer for one POST, or None for a path that is not a route. Runs under LOCK; the caller sends it."""
+        validate_post(self.path, body)
         if self.path == "/api/give":
             level = max(1, min(MAX_LIGHT_LEVEL, int(body.get("level", 60))))
             content = int(body["content"])
