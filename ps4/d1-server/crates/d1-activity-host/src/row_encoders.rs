@@ -360,6 +360,50 @@ pub fn set_countdown_command(image: &mut [u8], seconds: f64, start: u32, stopped
     let rate = if stopped.is_some() { 0.0 } else { 1.0 };
     put_timer_payload(image, 0x40, ObjectTimer { active: true, running: true, max, offset: gone, start: start + gone, rate });
 }
+
+/// Add an object timer (`0x808027E9`) to an image's command list, after the commands already in it (the
+/// device, an interactable placement). False when the list is full or the image too short.
+pub fn push_timer_command(image: &mut [u8], t: ObjectTimer) -> bool {
+    let n = u32_at(image, COMMAND_COUNT).unwrap_or(0) as usize;
+    let at = COMMAND_FIRST + n * COMMAND_STRIDE;
+    if n >= COMMAND_CAPACITY || image.len() < at + 0x10 + 36 {
+        return false;
+    }
+    put_u32(image, COMMAND_COUNT, n as u32 + 1);
+    let end = (at + COMMAND_STRIDE).min(image.len());
+    image[at..end].fill(0);
+    put_u32(image, at, TAG_COUNTDOWN_COMMAND);
+    put_timer_payload(image, at + 0x10, t);
+    true
+}
+
+/// An object's timer as the client is to hold it, from the script runner's `objectTimer` state
+/// (`{active, running?: {seconds, rate, startedAt}}`, `seconds` the time left at `startedAt`). The state
+/// does not carry the timer's whole length, so that is the most time left seen since it was activated
+/// (`prev`): a script activates a timer at its full length. A stopped timer keeps what it showed.
+fn object_timer(state: &Value, prev: Option<ObjectTimer>, stamp: u32) -> ObjectTimer {
+    let idle = ObjectTimer { active: false, running: false, max: 0, offset: 0, start: 0, rate: 0.0 };
+    if !state.get("active").and_then(Value::as_bool).unwrap_or(false) {
+        return idle;
+    }
+    let prev = prev.filter(|p| p.active);
+    if let Some(r) = state.get("running").filter(|r| !r.is_null()) {
+        let left = (r.get("seconds").and_then(Value::as_f64).unwrap_or(0.0) * f64::from(crate::script_bridge::TICK_HZ)).round().max(0.0) as u32;
+        let max = prev.map_or(left, |p| p.max.max(left));
+        let start = r.get("startedAt").and_then(Value::as_u64).map_or(stamp, |t| t as u32);
+        let rate = r.get("rate").and_then(Value::as_f64).unwrap_or(1.0) as f32;
+        return ObjectTimer { active: true, running: true, max, offset: max - left, start, rate };
+    }
+    match prev {
+        Some(p) if p.running => {
+            let shown = f64::from(p.offset) + f64::from(stamp.saturating_sub(p.start)) * f64::from(p.rate);
+            ObjectTimer { running: false, offset: shown.clamp(0.0, f64::from(p.max)) as u32, start: stamp, rate: 0.0, ..p }
+        }
+        Some(p) => p,
+        None => ObjectTimer { active: true, ..idle },
+    }
+}
+
 /// A predicate of an object filter: the players holding an activity flag. 8 bytes: `+0` i8 value,
 /// `+4` the flag's raw u32 name hash.
 pub const TAG_FLAG_PREDICATE: u32 = 0x8080_0952;
@@ -368,6 +412,7 @@ pub const TAG_FLAG_PREDICATE: u32 = 0x8080_0952;
 const COMMAND_COUNT: usize = 0x20;
 const COMMAND_FIRST: usize = 0x30;
 const COMMAND_STRIDE: usize = 0x40;
+const COMMAND_CAPACITY: usize = 3;
 /// An object filter image's predicate list (`0x808042E0`): the count at `+0`, then up to eight
 /// typed values of 0x30 bytes from `+0x10` (tag at `+0`, payload at `+0x10`).
 const FILTER_FIRST: usize = 0x10;
@@ -689,6 +734,8 @@ pub struct RowEncoders {
     filter_flags: HashMap<RowKey, Vec<u32>>,
     placements: HashMap<RowKey, RowKey>,
     placements_logged: HashSet<(RowKey, RowKey)>,
+    /// Each object's timer as last sent, with the incarnation it belongs to (`objectTimer`).
+    object_timers: HashMap<RowKey, (u32, ObjectTimer)>,
     unencoded: HashSet<(String, String)>,
 }
 
@@ -717,6 +764,7 @@ impl RowEncoders {
             filter_flags: HashMap::new(),
             placements: HashMap::new(),
             placements_logged: HashSet::new(),
+            object_timers: HashMap::new(),
             unencoded: HashSet::new(),
         }
     }
@@ -780,6 +828,7 @@ impl RowEncoders {
         self.filter_flags.clear();
         self.placements.clear();
         self.placements_logged.clear();
+        self.object_timers.clear();
     }
 
     /// The cinematic rows last encoded as playing.
@@ -1037,7 +1086,7 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_OBJECT) {
                     return e;
                 }
-                let known: &[&str] = if self.interactable { &["incarnation", "present", "device", "interactable", "countdown"] } else { &["incarnation", "present", "device", "countdown"] };
+                let known: &[&str] = if self.interactable { &["incarnation", "present", "device", "interactable", "countdown", "objectTimer"] } else { &["incarnation", "present", "device", "countdown", "objectTimer"] };
                 self.note_fields(kind, state, known);
                 // D1_AH_SCRIPTS_INTERACTABLE: the placement's mission-interactable command, from
                 // the script's own set_enabled_player_filter / set_disabled_player_filter.
@@ -1059,6 +1108,13 @@ impl RowEncoders {
                 let incarnation = state.get("incarnation").and_then(Value::as_u64).unwrap_or(1) as u32;
                 put_u32(&mut image, 0, incarnation.max(1));
                 image[8] = u8::from(state.get("present").and_then(Value::as_bool).unwrap_or(false));
+                // The object's own timer (`objective_timer` in the scripts), behind the countdown knob.
+                let timer = state.get("objectTimer").filter(|t| !t.is_null() && object_countdown_knob()).map(|t| {
+                    let prev = self.object_timers.get(&key).filter(|(i, _)| *i == incarnation).map(|(_, t)| *t);
+                    let t = object_timer(t, prev, ctx.stamp_tick);
+                    self.object_timers.insert(key, (incarnation, t));
+                    t
+                });
                 // F41: a device's position. The step schedule's activation of the Breach props
                 // (agr-b-activate-c.txt, from the 01.24 reference, JOIN210: the command that opens the
                 // grey barrier) is `+4` = 1 and one command in the block at `+0x20`: count 1 at
@@ -1103,7 +1159,7 @@ impl RowEncoders {
                     let start = cd.get("startTick").and_then(Value::as_u64).map_or(ctx.stamp_tick, |t| t as u32);
                     let stopped = cd.get("stopped").filter(|s| !s.is_null()).map(|s| s.get("elapsed").and_then(Value::as_f64).unwrap_or(0.0));
                     set_countdown_command(&mut image, seconds, start, stopped);
-                } else if object_empty_command() && image.len() >= 0x34 && u32_at(&image, 0x20) == Some(0) {
+                } else if timer.is_none() && object_empty_command() && image.len() >= 0x34 && u32_at(&image, 0x20) == Some(0) {
                     // F52 (A/B, D1_AH_OBJECT_EMPTY_COMMAND=1): every Breach object the live host sent
                     // (the seven tripwires among them, 581 s) had one command of no type: count 1
                     // at +0x20, tag 0xFFFFFFFF at +0x30. Ours had none, and the tripwires drew no
@@ -1111,6 +1167,11 @@ impl RowEncoders {
                     // inferred, so this stays a lab experiment until a run shows the beams.
                     put_u32(&mut image, 0x20, 1);
                     put_u32(&mut image, 0x30, u32::MAX);
+                }
+                if let Some(t) = timer {
+                    if !push_timer_command(&mut image, t) {
+                        self.not_encoded(kind, "objectTimer (the command list is full)");
+                    }
                 }
                 with_a(TAG_OBJECT, image)
             }
@@ -1545,6 +1606,47 @@ fn object_default() -> Vec<u8> {
     b[8] = 1;
     put_ref(&mut b, 0xC, None);
     b
+}
+
+#[cfg(test)]
+mod object_timer_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_timer_fills_drains_and_stops_where_it_stands() {
+        let run = |left: f64, rate: f64, at: u32| json!({"active": true, "running": {"seconds": left, "rate": rate, "startedAt": at}});
+        // Test lengths: a 20 s timer started at tick 100, turned back after 5 s, stopped 2 s later.
+        let a = object_timer(&run(20.0, 1.0, 100), None, 100);
+        assert_eq!(a, ObjectTimer { active: true, running: true, max: 200, offset: 0, start: 100, rate: 1.0 });
+        let b = object_timer(&run(15.0, -1.0, 150), Some(a), 150);
+        assert_eq!((b.max, b.offset, b.start, b.rate), (200, 50, 150, -1.0));
+        let c = object_timer(&json!({"active": true}), Some(b), 170);
+        assert_eq!(c, ObjectTimer { active: true, running: false, max: 200, offset: 30, start: 170, rate: 0.0 });
+        assert_eq!(object_timer(&json!({"active": true}), Some(c), 400), c, "a stopped timer stays put");
+        assert!(!object_timer(&json!({"active": false}), Some(c), 400).active);
+        // A new, shorter timer after the old one was cleared takes its own length.
+        let off = object_timer(&json!({"active": false}), Some(c), 400);
+        assert_eq!(object_timer(&run(3.0, 1.0, 500), Some(off), 500).max, 30);
+    }
+
+    #[test]
+    fn a_timer_rides_beside_the_device_command() {
+        let mut image = object_default();
+        assert!(set_device_command(&mut image, DEVICE_ARMED));
+        let device = image[0x30..0x70].to_vec();
+        let t = ObjectTimer { active: true, running: true, max: 200, offset: 50, start: 150, rate: -1.0 };
+        assert!(push_timer_command(&mut image, t));
+        assert_eq!(u32_at(&image, COMMAND_COUNT), Some(2));
+        assert_eq!(&image[0x30..0x70], &device[..], "the device command is untouched");
+        assert_eq!(u32_at(&image, 0x70), Some(TAG_COUNTDOWN_COMMAND));
+        assert_eq!((image[0x80], image[0x84]), (1, 1));
+        let ints: Vec<u32> = (0..5).filter_map(|k| u32_at(&image, 0x88 + 4 * k)).collect();
+        assert_eq!(ints, [0, 200, 50, 150, 150], "min, max, offset, base, start");
+        assert_eq!(&image[0x9C..0xA0], &(-1.0f32).to_le_bytes());
+        assert!(push_timer_command(&mut image, t));
+        assert!(!push_timer_command(&mut image, t), "three commands is the list");
+    }
 }
 
 #[cfg(test)]
