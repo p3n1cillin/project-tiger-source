@@ -36,7 +36,7 @@ export class ArenaAssist {
     for (const b of bundles) {
       for (const r of b.rows) {
         const name = String(r.name ?? "");
-        if (r.typeId === types.Squad && /boss|sniper/.test(name)) this.stay.add(this.key(b.bundle, r.typeIndex));
+        if (r.typeId === types.Squad && /^sq_(boss|skolas)|sniper/.test(name)) this.stay.add(this.key(b.bundle, r.typeIndex));
         if (r.typeId !== types.Object) continue;
         if (/\.o_twist_disarm_[a-z]$/.test(name)) this.mines.add(this.key(b.bundle, r.typeIndex));
         else if (/destroy[a-z_]*\._objects\[\d+\]$/.test(name)) this.destroy.add(this.key(b.bundle, r.typeIndex));

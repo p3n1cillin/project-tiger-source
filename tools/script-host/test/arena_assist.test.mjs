@@ -26,6 +26,8 @@ const bundles = [{
     { typeId: 1, typeIndex: 40, name: "acolyte_squads[0]" },
     { typeId: 1, typeIndex: 41, name: "hobgoblin_sniper_squads[0]" },
     { typeId: 1, typeIndex: 42, name: "sq_boss_urox" },
+    { typeId: 1, typeIndex: 43, name: "sq_skolas" },
+    { typeId: 1, typeIndex: 44, name: "add_boss_squads[0]" },
   ],
 }];
 const make = () => {
@@ -87,12 +89,12 @@ describe("arena assist", () => {
     assert.equal(a.apply([obj(10, 1)])[0].state.countdown.seconds, 30);
   });
 
-  it("sends out a squad the script gave no task, but not a sniper or boss squad", () => {
+  it("sends out a squad the script gave no task, a boss's helpers too, but not a sniper or a boss", () => {
     const { a } = make();
     a.tick(0);
-    a.apply([40, 41, 42].map((i) => ({ item: { bundle: B, typeId: 1, typeIndex: i }, kind: "squad", state: { placedAt: 1, objective: { bundle: B, typeId: 3, typeIndex: 5 } } })));
+    a.apply([40, 41, 42, 43, 44].map((i) => ({ item: { bundle: B, typeId: 1, typeIndex: i }, kind: "squad", state: { placedAt: 1, objective: { bundle: B, typeId: 3, typeIndex: 5 } } })));
     const out = a.tick(25);
-    assert.deepEqual(out.map((c) => [c.item.typeIndex, c.state.task, c.state.taskInfluencer]), [[40, 2, 3]]);
+    assert.deepEqual(out.map((c) => [c.item.typeIndex, c.state.task, c.state.taskInfluencer]), [[40, 2, 3], [44, 2, 3]]);
   });
 
   it("leaves a boss squad on boss_task", () => {
