@@ -214,7 +214,7 @@ static struct {
     struct { const Target* t; u64 sync; } pend[32];  // targets of the passes pass_pend is about, and g_sync when their writes began
     int npend;
     u64 pass_sync;                      // g_sync when the open pass began
-    u64 dma_bar_saved, ds_new, ds_reuse, ds_full, tex_row_copies, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
+    u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
     u64 snap_reuse, snap_fail, ce_fail, ce_flat, flat_fills, flat_dwords_total, flat_bad;
     struct { u64 base, nb, batch, gen; u32 bytes; } snapc[4096];  // buffers copied in this batch (gen: the table dump copied from)
@@ -332,6 +332,31 @@ static int same_images(const VkDescriptorImageInfo* a, const VkDescriptorImageIn
         if (a[i].sampler != b[i].sampler || a[i].imageView != b[i].imageView || a[i].imageLayout != b[i].imageLayout) return 0;
     return 1;
 }
+// Descriptor sets already written this batch, found by what they hold, so draws that go back and forth between
+// materials share them (the idea is Excellence308's). One entry per hash bucket: a newer set takes the place.
+// Views and samplers are not destroyed while a batch that names them is being recorded, so a handle means one object.
+// D1_DESC_CACHE=0: only the draw before's set is reused.
+#define DS_CACHE 2048
+typedef struct { VkDescriptorSet set; u64 batch, hash; int n; u32 bind[BIND_COUNT]; VkDescriptorImageInfo ii[BIND_COUNT]; } DsEnt;
+static u64 ds_hash(const u32* bind, const VkDescriptorImageInfo* ii, int n) {
+    u64 h = 0xcbf29ce484222325ull ^ (u64)n;
+    for (int i = 0; i < n; i++) {
+        h = (h ^ (u64)ii[i].imageView ^ ((u64)bind[i] << 56)) * 0x100000001b3ull;
+        h = (h ^ (u64)ii[i].sampler) * 0x100000001b3ull;
+    }
+    return h ^ (h >> 29);
+}
+// The entry hash h falls in; NULL when the cache is off.
+static DsEnt* ds_entry(u64 h) {
+    static DsEnt* t;
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_DESC_CACHE");
+        on = (!e || strcmp(e, "0")) && (t = calloc(DS_CACHE, sizeof *t));
+    }
+    return on ? &t[h & (DS_CACHE - 1)] : NULL;
+}
+
 // The thread recording a draw (it holds D.m), 0 none: not a __thread flag, which is a function call
 // per access with MinGW. Only that thread's own id can compare equal.
 static u64 g_holder;
@@ -3595,26 +3620,41 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             return;
         }
     }
+    u64 dh = 0;
+    DsEnt* de = NULL;
     if (D.last_set && D.last_set_batch == D.flushes && D.last_nw == nw && !memcmp(D.last_bind, bind, nw * sizeof bind[0]) &&
         same_images(D.last_ii, ii, nw)) {
         set = D.last_set;
         D.ds_reuse++;
     } else {
-        VkDescriptorSetAllocateInfo dai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, D.dpool, 1, &D.dsl};
-        if (vkAllocateDescriptorSets(D.dev, &dai, &set)) {
-            // this batch's sets are used up: submit it (without waiting for the GPU) and redo the
-            // draw in the next one
-            D.ds_full++;
-            flush_locked_mode(0);
-            __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
-            d1_draw_execute(ctx, sh, uc, vs, ps, di);
-            return;
+        dh = ds_hash(bind, ii, nw);
+        de = ds_entry(dh);
+        if (de && de->set && de->batch == D.flushes && de->hash == dh && de->n == nw && !memcmp(de->bind, bind, nw * sizeof bind[0]) &&
+            same_images(de->ii, ii, nw)) {
+            set = de->set;
+            D.ds_cached++;
+        } else {
+            VkDescriptorSetAllocateInfo dai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, D.dpool, 1, &D.dsl};
+            if (vkAllocateDescriptorSets(D.dev, &dai, &set)) {
+                // this batch's sets are used up: submit it (without waiting for the GPU) and redo the
+                // draw in the next one
+                D.ds_full++;
+                flush_locked_mode(0);
+                __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
+                d1_draw_execute(ctx, sh, uc, vs, ps, di);
+                return;
+            }
+            D.ds_new++;
+            VkWriteDescriptorSet wr[BIND_COUNT];
+            for (int i = 0; i < nw; i++)
+                wr[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, bind[i], 0, 1, dtype[i], &ii[i], NULL, NULL};
+            if (nw) vkUpdateDescriptorSets(D.dev, (u32)nw, wr, 0, NULL);
+            if (de) {
+                de->set = set; de->batch = D.flushes; de->hash = dh; de->n = nw;
+                memcpy(de->bind, bind, nw * sizeof bind[0]);
+                memcpy(de->ii, ii, nw * sizeof ii[0]);
+            }
         }
-        D.ds_new++;
-        VkWriteDescriptorSet wr[BIND_COUNT];
-        for (int i = 0; i < nw; i++)
-            wr[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, bind[i], 0, 1, dtype[i], &ii[i], NULL, NULL};
-        if (nw) vkUpdateDescriptorSets(D.dev, (u32)nw, wr, 0, NULL);
         D.last_set = set; D.last_set_batch = D.flushes; D.last_nw = nw;
         memcpy(D.last_bind, bind, nw * sizeof bind[0]);
         memcpy(D.last_ii, ii, nw * sizeof ii[0]);
@@ -4196,8 +4236,8 @@ void d1_draw_stats(void) {
     d1_log("[draw] command-processor writes put in order through the upload ring: %lu", D.cp_staged);
     d1_log("[draw] pipelines: %lu built on worker threads, %lu taken from the driver's cache at once, %lu built on the GPU thread; %lu draws skipped while theirs was being built",
            D.pipe_async, D.pipe_cached, D.pipe_sync, D.pipe_skips);
-    d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
-           D.ds_new, D.ds_reuse, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
+    d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
+           D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
            (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)g_didx_hits, (unsigned long)g_didx_walks);
     d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_binds_skipped);
