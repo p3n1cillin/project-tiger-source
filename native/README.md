@@ -82,10 +82,14 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 3. Point the script at d1native instead of shadPS4, in `~/.config/d1reimagined/linux.env`:
 
    ```
-   D1_EMU_BIN=/path/to/d1native/d1native-emu.sh
+   D1_EMU_BIN=/path/to/project-tiger-source/native/d1native-emu.sh
    D1_PLAYER_NAME=YourGuardian
    D1_LAUNCHER_ITEMS_PORT=8778      # optional: the item manager on Our servers (F10 > Tester)
    ```
+
+   If you run the Linux release ZIP rather than the source checkout, set `D1_USE_OWN=1`
+   in the same file. This also keeps your own `D1_SRC`, `D1_EMU` and `D1_SERVER_BIN`;
+   configure those for your build instead of relying on the ZIP defaults.
 
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
@@ -267,7 +271,8 @@ To use the This PC servers, let `d1-linux.sh` start them and run d1native in pla
 emulator:
 
 ```
-D1_EMU_BIN=$HOME/Projects/Destiny1Native/d1native/d1native-emu.sh  path/to/project-tiger-source/linux/d1-linux.sh run
+# From the root of the source checkout, after configuring linux.env as above:
+./linux/d1-linux.sh run
 ```
 
 `d1native-emu.sh` takes the client patch (`-p`) and the game folder (`-g`) that d1-linux.sh
