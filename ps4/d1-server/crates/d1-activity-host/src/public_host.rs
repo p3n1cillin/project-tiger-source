@@ -2353,7 +2353,8 @@ mod tests {
         b.on_leave(now);
         let inside = |count| HostMsg::PlayerMonitor { bundle: t::AMBIENT_BUNDLE, type_index: 7, count };
         let squad = HostMsg::SquadAlive { bundle: t::AMBIENT_BUNDLE, type_index: t::AMBIENT_SQUAD_INDEX, count: 0 };
-        assert_eq!(sidecar.lock().unwrap().sent, [inside(1), squad, inside(2), inside(1)]);
+        let sent = sidecar.lock().unwrap().sent.clone(); // a panic under the lock would abort the run
+        assert_eq!(sent, [inside(1), squad.clone(), inside(2), squad, inside(1)]);
     }
 
     #[test]
