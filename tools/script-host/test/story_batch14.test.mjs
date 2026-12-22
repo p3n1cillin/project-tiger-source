@@ -37,6 +37,55 @@ const SOURCE = (what) => `the ${what} the world table and the row names give (no
 
 const STRIKES = [
   {
+    "world": "quest_hydrogen",
+    knob: "D1_SCRIPTS_HYDROGEN",
+    "title": "The Prime's Path",
+    "binder": 1200013536,
+    "phaseBundle": "quest_hydrogen",
+    "start": [
+      "0xae6c430f",
+      "hydrogen_gatehouse_goto_phase"
+    ],
+    "startSlice": 112,
+    "phases": [
+      [
+        "hydrogen_gatehouse_goto_phase",
+        "0xae6c430f"
+      ],
+      [
+        "hydrogen_gatehouse_main_phase",
+        "0xae6c430f"
+      ],
+      [
+        "hydrogen_warbase_main_phase",
+        "0xae6c430f"
+      ],
+      [
+        "hydrogen_warbase_boss_phase",
+        "0x5300f932"
+      ]
+    ],
+    "objectives": [
+      "hydrogen_gatehouse_goto_phase.hydrogen_goto_gatehouse_objective",
+      "hydrogen_gatehouse_main_phase.hydrogen_main_gatehouse_objective",
+      "hydrogen_warbase_main_phase.hydrogen_main_warbase_objective",
+      "hydrogen_warbase_boss_phase.hydrogen_boss_warbase_objective"
+    ],
+    "encounters": {
+      "bundle_844f6b71": 2219797361,
+      "bundle_c16fc9ec": 3245328876
+    },
+    "regions": {
+      "0xae6c430f": [
+        112
+      ],
+      "0x5300f932": [
+        224
+      ]
+    },
+    "minMembers": 8
+  },
+  {
     "world": "quest_oxygen",
     knob: "D1_SCRIPTS_OXYGEN",
     "title": "A New Den",

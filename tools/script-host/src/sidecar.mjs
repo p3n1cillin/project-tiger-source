@@ -106,11 +106,13 @@ export class Sidecar {
         type: "log",
       });
     }
-    let scripts = await this.scriptSet(bs, dir, sharedDir);
-    // #957 Preserve the start-only stub unless the generated quest is requested.
-    if (msg.activity === "quest_oxygen" && env.D1_SCRIPTS_OXYGEN !== "1") scripts = new ScriptSet(bs.api, []);
-    // #956 Preserve the start-only stub unless the generated quest is requested.
-    if (msg.activity === "quest_peekaboo" && env.D1_SCRIPTS_PEEKABOO !== "1") scripts = new ScriptSet(bs.api, []);
+    // #956, #957, #959 Keep the start-only stub until the operator enables a quest.
+    const knob = new Map([
+      ["quest_peekaboo", "D1_SCRIPTS_PEEKABOO"],
+      ["quest_oxygen", "D1_SCRIPTS_OXYGEN"],
+      ["quest_hydrogen", "D1_SCRIPTS_HYDROGEN"],
+    ]).get(msg.activity);
+    let scripts = knob && env[knob] !== "1" ? new ScriptSet(bs.api, []) : await this.scriptSet(bs, dir, sharedDir);
     const incidents = IncidentTable.load(msg.incidents_path);
     const bundlesPath = msg.bundles_path ?? bundlesPathFor(msg.activity, env);
     const bundles = msg.bundles ?? (bundlesPath ? readBundlesFile(bundlesPath) : undefined);
