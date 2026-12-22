@@ -11021,7 +11021,12 @@ content_index	stats
         let wants: Vec<(u8, u16)> = kit[&1].iter().copied().filter(|w| (0x07..=0x0B).contains(&w.0)).chain([(SUBCLASS_BUCKET, STARTING_SUBCLASS[1])]).collect();
         let mut profile = vec![0u8; crate::progression::layout::OBJECT_BYTES];
         let mut look = [0u8; LOOK_BYTES];
+        // Every field filled (the shape of the creation request's own test vector).
+        for (at, b) in look.iter_mut().enumerate().skip(4).take(0x1A) {
+            *b = [4u8, 1, 3, 2][at % 4];
+        }
         look[..3].copy_from_slice(&[1, 1, 1]);
+        look[9] = 0; // the block's pad
         assert!(write_look(&mut profile, &look));
         let mut follow = Vec::new();
         for &(b, content) in &wants {
@@ -11037,6 +11042,7 @@ content_index	stats
         assert_eq!(peer_card_look_fix(&profile), Some(look));
 
         follow_equips(&follow, Some(look)).expect("follows");
+        decoded_cache().lock().unwrap().clear(); // what the codec kept, not what was written
         let after = stored_peer_object().unwrap();
         assert_eq!(after[LOOK_AT..LOOK_AT + LOOK_BYTES], look);
         for &(instance, content, index) in &follow {
