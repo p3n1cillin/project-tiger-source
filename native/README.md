@@ -23,7 +23,8 @@ Tiger's servers, Our servers or This PC) through its own Vulkan renderer: the ga
 shaders are translated to SPIR-V, textures are untiled and uploaded, and the picture can be
 upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
-F10 opens a settings panel. Known problem: native 1440p (use FSR instead).
+F10 opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
+by default. Known problem: native 1440p (use FSR instead).
 
 On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the title screen through
 Vulkan, and reaches Orbit on Our servers through the relay. The Windows launcher runs it with Settings >
@@ -181,7 +182,8 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | emotes | arrow keys | d-pad |
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
-- **Video**: frame rate (30 / 60 / 72 / 120 / 144, applied at once), the frame-rate guard, FSR 1 and
+- **Video**: frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
+  Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
   its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept).
 - **Mouse**: look sensitivity, the multiplier while aiming, menu cursor speed, invert vertical look,
   and mouse play on or off.
@@ -216,6 +218,24 @@ The mouse reaches the game where its own code reads it (Project Tiger's findings
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the
 mouse to player 0's look rates, scaled by the frame's time. The mouse gets no aim assist (as on
 Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen, F12 captures a frame.
+
+### Interpolated rendering (off by default)
+
+`D1_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_INTERP` wins over the
+switch), keeps the simulation at 30 Hz, on the game's elapsed-time clock, and caps only the display:
+`D1_FPS` 30..240, or 0 / "Max" for uncapped. The renderer blends the camera, first-person and world
+poses and material time between ticks, and resets that history on a cut or a change of owner. The
+PS4's own recoil, jump, ground and weapon rules are left as they are. The mouse then uses the game's
+keyboard-and-mouse look for player 0 (no aim assist, zoom accounted for; a controller keeps the
+game's stick response). If the game's code isn't what the hooks expect, the log says so and
+everything works as with it off.
+
+- `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
+- `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
+- `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
+
+The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
+input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
 
@@ -416,6 +436,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
 - `D1_FPS_GUARD=1` / `0`: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. On by default above 60, off at 60 and below.
 - Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, and weapon shot intervals at rates that aren't multiples of 30. `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
+- `D1_CLOCK_CONTINUITY=1`: keep the game's elapsed time (time of day) continuous when the frame rate is changed while it runs.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).
 - `D1_FSR=0`: turn off FSR 1 upscaling. By default, when the window (fullscreen on a 1440p monitor, say) is larger than the game's 1080p picture, the picture is upscaled with AMD FidelityFX Super Resolution 1 (EASU edge-aware upscale, then RCAS sharpening) instead of a plain smooth stretch. `D1_FSR_SHARPNESS` sets the sharpening in stops: 0 is sharpest, 0.25 the default, 1-2 softer. The log shows `[vk] swapchain WxH` and `[vk] FSR output WxH` when it is in use.
 - `D1_FULLSCREEN=1` (any value but 0/false/no/off/windowed, so the launcher's `borderless` works; `D1N_FULLSCREEN` is the same setting under its own name): start in fullscreen (borderless, at the desktop's resolution). **F11** in the
