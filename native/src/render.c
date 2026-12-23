@@ -20,6 +20,7 @@ void d1_gpu_frame_stats(void);
 #include "render_int.h"
 
 #define CACHE (1 << 18)
+#define CACHE_FULL (CACHE * 3 / 4)
 static ShaderEnt* g_cache[CACHE];
 static u64 g_variants, g_stale, g_cache_full, g_shared, g_swept;
 static u32 g_frame;
@@ -93,7 +94,7 @@ static ShaderEnt* lookup(u64 addr, u64 fetch, int stage, u64 key, u64 link) {
     for (u32 i = 0; i < CACHE; i++) {
         ShaderEnt** slot = &g_cache[(h + i) & (CACHE - 1)];
         if (!*slot) {
-            if (g_ncache >= CACHE * 3 / 4) { g_cache_full++; return NULL; }
+            if (g_ncache >= CACHE_FULL) { g_cache_full++; return NULL; }
             *slot = calloc(1, sizeof **slot);
             return *slot;
         }
@@ -293,8 +294,10 @@ static void mark_used(ShaderEnt* e) { if (e->used != g_frame) e->used = g_frame;
 #define SWEEP_IDLE 3600
 static void sweep_shaders(void) {
     static int next = SWEEP_AT;
+    static u32 last;
     g_frame++;
-    if (g_ncache < next) return;
+    if (g_ncache < next || g_frame - last < 600) return;  // a table full of live entries is not walked every frame
+    last = g_frame;
     ShaderEnt** keep = malloc((size_t)g_ncache * sizeof *keep);
     if (!keep) return;
     int n = 0;
@@ -302,7 +305,7 @@ static void sweep_shaders(void) {
         ShaderEnt* e = g_cache[i];
         if (!e) continue;
         if (g_frame - e->used < SWEEP_IDLE) keep[n++] = e;
-        else if (e->canon) free(e);  // one without canon is what the others were copied from
+        else if (e->canon || e->status == ST_FAIL) free(e);  // the rest are what the others were copied from
     }
     memset(g_cache, 0, sizeof g_cache);
     for (int i = 0; i < n; i++) {
@@ -314,7 +317,7 @@ static void sweep_shaders(void) {
     memset(g_prev, 0, sizeof g_prev);
     g_swept += (u64)(g_ncache - n);
     g_ncache = n;
-    next = n + SWEEP_AT;
+    next = n + SWEEP_AT < CACHE_FULL ? n + SWEEP_AT : CACHE_FULL;
 }
 
 // Compare the cached key against live registers in place. On a hit there is no
