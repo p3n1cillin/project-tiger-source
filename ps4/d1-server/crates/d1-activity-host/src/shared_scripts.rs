@@ -79,9 +79,11 @@ const WORLD_BLOCK: usize = BLOCKS - 1;
 /// Who owns each area of a shared world.
 ///
 /// The live hosts granted a lone player every area, and a player who joined another's instance only
-/// the area it was in, with that area's next sequence number; an area taken away went out as
-/// machine 0, sequence 0 (notes/ps4-56578-public-bubble-join-2026-11-06.md). The earliest member
-/// starts as every area's owner and keeps one until it is elsewhere and another member is in it.
+/// the area it was in, with that area's next sequence number
+/// (notes/ps4-56578-public-bubble-join-2026-11-06.md). The earliest member starts as every area's
+/// owner and keeps one until it is elsewhere and another member is in it. An area is taken away
+/// with `applied` set: to the game any new sequence number, 0 too, is a grant it takes up on entering
+/// the area, and only `applied` ends one (eboot 0x2A1AB0, #1306).
 #[derive(Default)]
 struct Areas {
     /// The world these grants are for, and its list's own table.
@@ -159,7 +161,10 @@ impl Areas {
                     }
                     entry[8..10].copy_from_slice(&seq.to_le_bytes());
                 }
-                None => entry.fill(0),
+                None => {
+                    entry.fill(0);
+                    entry[10] = u8::from(told >> i & 1 == 1);
+                }
             }
         }
         Some(table)
@@ -588,6 +593,7 @@ mod tests {
 
     fn entry(t: &SensorAuthority, block: usize) -> (u8, u16) {
         let e = 4 + 12 * block;
+        assert_eq!(t.image[e + 10] == 1, t.changed >> block & 1 == 1 && t.image[e] == 0, "applied: taken away, and only then");
         (t.image[e], u16::from_le_bytes([t.image[e + 8], t.image[e + 9]]))
     }
 
@@ -609,7 +615,7 @@ mod tests {
         assert_eq!(areas.settle(&[A, B]), [A, B]);
         let (a, b) = (areas.table(A).unwrap(), areas.table(B).unwrap());
         assert_eq!((entry(&a, 7), entry(&a, 8), entry(&a, WORLD_BLOCK)), ((0, 0), (0xAA, 1), (0xAA, 1)), "taken away");
-        assert_eq!((b.changed, entry(&b, 7)), (1 << 7, (0xBB, 2)), "only the area it is in, with its next sequence");
+        assert_eq!((b.changed, entry(&b, 7), entry(&b, 8)), (1 << 7, (0xBB, 2), (0, 0)), "only the area it is in, with its next sequence");
         assert!(areas.runs_its_area(A) && areas.runs_its_area(B));
 
         // A comes back: B keeps it. B follows to 8, which A left for 7: they swap.
