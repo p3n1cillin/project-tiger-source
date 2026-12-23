@@ -62,6 +62,11 @@ int d1vk_geo_index_again(u64 addr, u64 len, VkBuffer* buf, u64* off);  // the sa
 u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl);   // end of batch tl: copy what is queued
 void d1vk_geo_submit(u64 done, u64 tl);            // before batch tl is submitted
 void d1vk_geo_stats(double secs);
+#define D1VK_SLOTS 16                                 // batches that may be on the GPU at once (draw.c)
+int d1vk_mirrored(u64 addr);                          // in the map kept in the GPU's own memory (PCs with little RAM)
+u64 d1vk_mirror_size(void);
+int d1vk_mirror_index(u64 addr, u64 len, VkBuffer* buf, u64* off);  // binds an index buffer from there; 0: not in it
+VkCommandBuffer d1vk_mirror_record(u32 slot);         // after d1vk_geo_submit: what to submit right before the batch, or NULL
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off);
 
 // draw.c

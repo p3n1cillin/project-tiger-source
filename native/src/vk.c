@@ -67,8 +67,9 @@ static struct {
     u32 disp_w, disp_h;
     // guest memory
     u64 import_align;
-    struct Import { u64 va, len, dev; VkBuffer buf; VkDeviceMemory mem; int seen, bk; u64 bk_off; } imp[MAX_IMPORTS];
+    struct Import { u64 va, len, dev; VkBuffer buf; VkDeviceMemory mem; int seen, bk, mirror; u64 bk_off; } imp[MAX_IMPORTS];
     int nimp;
+    int shown;  // the first picture is on screen
     u64 imp_gen;
     u64 imported_bytes;
     VkBuffer table_buf;
@@ -458,11 +459,204 @@ static void geo_drop_page(u32 p, int why) {
     // batches up to the one being recorded may still read the slot
     geo_free_slot(s, geo.cur_tl);
 }
+// ------------------------------------------------------------------------------------------
+// The mirror, for PCs with little memory. Windows shares at most half of the RAM with the GPU: with 8 GB, the game's
+// 3.4 GB do not fit next to everything else, and AMD's driver refuses the rest and then crashes. There the largest map
+// (the 2 GB the levels stream into) is not shared but has a buffer in the GPU's own memory. The pages a batch reads are
+// copied there from the CPU right before it, and again once the CPU has written them (the write watch above). The GPU
+// never writes this map: d1_vk_guest_buffer refuses it, so labels and copies into it go through the CPU.
+enum { MP_NONE, MP_QUEUED, MP_ONCE, MP_VALID };  // once: queued, but the CPU is about to write it unseen by the watch
+#define MIRROR_MIN (1ull << 30)
+#define MIRROR_STAGE (4u << 20)  // per batch slot
+#define MIRROR_PAGES (MIRROR_STAGE / GEO_PAGE)
+static struct {
+    u64 va, len, dev;
+    VkBuffer buf, sbuf;
+    VkDeviceMemory mem, smem;
+    u8 *st, *smap;
+    u64* used;   // per page: the batch that named it last
+    u32* queue;  // pages; one no longer queued is passed over
+    u32 n, nqueue, nvalid;
+    VkCommandPool pool;
+    VkCommandBuffer cb[D1VK_SLOTS];
+    VkFence fence;
+    u64 copied, waits;
+} mir;  // under geo.m
+int d1vk_mirrored(u64 addr) { return addr - mir.va < mir.len; }
+u64 d1vk_mirror_size(void) { return mir.len; }
+static u32 mir_page(u64 p) { return (u32)(p - (mir.va >> D1_GPU_PAGE_SHIFT)); }
+static void mir_forget(u32 i, int st) {
+    u64 p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
+    if (mir.st[i] == MP_VALID) { mir.nvalid--; geo.tracked[p >> 6] &= ~(1ull << (p & 63)); }
+    mir.st[i] = st;
+}
+static void mir_queue(u32 i) {
+    if (mir.nqueue == 2 * mir.n) return;  // stays MP_NONE: queued by the next draw that names it
+    mir_forget(i, MP_QUEUED);
+    mir.queue[mir.nqueue++] = i;
+}
+static void mir_use(u64 addr, u64 len) {
+    if (!d1vk_mirrored(addr)) return;  // given back meanwhile
+    u64 end = mir.va + mir.len;
+    if (len > end - addr) len = end - addr;
+    if (!len) return;
+    for (u32 i = mir_page(addr >> D1_GPU_PAGE_SHIFT), e = mir_page((addr + len - 1) >> D1_GPU_PAGE_SHIFT); i <= e; i++) {
+        mir.used[i] = geo.cur_tl;
+        if (mir.st[i] == MP_NONE) mir_queue(i);
+    }
+}
+// the CPU wrote a page the batch being recorded may already read, or one it doesn't
+static void mir_written(u32 i) {
+    if (mir.st[i] != MP_VALID) return;
+    if (mir.used[i] == geo.cur_tl) mir_queue(i);
+    else mir_forget(i, MP_NONE);
+}
+static void mir_drop(u64 p, int why) {
+    u32 i = mir_page(p);
+    if (why != GD_UNMAP && (mir.st[i] == MP_QUEUED || mir.st[i] == MP_ONCE)) mir.st[i] = MP_ONCE;
+    else mir_forget(i, MP_NONE);
+}
+// an index buffer in the mirror: where to bind it
+int d1vk_mirror_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    if (!d1vk_mirrored(addr) || len > mir.va + mir.len - addr) return 0;
+    pthread_mutex_lock(&geo.m);
+    mir_use(addr, len);
+    pthread_mutex_unlock(&geo.m);
+    *buf = mir.buf;
+    *off = addr - mir.va;
+    return 1;
+}
+// Up to one slot's staging memory of queued pages. Returns how many.
+static u32 mir_stage(u32 slot, VkBufferCopy* c, u32* nc) {
+    u32 n = 0;
+    u64 so = (u64)slot * MIRROR_STAGE;
+    *nc = 0;
+    pthread_mutex_lock(&geo.m);
+    while (mir.nqueue && n < MIRROR_PAGES) {
+        u32 i = mir.queue[--mir.nqueue];
+        if (mir.st[i] != MP_QUEUED && mir.st[i] != MP_ONCE) continue;
+        u64 o = (u64)i * GEO_PAGE, p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
+        int watched = !geo_watch_reset(mir.va + o, GEO_PAGE);  // before the copy: a write from here on is seen
+        memcpy(mir.smap + so + (u64)n * GEO_PAGE, (void*)(mir.va + o), GEO_PAGE);
+        if (mir.st[i] == MP_ONCE || !watched) mir.st[i] = MP_NONE;
+        else { mir.st[i] = MP_VALID; mir.nvalid++; geo.tracked[p >> 6] |= 1ull << (p & 63); }
+        c[(*nc)++] = (VkBufferCopy){so + (u64)n++ * GEO_PAGE, o, GEO_PAGE};
+    }
+    pthread_mutex_unlock(&geo.m);
+    mir.copied += (u64)n * GEO_PAGE;
+    return n;
+}
+// The pages the batch about to be submitted reads and the mirror lacks: a command buffer to submit right before it, or
+// NULL. The slot's last batch has finished. More than its staging memory holds is sent ahead and waited for.
+VkCommandBuffer d1vk_mirror_record(u32 slot) {
+    static VkBufferCopy c[MIRROR_PAGES];
+    u32 nc;
+    if (!mir.nqueue || !mir_stage(slot, c, &nc)) return NULL;
+    VkCommandBuffer cb = mir.cb[slot];
+    for (;;) {
+        VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
+        vkBeginCommandBuffer(cb, &bi);
+        // batches before this one still read what is there
+        VkMemoryBarrier b = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_TRANSFER_WRITE_BIT};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &b, 0, NULL, 0, NULL);
+        vkCmdCopyBuffer(cb, mir.sbuf, mir.buf, nc, c);
+        b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &b, 0, NULL, 0, NULL);
+        vkEndCommandBuffer(cb);
+        if (!mir.nqueue) return cb;
+        VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cb, 0, NULL};
+        pthread_mutex_lock(&vk.lock);
+        VkResult r = vkQueueSubmit(vk.q, 1, &si, mir.fence);
+        pthread_mutex_unlock(&vk.lock);
+        if (r || vkWaitForFences(vk.dev, 1, &mir.fence, VK_TRUE, UINT64_MAX)) return NULL;  // the device is gone: the batch says so
+        vkResetFences(vk.dev, 1, &mir.fence);
+        mir.waits++;
+        if (!mir_stage(slot, c, &nc)) return NULL;
+    }
+}
+static int mir_wanted(u64 len) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_GPU_MIRROR");
+        u64 vram = 0;
+        for (u32 i = 0; i < vk.mp.memoryHeapCount; i++)
+            if ((vk.mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && vk.mp.memoryHeaps[i].size > vram) vram = vk.mp.memoryHeaps[i].size;
+        on = e ? strcmp(e, "0") != 0 : 0;
+#ifdef _WIN32
+        if (!e) on = d1w_ram() < 12ull << 30 && vram > 5ull << 30;
+#endif
+        on = on && vk.timeline;
+    }
+    return on && len >= MIRROR_MIN && !mir.len;
+}
+static VkBuffer mir_buffer(u64 len, VkBufferUsageFlags use, VkMemoryPropertyFlags want, VkDeviceMemory* mem) {
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, len, use, VK_SHARING_MODE_EXCLUSIVE};
+    VkBuffer b;
+    if (vkCreateBuffer(vk.dev, &bi, NULL, &b)) return VK_NULL_HANDLE;
+    VkMemoryRequirements mr;
+    vkGetBufferMemoryRequirements(vk.dev, b, &mr);
+    VkMemoryAllocateFlagsInfo af = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0};
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, use & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT ? &af : NULL, mr.size,
+                               find_mem(mr.memoryTypeBits, want)};
+    if (ai.memoryTypeIndex != ~0u && !vkAllocateMemory(vk.dev, &ai, NULL, mem)) {
+        if (!vkBindBufferMemory(vk.dev, b, *mem, 0)) return b;
+        vkFreeMemory(vk.dev, *mem, NULL);
+    }
+    *mem = VK_NULL_HANDLE;
+    vkDestroyBuffer(vk.dev, b, NULL);
+    return VK_NULL_HANDLE;
+}
+// Take over [va, va + len). 0, or -1: it is shared like the other maps then.
+static int mir_open(u64 va, u64 len) {
+    if (!mir.sbuf) {  // kept for good once made
+        mir.sbuf = mir_buffer((u64)MIRROR_STAGE * D1VK_SLOTS, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &mir.smem);
+        VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, vk.qfam};
+        VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, NULL, 0};
+        VkCommandBufferAllocateInfo ci = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, VK_NULL_HANDLE, VK_COMMAND_BUFFER_LEVEL_PRIMARY, D1VK_SLOTS};
+        if (!mir.sbuf || vkMapMemory(vk.dev, mir.smem, 0, VK_WHOLE_SIZE, 0, (void**)&mir.smap) || vkCreateFence(vk.dev, &fi, NULL, &mir.fence) ||
+            vkCreateCommandPool(vk.dev, &pi, NULL, &mir.pool) || (ci.commandPool = mir.pool, vkAllocateCommandBuffers(vk.dev, &ci, mir.cb))) return -1;
+    }
+    if (!mir.pool) return -1;
+    u32 n = (u32)(len / GEO_PAGE);
+    u8* st = calloc(n, 1);
+    u64* used = calloc(n, sizeof *used);
+    u32* queue = calloc(2 * (size_t)n, sizeof *queue);
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkBuffer b = st && used && queue ? mir_buffer(len, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                                                  VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &mem) : VK_NULL_HANDLE;
+    if (!b) {
+        free(st); free(used); free(queue);
+        d1_log("[vk] no %llu MB of GPU memory for a copy of the game's largest map: shared instead", (unsigned long long)(len >> 20));
+        return -1;
+    }
+    VkBufferDeviceAddressInfo da = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b};
+    pthread_mutex_lock(&geo.m);
+    free(mir.st); free(mir.used); free(mir.queue);
+    mir.st = st; mir.used = used; mir.queue = queue;
+    mir.n = n; mir.nqueue = mir.nvalid = 0;
+    mir.buf = b; mir.mem = mem; mir.dev = vkGetBufferDeviceAddress(vk.dev, &da);
+    mir.va = va; mir.len = len;
+    pthread_mutex_unlock(&geo.m);
+    d1_log("[vk] the game's largest map (%llu MB) is kept in the GPU's own memory: less shared memory for PCs with little RAM (D1_GPU_MIRROR=0: share it)",
+           (unsigned long long)(len >> 20));
+    return 0;
+}
+static void mir_close(void) {  // its buffer lives on in g_dead for the batches that name it
+    pthread_mutex_lock(&geo.m);
+    for (u32 i = 0; i < mir.n; i++) mir_forget(i, MP_NONE);
+    mir.len = 0;
+    mir.nqueue = 0;
+    pthread_mutex_unlock(&geo.m);
+}
 static void geo_drop_range(u64 addr, u64 len, int why) {
-    if (!geo.on || !len || addr >= D1_GPU_VA_LIMIT) return;
+    if ((!geo.on && !mir.len) || !len || addr >= D1_GPU_VA_LIMIT) return;
     if (len > D1_GPU_VA_LIMIT - addr) len = D1_GPU_VA_LIMIT - addr;
     pthread_mutex_lock(&geo.m);
     for (u64 p = addr >> D1_GPU_PAGE_SHIFT; p <= (addr + len - 1) >> D1_GPU_PAGE_SHIFT; p++) {
+        if (d1vk_mirrored(p << D1_GPU_PAGE_SHIFT)) { mir_drop(p, why); continue; }
+        if (!geo.on) continue;
         if (geo.of[p]) geo_drop_page((u32)p, why);
         if (why == GD_UNMAP) { geo.seen[p] = 0; geo.until[p] = 0; geo.level[p] = 0; }
     }
@@ -474,6 +668,12 @@ void d1_geo_unmap(u64 addr, u64 len) { geo_drop_range(addr, len, GD_UNMAP); }
 static void geo_query(void);
 // A draw reads [addr, addr + len). A page seen in two frames is queued for a copy.
 void d1vk_geo_use(u64 addr, u64 len) {
+    if (d1vk_mirrored(addr)) {
+        pthread_mutex_lock(&geo.m);
+        mir_use(addr, len);
+        pthread_mutex_unlock(&geo.m);
+        return;
+    }
     if (!geo.on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
     u32 frame = (u32)d1_flip_count() + 1;
     pthread_mutex_lock(&geo.m);
@@ -534,7 +734,7 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     // only writes made before the submission being executed was queued matter to its draws
     if (d1_gpu_work_current() > geo.epoch) {
         u64 epoch = d1_gpu_work_count();  // read first: writes before these are visible to the query
-        if (geo.nres + geo.ncopying) geo_query();
+        if (geo.nres + geo.ncopying + mir.nvalid) geo_query();
         geo.epoch = epoch;
     }
     u32 s = geo.of[first];
@@ -592,7 +792,8 @@ u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl) {
 static void geo_written(u64 addr, void* arg) {
     (void)arg;
     u64 p = addr >> D1_GPU_PAGE_SHIFT;
-    if (p < D1_GPU_PAGES && geo.of[p] && geo.slot[geo.of[p] - 1].state != GS_QUEUED) geo_drop_page((u32)p, GD_CPU);
+    if (d1vk_mirrored(addr)) mir_written(mir_page(p));
+    else if (geo.on && p < D1_GPU_PAGES && geo.of[p] && geo.slot[geo.of[p] - 1].state != GS_QUEUED) geo_drop_page((u32)p, GD_CPU);
 }
 // Ask about every tracked page, neighbours together.
 static void geo_poll(void) {
@@ -621,14 +822,14 @@ static void geo_query(void) {
 // Batch tl is about to be submitted and the batches up to `done` have finished: drop what the
 // CPU wrote, then point the table at the copies that have arrived.
 void d1vk_geo_submit(u64 done, u64 tl) {
-    if (!geo.on) return;
+    if (!geo.on && !mir.len) return;
     // A CPU write matters to a draw only once the game has submitted it, so ask again only when
     // there are new submissions (read first: writes before them are visible to the query).
     u64 epoch = d1_gpu_work_count();
     pthread_mutex_lock(&geo.m);
     geo.done = done;
     geo.cur_tl = tl;  // a slot dropped now may be read by this batch
-    if (epoch != geo.epoch && geo.nres + geo.ncopying) geo_query();
+    if (epoch != geo.epoch && geo.nres + geo.ncopying + mir.nvalid) geo_query();
     geo.epoch = epoch;
     for (u32 s = 0; s < geo.n && geo.ncopying; s++) {
         struct GSlot* g = &geo.slot[s];
@@ -649,6 +850,11 @@ void d1vk_geo_submit(u64 done, u64 tl) {
 }
 
 void d1vk_geo_stats(double secs) {
+    if (mir.len && secs > 0) {
+        d1_log("[mirror] %llu of %llu MB in use, %.1f MB/s copied, %.1f waits per s for more staging memory",
+               (unsigned long long)mir.nvalid * GEO_PAGE >> 20, (unsigned long long)(mir.len >> 20), mir.copied / secs / 1048576.0, mir.waits / secs);
+        mir.copied = mir.waits = 0;
+    }
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
@@ -673,6 +879,7 @@ void d1vk_geo_init(int timeline) {
     u64 vram = 0;
     for (u32 i = 0; i < vk.mp.memoryHeapCount; i++)
         if ((vk.mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && vk.mp.memoryHeaps[i].size > vram) vram = vk.mp.memoryHeaps[i].size;
+    vram -= vram > mir.len ? mir.len : 0;
     u64 mb = e ? strtoull(e, NULL, 10) : vram / 5 >> 20;
     if (!e && mb > 1024) mb = 1024;
     if (!mb || !timeline || !vk.table) { d1_log("[geo] geometry cache: off%s", mb ? " (no timeline semaphores)" : ""); return; }
@@ -735,6 +942,7 @@ static int sync_memory(void) {
     vk.imp_gen = gen;
     for (int i = 0; i < vk.nimp; i++) vk.imp[i].seen = 0;
     int added = 0, removed = 0, failed = 0;
+    u64 refused = 0;
     for (int r = 0; r < n; r++) {
         int found = 0;
         for (int i = 0; i < vk.nimp; i++)
@@ -748,12 +956,15 @@ static int sync_memory(void) {
         m->len = g_regions[r][1];
         m->bk = (int)g_regions[r][2];
         m->bk_off = g_regions[r][3];
-        if (import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
-        else failed++;
+        m->mirror = mir_wanted(m->len) && mir_open(m->va, m->len) == 0;
+        if (m->mirror) { m->buf = mir.buf; m->mem = mir.mem; m->dev = mir.dev; }
+        if (m->mirror || import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
+        else { failed++; refused += m->len; }
     }
     // maps that are gone: their imports are released a little later (reap_imports)
     for (int i = 0; i < vk.nimp; i++) {
         if (vk.imp[i].seen) continue;
+        if (vk.imp[i].mirror) mir_close();
         if (g_ndead == MAX_IMPORTS) reap_imports(1);
         g_dead[g_ndead].buf = vk.imp[i].buf; g_dead[g_ndead].mem = vk.imp[i].mem; g_dead[g_ndead++].t = geo_ns();
         vk.imported_bytes -= vk.imp[i].len;
@@ -790,8 +1001,17 @@ static int sync_memory(void) {
         }
     pthread_mutex_unlock(&geo.m);
     if (added || removed || failed)
-        d1_log("[vk] guest GPU memory: %d maps (%lu MiB, %lu MiB of it driver memory)%s%s", vk.nimp, vk.imported_bytes >> 20, g_bk_bytes >> 20,
+        d1_log("[vk] guest GPU memory: %d maps (%lu MiB, %lu MiB of it driver memory, %lu MiB kept on the GPU)%s%s", vk.nimp, vk.imported_bytes >> 20, g_bk_bytes >> 20, mir.len >> 20,
                removed ? ", some released" : "", failed ? ", some FAILED (see above)" : "");
+#ifdef _WIN32
+    if (refused >> 24 && !vk.shown) {  // before the first picture: without it AMD's driver crashes on the first draws
+        d1_log("[vk] %llu MB of the game's memory could not be shared with the GPU: stopping", (unsigned long long)(refused >> 20));
+        d1w_error_box("This PC can't share enough memory with the graphics card for the version without the emulator.\n\n"
+                      "Close other programs and try again, or play with the emulator: in the launcher's Settings, switch off "
+                      "\"Run without the emulator\".");
+        _exit(1);
+    }
+#endif
     return 0;
 }
 
@@ -814,7 +1034,7 @@ int d1vk_extra_ok(void) { return extra.len && !extra.bad; }
 // Guest address range -> (buffer, offset), if it lies inside one imported map.
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     for (int i = 0; i < vk.nimp; i++)
-        if (addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len) {
+        if (addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len && !vk.imp[i].mirror) {
             *buf = vk.imp[i].buf;
             *off = addr - vk.imp[i].va;
             return 0;
@@ -1528,6 +1748,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) make_swapchain();
     else if (r) d1_log("[vk] present failed: %d", r);
     static int first;
+    vk.shown |= shown;
     if (shown && !first++) d1_log("[vk] first display buffer shown (0x%lx, %ux%u)", addr, w, h);
     static int first_drawn;
     if (drawn && !first_drawn++) d1_log("[vk] first frame drawn by the renderer is on screen");

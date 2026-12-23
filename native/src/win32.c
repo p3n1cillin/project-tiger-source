@@ -184,6 +184,7 @@ long d1w_sysconf(int name) {
     GetSystemInfo(&si);
     return name == _SC_NPROCESSORS_ONLN ? (long)si.dwNumberOfProcessors : 100;
 }
+unsigned long long d1w_ram(void) { MEMORYSTATUSEX m = {.dwLength = sizeof m}; return GlobalMemoryStatusEx(&m) ? m.ullTotalPhys : ~0ull; }
 void d1w_error_box(const char* text) { MessageBoxA(NULL, text, "Destiny", MB_ICONERROR | MB_SETFOREGROUND); }
 
 // ------------------------------------------------------------------------------------------
