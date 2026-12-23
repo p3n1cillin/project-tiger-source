@@ -1,9 +1,13 @@
 # SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """linux/d1-bootstrap.sh: the starters run it, the release scripts ship it, its pins are well formed. Offline; nothing is downloaded."""
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from test_macos_tools import find_bash
@@ -38,6 +42,22 @@ class Bootstrap(unittest.TestCase):
         self.assertIn("d1-bootstrap.sh", (ROOT / "macos" / "Play-macOS.command").read_text(encoding="utf-8"))
         self.assertIn("d1-bootstrap.sh", (ROOT / "linux" / "make-linux-release.sh").read_text(encoding="utf-8"))
         self.assertIn("d1-bootstrap.sh", (ROOT / "macos" / "make-macos-release.sh").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.name != "nt" and all(shutil.which(t) for t in ("bash", "zip", "unzip", "tar")), "needs bash, zip, unzip and tar")
+    def test_scripts_of_a_base_packed_on_windows_can_be_run_from_the_linux_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base, out = Path(tmp) / "base.zip", Path(tmp) / "out.zip"
+            with zipfile.ZipFile(base, "w") as z:
+                for name, text in (("RELEASE.txt", "Project Tiger tester release 9.9.9\n"), ("native/d1native-emu.sh", "#!/bin/bash\n")):
+                    info = zipfile.ZipInfo(name)
+                    info.create_system = 0  # Windows
+                    z.writestr(info, text)
+            r = subprocess.run(["bash", str(ROOT / "linux" / "make-linux-release.sh"), "--base", str(base), "--allow-missing", "--out", str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with zipfile.ZipFile(out) as z:
+                modes = {i.filename.split("/", 1)[1]: i.external_attr >> 16 for i in z.infolist()}
+            self.assertEqual(modes["native/d1native-emu.sh"] & 0o777, 0o755)
 
     def test_no_package_manager_prints_the_list_and_continues(self):
         self.assertIn("Please install:", BOOT)

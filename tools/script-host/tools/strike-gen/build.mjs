@@ -41,6 +41,7 @@ export function build(spec) {
     const enc = new Enc(world, e.id ?? e.bundle);
     enc.noArm = handTuned;
     enc.taskOverrides = e.tasks;
+    enc.orders = e.orders;
     let body = e.body(enc);
     // the lines of a multi-line call (see Enc.call) take the indent of the line they sit in
     let indent = "";
@@ -61,6 +62,8 @@ export function build(spec) {
     if (kit) {
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
+      // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
+      body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) ? `${ind}carry_mark(${ref})\n${m}` : m));
       classes.set(className(spec.world), waitClass(spec.world));
       registerWorld(spec.world);
     }
@@ -121,7 +124,8 @@ export function build(spec) {
     for (const [cls, n] of p.instances ?? []) {
       lines.push(`${cls} ${n}`);
     }
-    for (const e of p.encs ?? []) lines.push(`encounter_handle ${e}`);
+    // handles: a bundle the phase only calls (a console), whose doors it must not open
+    for (const e of [...(p.encs ?? []), ...(p.handles ?? [])]) lines.push(`encounter_handle ${e}`);
     const trigLines = [];
     for (const pt of p.trigs ?? []) {
       const tv = pt.replace(/^pt_/, "tv_");
@@ -150,7 +154,7 @@ export function build(spec) {
     }
     const head = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${spec.world}_mission${i + 1}.esp\n#\n${comment(`Phase ${i + 1}, ${p.name}: ${p.comment}`)}\n`;
     const ui = p.userImport?.length ? `\ndef user_import():\n${ind(p.userImport.join("\n"))}\n` : "";
-    const text = `${head}\n${p.hardWipe ? "@hard_wipe()\n" : ""}${[...lines, ...trigLines].join("\n")}\n\nscript init(): pass\n\n${p.outro ? "script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified; the restored scripts were not read" : "script complete(): pass"}\n${ui}${p.defs ? `\n${p.defs.trim()}\n` : ""}\nscript main():\n${ind(pbody)}\n`;
+    const text = `${head}\n${p.hardWipe ? "@hard_wipe()\n" : ""}${[...lines, ...trigLines].join("\n")}\n\nscript init(): pass\n\n${p.outro ? "script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified" : "script complete(): pass"}\n${ui}${p.defs ? `\n${p.defs.trim()}\n` : ""}\nscript main():\n${ind(pbody)}\n`;
     write(path.join(sub, `${spec.world}_mission${i + 1}.esp`), text);
   });
 

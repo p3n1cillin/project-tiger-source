@@ -3,7 +3,7 @@
 # act_cosmo_m0_highway: the project's own A Guardian Rises script (build 56578)
 
 BullShcript source for the story mission A Guardian Rises (world `act_cosmo_m0_highway`; activity 164 and the activities that name the same world). It is **ours**: written for this
-project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this same world. It is not Bungie's script: the repo holds no script for this world. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with `D1_SCRIPTS_DIR_FOR=act_cosmo_m0_highway=<this folder>`. It is written the way the strikes were (#506,
 `tools/script-host/tools/strike-gen`) and the way the other story missions were (#515, #519); the generator is `tools/script-host/tools/story-gen` (`agr.mjs`).
 
@@ -16,14 +16,14 @@ client and no player. Nothing here says the mission works in game.
 |---|---|
 | `es/act_cosmo_m0_highway/act_cosmo_m0_highway.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/act_cosmo_m0_highway/act_cosmo_m0_highway/act_cosmo_m0_highway_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
-| `es/act_cosmo_m0_highway/act_cosmo_m0_highway/bundle_*.es` | one file per encounter bundle (four), named for its group id (no name found for any) |
+| `es/act_cosmo_m0_highway/act_cosmo_m0_highway/bundle_*.es` | one file per encounter bundle (five), named for its group id (no name found for any) |
 | `es/act_cosmo_m0_highway/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the cutscene and placement classes) |
 
 ## The binder is written from the rows
 
 The world's own group (`0x4786c0e0`, 21 rows: the lifetime, its timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`; its name was not found among the names tried) is
 not in this folder. The script host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
-`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No restored file is needed to load this folder.
+`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 
@@ -36,7 +36,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The phase order is `capture` for the five middle phases; the intro and the outro are inferred.** The type-60 rows are the intro, highway, breach (two), graveyard, hangar and outro phases. The intro phase (cinematics and a static skeleton) is placed first and ends at once; the outro phase (the cinematic `pf_105_cto`) is placed last because that run shows the activity complete just after the move to 105.
 
-**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of `0xecf574b5` (slice 112); the 16 squads of `0xfc0e45a3` that change while the walk to the graveyard is active (slice 24); the six squads of `0x9243dffb` (96); the eight squads and the placement of `0x062dd95d` (104 and 105). The squads that never change in that run are not placed.
+**The squads are the ones that run shows change on the mission host; which objective each belongs to is ours, read from when that run shows them change.** The 22 pigeon objects of `0xecf574b5` (slice 112); the 16 squads of `0xfc0e45a3` that change while the walk to the graveyard is active (slice 24); the six squads of `0x9243dffb` (96); the eight squads and the placement of `0x062dd95d` (104 and 105). The squads that never change in that run are not placed. The class's weapon chest of `0xfc0e45a3` is created as the breach begins, and the ship and its wires of `0x062dd95d` as the first hangar objective starts (ours: that run does not show them change).
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
@@ -44,15 +44,16 @@ The squad and object rows the scripts place are rows of the 56578 export, in bun
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the four encounter bundles, so each is a file named for its group id. The dialogue and music bundle (`0x3c2f5ed5`) and the other slice bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the five encounter bundles, so each is a file named for its group id. Of the dialogue and music bundle (`0x3c2f5ed5`) only the Ghost's lines inside the Wall are played; the other slice bundles are not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `act_cosmo_m0_highway` | `0x992bb471` | the phase rows (type 60), their objectives, triggers and cinematics (93 rows) |
+| `bundle_3c2f5ed5` | `0x3c2f5ed5` | dialogue: the Ghost's lines inside the Wall |
 | `bundle_ecf574b5` | `0xecf574b5` | slice 112: the pigeons, the ghost objects and performance (40 rows) |
-| `bundle_fc0e45a3` | `0xfc0e45a3` | slice 24: the breach's Fallen squads, objects and triggers (244 rows) |
+| `bundle_fc0e45a3` | `0xfc0e45a3` | slice 24: the breach's Fallen squads, the weapon chest, objects and triggers (244 rows) |
 | `bundle_9243dffb` | `0x9243dffb` | slice 96: the graveyard's drops, dropships and triggers (97 rows) |
-| `bundle_062dd95d` | `0x062dd95d` | slice 104: the hangar's Fallen squads and placement (47 rows) |
+| `bundle_062dd95d` | `0x062dd95d` | slice 104: the hangar's Fallen squads, the ship and placement (47 rows) |
 
 The regions `highway` (slice sets 112 and 113), `breach` (24), `graveyard` (96) and `hangar` (104 and 105) each equal the region hash of those slice sets.
 
@@ -75,7 +76,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
 `cosmo_m0_phase00_highway` begins at 1 s, `cosmo_m0_phase01_breach` 24, `cosmo_m0_phase01b_breach` 51, `cosmo_m0_phase02_graveyard` 74, `cosmo_m0_phase03_hangar` 98, `cosmo_m0_phase04_outro` 146, `activity_complete` at about 146 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (92 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+The test also checks that every declared member (111 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
@@ -92,9 +93,9 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences (`0x3c2f5ed5`), the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
 - The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
-- The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates, chest and invisible light), its 21 triggers, the sequences and the ghost performance.
+- The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates and invisible light; the weapon chest is placed), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.
 - The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.
 - The squad groups (the rows list no children).
@@ -112,7 +113,7 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 
 ## The wait on a squad (ours)
 
-**Ours, a stand-in: the original script's wait on a squad the client never senses is not in our data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `act_cosmo_m0_highway_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.
+**Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `act_cosmo_m0_highway_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.
 - A squad counts as fallen only after the client reported it alive (`was_reported_alive()`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (`alive_count()`, or `count_at_firing_area()` when a named member keeps the roster up) has then held at 0 for 3 s (`held_down()`, measured by the host from the client's own reports; a count above 0 in that time starts the 3 s again). A squad reported alive has no cap.
 - A squad the client has not reported alive (never reported, or reported only at 0) more than 60 s after ITS OWN placement is carried on: the wait ends and the script writes one line, `act_cosmo_m0_highway: the client never reported <squad> alive within 60 s of placing it, carrying on`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the 60 s again. No squad is carried on until the client has reported at least one squad alive in this world (`reports_flowing()`); until then every wait holds and one line per 60 s says "no squad report from the game yet in this world: waits hold".
 - Never carried on: a boss (a one-member squad whose row name ends in `boss`, `boss_squad`, `miniboss` or `ultra`, with none of cloud, trash, add, minion or wave in it; ours, the export has no boss flag) and the squads of the world's last kill wait before its end (computed by the generator from the phase scripts). They log what they wait for every 60 s. Also never carried on: the squads of the world's last kill wait(s) before its end (and, for a phase that ends on an interaction, the fight before it), and the named bosses of the footage of the original (carry.mjs NAMED_TARGETS; The Coming War's Taken knight, Syrok).

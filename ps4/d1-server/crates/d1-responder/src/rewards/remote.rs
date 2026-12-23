@@ -16,6 +16,7 @@
 //! * `ACTIVITY_HASH`: the manifest hash the client launched (`0x` hex or decimal);
 //! * `OUTCOME`: `completed`, `incomplete` or `abandoned` (only `completed` grants anything, as
 //!   [`super::loot::grant_activity_rewards`] rules);
+//! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
 //!   the placeholder engram roll, `seed=` a fixed seed, `source=` a free word for the log (for
 //!   example `script`, `event:12:gold`, `chest`).
@@ -126,6 +127,8 @@ pub enum NamedItem {
     /// the live game pushed it (`D1_RAID_LOOT_PUSH`; no client claim). Only a `completed` grant
     /// places anything; the weekly lockout is the host's (a locked encounter sends no line).
     List(Vec<u32>),
+    /// `stacks=HASH:N,HASH:N,..`: that many of each stackable item (an opened chest or material node, #1321).
+    Stacks(Vec<(u32, u32)>),
     /// The class's tutorial special weapon ([`super::loot::tutorial_special_weapon`]).
     TutorialSpecial,
 }
@@ -173,7 +176,15 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                 let n = u32::try_from(num64(n)?).map_err(|_| anyhow!("{t:?}: the amount is not 32-bit"))?;
                 c.reputation.push((name.to_string(), n));
             }
-            Some(("item" | "items", _)) if c.item.is_some() => bail!("{t:?}: a grant names item= or items= once"),
+            Some(("item" | "items" | "stacks", _)) if c.item.is_some() => bail!("{t:?}: a grant names item=, items= or stacks= once"),
+            Some(("stacks", v)) => {
+                let word = |s: &str| u32::try_from(num64(s)?).map_err(|_| anyhow!("{t:?}: {s:?} is not 32-bit"));
+                let stacks = v
+                    .split(',')
+                    .map(|s| s.split_once(':').ok_or_else(|| anyhow!("{t:?}: stacks= is HASH:N,..")).and_then(|(h, n)| Ok((word(h)?, word(n)?))))
+                    .collect::<Result<Vec<_>>>()?;
+                c.item = Some(NamedItem::Stacks(stacks));
+            }
             Some(("item", "tutorial-special")) => c.item = Some(NamedItem::TutorialSpecial),
             Some(("item", v)) => {
                 c.item = Some(NamedItem::Hash(u32::try_from(num64(v)?).map_err(|_| anyhow!("{t:?}: the item hash is not 32-bit"))?))
@@ -185,7 +196,7 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                     .collect::<Result<Vec<_>>>()?;
                 c.item = Some(NamedItem::List(hashes));
             }
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, item= or items="),
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, item=, items= or stacks="),
         }
     }
     Ok(c)
@@ -206,6 +217,9 @@ pub fn format(c: &GrantCommand) -> String {
     if let Some(NamedItem::List(v)) = &c.item {
         line += &format!(" items={}", v.iter().map(u32::to_string).collect::<Vec<_>>().join(","));
     }
+    if let Some(NamedItem::Stacks(v)) = &c.item {
+        line += &format!(" stacks={}", v.iter().map(|(h, n)| format!("{h}:{n}")).collect::<Vec<_>>().join(","));
+    }
     if let Some(s) = &c.source {
         line += &format!(" source={s}");
     }
@@ -213,7 +227,7 @@ pub fn format(c: &GrantCommand) -> String {
         line += &format!(" rep={name}:{n}");
     }
     match &c.item {
-        Some(NamedItem::List(_)) => {}
+        Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
         None => {}
@@ -552,6 +566,50 @@ pub fn execute(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn Clie
     execute_with(store, cmd, index, class_type, strict, None)
 }
 
+/// The lot one Guardian draws a raid encounter's loot with (`D1_RAID_LOOT_DRAWS`); `None` for every other `items=` list (an
+/// arena's chest, a line written by hand), which is given whole. The encounter, the activity, the character and the reset week
+/// make it, not the time of day: two Guardians draw for themselves, a line that is applied again gives the same pieces, and
+/// the next week's clear gives others.
+fn raid_lot(cmd: &GrantCommand, character: u64, now: u64) -> Option<u64> {
+    let encounter = cmd.source.as_deref()?.strip_prefix("encounter:")?;
+    if !super::tables::tables().activities.get(&cmd.activity_hash)?.is_raid() {
+        return None;
+    }
+    let mix = |lot: u64, v: u64| super::Rng::new(lot ^ v).next_u64();
+    let week = super::store::period_index(Period::Weekly, now);
+    let start = cmd.seed.unwrap_or_else(|| super::seed_from_env(week));
+    let lot = encounter.bytes().fold(start, |lot, b| mix(lot, u64::from(b)));
+    Some(mix(mix(lot, u64::from(cmd.activity_hash)), character))
+}
+
+/// What a Guardian of `class_type` gets of a raid encounter's list: `draws` pieces of the gear the class can use, one of the
+/// other pieces (a ship, a Sparrow, a shader, an emblem), each by lot and never one twice, and every stack as it is listed.
+/// Both numbers are ours. An item the manifest table does not know stays in: [`place_items`] skips and notes it.
+fn drawn(items: &[u32], class_type: u32, draws: usize, rng: &mut super::Rng) -> Vec<u32> {
+    let t = super::tables::tables();
+    let (mut gear, mut other, mut rest) = (Vec::new(), Vec::new(), Vec::new());
+    for &h in items {
+        match t.items.get(&h) {
+            Some(d) if d.instanced => {
+                let pieces = if d.is_gear() { &mut gear } else { &mut other };
+                if d.fits_class(class_type) && !pieces.contains(&h) {
+                    pieces.push(h);
+                }
+            }
+            _ => rest.push(h),
+        }
+    }
+    let mut out = Vec::new();
+    for (mut left, draws) in [(gear, draws), (other, 1)] {
+        for _ in 0..draws.min(left.len()) {
+            let at = rng.range(0, left.len() as u32 - 1) as usize;
+            out.push(left.swap_remove(at));
+        }
+    }
+    out.extend(rest);
+    out
+}
+
 /// Place a raid's loot list for `character`: an instanced item becomes a new instance
 /// ([`super::loot::grant_item`], the path `item=` takes), any other known item one more in its
 /// stack ([`super::currencies::grant`], capped by the item's stack size). An item the manifest
@@ -578,6 +636,25 @@ fn place_items(a: &mut Adapter<'_>, character: u64, items: &[u32], completed: bo
                 tracing::warn!("rewards: items= {h} is not in the manifest table; skipped");
                 g.rules.push("item.skipped");
             }
+        }
+    }
+    g
+}
+
+/// `stacks=`: each stack goes through [`super::currencies::grant`] (its caps); an item the manifest table does not know, or
+/// one that does not stack, is skipped and noted.
+fn place_stacks(a: &mut Adapter<'_>, character: u64, stacks: &[(u32, u32)], completed: bool) -> super::loot::RewardGrant {
+    let mut g = super::loot::RewardGrant { character, ..Default::default() };
+    if !completed {
+        return g;
+    }
+    g.rules.push("item.stacks");
+    for &(h, n) in stacks {
+        if super::tables::tables().items.get(&h).is_some_and(|d| !d.instanced) {
+            g.currencies.push(super::currencies::grant(&mut *a, character, h, n, &super::currencies::Source::Other));
+        } else {
+            tracing::warn!("rewards: stacks= {h} is not a stackable item of the manifest table; skipped");
+            g.rules.push("item.skipped");
         }
     }
     g
@@ -620,7 +697,18 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         a.deliver_kept_stacks();
         let mut g = match &cmd.item {
             Some(NamedItem::Hash(h)) => super::loot::grant_item(&mut a, own, *h, cmd.seed)?,
-            Some(NamedItem::List(items)) => place_items(&mut a, own, items, cmd.outcome == GrantOutcome::Completed, cmd.seed),
+            Some(NamedItem::List(items)) => {
+                let completed = cmd.outcome == GrantOutcome::Completed;
+                match (super::raid_loot_draws(), raid_lot(cmd, own, a.now())) {
+                    (draws @ 1.., Some(lot)) => {
+                        let mut rng = super::Rng::new(lot);
+                        let items = drawn(items, class_type, draws, &mut rng);
+                        place_items(&mut a, own, &items, completed, Some(rng.next_u64()))
+                    }
+                    _ => place_items(&mut a, own, items, completed, cmd.seed),
+                }
+            }
+            Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
             Some(NamedItem::TutorialSpecial) => {
                 let h = super::loot::tutorial_special_weapon(class_type)
                     .ok_or_else(|| anyhow!("class {class_type} has no tutorial special weapon"))?;
@@ -685,7 +773,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    kept.push(summary.json());
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_))) {
+        kept.push(summary.json()); // an opened chest is no activity: it would push those out of the short list
+    }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
     kept.drain(..drop);
     store.set_character_attribute(ATTR_GRANTS, Value::Array(kept));
@@ -729,6 +819,24 @@ mod tests {
     }
 
     #[test]
+    fn an_opened_chests_stacks_go_into_the_wallet_and_the_bag() {
+        let mut s = lab_store();
+        // The line `d1-activity-host`'s `reward_forward::stacks_line` writes.
+        let line = format!("grant {:#018x} 0x00000000 completed stacks=3159615086:43,2882093969:2,1:5 source=gathered", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        for bad in ["stacks=", "stacks=5", "stacks=5:x", "stacks=5:1,"] {
+            assert!(parse(&["0xd100000000000101", "0", "completed", bad]).is_err(), "{bad}");
+        }
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let before = s.currency(869);
+        let g = execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!(g.currencies, [(currencies::GLIMMER, 43), (2_882_093_969, 2)]);
+        assert!(g.rules.contains(&"item.skipped"), "item 1 does not exist");
+        assert_eq!(s.currency(869), before + 43);
+    }
+
+    #[test]
     fn a_loot_line_round_trips() {
         // The line `d1-activity-host`'s `reward_forward` writes for an encounter's loot
         // (`lines_follow_the_responders_grammar` there pins the same text).
@@ -750,6 +858,7 @@ mod tests {
     use super::*;
     use crate::player_store::{Identity, Sources, Store};
     use crate::rewards::tables::tables;
+    use crate::rewards::Rng;
 
     const IDENTITY: &str = "0102030405060708\
                             1112131415161718\
@@ -1197,6 +1306,144 @@ mod tests {
         assert!(g.line.contains("items=") && g.line.ends_with("source=encounter:the-abyss"), "{}", g.line);
         assert!(s.chr().items.iter().any(|i| i.soid == g.delivered[0]), "the element is in the store");
         assert!(s.chr().profile_stale, "the profile is marked for the push the responder sends");
+    }
+
+    /// The loot lists of the activity host's definitions: `(activity hash, encounter id or "" for its chest, items)`.
+    fn host_lists(file: &str) -> Vec<(u32, String, Vec<u32>)> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/activities/definitions").join(file);
+        let defs: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let items = |v: &Value| -> Vec<u32> {
+            v["rewards"].as_array().into_iter().flatten().flat_map(|r| r["items"].as_array().unwrap()).map(|h| h.as_u64().unwrap() as u32).collect()
+        };
+        let mut out = Vec::new();
+        for a in defs["activities"].as_array().unwrap() {
+            let hash = a["activity_hashes"][0].as_u64().unwrap() as u32;
+            out.extend(a["encounters"].as_array().unwrap().iter().map(|e| (hash, e["id"].as_str().unwrap().to_string(), items(e))));
+            out.push((hash, String::new(), items(a)));
+        }
+        out.retain(|(_, _, items)| !items.is_empty());
+        out
+    }
+
+    fn loot_command(who: u64, activity: u32, encounter: &str, items: &[u32]) -> GrantCommand {
+        GrantCommand {
+            target: GrantTarget::Key(who),
+            activity_hash: activity,
+            outcome: GrantOutcome::Completed,
+            page: None,
+            engrams: false,
+            seed: None,
+            source: Some(if encounter.is_empty() { "chest".into() } else { format!("encounter:{encounter}") }),
+            reputation: Vec::new(),
+            item: Some(NamedItem::List(items.to_vec())),
+        }
+    }
+
+    /// `D1_RAID_LOOT_DRAWS`, on every raid encounter's own list: so many pieces of gear and one of the others, each once and none
+    /// another class wears, and all of its stacks.
+    #[test]
+    fn a_raid_draw_gives_gear_one_other_piece_and_every_stack() {
+        let t = tables();
+        let lists: Vec<_> = host_lists("raids.json").into_iter().filter(|(_, encounter, _)| !encounter.is_empty()).collect();
+        assert!(lists.len() > 15, "the four raids' encounters: {}", lists.len());
+        for (activity, encounter, list) in &lists {
+            for class in 0..3 {
+                let of = |gear: bool| -> std::collections::BTreeSet<u32> {
+                    list.iter().copied().filter(|h| t.items.get(h).is_some_and(|d| d.instanced && d.is_gear() == gear && d.fits_class(class))).collect()
+                };
+                let (gear, other) = (of(true), of(false));
+                let stacks: Vec<u32> = list.iter().copied().filter(|h| !t.items.get(h).is_some_and(|d| d.instanced)).collect();
+                let mut seen = std::collections::BTreeSet::new();
+                for seed in 0..400 {
+                    let got = drawn(list, class, 2, &mut Rng::new(seed));
+                    let pieces: Vec<u32> = got.iter().copied().filter(|h| !stacks.contains(h)).collect();
+                    let once: std::collections::BTreeSet<u32> = pieces.iter().copied().collect();
+                    assert_eq!(once.len(), pieces.len(), "{activity} {encounter}: each piece once: {got:?}");
+                    assert_eq!(once.intersection(&gear).count(), gear.len().min(2), "{activity} {encounter}: {got:?}");
+                    assert_eq!(once.intersection(&other).count(), other.len().min(1), "{activity} {encounter}: {got:?}");
+                    assert_eq!(pieces.len(), gear.len().min(2) + other.len().min(1), "nothing else: {got:?}");
+                    assert_eq!(got[pieces.len()..], stacks, "every stack");
+                    seen.extend(pieces);
+                }
+                assert_eq!(seen.len(), gear.len() + other.len(), "{activity} {encounter}: every piece the class can use comes up");
+            }
+        }
+        assert_eq!(drawn(&[0xDEAD_BEEF], 1, 2, &mut Rng::new(7)), [0xDEAD_BEEF], "an unknown item is place_items' to note");
+        // A piece that is listed twice is one piece (Aksis's list has one), a stack that is listed twice is two.
+        let piece = |gear: bool| t.items.values().filter(|d| d.instanced && d.is_gear() == gear && d.class_type == 3).map(|d| d.hash).min().unwrap();
+        let stack = t.items.values().filter(|d| !d.instanced).map(|d| d.hash).min().unwrap();
+        let (gear, other) = (piece(true), piece(false));
+        for seed in 0..20 {
+            assert_eq!(drawn(&[gear, other, gear, stack, other, stack], 1, 2, &mut Rng::new(seed)), [gear, other, stack, stack]);
+        }
+    }
+
+    /// Through the grant itself: two Guardians of one class draw for themselves, a line applied again gives the same pieces, and a
+    /// list that is no raid encounter's (an arena's chest, a raid's last chest) is given whole.
+    #[test]
+    fn two_guardians_of_a_class_draw_their_own_raid_loot() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_RAID_LOOT_DRAWS");
+        std::env::set_var("D1_RAID_LOOT_DRAWS", "2");
+        let src = Sources { vendor_account_slots: Some("308:869:100,309:873:500".into()), ..Sources::default() };
+        let (first, second) = (Identity::from_env(), Identity::allocated(1));
+        assert_ne!(first.character, second.character);
+        // The instances and the stacks one line gives a Guardian who has nothing yet.
+        let given = |who: Identity, activity: u32, encounter: &str, list: &[u32]| -> (Vec<u32>, Vec<u32>) {
+            let mut s = Store::in_memory(who, &src);
+            let index = ResponderIndex::from_slots(&s.record.account.slots);
+            // (a seed of the line's own: without one the week decides, and the test would be another one every week)
+            let line = GrantCommand { seed: Some(1), ..loot_command(who.character, activity, encounter, list) };
+            let g = execute_with(&mut s, &line, &index, 1, true, None).unwrap();
+            let kept = s.character_attribute(ATTR_INSTANCES).and_then(Value::as_array).cloned().unwrap_or_default();
+            let mut pieces: Vec<u32> = kept.iter().map(|i| i["item"]["item_hash"].as_u64().unwrap() as u32).collect();
+            pieces.sort_unstable();
+            assert_eq!(pieces.len(), g.items);
+            (pieces, g.currencies.iter().map(|c| c.0).collect())
+        };
+        let t = tables();
+        let (mut raids, mut differ) = (0, 0);
+        for (activity, encounter, list) in host_lists("raids.json").iter().chain(&host_lists("arenas.json")) {
+            let known = |instanced: bool| list.iter().copied().filter(|h| t.items.get(h).is_some_and(|d| d.instanced == instanced)).collect::<Vec<_>>();
+            let (a, b) = (given(first, *activity, encounter, list), given(second, *activity, encounter, list));
+            assert_eq!((&a.1, &b.1), (&known(false), &known(false)), "{activity} {encounter}: every stack, for both");
+            if encounter.is_empty() {
+                assert_eq!((a.0.len(), b.0.len()), (known(true).len(), known(true).len()), "{activity}: a chest is given whole");
+                continue;
+            }
+            assert!(a.0.len() <= 3 && b.0.len() <= 3, "{activity} {encounter}: {a:?} {b:?}");
+            assert_eq!(a, given(first, *activity, encounter, list), "{activity} {encounter}: the same line again");
+            raids += 1;
+            differ += usize::from(a.0 != b.0);
+        }
+        // Lists with one or two pieces a class can use leave nothing to differ in.
+        assert!(differ * 2 > raids, "{differ} of {raids} encounters gave the two different pieces");
+        match saved {
+            Some(v) => std::env::set_var("D1_RAID_LOOT_DRAWS", v),
+            None => std::env::remove_var("D1_RAID_LOOT_DRAWS"),
+        }
+    }
+
+    /// The lot is the week's, the encounter's and the character's, not the second's; and only a raid encounter's line has one.
+    #[test]
+    fn a_raid_lot_holds_for_the_week() {
+        let raid = tables().activities.values().filter(|a| a.is_raid()).map(|a| a.hash).min().unwrap();
+        let cmd = loot_command(1, raid, "templar", &[1]);
+        let (reset, week) = (5 * 86_400 + 9 * 3600 + 2900 * 604_800, 604_800);
+        let lot = raid_lot(&cmd, 1, reset).unwrap();
+        assert_eq!(Some(lot), raid_lot(&cmd, 1, reset + week - 1), "to the week's last second");
+        let others = [
+            raid_lot(&cmd, 1, reset + week),
+            raid_lot(&cmd, 2, reset),
+            raid_lot(&loot_command(1, raid, "atheon", &[1]), 1, reset),
+            raid_lot(&GrantCommand { seed: Some(1), ..cmd.clone() }, 1, reset),
+        ];
+        assert!(others.iter().all(|o| o.is_some_and(|o| o != lot)), "{others:?}");
+        assert_ne!(raid_lot(&GrantCommand { seed: Some(1), ..cmd.clone() }, 1, reset), raid_lot(&GrantCommand { seed: Some(1), ..cmd.clone() }, 2, reset), "a line's seed is not one lot for everybody");
+        let arena = host_lists("arenas.json")[0].0;
+        for no_raid_encounter in [loot_command(1, raid, "", &[1]), loot_command(1, arena, "round", &[1]), GrantCommand { source: None, ..cmd }] {
+            assert_eq!(raid_lot(&no_raid_encounter, 1, reset), None, "{no_raid_encounter:?}");
+        }
     }
 
     #[test]

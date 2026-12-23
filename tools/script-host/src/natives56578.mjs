@@ -45,6 +45,32 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
   };
 }
 
+// A hard wipe puts a row back through the runtime's journal, which does not know the "device" kind: it would resend the old
+// stamp (the client ignores a lower one) or drop the row, and leave the script's position. So each device row the journal hands
+// the reset is given what to go back to: the position before the phase (at the host's start, for a restarted encounter's row;
+// 0, the default, where none was sent) one stamp past the newest. What the reset then sends, the script's state takes.
+export function bindDeviceReset(runtime) {
+  const { context, journal } = runtime;
+  const rows = journal.rows.bind(journal);
+  journal.rows = (also) =>
+    rows(also).map((row) => {
+      if (row.kind !== "device" || row.current === row.origin) return row;
+      const revision = Math.max(row.before?.state.revision ?? 0, row.current.state.revision) + 1;
+      const back = (was) => ({ item: row.item, kind: "device", state: { position: was?.state.position ?? 0, revision } });
+      return { ...row, before: back(row.before), origin: back(row.origin) };
+    });
+  const restored = journal.noteRestored.bind(journal);
+  journal.noteRestored = (change) => {
+    if (change.kind === "device") {
+      const { bundle, typeId, typeIndex } = change.item;
+      const state = context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
+      state.devicePosition = change.state.position;
+      state.deviceRevision = change.state.revision;
+    }
+    return restored(change);
+  };
+}
+
 // The verbs, with what they answer and what is known. From the coverage
 // report (tools/coverage.mjs): each was called by a 56578 activity and
 // answered by nobody.
@@ -62,6 +88,9 @@ export const STUB_VERBS = Object.freeze({
 // where their calls are logged. The table is a module singleton, so this is
 // too; the latest session's log receives the calls.
 const installs = new Map();
+
+// Content's device row, type 22 (#945); the stand-in bundles bind `device` to the Object row instead.
+const DEVICE_ROW_TYPE = 22;
 
 // Register queries and stubs once per verb table. Return only the stub names
 // for diagnostics. A verb the table already has is left to it.
@@ -82,6 +111,28 @@ export function installNatives56578(bs, log) {
         self.writer.notePoll(`${key}:${verb}`, `squad ${key}:${verb}() -> ${answer}${synthetic ? " (assist)" : ""}`);
         return answer;
       });
+    }
+    // #945 (D1_AH_SCRIPTS_DEVICE_ROWS): BullShcript writes a device command only to an Object row. On a device row the position
+    // goes out as that row's own change, its stamp one up per command. Off, or on any other row, the shared verb answers.
+    bs.nativeRegistry.rowVerb(
+      (self) => self.row?.typeId === DEVICE_ROW_TYPE && process.env.D1_AH_SCRIPTS_DEVICE_ROWS === "1",
+      (self, method, args) => {
+        if (method !== "set_device_position") return undefined;
+        const { bundle, typeId, typeIndex } = self.row;
+        // Creates the row's shared state if this is its first use.
+        bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
+        const state = self.context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
+        state.devicePosition = Number(args[0]) || 0;
+        // shortcut: ignores a client-reported stamp; take the newer of the two once the host sends a device sense.
+        state.deviceRevision += 1;
+        const { devicePosition: position, deviceRevision: revision } = state;
+        self.writer.set(self.row, { kind: "device", state: { position, revision } }, `device position ${position} stamp ${revision}`);
+        return true;
+      }
+    );
+    // #1290 Queen's Ransom can capture the captain while his squad still stands.
+    if (!bs.nativeRegistry.lookup("capture_enabled")) {
+      bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
     }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
     // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.

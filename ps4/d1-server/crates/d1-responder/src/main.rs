@@ -58,6 +58,7 @@ mod discord_status; // D1_DISCORD_STATUS_FILE: sign-on / orbit for the emulator'
 mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character data (seen items), kept and served in the profile
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
+mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
 mod player_store;
 mod progression;
 mod vendor;
@@ -2533,6 +2534,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // route goes through D1_PROFILE_FILE; wiring only the
                                                                         // other branch would silently do nothing on the path
                                                                         // that actually runs.
+                                                                        tokio::task::block_in_place(player_store::clear_drops_at_signon); // D1_ENEMY_DROPS
                                                                         let stored_profile = player_store::view(|s| s.chr().profile.clone());
                                                                         match stored_profile.clone().unwrap_or_else(|| std::env::var("D1_PROFILE_FILE").ok()
                                                                             .and_then(|p| std::fs::read(&p).ok()))
@@ -3265,16 +3267,17 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ACCOUNT_FILE", "<unset>", "oracle-encoded account object, served with D1_PROFILE_FILE (e.g. currencies in field [6])"),
     ("D1_PUSH_ON_IDLE", "1", "Deliver profile/account/loadout pushes as soon as the connection is idle (0 = wait for the 5 s echo)"),
     ("D1_QUEST_STARTER", "<unset>", "1 = a new Guardian holds their class's starter quest at step 0 (Escape the Cosmodrome) from the first sign-on (our stand-in for the original's grant), and A Guardian Rises' completion swaps it for step 1; needs D1_STORE=1"),
-    ("D1_QUEST_VALUES", "<unset>", "1 = 503 and 205 carry the played character's starter-quest progress, so the class vendor offers step 1's turn-in, and that 904 swaps step 1 for step 2; needs D1_STORE=1 and D1_SOCIAL=1"),
+    ("D1_QUEST_VALUES", "<unset>", "1 = 503 and 205 carry the step of every quest the played character holds, so a vendor offers that step's turn-in, and that 904 swaps in the next step; needs D1_STORE=1 and D1_SOCIAL=1"),
     ("D1_ITEM_LOCK", "1", "Keep an item lock (406) in the store; 0 = accept it without keeping it (the lock is lost)"),
     ("D1_ORACLE_SERVE", "1", "Run one d1-oracle process for every codec call instead of one per call (0 = one per call)"),
     ("D1_ORACLE_WORKDIR", "<unset>", "Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats)"),
     ("D1_TALENT_NODE_TOOL", "<unset>", "tools/item_manager/talent_node.py: a talent node chosen in game (802) is applied and pushed; unset = logged only"),
-    ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = EXPERIMENTAL opt-in, keep off until a lab run confirms it: rebuild the active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`) and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character` via `D1_REBUILD_PERKS_TOOL` on equip (403), after a talent change (801/802) and once after an activity join (a worker per player, a newer request replaces a pending one). Needs `D1_PYTHON`, `D1_PKGDIR` and `D1_EBOOT`. Fails closed per table: an item that does not decode leaves its tables untouched, stats are written only when every equipped armor entry was derived, a malformed tool reply writes nothing. UNVERIFIED in game: the weapon perk tables at peer `+0x7D8/+0x7F8/+0x818`, the curve-to-stat mapping (1/5/6/7), the roll weighting, the `curve_off/10` clamp, and the 12 s join delay (a stand-in). Unset/0 = off, as before"),
+    ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = EXPERIMENTAL opt-in, keep off until a lab run confirms it: rebuild the active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`) and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character`, derived in the responder from the game's talent grids, on equip (403), after a talent change (801/802) and once after an activity join (a worker per player, a newer request replaces a pending one). Needs `D1_PKGDIR` and `D1_EBOOT`; each grid is extracted once into `D1_CONTENT_CACHE`. Fails closed per table: an item that does not decode leaves its tables untouched, stats are written only when every equipped armor entry was derived, a grid that cannot be read writes nothing. UNVERIFIED in game: the weapon perk tables at peer `+0x7D8/+0x7F8/+0x818`, the curve-to-stat mapping (1/5/6/7), the roll weighting, the `curve_off/10` clamp, and the 12 s join delay (a stand-in). Unset/0 = off, as before"),
     ("D1_EQUIP_FOLLOWS_PUSH", "<unset>", "1 = gear equipped by a profile push (the item manager's Equip) is followed into the in-world loadout at once, with its perks, as the game's own equip (403) is. UNVERIFIED in game. Unset/0 = off: it follows at the next sign-on"),
     ("D1_ARMOR_ABILITY_OPTIONS", "<unset>", "1 = with D1_LIVE_PERK_REBUILD, exotic armour that changes an ability (Celestial Nighthawk's Golden Gun, Bones of Eao's jump) adds its ability options to the matching subclass ability row, as the subclass grid's own options are. UNVERIFIED in game. Unset/0 = off, as before"),
-    ("D1_REBUILD_PERKS_TOOL", "<unset>", "Path to `tools/item_manager/rebuild_perks.py` (used only when `D1_LIVE_PERK_REBUILD=1`; falls back to sibling of `D1_TALENT_NODE_TOOL`)"),
-    ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL` and `D1_REBUILD_PERKS_TOOL`"),
+    ("D1_CONTENT_CACHE", "<unset>", "Folder of extracted content entries (`<tag>.bin`) the D1_LIVE_PERK_REBUILD derivation and the 801 node costs read and fill; unset = `content-cache` under `D1_STAGING`, else `d1-content-cache` in the system temp folder"),
+    ("D1_STAGING", "<unset>", "The staging folder; without `D1_CONTENT_CACHE` the D1_LIVE_PERK_REBUILD derivation keeps its content entries in `content-cache` under it"),
+    ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL`"),
     ("D1_ORNAMENTS", "0", "1 = an ornament node chosen in game (802) changes the worn piece's art and is remembered in the item (+0x26); an equip drops the previous piece's extra arrangements and brings back the item's ornament. Needs D1_TALENT_NODE_TOOL"),
     ("D1_ORNAMENT_MODE", "replace", "With D1_ORNAMENTS: `replace` = the ornament's art takes the equipped entry's main art (+0x0C); `extra` = it goes in the entry's first extra slot (+0x0E) beside the item's own (13 Dec in game: only a helmet's showed)"),
     ("D1_LOG_PEER_EQUIPMENT", "0", "1 = log what the served peer card (0/1) wears each time the roster is built (decodes the card: for diagnosis only)"),
@@ -3313,7 +3316,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ITEM_SOID_BASE", "0xD100000000000301", "first item instance SOID"),
     ("D1_CREATED_FIXTURES", "<unset>", "Folder with inventory-tutorial, profile-tutorial-t.bin and rosters-f0-tutorial: what a Guardian made through character creation starts from, in any session. Unset = the session's own D1_INVENTORY, D1_PROFILE_FILE and D1_ROSTER_DIR"),
     ("D1_SUBCLASS_LEVELS", "<unset>", "1 = a created Guardian's subclass starts at XP 0 with only its base nodes (no ability icons), and the equipped subclass earns the XP the Guardian earns, so the grenade (level 2), jump (3), Super (4) and melee (5) are chosen on the subclass screen as they unlock; and the level-15 subclass flag (2480) is served from level 15. Needs the player store, D1_STARTING_KIT and D1_TALENT_NODE_TOOL"),
-    ("D1_ITEM_GRIDS_ON_SERVE", "0", "1 = weapons and armour held without their talent grid (bought before vendors gave one) are served and saved with it (grid index, ordinal, XP 0, auto-unlock nodes active). Offline only: node-state bytes decoded from the client's readers, never seen served"),
+    ("D1_ITEM_GRIDS_ON_SERVE", "0", "1 = weapons and armour held without their talent grid (bought before vendors gave one) are served and saved with it (grid index, ordinal, XP 0, auto-unlock nodes active); those held with a grid get the unlit perks they come with and a damage node. Served in lab runs lg1 and lg2; node-state bytes decoded from the client's readers, their effect not checked in game"),
     ("D1_PROGRESSIONS", "<unset>", "family 2 elements - where LEVEL and LIGHT live"),
     ("D1_PROGRESSION_ROOT", "<unset>", "family 2 root payload"),
     ("D1_PROGRESSION_KEY_BASE", "0xD100000000000401", "fallback progression key"),
@@ -3345,6 +3348,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MM_CONFIG_FILE", "<unset>", "MP(H): the kind-4 matchmaking configurations (ps4/fixtures/56578/matchmaking/configurations.json)"),
     ("D1_MM_MIN_PLAYERS", "<unset>", "MP(H) test servers: lets a matchmade activity start with fewer players (the client's min player count, 1..16, never raised); not the original's value"),
     ("D1_MM_START_WAIT_S", "<unset>", "MP(H) test servers: lets a matchmade activity start with fewer players (the client's lockdown wait in seconds, 0..600); not the original's value"),
+    ("D1_MM_WAIT_FOR_LOADING", "<unset>", "MP(H): 1 = a player going to a social space that another player is still loading waits up to 60 s for it instead of starting their own; not the original's value"),
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_ONE_PLAYER", "0", "MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets)"),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
@@ -3354,11 +3358,11 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),
     ("D1_AH_PUBLIC_INSTANCES_FILE", "<unset>", "stream O2 (with D1_MP=1): the activity host's public-instance snapshot; slot-1 bubble searches place a fireteam there and hold its slots (public_feed.rs)"),
     ("D1_COMPLETION_FROM_TABLE", "<unset>", "1 = a completed activity also writes its own completion byte from the activity table, so the Director unlocks its destinations (#1067)"),
-    ("D1_STARTER_ITEM_LEVEL", "<unset>", "1..40 = a created Guardian's weapons, armour, Ghost and artifact get this item level (+0x18, curve offset 0), and so does the tutorial special weapon grant below level 40; unset, 0 or anything else = the item template's 40 (#1432)"),
+    ("D1_STARTER_ITEM_LEVEL", "<unset>", "1..40 = a created Guardian's weapons, armour, Ghost and artifact get this item level (+0x18, curve offset 0), and so do the tutorial rifle and special weapon below level 40; unset, 0 or anything else = the item template's 40 (#1432)"),
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = the Cryptarch decodes an engram at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
     ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode gives only items sharing a manifest sourceHash with the engram (an engram with none: items with a source some engram has, or none; so no raid-only item), and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
-    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis or an inventory package takes one from that stack (a package also gives its guaranteed contents) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
+    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light or an inventory package takes one from that stack (a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
     ("D1_VENDOR_SALES", "<unset>", "vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile"),
     ("D1_VENDOR_PROFILE_OBJ", "<unset>", "the served profile as a decoded C object (purchases add items to it)"),
     ("D1_VENDOR_ITEM_TEMPLATE", "<unset>", "a decoded 0x80801732 item element, the template for bought instances"),
@@ -3371,8 +3375,10 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STORE_PLAYER", "local", "💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs)"),
     ("D1_STORE_SAVE_SECS", "300", "💾 the periodic save (important events save at once)"),
     ("D1_CREATE_IF_NEW", "<unset>", "💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered only while the record has no created Guardian; the 501 returns D1_CHARACTER_SOID and marks it created (saved at once); later sign-ons serve it and never offer creation or rewrite its creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again"),
-    ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
+    ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
     ("D1_KILL_XP", "<unset>", "XP per enemy kill, pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays N x this. Unset, empty or 0 = off; above 10000 is refused. 20 is a stand-in (kill.xp): the commonest amount of six live captures"),
+    ("D1_ENEMY_DROPS", "<unset>", "1 = an enemy kill can leave an engram where the enemy died (44 Rare and 2 Legendary in 2,046 kills, counted in live sessions; at level 15 or below they are all Uncommon), and walking onto it puts it in the inventory: the activity host writes a `drop CHARACTER SERIAL ID` line for each kill of the player whose client reported it, the responder keeps a pending-loot record in the profile and gives the item on the 601 claim (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL, D1_VENDOR_ITEM_TEMPLATE, D1_PROFILE_PUSH_FILE; step-driven missions also need D1_AH_STEP_KILLS=1). Unclaimed drops are cleared at sign-on, and so is one picked up with no engram slot free (no Postmaster yet). all = lab only: every such kill drops a Rare engram. Unset/0 = off. UNVERIFIED in game"),
+    ("D1_BOUNTY_COUNTS", "0", "1 = a finished Crucible match counts on the held bounties that ask for it (#1228: wins for Live Fire Exercise and Making an Impact, Trials matches for Trial Run); needs D1_STORE=1 and D1_REWARDS=1; Private Matches count too"),
     ("D1_REFUND_WINDOW", "<1800; with D1_STORE=1 the manifest's>", "seconds a refundable vendor purchase stays refundable (the length only: with D1_STORE=1 the manifest says which, Eververse/Silver Dust items, 900 by default; with it off every purchase; the same with D1_SOCIAL on and off)"),
     ("D1_REFUND_POLICIES", "<repo table>", "override ps4/fixtures/56578/progression/refund-policies.tsv (which vendors refund, and for how long)"),
     ("D1_PROGRESSION_CURVES", "<repo table>", "override ps4/fixtures/56578/progression/progression-curves.tsv (XP and rank curves)"),
@@ -4026,6 +4032,14 @@ async fn main() -> Result<()> {
     // A returning Guardian: what a live equip needs (art, dyes, the decoded cards), ahead of it.
     if player_store::enabled() {
         player_store::warm_loadout_cache();
+        // What a perk costs: read (and extracted) off the sign-in path, so no buyer waits and a
+        // missing entry is said once, up front.
+        std::thread::spawn(|| {
+            use perks::GridLoader;
+            if let Err(e) = perks::ContentCacheLoader.load_entry(perks::REQUIREMENT_TABLE_TAG) {
+                tracing::warn!("weapon and armour perks will be refused: content entry 80a5e242 is missing ({e:#})");
+            }
+        });
     }
 
 
@@ -4975,7 +4989,7 @@ async fn main() -> Result<()> {
                                                                     } else if id == 702 {
                                                                         // D1_CHARACTER_USER_DATA: keep the character user data this
                                                                         // request carries; the response below is unchanged.
-                                                                        character_user_data::note_702(plain.get(6..).unwrap_or(&[]));
+                                                                        tokio::task::block_in_place(|| character_user_data::note_702(plain.get(6..).unwrap_or(&[])));
                                                                         // 702 appeared for the FIRST TIME once the account
                                                                         // began naming a profile in field 3 (§26.76) - the
                                                                         // client takes a different branch in
@@ -5152,7 +5166,9 @@ async fn main() -> Result<()> {
                                                                             Some(c) => {
                                                                                 warn!("      ⭐ LOOT CLAIM (601): source kind {} nonce {{{}, {:#x}}} word {}",
                                                                                       c.source_kind, c.key, c.id, c.word);
-                                                                                loot_grants_due.push(c.id);
+                                                                                if !player_store::claim_drop(&c) {
+                                                                                    loot_grants_due.push(c.id);
+                                                                                }
                                                                             }
                                                                             None => warn!("      601 request did not decode ({}B)", req.len()),
                                                                         }
@@ -6080,8 +6096,11 @@ async fn main() -> Result<()> {
                                                                         };
                                                                         // F43: with the store on, the pickup applied to the character's
                                                                         // current profile, not the fixture's.
-                                                                        let profile = profile.as_deref().and_then(player_store::loot_grant_profile).or_else(|| profile.map(player_store::profile_without_override));
-                                                                        let element = rewards::item_instance::served_with_grid(element);
+                                                                        let picked = tokio::task::block_in_place(|| profile.as_deref().and_then(player_store::loot_grant_profile));
+                                                                        // Already in the store: written again after the send, it would undo a change made since.
+                                                                        let stored = picked.is_some();
+                                                                        let profile = picked.or_else(|| profile.map(player_store::profile_without_override));
+                                                                        let element = player_store::pickup_at_starter_level(rewards::item_instance::served_with_grid(element));
                                                                         let version = family4_version.unwrap_or(0).wrapping_add(1);
                                                                         let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
                                                                         let prof_soid = env_soid("D1_PROFILE_SOID", 0xD100_0000_0000_0201);
@@ -6098,7 +6117,7 @@ async fn main() -> Result<()> {
                                                                                               profile.as_ref().map(|p| format!(" + {}B profile", p.len())).unwrap_or_default());
                                                                                         family4_version = Some(version);
                                                                                         server_seq += 1;
-                                                                                        player_store::note_loot_grant(soid, &element, profile.as_deref());
+                                                                                        player_store::note_loot_grant(soid, &element, profile.as_deref().filter(|_| !stored));
                                                                                     }
                                                                                 }
                                                                             }

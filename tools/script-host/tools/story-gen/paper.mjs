@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HELPERS } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
-import { CUTSCENE_CLASS, NO_CAPTURE, buildBatch11, plainObjective, sections, squadSetClass } from "./batch14_common.mjs";
+import { CUTSCENE_CLASS, NO_CAPTURE, buildBatch11, sections, squadSetClass } from "./batch14_common.mjs";
 
 export const W = "quest_paper";
 // The mission's two encounter bundles: the lobby's (slice set 96) and the subway's (176); no name was found for either: each is a file named
@@ -11,7 +11,6 @@ const LOBBY = "bundle_65f8d907";
 const SUBWAY = "bundle_d1806916";
 
 const sq = (...names) => names.map((n) => ["squad", n]);
-const OBJECTIVE = plainObjective(W);
 // The subway's warp gate keeps its squad in the row pf_enc_2_warp_gate._squad. Our name for the class.
 const GATE = squadSetClass(W, "gate", ["_squad"], "A warp gate as the bundle keeps it (row <name>._squad, with a member row of its own). The script places the squad and does not wait on it; the gate's own member is not written.", "def place_all():\n    _squad.place()");
 const BOSS = ["_sq_boss", "_sq_boss_left_fodder", "_sq_boss_center_fodder", "_sq_boss_right_fodder", "_sq_boss_exploit_minotaur"];
@@ -86,7 +85,7 @@ pf_obj_find_vekron.finish()`,
       region: "subway",
       short: "kill Vekron, the end (inferred last)",
       outro: true,
-      comment: `the boss and the end of the mission (inferred last: nothing follows it by name; the export has no end phase row). One objective, pf_obj_kill_vekron (an incoming and a completion line, no trigger of its own). The boss's squads are rows of this phase: Vekron (_sq_boss), his three fodder squads and the exploit minotaur are placed together with the three cloud squads (not waited on), and the objective is done when the boss has fallen (its member is waited on: it is waited for briefly to stand, then to fall) and the other squads are dead (ours: nothing starts the fight in the rows but the trigger pt_boss_encounter_start_trigger, which is not waited on, so the squads are placed as the phase starts). The activity is completed after it: the phase waits a short time and completes the activity, and the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder). The phase's arc objects, teleport checks, sequence and the AI sequence are not written.`,
+      comment: `the boss and the end of the mission (inferred last: nothing follows it by name; the export has no end phase row). One objective, pf_obj_kill_vekron (an incoming and a completion line, no trigger of its own). The boss's squads are rows of this phase: Vekron (_sq_boss), his three fodder squads and the exploit minotaur are placed together with the three cloud squads (not waited on), and the objective is done when the boss has fallen (its member is waited on: it is waited for briefly to stand, then to fall) and the other squads are dead (ours: nothing starts the fight in the rows but the trigger pt_boss_encounter_start_trigger, which is not waited on, so the squads are placed as the phase starts). The activity is completed after it: the phase waits a short time and completes the activity, and the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). The phase's arc objects, teleport checks, sequence and the AI sequence are not written.`,
       objectives: ["pf_obj_kill_vekron"],
       decls: [...sq(...BOSS, ...CLOUDS), ["squad_member", "_sq_boss__boss"]],
       defs: HELPERS,

@@ -4,7 +4,7 @@
 # es\act_moon_m1_launchtubes\act_moon_m1_launchtubes\act_moon_m1_launchtubes_mission5.esp
 #
 # Phase 5, phase_3_launchtubes: the launch tubes. Two objectives in the order the 56578 reference
-# script has them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen
+# notes have them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen
 # Guardian, pt_guardian_down) and pf_objective_button_false (the button does nothing; the phase
 # ends seven seconds after the press: a second, then the music's switch, then six more; the
 # reference's audio sequences are not written). The encounter bundle bundle_43f9e8c0 wakes on
@@ -23,6 +23,9 @@ script init(): pass
 
 script complete(): pass
 
+def user_import():
+    pf_placement_button_false.bind_listener("0xB5C2FDD1")
+
 script main():
     pf_gen_obj_find_guardian.announce()
     bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
@@ -33,7 +36,8 @@ script main():
     pf_gen_obj_find_guardian.finish()
     pf_objective_button_false.announce()
     pf_placement_button_false.arm()
-    sleep_until(pf_placement_button_false.used())
+    sleep_until_timeout(pf_placement_button_false.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+    pf_placement_button_false.disarm()
     sleep(1)
     sleep(6)
     pf_objective_button_false.finish()

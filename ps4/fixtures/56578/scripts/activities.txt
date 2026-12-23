@@ -368,9 +368,9 @@
 # Kings of Decay (QUEST, world generated; no script: a start-only stub)
 267 quest_sightline 0x4786c0e0 @generated start=160 hash=0x82fdf349 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # Last Rites (ACTIVITY_TYPE_STORY, world cross-checked)
-268 mission_souvenir 0x4786c0e0 @generated start=32 hash=0x953d15fb type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
+268 mission_souvenir 0x4786c0e0 @generated start=0 hash=0x953d15fb type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # Last Rites (ACTIVITY_TYPE_STORY, world generated)
-269 mission_souvenir 0x4786c0e0 @generated start=32 hash=0x3ca9164b type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
+269 mission_souvenir 0x4786c0e0 @generated start=0 hash=0x3ca9164b type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # Outbound Signal (ACTIVITY_TYPE_STORY, world cross-checked)
 270 mission_toaster 0x4786c0e0 @generated start=8 hash=0xc74679d0 type=0x648999f4 type2=0x648999f4 place=0x23938e94
 # Outbound Signal (ACTIVITY_TYPE_STORY, world generated)
@@ -766,7 +766,7 @@
 # Kings of Decay (QUEST, world generated; no script: a start-only stub)
 544 quest_sightline 0x4786c0e0 @generated start=160 hash=0x90695286 type=0x6b5d0665 type2=0x6b5d0665 place=0xdf617463
 # Last Rites (ACTIVITY_TYPE_STORY, world generated)
-545 mission_souvenir 0x4786c0e0 @generated start=32 hash=0xf955e946 type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
+545 mission_souvenir 0x4786c0e0 @generated start=0 hash=0xf955e946 type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # Outbound Signal (ACTIVITY_TYPE_STORY, world generated)
 546 mission_toaster 0x4786c0e0 @generated start=8 hash=0x55cc8db9 type=0x648999f4 type2=0x648999f4 place=0x23938e94
 # Regicide (ACTIVITY_TYPE_STORY, world generated)
@@ -844,7 +844,7 @@
 # Enemy of My Enemy (ACTIVITY_TYPE_STORY, world generated)
 596 mission_omen 0x4786c0e0 @generated start=8 hash=0xdacce5d7 type=0x648999f4 type2=0x648999f4 place=0x23938e94
 # Last Rites (ACTIVITY_TYPE_STORY, world generated)
-597 mission_souvenir 0x4786c0e0 @generated start=32 hash=0xad808ddd type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
+597 mission_souvenir 0x4786c0e0 @generated start=0 hash=0xad808ddd type=0x648999f4 type2=0x648999f4 place=0xba7b60b2
 # Regicide (ACTIVITY_TYPE_STORY, world generated)
 598 mission_topknot 0x4786c0e0 @generated start=8 hash=0x42871811 type=0x648999f4 type2=0x648999f4 place=0x23938e94
 # The Dreadnaught (ACTIVITY_TYPE_STORY, world generated)

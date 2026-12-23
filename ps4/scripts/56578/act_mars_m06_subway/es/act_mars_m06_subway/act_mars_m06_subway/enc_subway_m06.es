@@ -24,8 +24,10 @@ bool placed_sq_plat_wide_cloud = false
 bool placed_sq_plat_wide_support4 = false
 bool placed_sq_warpgate1_support1 = false
 bool placed_sq_warpgate1_support3 = false
+bool placed_sq_warpgate1_support4 = false
 bool placed_sq_warpgate2_support1 = false
 bool placed_sq_warpgate2_support2 = false
+bool placed_sq_warpgate2_support3 = false
 bool placed_sq_warpgate2_support4 = false
 bool placed_sq_warpgate3_support1 = false
 bool placed_sq_warpgate4_major_anchor1 = false
@@ -34,8 +36,6 @@ bool placed_sq_warpgate5_support1 = false
 bool placed_sq_warpgate3_support2 = false
 bool placed_sq_warpgate4_support2 = false
 bool placed_sq_warpgate5_support2 = false
-bool placed_sq_warpgate1_support4 = false
-bool placed_sq_warpgate2_support3 = false
 bool gates_done = false
 bool placed_sq_warpgate5_support_infinite = false
 bool clear_done = false
@@ -168,7 +168,7 @@ def squad_gone(sq):
     if sq == sq_plat_wide_support3:
         return cw_3.gone(sq_plat_wide_support3, "sq_plat_wide_support3", false, "")
     if sq == sq_plat_wide_cloud:
-        return cw_4.gone(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "")
+        return cw_4.skip("sq_plat_wide_cloud")
     if sq == sq_plat_thin_support1:
         return cw_5.gone(sq_plat_thin_support1, "sq_plat_thin_support1", false, "")
     if sq == sq_plat_thin_support2:
@@ -215,7 +215,6 @@ script carry_clock():
         held = cw_1.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false, "") or held
         held = cw_2.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false, "") or held
         held = cw_3.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false, "") or held
-        held = cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "") or held
         held = cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false, "") or held
         held = cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false, "") or held
         held = cw_7.observe(sq_warpgate1_support1, "sq_warpgate1_support1", false, "") or held
@@ -241,11 +240,13 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -296,7 +297,7 @@ def begin_gates():
         sq.set_objective(obj_subway_m06_tracks_bend)
     for sq in [sq_warpgate3_support1, sq_warpgate3_support2, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate4_support2, sq_warpgate5_support1, sq_warpgate5_support2, sq_warpgate5_support_infinite]:
         sq.set_objective(obj_subway_m06_maint)
-    # the gates stand from the start and cannot be hurt until the first gate's trigger (the 56578 reference script's order: the filter, then the five gates)
+    # the gates stand from the start and cannot be hurt until the first gate's trigger (the 56578 reference notes' order: the filter, then the five gates)
     of_warpgate.add_combatant_type("vex_warpgate")
     ho_warpgate_invincible.set_filter(of_warpgate)
     pf_warp_gate1.place_gate()
@@ -311,7 +312,7 @@ def begin_gates():
     lane_late.wake()
     lane_done.wake()
 
-# The platforms and the gates as lanes of beats (see beats.mjs; the 56578 reference script's tasks, triggers and gaps; the gates' own drops and the cloud's
+# The platforms and the gates as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; the gates' own drops and the cloud's
 # flight are not written).
 script lane_plat():
     sq_plat_wide_support1.set_task("0x36C31FD1")
@@ -372,6 +373,9 @@ script lane_g1():
     carry_mark(sq_warpgate1_support3)
     sq_warpgate1_support3.place()
     placed_sq_warpgate1_support3 = true
+    carry_mark(sq_warpgate1_support4)
+    sq_warpgate1_support4.place()
+    placed_sq_warpgate1_support4 = true
     sleep_until(placed_sq_warpgate1_support1)
     sleep_until(thinned(sq_warpgate1_support1, 3, 1))
     sq_warpgate1_support1.set_task("0x80C9B1F0")
@@ -389,6 +393,9 @@ script lane_g2():
     carry_mark(sq_warpgate2_support2)
     sq_warpgate2_support2.place()
     placed_sq_warpgate2_support2 = true
+    carry_mark(sq_warpgate2_support3)
+    sq_warpgate2_support3.place()
+    placed_sq_warpgate2_support3 = true
     sq_warpgate2_support4.set_task("0xF23A76E1")
     carry_mark(sq_warpgate2_support4)
     sq_warpgate2_support4.place()

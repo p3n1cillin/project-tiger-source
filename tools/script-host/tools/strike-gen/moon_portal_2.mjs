@@ -4,11 +4,10 @@
 // The Summoning Pits (world moon_portal_2; activity 307 and the strike activities that name the same world). Names and types are
 // the content export's; order and delays are stand-ins, not seen in the game's data, and so are which squad takes which step and
 // the task each takes.
-import fs from "node:fs";
-import path from "node:path";
 import { INTERACT_CLASS } from "../story-gen/common.mjs";
 import { READY, build } from "./build.mjs";
-import { OUT, World, write } from "./lib.mjs";
+import { World } from "./lib.mjs";
+import { ownReadme } from "./own.mjs";
 import { fnv1 } from "./h.mjs";
 
 const W = "moon_portal_2";
@@ -69,8 +68,7 @@ const LEFT2 = nn("sq_wave_left_sustain", "01", "02");
 const RIGHT = nn("sq_wave_right", "01", "02", "03");
 const RIGHT2 = nn("sq_wave_right_sustain", "01", "02");
 const REAR = nn("sq_wave_rear", "01", "02", "03", "04");
-const anyDown = (l) => l.map((s) => `${s}.alive_count() == 0`).join(" or ");
-const anyUp = (l) => l.map((s) => `${s}.alive_count() > 0`).join(" or ");
+const anyGone = (l) => l.map((s) => `squad_gone(${s})`).join(" or ");
 
 const spec = {
   world: W,
@@ -104,7 +102,7 @@ pf_i_door.finish()`,
       name: "phase01",
       region: "0x447E4EB5",
       short: "the hall: hold while the Ghost works",
-      comment: `the scan. Three waves (left, right, rear), a gate lock opening behind each; when the last is down the scan completes and the exit opens. A lock also opens after 180 s (ours), so a squad that is never seen dead cannot keep the party in.`,
+      comment: `the scan. Three waves (left, right, rear), a gate lock opening behind each; when the last is down the scan completes and the exit opens. A reported defender holds its lock. Unreported companions can carry only after squad reports flow; a clock alone does not finish the scan.`,
       bare: ["po_kill_reinforcements"],
       decls: ["1", "2", "3"].flatMap((n) => [["nav_point", `ap_waveannounce_${n}`], ["sequence", `moon_portal2_wave_announce${n}`]]),
       encs: [UPPER],
@@ -131,17 +129,17 @@ po_kill_reinforcements.clear()`,
       name: "phase02",
       region: "0x447E4EB5",
       short: "down through the lower hall",
-      comment: `past the door to the lower citadel; the ogre roars twice on the way, at the hall encounter's two volumes.`,
+      comment: `past the door to the lower citadel; the ogre roars twice on the way, at the hall encounter's two volumes. The client did not report the entrance's own volume in either of the two played runs of 22 and 23 December 2026, and both stood still here; the second roar's volume, reported in both, stands just before it.`,
       objectives: ["pf_tv_lowercitadel_entrance"],
       seqs: ["moon_portal2_ogreroar01", "moon_portal2_ogreroar02"],
       encs: [UPPER],
       body: `${UPPER}.arm_roars()
 pf_tv_lowercitadel_entrance.announce()
-sleep_until(${UPPER}.first_roar() or pf_tv_lowercitadel_entrance.reached())
+sleep_until(${UPPER}.first_roar() or ${UPPER}.second_roar() or pf_tv_lowercitadel_entrance.reached())
 moon_portal2_ogreroar01.start()
 sleep_until(${UPPER}.second_roar() or pf_tv_lowercitadel_entrance.reached())
 moon_portal2_ogreroar02.start()
-sleep_until(pf_tv_lowercitadel_entrance.reached())
+sleep_until_timeout(pf_tv_lowercitadel_entrance.reached(), 15)  # open value: ours, the few steps from the second roar to the entrance
 pf_tv_lowercitadel_entrance.finish()`,
     },
     {
@@ -195,14 +193,13 @@ set_activity_complete()`,
         const put = tasked(e, UPPER, UPPER_TASKS);
         e.obj("o_gate_lock01", "o_gate_lock02", "o_gate_lock03", "o_door_dummy", "o_scan_sphere_1", "o_strike2_norender_scan");
         e.trig("pt_room_b_spawn:tv_room_b_spawn", "pt_ogreroar01", "pt_ogreroar02");
-        // a wave: its first squads, the sustain squads once one of them is down, then the lock when all are (or after 180 s)
+        // a wave: its first squads, the sustain squads once one of them is down, then the lock when the group wait releases
         const wave = (n, first, sustain) => `    ${put(...first)}
-    sleep_until_timeout(${anyUp(first)}, 10)  # open value: ours
-    sleep_until_timeout(${anyDown(first)}, 60)  # open value: ours
+    sleep_until(${anyGone(first)})
     sleep(6)
     ${put(...sustain)}
     sleep(2)
-    sleep_until_timeout(${e.D(...first, ...sustain)}, 180)  # open value: ours
+    sleep_until(${e.D(...first, ...sustain)})
     open_lock(o_gate_lock0${n})
     waves = ${n}`;
         return `int waves = 0
@@ -249,12 +246,11 @@ ${wave(1, LEFT, LEFT2)}
 ${wave(2, RIGHT, RIGHT2)}
     sleep(9)
     ${put(...REAR)}
-    sleep_until_timeout(sq_wave_rear01.alive_count() > 0, 10)  # open value: ours
-    sleep_until_timeout(sq_wave_rear01.alive_count() == 0, 120)  # open value: ours
+    sleep_until(squad_gone(sq_wave_rear01))
     sleep(1)
     ${put("sq_wave_boss")}
     sleep(2)
-    sleep_until_timeout(${e.D(...REAR, "sq_wave_boss")}, 180)  # open value: ours
+    sleep_until(${e.D(...REAR, "sq_wave_boss")})
     o_scan_sphere_1.set_device_position(1)
     ${DOOR}._object.set_device_position(1)
     sleep(1)
@@ -347,34 +343,5 @@ def boss_dead():
 
 console.log(JSON.stringify(build(spec)));
 
-write(path.join(OUT, W, "README.md"), `<!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# ${W}: the project's own The Summoning Pits script (build 56578)
-
-BullShcript source for the strike The Summoning Pits (world \`${W}\`; activity 307 and the activities that name the same world), generated by
-\`tools/script-host/tools/strike-gen/moon_portal_2.mjs\`. Names and types are the content export's. The order inside a phase, each
-squad's task and every delay are stand-ins until a run of ours confirms them. Not written: the tomb ship's flight, the ambient squads
-of the lower citadel, the dialogue volumes, a hard wipe.
-
-Offline results only: the replay in \`tools/script-host/test/four_strikes.test.mjs\` runs it on the content export with the lab assist.
-Nothing here says the strike works in game.
-`);
-
-// Rewords two shared generator sentences in this world's files only, at exit: after carry.mjs has added its README section
-// (registered earlier, so it runs first).
-function reword() {
-  // words may be split over comment lines
-  const phrase = (re) => new RegExp(re.replaceAll(" ", "(?:\\s|\\n# )+"), "g");
-  const swaps = [
-    [phrase("[Tt]he \\w+ script's wait on a squad the client never senses is not in our data"), "how long to wait on a squad the client never senses is not in the game's data"],
-    [phrase("; the \\w+ scripts were not read"), ""],
-  ];
-  for (const entry of fs.readdirSync(path.join(OUT, W), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath ?? entry.path, entry.name);
-    const text = fs.readFileSync(file, "utf8");
-    const out = swaps.reduce((t, [from, to]) => t.replace(from, to), text);
-    if (out !== text) fs.writeFileSync(file, out);
-  }
-}
-process.on("exit", reword);
+ownReadme(W, "The Summoning Pits", "activity 307", "moon_portal_2.mjs",
+  "The order inside a phase, each\nsquad's task and every delay are stand-ins until a run of ours confirms them. Not written: the tomb ship's flight, the ambient squads\nof the lower citadel, the dialogue volumes, a hard wipe.");

@@ -36,9 +36,19 @@ pub struct ItemDef {
     pub required_level: u32,
 }
 
+/// The manifest's Attack and Defense: the primary stat of a weapon, and of a piece of armour.
+const GEAR_STATS: [u32; 2] = [368_428_387, 3_897_883_278];
+/// The manifest's two activity types of a raid: Crota's End has one of its own.
+const RAID_TYPES: [u32; 2] = [2_043_403_989, 837_773_392];
+
 impl ItemDef {
     pub fn is_engram(&self) -> bool {
         self.item_type == super::ITEM_TYPE_ENGRAM
+    }
+
+    /// A weapon or a piece of armour with a Light of its own: no ship, Sparrow, shader or emblem.
+    pub fn is_gear(&self) -> bool {
+        self.instanced && GEAR_STATS.contains(&self.primary_stat)
     }
 
     pub fn fits_class(&self, class_type: u32) -> bool {
@@ -70,6 +80,9 @@ pub struct NodeDef {
     pub random_repurchasable: bool,
     /// A weapon's damage node: the step it has active is the weapon's element.
     pub damage: bool,
+    /// A weapon or armour perk the item comes with, free; the manifest does not mark it `autoUnlocks`
+    /// (the generator sets that too).
+    pub lit_from_start: bool,
     /// What the client's content rolls on this node; `None` for a fixed one.
     pub roll: Option<NodeRoll>,
     pub steps: u16,
@@ -116,6 +129,12 @@ pub struct ActivityDef {
     pub activity_type: u32,
     /// `(display item hash, value)` from the activity's reward list.
     pub rewards: Vec<(u32, u32)>,
+}
+
+impl ActivityDef {
+    pub fn is_raid(&self) -> bool {
+        RAID_TYPES.contains(&self.activity_type)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,6 +334,7 @@ fn parse_all() -> Tables {
                         last_step_repeats: flags & 4 != 0,
                         random_repurchasable: flags & 8 != 0,
                         damage: flags & 16 != 0,
+                        lit_from_start: flags & 32 != 0,
                         roll: None,
                         steps: num("talent_grids.tsv", n, p[5]),
                         prerequisites: list("talent_grids.tsv", n, p[6], '.'),
@@ -500,6 +520,17 @@ fn parse_all() -> Tables {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The raids of the activity host's definitions are the activities these tables call a raid, all of them and no other.
+    #[test]
+    fn the_raids_are_the_activity_hosts() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/activities/definitions/raids.json");
+        let defs: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let hashes = defs["activities"].as_array().unwrap().iter().flat_map(|a| a["activity_hashes"].as_array().unwrap());
+        let host: std::collections::BTreeSet<u32> = hashes.map(|h| h.as_u64().unwrap() as u32).collect();
+        let here: std::collections::BTreeSet<u32> = tables().activities.values().filter(|a| a.is_raid()).map(|a| a.hash).collect();
+        assert_eq!(here, host);
+    }
 
     #[test]
     fn every_table_parses_and_is_not_empty() {

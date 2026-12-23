@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// lock_test (Windows): the locks of src/win32/d1_win.h: how long timed waits take, the mutex kinds, wake-ups.
+// lock_test (Windows): the locks of src/win32/d1_win.h: how long timed waits take, the mutex kinds, wake-ups;
+// and rename() over an existing file, as the F10 settings and the pipeline cache are saved.
 //   gcc -O2 -std=gnu11 -Ibuild -Isrc -Isrc/win32 -include d1_win.h -o lock_test tools/lock_test.c -pthread -lshell32 -lws2_32
 #include <stdio.h>
 #include <stdlib.h>
 #include "../src/win32.c"
 // What the rest of win32.c calls; the locks use none of it.
+const char* g_userdir = ".";
 void d1_log(const char* fmt, ...) { (void)fmt; }
 Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }
 void d1_crash_report(const char* w, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, int g) { (void)w; (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; }
@@ -50,7 +52,23 @@ static void* other(void* a) {  // a lock another thread holds
     OK(pthread_mutex_unlock(a) == EPERM);
     return NULL;
 }
+static void put(const char* p, const char* t) { FILE* f = fopen(p, "wb"); OK(f); fputs(t, f); fclose(f); }
+static void test_rename(void) {
+    char got[8] = {0};
+    remove("ren.b"); put("ren.b", "old"); put("ren.a", "new");
+    OK(!rename("ren.a", "ren.b"));
+    FILE* f = fopen("ren.b", "rb");
+    OK(f && fread(got, 1, 7, f) == 3 && !strcmp(got, "new"));
+    fclose(f); remove("ren.b");
+    errno = 0;
+    OK(rename("ren.a", "ren.b") && errno == ENOENT);
+    OK(!mkdir("ren.d", 0)); put("ren.b", "old");
+    OK(rename("ren.d", "ren.b"));
+    remove("ren.b"); _rmdir("ren.d");
+}
+
 int main(void) {
+    test_rename();
     pthread_t t[4];
     pthread_mutexattr_t at;
     pthread_mutexattr_init(&at);

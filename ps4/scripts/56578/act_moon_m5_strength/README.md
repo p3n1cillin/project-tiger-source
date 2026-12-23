@@ -24,7 +24,7 @@ client and no player. Nothing here says the mission works in game.
 
 The world's own group (`0x4786c0e0`, 21 rows: the lifetime, its timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`; its name was not found among the names tried) is
 not in this folder. The script host writes the binder in memory from the rows (`synthesiseLifetimeBinders` in
-`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No restored file is needed to load this folder.
+`tools/script-host/src/scripts.mjs`); the sidecar logs `synthesised a lifetime binder for bundle 0x4786c0e0`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 
@@ -41,7 +41,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads of the approach are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The launch tubes squads served in slice 24 during the Strength goto, in the order that run shows (the court, tube and end squads); the cave ledge and hall squads on the entry to 88 and the Strength thralls later. **The chamber follows one capture-timed run of the project's own** (Authored from one capture run: its structure and order are used where the live capture agrees, and every timing in it is an open value, marked so in the scripts): the phases and their regions as the live capture walks them (the goto to Strength stays in `launchtubes`, the party walks to 88), `@hard_wipe()` on the two chamber phases, the rush gate on its trigger, the three wizards, the anomaly, the kill objective bound to the wizards' import identifier, the waves with their gate moves, announce sequences and music masks, the jammer, the button bound to the identifier its binding row gives, the Ghost's lines and the music and the ending. The Lower Citadel and Wisdom bundles (`651ac41f`, `61b7ee6b`) are not served in that run and are not placed.
 
-**One community source:** the approach's squads, tasks, delays, the cutter's flight and drop, and the thrall rushes (the 56578 script) follow the reference scripts (credited in CREDITS.md; see THIRD_PARTY.md) as values, order and timings in our own words; the structure, the helper scripts and the wording are ours, and the ships of the four Moon worlds fly through one shared helper (`moon_ship.mjs`). Those timings come from one retail capture. The chamber, the Ghost's lines and the Hellmouth are not taken from it. The approach's waits on volumes are uncapped; the wait for the cutter to be gone keeps a 120 s safety net of ours. Every other flow below is read from row names and is labelled ours or inferred.
+**One community source:** the approach's squads, tasks, delays, the cutter's flight and drop, and the thrall rushes (the 56578 script) follow the reference notes (credited in CREDITS.md; see THIRD_PARTY.md) as values, order and timings in our own words; the structure, the helper scripts and the wording are ours, and the ships of the four Moon worlds fly through one shared helper (`moon_ship.mjs`). Those timings come from one retail capture. The chamber, the Ghost's lines and the Hellmouth are not taken from it. The approach's waits on volumes are uncapped; the wait for the cutter to be gone keeps a 120 s safety net of ours. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -66,7 +66,7 @@ Order is `capture` except the cinematic phase, which is inferred (above). The ob
 | 1 | `phase_2_hellmouth` | `hellmouth` (16, the start) | multiple interaction | `bundle_f385d0ca` | ready, a pause, the objective; done when the Ghost's last Hellmouth line has ended (capped), then a pause (open values) |
 | 2 | `phase_goto_launchtubes` | `hellmouth` (16) | goto the launch tubes | none | the goto |
 | 3 | `phase_3_launchtubes` | `launchtubes` (24) | cinematic trigger | `bundle_f385d0ca` | a pause, the trigger; the launch tubes lines stop |
-| 4 | `phase_cinematic` | `launchtubes` (25) | none (inferred) | none | a pause, the cinematic, until it is done |
+| 4 | `phase_cinematic` | `launchtubes` (25) | none (inferred) | `bundle_43f9e8c3` | its gates open, a pause, the cinematic, until it is done |
 | 5 | `phase_goto_strength` | `launchtubes` (24) | goto Strength | `bundle_43f9e8c3`, `bundle_f385d0ca` | ready after the cinematic, the Ghost's line, the eleven squads, then the goto |
 | 6 | `phase_strength_start` | `strength` (88) | ritual trigger | `enc_strength_m5` | hard wipe; the two entry squads, then the trigger |
 | 7 | `phase_4_strength` | `strength` (88) | kill, jammer | `bundle_d53aaa20`, `enc_strength_m5` | hard wipe; the wizards, the kill objective (three kills of the wizards' identifier), then the waves and the jammer until the last wave is dead |

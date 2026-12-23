@@ -17,12 +17,12 @@ function readme(m) {
 
 BullShcript source for the story mission ${title} (world \`${world}\`; activity ${activity} and the activities that name the same world). It is **ours**: written for this
 project from the rows of the content export, with its start slice, phase and objective order and slice sequence taken from one run of the live capture (Xbox 360, build 51539) of this
-same world. It is not Bungie's script: the repo holds no script for this world; the restored sets were not read for this folder. The activity host starts it with its own start-only
+same world. It is not Bungie's script: the repo holds no script for this world. The activity host starts it with its own start-only
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way the other story missions were (#515, #519); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
-Offline results only: the replay below is a unit test (\`tools/script-host/test/story_batch8.test.mjs\`) on the content export, with no emulator, no
-client and no player. Nothing here says the mission works in game.
+${m.seen ? m.seen + "\nThe" : "Offline results only: the"} replay below is a unit test (\`tools/script-host/test/story_batch8.test.mjs\`) on the content export, with no emulator, no
+client and no player${m.seen ? "." : ". Nothing here says the mission works in game."}
 
 ## Layout
 
@@ -36,7 +36,7 @@ ${m.encLayout}| \`es/${world}/*.esu\` | small classes for rows that come in grou
 
 The world's own group (\`0x4786c0e0\`, 21 rows: the lifetime, its timer, the scoreboard, \`players[0..15]\` and \`hard_wipe_globals\`; its name was not found among the names tried) is
 not in this folder. The script host writes the binder in memory from the rows (\`synthesiseLifetimeBinders\` in
-\`tools/script-host/src/scripts.mjs\`); the sidecar logs \`synthesised a lifetime binder for bundle 0x4786c0e0\`. No restored file is needed to load this folder.
+\`tools/script-host/src/scripts.mjs\`); the sidecar logs \`synthesised a lifetime binder for bundle 0x4786c0e0\`. No other file is needed to load this folder.
 
 ## Provenance of each thing
 
@@ -101,44 +101,49 @@ const RITES = {
   title: "Last Rites",
   activity: 268,
   spec: "souvenir.mjs",
-  extraClass: "the objective class for rows with no phase prefix, the carry prefab, the blight and the Taken effect",
+  seen: "The opening (the abyss phase, up to the hand-over into the lens) was seen in the lab once on 23 December 2026 (run abyss268d, driven by our own test tools); it needs the activity host's device rows (D1_AH_SCRIPTS_DEVICE_ROWS=1). Everything after it is offline results only.",
+  extraClass: "the objective class for rows with no phase prefix, the carry prefab, the blight, the Taken effect and the checkpoint",
   encLayout: "| `es/mission_souvenir/mission_souvenir/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for any) |\n",
-  provenance: `**The start slice is \`capture\`: slice set 32** (\`lens\`), which matches the fixture. In that run the client reports slice 0 first (\`abyss\`; the first objective goes active there and a slice-0-only group, \`0x23064a8e\` with \`eris_squad\`, is served) and then 32. The script starts at 32 (the fixture's) and does not start in slice 0: that the approach may start in slice set 0 is **open**.
+  provenance: `**The start slice is \`capture\`: slice set 0** (\`abyss\`), which matches the fixture. In that run the client reports slice 0 first (the first objective goes active there and a slice-0-only group, \`0x23064a8e\` with \`eris_squad\`, is served) and then 32.
 
 **The slice sequence is \`capture\`:** slice 0, then 32 (\`lens\` is slice set 32, \`abyss\` 0; the region name of slice set 16 was not found). The objective order in that run is \`capture\`: the go-to-the-lens objective (shown active); the get-the-key and summon-the-bridge objectives (each announced, never shown active: scripted as reached, labelled so); the go-to-the-funeral objective; the coffin ghost link objective; the survive-the-Taken objective of the bomb phase (announced only: scripted as reached, labelled so); then the activity completes. Never activated in that run: the hellmouth Eris, go-to-the-abyss, abyss maze, abyss Eris and plant-bomb objectives; they are not scripted (open).
 
-**The phase order is \`capture\`:** the type-60 rows are the bridge, hallway, funeral, bomb and outro phases and the abyss phase. The bridge, funeral and bomb phases follow the objectives; the hallway phase's boundary with the bridge phase is **inferred** (the go-to-the-funeral objective is its only row group), and the outro phase's place (completion, the teleport objects) is read from the capture's last object changes. The abyss phase (\`abyss_phase\`) is never observed in that run and is not scripted (open); nothing needs it as a start, so the first scripted phase is the bridge phase.
+**The phase order is \`capture\`:** the type-60 rows are the bridge, hallway, funeral, bomb and outro phases and the abyss phase. The bridge, funeral and bomb phases follow the objectives; the hallway phase's boundary with the bridge phase is **inferred** (the go-to-the-funeral objective is its only row group), and the outro phase's place (completion, the teleport objects) is read from the capture's last object changes. The abyss phase (\`abyss_phase\`) comes first: that it is the phase of the slice 0 part, and that its exit trigger ends it, is **inferred** (the phase row is never on the wire).
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The sentry group's ten squads (the six patrols, the three door patrols and the wizard, together) on the entry to 32; the funeral's wizard, catwalk, tower and pit patrols; the bomb's Taken squads in steps and the ultra ogre and centurion. The oryx, knight, worshipper, bouncer and failure squads and the anchors never change in that run and are not placed.
+
+**The abyss phase's devices are \`capture\`:** the bridge and door devices are created at position 0; the door goes to 1 about 30 s later and the bridge about 16 s after the door, in one run. That both are plain waits is inferred. The sixteen checkpoint triggers are armed (ours). The move to the lens is the activity host's (\`D1_AH_SCRIPTS_INTRO_EXIT_MOVE=1\`).
 
 **The five story objectives' rows (all but the bomb phase's) carry no phase prefix** (\`goto_lens_objective._player_objective\`): they belong to no phase by name. The script declares each in a phase file and the host binds a phase member under the phase's name and then bare; the placement is ours.
 
 **The objects** one run of the live capture shows served are placed where the phase's name suggests (ours): the carry prefab (\`carry_hive\`) in the bridge phase, the sarcophagus and the four deathsinger chants in the funeral phase, the Taken effect object, the five blights and the ring controller in the bomb phase, the four teleport points in the outro. The two hop-ons (tomb activated, teleport) are not written (no verb).`,
-  names: "The phase bundle is the world's own name; no name was found for the three encounter bundles of the visited slices, so each is a file named for its group id. The slice-0 bundles (`0x23064a8e`, `0x8962f2a4`) and the dialogue and music bundle (`0x2879c98c`) are not written.",
+  names: "The phase bundle is the world's own name; no name was found for the four encounter bundles, so each is a file named for its group id. The slice set 16 bundle (`0x8962f2a4`) and the dialogue and music bundle (`0x2879c98c`) are not written.",
   bundles: [
     ["`mission_souvenir`", "`0x6828d1a7`", "the phase rows (type 60), their objectives, the carry prefab and the sarcophagus (78 rows)"],
+    ["`bundle_23064a8e`", "`0x23064a8e`", "the abyss: the bridge and door devices, the sixteen checkpoints, Eris, the kill volumes (80 rows)"],
     ["`bundle_b6cb0732`", "`0xb6cb0732`", "the sentry group: the sentries, the patrols, the wizard, the bridge and door devices (51 rows)"],
     ["`bundle_04c4619a`", "`0x04c4619a`", "the funeral and the bomb: the patrols, the Taken waves, the blights, the teleport points (189 rows)"],
     ["`bundle_7cfedd66`", "`0x7cfedd66`", "the ring controller and the failure rows (8 rows)"],
   ],
-  regionCheck: "The regions `lens` (slice set 32) and `abyss` (slice set 0) each equal the region hash of that slice set; only `lens` is used by a phase.",
-  orderLabel: "`capture` except the hallway phase's boundary and the outro's place, which are inferred (above)",
+  regionCheck: "The regions `lens` (slice set 32) and `abyss` (slice set 0) each equal the region hash of that slice set; both are used by phases.",
+  orderLabel: "`capture` except the abyss phase's place, the hallway phase's boundary and the outro's place, which are inferred (above)",
   phases: [
-    ["1", "`lens_bridge_phase`", "`lens` (32, the start)", "go to the lens, get the key, summon the bridge (the last two announced only)", "`bundle_b6cb0732`", "ready; the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger"],
-    ["2", "`lens_hallway_phase`", "`lens` (32)", "go to the funeral", "none", "the phase's end trigger"],
-    ["3", "`lens_funeral_phase`", "`lens` (32)", "the coffin ghost link", "`bundle_04c4619a`", "the sarcophagus and chants; the funeral's squads (ours: done once they are dead)"],
-    ["4", "`lens_bomb_phase`", "`lens` (32)", "survive the Taken (announced only)", "`bundle_04c4619a`, `bundle_7cfedd66`", "the Taken effect object, blights and ring controller; the Taken steps one at a time (ours)"],
-    ["5", "`lens_outro_phase`", "`lens` (32)", "none", "`bundle_04c4619a`", "the four teleport points, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
+    ["1", "`abyss_phase`", "`abyss` (0, the start)", "go to the lens (stays active)", "`bundle_23064a8e`", "ready; 30 s, the door opens; 16 s, the bridge rises; the checkpoints (ours); the exit trigger"],
+    ["2", "`lens_bridge_phase`", "`lens` (32)", "go to the lens, get the key, summon the bridge (the last two announced only)", "`bundle_b6cb0732`", "the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger"],
+    ["3", "`lens_hallway_phase`", "`lens` (32)", "go to the funeral", "none", "the phase's end trigger"],
+    ["4", "`lens_funeral_phase`", "`lens` (32)", "the coffin ghost link", "`bundle_04c4619a`", "the sarcophagus and chants; the funeral's squads (ours: done once they are dead)"],
+    ["5", "`lens_bomb_phase`", "`lens` (32)", "survive the Taken (announced only)", "`bundle_04c4619a`, `bundle_7cfedd66`", "the Taken effect object, blights and ring controller; the Taken steps one at a time (ours)"],
+    ["6", "`lens_outro_phase`", "`lens` (32)", "none", "`bundle_04c4619a`", "the four teleport points, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
-  regionNote: "Regions: all five phases play in `lens` (32), the slice the run stays in after the first report.",
-  replay: "`lens_hallway_phase` begins at 88 s, `lens_funeral_phase` 112, `lens_bomb_phase` 136, `lens_outro_phase` 264, `activity_complete` at about 267 s with 12 assists (the first phase begins at 0 s)",
-  members: 80,
+  regionNote: "Regions: the abyss phase plays in `abyss` (0), the other five in `lens` (32).",
+  replay: "`lens_bridge_phase` begins at 69 s, `lens_hallway_phase` 158, `lens_funeral_phase` 181, `lens_bomb_phase` 206, `lens_outro_phase` 331, `activity_complete` at about 335 s with 13 assists (the first phase begins at 0 s)",
+  members: 117,
   openValues: "- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the funeral and bomb squads are waited on in steps, and where each object is placed are ours.\n",
-  openList: "Open: whether the approach starts in slice set 0 (the first objective is active there); the abyss phase and the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.",
+  openList: "Open: what the original waits for before it opens the abyss door and raises the bridge, what Eris does there, what a checkpoint trigger changes; the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.",
   notWritten: [
-    "The abyss phase and its exit trigger, volume and nav point; the five objectives that never activate.",
+    "The abyss phase's nav point; the five objectives that never activate.",
     "The dialogue and music sequences (`0x2879c98c`), the objectives' own incoming and completion lines beyond waiting on them.",
-    "The slice-0-only bundles (`0x23064a8e`, with `eris_squad`, its checkpoints, bridge and door devices; `0x8962f2a4`).",
+    "Of the abyss bundle: `eris_squad` (no script here places a standing squad that is not fought), the invisibility hop-on, the state machine, the player filter, the kill and Eris volumes and the checkpoints' nav points; the slice set 16 bundle (`0x8962f2a4`).",
     "The bridge phase's door and bridge devices and triggers and the bundle's bridge objective, the wizard performance and the patrol sequences.",
     "The funeral's Oryx and knight squads, the worshippers, the bouncer, the failure squads, the anchors, the performances, the battleship device, the tomb sequence and the two hop-ons; the ring controller's failure rows; the Crota ghost link and the teleport success monitor and volume.",
     "The squad groups (the rows list no children).",
@@ -204,7 +209,7 @@ const REGICIDE = {
 
 **The phase order is \`capture\`;** the outro phase (\`phase_topknot_cri_outro\`) is **inferred** last: that run plays a cinematic after the completion, so the script completes the activity as the outro starts and plays the cinematic after (the cinematic's identity is inferred from the phase's name and its cinematic row).
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The patrol bundle (\`0x4e8d6ed0\`: public-style patrol encounters, served on the mission host) on the entry to 8, the prefabs in the order that run shows; which squads of the Hive plateau patrol changed is not stated, so all four are placed (open). The wall's squads in eight steps; the courtyard's six squads (slice 0); the tower's door, visage, henchmen and arena squads; the shroud door's three minions (128); the orb's first-stage squads, the Dead King and the later stages (104). The mass change on entering 105 is not an activation and is not scripted. The squads are placed one step at a time, each once the one before is dead (ours). The wall's rapture hop-on has no verb and is not written.`,
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The patrol bundle (\`0x4e8d6ed0\`: public-style patrol encounters, served on the mission host) on the entry to 8, the prefabs in the order that run shows; which squads of the Hive plateau patrol changed is not stated, so all four are placed (open). The wall's squads in eight steps; the courtyard's six squads (slice 0); the tower's door, visage, henchmen and arena squads; the shroud door's three minions (128); the orb's first-stage squads, the Dead King and the later stages (104). The mass change on entering 105 is not an activation and is not scripted. The squads are placed one step at a time, each once the one before is dead (ours). The wall's gateway prefab stands as the assault starts and is activated at the gateway trigger (inferred from the row names; that run shows neither). The wall's rapture hop-on and gateway look trigger are not written.`,
   names: "The phase bundle is the world's own name; no name was found for the seven encounter bundles of the visited slices, so each is a file named for its group id. `0xa8d24bcb` holds the Oryx spawn line trigger and its volume (served in every slice). The other slice bundles (`0xabd45f37`, `0x92fe2532`, `0x50e92c05`, `0x6c4aec54` and the rest) are not written.",
   bundles: [
     ["`mission_topknot`", "`0x0e42addb`", "the phase rows (type 60), their objectives, triggers and volumes (107 rows)"],
@@ -220,7 +225,7 @@ const REGICIDE = {
   orderLabel: "`capture` except the outro phase, which is inferred (above)",
   phases: [
     ["1", "`phase_topknot_goto_wall`", "`breech` (8, the start)", "go to the wall", "`bundle_4e8d6ed0`", "ready; the patrols placed in that run's order; the wall volume"],
-    ["2", "`phase_topknot_assault_wall`", "`wall` (152)", "assault the gateway, enter the gateway", "`bundle_71a2d9c5`", "the eight squad steps one at a time (ours); the gateway volume"],
+    ["2", "`phase_topknot_assault_wall`", "`wall` (152)", "assault the gateway, enter the gateway", "`bundle_71a2d9c5`", "the eight squad steps one at a time (ours); the gateway trigger activates the gateway (inferred); the gateway volume"],
     ["3", "`phase_topknot_goto_tower`", "`block` (0)", "go to the tower", "`bundle_9e35e180`", "the courtyard's six squads; the tower volume"],
     ["4", "`phase_topknot_assault_tower`", "`tower` (136)", "kill the AI", "`bundle_9caeadd0`", "the four door steps one at a time (ours)"],
     ["5", "`phase_topknot_henchmen_tower`", "`tower` (136)", "pursue Oryx, kill the henchmen (the second announced only)", "`bundle_9caeadd0`, `bundle_a8d24bcb`", "the visage, the Oryx spawn line trigger (inferred); the henchmen and arena steps one at a time (ours)"],
@@ -231,14 +236,14 @@ const REGICIDE = {
     ["10", "`phase_topknot_cri_outro`", "`orb` (104)", "none (inferred)", "none", "`set_activity_complete()`, then the cinematic, then the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
-  replay: "`phase_topknot_assault_wall` begins at 23 s, `phase_topknot_goto_tower` 215, `phase_topknot_assault_tower` 239, `phase_topknot_henchmen_tower` 322, `phase_topknot_goto_shroud` 428, `phase_topknot_goto_orb` 450, `phase_topknot_deadking_opening_orb` 472, `phase_topknot_deadking_closing_orb` 515, `phase_topknot_cri_outro` 658, `activity_complete` at about 659 s with 32 assists (the first phase begins at 0 s)",
-  members: 108,
+  replay: "`phase_topknot_assault_wall` begins at 23 s, `phase_topknot_goto_tower` 236, `phase_topknot_assault_tower` 259, `phase_topknot_henchmen_tower` 342, `phase_topknot_goto_shroud` 448, `phase_topknot_goto_orb` 470, `phase_topknot_deadking_opening_orb` 492, `phase_topknot_deadking_closing_orb` 535, `phase_topknot_cri_outro` 659, `activity_complete` at about 660 s with 32 assists (the first phase begins at 0 s)",
+  members: 119,
   openValues: "- That the squad steps are sequential, which objective each squad belongs to, what counts as killing the henchmen and the Dead King's stages and that the Oryx spawn line trigger gates the pursuit are ours.\n- Which turret squads the first stage's turrets are (read as the first two minions') and which Hive plateau patrol squads changed (all four placed): open.\n",
-  openList: "Open: the conditions of every trigger; the rapture hop-on and the gateway prefab; the Oryx and henchmen performances; what the mass change on entering 105 is; the cinematics but the outro's.",
+  openList: "Open: the conditions of every trigger; what the rapture hop-on and the gateway's push objects do; whether the gateway trigger activates the gateway; the Oryx and henchmen performances; what the mass change on entering 105 is; the cinematics but the outro's.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The patrol bundle's other prefabs (the other patrols, the champion encounters, the Taken blight sets, the beacons and screens, the champion summon terminals, the landing zone device).",
-    "The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, gateway prefab and device and approach triggers; the rapture hop-on and filter, the wall monitor and the gateway triggers.",
+    "The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, the gateway prefab's device row and push objects and the approach triggers; the rapture hop-on and filter, the wall monitor and the gateway look trigger and point.",
     "The courtyard's mezzanine, other sentry, door sentry, champion, shard and blight squads and objects; the tower's other door and arena squads, portal blight, lure, immune hop-ons, performances and triggers; the shroud door's defenders and bridge objects.",
     "The orb's other minions, anchors and nodes, the blight spawners, the veil and the Dead King's camouflage and teleport destinations, the intro prefab, the hop-ons and filters and the inner door device.",
     "The squad groups (the rows list no children).",

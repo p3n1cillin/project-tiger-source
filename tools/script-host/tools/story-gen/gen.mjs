@@ -4,7 +4,7 @@
 // Regenerates the scripts and READMEs of the story missions, Shrine of Oryx (act_moon_m6_reactor), The Archive
 // (act_venus_m05_vault), The Sword of Crota (act_moon_m4_uppercitadel), Ishtar Collective (act_venus_m02_southern_tides),
 // Scourge of Winter (act_venus_m06_ketch), The Devils' Lair strike (cosmo_portal_1) and The Buried City (act_mars_m03_penthouse), with the strike generator's
-// builder (tools/strike-gen/build.mjs).
+// builder (tools/strike-gen/build.mjs); and of the ambient worlds (ambient.mjs).
 //   D1_BUNDLES_DIR=<export> node tools/story-gen/gen.mjs     (or the export folder as the first argument)
 import { build } from "../strike-gen/build.mjs";
 import { spec as archive } from "./archive.mjs";
@@ -27,6 +27,7 @@ import { batch12 } from "./batch12.mjs";
 import { batch13 } from "./batch13.mjs";
 import { batch14 } from "./batch14.mjs";
 import { spec as sword } from "./sword.mjs";
+import { ambient } from "./ambient.mjs";
 import { readmes } from "./readme.mjs";
 
 const stats = { act_moon_m6_reactor: build(oryx), act_venus_m05_vault: build(archive) };
@@ -34,5 +35,5 @@ for (const s of [sword, ishtar, ketch, buried]) stats[s.world] = build(s);
 readmes();
 stats[devilsLair.world] = build(devilsLair);
 devilsReadme();
-Object.assign(stats, batch2(), batch3(), batch4(), batch5(), batch6(), batch7(), batch8(), batch9(), batch10(), batch11(), batch12(), batch13(), batch14());
+Object.assign(stats, batch2(), batch3(), batch4(), batch5(), batch6(), batch7(), batch8(), batch9(), batch10(), batch11(), batch12(), batch13(), batch14(), ambient());
 console.log(JSON.stringify(stats));

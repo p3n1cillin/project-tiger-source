@@ -9,13 +9,12 @@ const VA = "enc_vault_m05";
 const START = "0x8E80D8BE"; // the region hash of slice set 24, a public slice whose name was not found
 
 // Each interaction's placement and the objective listener the export pairs it with (ours: read from the row names, pf_ia_<x> with
-// pf_po_<x>). The open door's object has an identifier of its own, the same as its listener's; the other four have none.
+// pf_po_<x>). The open door is not in the list: its object has an identifier of its own in every export.
 const PAIRS = {
-  phase_archive_objective01: [["pf_ia_open_door", "pf_po_open_door"]],
   phase_goto_vault: [["pf_ia_vault_core", "pf_po_vault_core"]],
   phase_vault_objective02: [["pf_ia_vault_repair1", "pf_po_vault_repair1"], ["pf_ia_vault_repair2", "pf_po_vault_repair2"], ["pf_ia_vault_terminal", "pf_po_vault_terminal"]],
 };
-const bound = (phase) => PAIRS[phase].map(([p, l]) => listenerBind(W, W, phase, p, l)).filter(Boolean).map((b) => b.line);
+const bound = (phase) => PAIRS[phase].map(([p, l]) => listenerBind(W, W, phase, p, l)).map((b) => b.line);
 
 export const spec = {
   world: W,
@@ -44,13 +43,14 @@ pf_po_enter_bubble.finish()`,
       name: "phase_archive_objective01",
       region: "archive",
       short: "kill the Fallen, open the door",
-      comment: `the Archive's interior. Two objectives in the capture's order: kill the Fallen (wait for the downstairs squads, the vault's anchors and the back squad; place the upper sniper without gating progress on it, our stand-in for a sniper the party may be unable to reach) and open the door (the open-door interaction, an object with an interactable bound to it). The vault door object (o_vault_door) changes in the capture when the door is opened: the script creates it and moves it to device position 1 once the open-door interaction has been used (stand-in, ours: the position is the sibling missions' value for a door that is open; what the original moves, and how far, is not in our data). The script clears the interaction's flag (disarm) once it has seen the use, so the Ghost's scan ends. The phase's two action points are not written.`,
+      comment: `the Archive's interior. Two objectives in the capture's order: kill the Fallen (wait for the downstairs squads, the vault's anchors and the back squad; place the upper sniper without gating progress on it, our stand-in for a sniper the party may be unable to reach) and open the door (the open-door interaction, an object with an interactable bound to it). The vault door object (o_vault_door) stands shut from the start and is moved to device position 1 once the open-door interaction has been used, as in two recordings of the original. The script clears the interaction's flag (disarm) once it has seen the use, so the Ghost's scan ends. The phase's two action points are not written.`,
       objectives: ["pf_po_kill_fallen", "pf_po_open_door"],
       instances: [[`${W}_interact`, "pf_ia_open_door"]],
       decls: [["object", "o_vault_door"]],
-      userImport: bound("phase_archive_objective01"),
       encs: [AR],
-      body: `pf_po_kill_fallen.announce()
+      body: `o_vault_door.create()  # stands shut until the interaction is used
+o_vault_door.set_device_position(0)
+pf_po_kill_fallen.announce()
 ${AR}.begin_fight()
 sleep_until(${AR}.cleared())
 pf_po_kill_fallen.finish()
@@ -58,8 +58,7 @@ pf_po_open_door.announce()
 pf_ia_open_door.arm()
 sleep_until(pf_ia_open_door.used())
 pf_ia_open_door.disarm()
-o_vault_door.create()
-o_vault_door.set_device_position(1)  # stand-in (ours): open, the sibling missions' value
+o_vault_door.set_device_position(1)
 pf_po_open_door.finish()`,
     },
     {
@@ -114,7 +113,7 @@ pf_po_vault_terminal.finish()`,
       region: "vault",
       short: "the end (inferred: the outro)",
       outro: true,
-      comment: `the end of the mission. The phase row carries no objective; its place (last) is inferred from that and from the outro music sequence of the audio bundle (seq_act_venus_m5_outro_music, not written). What it does beyond ending the mission is not observed. The lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified; the restored scripts were not read for this folder).`,
+      comment: `the end of the mission. The phase row carries no objective; its place (last) is inferred from that and from the outro music sequence of the audio bundle (seq_act_venus_m5_outro_music, not written). What it does beyond ending the mission is not observed. The lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
       body: `sleep(3)
 set_activity_complete()`,

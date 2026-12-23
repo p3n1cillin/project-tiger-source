@@ -52,6 +52,8 @@ static struct {
     u32 sc_n;
     int srgb;
     VkPresentModeKHR present_mode;
+    u64 next_acquire_rebuild;
+    int acquire_stalled;  // the current stall is logged
     // per-frame
     VkCommandPool pool;
     VkCommandBuffer cb[2];
@@ -61,11 +63,13 @@ static struct {
     // the display image (guest display buffer copied here, then scaled to the window)
     VkImage disp;
     VkDeviceMemory disp_mem;
+    VkImageView disp_view;
     u32 disp_w, disp_h;
     // guest memory
     u64 import_align;
-    struct Import { u64 va, len, dev; VkBuffer buf; VkDeviceMemory mem; int seen, bk; u64 bk_off; } imp[MAX_IMPORTS];
+    struct Import { u64 va, len, dev; VkBuffer buf; VkDeviceMemory mem; int seen, bk, mirror; u64 bk_off; } imp[MAX_IMPORTS];
     int nimp;
+    int shown;  // the first picture is on screen
     u64 imp_gen;
     u64 imported_bytes;
     VkBuffer table_buf;
@@ -86,7 +90,8 @@ int d1_vk_enabled(void) {
 #define CK(x)                                                                    \
     do {                                                                         \
         VkResult r_ = (x);                                                       \
-        if (r_) { d1_log("[vk] %s failed: %d", #x, r_); return -1; }             \
+        static unsigned n_;                                                      \
+        if (r_) { if (n_++ < 8) d1_log("[vk] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
 
 static u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
@@ -112,6 +117,12 @@ static int has_ext(VkExtensionProperties* e, u32 n, const char* name) {
 
 // ------------------------------------------------------------------------------------------
 // swapchain
+// D1_SHOT_EVERY=N: every N seconds the window's picture is saved, to look at a run nobody watched.
+static int shot_every(void) {
+    static int n = -1;
+    if (n < 0) { const char* e = getenv("D1_SHOT_EVERY"); n = e && atoi(e) > 0 ? atoi(e) : 0; }
+    return n;
+}
 static int make_swapchain(void) {
     VkSurfaceCapabilitiesKHR caps;
     CK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps));
@@ -133,26 +144,47 @@ static int make_swapchain(void) {
     VkSwapchainCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = vk.surface, .minImageCount = n,
         .imageFormat = vk.sc_format, .imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, .imageExtent = ext,
-        .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+        .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+            (shot_every() ? caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0),
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
         .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = vk.present_mode, .clipped = 1,
         .oldSwapchain = old};
     if (!(caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR))
         ci.compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
-    CK(vkCreateSwapchainKHR(vk.dev, &ci, NULL, &vk.sc));
+    // Passing oldSwapchain retires it even when creation fails. Never
+    // acquire from the retired handle or publish a partially built chain.
+    VkSwapchainKHR next = VK_NULL_HANDLE;
+    VkResult created = vkCreateSwapchainKHR(vk.dev, &ci, NULL, &next);
+    vk.sc = VK_NULL_HANDLE;
     if (old) {
         vkDeviceWaitIdle(vk.dev);
         vkDestroySwapchainKHR(vk.dev, old, NULL);
     }
+    if (created != VK_SUCCESS) {
+        d1_log("[vk] swapchain creation failed: %d", created);
+        return -1;
+    }
     vk.sc_extent = ext;
     d1_log("[vk] swapchain %ux%u", ext.width, ext.height);
     vk.sc_n = 8;
-    if (vkGetSwapchainImagesKHR(vk.dev, vk.sc, &vk.sc_n, vk.sc_img) < 0) return -1;
-    for (u32 i = 0; i < vk.sc_n; i++) {
-        if (vk.sc_done[i]) vkDestroySemaphore(vk.dev, vk.sc_done[i], NULL);
-        VkSemaphoreCreateInfo si = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-        CK(vkCreateSemaphore(vk.dev, &si, NULL, &vk.sc_done[i]));
+    if (vkGetSwapchainImagesKHR(vk.dev, next, &vk.sc_n, vk.sc_img) < 0) {
+        vkDestroySwapchainKHR(vk.dev, next, NULL);
+        return -1;
     }
+    for (u32 i = 0; i < vk.sc_n; i++) {
+        if (vk.sc_done[i]) {
+            vkDestroySemaphore(vk.dev, vk.sc_done[i], NULL);
+            vk.sc_done[i] = VK_NULL_HANDLE;
+        }
+        VkSemaphoreCreateInfo si = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+        VkResult sr = vkCreateSemaphore(vk.dev, &si, NULL, &vk.sc_done[i]);
+        if (sr != VK_SUCCESS) {
+            d1_log("[vk] swapchain semaphore creation failed: %d", sr);
+            vkDestroySwapchainKHR(vk.dev, next, NULL);
+            return -1;
+        }
+    }
+    vk.sc = next;
     return 0;
 }
 
@@ -388,8 +420,9 @@ static struct {
     u8* level;                    // per guest page: times written
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
+    u64 gen;  // bumped when a page's table entry changes
     u32 frame_copies;
-    u64 copied, hits, misses, drops[GD_WHY], polls, poll_ns;
+    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
 static u64* g_table_last;  // what the page table holds for each page without this cache
 #ifdef _WIN32
@@ -417,6 +450,7 @@ static void geo_drop_page(u32 p, int why) {
     else geo.ncopying--;
     geo.tracked[p >> 6] &= ~(1ull << (p & 63));
     geo.of[p] = 0;
+    __atomic_add_fetch(&geo.gen, 1, __ATOMIC_RELEASE);
     geo.drops[why]++;
     if (why == GD_CPU || why == GD_GPU) {
         if (geo.level[p] < 10) geo.level[p]++;
@@ -426,11 +460,214 @@ static void geo_drop_page(u32 p, int why) {
     // batches up to the one being recorded may still read the slot
     geo_free_slot(s, geo.cur_tl);
 }
+// ------------------------------------------------------------------------------------------
+// The mirror, for PCs with little memory. Windows shares at most half of the RAM with the GPU: with 8 GB, the game's
+// 3.4 GB do not fit next to everything else, and AMD's driver refuses the rest and then crashes. There the largest map
+// (the 2 GB the levels stream into) is not shared but has a buffer in the GPU's own memory. The pages a batch reads are
+// copied there from the CPU right before it, and again once the CPU has written them (the write watch above). The GPU
+// never writes this map: d1_vk_guest_buffer refuses it, so labels and copies into it go through the CPU.
+enum { MP_NONE, MP_QUEUED, MP_ONCE, MP_VALID };  // once: queued, but the CPU is about to write it unseen by the watch
+#define MIRROR_MIN (1ull << 30)
+#define MIRROR_STAGE (4u << 20)  // per batch slot
+#define MIRROR_READ (64ull << 20)  // the most one buffer brings along, as in the geometry cache
+#define MIRROR_PAGES (MIRROR_STAGE / GEO_PAGE)
+static struct {
+    u64 va, len, dev;
+    VkBuffer buf, sbuf;
+    VkDeviceMemory mem, smem;
+    u8 *st, *smap;
+    u64* used;   // per page: the batch that named it last
+    u32* queue;  // pages; one no longer queued is passed over
+    u32 n, nqueue, nvalid;
+    VkCommandPool pool;
+    VkCommandBuffer cb[D1VK_SLOTS];
+    VkFence fence;
+    u64 copied, waits;
+} mir;  // under geo.m
+int d1vk_mirrored(u64 addr) { return addr - mir.va < mir.len; }
+static u32 mir_page(u64 p) { return (u32)(p - (mir.va >> D1_GPU_PAGE_SHIFT)); }
+static void mir_forget(u32 i, int st) {
+    u64 p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
+    if (mir.st[i] == MP_VALID) { mir.nvalid--; geo.tracked[p >> 6] &= ~(1ull << (p & 63)); }
+    mir.st[i] = st;
+}
+static void mir_queue(u32 i) {
+    if (mir.nqueue == 2 * mir.n) return;  // stays MP_NONE: queued by the next draw that names it
+    mir_forget(i, MP_QUEUED);
+    mir.queue[mir.nqueue++] = i;
+}
+static void mir_use(u64 addr, u64 len) {
+    if (!d1vk_mirrored(addr)) return;  // given back meanwhile
+    u64 end = mir.va + mir.len;
+    if (len > end - addr) len = end - addr;
+    if (len > MIRROR_READ) {
+        static u32 said;
+        if (said++ < 4) d1_log("[mirror] a draw names %llu MB at once: only the first %llu MB are copied", (unsigned long long)(len >> 20), MIRROR_READ >> 20);
+        len = MIRROR_READ;
+    }
+    if (!len) return;
+    for (u32 i = mir_page(addr >> D1_GPU_PAGE_SHIFT), e = mir_page((addr + len - 1) >> D1_GPU_PAGE_SHIFT); i <= e; i++) {
+        mir.used[i] = geo.cur_tl;
+        if (mir.st[i] == MP_NONE) mir_queue(i);
+    }
+}
+// the CPU wrote a page the batch being recorded may already read, or one it doesn't
+static void mir_written(u32 i) {
+    if (mir.st[i] != MP_VALID) return;
+    if (mir.used[i] == geo.cur_tl) mir_queue(i);
+    else mir_forget(i, MP_NONE);
+}
+static void mir_drop(u64 p, int why) {
+    u32 i = mir_page(p);
+    // the batch being recorded reads the page: the CPU may have written it since the last look
+    if (why != GD_UNMAP && mir.st[i] == MP_VALID && mir.used[i] == geo.cur_tl) mir_queue(i);
+    if (why != GD_UNMAP && (mir.st[i] == MP_QUEUED || mir.st[i] == MP_ONCE)) mir.st[i] = MP_ONCE;
+    else mir_forget(i, MP_NONE);
+}
+// an index buffer in the mirror: where to bind it
+int d1vk_mirror_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    if (!d1vk_mirrored(addr) || len > mir.va + mir.len - addr) return 0;
+    pthread_mutex_lock(&geo.m);
+    mir_use(addr, len);
+    pthread_mutex_unlock(&geo.m);
+    *buf = mir.buf;
+    *off = addr - mir.va;
+    return 1;
+}
+// Up to one slot's staging memory of queued pages. Returns how many.
+static u32 mir_stage(u32 slot, VkBufferCopy* c, u32* nc) {
+    u32 n = 0;
+    u64 so = (u64)slot * MIRROR_STAGE;
+    *nc = 0;
+    pthread_mutex_lock(&geo.m);
+    while (mir.nqueue && n < MIRROR_PAGES) {
+        u32 i = mir.queue[--mir.nqueue];
+        if (mir.st[i] != MP_QUEUED && mir.st[i] != MP_ONCE) continue;
+        u64 o = (u64)i * GEO_PAGE, p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
+        if (!d1_mem_valid(mir.va + o, GEO_PAGE)) { mir.st[i] = MP_NONE; continue; }  // unmapped, the import list not yet read again
+        int watched = !geo_watch_reset(mir.va + o, GEO_PAGE);  // before the copy: a write from here on is seen
+        memcpy(mir.smap + so + (u64)n * GEO_PAGE, (void*)(mir.va + o), GEO_PAGE);
+        if (mir.st[i] == MP_ONCE || !watched) mir.st[i] = MP_NONE;
+        else { mir.st[i] = MP_VALID; mir.nvalid++; geo.tracked[p >> 6] |= 1ull << (p & 63); }
+        c[(*nc)++] = (VkBufferCopy){so + (u64)n++ * GEO_PAGE, o, GEO_PAGE};
+    }
+    pthread_mutex_unlock(&geo.m);
+    mir.copied += (u64)n * GEO_PAGE;
+    return n;
+}
+// The pages the batch about to be submitted reads and the mirror lacks: a command buffer to submit right before it, or
+// NULL. The slot's last batch has finished. More than its staging memory holds is sent ahead and waited for.
+VkCommandBuffer d1vk_mirror_record(u32 slot) {
+    static VkBufferCopy c[MIRROR_PAGES];
+    u32 nc;
+    if (!mir.nqueue || !mir_stage(slot, c, &nc)) return NULL;
+    VkCommandBuffer cb = mir.cb[slot];
+    for (;;) {
+        VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
+        vkBeginCommandBuffer(cb, &bi);
+        // batches before this one still read what is there
+        VkMemoryBarrier b = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_TRANSFER_WRITE_BIT};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &b, 0, NULL, 0, NULL);
+        vkCmdCopyBuffer(cb, mir.sbuf, mir.buf, nc, c);
+        b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &b, 0, NULL, 0, NULL);
+        vkEndCommandBuffer(cb);
+        if (!mir.nqueue) return cb;
+        VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cb, 0, NULL};
+        pthread_mutex_lock(&vk.lock);
+        VkResult r = vkQueueSubmit(vk.q, 1, &si, mir.fence);
+        pthread_mutex_unlock(&vk.lock);
+        if (r || vkWaitForFences(vk.dev, 1, &mir.fence, VK_TRUE, UINT64_MAX)) return NULL;  // the device is gone: the batch says so
+        vkResetFences(vk.dev, 1, &mir.fence);
+        mir.waits++;
+        if (!mir_stage(slot, c, &nc)) return NULL;
+    }
+}
+static int mir_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_GPU_MIRROR");
+        u64 vram = 0;
+        for (u32 i = 0; i < vk.mp.memoryHeapCount; i++)
+            if ((vk.mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && vk.mp.memoryHeaps[i].size > vram) vram = vk.mp.memoryHeaps[i].size;
+        on = e ? strcmp(e, "0") != 0 : 0;
+#ifdef _WIN32
+        if (!e) on = d1w_ram() < 12ull << 30 && vram > 5ull << 30;
+#endif
+        on = on && vk.timeline && !getenv("D1_SYNC_IRQ");  // filled as a batch with a timeline value is submitted
+    }
+    return on;
+}
+// GPU memory to leave for it; the map comes after the budgets are made
+u64 d1vk_mirror_size(void) { return mir.len ? mir.len : mir_on() ? 2ull << 30 : 0; }
+static VkBuffer mir_buffer(u64 len, VkBufferUsageFlags use, VkMemoryPropertyFlags want, VkDeviceMemory* mem) {
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, len, use, VK_SHARING_MODE_EXCLUSIVE};
+    VkBuffer b;
+    if (vkCreateBuffer(vk.dev, &bi, NULL, &b)) return VK_NULL_HANDLE;
+    VkMemoryRequirements mr;
+    vkGetBufferMemoryRequirements(vk.dev, b, &mr);
+    VkMemoryAllocateFlagsInfo af = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0};
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, use & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT ? &af : NULL, mr.size,
+                               find_mem(mr.memoryTypeBits, want)};
+    if (ai.memoryTypeIndex != ~0u && !vkAllocateMemory(vk.dev, &ai, NULL, mem)) {
+        if (!vkBindBufferMemory(vk.dev, b, *mem, 0)) return b;
+        vkFreeMemory(vk.dev, *mem, NULL);
+    }
+    *mem = VK_NULL_HANDLE;
+    vkDestroyBuffer(vk.dev, b, NULL);
+    return VK_NULL_HANDLE;
+}
+// Take over [va, va + len). 0, or -1: it is shared like the other maps then.
+static int mir_open(u64 va, u64 len) {
+    if (!mir.sbuf) {  // kept for good once made
+        mir.sbuf = mir_buffer((u64)MIRROR_STAGE * D1VK_SLOTS, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &mir.smem);
+        VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, vk.qfam};
+        VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, NULL, 0};
+        VkCommandBufferAllocateInfo ci = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, VK_NULL_HANDLE, VK_COMMAND_BUFFER_LEVEL_PRIMARY, D1VK_SLOTS};
+        if (!mir.sbuf || vkMapMemory(vk.dev, mir.smem, 0, VK_WHOLE_SIZE, 0, (void**)&mir.smap) || vkCreateFence(vk.dev, &fi, NULL, &mir.fence) ||
+            vkCreateCommandPool(vk.dev, &pi, NULL, &mir.pool) || (ci.commandPool = mir.pool, vkAllocateCommandBuffers(vk.dev, &ci, mir.cb))) return -1;
+    }
+    if (!mir.pool) return -1;
+    u32 n = (u32)(len / GEO_PAGE);
+    u8* st = calloc(n, 1);
+    u64* used = calloc(n, sizeof *used);
+    u32* queue = calloc(2 * (size_t)n, sizeof *queue);
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkBuffer b = st && used && queue ? mir_buffer(len, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                                                  VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &mem) : VK_NULL_HANDLE;
+    if (!b) {
+        free(st); free(used); free(queue);
+        d1_log("[vk] no %llu MB of GPU memory for a copy of the game's largest map: shared instead", (unsigned long long)(len >> 20));
+        return -1;
+    }
+    VkBufferDeviceAddressInfo da = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b};
+    pthread_mutex_lock(&geo.m);
+    free(mir.st); free(mir.used); free(mir.queue);
+    mir.st = st; mir.used = used; mir.queue = queue;
+    mir.n = n; mir.nqueue = mir.nvalid = 0;
+    mir.buf = b; mir.mem = mem; mir.dev = vkGetBufferDeviceAddress(vk.dev, &da);
+    mir.va = va; mir.len = len;
+    pthread_mutex_unlock(&geo.m);
+    d1_log("[vk] the game's largest map (%llu MB) is kept in the GPU's own memory: less shared memory for PCs with little RAM (D1_GPU_MIRROR=0: share it)",
+           (unsigned long long)(len >> 20));
+    return 0;
+}
+static void mir_close(void) {  // its buffer lives on in g_dead for the batches that name it
+    pthread_mutex_lock(&geo.m);
+    for (u32 i = 0; i < mir.n; i++) mir_forget(i, MP_NONE);
+    mir.len = 0;
+    mir.nqueue = 0;
+    pthread_mutex_unlock(&geo.m);
+}
 static void geo_drop_range(u64 addr, u64 len, int why) {
-    if (!geo.on || !len || addr >= D1_GPU_VA_LIMIT) return;
+    if ((!geo.on && !mir.len) || !len || addr >= D1_GPU_VA_LIMIT) return;
     if (len > D1_GPU_VA_LIMIT - addr) len = D1_GPU_VA_LIMIT - addr;
     pthread_mutex_lock(&geo.m);
     for (u64 p = addr >> D1_GPU_PAGE_SHIFT; p <= (addr + len - 1) >> D1_GPU_PAGE_SHIFT; p++) {
+        if (d1vk_mirrored(p << D1_GPU_PAGE_SHIFT)) { mir_drop(p, why); continue; }
+        if (!geo.on) continue;
         if (geo.of[p]) geo_drop_page((u32)p, why);
         if (why == GD_UNMAP) { geo.seen[p] = 0; geo.until[p] = 0; geo.level[p] = 0; }
     }
@@ -439,8 +676,15 @@ static void geo_drop_range(u64 addr, u64 len, int why) {
 void d1_geo_drop(u64 addr, u64 len) { geo_drop_range(addr, len, GD_GPU); }
 void d1_geo_unmap(u64 addr, u64 len) { geo_drop_range(addr, len, GD_UNMAP); }
 
+static void geo_query(void);
 // A draw reads [addr, addr + len). A page seen in two frames is queued for a copy.
 void d1vk_geo_use(u64 addr, u64 len) {
+    if (d1vk_mirrored(addr)) {
+        pthread_mutex_lock(&geo.m);
+        mir_use(addr, len);
+        pthread_mutex_unlock(&geo.m);
+        return;
+    }
     if (!geo.on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
     u32 frame = (u32)d1_flip_count() + 1;
     pthread_mutex_lock(&geo.m);
@@ -467,6 +711,54 @@ void d1vk_geo_use(u64 addr, u64 len) {
         geo.of[p] = s + 1;
         geo.nqueued++;
         geo.frame_copies++;
+    }
+    pthread_mutex_unlock(&geo.m);
+}
+
+// The index buffers found in the cache lately, so the same mesh drawn again (shadow cascades, the next frames) costs
+// no lock or page walk. An entry lasts until a page leaves the cache, and is looked up afresh every 16 frames so its
+// pages still count as used. Only the recording thread (one draw at a time) touches this.
+static struct { u64 addr, len, gen, off; u32 age; } g_idx[4096];
+#define IDX_SLOT(a) ((u32)(((a) * 0x9E3779B97F4A7C15ull) >> 52))
+int d1vk_geo_index_again(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    u32 i = IDX_SLOT(addr);
+    // a submission newer than the last look for CPU writes: the slow way, which looks
+    if (g_idx[i].addr != addr || g_idx[i].len != len || g_idx[i].gen != __atomic_load_n(&geo.gen, __ATOMIC_ACQUIRE) ||
+        g_idx[i].age != (u32)(d1_flip_count() >> 4) || d1_gpu_work_current() > geo.epoch || !addr)
+        return 0;
+    *buf = geo.buf;
+    *off = g_idx[i].off;
+    geo.index_hits++;
+    return 1;
+}
+
+// Index data is bound as a buffer while recording, not found through the page table when the batch runs, so the CPU
+// writes behind a new submission are looked for here first. Sets buf and off to the GPU memory copy when every page
+// is resident, in neighbouring slots; otherwise leaves them. D1_GEO_INDEX=0: indices stay in system memory.
+void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_GEO_INDEX"); on = !e || strcmp(e, "0"); }
+    if (!geo.on || !on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
+    d1vk_geo_use(addr, len);
+    u64 first = addr >> D1_GPU_PAGE_SHIFT, last = (addr + len - 1) >> D1_GPU_PAGE_SHIFT;
+    pthread_mutex_lock(&geo.m);
+    // only writes made before the submission being executed was queued matter to its draws
+    if (d1_gpu_work_current() > geo.epoch) {
+        u64 epoch = d1_gpu_work_count();  // read first: writes before these are visible to the query
+        if (geo.nres + geo.ncopying + mir.nvalid) geo_query();
+        geo.epoch = epoch;
+    }
+    u32 s = geo.of[first];
+    int ok = s != 0;
+    for (u64 p = first; ok && p <= last; p++)
+        ok = geo.of[p] == s + (u32)(p - first) && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+    if (ok) {
+        *buf = geo.buf;
+        *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
+        geo.index_hits++;
+        u32 i = IDX_SLOT(addr);
+        g_idx[i].addr = addr; g_idx[i].len = len; g_idx[i].off = *off;
+        g_idx[i].gen = geo.gen; g_idx[i].age = (u32)(d1_flip_count() >> 4);
     }
     pthread_mutex_unlock(&geo.m);
 }
@@ -511,7 +803,8 @@ u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl) {
 static void geo_written(u64 addr, void* arg) {
     (void)arg;
     u64 p = addr >> D1_GPU_PAGE_SHIFT;
-    if (p < D1_GPU_PAGES && geo.of[p] && geo.slot[geo.of[p] - 1].state != GS_QUEUED) geo_drop_page((u32)p, GD_CPU);
+    if (d1vk_mirrored(addr)) mir_written(mir_page(p));
+    else if (geo.on && p < D1_GPU_PAGES && geo.of[p] && geo.slot[geo.of[p] - 1].state != GS_QUEUED) geo_drop_page((u32)p, GD_CPU);
 }
 // Ask about every tracked page, neighbours together.
 static void geo_poll(void) {
@@ -530,22 +823,24 @@ static void geo_poll(void) {
     if (first) geo_watch(first << D1_GPU_PAGE_SHIFT, (last - first + 1) << D1_GPU_PAGE_SHIFT, geo_written, NULL);
 }
 
+static void geo_query(void) {
+    u64 t0 = geo_ns();
+    geo_poll();
+    geo.poll_ns += geo_ns() - t0;
+    geo.polls++;
+}
+
 // Batch tl is about to be submitted and the batches up to `done` have finished: drop what the
 // CPU wrote, then point the table at the copies that have arrived.
 void d1vk_geo_submit(u64 done, u64 tl) {
-    if (!geo.on) return;
+    if (!geo.on && !mir.len) return;
     // A CPU write matters to a draw only once the game has submitted it, so ask again only when
     // there are new submissions (read first: writes before them are visible to the query).
     u64 epoch = d1_gpu_work_count();
     pthread_mutex_lock(&geo.m);
     geo.done = done;
     geo.cur_tl = tl;  // a slot dropped now may be read by this batch
-    if (epoch != geo.epoch && geo.nres + geo.ncopying) {
-        u64 t0 = geo_ns();
-        geo_poll();
-        geo.poll_ns += geo_ns() - t0;
-        geo.polls++;
-    }
+    if (epoch != geo.epoch && geo.nres + geo.ncopying + mir.nvalid) geo_query();
     geo.epoch = epoch;
     for (u32 s = 0; s < geo.n && geo.ncopying; s++) {
         struct GSlot* g = &geo.slot[s];
@@ -566,15 +861,21 @@ void d1vk_geo_submit(u64 done, u64 tl) {
 }
 
 void d1vk_geo_stats(double secs) {
+    if (mir.len && secs > 0) {
+        d1_log("[mirror] %llu of %llu MB in use, %.1f MB/s copied, %.1f waits per s for more staging memory",
+               (unsigned long long)mir.nvalid * GEO_PAGE >> 20, (unsigned long long)(mir.len >> 20), mir.copied / secs / 1048576.0, mir.waits / secs);
+        mir.copied = mir.waits = 0;
+    }
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
+    d1_log("[geo] %.0f index buffers per s bound from the copy", geo.index_hits / secs);
     d1_log("[geo] %llu of %llu MB resident, %.1f MB/s copied, %.0f%% of page lookups hit; dropped per s: %.0f written by the CPU, "
            "%.0f by the GPU or command processor, %.0f unmapped, %.0f evicted; write watch asked %.0f times per s, %.2f ms each",
            (unsigned long long)(geo.nres * GEO_PAGE >> 20), (unsigned long long)(geo.n * GEO_PAGE >> 20), geo.copied / secs / 1048576.0,
            seen ? 100.0 * geo.hits / seen : 0.0, geo.drops[GD_CPU] / secs, geo.drops[GD_GPU] / secs, geo.drops[GD_UNMAP] / secs,
            geo.drops[GD_EVICT] / secs, geo.polls / secs, geo.polls ? geo.poll_ns / 1e6 / geo.polls : 0.0);
-    geo.copied = geo.hits = geo.misses = geo.polls = geo.poll_ns = 0;
+    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = 0;
     memset(geo.drops, 0, sizeof geo.drops);
     pthread_mutex_unlock(&geo.m);
 }
@@ -589,11 +890,13 @@ void d1vk_geo_init(int timeline) {
     u64 vram = 0;
     for (u32 i = 0; i < vk.mp.memoryHeapCount; i++)
         if ((vk.mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && vk.mp.memoryHeaps[i].size > vram) vram = vk.mp.memoryHeaps[i].size;
+    vram -= vram > d1vk_mirror_size() ? d1vk_mirror_size() : 0;
     u64 mb = e ? strtoull(e, NULL, 10) : vram / 5 >> 20;
     if (!e && mb > 1024) mb = 1024;
     if (!mb || !timeline || !vk.table) { d1_log("[geo] geometry cache: off%s", mb ? " (no timeline semaphores)" : ""); return; }
     VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, mb << 20,
-                             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                                 VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                              VK_SHARING_MODE_EXCLUSIVE};
     if (vkCreateBuffer(vk.dev, &bi, NULL, &geo.buf)) { d1_log("[geo] geometry cache: off (no buffer of %llu MB)", (unsigned long long)mb); return; }
     VkMemoryRequirements mr;
@@ -623,7 +926,7 @@ void d1vk_geo_init(int timeline) {
 
 static u64 (*g_regions)[4];
 // see d1vk_set_extra_map
-static struct { u64 va, len, dev; int bad; } extra;
+static struct { u64 va, len, dev; _Atomic int bad; } extra;  // bad: also read while a command stream is read (d1vk_extra_ok)
 // Imports whose map is gone. The frame being recorded may still name their buffer (an index buffer, a target
 // waiting to be copied back) and waiting for the GPU doesn't cover it, so they are kept for two seconds.
 static struct { VkBuffer buf; VkDeviceMemory mem; u64 t; } g_dead[MAX_IMPORTS];
@@ -650,6 +953,12 @@ static int sync_memory(void) {
     vk.imp_gen = gen;
     for (int i = 0; i < vk.nimp; i++) vk.imp[i].seen = 0;
     int added = 0, removed = 0, failed = 0;
+    u64 refused = 0;
+    for (int i = 0; i < vk.nimp; i++) {  // the mirrored map gone or changed: free for the one that comes now
+        int r = 0;
+        while (vk.imp[i].mirror && r < n && (vk.imp[i].va != g_regions[r][0] || vk.imp[i].len != g_regions[r][1] || vk.imp[i].bk != (int)g_regions[r][2])) r++;
+        if (r == n) mir_close();
+    }
     for (int r = 0; r < n; r++) {
         int found = 0;
         for (int i = 0; i < vk.nimp; i++)
@@ -663,8 +972,10 @@ static int sync_memory(void) {
         m->len = g_regions[r][1];
         m->bk = (int)g_regions[r][2];
         m->bk_off = g_regions[r][3];
-        if (import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
-        else failed++;
+        m->mirror = m->len >= MIRROR_MIN && !mir.len && mir_on() && mir_open(m->va, m->len) == 0;
+        if (m->mirror) { m->buf = mir.buf; m->mem = mir.mem; m->dev = mir.dev; }
+        if (m->mirror || import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
+        else { failed++; refused += m->len; }
     }
     // maps that are gone: their imports are released a little later (reap_imports)
     for (int i = 0; i < vk.nimp; i++) {
@@ -705,8 +1016,17 @@ static int sync_memory(void) {
         }
     pthread_mutex_unlock(&geo.m);
     if (added || removed || failed)
-        d1_log("[vk] guest GPU memory: %d maps (%lu MiB, %lu MiB of it driver memory)%s%s", vk.nimp, vk.imported_bytes >> 20, g_bk_bytes >> 20,
+        d1_log("[vk] guest GPU memory: %d maps (%lu MiB, %lu MiB of it driver memory, %lu MiB kept on the GPU)%s%s", vk.nimp, vk.imported_bytes >> 20, g_bk_bytes >> 20, mir.len >> 20,
                removed ? ", some released" : "", failed ? ", some FAILED (see above)" : "");
+#ifdef _WIN32
+    if (refused >> 24 && !vk.shown) {  // before the first picture: without it AMD's driver crashes on the first draws
+        d1_log("[vk] %llu MB of the game's memory could not be shared with the GPU: stopping", (unsigned long long)(refused >> 20));
+        d1w_error_box("This PC can't share enough memory with the graphics card for the version without the emulator.\n\n"
+                      "Close other programs and try again, or play with the emulator: in the launcher's Settings, switch off "
+                      "\"Run without the emulator\".");
+        _exit(1);
+    }
+#endif
     return 0;
 }
 
@@ -719,16 +1039,17 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
-static int g_bias_clamp, g_cache_control, g_depth_bounds;
+static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy;
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
 int d1vk_cache_control(void) { return g_cache_control; }
+int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
 int d1vk_bias_clamp(void) { return g_bias_clamp; }
 int d1vk_extra_ok(void) { return extra.len && !extra.bad; }
 
 // Guest address range -> (buffer, offset), if it lies inside one imported map.
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     for (int i = 0; i < vk.nimp; i++)
-        if (addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len) {
+        if (addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len && !vk.imp[i].mirror) {
             *buf = vk.imp[i].buf;
             *off = addr - vk.imp[i].va;
             return 0;
@@ -747,6 +1068,17 @@ u64 d1vk_mem_table(void) { return vk.table_dev; }
 void d1vk_sync_memory(void) { sync_memory(); }
 
 // ------------------------------------------------------------------------------------------
+// Is this one of FUNCS that takes a device, queue or command buffer? Only those may come from
+// vkGetDeviceProcAddr: the driver answers NULL for the others, but a layer (frame generation, an
+// overlay) can hand out its own hook, which then gets the loader's handle instead of the one it knows
+// and says, for one, that the GPU can't present to the window.
+static int device_level(const char* name) {
+    static const char* const inst[] = {"vkGetPhysicalDevice", "vkEnumerate", "vkCreateInstance", "vkCreateDevice"};
+    for (unsigned i = 0; i < sizeof inst / sizeof *inst; i++)
+        if (!strncmp(name, inst[i], strlen(inst[i]))) return 0;
+    return 1;
+}
+
 static int dev_init(void) {
     void* lib = dlopen("libvulkan.so.1", RTLD_NOW);
     if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW);
@@ -844,7 +1176,7 @@ static int dev_init(void) {
     g_bias_clamp = have.features.depthBiasClamp;
     en.features.dualSrcBlend = have.features.dualSrcBlend;
     en.features.pipelineStatisticsQuery = have.features.pipelineStatisticsQuery;  // D1_GPU_PASSES=2
-    const char* dext[4] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[5] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -855,11 +1187,24 @@ static int dev_init(void) {
             dext[ndext++] = "VK_EXT_external_memory_dma_buf";
             vk.dmabuf = 1;
         }
+        // copies straight between a depth and a colour image (by name and number: older headers don't have it yet)
+        static struct { VkStructureType type; void* next; VkBool32 on; } m8 = {(VkStructureType)1000574000};
+        if (has_ext(dx, ndx, "VK_KHR_maintenance8")) {
+            VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &m8};
+            vkGetPhysicalDeviceFeatures2(vk.pd, &q);
+            if (m8.on) { dext[ndext++] = "VK_KHR_maintenance8"; m8.next = en.pNext; en.pNext = &m8; g_depth_copy = 1; }
+            d1_log("[vk] a depth buffer and a colour target hand over %s", g_depth_copy ? "directly" : "through a buffer");
+        }
     }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, vk.qfam, 1, &prio};
     VkDeviceCreateInfo dci = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &en, 0, 1, &qci, 0, NULL, ndext, dext, NULL};
     CK(vkCreateDevice(vk.pd, &dci, NULL, &vk.dev));
+    // the device's own functions, without the loader's step in between
+    PFN_vkGetDeviceProcAddr gdpa = (PFN_vkGetDeviceProcAddr)gipa(vk.inst, "vkGetDeviceProcAddr");
+#define X(n) { PFN_vkVoidFunction f = gdpa && device_level(#n) ? gdpa(vk.dev, #n) : NULL; if (f) n = (PFN_##n)f; }
+    FUNCS(X)
+#undef X
     vk.timeline = f12.timelineSemaphore;
     vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.q);
 
@@ -902,8 +1247,8 @@ static int dev_init(void) {
 static int win_init(void) {
     if (d1_window_vk_surface(vk.inst, &vk.surface)) { d1_log("[vk] could not create a window surface"); return -1; }
     VkBool32 pres = 0;
-    vkGetPhysicalDeviceSurfaceSupportKHR(vk.pd, vk.qfam, vk.surface, &pres);
-    if (!pres) { d1_log("[vk] %s cannot present to this window from its drawing queue", vk.name); return -1; }
+    VkResult sr = vkGetPhysicalDeviceSurfaceSupportKHR(vk.pd, vk.qfam, vk.surface, &pres);
+    if (sr || !pres) { d1_log("[vk] %s cannot present to this window from its drawing queue (%d)", vk.name, sr); return -1; }
     // swapchain format: BGRA8, sRGB preferred (the game's display buffers are sRGB)
     VkSurfaceFormatKHR fm[256];
     u32 nfm = 256;
@@ -951,6 +1296,7 @@ static int win_init(void) {
     return 0;
 }
 
+static int present_frame(u64 addr, u32 w, u32 h, u32 pitch);
 // Called on the main thread once the window exists.
 int d1_vk_init(void* window) {
     vk.window = window;
@@ -959,8 +1305,10 @@ int d1_vk_init(void* window) {
         d1_log("[vk] Vulkan setup failed; the game keeps running without a picture (D1_GPU=null for the info screen)");
         return -1;
     }
+    // Map the Wayland surface before handing exclusive use of the swapchain
+    // and its acquire semaphores to the video thread.
+    present_frame(0, 0, 0, 0);
     __atomic_store_n(&vk.ready, 1, __ATOMIC_RELEASE);
-    d1_vk_present(0, 0, 0, 0);  // a first (black) frame, so Wayland shows the window
     return 0;
 }
 int d1_vk_ready(void) { return __atomic_load_n(&vk.ready, __ATOMIC_ACQUIRE); }
@@ -981,14 +1329,13 @@ static struct {
     float sharp;
     VkDescriptorSetLayout dsl;
     VkPipelineLayout pl;
-    VkPipeline easu, rcas;
+    VkPipeline easu, rcas, gamma;
     VkDescriptorPool dp;
     VkDescriptorSet ds[2][2];  // [frame][pass]
     VkImage img[2];
     VkDeviceMemory mem[2];
     VkImageView view[2];
     u32 w, h;
-    int fresh;
     u64 frames;
 } fsr;
 
@@ -1003,9 +1350,11 @@ static int fsr_init(void) {
     VkPushConstantRange pcr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 48};
     VkPipelineLayoutCreateInfo pli = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &fsr.dsl, 1, &pcr};
     if (vkCreatePipelineLayout(vk.dev, &pli, NULL, &fsr.pl)) return 0;
-    for (int i = 0; i < 2; i++) {
+    VkPipeline* pipes[] = {&fsr.easu, &fsr.rcas, &fsr.gamma};
+    uint32_t* (*shaders[])(size_t*) = {fsr_easu_spirv, fsr_rcas_spirv, display_gamma_spirv};
+    for (int i = 0; i < 3; i++) {
         size_t nw;
-        uint32_t* code = i ? fsr_rcas_spirv(&nw) : fsr_easu_spirv(&nw);
+        uint32_t* code = shaders[i](&nw);
         VkShaderModuleCreateInfo smi = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, nw * 4, code};
         VkShaderModule sm;
         VkResult r = vkCreateShaderModule(vk.dev, &smi, NULL, &sm);
@@ -1014,7 +1363,7 @@ static int fsr_init(void) {
         VkComputePipelineCreateInfo cpi = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
                                            {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, sm, "main", NULL},
                                            fsr.pl, VK_NULL_HANDLE, 0};
-        if (vkCreateComputePipelines(vk.dev, VK_NULL_HANDLE, 1, &cpi, NULL, i ? &fsr.rcas : &fsr.easu)) return 0;
+        if (vkCreateComputePipelines(vk.dev, VK_NULL_HANDLE, 1, &cpi, NULL, pipes[i])) return 0;
     }
     VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 4}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 4}};
     VkDescriptorPoolCreateInfo dpi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 4, 2, ps};
@@ -1051,19 +1400,15 @@ static int fsr_images(u32 w, u32 h) {
     }
     fsr.w = w;
     fsr.h = h;
-    fsr.fresh = 1;
     d1_log("[vk] FSR output %ux%u", w, h);
     return 0;
 }
 // src (GENERAL layout, sampled view) w x h -> fsr.img[1] (dw x dh), left in TRANSFER_SRC_OPTIMAL
-static int fsr_run(VkCommandBuffer cb, int f, VkImageView src, u32 w, u32 h, u32 dw, u32 dh) {
+static int fsr_run(VkCommandBuffer cb, int f, VkImageView src, u32 w, u32 h, u32 dw, u32 dh, float gamma) {
     if (!src || !fsr_init() || fsr_images(dw, dh)) return -1;
-    if (fsr.fresh) {
-        for (int i = 0; i < 2; i++) barrier(cb, fsr.img[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, 0, VK_ACCESS_SHADER_WRITE_BIT);
-        fsr.fresh = 0;
-    } else {
-        barrier(cb, fsr.img[1], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_SHADER_WRITE_BIT);
-    }
+    for (int i = 0; i < 2; i++)
+        barrier(cb, fsr.img[i], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_SHADER_WRITE_BIT);
     VkDescriptorImageInfo ii[4] = {{VK_NULL_HANDLE, src, VK_IMAGE_LAYOUT_GENERAL}, {VK_NULL_HANDLE, fsr.view[0], VK_IMAGE_LAYOUT_GENERAL},
                                    {VK_NULL_HANDLE, fsr.view[0], VK_IMAGE_LAYOUT_GENERAL}, {VK_NULL_HANDLE, fsr.view[1], VK_IMAGE_LAYOUT_GENERAL}};
     VkWriteDescriptorSet wr[4];
@@ -1081,7 +1426,7 @@ static int fsr_run(VkCommandBuffer cb, int f, VkImageView src, u32 w, u32 h, u32
     vkCmdDispatch(cb, (dw + 7) / 8, (dh + 7) / 8, 1);
     VkMemoryBarrier mb2 = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT};
     vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb2, 0, NULL, 0, NULL);
-    fsr_rcas_consts(c, dw, dh, g_set.fsr_sharp > 0 ? g_set.fsr_sharp : 0);
+    fsr_rcas_consts(c, dw, dh, g_set.fsr_sharp > 0 ? g_set.fsr_sharp : 0, gamma);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, fsr.rcas);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, fsr.pl, 0, 1, &fsr.ds[f][1], 0, NULL);
     vkCmdPushConstants(cb, fsr.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 48, c);
@@ -1090,19 +1435,53 @@ static int fsr_run(VkCommandBuffer cb, int f, VkImageView src, u32 w, u32 h, u32
     fsr.frames++;
     return 0;
 }
+// Standalone VideoOut display gamma without FSR: src (src_layout) w x h -> fsr.img[0] (TRANSFER_SRC_OPTIMAL)
+static int gamma_run(VkCommandBuffer cb, int f, VkImageView src, VkImageLayout src_layout, u32 w, u32 h, float gamma) {
+    if (!src || !fsr_init() || fsr_images(w, h)) return -1;
+    barrier(cb, fsr.img[0], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+            VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_SHADER_WRITE_BIT);
+    VkDescriptorImageInfo ii[2] = {{VK_NULL_HANDLE, src, src_layout}, {VK_NULL_HANDLE, fsr.view[0], VK_IMAGE_LAYOUT_GENERAL}};
+    VkWriteDescriptorSet wr[2] = {
+        {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, fsr.ds[f][0], 0, 0, 1, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &ii[0], NULL, NULL},
+        {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, fsr.ds[f][0], 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii[1], NULL, NULL},
+    };
+    vkUpdateDescriptorSets(vk.dev, 2, wr, 0, NULL);
+    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT};
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    float c[12];
+    display_gamma_consts(c, w, h, gamma);
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, fsr.gamma);
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, fsr.pl, 0, 1, &fsr.ds[f][0], 0, NULL);
+    vkCmdPushConstants(cb, fsr.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, 48, c);
+    vkCmdDispatch(cb, (w + 7) / 8, (h + 7) / 8, 1);
+    barrier(cb, fsr.img[0], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+    return 0;
+}
 
 static int ensure_disp(u32 w, u32 h) {
-    if (vk.disp && vk.disp_w == w && vk.disp_h == h) return 0;
+    if (vk.disp_view && vk.disp_w == w && vk.disp_h == h) return 0;
+    if (vk.disp) {
+        vkDeviceWaitIdle(vk.dev);
+        vkDestroyImageView(vk.dev, vk.disp_view, NULL);
+        vkDestroyImage(vk.dev, vk.disp, NULL);
+        vkFreeMemory(vk.dev, vk.disp_mem, NULL);
+        vk.disp_view = VK_NULL_HANDLE;
+        vk.disp = VK_NULL_HANDLE;
+        vk.disp_mem = VK_NULL_HANDLE;
+    }
     VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D,
                             VK_FORMAT_B8G8R8A8_UNORM, {w, h, 1}, 1, 1,
                             VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
-                            VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SHARING_MODE_EXCLUSIVE};
+                            VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_SHARING_MODE_EXCLUSIVE};
     CK(vkCreateImage(vk.dev, &ii, NULL, &vk.disp));
     VkMemoryRequirements mr;
     vkGetImageMemoryRequirements(vk.dev, vk.disp, &mr);
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
     CK(vkAllocateMemory(vk.dev, &ai, NULL, &vk.disp_mem));
     CK(vkBindImageMemory(vk.dev, vk.disp, vk.disp_mem, 0));
+    VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, vk.disp, VK_IMAGE_VIEW_TYPE_2D, ii.format, {0},
+                                {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    CK(vkCreateImageView(vk.dev, &vi, NULL, &vk.disp_view));
     vk.disp_w = w;
     vk.disp_h = h;
     return 0;
@@ -1162,31 +1541,124 @@ void d1_vk_stats(void) {
            pt_fence * k, pt_acq * k, pt_lock * k, pt_rec * k, pt_pres * k);
     pt_fence = pt_acq = pt_lock = pt_rec = pt_pres = pt_n = 0;
 }
+static int rebuild_for_present(void) {
+    d1_draw_lock();  // lock order: draw lock, then queue lock
+    pthread_mutex_lock(&vk.lock);
+    int result = make_swapchain();
+    pthread_mutex_unlock(&vk.lock);
+    d1_draw_unlock();
+    return result;
+}
+
+// SDL keeps reporting a size for a covered or minimised window, so ask for its flags.
+static uint64_t (*sdl_window_flags)(void*);
+static int window_hidden(void) {
+    if (!sdl_window_flags) {
+        void* sdl = dlopen("libSDL3.so.0", RTLD_NOW);
+        if (!sdl) sdl = dlopen("libSDL3.so", RTLD_NOW);
+        if (sdl) sdl_window_flags = (uint64_t (*)(void*))dlsym(sdl, "SDL_GetWindowFlags");
+    }
+    // SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED
+    return sdl_window_flags && (sdl_window_flags(vk.window) & (0x4 | 0x8 | 0x40));
+}
+
+// Image release can stop entirely during a compositor handoff. Limit the
+// wait, then retry this flip once with fresh images. VK_TIMEOUT leaves the
+// acquire semaphore unsignaled. Never wait on WSI with renderer locks held.
+static VkResult acquire_frame(int f, u32* idx) {
+    const u64 timeout = 100000000ull;  // 100 ms, independent of the FPS cap
+    VkResult r = vkAcquireNextImageKHR(vk.dev, vk.sc, timeout, vk.acquired[f], VK_NULL_HANDLE, idx);
+    if (r != VK_TIMEOUT && r != VK_NOT_READY) return r;
+    u64 now = pns();
+    u32 w, h;
+    // Occluded surfaces may stay unavailable. Don't churn swapchains while
+    // hidden or rebuild on every timeout during a prolonged compositor stall.
+    if (now < vk.next_acquire_rebuild || window_hidden() || d1_input_window_pixels(&w, &h) || !w || !h)
+        return r;
+    vk.next_acquire_rebuild = now + 1000000000ull;
+    d1_log("[vk] image acquisition timed out, rebuilding swapchain");
+    if (rebuild_for_present()) return r;
+    return vkAcquireNextImageKHR(vk.dev, vk.sc, timeout, vk.acquired[f], VK_NULL_HANDLE, idx);
+}
+
 int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
     if (!d1_vk_ready()) return -1;
+    return present_frame(addr, w, h, pitch);
+}
+static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame; } shot = {.frame = -1};
+static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
+    VkSurfaceCapabilitiesKHR caps;
+    if (!shot_every() || shot.frame >= 0 || pns() < shot.next) return;
+    int start = !shot.next;
+    shot.next = pns() + (u64)shot_every() * 1000000000ull;
+    if (start) return;  // the window is still empty
+    if ((vk.sc_format != VK_FORMAT_B8G8R8A8_UNORM && vk.sc_format != VK_FORMAT_R8G8B8A8_UNORM) ||
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) || !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) return;
+    VkDeviceSize size = (VkDeviceSize)vk.sc_extent.width * vk.sc_extent.height * 4;
+    if (size > shot.size) {
+        if (shot.buf) { vkDestroyBuffer(vk.dev, shot.buf, NULL); vkFreeMemory(vk.dev, shot.mem, NULL); }
+        shot.buf = VK_NULL_HANDLE; shot.mem = VK_NULL_HANDLE; shot.size = 0;
+        VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
+        if (vkCreateBuffer(vk.dev, &ci, NULL, &shot.buf)) return;
+        VkMemoryRequirements mr;
+        vkGetBufferMemoryRequirements(vk.dev, shot.buf, &mr);
+        VkMemoryPropertyFlags hv = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        u32 mt = find_mem(mr.memoryTypeBits, hv | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);  // uncached memory is very slow to read
+        if (mt == ~0u) mt = find_mem(mr.memoryTypeBits, hv);
+        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mt};
+        if (vkAllocateMemory(vk.dev, &ai, NULL, &shot.mem) || vkBindBufferMemory(vk.dev, shot.buf, shot.mem, 0) ||
+            vkMapMemory(vk.dev, shot.mem, 0, VK_WHOLE_SIZE, 0, (void**)&shot.map)) return;
+        shot.size = size;
+    }
+    shot.w = vk.sc_extent.width; shot.h = vk.sc_extent.height; shot.frame = f;
+    barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+    VkBufferImageCopy c = {0, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {shot.w, shot.h, 1}};
+    vkCmdCopyImageToBuffer(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, shot.buf, 1, &c);
+    VkMemoryBarrier hb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT};
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
+    barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+}
+static void shot_save(int f) {  // the GPU is through with frame slot f
+    if (shot.frame != f) return;
+    shot.frame = -1;
+    char path[600];
+    snprintf(path, sizeof path, "%s/shot-%03d.ppm", g_userdir ? g_userdir : ".", ++shot.n);
+    FILE* o = fopen(path, "wb");
+    if (!o) return;
+    fprintf(o, "P6 %u %u 255\n", shot.w, shot.h);
+    int r = vk.sc_format == VK_FORMAT_B8G8R8A8_UNORM ? 2 : 0;
+    u8* line = malloc((size_t)shot.w * 3);
+    for (u32 y = 0; line && y < shot.h; y++) {
+        const u8* p = shot.map + (size_t)y * shot.w * 4;
+        for (u32 x = 0; x < shot.w; x++) { line[x * 3] = p[x * 4 + (u32)r]; line[x * 3 + 1] = p[x * 4 + 1]; line[x * 3 + 2] = p[x * 4 + 2 - (u32)r]; }
+        fwrite(line, 3, shot.w, o);
+    }
+    free(line);
+    fclose(o);
+}
+static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     u64 q0 = pns();
     // Waiting for the previous present and for a swapchain image happens before taking the
     // locks: holding the draw lock here would stop the GPU thread from recording meanwhile.
     // (Only this thread uses the swapchain, the present fences and the acquire semaphores.)
     int f = vk.frame++ & 1;
     vkWaitForFences(vk.dev, 1, &vk.fence[f], 1, UINT64_MAX);
+    shot_save(f);
     {   // the window changed size (fullscreen, a resize): Wayland doesn't say so through the
         // swapchain, so compare with the window and make a new one
         u32 ww, wh;
-        if (vk.sc_extent.width && d1_input_window_pixels(&ww, &wh) == 0 && (ww != vk.sc_extent.width || wh != vk.sc_extent.height)) {
+        if (!vk.sc) {
+            if (rebuild_for_present()) return -1;
+        } else if (vk.sc_extent.width && d1_input_window_pixels(&ww, &wh) == 0 && (ww != vk.sc_extent.width || wh != vk.sc_extent.height)) {
             VkSurfaceCapabilitiesKHR caps;
-            if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) == VK_SUCCESS && caps.currentExtent.width == 0xFFFFFFFF) {
-                d1_draw_lock();
-                pthread_mutex_lock(&vk.lock);
-                make_swapchain();
-                pthread_mutex_unlock(&vk.lock);
-                d1_draw_unlock();
-            }
+            if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) == VK_SUCCESS && caps.currentExtent.width == 0xFFFFFFFF)
+                rebuild_for_present();
         }
     }
+    if (!vk.sc) return -1;
     u64 q1 = pns();
     u32 idx;
-    VkResult r = vkAcquireNextImageKHR(vk.dev, vk.sc, UINT64_MAX, vk.acquired[f], VK_NULL_HANDLE, &idx);
+    VkResult r = acquire_frame(f, &idx);
     u64 q2 = pns();
     d1_draw_lock();  // lock order: draw lock, then queue lock
     pthread_mutex_lock(&vk.lock);
@@ -1194,7 +1666,13 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
     pt_fence += q1 - q0; pt_acq += q2 - q1; pt_lock += q3 - q2;
     int rc = -1;
     if (r == VK_ERROR_OUT_OF_DATE_KHR) { make_swapchain(); goto out; }
-    if (r && r != VK_SUBOPTIMAL_KHR) { d1_log("[vk] acquire failed: %d", r); goto out; }
+    if (r && r != VK_SUBOPTIMAL_KHR) {
+        int stall = r == VK_TIMEOUT || r == VK_NOT_READY;
+        if (!stall || !vk.acquire_stalled) d1_log("[vk] acquire failed: %d", r);  // every flip fails while stalled
+        vk.acquire_stalled = stall;
+        goto out;
+    }
+    vk.acquire_stalled = 0;
     sync_memory();
     vkResetFences(vk.dev, 1, &vk.fence[f]);
     VkCommandBuffer cb = vk.cb[f];
@@ -1215,19 +1693,24 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
         h = dh_ < h || !h ? dh_ : h;
     } else drawn = VK_NULL_HANDLE;
     if (addr && w && h && (drawn || (ensure_disp(w, h) == 0 && d1_vk_guest_buffer(addr, (u64)pitch * h * 4, &gb, &goff) == 0))) {
+        float gamma = d1_video_gamma();
         VkImage src = drawn;
         VkImageLayout src_layout = VK_IMAGE_LAYOUT_GENERAL;
         if (!drawn) {
             src = vk.disp;
-            src_layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+            src_layout = gamma != 1.0f ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
             barrier(cb, vk.disp, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
             VkBufferImageCopy c = {goff, pitch, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {w, h, 1}};
             vkCmdCopyBufferToImage(cb, gb, vk.disp, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-            barrier(cb, vk.disp, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                    VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+            barrier(cb, vk.disp, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, src_layout,
+                    VK_ACCESS_TRANSFER_WRITE_BIT,
+                    VK_ACCESS_TRANSFER_READ_BIT | (gamma != 1.0f ? VK_ACCESS_SHADER_READ_BIT : 0));
         } else {
-            VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT};
-            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+            VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT,
+                                  VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT};
+            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 0, 1, &mb, 0, NULL, 0, NULL);
         }
         // keep the aspect ratio: letterbox into the window
         u32 W = vk.sc_extent.width, H = vk.sc_extent.height;
@@ -1237,11 +1720,16 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
         VkClearColorValue black = {{0, 0, 0, 1}};
         VkImageSubresourceRange rr = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         vkCmdClearColorImage(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &rr);
-        if (drawn && g_set.fsr && (dw > w || dh > h) && fsr_run(cb, f, drawn_view, w, h, dw, dh) == 0) {
+        if (drawn && g_set.fsr && (dw > w || dh > h) && fsr_run(cb, f, drawn_view, w, h, dw, dh, gamma) == 0) {
             // FSR made the window-sized picture: copy it in (1:1; the blit converts the format)
             VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)dw, (s32)dh, 1}},
                               {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
             vkCmdBlitImage(cb, fsr.img[1], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl, VK_FILTER_NEAREST);
+        } else if (gamma != 1.0f && gamma_run(cb, f, drawn ? drawn_view : vk.disp_view, src_layout, w, h, gamma) == 0) {
+            VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)w, (s32)h, 1}},
+                              {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
+            vkCmdBlitImage(cb, fsr.img[0], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl,
+                           (dw == w && dh == h) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
         } else {
             VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)w, (s32)h, 1}},
                               {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
@@ -1258,6 +1746,7 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
         }
     }
     overlay(cb, f, sc);
+    shot_record(cb, f, sc);
     barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_TRANSFER_WRITE_BIT, 0);
     vkEndCommandBuffer(cb);
     d1_ui_frame_presented();
@@ -1274,6 +1763,7 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) make_swapchain();
     else if (r) d1_log("[vk] present failed: %d", r);
     static int first;
+    vk.shown |= shown;
     if (shown && !first++) d1_log("[vk] first display buffer shown (0x%lx, %ux%u)", addr, w, h);
     static int first_drawn;
     if (drawn && !first_drawn++) d1_log("[vk] first frame drawn by the renderer is on screen");

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The nearest-orders table (D1_SCRIPTS_NEAREST_ORDERS, src/default_task.mjs): for every squad of build 56578, the task whose
-// firing areas are nearest its spawn, per objective of its bundle. THIS IS OURS, a stand-in for the orders the original scripts
+// firing areas are nearest its spawn, per objective of its bundle. THIS IS OURS, a stand-in for the orders the original game
 // gave. Read from the owned packages with gibbon; only row indices are written, no positions and no names.
 //
 //   node tools/script-host/tools/nearest-orders.mjs <packages> [out.tsv]     (D1_TIGER names the tiger checkout)

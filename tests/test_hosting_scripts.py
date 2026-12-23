@@ -70,6 +70,13 @@ class DeployStagesFirst(unittest.TestCase):
         for word in calls[0].split():
             self.assertIn('${' + word.split('=')[0] + ':-', release)
 
+    def test_going_live_rebuilds_the_tower_tables(self):
+        """They are made from the release's fixtures: the hosted server served ten days old ones (seen 23 Dec)."""
+        for script in ('deploy/d1-autodeploy', 'd1-release'):
+            text = (HOSTING / script).read_text(encoding='utf-8')
+            after = re.split(r'(?m)^.*mv -T \S+\.new"? \S+.*$', text)[-1].splitlines()[1]
+            self.assertRegex(after, r'^\s*(D1H_SRC=\$SRC )?\S+/d1-tower-areas"? ', script)
+
     @needs_bash
     def test_a_release_that_is_not_promoted_is_removed(self):
         deploy = (HOSTING / 'deploy' / 'd1-autodeploy').read_text(encoding='utf-8')
@@ -182,6 +189,18 @@ class SlotDryRun(unittest.TestCase):
                        D1R_LOG_DIR='/nowhere/logs/together/s1')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('session=together', r.stdout)
+
+    def test_the_test_servers_shared_set_is_for_testers_only(self):
+        ask = dict(D1R_SESSION='test-together', D1R_TESTER='test-together', D1R_STORE_DIR='/nowhere/store/test-together',
+                   D1R_LOG_DIR='/nowhere/logs/test-together/s1')
+        r = self.start(D1R_TIER='tester', **ask)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('session=test-together', r.stdout)
+        for tier in ('public', None, ''):
+            with self.subTest(tier=tier):
+                r = self.start(D1R_TIER=tier, **ask)
+                self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+                self.assertNotIn('would start', r.stdout)
 
     def test_bad_inputs_are_refused(self):
         bad = {
@@ -492,3 +511,24 @@ class TogetherPlayers(unittest.TestCase):
                                capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([l.split('\t')[0] for l in r.stdout.splitlines()], ['A' * 16, 'talice'])
+
+
+class KeysPull(unittest.TestCase):
+    def test_a_keyless_players_tier_reaches_the_relay(self):
+        """Without its tier the relay would read a public key as a tester's."""
+        with tempfile.TemporaryDirectory() as d:
+            feed, out, token = Path(d, 'feed.json'), Path(d, 'keys.json'), Path(d, 'token')
+            token.write_text('x')
+            feed.write_text(json.dumps({'keys': [{'key_sha256': 'a' * 64, 'tester': 'pub', 'tier': 'public'},
+                                                 {'key_sha256': 'b' * 64, 'tester': 'tst'}]}))
+            text = (HOSTING / 'd1-keys-pull').read_text(encoding='utf-8')
+            for old, new in (('https://d1reimagined.com/api/internal/tester-keys', feed.as_uri()),
+                             ('/srv/d1-relay/keys.json', out.as_posix()), ('/etc/d1-relay/keys-feed.token', token.as_posix())):
+                self.assertIn(old, text)
+                text = text.replace(old, new)
+            script = Path(d, 'pull.py')
+            script.write_text(text, encoding='utf-8')
+            r = subprocess.run([sys.executable, '-I', str(script)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            keys = json.loads(out.read_text())['keys']
+        self.assertEqual([k.get('tier') for k in keys], ['public', None])

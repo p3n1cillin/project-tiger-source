@@ -224,10 +224,11 @@ std::string Command::line() const {
 }
 
 Command sessionCommand(Session s, std::string_view pwsh, std::string_view script, std::string_view name,
-                       std::string_view settingsFile, bool dryRun, int activity, bool playTrace, int itemsPort, bool together) {
+                       std::string_view settingsFile, bool dryRun, int activity, bool playTrace, int itemsPort, bool together, bool testTogether) {
     Command c;
     c.words = {std::string(pwsh), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", std::string(script),
-               "-Session", together && s == Session::Orbit ? "together" : sessionId(s), "-Name", std::string(name)};
+               "-Session", s != Session::Orbit ? sessionId(s) : testTogether ? "test-together" : together ? "together" : "orbit",
+               "-Name", std::string(name)};
     if (!settingsFile.empty()) {
         c.words.push_back("-Settings");
         c.words.emplace_back(settingsFile);
@@ -448,6 +449,28 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k[kKnobAutoReports] = s.autoReports ? "" : "0";
     k[kKnobDiscord] = s.discord ? "" : "0";
     return k;
+}
+
+void setDisplayKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s) {
+    const auto all = settingsToKnobs(s);
+    for (const char* key : {"D1_VIDEO", "D1_FULLSCREEN", "D1_FPS", "D1_OVERLAY", "D1_FPS_FAST_GUARD", "D1_FPS_FLOOR", kKnobWidth, kKnobHeight, kKnobFps60}) {
+        knobs[key] = all.at(key);
+    }
+    if (s.fps == -1) knobs.erase("D1_FPS");
+}
+
+void setControlsKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s) {
+    const auto all = settingsToKnobs(s);
+    for (const char* key : {"D1_PC_LAYOUT", "D1_MOUSE_CURSOR", "D1_MOUSE_BUTTONS", "D1_MOUSE_LOOK", "D1_PAD_KEEP_KEYBOARD", "D1_KBM_PROMPTS",
+                            "D1_MOUSE_LOOK_SENS", "D1_MOUSE_ADS_SENS", "D1_MOUSE_INVERT_Y"}) {
+        knobs[key] = all.at(key);
+    }
+}
+
+void setGameKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s) {
+    const auto all = settingsToKnobs(s);
+    for (const char* key : {kKnobDiscord, kKnobNative, kKnobTowerNpcs, kKnobStartItems}) knobs[key] = all.at(key);
+    if (const auto old = knobs.find("D1_DISCORD"); old != knobs.end() && (old->second.empty() || (s.discord && old->second == "0"))) knobs.erase(old);
 }
 
 int monitorFpsCap(int refreshHz) {

@@ -5,11 +5,11 @@
 `.github/workflows/rolling-release.yml` builds the Windows tester zip and publishes it as the next patch release
 (`vX.Y.Z` becomes `vX.Y.(Z+1)`), so client-side changes reach testers without a hand-made release.
 
-- **When.** Every 6 hours, only if something client-side changed since the highest `vX.Y.Z` release: the emulator build
+- **When.** Only when a maintainer starts it (Actions > rolling-release > Run workflow, `dry_run` off). It has no timer.
+  It builds only if something client-side changed since the highest `vX.Y.Z` release: the emulator build
   (`d1-latest` of the emulator fork, branch `d1`) is another commit than the one that release records, or this
   repository changed under `tools/launcher/`, `tools/ps4_setup/`, `linux/`, `ps4/profiles/`, `ps4/scripts/` or
-  `tools/release/` since its source commit. A release without those commits recorded counts as changed. At most one
-  release per 6 hours. The decision is `tools/release/rolling_plan.py` (tests: `tests/test_rolling_plan.py`). The
+  `tools/release/` since its source commit. A release without those commits recorded counts as changed. The decision is `tools/release/rolling_plan.py` (tests: `tests/test_rolling_plan.py`). The
   commits are read from the release notes (rolling releases write them there) and only for older releases from the
   `RELEASE.txt` inside the zip.
 - **CI gate.** A release is built only for a `main` commit whose `ci.yml` run concluded success (job `ci-gate`).
@@ -31,14 +31,16 @@
   and fails if that release is not of the base zip's emulator commit or has no such asset. It has no other fallback.
   The fork's `d1-latest` carries the win64, linux-appimage and macOS zips, so all three platforms get the same
   emulator commit. If a macOS asset is missing the macOS run fails; the Windows and Linux zips are not affected.
+  If GitHub drops the arm64 job because no `macos-26` machine is free, start the workflow by hand with
+  `-f release_tag=vX.Y.Z -f upload=true -f arm_runner=macos-15`.
 - **Reaching testers.** CI uploads only to GitHub. Ops on the VPS side picks up a new `rolling` GitHub release, scans it
   and publishes it for the launcher; a tester's launcher then sees it at its next start (usually within about
   10 minutes of the release appearing).
 - **Dry run.** Actions > rolling-release > Run workflow with `dry_run` on (the default) builds everything and keeps the
   zip as a workflow artifact for 7 days; nothing is published.
 
-If the fork's `d1-latest` moves while the workflow runs, the build fails on purpose; the next run (6 hours later, or a
-manual one) takes the new build.
+If the fork's `d1-latest` moves while the workflow runs, the build fails on purpose; start it again to
+take the new build.
 
 The newest release is always at <https://github.com/p3n1cillin/project-tiger-source/releases/latest>; no
 document names it.

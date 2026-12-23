@@ -54,7 +54,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together')][string]$Session,
+    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together', 'test-together')][string]$Session,
     [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name = ('play-' + (Get-Date).ToString('yyyyMMdd-HHmmss')),
     # D1_KEY=VALUE lines written by the Settings window (empty or missing: the profile's own values).
     [string]$Settings = '',
@@ -175,13 +175,17 @@ if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs[$k] = '' } }
 # saves wrote D1_VIDEO=0 at that size. The lab profiles (lab-base.env) keep them off; this script's sessions are the launcher's.
 # The emulator takes D1_FPS over a frame rate saved in config.json, and the launcher writes the render size for the session.
 $knobs['D1_VIDEO'] = '1'
+# d1native's button prompts have a setting of their own (F10), so the switch being off must be said: nothing set means that one decides.
+if ($nativeRun -and -not $knobs['D1_KBM_PROMPTS']) { $knobs['D1_KBM_PROMPTS'] = '0' }
+# Its render size: the Settings one, under d1native's own name (the emulator reads it from config.json).
+if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if ($own['D1_LAUNCHER_WIDTH'] -and $own['D1_LAUNCHER_HEIGHT']) { "$($own['D1_LAUNCHER_WIDTH'])x$($own['D1_LAUNCHER_HEIGHT'])" } else { '1920x1080' } }
 # Discord rich presence ("Destiny 1 Reimagined", with the session as its state line): on unless the settings say
 # D1_DISCORD=0; a D1_DISCORD_STATE or D1_DISCORD_APP_ID there wins. An emulator build without these knobs ignores them.
 # The Settings switch "Show what I'm playing in Discord" is D1_LAUNCHER_DISCORD (0 = off; the launcher's own key, so it is in $own).
 if ($own['D1_LAUNCHER_DISCORD'] -eq '0') { $knobs['D1_DISCORD'] = '0' }
 elseif (-not $knobs.Contains('D1_DISCORD') -or $knobs['D1_DISCORD'] -eq '') { $knobs['D1_DISCORD'] = '1' }
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {
-    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
+    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together', 'test-together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
 }
 
 # The profile's [emulator] knobs, resolved the way d1-full-game.ps1 reads them (includes, later wins).
@@ -221,7 +225,8 @@ $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosti
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path $env:LOCALAPPDATA 'd1reimagined\player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
-if ($Session -eq 'together' -and -not $Hosted) { throw "-Session together needs hosted servers (our servers): Play together is not on This PC." }
+$shared = $Session -in 'together', 'test-together'   # a shared server set: Our servers' or the Test servers' own
+if ($shared -and -not $Hosted) { throw "-Session $Session needs hosted servers (our servers): Play together is not on This PC." }
 if ($ItemsPort -ne 0 -and (-not $Hosted -or $ItemsPort -lt 1 -or $ItemsPort -gt 65535)) { throw "-ItemsPort $ItemsPort is not valid: the item manager's local port is 1-65535 and needs hosted servers (our servers)." }
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch
 # publishes the rewards screens and CONTINUE goes to the Tower (activity 165 on world-table-tower.txt). The lab's tower stays d1-full-game.ps1's.
@@ -433,7 +438,7 @@ function Exit-Session([int]$Code, [int]$WaitSeconds = 0) {
 }
 
 # -- orbit and tower (not the Tower on hosted servers, which is mission1 below): the lab's own launcher, d1-full-game.ps1 ------------------------------------------------
-if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
+if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
     $stage = Join-Path (Get-Loc Staging) 'launcher'
     $set = @()
     # Only a settings override is passed on. The default is the profile's own ${RUN}/discord-status.json (an output the run folder
@@ -452,7 +457,7 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
     }
     $planned = @()   # what a dry run says it would write
 
-    if ($Session -in 'orbit', 'together' -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
+    if (($Session -eq 'orbit' -or $shared) -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
     elseif ($Session -eq 'orbit') {
         $gearedDir = Get-Loc Staging 'profile'
         $geared = Join-Path $gearedDir 'profile-geared-unlocked.bin'
@@ -519,7 +524,7 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
             "server:D1_PROFILE_FILE=$C/profile-tutorial-t.bin",
             "server:D1_INVENTORY=$C/inventory-tutorial",
             "server:D1_ROSTER_DIR=$C/rosters-f0-tutorial",
-            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566'
+            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566'
         )
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force $stage | Out-Null
@@ -551,21 +556,15 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
     }
     if ($towerNpcs) {
         $list = 'sensor-clients-city_tower_all-areas.txt'
-        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
-        $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"
+        $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
+        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix"
         # On by default, so a failure here costs the extra characters, never the session.
         if (-not $DryRun) { try {
             if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
             New-Item -ItemType Directory -Force $stage | Out-Null
             Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
-            & $python -I $npcTool --out (Join-Path $stageMission $list) --fixtures $Fix
+            & $python -I $npcTool --out (Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix
             if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
-            $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
-            $tt = [IO.File]::ReadAllText($tablePath)
-            $old = 'sensor-clients-city_tower_default1-squads.txt'
-            $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
-            if ($count -ne 2) { throw "Expected the Tower's list named twice in $tablePath, found $count (upstream's table changed?)" }
-            [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
         } catch {
             Write-Warning "Tower characters: $($_.Exception.Message) The Tower keeps only its first area's characters."
             $towerNpcs = $false
@@ -605,6 +604,18 @@ if ($Session -in 'orbit', 'tower', 'together' -and -not $missionTower) {
         }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
+        # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware
+        # watcher of the hosted sets, not d1-agr-postgame-watch.ps1 (its fixture profiles would replace a saved Guardian).
+        if ($code -eq 0 -and $Session -eq 'orbit' -and -not $Hosted) {
+            $run = Get-ChildItem -LiteralPath (Join-Path (Get-Loc Staging) 'full-game') -Directory -Filter "*-$Name" -ErrorAction SilentlyContinue |
+                Sort-Object Name | Select-Object -Last 1
+            if ($python -and $run) {
+                $watch = @('-I', (Join-Path $Setup 'd1-postgame-watch.py'), $run.FullName, (Join-Path $run.FullName 'boot'), (Get-Loc Fixtures), '0')
+                Start-Process -FilePath $python -WindowStyle Hidden -ArgumentList @($watch | ForEach-Object { ConvertTo-D1ProcessArg $_ }) `
+                    -RedirectStandardError (Join-Path $run.FullName 'postgame-watch.err.log') | Out-Null
+            }
+            else { Write-Warning 'The screens after A Guardian Rises will stay empty: no Python or no run folder for the post-game watch.' }
+        }
         # d1-full-game.ps1 returns once the boot is started: hosted, wait here for the relay's answer (ready, or the refusal) before the session is over.
         if ($code -eq 0) { Exit-Session 0 420 } else { Exit-Session $code }
     }
@@ -642,7 +653,7 @@ $mission = Join-Path $Fix 'mission'
 # screens, with the steps held while a slice loads (#625). Mission 1 is played by hand.
 $steps = Join-Path $mission $(if ($missionTower) { 'lab-agr-quick-only-steps.txt' } else { 'agr-steps-hand-played.txt' })
 # Never serve 308/3391 (social-space ban) or 305/3389 (patrol ban); see docs/UNLOCK-FLAGS.md.
-$unlock = '98,419,440,834,2668,5021,5998,6029,433,2539,2549,3558,3587,3520,3527,3531,3533,3534,3535,3536,3544,3568,3594,3595,2669,2670'
+$unlock = '98,419,440,834,2668,5021,5998,6029,433,2539,2549,3558,3587,3520,3527,3531,3533,3534,3535,3536,3544,3568,3594,3595,2669,2670,1761'
 # Prebuilt servers (D1_SERVER_BIN, tester mode) hold d1-oracle too; else the lab workspace's build.
 $serverBin = Get-D1ServerBin
 $exeSuffix = if (($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows) { '.exe' } else { '' }

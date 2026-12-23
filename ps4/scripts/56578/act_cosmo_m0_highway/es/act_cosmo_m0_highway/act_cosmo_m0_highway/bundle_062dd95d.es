@@ -9,11 +9,14 @@
 # active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the
 # entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows
 # change as the first hangar objective starts. Not written: the placement's filter, the hangar
-# objective, the gating, exit, ship and wire objects, the four triggers: that run does not show
-# them change or nothing says what places them.
+# objective, the gating and exit objects, the four triggers: that run does not show them change or
+# nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are
+# created with the gating squad (ours: that run does not show them change).
 
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
+object o_ship
+object o_ship_wires
 squad sq_m0_fallen_gating
 objective obj_m0_hangar_fallen
 squad sq_ch1_fallen_on_playership_1
@@ -109,6 +112,8 @@ def wait_fall(boss):
 
 def begin_gating():
     obj_placement_m0_m05.place()
+    o_ship.create()
+    o_ship_wires.create()
     sc_gating.wake()
 
 script sc_gating():

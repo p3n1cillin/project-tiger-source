@@ -3,6 +3,7 @@
 // Project Tiger emulator uses, binds imports to our HLE functions (or logging stubs), applies
 // relocations, rewrites the TLS reads, and runs the game's entry point natively.
 #define _GNU_SOURCE
+#include <math.h>
 #include <asm/prctl.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -83,8 +84,11 @@ static const char* where(u64 addr, char* buf, size_t n) {
     Module* m = d1_module_by_addr(addr);
     if (m)
         snprintf(buf, n, "%s+0x%lx", m->name, (unsigned long)(addr - m->base));
+#ifdef _WIN32
+    else if (d1w_where(addr, buf, n)) return buf;
+#endif
     else
-        snprintf(buf, n, "0x%lx", (unsigned long)addr);
+        snprintf(buf, n, "0x%llx", (unsigned long long)addr);  // long is 32 bits on Windows
     return buf;
 }
 
@@ -688,6 +692,22 @@ static void install_heartbeat_guard(void) {
     d1_log("[guard] heartbeat guard installed at eboot+0xfaae7 (D1_HEARTBEAT_GUARD=0 to leave it out)");
 }
 
+// libc.prx's longjmp calls _sigprocmask(3, buf + 0x48, NULL) while its own two arguments are on the stack.
+// Nothing here has signals, so the call does no work. In the #1393 crashes it came back with the stack 8 bytes
+// off, and longjmp then returned to its value argument (address 1). The cause is not known; without the call it
+// cannot happen. The font code uses longjmp for every glyph that needs more room.
+static void install_longjmp_guard(void) {
+    static const u8 before[] = {0x57, 0x56, 0x48, 0x89, 0xFA, 0x48, 0xC7, 0xC7, 0x03, 0x00, 0x00, 0x00,
+                                0x48, 0x8D, 0x72, 0x48, 0x48, 0xC7, 0xC2, 0x00, 0x00, 0x00, 0x00, 0xE8};
+    static const u8 nop5[] = {0x0F, 0x1F, 0x44, 0x00, 0x00}, after[] = {0x5E, 0x5F};
+    u8* f = (u8*)export_find("lKEN2IebgJ0#libc");
+    if (!f || memcmp(f, before, sizeof before) || memcmp(f + 28, after, sizeof after)) {
+        d1_log("[guard] longjmp guard not installed: libc.prx's longjmp is not what build 56578 has");
+        return;
+    }
+    memcpy(f + 23, nop5, sizeof nop5);
+}
+
 static void install_guards(void) {
     const char* e = getenv("D1_SPARROW_GUARD");
     if (e && *e == '0') return;
@@ -719,7 +739,7 @@ static void install_guards(void) {
 }
 
 // ------------------------------------------------------------------------------------------
-// D1_RESOLUTION=1440p (or 2560x1440, 4k / 3840x2160): the game's render resolution. Build 56578
+// The game's render resolution (F10 > Video, or D1_RESOLUTION from the launcher). Build 56578
 // sizes its display buffers and full-screen render targets from a few constants; these are the
 // places the Project Tiger shadPS4 fork changes (d1_video.cpp), with the memory pools grown to
 // fit. Every place is checked for the shipped 1920x1080 value first; if any differs, nothing is
@@ -736,8 +756,21 @@ static int res_put(u64 va, u64 want_old, u64 val, int bytes, int dry) {
     if (!dry) memcpy(p, &val, bytes);
     return 1;
 }
+// The Director's map (found and fixed first in that fork, d1_video.cpp): most of it scales with the
+// screen height, but the nodes for the Tower, the events and a few more are placed at plain 1080p
+// pixels (eboot+0x9DEC60). x, then y, is in xmm0 on its way to the frame there.
+static int g_render_h = 1080;
+int d1_render_height(void) { return g_render_h; }
+static void on_node(u64* r, float* x) { (void)r; x[0] = roundf(x[0] * (float)g_render_h / 1080.0f); }
+
 static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
     int ok = 1;
+    // eboot+0x982310 takes the interface's 1080p layout for exactly 1920x1080 and the 720p one for
+    // anything else: its four jumps (jne, jp, twice) go, so it is always the 1080p one
+    ok &= res_put(0x982359, 0x1D75, 0x9090, 2, dry);
+    ok &= res_put(0x98235B, 0x1B7A, 0x9090, 2, dry);
+    ok &= res_put(0x98236A, 0x0C75, 0x9090, 2, dry);
+    ok &= res_put(0x98236C, 0x0A7A, 0x9090, 2, dry);
     ok &= res_put(0x7ED1DC, 1920, w, 2, dry);  // clamp immediates
     ok &= res_put(0x7ED1E0, 1920, w, 2, dry);
     ok &= res_put(0x7ED202, 1080, h, 2, dry);
@@ -767,19 +800,20 @@ static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
     return ok;
 }
 static void apply_resolution(void) {
-    const char* e = getenv("D1_RESOLUTION");
-    if (!e || !*e) return;
-    u32 w = 0, h = 0, pool = 0, arena = 2900;
-    if (!strcasecmp(e, "1440p") || !strcmp(e, "2560x1440")) { w = 2560; h = 1440; pool = 512; }
-    else if (!strcasecmp(e, "4k") || !strcasecmp(e, "2160p") || !strcmp(e, "3840x2160")) { w = 3840; h = 2160; pool = 1152; arena = 3600; }
-    else if (!strcasecmp(e, "1080p") || !strcmp(e, "1920x1080")) return;
-    else { d1_log("[res] D1_RESOLUTION=%s: use 1080p, 1440p or 4k", e); return; }
+    int fixed;
+    u32 h = (u32)d1_settings_resolution(&fixed), w = h * 16 / 9;
+    if (h <= 1080) return;
+    u32 pool = h > 1440 ? 1152 : 512, arena = h > 1440 ? 3600 : 2900;
     if (!res_all(w, h, pool, arena, 1)) {
         d1_log("[res] render resolution not changed: this eboot is not the one these places were found in (build 56578)");
         return;
     }
     res_all(w, h, pool, arena, 0);
-    d1_log("[res] render resolution %ux%u (render-target pool %u MB, GPU arena %u MB)", w, h, pool, arena);
+    g_render_h = (int)h;
+    static const u8 store[] = {0xC5, 0xFA, 0x11, 0x85, 0x78, 0xFF, 0xFF, 0xFF};  // vmovss [rbp-0x88], xmm0
+    int nodes = d1_detour(0x9DEDA3, store, sizeof store, on_node) && d1_detour(0x9DEE01, store, sizeof store, on_node);
+    d1_log("[res] render resolution %ux%u from %s (render-target pool %u MB, GPU arena %u MB)%s", w, h, fixed ? "the launcher (D1_RESOLUTION)" : "the settings",
+           pool, arena, nodes ? "" : "; the Director's nodes keep their 1080p places");
 }
 
 #ifdef _WIN32
@@ -889,7 +923,7 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
     for (int i = 0; i < 512 && shown < 12 && (u64)(sp + i + 1) <= stack_top; i++) {
         u64 v = sp[i];
         Module* m = d1_module_by_addr(v);
-        if (m && v > m->base + 0x10) {
+        if (m ? v > m->base + 0x10 : d1w_where(v, w, sizeof w)) {
             d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
             shown++;
         }
@@ -984,6 +1018,35 @@ static int cmp_stub(const void* a, const void* b) {
     return ca < cb ? 1 : ca > cb ? -1 : 0;
 }
 
+#ifdef D1_PGO_GEN
+// The profile-gathering build (build-win.ps1 -Pgo gen, make PGO=gen). The game is ended by _exit or from
+// outside, so libgcov's at-exit write never happens: write on a timer and on a normal exit.
+void __gcov_dump(void);
+void __gcov_reset(void);
+static void pgo_flush(void) {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&lock);
+    __gcov_dump();   // adds to the counts already in the files,
+    __gcov_reset();  // so start the next interval from zero
+    pthread_mutex_unlock(&lock);
+}
+static void* pgo_thread(void* a) {
+    unsigned secs = (unsigned)(uintptr_t)a;
+    for (;;) {
+        sleep(secs);
+        pgo_flush();
+        d1_log("[pgo] profile written");
+    }
+    return NULL;
+}
+static void pgo_start(void) {
+    const char* e = getenv("D1_PGO_FLUSH_SECS");  // default 20; 0 = only at exit
+    int secs = e ? atoi(e) : 20;
+    pthread_t t;
+    if (secs > 0 && !pthread_create(&t, NULL, pgo_thread, (void*)(uintptr_t)secs)) pthread_detach(t);
+}
+#endif
+
 void d1_exit_summary(int code) {
     static atomic_int once;
     if (atomic_exchange(&once, 1)) _exit(code);
@@ -1004,6 +1067,9 @@ void d1_exit_summary(int code) {
     }
     if (g_report) fclose(g_report);
     g_report = NULL;
+#ifdef D1_PGO_GEN
+    if (code < 128) pgo_flush();  // not from a crash handler
+#endif
     _exit(code);
 }
 
@@ -1117,7 +1183,7 @@ void d1_gpu_summary(void);
 #ifdef _WIN32
 // Started in the emulator's place by Start-D1ContainedBoot.ps1 (the launcher's "Run without the emulator" option) as
 // "<exe> [-p PATCH | -i] -g BASE\eboot.bin". The patch is D1_PATCHES; the game is the update beside the base (BASE-UPDATE,
-// where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
+// else BASE-patch, where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
 // (<exe folder>\user\log\shad_log.txt). D1_NET_CONTAINED (the relay's host side) becomes D1_NET_REDIRECT, and the boot's
 // gate, the emulator's confirmation line, is written once that is so. Returns the game folder, or NULL when not started so.
 static const char* emu_style_start(int argc, char** argv) {
@@ -1133,9 +1199,13 @@ static const char* emu_style_start(int argc, char** argv) {
     char* cut2 = strrchr(base, '/');
     if (cut2 > cut) cut = cut2;
     if (cut) *cut = 0;
-    snprintf(upd, sizeof upd, "%s-UPDATE/eboot.bin", base);
-    if (access(upd, 0) == 0) snprintf(upd, sizeof upd, "%s-UPDATE", base);
-    else snprintf(upd, sizeof upd, "%s", base);
+    const char* const names[] = {"-UPDATE", "-patch", ""};
+    for (int i = 0; i < 3; i++) {
+        snprintf(upd, sizeof upd, "%s%s/eboot.bin", base, names[i]);
+        int found = access(upd, 0) == 0;
+        snprintf(upd, sizeof upd, "%s%s", base, names[i]);
+        if (found) break;
+    }
     _putenv_s("D1_BASE", base);
     if (patch && !getenv("D1_PATCHES")) _putenv_s("D1_PATCHES", patch);
     snprintf(logf, sizeof logf, "%s", _pgmptr);
@@ -1241,15 +1311,20 @@ int main(int argc, char** argv) {
     }
     apply_patches();
     install_heartbeat_guard();
+    install_longjmp_guard();
     install_guards();
-    apply_resolution();
     d1_settings_load();
+    apply_resolution();
     d1_guards_install();
     d1_rate_boot();
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
+    d1_prompts_install();
     d1_shadnet_start();
     for (int i = 0; i < g_num_modules; i++) protect_module(&g_modules[i]);
     install_crash_handler();
+#ifdef D1_PGO_GEN
+    pgo_start();
+#endif
     if (getenv("D1_TIMEOUT")) {
         pthread_t wd;
         pthread_create(&wd, NULL, watchdog, (void*)(uintptr_t)atoi(getenv("D1_TIMEOUT")));
@@ -1265,6 +1340,7 @@ int main(int argc, char** argv) {
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, stack);
+    d1_input_check();
     pthread_t t;
     pthread_create(&t, &attr, game_main, NULL);
     pthread_t st;

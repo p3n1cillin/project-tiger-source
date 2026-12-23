@@ -174,7 +174,7 @@ struct RelayDialog {
 RelayDialog relayDialog(const RelayAnswer& a);
 
 // --- exit codes 75 and 76 of the session script ------------------------------------------------------------------------------
-constexpr unsigned long kExitServersFull = 75;  // the relay said "refused: server full"
+constexpr unsigned long kExitServersFull = 75;  // the relay said "refused: server full" (also while Our servers are paused for an update)
 constexpr unsigned long kExitKeyNew = 76;       // the relay said "refused: unknown key": the VPS has not learned a new key yet
 constexpr int kFullWaitSeconds = 30;
 constexpr int kKeyNewWaitSeconds = 15;

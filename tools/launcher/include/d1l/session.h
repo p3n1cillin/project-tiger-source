@@ -122,8 +122,9 @@ struct Command {
 // D1_PLAYTRACE for the emulator. The launcher passes it exactly while the tester terms are accepted (d1l/terms.h). A nonzero `itemsPort` adds
 // `-ItemsPort <n>` (after -PlayTrace): the local port the launcher chose for the item manager on our servers (the relay client's --items-port).
 // `together` (our servers, Play together): the Orbit session is then started as -Session together; no other session changes.
+// `testTogether` (the Test servers' "Play together"): the same, as -Session test-together.
 Command sessionCommand(Session s, std::string_view pwsh, std::string_view script, std::string_view name,
-                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false, int itemsPort = 0, bool together = false);
+                       std::string_view settingsFile, bool dryRun, int activity = 0, bool playTrace = false, int itemsPort = 0, bool together = false, bool testTogether = false);
 
 // A run name the lab scripts accept (letters, digits, '_' and '-'): "play-YYYYMMDD-HHMMSS".
 std::string runName(int year, int month, int day, int hour, int minute, int second);
@@ -156,6 +157,13 @@ struct LauncherSettings {
     bool discord = true;              // D1_LAUNCHER_DISCORD: Discord rich presence ("0" = off; on by default). A legacy D1_DISCORD=0 also reads as off
 };
 LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& knobs);
+// The Display group of `s` (size, window mode, frame rate, guard, floor, counter, 60 Hz clock) written into `knobs`; every other key stays as
+// it is. The default frame rate leaves no D1_FPS line (an empty one would unset the session profile's own 60).
+void setDisplayKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s);
+// The same for the Controls group (the PC layout with the mouse layers it brings, key prompts, sensitivities, invert Y).
+void setControlsKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s);
+// The same for the Game group (Discord, without the emulator, Tower characters, the item manager). Discord turned on drops an older D1_DISCORD=0.
+void setGameKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s);
 // Launcher-only keys in the settings file (not emulator knobs; Start-D1Session.ps1 leaves them out).
 constexpr const char* kKnobWidth = "D1_LAUNCHER_WIDTH";
 constexpr const char* kKnobHeight = "D1_LAUNCHER_HEIGHT";

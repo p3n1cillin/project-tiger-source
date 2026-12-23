@@ -13,8 +13,8 @@
 //!   (`sequences/*.json`, `CaptureSequence`) open their encounters on the client's own reports, so
 //!   the host feeds them: udt 21's slice set ([`host_events::from_slice_set`]) and incident 3403's
 //!   trigger ([`host_events::from_trigger_report`]).
-//! * **Both**: the client's incidents 2079 (`player_died`) and 566 / 2014 (`player_spawned`), and
-//!   the clock.
+//! * **Both**: the client's incidents 2079 (`player_died`) and 566 / 2014 / 3615 (`player_spawned`,
+//!   `player_resurrected`), and the clock.
 //!
 //! What it does with the effects:
 //!
@@ -22,7 +22,8 @@
 //!   `D1_STORE=1` and `D1_STORE_CONTROL`: `checkpoint` and `lockout` lines), which the run calls
 //!   itself as encounters complete.
 //! * **Wipes restart**: after [`Effect::Wipe`] the next `player_spawned` is the end of the wipe
-//!   screen ([`Event::WipeFinished`]), and the run reopens the checkpoint's encounter. ⚠ 56578 has
+//!   screen ([`Event::WipeFinished`]), and the run reopens the checkpoint's encounter. The scripts'
+//!   next phase ends it too: a player somebody brings back does not spawn. ⚠ 56578 has
 //!   no hard-wipe handshake the host can see yet (the script bridge's note); the respawn is the
 //!   client's own report that it reset, and is labelled as the stand-in signal.
 //! * **The outcome reaches the grant**: when the run ends, every member is granted once through
@@ -49,7 +50,8 @@ use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef};
 /// translates them).
 pub const INCIDENT_TRIGGER: u32 = 3403;
 pub const INCIDENT_PLAYER_DIED: u32 = 2079;
-pub const INCIDENTS_PLAYER_SPAWNED: [u32; 2] = [566, 2014];
+/// `player_spawned`, `player_spawned_initial` and `player_resurrected`: the player is alive again.
+pub const INCIDENTS_PLAYER_SPAWNED: [u32; 3] = [566, 2014, 3615];
 
 /// What every driver in the process shares: the library, the checkpoint store and the rewards.
 pub struct Framework {
@@ -82,6 +84,11 @@ impl Framework {
     }
 }
 
+/// The incidents that open a chest of the installed library's definitions; none without the framework.
+pub fn chest_incidents() -> std::collections::BTreeSet<u32> {
+    Framework::get().map(|f| f.lib.chest_incidents()).unwrap_or_default()
+}
+
 /// The client's activity table, index -> hash, the table the checkpoint store reads.
 pub fn activity_table_from_env() -> HashMap<u16, u32> {
     let by_hash = crate::checkpoints::activity_table_from_env().unwrap_or_default();
@@ -99,6 +106,15 @@ pub fn character_id(c: &CharacterRef) -> CharacterId {
 
 fn unix_now() -> UnixSeconds {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The items of a loot list without the manifest's pseudo rewards (Experience, the Reputations, "XP Bonus"): they name
+/// progress, not an item the store can hold.
+fn real_items(items: &[u32]) -> Vec<u32> {
+    const XP_BONUS: u32 = 1_315_532_320;
+    const NAMED: &str = include_str!("../../d1-responder/data/social/reward-items.tsv");
+    let pseudo = |h: u32| h == XP_BONUS || NAMED.lines().any(|l| l.split('\t').nth(1).and_then(|c| c.parse().ok()) == Some(h));
+    items.iter().copied().filter(|&h| !pseudo(h)).collect()
 }
 
 /// One activity instance's run.
@@ -214,6 +230,9 @@ impl RunDriver {
         for &t in types {
             let ev = match t {
                 INCIDENT_TRIGGER if !scripted => host_events::from_trigger_report(image),
+                // D1_AH_HARD_WIPE_BY_SCRIPTS (lab): a party with players this host has no member for. Their deaths come in as
+                // this player's, bit for bit, so only the scripts' `all_dead` is a wipe.
+                INCIDENT_PLAYER_DIED if crate::script_bridge::hard_wipe_by_scripts_knob() => None,
                 INCIDENT_PLAYER_DIED => who.map(Event::PlayerDied),
                 t if INCIDENTS_PLAYER_SPAWNED.contains(&t) => {
                     if matches!(self.run.state(), RunState::Wiping { .. }) {
@@ -223,6 +242,9 @@ impl RunDriver {
                         who.map(Event::PlayerRevived)
                     }
                 }
+                // A chest pays the whole fireteam, and this run knows only its own connection's player: with scripts the bridge
+                // tells every member's connection of it (script_bridge.rs `chests`). Without a bridge there is nobody else to tell.
+                t if !scripted => self.run.definition().chest_of(t).map(|c| Event::ChestOpened(c.incident)),
                 _ => None,
             };
             if let Some(ev) = ev {
@@ -256,13 +278,15 @@ impl RunDriver {
 
     /// `D1_RAID_LOOT_PUSH`: each [`Effect::Rewards`] becomes one `items=` grant line for its
     /// character (`source=encounter:<id>`; `source=chest` for the raid's chest, whose encounter id
-    /// is empty). The loot lists are the definition's labelled community stand-ins. A locked
+    /// is empty). The loot lists are the definition's labelled community stand-ins, less the manifest's
+    /// pseudo rewards ([`real_items`]). A locked
     /// encounter ([`Effect::RewardsLocked`]) sends nothing.
     fn push_loot(&self, fx: &[Effect]) {
         let Some(f) = &self.loot_push else { return };
         let page = self.run.definition().community_page.clone();
         for e in fx {
             let Effect::Rewards { character, encounter, items } = e else { continue };
+            let items = &real_items(items);
             let Some(c) = self.players.get(character) else {
                 tracing::warn!("activity framework: loot for character {character:#018x}, who is not in the run");
                 continue;
@@ -344,6 +368,12 @@ mod tests {
     }
 
     #[test]
+    fn pseudo_rewards_are_not_loot() {
+        assert_eq!(real_items(&[3_006_793_116, 101, 1_315_532_320, 3_110_575_382, 202]), [101, 202]);
+        assert!(real_items(&[3_006_793_116]).is_empty(), "nothing is forwarded");
+    }
+
+    #[test]
     fn a_host_driven_run_follows_the_clients_reports_and_grants_once() {
         let lib = lib();
         let Some(def) = host_driven(&lib) else { panic!("the library has a capture-driven definition") };
@@ -418,6 +448,33 @@ mod tests {
         assert!(lines[0].starts_with("grant id:") && lines[0].ends_with(&tail), "{}", lines[0]);
         assert!(lines[1].ends_with(&format!(" completed page=crotas-end-reprised items={} source=chest", join(&chest))), "{}", lines[1]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every chest of the Vault of Glass is known by its own incident; opening one sends a line of its list, once a week.
+    #[test]
+    fn a_raid_chest_is_forwarded_when_the_client_opens_it() {
+        let lib = lib();
+        let def = lib.activities.iter().find(|a| a.id == "raid-vault-of-glass").cloned().expect("the Vault of Glass definition");
+        assert!(!def.chests.is_empty(), "its chests");
+        let me = identity(0xD100_0000_0000_0101);
+        assert!(def.chests.iter().all(|c| lib.chest_incidents().contains(&c.incident)));
+        let image = crate::state::incident_image(1851, &[0; 74]);
+        for scripted in [false, true] {
+            let (mut d, _) =
+                RunDriver::start(&lib, Arc::new(MemoryCheckpointStore::new()), None, def.activity_hashes[0], std::slice::from_ref(&me), scripted, 1_000).unwrap();
+            for c in &def.chests {
+                assert!(!c.rewards.is_empty() && c.id.starts_with("chest-"), "{c:?}");
+                let mut open = || {
+                    let own = d.on_incidents(&[1851, c.incident], &image, scripted);
+                    assert!(!scripted || own.is_empty(), "with scripts it comes from the bridge, to every member");
+                    if scripted { d.feed(Event::ChestOpened(c.incident)) } else { own }
+                };
+                let items: Vec<u32> = c.rewards.iter().flat_map(|r| r.items.iter().copied()).collect();
+                assert_eq!(open(), [Effect::Rewards { character: character_id(&me), encounter: c.id.clone(), items }]);
+                assert!(matches!(open().as_slice(), [Effect::RewardsLocked { encounter, .. }] if *encounter == c.id));
+            }
+            assert!(d.on_incidents(&[1851], &image, scripted).is_empty(), "an orb, a material: no chest");
+        }
     }
 
     /// A second clear in the same week: the encounter and the chest are locked (RewardsLocked),

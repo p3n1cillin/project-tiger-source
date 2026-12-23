@@ -6,6 +6,9 @@ inputs are described in [ps4/README.md](ps4/README.md), and the retained PS3 che
 use the help and ideas forums on the [community Discord](https://d1reimagined.com/discord). Issues are for
 build failures, protocol investigations and proposed experiments.
 
+Contributor guides: [mission scripts](docs/dev/mission-scripts.md), [offline tests](docs/dev/offline-tests.md),
+[reading a log](docs/dev/read-a-log.md), and [settings](docs/dev/settings.md).
+
 ## Already working in a fork or your own project?
 
 Anyone who wants to help is welcome, including people who have started a project of their own: the
@@ -24,12 +27,18 @@ quiet. Everything merged is credited in [CREDITS.md](CREDITS.md) and the release
   The inputs check keeps game files, keys and large binaries out of every pull request, so nothing private
   can slip in by accident.
 
+With PowerShell, run `./tiger.ps1 doctor` for a path-free readiness summary and tool availability.
+Run `./tiger.ps1 check` for contributor checks; run `./tiger.ps1 check --scripts` separately for mission scripts.
+
 ## Opening a pull request
 
 1. Fork, branch from `main`, and keep the change small and focused.
 2. Title it `area: summary`, for example `d1-bap: cover loot claim round trips`.
 3. Run the tests on your machine, including the ones that need your game inputs, from `ps4/d1-server`:
-   `D1_EBOOT=<eboot.elf> D1_REPO=<repo root> cargo test --workspace`. CI has no game files, so those
+   `D1_EBOOT=<eboot.elf> D1_REPO=<repo root> cargo test --locked --workspace --exclude d1-live`.
+   For 56578 the oracle round trips use that executable. Only the reference image checks the exact 01.29 sizes.
+   Run the optional d1-live process tests separately with matching `D1_GUEST_SYMBOLS` and permission for the
+   tracing helper to trace its sibling fixture. See [the CI split](docs/TESTING.md). CI has no game files, so those
    tests skip there.
 4. Run the conventions check, `python3 .github/scripts/check_pr.py --title "area: summary"`, then fill in
    the template: the change, what you ran (skips and failures included), and what you saw in the game, if

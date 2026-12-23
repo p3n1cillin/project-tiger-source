@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Last Array (act_cosmo_m4_dome_c): the party can cross the upper floor's monitor before obj_m4_o1a is done, so the
-// wait for it has to be armed by then; the corridor monitors can be crossed before their waits start. The replay needs the content
+// wait for it has to be armed by then; obj_m4_o1b is three fallen Fallen squads of the array, not the upper floor; the corridor monitors can be crossed before their waits start. The replay needs the content
 // export (D1_BUNDLES_DIR). Offline: no emulator, no client.
 
 import assert from "node:assert/strict";
@@ -70,6 +70,48 @@ describe("The Last Array's upper floor and corridors on the content export", { s
     assertPlaced(out, row, ["sq_hive_upper01", "sq_fallen_upper_front01"]);
   });
 
+  it("finishes obj_m4_o1b on three of the array's Fallen squads, not two, with the upper floor left standing", async () => {
+    const { session, row, out, run } = await start();
+    const fallen = ["valley01._squad[0]", "helipad01._squad[0]", "helipad01._squad[1]", "domec01._squad[0]", "domec01._squad[1]"].map((n) => `amb_smpl_fallen_${n}`);
+    const report = (n, count) => out.push(...session.handle({ ...row(n), type: "squad_alive", count }));
+    const started = (name) => {
+      const { bundle, type_index } = row(name);
+      return out.some((m) => m.type === "rows" && m.changes.some((c) => c.item.bundle >>> 0 === bundle && c.item.typeIndex === type_index));
+    };
+    run(5);
+    out.push(...session.handle({ ...row("obj_m4_o1a._player_trigger"), type: "trigger" }));
+    run(30);
+    assertPlaced(out, row, [...fallen, "amb_smpl_hive_domec01._squad[0]", "amb_ambush_underpad._squad[0]"]);
+    for (const n of fallen) report(n, 1);
+    run(2);
+    for (const n of fallen.slice(0, 2)) report(n, 0);
+    run(90);
+    assert.ok(started("seq_d_o1_s045") && started("seq_d_o1_s047"), "a line for each of the first two");
+    assert.ok(!started("seq_d_o1_s05"), "two are not enough");
+    report(fallen[4], 0);
+    run(10);
+    assert.ok(started("seq_d_o1_s05"), "three finish the objective");
+  });
+
+  it("does not count a squad the game never showed as a Ghost, but goes on once no Fallen squad is left", async () => {
+    const { session, row, out, run } = await start();
+    const report = (n, count) => out.push(...session.handle({ ...row(n), type: "squad_alive", count }));
+    const { bundle, type_index } = row("seq_d_o1_s05");
+    const finished = () => out.some((m) => m.type === "rows" && m.changes.some((c) => c.item.bundle >>> 0 === bundle && c.item.typeIndex === type_index));
+    run(5);
+    out.push(...session.handle({ ...row("obj_m4_o1a._player_trigger"), type: "trigger" }));
+    run(5);
+    report("amb_smpl_fallen_valley01._squad[0]", 1);
+    run(120);
+    assert.ok(!finished(), "four squads carried on, none killed");
+    for (const n of ["helipad01._squad[0]", "helipad01._squad[1]", "domec01._squad[0]"]) report(`amb_smpl_fallen_${n}`, 1);
+    run(10);
+    assert.ok(!finished(), "three of them show up after all, alive");
+    report("amb_smpl_fallen_valley01._squad[0]", 0);
+    run(10);
+    assert.ok(finished(), "nobody is left to drop one");
+  });
+
   it("places the corridor squads for a party that ran through every corridor monitor during the first phase", async () => {
     const { session, row, out, run } = await start();
     const report = (name, count) => out.push(...session.handle({ ...row(name), type: "player_monitor", count }));
@@ -86,7 +128,7 @@ describe("The Last Array's upper floor and corridors on the content export", { s
     }
     out.push(...session.handle({ ...row("obj_m4_o1a._player_trigger"), type: "trigger" }));
     run(45);
-    fall(["sq_hive_upper01", "sq_hive_upper02", "sq_hive_upper03", "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01"]);
+    fall(["valley01._squad[0]", "helipad01._squad[0]", "helipad01._squad[1]"].map((n) => `amb_smpl_fallen_${n}`));
     run(30);
     assertPlaced(out, row, ["sq_fallen_corridor01c1", "sq_fallen_corridor01d", "sq_fallen_flank01", "sq_fallen_raised01", "sq_fallen_landing01"]);
     fall(["sq_fallen_flank01"]);

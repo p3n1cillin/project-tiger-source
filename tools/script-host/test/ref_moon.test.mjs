@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Moon story missions follow the 56578 reference script (and, where 56578 has none, the older build's): the squads of The World's
+// The Moon story missions follow the 56578 reference notes (and, where 56578 has none, the older build's): the squads of The World's
 // Grave (act_moon_m3_lowercitadel) and Chamber of Night (act_moon_m5_strength) are placed on the tasks the reference names, in its
 // order and with its waits, the Strength console follows the reference's scan timeline and the cutters drop their squads. Text checks
 // always run; the replays need the private content export (D1_BUNDLES_DIR) and skip without it. Offline: synthetic assisted squads and
@@ -138,7 +138,7 @@ describe("The Dark Beyond's script text", () => {
       "sleep(15)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)', "sleep_until(pt_accel_exit.is_triggered())", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_d)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_2_exit, "0x63C56F3B", true)',
     ], a.indexOf("script true_start"));
     assert.ok(!/sleep_until_timeout\(.*(?:alive_count|is_triggered)/.test(a.slice(a.indexOf("script false_start"))), "no wait of the reference's is capped");
-    assert.ok(!/(?:sq_north|sq_east|sq_pike\w*)\.place\(\)|field\(sq_(?:north|east|pike)/.test(a), "the patrol squads are tasked and never placed, as the reference has it");
+    for (const sq of ["north_dome", "north_ridge", "east_left", "east_right", "pike", "pike_a", "pike_b"]) assert.match(a, new RegExp(`sq_${sq}\\.set_task\\("0x[0-9A-F]{8}"\\)\\s+sq_${sq}\\.place\\(\\)`), `sq_${sq} is placed on its task`);
     inOrder(a, ['"0xA66A1E64"', "sleep(9)", '"0xAA129FDF"', '"0xF27BDC30"', '"0x095E0E9E"', '"0x407B9797"', '"0xCFC8F72A"', 'sq_pike_a.set_task("0x02BB4AA3")'], a.indexOf("script patrol_handover"));
   });
   it("the gate's locks are deleted before its squads go in, and the court's groups come in on their tasks", () => {
@@ -146,7 +146,7 @@ describe("The Dark Beyond's script text", () => {
     inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
     assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
-    for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(!new RegExp(`${sq}\\.place\\(\\)|place_squads\\(\\[?${sq}`).test(l), `${sq} is tasked, never placed (the reference places none of them)`);
+    for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l) && l.includes(`${sq}.set_task("0x`), `${sq} is placed on a task`);
   });
   it("the cinematic phase comes before the door phase, as the reference orders them", () => {
     const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");
