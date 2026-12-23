@@ -43,6 +43,7 @@ sys.path.insert(0, str(HERE))
 import d1_ui_bridge as bridge  # noqa: E402  (the web UI's bridge, no Qt)
 # One launcher for Linux and macOS: PLAT picks the runner script, the settings file and the release folders.
 MAC = sys.platform == "darwin"
+NET_KEY = "D1_MAC_NET" if MAC else "D1_LINUX_NET"  # the setting the platform's script reads
 PLAT = "macos" if MAC else "linux"
 SCRIPT_NAME = "d1-mac.sh" if MAC else "d1-linux.sh"
 # Release mode: the launcher sits in <release>/linux/ (or macos/) of the release zip, which carries its own servers
@@ -391,7 +392,7 @@ def emu_contained(env):
     has unpacked it; until then the CI-built one (which has both) is assumed."""
     if native_on(env):
         return (False, False)
-    net = env.get("D1_MAC_NET" if MAC else "D1_LINUX_NET", "auto")
+    net = env.get(NET_KEY, "auto")
     if net == "lab":
         return (False, False)
     b = env.get("D1_EMU_BIN") or ""
@@ -3863,9 +3864,9 @@ class Launcher(QMainWindow):
             b = QPushButton("Find the source and emulator folders for me")
             b.clicked.connect(self.autodetect)
             form.addRow("", b)
-            self.f["D1_LINUX_NET"] = QComboBox()
-            self.f["D1_LINUX_NET"].addItems(["", "contained", "lab"])
-            label_row(form, "Network", self.f["D1_LINUX_NET"], "Blank = automatic (the emulator's own network, or the lab network on This PC).")
+            self.f[NET_KEY] = QComboBox()
+            self.f[NET_KEY].addItems(["", "contained", "lab"])
+            label_row(form, "Network", self.f[NET_KEY], "Blank = automatic (the emulator's own network, or the lab network on This PC).")
             cl.addWidget(self.dev_box)
             self.dev_row.setVisible(REL is not None)
             self.dev_toggle.toggled.connect(self.on_dev_toggle)
