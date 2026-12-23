@@ -6568,9 +6568,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-
-    #[tokio::test]
-    async fn a_push_whose_socket_write_fails_keeps_its_file() {
+    #[test]
+    fn a_push_whose_socket_write_fails_keeps_its_file() {
         use tokio::io::AsyncWriteExt;
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("d1-push-write-{}", std::process::id()));
@@ -6578,14 +6577,16 @@ mod tests {
         let push = dir.join("account-push.bin");
         std::fs::write(&push, [1u8, 2, 3]).unwrap();
         std::env::set_var("D1_ACCOUNT_PUSH_FILE", &push);
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let mut sock = tokio::net::TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
-        sock.shutdown().await.unwrap(); // every write after this fails
         let mut nonces = d1_bap::ChannelNonces::from_seed([0; 12]);
         let first = nonces.peek(d1_bap::Direction::ServerToClient);
         let mut conv = d1_bap::BapConversation::with_default_deadline();
         let (mut seq, mut version) = (1, None);
-        super::deliver_pushes(&mut sock, &[0; 16], &mut nonces, &mut conv, &mut seq, &mut version).await;
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut sock = tokio::net::TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+            sock.shutdown().await.unwrap(); // every write after this fails
+            super::deliver_pushes(&mut sock, &[0; 16], &mut nonces, &mut conv, &mut seq, &mut version).await;
+        });
         std::env::remove_var("D1_ACCOUNT_PUSH_FILE");
         assert_ne!(nonces.peek(d1_bap::Direction::ServerToClient), first, "the push got as far as the write");
         assert!(push.exists() && !push.with_extension("sent").exists());
