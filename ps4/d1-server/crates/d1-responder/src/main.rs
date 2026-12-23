@@ -2530,6 +2530,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // route goes through D1_PROFILE_FILE; wiring only the
                                                                         // other branch would silently do nothing on the path
                                                                         // that actually runs.
+                                                                        tokio::task::block_in_place(player_store::clear_drops_at_signon); // D1_ENEMY_DROPS
                                                                         let stored_profile = player_store::view(|s| s.chr().profile.clone());
                                                                         match stored_profile.clone().unwrap_or_else(|| std::env::var("D1_PROFILE_FILE").ok()
                                                                             .and_then(|p| std::fs::read(&p).ok()))
@@ -3360,6 +3361,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_CREATE_IF_NEW", "<unset>", "💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered only while the record has no created Guardian; the 501 returns D1_CHARACTER_SOID and marks it created (saved at once); later sign-ons serve it and never offer creation or rewrite its creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again"),
     ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
     ("D1_KILL_XP", "<unset>", "XP per enemy kill, pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays N x this. Unset, empty or 0 = off; above 10000 is refused. 20 is a stand-in (kill.xp): the commonest amount of six live captures"),
+    ("D1_ENEMY_DROPS", "<unset>", "1 = an enemy kill can leave an engram where the enemy died (44 Rare and 2 Legendary in 2,046 kills, counted in live sessions; at level 15 or below they are all Uncommon), and walking onto it puts it in the inventory: the activity host writes a `drop CHARACTER SERIAL ID` line for each kill of the player whose client reported it, the responder keeps a pending-loot record in the profile and gives the item on the 601 claim (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL, D1_VENDOR_ITEM_TEMPLATE, D1_PROFILE_PUSH_FILE; step-driven missions also need D1_AH_STEP_KILLS=1). Unclaimed drops are cleared at sign-on, and so is one picked up with no engram slot free (no Postmaster yet). all = lab only: every such kill drops a Rare engram. Unset/0 = off. UNVERIFIED in game"),
     ("D1_BOUNTY_COUNTS", "0", "1 = a finished Crucible match counts on the held bounties that ask for it (#1228: wins for Live Fire Exercise and Making an Impact, Trials matches for Trial Run); needs D1_STORE=1 and D1_REWARDS=1; Private Matches count too"),
     ("D1_REFUND_WINDOW", "<1800; with D1_STORE=1 the manifest's>", "seconds a refundable vendor purchase stays refundable (the length only: with D1_STORE=1 the manifest says which, Eververse/Silver Dust items, 900 by default; with it off every purchase; the same with D1_SOCIAL on and off)"),
     ("D1_REFUND_POLICIES", "<repo table>", "override ps4/fixtures/56578/progression/refund-policies.tsv (which vendors refund, and for how long)"),
@@ -4971,7 +4973,7 @@ async fn main() -> Result<()> {
                                                                     } else if id == 702 {
                                                                         // D1_CHARACTER_USER_DATA: keep the character user data this
                                                                         // request carries; the response below is unchanged.
-                                                                        character_user_data::note_702(plain.get(6..).unwrap_or(&[]));
+                                                                        tokio::task::block_in_place(|| character_user_data::note_702(plain.get(6..).unwrap_or(&[])));
                                                                         // 702 appeared for the FIRST TIME once the account
                                                                         // began naming a profile in field 3 (§26.76) - the
                                                                         // client takes a different branch in
@@ -5148,7 +5150,9 @@ async fn main() -> Result<()> {
                                                                             Some(c) => {
                                                                                 warn!("      ⭐ LOOT CLAIM (601): source kind {} nonce {{{}, {:#x}}} word {}",
                                                                                       c.source_kind, c.key, c.id, c.word);
-                                                                                loot_grants_due.push(c.id);
+                                                                                if !player_store::claim_drop(&c) {
+                                                                                    loot_grants_due.push(c.id);
+                                                                                }
                                                                             }
                                                                             None => warn!("      601 request did not decode ({}B)", req.len()),
                                                                         }
@@ -6076,7 +6080,10 @@ async fn main() -> Result<()> {
                                                                         };
                                                                         // F43: with the store on, the pickup applied to the character's
                                                                         // current profile, not the fixture's.
-                                                                        let profile = profile.as_deref().and_then(player_store::loot_grant_profile).or_else(|| profile.map(player_store::profile_without_override));
+                                                                        let picked = tokio::task::block_in_place(|| profile.as_deref().and_then(player_store::loot_grant_profile));
+                                                                        // Already in the store: written again after the send, it would undo a change made since.
+                                                                        let stored = picked.is_some();
+                                                                        let profile = picked.or_else(|| profile.map(player_store::profile_without_override));
                                                                         let element = player_store::pickup_at_starter_level(rewards::item_instance::served_with_grid(element));
                                                                         let version = family4_version.unwrap_or(0).wrapping_add(1);
                                                                         let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
@@ -6094,7 +6101,7 @@ async fn main() -> Result<()> {
                                                                                               profile.as_ref().map(|p| format!(" + {}B profile", p.len())).unwrap_or_default());
                                                                                         family4_version = Some(version);
                                                                                         server_seq += 1;
-                                                                                        player_store::note_loot_grant(soid, &element, profile.as_deref());
+                                                                                        player_store::note_loot_grant(soid, &element, profile.as_deref().filter(|_| !stored));
                                                                                     }
                                                                                 }
                                                                             }

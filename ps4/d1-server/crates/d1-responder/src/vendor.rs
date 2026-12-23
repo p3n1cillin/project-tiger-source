@@ -89,6 +89,7 @@ pub(crate) fn bucket(ordinal: u8) -> Option<(u16, u16, u8)> {
     BUCKETS.iter().find(|b| b.0 == ordinal).map(|b| (b.1, b.2, b.3))
 }
 
+#[derive(Clone)]
 struct State {
     sales: HashMap<(u8, u16), Sale>,
     account: BTreeMap<u16, (u16, u32)>,
@@ -142,9 +143,14 @@ fn refund_object(records: &[RefundRecord]) -> Vec<u8> {
     o
 }
 
+/// The current player's own: an op holds it while it waits for the client to take the push, and one player's slow
+/// client must not hold up the others' purchases. Each starts as a copy of the first; every op reads the store first.
 fn state() -> &'static Mutex<Option<State>> {
-    static S: OnceLock<Mutex<Option<State>>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(load().map_err(|e| tracing::warn!("      vendor purchases off: {e}")).ok()))
+    static FIRST: OnceLock<Option<State>> = OnceLock::new();
+    static OWN: Mutex<BTreeMap<u64, &'static Mutex<Option<State>>>> = Mutex::new(BTreeMap::new());
+    let first = FIRST.get_or_init(|| load().map_err(|e| tracing::warn!("      vendor purchases off: {e}")).ok());
+    let mut own = OWN.lock().unwrap_or_else(|e| e.into_inner());
+    own.entry(account_ids()[0]).or_insert_with(|| Box::leak(Box::new(Mutex::new(first.clone()))))
 }
 
 /// Whether there is no vendor state, for the connection's own thread. Never waits: a publish holds the
@@ -152,6 +158,90 @@ fn state() -> &'static Mutex<Option<State>> {
 /// two items). A held lock counts as on: the op's own thread takes the lock and looks again.
 fn off() -> bool {
     state().try_lock().is_ok_and(|s| s.is_none())
+}
+
+/// One lock per player, kept for the life of the process.
+type Locks = Mutex<BTreeMap<u64, &'static Mutex<()>>>;
+
+fn lock_of(locks: &Locks, player: u64) -> &'static Mutex<()> {
+    locks.lock().unwrap_or_else(|e| e.into_inner()).entry(player).or_insert_with(|| Box::leak(Box::new(Mutex::new(()))))
+}
+
+/// The turn to change a player's save: whoever works on a copy of it and writes the copy back holds this from the
+/// read to the save, or a change made meanwhile would be undone. Never held while waiting for the client to take a
+/// push: the connection's own thread takes it too ([`save_turn`]).
+static SAVES: Locks = Mutex::new(BTreeMap::new());
+
+thread_local! {
+    /// The save turns this thread holds, so that a step inside an op does not wait for itself.
+    static HELD: std::cell::RefCell<BTreeMap<u64, std::sync::MutexGuard<'static, ()>>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// Gives the save turn back when it goes, if this thread still has it.
+pub(crate) struct SaveTurn(Option<u64>);
+
+impl Drop for SaveTurn {
+    fn drop(&mut self) {
+        if let Some(player) = self.0 {
+            HELD.with(|h| h.borrow_mut().remove(&player));
+        }
+    }
+}
+
+/// The save turn, for the connection's own thread: the holder is a few encodes from its save. It can also be behind
+/// a push this very thread has to take, so after five seconds the caller is told instead, and changes nothing.
+pub(crate) fn save_turn() -> anyhow::Result<SaveTurn> {
+    let player = account_ids()[0];
+    if HELD.with(|h| h.borrow().contains_key(&player)) {
+        return Ok(SaveTurn(None));
+    }
+    let lock = lock_of(&SAVES, player);
+    for _ in 0..250 {
+        match lock.try_lock() {
+            Err(std::sync::TryLockError::WouldBlock) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            got => {
+                HELD.with(|h| h.borrow_mut().insert(player, got.unwrap_or_else(|e| match e {
+                    std::sync::TryLockError::Poisoned(p) => p.into_inner(),
+                    std::sync::TryLockError::WouldBlock => unreachable!(),
+                })));
+                return Ok(SaveTurn(Some(player)));
+            }
+        }
+    }
+    anyhow::bail!("another change to this Guardian is still being saved")
+}
+
+/// Take the save turn back into this op, for a second read and save.
+fn retake_save_turn() {
+    let player = account_ids()[0];
+    if !HELD.with(|h| h.borrow().contains_key(&player)) {
+        let g = lock_of(&SAVES, player).lock().unwrap_or_else(|e| e.into_inner());
+        HELD.with(|h| h.borrow_mut().insert(player, g));
+    }
+}
+
+/// The save turn for a thread that may wait for it as long as it takes (never the connection's own).
+pub(crate) fn wait_save_turn() -> SaveTurn {
+    let player = account_ids()[0];
+    let held = HELD.with(|h| h.borrow().contains_key(&player));
+    retake_save_turn();
+    SaveTurn((!held).then_some(player))
+}
+
+/// This op's change is saved; what is left is the push, which waits for the client.
+pub(crate) fn save_turn_over() {
+    HELD.with(|h| h.borrow_mut().remove(&account_ids()[0]));
+}
+
+/// Held by each vendor op, and by each change of the store outside one: the ops of one player run one after
+/// another, each with the save turn until it has saved. Take it before the vendor state's and the store's lock,
+/// never on the connection's own thread (an op's push waits for that thread: [`save_turn`] there).
+pub(crate) fn between_ops() -> impl Sized {
+    static OPS: Locks = Mutex::new(BTreeMap::new());
+    let own = lock_of(&OPS, account_ids()[0]).lock().unwrap_or_else(|e| e.into_inner());
+    retake_save_turn();
+    // In this order: the save turn goes back first.
+    (SaveTurn(Some(account_ids()[0])), own)
 }
 
 /// The first item instance a purchase mints, when the player store has no later one.
@@ -254,19 +344,24 @@ pub(crate) fn encode(oracle: &str, tag: &str, obj: &[u8], name: &str) -> anyhow:
     }
     let dir = std::env::temp_dir().join("d1-vendor");
     std::fs::create_dir_all(&dir)?;
-    let src = dir.join(format!("{name}.obj"));
-    let out = dir.join(format!("{name}.bin"));
+    // Two players' ops can run at once.
+    let file = unique_name(name);
+    let src = dir.join(format!("{file}.obj"));
+    let out = dir.join(format!("{file}.bin"));
     std::fs::write(&src, obj)?;
-    let _ = std::fs::remove_file(&out);
     let o = crate::oracle_proc::Command::new(oracle)
-        .args(["object", "--tag", tag, "--obj-file"]).arg(&src).arg("--out").arg(&out).output()?;
+        .args(["object", "--tag", tag, "--obj-file"]).arg(&src).arg("--out").arg(&out).output();
+    let written = std::fs::read(&out);
+    let _ = std::fs::remove_file(&src);
+    let _ = std::fs::remove_file(&out);
+    let o = o?;
     let text = String::from_utf8_lossy(&o.stdout);
     if !text.contains("IDENTICAL") {
         anyhow::bail!("{name}: the client's codec refused it: {}", text.lines().last().unwrap_or(""));
     }
     let bits = text.split("/ ").nth(1).and_then(|t| t.split(' ').next()).and_then(|n| n.parse().ok())
         .ok_or_else(|| anyhow::anyhow!("{name}: no bit count in the oracle's output"))?;
-    let payload = std::fs::read(&out)?;
+    let payload = written?;
     if payload.is_empty() || bits == 0 {
         anyhow::bail!("{name}: the client's codec wrote an empty payload");
     }
@@ -481,6 +576,7 @@ fn apply(st: &mut State, vendor: u8, sale_index: u16) -> anyhow::Result<(String,
 /// last publish), so an op never publishes a profile that lacks them, and an instance SOID the
 /// rewards minted is never minted again. The store's profile object is used when it is decoded.
 fn sync_from_store(st: &mut State) -> anyhow::Result<()> {
+    retake_save_turn();
     let Some((object, payload, slots, instances, next, refunds)) = crate::player_store::view(|s| {
         let a = &s.record.account;
         (s.chr().profile_object.clone(), s.chr().profile.clone(), a.slots.clone(), a.slot_instances.clone(), a.next_item_soid, a.refunds.clone())
@@ -674,47 +770,46 @@ pub fn note_profile_pushed(payload: Vec<u8>) {
     });
 }
 
-/// The player store's wallet changed outside a vendor request (a reward grant from the activity
-/// host, `player_store::run_grant`): take its slots and vault instances, its edited profile object
-/// (stacks and items a grant put in character buckets, stream O2) and the new instances' decoded
+/// The player store's wallet or profile changed outside a vendor request (a reward grant from the
+/// activity host, `player_store::run_grant`): take both from the store, and the new instances' encoded
 /// elements, and publish the account and profile the way a purchase does, so the client receives
 /// them and the next purchase starts from them. Each instance goes out as its own push (a push
 /// carries one item, `D1_PROFILE_PUSH_FILE`'s `.item` / `.soid`), the next once the client took the
 /// last. Returns false when the vendor state is off (`D1_VENDOR_SALES` unset): the caller pushes
 /// through the player store instead (`player_store::push_account`).
-pub fn adopt_store_state(slots: BTreeMap<u16, (u16, u32)>, instances: BTreeMap<u16, u64>, profile: Option<Vec<u8>>, items: Vec<(u64, Vec<u8>)>, what: &str) -> bool {
+pub fn adopt_store_state(items: Vec<u64>, what: &str) -> bool {
+    let _own = between_ops();
     let Ok(mut guard) = state().lock() else { return false };
     let Some(st) = guard.as_mut() else {
         return false;
     };
-    // Stream O3: start from this player's own record (a grant for another player runs as them),
-    // so an unchanged profile is theirs, not the state's last one.
+    // Stream O3: this player's own record (a grant for another player runs as them), as it is now:
+    // another vendor op may have changed it since the grant.
     if let Err(e) = sync_from_store(st) {
         tracing::warn!("      ⛔ {what}: {e:#}; the store pushes instead");
         return false;
     }
-    st.account = slots;
-    st.account_instances = instances;
-    if let Some(p) = profile.filter(|p| p.len() == st.profile.len()) {
-        st.profile = p;
-    }
-    if let Some(max) = items.iter().map(|(soid, _)| *soid + 1).max() {
+    if let Some(max) = items.iter().map(|soid| *soid + 1).max() {
         st.next_soid = st.next_soid.max(max);
     }
-    let mut sidecars: Vec<Option<(u64, Vec<u8>)>> = Vec::new();
-    for (soid, element) in items {
-        match encode(&st.oracle, "0x80801732", &element, &unique_name("grant-item")) {
-            Ok((e, _)) => sidecars.push(Some((soid, e))),
-            Err(e) => tracing::warn!("      ⛔ {what}: item {soid:#x} did not encode ({e:#}); it reaches the client with the next profile only"),
-        }
+    let mut soids: Vec<Option<u64>> = items.into_iter().map(Some).collect();
+    if soids.is_empty() {
+        soids.push(None);
     }
-    if sidecars.is_empty() {
-        sidecars.push(None);
-    }
-    for (i, sidecar) in sidecars.into_iter().enumerate() {
+    for (i, soid) in soids.into_iter().enumerate() {
         if i > 0 {
+            save_turn_over(); // a publish that failed kept it
             crate::player_store::wait_for_push_taken();
+            // The save turn was free meanwhile.
+            if let Err(e) = sync_from_store(st) {
+                tracing::warn!("      ⛔ {what}: {e:#}; the items left reach the client at the next sign-on");
+                break;
+            }
         }
+        // As the store holds it now: an item that left meanwhile is not written back.
+        let sidecar = soid.and_then(|soid| {
+            crate::player_store::view(|s| s.chr().items.iter().find(|i| i.soid == soid).map(|i| (soid, i.element.clone()))).flatten()
+        });
         let soid = sidecar.as_ref().map(|s| s.0);
         match publish(st, sidecar, what, None) {
             Ok(()) => tracing::warn!("      ⭐ {what}: account and profile pushed{}", soid.map(|s| format!(" with item {s:#x}")).unwrap_or_default()),
@@ -730,6 +825,7 @@ pub fn on_buy(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
+        let _own = between_ops();
         let mut guard = match state().lock() {
             Ok(g) => g,
             Err(_) => return,
@@ -936,6 +1032,7 @@ pub fn on_equip(req: Vec<u8>) {
         // reading the store before it lands would push a profile without it after it (a grant that
         // appeared and then vanished, 13 November).
         crate::player_store::wait_for_push_taken();
+        let _own = between_ops();
         let Ok(mut guard) = state().lock() else { return };
         let Some(st) = guard.as_mut() else { return };
         if let Err(e) = sync_from_store(st) {
@@ -1104,6 +1201,7 @@ pub fn on_item_action(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
+        let _own = between_ops();
         let Ok(mut guard) = state().lock() else { return };
         let Some(st) = guard.as_mut() else { return };
         if let Err(e) = sync_from_store(st) {
@@ -1310,6 +1408,7 @@ fn build_give(st: &mut State, hash: u32, quantity: u32, enc: impl FnOnce(&[u8]) 
 /// history entry is `give HASH`). Needs the purchase state (`D1_VENDOR_SALES`). Nothing is kept in
 /// the state unless the element encoded.
 pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
+    let _own = between_ops();
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let st = guard.as_mut().ok_or_else(|| anyhow::anyhow!("the purchase state is off (D1_VENDOR_SALES): give delivers the way a purchase does"))?;
     sync_from_store(st)?;
@@ -1543,6 +1642,7 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     }
     // A profile push already waiting for the client goes first, as for an equip.
     crate::player_store::wait_for_push_taken();
+    let _own = between_ops();
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let Some(st) = guard.as_mut() else {
         return Ok(Outcome::NotReady("the purchase state is off (D1_VENDOR_SALES)".into()));
@@ -1571,6 +1671,11 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     }
     // Opened engrams handed out until December 2026 become the sealed ones, which a Cryptarch takes.
     for (at, soid, sealed) in opened_engrams(&st.profile) {
+        // A publish gave the save turn back: start from the store again, and only if the engram is still there.
+        sync_from_store(st)?;
+        if !opened_engrams(&st.profile).contains(&(at, soid, sealed)) {
+            continue;
+        }
         let before = Snapshot::of(st);
         st.profile[at..at + 2].copy_from_slice(&sealed.to_le_bytes());
         let done = item_sidecar(&st.template, soid, sealed, |item| Ok(encode(&oracle, "0x80801732", item, "item")?.0))
@@ -1612,6 +1717,7 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
+        let _own = between_ops();
         let Ok(mut guard) = state().lock() else { return };
         let Some(st) = guard.as_mut() else { return };
         if let Err(e) = sync_from_store(st) {
@@ -1740,6 +1846,13 @@ mod tests {
         let came_back = back.recv_timeout(std::time::Duration::from_secs(5));
         drop(held);
         came_back.expect("note_profile_pushed waited for the state");
+    }
+
+    #[test]
+    fn one_players_op_does_not_hold_up_anothers() {
+        let _held = state().lock().unwrap_or_else(|e| e.into_inner());
+        let other = Some(crate::player_store::Identity { account: 0xD101_0000_0BBB_D001, character: 0xD101_0000_0BBB_D101, profile: 0xD101_0000_0BBB_D201 });
+        crate::players::run_as(other, || assert!(state().try_lock().is_ok()));
     }
 
     #[test]

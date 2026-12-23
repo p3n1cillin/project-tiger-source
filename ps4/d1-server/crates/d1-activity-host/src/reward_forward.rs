@@ -148,6 +148,18 @@ pub fn kill_xp_on(var: impl Fn(&str) -> Option<String>) -> bool {
     var(KILL_XP_KNOB).and_then(|v| v.trim().parse::<u32>().ok()).is_some_and(|n| n > 0)
 }
 
+/// `D1_ENEMY_DROPS`: kills are offered for a drop (`1`, or `all` in the lab). The responder reads it too.
+pub const ENEMY_DROPS_KNOB: &str = "D1_ENEMY_DROPS";
+
+pub fn enemy_drops_on(var: impl Fn(&str) -> Option<String>) -> bool {
+    var(ENEMY_DROPS_KNOB).is_some_and(|v| matches!(v.trim(), "1" | "all"))
+}
+
+/// `drop CHARACTER SERIAL ID`: one kill's report serial and the killer's u64 in it.
+pub fn drop_line(target: &GrantTarget, serial: u32, id: u64) -> Result<String, String> {
+    Ok(format!("drop {} {serial:#010x} {id:#018x}", target_word(target)?))
+}
+
 /// `kill CHARACTER [count=N]`: the responder pays `D1_KILL_XP` for N (1..=100) enemy kills.
 pub fn kill_line(target: &GrantTarget, count: u32) -> Result<String, String> {
     if !(1..=100).contains(&count) {
@@ -302,6 +314,8 @@ pub struct GrantForwarder {
     tx: Arc<Mutex<Sender<String>>>,
     /// `D1_KILL_XP` is on: enemy kills are forwarded.
     kill_xp: bool,
+    /// `D1_ENEMY_DROPS` is on: kills are offered for a drop.
+    drops: bool,
 }
 
 impl std::fmt::Debug for GrantForwarder {
@@ -328,7 +342,7 @@ impl GrantForwarder {
                 }
             })
             .expect("spawn the grant writer");
-        Self { path, tx: Arc::new(Mutex::new(tx)), kill_xp: kill_xp_on(|k| std::env::var(k).ok()) }
+        Self { path, tx: Arc::new(Mutex::new(tx)), kill_xp: kill_xp_on(|k| std::env::var(k).ok()), drops: enemy_drops_on(|k| std::env::var(k).ok()) }
     }
 
     /// `D1_REWARDS=1` with the store on (`D1_STORE=1`) and its command file (`D1_STORE_CONTROL`):
@@ -371,6 +385,12 @@ impl GrantForwarder {
             GrantOutcome::Completed,
             GrantDetails { page, items: items.to_vec(), source: Some(source), ..GrantDetails::default() },
         )
+    }
+
+    /// Tests: replaces the `D1_ENEMY_DROPS` knob.
+    pub fn with_enemy_drops(mut self, on: bool) -> Self {
+        self.drops = on;
+        self
     }
 
     /// Tests: replaces the `D1_KILL_XP` knob.
@@ -484,6 +504,12 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
             return Ok(());
         }
         self.send(kill_line(&target_of(character), count.clamp(1, 100))?)
+    }
+    fn enemy_drop(&mut self, character: &crate::rewards::CharacterRef, serial: u32, id: u64) -> Result<(), String> {
+        if !self.drops {
+            return Ok(());
+        }
+        self.send(drop_line(&target_of(character), serial, id)?)
     }
 }
 
@@ -650,6 +676,23 @@ mod tests {
         assert!(kill_line(&GrantTarget::Key(1), 0).is_err() && kill_line(&GrantTarget::Key(1), 101).is_err());
         let vars = |v: &'static str| move |k: &str| (k == KILL_XP_KNOB).then(|| v.to_string());
         assert!(kill_xp_on(vars("20")) && !kill_xp_on(vars("0")) && !kill_xp_on(vars("")) && !kill_xp_on(vars("x")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_drop_is_one_line_and_only_with_the_knob() {
+        let dir = std::env::temp_dir().join(format!("d1-drop-fwd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store-control.txt");
+        let _ = std::fs::remove_file(&path);
+        let c = CharacterRef { identity: identity() };
+        GrantForwarder::new(&path).with_enemy_drops(false).enemy_drop(&c, 1, 2).unwrap();
+        GrantForwarder::new(&path).with_enemy_drops(true).enemy_drop(&c, 0xAB, 0xD100_0000_0000_0101).unwrap();
+        let text = wait_for(&path, 1);
+        assert_eq!(text.lines().count(), 1, "knob off writes nothing: {text}");
+        assert!(text.starts_with("drop id:") && text.trim_end().ends_with(" 0x000000ab 0xd100000000000101"), "{text}");
+        let vars = |v: &'static str| move |k: &str| (k == ENEMY_DROPS_KNOB).then(|| v.to_string());
+        assert!(enemy_drops_on(vars("1")) && enemy_drops_on(vars("all")) && !enemy_drops_on(vars("0")) && !enemy_drops_on(vars("")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
