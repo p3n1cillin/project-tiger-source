@@ -228,6 +228,9 @@ pub enum HostMsg {
         heartbeat: Option<i32>,
         failed: bool,
     },
+    /// `D1_AH_SCRIPTS_MEMBER_STATES`: how much health a named member's unit has left, 0 to 1 (`+0x3C` of the same report); only
+    /// of the unit that stands.
+    ActorHealth { bundle: u32, type_index: i16, fraction: f32 },
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: the drop a named member's unit took from its row (`+0x30` of the same report) and whether
     /// it is still at it (`+0x34`); only of the unit that stands.
     ActorDropAck { bundle: u32, type_index: i16, drop_id: i32, in_progress: bool },
@@ -3563,14 +3566,19 @@ impl ScriptBridge {
             match r.kind {
                 2 if r.image.len() >= 0x46 => {
                     let (generation, pc, cookie, heartbeat, failed) = (i32_at(0), i32_at(0xC), i32_at(0x10), i32_at(0x14), r.image[0x44] != 0);
+                    let f32_at = |at: usize| f32::from_le_bytes(r.image[at..at + 4].try_into().unwrap());
+                    let (health, other) = (f32_at(0x3C), f32_at(0x40));
                     tracing::info!(
-                        "⭐ member {:#010x}/0x2/{} state: incarnation {generation}, script cookie {cookie} at atom {pc}, failed {failed}",
+                        "⭐ member {:#010x}/0x2/{} state: incarnation {generation}, script cookie {cookie} at atom {pc}, failed {failed}, health {health:.3} ({other:.3})",
                         r.group, r.index
                     );
                     let key = RowKey { group: r.group, kind: r.kind, index: r.index };
                     if let Some(generation) = self.encoders.actor_incarnation(&key, generation) {
                         let heartbeat = self.encoders.rows().then_some(heartbeat);
                         out.push(HostMsg::ActorState { bundle, type_index: r.index, generation, cookie, pc, heartbeat, failed });
+                        if (0.0..=1.0).contains(&health) {
+                            out.push(HostMsg::ActorHealth { bundle, type_index: r.index, fraction: health });
+                        }
                         let drop = (i32_at(0x30), r.image[0x34] != 0);
                         if self.encoders.squad_generation() && drop.0 > 0 {
                             tracing::info!("⭐ member {:#010x}/0x2/{} drop {} {}", r.group, r.index, drop.0, if drop.1 { "taken" } else { "done" });
