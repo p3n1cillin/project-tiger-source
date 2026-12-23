@@ -265,7 +265,8 @@ static void skip(const char* why) {
 #define CK(x)                                                         \
     do {                                                              \
         VkResult r_ = (x);                                            \
-        if (r_) { d1_log("[draw] %s failed: %d", #x, r_); return -1; } \
+        static unsigned n_;                                            \
+        if (r_) { if (n_++ < 8) d1_log("[draw] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
 
 // ------------------------------------------------------------------------------------------
@@ -4318,7 +4319,11 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             u64 len = (u64)pitch * (col[i]->h - 1) * bpp + (u64)col[i]->w * bpp;
             VkBuffer gb;
             u64 go;
-            if (d1_vk_guest_buffer(col[i]->addr, len, &gb, &go)) continue;
+            if (d1_vk_guest_buffer(col[i]->addr, len, &gb, &go)) {
+                static int said;
+                if (d1vk_mirrored(col[i]->addr) && !said++) d1_log("[target] linear target 0x%010lx is not copied back: its map is kept on the GPU", col[i]->addr);
+                continue;
+            }
             VkBufferImageCopy c = {go, pitch, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {col[i]->w, col[i]->h, 1}};
             int k = 0;
             while (k < g_nwb && (g_wb[k].img != col[i]->img || g_wb[k].buf != gb || memcmp(&g_wb[k].c, &c, sizeof c))) k++;

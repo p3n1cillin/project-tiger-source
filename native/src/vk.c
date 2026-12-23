@@ -90,7 +90,8 @@ int d1_vk_enabled(void) {
 #define CK(x)                                                                    \
     do {                                                                         \
         VkResult r_ = (x);                                                       \
-        if (r_) { d1_log("[vk] %s failed: %d", #x, r_); return -1; }             \
+        static unsigned n_;                                                      \
+        if (r_) { if (n_++ < 8) d1_log("[vk] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
 
 static u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
@@ -468,6 +469,7 @@ static void geo_drop_page(u32 p, int why) {
 enum { MP_NONE, MP_QUEUED, MP_ONCE, MP_VALID };  // once: queued, but the CPU is about to write it unseen by the watch
 #define MIRROR_MIN (1ull << 30)
 #define MIRROR_STAGE (4u << 20)  // per batch slot
+#define MIRROR_READ (64ull << 20)  // the most one buffer brings along, as in the geometry cache
 #define MIRROR_PAGES (MIRROR_STAGE / GEO_PAGE)
 static struct {
     u64 va, len, dev;
@@ -483,7 +485,6 @@ static struct {
     u64 copied, waits;
 } mir;  // under geo.m
 int d1vk_mirrored(u64 addr) { return addr - mir.va < mir.len; }
-u64 d1vk_mirror_size(void) { return mir.len; }
 static u32 mir_page(u64 p) { return (u32)(p - (mir.va >> D1_GPU_PAGE_SHIFT)); }
 static void mir_forget(u32 i, int st) {
     u64 p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
@@ -499,6 +500,11 @@ static void mir_use(u64 addr, u64 len) {
     if (!d1vk_mirrored(addr)) return;  // given back meanwhile
     u64 end = mir.va + mir.len;
     if (len > end - addr) len = end - addr;
+    if (len > MIRROR_READ) {
+        static u32 said;
+        if (said++ < 4) d1_log("[mirror] a draw names %llu MB at once: only the first %llu MB are copied", (unsigned long long)(len >> 20), MIRROR_READ >> 20);
+        len = MIRROR_READ;
+    }
     if (!len) return;
     for (u32 i = mir_page(addr >> D1_GPU_PAGE_SHIFT), e = mir_page((addr + len - 1) >> D1_GPU_PAGE_SHIFT); i <= e; i++) {
         mir.used[i] = geo.cur_tl;
@@ -513,6 +519,8 @@ static void mir_written(u32 i) {
 }
 static void mir_drop(u64 p, int why) {
     u32 i = mir_page(p);
+    // the batch being recorded reads the page: the CPU may have written it since the last look
+    if (why != GD_UNMAP && mir.st[i] == MP_VALID && mir.used[i] == geo.cur_tl) mir_queue(i);
     if (why != GD_UNMAP && (mir.st[i] == MP_QUEUED || mir.st[i] == MP_ONCE)) mir.st[i] = MP_ONCE;
     else mir_forget(i, MP_NONE);
 }
@@ -536,6 +544,7 @@ static u32 mir_stage(u32 slot, VkBufferCopy* c, u32* nc) {
         u32 i = mir.queue[--mir.nqueue];
         if (mir.st[i] != MP_QUEUED && mir.st[i] != MP_ONCE) continue;
         u64 o = (u64)i * GEO_PAGE, p = (mir.va >> D1_GPU_PAGE_SHIFT) + i;
+        if (!d1_mem_valid(mir.va + o, GEO_PAGE)) { mir.st[i] = MP_NONE; continue; }  // unmapped, the import list not yet read again
         int watched = !geo_watch_reset(mir.va + o, GEO_PAGE);  // before the copy: a write from here on is seen
         memcpy(mir.smap + so + (u64)n * GEO_PAGE, (void*)(mir.va + o), GEO_PAGE);
         if (mir.st[i] == MP_ONCE || !watched) mir.st[i] = MP_NONE;
@@ -575,7 +584,7 @@ VkCommandBuffer d1vk_mirror_record(u32 slot) {
         if (!mir_stage(slot, c, &nc)) return NULL;
     }
 }
-static int mir_wanted(u64 len) {
+static int mir_on(void) {
     static int on = -1;
     if (on < 0) {
         const char* e = getenv("D1_GPU_MIRROR");
@@ -586,10 +595,12 @@ static int mir_wanted(u64 len) {
 #ifdef _WIN32
         if (!e) on = d1w_ram() < 12ull << 30 && vram > 5ull << 30;
 #endif
-        on = on && vk.timeline;
+        on = on && vk.timeline && !getenv("D1_SYNC_IRQ");  // filled as a batch with a timeline value is submitted
     }
-    return on && len >= MIRROR_MIN && !mir.len;
+    return on;
 }
+// GPU memory to leave for it; the map comes after the budgets are made
+u64 d1vk_mirror_size(void) { return mir.len ? mir.len : mir_on() ? 2ull << 30 : 0; }
 static VkBuffer mir_buffer(u64 len, VkBufferUsageFlags use, VkMemoryPropertyFlags want, VkDeviceMemory* mem) {
     VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, len, use, VK_SHARING_MODE_EXCLUSIVE};
     VkBuffer b;
@@ -879,7 +890,7 @@ void d1vk_geo_init(int timeline) {
     u64 vram = 0;
     for (u32 i = 0; i < vk.mp.memoryHeapCount; i++)
         if ((vk.mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && vk.mp.memoryHeaps[i].size > vram) vram = vk.mp.memoryHeaps[i].size;
-    vram -= vram > mir.len ? mir.len : 0;
+    vram -= vram > d1vk_mirror_size() ? d1vk_mirror_size() : 0;
     u64 mb = e ? strtoull(e, NULL, 10) : vram / 5 >> 20;
     if (!e && mb > 1024) mb = 1024;
     if (!mb || !timeline || !vk.table) { d1_log("[geo] geometry cache: off%s", mb ? " (no timeline semaphores)" : ""); return; }
@@ -943,6 +954,11 @@ static int sync_memory(void) {
     for (int i = 0; i < vk.nimp; i++) vk.imp[i].seen = 0;
     int added = 0, removed = 0, failed = 0;
     u64 refused = 0;
+    for (int i = 0; i < vk.nimp; i++) {  // the mirrored map gone or changed: free for the one that comes now
+        int r = 0;
+        while (vk.imp[i].mirror && r < n && (vk.imp[i].va != g_regions[r][0] || vk.imp[i].len != g_regions[r][1])) r++;
+        if (r == n) mir_close();
+    }
     for (int r = 0; r < n; r++) {
         int found = 0;
         for (int i = 0; i < vk.nimp; i++)
@@ -956,7 +972,7 @@ static int sync_memory(void) {
         m->len = g_regions[r][1];
         m->bk = (int)g_regions[r][2];
         m->bk_off = g_regions[r][3];
-        m->mirror = mir_wanted(m->len) && mir_open(m->va, m->len) == 0;
+        m->mirror = m->len >= MIRROR_MIN && !mir.len && mir_on() && mir_open(m->va, m->len) == 0;
         if (m->mirror) { m->buf = mir.buf; m->mem = mir.mem; m->dev = mir.dev; }
         if (m->mirror || import_one(m) == 0) { m->seen = 1; vk.nimp++; added++; vk.imported_bytes += m->len; }
         else { failed++; refused += m->len; }
@@ -964,7 +980,6 @@ static int sync_memory(void) {
     // maps that are gone: their imports are released a little later (reap_imports)
     for (int i = 0; i < vk.nimp; i++) {
         if (vk.imp[i].seen) continue;
-        if (vk.imp[i].mirror) mir_close();
         if (g_ndead == MAX_IMPORTS) reap_imports(1);
         g_dead[g_ndead].buf = vk.imp[i].buf; g_dead[g_ndead].mem = vk.imp[i].mem; g_dead[g_ndead++].t = geo_ns();
         vk.imported_bytes -= vk.imp[i].len;
