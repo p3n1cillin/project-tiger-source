@@ -297,7 +297,7 @@ class SessionScript(unittest.TestCase):
     def test_tower_characters_variant_stages_the_list_and_swaps_the_world_table(self):
         text = self._dry("tower", "D1_LAUNCHER_TOWER_NPCS=1\n")
         self.assertIn("d1-tower-npcs.py", text)
-        self.assertIn("world-table-cine-live.txt", text)
+        self.assertRegex(text, r"--orbit-table \S+world-table-cine-live\.txt")
         self.assertIn("D1_AH_SENSOR_AUTHORITY=3,1,0", text)
         self.assertIn("sensor-clients-city_tower_all-areas.txt", text)
         if not (ROOT / "tools" / "ps4_setup" / "d1-tower-npcs.py").is_file():
@@ -334,10 +334,6 @@ class SessionScript(unittest.TestCase):
         self.assertTrue((ROOT / "ps4" / "patches" / "CUSA00219-56578-lab-orbit-60hz.xml").is_file())
         self.assertIn("-lab-orbit-60hz.xml", self._dry("tower", "D1_LAUNCHER_FPS60=1\n"))
         self.assertNotIn("-lab-orbit-60hz.xml", self._dry("tower", "D1_FPS=120\n"))
-
-    def test_the_tower_rows_the_variant_swaps_exist_twice(self):
-        table = (ROOT / "ps4" / "fixtures" / "56578" / "mission" / "world-table-cine-live.txt").read_text(encoding="utf-8")
-        self.assertEqual(table.count("sensor-clients-city_tower_default1-squads.txt"), 2)
 
     def test_the_start_phase_table_has_the_row_the_tower_session_extends(self):
         table = (ROOT / "ps4" / "fixtures" / "56578" / "scripts" / "activities.txt").read_text(encoding="utf-8")

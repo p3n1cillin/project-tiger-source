@@ -552,21 +552,15 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
     }
     if ($towerNpcs) {
         $list = 'sensor-clients-city_tower_all-areas.txt'
-        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --fixtures $Fix"
-        $planned += "would swap, in $(Join-Path $stageMission 'world-table-cine-live.txt'), the two Tower rows' list sensor-clients-city_tower_default1-squads.txt for $list"
+        $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
+        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix"
         # On by default, so a failure here costs the extra characters, never the session.
         if (-not $DryRun) { try {
             if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
             New-Item -ItemType Directory -Force $stage | Out-Null
             Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
-            & $python -I $npcTool --out (Join-Path $stageMission $list) --fixtures $Fix
+            & $python -I $npcTool --out (Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix
             if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
-            $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
-            $tt = [IO.File]::ReadAllText($tablePath)
-            $old = 'sensor-clients-city_tower_default1-squads.txt'
-            $count = ([regex]::Matches($tt, [regex]::Escape($old))).Count
-            if ($count -ne 2) { throw "Expected the Tower's list named twice in $tablePath, found $count (upstream's table changed?)" }
-            [IO.File]::WriteAllText($tablePath, $tt.Replace($old, $list))
         } catch {
             Write-Warning "Tower characters: $($_.Exception.Message) The Tower keeps only its first area's characters."
             $towerNpcs = $false
