@@ -756,7 +756,7 @@ std::string retryTitle(RetryKind) { return "Waiting for the servers"; }
 std::string retryText(RetryKind kind, int left) {
     const std::string tail = " Trying again in " + std::to_string(std::max(0, left)) + " s" + kEllipsis;
     if (kind == RetryKind::KeyNew) return "Your key is new, and the servers need about a minute to learn it." + tail;
-    return "The servers are full right now." + tail;
+    return "The servers are full or being updated right now." + tail;
 }
 
 std::string hostedWaitDetail(long long secondsSinceStart, bool emulatorStarted) {
@@ -877,7 +877,7 @@ std::string sessionEndedText(SessionEnd kind) {
         case SessionEnd::UnknownKey:
             return "Our servers no longer accept your tester key, so the connection could not be made again. Please ask in the Discord.";
         case SessionEnd::ServerFull:
-            return "The connection to our servers was lost, and the servers were full when it tried to come back. Press Play to wait for a place.";
+            return "The connection to our servers was lost, and the servers were full or being updated when it tried to come back. Press Play to wait until they take you in.";
         case SessionEnd::Other:
             return "The connection to our servers ended and could not be made again. Press Play to start again.";
         case SessionEnd::Normal: break;

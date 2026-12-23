@@ -251,7 +251,7 @@ int main() {
     EXPECT(!nextRetry(RetryKind::None, 0).retry);
     EXPECT(secondsLeft(30, 0) == 30 && secondsLeft(30, 1) == 30 && secondsLeft(30, 999) == 30 && secondsLeft(30, 1000) == 29);
     EXPECT(secondsLeft(30, 29001) == 1 && secondsLeft(30, 30000) == 0 && secondsLeft(30, 99999) == 0 && secondsLeft(15, -5) == 15);
-    EXPECT(retryText(RetryKind::Full, 30) == "The servers are full right now. Trying again in 30 s\xE2\x80\xA6");
+    EXPECT(retryText(RetryKind::Full, 30) == "The servers are full or being updated right now. Trying again in 30 s\xE2\x80\xA6");
     EXPECT(retryText(RetryKind::KeyNew, 15) ==
            "Your key is new, and the servers need about a minute to learn it. Trying again in 15 s\xE2\x80\xA6");
     EXPECT(has(retryText(RetryKind::Full, -3), "in 0 s"));

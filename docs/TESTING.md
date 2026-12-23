@@ -85,7 +85,7 @@ run on your own machine with one command. It is for people who change the server
    the count includes your key. When all pass, Setup shows "Everything is ready. Taking you to Play..." and opens the home
    screen with **Play** selected.
 6. Press **Play**: it signs in to Orbit. Destiny asks our servers for a place (**Cancel** goes back to the home
-   screen), then starts the game. If the servers are full it says so and tries again every 30 seconds until you press
+   screen), then starts the game. If the servers are full or being updated it says so and tries again every 30 seconds until you press
    **Cancel**. If your key is new, it waits up to three minutes for the servers to learn it, then asks you to check the key. If
    our servers refuse your key, are paused, or you are offline, a message says so in plain words. Leave the launcher open while
    you play. Close the game, then the launcher, when you are done.

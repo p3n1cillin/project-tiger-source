@@ -1985,9 +1985,9 @@ void beginWait(d1l::RetryKind kind) {
         return;
     }
     ++done;
-    logEvent(std::wstring(L"waiting before another try: ") + (kind == d1l::RetryKind::Full ? L"the servers are full" : L"the servers do not know the new key yet") +
+    logEvent(std::wstring(L"waiting before another try: ") + (kind == d1l::RetryKind::Full ? L"the servers are full or being updated" : L"the servers do not know the new key yet") +
              L", try " + std::to_wstring(done) + L", " + std::to_wstring(step.waitSeconds) + L" s");
-    setOutcome(kind == d1l::RetryKind::Full ? L"waiting: the servers were full" : L"waiting: the servers do not know the new key yet");
+    setOutcome(kind == d1l::RetryKind::Full ? L"waiting: the servers were full or being updated" : L"waiting: the servers do not know the new key yet");
     app.retryKind = kind;
     app.waitSeconds = step.waitSeconds;
     app.waitStart = GetTickCount64();
