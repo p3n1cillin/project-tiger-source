@@ -5,6 +5,7 @@ Offline: the creation block of each run script is cut out and run on its own (no
 real subcommands of linux/d1-linux.sh with a throw-away home and data folder. Nothing here starts a game or a server.
 """
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -259,6 +260,22 @@ class StoreDirTests(unittest.TestCase):
             # with no Guardian saved the servers offer the game's character creation: this is what Start over counts on, on all three systems
             self.assertIn("D1_CREATE_IF_NEW=1", server)
             self.assertIn("D1_STORE=1", server)
+            # and that Guardian plays A Guardian Rises as on Our servers (new_guardian_env in ps4/hosting/d1-set-run)
+            hosting = ROOT / "ps4" / "hosting"
+            mission = (hosting / "sessions" / "mission1.env").read_text(encoding="utf-8").splitlines()
+            (authority,) = re.findall(r"D1_AH_SENSOR_AUTHORITY_ACTIVITIES=([\d,]+)", (hosting / "d1-set-run").read_text(encoding="utf-8"))
+            self.assertIn(f"D1_AH_SENSOR_AUTHORITY_ACTIVITIES={authority}", server)
+            for key in ("D1_LOOT_GRANT", "D1_LOOT_GRANT_ROSTER", "D1_AH_MISSION_STEPS", "D1_AH_SENSOR_AUTHORITY"):
+                (want,) = [x for x in mission if x.startswith(key + "=")]
+                self.assertIn(want.replace("${FIXTURES}", "/f"), server)
+            self.assertIn("D1_CREATED_FIXTURES=/f/characters", server)
+
+    def test_both_scripts_start_the_post_game_watch_beside_an_orbit_session(self):
+        for script in (LINUX_SH, MAC_SH):
+            text = script.read_text(encoding="utf-8")
+            run = text[text.index("\ncmd_run() {"):]
+            run = run[:run.index("\n}\n")]
+            self.assertIn('d1-postgame-watch.py" "$out" "$out" "$D1_SRC/ps4/fixtures/56578" "$ah_pid"', run, script.name)
 
 
 @unittest.skipUnless(find_bash(), "needs bash")

@@ -371,7 +371,7 @@ EOF
 
     # The launch profile (d1-full-game.ps1's format), as Destiny.exe's Orbit session serves it, plus the
     # activity host's own knobs (Start-D1ContainedBoot.ps1 -ActivityHost). The profile's lines win.
-    local profile="${1:-orbit}"
+    local profile="${1:-orbit}" want="${1:-orbit}"
     case "$profile" in
         orbit) profile="$D1_SRC/tools/launcher/session-base.env" ;;   # the launcher's Orbit tile
         mission1) profile="$HERE/mission1.env" ;;                       # the launcher's Mission 1 tile
@@ -438,6 +438,7 @@ EOF
     done; done
     local ah_args=(serve --bind "$LAB_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
+    local ah_pid=$!
     say "waiting for the servers and the activity host (up to 30 minutes: a mission schedule is encoded first; a progress line every 10 s)..."
     local ok=0 t=0 seen443=""
     while (( t < 1800 )); do
@@ -464,6 +465,11 @@ EOF
         die "servers not reachable after ${t}s; send the lines above and: tail -n 20 \"$out/responder.log\""
     fi
     say "servers up after ${t}s."
+    # A Guardian Rises' post-game screens in an Orbit session, as on Our servers. It ends with the activity host.
+    if [[ "$want" == orbit ]]; then
+        python3 -I "$D1_SRC/tools/ps4_setup/d1-postgame-watch.py" "$out" "$out" "$D1_SRC/ps4/fixtures/56578" "$ah_pid" \
+            </dev/null >>"$out/postgame-watch.err.log" 2>&1 & pids+=($!)
+    fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}). Starting the game; press X at the title."

@@ -572,6 +572,8 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_DRAW_STATS': 'emulator measurement knob',
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
+    # Full-game keys This PC sets to another value: a new Guardian plays A Guardian Rises, with Our servers' values.
+    NEW_GUARDIAN = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES')
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
 
     def resolve(self, lay, profile):
@@ -603,9 +605,23 @@ class OrbitProfileParity(unittest.TestCase):
             with self.subTest(key=key):
                 if self.lab_only(key):
                     self.assertNotIn((section, key), orbit, f'{key} is lab-only but set in the orbit profile')
-                else:
+                elif key not in self.NEW_GUARDIAN:
                     self.assertEqual(orbit.get((section, key)), value,
                                      f'{key} (full-game.env) is neither inherited by session-base.env nor in LAB_ONLY')
+
+    def test_orbit_gives_a_new_guardian_the_hosted_mission_values(self):
+        hosting = REPO / 'ps4' / 'hosting'
+        mission = dict(re.findall(r'^(D1_\w+)=(.*)$', (hosting / 'sessions' / 'mission1.env').read_text(encoding='utf-8'), re.M))
+        (authority,) = re.findall(r'D1_AH_SENSOR_AUTHORITY_ACTIVITIES=([\d,]+)', (hosting / 'd1-set-run').read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            orbit = self.resolve(lay, SESSION_PROFILE)
+        self.assertEqual(orbit['server', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES'], authority)
+        for key in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY'):
+            with self.subTest(key=key):
+                # the values are paths below the fixtures: compare what follows that folder, whatever the separators
+                tail = lambda v: re.sub(r'(?:[A-Za-z]:)?[^=:|;]*/fixtures/56578/|\$\{FIXTURES\}/', '', v.replace('\\', '/'))
+                self.assertEqual(tail(orbit['server', key]), tail(mission[key]))
 
     def test_orbit_never_sets_the_script_bridge(self):
         with tempfile.TemporaryDirectory() as tmp:

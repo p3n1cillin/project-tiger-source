@@ -175,6 +175,8 @@ if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs[$k] = '' } }
 # saves wrote D1_VIDEO=0 at that size. The lab profiles (lab-base.env) keep them off; this script's sessions are the launcher's.
 # The emulator takes D1_FPS over a frame rate saved in config.json, and the launcher writes the render size for the session.
 $knobs['D1_VIDEO'] = '1'
+# d1native's button prompts have a setting of their own (F10), so the switch being off must be said: nothing set means that one decides.
+if ($nativeRun -and -not $knobs['D1_KBM_PROMPTS']) { $knobs['D1_KBM_PROMPTS'] = '0' }
 # Discord rich presence ("Destiny 1 Reimagined", with the session as its state line): on unless the settings say
 # D1_DISCORD=0; a D1_DISCORD_STATE or D1_DISCORD_APP_ID there wins. An emulator build without these knobs ignores them.
 # The Settings switch "Show what I'm playing in Discord" is D1_LAUNCHER_DISCORD (0 = off; the launcher's own key, so it is in $own).
@@ -600,6 +602,18 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
         }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
+        # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware
+        # watcher of the hosted sets, not d1-agr-postgame-watch.ps1 (its fixture profiles would replace a saved Guardian).
+        if ($code -eq 0 -and $Session -eq 'orbit' -and -not $Hosted) {
+            $run = Get-ChildItem -LiteralPath (Join-Path (Get-Loc Staging) 'full-game') -Directory -Filter "*-$Name" -ErrorAction SilentlyContinue |
+                Sort-Object Name | Select-Object -Last 1
+            if ($python -and $run) {
+                $watch = @('-I', (Join-Path $Setup 'd1-postgame-watch.py'), $run.FullName, (Join-Path $run.FullName 'boot'), (Get-Loc Fixtures), '0')
+                Start-Process -FilePath $python -WindowStyle Hidden -ArgumentList @($watch | ForEach-Object { ConvertTo-D1ProcessArg $_ }) `
+                    -RedirectStandardError (Join-Path $run.FullName 'postgame-watch.err.log') | Out-Null
+            }
+            else { Write-Warning 'The screens after A Guardian Rises will stay empty: no Python or no run folder for the post-game watch.' }
+        }
         # d1-full-game.ps1 returns once the boot is started: hosted, wait here for the relay's answer (ready, or the refusal) before the session is over.
         if ($code -eq 0) { Exit-Session 0 420 } else { Exit-Session $code }
     }
