@@ -301,6 +301,7 @@ static int local_url_port(const char* e) {
 
 #ifdef _WIN32
 void* d1w_open_url(const char* url);
+void d1w_error_box(const char* text);
 #define system_open d1w_open_url
 #endif
 static void open_in_browser(const char* url) {
@@ -473,14 +474,25 @@ int d1_window_vk_surface(void* instance, void* surface_out) {
     return 0;
 }
 
+// Before the game starts: without SDL3 it would run on with no window and no input, and a launcher would wait for that window forever.
+void d1_input_check(void) {
+    if (getenv("D1_NO_WINDOW") || load_sdl()) return;
+#ifdef _WIN32
+    d1_log("[input] SDL3.dll is missing, too old or could not be loaded: no window, so the game does not start");
+    d1w_error_box("Destiny cannot open its window: SDL3.dll is missing, too old or could not be loaded.\n\n"
+                  "Put the 64-bit SDL3.dll in the same folder as the game's program and start it again.");
+#else
+    d1_log("[input] SDL3 is missing or too old (install SDL3, e.g. sudo dnf install SDL3): no window, so the game does not start "
+           "(D1_NO_WINDOW=1 runs without one)");
+#endif
+    d1_exit_summary(1);
+}
+
 // Runs on the main thread until the game exits or the window is closed.
 // Returns 0 if no window could be made (the caller then just waits for the game).
 int d1_input_loop(volatile int* game_running) {
     if (getenv("D1_NO_WINDOW")) return 0;
-    if (!load_sdl()) {
-        d1_log("[input] SDL3 not found (install SDL3: sudo dnf install SDL3); running without input");
-        return 0;
-    }
+    if (!load_sdl()) return 0;
     if (!pSDL_Init(0x20 | 0x2000 | 0x4000)) {
         d1_log("[input] SDL_Init failed: %s; running without input", pSDL_GetError());
         return 0;

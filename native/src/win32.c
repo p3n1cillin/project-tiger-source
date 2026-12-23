@@ -184,6 +184,7 @@ long d1w_sysconf(int name) {
     GetSystemInfo(&si);
     return name == _SC_NPROCESSORS_ONLN ? (long)si.dwNumberOfProcessors : 100;
 }
+void d1w_error_box(const char* text) { MessageBoxA(NULL, text, "Destiny", MB_ICONERROR | MB_SETFOREGROUND); }
 
 // ------------------------------------------------------------------------------------------
 // dlopen: "libSDL3.so.0" -> SDL3.dll, "libvulkan.so.1" -> vulkan-1.dll, "libssl.so.3" -> libssl-3.dll or libssl-3-x64.dll

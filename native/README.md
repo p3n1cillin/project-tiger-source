@@ -267,7 +267,7 @@ release or panel close. F11 changes window mode for the current session only.
 The Linux adapter drops the shared shadPS4 profile's `D1_FPS` so the saved rate survives relaunch.
 When running d1native directly, environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
 `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE=0`) still win over the file when set. Text uses
-the system's sans-serif font (fontconfig).
+the system's sans-serif font (fontconfig; Segoe UI on Windows).
 
 The mouse reaches the game where its own code reads it (Project Tiger's findings): the menu cursor
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the

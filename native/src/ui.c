@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // d1native: the F10 panel and the stats overlay. Drawn on the CPU into the picture's own pixel
 // format and copied into the window's image after the game's picture (vk.c), so they need no
-// shaders. Text comes from a system font (fontconfig's sans-serif) through stb_truetype.
+// shaders. Text comes from a system font (fontconfig's sans-serif; Segoe UI on Windows) through stb_truetype.
 //
 // Tabs: Video (frame rate, frame-rate guard, FSR and its sharpness, field of view, fullscreen),
 // Mouse (look sensitivity, aim multiplier, menu cursor speed, invert), Audio (volume), Controls
@@ -133,12 +133,20 @@ static int g_line;  // line height in pixels
 
 static void font_load(void) {
     g_font_tried = 1;
+#ifdef _WIN32
+    const char* win = getenv("WINDIR");
+    char seg[512], arial[512];
+    snprintf(seg, sizeof seg, "%s/Fonts/segoeui.ttf", win ? win : "C:/Windows");
+    snprintf(arial, sizeof arial, "%s/Fonts/arial.ttf", win ? win : "C:/Windows");
+    const char* fallbacks[] = {seg, arial, NULL};
+#else
     char path[512] = "";
     FILE* p = popen("fc-match -f '%{file}' 'sans-serif:style=Regular' 2>/dev/null", "r");
     if (p) { if (!fgets(path, sizeof path, p)) path[0] = 0; pclose(p); }
     const char* fallbacks[] = {path, "/usr/share/fonts/google-noto/NotoSans-Regular.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
                                "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                                "/usr/share/fonts/TTF/DejaVuSans.ttf", NULL};
+#endif
     for (int i = 0; fallbacks[i] && !g_ttf; i++) {
         if (!fallbacks[i][0]) continue;
         FILE* f = fopen(fallbacks[i], "rb");
@@ -153,7 +161,7 @@ static void font_load(void) {
         } else free(d);
         fclose(f);
     }
-    if (!g_ttf) d1_log("[ui] no font found (fontconfig's sans-serif, Noto, DejaVu, Liberation): the F10 panel has no text");
+    if (!g_ttf) d1_log("[ui] no font found (Windows: Segoe UI, Arial; Linux: fontconfig's sans-serif, Noto, DejaVu, Liberation): the F10 panel has no text");
 }
 static void font_bake(int px) {
     if (!g_font_tried) font_load();
