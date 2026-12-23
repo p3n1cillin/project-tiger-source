@@ -73,6 +73,19 @@ u32 d1_net_self(void) {
 // the address the game is told it has: D1_NET_SELF in a together session, else the lab address
 static const char* guest_ip(void) { return d1_net_self() ? g_self_text : guest_ip_env(); }
 static u32 self_host(void) { return g_peer_host | (g_self & 0xFFFF); }
+// Where a socket the game binds to "any" lives on this PC; 0 = really any. Together: this game's player address. Contained on Windows
+// (D1_NET_REDIRECT, the relay's loopback address): .1 beside the relay, as the emulator does. Really any would listen on the home
+// network, and Windows would ask about the firewall.
+static u32 any_host(void) {
+    if (d1_net_self()) return self_host();
+#ifdef _WIN32
+    const char* rd = getenv("D1_NET_REDIRECT");
+    struct in_addr a;
+    if (rd && inet_pton(AF_INET, rd, &a) == 1 && ntohl(a.s_addr) >> 24 == 127)
+        return (ntohl(a.s_addr) & ~0xFFu) | ((ntohl(a.s_addr) & 0xFF) == 1 ? 3 : 1);
+#endif
+    return 0;
+}
 // sockets bound to "any" (shown back as 0.0.0.0)
 static unsigned char bound_any[4096];
 
@@ -220,12 +233,13 @@ HLE(libSceNet)
 s32 sceNetBind(s32 s, const u8* addr, u32 len) {
     struct sockaddr_in h;
     to_host_addr(addr, &h);
-    if (d1_net_self()) { // the game's own address, any, or the lab address: its player address on this PC
+    u32 any = any_host();
+    if (any) { // any; together also the game's own address or the lab address, which are its player address on this PC
         u32 ip = ntohl(h.sin_addr.s_addr), lab = 0;
         inet_pton(AF_INET, guest_ip_env(), &lab);
-        if (ip == 0 || ip == self_host() || h.sin_addr.s_addr == lab) {
+        if (ip == 0 || (d1_net_self() && (ip == any || h.sin_addr.s_addr == lab))) {
             if (s >= 0 && s < (int)sizeof bound_any) bound_any[s] = ip == 0;
-            h.sin_addr.s_addr = htonl(self_host());
+            h.sin_addr.s_addr = htonl(any);
         }
     }
     if (bind(s, (struct sockaddr*)&h, sizeof h)) {
@@ -1255,7 +1269,7 @@ static int name_common(int s, u8* a, u32* l, int peer) {
     struct sockaddr_in h;
     socklen_t hl = sizeof h;
     if ((peer ? getpeername : getsockname)(s, (struct sockaddr*)&h, &hl)) return px_fail(errno);
-    if (!peer && d1_net_self() && s >= 0 && s < (int)sizeof bound_any && bound_any[s] && ntohl(h.sin_addr.s_addr) == self_host())
+    if (!peer && s >= 0 && s < (int)sizeof bound_any && bound_any[s] && ntohl(h.sin_addr.s_addr) == any_host())
         h.sin_addr.s_addr = 0; // bound to any: shown as it was asked for
     to_guest_addr(&h, a, l);
     return 0;
