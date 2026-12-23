@@ -226,7 +226,7 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
     }
     // How to play the first story again, as in the original game (A Guardian Rises has no Director node afterwards).
     const char* helpText = (!needName && !stepPending)
-                               ? "To play A Guardian Rises again, create a new Guardian in an empty character slot at character select, as in the original game."
+                               ? "A new Guardian starts with A Guardian Rises. To play it again, create one in an empty character slot at character select, as in the original game."
                                : "";
     const float helpH = *helpText ? S(10) + paragraphHeight(fonts.inter400, ds::bodySm, helpText, textW, 1.45f) : 0.0f;
     const float contentH = pad + S(14) + S(10) + titleH + S(6) + bodyH + hintH + helpH + S(22) + bh + pad;
