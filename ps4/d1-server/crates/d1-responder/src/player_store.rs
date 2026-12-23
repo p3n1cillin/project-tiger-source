@@ -44,6 +44,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -4132,6 +4133,8 @@ pub fn apply_talent_node(instance: u64, node: i8) -> anyhow::Result<String> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
     let python = python_command();
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+    // From the read to the save: the item must not change while the tool works on a copy of it.
+    let turn = crate::vendor::wait_save_turn();
     let (element, peer_at, peer, key, character, profile) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let element = s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())
@@ -4173,6 +4176,7 @@ pub fn apply_talent_node(instance: u64, node: i8) -> anyhow::Result<String> {
         bump_loadout_generation();
         s.save(&format!("talent node {node} of {instance:#x}"))?;
     }
+    drop(turn); // the push waits for the client
     write_push_with_item(&profile, Some((instance, &new_element)))?;
     // The peer view changes for a subclass (its abilities) and for an ornament (the equipped entry's
     // art); any other node is the item alone.
@@ -4262,29 +4266,80 @@ pub fn stage_push_item(push: &Path, soid: u64, element: &[u8]) -> anyhow::Result
 
 /// One push written at a time for each push file (each player has its own): two writers at once (kill XP and a
 /// purchase) both found the files free, and one item was stored with the other's bytes.
-fn push_writer(push: &Path) -> &'static Mutex<()> {
-    static WRITERS: Mutex<BTreeMap<PathBuf, &'static Mutex<()>>> = Mutex::new(BTreeMap::new());
-    WRITERS.lock().unwrap_or_else(|e| e.into_inner()).entry(push.to_path_buf()).or_insert_with(|| Box::leak(Box::new(Mutex::new(()))))
+fn push_writer(push: &Path) -> &'static PushOrder {
+    static WRITERS: Mutex<BTreeMap<PathBuf, &'static PushOrder>> = Mutex::new(BTreeMap::new());
+    WRITERS.lock().unwrap_or_else(|e| e.into_inner()).entry(push.to_path_buf()).or_insert_with(|| Box::leak(Box::default()))
+}
+
+/// The writers of one push file, first come, first served: a writer takes its number without waiting, so it can give
+/// its save turn back before it waits for the client.
+#[derive(Default)]
+struct PushOrder {
+    /// The next number to give out, the number whose turn it is, and the numbers given up and not yet passed.
+    line: Mutex<(u64, u64, std::collections::BTreeSet<u64>)>,
+    moved: std::sync::Condvar,
+}
+
+/// A place in a [`PushOrder`]. Dropping it, waited for or not (a panic too), lets the next one go.
+struct PushTurn(&'static PushOrder, u64);
+
+impl PushOrder {
+    fn reserve(&'static self) -> PushTurn {
+        let mut line = self.line.lock().unwrap_or_else(|e| e.into_inner());
+        line.0 += 1;
+        PushTurn(self, line.0 - 1)
+    }
+}
+
+impl PushTurn {
+    fn wait(&self) {
+        let line = self.0.line.lock().unwrap_or_else(|e| e.into_inner());
+        drop(self.0.moved.wait_while(line, |line| line.1 != self.1).unwrap_or_else(|e| e.into_inner()));
+    }
+
+    /// Its turn, and the client has taken the push before it. One not taken in all that time is replaced: it goes
+    /// first, so the reader can't pair it with the new item.
+    fn wait_to_push(&self, push: &Path) {
+        self.wait();
+        wait_for_push_taken();
+        let _ = std::fs::remove_file(push);
+    }
+
+    /// Nobody has taken a number after this one.
+    fn last(&self) -> bool {
+        self.0.line.lock().unwrap_or_else(|e| e.into_inner()).0 == self.1 + 1
+    }
+}
+
+impl Drop for PushTurn {
+    fn drop(&mut self) {
+        let mut line = self.0.line.lock().unwrap_or_else(|e| e.into_inner());
+        line.2.insert(self.1);
+        let mut serving = line.1;
+        while line.2.remove(&serving) {
+            serving += 1;
+        }
+        line.1 = serving;
+        self.0.moved.notify_all();
+    }
 }
 
 /// [`write_push`] with one new item: its encoded element and SOID beside the push
 /// (`.item`, `.soid`), as a purchase writes them (`vendor::publish`).
 pub fn write_push_with_item(encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
     if let Some(push) = profile_push_file() {
-        let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
-        write_push_locked(&push, encoded, item)?;
+        let turn = push_writer(&push).reserve();
+        turn.wait_to_push(&push);
+        write_push_locked(&turn, &push, encoded, item)?;
     }
     Ok(())
 }
 
-/// [`write_push_with_item`] with `push`'s writer lock held by the caller.
-fn write_push_locked(push: &Path, encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
-    // One push at a time: wait for the previous one to be delivered.
-    wait_for_push_taken();
-    // Not taken in all that time: this one replaces it. It goes first, so the reader can't pair it with the new item.
-    let _ = std::fs::remove_file(push);
+/// [`write_push_with_item`] in `turn`, which the caller waited for ([`PushTurn::wait_to_push`]).
+fn write_push_locked(turn: &PushTurn, push: &Path, encoded: &[u8], item: Option<(u64, &[u8])>) -> anyhow::Result<()> {
     // A profile alone goes out as it is now, not as it was before the wait: another push may have moved it on.
-    let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten() } else { None };
+    // Not when a later writer waits: it may have saved an item that is not sent yet.
+    let newest = if item.is_none() { view(|s| s.chr().profile.clone()).flatten().filter(|_| turn.last()) } else { None };
     match item {
         Some((soid, element)) => stage_push_item(push, soid, element)?,
         None => {
@@ -4381,6 +4436,8 @@ pub(super) fn set_account_user_data_in(s: &mut Store, image: &[u8]) -> bool {
 /// or the save failed (logged; the record is put back).
 pub fn set_character_user_data(image: &[u8]) -> Option<bool> {
     let m = current_store()?;
+    // It edits the profile object, which another change may be working on a copy of.
+    let _turn = or_go_on(crate::vendor::save_turn(), "character user data");
     let mut s = m.lock().ok()?;
     if s.chr().character_user_data.as_deref() == Some(image) {
         return Some(false);
@@ -6273,7 +6330,10 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     with("profile push", |s| {
         decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
-            s.put_item(soid, element); // ignores an empty element
+            // The responder's own item came from the store, which may have changed it since: only a missing one is added.
+            if !(own && s.chr().items.iter().any(|i| i.soid == soid)) {
+                s.put_item(soid, element); // ignores an empty element
+            }
         }
         if decode || item.is_some() {
             s.save(&format!("profile push ({} B{})", payload.len(), item.map(|i| format!(", item {:#x}", i.0)).unwrap_or_default()))?;
@@ -6461,6 +6521,7 @@ pub fn profile_without_override(payload: Vec<u8>) -> Vec<u8> {
 /// object is unavailable: the grant then sends its fixture profile as before.
 pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
     let m = current_store()?;
+    let _turn = or_go_on(crate::vendor::save_turn(), "a mission pickup");
     let seed_path = Sources::for_created().profile_file.filter(|p| !p.trim().is_empty())?;
     let seed = std::fs::read(&seed_path).ok()?;
     let oracle = crate::vendor::oracle_path();
@@ -6496,19 +6557,27 @@ pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
     s.chr().profile.clone()
 }
 
+/// A change that can't be asked for again goes ahead without its turn (it may then be overwritten, and says so).
+fn or_go_on(turn: anyhow::Result<crate::vendor::SaveTurn>, what: &str) -> Option<crate::vendor::SaveTurn> {
+    turn.map_err(|e| tracing::warn!("      ⛔ {what}: {e:#}; saved without waiting longer")).ok()
+}
+
 /// Write a vendor change through (vendor.rs, after it wrote the pushes).
 fn note_vendor(c: VendorCommit) {
     with("vendor", |s| s.commit_vendor(c));
 }
 
 /// Save a vendor change, then push it: a profile alone goes out as the store has it, so it must be saved first.
-/// The writer lock is held from the save on, so no other push can name a bought item before the item is sent.
+/// Its place among the push writers is taken before the save, so no other push can name a bought item before the item
+/// is sent; it waits for that place only after the save turn is given back.
 pub fn commit_and_push(c: VendorCommit) {
     let Some(push) = profile_push_file() else { return note_vendor(c) };
-    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let turn = push_writer(&push).reserve();
     let (payload, added, what) = (c.profile_payload.clone(), c.added.clone(), c.what.clone());
     note_vendor(c);
-    if let Err(e) = write_push_locked(&push, &payload, added.as_ref().map(|(soid, element)| (*soid, element.as_slice()))) {
+    crate::vendor::save_turn_over();
+    turn.wait_to_push(&push);
+    if let Err(e) = write_push_locked(&turn, &push, &payload, added.as_ref().map(|(soid, element)| (*soid, element.as_slice()))) {
         tracing::warn!("      ⛔ {what}: saved, but its push was not written ({e:#}); it is served at the next sign-on");
     }
 }
@@ -6604,6 +6673,9 @@ pub enum Command {
     /// `kill CHARACTER [count=N]`: the activity host reports N (1..=100) enemy kills by the player;
     /// the store pays `D1_KILL_XP` for each to the character and its equipped items, and pushes.
     Kill(crate::rewards::remote::GrantTarget, u32),
+    /// `drop CHARACTER SERIAL ID`: the activity host reports one of the player's kills; the store may
+    /// leave a drop for it in the profile (`D1_ENEMY_DROPS`, `rewards::enemy_drops`).
+    Drop(crate::rewards::remote::GrantTarget, u32, u64),
     /// `started CHARACTER ACTIVITY_HASH`: the activity host served the activity at the join; field
     /// [6] names it, completed 0, as the live host's profile push at the join did (run fg2j).
     Started(crate::rewards::remote::GrantTarget, u32),
@@ -6674,6 +6746,12 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
                 _ => anyhow::bail!("{line:?}: kill takes CHARACTER [count=N]"),
             };
             Command::Kill(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, count)
+        }
+        Some("drop") => {
+            let [_, who, serial, id] = f.as_slice() else { anyhow::bail!("{line:?}: drop takes CHARACTER SERIAL ID") };
+            let hex = |w: &str| u64::from_str_radix(w.trim_start_matches("0x"), 16).map_err(|e| anyhow::anyhow!("{line:?}: {w}: {e}"));
+            let serial = u32::try_from(hex(serial)?).map_err(|_| anyhow::anyhow!("{line:?}: SERIAL is 32-bit"))?;
+            Command::Drop(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, serial, hex(id)?)
         }
         Some("grant") => Command::Grant(crate::rewards::remote::parse(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
         Some("handoff") => Command::HandOff(crate::rewards::remote::parse_handoff(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
@@ -6777,7 +6855,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
         Command::StartOver => None,
         Command::Grant(g) => target_store(&g.target).ok().map(|(m, _)| m),
         Command::HandOff(h) => target_store(&h.target).ok().map(|(m, _)| m),
-        Command::Kill(t, _) => target_store(t).ok().map(|(m, _)| m),
+        Command::Kill(t, _) | Command::Drop(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::Completed(t, ..) | Command::Started(t, ..) | Command::Ended(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::As(..) => None, // the command inside marks its own store
         _ => current_store(),
@@ -6843,6 +6921,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Kill(target, count) => {
             let (m, who) = target_store(target)?;
             return crate::players::run_as(who, || run_kill(m, *count));
+        }
+        Command::Drop(target, serial, id) => {
+            let (m, who) = target_store(target)?;
+            return crate::players::run_as(who, || run_drop(m, *serial, *id));
         }
         Command::HandOff(h) => {
             let (m, who) = target_store(&h.target)?;
@@ -6921,6 +7003,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         }
         Command::AccountStack(slot, content, n) => {
             {
+                let _ops = crate::vendor::between_ops();
                 let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
                 if *n == 0 {
                     s.record.account.slots.remove(slot);
@@ -6932,6 +7015,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             return Ok(format!("account slot {slot} = {n} x {content}, pushed"));
         }
         Command::Unlock { add, clear } => {
+            let _ops = crate::vendor::between_ops();
             let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
             let w = s.change_unlock_flags(add, clear)?;
             s.save(&format!("{w} (served from the next sign-on)"))?;
@@ -6943,11 +7027,13 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     // profile edited below already holds it and its push goes ahead of the completion's. Every
     // completion of an activity (`Complete`, `CompleteAside`, `Recomplete`) passes here.
     if let Some(a) = completed_activity(&cmd) {
+        let _ops = crate::vendor::between_ops();
         if let Some(w) = crate::investment::starter_quest::on_completed(a) {
             tracing::warn!("      ⭐ {w}");
         }
     }
     let oracle = crate::vendor::oracle_path();
+    let ops = crate::vendor::between_ops();
     let (object, payload, level_before) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         (s.chr().profile_object.clone(), s.chr().profile.clone(), store_level(&s))
@@ -6987,6 +7073,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         s.save(&format!("{cmd:?}: {what}"))?;
         events
     };
+    drop(ops);
     for e in &events {
         tracing::warn!("      💾 {e}");
     }
@@ -7072,6 +7159,7 @@ fn set_element_subclass_xp(el: &mut [u8], n: u32) -> anyhow::Result<u16> {
 fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
+    let turn = crate::vendor::wait_save_turn();
     let (object, payload) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         (s.chr().profile_object.clone(), s.chr().profile.clone())
@@ -7083,6 +7171,7 @@ fn set_subclass_xp(n: u32) -> anyhow::Result<String> {
     };
     let (instance, element, xp) = change_subclass_xp(&obj, |_| n)?;
     m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
+    drop(turn);
     write_push_with_item(&payload, Some((instance, &element)))?;
     Ok(format!("subclass {instance:#x} XP set to {xp}"))
 }
@@ -7149,7 +7238,8 @@ fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
 fn change_objective(m: &Mutex<Store>, content: u16, what: &str, reading: &mut bool, edit: impl FnOnce(&mut [u8]) -> Result<bool, String>) -> anyhow::Result<String> {
     use crate::vendor::{decode_object, encode, oracle_path, unique_name};
     let push = profile_push_file().ok_or_else(|| anyhow::anyhow!("no profile push file (D1_PROFILE_PUSH_FILE)"))?;
-    let _one = push_writer(&push).lock().unwrap_or_else(|e| e.into_inner());
+    let turn = push_writer(&push).reserve();
+    turn.wait();
     ensure_profile_object(m)?;
     let (instance, was) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -7184,7 +7274,7 @@ fn change_objective(m: &Mutex<Store>, content: u16, what: &str, reading: &mut bo
         }
         s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("{what}: saved; no served profile to push it with"))?
     };
-    write_push_locked(&push, &profile, Some((instance, &element)))
+    write_push_locked(&turn, &push, &profile, Some((instance, &element)))
         .map_err(|e| e.context(format!("{what}: saved, but its push was not written; it is served at the next sign-on")))?;
     Ok(format!("{what}: saved, item {instance:#x} queued for the client"))
 }
@@ -7229,6 +7319,7 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
     use crate::investment::snapshot::element as el;
     let total = kill_xp()?.saturating_mul(count);
     let oracle = crate::vendor::oracle_path();
+    let ops = crate::vendor::between_ops();
     let (object, payload, level_before) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         (s.chr().profile_object.clone(), s.chr().profile.clone(), store_level(&s))
@@ -7253,7 +7344,7 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
             _ => tracing::warn!("      ⛔ kill XP: item {id:#x} did not decode; it gets none"),
         }
     }
-    let what = {
+    let (what, items) = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         if s.chr().profile_object.is_none() {
             s.chr_mut().profile_object = Some(obj);
@@ -7261,9 +7352,11 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
         let g = apply_kill_xp(&mut s, &mut elements, total)?;
         let what = format!("kill XP +{total} ({count} kill(s)): level {} -> {}, prestige {} -> {}, {} item(s)",
                            g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len());
-        what
+        let items = put_encoded(&mut s, &elements, &what);
+        (what, items)
     };
-    push_store_state(m, false, true, &elements, &what)?;
+    drop(ops);
+    push_store_state(m, false, true, &items, &what)?;
     // The client shows the level of its cards, which are otherwise sent at sign-in only.
     let level = view(store_level).flatten().unwrap_or(0);
     if level_before.is_some_and(|b| b != level) {
@@ -7274,6 +7367,156 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
     Ok(what)
 }
 
+/// `D1_ENEMY_DROPS`: `None` off; `Some(true)` for `all` (lab only: every credited kill drops a Rare engram).
+fn enemy_drops_mode() -> Option<bool> {
+    match std::env::var("D1_ENEMY_DROPS").ok()?.trim() {
+        "1" => Some(false),
+        "all" => Some(true),
+        _ => None,
+    }
+}
+
+/// A `drop` from the activity host: roll the kill and leave its pending-loot record in the profile,
+/// pushed, for the client to draw where the enemy died.
+fn run_drop(m: &Mutex<Store>, serial: u32, id: u64) -> anyhow::Result<String> {
+    use crate::rewards::enemy_drops;
+    let all = enemy_drops_mode().ok_or_else(|| anyhow::anyhow!("D1_ENEMY_DROPS is off: no drop"))?;
+    anyhow::ensure!(crate::rewards::enabled(), "D1_REWARDS is off: the drop could not be claimed");
+    let level = store_level(&*m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?).unwrap_or(40);
+    let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(unix_now()) ^ (u64::from(serial) << 32) ^ id);
+    let rolled = if all { enemy_drops::engram(&mut rng, d1_loadout::model::Tier::Rare) } else { enemy_drops::roll(&mut rng, level) };
+    let Some(item) = rolled else { return Ok("no drop".into()) };
+    let content = crate::content::item_index(item).ok_or_else(|| anyhow::anyhow!("engram {item:#010x} has no content index"))?;
+    ensure_profile_object(m)?;
+    let what = {
+        let _ops = crate::vendor::between_ops();
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        let c = s.chr_mut();
+        let object = c.profile_object.as_mut().ok_or_else(|| anyhow::anyhow!("no profile object"))?;
+        let word = enemy_drops::add(object, content, serial, id).ok_or_else(|| anyhow::anyhow!("no free pending-loot record, or this kill has one: nothing dropped"))?;
+        c.profile_stale = true;
+        format!("enemy drop: item {item:#010x}, serial {serial:#010x}, word {word}")
+    };
+    push_store_state(m, false, true, &[], &what)?;
+    Ok(what)
+}
+
+/// A 601 claim of a kill's drop: true when it is one (`D1_ENEMY_DROPS` on, source kind 5). It is then
+/// handled here on its own thread, since the push waits for the connection that took the claim.
+pub fn claim_drop(claim: &d1_bap::loot::LootClaim) -> bool {
+    if claim.source_kind != crate::rewards::enemy_drops::SOURCE_KIND || enemy_drops_mode().is_none() {
+        return false;
+    }
+    let (who, claim) = (crate::players::current(), *claim);
+    let waiting = claims_waiting();
+    waiting.fetch_add(1, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        crate::players::run_as(who, || match run_claim(&claim) {
+            Ok(w) => tracing::warn!("      ⭐ {w}"),
+            Err(e) => tracing::warn!("      ⛔ enemy drop claim: {e:#}"),
+        });
+        waiting.fetch_sub(1, Ordering::SeqCst);
+    });
+    true
+}
+
+/// The current player's claims that were answered and are not saved yet (one can wait for a vendor op).
+fn claims_waiting() -> &'static AtomicUsize {
+    static CLAIMS: Mutex<BTreeMap<Option<u64>, &'static AtomicUsize>> = Mutex::new(BTreeMap::new());
+    CLAIMS.lock().unwrap_or_else(|e| e.into_inner())
+        .entry(crate::players::current().map(|i| i.account)).or_insert_with(|| Box::leak(Box::default()))
+}
+
+fn run_claim(claim: &d1_bap::loot::LootClaim) -> anyhow::Result<String> {
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+    ensure_profile_object(m)?;
+    let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
+    let (what, items) = {
+        let _ops = crate::vendor::between_ops();
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        let before = s.record.clone();
+        let (what, delivered) = claim_in(&mut s, claim, template.as_deref())?;
+        let items: Vec<(u64, Vec<u8>)> = delivered.iter()
+            .filter_map(|id| s.chr().items.iter().find(|i| i.soid == *id).map(|i| (i.soid, i.element.clone())))
+            .collect();
+        // Encoded before the save, so no crash can leave an item the client cannot read.
+        for (soid, element) in &items {
+            match encode_item(element) {
+                Ok(e) => s.put_item(*soid, &e),
+                Err(e) => {
+                    s.record = before;
+                    return Err(e.context("the drop stays"));
+                }
+            }
+        }
+        s.save(&what)?;
+        (what, items.into_iter().map(|(soid, _)| soid).collect::<Vec<_>>())
+    };
+    push_store_state(m, false, true, &items, &what)?;
+    Ok(what)
+}
+
+/// Take the claimed record out of the profile and put its item in the inventory, both or neither (the
+/// caller saves once). Returns the log line and the instances delivered.
+fn claim_in(s: &mut Store, claim: &d1_bap::loot::LootClaim, template: Option<&[u8]>) -> anyhow::Result<(String, Vec<u64>)> {
+    use crate::rewards::{enemy_drops, remote};
+    let (serial, word) = (claim.key as u32, claim.word as u32);
+    let mut object = s.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("no profile object"))?;
+    let content = enemy_drops::take(&mut object, serial, claim.id, word)
+        .ok_or_else(|| anyhow::anyhow!("no pending drop for serial {serial:#010x} word {word}: nothing given"))?;
+    let item = crate::content::item_hash(content).ok_or_else(|| anyhow::anyhow!("content {content} is no item"))?;
+    let class = u32::from(guardian_class(Some(&object)).unwrap_or(0));
+    let before = s.record.clone();
+    s.chr_mut().profile_object = Some(object);
+    let command = remote::GrantCommand {
+        target: remote::GrantTarget::Key(s.identity().character),
+        activity_hash: 0,
+        outcome: remote::GrantOutcome::Completed,
+        page: None,
+        engrams: false,
+        seed: None,
+        source: Some("drop".into()),
+        reputation: Vec::new(),
+        item: Some(remote::NamedItem::Hash(item)),
+    };
+    let index = remote::ResponderIndex::from_slots(&s.record.account.slots);
+    match remote::execute_with(s, &command, &index, class, crate::mp::enabled(), template) {
+        Ok(summary) if !summary.delivered.is_empty() => {
+            s.chr_mut().profile_stale = true;
+            Ok((format!("enemy drop claimed: item {item:#010x}, serial {serial:#010x}, word {word}"), summary.delivered))
+        }
+        failed => {
+            s.record = before;
+            let why = failed.map_or_else(|e| format!("{e:#}"), |g| g.notes.join("; "));
+            anyhow::bail!("item {item:#010x} not placed, the drop stays: {why}")
+        }
+    }
+}
+
+/// At a sign-on, before the stored profile is served: drops nobody claimed are removed (`D1_ENEMY_DROPS`).
+pub fn clear_drops_at_signon() {
+    // A drop whose claim was answered is still to be given: the next sign-on clears the others.
+    if enemy_drops_mode().is_none() || claims_waiting().load(Ordering::SeqCst) > 0 {
+        return;
+    }
+    let Some(m) = current_store() else { return };
+    let cleared = (|| -> anyhow::Result<()> {
+        // Without its turn nothing is cleared: the next sign-on does it.
+        let _turn = crate::vendor::save_turn()?;
+        ensure_profile_object(m)?;
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        if s.chr_mut().profile_object.as_deref_mut().is_some_and(crate::rewards::enemy_drops::clear) {
+            s.chr_mut().profile_stale = true;
+            reencode(&mut s)?;
+            s.save("unclaimed enemy drops cleared")?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = cleared {
+        tracing::warn!("      ⛔ unclaimed enemy drops not cleared: {e:#}");
+    }
+}
+
 /// XP the Guardian earned outside a store command (a bounty's), given to the equipped subclass and
 /// pushed (`D1_SUBCLASS_LEVELS`).
 pub fn earn_subclass_xp(amount: u32) {
@@ -7282,6 +7525,7 @@ pub fn earn_subclass_xp(amount: u32) {
     }
     let given = (|| {
         let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+        let turn = or_go_on(crate::vendor::save_turn(), "subclass XP");
         let (obj, payload) = {
             let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
             (s.chr().profile_object.clone(), s.chr().profile.clone())
@@ -7289,6 +7533,7 @@ pub fn earn_subclass_xp(amount: u32) {
         let (obj, payload) = obj.zip(payload).ok_or_else(|| anyhow::anyhow!("no served profile"))?;
         let (instance, element, xp) = change_subclass_xp(&obj, |x| x.saturating_add(amount))?;
         m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?.save(&format!("subclass {instance:#x} XP {xp}"))?;
+        drop(turn);
         write_push_with_item(&payload, Some((instance, &element)))
     })();
     if let Err(e) = given {
@@ -7405,13 +7650,13 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
     let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
     // The profile object the character buckets are edited in: the store's (the one source of
     // truth for the current profile, integration review finding 3; the vendor state starts each op
-    // from it), else the vendor state's while the store has only its seed, else decoded.
+    // from it), else the vendor state's while the store has only its seed (never another player's), else decoded.
     let vendor_on = crate::vendor::active();
     let (have, payload) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         (s.chr().profile_object.is_some(), s.chr().profile.clone())
     };
-    let mut object = if !have && vendor_on { crate::vendor::current_profile() } else { None };
+    let mut object = if !have && vendor_on && !crate::players::current_is_other() { crate::vendor::current_profile() } else { None };
     if !have && object.is_none() {
         if let Some(p) = payload {
             match crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", &p, &crate::vendor::unique_name("store-grant-in")) {
@@ -7421,41 +7666,35 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         }
     }
     let (summary, wallet, profile, items) = {
+        let _ops = crate::vendor::between_ops();
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        if let Some(o) = object {
+        if let Some(o) = object.filter(|_| s.chr().profile_object.is_none()) {
             s.chr_mut().profile_object = Some(o);
         }
         let before = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
         let index = remote::ResponderIndex::from_slots(&before.0);
         let class = u32::from(guardian_class(s.chr().profile_object.as_deref()).unwrap_or(0));
         let summary = remote::execute_with(&mut *s, g, &index, class, crate::mp::enabled(), template.as_deref())?;
-        s.save(&format!("rewards: {}", summary.line))?;
-        let after = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
-        let wallet = (after != before).then_some(after);
-        let profile = s.chr().profile_stale.then(|| s.chr().profile_object.clone()).flatten();
-        let items: Vec<(u64, Vec<u8>)> = summary.delivered.iter()
+        // Encoded before the turn goes: after it, the store's element is the only one written.
+        let delivered: Vec<(u64, Vec<u8>)> = summary.delivered.iter()
             .filter_map(|id| s.chr().items.iter().find(|i| i.soid == *id).map(|i| (i.soid, i.element.clone())))
             .collect();
+        let items = put_encoded(&mut s, &delivered, "rewards");
+        s.save(&format!("rewards: {}", summary.line))?;
+        let after = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
+        let wallet = after != before;
+        let profile = s.chr().profile_stale && s.chr().profile_object.is_some();
         (summary, wallet, profile, items)
     };
     for n in &summary.notes {
         tracing::warn!("      💾 rewards: {n}");
     }
     let what = format!("rewards: {}", summary.line);
-    let changed = wallet.is_some() || profile.is_some() || !items.is_empty();
-    if changed && vendor_on {
-        // The vendor state serves the account and profile: it publishes the new ones (and writes
-        // them back to the store through `note_vendor`).
-        let had_wallet = wallet.is_some();
-        let (slots, instances) = match wallet {
-            Some(w) => w,
-            None => view(|s| (s.record.account.slots.clone(), s.record.account.slot_instances.clone())).unwrap_or_default(),
-        };
-        if !crate::vendor::adopt_store_state(slots, instances, profile.clone(), items.clone(), &what) {
-            push_store_state(m, had_wallet, profile.is_some(), &items, &what)?;
-        }
-    } else if changed {
-        push_store_state(m, wallet.is_some(), profile.is_some(), &items, &what)?;
+    let changed = wallet || profile || !items.is_empty();
+    // The vendor state serves the account and profile when it is on: it publishes the store's (and
+    // writes them back through `note_vendor`).
+    if changed && !(vendor_on && crate::vendor::adopt_store_state(items.clone(), &what)) {
+        push_store_state(m, wallet, profile, &items, &what)?;
     }
     // ⭐ The ONE completion path (integration review, finding 6): a scripted activity's completed
     // grant also runs the store's completion (`complete N`: field [6], the rewards table's
@@ -7500,9 +7739,57 @@ pub fn completion_index(g: &crate::rewards::remote::GrantCommand) -> Option<u16>
     crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.index)
 }
 
+/// An item's element as the client's codec writes it, only if the codec also reads it back.
+fn encode_item(element: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let oracle = crate::vendor::oracle_path();
+    let (e, _) = crate::vendor::encode(&oracle, "0x80801732", element, &crate::vendor::unique_name("store-grant-item"))?;
+    let read = !e.is_empty() && crate::vendor::decode_object(&oracle, "0x80801732", &e, "store-item-check").is_ok_and(|o| !o.is_empty());
+    anyhow::ensure!(read, "encoded to nothing the client reads");
+    Ok(e)
+}
+
+/// Store new forms of held items as the client's codec writes them, while the caller holds the save turn. Returns the
+/// ones stored, which are the ones to push: an element the codec does not read back is not, and the store keeps the one
+/// it had. An equipped item with an empty element fails the next sign-on
+/// (error.investment_server_object_instance_not_found).
+fn put_encoded(s: &mut Store, items: &[(u64, Vec<u8>)], what: &str) -> Vec<u64> {
+    let mut stored = Vec::new();
+    for (soid, element) in items {
+        match encode_item(element) {
+            Ok(e) => {
+                s.put_item(*soid, &e);
+                stored.push(*soid);
+            }
+            Err(err) => tracing::warn!("      ⛔ {what}: item {soid:#x}: {err:#}; kept as it was, not pushed"),
+        }
+    }
+    stored
+}
+
+/// Push one item and the profile (`profile` while a later writer waits: it may have saved an item that is not sent
+/// yet) as the store holds them when this push goes out, so that an older one never follows a newer one. False when
+/// the item left the store.
+fn push_stored_item(m: &Mutex<Store>, soid: u64, profile: &[u8]) -> anyhow::Result<bool> {
+    let push = profile_push_file();
+    let turn = push.as_deref().map(|p| push_writer(p).reserve());
+    if let (Some(push), Some(turn)) = (&push, &turn) {
+        turn.wait_to_push(push);
+    }
+    let (element, newest) = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        (s.chr().items.iter().find(|i| i.soid == soid).map(|i| i.element.clone()), s.chr().profile.clone())
+    };
+    let Some(element) = element else { return Ok(false) };
+    if let (Some(push), Some(turn)) = (&push, &turn) {
+        let newest = newest.filter(|_| turn.last());
+        write_push_locked(turn, push, newest.as_deref().unwrap_or(profile), Some((soid, &element)))?;
+    }
+    Ok(true)
+}
+
 /// The store's own pushes for a change the vendor state did not serve: the profile (re-encoded
 /// from the edited object; each new item rides its own push) and the account.
-fn push_store_state(m: &Mutex<Store>, wallet: bool, profile: bool, items: &[(u64, Vec<u8>)], what: &str) -> anyhow::Result<()> {
+fn push_store_state(m: &Mutex<Store>, wallet: bool, profile: bool, items: &[u64], what: &str) -> anyhow::Result<()> {
     if profile || !items.is_empty() {
         let encoded = {
             let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -7512,25 +7799,12 @@ fn push_store_state(m: &Mutex<Store>, wallet: bool, profile: bool, items: &[(u64
             }
             s.chr().profile.clone().unwrap_or_default()
         };
-        let oracle = crate::vendor::oracle_path();
         let mut pushed = 0usize;
-        for (soid, element) in items {
-            // Only an element the client's codec reads back is stored and pushed; otherwise the store keeps the
-            // one it had. An equipped item with an empty element fails the next sign-on
-            // (error.investment_server_object_instance_not_found).
-            let e = match crate::vendor::encode(&oracle, "0x80801732", element, &crate::vendor::unique_name("store-grant-item")) {
-                Ok((e, _)) if !e.is_empty()
-                    && crate::vendor::decode_object(&oracle, "0x80801732", &e, "store-item-check").is_ok_and(|o| !o.is_empty()) => e,
-                Ok(_) => { tracing::warn!("      ⛔ {what}: item {soid:#x} re-encoded to nothing the client reads; kept as it was, not pushed"); continue; }
-                Err(err) => { tracing::warn!("      ⛔ {what}: item {soid:#x} did not encode ({err}); kept as it was, not pushed"); continue; }
-            };
-            {
-                let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-                s.put_item(*soid, &e);
+        for soid in items {
+            if push_stored_item(m, *soid, &encoded)? {
+                wait_for_item_taken();
+                pushed += 1;
             }
-            write_push_with_item(&encoded, Some((*soid, &e)))?;
-            wait_for_item_taken();
-            pushed += 1;
         }
         // The profile goes on its own when no item rode with it (none given, or every one was skipped above):
         // it was re-encoded either way.
@@ -8287,9 +8561,69 @@ mod tests {
     #[test]
     fn each_push_file_has_its_own_writer_lock() {
         let (a, b) = (push_writer(Path::new("a/profile-push.bin")), push_writer(Path::new("b/profile-push.bin")));
-        let _held = a.lock().unwrap();
-        assert!(push_writer(Path::new("a/profile-push.bin")).try_lock().is_err(), "the same file waits");
-        assert!(b.try_lock().is_ok(), "another player's does not");
+        let _held = a.reserve();
+        assert!(std::ptr::eq(a, push_writer(Path::new("a/profile-push.bin"))), "the same file waits in the same line");
+        b.reserve().wait(); // another player's does not wait
+    }
+
+    #[test]
+    fn push_writers_go_in_the_order_they_came_past_one_that_gave_up() {
+        let line = push_writer(Path::new("order/profile-push.bin"));
+        let (first, gave_up, third, fourth) = (line.reserve(), line.reserve(), line.reserve(), line.reserve());
+        drop(gave_up);
+        let went = Mutex::new(Vec::new());
+        std::thread::scope(|t| {
+            for (n, turn) in [(4, fourth), (3, third)] {
+                let went = &went;
+                t.spawn(move || {
+                    turn.wait();
+                    went.lock().unwrap().push(n);
+                });
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            assert!(went.lock().unwrap().is_empty(), "the first still has it");
+            drop(first);
+        });
+        assert_eq!(*went.lock().unwrap(), [3, 4]);
+    }
+
+    /// A store's own item push carries the element held when its turn comes and writes nothing back, and its delivery
+    /// does not undo a change made after it was written.
+    #[test]
+    fn an_item_push_and_its_delivery_keep_the_newest_element() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("item-push");
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let soid = 0xD100_0000_0000_0A01;
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        s.put_item(soid, b"before");
+        s.chr_mut().profile = Some(b"profile before".to_vec());
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let held = || m.lock().unwrap().chr().items.iter().find(|i| i.soid == soid).map(|i| i.element.clone()).unwrap();
+        let ahead = push_writer(&push).reserve();
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                TEST_STORE.with(|t| t.set(Some(m)));
+                push_store_state(m, false, false, &[soid], "test").unwrap();
+            });
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            m.lock().unwrap().put_item(soid, b"after");
+            m.lock().unwrap().chr_mut().profile = Some(b"profile after".to_vec());
+            drop(ahead);
+        });
+        let sent = std::fs::read(push.with_extension("item")).unwrap();
+        let payload = std::fs::read(&push).unwrap();
+        let kept = held();
+        m.lock().unwrap().put_item(soid, b"newer");
+        note_profile_delivered(&payload, Some((soid, &sent)));
+        let after_delivery = held();
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        assert_eq!((sent.as_slice(), kept.as_slice()), (b"after".as_slice(), b"after".as_slice()));
+        assert_eq!(payload, b"profile after");
+        assert_eq!(after_delivery, b"newer");
     }
 
     /// #1371: an empty element never replaces a stored one, and a push's item and soid are renamed into place.
@@ -9177,6 +9511,79 @@ mod tests {
         for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_drop_line_parses() {
+        use crate::rewards::remote::GrantTarget;
+        assert_eq!(parse_command("drop 0xd100000000000101 0x800000ab 0xd100000000000201").unwrap(),
+                   Command::Drop(GrantTarget::Key(0xD100_0000_0000_0101), 0x8000_00AB, 0xD100_0000_0000_0201));
+        for bad in ["drop", "drop 0xd100000000000101 0x1", "drop 0xd100000000000101 0x100000000 0x1", "drop 0xd100000000000101 x 0x1"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_a_claim_of_a_kills_drop_is_taken_from_the_loot_grants() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let claim = |source_kind| d1_bap::loot::LootClaim { source_kind, key: 1, id: 2, word: 0 };
+        // Kind 3 goes to the loot grants as before; so does kind 5 with the switch off.
+        assert!(!claim_drop(&claim(3)));
+        assert!(!claim_drop(&claim(5)));
+    }
+
+    #[test]
+    fn a_claimed_drop_gives_its_engram_once() {
+        use crate::rewards::{engrams::engram_for, enemy_drops};
+        let item = engram_for(d1_loadout::model::Tier::Rare, d1_loadout::model::Slot::Head.bucket_hash()).unwrap();
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        let mut object = profile_object();
+        let word = enemy_drops::add(&mut object, crate::content::item_index(item).unwrap(), 0x8000_0001, 7).unwrap();
+        s.chr_mut().profile_object = Some(object);
+        let claim = d1_bap::loot::LootClaim { source_kind: 5, key: 0x8000_0001_u32 as i32, id: 7, word: word as i32 };
+        let template = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+        // Nowhere to put it (no template, so nothing reaches a slot): the record stays as it was.
+        let before = s.record.clone();
+        assert!(claim_in(&mut s, &claim, None).is_err());
+        assert_eq!(s.record, before);
+        let (_, delivered) = claim_in(&mut s, &claim, Some(&template)).unwrap();
+        assert_eq!(delivered.len(), 1);
+        assert!(s.chr().items.iter().any(|i| i.soid == delivered[0]));
+        let held = s.chr().items.len();
+        assert!(claim_in(&mut s, &claim, Some(&template)).is_err(), "the record is spent");
+        assert_eq!(s.chr().items.len(), held);
+    }
+
+    /// A vendor op in flight saves the profile it started from: a drop that did not wait for it would be lost.
+    #[test]
+    fn a_drop_waits_for_the_vendor_op_in_flight() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let set = [("D1_ENEMY_DROPS", "all"), ("D1_REWARDS", "1")];
+        let was = set.map(|(k, v)| {
+            let old = std::env::var(k).ok();
+            std::env::set_var(k, v);
+            (k, old)
+        });
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        s.chr_mut().profile_object = Some(profile_object());
+        let m = Mutex::new(s);
+        let dropped = || crate::rewards::enemy_drops::clear(&mut m.lock().unwrap().chr().profile_object.clone().unwrap());
+        let (early, after) = std::thread::scope(|t| {
+            let op = crate::vendor::between_ops();
+            let kill = t.spawn(|| run_drop(&m, 0x8000_0001, 7));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let early = dropped();
+            drop(op);
+            let _ = kill.join().unwrap(); // the push after it needs the client's codec
+            (early, dropped())
+        });
+        for (k, old) in was {
+            match old {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
+        assert!(!early && after, "early {early}, after {after}");
     }
 
     #[test]

@@ -428,8 +428,9 @@ static DWORD WINAPI prof_thread(LPVOID arg) {
         CONTEXT c;
         c.ContextFlags = CONTEXT_CONTROL;
         size_t have = 0;
-        if (SuspendThread(g_prof_target) == (DWORD)-1) continue;
-        BOOL ok = GetThreadContext(g_prof_target, &c);
+        HANDLE target = __atomic_load_n(&g_prof_target, __ATOMIC_ACQUIRE);
+        if (SuspendThread(target) == (DWORD)-1) continue;
+        BOOL ok = GetThreadContext(target, &c);
         if (ok) {
             MEMORY_BASIC_INFORMATION mi;
             if (VirtualQuery((void*)(uintptr_t)c.Rsp, &mi, sizeof mi)) {
@@ -438,7 +439,7 @@ static DWORD WINAPI prof_thread(LPVOID arg) {
                 memcpy(stack, (const void*)(uintptr_t)c.Rsp, have * 8);
             }
         }
-        ResumeThread(g_prof_target);
+        ResumeThread(target);
         if (!ok) continue;
         DWORD64 base = 0;
         PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, NULL);
@@ -459,7 +460,7 @@ static DWORD WINAPI prof_thread(LPVOID arg) {
         }
         if (k == PROF_SLOTS) lost++;
         if (GetTickCount64() - t0 < 10000) continue;
-        d1_log("[prof] GPU thread: %u samples in %.1f s (%u not counted)", total, (GetTickCount64() - t0) / 1000.0, lost);
+        d1_log("[prof] recording thread: %u samples in %.1f s (%u not counted)", total, (GetTickCount64() - t0) / 1000.0, lost);
         prof_modules(total);
         if (g_prof_raw) prof_write(total);
         for (int r = 0; r < 25; r++) {
@@ -480,16 +481,27 @@ static DWORD WINAPI prof_thread(LPVOID arg) {
     return 0;  // not reached
 }
 
-// Call on the thread to be sampled.
+// A handle of this thread's own that other threads can use.
+static HANDLE this_thread(void) {
+    static __thread HANDLE me;
+    if (!me) DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &me, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    return me;
+}
+
+// Call on the thread to be sampled from now on.
 void d1w_prof_start(void) {
+    static int running;
     const char* e = getenv("D1_PROF");
     if (!e || (*e != '1' && *e != '2')) return;
     g_prof_raw = *e == '2';
-    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_prof_target,
-                         THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0)) return;
+    HANDLE me = this_thread();
+    if (!me) return;
+    __atomic_store_n(&g_prof_target, me, __ATOMIC_RELEASE);
+    if (running) return;
+    running = 1;
     HANDLE t = CreateThread(NULL, 0, prof_thread, NULL, 0, NULL);
     if (t) CloseHandle(t);
-    d1_log("[prof] D1_PROF=%c: sampling the GPU thread", *e);
+    d1_log("[prof] D1_PROF=%c: sampling the thread that records the draws", *e);
 }
 
 // D1_TIMER_RES (default on, 0 = off): without it every timed wait (cond/sema/eventflag/equeue) rounds up to the
@@ -522,7 +534,7 @@ void d1w_timer_init(void) {
 }
 // A core of its own for the thread that records the draws: it is the busiest by far, and shares its core's other half with
 // whatever Windows puts there. The rest of the process keeps to the other cores. CPU sets are a preference, not a hard mask.
-// Called on that thread. D1_GPU_CORE=0: off.
+// Called on that thread; the one that had the core before gives it up. D1_GPU_CORE=0: off.
 typedef struct { DWORD Size, Type, Id; WORD Group; BYTE LogicalProcessorIndex, CoreIndex, LastLevelCacheIndex, NumaNodeIndex, EfficiencyClass, AllFlags; DWORD Sched; ULONG64 Tag; } CpuSet;
 typedef BOOL(WINAPI* GetSets)(void*, ULONG, PULONG, HANDLE, ULONG);
 typedef BOOL(WINAPI* SetSets)(HANDLE, const ULONG*, ULONG);
@@ -555,8 +567,12 @@ void d1w_own_core(void) {
         if (c->CoreIndex == best && own_n < 8) own_id[own_n++] = c->Id;
         else if (rest_n < 256) rest_id[rest_n++] = c->Id;
     }
+    static HANDLE holder;
+    if (holder) set_thread(holder, NULL, 0);
     if (!set_thread(GetCurrentThread(), own_id, own_n)) return;
-    if (set_process(GetCurrentProcess(), rest_id, rest_n)) d1_log("[core] the drawing thread has a core to itself (D1_GPU_CORE=0: shared)");
+    int first = !holder;
+    holder = this_thread();
+    if (set_process(GetCurrentProcess(), rest_id, rest_n)) { if (first) d1_log("[core] the drawing thread has a core to itself (D1_GPU_CORE=0: shared)"); }
     else set_thread(GetCurrentThread(), NULL, 0);
 }
 // a high-resolution waitable timer per thread (1 ms granularity of Sleep is too coarse for 16 ms frames)

@@ -815,6 +815,17 @@ static void flip_marker(const Work* w) {
     else if (w->marker) do_flip_marker(w->marker, w->mn);
 }
 
+#ifdef _WIN32
+void d1w_own_core(void);  // win32.c
+void d1w_prof_start(void);
+#endif
+// On the thread that records the draws from now on: it gets the core of its own, and the profiler looks at it.
+static void recorder_setup(void) {
+#ifdef _WIN32
+    d1w_prof_start();
+    d1w_own_core();
+#endif
+}
 // The split's second thread: what the GPU thread found in the command streams, in order.
 static DrawQ g_dq;
 static u32 g_rctx[0x400];  // its own copy of g_ctx
@@ -823,6 +834,7 @@ static void recorder_run(u32 kind, void* body) {
     case DM_DRAW: d1_draw_run(g_rctx, body); break;
     case DM_CTX: { const u32* m = body; memcpy(g_rctx + m[0], m + 2, m[1] * 4); break; }
     case DM_SYNC: d1_draw_note_sync(); break;
+    case DM_CORE: recorder_setup(); break;
     case DM_DROP: d1_geo_drop(((u64*)body)[0], ((u64*)body)[1]); break;
     case DM_FENCE: { const Fence* f = body; signal_fence(f->addr, f->data_sel, f->int_sel, f->data, f->irq_id); break; }
     case DM_DMA: dma_data(body); break;
@@ -839,7 +851,7 @@ static void recorder_run(u32 kind, void* body) {
     }
     }
 }
-// Whether the next submission is handled by both threads: D1_DRAW_SPLIT=1, and D1_DRAW_SPLIT_AB=1 turns it on and
+// Whether the next submission is handled by both threads: unless D1_DRAW_SPLIT=0, and D1_DRAW_SPLIT_AB=1 turns it on and
 // off every 20 s to compare. Not while a frame is captured.
 static void split_mode(void) {
     static int asked = -1, on = 1;
@@ -847,7 +859,7 @@ static void split_mode(void) {
     if (asked < 0) {
         const char *e = getenv("D1_DRAW_SPLIT"), *ab = getenv("D1_DRAW_SPLIT_AB");
         g_split_ab = ab && *ab == '1';
-        asked = g_split_ab || (e && *e == '1');
+        asked = g_split_ab || !e || strcmp(e, "0");
     }
     if (!asked) return;
     if (g_split_ab && t0 && now_mono() - t0 >= 20000000000ull) on = !d1_split;
@@ -862,6 +874,8 @@ static void split_mode(void) {
     default_state();
     memcpy(g_rctx, g_ctx, sizeof g_rctx);
     u64 t = now_mono(), f = atomic_load(&g_flips);
+    if (want) dq_put(&g_dq, DM_CORE, 0);
+    else recorder_setup();
     if (t0) d1_log("[split] %s now; the last %.1f s with it %s: %.1f fps", want ? "on" : "off", (t - t0) / 1e9, want ? "off" : "on", (f - f0) * 1e9 / (t - t0));
     else d1_log("[split] on: one thread reads the command streams, a second one records the draws");
     t0 = t; f0 = f;
@@ -908,7 +922,7 @@ void d1_gpu_frame_stats(void) {
     struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
     if (g_cp_t0.tv_sec) {
         double span = (now.tv_sec - g_cp_t0.tv_sec) + (now.tv_nsec - g_cp_t0.tv_nsec) / 1e9;
-        if (span > 0) d1_log("[gpu] running the game's command buffers: %.0f%% of the time (draw recording included)", atomic_exchange(&g_cp_ns, 0) / 1e9 / span * 100);
+        if (span > 0) d1_log("[gpu] running the game's command buffers: %.0f%% of the time (draw recording %s)", atomic_exchange(&g_cp_ns, 0) / 1e9 / span * 100, d1_split ? "not included" : "included");
     }
     g_cp_t0 = now;
     char b[256]; int o = 0;
@@ -924,17 +938,10 @@ void d1_gpu_frame_stats(void) {
         last_f = f;
     }
 }
-#ifdef _WIN32
-void d1w_prof_start(void);  // win32.c
-void d1w_own_core(void);
-#endif
 static void* gpu_thread(void* arg) {
     (void)arg;
     pthread_setname_np(pthread_self(), "d1 GPU");
-#ifdef _WIN32
-    d1w_prof_start();
-    d1w_own_core();
-#endif
+    recorder_setup();
     for (;;) {
         pthread_mutex_lock(&g_wm);
         u64 ti = d1_ftl_now();

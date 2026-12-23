@@ -53,6 +53,14 @@ pub const XP_SHARE_PER_MILLE: u32 = 1000;
 /// the kill chain yet, so every kill pays the same.
 pub const KILL_XP: u32 = 20;
 
+/// Enemy drops (`D1_ENEMY_DROPS`): the engrams one kill leaves, out of [`KILL_DROP_OF`] kills.
+/// Counted: 2,046 credited kills in 34 live sessions (build 51539) gave 44 Rare and 2 Legendary
+/// engrams; slots look even (Rare: chest 11, head 7, heavy 7, special 6, legs 5, primary 4, class 3,
+/// arms 1). Faction items (14) and finished gear (4) were seen too and are not dropped yet.
+pub const KILL_DROP_OF: u32 = 2046;
+pub const KILL_DROP_RARE: u32 = 44;
+pub const KILL_DROP_LEGENDARY: u32 = 2;
+
 /// `records.book_points`: Record Book progression per completed record.
 pub const BOOK_POINTS_PER_RECORD: u32 = 1000;
 

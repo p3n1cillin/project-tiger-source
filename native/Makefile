@@ -215,6 +215,7 @@ $(filter-out run-offline-xlate_vktest run-offline-settings_path_test,$(CHECK_RUN
 
 run-offline-xlate_vktest: xlate_vktest
 	./$<
+	D1_SHADER_IFS=0 ./$<
 
 run-offline-settings_path_test: build/check/settings_path_test
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; env -i ./$< "$$tmp"

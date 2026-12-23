@@ -77,10 +77,10 @@ static inline StageKey d1_stage_key(u64 addr, u64 fetch, u32 ps_ena, u32 ps_addr
 typedef struct { const u32* user; } DescCtx;
 int d1_desc_value(void* ctx, const GcnRef* r, int dwords, u32 out[8]);
 
-// The split (D1_DRAW_SPLIT=1): the "d1 GPU" thread reads the command streams and hands what it finds to a second
+// The split (off with D1_DRAW_SPLIT=0): the "d1 GPU" thread reads the command streams and hands what it finds to a second
 // thread, which records it (draw.c, "The split"; hle_gpu.c, recorder_run). NULL: one thread does both.
 extern DrawQ* d1_split;
-enum { DM_DRAW = DQ_USER, DM_CTX, DM_SYNC, DM_DROP, DM_FENCE, DM_DMA, DM_FLUSH, DM_REGION, DM_WORK, DM_FLIP, DM_RECORDED };
+enum { DM_DRAW = DQ_USER, DM_CTX, DM_SYNC, DM_DROP, DM_FENCE, DM_DMA, DM_FLUSH, DM_REGION, DM_WORK, DM_FLIP, DM_RECORDED, DM_CORE };
 // why the reader had to wait until the recorder had done everything so far
 enum { DRAIN_WRITE, DRAIN_COPY, DRAIN_DMA, DRAIN_ROOM, DRAIN_STATS, DRAIN_SWITCH, DRAIN_N };
 extern u64 d1_split_drains[DRAIN_N];

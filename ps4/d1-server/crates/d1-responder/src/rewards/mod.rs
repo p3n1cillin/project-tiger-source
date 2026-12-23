@@ -19,6 +19,7 @@
 #![allow(dead_code)]
 
 pub mod currencies;
+pub mod enemy_drops;
 pub mod engrams;
 pub mod grimoire;
 pub mod item_instance;

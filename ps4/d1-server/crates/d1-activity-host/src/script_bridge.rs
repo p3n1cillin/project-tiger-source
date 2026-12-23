@@ -1452,6 +1452,16 @@ pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &Ch
     }
 }
 
+/// One reported kill of the reporting player's own, offered to the rewards for a drop (`D1_ENEMY_DROPS`, in the forwarder).
+pub(crate) fn drop_for_kill(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, image: &[u8]) {
+    let (Some(serial), Some(id)) = (crate::state::incident_serial(image), crate::state::kill_credit(image)) else { return };
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.enemy_drop(killer, serial, u64::from_be_bytes(id)) {
+            tracing::warn!("enemy drop for {killer:?}: {e}");
+        }
+    }
+}
+
 /// Everything `D1_AH_SCRIPTS` configures. Built once at startup; shared by every instance.
 pub struct ScriptConfig {
     pub sidecar: Vec<String>,
@@ -4187,6 +4197,10 @@ impl ScriptBridge {
         }
         let Some(killer) = self.killer(image) else { return };
         pay_kills(&self.config.rewards, killer, kills);
+        // shortcut: only the reporting player's own kills drop, a teammate's client numbers its reports by itself; when a two-player capture shows the rule
+        if self.reporter.or_else(|| crate::state::incident_sender(image)) == crate::state::kill_credit(image) {
+            drop_for_kill(&self.config.rewards, killer, image);
+        }
     }
 
     /// F49: the client opened the loot cache. Each player's class special weapon is granted once a
@@ -7022,6 +7036,31 @@ pub(crate) mod tests {
         let score = &b.run.as_ref().expect("a run").score;
         assert_eq!(score[&[7; 8]], MissionScore { kills: 1, deaths: 1, orbs_created: 0 });
         assert_eq!(score[&[9; 8]], MissionScore { kills: 2, ..Default::default() });
+    }
+
+    #[test]
+    fn only_the_reporters_own_kill_is_offered_for_a_drop() {
+        struct Drops(Arc<Mutex<Vec<u64>>>);
+        impl ActivityRewards for Drops {
+            fn grant_activity_rewards(&mut self, _: &CharacterRef, _: u32, _: &ActivityOutcome) -> Result<(), String> {
+                Ok(())
+            }
+            fn enemy_drop(&mut self, _: &CharacterRef, _: u32, id: u64) -> Result<(), String> {
+                self.0.lock().unwrap().push(id);
+                Ok(())
+            }
+        }
+        let offered = Arc::new(Mutex::new(Vec::new()));
+        let mut b = scoreboard_bridge(&Arc::new(Mutex::new(Shared::default())), false);
+        Arc::get_mut(&mut b.config).expect("one owner").rewards = Arc::new(Mutex::new(Drops(offered.clone())));
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.players.push(CharacterRef { identity: vec![9; 40] });
+        b.set_reporter(Some([7; 8]));
+        for killer in [0x0707_0707_0707_0707, 0x0909_0909_0909_0909] {
+            b.on_client_message(&chain_by(&[734, 1825], killer), 165, HOST, t);
+        }
+        assert_eq!(*offered.lock().unwrap(), [0x0707_0707_0707_0707], "a teammate's kill offers none");
     }
 
     #[test]

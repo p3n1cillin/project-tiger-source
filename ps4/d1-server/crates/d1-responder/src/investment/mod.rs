@@ -221,7 +221,12 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
         Ok((what, Some(c)))
     };
     let who = crate::players::current();
-    let result = tokio::task::block_in_place(|| crate::players::run_as(who, run));
+    let result = tokio::task::block_in_place(|| {
+        crate::players::run_as(who, || {
+            let _turn = crate::vendor::save_turn().map_err(|e| Refusal::new(Status::NotAvailable, format!("{e:#}")))?;
+            run()
+        })
+    });
     let account = crate::env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
     match result {
         Ok((what, committed)) => {
@@ -283,19 +288,81 @@ mod tests {
         assert!(!stack_use(&gear, 1, true), "an instance stays the dismantle path");
     }
 
-    /// Two opens back to back, each delivered as `serve`'s caller does: the second starts from the
-    /// first's profile. The codec needs the executable.
-    #[test]
-    fn two_quick_opens_keep_both_prizes() {
+    /// This thread's store, with a decoded profile. None without the executable, which the codec needs.
+    fn test_store() -> Option<&'static std::sync::Mutex<crate::player_store::Store>> {
         use crate::player_store::{Identity, Sources, Store, TEST_STORE};
         if !std::env::var_os("D1_EBOOT").is_some_and(|p| std::path::Path::new(&p).exists()) {
             eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
-            return;
+            return None;
         }
         let id = Identity { account: 0xD101_0000_0BBB_A001, character: 0xD101_0000_0BBB_A101, profile: 0xD101_0000_0BBB_A201 };
         let mut store = Store::in_memory(id, &Sources::default());
         store.chr_mut().profile_object = Some(snapshot().profile);
-        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(std::sync::Mutex::new(store))))));
+        let m: &'static _ = Box::leak(Box::new(std::sync::Mutex::new(store)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        Some(m)
+    }
+
+    /// A purchase, a claim or a kill works on a copy of the save and writes it back: a request that arrives meanwhile
+    /// waits for that save and starts from it, and one that can't get its turn changes nothing.
+    #[test]
+    fn a_request_waits_for_the_save_in_progress() {
+        use crate::rewards::enemy_drops;
+        let Some(m) = test_store() else { return };
+        let before = store_io::load(&[], 0).unwrap();
+        let mut seeded = before.clone();
+        seeded.give(7458, 2, 99).unwrap();
+        store_io::commit(&before, &seeded, "seed").unwrap();
+        let open = || answer(402, Job::Consume(ops::ItemSelector { instanced: false, instance: 0, index: 7458 }), 5);
+        let (held, go) = (std::sync::Barrier::new(2), std::sync::Barrier::new(2));
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                let op = crate::vendor::between_ops();
+                let mut copy = m.lock().unwrap().chr().profile_object.clone().unwrap();
+                held.wait();
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                enemy_drops::add(&mut copy, 7458, 0x8000_0001, 7).unwrap();
+                m.lock().unwrap().chr_mut().profile_object = Some(copy);
+                crate::vendor::save_turn_over(); // saved: the rest of the op waits for the client
+                go.wait();
+                drop(op);
+            });
+            held.wait();
+            let ran = open().push.is_some();
+            go.wait(); // before the assert: a failed one would leave the other thread waiting for ever
+            assert!(ran, "it ran while the op still waited for the client");
+        });
+        let mut kept = m.lock().unwrap().chr().profile_object.clone().unwrap();
+        assert!(enemy_drops::clear(&mut kept), "the op's change is still there");
+        assert_eq!(store_io::load(&[], 0).unwrap().quantity(7458), 1, "and so is the request's");
+
+        // As a player of its own: the tests that run beside this one must not wait for the five seconds too.
+        let own = Some(crate::player_store::Identity { account: 0xD101_0000_0BBB_B001, character: 0xD101_0000_0BBB_B101, profile: 0xD101_0000_0BBB_B201 });
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                crate::players::run_as(own, || {
+                    let _op = crate::vendor::between_ops();
+                    held.wait();
+                    go.wait();
+                })
+            });
+            held.wait();
+            let refused = crate::players::run_as(own, open).push.is_none();
+            go.wait();
+            assert!(refused, "no turn in five seconds: refused");
+        });
+        assert_eq!(store_io::load(&[], 0).unwrap().quantity(7458), 1);
+        crate::player_store::TEST_STORE.with(|t| t.set(None));
+    }
+
+    /// Two opens back to back, each delivered as `serve`'s caller does: the second starts from the
+    /// first's profile. The codec needs the executable.
+    #[test]
+    fn two_quick_opens_keep_both_prizes() {
+        use crate::player_store::TEST_STORE;
+        if test_store().is_none() {
+            return;
+        }
         let before = store_io::load(&[], 0).unwrap();
         let mut seeded = before.clone();
         seeded.give(7458, 2, 99).unwrap();
