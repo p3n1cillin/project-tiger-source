@@ -1906,7 +1906,7 @@ static void carry_alias(Target* from, Target* to) {
     if (to->fresh) { image_barrier(to->img, to->depth); to->fresh = 0; }
     VkImageAspectFlags fa = from->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     VkImageAspectFlags ta = to->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
-    if (from->depth == to->depth) {
+    if (from->depth == to->depth || (d1vk_depth_copy() && (from->depth ? to : from)->fmt == VK_FORMAT_R32_SFLOAT)) {
         VkImageCopy rg = {{fa, 0, 0, 1}, {0, 0, 0}, {ta, 0, 0, 1}, {0, 0, 0}, {mw, mh, 1}};
         gp_copy(3);
         vkCmdCopyImage(D.cb, from->img, VK_IMAGE_LAYOUT_GENERAL, to->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);

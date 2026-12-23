@@ -804,9 +804,10 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
-static int g_bias_clamp, g_cache_control, g_depth_bounds;
+static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy;
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
 int d1vk_cache_control(void) { return g_cache_control; }
+int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
 int d1vk_bias_clamp(void) { return g_bias_clamp; }
 int d1vk_extra_ok(void) { return extra.len && !extra.bad; }
 
@@ -940,7 +941,7 @@ static int dev_init(void) {
     g_bias_clamp = have.features.depthBiasClamp;
     en.features.dualSrcBlend = have.features.dualSrcBlend;
     en.features.pipelineStatisticsQuery = have.features.pipelineStatisticsQuery;  // D1_GPU_PASSES=2
-    const char* dext[4] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[5] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -950,6 +951,14 @@ static int dev_init(void) {
             dext[ndext++] = "VK_KHR_external_memory_fd";
             dext[ndext++] = "VK_EXT_external_memory_dma_buf";
             vk.dmabuf = 1;
+        }
+        // copies straight between a depth and a colour image (by name and number: older headers don't have it yet)
+        static struct { VkStructureType type; void* next; VkBool32 on; } m8 = {(VkStructureType)1000574000};
+        if (has_ext(dx, ndx, "VK_KHR_maintenance8")) {
+            VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &m8};
+            vkGetPhysicalDeviceFeatures2(vk.pd, &q);
+            if (m8.on) { dext[ndext++] = "VK_KHR_maintenance8"; m8.next = en.pNext; en.pNext = &m8; g_depth_copy = 1; }
+            d1_log("[vk] a depth buffer and a colour target hand over %s", g_depth_copy ? "directly" : "through a buffer");
         }
     }
     float prio = 1;
