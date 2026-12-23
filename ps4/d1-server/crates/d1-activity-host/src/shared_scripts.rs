@@ -63,6 +63,15 @@ fn reported_area(msg: &ClientMessage) -> Option<u32> {
     u(0xB8).filter(|index| index & 0x3FF != 0x3FF && u(0xBC).is_some_and(|hash| hash != 0))
 }
 
+/// The slice set a udt 21 says the game is in: Some(None) between two; None when it does not say (a delta without
+/// that record, or the unset record, told from slice set 0 as `State::track_current_slice` does).
+fn current_set(image: &[u8]) -> Option<Option<u32>> {
+    let u = |o: usize| image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    let (index, hash, target) = (u(0xB8)? & 0x3FF, u(0xBC)?, u(0x158)? & 0x3FF);
+    let unset = index == 0 && hash == 0x811C_9DC5 && (target != 0x3FF || image.get(0x1F8) == Some(&0));
+    (hash != 0 && !unset).then(|| (index != 0x3FF).then_some(index))
+}
+
 /// The udt 5 authority blocks: one per area (bubble) of the world, and the world itself.
 const BLOCKS: usize = 65;
 const WORLD_BLOCK: usize = BLOCKS - 1;
@@ -81,6 +90,10 @@ struct Areas {
     owner: BTreeMap<usize, (u64, u16)>,
     /// The blocks each member was ever granted: only those need taking away.
     told: BTreeMap<u64, u128>,
+    /// The slice set each member last reported (None between two), and the areas its game has given up (udt 32, a bit
+    /// each) since it came there.
+    set: BTreeMap<u64, Option<u32>>,
+    gave_up: BTreeMap<u64, u64>,
     /// The area each member last reported, and its machine id.
     at: BTreeMap<u64, usize>,
     machines: BTreeMap<u64, [u8; 8]>,
@@ -173,6 +186,25 @@ struct Shared {
 }
 
 impl Shared {
+    /// A game that moves between two slice sets of one area (a film's end) gives the area up on the way out and does
+    /// not take it back by itself: from then on nothing in it lives, no enemy and no door (over 300 such moves in the
+    /// hosted logs, none with a squad report until the player had left the area and come back). It gets it again.
+    fn renew(&mut self, member: u64, block: usize) {
+        let granted = if !self.bridge.scripted() {
+            false
+        } else if !self.split {
+            self.bridge.renew_authority(member, block)
+        } else if let Some((_, seq)) = self.areas.owner.get_mut(&block).filter(|(owner, _)| *owner == member) {
+            *seq = seq.wrapping_add(1).max(1);
+            self.areas.table(member).map(|table| self.bridge.grant(member, table)).is_some()
+        } else {
+            false
+        };
+        if granted {
+            tracing::info!("⭐ shared scripts: member {member} gave up area {block} and is in it again: granted again");
+        }
+    }
+
     /// Keep the areas' owners and what each member was told current. `arrived`: a member whose game
     /// is only now in the world and dropped what came before it.
     fn areas(&mut self, arrived: Option<u64>) {
@@ -308,6 +340,22 @@ impl ScriptHandle {
             if let ClientMessage::JoinRequest { struct_image } = msg {
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {
                     s.areas.machines.insert(member, machine.try_into().unwrap());
+                    s.areas.gave_up.remove(&member);
+                    s.areas.set.remove(&member);
+                }
+            }
+            if let ClientMessage::Other { user_defined_type: 32, struct_image } = msg {
+                if let Some(block) = struct_image.first().filter(|b| **b < 64) {
+                    *s.areas.gave_up.entry(member).or_default() |= 1 << block;
+                }
+            }
+            if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
+                if let Some(set) = current_set(struct_image).filter(|set| s.areas.set.insert(member, *set) != Some(*set)) {
+                    if let Some(block) = set.map(|set| set >> 3) {
+                        if s.areas.gave_up.remove(&member).is_some_and(|areas| areas >> block & 1 == 1) {
+                            s.renew(member, block as usize);
+                        }
+                    }
                 }
             }
             let alone = s.outboxes.len() < 2;

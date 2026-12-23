@@ -5576,6 +5576,13 @@ impl ScriptBridge {
         Some((self.rows.world_loads, self.shared_lists, self.rows.authority()?))
     }
 
+    /// Give a lone player's game `block` again; whether it was ever its (see [`Rows::renew_authority`]).
+    pub fn renew_authority(&mut self, member: u64, block: usize) -> bool {
+        let Some(table) = self.rows.renew_authority(block) else { return false };
+        self.grant(member, table);
+        true
+    }
+
     /// Send `member` this authority table; a newer one replaces one still waiting.
     pub fn grant(&mut self, member: u64, table: d1_oracle::sensor::SensorAuthority) {
         self.grants_wanted.retain(|(m, _)| *m != member);
@@ -8685,6 +8692,44 @@ pub(crate) mod tests {
         assert_eq!(hear(t), paid(&def.chests[1]));
         members[0].on_client_message(&incident(1851, None), 165, MISSION, t);
         assert!(hear(t).iter().all(Vec::is_empty), "an orb, a material: no chest");
+    }
+
+    /// A film's end moves the game inside its area: it gives the area up (udt 32) and is granted it again when it
+    /// arrives, alone or with another member. An area it gives up by leaving it is not.
+    #[test]
+    fn an_area_given_up_by_a_move_inside_it_is_granted_again() {
+        use crate::shared_scripts::SharedScripts;
+        let gave_up = |area: u8| ClientMessage::Other { user_defined_type: 32, struct_image: vec![area, 0, 0, 0] };
+        for members in 1..=2u8 {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let reg = SharedScripts::new();
+            let handles: Vec<_> = (0..members).map(|_| reg.join(HOST, || bridge(&shared, false))).collect();
+            let mut t = Instant::now();
+            for (h, n) in handles.iter().zip(7..) {
+                h.on_client_message(&join(n), 165, HOST, t);
+            }
+            let mut step = |msgs: &[ClientMessage]| {
+                for m in msgs {
+                    handles[0].on_client_message(m, 165, HOST, t);
+                }
+                for _ in 0..8 {
+                    t += Duration::from_millis(250);
+                    handles.iter().for_each(|h| drop(h.sensor_due(t)));
+                }
+                // The newest table sent: the sequence numbers of areas 3 (slice sets 24-31) and 4.
+                let s = shared.lock().unwrap();
+                let table = s.frames.iter().rev().find_map(|p| p.authority.clone()).expect("a table was sent");
+                [3, 4].map(|area| u16::from_le_bytes([table.image[4 + 12 * area + 8], table.image[4 + 12 * area + 9]]))
+            };
+            let first = step(&[slice(25)]);
+            assert_eq!(step(&[slice(26)]), first, "nothing given up");
+            assert_eq!(step(&[gave_up(3), slice(33), slice(26)]), first, "area 3 left for area 4");
+            let nothing = || ClientMessage::ClientAuthoritativeDataUpdate { struct_image: vec![0; 0x220] };
+            assert_eq!(step(&[gave_up(3), nothing(), slice_unnamed(0), slice(26)]), first, "a last report from where it still is");
+            assert_eq!(step(&[slice(25)]), [first[0] + 1, first[1]], "{members} member(s)");
+            assert_eq!(step(&[slice(26)]), [first[0] + 1, first[1]], "once, and later tables keep it");
+            assert_eq!(step(&[gave_up(3), gave_up(5), slice(0x3FF), slice(26)]), [first[0] + 2, first[1]], "back to the same slice set");
+        }
     }
 
     /// Stream O3 (integration review, finding 9): two connections of one shared instance share one
