@@ -1168,7 +1168,7 @@ void d1_gpu_summary(void);
 #ifdef _WIN32
 // Started in the emulator's place by Start-D1ContainedBoot.ps1 (the launcher's "Run without the emulator" option) as
 // "<exe> [-p PATCH | -i] -g BASE\eboot.bin". The patch is D1_PATCHES; the game is the update beside the base (BASE-UPDATE,
-// where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
+// else BASE-patch, where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
 // (<exe folder>\user\log\shad_log.txt). D1_NET_CONTAINED (the relay's host side) becomes D1_NET_REDIRECT, and the boot's
 // gate, the emulator's confirmation line, is written once that is so. Returns the game folder, or NULL when not started so.
 static const char* emu_style_start(int argc, char** argv) {
@@ -1184,9 +1184,13 @@ static const char* emu_style_start(int argc, char** argv) {
     char* cut2 = strrchr(base, '/');
     if (cut2 > cut) cut = cut2;
     if (cut) *cut = 0;
-    snprintf(upd, sizeof upd, "%s-UPDATE/eboot.bin", base);
-    if (access(upd, 0) == 0) snprintf(upd, sizeof upd, "%s-UPDATE", base);
-    else snprintf(upd, sizeof upd, "%s", base);
+    const char* const names[] = {"-UPDATE", "-patch", ""};
+    for (int i = 0; i < 3; i++) {
+        snprintf(upd, sizeof upd, "%s%s/eboot.bin", base, names[i]);
+        int found = access(upd, 0) == 0;
+        snprintf(upd, sizeof upd, "%s%s", base, names[i]);
+        if (found) break;
+    }
     _putenv_s("D1_BASE", base);
     if (patch && !getenv("D1_PATCHES")) _putenv_s("D1_PATCHES", patch);
     snprintf(logf, sizeof logf, "%s", _pgmptr);
