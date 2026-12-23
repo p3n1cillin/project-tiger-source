@@ -5,14 +5,12 @@
 #
 # The sequence bundle 0xf9e600a7 (no name found for it): the Ghost's lines and the music. The
 # phase files call these at the steps the 56578 reference notes play them, in their order and with
-# their gaps. The one line our objective o1b cannot time as they do (they play it as the codes are
-# all picked up) is played once the upper floor is cleared (ours). Not written: the music mask 15
-# as a player first reaches the control room (its monitor is a row of the last phase, which the
-# second cannot declare), seq_d_o1_s045 and s047 (they belong to the first and second code picked
-# up, which the script does not count), seq_d_o2_s03 and the point triggers and volumes of this
-# bundle (nothing says what they start). The lines are heard only if the client plays the sequence
-# rows the host sends; the stop and switch-mask calls do not reach the client yet (the activity
-# host drops them).
+# their gaps. The lines of the codes picked up play as the first, second and third dead Ghost is
+# counted (ours: a fallen Fallen squad of the array). Not written: the music mask 15 as a player
+# first reaches the control room (its monitor is a row of the last phase, which the second cannot
+# declare), seq_d_o2_s03 and the point triggers and volumes of this bundle (nothing says what they
+# start). The lines are heard only if the client plays the sequence rows the host sends; the stop
+# and switch-mask calls do not reach the client yet (the activity host drops them).
 
 @activity_bundle(0xf9e600a7)
 sequence seq_m_intro
@@ -23,6 +21,8 @@ sequence seq_d_o1_s01
 sequence seq_d_o1_s02
 sequence seq_d_o1_s03
 sequence seq_d_o1_s04
+sequence seq_d_o1_s045
+sequence seq_d_o1_s047
 sequence seq_d_o1_s05
 sequence seq_d_o2_s01
 sequence seq_d_o2_s014
@@ -87,6 +87,12 @@ script sc_intro():
 
 def array_line():
     seq_d_o1_s03.start()
+
+def first_ghost_line():
+    seq_d_o1_s045.start()
+
+def second_ghost_line():
+    seq_d_o1_s047.start()
 
 def codes_lines():
     seq_d_o1_s03.stop()
