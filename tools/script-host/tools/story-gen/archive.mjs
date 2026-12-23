@@ -122,7 +122,9 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: AR,
-      header: `The Archive's interior: the encounter of phase_archive_objective01, in the bundle ${AR} (slice set 0). The two downstairs squads and the shanks, the upper sniper, the vault's two anchors (one with a captain) and the back squad, with the archive and back volumes. Authored from the row names; the order is ours (the rows say neither). Not written: the candy objects (explosive), the 33 firing areas and their influencers, the squad groups (the rows list no children), the back volumes' use (pt_back_mc01, pt_back_mc02) and the bundle's AI objective.`,
+      // The sniper's task in both recordings; the back squad's in one, and its second (after "downstairs") in the other.
+      tasks: { sq_upper_sniper: "0x9FF81187", sq_back_mc: "0x5DD69983" },
+      header: `The Archive's interior: the encounter of phase_archive_objective01, in the bundle ${AR} (slice set 0). The two downstairs squads and the shanks, the upper sniper, the vault's two anchors (one with a captain) and the back squad, with the archive and back volumes. Authored from the row names; the order is ours (the rows say neither). Not written: the candy objects (explosive), the 33 firing areas and their influencers, the squad groups (the rows list no children), the back volumes' use (pt_back_mc01, pt_back_mc02) and the bundle's AI objective. The upper sniper and the back squad are placed with the task two recordings of the original show for them; both recordings show the back squad dead before the objective ends, so it is waited for, and one shows the sniper still alive, so it is not. Placing them this late in the order is ours.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_archive01");
@@ -135,8 +137,8 @@ set_activity_complete()`,
 script sc_fight():
     sleep_until(pt_archive01.is_triggered())
     ${e.F(/^sq_downstairs/)}
-    ${e.P("sq_upper_sniper")}
-    ${e.F(/^sq_anchor_vault/, "sq_back_mc")}
+    ${e.P("sq_upper_sniper").replace("ours (name match)", "as recorded")}
+    ${e.F(/^sq_anchor_vault/, "sq_back_mc").replace("ours (name match)", "as recorded")}
     fight_done = true
 
 def cleared():
