@@ -59,6 +59,23 @@ int main(void) {
     assert(updated->spirv != first->spirv && get(0) == first && get(1) == updated);
     assert(updated->spirv_words != first->spirv_words || memcmp(updated->spirv, first->spirv, first->spirv_words * sizeof(u32)));
     assert(g_shared == 1 && g_counts[1][ST_OK] == 2);
-    puts("shader_reuse_test: PASS");
+    // Hours of play: the same shaders at ever new addresses. None may be refused, one in use must stay the same
+    // entry, and one that comes back after being dropped must find its translation again.
+    enum { LOADS = 2 * CACHE };
+    ShaderEnt* lately = get(1);
+    for (int i = 0; i < LOADS; i++) {
+        ShaderEnt* e = lookup(0x100000000ull + (u64)i * 256, 0, GCN_STAGE_PS, ~0ull, 1);
+        assert(e && !e->addr);
+        e->addr = 0x100000000ull + (u64)i * 256;
+        e->stage = GCN_STAGE_PS; e->key = ~0ull; e->link = 1; e->canon = first;
+        g_ncache++;
+        mark_used(e);
+        if (i % 4 == 0) { mark_used(lately); sweep_shaders(); }
+    }
+    assert(g_swept > LOADS / 2 && g_ncache < CACHE / 4 && !g_cache_full);
+    assert(get(1) == lately);
+    ShaderEnt* back = get(0);
+    assert(back != first && back->canon == first && back->spirv == first->spirv && g_counts[1][ST_OK] == 2);
+    printf("shader_reuse_test: PASS (%zu bytes an entry)\n", sizeof(ShaderEnt));
     return 0;
 }
