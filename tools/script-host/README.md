@@ -58,7 +58,9 @@ placed, those whose task came from the script, from each rule, none, and those w
 `ps4/fixtures/56578/scripts/known-orders.tsv` holds, from 56578 reference notes (one source), the objective and task a squad is placed with,
 as row indices; `-1` is "placed with none". It is the first rule after the script's own `set_objective` / `set_task`, needs no other knob,
 and a squad placed with none gets no order from any later rule. A script that names another objective than the table's falls to the rules
-of the other sections, except that a squad placed with none never gets a task from the nearest-area table. Only placement orders are listed, not later changes. Offline: nothing here says a squad moves.
+of the other sections, except that a squad placed with none never gets a task from the nearest-area table. Only placement orders are listed, not later changes.
+Some rows are not from the notes: they are the first order one or more live captures of the original (build 51539) show for a squad, taken where every
+capture of it agrees and the order's influencer is that of the same task index in 56578. Offline: nothing here says a squad moves.
 
 ## Nearest-area orders (`D1_SCRIPTS_NEAREST_ORDERS=1` or a table path; off when unset, on in the full-game profile and on our servers)
 
