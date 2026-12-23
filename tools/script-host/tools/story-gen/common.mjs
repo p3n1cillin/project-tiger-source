@@ -31,6 +31,32 @@ export function listenerBind(world, phaseBundle, phase, placement, listener, pla
 
 // opts.disarm: the comment says the script clears the flag after the use (the worlds whose generators do so); opts.listener: the class also
 // has bind_listener (and says so). The other worlds' text is unchanged.
+// A console in a bundle that is not the phase's own: the instance and what the mission calls on it (the mission does the
+// waiting: a bundle's threads stop when the party leaves its slice).
+export const consoleEncounter = (world, bundle, id, placement, header) => ({
+  bundle, id, header,
+  extraDecls: [`${world}_interact ${placement}`],
+  body: () => consoleDefs(placement),
+});
+export const consoleDefs = (placement) => `def arm_console():
+    ${placement}.arm()
+
+def console_used():
+    return ${placement}.used()
+
+def disarm_console():
+    ${placement}.disarm()`;
+export const consoleWait = (bundle, cap = 180) => `${bundle}.arm_console()
+sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unreported use never stops the mission
+${bundle}.disarm_console()`;
+
+// The same for a console at a place the phase used to end on. Nothing finishes while nobody is there: the wait for the place
+// (or an early use) has no limit; once there, the use is waited on 45 s at most.
+export const consoleAtPlace = (bundle, place) => `${bundle}.arm_console()
+sleep_until(${bundle}.console_used() or ${place})
+sleep_until_timeout(${bundle}.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
+${bundle}.disarm_console()`;
+
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}
 #
 # es\\${world}\\${world}_interact.esu

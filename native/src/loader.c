@@ -83,8 +83,11 @@ static const char* where(u64 addr, char* buf, size_t n) {
     Module* m = d1_module_by_addr(addr);
     if (m)
         snprintf(buf, n, "%s+0x%lx", m->name, (unsigned long)(addr - m->base));
+#ifdef _WIN32
+    else if (d1w_where(addr, buf, n)) return buf;
+#endif
     else
-        snprintf(buf, n, "0x%lx", (unsigned long)addr);
+        snprintf(buf, n, "0x%llx", (unsigned long long)addr);  // long is 32 bits on Windows
     return buf;
 }
 
@@ -905,7 +908,7 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
     for (int i = 0; i < 512 && shown < 12 && (u64)(sp + i + 1) <= stack_top; i++) {
         u64 v = sp[i];
         Module* m = d1_module_by_addr(v);
-        if (m && v > m->base + 0x10) {
+        if (m ? v > m->base + 0x10 : d1w_where(v, w, sizeof w)) {
             d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
             shown++;
         }

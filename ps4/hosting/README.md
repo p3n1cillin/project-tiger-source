@@ -346,7 +346,8 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
    adjustable, not a measured requirement.
 3. The release copy must carry `tools/ps4_setup/d1-postgame-watch.py` (the repo's own tool replaces the host's copy of the
    watcher): publish a new release with `d1-release`.
-4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas`; the templates now name `${PRIVATE}/tower-areas` and
+4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas` (`d1-release` and `d1-autodeploy` run it at every publish; all
+   releases share these tables, so a rollback keeps them, and scripts from before 23 December need one run by hand); the templates now name `${PRIVATE}/tower-areas` and
    `${CACHE}/sensor-cache`.
 5. The Items button (flag `items.on`): publish a release (it now carries `tools/item_manager/index.html`), add `D1H_ITEMS_PORT=8777`
    to `/etc/d1-hosting.env` (optional, that is the default), create the flag file `items.on` in `D1H_FLAGS_DIR`, re-render

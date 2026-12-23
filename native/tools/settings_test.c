@@ -25,6 +25,15 @@ int main(void) {
         return 0;
     }
     assert(!strcmp(phase, "save") && g_set.fullscreen == -1);
+    // the launcher's "Show the frame rate" turns the stats box on
+    assert(g_set.stats == 0);
+    setenv("D1_OVERLAY", "1", 1);
+    d1_settings_load();
+    assert(g_set.stats == 2);
+    d1_settings_save();  // not kept: off in the launcher is off here
+    unsetenv("D1_OVERLAY");
+    d1_settings_load();
+    assert(g_set.stats == 0);
 
     d1_ui_toggle();
     g_set.fps = 120;

@@ -88,6 +88,18 @@ adopt_setting_names() {
     [[ -z "${D1_LAUNCHER_HEIGHT:-}" ]] || D1_HEIGHT="$D1_LAUNCHER_HEIGHT"
 }
 adopt_setting_names
+# "Match my monitor" (D1_FPS=monitor, the Windows launcher's word): the cap is the monitor's refresh rate minus 3, 30 to 1000, so the present queue
+# stays empty (monitorFpsCap in tools/launcher/src/session.cpp). The launcher gives the rate for each start (D1_LAUNCHER_MONITOR_HZ); without a
+# known one (this script run by hand, or 0 or 1) there is no cap and the session's default stays. The emulator only ever sees a number.
+resolve_monitor_fps() {
+    [[ "${D1_FPS:-}" == monitor ]] || return 0
+    local hz="${D1_LAUNCHER_MONITOR_HZ:-}" cap
+    unset D1_FPS
+    [[ "$hz" =~ ^[1-9][0-9]{0,4}$ ]] && (( hz > 1 )) || return 0
+    cap=$(( hz - 3 )); (( cap >= 30 )) || cap=30; (( cap <= 1000 )) || cap=1000
+    export D1_FPS="$cap"
+}
+resolve_monitor_fps
 # The Linux release zip: this file is <root>/linux/d1-linux.sh and <root>/bin/linux/ holds the servers and the emulator (an AppImage).
 # They are used unless D1_USE_OWN=1 (a developer testing their own build).
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -468,7 +480,7 @@ os.replace(tmp, path)
 PY
 }
 
-# The profile's emulator knobs ($1). The launcher's Settings are already in the environment and win over them (an empty one is skipped).
+# The profile's emulator knobs ($1), then the Discord ones: every start of the game goes through here. The launcher's Settings are already in the environment and win over them (an empty one is skipped).
 apply_emu_env() {
     local n kv k v chosen=()
     for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \
@@ -482,6 +494,32 @@ apply_emu_env() {
     for kv in ${chosen[@]+"${chosen[@]}"}; do export "$kv"; done
     # The PC layout off takes its mouse layers with it, as on Windows (the profile turns them on).
     [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
+    export_discord_knobs
+}
+
+# Discord rich presence (#474; the Windows launcher's Start-D1Session.ps1): the emulator shows "Project Tiger" with the session as its state
+# line. On unless the Settings switch "Show what I'm playing in Discord" (D1_LAUNCHER_DISCORD=0) is off; a D1_DISCORD, D1_DISCORD_STATE or
+# D1_DISCORD_APP_ID of the tester's own wins. An emulator build without these knobs ignores them. The state is named after the session
+# (orbit, Play together: "In orbit"; Mission 1: the picked activity's name from tools/launcher/activities.tsv, else "A Guardian Rises"; the Tower).
+discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
+    local name=""
+    case "${1:-}" in
+        orbit|together|test-together) printf '%s\n' "In orbit" ;;
+        tower) printf '%s\n' "The Tower" ;;
+        mission1)
+            if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
+                name="$(awk -F'\t' -v i="$2" '$1 == i { sub(/\r$/, "", $3); print $3; exit }' "$D1_SRC/tools/launcher/activities.tsv" 2>/dev/null)"
+            fi
+            printf '%s\n' "${name:-A Guardian Rises}" ;;
+    esac
+}
+export_discord_knobs() { # the session and activity of the caller (cmd_hosted's $session and $activity, cmd_run's $want)
+    if [[ "${D1_LAUNCHER_DISCORD:-}" == 0 ]]; then export D1_DISCORD=0
+    elif [[ -z "${D1_DISCORD:-}" ]]; then export D1_DISCORD=1; fi
+    if [[ -z "${D1_DISCORD_STATE:-}" ]]; then
+        local state; state="$(discord_state "${session:-${want:-}}" "${activity:-}")"
+        [[ -z "$state" ]] || export D1_DISCORD_STATE="$state"
+    fi
 }
 
 start_emulator() {
@@ -588,19 +626,16 @@ read_profile() {
 
 # Tower characters (#1091): the orbit session's world table names the Tower North hand list only, so the plaza's and the hangar's vendors are
 # missing when it goes to the Tower. Same steps as Start-D1Session.ps1: copy the fixtures' mission folder to the staging folder, make the
-# all-areas list with tools/ps4_setup/d1-tower-npcs.py, point the table's two Tower rows at it and set D1_AH_WORLD_TABLE and
+# all-areas list and the table that names it (and starts on the plaza) with tools/ps4_setup/d1-tower-npcs.py, and set D1_AH_WORLD_TABLE and
 # D1_AH_SENSOR_AUTHORITY. Returns 1 (and sets nothing) when anything is missing or fails.
 tower_npcs() { # $1 = the run folder
     local tool="$D1_SRC/tools/ps4_setup/d1-tower-npcs.py" fix="$D1_SRC/ps4/fixtures/56578" stage="$D1_DATA/staging/launcher"
-    local list=sensor-clients-city_tower_all-areas.txt old=sensor-clients-city_tower_default1-squads.txt table
+    local list=sensor-clients-city_tower_all-areas.txt table="$D1_DATA/staging/launcher/mission/world-table-cine-live.txt"
     [[ -f "$tool" ]] || { say "Tower characters: $tool is missing (update the checkout)"; return 1; }
     [[ -d "$fix/mission" ]] || return 1
     rm -rf "$stage/mission"; mkdir -p "$stage" || return 1
     cp -r "$fix/mission" "$stage/mission" || return 1
-    python3 -I "$tool" --out "$stage/mission/$list" --fixtures "$fix" >"$1/tower-npcs.log" 2>&1 || { say "Tower characters: d1-tower-npcs.py failed (see $1/tower-npcs.log)"; return 1; }
-    table="$stage/mission/world-table-cine-live.txt"
-    [[ "$(grep -o "$old" "$table" 2>/dev/null | wc -l)" == 2 ]] || { say "Tower characters: the Tower's list is not named twice in the world table (upstream's table changed?)"; return 1; }
-    sed -i "s/$old/$list/g" "$table" || return 1
+    python3 -I "$tool" --out "$stage/mission/$list" --orbit-table "$table" --fixtures "$fix" >"$1/tower-npcs.log" 2>&1 || { say "Tower characters: d1-tower-npcs.py failed (see $1/tower-npcs.log)"; return 1; }
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 

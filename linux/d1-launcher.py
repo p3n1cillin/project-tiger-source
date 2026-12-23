@@ -43,6 +43,7 @@ sys.path.insert(0, str(HERE))
 import d1_ui_bridge as bridge  # noqa: E402  (the web UI's bridge, no Qt)
 # One launcher for Linux and macOS: PLAT picks the runner script, the settings file and the release folders.
 MAC = sys.platform == "darwin"
+NET_KEY = "D1_MAC_NET" if MAC else "D1_LINUX_NET"  # the setting the platform's script reads
 PLAT = "macos" if MAC else "linux"
 SCRIPT_NAME = "d1-mac.sh" if MAC else "d1-linux.sh"
 # Release mode: the launcher sits in <release>/linux/ (or macos/) of the release zip, which carries its own servers
@@ -176,6 +177,17 @@ def write_env(updates):
         if k not in done and v != "":
             out.append(f"{k}={shlex.quote(v)}")
     CONF.write_text("\n".join(out) + "\n")
+
+
+def discord_on(env):
+    """Settings > Show what I'm playing in Discord: on unless the file says 0, in the setting or in an older D1_DISCORD (settingsFromKnobs in
+    the Windows launcher, and what export_discord_knobs in the start scripts does)."""
+    return env.get("D1_LAUNCHER_DISCORD") != "0" and env.get("D1_DISCORD") != "0"
+
+
+def discord_lines(on, old):
+    """The settings lines for that switch. Turning it on also removes a saved D1_DISCORD=0, which would keep it off."""
+    return {"D1_LAUNCHER_DISCORD": "" if on else "0", **({"D1_DISCORD": ""} if on and old.get("D1_DISCORD") == "0" else {})}
 
 
 def data_dir(env=None):
@@ -391,7 +403,7 @@ def emu_contained(env):
     has unpacked it; until then the CI-built one (which has both) is assumed."""
     if native_on(env):
         return (False, False)
-    net = env.get("D1_MAC_NET" if MAC else "D1_LINUX_NET", "auto")
+    net = env.get(NET_KEY, "auto")
     if net == "lab":
         return (False, False)
     b = env.get("D1_EMU_BIN") or ""
@@ -550,6 +562,7 @@ def failed_text(ans):
     return f"The servers gave an answer Destiny does not understand (status {ans['status']}). Try again in a little while."
 
 
+RENAME_BLOCKED = "Save your tester key first, in Other settings."      # the Servers page has no box for the key
 KEY_REFUSED_TEXT = ("The servers did not accept your tester key. Check that you pasted all of it, or get a new key: "
                     "type /tester-key in our Discord.")
 
@@ -657,13 +670,6 @@ def first_done():
 def write_first_marker():
     CONF_DIR.mkdir(parents=True, exist_ok=True)
     FIRST_MARK.write_text(time.strftime("%Y-%m-%d") + "\n")
-
-
-def clear_first_marker():
-    try:
-        FIRST_MARK.unlink()
-    except OSError:
-        pass
 
 
 class TowerMatcher:
@@ -1090,11 +1096,53 @@ def local_store_dir(script, session):
     will use: the session's profile may set its own (the full-game profile does), else D1_STORE_DIR, else the responder's default.
     None when the script cannot say."""
     try:
-        r = subprocess.run(["bash", str(script), "store-dir", session], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+        r = subprocess.run(["bash", str(script), "store-dir", session], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
+                           env={k: v for k, v in os.environ.items() if k != "D1_STORE_SUFFIX"})      # This PC's own, not the Test server's on This PC
     except (OSError, subprocess.SubprocessError):
         return None
     out = r.stdout.strip().splitlines()
     return Path(out[-1]) if r.returncode == 0 and out else None
+
+
+START_OVER_ASK = ("Your This PC Guardian (gear and progress) is set aside, and the next Play on This PC opens character creation. "
+                  "Nothing is deleted, and your Guardian on our servers stays as it is.")
+
+
+def start_over_store(w):
+    """(the player store of This PC's own Guardian, "", False) for "Start over on This PC", else (None, why not, whether that is a fault)."""
+    if w.proc is not None or (w.items_proc is not None and w.items_proc.state() != QProcess.ProcessState.NotRunning):
+        return None, "Close the game first. If you opened the item manager, close Destiny and open it again.", False
+    if w.script is None:
+        return None, f"The {SCRIPT_NAME} script was not found, so the This PC Guardian cannot be located.", False
+    if local_session_running(w.script):
+        return None, "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.", False
+    store = local_store_dir(w.script, "orbit")
+    if store is None:
+        return None, "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.", True
+    try:
+        empty = not store.is_dir() or not any(store.iterdir())
+    except OSError:
+        return None, "The Guardian's folder could not be read, so nothing was changed.", True
+    if empty:
+        return None, "No Guardian has been saved on This PC yet, so there is nothing to set aside.", False
+    return store, "", False
+
+
+def put_guardian_aside(store):
+    """The store renamed to <store>.<time> beside it; nothing is deleted. (the new path, "") or (None, why not)."""
+    aside = store.with_name(f"{store.name}.{time.strftime('%Y%m%d-%H%M%S')}")
+    try:
+        if aside.exists():
+            raise OSError("there is one already")
+        store.rename(aside)
+    except OSError:
+        return None, "The Guardian's folder could not be moved, so nothing was changed. Close every program that uses it and try again."
+    return aside, ""
+
+
+def start_over_done(aside):
+    where = "~/" + aside.relative_to(Path.home()).as_posix() if aside.is_relative_to(Path.home()) else str(aside)
+    return f"Done. Your Guardian is kept in {where}. The next Play on This PC opens character creation."
 
 
 def local_session_running(script):
@@ -3034,7 +3082,7 @@ class Launcher(QMainWindow):
         self.stage_timer.setSingleShot(True)
         self.stage_timer.timeout.connect(self.stage_in_background)
         self.start_background_work()
-        if read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and self.rb_local.isChecked():
+        if self.web is None and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and self.rb_local.isChecked():     # (with the web UI: ui_home_play)
             QTimer.singleShot(1500, lambda: self.start_items(quiet=True) if not self.items_running() else None)
 
     # ---------------------------------------------------------------- basics
@@ -3405,6 +3453,9 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
+        # "Start the item manager by itself", as on Windows: with a Test server Play on This PC, so it opens that server's own Guardian (D1_STORE_SUFFIX)
+        if mode == "test-this-pc" and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and not self.items_running():
+            self.start_items(quiet=True)
         if session == "test-together":                # a button of the Test server's card, never an entry of the session list
             self.on_play(shared=session)
         else:
@@ -3422,16 +3473,83 @@ class Launcher(QMainWindow):
     def ui_save_display(self, act):
         old = read_env()
         upd = with_older_names(bridge.display_to_env(act))
+        error = self.save_page(upd)
+        self.ui_send(bridge.display_message(read_env(), MAC, saved=not error, error=error))
+        if not error:
+            self.apply_render_size(old, upd)
+
+    # settings/get-controls and settings/save-controls: the Controls page, the same way
+    def ui_get_controls(self, act):
+        self.ui_send(bridge.controls_message(read_env()))
+
+    def ui_save_controls(self, act):
+        error = self.save_page(bridge.controls_to_env(act))
+        self.ui_send(bridge.controls_message(read_env(), saved=not error, error=error))
+
+    # settings/get-game and settings/save-game: the Game page, the same way
+    def ui_get_game(self, act, saved=False, error=""):
+        env = read_env()
+        self.ui_send(bridge.game_message(env, discord_on(env), native_folder(env) is not None, MAC, saved, error))
+
+    def ui_save_game(self, act):
+        error = self.save_page({**bridge.game_to_env(act), **discord_lines(act["discord"], read_env())})
+        self.ui_get_game(act, saved=not error, error=error)
+        self.refresh_all()              # without the emulator needs the Network step
+
+    # settings/get-servers, set-servers and rename-guardian: the Servers page; each applies at once. The page has no box
+    # for the tester key and is never given it
+    def ui_get_servers(self, act=None, notice="", error=""):
+        acct = read_account_cache()
+        self.ui_send(bridge.servers_message("local" if self.rb_local.isChecked() else "hosted", acct["name"] if acct else "",
+                                            "" if read_key() else RENAME_BLOCKED, notice, error))
+
+    def ui_set_servers(self, act):
+        if self.proc is not None or self.queue:
+            self.ui_get_servers(error="Stop the game first.")
+            return
+        (self.rb_local if act["servers"] == "local" else self.rb_hosted).setChecked(True)
+        self.qs.setValue("servers", act["servers"])
+        self.ui_push()
+        self.ui_get_servers(notice="Saved.")
+
+    def ui_rename_guardian(self, act):
+        key = read_key()
+        if not key:
+            self.ui_get_servers(error=RENAME_BLOCKED)
+            return
+
+        def answered(ans):
+            r = ans["result"] if ans else "unreachable"
+            if r == "ok":
+                self.set_account(ans["account"])
+                self.ui_get_servers(notice="Name changed.")
+            elif r == "rejected":
+                self.ui_get_servers(error=ans["message"])
+            elif r == "key_refused":
+                self.ui_get_servers(error="The servers did not accept your tester key. Check it in Other settings.")
+            else:
+                self.ui_get_servers(error=failed_text(ans or {"result": r}))
+        self.ui_call(account_request, ("PUT", key, act["name"]), answered)
+
+    def ui_start_over(self, act):           # settings/start-over: the page has asked "are you sure" (parse_action requires it)
+        store, why, _bad = start_over_store(self)
+        done = None
+        if store is not None:
+            done, why = put_guardian_aside(store)
+        if done:
+            self.say(f"This PC Guardian set aside: {done.name}")
+        self.ui_get_servers(notice=start_over_done(done) if done else "", error=why)
+
+    def save_page(self, upd):
+        """Write one settings page's keys; "" or why it did not work. The Qt Settings window then shows (and would save) the same values."""
         try:
             write_env(upd)
         except OSError as e:
-            self.say(f"settings: could not save the Display settings ({e.strerror})")
-            self.ui_send(bridge.display_message(old, MAC, error="The settings file could not be written."))
-            return
-        self.load_settings()                # the Settings window shows (and would save) the same values
+            self.say(f"settings: could not save ({e.strerror})")
+            return "The settings file could not be written."
+        self.load_settings()
         self.say(f"settings saved to {CONF}")
-        self.ui_send(bridge.display_message(read_env(), MAC, saved=True))
-        self.apply_render_size(old, upd)
+        return ""
 
     # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
@@ -3673,7 +3791,7 @@ class Launcher(QMainWindow):
             label_row(form, "Render size", self.size_choice)
             self.f["D1_FULLSCREEN"] = PillChoice([("Emulator default", ""), ("Windowed", "off"), ("Borderless", "borderless"), ("Exclusive", "exclusive")])
             label_row(form, "Window mode", self.f["D1_FULLSCREEN"])
-            self.f["D1_FPS"] = PillChoice([("Default", "")] + [(str(n), str(n)) for n in (30, 60, 90, 100, 120, 144, 165, 240)] + [("Uncapped", "0")])
+            self.f["D1_FPS"] = PillChoice([("Default", ""), ("Match my monitor", "monitor")] + [(str(n), str(n)) for n in (30, 60, 90, 100, 120, 144, 165, 240)] + [("Uncapped", "0")])
             label_row(form, "Frame rate target", self.f["D1_FPS"])
             self.f["D1_FPS_FAST_GUARD"] = PillChoice([("Off", ""), ("Quick guard", "1"), ("Keep game speed", "2")])
             self.f["D1_FPS_FAST_GUARD"].changed.connect(self.guard_changed)
@@ -3693,9 +3811,13 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_TOWER_NPCS"] = Switch()
             cl.addWidget(toggle_row("Tower characters", "On This PC, an Orbit session places the characters of all three Tower areas (the Cryptarch, "
                                     "the Postmaster, the Gunsmith...), not only Tower North's. On by default.", self.f["D1_LAUNCHER_TOWER_NPCS"]))
+            self.f["D1_LAUNCHER_DISCORD"] = Switch()
+            cl.addWidget(toggle_row("Show what I'm playing in Discord", "Discord rich presence: \"Playing Project Tiger\" with where you are "
+                                    "(In orbit, The Tower, a mission). Discord's own activity sharing must be on too. On by default.",
+                                    self.f["D1_LAUNCHER_DISCORD"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
-            cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
-                                    "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
+            cl.addWidget(toggle_row("Start the item manager with the launcher", "With a Test server Play on This PC, starts the item manager too "
+                                    "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             if native_folder(read_env()) is not None:
                 self.f["D1_LAUNCHER_NATIVE"] = Switch()
                 cl.addWidget(toggle_row("Run without the emulator (experimental)", "Plays with d1native, built from this source's native folder on the "
@@ -3782,14 +3904,6 @@ class Launcher(QMainWindow):
             b.clicked.connect(self.on_rename)
             gl.addWidget(b)
             label_row(form, "Guardian", gh)
-            sh = QWidget()
-            sl = QHBoxLayout(sh)
-            sl.setContentsMargins(0, 0, 0, 0)
-            b = QPushButton("Start over as a new Guardian...")
-            b.clicked.connect(self.on_start_over)
-            sl.addWidget(b)
-            sl.addStretch()
-            label_row(form, "First story", sh, "The next Play on This PC starts A Guardian Rises again.")
             lh = QWidget()
             ll = QHBoxLayout(lh)
             ll.setContentsMargins(0, 0, 0, 0)
@@ -3850,9 +3964,9 @@ class Launcher(QMainWindow):
             b = QPushButton("Find the source and emulator folders for me")
             b.clicked.connect(self.autodetect)
             form.addRow("", b)
-            self.f["D1_LINUX_NET"] = QComboBox()
-            self.f["D1_LINUX_NET"].addItems(["", "contained", "lab"])
-            label_row(form, "Network", self.f["D1_LINUX_NET"], "Blank = automatic (the emulator's own network, or the lab network on This PC).")
+            self.f[NET_KEY] = QComboBox()
+            self.f[NET_KEY].addItems(["", "contained", "lab"])
+            label_row(form, "Network", self.f[NET_KEY], "Blank = automatic (the emulator's own network, or the lab network on This PC).")
             cl.addWidget(self.dev_box)
             self.dev_row.setVisible(REL is not None)
             self.dev_toggle.toggled.connect(self.on_dev_toggle)
@@ -4076,6 +4190,7 @@ class Launcher(QMainWindow):
         if not REL and (not self.f["D1_SRC"].text() or not self.f["D1_EMU"].text()):
             self.autodetect(quiet=True)
         self.on_dev_toggle()
+        self.f["D1_LAUNCHER_DISCORD"].setChecked(discord_on(env))
         self.validate_paths()
         self.update_key_state()
 
@@ -4146,6 +4261,7 @@ class Launcher(QMainWindow):
             # the bundled source and emulator are found by themselves: keep old paths out of linux.env
             for k in ("D1_SRC", "D1_EMU", "D1_EMU_BIN", "D1_SERVER_BIN"):
                 upd[k] = ""
+        upd.update(discord_lines(self.f["D1_LAUNCHER_DISCORD"].isChecked(), old))
         width, _x, height = self.size_choice.value().partition("x")
         upd["D1_LAUNCHER_WIDTH"], upd["D1_LAUNCHER_HEIGHT"] = ("", "") if (width, height) == ("1920", "1080") else (width, height)   # 1920x1080 is the default: no line
         if not upd["D1_FPS_FAST_GUARD"]:
@@ -4369,6 +4485,9 @@ class Launcher(QMainWindow):
             self.hosted_run = ""                  # relay-items.txt of this start's run folder, once it says which one
             if self.hosted_items_port:
                 env.insert("D1_LAUNCHER_ITEMS_PORT", str(self.hosted_items_port))
+        env.remove("D1_LAUNCHER_MONITOR_HZ")
+        if self.screen() is not None:             # "Match my monitor": the monitor this window is on, read at each start
+            env.insert("D1_LAUNCHER_MONITOR_HZ", str(round(self.screen().refreshRate())))
         env.insert("PATH", f"{Path.home()}/.cargo/bin:" + env.value("PATH") + ":/usr/sbin:/sbin")
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(str(self.script.parent))
@@ -4512,9 +4631,7 @@ class Launcher(QMainWindow):
         if not w["matcher"].reached:
             return
         w["written"] = True
-        if w["start_over"]:
-            self.say("first story: the Tower was reached, but Start over was chosen during this session: the marker is not written")
-        elif not first_done():
+        if not first_done():
             write_first_marker()
             self.say("first story: the client reached the Tower; Play goes to Orbit from now on")
             self.update_card()
@@ -4587,7 +4704,7 @@ class Launcher(QMainWindow):
             if not quiet:
                 QMessageBox.warning(self, "Items", "Could not find where the game's data is. Set your game folder in Setup first.")
             else:
-                self.say("items: not started with the launcher (the game's data was not found; set the game folder in Setup)")
+                self.say("items: not started by itself (the game's data was not found; set the game folder in Setup)")
             return
         penv = QProcessEnvironment.systemEnvironment()
         for line in r.stdout.splitlines():
@@ -4633,7 +4750,7 @@ class Launcher(QMainWindow):
             return
         self.items_timer.stop()
         if getattr(self, "items_quiet", False):
-            self.say("items: the item manager is up (started with the launcher)")
+            self.say("items: the item manager is up (started by itself, Settings)")
             return
         QDesktopServices.openUrl(QUrl(self.items_url))
         self.set_banner("Item manager opened in your browser. It ends when this launcher closes.", "ok")
@@ -4731,53 +4848,22 @@ class Launcher(QMainWindow):
             QMessageBox.warning(self, "Guardian name", failed_text(ans))
         self.set_banner("Ready.", "ok")
 
-    def on_start_over(self):
-        if QMessageBox.question(self, "Start over as a new Guardian?",
-                                "Play on This PC will start A Guardian Rises again. Your Guardian and progress on our servers are kept.") \
-                != QMessageBox.StandardButton.Yes:
-            return
-        clear_first_marker()
-        if self.watch is not None:
-            self.watch["start_over"] = True       # a first-story session that is running must not write the marker again
-        self.say("first story: marker cleared (Start over as a new Guardian)")
-        self.set_banner("The next Play on This PC starts A Guardian Rises again.", "ok")
-        self.update_card()
-
     def on_start_over_local(self):
-        """Put the This PC Guardian (the responder's player store) aside, so the next This PC run starts with no Guardian: the game offers its
-        character creation again. Nothing is deleted."""
-        if self.proc is not None or self.items_proc is not None:
-            QMessageBox.information(self, "Start over on This PC", "Stop the game and the item manager first.")
-            return
-        if self.script is None:
-            QMessageBox.information(self, "Start over on This PC", "The d1-linux.sh script was not found, so the This PC Guardian cannot be located.")
-            return
-        if local_session_running(self.script):
-            QMessageBox.information(self, "Start over on This PC", "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.")
-            return
-        session = self.session.currentData()
-        if session == "auto":
-            session = "orbit" if first_done() else "mission1"
-        store = local_store_dir(self.script, session)
+        """The Settings window's button: the same steps as the Servers page (ui_start_over), with its question in a message box."""
+        title = "Start over on This PC"
+        store, why, bad = start_over_store(self)
         if store is None:
-            QMessageBox.warning(self, "Start over on This PC", "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.")
+            (QMessageBox.warning if bad else QMessageBox.information)(self, title, why)
             return
-        if not store.is_dir() or not any(store.iterdir()):
-            QMessageBox.information(self, "Start over on This PC", "No Guardian has been saved on This PC yet, so there is nothing to put aside.")
+        yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+        if QMessageBox.question(self, title + "?", START_OVER_ASK, yes | no, no) != yes:          # Enter keeps the Guardian, as on the page
             return
-        aside = store.with_name(f"{store.name}.{time.strftime('%Y%m%d-%H%M%S')}")
-        if QMessageBox.question(self, "Start over on This PC?",
-                                "Your This PC Guardian (gear and progress) is put aside in the folder\n" + str(aside) + "\nand the next Play on This PC starts with no Guardian"
-                                + ": the game's character creation opens."
-                                + "\nNothing is deleted; move the folder back to return to that Guardian.") != QMessageBox.StandardButton.Yes:
+        done, why = put_guardian_aside(store)
+        if not done:
+            QMessageBox.warning(self, title, why)
             return
-        try:
-            store.rename(aside)
-        except OSError as e:
-            QMessageBox.warning(self, "Start over on This PC", f"The folder could not be moved: {e}")
-            return
-        self.say(f"This PC Guardian put aside: {aside.name}")
-        self.set_banner("Done. The next Play on This PC starts with no Guardian.", "ok")
+        self.say(f"This PC Guardian set aside: {done.name}")
+        self.set_banner(start_over_done(done), "ok")
 
     def retry_play(self, item):
         if self.proc is None and not self.stopping and self.full_retries and not self.queue:
@@ -4932,7 +5018,7 @@ class Launcher(QMainWindow):
                 return
         # a Mission 1 start before the first story is done is watched for the Tower (the marker is written when the log shows it)
         # (an activity from Missions & strikes does not touch the marker: the Windows launcher's rule)
-        self.watch = {"matcher": TowerMatcher(), "path": None, "pos": 0, "start_over": False, "written": False} \
+        self.watch = {"matcher": TowerMatcher(), "path": None, "pos": 0, "written": False} \
             if session == "mission1" and not first_done() and not activity else None
         if hosted and activity:
             items.append((f"Play: project's servers, {session} activity {activity}", self.script_cmd("hosted", session, str(activity))))

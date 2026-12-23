@@ -301,6 +301,13 @@ def native_script(env=None):
         f"D1_SRC={q(env.get('D1_SRC') or str(tiger))}",
         f"D1_EMU={q(env.get('D1_EMU') or str(D1N_HOME))}",
         'D1_EMU_BIN="$D1N_HOME/d1native-emu.sh"',
+        # Native Wayland, except on NVIDIA: nothing falls back to X11 if Vulkan can't use the Wayland window, so
+        # the release script's XWayland choice stays there. Both SDL spellings of the player's own setting win.
+        'if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SDL_VIDEODRIVER:-}" ]]; then',
+        '    if [[ -n "${SDL_VIDEO_DRIVER:-}" || ! -d /proc/driver/nvidia ]]; then',
+        '        export SDL_VIDEODRIVER="${SDL_VIDEO_DRIVER:-wayland,x11}"',
+        '    fi',
+        'fi',
     ]
     if env.get("D1_SERVER_BIN"):
         block.append(f"D1_SERVER_BIN={q(env['D1_SERVER_BIN'])}")

@@ -68,7 +68,8 @@ void d1_settings_default_mouse(void) {
     g_set.invert_y = 0;
 }
 
-static void path(char* out, size_t n) { snprintf(out, n, "%s/settings.ini", g_userdir ? g_userdir : "."); }
+// loader.c stores the user directory in 4096 bytes (including its terminator).
+enum { SETTINGS_PATH_CAP = 4096 + 32 };
 
 static const char* envs(const char* a, const char* b) {
     const char* e = getenv(a);
@@ -76,6 +77,7 @@ static const char* envs(const char* a, const char* b) {
     return e && *e ? e : NULL;
 }
 
+static int stats_env;  // the stats box is on because the launcher says so
 void d1_settings_load(void) {
     g_set.fps = 60;
     g_set.fps_guard = 1;
@@ -88,9 +90,9 @@ void d1_settings_load(void) {
     g_set.stats = 0;
     d1_settings_default_mouse();
     d1_settings_default_keys();
-    char p[512];
-    path(p, sizeof p);
-    FILE* f = fopen(p, "r");
+    char p[SETTINGS_PATH_CAP];
+    int n = snprintf(p, sizeof p, "%s/settings.ini", g_userdir ? g_userdir : ".");
+    FILE* f = n >= 0 && (size_t)n < sizeof p ? fopen(p, "r") : NULL;
     int have_fps = 0;
     if (f) {
         char line[256];
@@ -134,6 +136,9 @@ void d1_settings_load(void) {
     if ((e = envs("D1_MOUSE_ADS_SENS", NULL))) g_set.ads_mult = (float)atof(e);
     if ((e = envs("D1_MOUSE_INVERT_Y", NULL))) g_set.invert_y = *e != '0';
     if ((e = envs("D1_MOUSE", NULL))) g_set.mouse = *e != '0';
+    // the launcher's "Show the frame rate"; not saved, so turning it off there works
+    stats_env = (e = envs("D1_OVERLAY", NULL)) && *e != '0' && !g_set.stats;
+    if (stats_env) g_set.stats = 2;
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
@@ -146,9 +151,11 @@ void d1_settings_load(void) {
 }
 
 void d1_settings_save(void) {
-    char p[512], tmp[520];
-    path(p, sizeof p);
-    snprintf(tmp, sizeof tmp, "%s.tmp", p);
+    char p[SETTINGS_PATH_CAP], tmp[SETTINGS_PATH_CAP + 4];
+    int n = snprintf(p, sizeof p, "%s/settings.ini", g_userdir ? g_userdir : ".");
+    if (n < 0 || (size_t)n >= sizeof p) return;
+    memcpy(tmp, p, (size_t)n);
+    memcpy(tmp + n, ".tmp", sizeof ".tmp");
     FILE* f = fopen(tmp, "w");
     if (!f) { d1_log("[settings] could not open %s for writing", tmp); return; }
     fprintf(f, "# d1native settings (the F10 panel writes this file)\n");
@@ -159,7 +166,7 @@ void d1_settings_save(void) {
     fprintf(f, "teleport_distance = %.3f\n", g_set.teleport_distance);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
-    fprintf(f, "volume = %d\nstats = %d\n", g_set.volume, g_set.stats);
+    fprintf(f, "volume = %d\nstats = %d\n", g_set.volume, stats_env && g_set.stats == 2 ? 0 : g_set.stats);
     for (int i = 0; i < D1_NACT; i++) fprintf(f, "key.%d = %u %u   # %s\n", i, g_set.keys[i][0], g_set.keys[i][1], d1_actions[i].name);
     int failed = ferror(f);
     if (fclose(f) || failed || rename(tmp, p)) {

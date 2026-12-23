@@ -24,26 +24,66 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test build/event_queue_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test
+	./build/controls_replay_test
+	./build/sdl_lookup_test
 	./build/interp_test
 	./build/preview_test
 	./build/input_latency_test
+	./build/stage_key_test
+	./build/audio_port_lifetime_test
+	./build/swapchain_test
 	env -u D1_GCN_UNORM_PACK ./build/normalized_test
 	D1_GCN_UNORM_PACK=1 ./build/normalized_test unsigned
+	./build/event_queue_test
+	./build/np_id_test
+	./build/video_gamma_test
+	./build/render_guard_test
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	    env -u D1_NO_EARLYZ_OPT ./build/earlyz_test --dump "$$tmp"; \
+	    D1_NO_EARLYZ_OPT=1 ./build/earlyz_test no-earlyz --dump "$$tmp"; \
+	    if command -v spirv-val >/dev/null 2>&1; then \
+	        for f in "$$tmp"/*.spv; do spirv-val --target-env vulkan1.2 "$$f"; done; \
+	    fi
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	    env -i ./build/display_cap_test "$$tmp"
+
+build/event_queue_test: tools/event_queue_test.c src/hle_kernel.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
+
+build/np_id_test: tools/np_id_test.c src/hle_net.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+build/video_gamma_test: tools/video_gamma_test.c src/hle_gpu.c src/d1.h src/render_int.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
+
+build/render_guard_test: tools/render_guard_test.c src/loader.c src/d1guard.c src/detour.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/detour.c -pthread -ldl -lm
 
 build/display_cap_test: tools/display_cap_test.c src/settings.c src/settings.h src/d1.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $< src/settings.c -lm
 
+build/stage_key_test: tools/stage_key_test.c src/render_int.h src/d1.h src/gcn_translate.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
+
 build/input_latency_test: tools/input_latency_test.c src/d1mouse.c
 build/interp_test: tools/interp_test.c
-build/interp_test build/input_latency_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
+build/audio_port_lifetime_test: tools/audio_port_lifetime_test.c src/hle_av.c
+build/interp_test build/input_latency_test build/audio_port_lifetime_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ tools/$(@F).c -pthread -lm
 
 build/normalized_test: tools/normalized_test.c src/gcn.c src/gcn_translate.c src/spirv.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $^ -lm
+
+build/earlyz_test: tools/earlyz_test.c src/gcn.c src/gcn_translate.c src/spirv.c
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $^ -lm
 
@@ -110,9 +150,10 @@ check-settings: build/settings_test
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	cp d1native-emu.sh "$$tmp/"; cp $< "$$tmp/d1native"; \
 	for phase in save reload; do \
-	    env -i PATH="$$PATH" HOME="$$tmp" D1_FPS=60 D1_FPS60=1 D1_USER_NAME=test \
+	    env -i PATH="$$PATH" HOME="$$tmp" D1_GAMEMODE=0 D1_FPS=60 D1_FPS60=1 D1_USER_NAME=test \
 	        SETTINGS_TEST=$$phase bash "$$tmp/d1native-emu.sh" -g "$$tmp/eboot.bin"; \
 	done
+	bash tools/gamemode_test.sh
 
 build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.h src/ui.h src/d1.h
 	@mkdir -p build
@@ -122,7 +163,83 @@ build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.
 xlate_vktest: tools/xlate_vktest.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h
 	$(CC) -O2 -g -std=gnu11 -Wall -Wextra -Wno-missing-field-initializers -o $@ tools/xlate_vktest.c $(XLATE) -lvulkan -lm
 
+build/controls_replay_test: tools/controls_replay_test.c src/input.c src/d1.h src/settings.h src/ui.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+build/sdl_lookup_test: tools/sdl_lookup_test.c src/input.c src/d1.h src/settings.h src/ui.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+build/swapchain_test: tools/swapchain_test.c src/vk.c src/vk_int.h src/d1.h src/settings.h src/ui.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+# needs a Vulkan device (lavapipe works), so not part of check-interp
+fsr_test: tools/fsr_test.c src/fsr.c src/spirv.c src/fsr.h src/spirv.h
+	$(CC) $(CPPFLAGS) -O2 -g -std=gnu11 -Wall -Wextra -Wno-missing-field-initializers -o $@ tools/fsr_test.c src/fsr.c src/spirv.c -lvulkan -lm
+
 clean:
-	rm -rf build d1native gcndis gcnxlate xlate_vktest
+	rm -rf build d1native gcndis gcnxlate xlate_vktest fsr_test
 
 .PHONY: all clean
+
+# Discover offline programs by convention. New standalone tests need no registration;
+# add a build rule for extra sources or a run rule for a special fixture. longjmp_test
+# requires a private libc.prx. lock_test checks Win32 semantics, not POSIX locks.
+CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
+# run by check-interp and check-settings on Linux, with rules of their own above
+CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test earlyz_test event_queue_test input_latency_test interp_test \
+    normalized_test np_id_test preview_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test
+CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
+ifeq ($(CHECK_PLATFORM),windows)
+# These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
+CHECK_SKIP := longjmp_test fsr_test xlate_vktest settings_path_test http_body_test shader_lookup_test shader_reuse_test $(filter-out preview_test,$(CHECK_INTERP))
+CHECK_SUFFIX := .exe
+CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
+CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
+else ifeq ($(CHECK_PLATFORM),linux)
+CHECK_SKIP := longjmp_test lock_test $(CHECK_INTERP)
+# Keep the existing multi-mode and fresh-directory runners.
+check: check-interp check-settings
+else
+$(error unsupported CHECK_PLATFORM=$(CHECK_PLATFORM))
+endif
+
+CHECK_NAMES := $(filter-out $(CHECK_SKIP),$(CHECK_TESTS))
+CHECK_RUNS := $(addprefix run-offline-,$(CHECK_NAMES))
+.PHONY: check $(CHECK_RUNS)
+check: $(CHECK_RUNS)
+$(filter-out run-offline-xlate_vktest run-offline-settings_path_test,$(CHECK_RUNS)): run-offline-%: build/check/%$(CHECK_SUFFIX)
+	./$<
+
+run-offline-xlate_vktest: xlate_vktest
+	./$<
+
+run-offline-settings_path_test: build/check/settings_path_test
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; env -i ./$< "$$tmp"
+
+# Changes to embedded implementation files must rebuild the corresponding tests.
+build/check/http_body_test: src/hle_net.c
+build/check/shader_lookup_test: src/render.c
+build/check/pad_select_test$(CHECK_SUFFIX): src/pad_select.h
+# Same-translation-unit tests retain only the offline functions they exercise.
+build/check/http_body_test build/check/render_guard_test build/check/shader_lookup_test build/check/shader_reuse_test: CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections
+build/check/render_guard_test: CHECK_SOURCES := src/detour.c
+build/check/render_guard_test: CHECK_LIBS := -pthread -ldl
+build/check/render_guard_test: src/loader.c src/d1guard.c src/detour.c src/d1.h
+build/check/shader_reuse_test: CHECK_SOURCES := $(XLATE)
+build/check/shader_reuse_test: CHECK_LIBS := -pthread
+build/check/shader_reuse_test: src/render.c src/render_int.h src/d1.h src/gcn.h src/gcn_translate.h src/spirv.h $(XLATE)
+build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_EXTRA := -DGCN_TILE_REFERENCE
+build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_SOURCES := src/gcn_tile.c
+build/check/gcn_tile_test$(CHECK_SUFFIX): src/gcn_tile.c src/gcn_tile.h
+build/check/settings_path_test: CHECK_SOURCES := src/settings.c
+build/check/settings_path_test: src/settings.c src/settings.h
+build/check/fsr_test: CHECK_SOURCES := src/fsr.c src/spirv.c
+build/check/fsr_test: CHECK_LIBS := -lvulkan
+build/check/fsr_test: src/fsr.c src/spirv.c
+
+build/check/%$(CHECK_SUFFIX): tools/%.c
+	@mkdir -p build/check
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(CHECK_WIN_FLAGS) $(CHECK_EXTRA) -o $@ $< $(CHECK_SOURCES) $(CHECK_LIBS) $(CHECK_WIN_LIBS) -lm
