@@ -6,6 +6,7 @@
 #include "drawq.h"
 #include <stdlib.h>
 #include <immintrin.h>
+#include <string.h>
 
 #define DQ_STEP 4096  // positions are published every so many bytes: per message the cache lines would only bounce
 #define DQ_SPINS 400  // looks before going to sleep: some microseconds, less than a sleep and a wake cost
