@@ -72,6 +72,8 @@ mkdir "$dst"
 # copy everything except the Windows-only parts and anything that must not ship
 ( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers \
       --exclude=./SHA256SUMS.txt --exclude='*.pkg' --exclude=eboot.bin --exclude='*.key' --exclude='tester-key*' . ) | ( cd "$dst" && tar -xf - )
+# the base was packed on Windows, which keeps no run permission: without it the launcher hides "Run without an emulator"
+find "$dst" -name '*.sh' -exec chmod 755 {} +
 # refuse to ship anything that looks like game data or a credential
 bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg' -o -name 'tester-key*' -o -name 'install-id*' \) | head -5)
 [[ -z "$bad" ]] || die "refusing to ship: $bad"
