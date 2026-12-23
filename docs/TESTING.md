@@ -515,3 +515,5 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
 `cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
 rows is shown only by a lab run.
+
+Contributor walkthroughs: [turn footage into an enemy order](dev/video-to-enemy-order.md) and [add a native regression test](dev/native-regression-test.md).
