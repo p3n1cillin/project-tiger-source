@@ -3097,7 +3097,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     int ur = tex_upload(x, t, type, &L, src);
     if (!ur && !had) sum = tex_sum(src, L.total);
     if (ur == -1 && !had) { x->size = 0; note_unsupported((t[1] >> 20) & 0x3f, (t[1] >> 26) & 0xf, 99, type); }
-    if (ur) return had ? x->view : VK_NULL_HANDLE;
+    if (ur) return had ? tex_shown(x) : VK_NULL_HANDLE;
     x->sum = sum;
     x->dirty = 0;
     if (had) D.tex_reuploads++;
