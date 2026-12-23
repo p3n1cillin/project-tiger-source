@@ -4225,7 +4225,8 @@ fn write_push(encoded: &[u8]) -> anyhow::Result<()> {
 /// Wait (up to 120 s) until the client took the last profile push (`D1_PROFILE_PUSH_FILE` gone).
 pub fn wait_for_push_taken() {
     if let Some(push) = profile_push_file() {
-        for _ in 0..1200 {
+        // Two minutes; in the tests nobody may be there to take it, and the others wait for that test.
+        for _ in 0..if cfg!(test) { 20 } else { 1200 } {
             if !push.exists() {
                 break;
             }
