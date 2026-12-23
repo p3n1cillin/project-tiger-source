@@ -45,7 +45,7 @@ const ROUTE = [
 const BUTTON = 4070320160; // sp_placement_button._object, its importIdent in the content rows
 
 describe("Shrine of Oryx, a party that runs past enemies (replay, assist off)", { skip }, () => {
-  it("ends with only the baron killed before the reactor, and every group on the way was placed", async () => {
+  for (const [how, way] of [["", ROUTE], [", also when the chamber's volume is never reported", ROUTE.filter((r) => r[2] !== "pt_chamber")]]) it(`ends with only the baron killed before the reactor, and every group on the way was placed${how}`, async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesPathFor(W, process.env));
     const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
@@ -82,7 +82,7 @@ describe("Shrine of Oryx, a party that runs past enemies (replay, assist off)", 
     };
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
-    const route = [...ROUTE];
+    const route = [...way];
     for (let tick = 1; tick <= 600 * session.tickHz && !phases.includes("phase_reactor_final"); tick++) {
       take(session.handle({ now: tick, type: "tick" }));
       while (dying.length && session.runtime.now >= dying[0][0]) report(0x879f48fa, dying.shift()[1], 0);

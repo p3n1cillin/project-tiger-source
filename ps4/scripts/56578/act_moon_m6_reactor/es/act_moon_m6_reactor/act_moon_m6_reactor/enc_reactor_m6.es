@@ -17,6 +17,7 @@
 # groups (the rows list no children).
 
 @activity_bundle("enc_reactor_m6")
+bool at_reactor = false
 bool chamber_done = false
 bool boss_done = false
 trigger_volume tv_entry
@@ -247,10 +248,14 @@ script sc_storage():
     sq_storage_ogre.set_task("0x4593F72A")  # ours (name match)
     sq_storage_ogre.place()
 
+# The phase's goto is over: the chamber's troopers stand even when neither chamber volume was ever reported.
+def reactor_reached():
+    at_reactor = true
+
 script sc_chamber():
     pt_chamber_approach.reset()
     pt_chamber.reset()
-    sleep_until(pt_chamber_approach.is_triggered() or pt_chamber.is_triggered())
+    sleep_until(at_reactor or pt_chamber_approach.is_triggered() or pt_chamber.is_triggered())
     place_squads([sq_chamber_trooper_a, sq_chamber_trooper_b], [])
     sleep_until(squads_dead([sq_chamber_trooper_a, sq_chamber_trooper_b], []))
     chamber_done = true

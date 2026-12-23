@@ -26,6 +26,7 @@ script main():
     enc_reactor_m6.open_doors()  # stand-in (ours): opened when the area's objective starts
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
+    enc_reactor_m6.reactor_reached()
     sp_objective_kill.announce()
     sleep_until(enc_reactor_m6.kill_cleared())
     sp_objective_kill.finish()

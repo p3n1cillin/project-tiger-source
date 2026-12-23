@@ -99,6 +99,7 @@ sp_objective_exit.finish()`,
 sp_objective_goto.announce()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
+${RE}.reactor_reached()
 sp_objective_kill.announce()
 sleep_until(${RE}.kill_cleared())
 sp_objective_kill.finish()
@@ -254,7 +255,7 @@ script sc_reactor():
       header: `The reactor: the encounter of phase_reactor, phase_reactor_darkness and phase_reactor_final, in the bundle ${RE} (slice set 72). The entry, foyer and storage squads (the foyer's knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written: the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the boss and clear filters, the action points, the kill volume, the announce sequences and the squad groups (the rows list no children).`,
       extraDecls: [`${W}_interact sp_placement_button`, `${W}_specops sp_specops_reactor`],
       body(e) {
-        e.bools.push("chamber_done = false", "boss_done = false");
+        e.bools.push("at_reactor = false", "chamber_done = false", "boss_done = false");
         e.trig("pt_entry", "pt_foyer", "pt_storage", "pt_chamber_approach", "pt_chamber");
         e.member("sq_boss__knight_ultra");
         return `def begin_kill():
@@ -278,8 +279,12 @@ script sc_storage():
     sleep_until(pt_storage.is_triggered())
     ${e.P(/^sq_storage_/)}
 
+# The phase's goto is over: the chamber's troopers stand even when neither chamber volume was ever reported.
+def reactor_reached():
+    at_reactor = true
+
 script sc_chamber():
-    sleep_until(pt_chamber_approach.is_triggered() or pt_chamber.is_triggered())
+    sleep_until(at_reactor or pt_chamber_approach.is_triggered() or pt_chamber.is_triggered())
     ${e.P(/^sq_chamber_/)}
     sleep_until(${e.D(/^sq_chamber_/)})
     chamber_done = true
