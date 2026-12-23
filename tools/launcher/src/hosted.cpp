@@ -877,7 +877,7 @@ std::string sessionEndedText(SessionEnd kind) {
         case SessionEnd::UnknownKey:
             return "Our servers no longer accept your tester key, so the connection could not be made again. Please ask in the Discord.";
         case SessionEnd::ServerFull:
-            return "The connection to our servers was lost, and the servers were full or being updated when it tried to come back. Press Play to wait until they take you in.";
+            return "The connection to our servers was lost, and the servers were full or being updated when it tried to come back. Press Play to wait for a place.";
         case SessionEnd::Other:
             return "The connection to our servers ended and could not be made again. Press Play to start again.";
         case SessionEnd::Normal: break;
