@@ -1253,7 +1253,7 @@ static int snap_vsharp(u32* v) {
         room = end - base;  // at least what the dump wrote; more if the memory after it is valid
     }
     if (!room) return 0;
-    if (d1_split ? pend_hit(base, 16) : D.ndma && dma_dst_overlap(base, 16)) return 0;  // a DMA copy into it is still to run
+    if (d1_split ? d1_draw_dma_overlap(base, 16) : D.ndma && dma_dst_overlap(base, 16)) return 0;  // a DMA copy into it is still to run
     u32 stride = (v[1] >> 16) & 0x3fff;
     u64 bytes = (u64)v[2] * (stride ? stride : 1);
     if (!bytes) return 0;
