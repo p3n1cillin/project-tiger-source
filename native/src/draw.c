@@ -1663,7 +1663,7 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
 }
 
 // ------------------------------------------------------------------------------------------
-// The split (D1_DRAW_SPLIT=1; hle_gpu.c has the queue). The thread that reads the command stream (the reader) also
+// The split (D1_DRAW_SPLIT=0 turns it off; hle_gpu.c has the queue). The thread that reads the command stream (the reader) also
 // makes every read of memory the game or the constant engine may change soon, where it always was made: descriptors,
 // tables, flattened loads, copies of stream buffers. What it found goes to a second thread (the recorder), which does
 // everything else in the same order: targets, passes, textures, pipelines, commands, submits, labels, interrupts and
