@@ -600,6 +600,17 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
         }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
+        # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware
+        # watcher of the hosted sets, not d1-agr-postgame-watch.ps1 (its fixture profiles would replace a saved Guardian).
+        if ($code -eq 0 -and $Session -eq 'orbit' -and -not $Hosted) {
+            $run = Get-ChildItem -LiteralPath (Join-Path (Get-Loc Staging) 'full-game') -Directory -Filter "*-$Name" -ErrorAction SilentlyContinue |
+                Sort-Object Name | Select-Object -Last 1
+            if ($python -and $run) {
+                $watch = @('-I', (Join-Path $Setup 'd1-postgame-watch.py'), $run.FullName, (Join-Path $run.FullName 'boot'), (Get-Loc Fixtures), '0')
+                Start-Process -FilePath $python -WindowStyle Hidden -ArgumentList @($watch | ForEach-Object { ConvertTo-D1ProcessArg $_ }) | Out-Null
+            }
+            else { Write-Warning 'The screens after A Guardian Rises will stay empty: no Python or no run folder for the post-game watch.' }
+        }
         # d1-full-game.ps1 returns once the boot is started: hosted, wait here for the relay's answer (ready, or the refusal) before the session is over.
         if ($code -eq 0) { Exit-Session 0 420 } else { Exit-Session $code }
     }

@@ -742,6 +742,7 @@ EOF
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
     local ah_args=(serve --bind "$HOST_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
+    local ah_pid=$!
     write_pidfile
     say "waiting for the servers and the activity host (up to 30 minutes: a mission schedule is encoded first; a progress line every 10 s)..."
     local ok=0 t=0 seen="" x
@@ -762,6 +763,12 @@ EOF
         die "servers not reachable after ${t}s; send the lines above and: tail -n 20 \"$out/responder.log\""
     fi
     say "servers up after ${t}s."
+    # A Guardian Rises' post-game screens in an Orbit session, as on Our servers. It ends with the activity host.
+    if [[ "$want" == orbit ]]; then
+        python3 -I "$D1_SRC/tools/ps4_setup/d1-postgame-watch.py" "$out" "$out" "$D1_SRC/ps4/fixtures/56578" "$ah_pid" \
+            </dev/null >>"$out/postgame-watch.err.log" 2>&1 & pids+=($!)
+        write_pidfile
+    fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}; network: $NET). Starting the game; press X at the title."
