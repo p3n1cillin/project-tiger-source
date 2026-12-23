@@ -297,7 +297,7 @@ class SessionScript(unittest.TestCase):
     def test_tower_characters_variant_stages_the_list_and_swaps_the_world_table(self):
         text = self._dry("tower", "D1_LAUNCHER_TOWER_NPCS=1\n")
         self.assertIn("d1-tower-npcs.py", text)
-        self.assertIn("world-table-cine-live.txt", text)
+        self.assertRegex(text, r"--orbit-table \S+world-table-cine-live\.txt")
         self.assertIn("D1_AH_SENSOR_AUTHORITY=3,1,0", text)
         self.assertIn("sensor-clients-city_tower_all-areas.txt", text)
         if not (ROOT / "tools" / "ps4_setup" / "d1-tower-npcs.py").is_file():
@@ -334,10 +334,6 @@ class SessionScript(unittest.TestCase):
         self.assertTrue((ROOT / "ps4" / "patches" / "CUSA00219-56578-lab-orbit-60hz.xml").is_file())
         self.assertIn("-lab-orbit-60hz.xml", self._dry("tower", "D1_LAUNCHER_FPS60=1\n"))
         self.assertNotIn("-lab-orbit-60hz.xml", self._dry("tower", "D1_FPS=120\n"))
-
-    def test_the_tower_rows_the_variant_swaps_exist_twice(self):
-        table = (ROOT / "ps4" / "fixtures" / "56578" / "mission" / "world-table-cine-live.txt").read_text(encoding="utf-8")
-        self.assertEqual(table.count("sensor-clients-city_tower_default1-squads.txt"), 2)
 
     def test_the_start_phase_table_has_the_row_the_tower_session_extends(self):
         table = (ROOT / "ps4" / "fixtures" / "56578" / "scripts" / "activities.txt").read_text(encoding="utf-8")
@@ -411,6 +407,16 @@ class SessionScript(unittest.TestCase):
                 # the generated profile includes the session profile by a relative name (the lab's @include takes no blanks)
                 self.assertIn("@include ../session-" + ("tower" if session == "tower" else "base") + ".env", text)
                 self.assertRegex(text, r"D1_FPS\s+=\s+120")           # d1-full-game.ps1 read the generated profile
+
+
+class LauncherSettingsSave(unittest.TestCase):
+    """Save on the ImGui Settings screen (Windows only code, so checked by its text; the knob round trip is in tests/launcher_tests.cpp)."""
+
+    def test_save_starts_from_the_file_so_a_setting_without_a_row_keeps_its_value(self):
+        src = (LAUNCHER / "src" / "destiny_settings.cpp").read_text(encoding="utf-8")
+        save = src[src.index("std::string save() {"):]
+        save = save[:save.index("\n}\n")]
+        self.assertIn("d1l::LauncherSettings v = d1l::settingsFromKnobs(s.knobs);", save)      # from defaults, Save blanked D1_LAUNCHER_LANGUAGE
 
 
 class LauncherTerms(unittest.TestCase):

@@ -30,7 +30,7 @@
 #
 # Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env (KEY=VALUE lines):
 #   D1_GAME        the base dump folder (holds eboot.bin, sce_sys, packages)
-#   D1_UPDATE      the update folder (default: $D1_GAME-UPDATE)
+#   D1_UPDATE      the update folder (default: $D1_GAME-UPDATE, or $D1_GAME-patch when only that is there)
 #   D1_SRC         the project-tiger-source checkout (or the release folder that holds tools/ and ps4/)
 #   D1_EMU         the folder holding the built shadps4 (the build folder)
 #   D1_DATA        where generated files and run folders go (default ${XDG_DATA_HOME:-~/.local/share}/D1Reimagined)
@@ -39,7 +39,8 @@
 #                  into $D1_DATA/appimage/ and started from there, so stopping it stops the game)
 #   D1_USE_OWN=1   inside the Linux release zip (a bin/linux/ folder next to this one's folder) the servers and the emulator of the
 #                  zip are used; this keeps your own D1_SRC, D1_EMU, D1_SERVER_BIN and D1_EMU_BIN instead
-#   D1_WIDTH / D1_HEIGHT   render size for config (e.g. 2560 / 1440; blank = 1920x1080)
+#   D1_LAUNCHER_WIDTH / D1_LAUNCHER_HEIGHT   render size for config (e.g. 2560 / 1440; blank = 1920x1080); the Windows launcher's names
+#                  (the older D1_WIDTH / D1_HEIGHT still work)
 #   D1_FPS, D1_FULLSCREEN, D1_OVERLAY, D1_FPS_FAST_GUARD, D1_FPS_FLOOR, D1_MOUSE_*, D1_KBM_PROMPTS, D1_PC_LAYOUT, D1_PAD_KEEP_KEYBOARD, D1_TELEPORT
 #                  passed on to the emulator when set (the launcher's Settings; D1_LINUX_EMU_ENV does the same by hand)
 #   D1_PLAYER_NAME the Guardian name a run signs in as (3 to 16 letters, digits, _ or -; default D1Guardian): users.json user 1000's
@@ -50,7 +51,7 @@
 #   D1_LAUNCHER_ITEMS_PORT=N  hosted: a free local port (1024-65535) for the item manager on our servers; the relay client listens on 127.0.0.1:N
 #                  when the server offers items and says so in RUN/relay-items.txt (N, none or cannot-bind). The launcher chooses it
 #   D1_LAUNCHER_TOWER_NPCS=0  This PC: turns off "Tower characters" (the characters of all three Tower areas, on by default)
-#   D1_FPS60=1     the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
+#   D1_LAUNCHER_FPS60=1   (the older D1_FPS60=1 still works) the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
 #                  transition has a confirmed crash (project issue 662)
 #
@@ -77,6 +78,28 @@ END='# <<< D1 local redirects'
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/d1reimagined"
 CONF="$CONF_DIR/linux.env"
 [[ -f "$CONF" ]] && set -a && . "$CONF" && set +a
+# One set of setting names on all three systems: the Windows launcher's (launcher.env). The older Linux names D1_FPS60, D1_WIDTH and
+# D1_HEIGHT still work when the new one is not set, so nobody loses a setting; the new one wins when both are.
+adopt_setting_names() {
+    if [[ -n "${D1_LAUNCHER_FPS60:-}" ]]; then
+        if [[ "$D1_LAUNCHER_FPS60" == 0 ]]; then D1_FPS60=""; else D1_FPS60=1; fi
+    fi
+    [[ -z "${D1_LAUNCHER_WIDTH:-}" ]] || D1_WIDTH="$D1_LAUNCHER_WIDTH"
+    [[ -z "${D1_LAUNCHER_HEIGHT:-}" ]] || D1_HEIGHT="$D1_LAUNCHER_HEIGHT"
+}
+adopt_setting_names
+# "Match my monitor" (D1_FPS=monitor, the Windows launcher's word): the cap is the monitor's refresh rate minus 3, 30 to 1000, so the present queue
+# stays empty (monitorFpsCap in tools/launcher/src/session.cpp). The launcher gives the rate for each start (D1_LAUNCHER_MONITOR_HZ); without a
+# known one (this script run by hand, or 0 or 1) there is no cap and the session's default stays. The emulator only ever sees a number.
+resolve_monitor_fps() {
+    [[ "${D1_FPS:-}" == monitor ]] || return 0
+    local hz="${D1_LAUNCHER_MONITOR_HZ:-}" cap
+    unset D1_FPS
+    [[ "$hz" =~ ^[1-9][0-9]{0,4}$ ]] && (( hz > 1 )) || return 0
+    cap=$(( hz - 3 )); (( cap >= 30 )) || cap=30; (( cap <= 1000 )) || cap=1000
+    export D1_FPS="$cap"
+}
+resolve_monitor_fps
 # The Linux release zip: this file is <root>/linux/d1-linux.sh and <root>/bin/linux/ holds the servers and the emulator (an AppImage).
 # They are used unless D1_USE_OWN=1 (a developer testing their own build).
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,6 +109,8 @@ if [[ -f "$_here/../RELEASE.txt" && -d "$_here/../bin/linux" && "${D1_USE_OWN:-}
 fi
 unset _here
 D1_DATA="${D1_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined}"
+D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
+if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
 # Absolute, symlink-free paths: the emulator is started after a cd, so a relative one would point somewhere else.
 for _v in D1_GAME D1_UPDATE D1_SRC D1_EMU D1_EMU_BIN D1_SERVER_BIN D1_DATA; do
@@ -160,6 +185,10 @@ choose_net() { # $1 = local (This PC: auto means lab) or hosted (auto means cont
     local want="${D1_LINUX_NET:-auto}" kind="${1:-local}"
     [[ "$want" != auto || "$kind" != local ]] || want=lab
     case "$want" in auto|contained|lab) ;; *) say "d1-linux: D1_LINUX_NET must be auto, contained or lab" >&2; return 1 ;; esac
+    if is_native_emu; then
+        [[ "$want" != contained ]] || { say "d1-linux: D1_LINUX_NET=contained does not go with d1native: it has no contained network on Linux. Remove D1_LINUX_NET (d1native then uses the lab network, net-up), or play with the emulator" >&2; return 1; }
+        return 0
+    fi
     if [[ "$want" != lab ]] && emu_has D1_NET_CONTAINED; then
         NET=contained; HOST_IP="$CONTAINED_HOST"
         if emu_has D1_NET_LOW_PORT_OFFSET; then OFFSET="$LOW_PORT_OFFSET"; fi
@@ -451,7 +480,7 @@ os.replace(tmp, path)
 PY
 }
 
-# The profile's emulator knobs ($1). The launcher's Settings are already in the environment and win over them (an empty one is skipped).
+# The profile's emulator knobs ($1), then the Discord ones: every start of the game goes through here. The launcher's Settings are already in the environment and win over them (an empty one is skipped).
 apply_emu_env() {
     local n kv k v chosen=()
     for n in D1_FPS D1_FULLSCREEN D1_OVERLAY D1_FPS_FAST_GUARD D1_FPS_FLOOR D1_MOUSE_LOOK_SENS D1_MOUSE_ADS_SENS \
@@ -465,6 +494,32 @@ apply_emu_env() {
     for kv in ${chosen[@]+"${chosen[@]}"}; do export "$kv"; done
     # The PC layout off takes its mouse layers with it, as on Windows (the profile turns them on).
     [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
+    export_discord_knobs
+}
+
+# Discord rich presence (#474; the Windows launcher's Start-D1Session.ps1): the emulator shows "Project Tiger" with the session as its state
+# line. On unless the Settings switch "Show what I'm playing in Discord" (D1_LAUNCHER_DISCORD=0) is off; a D1_DISCORD, D1_DISCORD_STATE or
+# D1_DISCORD_APP_ID of the tester's own wins. An emulator build without these knobs ignores them. The state is named after the session
+# (orbit, Play together: "In orbit"; Mission 1: the picked activity's name from tools/launcher/activities.tsv, else "A Guardian Rises"; the Tower).
+discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
+    local name=""
+    case "${1:-}" in
+        orbit|together|test-together) printf '%s\n' "In orbit" ;;
+        tower) printf '%s\n' "The Tower" ;;
+        mission1)
+            if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
+                name="$(awk -F'\t' -v i="$2" '$1 == i { sub(/\r$/, "", $3); print $3; exit }' "$D1_SRC/tools/launcher/activities.tsv" 2>/dev/null)"
+            fi
+            printf '%s\n' "${name:-A Guardian Rises}" ;;
+    esac
+}
+export_discord_knobs() { # the session and activity of the caller (cmd_hosted's $session and $activity, cmd_run's $want)
+    if [[ "${D1_LAUNCHER_DISCORD:-}" == 0 ]]; then export D1_DISCORD=0
+    elif [[ -z "${D1_DISCORD:-}" ]]; then export D1_DISCORD=1; fi
+    if [[ -z "${D1_DISCORD_STATE:-}" ]]; then
+        local state; state="$(discord_state "${session:-${want:-}}" "${activity:-}")"
+        [[ -z "$state" ]] || export D1_DISCORD_STATE="$state"
+    fi
 }
 
 start_emulator() {
@@ -475,6 +530,10 @@ start_emulator() {
     apply_language
     ( cd "$D1_EMU"
       apply_emu_env "$envfile"
+      # d1native-emu.sh looks for the update itself (<game>-UPDATE) unless it is told: this script may have found <game>-patch.
+      if is_native_emu; then export D1_UPDATE; fi
+      # Its button prompts have a setting of their own (F10), so the launcher's switch being off must be said: nothing set means that one decides.
+      [[ -z "${native_start:-}" ]] || export D1_KBM_PROMPTS="${D1_KBM_PROMPTS:-0}"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       if [[ "${D1_WIDTH:-}" =~ ^[0-9]+$ && "${D1_HEIGHT:-}" =~ ^[0-9]+$ ]] && ! [[ "$D1_WIDTH" == 1920 && "$D1_HEIGHT" == 1080 ]]; then
           export D1_VIDEO=1
@@ -569,19 +628,16 @@ read_profile() {
 
 # Tower characters (#1091): the orbit session's world table names the Tower North hand list only, so the plaza's and the hangar's vendors are
 # missing when it goes to the Tower. Same steps as Start-D1Session.ps1: copy the fixtures' mission folder to the staging folder, make the
-# all-areas list with tools/ps4_setup/d1-tower-npcs.py, point the table's two Tower rows at it and set D1_AH_WORLD_TABLE and
+# all-areas list and the table that names it (and starts on the plaza) with tools/ps4_setup/d1-tower-npcs.py, and set D1_AH_WORLD_TABLE and
 # D1_AH_SENSOR_AUTHORITY. Returns 1 (and sets nothing) when anything is missing or fails.
 tower_npcs() { # $1 = the run folder
     local tool="$D1_SRC/tools/ps4_setup/d1-tower-npcs.py" fix="$D1_SRC/ps4/fixtures/56578" stage="$D1_DATA/staging/launcher"
-    local list=sensor-clients-city_tower_all-areas.txt old=sensor-clients-city_tower_default1-squads.txt table
+    local list=sensor-clients-city_tower_all-areas.txt table="$D1_DATA/staging/launcher/mission/world-table-cine-live.txt"
     [[ -f "$tool" ]] || { say "Tower characters: $tool is missing (update the checkout)"; return 1; }
     [[ -d "$fix/mission" ]] || return 1
     rm -rf "$stage/mission"; mkdir -p "$stage" || return 1
     cp -r "$fix/mission" "$stage/mission" || return 1
-    python3 -I "$tool" --out "$stage/mission/$list" --fixtures "$fix" >"$1/tower-npcs.log" 2>&1 || { say "Tower characters: d1-tower-npcs.py failed (see $1/tower-npcs.log)"; return 1; }
-    table="$stage/mission/world-table-cine-live.txt"
-    [[ "$(grep -o "$old" "$table" 2>/dev/null | wc -l)" == 2 ]] || { say "Tower characters: the Tower's list is not named twice in the world table (upstream's table changed?)"; return 1; }
-    sed -i "s/$old/$list/g" "$table" || return 1
+    python3 -I "$tool" --out "$stage/mission/$list" --orbit-table "$table" --fixtures "$fix" >"$1/tower-npcs.log" 2>&1 || { say "Tower characters: d1-tower-npcs.py failed (see $1/tower-npcs.log)"; return 1; }
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
@@ -688,6 +744,7 @@ EOF
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
     local ah_args=(serve --bind "$HOST_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
+    local ah_pid=$!
     write_pidfile
     say "waiting for the servers and the activity host (up to 30 minutes: a mission schedule is encoded first; a progress line every 10 s)..."
     local ok=0 t=0 seen="" x
@@ -708,9 +765,16 @@ EOF
         die "servers not reachable after ${t}s; send the lines above and: tail -n 20 \"$out/responder.log\""
     fi
     say "servers up after ${t}s."
+    # A Guardian Rises' post-game screens in an Orbit session, as on Our servers. It ends with the activity host.
+    if [[ "$want" == orbit ]]; then
+        python3 -I "$D1_SRC/tools/ps4_setup/d1-postgame-watch.py" "$out" "$out" "$D1_SRC/ps4/fixtures/56578" "$ah_pid" \
+            </dev/null >>"$out/postgame-watch.err.log" 2>&1 & pids+=($!)
+        write_pidfile
+    fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}; network: $NET). Starting the game; press X at the title."
+    if native_wanted && native_files; then say "Run without the emulator is on, but it needs Our servers or the Test server. Playing with the emulator."; fi
     start_emulator "$out" "$out/profile/emulator.env"
     if [[ "$NET" == contained ]]; then confirm_contained "$out"; fi
     watch_progress "$out/emulator.log"
@@ -788,10 +852,72 @@ TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 # Play together, on Our servers' set or the Test servers' own.
 shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 
+# Settings "Run without the emulator (experimental)" (D1_LAUNCHER_NATIVE=1), as on Windows: d1native (the native/ folder of the source) stands in for
+# the emulator on a project-servers start (Our servers, the Test server), not on This PC. native/d1native-emu.sh takes the emulator's command line
+# and runs d1native. It is built here when it is not built yet or its sources changed (make decides), so the first start takes a while.
+# A native start always takes the 60 Hz client patch (it carries the unsigned-manifest flag Our servers need, and d1native sets the rate on it).
+# d1native has no contained network on Linux: the lab network (net-up) is used (choose_net).
+# The separate native launcher (native/Play-Native.sh) runs a copy of this script with its own d1native-emu.sh as D1_EMU_BIN and the same
+# linux.env: that start is a native one already and native_wanted leaves it alone.
+is_native_emu() { [[ "${D1_EMU_BIN:-}" == */d1native-emu.sh ]]; }
+native_files() { [[ -f "$D1_SRC/native/Makefile" && -x "$D1_SRC/native/d1native-emu.sh" ]]; }
+native_wanted() { [[ "${D1_LAUNCHER_NATIVE:-}" == 1 ]] && ! is_native_emu; }
+
+# make in its own process group, so that a stop (the launcher's Stop, Ctrl-C) ends the compilers too: install_traps comes later in the start.
+# The lock is held by make as well: a build that outlived its script (kill -9) still keeps a second one out of the folder.
+native_build() { # $1 = the native folder, $2 = the log
+    local pid="" rc=0 lock=""
+    if has_cmd flock; then
+        exec {lock}>"$D1_DATA/d1native-build.lock"
+        flock -n "$lock" || die "Run without the emulator: an earlier build of d1native is still running. Wait a minute and press Play again."
+    fi
+    trap 'native_build_stop "$pid" 130' INT
+    trap 'native_build_stop "$pid" 143' TERM
+    trap 'native_build_stop "$pid" 129' HUP
+    set -m
+    make -C "$1" -j"$(nproc 2>/dev/null || echo 2)" d1native </dev/null >"$2" 2>&1 & pid=$!
+    set +m
+    wait "$pid" || rc=$?
+    trap - INT TERM HUP
+    [[ -z "$lock" ]] || exec {lock}>&-
+    return "$rc"
+}
+native_build_stop() { # $1 = make's process group, $2 = the exit code
+    trap - INT TERM HUP
+    say "stopping the d1native build"
+    if [[ -n "$1" ]]; then kill -TERM -- "-$1" 2>/dev/null || true; wait "$1" 2>/dev/null || true; fi
+    exit "$2"
+}
+
+native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native files the emulator is used; stops when the build fails
+    local nd="$D1_SRC/native" c miss=()
+    if ! native_files; then     # a release zip on the same linux.env: Settings does not show the switch there, so it must not stop Play
+        say "Run without the emulator: not used, this install has no native files ($nd); Play uses the emulator"
+        return 0
+    fi
+    for c in gcc make python3; do has_cmd "$c" || miss+=("$c"); done
+    if (( ${#miss[@]} )); then
+        [[ -x "$nd/d1native" ]] ||
+            die "Run without the emulator: building d1native needs ${miss[*]}. Fedora: sudo dnf install gcc make python3 SDL3 openssl fontconfig vulkan-loader-devel"
+        say "NOTE: d1native could not be checked or rebuilt (missing: ${miss[*]}): starting the one built $(date -r "$nd/d1native" '+%Y-%m-%d %H:%M' 2>/dev/null || echo earlier), which may be older than this source"
+    else
+        say "d1native: checking the build (the first time can take a minute)..."
+        local log="$D1_DATA/d1native-build.log"; mkdir -p "$D1_DATA"
+        if ! native_build "$nd" "$log"; then
+            tail -n 15 "$log" >&2
+            die "Run without the emulator: building d1native failed (the whole output is in $log). A missing header usually means a -devel package (Fedora: vulkan-loader-devel). Or turn it off in Settings to play with the emulator."
+        fi
+    fi
+    [[ -x "$nd/d1native" ]] || die "Run without the emulator: d1native is not built in $nd"
+    D1_EMU_BIN="$nd/d1native-emu.sh"; D1_FPS60=1; native_start=1
+    say "d1native stands in for the emulator (Settings: Run without the emulator)"
+}
+
 cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
+    ! native_wanted || native_prepare
     resolve_emu
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower. Start-D1Session.ps1
     # (hostedTower, relay session = -Session) gives the relay --session tower and the same session-base.env emulator profile.

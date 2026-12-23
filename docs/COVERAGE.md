@@ -287,7 +287,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Completion rewards (the activity's reward list) | yes | verified (manifest) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #323, #327 | unit | Granted from scripted runs and `ActivityRun` only. Every item has a content index since #327. |
-| End-of-activity engram drops | partial | placeholder (Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
+| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
 | Engram decryption | partial | verified (bucket, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
@@ -300,7 +300,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Subclass abilities | partial | verified (subclass grid ability rows and perks) | lab-base | earlier (#134) | baseline native (the Striker's grenade, melee and super) | The other eight subclasses have not been seen. |
-| Choosing nodes (801, 802) | partial | verified (grid rules); capture (one node: 500 Glimmer, 10 Weapon Parts, 10 materials; #328); placeholder (the cost for every node, the node-state bytes) | `D1_REWARDS=1`, `D1_STORE=1` | #311, stream P | unit | Served in the live order; the node cost stand-in replaces "free". The node steps' requirement lists are not exported. |
+| Choosing nodes (801, 802) | partial | verified (grid rules; node costs from the step's requirement set in content); capture (one node, #328); placeholder (the node-state bytes) | `D1_REWARDS=1`, `D1_STORE=1` | #311, stream P | unit | Served in the live order with a flat cost; the content costs are not seen in game. Reading them needs the packages or a filled `D1_CONTENT_CACHE`; without them a weapon or armour 801 is refused. |
 | Item and subclass XP, grid levels | partial | verified (step costs); placeholder (XP share) | `D1_REWARDS=1` | #311 | unit | The node-state bytes are not decoded. |
 
 ## 15. Grimoire, Record Books, quests and bounties
@@ -494,16 +494,16 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / offline only | 13 | 13-14, 16, 161, 381, 619-626 |
 | social / partial | 3 | 0-1, 39 |
 | social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / works in game | 25 | 166, 168-170, 172, 174, 176, 178, 180, 182-183, 187, 191, 193, 198, 207, 209, 211-212, 216, 220, 235, 270, 275, 277 |
-| story / partial | 17 | 164, 184, 189, 196, 200, 202, 204, 214, 218, 223, 241, 387, 389, 391, 393, 395, 606 |
-| story / offline only | 111 | 171, 173, 175, 177, 179, 181, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 208, 210, 215, 217, 219, 221, 224, 236, 238-240, 242, 254-255, 259-260, 268-269, 271-274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-605, 607-618 |
+| story / works in game | 27 | 166, 168-170, 172, 174, 176, 178, 180, 182-183, 187, 191, 193, 198, 200, 207, 209, 211-212, 216, 220, 223, 235, 270, 275, 277 |
+| story / partial | 20 | 164, 184, 189, 196, 202, 204, 214, 218, 240-241, 254, 259, 268, 273, 387, 389, 391, 393, 395, 606 |
+| story / offline only | 106 | 171, 173, 175, 177, 179, 181, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 208, 210, 215, 217, 219, 221, 224, 236, 238-239, 242, 255, 260, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / partial | 18 | 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
-| strike / offline only | 191 | 17-26, 41-70, 72-77, 87-89, 289-290, 292-293, 295-296, 300, 302-310, 340-341, 426-456, 462-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / partial | 21 | 21, 72, 74, 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
+| strike / offline only | 188 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 302-310, 340-341, 426-456, 462-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
 | strike-playlist / offline only | 33 | 280-287, 298-299, 301, 311-331, 342 |
 
-Activity counts: works in game 29, partial 57, offline only 429, stub 138, missing 0. Total 653.
+Activity counts: works in game 31, partial 63, offline only 421, stub 138, missing 0. Total 653.
 
 
 ## Summary counts
@@ -598,7 +598,7 @@ emulator build.
 | Legendary Marks weekly cap (100) | `rewards/placeholders.rs` | Rise of Iron patch notes or a capture that reaches the cap |
 | Dismantle yields: basic and exotic, and Marks for armour (2) | `inventory_ops.rs`, `rewards/placeholders.rs` | #328 settles uncommon, rare and legendary (3 Marks for armour too); a capture dismantling basic and exotic gear settles the rest |
 | Uncommon engram → material amount | `rewards/placeholders.rs` | A capture of a level-40 pickup |
-| Talent node costs and random rolls | `rewards/placeholders.rs` | #328's one 801 is the stand-in for every node; the node steps' requirement lists from the owned content (step `+0x98`), or more 801s across item tiers |
+| Talent random rolls | `rewards/placeholders.rs` | the distribution is a placeholder (node costs come from content) |
 | Item XP share | `rewards/placeholders.rs` | #328's 10 item updates on a turn-in fit "every equipped grid item"; a decoded 56578 item object would confirm it |
 | Node-state bytes, level for a Light, stat rolls | `item_instance.rs` | Serve an instance with one node toggled and read it back; read the level curve (`d1-oracle character derived-stat`) |
 | Character Light weights | `rewards` (community) | An eboot read of `0x265EF0` against a known loadout |

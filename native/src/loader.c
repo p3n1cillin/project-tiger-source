@@ -83,8 +83,11 @@ static const char* where(u64 addr, char* buf, size_t n) {
     Module* m = d1_module_by_addr(addr);
     if (m)
         snprintf(buf, n, "%s+0x%lx", m->name, (unsigned long)(addr - m->base));
+#ifdef _WIN32
+    else if (d1w_where(addr, buf, n)) return buf;
+#endif
     else
-        snprintf(buf, n, "0x%lx", (unsigned long)addr);
+        snprintf(buf, n, "0x%llx", (unsigned long long)addr);  // long is 32 bits on Windows
     return buf;
 }
 
@@ -688,6 +691,22 @@ static void install_heartbeat_guard(void) {
     d1_log("[guard] heartbeat guard installed at eboot+0xfaae7 (D1_HEARTBEAT_GUARD=0 to leave it out)");
 }
 
+// libc.prx's longjmp calls _sigprocmask(3, buf + 0x48, NULL) while its own two arguments are on the stack.
+// Nothing here has signals, so the call does no work. In the #1393 crashes it came back with the stack 8 bytes
+// off, and longjmp then returned to its value argument (address 1). The cause is not known; without the call it
+// cannot happen. The font code uses longjmp for every glyph that needs more room.
+static void install_longjmp_guard(void) {
+    static const u8 before[] = {0x57, 0x56, 0x48, 0x89, 0xFA, 0x48, 0xC7, 0xC7, 0x03, 0x00, 0x00, 0x00,
+                                0x48, 0x8D, 0x72, 0x48, 0x48, 0xC7, 0xC2, 0x00, 0x00, 0x00, 0x00, 0xE8};
+    static const u8 nop5[] = {0x0F, 0x1F, 0x44, 0x00, 0x00}, after[] = {0x5E, 0x5F};
+    u8* f = (u8*)export_find("lKEN2IebgJ0#libc");
+    if (!f || memcmp(f, before, sizeof before) || memcmp(f + 28, after, sizeof after)) {
+        d1_log("[guard] longjmp guard not installed: libc.prx's longjmp is not what build 56578 has");
+        return;
+    }
+    memcpy(f + 23, nop5, sizeof nop5);
+}
+
 static void install_guards(void) {
     const char* e = getenv("D1_SPARROW_GUARD");
     if (e && *e == '0') return;
@@ -889,7 +908,7 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
     for (int i = 0; i < 512 && shown < 12 && (u64)(sp + i + 1) <= stack_top; i++) {
         u64 v = sp[i];
         Module* m = d1_module_by_addr(v);
-        if (m && v > m->base + 0x10) {
+        if (m ? v > m->base + 0x10 : d1w_where(v, w, sizeof w)) {
             d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
             shown++;
         }
@@ -1149,7 +1168,7 @@ void d1_gpu_summary(void);
 #ifdef _WIN32
 // Started in the emulator's place by Start-D1ContainedBoot.ps1 (the launcher's "Run without the emulator" option) as
 // "<exe> [-p PATCH | -i] -g BASE\eboot.bin". The patch is D1_PATCHES; the game is the update beside the base (BASE-UPDATE,
-// where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
+// else BASE-patch, where the emulator finds it) with the base as D1_BASE. The log goes where the boot reads the emulator's
 // (<exe folder>\user\log\shad_log.txt). D1_NET_CONTAINED (the relay's host side) becomes D1_NET_REDIRECT, and the boot's
 // gate, the emulator's confirmation line, is written once that is so. Returns the game folder, or NULL when not started so.
 static const char* emu_style_start(int argc, char** argv) {
@@ -1165,9 +1184,13 @@ static const char* emu_style_start(int argc, char** argv) {
     char* cut2 = strrchr(base, '/');
     if (cut2 > cut) cut = cut2;
     if (cut) *cut = 0;
-    snprintf(upd, sizeof upd, "%s-UPDATE/eboot.bin", base);
-    if (access(upd, 0) == 0) snprintf(upd, sizeof upd, "%s-UPDATE", base);
-    else snprintf(upd, sizeof upd, "%s", base);
+    const char* const names[] = {"-UPDATE", "-patch", ""};
+    for (int i = 0; i < 3; i++) {
+        snprintf(upd, sizeof upd, "%s%s/eboot.bin", base, names[i]);
+        int found = access(upd, 0) == 0;
+        snprintf(upd, sizeof upd, "%s%s", base, names[i]);
+        if (found) break;
+    }
     _putenv_s("D1_BASE", base);
     if (patch && !getenv("D1_PATCHES")) _putenv_s("D1_PATCHES", patch);
     snprintf(logf, sizeof logf, "%s", _pgmptr);
@@ -1273,12 +1296,14 @@ int main(int argc, char** argv) {
     }
     apply_patches();
     install_heartbeat_guard();
+    install_longjmp_guard();
     install_guards();
     apply_resolution();
     d1_settings_load();
     d1_guards_install();
     d1_rate_boot();
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
+    d1_prompts_install();
     d1_shadnet_start();
     for (int i = 0; i < g_num_modules; i++) protect_module(&g_modules[i]);
     install_crash_handler();

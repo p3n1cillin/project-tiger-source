@@ -192,6 +192,7 @@ static struct {
     // timing since the last report (ns)
     double ts_period;   // ns per GPU timestamp tick
     u64 gpu_ns, wait_ns, rec_ns, t_last, bb_ns, tu_ns, fl_ns;
+    u64 res_ns, emit_ns;  // D1_FRAME_TIMELINE: parts of rec_ns
     VkSemaphore tl;      // timeline semaphore: value n = the n-th batch submitted has finished
     u64 tl_val, tl_waits;  // last value signalled by a submit
     // DMA_DATA copies and fills the GPU runs in a batch (in order); tl: the batch's timeline value
@@ -382,6 +383,14 @@ static u64 now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (u64)t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+
+// The [time] line's split of a draw, read only with D1_FRAME_TIMELINE=1 (0 otherwise: nothing is timed).
+u64 d1_prof_xlat_ns, d1_prof_ce_ns;
+u64 d1_prof_now(void) {
+    static int on = -1;
+    if (on < 0) on = d1_ftl_now() != 0;
+    return on ? now_ns() : 0;
 }
 
 static void hang_report(Slot* sl, const char* who) {
@@ -2511,12 +2520,13 @@ static void collect_textures(SaveJob* job) {
         if (type == 10 || type == 11 || type == 13) bytes *= (type == 11 ? 6 : d);
         u64 want = bytes * 2 + 65536;  // room for tile padding and the smaller levels
         if (want > (8u << 20)) want = 8u << 20;
-        if (bytes && (all || (w >= 64 && h >= 64) || (tile != 13 && w * h >= 256)) && !ts->rt && (all || per_combo[dfmt & 63][tile & 31] < 4) &&
+        int small = dfmt == 10 && w <= 256 && h <= 256;  // icons: all of them
+        if (bytes && (all || small || (w >= 64 && h >= 64) || (tile != 13 && w * h >= 256)) && !ts->rt && (all || small || per_combo[dfmt & 63][tile & 31] < 4) &&
             total + want < (all ? (1024ull << 20) : (150ull << 20)) &&
             d1_mem_valid && d1_mem_valid(base, want) && (ts->data = malloc(want))) {
             memcpy(ts->data, (const void*)base, want);
             ts->len = want;
-            per_combo[dfmt & 63][tile & 31]++;
+            if (!small) per_combo[dfmt & 63][tile & 31]++;
             total += want;
         }
     }
@@ -2616,6 +2626,7 @@ typedef struct Tex {
     u64 wr_tl;  // GPU batch (timeline value) that last wrote this memory
     int next, live;
     u8 dirty;  // written since its last upload: upload it whatever the checksum says
+    u8 icon;   // a pad button's picture (d1prompts.c), plus 1
 } Tex;
 static Tex g_tex[MAX_TEX];
 static int g_tex_head[TEX_HASH], g_tex_free = -1, g_ntex, g_tex_inited;
@@ -2942,6 +2953,10 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
     image_barrier(x->img, 0);
     VkBufferImageCopy rg[16];
     u64 o = D.ts_off;
+    // a picture that may be a pad button's is untiled here first and looked at: the staging memory is slow to read
+    static u8 small[128 * 128 * 4];
+    int look = type == 9 && L->bpe == 4 && L->blk == 1 && L->w == L->h && L->w >= 30 && L->w <= 128 && ((t[1] >> 20) & 0x3f) == 10;
+    x->icon = 0;
     for (u32 l = 0; l < L->levels; l++) {
         u32 lw = L->w >> l ? L->w >> l : 1, lh = L->h >> l ? L->h >> l : 1;
         u32 ew = (lw + L->blk - 1) / L->blk, eh = (lh + L->blk - 1) / L->blk;
@@ -2957,7 +2972,8 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
         }
         rg[l] = (VkBufferImageCopy){o, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, L->slices}, {0, 0, 0}, {lw, lh, 1}};
         for (u32 s = 0; s < L->slices; s++) {
-            if (L->tile == 8) tex_untile(D.ts_map + o, src + L->off[l] + L->lsize[l] * s, ew, eh, L->pe[l], L->bpe, L->tile);
+            u8* dst = look && !l && !s ? small : D.ts_map + o;
+            if (L->tile == 8) tex_untile(dst, src + L->off[l] + L->lsize[l] * s, ew, eh, L->pe[l], L->bpe, L->tile);
             else {
                 static u32* scr; static u32 scr_n;
                 if (scr_n < 4 * ew) { free(scr); scr = malloc(16ull * ew); scr_n = scr ? 4 * ew : 0; }
@@ -2966,7 +2982,11 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
                 int macro = !L->lv[l].micro;
                 const u8* b = src + L->off[l] + (macro ? 0 : L->lsize[l] * s);
                 u64 blen = macro ? L->lsize[l] * L->slots : L->lsize[l];
-                gcn_untile(D.ts_map + o, b, blen, ew, eh, &L->lv[l], L->tile, L->bpe, macro ? s : 0, 0, scr);
+                gcn_untile(dst, b, blen, ew, eh, &L->lv[l], L->tile, L->bpe, macro ? s : 0, 0, scr);
+            }
+            if (dst == small) {
+                x->icon = (u8)(d1_prompts_classify(small, (int)ew) + 1);
+                memcpy(D.ts_map + o, small, (size_t)ew * eh * 4);
             }
             o += (u64)ew * eh * L->bpe;
         }
@@ -2981,6 +3001,24 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
 }
 
 #define TEX_CHECK_NS 250000000ull  // how often a texture's memory is looked at again
+// The view of a ready texture. A pad button's picture shows the key or mouse button instead while
+// those are in use; chosen at each draw, so it follows whichever was used last.
+static VkImageView tex_shown(Tex* x) {
+    if (!x->icon) return x->view;
+    int pic = d1_prompts_button(x->icon - 1);
+    static Tex shown[256];
+    if (pic <= 0 || pic >= 256) return x->view;
+    Tex* k = &shown[pic];
+    if (k->view) return k->view;
+    enum { N = 84 };  // twice the game's 42
+    static u8 px[N * N * 4];
+    u32 t[8] = {0, (10u << 20) | (x->key[1] & (0xfu << 26)), (N - 1) | (N - 1) << 14, 0xfac | 8u << 20 | 9u << 28, (N - 1) << 13};
+    TexLayout L;
+    if (tex_layout(t, 9, &L)) return x->view;
+    d1_prompts_button_draw(pic, px, N);
+    return tex_upload(k, t, 9, &L, px) ? x->view : k->view;
+}
+
 static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     if (!D.tex_on || !d1_mem_valid) return VK_NULL_HANDLE;
     if (type != 8 && type != 9 && type != 10 && type != 11 && type != 12 && type != 13) return VK_NULL_HANDLE;
@@ -2994,7 +3032,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     if (x) {
         if (!x->size) return VK_NULL_HANDLE;  // known unusable
         x->used = D.now;
-        if (x->img && D.now - x->checked < TEX_CHECK_NS) return x->view;
+        if (x->img && D.now - x->checked < TEX_CHECK_NS) return tex_shown(x);
     }
     TexLayout L;
     int lr = tex_layout(t, type, &L);
@@ -3042,7 +3080,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     // is asked for again by every draw until then)
     u64 sum = had ? tex_sum(src, L.total) : 0;
     x->checked = D.now;
-    if (had && sum == x->sum && !x->dirty) return x->view;
+    if (had && sum == x->sum && !x->dirty) return tex_shown(x);
     int ur = tex_upload(x, t, type, &L, src);
     if (!ur && !had) sum = tex_sum(src, L.total);
     if (ur == -1 && !had) { x->size = 0; note_unsupported((t[1] >> 20) & 0x3f, (t[1] >> 26) & 0xf, 99, type); }
@@ -3051,7 +3089,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     x->dirty = 0;
     if (had) D.tex_reuploads++;
     else { D.tex_uploads++; tex_drop_overlapping(x); }
-    return x->view;
+    return tex_shown(x);
 }
 
 // game memory changed through the GPU: textures there are checked again on next use
@@ -3480,11 +3518,12 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     return ga;
 }
 
-static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
+static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
     D.tex_short = 0;
+    u64 t_res = 0, t_emit = 0;
     cpuw_drain();
     D.draws++;
     D.now = now_ns();
@@ -3577,6 +3616,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
 
     // pipeline
+    t_res = d1_prof_now();
     u32 prim = uc[0x242];
     u32 topo_class = prim == 1 ? 0 : (prim == 2 || prim == 3) ? 1 : 2;
     VkPrimitiveTopology topo;
@@ -3628,9 +3668,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         ShaderEnt* e = stages[s];
         if (!e) continue;
         DescCtx dc = {users[s]};
-        for (int i = 0; i < e->nimages && nw < BIND_COUNT; i++) {
-            u32 t[8] = {0};
-            d1_desc_value(&dc, &e->images[i].ref, 8, t);
+        for (int i = 0; i < e->nimages && i < STAGE_MAX_RES && nw < BIND_COUNT; i++) {
+            const u32* t = img->t[s][i];  // as read when the translation was chosen
             ii[nw] = (VkDescriptorImageInfo){VK_NULL_HANDLE, texture_view(&e->images[i], t), VK_IMAGE_LAYOUT_GENERAL};
             bind[nw] = (u32)e->images[i].binding;
             dtype[nw] = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
@@ -3659,7 +3698,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             flush_locked_mode(0);
             __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
             retried = 1;
-            d1_draw_execute(ctx, sh, uc, vs, ps, di);
+            d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
             retried = 0;
             return;
         }
@@ -3685,7 +3724,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
                 D.ds_full++;
                 flush_locked_mode(0);
                 __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
-                d1_draw_execute(ctx, sh, uc, vs, ps, di);
+                d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
                 return;
             }
             D.ds_new++;
@@ -3777,6 +3816,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         if (indexed) wb_read(di->index_addr, (u64)count * di->index_size);
         if (g_wb_hit) { D.wb_early++; writeback_flush(); }
     }
+    if ((t_emit = d1_prof_now())) D.res_ns += t_emit - t_res;
     ensure_pass(col, slice, dep);  // again: copying a texture region above may have ended it
 
     // fixed-function state
@@ -3992,6 +4032,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
     if (dep && ((dctl & 4) || ((dctl & 1) && dep->aview && (ctx[0x10C] >> 16 & 0xff)))) { dep->gen++; dep->wstamp = D.wctr; }  // depth or stencil written
 out:
+    if (t_emit) D.emit_ns += d1_prof_now() - t_emit;
+    else if (t_res) D.res_ns += d1_prof_now() - t_res;
     __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
 }
 
@@ -4307,28 +4349,33 @@ void d1_draw_stats(void) {
     u64 t = now_ns(), span = t - D.t_last;
     if (span > 0) {
         double pct = 100.0 / (double)span;
+        char split[160] = "";
+        if (d1_ftl_now())
+            snprintf(split, sizeof split, "; per draw: shader lookup %.1f%%, pipeline+textures+indices %.1f%%, state+draw %.1f%%; constant engine %.1f%%",
+                     d1_prof_xlat_ns * pct, D.res_ns * pct, D.emit_ns * pct, d1_prof_ce_ns * pct);
         if (D.tsok)
             d1_log("[time] of the last %.1f s: GPU busy %.0f%%, game's GPU thread waiting on the GPU %.0f%%, recording draws %.0f%% "
-                   "(of which starting batches %.0f%%, texture uploads %.0f%%), submitting %.0f%%",
-                   span / 1e9, D.gpu_ns * pct, D.wait_ns * pct, D.rec_ns * pct, D.bb_ns * pct, D.tu_ns * pct, D.fl_ns * pct);
+                   "(of which starting batches %.0f%%, texture uploads %.0f%%), submitting %.0f%%%s",
+                   span / 1e9, D.gpu_ns * pct, D.wait_ns * pct, D.rec_ns * pct, D.bb_ns * pct, D.tu_ns * pct, D.fl_ns * pct, split);
         if (D.tsok)
             d1_log("[time] waits: for a free batch slot %.0f%%, for a DMA copy %.0f%%, for a texture's memory %.0f%% (%.0f%% inside draws); "
                    "buffer checks %lu, %lu copied (%lu KB)",
                    D.w_slot * pct, D.w_dma * pct, D.w_tex * pct, D.w_draw * pct, D.n_snap, D.n_snapcopy, D.snap_bytes >> 10);
         else
-            d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)",
-                   span / 1e9, D.wait_ns * pct, D.rec_ns * pct);
+            d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)%s",
+                   span / 1e9, D.wait_ns * pct, D.rec_ns * pct, split);
     }
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
+    D.res_ns = D.emit_ns = d1_prof_xlat_ns = d1_prof_ce_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = D.n_snap = D.n_snapcopy = D.snap_bytes = 0;
     D.t_last = t;
     pcache_save();
 }
 
-void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
+void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
     u64 t0 = now_ns();
-    draw_execute_inner(ctx, sh, uc, vs, ps, di);
+    draw_execute_inner(ctx, sh, uc, vs, ps, di, img);
     D.rec_ns += now_ns() - t0;  // includes waits for a free batch slot (those are also in wait_ns)
 }

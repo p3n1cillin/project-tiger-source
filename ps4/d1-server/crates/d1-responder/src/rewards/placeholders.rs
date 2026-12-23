@@ -30,6 +30,10 @@ pub const UNCOMMON_CONVERT_AMOUNT: u32 = 1;
 /// activity, rolled independently.
 pub const ACTIVITY_ENGRAM_PER_MILLE: &[(Tier, u32)] = &[(Tier::Rare, 400), (Tier::Legendary, 100), (Tier::Exotic, 10)];
 
+/// `loot.drop_chance` at level [`super::loot::LOW_LEVEL_MAX`] or below: per-mille chance of one
+/// Uncommon engram. ⚠ STAND-IN, ours: the Rare chance above reused; the source of the level rule states no rates.
+pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
+
 /// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
 pub const MARKS_WEEKLY_CAP: u32 = 100;
 
@@ -49,16 +53,6 @@ pub const XP_SHARE_PER_MILLE: u32 = 1000;
 /// the kill chain yet, so every kill pays the same.
 pub const KILL_XP: u32 = 20;
 
-/// `grid.node_cost`: what activating a weapon or armour talent node (801) costs, as `(item hash,
-/// amount)`. ⚠ STAND-IN from ONE live 801 (the 5 November Tower capture, #328): **500 Glimmer and 10
-/// Weapon Parts**, plus 10 of a material the capture does not name (not charged here). It replaced
-/// "free", which that capture contradicts. Armour takes Armor Materials in place of Weapon Parts by
-/// analogy. Subclass nodes cost nothing (D1: a subclass grid unlocks with XP alone). The real costs
-/// are each node step's requirement list in the client's content (step `+0x98`, read by `0x285050`
-/// and `0x28E9D0`, 16-byte entries checked by `0x28E590`); exporting it replaces this.
-pub const NODE_GLIMMER_COST: u32 = 500;
-pub const NODE_MATERIAL_COST: u32 = 10;
-
 /// `records.book_points`: Record Book progression per completed record.
 pub const BOOK_POINTS_PER_RECORD: u32 = 1000;
 
@@ -69,12 +63,11 @@ pub const ALL: &[(&str, &str)] = &[
     ("light.common_roll", "uniform between floor and cap"),
     ("light.infusion_cost", "no cost"),
     ("engram.upgrade", "0 per mille for every tier"),
-    ("engram.pool.fallback", "every matching instanced item reaching the cap"),
+    ("engram.pool.fallback", "every matching instanced item, for Rare and higher only those reaching the cap"),
     ("engram.uncommon_convert.amount", "UNCOMMON_CONVERT_AMOUNT = 1"),
-    ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille"),
+    ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille; level 15 or below: Uncommon 400 per mille (the Rare chance reused), nothing else"),
     ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
-    ("grid.node_cost", "weapon/armour node: NODE_GLIMMER_COST = 500 Glimmer + NODE_MATERIAL_COST = 10 Weapon Parts / Armor Materials (one live 801); subclass free"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
     ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; the enemy's rank is not read)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),

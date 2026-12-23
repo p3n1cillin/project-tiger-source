@@ -152,8 +152,8 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
    the checks. **Games found** and **Show checks** switch the right-hand panel between the list of dumps and the
    checks.
 6. Press the large **Play** button. Your first time it starts A Guardian Rises, which goes on to the Tower; once the game has
-   reached the Tower, every Play goes to character select and Orbit, with the Director open (**Settings > Servers > Start over as a new Guardian**
-   makes the next Play the first one again; to replay A Guardian Rises create a new Guardian in an empty character slot, as in the original game). The **What works now** panel says what is played through and what is
+   reached the Tower, every Play goes to character select and Orbit, with the Director open (to replay A Guardian Rises create a new Guardian in an empty
+   character slot, as in the original game; on This PC, **Settings > Servers > Start over on This PC** also sets the saved Guardian aside and the next Play opens character creation). The **What works now** panel says what is played through and what is
    not yet. It starts the local servers, waits until the activity host is listening, and then starts
    the emulator for you, so the title screen never reaches a host that is not up yet. Leave the launcher open
    while you play. Close the game, then the launcher, when you are done.
@@ -515,3 +515,5 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
 `cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
 rows is shown only by a lab run.
+
+Contributor walkthroughs: [turn footage into an enemy order](dev/video-to-enemy-order.md) and [add a native regression test](dev/native-regression-test.md).

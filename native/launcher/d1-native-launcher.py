@@ -301,6 +301,13 @@ def native_script(env=None):
         f"D1_SRC={q(env.get('D1_SRC') or str(tiger))}",
         f"D1_EMU={q(env.get('D1_EMU') or str(D1N_HOME))}",
         'D1_EMU_BIN="$D1N_HOME/d1native-emu.sh"',
+        # Native Wayland, except on NVIDIA: nothing falls back to X11 if Vulkan can't use the Wayland window, so
+        # the release script's XWayland choice stays there. Both SDL spellings of the player's own setting win.
+        'if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${SDL_VIDEODRIVER:-}" ]]; then',
+        '    if [[ -n "${SDL_VIDEO_DRIVER:-}" || ! -d /proc/driver/nvidia ]]; then',
+        '        export SDL_VIDEODRIVER="${SDL_VIDEO_DRIVER:-wayland,x11}"',
+        '    fi',
+        'fi',
     ]
     if env.get("D1_SERVER_BIN"):
         block.append(f"D1_SERVER_BIN={q(env['D1_SERVER_BIN'])}")
@@ -651,6 +658,7 @@ def key_saved():
 # hidden in a bug report; the log says "account set (a0123456789ab)" with the account id only.
 ACCOUNT_URL = "https://d1reimagined.com/api/tester/account"
 ACCOUNT_FILE = CONF_DIR / "account.json"        # display only: refreshed at every Play on the project's servers
+ACCOUNT_BEFORE = CONF_DIR / "account-before.json"     # the account of the key before this one: read only to keep its name out of reports
 NAME_HINT = "3 to 16 letters, digits, _ or -"
 BODY_MAX = 65536
 
@@ -756,9 +764,18 @@ def account_request(method, key, name="", start=""):
     return parse_account(status, raw, ra, method == "PUT")
 
 
-def read_account_cache():
+def forget_account():
+    """Another tester key is saved: the kept account is not its own. Set aside, not deleted: earlier logs hold that name, and scrub() hides it."""
     try:
-        d = json.loads(ACCOUNT_FILE.read_text())
+        if read_account_cache():
+            os.replace(ACCOUNT_FILE, ACCOUNT_BEFORE)
+    except OSError:
+        pass
+
+
+def read_account_cache(file=None):
+    try:
+        d = json.loads((file or ACCOUNT_FILE).read_text())
     except (OSError, ValueError):
         return None
     return d if isinstance(d, dict) and name_ok(d.get("name")) and account_id_ok(d.get("account")) else None
@@ -944,9 +961,9 @@ def scrub(text):
     text = text.replace(home, "~")
     for pat, rep in SECRET_PATTERNS:
         text = pat.sub(rep, text)
-    acct = read_account_cache()
-    if acct:                                  # the Guardian name is shown to the tester, never put in a report
-        text = text.replace(acct["name"], "(hidden)")
+    for acct in (read_account_cache(), read_account_cache(ACCOUNT_BEFORE)):
+        if acct:                              # the Guardian name is shown to the tester, never put in a report
+            text = text.replace(acct["name"], "(hidden)")
     return text
 
 
@@ -3515,6 +3532,8 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Invert vertical look", "", self.nf["invert_y"]))
             form = QFormLayout()
             form.setVerticalSpacing(12)
+            self.nf["prompts"] = PillChoice([("Last used", "0"), ("Keyboard and mouse", "1"), ("Controller", "2")])
+            label_row(form, "Button prompts", self.nf["prompts"], "The game's prompts show your keys and mouse buttons, or the controller's buttons.")
             for key, title, ph, hint in (("look_sensitivity", "Look sensitivity", "1.0", "0.1 to 5."),
                                          ("ads_multiplier", "While aiming", "0.75", "Times the look sensitivity, 0.1 to 2."),
                                          ("cursor_speed", "Menu cursor speed", "1.0", "0.2 to 4.")):
@@ -3848,7 +3867,7 @@ class Launcher(QMainWindow):
 
     def load_native_settings(self):
         ini = read_ini()
-        defaults = {"fps": "60", "stats": "0", "fps_guard": "1", "fsr": "1", "mouse": "1", "invert_y": "0"}
+        defaults = {"fps": "60", "stats": "0", "fps_guard": "1", "fsr": "1", "mouse": "1", "invert_y": "0", "prompts": "0"}
         for k, w in self.nf.items():
             val = ini.get(k, defaults.get(k, ""))
             if k == "fullscreen" and not val:
@@ -4008,13 +4027,17 @@ class Launcher(QMainWindow):
                                 "(0-9 and A-Z without I, L, O, U). Copy it again from Discord.")
             return
         CONF_DIR.mkdir(parents=True, exist_ok=True)
+        before = read_key()
         fd = os.open(KEYFILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as fh:
             fh.write(key + "\n")
         os.chmod(KEYFILE, 0o600)
+        if key != before:
+            forget_account()
         self.key_edit.clear()
         self.play_key.clear()
         self.update_key_state()
+        self.update_guardian_label()
         self.refresh_all()
         self.set_banner("Tester key saved.", "ok")
 
