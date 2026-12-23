@@ -12,6 +12,7 @@
 #undef far
 
 #include "d1.h"
+#include "d1_ticks.h"
 #include "sys/mman.h"
 #include "dlfcn.h"
 
@@ -230,12 +231,11 @@ static void ft_to_ts(FILETIME ft, struct timespec* ts) {
 }
 int d1w_clock_gettime(int clk, struct timespec* ts) {
     switch (clk) {
-    case CLOCK_MONOTONIC_RAW: {
+    case CLOCK_MONOTONIC: case CLOCK_MONOTONIC_RAW: {
         LARGE_INTEGER c, f;
         if (!qpc_freq) { QueryPerformanceFrequency(&f); qpc_freq = (u64)f.QuadPart; }
         QueryPerformanceCounter(&c);
-        ts->tv_sec = (time_t)((u64)c.QuadPart / qpc_freq);
-        ts->tv_nsec = (long)((u64)c.QuadPart % qpc_freq * 1000000000ull / qpc_freq);
+        d1_ticks_to_ts((u64)c.QuadPart, qpc_freq, ts);
         return 0;
     }
     case CLOCK_PROCESS_CPUTIME_ID: case CLOCK_THREAD_CPUTIME_ID: {
@@ -247,7 +247,7 @@ int d1w_clock_gettime(int clk, struct timespec* ts) {
         ft_to_ts(sum, ts);
         return 0;
     }
-    default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME and CLOCK_MONOTONIC (see d1_win.h)
+    default: filetime_to_ts(ts); return 0;   // CLOCK_REALTIME
     }
 }
 // Locks (d1_win.h): an SRW lock and the owning thread. Releasing an SRW lock that is not held breaks it for good, so
@@ -288,7 +288,7 @@ int d1w_cond_wait(d1w_cond_t* c, d1w_mutex_t* m, const struct timespec* deadline
     if (__atomic_load_n(&m->owner, __ATOMIC_RELAXED) != me) return EPERM;
     if (deadline) {
         struct timespec now;
-        filetime_to_ts(&now);
+        d1w_clock_gettime(c->clock, &now);  // the deadline is on the condition's clock, as on Linux
         if (deadline->tv_sec - now.tv_sec > 2000000) deadline = NULL;  // over 23 days: wait without end
         s64 ns = !deadline ? 0 : ((s64)deadline->tv_sec - now.tv_sec) * 1000000000ll + deadline->tv_nsec - now.tv_nsec;
         if (deadline && ns <= 0) return ETIMEDOUT;

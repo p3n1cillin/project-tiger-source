@@ -8,6 +8,9 @@
 #include <time.h>
 
 #include "d1.h"
+#ifdef _WIN32
+#include "guest_fmt.h"
+#endif
 
 // ==========================================================================================
 // libSceLibcInternal: same x86-64 SysV ABI and struct tm layout as glibc, so forward directly
@@ -36,36 +39,47 @@ HLE(libSceLibcInternal, malloc)
 void* li_malloc(size_t n) { return malloc(n); }
 HLE(libSceLibcInternal, free)
 void li_free(void* p) { free(p); }
-// shortcut: on Windows the game's SysV va_list / varargs cannot be read by the C runtime, so these
-// copy the format string and nothing else (the game's own libc.prx has real printf for its own use).
-// When it matters, walk the format and fetch the arguments with __builtin_sysv_va_list.
-HLE(libSceLibcInternal, vsnprintf)
-int li_vsnprintf(char* b, size_t n, const char* f, va_list ap) {
+// The guest's va_list and variadic arguments are System V's. The C runtime on Linux reads them as they are; the Windows
+// one cannot, so guest_fmt.h walks them there.
 #ifdef _WIN32
-    return snprintf(b, n, "%s", f);
+typedef __builtin_sysv_va_list GuestVaList;
+#else
+typedef va_list GuestVaList;
+#endif
+HLE(libSceLibcInternal, vsnprintf)
+int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
+#ifdef _WIN32
+    return d1_guest_vsnprintf(b, n, f, ap);
 #else
     return vsnprintf(b, n, f, ap);
 #endif
 }
 HLE(libSceLibcInternal, vprintf)
-int li_vprintf(const char* f, va_list ap) {
+int li_vprintf(const char* f, GuestVaList ap) {
 #ifdef _WIN32
-    return fprintf(stderr, "%s", f);
+    char line[4096];  // shortcut: a longer message is cut here, when one matters size it from the return value
+    int r = d1_guest_vsnprintf(line, sizeof line, f, ap);
+    fputs(line, stderr);
+    return r;
 #else
     return vfprintf(stderr, f, ap);
 #endif
 }
 HLE(libSceLibcInternal, printf)
 int li_printf(const char* f, ...) {
+    GuestVaList ap;
 #ifdef _WIN32
-    return fprintf(stderr, "%s", f);
+    __builtin_sysv_va_start(ap, f);
 #else
-    va_list ap;
     va_start(ap, f);
-    int r = vfprintf(stderr, f, ap);
-    va_end(ap);
-    return r;
 #endif
+    int r = li_vprintf(f, ap);
+#ifdef _WIN32
+    __builtin_sysv_va_end(ap);
+#else
+    va_end(ap);
+#endif
+    return r;
 }
 HLE(libSceLibcInternal, fflush)
 int li_fflush(void* f) { (void)f; fflush(stderr); return 0; }
