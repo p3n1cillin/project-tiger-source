@@ -1,6 +1,6 @@
 # d1native
 
-A standalone loader (Linux, and Windows in progress) for the Destiny 1 PS4 executable (`eboot.bin`, v1.33). It's a
+A standalone loader for Linux and Windows for the Destiny 1 PS4 executable (`eboot.bin`, v1.33). It's a
 personal research tool and the first step of a native port. No emulator is involved, and
 nothing from the game is included: it runs your own copy of the game.
 
@@ -26,8 +26,7 @@ recoil, jumping and the ground probes at 60), keyboard and mouse work alongside 
 F10 opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
 by default. Known problem: native 1440p (use FSR instead).
 
-On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the title screen through
-Vulkan, and reaches Orbit on Our servers through the relay. The Windows launcher runs it with Settings >
+On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions on the Test server (22 Dec). The Windows launcher runs it with Settings >
 "Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
 The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
@@ -80,16 +79,13 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 
 ## Tested on, and what it needs
 
-- **Windows (bring-up, `windows-port` branch):** `build-win.ps1` builds `d1native.exe` with MinGW-w64 gcc. It maps
-  the eboot and both PRX modules, patches the TLS reads (the thread block comes from a Win32 TLS slot, since `gs` is the
-  TEB there), binds the HLE and runs the game's init with the renderer, window/input, network and shadNet stubbed
-  (`src/win_stubs.c`). Run it with `D1_GPU=null D1_NO_WINDOW=1`; `D1_STOP_AFTER_INIT=1` stops after both `module_start`
-  calls. Decrypted SELF files (`eboot.bin`, `*.prx` from your own copy) load directly on both systems.
-- **Linux only.** d1native is a Linux program, not a portable emulator: it maps the eboot at
-  fixed addresses with `mmap`, keeps `fs` for glibc and moves the game's TLS to `gs`, and uses
-  `/proc`, dma-buf and Linux signals. It does not build or run on Windows (and WSL is untested).
-- **Tested only on:** one PC: Fedora, KDE Plasma (Wayland), AMD RX 6650 XT with Mesa RADV,
-  32 GB RAM. Nothing else has been tried.
+- **Windows:** `build-win.ps1` builds `d1native.exe` with MinGW-w64 gcc. The game's thread block comes from a Win32 TLS
+  slot there, since `gs` is the TEB. `D1_GPU=null D1_NO_WINDOW=1` runs it without a picture; `D1_STOP_AFTER_INIT=1` stops
+  after both `module_start` calls. Decrypted SELF files (`eboot.bin`, `*.prx` from your own copy) load directly on both systems.
+- **Linux:** it maps the eboot at fixed addresses with `mmap`, keeps `fs` for glibc and moves the game's TLS to `gs`, and
+  uses `/proc`, dma-buf and Linux signals. WSL is untested.
+- **Tested on:** Fedora with KDE Plasma (Wayland) and an AMD RX 6650 XT (Mesa RADV), and Windows 11 with an NVIDIA RTX 2060
+  SUPER. macOS is not supported.
 - **CPU:** x86-64 with AVX, BMI1 and F16C (what the PS4's Jaguar has; the game's own code runs
   directly on your CPU). The eboot doesn't appear to use the AMD-only SSE4a instructions, so
   Intel CPUs should be fine, but that's untested.
@@ -314,8 +310,8 @@ emulator:
 ```
 
 `d1native-emu.sh` takes the client patch (`-p`) and the game folder (`-g`) that d1-linux.sh
-passes. It runs d1native on `<game>-UPDATE`, or on `D1_UPDATE` if you set it, with the base
-game as `D1_BASE`. The output goes to the run folder's `emulator.log`.
+passes. It runs d1native on `<game>-UPDATE` (or `<game>-patch`), or on `D1_UPDATE` if you set it, with
+the base game as `D1_BASE`. The output goes to the run folder's `emulator.log`.
 
 `D1_PATCHES=a.xml:b.xml` applies game patches in the shadPS4 XML format. `D1_PATCH_SKIP=60 Hz,outer cadence,elapsed-time`
 leaves out the patches whose names contain any of those texts. The lab-orbit patch

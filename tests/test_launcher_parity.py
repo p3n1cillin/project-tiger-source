@@ -214,6 +214,14 @@ class Parity(unittest.TestCase):
             shell = read(path)
             self.assertEqual(bool(re.search(r"\$\{D1_LAUNCHER_TOWER_NPCS[:}]", shell)), reads_tower)
 
+    def test_unix_servers_get_the_games_packages(self):
+        for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+            with self.subTest(path=path):
+                shell = read(path)
+                self.assertIn('export D1_PKGDIR="$D1_UPDATE/packages"', shell)
+                self.assertIn('export D1_PKGDIR="$D1_GAME/packages"', shell)
+                self.assertIn("export D1_ORACLE=", shell)
+
     def test_platform_entrypoints(self):
         linux = unix_commands(read("linux/d1-linux.sh"))
         mac = unix_commands(read("macos/d1-mac.sh"))
