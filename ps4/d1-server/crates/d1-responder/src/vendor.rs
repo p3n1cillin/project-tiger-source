@@ -796,6 +796,7 @@ pub fn adopt_store_state(items: Vec<u64>, what: &str) -> bool {
     if soids.is_empty() {
         soids.push(None);
     }
+    let mut worn = Vec::new();
     for (i, soid) in soids.into_iter().enumerate() {
         if i > 0 {
             save_turn_over(); // a publish that failed kept it
@@ -814,13 +815,15 @@ pub fn adopt_store_state(items: Vec<u64>, what: &str) -> bool {
         match publish(st, sidecar, what, None) {
             Ok(()) => {
                 tracing::warn!("      ⭐ {what}: account and profile pushed{}", soid.map(|s| format!(" with item {s:#x}")).unwrap_or_default());
-                // A first weapon arrives equipped: without this it is in the menu but not in the hands.
-                if let Some(s) = soid.filter(|s| is_worn(&st.profile, *s)) {
-                    follow_equipped(&st.profile, s);
-                }
+                worn.extend(soid.and_then(|s| worn_entry(&st.profile, s)));
             }
             Err(e) => tracing::warn!("      ⛔ {what}: the push failed: {e:#}"),
         }
+    }
+    // A first weapon arrives equipped: without this it is in the menu but not in the hands. All in
+    // one write, so two weapons of one grant do not overwrite each other.
+    if !worn.is_empty() {
+        follow(worn);
     }
     true
 }
@@ -1080,7 +1083,9 @@ pub fn on_equip(req: Vec<u8>) {
                 // The Guardian in the world follows the peer card and character object, not the
                 // profile: with the store on, they follow the equip too (pushed on the next echo).
                 if crate::player_store::enabled() && !superseded() {
-                    follow_equipped(&st.profile, instance);
+                    if let Some((content, index)) = equipped_entry(&st.profile, instance) {
+                        follow(vec![(instance, content, index)]);
+                    }
                 }
             }
             Err(e) => tracing::warn!("      ⛔ equip NOT applied: {e}"),
@@ -1088,19 +1093,18 @@ pub fn on_equip(req: Vec<u8>) {
     });
 }
 
-/// Whether a decoded profile has `instance` equipped, not only carried.
-fn is_worn(profile: &[u8], instance: u64) -> bool {
-    equipped_entry(profile, instance).is_some_and(|(_, index)| crate::player_store::equipped_at(profile, index) == instance)
+/// `instance` as `(instance, content, equipped entry)` when a decoded profile has it equipped, not only carried.
+fn worn_entry(profile: &[u8], instance: u64) -> Option<(u64, u16, usize)> {
+    let (content, index) = equipped_entry(profile, instance)?;
+    (crate::player_store::equipped_at(profile, index) == instance).then_some((instance, content, index))
 }
 
-/// The in-world loadout follows the just equipped `instance`, on its own thread.
-fn follow_equipped(profile: &[u8], instance: u64) {
-    if let Some((content, index)) = equipped_entry(profile, instance) {
-        spawn_as_player(move || match crate::player_store::follow_equip(instance, content, index) {
-            Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT: {w}"),
-            Err(e) => tracing::warn!("      ⛔ equip: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
-        });
-    }
+/// The in-world loadout follows the just equipped items, on its own thread.
+fn follow(items: Vec<(u64, u16, usize)>) {
+    spawn_as_player(move || match crate::player_store::follow_equips(&items, None) {
+        Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT: {w}"),
+        Err(e) => tracing::warn!("      ⛔ equip: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
+    });
 }
 
 /// The content index and equipped-array entry of `instance` in a decoded profile, when it sits in a
@@ -1769,10 +1773,10 @@ mod tests {
             })
             .expect("a slot with an equipped entry");
         profile[super::PROFILE_SLOTS + 32 * slot + 8] = 0xAA;
-        assert!(!super::is_worn(&profile, 0xAA), "carried only");
+        assert_eq!(super::worn_entry(&profile, 0xAA), None, "carried only");
         profile[crate::progression::layout::EQUIPPED + 8 * index] = 0xAA;
-        assert!(super::is_worn(&profile, 0xAA));
-        assert!(!super::is_worn(&profile, 0), "no item");
+        assert_eq!(super::worn_entry(&profile, 0xAA), Some((0xAA, 0, index)));
+        assert_eq!(super::worn_entry(&profile, 0), None, "no item");
     }
 
     #[test]
