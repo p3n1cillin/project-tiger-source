@@ -390,6 +390,12 @@ EOF
         [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
         if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
     done < "$out/profile/server.env"
+    # What a perk costs is read from the game's packages through the oracle (and kept in the content cache), as d1-linux.sh sets both
+    [[ -z "${D1_ORACLE:-}" ]] && export D1_ORACLE="$bin/d1-oracle"
+    if [[ -z "${D1_PKGDIR:-}" ]]; then
+        if [[ -d "$D1_UPDATE/packages" ]]; then export D1_PKGDIR="$D1_UPDATE/packages"
+        elif [[ -n "${D1_GAME:-}" && -d "$D1_GAME/packages" ]]; then export D1_PKGDIR="$D1_GAME/packages"; fi
+    fi
     # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added (as d1-linux.sh)
     [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$HOME/.d1reimagined/player-store}$D1_STORE_SUFFIX"
     # D1_CREATE_GUARDIAN=1: the game's own character creation at sign-in, until a Guardian has been created, instead of the ready-made

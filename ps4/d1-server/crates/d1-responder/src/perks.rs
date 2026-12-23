@@ -1459,7 +1459,8 @@ mod cost_tests {
     #[test]
     fn the_games_own_node_costs() {
         let set = |k: &str| std::env::var_os(k).is_some();
-        if !set("D1_CONTENT_CACHE") && !["D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().all(set) {
+        let cached = std::env::var_os("D1_CONTENT_CACHE").is_some_and(|d| Path::new(&d).join(format!("{REQUIREMENT_TABLE_TAG:08x}.bin")).is_file());
+        if !cached && !["D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().all(set) {
             eprintln!("SKIP: set D1_CONTENT_CACHE, or D1_PKGDIR, D1_ORACLE and D1_EBOOT, to read the game's node costs");
             return;
         }

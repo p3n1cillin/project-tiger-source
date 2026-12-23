@@ -4014,6 +4014,14 @@ async fn main() -> Result<()> {
     // A returning Guardian: what a live equip needs (art, dyes, the decoded cards), ahead of it.
     if player_store::enabled() {
         player_store::warm_loadout_cache();
+        // What a perk costs: read (and extracted) off the sign-in path, so no buyer waits and a
+        // missing entry is said once, up front.
+        std::thread::spawn(|| {
+            use perks::GridLoader;
+            if let Err(e) = perks::ContentCacheLoader.load_entry(perks::REQUIREMENT_TABLE_TAG) {
+                tracing::warn!("weapon and armour perks will be refused: content entry 80a5e242 is missing ({e:#})");
+            }
+        });
     }
 
 
