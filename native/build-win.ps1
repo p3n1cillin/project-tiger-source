@@ -57,6 +57,6 @@ foreach ($c in $srcs + 'build/nid_names.c') {
     if ($LASTEXITCODE) { throw "gcc failed on $c" }
     $objs += $o
 }
-& gcc @cflags @opt -o d1native.exe @objs -pthread -lm -lshell32 -lws2_32
+& gcc @cflags @opt -o d1native.exe @objs -static -pthread -lm -lshell32 -lws2_32
 if ($LASTEXITCODE) { throw 'gcc failed to link' }
 Write-Host 'built d1native.exe'
