@@ -310,8 +310,8 @@ emulator:
 ```
 
 `d1native-emu.sh` takes the client patch (`-p`) and the game folder (`-g`) that d1-linux.sh
-passes. It runs d1native on `<game>-UPDATE`, or on `D1_UPDATE` if you set it, with the base
-game as `D1_BASE`. The output goes to the run folder's `emulator.log`.
+passes. It runs d1native on `<game>-UPDATE` (or `<game>-patch`), or on `D1_UPDATE` if you set it, with
+the base game as `D1_BASE`. The output goes to the run folder's `emulator.log`.
 
 `D1_PATCHES=a.xml:b.xml` applies game patches in the shadPS4 XML format. `D1_PATCH_SKIP=60 Hz,outer cadence,elapsed-time`
 leaves out the patches whose names contain any of those texts. The lab-orbit patch

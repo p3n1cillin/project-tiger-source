@@ -46,17 +46,22 @@ export const className = (world) => `${world}_squadwait`;
 // sq_boss_skiff01/02 cycle their members and never end; Enemy of My Enemy's sq_cabal_dropship; Ishtar Collective's vex clouds) and some were
 // never placed there (Ishtar Collective sq_fallen_dropship1/2, The Coming War's dropship_squad, Fear of the Pact's sq_ds_fallen_entrance01).
 export const TRANSPORT_ARCHETYPES = Object.freeze(["dropship", "pilot", "skiff", "cloud"]);
-const TRANSPORT_HASHES = new Set(TRANSPORT_ARCHETYPES.map((n) => fnv1(n)));
-const TRANSPORT_VEHICLES = new Set(["dropship", "skiff", "cloud"].map((n) => fnv1(n)));
+// The archetype of the Vex clouds of The Buried City and A Rising Tide, whose name is not known: the eight squads of the export that have it
+// are all named *cloud*, one member each. The client never reports them gone after their drop (hosted sessions, 22 December 2026): the
+// station fight of A Rising Tide waited for its cloud forever.
+const VEX_CLOUD = 0xf4ade490;
+const TRANSPORT_HASHES = new Set([...TRANSPORT_ARCHETYPES.map((n) => fnv1(n)), VEX_CLOUD]);
+const TRANSPORT_VEHICLES = new Set([...["dropship", "skiff", "cloud"].map((n) => fnv1(n)), VEX_CLOUD]);
 
 // A transport squad: it has members, every one is a transport archetype, and the squad is a vehicle: its archetypes include a dropship, a skiff
 // or a cloud, or its name holds dropship, drop, skiff, cutter, hawk or cloud. `pilot` alone is not enough (a pike rider is an enemy that is
 // killed). Whatever the archetype, a name with pike, tank, cyclops, boss, minion or anchor is never a transport (no evidence that those are
-// not waited on in the original); the one exception is a boss squad that is a skiff (sq_boss_skiff01/02, shown cycling in the capture).
+// not waited on in the original); the exception is a boss squad that is a skiff (sq_boss_skiff01/02, shown cycling in the capture) or, ours by
+// the same reading, a dropship (King of the Mountain's sq_boss_dropship_1 to _4, whose only member is the pilot).
 export const transportTest = () => (row) => {
   if (!row || (row.memberNames ?? []).length === 0 || !row.memberNames.every((h) => TRANSPORT_HASHES.has(h >>> 0))) return false;
   const name = row.name.split(".").pop();
-  if (/pike|tank|cyclops|minion|anchor/i.test(name) || (/boss/i.test(name) && !/skiff/i.test(name))) return false; // sq_boss_skiff01/02: the capture shows their members cycling
+  if (/pike|tank|cyclops|minion|anchor/i.test(name) || (/boss/i.test(name) && !/skiff|dropship/i.test(name))) return false; // sq_boss_skiff01/02: the capture shows their members cycling
   return row.memberNames.some((h) => TRANSPORT_VEHICLES.has(h >>> 0)) || /dropship|drop|skiff|cutter|hawk|cloud/i.test(name);
 };
 

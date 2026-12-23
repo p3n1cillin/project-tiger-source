@@ -148,7 +148,7 @@ pf_objective_goto.finish()`,
       objectives: ["pf_gen_obj_find_guardian", "pf_objective_button_false"],
       trigs: ["pt_guardian_down"],
       instances: [[`${W}_interact`, "pf_placement_button_false"]],
-      userImport: [listenerBind(W, W, "phase_3_launchtubes", "pf_placement_button_false", "pf_objective_button_false")].filter(Boolean).map((b) => b.line),
+      userImport: [listenerBind(W, W, "phase_3_launchtubes", "pf_placement_button_false", "pf_objective_button_false")].map((b) => b.line),
       encs: [LT],
       body: `pf_gen_obj_find_guardian.announce()
 ${LT}.begin_helipad()
@@ -228,7 +228,7 @@ tg_moon_m1_climax_so.deactivate()`,
       comment: `the end. One objective, pf_objective_button_ghost (no trigger of its own; its phase-side object is not written): an interaction (the phase's pf_placement_button_ghost: an object with an interactable), done once used (ours). The mission then ends as the 56578 reference notes have it: the activity completes on the pickup and the lifetime ends the game 30 s after the results (the value the #506 scripts use).`,
       objectives: ["pf_objective_button_ghost"],
       instances: [[`${W}_interact`, "pf_placement_button_ghost"]],
-      userImport: [listenerBind(W, W, "phase_launchtubes_complete", "pf_placement_button_ghost", "pf_objective_button_ghost")].filter(Boolean).map((b) => b.line),
+      userImport: [listenerBind(W, W, "phase_launchtubes_complete", "pf_placement_button_ghost", "pf_objective_button_ghost")].map((b) => b.line),
       body: `pf_objective_button_ghost.announce()
 pf_placement_button_ghost.arm()
 sleep_until_timeout(pf_placement_button_ghost.used(), 180)  # stand-in, ours: an unreported use never stops the mission
