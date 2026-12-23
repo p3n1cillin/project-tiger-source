@@ -21,6 +21,12 @@ BASH = None if os.name == "nt" else shutil.which("bash")
 UNSET_SENTINEL = "__D1_SDL_UNSET__"
 
 
+class PlayTogetherTests(unittest.TestCase):
+    def test_this_releases_start_script_already_plays_together(self):
+        text = (REPO / "linux" / "d1-linux.sh").read_text(encoding="utf-8")
+        self.assertEqual(load(LAUNCHER).together_patch(text), (text, None))
+
+
 class NativeScriptWaylandSdlTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

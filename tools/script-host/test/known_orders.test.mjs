@@ -58,6 +58,13 @@ describe("known orders", () => {
     assert.equal(all(table(7, -1)).apply(change), change);
   });
 
+  it("keeps the nearest table away from a squad placed with none, also on the script's objective", () => {
+    const nearest = (known) => new DefaultTask({ bundles: BUNDLES, fnv1: hash, types: TYPES, tasks: false, first: false, orders: parseOrders("0x9\t5\t6\t0\n"), known });
+    const change = squad({ objective: ref(6) });
+    assert.deepEqual(sent(nearest(undefined), change), { objective: ref(6), task: 0, taskInfluencer: 10 });
+    assert.equal(nearest(table(-1, -1)).apply(change), change);
+  });
+
   it("never changes a script's own orders", () => {
     const change = squad({ objective: ref(6), task: 1 });
     assert.equal(all(table(-1, -1)).apply(change), change);
