@@ -574,8 +574,9 @@ How it works:
   back to where it came from (user data, then a chain of loads) and reports that trace. This
   includes descriptors the compiler spilled into VGPR lanes. The renderer will bind the
   descriptor found at that location.
-- Straight-line shaders become straight-line SPIR-V. Shaders with branches run as a block
-  dispatcher (a loop around a switch), which handles any control flow.
+- Straight-line shaders become straight-line SPIR-V. Branches that only skip some code (what the game's compiler makes of
+  an `if`) become ifs; `D1_SHADER_IFS=0` turns that off. Shaders with other branches run as a block dispatcher (a loop
+  around a switch), which handles any control flow.
 - The fetch shader is inlined at its `s_swappc`.
 
 Tools:

@@ -8,7 +8,7 @@
 // addresses (guest address + mem_offset from push constants); images and samplers need real
 // descriptors, so their T#/S# sources are traced back to user data and reported as resources.
 // Control flow: straight-line shaders are emitted as-is; shaders with branches run as a block
-// dispatcher (a loop around a switch on the block index), which handles any CFG structurally.
+// dispatcher (a loop around a switch on the block index), which handles any CFG structurally, or as nested ifs.
 #include "gcn_translate.h"
 
 #include <math.h>
@@ -103,6 +103,7 @@ typedef struct {
     SpvId merge_label;  // switch merge, when dispatching
     int ended;          // current block already set pc / terminated
     int dispatch;
+    int nested;         // its branches are plain nested ifs: no dispatcher
 } T;
 
 // ------------------------------------------------------------------------------------------
@@ -1835,6 +1836,25 @@ static int exec_state_step(ExecState* st, const GcnInst* g, int fetch, int* cfg_
     }
 }
 
+// Whether every branch only jumps forward over some code, one such stretch inside another or after it. Those become
+// real ifs, which the driver compiles much better than the dispatcher's loop. D1_SHADER_IFS=0: always the dispatcher.
+#define MAX_NEST 32
+static int nested_ifs(const T* t) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_SHADER_IFS"); on = !e || strcmp(e, "0"); }
+    int end[MAX_NEST], n = 0;
+    for (int b = 0; b < t->nblocks; b++) {
+        const Block* k = &t->blk[b];
+        while (n && end[n - 1] <= b) n--;
+        if (k->term == TERM_END && b + 1 < t->nblocks) return 0;
+        if (k->term == TERM_JUMP && k->succ[0] != b + 1) return 0;
+        if (k->term != TERM_CBRANCH) continue;
+        if (k->succ[0] <= b || n == MAX_NEST || (n && k->succ[0] > end[n - 1])) return 0;
+        end[n++] = k->succ[0];
+    }
+    return on && t->dispatch;
+}
+
 static void analyze_exec(T* t) {
     t->exec_dynamic = 0;
     t->may_discard = 0;
@@ -2044,6 +2064,7 @@ static int collect(T* t) {
         }
     }
     analyze_exec(t);
+    t->nested = nested_ifs(t);
     return 0;
 }
 
@@ -2054,6 +2075,8 @@ static SpvId block_label[MAX_BLOCKS + 1];
 static void translate_body(T* t) {
     int cur = -1;
     static int bstart[MAX_BLOCKS];
+    int if_end[MAX_NEST], nif = 0, left = 0;  // the open ifs' last blocks + 1; the current block has its branch already
+    SpvId if_merge[MAX_NEST];
     if (t->fo)
         for (int i = 0; i < t->ninst; i++)
             if (t->insts[i].leader && !t->insts[i].fetch) {
@@ -2066,7 +2089,15 @@ static void translate_body(T* t) {
         t->cur_i = i;
         if (t->dispatch && x->leader && !x->fetch) {
             int b = t->block_of_pc[x->pc / 4] - 1;
-            if (cur >= 0) {
+            if (t->nested) {
+                for (; nif && if_end[nif - 1] == b; left = 0) {
+                    SpvId m = if_merge[--nif];
+                    if (!left) emitv(t, SpvOpBranch, 1, m);
+                    emitv(t, SpvOpLabel, 1, m);
+                }
+                if (!left) emitv(t, SpvOpBranch, 1, block_label[b]);
+                left = 0;
+            } else if (cur >= 0) {
                 if (!t->ended) set_pc(t, b);
                 emitv(t, SpvOpBranch, 1, t->merge_label);
             }
@@ -2081,8 +2112,8 @@ static void translate_body(T* t) {
             const char* nm = gcn_op_name(GCN_SOPP, g->op);
             if (!nm) { unsupported(t, "sopp?"); break; }
             if (!strcmp(nm, "s_endpgm")) {
-                if (t->dispatch) { set_pc(t, t->nblocks); t->ended = 1; }
-                else t->ended = 1;
+                if (t->dispatch && !t->nested) set_pc(t, t->nblocks);
+                t->ended = 1;
                 break;
             }
             if (is_branch(g)) {
@@ -2103,7 +2134,15 @@ static void translate_body(T* t) {
                     if (t->ps) pos = quad_any(t, pos);
                     cond = (g->op & 1) ? pos : emit(t, SpvOpLogicalNot, t->t_bool, 1, pos);
                 }
-                if (cond) st(t, t->pcvar, sel(t, t->t_u32, cond, ku(t, tb), ku(t, fb)));
+                if (t->nested) {
+                    if (cond && tb != fb) {
+                        SpvId m = if_merge[nif] = spv_id(&t->m);
+                        if_end[nif++] = (int)tb;
+                        emitv(t, SpvOpSelectionMerge, 2, m, 0);
+                        emitv(t, SpvOpBranchConditional, 3, cond, m, block_label[fb]);
+                        left = 1;
+                    }
+                } else if (cond) st(t, t->pcvar, sel(t, t->t_u32, cond, ku(t, tb), ku(t, fb)));
                 else set_pc(t, tb);
                 t->ended = 1;
                 break;
@@ -2138,7 +2177,7 @@ static void translate_body(T* t) {
         }
         if (swappc && !t->in->fetch) unsupported(t, "s_swappc(no fetch shader)");
     }
-    if (t->dispatch && cur >= 0) {
+    if (t->dispatch && !t->nested && cur >= 0) {
         if (!t->ended) set_pc(t, t->nblocks);
         emitv(t, SpvOpBranch, 1, t->merge_label);
     }
@@ -2259,7 +2298,9 @@ static int translate_pass(const GcnShaderIn* in, GcnShaderOut* out, const struct
     }
 
     SpvId header = 0, body = 0, cont = 0, done_label = 0, sw_merge = 0;
-    if (t->dispatch) {
+    if (t->nested)
+        for (int b = 0; b < t->nblocks; b++) block_label[b] = spv_id(m);
+    else if (t->dispatch) {
         header = spv_id(m); body = spv_id(m); cont = spv_id(m); done_label = spv_id(m); sw_merge = spv_id(m);
         t->merge_label = sw_merge;
         for (int b = 0; b < t->nblocks; b++) block_label[b] = spv_id(m);
@@ -2278,7 +2319,7 @@ static int translate_pass(const GcnShaderIn* in, GcnShaderOut* out, const struct
         spv_emit(&t->body, SpvOpSwitch, w, k);
     }
     translate_body(t);
-    if (t->dispatch) {
+    if (t->dispatch && !t->nested) {
         emitv(t, SpvOpLabel, 1, sw_merge);
         emitv(t, SpvOpBranch, 1, cont);
         emitv(t, SpvOpLabel, 1, cont);
