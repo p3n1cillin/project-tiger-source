@@ -29,6 +29,7 @@ typedef struct ShaderEnt {
     u32 chk[16], fchk[4];
     u32 fdwords;
     int dead;
+    u32 used;  // the frame it was last drawn in
     u64 link;  // PS: hash of its input setup
     struct ShaderEnt* canon;  // the same code translated before at another address: its module is shared
     void* module;  // VkShaderModule, made on first draw (on canon, when there is one). Last: only the recording thread touches it

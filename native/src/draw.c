@@ -31,7 +31,7 @@
 #define MAX_SAMPLERS 128
 #define MAX_WRITES 4096
 #define UPLOAD_SIZE (128u << 20)
-#define NSLOT 16  // batches that may be on the GPU at once: a mission frame is about 15
+#define NSLOT D1VK_SLOTS  // batches that may be on the GPU at once: a mission frame is about 15
 #define MAX_SETS 8192  // descriptor sets per batch
 #define SLOT_UPLOAD (UPLOAD_SIZE / NSLOT)
 // Shadow copies of descriptor tables the constant engine dumps: one copy per dump, so each draw
@@ -265,7 +265,8 @@ static void skip(const char* why) {
 #define CK(x)                                                         \
     do {                                                              \
         VkResult r_ = (x);                                            \
-        if (r_) { d1_log("[draw] %s failed: %d", #x, r_); return -1; } \
+        static unsigned n_;                                            \
+        if (r_) { if (n_++ < 8) d1_log("[draw] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
 
 // ------------------------------------------------------------------------------------------
@@ -990,7 +991,7 @@ static void wb_read_vsharp(const u32* v) {
 static u64 in_stream(u64 a);
 static void geo_vsharp(const u32* v) {
     u64 a, n;
-    if (vsharp_range(v, &a, &n) && !in_stream(a)) d1vk_geo_use(a, n);
+    if (vsharp_range(v, &a, &n) && (!in_stream(a) || d1vk_mirrored(a))) d1vk_geo_use(a, n);
 }
 
 // Submit the batch being recorded. With wait, also wait until the GPU has finished all work
@@ -1019,13 +1020,16 @@ static void flush_locked_mode_(int wait) {
         sl->ngarbage = D.ngarbage;
         D.ngarbage = 0;
         u64 tv = D.tl_val + 1;
+        VkCommandBuffer pre = NULL;
         if (D.tl) {
             u64 done = 0;
             vkGetSemaphoreCounterValue(D.dev, D.tl, &done);
             d1vk_geo_submit(done, tv);
+            pre = d1vk_mirror_record(D.cur);
         }
         VkTimelineSemaphoreSubmitInfo tsi = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, NULL, 0, NULL, 1, &tv};
-        VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, 1, &D.cb, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
+        VkCommandBuffer cbs[2] = {pre, D.cb};
+        VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, pre ? 2 : 1, pre ? cbs : &D.cb, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
         pthread_mutex_lock(d1vk_lock());
         d1_split_signal();
         VkResult r = vkQueueSubmit(d1vk_queue(), 1, &si, sl->fence);
@@ -3707,7 +3711,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
 static void msg_buf(const u32* v, u64 flags) {
     u64 a, n;
     if (!vsharp_range(v, &a, &n)) return;
-    if (!in_stream(a)) flags |= BUF_GEO;
+    if (!in_stream(a) || d1vk_mirrored(a)) flags |= BUF_GEO;
     if (flags) g_buf[g_nbuf++] = (DrawBuf){a, n | flags};
 }
 static int stage_images(const ShaderEnt* e) { return !e ? 0 : e->nimages < STAGE_MAX_RES ? e->nimages : STAGE_MAX_RES; }
@@ -4077,11 +4081,13 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         count = n;
         indexed = 1;
     } else if (indexed) {
-        if (d1_vk_guest_buffer(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
-        // the GPU memory copy, when there is one
         u64 ilen = (u64)count * di->index_size;
-        if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !(m ? m->stream_index : in_stream(di->index_addr)))
-            d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);
+        if (!d1vk_mirror_index(di->index_addr, ilen, &ibuf, &ioff)) {
+            if (d1_vk_guest_buffer(di->index_addr, ilen, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
+            // the GPU memory copy, when there is one
+            if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !(m ? m->stream_index : in_stream(di->index_addr)))
+                d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);
+        }
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game
     // uses 0xFFFF. Vulkan's marker is always all ones, so any other marker is rewritten.
@@ -4313,7 +4319,11 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             u64 len = (u64)pitch * (col[i]->h - 1) * bpp + (u64)col[i]->w * bpp;
             VkBuffer gb;
             u64 go;
-            if (d1_vk_guest_buffer(col[i]->addr, len, &gb, &go)) continue;
+            if (d1_vk_guest_buffer(col[i]->addr, len, &gb, &go)) {
+                static int said;
+                if (d1vk_mirrored(col[i]->addr) && !said++) d1_log("[target] linear target 0x%010lx is not copied back: its map is kept on the GPU", col[i]->addr);
+                continue;
+            }
             VkBufferImageCopy c = {go, pitch, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {col[i]->w, col[i]->h, 1}};
             int k = 0;
             while (k < g_nwb && (g_wb[k].img != col[i]->img || g_wb[k].buf != gb || memcmp(&g_wb[k].c, &c, sizeof c))) k++;
@@ -4574,6 +4584,7 @@ int d1_draw_init(void) {
         u64 vram = 0;
         for (u32 i = 0; i < mp.memoryHeapCount; i++)
             if ((mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && mp.memoryHeaps[i].size > vram) vram = mp.memoryHeaps[i].size;
+        vram -= vram > d1vk_mirror_size() ? d1vk_mirror_size() : 0;
         u64 auto_b = vram > (2ull << 30) ? (vram - (1536ull << 20)) * 3 / 4 : (1ull << 30);
         if (auto_b < (1ull << 30)) auto_b = 1ull << 30;
         if (auto_b > (6ull << 30)) auto_b = 6ull << 30;

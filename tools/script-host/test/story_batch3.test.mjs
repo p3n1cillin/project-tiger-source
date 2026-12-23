@@ -94,7 +94,7 @@ const STRIKES = [
       [`${C4}_end`, "dome_c"],
     ],
     objectives: [`${C4}00_array.obj_m4_o1a`, `${C4}00_array.obj_m4_o1b`, `${C4}01_dome_c.obj_m4_o2`, `${C4}02_dome_c.obj_m4_o3a`, `${C4}_end.obj_m4_finish`],
-    encounters: { enc_dome_a_m4: 0x41d61611, enc_dome_c_m4: 0x85639457, bundle_f9e600a7: 0xf9e600a7 },
+    encounters: { bundle_34e80eed: 0x34e80eed, enc_dome_a_m4: 0x41d61611, enc_dome_c_m4: 0x85639457, bundle_f9e600a7: 0xf9e600a7 },
     regions: { delta_n: 48, dome_a: 64, dome_c: 72 },
     minMembers: 8,
   },

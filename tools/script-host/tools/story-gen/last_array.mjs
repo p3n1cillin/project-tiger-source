@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
+import { className } from "../strike-gen/carry.mjs";
 import { fnv1 } from "../strike-gen/h.mjs";
+import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 import { SHIP_RUNTIME, flyIn, flyOut } from "./moon_ship.mjs";
 
@@ -11,9 +13,50 @@ const DOMEA = "enc_dome_a_m4";
 const DOMEC = "enc_dome_c_m4";
 // The sequence bundle (group id 0xf9e600a7; no name found for it): the Ghost's lines and the music.
 const LINES = "bundle_f9e600a7";
+// The array area's own bundle (slice set 0, public): its squad groups by name and squad count (rows <group>._squad[..], ._objective).
+const ARRAY = "bundle_34e80eed";
+const FALLEN_GROUPS = [["amb_smpl_fallen_valley01", 1], ["amb_smpl_fallen_helipad01", 2], ["amb_smpl_fallen_domec01", 2]];
+const HIVE_GROUPS = ["amb_smpl_hive_frontdoor01", "amb_smpl_hive_basement02", "amb_smpl_hive_helipad01", "amb_smpl_hive_domec01", "amb_ambush_underpad"].map((n) => [n, 1]);
+const ARRAY_GROUPS = [...FALLEN_GROUPS, ...HIVE_GROUPS];
 const SKIFF = "sq_ds_fallen_landing01__dropship";
 const SHIP = (n) => `sq_ds_hive_assault0${n}__dropship`;
 const PASS = "0xE06C034F"; // the ability the Hive ships are given on the way in (the 56578 reference notes')
+
+// One group of the array as the bundle keeps it: [class name (ours), text]. Each squad has the world's shared wait.
+const groupClass = (count) => {
+  const name = `${W}_group${count}`;
+  const squads = Array.from({ length: count }, (_, i) => i);
+  const args = (i) => `_squad[${i}], "${name}._squad[${i}]", false, ""`;
+  return [name, `${HDR.trim()}
+#
+# es\\${W}\\${name}.esu
+#
+${comment(`One of the array's squad groups (rows <group>._squad[0..${count - 1}] and <group>._objective). The wait on each squad is the world's shared one (${className(W)}.esu, ours). Our name for the class.`)}
+
+static_array<squad, ${count}> _squad
+objective _objective
+${squads.map((i) => `${className(W)} cw_${i}`).join("\n")}
+
+def place_all():
+${squads.map((i) => `    cw_${i}.mark()\n    _squad[${i}].set_objective(_objective)\n    _squad[${i}].place()`).join("\n")}
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+${squads.map((i) => `        cw_${i}.observe(${args(i)})`).join("\n")}
+
+# how many of the group's squads have fallen; a squad the wait has carried on is not one, also if it shows up later
+def fallen():
+    n = 0
+${squads.map((i) => `    if cw_${i}.gone(${args(i)}) and _squad[${i}].was_reported_alive() and _squad[${i}].alive_count() == 0:\n        n = n + 1`).join("\n")}
+    return n
+
+# nobody of the group is left: every squad has fallen or was carried on
+def all_gone():
+    return ${squads.map((i) => `cw_${i}.gone(${args(i)})`).join(" and ")}
+`];
+};
 
 // The choreography of the two Fallen/Hive encounters as tables (ours). A beat is a number (seconds to wait) or one of:
 //   ["tasks", [squad, task]...]   retask; ["bring", [squad, task]...]  task, then place
@@ -66,7 +109,7 @@ export const spec = {
   phaseBundle: W,
   start: ["delta_n", `${P}00_array`],
   pad: 28,
-  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the o2 and finish placements.", { disarm: true })]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the o2 and finish placements.", { disarm: true })], groupClass(1), groupClass(2)],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). The sequence bundle (0xf9e600a7) is not written.`,
   rootComment: `The Last Array (world ${W}; activity 172 and the activities that name the same world). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the flow inside a phase is read from row names and is ours or inferred wherever it says so. The third phase's second objective (obj_m4_o3b) is never seen in that run and is not scripted as reached (open). It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The Ghost's lines and the music are written (the sequence bundle); cinematics and checkpoints are not.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: array is slice set 0, delta_n 48, dome_a 64, dome_c 72). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 48 (the activity table's start) and move 48, 64, 72. The first phase plays in the start slice (its first objective is active in 48, its second in the slices after it); the later phases play in dome_c (72), the slice their names carry, the second phase's objective being announced again on entering 72. The phase name's own region, array (slice set 0), is never seen in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -76,12 +119,12 @@ export const spec = {
       name: `${P}00_array`,
       region: "delta_n",
       short: "the array, the dome's upper level",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them: obj_m4_o1a (a trigger with no volume row, bound to the phase's location row, array; active in the start slice 48; that it is done when the party enters the area is inferred from the row names) and obj_m4_o1b (no trigger of its own; the objective's loot row, type 35, and its squad row, type 61, are not written). The dome's upper level (the bundle ${DOMEA}, served once slice 64 is entered) belongs to obj_m4_o1b (ours): its Hive and Fallen squads are placed once the party is at the upper floor's monitor and the objective is done once they are dead (nothing observed says what completes it). The wait for the party is armed before obj_m4_o1a is announced, because the party can cross that monitor before obj_m4_o1a is done. The phase's monitor pm_array is declared.`,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them: obj_m4_o1a (a trigger with no volume row, bound to the phase's location row, array; active in the start slice 48; that it is done when the party enters the area is inferred from the row names) and obj_m4_o1b (no trigger of its own; the objective's loot row, type 35, and its squad row, type 61, are not written). obj_m4_o1b is the dead Ghosts: once the party is in the array the eight Fallen and Hive groups of its bundle (${ARRAY}) are placed, each fallen Fallen squad counts as one Ghost (ours; the pick-up is not written) and three finish the objective. The dome's upper level (the bundle ${DOMEA}, served once slice 64 is entered) holds no objective (ours): its Hive and Fallen squads are placed once the party is at the upper floor's monitor, and that wait is armed before obj_m4_o1a is announced, because the party can cross the monitor before obj_m4_o1a is done. The phase's monitor pm_array is declared.`,
       objectives: ["obj_m4_o1a", "obj_m4_o1b"],
       areas: { obj_m4_o1a: "array" },
       monitors: ["pm_array"],
       decls: [["location", "array"]],
-      encs: [DOMEA, DOMEC, LINES],
+      encs: [DOMEA, DOMEC, LINES, ARRAY],
       body: `${READY}
 ${LINES}.begin_lines()
 ${DOMEA}.open_gate()
@@ -91,9 +134,13 @@ obj_m4_o1a.announce()
 sleep_until(obj_m4_o1a.reached())
 obj_m4_o1a.finish()
 obj_m4_o1b.announce()
-sleep_until(${DOMEA}.fallen_cleared())
+${ARRAY}.place_all()
 ${LINES}.array_line()
-sleep_until(${DOMEA}.upper_cleared())
+sleep_until(${ARRAY}.ghosts() >= 1)
+${LINES}.first_ghost_line()
+sleep_until(${ARRAY}.ghosts() >= 2)
+${LINES}.second_ghost_line()
+sleep_until(${ARRAY}.ghosts() >= 3)
 ${LINES}.codes_lines()
 obj_m4_o1b.finish()
 sleep(3)  # the 56578 reference notes' timing`,
@@ -177,7 +224,6 @@ set_activity_complete()`,
       bundle: DOMEA,
       header: `The dome's upper level: the bundle ${DOMEA} (slice set 64), served by one run of the live capture once slice 64 is entered. Written: the three Hive squads (sq_hive_upper01 to 03) and the Fallen front, back, sniper and anchor squads (sq_fallen_upper_front01, back01, sniper01, anchors01). Which objective they belong to is ours. Written besides: the gate (o_door01), created with device position 1 as the first phase starts (the 56578 reference notes' value; the reference does it at startup). The squads wait for the party at pm_players_domea_upper02. Not written: the other player monitor (pm_players_domea_upper01), the squad groups and what places any of them (trigger firing is never on the wire).`,
       body(e) {
-        e.bools.push("upper_done = false");
         e.obj("o_door01");
         e.mon("pm_players_domea_upper02");
         e.decl("objective", "obj_dome_a_hive_m4");
@@ -206,17 +252,25 @@ script run_upper_floor():
       17, ["tasks", ["sq_fallen_upper_front01", "task_4"]], ["bring", ["sq_hive_upper03", "task_8"]],
       ["tasks", ["sq_hive_upper01", "task"], ["sq_hive_upper02", "task"], ["sq_hive_upper03", "task"]],
       21, ["tasks", ["sq_fallen_upper_front01", "0xE52F741B"], ["sq_fallen_upper_back01", "0xE52F741B"], ["sq_fallen_upper_sniper01", "0xE52F741B"]],
-      ["down", /^sq_hive_upper0[1-3]$/, "sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01"],
-    ])}
-    upper_done = true
-
-def upper_cleared():
-    return upper_done
-
-# the four Fallen squads alone: the Ghost speaks once they are down
-def fallen_cleared():
-    return ${e.D("sq_fallen_upper_front01", "sq_fallen_upper_back01", "sq_fallen_upper_sniper01", "sq_fallen_upper_anchors01")}`;
+    ])}`;
       },
+    },
+    {
+      bundle: ARRAY,
+      id: 0x34e80eed,
+      header: `The array area: the bundle 0x34e80eed (slice set 0). Its Fallen and Hive groups are placed together once the party is in the array (ours), each pointed at its group's objective first; names, groups and squad counts are the export's rows. Ours: each Fallen squad that falls counts as one dead Ghost; the pick-up itself (the loot row, type 35) is not written. The strike groups of the bundle are not placed.`,
+      extraDecls: ARRAY_GROUPS.map(([n, count]) => `${W}_group${count} ${n}`),
+      body: () => `def place_all():
+${ARRAY_GROUPS.map(([n]) => `    ${n}.place_all()`).join("\n")}
+
+# the dead Ghosts (ours): one for each of the five Fallen squads that has fallen; all of them once no Fallen squad is left to drop one
+# (the game never showed the others), so the mission cannot hang on them
+def ghosts():
+    if ${FALLEN_GROUPS.map(([g]) => `${g}.all_gone()`).join(" and ")}:
+        return ${FALLEN_GROUPS.reduce((n, [, c]) => n + c, 0)}
+    n = 0
+${FALLEN_GROUPS.map(([g]) => `    n = n + ${g}.fallen()`).join("\n")}
+    return n`,
     },
     {
       bundle: DOMEC,
@@ -362,15 +416,17 @@ def disarm_finish():
     {
       bundle: LINES,
       id: 0xf9e600a7,
-      header: `The sequence bundle 0xf9e600a7 (no name found for it): the Ghost's lines and the music. The phase files call these at the steps the 56578 reference notes play them, in their order and with their gaps. The one line our objective o1b cannot time as they do (they play it as the codes are all picked up) is played once the upper floor is cleared (ours). Not written: the music mask 15 as a player first reaches the control room (its monitor is a row of the last phase, which the second cannot declare), seq_d_o1_s045 and s047 (they belong to the first and second code picked up, which the script does not count), seq_d_o2_s03 and the point triggers and volumes of this bundle (nothing says what they start). The lines are heard only if the client plays the sequence rows the host sends; the stop and switch-mask calls do not reach the client yet (the activity host drops them).`,
+      header: `The sequence bundle 0xf9e600a7 (no name found for it): the Ghost's lines and the music. The phase files call these at the steps the 56578 reference notes play them, in their order and with their gaps. The lines of the codes picked up play as the first, second and third dead Ghost is counted (ours: a fallen Fallen squad of the array). Not written: the music mask 15 as a player first reaches the control room (its monitor is a row of the last phase, which the second cannot declare), seq_d_o2_s03 and the point triggers and volumes of this bundle (nothing says what they start). The lines are heard only if the client plays the sequence rows the host sends; the stop and switch-mask calls do not reach the client yet (the activity host drops them).`,
       body(e) {
-        for (const n of ["seq_m_intro", "seq_m_cue1", "seq_m_outro", "seq_cosmo4_rasputin", "seq_d_o1_s01", "seq_d_o1_s02", "seq_d_o1_s03", "seq_d_o1_s04", "seq_d_o1_s05", "seq_d_o2_s01", "seq_d_o2_s014", "seq_d_o2_s016", "seq_d_o2_s02", "seq_d_o2_s023", "seq_d_o2_s032", "seq_d_o3_s01", "seq_d_o3_s03", "seq_d_o3_s04", "seq_d_o3_s08"]) e.decl("sequence", n);
+        for (const n of ["seq_m_intro", "seq_m_cue1", "seq_m_outro", "seq_cosmo4_rasputin", "seq_d_o1_s01", "seq_d_o1_s02", "seq_d_o1_s03", "seq_d_o1_s04", "seq_d_o1_s045", "seq_d_o1_s047", "seq_d_o1_s05", "seq_d_o2_s01", "seq_d_o2_s014", "seq_d_o2_s016", "seq_d_o2_s02", "seq_d_o2_s023", "seq_d_o2_s032", "seq_d_o3_s01", "seq_d_o3_s03", "seq_d_o3_s04", "seq_d_o3_s08"]) e.decl("sequence", n);
         const start = (...ns) => ns.map((n) => `    ${n}.start()`).join("\n");
         const def = (name, lines) => `def ${name}():\n${lines}`;
         return [
           def("begin_lines", "    sc_intro.wake()"),
           `script sc_intro():\n${start("seq_m_intro", "seq_d_o1_s02", "seq_d_o1_s04")}\n    sleep(3)  # the 56578 reference notes' timing\n${start("seq_d_o1_s01")}`,
           def("array_line", start("seq_d_o1_s03")),
+          def("first_ghost_line", start("seq_d_o1_s045")),
+          def("second_ghost_line", start("seq_d_o1_s047")),
           def("codes_lines", `    seq_d_o1_s03.stop()\n    seq_d_o1_s04.stop()\n${start("seq_d_o1_s05")}`),
           def("corridor_lines", `${start("seq_m_cue1")}\n    seq_m_cue1.set_switch_mask(7)\n${start("seq_d_o2_s01", "seq_d_o2_s014", "seq_d_o2_s016")}`),
           def("music", "    seq_m_cue1.set_switch_mask(mask)").replace("():", "(mask):"),

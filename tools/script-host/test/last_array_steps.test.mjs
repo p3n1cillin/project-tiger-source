@@ -76,7 +76,7 @@ describe("The Last Array's ships and lines on the content export", { skip }, () 
     };
     for (const n of ["fallen_landing01", "hive_assault01", "hive_assault02", "hive_assault03"]) assert.ok(changed.has(key(`sq_ds_${n}__dropship`)), `${n}: the ship is written`);
     const declared = [...lines.matchAll(/^sequence (\w+)$/gm)].map((m) => m[1]);
-    assert.equal(declared.length, 19);
+    assert.equal(declared.length, 21);
     for (const n of declared) assert.ok(changed.has(key(n)), `${n} is started`);
   });
 });
