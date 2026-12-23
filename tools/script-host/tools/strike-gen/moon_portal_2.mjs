@@ -129,17 +129,17 @@ po_kill_reinforcements.clear()`,
       name: "phase02",
       region: "0x447E4EB5",
       short: "down through the lower hall",
-      comment: `past the door to the lower citadel; the ogre roars twice on the way, at the hall encounter's two volumes.`,
+      comment: `past the door to the lower citadel; the ogre roars twice on the way, at the hall encounter's two volumes. The client did not report the entrance's own volume in either of the two played runs of 22 and 23 December 2026, and both stood still here; the second roar's volume, reported in both, stands just before it.`,
       objectives: ["pf_tv_lowercitadel_entrance"],
       seqs: ["moon_portal2_ogreroar01", "moon_portal2_ogreroar02"],
       encs: [UPPER],
       body: `${UPPER}.arm_roars()
 pf_tv_lowercitadel_entrance.announce()
-sleep_until(${UPPER}.first_roar() or pf_tv_lowercitadel_entrance.reached())
+sleep_until(${UPPER}.first_roar() or ${UPPER}.second_roar() or pf_tv_lowercitadel_entrance.reached())
 moon_portal2_ogreroar01.start()
 sleep_until(${UPPER}.second_roar() or pf_tv_lowercitadel_entrance.reached())
 moon_portal2_ogreroar02.start()
-sleep_until(pf_tv_lowercitadel_entrance.reached())
+sleep_until_timeout(pf_tv_lowercitadel_entrance.reached(), 15)  # open value: ours, the few steps from the second roar to the entrance
 pf_tv_lowercitadel_entrance.finish()`,
     },
     {

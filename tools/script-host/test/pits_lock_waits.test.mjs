@@ -11,11 +11,11 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 const world = "moon_portal_2";
 const folder = fileURLToPath(new URL("../../../ps4/scripts/56578/moon_portal_2/", import.meta.url));
 const skip = !findBullshcript() ? "built compiler unavailable" : !bundlesPathFor(world) ? "world content export unavailable" : false;
-async function scan() {
+async function scan(phaseIndex = 1) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world));
   const {scripts} = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, folder), bundles);
-  const s = await ActivitySession.create({activity:world, phaseIndex:1, bs, bundles, scripts, emit:()=>{}, incidents:IncidentTable.load()});
+  const s = await ActivitySession.create({activity:world, phaseIndex, bs, bundles, scripts, emit:()=>{}, incidents:IncidentTable.load()});
   assert.deepEqual(s.loaded().compile_errors, []);
   const site = bundles.bundles.find(x=>x.rows.some(r=>r.name==="sq_wave_rear01"));
   const squads = new Map(site.rows.filter(r=>r.typeId===s.types.Squad).map(r=>[r.typeIndex,r.name]));
@@ -32,7 +32,8 @@ async function scan() {
   function tick(seconds){for(let i=0;i<seconds*s.tickHz;i++)send({type:"tick",now:++now});}
   function until(name){for(let i=0;!placed.has(name)&&i<240;i++)tick(1);assert.ok(placed.has(name),"expected "+name);}
   function report(name,count){const r=site.rows.find(r=>r.name===name);send({type:"squad_alive",bundle:site.bundle,type_index:r.typeIndex,count});}
-  return {tick,until,report,placed,phases,send};
+  function trigger(name){const b=bundles.bundles.find(x=>x.rows.some(r=>r.name===name));send({type:"trigger",bundle:b.bundle,type_index:b.rows.find(r=>r.name===name).typeIndex});}
+  return {tick,until,report,placed,phases,send,trigger};
 }
 test("Summoning Pits: a reported defender holds each lock; missing companions can carry", {skip}, async()=>{
   const {tick,until,report,placed,phases}=await scan();
@@ -54,4 +55,21 @@ test("Summoning Pits: no reports cannot authorize the scan waves, including afte
   until("sq_wave_left01"); tick(320);
   assert.ok(!placed.has("sq_wave_right01"),"new scan needs its own combat reports");
   report("sq_wave_left01",1); tick(2); report("sq_wave_left01",0); until("sq_wave_right01");
+});
+test("Summoning Pits: a silent doorway to the lower citadel does not hold the walk", {skip}, async()=>{
+  const {tick,phases,trigger}=await scan(2);
+  tick(400);
+  assert.equal(phases.at(-1),"phase02","nobody has walked yet");
+  trigger("pt_ogreroar01"); tick(60);
+  assert.equal(phases.at(-1),"phase02","the second roar is still ahead");
+  trigger("pt_ogreroar02"); tick(60);
+  assert.equal(phases.at(-1),"phase03","the doorway itself was never reported");
+  trigger("phase03.pf_tv_wormway_entrance._player_trigger"); tick(40);
+  assert.equal(phases.at(-1),"phase04");
+});
+test("Summoning Pits: a party back between the two roars after a wipe still gets on", {skip}, async()=>{
+  const {tick,phases,trigger,send}=await scan(2);
+  tick(20); trigger("pt_ogreroar01"); tick(5); send({type:"hard_wipe"}); tick(40);
+  trigger("pt_ogreroar02"); tick(60);
+  assert.equal(phases.at(-1),"phase03");
 });
