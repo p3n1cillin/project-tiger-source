@@ -300,7 +300,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Subclass abilities | partial | verified (subclass grid ability rows and perks) | lab-base | earlier (#134) | baseline native (the Striker's grenade, melee and super) | The other eight subclasses have not been seen. |
-| Choosing nodes (801, 802) | partial | verified (grid rules); capture (one node: 500 Glimmer, 10 Weapon Parts, 10 materials; #328); placeholder (the cost for every node, the node-state bytes) | `D1_REWARDS=1`, `D1_STORE=1` | #311, stream P | unit | Served in the live order; the node cost stand-in replaces "free". The node steps' requirement lists are not exported. |
+| Choosing nodes (801, 802) | partial | verified (grid rules; node costs from the step's requirement set in content); capture (one node, #328); placeholder (the node-state bytes) | `D1_REWARDS=1`, `D1_STORE=1` | #311, stream P | unit | Served in the live order with a flat cost; the content costs are not seen in game. Reading them needs the packages or a filled `D1_CONTENT_CACHE`; without them a weapon or armour 801 is refused. |
 | Item and subclass XP, grid levels | partial | verified (step costs); placeholder (XP share) | `D1_REWARDS=1` | #311 | unit | The node-state bytes are not decoded. |
 
 ## 15. Grimoire, Record Books, quests and bounties
@@ -598,7 +598,7 @@ emulator build.
 | Legendary Marks weekly cap (100) | `rewards/placeholders.rs` | Rise of Iron patch notes or a capture that reaches the cap |
 | Dismantle yields: basic and exotic, and Marks for armour (2) | `inventory_ops.rs`, `rewards/placeholders.rs` | #328 settles uncommon, rare and legendary (3 Marks for armour too); a capture dismantling basic and exotic gear settles the rest |
 | Uncommon engram → material amount | `rewards/placeholders.rs` | A capture of a level-40 pickup |
-| Talent node costs and random rolls | `rewards/placeholders.rs` | #328's one 801 is the stand-in for every node; the node steps' requirement lists from the owned content (step `+0x98`), or more 801s across item tiers |
+| Talent random rolls | `rewards/placeholders.rs` | the distribution is a placeholder (node costs come from content) |
 | Item XP share | `rewards/placeholders.rs` | #328's 10 item updates on a turn-in fit "every equipped grid item"; a decoded 56578 item object would confirm it |
 | Node-state bytes, level for a Light, stat rolls | `item_instance.rs` | Serve an instance with one node toggled and read it back; read the level curve (`d1-oracle character derived-stat`) |
 | Character Light weights | `rewards` (community) | An eboot read of `0x265EF0` against a known loadout |

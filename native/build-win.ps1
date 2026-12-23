@@ -59,4 +59,8 @@ foreach ($c in $srcs + 'build/nid_names.c') {
 }
 & gcc @cflags @opt -o d1native.exe @objs -static -pthread -lm -lshell32 -lws2_32
 if ($LASTEXITCODE) { throw 'gcc failed to link' }
+# A player's PC has no MinGW: the exe may only need Windows' own DLLs (libwinpthread-1.dll is linked in).
+$missing = & objdump -p d1native.exe | Select-String 'DLL Name: (lib\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+if ($LASTEXITCODE) { throw 'objdump failed' }
+if ($missing) { throw "d1native.exe needs a DLL that players do not have: $missing" }
 Write-Host 'built d1native.exe'

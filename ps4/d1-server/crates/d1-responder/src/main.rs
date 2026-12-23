@@ -3259,7 +3259,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_LIVE_PERK_REBUILD", "<unset>", "1 = EXPERIMENTAL opt-in, keep off until a lab run confirms it: rebuild the active sandbox perks (`0x798..0x838`), subclass ability rows (`0x40..0x194`) and derived armor stats (`0x838..0x8B8`) into `f0t1` and `character`, derived in the responder from the game's talent grids, on equip (403), after a talent change (801/802) and once after an activity join (a worker per player, a newer request replaces a pending one). Needs `D1_PKGDIR` and `D1_EBOOT`; each grid is extracted once into `D1_CONTENT_CACHE`. Fails closed per table: an item that does not decode leaves its tables untouched, stats are written only when every equipped armor entry was derived, a grid that cannot be read writes nothing. UNVERIFIED in game: the weapon perk tables at peer `+0x7D8/+0x7F8/+0x818`, the curve-to-stat mapping (1/5/6/7), the roll weighting, the `curve_off/10` clamp, and the 12 s join delay (a stand-in). Unset/0 = off, as before"),
     ("D1_EQUIP_FOLLOWS_PUSH", "<unset>", "1 = gear equipped by a profile push (the item manager's Equip) is followed into the in-world loadout at once, with its perks, as the game's own equip (403) is. UNVERIFIED in game. Unset/0 = off: it follows at the next sign-on"),
     ("D1_ARMOR_ABILITY_OPTIONS", "<unset>", "1 = with D1_LIVE_PERK_REBUILD, exotic armour that changes an ability (Celestial Nighthawk's Golden Gun, Bones of Eao's jump) adds its ability options to the matching subclass ability row, as the subclass grid's own options are. UNVERIFIED in game. Unset/0 = off, as before"),
-    ("D1_CONTENT_CACHE", "<unset>", "Folder of extracted content entries (`<tag>.bin`) the D1_LIVE_PERK_REBUILD derivation reads and fills; unset = `content-cache` under `D1_STAGING`, else `d1-content-cache` in the system temp folder"),
+    ("D1_CONTENT_CACHE", "<unset>", "Folder of extracted content entries (`<tag>.bin`) the D1_LIVE_PERK_REBUILD derivation and the 801 node costs read and fill; unset = `content-cache` under `D1_STAGING`, else `d1-content-cache` in the system temp folder"),
     ("D1_STAGING", "<unset>", "The staging folder; without `D1_CONTENT_CACHE` the D1_LIVE_PERK_REBUILD derivation keeps its content entries in `content-cache` under it"),
     ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL`"),
     ("D1_ORNAMENTS", "0", "1 = an ornament node chosen in game (802) changes the worn piece's art and is remembered in the item (+0x26); an equip drops the previous piece's extra arrangements and brings back the item's ornament. Needs D1_TALENT_NODE_TOOL"),
@@ -4014,6 +4014,14 @@ async fn main() -> Result<()> {
     // A returning Guardian: what a live equip needs (art, dyes, the decoded cards), ahead of it.
     if player_store::enabled() {
         player_store::warm_loadout_cache();
+        // What a perk costs: read (and extracted) off the sign-in path, so no buyer waits and a
+        // missing entry is said once, up front.
+        std::thread::spawn(|| {
+            use perks::GridLoader;
+            if let Err(e) = perks::ContentCacheLoader.load_entry(perks::REQUIREMENT_TABLE_TAG) {
+                tracing::warn!("weapon and armour perks will be refused: content entry 80a5e242 is missing ({e:#})");
+            }
+        });
     }
 
 
