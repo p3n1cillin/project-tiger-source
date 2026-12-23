@@ -103,7 +103,7 @@ const RITES = {
   spec: "souvenir.mjs",
   extraClass: "the objective class for rows with no phase prefix, the carry prefab, the blight and the Taken effect",
   encLayout: "| `es/mission_souvenir/mission_souvenir/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for any) |\n",
-  provenance: `**The start slice is \`capture\`: slice set 0** (\`abyss\`), which matches the fixture. In that run the client reports slice 0 first (the first objective goes active there and a slice-0-only group, \`0x23064a8e\` with \`eris_squad\`, is served; the script does not play it) and 32 (\`lens\`) about two minutes later; the original names a spawn point for each. The first phase is lens's: it plays while the party is on its way there. That way is not yet seen in the game.
+  provenance: `**The start slice is \`capture\`: slice set 32** (\`lens\`), which matches the fixture. In that run the client reports slice 0 first (\`abyss\`; the first objective goes active there and a slice-0-only group, \`0x23064a8e\` with \`eris_squad\`, is served) and then 32. The script starts at 32 (the fixture's) and does not start in slice 0: that the approach may start in slice set 0 is **open**.
 
 **The slice sequence is \`capture\`:** slice 0, then 32 (\`lens\` is slice set 32, \`abyss\` 0; the region name of slice set 16 was not found). The objective order in that run is \`capture\`: the go-to-the-lens objective (shown active); the get-the-key and summon-the-bridge objectives (each announced, never shown active: scripted as reached, labelled so); the go-to-the-funeral objective; the coffin ghost link objective; the survive-the-Taken objective of the bomb phase (announced only: scripted as reached, labelled so); then the activity completes. Never activated in that run: the hellmouth Eris, go-to-the-abyss, abyss maze, abyss Eris and plant-bomb objectives; they are not scripted (open).
 
@@ -124,7 +124,7 @@ const RITES = {
   regionCheck: "The regions `lens` (slice set 32) and `abyss` (slice set 0) each equal the region hash of that slice set; only `lens` is used by a phase.",
   orderLabel: "`capture` except the hallway phase's boundary and the outro's place, which are inferred (above)",
   phases: [
-    ["1", "`lens_bridge_phase`", "`lens` (32)", "go to the lens, get the key, summon the bridge (the last two announced only)", "`bundle_b6cb0732`", "ready; the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger"],
+    ["1", "`lens_bridge_phase`", "`lens` (32, the start)", "go to the lens, get the key, summon the bridge (the last two announced only)", "`bundle_b6cb0732`", "ready; the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger"],
     ["2", "`lens_hallway_phase`", "`lens` (32)", "go to the funeral", "none", "the phase's end trigger"],
     ["3", "`lens_funeral_phase`", "`lens` (32)", "the coffin ghost link", "`bundle_04c4619a`", "the sarcophagus and chants; the funeral's squads (ours: done once they are dead)"],
     ["4", "`lens_bomb_phase`", "`lens` (32)", "survive the Taken (announced only)", "`bundle_04c4619a`, `bundle_7cfedd66`", "the Taken effect object, blights and ring controller; the Taken steps one at a time (ours)"],
@@ -134,7 +134,7 @@ const RITES = {
   replay: "`lens_hallway_phase` begins at 88 s, `lens_funeral_phase` 112, `lens_bomb_phase` 136, `lens_outro_phase` 264, `activity_complete` at about 267 s with 12 assists (the first phase begins at 0 s)",
   members: 80,
   openValues: "- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the funeral and bomb squads are waited on in steps, and where each object is placed are ours.\n",
-  openList: "Open: the way from slice set 0 to lens in the game; the abyss phase and the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.",
+  openList: "Open: whether the approach starts in slice set 0 (the first objective is active there); the abyss phase and the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.",
   notWritten: [
     "The abyss phase and its exit trigger, volume and nav point; the five objectives that never activate.",
     "The dialogue and music sequences (`0x2879c98c`), the objectives' own incoming and completion lines beyond waiting on them.",

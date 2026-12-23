@@ -33,7 +33,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 **ours** = an arrangement we chose; **inferred** = a reading of ours with the way to confirm it; **open value** = a number that no row or source gives, a placeholder of ours (each is marked
 `# open value: ours` in the script).
 
-**The start slice is `capture`: slice set 0** (`abyss`), which matches the fixture. In that run the client reports slice 0 first (the first objective goes active there and a slice-0-only group, `0x23064a8e` with `eris_squad`, is served; the script does not play it) and 32 (`lens`) about two minutes later; the original names a spawn point for each. The first phase is lens's: it plays while the party is on its way there. That way is not yet seen in the game.
+**The start slice is `capture`: slice set 32** (`lens`), which matches the fixture. In that run the client reports slice 0 first (`abyss`; the first objective goes active there and a slice-0-only group, `0x23064a8e` with `eris_squad`, is served) and then 32. The script starts at 32 (the fixture's) and does not start in slice 0: that the approach may start in slice set 0 is **open**.
 
 **The slice sequence is `capture`:** slice 0, then 32 (`lens` is slice set 32, `abyss` 0; the region name of slice set 16 was not found). The objective order in that run is `capture`: the go-to-the-lens objective (shown active); the get-the-key and summon-the-bridge objectives (each announced, never shown active: scripted as reached, labelled so); the go-to-the-funeral objective; the coffin ghost link objective; the survive-the-Taken objective of the bomb phase (announced only: scripted as reached, labelled so); then the activity completes. Never activated in that run: the hellmouth Eris, go-to-the-abyss, abyss maze, abyss Eris and plant-bomb objectives; they are not scripted (open).
 
@@ -66,7 +66,7 @@ Order is `capture` except the hallway phase's boundary and the outro's place, wh
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `lens_bridge_phase` | `lens` (32) | go to the lens, get the key, summon the bridge (the last two announced only) | `bundle_b6cb0732` | ready; the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger |
+| 1 | `lens_bridge_phase` | `lens` (32, the start) | go to the lens, get the key, summon the bridge (the last two announced only) | `bundle_b6cb0732` | ready; the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger |
 | 2 | `lens_hallway_phase` | `lens` (32) | go to the funeral | none | the phase's end trigger |
 | 3 | `lens_funeral_phase` | `lens` (32) | the coffin ghost link | `bundle_04c4619a` | the sarcophagus and chants; the funeral's squads (ours: done once they are dead) |
 | 4 | `lens_bomb_phase` | `lens` (32) | survive the Taken (announced only) | `bundle_04c4619a`, `bundle_7cfedd66` | the Taken effect object, blights and ring controller; the Taken steps one at a time (ours) |
@@ -89,7 +89,7 @@ The test also checks that every declared member (80 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the way from slice set 0 to lens in the game; the abyss phase and the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.
+Open: whether the approach starts in slice set 0 (the first objective is active there); the abyss phase and the five objectives that never activate (hellmouth Eris, go to the abyss, abyss maze, abyss Eris, plant bomb); what completes the coffin objective (the Crota ghost link is not written); the conditions of every trigger; the hop-ons; the cinematics.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
