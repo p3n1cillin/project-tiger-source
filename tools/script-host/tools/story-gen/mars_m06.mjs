@@ -145,7 +145,7 @@ pf_objective_generic_clear.finish()`,
       comment: `the end of the mission. One objective, an interaction (no trigger): its placement (pf_placement_subway_interact, an object with its filter in this phase) is placed as it starts and the objective is done once a player has used it (ours); one run of the live capture shows it served in slice 176, after which the activity completes.. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["pf_objective_subway_interact"],
       instances: [[`${W}_interact`, "pf_placement_subway_interact"]],
-      userImport: [listenerBind(W, W, "phase_m06_subway_close", "pf_placement_subway_interact", "pf_objective_subway_interact")].filter(Boolean).map((b) => b.line),
+      userImport: [listenerBind(W, W, "phase_m06_subway_close", "pf_placement_subway_interact", "pf_objective_subway_interact")].map((b) => b.line),
       decls: [["object", "m06_subway_ghost_pulse"]],
       body: `sleep(5)  # the 56578 reference notes' wait before the Ghost's pulse
 m06_subway_ghost_pulse.create()
