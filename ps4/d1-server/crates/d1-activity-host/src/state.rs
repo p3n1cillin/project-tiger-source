@@ -3252,22 +3252,28 @@ impl ActivityInstance {
         }
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
         if let Some(b) = self.script_bridge.as_mut().filter(|_| update.epoch == self.squad_live.epoch()) {
+            b.on_squad_tallies(&update.tallies);
             b.on_sense(&update.counts, &update.squads);
             b.on_row_states(&update.rows);
         } else if self.public_sense && self.script_bridge.is_none() && update.epoch == self.squad_live.epoch() {
-            self.forward_sense(&update.counts, &update.squads);
+            self.forward_sense(&update.counts, &update.squads, &update.tallies);
         }
         self.squad_live.apply(update);
     }
 
     /// `D1_AH_SCRIPTS_PUBLIC_SENSE`: a public instance's squad and player-monitor counts go to the
     /// mission bridge its join named (process-wide link), which takes them as its own connection's.
-    fn forward_sense(&mut self, counts: &[crate::sense::SquadCount], squads: &[crate::script_bridge::SquadSense]) {
-        if counts.is_empty() && squads.is_empty() {
+    fn forward_sense(
+        &mut self,
+        counts: &[crate::sense::SquadCount],
+        squads: &[crate::script_bridge::SquadSense],
+        tallies: &[crate::sense::SquadTally],
+    ) {
+        if counts.is_empty() && squads.is_empty() && tallies.is_empty() {
             return;
         }
         let Some(mh) = self.public.as_ref().and_then(|p| p.mission_host()) else { return };
-        if !crate::script_bridge::interaction_links().deliver_senses(mh, counts, squads) && !self.sense_drop_logged {
+        if !crate::script_bridge::interaction_links().deliver_senses(mh, counts, squads, tallies) && !self.sense_drop_logged {
             self.sense_drop_logged = true;
             tracing::warn!(
                 "public instance {:#x}: udt 6 counts not passed on: no mission bridge is registered for mission host {mh:#x}",
@@ -5136,7 +5142,7 @@ mod tests {
         assert!(i.advance_mission(now));
         let squad = |index, live| SquadCount { group: 0x062D_D95D, kind: 1, index, live };
         let report = |i: &mut ActivityInstance, counts: Vec<_>| {
-            i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1, counts, squads: vec![], player_rows: vec![], rows: vec![] });
+            i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1, counts, squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] });
             i.set_sense_ready(true);
         };
         report(&mut i, vec![squad(5,1)]);

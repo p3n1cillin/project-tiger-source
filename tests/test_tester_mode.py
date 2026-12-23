@@ -561,6 +561,7 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_STORE_DIR': "full-game's lab staging folder; This PC keeps the store's own default (the player's %LOCALAPPDATA%)",
         'D1_STORE_PLAYER': "the store's own default (local)",
         'D1_AH_OBJECTIVE_INCOMING_MODE': 'script bridge: the incoming objective mode',
+        'D1_AH_HARD_WIPE': 'script bridge: the timed hard wipe, kept to the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES',
         'D1_SCRIPTS_DIR': 'script sidecar: private restored scripts',
         'D1_TIGER_DIR': 'script sidecar: the tiger checkout',
         'D1_BUNDLES_DIR': 'script sidecar: the private bundle export',
