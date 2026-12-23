@@ -1102,6 +1102,7 @@ static int map_common(void** addr, u64 len, int prot, int fixed, u64 align, int 
     void* r = MAP_FAILED;
     u64 want = (u64)*addr;
     if (fixed) {
+        __atomic_add_fetch(&g_maps_gen, 1, __ATOMIC_RELEASE);  // before the pages there go: d1_mem_valid must not say yes from its cache
         r = mmap((void*)want, len, hp, flags | MAP_FIXED, fd, off);
     } else {
         if (want) {

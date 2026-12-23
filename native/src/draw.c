@@ -3080,7 +3080,8 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     }
     if (!d1_mem_valid(addr, L.total)) {  // the game has freed it since: the last picture (or none), no read
         x->checked = D.now;
-        return x->view;
+        x->dirty = 1;  // read it again once memory is back at this address
+        return x->img ? tex_shown(x) : VK_NULL_HANDLE;
     }
     if (D.ndma && dma_dst_overlap(addr, L.total)) {  // a DMA copy into it is still to run: see its result
         static u8* tmp; static u64 tmp_len;
