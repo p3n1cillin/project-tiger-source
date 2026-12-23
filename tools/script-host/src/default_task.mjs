@@ -14,7 +14,7 @@
 //            that names another objective than the table's falls to the rules below.
 //   name     the squad's row name (last dotted part, trailing [i] dropped, a leading sq_ removed; failing that, trailing digits and
 //            then a trailing _<letter> stripped one step at a time: _a1 -> _a -> none, 01 -> none) hashes (FNV-1) to a task name of
-//            its objective.
+//            its objective; failing all of those, the same names in the plural (sq_arena_a_trooper_c -> arena_a_troopers).
 //   table    D1_SCRIPTS_NEAREST_ORDERS: only for a squad that would get no task without it: the task precomputed from the packages'
 //            own positions for this squad on this objective (tools/nearest-orders.mjs). It can also give a squad with no objective one.
 //            (Not a rule: "the objective has one task, so take it". Ten squads of known-orders.tsv have that task, but 24 that the
@@ -102,7 +102,8 @@ export function pickNameTask(tasks, rowName, fnv1) {
   tasks.forEach((t, i) => {
     if (!byHash.has(t.name >>> 0)) byHash.set(t.name >>> 0, i);
   });
-  for (const cand of stemCandidates(squadStem(rowName))) {
+  const cands = stemCandidates(squadStem(rowName));
+  for (const cand of [...cands, ...cands.map((c) => `${c}s`)]) {
     const i = byHash.get(fnv1(cand) >>> 0);
     if (i !== undefined) return { index: i, label: cand };
   }
