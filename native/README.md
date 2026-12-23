@@ -474,6 +474,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `targets/*.alpha.pgm`: the alpha channel of each colour snapshot
 - `targets/*.stencil.pgm`: the 8-bit stencil of each depth snapshot, raw values at full size
 - `D1_CAPTURE_COUNT=N` (up to 16): F12 records N frames in a row, one folder each
+- `D1_SHOT_EVERY=N`: every N seconds the picture in the window is saved as `shot-001.ppm` and so on in the user folder
 - `D1_NO_WRITEBACK=1`: don't copy linear render targets back into game memory
 - `D1_DESC_CACHE=0`: a draw reuses a descriptor set only from the draw right before, not any set of the batch with the
   same textures and samplers.
