@@ -35,6 +35,8 @@ static void* dq_main(void* arg) {
         u64 head = atomic_load_explicit(&q->head, memory_order_acquire);
         if (head == at) {
             if (told != at) dq_ran(q, told = at);
+            struct timespec a, b;
+            clock_gettime(CLOCK_MONOTONIC, &a);
             if ((head = dq_look(&q->head, at + 1)) == at) {
                 pthread_mutex_lock(&q->m);
                 atomic_store(&q->idle, 1);
@@ -42,6 +44,8 @@ static void* dq_main(void* arg) {
                 atomic_store(&q->idle, 0);
                 pthread_mutex_unlock(&q->m);
             }
+            clock_gettime(CLOCK_MONOTONIC, &b);
+            q->idle_ns += (u64)((b.tv_sec - a.tv_sec) * 1000000000ll + (b.tv_nsec - a.tv_nsec));
         }
         while (at != head) {
             DqMsg* m = (DqMsg*)(q->buf + (at & (q->size - 1)));

@@ -23,6 +23,7 @@ typedef struct {
     _Alignas(128) _Atomic u64 done;          // messages up to here have been run
     _Alignas(128) _Atomic u64 want;          // the putting thread sleeps until `done` is here (~0: it doesn't sleep)
     _Atomic int idle;                        // the running thread sleeps
+    u64 idle_ns;                             // how long it had nothing to run (its own: read it from `run`)
 } DrawQ;
 
 int dq_start(DrawQ* q, u64 size, void (*run)(u32 kind, void* body));  // 0, or -1: no memory or no thread

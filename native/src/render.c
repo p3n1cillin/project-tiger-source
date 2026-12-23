@@ -498,7 +498,9 @@ void d1_render_frame(void) {
     int report = now - last >= 10;
     if (report) last = now;
     pthread_mutex_unlock(&g_lock);
-    if (report) d1_render_summary();
+    if (!report) return;
+    if (d1_split) d1_split_drain(DRAIN_STATS);  // most of what it prints belongs to the recorder
+    d1_render_summary();
 }
 
 

@@ -174,14 +174,14 @@ static struct {
     VkDeviceMemory up_mem;
     u8* up_map;
     u32 up_off, up_end;
-    // shadow copies
-    VkBuffer sh_buf;
+    // shadow copies (this group doesn't change once made: the thread that reads the command stream uses it too)
+    _Alignas(128) VkBuffer sh_buf;
     VkDeviceMemory sh_mem;
     u8* sh_map;            // the CPU's copy when sh_gpu is set
     u64 sh_dev;            // its device address
     u8* sh_gpu;            // the GPU's own memory: each batch's part is copied there before it is submitted
     int sh_ok;
-    u32 sh_from, sh_to;    // the part of it the batch being recorded still has to copy there
+    _Alignas(128) u32 sh_from, sh_to;  // the part of it the batch being recorded still has to copy there
     u64 stencil_copies, writebacks, wb_early;
     // guest memory the command stream wrote during this batch
     struct { u64 a, b; } wr[MAX_WRITES];
@@ -578,6 +578,9 @@ static int bind_cache(void) {
     if (on < 0) { const char* e = getenv("D1_BIND_CACHE"); on = !e || strcmp(e, "0"); }
     return on;
 }
+DrawQ* d1_split;
+static _Atomic u64 g_signals;  // goes up before anything the game may take as "that memory is free": a batch (labels), ...
+void d1_split_signal(void) { atomic_fetch_add(&g_signals, 1); }  // ... an interrupt, a flip, a label written by the CPU
 static void begin_batch(void) {
     if (D.recording) return;
     u64 tb0 = now_ns();
@@ -589,9 +592,11 @@ static void begin_batch(void) {
     sl->first_draw = D.draws; sl->ndraw = 0; sl->big_n = 0;
     D.up_off = (u32)D.cur * SLOT_UPLOAD;
     D.up_end = D.up_off + SLOT_UPLOAD;
-    P.off = D.sh_from = (u32)D.cur * SLOT_SHADOW;
-    P.end = P.off + SLOT_SHADOW;
-    P.batch = D.flushes + 1;
+    if (!d1_split) {
+        P.off = D.sh_from = (u32)D.cur * SLOT_SHADOW;
+        P.end = P.off + SLOT_SHADOW;
+        P.batch = D.flushes + 1;
+    }
     D.ts_off = D.ts_end = 0;
     pthread_mutex_lock(d1vk_lock());
     d1vk_sync_memory();
@@ -1004,7 +1009,7 @@ static void flush_locked_mode_(int wait) {
         if (d1vk_geo_record(D.cb, D.tl_val + 1)) D.bar_tail = 0;
         if (sl->timed) vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, sl->qp, 1);
         vkEndCommandBuffer(D.cb);
-        D.sh_to = P.off;
+        if (!d1_split) D.sh_to = P.off;
         if (D.sh_gpu) memcpy(D.sh_gpu + D.sh_from, D.sh_map + D.sh_from, D.sh_to - D.sh_from);
         D.sh_from = D.sh_to;
         memcpy(sl->garbage, D.garbage, D.ngarbage * sizeof D.garbage[0]);
@@ -1019,6 +1024,7 @@ static void flush_locked_mode_(int wait) {
         VkTimelineSemaphoreSubmitInfo tsi = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, NULL, 0, NULL, 1, &tv};
         VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, 1, &D.cb, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
         pthread_mutex_lock(d1vk_lock());
+        d1_split_signal();
         VkResult r = vkQueueSubmit(d1vk_queue(), 1, &si, sl->fence);
         if (!r && D.tl) D.tl_val = tv;
         sl->tl = tv;
@@ -1037,12 +1043,12 @@ static void flush_locked_mode_(int wait) {
 static void flush_locked(void) { flush_locked_mode(1); }
 
 // why: 1 interrupt, 2 end of submission (no wait: the GPU runs it while the game goes on),
-// 3 DMA copy, 0 other
+// 3 DMA copy, 7 (split) no room for copies (no wait either), 0 other
 void d1_draw_flush_why(int why) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
     if (D.recording) D.why[why & 7]++;
-    flush_locked_mode(why != 2);
+    flush_locked_mode(why != 2 && why != 7);
     pthread_mutex_unlock(&D.m);
 }
 
@@ -1080,6 +1086,15 @@ void d1_draw_wait_done(u64 v) {
     if (r) d1_log("[draw] waiting for the GPU to finish a frame failed (%d)", r);
 }
 
+// The split's reading side, defined below with the rest of it.
+static int pend_hit(u64 a, u64 len);
+static int pend_note(u64 a, u64 b);
+static void split_epoch(void);
+static void table_read(u64 a, void* out, u64 len);
+static void msg_buf(const u32* v, u64 flags);
+#define BUF_GEO (1ull << 63)  // flags in DrawBuf.n: a candidate for the geometry cache
+#define BUF_WB (1ull << 62)   // found through a table: a target waiting to be copied back may have to land there first
+
 static void tex_note_write(u64 a, u64 len);
 static int dma_overlap(u64 a, u64 len);
 static int dma_bits_maybe(const u64* bits, u64 a, u64 len);
@@ -1104,8 +1119,8 @@ static inline u32 gran_bit(u64 g) { return (u32)((g * 0x9E3779B97F4A7C15ull) >> 
 static u64 in_dump(u64 a, u64* end);
 int d1_draw_ce_dump(u64 addr, const void* src, u64 len) {
     (void)src;
-    d1_geo_drop(addr, len);  // the caller writes it, within a submission already looked at
-    if (!D.ok || !D.sh_ok || !len || !d1vk_extra_ok()) return 0;
+    if (!d1_split) d1_geo_drop(addr, len);  // the caller writes it, within a submission already looked at (split: DM_DROP)
+    if ((!d1_split && !D.ok) || !D.sh_ok || !len || !d1vk_extra_ok()) return 0;
     P.ce_flat++;
     dump_note(addr, len);
     return 1;
@@ -1143,6 +1158,7 @@ static void stream_drop(int i) {
 }
 void d1_draw_note_stream(u64 addr, u64 bytes) {
     if (!bytes) return;
+    if (d1_split) split_epoch();
     u64 end = addr + bytes;
     int same = -1;
     for (int i = 0; i < g_nstreams; i++) {
@@ -1237,7 +1253,7 @@ static int snap_vsharp(u32* v) {
         room = end - base;  // at least what the dump wrote; more if the memory after it is valid
     }
     if (!room) return 0;
-    if (D.ndma && dma_dst_overlap(base, 16)) return 0;  // a DMA copy into it is still to run
+    if (d1_split ? pend_hit(base, 16) : D.ndma && dma_dst_overlap(base, 16)) return 0;  // a DMA copy into it is still to run
     u32 stride = (v[1] >> 16) & 0x3fff;
     u64 bytes = (u64)v[2] * (stride ? stride : 1);
     if (!bytes) return 0;
@@ -1371,7 +1387,7 @@ static void redirect_user_dumps(u32* u) {
             u64 len = g_dumps[k].b - g_dumps[k].a;
             u32 need = (u32)((len + 63) & ~63ull);
             if ((u64)P.off + need > P.end) { P.ce_fail++; continue; }
-            dma_read_locked(g_dumps[k].a, D.sh_map + P.off, len);
+            table_read(g_dumps[k].a, D.sh_map + P.off, len);
             g_dumps[k].nb = SHADOW_VA + P.off;
             g_dumps[k].batch = P.batch;
             P.off += need;
@@ -1392,6 +1408,7 @@ static void redirect_user_dumps(u32* u) {
 static void dma_note(const typeof(D.dma[0])* e);
 static void dma_prune(void);
 int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
+    if (d1_split && !label) d1_split_drain(DRAIN_WRITE);  // (labels come through the queue)
     d1_geo_drop(addr, len);
     if (!D.ok || !len) return 0;
     int taken = 0;
@@ -1446,6 +1463,7 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
     }
     if (!taken && D.nwr < MAX_WRITES) { D.wr[D.nwr].a = addr; D.wr[D.nwr].b = addr + len; D.nwr++; }
     pthread_mutex_unlock(&D.m);
+    if (d1_split && !label && taken) pend_note(addr, addr + len);
     return taken;
 }
 
@@ -1554,6 +1572,10 @@ static void dma_read_locked(u64 a, void* out, u64 len) {
     dma_read_upto(a, out, len, 1 << 30);
 }
 void d1_draw_dma_read(u64 a, void* out, u64 len) {
+    if (d1_split) {
+        if (!pend_hit(a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
+        d1_split_drain(DRAIN_DMA);
+    }
     if (!D.ndma || a >= D.dma_hi || a + len <= D.dma_lo || !dma_bits_maybe(D.dma_bd, a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
     if (holding()) { dma_read_locked(a, out, len); return; }  // from inside a draw
     pthread_mutex_lock(&D.m);
@@ -1561,6 +1583,10 @@ void d1_draw_dma_read(u64 a, void* out, u64 len) {
     pthread_mutex_unlock(&D.m);
 }
 int d1_draw_dma_overlap(u64 a, u64 len) {
+    if (d1_split) {
+        if (!pend_hit(a, len)) return 0;
+        d1_split_drain(DRAIN_DMA);
+    }
     if (!D.ndma || a >= D.dma_hi || a + len <= D.dma_lo || !dma_bits_maybe(D.dma_bd, a, len)) return 0;  // only this thread adds copies
     pthread_mutex_lock(&D.m);
     dma_prune();
@@ -1624,6 +1650,134 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
     pthread_mutex_unlock(&D.m);
     return 1;
 }
+
+// ------------------------------------------------------------------------------------------
+// The split (D1_DRAW_SPLIT=1; hle_gpu.c has the queue). The thread that reads the command stream (the reader) also
+// makes every read of memory the game or the constant engine may change soon, where it always was made: descriptors,
+// tables, flattened loads, copies of stream buffers. What it found goes to a second thread (the recorder), which does
+// everything else in the same order: targets, passes, textures, pipelines, commands, submits, labels, interrupts and
+// flips. The game learns that memory is free only from those last three, so what the recorder reads later (texels,
+// index lists) is still there. D and all that hangs off it is the recorder's; P, the streams, the dumps and what is
+// below here is the reader's. A case that needs both drains the queue first and runs the code there is without a split.
+u64 d1_split_drains[DRAIN_N];
+
+// Memory that DMA copies sent to the recorder will still write (the recorder's own list is D.dma).
+static struct {
+    u64 lo, hi, bits[1024];
+    int n;
+    struct { u64 a, b; } r[MAX_DMA];
+} g_pend;
+static void pend_clear(void) { g_pend.n = 0; g_pend.lo = ~0ull; g_pend.hi = 0; memset(g_pend.bits, 0, sizeof g_pend.bits); }
+static int pend_note(u64 a, u64 b) {  // 0: the list is full even with the finished ones gone
+    if (g_pend.n == MAX_DMA) { d1_split_drain(DRAIN_DMA); if (g_pend.n == MAX_DMA) return 0; }
+    if (a < g_pend.lo) g_pend.lo = a;
+    if (b > g_pend.hi) g_pend.hi = b;
+    if (b - a > (16ull << 20)) memset(g_pend.bits, 0xff, sizeof g_pend.bits);
+    else for (u64 pg = a >> 16; pg <= (b - 1) >> 16; pg++) { u32 x = dma_bit(pg); g_pend.bits[x >> 6] |= 1ull << (x & 63); }
+    g_pend.r[g_pend.n].a = a; g_pend.r[g_pend.n++].b = b;
+    return 1;
+}
+static int pend_hit(u64 a, u64 len) {
+    if (!len || a >= g_pend.hi || a + len <= g_pend.lo) return 0;
+    int maybe = len > (1u << 20);
+    for (u64 pg = a >> 16; !maybe && pg <= (a + len - 1) >> 16; pg++) { u32 x = dma_bit(pg); maybe = (g_pend.bits[x >> 6] >> (x & 63)) & 1; }
+    for (int i = 0; maybe && i < g_pend.n; i++)
+        if (a < g_pend.r[i].b && g_pend.r[i].a < a + len) return 1;
+    return 0;
+}
+void d1_split_drain(int why) {
+    d1_split_drains[why]++;
+    dq_drain(d1_split);
+    // now the recorder's list is complete: take it over, less the copies that have finished
+    pthread_mutex_lock(&D.m);
+    dma_prune();
+    pend_clear();
+    for (int i = 0; i < D.ndma; i++) pend_note(D.dma[i].a, D.dma[i].b);
+    pthread_mutex_unlock(&D.m);
+}
+// A DMA copy the reader comes to. 1: it can go to the recorder; 0: everything before it is recorded, run it here.
+int d1_split_dma(u64 dst, u64 src, u64 n) {
+    // out of memory the constant engine dumps to: a dump the reader makes next would be copied in place of this one
+    int here = src < g_dhi && g_dlo < src + n;
+    if (here) d1_split_drain(DRAIN_DMA);
+    return (!n || pend_note(dst, dst + n)) && !here;
+}
+static void table_read(u64 a, void* out, u64 len) {
+    if (d1_split) d1_draw_dma_read(a, out, len);
+    else dma_read_locked(a, out, len);
+}
+
+// Copies go to one part of the shadow buffer (region) after another. The recorder says which batch was the last to use
+// one, and it is filled again only when the GPU is through with that.
+static struct {
+    int at;
+    u64 epoch, signals;
+    _Atomic u64 free_at[NSLOT];  // timeline value; ~0: still in use
+} g_region;
+static void region_open(int r) {
+    atomic_store(&g_region.free_at[r], ~0ull);
+    g_region.at = r;
+    P.off = (u32)r * SLOT_SHADOW;
+    P.end = P.off + SLOT_SHADOW;
+    P.batch = 1ull << 63 | ++g_region.epoch;  // never one of D.flushes'
+}
+static void region_next(void) {
+    *(u32*)dq_put(d1_split, DM_FLUSH, 4) = 7;  // so the region isn't tied to a batch nobody has submitted
+    *(u32*)dq_put(d1_split, DM_REGION, 4) = (u32)g_region.at;
+    int r = (g_region.at + 1) % NSLOT;
+    if (atomic_load(&g_region.free_at[r]) == ~0ull) d1_split_drain(DRAIN_ROOM);
+    u64 tl = atomic_load(&g_region.free_at[r]), done = 0;
+    vkGetSemaphoreCounterValue(D.dev, D.tl, &done);
+    if (done < tl) {
+        VkSemaphoreWaitInfo wi = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, NULL, 0, 1, &D.tl, &tl};
+        dq_send(d1_split);
+        vkWaitSemaphores(D.dev, &wi, 10000000000ull);
+    }
+    region_open(r);
+}
+void d1_draw_region(u32 r) {  // the recorder: no draw after this reads region r
+    atomic_store(&g_region.free_at[r], D.tl_val);
+    D.sh_from = D.sh_to = (r + 1) % NSLOT * SLOT_SHADOW;
+}
+// By the time a command buffer's memory comes back with new contents the game has been told it was free, so the
+// count has moved, and copies of the old contents are no longer used.
+static void split_epoch(void) {
+    u64 n = atomic_load(&g_signals);
+    if (n == g_region.signals) return;
+    g_region.signals = n;
+    P.batch = 1ull << 63 | ++g_region.epoch;
+}
+// Turns the split on (q) or off (NULL). 0: not possible (yet).
+int d1_draw_split(DrawQ* q) {
+    if (q && (!D.ok || !D.tl || !D.sh_ok)) return 0;
+    if (d1_split) d1_split_drain(DRAIN_SWITCH);
+    pthread_mutex_lock(&D.m);
+    flush_locked_mode(1);  // the GPU has finished with every part of the shadow buffer
+    if (q) {
+        for (int i = 0; i < NSLOT; i++) atomic_store(&g_region.free_at[i], 0);
+        region_open(0);
+        D.sh_from = D.sh_to = 0;
+        pend_clear();
+    }
+    d1_split = q;
+    pthread_mutex_unlock(&D.m);
+    return 1;
+}
+
+// A draw on its way to the recorder.
+typedef struct { u64 a, n; } DrawBuf;  // memory it reads through a buffer descriptor; n: with BUF_ flags
+typedef struct {
+    ShaderEnt *vs, *ps;
+    DrawInfo di;
+    u64 flat[2];                  // VS, PS: the block of flattened loads (0: none)
+    u32 raw[2][16], user[2][16];  // user data as set, and as the shaders get it (pointing at the copies)
+    u32 prim, stream_index;       // stream_index: the index list is in a command stream
+    u32 sh_to;                    // copies made so far, up to this draw's
+    u32 buf_at, nbuf;             // DrawBufs, at data + buf_at
+    _Alignas(16) u32 data[];      // per stage: 8 words for each image, then 4 for each sampler
+} DrawMsg;
+static DrawBuf g_buf[2 * GCN_MAX_FLAT_VSHARP + 8];
+static u32 g_nbuf;
 
 // ------------------------------------------------------------------------------------------
 // render targets
@@ -1951,6 +2105,7 @@ static VkFormat tex_format(u32 dfmt, u32 nfmt, u32* bpe, u32* blk);
 // done as a GPU copy from the source render target into a target at the destination's address,
 // which later draws sample like any other target. Returns 0 when the copy was recorded.
 int d1_draw_copy_rect(const u32 src[8], const u32 dst[8], u32 sx, u32 sy, u32 dx, u32 dy, u32 w, u32 h) {
+    if (d1_split) d1_split_drain(DRAIN_COPY);
     if (!D.ok || !w || !h) return -1;
     pthread_mutex_lock(&D.m);
     int rc = -1;
@@ -3446,19 +3601,22 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
                 for (int l = 0; l + 1 < f->ref.nlevels && ok; l++) {
                     u64 a = p + f->ref.offs[l], pv = 0;
                     if (!(ok = d1_mem_valid(a, 8))) break;
-                    dma_read_locked(a, &pv, 8);
+                    table_read(a, &pv, 8);
                     p = pv & 0xffffffffffull;
                 }
                 if (nchase < 8) chase[nchase++] = (typeof(chase[0])){f, p, ok};
             }
         }
         u64 a = p + f->ref.offs[f->ref.nlevels - 1];
-        if (ok && d1_mem_valid(a, f->dwords * 4ull)) { dma_read_locked(a, out, f->dwords * 4ull); }
+        if (ok && d1_mem_valid(a, f->dwords * 4ull)) table_read(a, out, f->dwords * 4ull);
         else memset(out, 0, f->dwords * 4u);  // the GPU would have read the zero page
     }
     u32 h = (u32)(((uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 52);
-    if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
-    for (int i = 0; i < e->nvsh; i++) geo_vsharp(blk + e->vsh[i]);
+    if (d1_split) for (int i = 0; i < e->nvsh; i++) msg_buf(blk + e->vsh[i], BUF_WB);
+    else {
+        if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
+        for (int i = 0; i < e->nvsh; i++) geo_vsharp(blk + e->vsh[i]);
+    }
     if (g_fc[h].e == e && g_fc[h].batch == P.batch && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
         !memcmp(g_fc[h].raw, blk, e->flat_dwords * 4u)) {
         P.flat_reuse++;
@@ -3496,7 +3654,115 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     return ga;
 }
 
-static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
+static void msg_buf(const u32* v, u64 flags) {
+    u64 a, n;
+    if (!vsharp_range(v, &a, &n)) return;
+    if (!in_stream(a)) flags |= BUF_GEO;
+    if (flags) g_buf[g_nbuf++] = (DrawBuf){a, n | flags};
+}
+static int stage_images(const ShaderEnt* e) { return !e ? 0 : e->nimages < STAGE_MAX_RES ? e->nimages : STAGE_MAX_RES; }
+static int stage_samplers(const ShaderEnt* e) { return !e ? 0 : e->nsamplers < STAGE_MAX_RES ? e->nsamplers : STAGE_MAX_RES; }
+// The reader's half of a draw: what draw_execute_inner reads for itself without a split, in the same order. Returns
+// the message's size; draw_fill then writes it.
+static u32 g_smp[2][STAGE_MAX_RES][8];
+static u32 draw_prepare(DrawMsg* h, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di) {
+    ShaderEnt* stages[2] = {vs, ps};
+    h->vs = vs; h->ps = ps; h->di = *di;
+    h->prim = uc[0x242];
+    memcpy(h->raw[0], &sh[0x4C], 64); memcpy(h->raw[1], &sh[0x0C], 64);
+    memcpy(h->user, h->raw, sizeof h->user);
+    h->buf_at = 0;
+    for (int s = 0; s < 2; s++) {
+        DescCtx dc = {h->raw[s]};
+        for (int i = 0; i < stage_samplers(stages[s]); i++) {
+            memset(g_smp[s][i], 0, sizeof g_smp[s][i]);
+            d1_desc_value(&dc, &stages[s]->samplers[i].ref, 4, g_smp[s][i]);
+        }
+        h->buf_at += (u32)(stage_images(stages[s]) * 8 + stage_samplers(stages[s]) * 4);
+    }
+    h->stream_index = di->index_addr && in_stream(di->index_addr);
+    g_nbuf = 0;
+    for (int i = 0; i < 16; i += 4) { msg_buf(&h->user[0][i], 0); msg_buf(&h->user[1][i], 0); }
+    snap_user_vsharps(h->user[0]); snap_user_vsharps(h->user[1]);
+    redirect_user_dumps(h->user[0]); redirect_user_dumps(h->user[1]);
+    h->flat[0] = flat_fill(vs, h->raw[0]);
+    h->flat[1] = flat_fill(ps, h->raw[1]);
+    h->nbuf = g_nbuf;
+    h->sh_to = P.off;
+    return (u32)(sizeof *h + h->buf_at * 4 + g_nbuf * sizeof(DrawBuf));
+}
+static void draw_fill(DrawMsg* m, const DrawMsg* h, const DrawImages* img) {
+    *m = *h;
+    u32* w = m->data;
+    const ShaderEnt* stages[2] = {h->vs, h->ps};
+    for (int s = 0; s < 2; s++) {
+        int ni = stage_images(stages[s]), ns = stage_samplers(stages[s]);
+        memcpy(w, img->t[s], (size_t)ni * 32);
+        w += ni * 8;
+        for (int i = 0; i < ns; i++, w += 4) memcpy(w, g_smp[s][i], 16);
+    }
+    memcpy(w, g_buf, h->nbuf * sizeof(DrawBuf));
+}
+// D1_DRAW_SPLIT_CHECK=1: after each draw wait for the recorder, then read everything again, at the moment the draw
+// would have read it without a split, and compare that with what the recorder got, byte for byte. Slow.
+static struct { _Alignas(16) u8 msg[DQ_MAX]; const u32* ctx; } g_got;
+static int split_check(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_DRAW_SPLIT_CHECK"); on = e && *e == '1'; }
+    return on;
+}
+// The same words, or descriptors of different copies of the same bytes (two buffers of a draw can share a place in snapc).
+static int same_words(const u32* a, const u32* b, u32 n) {
+    for (u32 i = 0; i < n; i++) {
+        if (a[i] == b[i]) continue;
+        if (i + 2 >= n || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2]) return 0;
+        u64 hi = (u64)(a[i + 1] & 0xffff) << 32, pa = (a[i] | hi) - SHADOW_VA, pb = (b[i] | hi) - SHADOW_VA;
+        u32 stride = a[i + 1] >> 16 & 0x3fff;
+        u64 len = (u64)a[i + 2] * (stride ? stride : 1);
+        if (len > SHADOW_SIZE || pa > SHADOW_SIZE - len || pb > SHADOW_SIZE - len || memcmp(D.sh_map + pa, D.sh_map + pb, len)) return 0;
+    }
+    return 1;
+}
+static void draw_compare(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, u32 size) {
+    static _Alignas(16) u8 again[DQ_MAX];
+    static u64 draws, bad[5];
+    dq_drain(d1_split);
+    DrawMsg h = {0};
+    DrawImages img;
+    ShaderEnt* stages[2] = {vs, ps};
+    for (int s = 0; s < 2; s++)
+        for (int i = 0; i < stage_images(stages[s]); i++) {
+            memset(img.t[s][i], 0, 32);
+            d1_desc_value(&(DescCtx){&sh[s ? 0x0C : 0x4C]}, &stages[s]->images[i].ref, 8, img.t[s][i]);
+        }
+    u32 n = draw_prepare(&h, sh, uc, vs, ps, di);
+    DrawMsg* a = (DrawMsg*)again;
+    const DrawMsg* b = (DrawMsg*)g_got.msg;
+    draw_fill(a, &h, &img);
+    int regs = memcmp(ctx, g_got.ctx, 0x400 * 4) != 0, user = !same_words(a->user[0], b->user[0], 32), flat = 0;
+    for (int s = 0; s < 2; s++)
+        flat |= a->flat[s] != b->flat[s] && (!a->flat[s] || !b->flat[s] ||
+                !same_words((u32*)(D.sh_map + (a->flat[s] - SHADOW_VA)), (u32*)(D.sh_map + (b->flat[s] - SHADOW_VA)), stages[s]->flat_dwords));
+    memcpy(a->user, b->user, sizeof a->user); memcpy(a->flat, b->flat, sizeof a->flat);
+    a->sh_to = b->sh_to;
+    int rest = n != size || memcmp(a, b, size);
+    draws++;
+    bad[1] += regs; bad[2] += user; bad[3] += flat; bad[4] += rest;
+    int first = (regs | user | flat | rest) && !bad[0]++;
+    if (draws % 100000 == 0 || first)
+        d1_log("[split] compared %lu draws: %lu differ (registers %lu, user data %lu, flattened loads %lu, descriptors and the rest %lu)",
+               draws, bad[0], bad[1], bad[2], bad[3], bad[4]);
+}
+static void draw_send(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
+    if ((u64)P.off + (vs->flat_dwords + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) region_next();
+    DrawMsg h = {0};
+    u32 n = draw_prepare(&h, sh, uc, vs, ps, di);
+    draw_fill(dq_put(d1_split, DM_DRAW, n), &h, img);
+    if (split_check()) draw_compare(ctx, sh, uc, vs, ps, di, n);
+}
+
+// Records a draw. m: it came through the queue; else the registers sh and uc and the images img are read here.
+static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img, const DrawMsg* m) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
@@ -3506,7 +3772,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     D.draws++;
     D.now = now_ns();
     begin_batch();
-    if (D.recording && (u64)P.off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) {
+    if (!m && D.recording && (u64)P.off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) {
         // this batch's copy space is nearly used up: run it and go on in a fresh one
         D.why[7]++;
         flush_locked_mode(0);
@@ -3595,7 +3861,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
 
     // pipeline
     t_res = d1_prof_now();
-    u32 prim = uc[0x242];
+    u32 prim = m ? m->prim : uc[0x242];
     u32 topo_class = prim == 1 ? 0 : (prim == 2 || prim == 3) ? 1 : 2;
     VkPrimitiveTopology topo;
     switch (prim) {
@@ -3612,8 +3878,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     ShaderEnt* pm = ps && ps->canon ? ps->canon : ps;
     if (!vm->module) vm->module = make_module(vm->spirv, vm->spirv_words);
     if (pm && !pm->module) pm->module = make_module(pm->spirv, pm->spirv_words);
-    vs->module = vm->module;
-    if (ps) ps->module = pm->module;
+    if (vs->module != vm->module) vs->module = vm->module;
+    if (ps && ps->module != pm->module) ps->module = pm->module;
     if (!vs->module || (ps && !ps->module)) { skip("shader module"); goto out; }
     PipeKey k;
     memset(&k, 0, sizeof k);
@@ -3641,13 +3907,15 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     VkDescriptorType dtype[BIND_COUNT];
     int nw = 0;
     ShaderEnt* stages[2] = {vs, ps};
-    const u32* users[2] = {&sh[0x4C], &sh[0x0C]};
+    const u32* users[2] = {m ? m->raw[0] : &sh[0x4C], m ? m->raw[1] : &sh[0x0C]};
+    const u32* in = m ? m->data : NULL;
     for (int s = 0; s < 2; s++) {
         ShaderEnt* e = stages[s];
         if (!e) continue;
         DescCtx dc = {users[s]};
         for (int i = 0; i < e->nimages && i < STAGE_MAX_RES && nw < BIND_COUNT; i++) {
-            const u32* t = img->t[s][i];  // as read when the translation was chosen
+            const u32* t = m ? in : img->t[s][i];  // as read when the translation was chosen
+            if (m) in += 8;
             ii[nw] = (VkDescriptorImageInfo){VK_NULL_HANDLE, texture_view(&e->images[i], t), VK_IMAGE_LAYOUT_GENERAL};
             bind[nw] = (u32)e->images[i].binding;
             dtype[nw] = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
@@ -3655,7 +3923,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         }
         for (int i = 0; i < e->nsamplers && nw < BIND_COUNT; i++) {
             u32 sv[8] = {0};
-            d1_desc_value(&dc, &e->samplers[i].ref, 4, sv);
+            if (m) { memcpy(sv, in, 16); in += 4; }
+            else d1_desc_value(&dc, &e->samplers[i].ref, 4, sv);
             ii[nw] = (VkDescriptorImageInfo){get_sampler(sv), VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED};
             bind[nw] = (u32)e->samplers[i].binding;
             dtype[nw] = VK_DESCRIPTOR_TYPE_SAMPLER;
@@ -3676,7 +3945,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             flush_locked_mode(0);
             __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
             retried = 1;
-            d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
+            draw_execute_inner(ctx, sh, uc, vs, ps, di, img, m);
             retried = 0;
             return;
         }
@@ -3702,7 +3971,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
                 D.ds_full++;
                 flush_locked_mode(0);
                 __atomic_store_n(&g_holder, 0, __ATOMIC_RELAXED); pthread_mutex_unlock(&D.m);
-                d1_draw_execute(ctx, sh, uc, vs, ps, di, img);
+                draw_execute_inner(ctx, sh, uc, vs, ps, di, img, m);
                 return;
             }
             D.ds_new++;
@@ -3763,7 +4032,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         if (d1_vk_guest_buffer(di->index_addr, (u64)count * di->index_size, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
         // the GPU memory copy, when there is one
         u64 ilen = (u64)count * di->index_size;
-        if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !in_stream(di->index_addr))
+        if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !(m ? m->stream_index : in_stream(di->index_addr)))
             d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game
@@ -3789,8 +4058,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         }
     }
 
+    const DrawBuf* bufs = m ? (const DrawBuf*)(m->data + m->buf_at) : NULL;
     if (g_nwb) {
-        for (int i = 0; i + 3 < 16; i++) { wb_read_vsharp(&sh[0x4C + i]); wb_read_vsharp(&sh[0x0C + i]); }
+        for (int i = 0; i + 3 < 16; i++) { wb_read_vsharp(&users[0][i]); wb_read_vsharp(&users[1][i]); }
+        for (u32 i = 0; m && i < m->nbuf; i++) if (bufs[i].n & BUF_WB) wb_read(bufs[i].a, bufs[i].n & ~(BUF_GEO | BUF_WB));
         if (indexed) wb_read(di->index_addr, (u64)count * di->index_size);
         if (g_wb_hit) { D.wb_early++; writeback_flush(); }
     }
@@ -3809,13 +4080,20 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     memcpy(push, &table, 8);
     {
         u32 uv[16], up[16];
-        memcpy(uv, &sh[0x4C], 64); memcpy(up, &sh[0x0C], 64);
-        for (int i = 0; i < 16; i += 4) { geo_vsharp(&uv[i]); geo_vsharp(&up[i]); }
-        if (D.sh_ok) { snap_user_vsharps(uv); snap_user_vsharps(up); }
-        if (D.sh_ok) { redirect_user_dumps(uv); redirect_user_dumps(up); }
+        u64 fv, fp;
+        if (m) {
+            for (u32 i = 0; i < m->nbuf; i++) if (bufs[i].n & BUF_GEO) d1vk_geo_use(bufs[i].a, bufs[i].n & ~(BUF_GEO | BUF_WB));
+            memcpy(uv, m->user[0], 64); memcpy(up, m->user[1], 64);
+            fv = m->flat[0]; fp = m->flat[1];
+        } else {
+            memcpy(uv, users[0], 64); memcpy(up, users[1], 64);
+            for (int i = 0; i < 16; i += 4) { geo_vsharp(&uv[i]); geo_vsharp(&up[i]); }
+            if (D.sh_ok) { snap_user_vsharps(uv); snap_user_vsharps(up); }
+            if (D.sh_ok) { redirect_user_dumps(uv); redirect_user_dumps(up); }
+            fv = flat_fill(vs, users[0]); fp = flat_fill(ps, users[1]);
+        }
         memcpy(push + GCN_PUSH_VS_USER, uv, 64);
         memcpy(push + GCN_PUSH_PS_USER, up, 64);
-        u64 fv = flat_fill(vs, &sh[0x4C]), fp = flat_fill(ps, &sh[0x0C]);
         if (g_wb_hit) { D.wb_early++; writeback_flush(); ensure_pass(col, slice, dep); }  // through a descriptor table: known only now
         if ((vs && vs->unflat) || (ps && ps->unflat)) g_unflat_draws++;
         fv = fv ? D.sh_dev + (fv - SHADOW_VA) : d1vk_zero_page();  // no block: zeros
@@ -4353,7 +4631,16 @@ void d1_draw_stats(void) {
 }
 
 void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
+    if (d1_split) { draw_send(ctx, sh, uc, vs, ps, di, img); return; }
     u64 t0 = now_ns();
-    draw_execute_inner(ctx, sh, uc, vs, ps, di, img);
+    draw_execute_inner(ctx, sh, uc, vs, ps, di, img, NULL);
     D.rec_ns += now_ns() - t0;  // includes waits for a free batch slot (those are also in wait_ns)
+}
+void d1_draw_run(const u32* ctx, const void* msg) {  // the recorder: a draw that came through the queue
+    const DrawMsg* m = msg;
+    u64 t0 = now_ns();
+    D.sh_to = m->sh_to;
+    draw_execute_inner(ctx, NULL, NULL, m->vs, m->ps, &m->di, NULL, m);
+    D.rec_ns += now_ns() - t0;
+    if (split_check()) { memcpy(g_got.msg, m, sizeof *m + m->buf_at * 4 + m->nbuf * sizeof(DrawBuf)); g_got.ctx = ctx; }
 }
