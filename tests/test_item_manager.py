@@ -711,7 +711,8 @@ class LazyIconTests(unittest.TestCase):
         from http.server import ThreadingHTTPServer
         from unittest import mock
         im = self.im
-        with tempfile.TemporaryDirectory() as tmp:
+        # Windows: the server's thread may still hold the picture when the folder goes.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             self._env(tmp)
             os.environ["D1_ITEM_MANAGER_NO_FETCH"] = "1"
             server = ThreadingHTTPServer(("127.0.0.1", 0), im.Handler)
