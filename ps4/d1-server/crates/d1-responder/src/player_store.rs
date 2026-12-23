@@ -1145,14 +1145,7 @@ impl Store {
 
     pub fn commit_vendor(&mut self, c: VendorCommit) -> anyhow::Result<Vec<String>> {
         self.set_profile(&c.profile_payload, "vendor");
-        let (before, current) = (self.chr().summary.as_ref().map(|s| s.xp), self.chr().current);
         let events = self.adopt_object(&c.profile_payload, c.profile_object)?;
-        let after = self.chr().summary.as_ref().map(|s| s.xp);
-        if let (Some(before), Some(after), Some(a)) = (before, after, &mut self.chr_mut().current) {
-            if current == Some(*a) {
-                a.xp_at_start += after.saturating_sub(before); // a Mote or a turn-in: as in add_xp
-            }
-        }
         if let Some((soid, element)) = &c.added {
             self.put_item(*soid, element);
         }
@@ -1793,7 +1786,14 @@ impl PlayerStore for Store {
     fn keep_objects(&mut self, profile: Option<(&[u8], Vec<u8>)>, account: Option<&[u8]>) -> anyhow::Result<()> {
         if let Some((payload, object)) = profile {
             self.set_profile(payload, "control");
+            let (before, current) = (self.chr().summary.as_ref().map(|s| s.xp), self.chr().current);
             self.adopt_object(payload, object)?.iter().for_each(|e| tracing::warn!("      💾 profile kept: {e}"));
+            let after = self.chr().summary.as_ref().map(|s| s.xp);
+            if let (Some(before), Some(after), Some(a)) = (before, after, &mut self.chr_mut().current) {
+                if current == Some(*a) {
+                    a.xp_at_start += after.saturating_sub(before); // a Mote or a turn-in: as in add_xp
+                }
+            }
         }
         if let Some(a) = account {
             self.record.account.payload = Some(a.to_vec());
@@ -9667,14 +9667,10 @@ mod tests {
         let (mut o, start) = (s.chr().profile_object.clone().unwrap(), s.chr().current.unwrap().xp_at_start);
         progression::complete_activity(&mut o, &s.curves, 164, s.rewards.0.get(&164), Some(start)).unwrap();
         assert_eq!(progression::total_xp(&o, &s.curves), 1140 + 900);
-        // A Mote of Light, which goes through a vendor commit.
+        // A Mote of Light or a turned-in bounty: its XP is in the profile investment::store_io::commit keeps.
         let mut mote = s.chr().profile_object.clone().unwrap();
         progression::add_xp(&mut mote, &s.curves, 1000).unwrap();
-        let (slots, next) = (s.record.account.slots.clone(), 0x700);
-        s.commit_vendor(VendorCommit {
-            profile_payload: b"mote".to_vec(), profile_object: mote, account_payload: vec![1], slots,
-            slot_instances: BTreeMap::new(), next_item_soid: next, refunds: Vec::new(), added: None, removed: None, what: "mote".into(),
-        }).unwrap();
+        s.keep_objects(Some((b"mote", mote)), None).unwrap();
         assert_eq!(s.chr().current.unwrap().xp_at_start, 1140 + 1000);
     }
 
