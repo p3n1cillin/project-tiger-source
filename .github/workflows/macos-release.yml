@@ -19,7 +19,7 @@ on:
       emulator_repo: { description: "Emulator repo", required: true, default: "p3n1cillin/project-tiger-shadps4" }
       emulator_tag:  { description: "Emulator release tag with shadps4-d1-macos.zip (empty: d1-<commit>, else d1-latest)", required: false, default: "" }
       upload:        { description: "Attach the macOS zip to the source release", type: boolean, default: false }
-      arm_runner:    { description: "Apple Silicon machine (another image when none of these is free)", type: choice, options: [macos-26, macos-15], default: macos-26 }
+      arm_runner:    { description: "Apple Silicon machine (pick macos-15 when no macos-26 one is free)", type: choice, options: [macos-26, macos-15], default: macos-26 }
 permissions:
   contents: read
 jobs:
