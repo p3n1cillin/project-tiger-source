@@ -12,7 +12,11 @@
 # destroy-the-blight objective and which to the boss is ours. Not written: the miasma prefab
 # (about a hundred rows: its squads, its blight floors, fences and status volumes), the initial
 # and outer blight prefabs, the six capacitor monitors and volumes, the encounter starter, the
-# ammo crates, the kill volumes and the Taken effect object.
+# ammo crates, the kill volumes and the Taken effect object. The darkness door, the centrepiece
+# and the two capacitor devices are ordered at the moments one run of the live capture has them:
+# at rest on the way to the boss, the door open and the capacitors at 0.75 as the blight
+# objective is shown, and the centrepiece to 1 after the boss (inferred: nothing the capture
+# shows starts it).
 
 @activity_bundle("strike_kingpin_reactor")
 bool outer_done = false
@@ -25,6 +29,9 @@ static_array<squad, 3> sq_outer_beast
 static_array<squad, 3> sq_outer_ring
 static_array<squad, 6> sq_outer_troll
 squad sq_worshipers
+device d_darkness_door
+static_array<device, 2> d_capacitor
+device d_centerpiece
 trigger_volume tv_enter_bubble
 player_trigger pt_enter_bubble bind(tv_enter_bubble)
 strike_kingpin_squadwait cw_0
@@ -189,3 +196,17 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+def close_ways():
+    d_darkness_door.set_device_position(0)
+    d_centerpiece.set_device_position(0)
+    d_capacitor[0].set_device_position(0)
+    d_capacitor[1].set_device_position(0)
+
+def open_darkness():
+    d_capacitor[0].set_device_position(0.75)
+    d_capacitor[1].set_device_position(0.75)
+    d_darkness_door.set_device_position(1)
+
+def raise_centerpiece():
+    d_centerpiece.set_device_position(1)

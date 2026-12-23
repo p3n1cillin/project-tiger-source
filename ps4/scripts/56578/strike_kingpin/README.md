@@ -103,7 +103,7 @@ arrangement is ours and nothing confirms it.
 Replay (script seconds, from the test): `scan_wormway_phase` begins at 65 s, `goto_lowercitadel_phase` 307,
 `goto_wisdom_phase` 432, `goto_reactor_phase` 597, `outer_reactor_phase` 620, `boss_reactor_phase` 723,
 `end_reactor_phase` 790, `activity_complete` at about 793 s with 38 assists; nearly all of it assist waits
-(20 s each) where a player would be the real wait. 162 declared members, every one a row of its bundle with
+(20 s each) where a player would be the real wait. 169 declared members, every one a row of its bundle with
 the row's type; no member is "not a row".
 
 ## Values that are not content rows
@@ -122,11 +122,23 @@ the row's type; no member is "not a row".
   and that the beacon's interaction is with the interact zone object: inferred from names.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
+## Doors
+
+The doors are device rows (type 22), ordered only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`. The positions and the moments
+they change at are `capture` (one run); tying a moment inside a phase to our events is **inferred**. Offline only.
+
+| Bundle (script) | Rows ordered |
+|---|---|
+| `0xa773c623` (`strike_kingpin_wormway`) | the outer door and lock doors (start and scan), the three lock devices, the inner door (beacon and scan phase; the capture's shutting it is not written) |
+| `0xfd4a8ee2` (`strike_kingpin_wisdom`) | the reactor door (lower citadel phase) |
+| `0x41a5545b` (`strike_kingpin_reactor`) | the darkness door, the two capacitor devices, the centrepiece |
+
 ## Not written (open items)
 
 - The Hive twins of the lower citadel's, the Hall of Wisdom's and the reactor's squads and their objectives
   (`obj_hive_*`); the blight and polyp prefabs, the Fallen dropship prefabs and their pilots, the miasma
-  prefab, the six capacitors, the cabal turret and transmat prefabs, the locks and keys.
+  prefab, the capacitor monitors and volumes, the cabal turret and transmat prefabs, the locks' objects and keys, the miasma prefab's floor
+  doors and the launch tubes' gates.
 - `pt_outer_goop` of the reactor bundle (a player trigger with no volume row).
 - The squad groups, the firing areas and their sets, the spawn machines of the floor and ceiling thralls, the
   cheese guards of the wormway (read as protection against skipping the fight), the kill volumes and the

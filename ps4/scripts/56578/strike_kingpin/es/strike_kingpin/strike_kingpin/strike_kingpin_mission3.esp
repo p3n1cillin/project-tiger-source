@@ -12,6 +12,8 @@ strike_kingpin_goto_area_nav pf_obj_goto_lowercitadel
 strike_kingpin_goto_nav pf_obj_fight_taken
 location lowercitadel
 encounter_handle strike_kingpin_lowercitadel
+encounter_handle strike_kingpin_wisdom
+encounter_handle strike_kingpin_wormway
 
 script init(): pass
 
@@ -21,6 +23,8 @@ def user_import():
     pf_obj_goto_lowercitadel.bind_area(lowercitadel)
 
 script main():
+    strike_kingpin_wormway.open_inner()
+    strike_kingpin_wisdom.open_reactor_door()
     pf_obj_goto_lowercitadel.announce()
     sleep_until(pf_obj_goto_lowercitadel.reached())
     pf_obj_goto_lowercitadel.finish()

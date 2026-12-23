@@ -101,7 +101,7 @@ Replay (script seconds, from the test): `pandora_tower_goto_phase` begins at 211
 `pandora_tower_open_cell_phase` 234, `pandora_tower_defeat_taken_phase` 321, `pandora_cell_goto_phase` 444,
 `pandora_cell_intro_phase` 467, `pandora_cell_boss_phase` 711, `pandora_cell_post_boss_phase` 796,
 `activity_complete` at about 799 s with 39 assists; nearly all of it assist waits (20 s each) where a player
-would be the real wait. 174 declared members, every one a row of its bundle with the row's type; no member
+would be the real wait. 177 declared members, every one a row of its bundle with the row's type; no member
 is "not a row".
 
 ## Values that are not content rows
@@ -119,12 +119,25 @@ is "not a row".
   `_taken` variants the strike plays (the Hive ones are placed): ours (the rows say none of it).
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
+## Doors
+
+The doors are device rows (type 22), ordered only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`. The positions and the moments
+they change at are `capture` (one run); tying a moment inside a phase to our events is **inferred**. Offline only.
+
+| Bundle (script) | Rows ordered |
+|---|---|
+| `0x3fb99687` (`enc_bow_pandora`) | the ship's bow door: open as the strike starts |
+| `0x92fe2532` (`enc_gates_pandora`) | the catacomb gate (block); the tower door, open to 0.65 on the way to the tower (the capture's shutting it again is not written) |
+| `0x36befb56` (`enc_tower_pandora`) | the arena door (0.1, 0.2, 0.3), the scan and glow devices, the cell door (cell goto) |
+| `0x916a0d4f` (`enc_cell_doors_pandora`) | the cell's left door (cell guards) |
+
 ## Not written (open items)
 
 - The `_taken` variants of the squads, the blight and polyp prefabs, the Taken mines and fx objects, the
   transmat countdown prefabs, the thrall spawn machines, the ammo crates.
 - The squad groups (`sg_*`: the rows list no children), the firing areas and their sets, the kill volumes.
-- The tower's scanners (`scan_left`, `scan_right`, their devices) and cutters; the two-part interaction uses
+- The tower's scanner prefabs, the cutter devices (the capture cycles them on a timer through the tower's
+  fights) and the transmat countdown devices; the cell's right door. The two-part interaction uses
   the phase bundle's own two objects (`pf_multi_interact_tower._objects`) and leaves its four object filters
   declared and unused.
 - `pandora_tower_open_cell_phase`'s objectives `pf_obj_open_door` and `pf_obj_cleanup` are announced and

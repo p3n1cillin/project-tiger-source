@@ -6,12 +6,13 @@
 # The mind: the encounter of the phases in slice 128, in the bundle 0x5e50029c (no name found for
 # it). Written: the entry's upper and lower snipers (entry_upper_sniper_squad,
 # entry_lower_sniper_squad), the squads one run of the live capture serves on the load of slice
-# 128. Not written: the rest of the entry, the hall, the elevator, the depths and the malice
-# squads, the vendor squad, the elevator and strike door devices, the spawn and summon triggers,
-# the boss teleport point set and the vendor's performance sensor: one run of the live capture
-# does not serve them and what places them is not in the rows.
+# 128, and the strike door (turing_strikedoor_device). Not written: the rest of the entry, the
+# hall, the elevator, the depths and the malice squads, the vendor squad, the elevator device, the
+# spawn and summon triggers, the boss teleport point set and the vendor's performance sensor: one
+# run of the live capture does not serve them and what places them is not in the rows.
 
 @activity_bundle(0x5e50029c)
+device turing_strikedoor_device
 squad entry_upper_sniper_squad
 squad entry_lower_sniper_squad
 mission_turing_squadwait cw_0
@@ -96,6 +97,12 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def close_strike_door():
+    turing_strikedoor_device.set_device_position(0)
+
+def open_strike_door():
+    turing_strikedoor_device.set_device_position(1)
 
 def place_entry():
     place_squads([entry_upper_sniper_squad, entry_lower_sniper_squad], [])

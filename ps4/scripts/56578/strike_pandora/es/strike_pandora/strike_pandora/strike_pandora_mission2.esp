@@ -8,6 +8,7 @@
 
 strike_pandora_goto_area_nav pf_goto_tower
 location tower
+encounter_handle enc_gates_pandora
 
 script init(): pass
 
@@ -17,6 +18,8 @@ def user_import():
     pf_goto_tower.bind_area(tower)
 
 script main():
+    enc_gates_pandora.open_gate()
     pf_goto_tower.announce()
+    enc_gates_pandora.open_tower()
     sleep_until(pf_goto_tower.reached())
     pf_goto_tower.finish()

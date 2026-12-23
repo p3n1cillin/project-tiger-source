@@ -12,6 +12,8 @@
 
 mission_toaster_objective defend_ghost
 encounter_handle bundle_14ea3af7
+encounter_handle bundle_02a9932b
+encounter_handle bundle_f5e6b957
 
 script init(): pass
 
@@ -19,6 +21,9 @@ script complete(): pass
 
 script main():
     defend_ghost.announce()
+    bundle_f5e6b957.open_deck()  # again, for a start at this phase
+    bundle_02a9932b.open_deck_door()
+    # One run of the live capture shuts the command door again as this objective starts; not written, so that nobody is shut out.
     bundle_14ea3af7.begin_defence()
     sleep_until(bundle_14ea3af7.defence_cleared())
     defend_ghost.finish()

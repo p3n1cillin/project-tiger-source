@@ -12,7 +12,11 @@
 # countdown prefab: only the unprefixed squads are placed, which of the three the strike plays
 # is open. Authored from the row names; the order inside a wave is ours. Not written: the
 # countdown prefab (its sequences, its monitor and its cover objects), the blight prefabs, the
-# Taken mines, the ammo crates and the fx object.
+# Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device
+# rows, ordered at the moments one run of the live capture has them: the door open on the way to
+# the Hive shore, the rumble on as the pod door objective is shown and off about two seconds
+# later (inferred: nothing the capture shows ends it). One run of the live capture lowers the
+# door to 0.45 as the rumble starts; not written, so that nobody is shut out.
 
 @activity_bundle(0x3E36929D)
 bool warsat_done = false
@@ -39,6 +43,8 @@ squad sq_warsat_wave3_anchor_2
 squad sq_warsat_cutter
 squad sq_warsat_cutter_1
 squad sq_warsat_skiff
+device device_hive_shore_door
+device device_door_rumble
 trigger_volume tv_door_entry
 player_trigger pt_door_entry bind(tv_door_entry)
 interactable _pod_use
@@ -237,3 +243,12 @@ def arm_door():
 
 def door_used():
     return _pod_use.is_active()
+
+def open_shore_door():
+    device_hive_shore_door.set_device_position(1)
+
+def start_rumble():
+    device_door_rumble.set_device_position(1)
+
+def stop_rumble():
+    device_door_rumble.set_device_position(0)

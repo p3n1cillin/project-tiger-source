@@ -75,7 +75,7 @@ Regions: the first two phases play in `shroud`, the disable-core phase in `core`
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 252, `phase_touchdown_secure_breech` 369, `phase_touchdown_outro` 440, `activity_complete` at about 458 s with 16 assists. Most of it is assist waits where a player would be the real wait.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 263, `phase_touchdown_secure_breech` 311, `phase_touchdown_outro` 381, `activity_complete` at about 399 s with 17 assists. Most of it is assist waits where a player would be the real wait.
 The test also checks that every declared member (122 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
@@ -91,13 +91,13 @@ The test also checks that every declared member (122 of them) is a row of its bu
 ## Not observable (open)
 
 Dialogue, music and cinematics, trigger conditions, what causes a transition, counters, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: what completes the disable objective, whether the deploy link is a use or a timed hold, what opens the doors of the Dreadnaught's slices and which squads eliminate_cabal counts; the dustoff cinematic (`lz_dustoff_cinematic`) of the secure phase.
+Open: what completes the disable objective, whether the deploy link is a use or a timed hold, what opens the other doors of the Dreadnaught's slices and which squads eliminate_cabal counts; the dustoff cinematic (`lz_dustoff_cinematic`) of the secure phase.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The mission's dialogue (the ghost dialogue sequences) and the objectives' own incoming and completion lines beyond waiting on them; the secure phase's dustoff cinematic.
-- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the disable-core phase's devices, ghost links, turret squads, stun hop-on and filter, look triggers and loot, the breech phases' caches, every nav point and every door.
+- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the ghost links, turret squads, stun hop-on and filter, look triggers and loot, the breech phases' caches, every nav point and the deck's other doors (the doors, bridges, shells, lights and conduits that one run of the live capture orders are ordered as device rows, D1_AH_SCRIPTS_DEVICE_ROWS=1).
 - The rest of the five scripted encounter bundles (the courtyard's mezzanine, shard and blight squads, the breech defence's gateway, passage, wall and transept squads, the assault's Hive squads, cutters and goliath), the squadless bundles and the other slice bundles.
 - Checkpoints and rewards: not in the rows.
 

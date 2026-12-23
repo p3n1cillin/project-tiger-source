@@ -8,8 +8,8 @@
 # knight and thralls, the storage's ogre, thralls and troopers), the ledge's dregs, the three
 # minion groups, the chamber's troopers and the boss (squad sq_boss, member __knight_ultra), the
 # button (sp_placement_button) and the reactor prefab (sp_specops_reactor). Authored from the row
-# names; the order is ours. Opened, stand-in (ours): the door (o_door), as the phase's objective
-# starts; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written:
+# names; the order is ours. The door (o_door) stands shut until the boss objective, as in one
+# recording; the squads are pointed at the encounter's AI objective (obj_reactor_m6). Not written:
 # the capacitors, the knight's intro performance (per_knight_ultra_intro) and the invincible
 # hop-ons (ho_invincible_boss, sp_specops_reactor.ho_invincible) and their filters, the three
 # minion attack objectives (they are rows of the prefab, not of the encounter's AI objective), the
@@ -214,9 +214,11 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
-def open_doors():
+# the door stands shut until the boss: one run of the live capture shows it opening as the boss objective is announced
+def shut_doors():
     o_door.create()
+
+def open_doors():
     o_door.set_device_position(1)
 
 def begin_kill():

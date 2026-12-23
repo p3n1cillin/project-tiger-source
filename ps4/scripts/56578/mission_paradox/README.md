@@ -41,7 +41,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The five story objectives' rows carry no phase prefix** (`open_vault_objective._player_objective`, not `<phase>.open_vault_objective...`): they belong to no phase by name. The script declares each in a phase file (the vault objectives in the first phase, the others in the phase their names say) and the host binds a phase member under the phase's name and then bare; the placement is ours.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The bridge's six steps in the order that run shows them, placed one step at a time; the pit's squads in the order that run shows them. The squads of the vault's and the baby ruins' bundles never change in that run and are not placed. The vault's bundle is written for its gate trigger alone: that it finishes the first objective is inferred from the row names (reaching the baby ruins finishes it too; the gate device has no object row, so the script does not open it), and the scan listens for an interaction carrying the ghost link's row name (inferred, not seen; `D1_AH_SCRIPTS_INTERACTABLE` on).
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The bridge's six steps in the order that run shows them, placed one step at a time; the pit's squads in the order that run shows them. The squads of the vault's and the baby ruins' bundles never change in that run and are not placed. The vault's bundle is written for its gate trigger alone: that it finishes the first objective is inferred from the row names (reaching the baby ruins finishes it too, and the vault's gate is opened then), and the scan listens for an interaction carrying the ghost link's row name (inferred, not seen; `D1_AH_SCRIPTS_INTERACTABLE` on).
 
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
@@ -91,14 +91,14 @@ The test also checks that every declared member (77 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: whether the vault's gate trigger is what opens the vault; how the vault's gate is opened; whether the client shows and reports the ghost link; the secret path (the secret objective, the secret chest objective, the two throne phases, slice 144); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.
+Open: whether the vault's gate trigger is what opens the vault; whether the client shows and reports the ghost link; the secret path (the secret objective, the secret chest objective, the two throne phases, slice 144); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The dialogue and music sequences, the memory objects and sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The secret objective and secret chest objective, the throne phases, the throne chest door, the pit floor trigger.
-- The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the bridge door and the Taken area device, the monitor, the volumes and the AI objective; the vault's squads, gate device and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
+- The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the monitor, the volumes and the AI objective (the vault's gate, the bridge door, the Taken area effect and the pit's door are ordered; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1); the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
 - The pit's wave 2 to 4 boss and spawn squads, the shield generators and detain applicator, the shield hop-ons and filter, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

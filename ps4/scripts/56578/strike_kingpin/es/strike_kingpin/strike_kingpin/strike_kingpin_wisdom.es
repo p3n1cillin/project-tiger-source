@@ -11,7 +11,8 @@
 # sq_hive_center and so on) and a second objective for it (obj_hive_wisdom), which of the two
 # the strike plays is open. Authored from the row names; the order of the squads is ours. Not
 # written: the twenty-four blight polyp prefabs, the accelerator monitor and volume
-# (pm_accelerator, tv_accelerator), the kill volumes and the Taken effect object.
+# (pm_accelerator, tv_accelerator), the kill volumes and the Taken effect object. The reactor
+# door is ordered open as the lower citadel phase starts, as one run of the live capture has it.
 
 @activity_bundle("strike_kingpin_wisdom")
 bool fight_done = false
@@ -28,6 +29,7 @@ static_array<squad, 2> sq_sneaky_sniper
 squad sq_center
 squad sq_center_door
 static_array<squad, 2> sq_ramp
+device d_reactor_door
 trigger_volume tv_enter
 player_trigger pt_enter bind(tv_enter)
 trigger_volume tv_center
@@ -211,3 +213,6 @@ script sc_fight():
 
 def fight_cleared():
     return fight_done
+
+def open_reactor_door():
+    d_reactor_door.set_device_position(1)

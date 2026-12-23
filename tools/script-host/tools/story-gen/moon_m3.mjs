@@ -118,7 +118,8 @@ sleep(2)`,
       decls: [["location", "strength"]],
       trigs: ["pt_music_str_start", "pt_music_str_alt"],
       encs: [STR],
-      body: `pf_objective_goto.announce()
+      body: `${STR}.shut_way()  # stands shut until the kill starts
+pf_objective_goto.announce()
 sleep_until(pf_objective_goto.reached())
 pf_objective_goto.finish()
 pf_objective_kill.announce()
@@ -131,7 +132,7 @@ pf_objective_kill.finish()`,
       hardWipe: true,
       region: "strength",
       short: "interact, defend",
-      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it (the doors are not: they are route doors, opened with the gates when the way to Strength starts), the rear squad being placed only (the defence does not wait on it). The placement's object has no import identifier in the export: it is bound to the identifier of the interaction's listener (pf_obj_strength_interact._object; ours: the pairing is read from the row names), so the flag and the interaction carry it, and the script clears the flag once it has seen the use (the Ghost's scan then ends). The defence follows the 56578 reference: it is a timed scan and ends when the console's device position reaches 1, not when a squad falls. The placement object goes to device position 0.3 when the interaction is done and to 1 a second after the activity completes (the reference's values). The scan is the reference's timeline (77 s after the console is used: the cage, the spec ops marker, then the reference's waves at 11, 20, 42, 45, 58 and 77 s, the console reaching 1 at the end); the wave announcement (seq_wave_announce1) is started a second after the spec ops marker is up, and the climax trigger group is on during the defence.`,
+      comment: `the second half of Strength. Two objectives in the order one run of the live capture shows them, both in slice 88: the interaction and the defence. The placement object of the interaction (pf_obj_strength_interact_place, an object with its filter; one run of the live capture shows its row change while the kill objective runs) is placed as the interaction starts (ours) and the objective is done once a player has used it. The console, cage and spec-ops objects of ${STR} (o_m3_console_scan, o_m3_console_cage, o_m3_spec_ops) and its rear squad (sq_m3_rear) are placed with it (the doors are not: they stand shut from the phase before and open as the kill starts), the rear squad being placed only (the defence does not wait on it). The placement's object has no import identifier in the export: it is bound to the identifier of the interaction's listener (pf_obj_strength_interact._object; ours: the pairing is read from the row names), so the flag and the interaction carry it, and the script clears the flag once it has seen the use (the Ghost's scan then ends). The defence follows the 56578 reference: it is a timed scan and ends when the console's device position reaches 1, not when a squad falls. The placement object goes to device position 0.3 when the interaction is done and to 1 a second after the activity completes (the reference's values). The scan is the reference's timeline (77 s after the console is used: the cage, the spec ops marker, then the reference's waves at 11, 20, 42, 45, 58 and 77 s, the console reaching 1 at the end); the wave announcement (seq_wave_announce1) is started a second after the spec ops marker is up, and the climax trigger group is on during the defence.`,
       objectives: ["pf_obj_strength_interact", "pf_obj_strength_defend"],
       decls: [["trigger_group", "tg_moon_m3_climax_so"]],
       instances: [[`${W}_interact`, "pf_obj_strength_interact_place"]],
@@ -323,6 +324,10 @@ def arena_cleared():
     sq.set_task(task)
     sq.place()
 
+# the way stands shut until the kill starts: one run of the live capture shows it opening only after the goto is done
+def shut_way():
+    o_m3_doors.create()
+
 def begin_kill():
     open_fight.wake()
 
@@ -369,6 +374,7 @@ script wake_console():
     o_m3_console_scan.create()
     sleep(1)
     o_m3_doors.create()
+    o_m3_doors.set_device_position(1)  # open since the kill; again for a start at this phase
 
 def begin_defend():
     scan_run.wake()

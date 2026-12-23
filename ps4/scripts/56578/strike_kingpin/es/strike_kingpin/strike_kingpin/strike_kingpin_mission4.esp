@@ -20,6 +20,7 @@ def user_import():
     pf_obj_goto_wisdom.bind_area(wisdom)
 
 script main():
+    strike_kingpin_wisdom.open_reactor_door()
     pf_obj_goto_wisdom.announce()
     sleep_until(pf_obj_goto_wisdom.reached())
     pf_obj_goto_wisdom.finish()

@@ -18,6 +18,7 @@ trigger_volume _tr_move_lure_rear
 player_trigger pt_move_lure_rear bind(_tr_move_lure_rear)
 trigger_volume _tr_start_wall_transition_music
 player_trigger pt_start_wall_transition_music bind(_tr_start_wall_transition_music)
+encounter_handle bundle_3fb99687
 player_monitor pm_wall
 
 script init(): pass
@@ -26,5 +27,7 @@ script complete(): pass
 
 script main():
     _pf_obj_goto_wall.announce()
+    # that run opens the bow door later in this walk, as the party is all at the way out; no monitor of ours holds it, so it comes with the objective (inferred)
+    bundle_3fb99687.open_bow_door()
     sleep_until(pm_wall.get_count() > 0)
     _pf_obj_goto_wall.finish()

@@ -17,7 +17,7 @@ client and no player. Nothing here says the mission works in game.
 |---|---|
 | `es/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
-| `es/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin/*.es` | one file per encounter bundle (the two named ones by their name, the two unnamed ones `bundle_<group id>.es`) |
+| `es/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin/*.es` | one file per encounter bundle (the two named ones by their name, the unnamed ones `bundle_<group id>.es`) |
 | `es/act_cosmo_m6_rasputin/*.esu` | small classes for rows that come in groups (the phase objective and its variants) |
 
 ## The binder is written from the rows
@@ -51,6 +51,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `act_cosmo_m6_rasputin` | `0xa303830e` | the four phase rows (type 60), their objectives, triggers and volumes (37 rows) |
 | `enc_rasputin_m6_hall` | `0x698062d6` | the hall: troopers, knights, thralls, the control room squads, the core door (75 rows) |
 | `enc_rasputin_m6` | `0x60aa1f18` | the boss: the two wizards, the minion waves, the enforcers (451 rows) |
+| `bundle_bc9a36c7` | `0xbc9a36c7` | the bunker door at the start of the way to the hall (4 rows; no name found) |
 | `bundle_51f665ba` | `0x51f665ba` | the road's tank and dropship tank, ambient squads (85 rows; no name found) |
 | `bundle_6071a5f0` | `0x6071a5f0` | the road's Fallen and Hive squads, the Hive sea squads (62 rows; no name found) |
 

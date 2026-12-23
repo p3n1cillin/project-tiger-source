@@ -33,6 +33,7 @@ export function build(spec) {
   const listed = new Set(spec.phases.flatMap((p) => p.encs ?? []));
   const doorsOf = new Set(); // bundles whose script has open_doors()
   const opened = new Set();
+  const lateOf = new Set(); // of those, the encounters whose spec says lateDoors: the phase script opens them itself
 
   // encounters first (their decls are registered while their text is built): every text is built before any is written, because the
   // squads of the world's last kill wait (carry.mjs finalSquads) are found from the encounters' and the phases' texts together
@@ -78,6 +79,10 @@ export function build(spec) {
           ? `    for door in ${n}:\n        door.create()\n        door.set_device_position(1)`
           : `    ${n}.create()\n    ${n}.set_device_position(1)`));
         doorText = `\n\n# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows\ndef open_doors():\n${lines.join("\n")}`;
+        if (e.lateDoors) {
+          lateOf.add(e.bundle);
+          doorText = `\n\n# ${e.lateDoors}\ndef shut_doors():\n${doors.map((n) => `    ${n}.create()`).join("\n")}\n\ndef open_doors():\n${doors.map((n) => `    ${n}.set_device_position(1)`).join("\n")}`;
+        }
       }
     }
     const header = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${e.bundle}.es\n#\n${comment(e.header)}\n`;
@@ -149,7 +154,7 @@ export function build(spec) {
       let at = ls.findIndex((l) => /\.announce\(\)/.test(l));
       if (at < 0) at = ls.findIndex((l) => /set_state\(e_activity_lifetime_state\.active\)/.test(l));
       const ind0 = at >= 0 ? /^\s*/.exec(ls[at])[0] : "";
-      ls.splice(at + 1, 0, `${ind0}${en}.open_doors()  # stand-in (ours): opened when the area's objective starts`);
+      ls.splice(at + 1, 0, lateOf.has(en) ? `${ind0}${en}.shut_doors()  # stands shut until the step of the recorded opening` : `${ind0}${en}.open_doors()  # stand-in (ours): opened when the area's objective starts`);
       pbody = ls.join("\n");
     }
     const head = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${spec.world}_mission${i + 1}.esp\n#\n${comment(`Phase ${i + 1}, ${p.name}: ${p.comment}`)}\n`;

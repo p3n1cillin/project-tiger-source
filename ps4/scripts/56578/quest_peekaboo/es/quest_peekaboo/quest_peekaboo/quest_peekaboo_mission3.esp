@@ -11,6 +11,7 @@ trigger_volume quarantine_volume
 player_trigger quarantine_trigger bind(quarantine_volume)
 quest_peekaboo_objective kill_wizards_objective
 encounter_handle bundle_95839a41
+encounter_handle bundle_047e61e7
 
 script init(): pass
 
@@ -19,6 +20,7 @@ script complete():
 
 script main():
     kill_wizards_objective.announce()
+    bundle_047e61e7.hide_taken()
     quarantine_trigger.reset()
     sleep_until(quarantine_trigger.is_triggered())
     bundle_95839a41.begin_attack()

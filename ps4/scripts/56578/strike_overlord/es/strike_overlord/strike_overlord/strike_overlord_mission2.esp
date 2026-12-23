@@ -8,6 +8,7 @@
 
 strike_overlord_goto_nav pf_hold_door
 encounter_handle enc_hold_overlord
+encounter_handle enc_doors_overlord
 
 script init(): pass
 
@@ -15,6 +16,8 @@ script complete(): pass
 
 script main():
     pf_hold_door.announce()
+    enc_hold_overlord.open_vents()
+    enc_doors_overlord.open_bay()
     enc_hold_overlord.begin_hall()
     sleep_until(enc_hold_overlord.hall_cleared())
     sleep_until(pf_hold_door.reached())

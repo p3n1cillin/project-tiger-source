@@ -14,8 +14,8 @@
 # as the second starts, and it is done once the phase's start-next-phase trigger has fired
 # (inferred from the row name; trigger firing is never on the wire). The approach trigger
 # (pt_approach_cabal_ship_sequence) is declared; the ship's approach dialogue is not written. The
-# phase's hold location and monitor (hold, pm_hold) are declared; the doors and the stern door
-# object are not written.
+# phase's hold location and monitor (hold, pm_hold) are declared. The breech door and the stern
+# door (its object and its device) are ordered as one run of the live capture orders them.
 
 mission_omen_objective _pf_obj_weaken_cabal
 mission_omen_objective _pf_obj_enter_ship
@@ -24,6 +24,9 @@ trigger_volume _tr_approach_cabal_ship_sequence
 player_trigger pt_approach_cabal_ship_sequence bind(_tr_approach_cabal_ship_sequence)
 trigger_volume _tr_start_next_phase
 player_trigger pt_start_next_phase_trigger bind(_tr_start_next_phase)
+device breech_door_device
+object o_door_stern
+device stern_door_device
 encounter_handle bundle_66bd8c9f
 player_monitor pm_hold
 
@@ -35,6 +38,11 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     _pf_obj_weaken_cabal.announce()
+    breech_door_device.set_device_position(1)  # one run of the live capture creates it at 1 as the party arrives
+    # one run of the live capture opens the stern door during the fight; where the Hive come from is not known, so it opens as the phase starts (0.95 is the recorded value)
+    o_door_stern.create()
+    o_door_stern.set_device_position(0.95)
+    stern_door_device.set_device_position(1)
     bundle_66bd8c9f.begin_fight()
     sleep_until(bundle_66bd8c9f.fight_cleared())
     _pf_obj_weaken_cabal.finish()

@@ -27,6 +27,7 @@ script complete(): pass
 
 script main():
     pf_obj_approach_rupture.announce()
+    bundle_14d44d70.shut_gateway()  # one run of the live capture shows it as this objective starts
     pt_gate.reset()
     sleep_until(pt_gate.is_triggered())
     pf_obj_approach_rupture.finish()

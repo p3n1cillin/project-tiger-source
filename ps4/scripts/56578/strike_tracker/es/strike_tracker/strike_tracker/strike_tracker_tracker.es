@@ -8,14 +8,17 @@
 # third-stage and delivery adds, the ultra harpy (squad sq_boss, member __ultra_harpy), the six
 # relay carries (pf_carry_90_270 and its five siblings) and the reveal volume. Authored from the
 # row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and
-# centre avoidance object, the doors and the beam (devices), the boss's invulnerability hop-on,
-# the kill volumes (a trigger group of twenty-nine and their volumes), the firing areas and squad
+# centre avoidance object, the walls and centre pieces that move in the fight (devices: they can
+# block the way), the exit door (no order for it is seen), the boss's invulnerability hop-on, the
+# kill volumes (a trigger group of twenty-nine and their volumes), the firing areas and squad
 # groups (the rows list no children), the machine and the sniper influencer.
 
 @activity_bundle("strike_tracker_tracker")
 bool pickup_done = false
 bool deliver_done = false
 bool boss_done = false
+device d_beam
+device d_pit_floor
 trigger_volume tv_reveal_boss
 player_trigger pt_reveal_boss bind(tv_reveal_boss)
 squad_member sq_boss__ultra_harpy
@@ -314,6 +317,13 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# The beam and the pit floor are at position 1 when one run of the live capture creates them (capture). The beam's on and off
+# with each relay is not written (our relays are all open at once); the floor's drop at the end is not written, so that nobody
+# is dropped.
+def show_arena():
+    d_beam.set_device_position(1)
+    d_pit_floor.set_device_position(1)
 
 def arm_reveal():
     # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).

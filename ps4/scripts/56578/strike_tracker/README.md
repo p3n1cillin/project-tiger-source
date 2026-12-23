@@ -72,7 +72,7 @@ Order is `capture` (Xbox 360, build 51539, the same world; one run, so no timing
 
 Regions (`capture`, Xbox 360, build 51539, the same world): the start is `warp_ruins`, the public slice set 224, and the party then moves 224, 168, 104, 200. A goto objective is active in the slice before its destination and is done by a trigger volume in the destination, so `goto_southerntides_phase` plays in 224 and `goto_tracker_phase` in 104 (the slice the party leaves for the Tracker); `goto_tracker_phase` placed in 104 is read from that rule and not seen as such. The other phases play in the slice their names carry. The encounter bundles each sit in their own region's slice set.
 
-Replay (script seconds, from the test): `goto_southerntides_phase` begins at 0 s, `gates_southerntides_phase` 23, `fallen_northerntides_phase` 111, `goto_tracker_phase` 322, `boss_tracker_phase` 344, `end_tracker_phase` 475, `activity_complete` at about 478 s with 29 assists; nearly all
+Replay (script seconds, from the test): `goto_southerntides_phase` begins at 0 s, `gates_southerntides_phase` 23, `fallen_northerntides_phase` 113, `goto_tracker_phase` 305, `boss_tracker_phase` 327, `end_tracker_phase` 458, `activity_complete` at about 461 s with 29 assists; nearly all
 of it assist waits (20 s each) where a player would be the real wait.
 
 ## Values that are not content rows
@@ -92,7 +92,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 ## Not written (open items)
 
 - The Vex clouds, the warpgates, the Blight prefabs (the Taken, polyps and tendril clouds), the seven intro skiffs' flight, the Taken area effect, the turrets and the boss pillar's altar and monitor: the squads they own are not placed.
-- The doors of the Southern Tides and the Tracker (devices), the wall and centre-avoidance objects, the beam and the pit floor, the boss's invulnerability hop-on, the 29 kill-volume triggers.
+- The Tracker's moving walls and centre pieces and its exit door (devices), the wall and centre-avoidance objects, the beam's on and off per relay, any shutting of the tracker door or drop of the pit floor (so that nobody is shut out), the boss's invulnerability hop-on, the 29 kill-volume triggers. The campus gates, the tracker door, the beam and the pit floor are ordered open (device rows, sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`).
 - The squad groups (`sg_*`: the rows list no children), the AI objectives (`obj_*` rows of type objective), the firing areas and the influencers.
 - `po_left_behind` (a bare player objective with no lines), the shenanigans monitors and volumes, the ammo drops.
 - The audio bundle (dialogue sequences and its trigger); the phase's `ap_*` action points.
@@ -105,7 +105,7 @@ node --test test/strikes_ttk_b.test.mjs     # in tools/script-host; the replay n
 ```
 
 `D1_BUNDLES_DIR` is the content export folder holding `strike_tracker.json`. The test compiles the folder (no
-errors), checks that every declared member is a row of its bundle with the row's type (243 members), then
+errors), checks that every declared member is a row of its bundle with the row's type (248 members), then
 replays from phase 0 with an assist of 20 s and expects the 6 phases once each, in order,
 `activity_complete` and `ended`, no failed thread, no "is not a row" log line (0 in this replay) and every assist logged (29 in this replay). The same test file runs the other
 three strikes of the batch (`strike_oath`, `strike_starfish`, `strike_turtle_dlc03`).

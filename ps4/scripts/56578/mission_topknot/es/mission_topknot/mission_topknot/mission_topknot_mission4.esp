@@ -11,6 +11,7 @@
 
 mission_topknot_objective kill_ai
 encounter_handle bundle_9caeadd0
+encounter_handle bundle_e57d6be6
 
 script init(): pass
 
@@ -18,6 +19,8 @@ script complete(): pass
 
 script main():
     kill_ai.announce()
+    bundle_9caeadd0.open_encounter_lure()  # one run of the live capture shows it as this objective starts
+    bundle_e57d6be6.open_arena_door()  # one run of the live capture opens it once these are dead; here as the phase starts, so it is never in the way
     bundle_9caeadd0.begin_door()
     sleep_until(bundle_9caeadd0.door_cleared())
     kill_ai.finish()

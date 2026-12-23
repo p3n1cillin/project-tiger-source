@@ -8,19 +8,27 @@
 # (bundle_1c988963) is served on the entry to slice 96: its squads, in the order that run shows
 # them change (the front room, the mid room and the final room's lure psions and terminal squads),
 # are placed as the objective starts (ours) and it is done once they are dead (ours: what counts
-# as using the computer is not observed). The terminal object and its ghost link, the room
-# triggers and the wall door device are not written.
+# as using the computer is not observed). The terminal object and its ghost link and the room
+# triggers are not written.
 
 mission_omen_objective _pf_obj_use_computer
 location wall
+device breech_door_device
+device wall_door_device
 encounter_handle bundle_1c988963
+encounter_handle bundle_3fb99687
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    wall_door_device.set_device_position(0)
+    bundle_3fb99687.rest_bow_door()
     _pf_obj_use_computer.announce()
+    breech_door_device.set_device_position(1)  # again, for a start at this phase
+    # One run of the live capture shuts the breech door as this objective starts (and opens it about 9 seconds later); the shutting is not written, so that nobody is shut out.
     bundle_1c988963.begin_fight()
     sleep_until(bundle_1c988963.fight_cleared())
     _pf_obj_use_computer.finish()
+    wall_door_device.set_device_position(1)  # one run of the live capture shows it as this objective ends and the walk to the Wall starts

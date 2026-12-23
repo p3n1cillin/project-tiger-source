@@ -21,6 +21,7 @@ object warpgate_large_animated
 
 def arm():
     warpgate_large_animated.create()
+    warpgate_large_animated.set_device_position(1)  # one run of the live capture takes it from 0 to 1 just after the boss
 `;
 
 const ALTAR = `${HDR.trim()}
@@ -40,7 +41,11 @@ def held():
     return pm_volume.test_any_inside()
 `;
 
+// no name was found for the tracker door's own bundle
+const DOOR = "bundle_2b7394fe";
+
 export const spec = {
+  generic: true, // the door order below must not count as hand-tuned squads or doors (build.mjs)
   world: W,
   phaseBundle: W,
   start: ["0x8E80D8BE", "phase_complex_scan_node"],
@@ -95,7 +100,9 @@ ${VOICE}.goto_talk(false)`,
       objectives: ["pf_ascend_steps"],
       trigs: ["pt_top_stairs"],
       encs: [NORTH, VOICE],
-      body: `${VOICE}.ascent_music()
+      handles: [DOOR],
+      body: `${DOOR}.open_tracker_door()
+${VOICE}.ascent_music()
 pf_ascend_steps.announce()
 ${NORTH}.begin_ascent()
 sleep_until(pt_top_stairs.is_triggered())
@@ -110,7 +117,9 @@ ${VOICE}.top_of_steps_line()`,
       objectives: ["pf_summon_gatekeeper", "pf_kill_gatekeeper"],
       instances: [[`${W}_altar`, "pf_boss_pillar"]],
       encs: [NORTH, VOICE],
-      body: `pf_summon_gatekeeper.announce()
+      handles: [DOOR],
+      body: `${DOOR}.open_tracker_door()
+pf_summon_gatekeeper.announce()
 pf_boss_pillar.arm()
 sleep_until(pf_boss_pillar.held())
 sleep(7)
@@ -138,6 +147,16 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    {
+      bundle: DOOR,
+      id: 0x2b7394fe,
+      header: `The tracker door, alone in its bundle (0x2b7394fe; no name found for it). One run of the live capture creates it at position 1 as the ascent of the steps is announced (capture). It is ordered again as the boss phase starts, so that a start there does not find it shut.`,
+      body(e) {
+        e.decl("device", "d_tracker_door");
+        return `def open_tracker_door():
+    d_tracker_door.set_device_position(1)`;
+      },
+    },
     {
       bundle: AMBIENT,
       id: 0xe7880c24,

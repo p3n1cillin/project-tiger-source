@@ -15,6 +15,9 @@
 location base
 player_trigger base_trigger
 mission_microwave_objective track_shade_objective
+device base_door_device
+device base_transition_door_device
+device arena_door_device
 encounter_handle bundle_d46e0aaa
 
 script init(): pass
@@ -28,6 +31,12 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     track_shade_objective.announce()
+    # device rows of the phase bundle (sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1)
+    base_door_device.set_device_position(1)  # one run of the live capture creates it at 1 as the party arrives
+    # one run of the live capture opens it just after the party reaches the base; where that trigger lies is not known, so it opens as the start phase begins
+    arena_door_device.set_device_position(1)
+    # one run of the live capture creates it at 1 as the party reaches the base; here it comes as the start phase begins, so the door is never in the way (inferred)
+    base_transition_door_device.set_device_position(1)
     bundle_d46e0aaa.begin_a()
     sleep_until(bundle_d46e0aaa.a_cleared())
     bundle_d46e0aaa.begin_b()

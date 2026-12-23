@@ -11,12 +11,14 @@
 # then c (placed when the client reports encounter_c_trigger, a row of this bundle); the capture
 # has the arena trigger after both); the phase's arena trigger (arena_trigger, bound to
 # arena_volume) is then waited on, and the objective is done once the arena trigger is crossed and
-# both encounters are dead (ours). The arena door device and the dialogue sequences are not
-# written.
+# both encounters are dead (ours). The arena door device is opened as the phase starts (one run of
+# the live capture). The dialogue sequences are not written.
 
 trigger_volume arena_volume
 player_trigger arena_trigger bind(arena_volume)
 mission_microwave_objective kill_taken_objective
+device base_transition_door_device
+device arena_door_device
 encounter_handle bundle_6bb0c6e1
 
 script init(): pass
@@ -25,6 +27,8 @@ script complete(): pass
 
 script main():
     kill_taken_objective.announce()
+    base_transition_door_device.set_device_position(1)  # again, for a start at this phase
+    arena_door_device.set_device_position(1)  # again, for a start at this phase
     bundle_6bb0c6e1.begin_d()
     bundle_6bb0c6e1.begin_c()
     arena_trigger.reset()

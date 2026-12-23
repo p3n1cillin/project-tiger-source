@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "../carry.mjs";
 import { fnv1 } from "../h.mjs";
-import { HDR, OUT, loadWorld, write, wrapComment, HELPERS, WAIT_FALL } from "./lib.mjs";
+import { Bundle, HDR, OUT, loadWorld, write, wrapComment, HELPERS, WAIT_FALL } from "./lib.mjs";
 const BS = String.fromCharCode(92);
 
 // The three objective classes are written when the script ends: a class is written only if a phase uses it, and an
@@ -185,6 +185,18 @@ ${end ? `script complete():
 ${extra}
 ${body.trim()}
 `);
+}
+// Device rows (type 22: doors, bridges, barriers): one def per order, { def name: [[row, position], ...] }. The positions are
+// the live capture's; they are sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1.
+export const deviceOrders = (ops) => Object.entries(ops)
+  .map(([name, list]) => `def ${name}():\n${list.map(([row, position]) => `    ${row}.set_device_position(${position})`).join("\n")}\n`)
+  .join("\n");
+// A bundle that holds only doors for a strike gets an encounter of its own (ops as deviceOrders takes them).
+export function doorEncounter(W, file, hex, comment, ops) {
+  const B = new Bundle(loadWorld(W), Number(hex));
+  for (const list of Object.values(ops)) for (const [row] of list) B.one(row);
+  const positions = "Device rows (type 22); the positions and their order are one run of the live capture's.";
+  encounter(W, file, hex, `${comment} ${positions}`, B.decls(), deviceOrders(ops));
 }
 const pending = []; // the encounters, written when the script ends (their last kill wait is known once every phase is)
 const phaseTexts = new Map(); // world -> [{ n, body }]

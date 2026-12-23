@@ -216,6 +216,7 @@ script sc_fight():
     sleep_until(squads_dead([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_cabal_dropship, sq_hive_center_reinforcements], []))
     fight_done = true
 
+
 def fight_cleared():
     return fight_done
 

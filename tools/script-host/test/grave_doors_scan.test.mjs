@@ -24,14 +24,14 @@ const read = (f) => readFileSync(join(DIR, "es", W, W, f), "utf8");
 const ENC = "enc_strength_m3";
 
 describe("script text", () => {
-  it("o_m3_doors is created and moved to 1 as the guards go in, and created again (not moved) when they are dead", () => {
+  it("o_m3_doors is created and moved to 1 as the guards go in, and ordered open again for a start at the scan", () => {
     const t = read(`${ENC}.es`);
     const kill = t.slice(t.indexOf("script open_fight():"), t.indexOf("script at_intro():"));
     assert.ok(kill.indexOf("o_m3_doors.set_device_position(1)") > kill.indexOf("o_m3_doors.create()"), "moved after the create");
     const open = t.slice(t.indexOf("def open_doors():"), t.indexOf("\ndef ", t.indexOf("def open_doors():") + 5));
     assert.ok(!open.includes("o_m3_doors"), "the gates' stand-in leaves the door to the script");
     const scan = t.slice(t.indexOf("script wake_console():"), t.indexOf("def begin_defend():"));
-    assert.ok(scan.includes("o_m3_doors.create()") && !scan.includes("o_m3_doors.set_device_position"), "created again, not moved");
+    assert.ok(scan.indexOf("o_m3_doors.set_device_position(1)") > scan.indexOf("o_m3_doors.create()"), "created, then open");
   });
   it("the scan console is created, moved to 0.3 and then 1 by the defence script, begun once the placement object is used", () => {
     const t = read(`${ENC}.es`);

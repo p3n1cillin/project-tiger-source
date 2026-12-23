@@ -14,7 +14,9 @@
 # objective after its main one; what brings it is not observed, the phase's
 # objective_fallback_trigger or a timer; the 60 s hold is an open value: ours) and is done at its
 # own trigger. The phase's other trigger sets (platforms, caves, exploring, the ghost prompt) and
-# nav points are not written.
+# nav points are not written. The caves' six bridges rise as the squads come (capture: as the
+# party enters; ordered as the phase starts, inferred) One run of the live capture retracts them
+# after the second cave squad; not written, so that nobody is shut out.
 
 mission_touchdown_goto_nav goto_core
 mission_touchdown_goto_nav find_path

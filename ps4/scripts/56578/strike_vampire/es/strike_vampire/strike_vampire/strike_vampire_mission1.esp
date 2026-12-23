@@ -6,14 +6,17 @@
 # Phase 1, phase_launchtubes_main: the launch tubes. The gateway's Hive at the start volume and
 # the court at its volume; then "kill the bowl": the pods, the tube squads and the tube objective
 # squads, done at the arena end volume once they are down. The phase ends at the volume that
-# leaves the launch tubes. Its gates are opened as it starts (stand-in); the row o_gate_blocker is
-# left uncreated.
+# leaves the launch tubes. Its gates are opened as it starts (stand-in). One run of the live
+# capture takes o_gate_intro and o_gate_blocker to position 1 as the bowl objective is announced
+# (capture), and o_gate_exit and o_gate_exit_ketch later, with a report of a tube squad; all are
+# opened at the start here.
 
 strike_vampire_objective kill_bowl_generic_objective
 object o_gate_intro
 object o_gate_exit
 object o_gate_exit_ketch
 object o_gate_exit_screen
+object o_gate_blocker
 encounter_handle bundle_d733da5c
 
 script init(): pass
@@ -31,6 +34,8 @@ script main():
     o_gate_exit_ketch.set_device_position(1)
     o_gate_exit_screen.create()
     o_gate_exit_screen.set_device_position(1)
+    o_gate_blocker.create()
+    o_gate_blocker.set_device_position(1)
     kill_bowl_generic_objective.announce()
     bundle_d733da5c.begin_gateway()
     bundle_d733da5c.begin_bowl()

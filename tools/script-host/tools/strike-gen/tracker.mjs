@@ -6,10 +6,12 @@ const W = "strike_tracker";
 const NT = "strike_tracker_northerntides";
 const ST = "strike_tracker_southerntides";
 const TR = "strike_tracker_tracker";
+const DOOR = "bundle_2b7394fe"; // no name was found for the tracker door's own bundle
 
 const spec = {
   world: W,
   phaseBundle: "strike_tracker",
+  generic: true, // the device orders below must not count as hand-tuned squads or doors (build.mjs)
   start: ["warp_ruins", "goto_southerntides_phase"],
   pad: 30,
   carry: "Used by the Southern Tides' charge, the Tracker's six relays and the phase's own initial carry.",
@@ -36,7 +38,8 @@ pf_obj_goto_southerntides.finish()`,
       comment: `the Southern Tides' gates. Three objectives in the order their names give: find the charge (a volume with its own trigger), get it and bring it (no trigger rows). The campus squads stand while the party looks for the charge; the charge zone's guards and Fallen come when it is found; the party uses the charge's pickup and then the two sets of four delivery points. The phase's own player objective po_left_behind (a bare objective with no lines) and the monitors are not written.`,
       objectives: ["pf_find_charge", "pf_get_charge", "pf_bring_charge"],
       encs: [ST],
-      body: `pf_find_charge.announce()
+      body: `${ST}.shut_gates()
+pf_find_charge.announce()
 ${ST}.begin_campus()
 sleep_until(pf_find_charge.reached())
 pf_find_charge.finish()
@@ -45,10 +48,14 @@ ${ST}.arm_charge()
 ${ST}.begin_charge()
 sleep_until(${ST}.charge_taken())
 pf_get_charge.finish()
+${ST}.open_first_gate()
 pf_bring_charge.announce()
 ${ST}.arm_deliver()
 ${ST}.begin_timotaurs()
+sleep_until(${ST}.first_delivered())
+${ST}.open_second_gate()
 sleep_until(${ST}.delivered())
+${ST}.open_last_gate()
 sleep_until(${ST}.timotaurs_cleared())
 pf_bring_charge.finish()`,
     },
@@ -61,7 +68,10 @@ pf_bring_charge.finish()`,
       areas: { pf_obj_goto_northerntides: "northern_tides" },
       decls: [["location", "northern_tides"]],
       encs: [NT],
-      body: `pf_obj_goto_northerntides.announce()
+      handles: [ST, DOOR],
+      body: `${ST}.open_gates()
+${DOOR}.open_tracker_door()
+pf_obj_goto_northerntides.announce()
 ${NT}.begin_approach()
 sleep_until(pf_obj_goto_northerntides.reached())
 pf_obj_goto_northerntides.finish()
@@ -78,7 +88,9 @@ pf_tracker_door_obj.finish()`,
       objectives: ["pf_obj_goto_tracker"],
       areas: { pf_obj_goto_tracker: "tracker" },
       decls: [["location", "tracker"]],
-      body: `pf_obj_goto_tracker.announce()
+      handles: [DOOR],
+      body: `${DOOR}.open_tracker_door()
+pf_obj_goto_tracker.announce()
 sleep_until(pf_obj_goto_tracker.reached())
 pf_obj_goto_tracker.finish()`,
     },
@@ -90,7 +102,8 @@ pf_obj_goto_tracker.finish()`,
       objectives: ["pf_obj_enter_tracker", "pf_obj_disrupt_power", "pf_obj_kill_boss"],
       instances: [["strike_tracker_carry", "pf_carry_initial"]],
       encs: [TR],
-      body: `pf_obj_enter_tracker.announce()
+      body: `${TR}.show_arena()
+pf_obj_enter_tracker.announce()
 sleep_until(${TR}.revealed())
 pf_obj_enter_tracker.finish()
 pf_obj_disrupt_power.announce()
@@ -156,11 +169,35 @@ def at_gate():
     },
     {
       bundle: ST,
-      header: `The Southern Tides: the encounter of gates_southerntides_phase, in the bundle ${ST} (slice set 168). The campus squads with their drops and snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four delivery points). Authored from the row names; the order is ours. The campus, charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is placed and the other two are not written (which one a run uses is not in the rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the doors (devices), the polyps, the ammo drops, the monitors, the firing areas and squad groups (the rows list no children).`,
+      header: `The campus gates (d_door, devices): one run of the live capture opens the first right after the charge is picked up, the second right after a delivery at one of the first four points and the third right after a delivery at one of the second four, as the next objective is announced (capture). Ours: the second opens at the first delivery of the first set and the third once all are delivered. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle ${ST} (slice set 168). The campus squads with their drops and snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four delivery points). Authored from the row names; the order is ours. The campus, charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is placed and the other two are not written (which one a run uses is not in the rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the firing areas and squad groups (the rows list no children).`,
       extraDecls: ["strike_tracker_carry pf_carry_object0", "static_array<strike_tracker_carry, 4> pf_carry_object1", "static_array<strike_tracker_carry, 4> pf_carry_object2"],
       body(e) {
         e.bools.push("charge_done = false", "timotaurs_done = false");
-        return `def begin_campus():
+        e.decl("device", "d_door");
+        return `def shut_gates():
+    for gate in d_door:
+        gate.set_device_position(0)
+
+def open_first_gate():
+    d_door[0].set_device_position(1)
+
+def open_second_gate():
+    d_door[1].set_device_position(1)
+
+def open_last_gate():
+    d_door[2].set_device_position(1)
+
+def open_gates():
+    for gate in d_door:
+        gate.set_device_position(1)
+
+def first_delivered():
+    for c in pf_carry_object1:
+        if c.used():
+            return true
+    return false
+
+def begin_campus():
     sc_campus.wake()
 
 script sc_campus():
@@ -210,13 +247,22 @@ def timotaurs_cleared():
     },
     {
       bundle: TR,
-      header: `The Tracker: the encounter of boss_tracker_phase, in the bundle ${TR} (slice set 200). The two initial harpies, the pickup guards and adds, three snipers, the pickup, third-stage and delivery adds, the ultra harpy (squad sq_boss, member __ultra_harpy), the six relay carries (pf_carry_90_270 and its five siblings) and the reveal volume. Authored from the row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and centre avoidance object, the doors and the beam (devices), the boss's invulnerability hop-on, the kill volumes (a trigger group of twenty-nine and their volumes), the firing areas and squad groups (the rows list no children), the machine and the sniper influencer.`,
+      header: `The Tracker: the encounter of boss_tracker_phase, in the bundle ${TR} (slice set 200). The two initial harpies, the pickup guards and adds, three snipers, the pickup, third-stage and delivery adds, the ultra harpy (squad sq_boss, member __ultra_harpy), the six relay carries (pf_carry_90_270 and its five siblings) and the reveal volume. Authored from the row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and centre avoidance object, the walls and centre pieces that move in the fight (devices: they can block the way), the exit door (no order for it is seen), the boss's invulnerability hop-on, the kill volumes (a trigger group of twenty-nine and their volumes), the firing areas and squad groups (the rows list no children), the machine and the sniper influencer.`,
       extraDecls: ["strike_tracker_carry pf_carry_90_270", "strike_tracker_carry pf_carry_90_180", "strike_tracker_carry pf_carry_180_90", "strike_tracker_carry pf_carry_180_270", "strike_tracker_carry pf_carry_270_90", "strike_tracker_carry pf_carry_270_180"],
       body(e) {
+        e.decl("device", "d_beam");
+        e.decl("device", "d_pit_floor");
         e.bools.push("pickup_done = false", "deliver_done = false", "boss_done = false");
         e.trig("pt_reveal_boss");
         e.member("sq_boss__ultra_harpy");
-        return `def revealed():
+        return `# The beam and the pit floor are at position 1 when one run of the live capture creates them (capture). The beam's on and off
+# with each relay is not written (our relays are all open at once); the floor's drop at the end is not written, so that nobody
+# is dropped.
+def show_arena():
+    d_beam.set_device_position(1)
+    d_pit_floor.set_device_position(1)
+
+def revealed():
     return pt_reveal_boss.is_triggered()
 
 def begin_pickup():
@@ -261,6 +307,16 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done`;
+      },
+    },
+    {
+      bundle: DOOR,
+      id: 0x2b7394fe,
+      header: `The tracker door, alone in its bundle (0x2b7394fe; no name found for it). One run of the live capture creates it at position 1 as the Northern Tides' goto objective is announced (capture). The same run shuts it again as the goto to the Tracker is announced; not written, so that nobody is shut out.`,
+      body(e) {
+        e.decl("device", "d_tracker_door");
+        return `def open_tracker_door():
+    d_tracker_door.set_device_position(1)`;
       },
     },
   ],

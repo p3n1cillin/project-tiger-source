@@ -23,6 +23,8 @@ mission_topknot_goto_nav enter_gateway
 trigger_volume gateway_activate_volume
 player_trigger gateway_activate_trigger bind(gateway_activate_volume)
 encounter_handle bundle_71a2d9c5
+encounter_handle bundle_92fe2532
+encounter_handle bundle_9caeadd0
 
 script init(): pass
 
@@ -34,8 +36,10 @@ script main():
     sleep_until(bundle_71a2d9c5.assault_cleared())
     assault_gateway.finish()
     enter_gateway.announce()
+    bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
     sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached())  # ours: inferred from the row names
     bundle_71a2d9c5.activate_gateway()
     sleep_until(enter_gateway.reached())
     enter_gateway.finish()
+    bundle_9caeadd0.rest_lures()  # ours: at 0 before the phase that moves them; the run shows them at 0 before it raises them

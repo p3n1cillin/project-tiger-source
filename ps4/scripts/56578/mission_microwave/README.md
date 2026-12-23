@@ -47,6 +47,8 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The squads** are the two encounter bundles': `0xd46e0aaa` (served in slice set 0 only: encounters a and b and the Taken effect object) is played in the airfield phase, `0x6bb0c6e1` (served in slice set 8 only: encounters c and d, the polyps, the boss, the mines, vents, darkness pools and shade spawner) in the base phases. Which squad belongs to which step, and the order inside an encounter, are ours (inferred from the names).
 
+**The three door devices are ordered as one run of the live capture orders them** (the transition door comes early, so it is never in the way: inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
+
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
@@ -90,12 +92,12 @@ The test also checks that every declared member (103 of them) is a row of its bu
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (the capture gives no timeline), failure and retry, checkpoints and rewards are in neither the rows nor the capture as it is used here.
-Open: everything about the order and the slices (the way to confirm it is a lab run); what the three objectives count; the conditions of every trigger; what the base door devices gate; the start slice (see above).
+Open: everything about the order and the slices (the way to confirm it is a lab run); what the three objectives count; the conditions of every trigger; what the door devices gate; the start slice (see above).
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
-- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, and the three door devices.
+- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The track-shade navigation point and volume, the dialogue volumes and the quarantine, lure and dummy volumes beyond the lure trigger.
 - The firing areas and influencer sets, the squad groups (the rows list no children), the psion utility rows and the boss's teleport points, performance, floor toggles, hop-on and filter.
 - Checkpoints and rewards: not in the rows.

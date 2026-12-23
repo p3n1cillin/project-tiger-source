@@ -32,8 +32,6 @@ const EXPECT = [
   [WK, "enc_launchtubes_m7", ["o_gate_intro", "o_gate_blocker", "o_gate_exit"], `${WK}_mission1.esp`],
   [WK, "enc_strength_m7", ["o_gate_intro", "o_gate_selection", "o_gate_selection_b", "o_gate_rush"], `${WK}_mission2.esp`],
   [OR, "enc_uppercitadel_m6", ["o_door"], `${OR}_mission2.esp`],
-  [OR, "enc_wisdom_m6", ["o_door"], `${OR}_mission3.esp`],
-  [OR, "enc_reactor_m6", ["o_door"], `${OR}_mission4.esp`],
   [CN, "enc_strength_m5", ["o_gate_rush", "o_gate_intro", "o_gate_selection", "o_gate_selection_b"], `${CN}_mission6.esp`],
 ];
 
@@ -76,6 +74,41 @@ describe("script text", () => {
         assert.ok(t.lastIndexOf(`${m[1]}.create()`, m.index) >= 0, `${m[1]} created first`);
       }
     }
+  });
+});
+
+// Doors the recordings show standing shut: created as the phase starts, opened at the step of the recorded opening (a line of the
+// phase or encounter script), and never shut again.
+const LATE = [
+  [OR, `${OR}_mission3.esp`, "enc_wisdom_m6.shut_doors()", "sp_objective_exit.announce()", "enc_wisdom_m6.open_doors()"],
+  [OR, `${OR}_mission4.esp`, "enc_reactor_m6.shut_doors()"],
+  [OR, `${OR}_mission5.esp`, "sp_objective_boss.announce()", "enc_reactor_m6.open_doors()"],
+  ["mars_portal_3", "mars_portal_3_mission1.esp", "enc_lowergarden_portal3.shut_doors()", "pf_objective_lower_gate.announce()", "enc_lowergarden_portal3.open_doors()"],
+  ["act_moon_m3_lowercitadel", "act_moon_m3_lowercitadel_mission3.esp", "enc_strength_m3.shut_way()", "enc_strength_m3.begin_kill()"],
+  ["cosmo_portal_2", "cosmo_portal_2_mission6.esp", "obj_r1_s2_strike2_phase05_m1.announce()", "dome_open = true"],
+];
+
+describe("doors that open later", () => {
+  for (const [world, file, ...steps] of LATE) {
+    it(`${file}: ${steps.join(", ")}`, () => {
+      const t = read(world, file);
+      const at = steps.map((s) => t.indexOf(`    ${s}`));
+      assert.ok(at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])), `in order: ${at}`);
+    });
+  }
+  it("cosmo_portal_2's root creates its three doors shut and moves them only once phase05 or phase06 says so", () => {
+    const t = readFileSync(join(SCRIPTS, "cosmo_portal_2/es/cosmo_portal_2/cosmo_portal_2.es"), "utf8");
+    assert.equal(t.match(/\.create\(\)/g).length, 3);
+    assert.ok(t.indexOf("set_device_position") > t.indexOf("sleep_until(phase05.dome_open or phase06.dome_open)"));
+  });
+});
+
+// The bunker door of Siege of the Warmind: made shut and opened as the way to the hall starts.
+describe("Siege of the Warmind's bunker door", () => {
+  it("is created, then opened, in phase_rasputin_intro", () => {
+    const W = "act_cosmo_m6_rasputin";
+    assert.match(read(W, "bundle_bc9a36c7.es"), /def open_doors\(\):\n    o_door\.create\(\)\n    o_door\.set_device_position\(1\)/);
+    assert.match(read(W, `${W}_mission2.esp`), /\.announce\(\)\n    bundle_bc9a36c7\.open_doors\(\)|bundle_bc9a36c7\.open_doors\(\)  # /);
   });
 });
 

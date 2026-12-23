@@ -8,13 +8,15 @@
 # three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door
 # minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena
 # minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen
-# steps is ours. Not written: the other door and arena squads, the portal blight, the lure, the
-# immune hop-ons and filters, the performances, the monitors, the triggers and the objectives: one
-# run of the live capture does not show them change and what places them is not in the rows.
+# steps is ours. Not written: the other door and arena squads, the portal blight, the immune
+# hop-ons and filters, the performances, the monitors, the triggers and the objectives: one run of
+# the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0x9caeadd0)
 bool door_done = false
 bool henchmen_done = false
+device entrance_lure_device
+device encounter_lure_device
 squad door_minion1_squad
 squad door_minion2_squad
 squad door_minion3_squad
@@ -177,6 +179,16 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def rest_lures():
+    entrance_lure_device.set_device_position(0)
+    encounter_lure_device.set_device_position(0)
+
+def open_entrance_lure():
+    entrance_lure_device.set_device_position(1)
+
+def open_encounter_lure():
+    encounter_lure_device.set_device_position(1)
 
 def begin_door():
     sc_door.wake()

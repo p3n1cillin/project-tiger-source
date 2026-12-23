@@ -16,12 +16,14 @@ mission_destroyer_goto_nav goto_carry
 mission_destroyer_objective get_key
 mission_destroyer_objective place_key
 encounter_handle bundle_b3cdc348
+encounter_handle bundle_92fe2532
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_92fe2532.open_gate()  # one run of the live capture opens it again during this phase (at the key); here as it starts
     goto_carry.announce()
     bundle_b3cdc348.begin_contain()
     sleep_until(goto_carry.reached())
@@ -32,3 +34,4 @@ script main():
     place_key.announce()
     sleep(10)  # open value: ours, nothing observed says what completes the key placing
     place_key.finish()
+    # One run of the live capture shuts the catacomb gate again as the key is placed; not written, so that nobody is shut out.

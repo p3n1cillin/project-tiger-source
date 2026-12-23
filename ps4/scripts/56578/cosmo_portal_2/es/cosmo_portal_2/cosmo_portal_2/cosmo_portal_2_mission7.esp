@@ -10,6 +10,8 @@
 cosmo_portal_2_objective obj_r1_s2_strike2_phase05_m2
 encounter_handle enc_dome_hive_portal2
 
+bool dome_open = false  # the root opens the dome's doors on it
+
 script init(): pass
 
 script complete(): pass
@@ -18,6 +20,7 @@ trigger_volume tv_awaken_boss01
 player_trigger pt_awaken_boss01 bind(tv_awaken_boss01)
 script main():
     obj_r1_s2_strike2_phase05_m2.announce()
+    dome_open = true
     pt_awaken_boss01.reset()
     sleep_until(pt_awaken_boss01.is_triggered())
     enc_dome_hive_portal2.begin_boss()

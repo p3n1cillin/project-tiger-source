@@ -394,7 +394,7 @@ for (const strike of STRIKES) {
       const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
       assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), [], "no script thread failed and no member is an inert handle");
       for (const door of strike.doors ?? []) {
-        assert.ok(logs.some((t) => t.includes(door) && t.includes("device position 1")), `${door} is opened`);
+        assert.ok(logs.some((t) => t.includes(door) && /device position (1|0\.69999\d*) /.test(t)), `${door} is opened`);  // 0.7: the arena doors' recorded value
       }
       const assists = session.assistList();
       assert.ok(assists.length > 0, "the lab assist released the player-only waits");

@@ -10,12 +10,13 @@
 # stage's first minion). Which turret squads the first stage's turrets are is read from the names
 # (the first two minions'): open. Not written: the other minions, anchors and nodes, the blight
 # spawners, the veil, the Dead King's camouflage and teleport destinations, the intro prefab, the
-# hop-ons and filters, the inner door device, the monitor, the kickoff trigger and the objectives:
-# one run of the live capture does not show them change and what places them is not in the rows.
+# hop-ons and filters, the monitor, the kickoff trigger and the objectives: one run of the live
+# capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xd07a6888)
 bool opening_done = false
 bool closing_done = false
+device orb_inner_door_device
 squad stage1_minion1_squad
 squad stage1_minion2_squad
 squad stage1_minion1_turret_squad
@@ -184,6 +185,9 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def open_inner_door():
+    orb_inner_door_device.set_device_position(1)
 
 def begin_opening():
     sc_opening.wake()

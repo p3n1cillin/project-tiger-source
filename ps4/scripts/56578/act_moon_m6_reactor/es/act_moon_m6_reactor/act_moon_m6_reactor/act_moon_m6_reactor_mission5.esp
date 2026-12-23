@@ -18,6 +18,7 @@ script complete(): pass
 
 script main():
     sp_objective_boss.announce()
+    enc_reactor_m6.open_doors()
     enc_reactor_m6.begin_boss()
     sleep_until(enc_reactor_m6.boss_cleared())
     sp_objective_boss.finish()

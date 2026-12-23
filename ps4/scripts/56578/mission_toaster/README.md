@@ -39,19 +39,25 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The phase order is `capture` for the three middle phases; the first and the last are inferred.** The type-60 rows are the breech, hold, deck and defend phases and the outro. The breech phase (`infiltrate_breech_phase`) is placed first from its name and ends at once (it holds the start); the outro phase (`phase_toaster_outro`) is placed last and completes the activity by our choice.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written.
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
+
+**The doors are ordered as one run of the live capture orders them** (the command and hull doors' moment is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
 
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the two encounter bundles of the visited slices, so each is a file named for its group id. The dialogue and trigger bundle (`0x24360d4c`, whose triggers that run shows change: hold, deck, hold-to-deck and door-alarm) and the other slices' bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue and trigger bundle (`0x24360d4c`, whose triggers that run shows change: hold, deck, hold-to-deck and door-alarm) and the other slices' bundles are not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `mission_toaster` | `0x6e899d7c` | the phase rows (type 60), their objectives, triggers and volumes (50 rows) |
 | `bundle_438dbb7b` | `0x438dbb7b` | the hold: the guards, the Hive minions and anchors, the officers (114 rows) |
 | `bundle_14ea3af7` | `0x14ea3af7` | the deck: the guards, the intruders, the Taken ultra, the three waves (138 rows) |
+| `bundle_4e8d6ed0` | `0x4e8d6ed0` | public content of slice 8; the landing zone device alone (724 rows) |
+| `bundle_6c4aec54` | `0x6c4aec54` | the stern door device (6 rows) |
+| `bundle_02a9932b` | `0x02a9932b` | the breech, bay, hangar and deck doors (28 rows) |
+| `bundle_f5e6b957` | `0xf5e6b957` | the command and hull doors (13 rows) |
 
 The regions `breech` 8, `hold` 96 and `deck` 88 each equal the region hash of that slice set.
 

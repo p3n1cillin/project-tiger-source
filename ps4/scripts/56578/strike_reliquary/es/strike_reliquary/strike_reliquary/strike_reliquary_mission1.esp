@@ -11,6 +11,7 @@
 strike_reliquary_goto_nav goto_drysea
 strike_reliquary_goto_area_nav trigger_bubble_objective_hive_shore
 location hive_shore
+encounter_handle enc_hive_shore_reliquary
 
 script init(): pass
 
@@ -26,5 +27,6 @@ script main():
     sleep_until(goto_drysea.reached())
     goto_drysea.finish()
     trigger_bubble_objective_hive_shore.announce()
+    enc_hive_shore_reliquary.open_shore_door()
     sleep_until(trigger_bubble_objective_hive_shore.reached())
     trigger_bubble_objective_hive_shore.finish()

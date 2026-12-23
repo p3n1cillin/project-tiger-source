@@ -39,11 +39,13 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The Cabal ship's squads in the order that run shows them (the initial Cabal and Hive squads, the thralls, the drop troops, the dropship, the reinforcements, then the miniboss and advance fodder); the hold's squads, served on the entry to 96; the Wall's squads, served on the entry to 152, in the order that run shows them, split by us over the four objective groups. The boss fodder squads are read as the six `_sq_hive_boss_fodder_*` squads that do not name a Taken thrall (open).
 
+**The doors and the gateway are ordered as one run of the live capture orders them;** where this script has no event of its own for an order (the stern door, the bow door's opening) the moment is inferred and the script says so. Closing orders on anything that blocks the way are not written, so that nobody is shut out. Most are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
+
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the three encounter bundles of the visited slices, so each is a file named for its group id. `0x9368148a` holds the mission's dialogue and music sequences (26 rows) and is not written; the bundles of the slices the party never visits (`0x9e35e180`, `0x92fe2532`, `0x7be54fcf`, `0x307f4d66`, `0xf5e6b957`, `0xe617722b`, `0xe57d6be6` and the ones beside them) are not used, and `0x3fb99687`, served in 152, holds six rows that no script needs.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the three squad bundles of the visited slices, so each is a file named for its group id. `0x9368148a` holds the mission's dialogue and music sequences (26 rows) and is not written; the bundles of the slices the party never visits (`0x9e35e180`, `0x92fe2532`, `0x7be54fcf`, `0x307f4d66`, `0xf5e6b957`, `0xe617722b`, `0xe57d6be6` and the ones beside them) are not used. `0x3fb99687`, served in 152, holds the bow door.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -51,6 +53,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_66bd8c9f` | `0x66bd8c9f` | the Cabal ship: the Cabal and Hive squads, the dropship, the hop-ons (94 rows) |
 | `bundle_1c988963` | `0x1c988963` | the hold: the front, mid and final room squads, the terminal (80 rows) |
 | `bundle_14d44d70` | `0x14d44d70` | the Wall: the Rocksteady, the Hive squads, the statues, the echo boss, the gateway (298 rows) |
+| `bundle_3fb99687` | `0x3fb99687` | the bow door (6 rows) |
 
 The regions `hold` 96 and `wall` 152 each equal the region hash of that slice set, and `0x2C0A62EE` is that of slice set 8 (a slice whose name was not found).
 
@@ -91,10 +94,10 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The dialogue and music sequences (`0x9368148a`) and the objectives' own incoming and completion lines beyond waiting on them.
-- The doors and their devices, the hold's wall door, the taken lure object and device, the music score, the nav points and action points, the open-breech-door trigger and volume (no phase prefix).
+- The hold-to-breach and hold-to-wall door devices, the taken lure object and device, the music score, the nav points and action points, the open-breech-door trigger and volume (no phase prefix).
 - The ship's second-tier squads (`_t2`), the rearguard phalanx, the invulnerability and half-damage hop-ons and filters, the dropship's command scripts.
 - The hold's front-room psions and nook fodder, the mid room's catwalk anchor, the terminal object and ghost link, the room triggers.
-- The Wall's statue objects and ghost links, the gateway prefab, the blight objects, the explosive thrall and the other Taken thralls, the cheese punish squads other than the one under the portal, the boss knights, the second-tier squads, the wall trigger, the Rocksteady's death trigger, the thrall trackers, the boss performance and the portal anchors' spawn information.
+- The Wall's statue objects and ghost links, the gateway prefab's objects, the blight objects, the explosive thrall and the other Taken thralls, the cheese punish squads other than the one under the portal, the boss knights, the second-tier squads, the wall trigger, the Rocksteady's death trigger, the thrall trackers, the boss performance and the portal anchors' spawn information.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

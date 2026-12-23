@@ -16,6 +16,7 @@ script complete(): pass
 
 script main():
     pf_obj_crypt_keepers.announce()
+    enc_tower_pandora.arena_third()
     enc_tower_pandora.begin_taken()
     sleep_until(enc_tower_pandora.taken_cleared())
     pf_obj_crypt_keepers.finish()

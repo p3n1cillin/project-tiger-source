@@ -19,6 +19,8 @@ script complete(): pass
 
 script main():
     pf_gen_obj_boss.announce()
+    bundle_9d6d5f70.ride_elevator()  # for a start at this phase
+    bundle_9d6d5f70.open_ball_panels()  # one run of the live capture shows it as this objective starts
     bundle_9d6d5f70.begin_boss()
     sleep_until(bundle_9d6d5f70.boss_cleared())
     pf_gen_obj_boss.finish()

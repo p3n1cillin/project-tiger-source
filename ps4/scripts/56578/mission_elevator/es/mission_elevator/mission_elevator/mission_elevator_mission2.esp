@@ -17,8 +17,9 @@
 # fired; and the mid-section squads (once the mid-section spawn trigger has fired: inferred),
 # placed as the gantry objective starts, which is done once they are dead (ours: nothing observed
 # says what completes it). The phase's skip-gantry trigger (with its volume) and ball monitor are
-# declared; what they gate is not observed. The pipes object, the gantry ghost link, the elevator
-# device and the circuit-box nav point are not written.
+# declared; what they gate is not observed. The doors and the elevator are ordered in the ball's
+# bundle. The pipes object, the gantry ghost link, the phase's own elevator device and the
+# circuit-box nav point are not written.
 
 mission_elevator_goto_nav goto_ball
 mission_elevator_objective elevator_objective
@@ -37,6 +38,11 @@ script complete(): pass
 
 script main():
     goto_ball.announce()
+    # one run of the live capture creates the hangar door and the three lower elevator doors at 1 during this objective (the elevator doors with nothing the party did just before)
+    bundle_73410941.open_hangar_door()
+    bundle_9d6d5f70.open_elevator_doors()
+    bundle_9d6d5f70.rest_devices()  # ours: at 0 before the later phases move them
+    bundle_9d6d5f70.ride_elevator()
     bundle_4a0f2dd9.begin_second()
     sleep_until(bundle_4a0f2dd9.second_cleared())
     bundle_73410941.begin_psions()

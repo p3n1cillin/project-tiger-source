@@ -35,7 +35,7 @@ const spec = {
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: launchtubes is slice set 24, moonthrone 64, moonbay 56). A phase that holds no location row takes the moon bay's region (inferred from its name).`,
   phases: [
     phase("phase_launchtubes_main", "launchtubes", "the launch tubes: the gateway, the court and the bowl",
-      `the launch tubes. The gateway's Hive at the start volume and the court at its volume; then "kill the bowl": the pods, the tube squads and the tube objective squads, done at the arena end volume once they are down. The phase ends at the volume that leaves the launch tubes. Its gates are opened as it starts (stand-in); the row o_gate_blocker is left uncreated.`,
+      `the launch tubes. The gateway's Hive at the start volume and the court at its volume; then "kill the bowl": the pods, the tube squads and the tube objective squads, done at the arena end volume once they are down. The phase ends at the volume that leaves the launch tubes. Its gates are opened as it starts (stand-in). One run of the live capture takes o_gate_intro and o_gate_blocker to position 1 as the bowl objective is announced (capture), and o_gate_exit and o_gate_exit_ketch later, with a report of a tube squad; all are opened at the start here.`,
       {
         objectives: ["kill_bowl_generic_objective"],
         encs: [LT],
@@ -46,7 +46,7 @@ ${LT}.begin_bowl()
 sleep_until(${LT}.bowl_cleared())
 kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
-      }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen")),
+      }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen", "o_gate_blocker")),
     phase("phase_moonthrone_main", "moonthrone", "the throne: to the ketch, the boss and his guard",
       `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in: the teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after 180 s.`,
       {

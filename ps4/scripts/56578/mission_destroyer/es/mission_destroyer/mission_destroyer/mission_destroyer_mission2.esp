@@ -17,6 +17,7 @@
 mission_destroyer_objective_nav collect_loot
 encounter_handle bundle_b3cdc348
 encounter_handle bundle_50e92c05
+encounter_handle bundle_92fe2532
 
 script init(): pass
 
@@ -24,6 +25,8 @@ script complete(): pass
 
 script main():
     collect_loot.announce()
+    bundle_92fe2532.open_gate()  # again, for a start at this phase
+    # One run of the live capture shuts the catacomb gate as this objective starts; not written, so that nobody is shut out.
     bundle_50e92c05.arm_objects()
     bundle_b3cdc348.begin_recon()
     sleep_until(bundle_b3cdc348.recon_cleared())

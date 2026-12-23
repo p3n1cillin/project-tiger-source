@@ -81,6 +81,7 @@ ${LOWER}.begin_lower()
 sleep_until(${LOWER}.lower_cleared())
 pf_objective_lower.finish()
 pf_objective_lower_gate.announce()
+${LOWER}.open_doors()
 sleep_until_timeout(${LOWER}.at_gate(), 120)  # open value: ours
 pf_objective_lower_gate.finish()
 pf_objective_upper.announce()
@@ -154,6 +155,7 @@ set_activity_complete()`,
     {
       bundle: LOWER,
       doors: ["o_lowergarden_door"],
+      lateDoors: "the door stands shut until the Vex are down: one run of the live capture shows it opening as the gate objective is announced, and shutting again later (not written, so that nobody is shut out)",
       header: `The lower garden: the encounter of phase_lowergarden. The harpies and snipers, then the wave prefabs in the order of their names, the last wave_boss. Order, grouping and limits are stand-ins.`,
       extraDecls: classes(...LOWER_WAVES.flat()),
       body(e) {

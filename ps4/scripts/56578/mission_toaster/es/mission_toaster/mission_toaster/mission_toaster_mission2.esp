@@ -15,6 +15,7 @@
 mission_toaster_goto_nav goto_volume_hold
 mission_toaster_objective kill_ai
 encounter_handle bundle_438dbb7b
+encounter_handle bundle_02a9932b
 
 script init(): pass
 
@@ -22,6 +23,8 @@ script complete(): pass
 
 script main():
     goto_volume_hold.announce()
+    bundle_02a9932b.rest_deck_door()  # ours: at 0 before it is raised; the run shows it at 0 before
+    bundle_02a9932b.open_hold()  # one run of the live capture creates these four at 1 as this objective changes
     sleep_until(goto_volume_hold.reached())
     goto_volume_hold.finish()
     kill_ai.announce()

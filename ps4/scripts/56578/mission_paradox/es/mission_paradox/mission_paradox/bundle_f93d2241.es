@@ -7,10 +7,10 @@
 # run of the live capture shows change, in six steps in that order: the first wave's skirmishers 0
 # to 2; the hunter, skirmisher 3 and the wave's boss squad; the second wave's snipers and anchors;
 # the third wave's first primaries, anchors and snipers; its second primaries, anchor, secondary
-# and snipers; and the last secondary. Not written: the blight spawners and their spawn points,
-# the wall, blocker and blight objects, the bridge door and the Taken area device, the monitor,
-# the volumes, the AI objective: one run of the live capture does not show them change and what
-# places them is not in the rows.
+# and snipers; and the last secondary; the bridge door and the Taken area effect (devices). Not
+# written: the blight spawners and their spawn points, the wall, blocker and blight objects, the
+# monitor, the volumes, the AI objective: one run of the live capture does not show them change
+# and what places them is not in the rows.
 
 @activity_bundle(0xf93d2241)
 bool waves_done = false
@@ -23,6 +23,8 @@ static_array<squad, 6> wave_3_primary_squads
 static_array<squad, 4> wave_3_anchor_squads
 static_array<squad, 4> wave_3_sniper_squads
 static_array<squad, 2> wave_3_secondary_squads
+device bridge_door_device
+device taken_area_fx_device
 objective ai_objective
 mission_paradox_squadwait cw_0
 mission_paradox_squadwait cw_1
@@ -262,6 +264,15 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def open_bridge_door():
+    bridge_door_device.set_device_position(1)
+
+def raise_effect():
+    taken_area_fx_device.set_device_position(0.9)
+
+def drop_effect():
+    taken_area_fx_device.set_device_position(0)
 
 def begin_waves():
     sc_waves.wake()

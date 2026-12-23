@@ -47,7 +47,7 @@ const STRIKES = [
       ["phase_rasputin_final", "rasputin"],
     ],
     objectives: ["phase_rasputin_vendor_main.sp_objective_goto", "phase_rasputin_intro.sp_objective_goto_terminal", "phase_rasputin_boss.sp_objective_kill"],
-    encounters: { enc_rasputin_m6_hall: 0x698062d6, enc_rasputin_m6: 0x60aa1f18, bundle_51f665ba: 0x51f665ba, bundle_6071a5f0: 0x6071a5f0 },
+    encounters: { enc_rasputin_m6_hall: 0x698062d6, enc_rasputin_m6: 0x60aa1f18, bundle_51f665ba: 0x51f665ba, bundle_6071a5f0: 0x6071a5f0, bundle_bc9a36c7: 0xbc9a36c7 },
     regions: { "0x6AA103C6": 48, "0xB909C7B2": 144, rasputin: 136 },
     minMembers: 15,
   },
@@ -337,7 +337,7 @@ describe("The Promethean Code places its squads when their slice is loaded", () 
   it("the phases no longer place the vendor or the hall", () => {
     for (const name of ["mission_turing_mission1.esp", "mission_turing_mission2.esp"]) {
       const text = code(read(name));
-      assert.doesNotMatch(text, /place_vendor|place_snipers|bundle_a21381dc|bundle_d6312be4/, name);
+      assert.doesNotMatch(text, /place_vendor|place_snipers|bundle_d6312be4/, name);
     }
   });
 

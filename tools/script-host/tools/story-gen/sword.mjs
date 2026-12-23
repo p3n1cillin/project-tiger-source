@@ -58,7 +58,11 @@ def arm():
     o_sword.create()
 `;
 
+// the launch tubes' bundle (no name found): only its three gates are written
+const GATES = "bundle_43f9e8c3";
+
 export const spec = {
+  generic: true, // the gate orders below must not count as hand-tuned squads or doors (build.mjs)
   world: W,
   phaseBundle: W,
   start: ["accelerator", "phase_m4_hellmouth_goto"],
@@ -77,7 +81,9 @@ export const spec = {
       objectives: ["pf_objective_hellmouth_goto"],
       areas: { pf_objective_hellmouth_goto: "hellmouth" },
       decls: [["location", "hellmouth"]],
+      handles: [GATES],
       body: `${READY}
+${GATES}.open_gates()
 pf_objective_hellmouth_goto.announce()
 sleep_until(pf_objective_hellmouth_goto.reached())
 pf_objective_hellmouth_goto.finish()`,
@@ -152,6 +158,16 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    {
+      bundle: GATES,
+      id: 0x43f9e8c3,
+      header: `The launch tubes' bundle (0x43f9e8c3; no name found for it): only its three gates are written, o_gate_exit, o_gate_intro and o_gate_blocker. One run of the live capture creates all three at position 1 as the activity starts (capture).`,
+      body(e) {
+        const gates = ["o_gate_exit", "o_gate_intro", "o_gate_blocker"];
+        e.obj(...gates);
+        return `def open_gates():\n${gates.map((n) => `    ${n}.create()\n    ${n}.set_device_position(1)`).join("\n")}`;
+      },
+    },
     {
       bundle: HM,
       header: `The Hellmouth's ambient bundle (slice set 16): written here are only the henge's two waves, pf_encounter_simple_henge_wave1_a and _b (classes ${W}_henge_a and ${W}_henge_b), which the henge kill waits on. The rest of the bundle (the patrols, the village, the dropship, the events) is not written. Authored from the rows and the tasks of the waves' objectives; that the first wave comes first and the second when the first has fallen is ours.`,

@@ -8,6 +8,7 @@
 
 strike_tracker_goto_area_nav pf_obj_goto_tracker
 location tracker
+encounter_handle bundle_2b7394fe
 
 script init(): pass
 
@@ -17,6 +18,7 @@ def user_import():
     pf_obj_goto_tracker.bind_area(tracker)
 
 script main():
+    bundle_2b7394fe.open_tracker_door()
     pf_obj_goto_tracker.announce()
     sleep_until(pf_obj_goto_tracker.reached())
     pf_obj_goto_tracker.finish()
