@@ -34,7 +34,7 @@ For testers, in plain words:
 - Sandbox commands for a running mission exist for lab and test use (#1244, `D1_SANDBOX=1`, off by default; see [TESTING.md](TESTING.md)).
 - Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
 - Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
-- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty and Sparrows cannot be summoned. The special and heavy weapon slots open once a weapon for them is held (#993).
+- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty (#1321) and Sparrows cannot be summoned. The special and heavy weapon slots open once a weapon for them is held (#993).
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
 - A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.
@@ -67,8 +67,8 @@ For testers, in plain words:
 | Restoration (166) | completes (played by a tester) | A tester finished it with the native Linux build in December. Before that, the player started in A Guardian Rises' boss area and "Mission Complete" came after two to three minutes whatever the player did. |
 | The Dark Within (168) | completes (played by a tester) | Ends after the final-room Wizard dies (tester, Our servers, 0.1.19, 14 December) since kills are passed on to the mission's steps (#891, #894). The tester's note on enemies spawning at wrong times or places stands. |
 | The Warmind (170) | completes (played by a tester) | Ends on Our servers (22 December, server log). |
-| The Last Array (172) | completes (played by a tester) | Ends on Our servers (22 December, two runs, tester and server log). The enemies and steps added later (#1548) are not yet played. |
-| The Dark Beyond (174) | plays partly: stalls at track the guardian | The first objective never advances. |
+| The Last Array (172) | completes (played by a tester) | Ends on Our servers (22 December, two runs; again on 23 December with the enemies and steps of #1548: all eight groups at Skywatch appeared and were beaten, server log, closes #924). |
+| The Dark Beyond (174) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log): the first objective advances and all nine steps ran (#921). |
 | The World's Grave (176) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: doors on the way stay shut (testers went through them) and the object to scan at the end was missing. |
 | The Sword of Crota (178) | plays partly: stalls at the first objective | The ritual site never updates it. The Hellmouth step now places its two henge waves and moves on when the second is killed (#1194; seen in the game when started at that step, lab run, not played through). The last fight's ogre wait now ignores a count flicker and logs what released each wait (#1048): offline replays only. |
 | Chamber of Night (180) | plays partly: stalls after the boss Ogre (tester, before #898) | A rebuilt mission flow is live since 14 December (#898): in five lab runs with no player input it loaded, ran its steps in order, played the cutscene and completed; the fights were not played, so the tester's findings (enemies short of the room, the Ogre's door late, no objective after it) are not yet seen fixed. |
@@ -95,7 +95,7 @@ For testers, in plain words:
 | Cayde's Stash (241) | plays partly: stalls at the first objective | Wrong waypoint; the objective does not update. |
 | Enemy of My Enemy (254) | plays partly: stalls at weaken the cabal | Kills are not counted. |
 | Paradox (259) | plays partly: stalls at destroy the taken | None spawn. |
-| Last Rites (268) | loads only | Wrong place, no waypoints, nonfunctional. |
+| Last Rites (268) | loads only | Wrong place, no waypoints, nonfunctional (tester, 0.1.17). Changed since (#1660): it opens in the abyss, and the bridge there builds itself and carries the Guardian to the next area (seen in our lab on 23 December, build 56578, not a played mission). |
 | Outbound Signal (270) | plays partly: stalls at clear the ship | Kills are not counted. |
 | Regicide (273) | plays partly: stalls at fight to the rupture | Killing the enemies did not open it for the tester. With the change in #1516 it ran whole in the lab with the assist on 22 December; not yet played again. |
 | The Dreadnaught (275) | plays partly: stalls at disarm the weapon | The entities do not spawn. |
