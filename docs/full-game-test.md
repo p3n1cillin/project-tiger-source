@@ -290,15 +290,15 @@ Collected from each stream's note. Each note has the full list.
   - 902 read as "take back".
   - The Lost Items bucket.
   - Infusion's mutation (804 is served; its push is by analogy, never seen live).
-  - Node costs (one live 801 stands in for every weapon and armour node) and the node-state bytes.
+  - The node-state bytes, and node costs (from content) as charged in game.
   - 904's interaction selectors, the Gunsmith turn-in's consumed weapon, the Shipwright's freebie.
   - Record Book ordinals (1801-1803 are remembered, not granted).
   - The Vault's and Postmaster's vendor rows.
   - The client's stock message (1401 is the candidate).
   - 903, 902, 405 and 404 have never been seen on the wire.
 - **Rewards** ([note](../notes/ps4-56578-rewards-and-growth-2026-11-05.md)):
-  - 19 placeholder rules (drop chances, the Light spread, decrypt upgrades, dismantle amounts, the
-    Marks weekly cap, node costs, XP sharing and more) and 15 community rules.
+  - 18 placeholder rules (drop chances, the Light spread, decrypt upgrades, dismantle amounts, the
+    Marks weekly cap, XP sharing and more) and 15 community rules.
   - Grants cross from the host through the store's command file ([integration
     note](../notes/ps4-56578-integration-wiring-2026-11-05.md)). Only Glimmer has a content index;
     other currencies stay in the kept overlay. The overlay's counters and slotless stacks are saved;

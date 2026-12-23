@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub const GRID_TABLE_TAG: u32 = 0x80A5_E227;
+/// The requirement sets: what a talent node step costs to activate.
+pub const REQUIREMENT_TABLE_TAG: u32 = 0x80A5_E242;
 pub const NO_SET: u32 = 0x811C_9DC5;
 pub const NO_ABILITY: u8 = 0xFF;
 pub const ABILITY_SLOTS: usize = 5;
@@ -24,7 +26,10 @@ pub const TAG_ABILITY_LIST: u32 = 0x8080_18E8;
 pub const TAG_STEP_LIST: u32 = 0x8080_16DE;
 pub const TAG_STAT_LIST: u32 = 0x8080_1787;
 pub const TAG_PERK_LIST: u32 = 0x8080_4628;
+const TAG_SET_LIST: u32 = 0x8080_45F1;
+const TAG_REQUIREMENT_LIST: u32 = 0x8080_16F7;
 const NODE_SIZE: usize = 0x40;
+const STEP_SIZE: usize = 0x90;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemGridInput {
@@ -156,8 +161,12 @@ impl GridLoader for CachedContent {
     }
 }
 
-/// Whether `b` reads as the entry `tag` names: the grid table, else a grid definition.
+/// Whether `b` reads as the entry `tag` names: the grid or requirement table, else a grid definition.
 fn parses(tag: u32, b: &[u8]) -> anyhow::Result<()> {
+    if tag == REQUIREMENT_TABLE_TAG {
+        let last = u64_le(b, 8).and_then(|count| usize::try_from(count.checked_sub(1)?).ok());
+        return requirement_set(b, last.ok_or_else(|| anyhow::anyhow!("the requirement table has no rows"))?).map(drop);
+    }
     if tag != GRID_TABLE_TAG {
         return parse_grid_nodes(b).map(drop);
     }
@@ -240,6 +249,79 @@ pub fn definition_tag(table: &[u8], grid: u16) -> anyhow::Result<u32> {
         .checked_add(0x18 * usize::from(grid) + 0x10)
         .ok_or_else(|| anyhow::anyhow!("grid table offset overflow"))?;
     u32_le(table, at).ok_or_else(|| anyhow::anyhow!("grid {grid} row past end of table"))
+}
+
+/// Where the self-relative pointer at `at` points.
+fn pointed(d: &[u8], at: usize) -> anyhow::Result<usize> {
+    u64_le(d, at)
+        .and_then(|rel| at.checked_add(usize::try_from(rel).ok()?))
+        .filter(|&to| to <= d.len())
+        .ok_or_else(|| anyhow::anyhow!("bad pointer at {at:#x}"))
+}
+
+/// The `stride`-byte entries of the list at `at`: a 16-byte header (count, tag), then the entries.
+fn list(d: &[u8], at: usize, count: u64, tag: u32, stride: usize) -> anyhow::Result<impl Iterator<Item = &[u8]>> {
+    anyhow::ensure!(u64_le(d, at) == Some(count) && u32_le(d, at + 8) == Some(tag), "no list of {count} {tag:#010x} at {at:#x}");
+    let bytes = usize::try_from(count)
+        .ok()
+        .and_then(|c| c.checked_mul(stride))
+        .and_then(|len| d.get(at.checked_add(16)?..at.checked_add(16)?.checked_add(len)?))
+        .ok_or_else(|| anyhow::anyhow!("the list at {at:#x} runs past the entry"))?;
+    Ok(bytes.chunks_exact(stride))
+}
+
+/// The requirement sets of step `step` of node `node`, as rows of the requirement table: none
+/// (free), one, or four of which the element's variant byte picks.
+pub fn step_sets(d: &[u8], node: usize, step: usize) -> anyhow::Result<Vec<u16>> {
+    let nodes = parse_grid_nodes(d)?;
+    let n = nodes.get(node).ok_or_else(|| anyhow::anyhow!("the grid definition has no node {node}"))?;
+    // `parse_grid_nodes` has checked the node array; `n.steps` is where its step list starts.
+    let header = 0x28 + usize::try_from(u64_le(d, 0x18).unwrap_or(0))? + NODE_SIZE * node;
+    let steps = u64_le(d, header + 0x18).unwrap_or(0);
+    anyhow::ensure!((step as u64) < steps, "node {node} has no step {step} ({steps} steps)");
+    let at = step
+        .checked_mul(STEP_SIZE)
+        .and_then(|o| n.steps.checked_add(0x10)?.checked_add(o))
+        .filter(|&at| at.checked_add(STEP_SIZE).is_some_and(|end| end <= d.len()))
+        .ok_or_else(|| anyhow::anyhow!("node {node} step {step} lies past the definition"))?;
+    let count = u64_le(d, at + 0x20).unwrap_or(0);
+    match count {
+        0 => Ok(Vec::new()),
+        1 | 4 => Ok(list(d, pointed(d, at + 0x28)?, count, TAG_SET_LIST, 2)?.filter_map(|e| u16_le(e, 0)).collect()),
+        _ => anyhow::bail!("node {node} step {step} names {count} requirement sets"),
+    }
+}
+
+/// Row `set` of the requirement table: `(item content index, quantity)`, all of them.
+pub fn requirement_set(d: &[u8], set: usize) -> anyhow::Result<Vec<(u16, u32)>> {
+    let count = u64_le(d, 8).ok_or_else(|| anyhow::anyhow!("requirement table too short"))?;
+    anyhow::ensure!((set as u64) < count, "requirement set {set} is outside the table ({count} rows)");
+    let row = set
+        .checked_mul(16)
+        .and_then(|o| pointed(d, 0x10).ok()?.checked_add(0x10)?.checked_add(o))
+        .filter(|&row| row < d.len())
+        .ok_or_else(|| anyhow::anyhow!("requirement set {set} lies past the table"))?;
+    let head = pointed(d, row + 8)?;
+    let entries = u64_le(d, head).ok_or_else(|| anyhow::anyhow!("requirement set {set} is truncated"))?;
+    if entries == 0 {
+        return Ok(Vec::new());
+    }
+    Ok(list(d, pointed(d, head + 8)?, entries, TAG_REQUIREMENT_LIST, 12)?
+        .filter_map(|e| Some((u16_le(e, 0)?, u32_le(e, 4)?)))
+        .collect())
+}
+
+/// What activating step `step` of node `node` of grid row `grid` costs an element whose variant byte
+/// is `variant`, as `(item content index, quantity)`. Empty = free.
+pub fn step_cost(loader: &dyn GridLoader, grid: u16, node: usize, step: usize, variant: u8) -> anyhow::Result<Vec<(u16, u32)>> {
+    let definition = loader.load_entry(definition_tag(&loader.load_entry(GRID_TABLE_TAG)?, grid)?)?;
+    let sets = step_sets(&definition, node, step)?;
+    let set = match sets[..] {
+        [] => return Ok(Vec::new()),
+        [only] => only,
+        _ => *sets.get(usize::from(variant)).ok_or_else(|| anyhow::anyhow!("variant {variant} is past the step's four requirement sets"))?,
+    };
+    requirement_set(&loader.load_entry(REQUIREMENT_TABLE_TAG)?, usize::from(set))
 }
 
 fn node_roll(d: &[u8], n: usize) -> Option<NodeRoll> {
@@ -1220,5 +1302,172 @@ for args in json.load(sys.stdin):
         eprintln!("parity: {compared} of {} cases compared; {with_rows} with ability rows, {with_perks} with perks, {with_stats} with rolled stats, {capped} at the 32-perk cap, {two_pieces} with two option pieces", cases.len());
         assert!(differ.is_empty(), "{} differ, first: {:#?}", differ.len(), &differ[..differ.len().min(3)]);
         assert!(with_rows > 0 && with_perks > 0 && with_stats > 0 && compared > grids.len(), "the comparison was vacuous");
+    }
+}
+
+/// Synthetic content in the layouts above, for the tests here and the 801's.
+#[cfg(test)]
+pub(crate) mod synthetic {
+    use super::*;
+
+    pub(crate) struct Entries(pub HashMap<u32, Arc<Vec<u8>>>);
+
+    impl GridLoader for Entries {
+        fn load_entry(&self, tag: u32) -> anyhow::Result<Arc<Vec<u8>>> {
+            self.0.get(&tag).cloned().ok_or_else(|| anyhow::anyhow!("no content entry {tag:#010x}"))
+        }
+    }
+
+    pub(crate) fn put(b: &mut Vec<u8>, at: usize, bytes: &[u8]) {
+        if b.len() < at + bytes.len() {
+            b.resize(at + bytes.len(), 0);
+        }
+        b[at..at + bytes.len()].copy_from_slice(bytes);
+    }
+
+    fn pointer(b: &mut Vec<u8>, at: usize, to: usize) {
+        put(b, at, &((to - at) as u64).to_le_bytes());
+    }
+
+    /// Appends a list and points the field at `at` to it.
+    fn push_list(b: &mut Vec<u8>, at: usize, tag: u32, entries: &[Vec<u8>]) {
+        let head = b.len();
+        pointer(b, at, head);
+        put(b, head, &(entries.len() as u64).to_le_bytes());
+        put(b, head + 8, &u64::from(tag).to_le_bytes());
+        for e in entries {
+            let end = b.len();
+            put(b, end, e);
+        }
+    }
+
+    /// A grid definition: per node, per step, the requirement rows it names.
+    pub(crate) fn definition(nodes: &[Vec<Vec<u16>>]) -> Vec<u8> {
+        let first = 0x40;
+        let mut b = vec![0u8; first + NODE_SIZE * nodes.len()];
+        put(&mut b, 0x10, &(nodes.len() as u64).to_le_bytes());
+        put(&mut b, 0x18, &((first - 0x28) as u64).to_le_bytes());
+        for (i, steps) in nodes.iter().enumerate() {
+            let n = first + NODE_SIZE * i;
+            put(&mut b, n + 0x18, &(steps.len() as u64).to_le_bytes());
+            let start = b.len();
+            pointer(&mut b, n + 0x20, start);
+            b.resize(start + 0x10 + STEP_SIZE * steps.len(), 0);
+            for (k, sets) in steps.iter().enumerate() {
+                let at = start + 0x10 + STEP_SIZE * k;
+                put(&mut b, at + 0x20, &(sets.len() as u64).to_le_bytes());
+                if !sets.is_empty() {
+                    let entries: Vec<_> = sets.iter().map(|s| s.to_le_bytes().to_vec()).collect();
+                    push_list(&mut b, at + 0x28, TAG_SET_LIST, &entries);
+                }
+            }
+        }
+        b
+    }
+
+    /// The requirement table: per row, `(content index, quantity)`.
+    pub(crate) fn requirements(rows: &[&[(u16, u32)]]) -> Vec<u8> {
+        let mut b = vec![0u8; 0x40 + 16 * rows.len()];
+        put(&mut b, 8, &(rows.len() as u64).to_le_bytes());
+        pointer(&mut b, 0x10, 0x30);
+        for (i, row) in rows.iter().enumerate() {
+            let head = b.len();
+            pointer(&mut b, 0x40 + 16 * i + 8, head);
+            put(&mut b, head, &(row.len() as u64).to_le_bytes());
+            b.resize(head + 16, 0);
+            if !row.is_empty() {
+                let entries: Vec<_> = row
+                    .iter()
+                    .map(|&(item, n)| [u32::from(item).to_le_bytes(), n.to_le_bytes(), 1u32.to_le_bytes()].concat())
+                    .collect();
+                push_list(&mut b, head + 8, TAG_REQUIREMENT_LIST, &entries);
+            }
+        }
+        b
+    }
+
+    /// A grid table whose row `grid` names `tag`.
+    pub(crate) fn grid_table(grid: u16, tag: u32) -> Vec<u8> {
+        let mut b = vec![0u8; 0x20 + 0x18 * (usize::from(grid) + 1)];
+        put(&mut b, 8, &(u64::from(grid) + 1).to_le_bytes());
+        put(&mut b, 0x20 + 0x18 * usize::from(grid) + 0x10, &tag.to_le_bytes());
+        b
+    }
+
+    /// The three entries one grid's costs are read from.
+    pub(crate) fn content(grid: u16, nodes: &[Vec<Vec<u16>>], rows: &[&[(u16, u32)]]) -> Entries {
+        const TAG: u32 = 0x8099_0001;
+        Entries(HashMap::from([
+            (GRID_TABLE_TAG, Arc::new(grid_table(grid, TAG))),
+            (TAG, Arc::new(definition(nodes))),
+            (REQUIREMENT_TABLE_TAG, Arc::new(requirements(rows))),
+        ]))
+    }
+}
+
+#[cfg(test)]
+mod cost_tests {
+    use super::synthetic::{content, definition, put, requirements};
+    use super::*;
+
+    const ROWS: &[&[(u16, u32)]] = &[&[(10, 50)], &[(10, 400), (11, 5), (12, 5)], &[(13, 1)], &[(14, 1)], &[(15, 1)], &[]];
+
+    #[test]
+    fn a_step_costs_the_requirement_set_it_names() {
+        // Node 0: free, one set, four sets. Node 1: an empty set.
+        let c = content(3, &[vec![vec![], vec![1], vec![1, 2, 3, 4]], vec![vec![5]]], ROWS);
+        let cost = |node, step, variant| step_cost(&c, 3, node, step, variant).map_err(|e| e.to_string());
+        assert_eq!(cost(0, 0, 0), Ok(vec![]));
+        assert_eq!(cost(0, 1, 9), Ok(vec![(10, 400), (11, 5), (12, 5)]), "one set: whatever the variant");
+        for (variant, want) in [(0, ROWS[1]), (1, ROWS[2]), (2, ROWS[3]), (3, ROWS[4])] {
+            assert_eq!(cost(0, 2, variant), Ok(want.to_vec()));
+        }
+        assert!(cost(0, 2, 4).is_err());
+        assert_eq!(cost(1, 0, 0), Ok(vec![]));
+        assert!(cost(0, 3, 0).is_err(), "no such step");
+        assert!(cost(2, 0, 0).is_err(), "no such node");
+    }
+
+    #[test]
+    fn bad_content_is_an_error_not_a_panic() {
+        assert!(step_cost(&content(0, &[vec![vec![6]]], ROWS), 0, 0, 0, 0).is_err(), "a set past the table");
+        assert!(step_cost(&content(0, &[vec![vec![0, 1]]], ROWS), 0, 0, 0, 0).is_err(), "two sets");
+        let good = definition(&[vec![vec![0]]]);
+        let step = 0x40 + NODE_SIZE + 0x10;
+        for bad in [u64::MAX, good.len() as u64, 1] {
+            let mut d = good.clone();
+            put(&mut d, step + 0x28, &bad.to_le_bytes());
+            assert!(step_sets(&d, 0, 0).is_err(), "pointer {bad:#x}");
+        }
+        let table = requirements(ROWS);
+        for at in [8, 0x10, 0x48] {
+            let mut t = table.clone();
+            put(&mut t, at, &u64::MAX.to_le_bytes());
+            assert!(parses(REQUIREMENT_TABLE_TAG, &t).is_err() || requirement_set(&t, 0).is_err(), "at {at:#x}");
+        }
+        for len in 0..table.len() {
+            let _ = requirement_set(&table[..len], 1);
+        }
+        for len in 0..good.len() {
+            assert!(step_sets(&good[..len], 0, 0).is_err(), "cut at {len}");
+        }
+        parses(REQUIREMENT_TABLE_TAG, &table).unwrap();
+    }
+
+    /// Needs the owned content: `D1_CONTENT_CACHE` with the entries, or `D1_PKGDIR`, `D1_ORACLE` and
+    /// `D1_EBOOT` to extract them.
+    #[test]
+    fn the_games_own_node_costs() {
+        let set = |k: &str| std::env::var_os(k).is_some();
+        if !set("D1_CONTENT_CACHE") && !["D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().all(set) {
+            eprintln!("SKIP: set D1_CONTENT_CACHE, or D1_PKGDIR, D1_ORACLE and D1_EBOOT, to read the game's node costs");
+            return;
+        }
+        use crate::rewards::currencies::{GLIMMER, WEAPON_PARTS};
+        let held = |hash| crate::content::item_index(hash).unwrap();
+        let cost = |grid, node| step_cost(&ContentCacheLoader, crate::content::grid_index(grid).unwrap(), node, 0, 0).unwrap();
+        assert_eq!(cost(426_241_699, 0), [(held(GLIMMER), 250), (held(WEAPON_PARTS), 2)]);
+        assert_eq!(cost(1_043_661_638, 2), [(held(GLIMMER), 400), (held(WEAPON_PARTS), 5), (held(2_882_093_969), 5)]);
+        assert_eq!(cost(1_830_627_146, 0), [(held(GLIMMER), 50)]);
     }
 }
