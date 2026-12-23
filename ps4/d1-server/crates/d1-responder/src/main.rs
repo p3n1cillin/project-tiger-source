@@ -3046,6 +3046,31 @@ fn signon_silo() -> u64 {
 /// The party family: which fireteam an account is in ([`mp::party_family`]).
 const PARTY_FAMILY: u32 = 7;
 
+/// What the roster's Player Details page subscribes to, with the player as its root. The page finds the player's roster
+/// card by the key this object names (56578 `0x9EB52D`), and the activity on that card (`0x9EB801`); unanswered, it says
+/// "In Orbit" whatever the card holds.
+const DETAILS_FAMILY: u32 = 6;
+/// Its root object: `{account, card key}`, tag and instance type.
+const DETAILS_ROOT: (&str, u32) = ("0x808018DC", 0x7C57_0C6C);
+
+/// Only for a player who is on: an offline friend's cards are the viewer's own ([`roster_state`]).
+fn details_family_body(root: u64) -> Option<Vec<u8>> {
+    let own = root == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+    if !own && players::of_account(root).is_none() {
+        return None;
+    }
+    let object = [root.to_le_bytes(), card_key(&roster_state(root).0?)?.to_le_bytes()].concat();
+    let (payload, _) = vendor::encode(&vendor::oracle_path(), DETAILS_ROOT.0, &object, &vendor::unique_name("details"))
+        .map_err(|e| warn!("      ⚠ the details object of {root:#018x}: {e}"))
+        .ok()?;
+    Some(family_body(DETAILS_FAMILY, root, &[(DETAILS_ROOT.1, root, payload)]))
+}
+
+/// The key the roster card goes out under, from its name (`f2t1-<key>.bin`).
+fn card_key(cards: &[(String, Vec<u8>)]) -> Option<u64> {
+    cards.iter().find_map(|(name, _)| u64::from_str_radix(name.strip_prefix("f2t1-")?.strip_suffix(".bin")?, 16).ok())
+}
+
 /// A family's first update: its objects as `(instance type, key, payload)`, the root first.
 fn family_body(family: u32, root_soid: u64, items: &[(u32, u64, Vec<u8>)]) -> Vec<u8> {
     let mut b = d1_bap::queuez_family_header_for(family, root_soid, items.len() as u32);
@@ -3352,7 +3377,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP_ACCOUNTS", "<unset>", "MP(H): explicit online id -> account SOID bindings, <online id>=<soid>,..."),
     ("D1_MP_ONE_PLAYER", "0", "MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets)"),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
-    ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, for its friends' Player Details (read from the client, not yet seen in game)"),
+    ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
     ("D1_MP_RECONNECT_GRACE_MS", "120000", "MP(H): how long a disconnected member keeps their fireteam slot"),
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),
@@ -4683,6 +4708,7 @@ async fn main() -> Result<()> {
                                                                         .filter_map(|v| v.trim().parse::<u32>().ok())
                                                                         .any(|f| f == class)
                                                                         || (class == PARTY_FAMILY && mp::enabled())
+                                                                        || (class == DETAILS_FAMILY && mp::enabled() && env_flag("D1_ROSTER_ACTIVITY", false))
                                                                         || (class == INSPECT_FAMILY && inspect_enabled())
                                                                     {
                                                                         // Ordering is NOT free: the ACK dequeues the in-flight
@@ -5808,6 +5834,8 @@ async fn main() -> Result<()> {
                                                                     }),
                                                                     PARTY_FAMILY => mp::party_family(root)
                                                                         .map(|o| family_body(class, root, &o))
+                                                                        .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
+                                                                    DETAILS_FAMILY => details_family_body(root)
                                                                         .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
                                                                     // Unknown player: no body, the ACK stands alone as before.
                                                                     INSPECT_FAMILY => match inspect_character_body(root) {
@@ -7618,6 +7646,14 @@ mod roster_activity_tests {
     use super::*;
 
     /// Another account's root with its owner offline is served from the viewer's store: no activity.
+    #[test]
+    fn the_details_page_is_given_the_key_of_the_card() {
+        let cards = |names: &[&str]| names.iter().map(|n| (n.to_string(), Vec::new())).collect::<Vec<_>>();
+        assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin", "f2t1-d101000000002201.bin"])), Some(0xD101_0000_0000_2201));
+        assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin"])), None);
+        assert_eq!(details_family_body(0xD101_0000_0006_3001), None, "nobody who is on");
+    }
+
     #[test]
     fn an_offline_friends_card_carries_no_activity() {
         use player_store::{adopt_profile, Sources, Store, TEST_STORE};

@@ -6021,6 +6021,15 @@ pub fn roster_cards() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
+/// A test's stand-in for a profile the client pushed.
+#[cfg(test)]
+pub fn adopt_profile(payload: &[u8], object: Vec<u8>) {
+    with("test", |s| {
+        s.set_profile(payload, "push");
+        s.adopt_object(payload, object)
+    });
+}
+
 /// The activity the player's character is in: the one its profile names, until it completes.
 pub fn current_activity() -> Option<u16> {
     let (index, completed) = current_store()?.lock().ok()?.chr().summary.as_ref()?.activity?;
