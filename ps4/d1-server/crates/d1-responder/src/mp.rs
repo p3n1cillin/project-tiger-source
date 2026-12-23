@@ -402,10 +402,9 @@ pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
         Some((size, owner, cap))
     }) else { return card };
     let patched = crate::vendor::decode_object(&crate::vendor::oracle_path(), CARD_TAG, &card, "fireteam-card").and_then(|mut o| {
-        set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32);
+        set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32, activity);
         if let Some(index) = activity {
             info!("      MP: the roster card of {account:#018x} names activity {index}");
-            CARD_ACTIVITY.into_iter().for_each(|at| o[at].copy_from_slice(&index.to_le_bytes()));
         }
         crate::vendor::encode(&crate::vendor::oracle_path(), CARD_TAG, &o, &crate::vendor::unique_name("fireteam-card"))
     });
@@ -418,9 +417,12 @@ pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
     }
 }
 
-fn set_fireteam_state(card: &mut [u8], open: u8, group: u32) {
+fn set_fireteam_state(card: &mut [u8], open: u8, group: u32, activity: Option<u16>) {
     card[CARD_OPEN_SLOTS].fill(open);
     card[CARD_GROUP].copy_from_slice(&group.to_le_bytes());
+    if let Some(index) = activity {
+        CARD_ACTIVITY.into_iter().for_each(|at| card[at].copy_from_slice(&index.to_le_bytes()));
+    }
 }
 
 /// A party's id, from its session's number (`platform_session::session_id`): the same for every member.
@@ -624,7 +626,10 @@ mod tests {
         let root = [0xD101_0000_0000_1001u64.to_le_bytes(), 0xD107_0000_0000_0001u64.to_le_bytes()].concat();
         let mut card = vec![0u8; 0x30];
         card[..8].copy_from_slice(&0xD101_0000_0000_1201u64.to_le_bytes());
-        set_fireteam_state(&mut card, 5, 0x1001);
+        set_fireteam_state(&mut card, 5, 0x1001, None);
+        assert_eq!(card[8..12], [0; 4], "in no activity: as stored");
+        set_fireteam_state(&mut card, 5, 0x1001, Some(207));
+        assert_eq!(card[8..12], [207, 0, 207, 0]);
         for ((_, tag), object) in [(PARTY_ROOT, root), (PARTY_BODY, body), ((0, CARD_TAG), card)] {
             let t = u32::from_str_radix(tag.trim_start_matches("0x"), 16).unwrap();
             let payload = d1_rsat::encode(t, &object).unwrap().payload;

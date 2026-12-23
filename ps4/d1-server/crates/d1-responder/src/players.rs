@@ -152,7 +152,9 @@ pub fn note_activity(activity: Option<u16>) {
     }
 }
 
+/// Of a player who is on only: an offline friend's card is the viewer's own.
 pub fn activity_of(account: u64) -> Option<u16> {
+    of_account(account)?;
     activities().lock().ok()?.get(&account).copied()
 }
 
